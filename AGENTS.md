@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Context for AI coding agents (Claude Code, Codex and others) working in this repo. Read this first, then `docs/design.md` for anything about game design.
+Context for AI coding agents (Claude Code, Codex and others) working in this repo. Read this first, then `docs/design.md` for anything about game design. If `docs/handover.md` exists, follow its task list before other work.
 
 ## Project
 
@@ -33,6 +33,31 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 - Prefer small, focused Bevy plugins (one per feature area: grid, turns, witnesses, factions) over one large app setup.
 - Data over hard-coding: faction rosters, materials and AP costs should end up in data files, not scattered constants.
 
+## Engineering principles: enforce with tools before rules
+
+Prefer mechanisms that decide deterministically over instructions that rely on judgment, in this order. When you are about to add a rule to this file, first ask whether a type, lint, structural boundary or test could enforce it instead, and build that.
+
+1. **Codebase shape.** Make the right thing the easy thing.
+    - Make illegal states unrepresentable: newtypes for ids and units (`FactionId`, `Ap`, `Hp`), enums instead of bool flags, typestate for mission phases where it helps.
+    - Deep modules with small interfaces and clear boundaries. Simulation lives in the `sim` crate, which must not depend on Bevy rendering, windowing or audio; the compiler enforces the boundary.
+    - Delete dead code and superseded APIs promptly, so no one copies the wrong pattern.
+2. **Static analysis.** Workspace lints in `Cargo.toml` and `clippy.toml`, run with `-D warnings`.
+    - In `sim`: no `unwrap`/`expect`/`panic` (return `Result` or use checked types), no floating-point arithmetic (integer or fixed-point math for determinism), no wall-clock time, no unseeded RNG, no `HashMap`/`HashSet` with random hashing where iteration order can affect results (use `BTreeMap` or a fixed hasher). Enforce these with `disallowed_methods`, `disallowed_types` and clippy lints, not by memory.
+3. **Testing.** Check behavior, cheapest first.
+    - Scenario and integration tests over isolated unit tests: set up a small map, run commands, assert outcomes.
+    - Property-based tests (`proptest`) for invariants, for example: collateral is never double-counted, AP never goes negative, destroyed parts always become rubble.
+    - Golden replay tests: a mission is a seed plus a command log; replaying it must reproduce the same final state hash and snapshot (`insta`). Every reproduced bug becomes a replay test.
+    - Mutation testing (`cargo-mutants`) periodically on `sim`, to check the tests would catch real bugs. Not a CI gate yet.
+4. **Runtime checks.** The simulation is deterministic by design.
+    - `debug_assert!` invariant checks on simulation state after each tick or action in debug builds.
+    - Record every playtest session (seed + commands) so any bug can be replayed exactly.
+5. **Feedback loop.**
+    - CI (GitHub Actions) gates every push: `cargo fmt --check`, `cargo clippy --workspace -- -D warnings`, `cargo test --workspace`.
+    - Keep `cargo test -p sim` fast (target: under 10 seconds) and headless, so it can run after every change.
+6. **Agent judgment** (this file, reviews) only for what none of the above can decide: game feel, design intent, naming.
+
+Out of scope for this project for now: formal methods (TLA+, proof assistants), and production practices such as canaries and feature flags.
+
 ## Current milestone: prototype mission
 
 One mission, end to end, to test whether the political consequences of a mission are fun:
@@ -56,7 +81,9 @@ cargo fmt
 
 ## Conventions
 
-- Run `cargo fmt`, `cargo clippy` and `cargo test` before committing.
-- Write unit tests for simulation rules (grid, damage, AP, witnesses, collateral).
+- Run `cargo fmt`, `cargo clippy` and `cargo test` before committing; CI runs the same gates.
+- Every simulation rule (grid, damage, AP, witnesses, collateral) gets a scenario or property test in the same change.
+- Small, focused commits; one concern per commit.
+- Ask before changing a design decision recorded in `docs/design.md` or `docs/decisions/`; propose the change with reasoning instead of making it silently.
 - When a design decision changes, update `docs/design.md` in the same change, and add or amend a record in `docs/decisions/`.
 - Bevy's API changes between minor versions. Check the installed version's docs and examples rather than relying on memory of older APIs.
