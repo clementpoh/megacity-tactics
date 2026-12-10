@@ -3,10 +3,8 @@
 //! Wires plugins together. Game rules live in their own modules and stay
 //! independent of rendering (see AGENTS.md).
 
-mod grid;
-
 use bevy::prelude::*;
-use grid::TileGrid;
+use megacity_tactics::grid::TileGrid;
 
 /// Prototype map size: width, depth, levels.
 const PROTOTYPE_MAP: (u16, u16, u8) = (24, 24, 2);
