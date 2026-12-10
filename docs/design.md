@@ -1,0 +1,358 @@
+# Megacity Tactics — design doc
+
+_Design doc, last updated 2026-12-10. This file is the source of truth; edit it here._
+
+## Vision and pillars
+
+A squad-based tactical game set in one domed megacity, in the spirit of X-COM: Apocalypse. The player runs a small agency fighting a cosmic-horror threat while depending on rival factions that run the city, so every mission is also a political act.
+
+- **A city worth saving.** The megacity is bright, working and hopeful. The horror matters because there is something to lose.
+- **Missions are politics.** Where you fight, what you break, who sees it and who gets the credit all move faction relations.
+- **Knowledge has a cost.** Research is how the truth comes out, and learning it is dangerous.
+- **One horror, three faces.** The threat appears within people, below the city and beyond the dome, revealed in that order.
+- **Tactical at heart.** The squad layer is the main game; the city and research layers feed it.
+
+Inspirations: X-COM: Apocalypse (single city, faction relations, manufacturing for sale), Phoenix Point (faction-owned tech, adaptive enemies, Lovecraftian horror), and the X-COM tradition of research as story.
+
+## Tone
+
+The tone is an optimistic city under strain, and the clash between that optimism and cosmic horror is the game's theme. Cosmic horror works best when ordinary life looks intact, so the horror shows as cracks in something that seems fine.
+
+- **Look:** layered by era. The spires and mid-levels are a newer solarpunk garden city, green and sunlit; the undercity is the older brutalist city it was built on. The deeper the player goes, the older and stranger the architecture, so the art direction carries part of the three-act reveal.
+- **Why optimism:** it gives the player something to protect, and it sets the game apart from the many dystopian megacities.
+- **The turn:** the hopeful city slowly becomes a lie the player helps maintain (see the cover-up under The player).
+
+## The city
+
+The whole game takes place in one domed megacity, and its infrastructure is what makes politics physical. Each essential system is run by a faction, so helping or hurting a faction changes how the city works.
+
+**Vertical layers**
+
+- **Spires:** wealth, government, corporate headquarters; garden-city towers.
+- **Mid-levels:** where most citizens live and work; dense, green and orderly, the city at its most hopeful.
+- **Undercity:** labor, maintenance, old infrastructure, and the city's foundations; older brutalist megastructures.
+
+**Essential systems:** power, water, transit, policing, media, food and biotech, finance, labor.
+
+**Knock-on effects (example):** damage the transit faction's network and commuters are stranded, unrest rises in the mid-levels, and the police faction gains leverage over the senate.
+
+**Pressure:** the horror is the main clock. Smaller pressures, such as resource shortages, a contested election or a strained dome, can run alongside it.
+
+**Air traffic:** flying vehicles weave between the spires, and ships constantly arrive from other enclaves to trade for the city's power. The city is busy and connected, not sealed.
+
+## World and history
+
+The city is the hub of a small network of domed enclaves linked by air routes across the hollowed wastes, and the richest of them because it exports power. Its citizens are taught a history of heroic survival; the truth is a cover-up that hides both horror and hope.
+
+Dates use the city's calendar, AF (After Founding). All numbers are placeholders.
+
+| Era | Official history | True history |
+| --- | --- | --- |
+| Before the founding | The Collapse: war and climate made the world uninhabitable | An earlier civilization drew on the sleeper; it stirred, and its attention hollowed out the world |
+| AF 0, the founding | Visionary founders built the dome to shelter survivors from poisoned air | The dome was built as a blindfold to hide survivors' minds; whether the founders fully understood is disputed |
+| Around AF 30, the Wellspring | A deep-energy breakthrough powers the city | The founders tapped the sleeper again, meant to be temporary; the power utility's charter hides a sealed sunset clause |
+| Around AF 60 to 120, the network | Contact with other survivor enclaves; air routes open; the city becomes the hub exporting power | True as told, but the whole network now depends on the tap without knowing it; some routes are avoided "for weather" where attention lingers |
+| Around AF 120 to 200, the golden age | Prosperity; the garden city rises over the old city | The founding city is buried as the undercity, along with its records; the tap draws harder as the city grows |
+| AF 200, the present | The bicentennial Founding Day approaches, and civic optimism is at its peak | The sleeper stirs: incidents begin, a ship route goes silent, and the agency is called in |
+
+- **Starting at the bicentennial** puts the city's optimism at its highest just as the cracks appear.
+- **The undercity is the old founding city**, so act 2's descent is also a descent into the true history.
+- **Act 3 extends to the wastes and the routes:** lost ships, an enclave that stops answering, and what lies between the domes.
+- **Still open:** how the agency's own origins tie to the founders, and how many enclaves there are (a handful keeps them mysterious).
+
+### Off-world colonies
+
+A few off-world colonies exist, kept offscreen: they appear through ships, trade, news and politics, never as playable locations (at most one late mission at a launch port).
+
+- **Origin:** founded by the old world before the collapse; they survived because they were far from the sleeper's attention. The city regained contact during the network era and may power their supply ships.
+- **The escape dream:** citizens long to emigrate, and leaving becomes a political promise the beyond-the-dome movement champions.
+- **Class tension:** passage off-world is expensive, so the senate and finance elites quietly hold tickets, a secret the media house could expose.
+- **Act 3 question:** does distance protect anyone? Whether the colonies are truly safe stays ambiguous until late; the leaning is that their reports start to change, revealing that the sleeper's reach is bigger than the planet.
+
+## Factions
+
+Factions have agendas toward each other, not just attitudes toward the player. Alliances, rivalries and debts play out whether or not the player gets involved, so every favor ripples through the web.
+
+The roster below is a working draft with placeholder descriptions, not final names.
+
+| Faction | Controls | Response to the horror |
+| --- | --- | --- |
+| Senate (legitimate, bankrupt) | Government, agency funding | Torn over whether to tell the city |
+| Privatized police corporation | Policing, sold by tier | Contain it quietly |
+| Power utility | Energy, including the city's founding energy source | Knew more than it admits |
+| Water monopoly | Water, rationed to keep control | Protects its supply at any cost |
+| Undercity labor syndicate | Labor and maintenance | First to see the signs below |
+| Biotech house | Food and biotech | Wants to harvest it |
+| Media house | Public opinion | Can break the story |
+| Dome cult | Belief; recruits across layers | Worships it |
+
+The responses are starting points to shape act structure; each faction's goals, leaders and relationships still need writing.
+
+### How relationships work
+
+Relations are tracked between every pair of factions, not only with the agency, so the city's politics move on their own. This section is a first draft to react to.
+
+- **Pair values and types.** Each pair has a value from hostile to allied, plus a type where it matters: allied, rival, or dependent (one needs the other's system, or owes it money).
+- **Ripples.** Helping a faction raises its allies' view of the agency a little and lowers its rivals' view. No favor is neutral.
+- **Faction actions.** On city ticks, factions act on each other: lobbying, strikes, sabotage, exposés, buyouts, recruitment. These shift relations and disrupt city systems.
+- **Leverage.** A faction that controls a system others depend on has leverage over them. When a system is disrupted, power shifts to whoever can restore it.
+- **Knowledge.** Each faction knows a certain amount of the truth, raised by its own witnesses and by research the agency shares. What it knows changes how it behaves (see its response in the roster).
+- **Corruption.** The horror can secretly compromise a faction. Its relations drift in ways that don't fit its agenda, and investigation can reveal why.
+
+**Gaps in the roster.** Finance and transit are essential systems with no faction. A finance house that holds the senate's debt would make the senate's bankruptcy political, so it is proposed below. Transit could get its own consortium or be run by the senate; that is still open.
+
+### Agendas and leverage
+
+| Faction | Agenda | Depends on | Leverage |
+| --- | --- | --- | --- |
+| Senate | Stay solvent and keep its authority | Finance house (debt) | Funds the agency; legal legitimacy |
+| Police corporation | Replace public authority with paid protection | Senate contracts | Force; controls cordons and investigations |
+| Power utility | Protect the founding energy source and its secret | Labor (maintenance) | Every faction needs power |
+| Water monopoly | Keep control through rationing | Power, labor | Every faction needs water |
+| Labor syndicate | Better conditions for the undercity | Water rations | A strike stops power, water and maintenance |
+| Biotech house | Profit, later from harvesting the horror | Water, finance house | Food supply; research partner |
+| Media house | Audience and influence | Power | Shapes public opinion and secrecy |
+| Dome cult | Spread the faith | Labor (recruits) | Followers in every layer |
+| Finance house (proposed) | Turn the senate's debt into control | Senate stability | Holds the senate's debt |
+
+### The faction web
+
+```mermaid
+flowchart LR
+    Media["Media house"]
+    Senate["Senate"]
+    Finance["Finance house (proposed)"]
+    Police["Police corporation"]
+    Water["Water monopoly"]
+    Power["Power utility"]
+    Cult["Dome cult"]
+    Labor["Labor syndicate"]
+    Biotech["Biotech house"]
+    Media ---|allied| Senate
+    Police ---|allied| Water
+    Cult ---|allied| Labor
+    Finance ---|allied| Biotech
+    Media ---|rival| Police
+    Senate ---|rival| Police
+    Police ---|rival| Labor
+    Water ---|rival| Power
+    Finance ---|rival| Labor
+    Cult ---|rival| Biotech
+    Senate -.->|owes money to| Finance
+```
+
+Every faction has at least one rival; the police corporation has three.
+
+The police corporation sits at the center of the city's conflicts, opposed by the senate it wants to replace, the media it wants to silence and the labor it breaks strikes against. Every faction depends on power and water, and both depend on labor's maintenance (see the table above).
+
+### Minor organizations
+
+Factions come in two tiers. The 8 to 10 major factions above have full agendas and places in the web. Minor organizations are lighter: each has one agenda, a patron major faction whose relationships it mostly follows, and a practical role for the player. They make the city feel crowded without growing the web.
+
+| Organization | Patron | Role for the player | Horror angle |
+| --- | --- | --- | --- |
+| Arms manufacturer | Police corporation or finance house | Sells gear; buys what the agency manufactures | Wants horror-derived tech to sell |
+| Clinic | Biotech house | Treats soldiers' mental exposure | Sees strange patients early |
+| University | Senate | Research partner that speeds up projects | Shared findings can leak |
+| Undercity gangs | Rivals of the police | Human enemies on missions; sometimes informants | Hear about the signs below first |
+
+More can be added later from the shortlist: a private security firm, district councils, a leisure corporation, a beyond-the-dome movement, a rival secret agency and a transit consortium (which could instead become a major faction).
+
+## The player
+
+The player runs a small agency that is funded by the senate but needs cooperation from factions that distrust each other. It cannot stay neutral: every action favors someone.
+
+- **Missions are the politics.** Each operation has stakes: whose district it is in, whose property is damaged, who takes credit, and which faction quietly asked for it to go a certain way.
+- **The cover-up dilemma.** The agency decides what the city learns. Suppressing the truth keeps the city stable while the horror spreads; disclosing it causes panic and empowers whichever faction exploits it.
+- **Funding.** Senate money plus whatever the agency earns by manufacturing and selling gear (see Research and technology).
+- **Raids.** Factions that turn hostile or become compromised can be raided, at a political cost.
+
+## Core loop
+
+The city layer runs in pausable real time, as in X-COM: Apocalypse, and missions are turn-based. Under the hood the simulation advances in fixed ticks (for example, one per in-game hour), so it stays as simple to build and test as discrete turns.
+
+```mermaid
+flowchart TD
+    C["<b>City clock runs</b><br/>Factions act, systems shift, the horror spreads"]
+    I["<b>An incident or request arrives</b><br/>The game auto-pauses so you can decide"]
+    T["<b>Triage and prep</b><br/>Pick what to answer and what to leave; pick the squad"]
+    M["<b>Tactical mission</b><br/>Turn-based; the city clock stops"]
+    F["<b>Fallout and cover-up</b><br/>Witnesses, collateral, standing; suppress or disclose"]
+    W["<b>Agency work</b><br/>Research, manufacturing, recruiting and recovery progress as time runs"]
+    C --> I --> T --> M --> F --> C
+    C -.- W
+```
+
+Triage is the heart of the loop: there are more incidents than squads, and anything ignored plays out without the player, handled by a faction its own way or left to grow.
+
+- **Time controls:** pause, several speeds, and auto-pause on new incidents, finished research and faction offers.
+- **Core resources:** funding (senate money plus sales), standing with each faction, secrecy (how much the city knows), and spread (how far the horror has reached, per district). Kept to four so the game doesn't become a spreadsheet.
+
+## Tactical layer
+
+Squad missions are the core of the game, and they take place in civilian spaces where every choice carries both a political cost and a secrecy cost.
+
+- **Witnesses.** Civilians who see something raise panic and weaken the cover-up.
+- **Collateral damage.** Damaged property hurts relations with the faction that owns it.
+- **Human opposition.** Faction forces can be the enemy too: riots, rogue security units, sabotage.
+- **Rules that break.** Rooms that don't stay mapped, line of sight that can't be trusted, enemies only some soldiers can see, things that don't die the normal way.
+- **Mental exposure.** Soldiers carry psychological damage between missions, which keeps the roster fragile and gives each soldier a story.
+
+**Actions**
+
+- **Action points with carryover**, in the style of Divinity: Original Sin 1. Each soldier has an AP pool (around 4 per turn as a starting point); unspent AP carries over up to a maximum, so a soldier can save up for a big turn.
+- Movement costs AP by distance; shooting, throwing and interacting with objects have varied costs.
+- **Turn order by initiative**, as in Divinity: each unit acts individually, interleaved with enemies and faction units.
+- **Delay turn:** any unit can move itself later in the round, so the squad can still set up coordinated plays.
+- **Civilians and the environment** act together in one quick phase each round, so long queues don't drag.
+
+**Environment**
+
+- Surfaces and elements interact, as in Divinity: water conducts electricity, fire spreads, smoke and steam block sight.
+- The city's essential systems are battlefield hazards: burst a water main, cut a power line, and the street is electrified, while two factions' property is damaged.
+- Environmental chaos is political chaos: spreading fire raises collateral damage and creates witnesses.
+- The prototype starts with 2 or 3 surfaces (for example water, electricity and fire), because every added element multiplies the combinations to test.
+
+## Maps and destruction
+
+Maps use tile-based destruction on a 3D grid, as in the original X-COM and Apocalypse: floors, wall segments and props are modular parts with hit points that turn to rubble. Full voxel or physics destruction is out of scope.
+
+**What each map part carries**
+
+- **Material:** wood burns, metal conducts, glass shatters, concrete holds; this drives the environmental interactions.
+- **Owner:** the faction it belongs to, so collateral damage is counted automatically.
+- **Embedded city systems:** water mains, power conduits and gas lines inside walls and floors; breaking them floods, electrifies or ignites the area.
+- **Support:** a floor with nothing holding it up collapses, taking anyone on it down a level. Collapse follows rules, not physics.
+- **Targetable:** any map part can be targeted directly, not only units, so the squad can shoot a water main or blow a hole in a wall.
+- **Rubble stays:** destroyed parts leave rubble that acts as rough terrain or low cover, so destruction reshapes the battlefield (unlike Phoenix Point, where debris vanishes).
+
+**Verticality**
+
+- The grid is 3D from day one, so pathfinding, line of sight and collapse work on any number of levels.
+- Most maps have 2 to 4 levels, flavored by city layer: spires have terraces, walkways and long drops; mid-levels are dense with 2 to 3 floors; the undercity has shafts and deep levels for act 2's descent.
+- The camera and level-switching controls get early attention in the prototype; Phoenix Point's designer flagged verticality's interface as a hard problem.
+
+**Build approach (Bevy)**
+
+- The grid is the authoritative data; pathfinding, line of sight and destruction read and write it, and the 3D visuals follow. This keeps the simulation deterministic and easy to test.
+- Visuals are modular 3D pieces snapped to the grid, swapped for damaged and destroyed versions rather than physically fractured.
+- Maps are assembled procedurally from hand-made rooms and blocks, with a different kit per city layer.
+
+**Prototype scope:** one map, 2 levels, destructible walls and props, owner tags, and one embedded system (a water main). Collapse comes after.
+
+## Witnesses, collateral and civilians
+
+Witnesses and collateral damage are what turn a mission into politics: every sighting threatens the cover-up, and every broken wall belongs to someone.
+
+**Witnesses**
+
+- A civilian becomes a witness on line of sight to a horror event: an enemy, a rule-breaking effect, or the squad using horror-derived tech. Ordinary gunfire doesn't count.
+- Ordinary civilians reduce citywide secrecy. Faction personnel report to their faction, which learns part of the truth.
+- Witnesses also spread the horror: knowledge is the infection, so a district full of witnesses is where the "within" face grows. Balance needs playtesting, since this makes each sighting doubly costly.
+- During a mission: evacuate civilians (costs AP; they move in the civilian phase), block sightlines with smoke, doors or cordons, or finish fast.
+- After a mission: each witness is a cover-up cost, paid in media or police favors, or let through.
+
+**Collateral**
+
+- Every map part has an owner and a value. The results screen tallies damage per faction and the resulting change in standing.
+- A faction that requested the mission tolerates more damage than one whose district the agency entered uninvited.
+- Damage to embedded systems persists after the mission (a burst water main leaves a district dry for days, raising unrest). The prototype only counts it.
+
+**Civilian harm**
+
+Civilians can be harmed, because the environmental chaos needs it, but killing them is always a losing move:
+
+1. **It backfires on secrecy.** A death is a bigger story than a sighting: the body is evidence, bystanders witness a killing, and the media gets a story.
+2. **It feeds the horror.** Fear and violent death speed up the "within" face.
+3. **It is politically ruinous.** Large standing losses with the senate and the public, a police investigation into the agency, and charter suspension for repeat incidents.
+4. **It costs the squad.** Orders to harm civilians bring heavy mental exposure; soldiers may refuse or break.
+5. **Better tools exist.** Evacuation, cordons, smoke, and possibly memory-dampening tech from research (horror-derived, with side effects).
+
+Accidental harm costs less than deliberate harm. Directly targeting a civilian counts as deliberate; area damage counts as accidental. Civilians in an area of effect are shown in the targeting preview, and actions that will hit them ask for confirmation.
+
+## The threat
+
+The horror has one source with three faces, revealed in turn so that each discovery reframes the last. Three unrelated threats would muddy the mystery; one source makes every reveal land harder.
+
+- **Within.** It spreads through people and ideas: odd behavior, cult growth, beliefs that move like an infection.
+- **Below.** Its foothold is in the city's foundations, tied to the energy source that made the dome possible. The city's prosperity is the bait.
+- **Outside.** What lies below is a point of contact with something vast beyond the dome. The scale shifts from the city to the cosmos.
+
+Proposed, not yet decided: the enemies adapt to how the player fights, as in Phoenix Point, so the threat feels like one intelligence that is learning. The entity behind all three faces is described below.
+
+### The sleeper
+
+The city runs on a tap into something vast and asleep beyond the dome, and the three faces are one mechanism.
+
+- **Below: the tap.** The founding energy source is not a reactor; it draws power from the entity. That power is why the city can afford to be optimistic.
+- **Outside: the sleeper.** The entity is vast, ancient and indifferent rather than evil. The city is an insect drinking from something that is starting to stir.
+- **Within: its eyes.** The tap runs both ways: the entity perceives through minds that understand it. Witnesses, researchers and cultists all become its eyes, which is why knowledge spreads it and why it learns as it wakes.
+
+Research reveals how the entity works, never fully what it is or what it wants. The gap is deliberate: a full explanation would shrink it.
+
+### The founding secret
+
+The dome is a blindfold, not a shelter: the city was founded on a cover-up, mirroring the player's own dilemma.
+
+- An earlier civilization drew on the sleeper too. It stirred, and its attention hollowed out the world, which is why only scattered domed enclaves survive in the hollowed wastes.
+- The founders built the dome to hide the survivors' minds from the entity, then tapped it again because they needed power. The power utility's deepest secret is that the tap was meant to be temporary.
+- The founders' guilt stays unresolved. Factions believe different versions of whether they knew they were repeating the disaster, and the game never settles it.
+
+Reveals are staggered so the late game is not an explanation dump: act 1 hints that the official history has gaps, act 2 reveals the tap, act 3 reveals what happened outside.
+
+### Endings
+
+The ending turns on the tap the city depends on. These four families are a draft.
+
+| Ending | What happens | Likely backers |
+| --- | --- | --- |
+| Sever the tap | The entity loses its hold; the golden age ends and the city survives dimmer and poorer | Labor syndicate, media house |
+| Blind it | Memory-dampening tech wipes knowledge citywide; the city stays bright, built on a permanent lie | Police corporation, senate |
+| Keep drawing | Prosperity continues at a managed cost that someone pays | Finance house, biotech house, power utility |
+| Wake it | The cult gets its wish; the bad ending | Dome cult |
+
+## Research and technology
+
+Research is the investigation: the story is revealed through the lab, and every step toward the truth carries a risk.
+
+- **Forbidden knowledge.** Researching the horror gives power but raises risk: scientists' mental state, containment breaches, and drawing the horror's attention.
+- **Technology is political.** Factions own human tech, which the agency can license, trade for or steal. Sharing a discovery strengthens that faction's system and tells it part of the truth.
+- **A contaminating economy.** As in Apocalypse, the agency can manufacture and sell gear. Selling horror-derived tech funds the agency but spreads the horror through the city.
+
+| Track | What it covers | Risk |
+| --- | --- | --- |
+| Conventional | Human tech, much of it faction-owned | Political: who you trade with or steal from |
+| The unknown | Studying the horror itself | Mental exposure, breaches, attention |
+| Hybrid | Human and horror tech combined | Strongest and most dangerous; factions split on whether it should exist |
+
+## Campaign structure
+
+The campaign runs in three acts, one for each face of the horror. Each act changes the mission types and brings a different set of factions to the front.
+
+```mermaid
+flowchart TD
+    A1["<b>Act 1 · Within</b><br/>It looks like crime and political violence<br/>Missions: investigations in civilian spaces, where witnesses matter most<br/>Factions in focus: dome cult, media house, police corporation<br/>Research: the first signs that the strangeness has a single source"]
+    A2["<b>Act 2 · Below</b><br/>The trail leads into the city's foundations<br/>Missions: expeditions into the undercity and its infrastructure<br/>Factions in focus: power utility, water monopoly, labor syndicate<br/>Research: the founding energy source is tied to the horror"]
+    A3["<b>Act 3 · Outside</b><br/>The contact point opens onto something vast<br/>Missions: operations beyond the edges of the dome<br/>Factions in focus: the senate and whoever controls the dome<br/>Research: what happened outside, and whether to tell the city"]
+    A1 --> A2 --> A3
+```
+
+The length of act 1 is the main pacing risk (see Open questions and risks).
+
+## Open questions and risks
+
+**Open questions**
+
+- [ ] Working title, city name and faction names.
+- [ ] Whether to add a real-time tactical mode later (Apocalypse offered both); missions are turn-based for now.
+- [ ] What losing looks like: the agency defunded, the cover-up collapsing, or the city falling.
+- [ ] Endings: refine the four ending families and which factions back each.
+- [ ] Whether enemies adapt to the player's tactics.
+- [ ] How mental exposure works mechanically.
+- [ ] AP numbers: pool size, recovery per turn and the carryover cap.
+
+**Risks**
+
+- **Act 1 pacing.** If early missions run long, they may feel like ordinary police work before the horror arrives. Needs playtesting.
+- **Simulation scope.** A city where factions act on each other and systems have knock-on effects is expensive to build and balance. Decide early how deep the simulation goes.
+- **Two games in one.** A deep political layer can pull attention from the tactical core. Every political system should feed into missions.

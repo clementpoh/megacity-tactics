@@ -1,0 +1,195 @@
+//! The tactical map grid.
+//!
+//! The grid is the authoritative map state (see `docs/decisions/0004`).
+//! Pathfinding, line of sight and destruction read and write it; rendering follows it.
+//! Nothing in this module depends on rendering, so it can be unit-tested headless.
+
+use bevy::prelude::Resource;
+
+/// A cell position. `z` is the level (0 = ground level of the map).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct GridPos {
+    pub x: u16,
+    pub y: u16,
+    pub z: u8,
+}
+
+/// Placeholder faction id until the faction roster lives in data files.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct FactionId(pub u8);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Material {
+    Concrete,
+    Metal,
+    Wood,
+    Glass,
+}
+
+/// A city system running through a map part. Breaking the part breaks the system.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EmbeddedSystem {
+    WaterMain,
+    PowerConduit,
+    GasLine,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PartKind {
+    Floor,
+    Wall,
+    Prop,
+    /// What a destroyed part leaves behind: rough terrain or low cover.
+    Rubble,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct MapPart {
+    pub kind: PartKind,
+    pub material: Material,
+    pub owner: Option<FactionId>,
+    /// Value used for the collateral tally.
+    pub value: u32,
+    pub hp: u16,
+    pub embedded: Option<EmbeddedSystem>,
+}
+
+/// What happened when a part took damage.
+#[derive(Clone, Debug, PartialEq)]
+pub enum DamageOutcome {
+    NoPart,
+    Damaged {
+        remaining_hp: u16,
+    },
+    Destroyed {
+        owner: Option<FactionId>,
+        value: u32,
+        released: Option<EmbeddedSystem>,
+    },
+}
+
+/// The map: one optional part per cell, stored flat.
+#[derive(Resource, Clone, Debug)]
+pub struct TileGrid {
+    width: u16,
+    depth: u16,
+    levels: u8,
+    cells: Vec<Option<MapPart>>,
+}
+
+impl TileGrid {
+    pub fn new(width: u16, depth: u16, levels: u8) -> Self {
+        let len = width as usize * depth as usize * levels as usize;
+        Self {
+            width,
+            depth,
+            levels,
+            cells: vec![None; len],
+        }
+    }
+
+    pub fn in_bounds(&self, p: GridPos) -> bool {
+        p.x < self.width && p.y < self.depth && p.z < self.levels
+    }
+
+    fn index(&self, p: GridPos) -> Option<usize> {
+        self.in_bounds(p).then(|| {
+            (p.z as usize * self.depth as usize + p.y as usize) * self.width as usize + p.x as usize
+        })
+    }
+
+    pub fn get(&self, p: GridPos) -> Option<&MapPart> {
+        self.index(p).and_then(|i| self.cells[i].as_ref())
+    }
+
+    pub fn set(&mut self, p: GridPos, part: Option<MapPart>) {
+        if let Some(i) = self.index(p) {
+            self.cells[i] = part;
+        }
+    }
+
+    /// Apply damage to the part at `p`. A destroyed part turns into rubble that stays
+    /// on the map, and reports who owned it, its value and any released city system.
+    pub fn damage(&mut self, p: GridPos, amount: u16) -> DamageOutcome {
+        let Some(i) = self.index(p) else {
+            return DamageOutcome::NoPart;
+        };
+        let Some(part) = self.cells[i].as_mut() else {
+            return DamageOutcome::NoPart;
+        };
+        if part.kind == PartKind::Rubble {
+            return DamageOutcome::NoPart;
+        }
+        part.hp = part.hp.saturating_sub(amount);
+        if part.hp > 0 {
+            return DamageOutcome::Damaged {
+                remaining_hp: part.hp,
+            };
+        }
+        let outcome = DamageOutcome::Destroyed {
+            owner: part.owner,
+            value: part.value,
+            released: part.embedded,
+        };
+        *part = MapPart {
+            kind: PartKind::Rubble,
+            material: part.material,
+            owner: part.owner,
+            value: 0,
+            hp: 0,
+            embedded: None,
+        };
+        outcome
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn wall(owner: u8, hp: u16, embedded: Option<EmbeddedSystem>) -> MapPart {
+        MapPart {
+            kind: PartKind::Wall,
+            material: Material::Concrete,
+            owner: Some(FactionId(owner)),
+            value: 100,
+            hp,
+            embedded,
+        }
+    }
+
+    const P: GridPos = GridPos { x: 2, y: 3, z: 1 };
+
+    #[test]
+    fn out_of_bounds_is_ignored() {
+        let mut g = TileGrid::new(4, 4, 2);
+        let far = GridPos { x: 9, y: 0, z: 0 };
+        g.set(far, Some(wall(1, 10, None)));
+        assert_eq!(g.get(far), None);
+        assert_eq!(g.damage(far, 5), DamageOutcome::NoPart);
+    }
+
+    #[test]
+    fn damage_reduces_hp() {
+        let mut g = TileGrid::new(4, 4, 2);
+        g.set(P, Some(wall(1, 10, None)));
+        assert_eq!(g.damage(P, 4), DamageOutcome::Damaged { remaining_hp: 6 });
+    }
+
+    #[test]
+    fn destroyed_part_leaves_rubble_and_reports_collateral() {
+        let mut g = TileGrid::new(4, 4, 2);
+        g.set(P, Some(wall(3, 10, Some(EmbeddedSystem::WaterMain))));
+        assert_eq!(
+            g.damage(P, 25),
+            DamageOutcome::Destroyed {
+                owner: Some(FactionId(3)),
+                value: 100,
+                released: Some(EmbeddedSystem::WaterMain),
+            }
+        );
+        assert_eq!(g.get(P).map(|p| p.kind), Some(PartKind::Rubble));
+        // Rubble cannot be destroyed again, so collateral is never double-counted.
+        assert_eq!(g.damage(P, 25), DamageOutcome::NoPart);
+    }
+}

@@ -1,0 +1,24 @@
+# Megacity Tactics
+
+*Working title.* A squad-based tactical game in the spirit of X-COM: Apocalypse, built in Rust with Bevy.
+
+The player runs a small agency in one bright, domed megacity, fighting a cosmic-horror threat while depending on rival factions that run the city. Every mission is also a political act: where you fight, what you break and who sees it all move faction relations.
+
+## Docs
+
+- [Design doc](docs/design.md): the game design, source of truth
+- [Decision records](docs/decisions/): why key technical and design choices were made
+- [AGENTS.md](AGENTS.md): context for AI coding agents
+
+## Running
+
+Requires Rust 1.97.1 or newer (Bevy 0.20's minimum). On Linux, Bevy also needs system libraries such as Wayland, ALSA and udev development packages; see Bevy's Linux dependency guide.
+
+```sh
+cargo run
+cargo test
+```
+
+## Status
+
+Pre-prototype. Current milestone: one playable mission, end to end (see AGENTS.md).

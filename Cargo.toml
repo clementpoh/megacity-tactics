@@ -1,0 +1,15 @@
+[package]
+name = "megacity-tactics"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+bevy = "0.20"
+
+# Faster iteration: light optimization for our code, full optimization for dependencies.
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
