@@ -1,6 +1,6 @@
 # Megacity Tactics — design doc
 
-_Design doc, last updated 2026-12-10. This file is the source of truth; edit it here._
+_Design doc, last updated 2026-12-11. This file is the source of truth; edit it here._
 
 ## Vision and pillars
 
@@ -24,7 +24,7 @@ The tone is an optimistic city under strain, and the clash between that optimism
 
 ## The city
 
-The whole game takes place in one domed megacity, and its infrastructure is what makes politics physical. Each essential system is run by a faction, so helping or hurting a faction changes how the city works.
+The whole game takes place in one domed megacity, **Calyx** (a flower's protective green cup), and its infrastructure is what makes politics physical. Each essential system is run by a faction, so helping or hurting a faction changes how the city works.
 
 **Vertical layers**
 
@@ -37,6 +37,8 @@ The whole game takes place in one domed megacity, and its infrastructure is what
 **Knock-on effects (example):** damage the transit faction's network and commuters are stranded, unrest rises in the mid-levels, and the police faction gains leverage over the senate.
 
 **Pressure:** the horror is the main clock. Smaller pressures, such as resource shortages, a contested election or a strained dome, can run alongside it.
+
+**The Canopy:** citizens call the dome the Canopy. Only the founding-era records call it the Veil (see The founding secret).
 
 **Air traffic:** flying vehicles weave between the spires, and ships constantly arrive from other enclaves to trade for the city's power. The city is busy and connected, not sealed.
 
@@ -58,7 +60,35 @@ Dates use the city's calendar, AF (After Founding). All numbers are placeholders
 - **Starting at the bicentennial** puts the city's optimism at its highest just as the cracks appear.
 - **The undercity is the old founding city**, so act 2's descent is also a descent into the true history.
 - **Act 3 extends to the wastes and the routes:** lost ships, an enclave that stops answering, and what lies between the domes.
-- **Still open:** how many enclaves there are (a handful keeps them mysterious).
+
+### The enclaves
+
+Six enclaves survive, counting Calyx. That is enough to lose two on screen (the route that goes silent at the start, and the enclave that stops answering in act 3) while three living partners still carry trade and politics. Fewer would make each loss too large too early; more would stop them feeling mysterious. Names are still open.
+
+| Enclave | Role | Story use |
+| --- | --- | --- |
+| Calyx | The hub; exports power | The game's setting |
+| The shipwrights | Build and fly the ships that carry the network | Living trade partner |
+| The farms | Food; tied to House Amarant | Living trade partner |
+| The saltworks | Water technology; tied to the Watershed Conservancy | Living trade partner |
+| The mine | Metals | Stops answering in act 3 |
+| The silent route | (open) | Its route goes silent at the start; its bicentennial delegation never arrives |
+
+An optional seventh enclave appears on founding-era maps in the sealed archive, with no route to it.
+
+**Sister sites.** The other enclaves' domes are older than contact, so they are Veils too. The founders of Calyx were one site of a pre-collapse Veil program; the network era's "contact" was really rediscovery. The sealed archive holds the sister sites' protocols, and an enclave goes silent when its Veil fails.
+
+### Founding Day
+
+Founding Day is the city's great civic holiday. Its traditions are fossilized Veil protocols that everyone takes for celebration.
+
+- **The Hush:** at the founding hour the whole city closes its eyes for a minute "to remember". It began as a protocol from the hour the Veil first closed. Skyward members keep their eyes open.
+- **The Lighting:** at dusk the Canopy is lit from the Wellspring. It is the year's peak draw on the tap, so incidents spike on Founding Day.
+- **The Pageant:** founding families reenact the founding, and who plays which founder is a political prize.
+- **Foundation Night:** the Caisson Syndicate's older, quieter version in the undercity, honoring the builders. Its songs are oddly specific ("don't look up past the lamps"): an act 2 clue.
+- **The bicentennial:** the largest Founding Day ever, underwritten by the Founders' Reserve and broadcast by Panorama to every enclave as delegations fly in. The delegation that never arrives is the silent route.
+
+Proposed: the bicentennial is the act 1 climax, a set piece with the most witnesses in the campaign. A fixed date pulls against free triage but gives act 1 a deadline, which may help its pacing risk. Needs playtesting.
 
 ### Off-world colonies
 
@@ -73,20 +103,40 @@ A few off-world colonies exist, kept offscreen: they appear through ships, trade
 
 Factions have agendas toward each other, not just attitudes toward the player. Alliances, rivalries and debts play out whether or not the player gets involved, so every favor ripples through the web.
 
-The roster below is a working draft with placeholder descriptions, not final names.
+Names follow the era they come from: founding-era and undercity groups have heavy, engineering names; garden-city monopolies have patrician or greenwashed ones; the police corporation has service branding. Most hide an irony that pays off once the truth is out. Names are agreed for now, not final.
 
-| Faction | Controls | Response to the horror |
+| Faction | Name | Controls | Response to the horror |
+| --- | --- | --- | --- |
+| Senate (legitimate, bankrupt) | The Senate of Calyx | Government, agency funding | Torn over whether to tell the city |
+| Privatized police corporation | Pax Mutual (tiers such as "Pax Silver") | Policing, sold by tier | Contain it quietly |
+| Power utility | Wellspring Authority; the tap site is Station Zero | Energy, including the city's founding energy source | Knew more than it admits |
+| Water monopoly | Watershed Conservancy, run by the Calder family | Water, rationed to keep control | Protects its supply at any cost |
+| Undercity labor syndicate | Caisson Syndicate; members call themselves Load-Bearers | Labor and maintenance | First to see the signs below |
+| Biotech house | House Amarant | Food and biotech | Wants to harvest it |
+| Media house | Panorama | Public opinion | Can break the story |
+| Dome cult | Skyward; members are the Open-Eyed, police call them the Lidless | Belief; recruits across layers | Worships it |
+| Finance house (proposed) | Founders' Reserve | The senate's debt, back to the construction loans | Keep drawing |
+
+If transit is promoted to a faction, it is the Span Consortium.
+
+The responses are starting points to shape act structure.
+
+### Key characters
+
+Each major faction has two named characters: a head, who appears at the big story beats, and a liaison, who offers missions and is the agency's day-to-day contact. Heads are drafted below, each with a secret tied to the truth; liaisons are still to write.
+
+| Faction | Head | Hook |
 | --- | --- | --- |
-| Senate (legitimate, bankrupt) | Government, agency funding | Torn over whether to tell the city |
-| Privatized police corporation | Policing, sold by tier | Contain it quietly |
-| Power utility | Energy, including the city's founding energy source | Knew more than it admits |
-| Water monopoly | Water, rationed to keep control | Protects its supply at any cost |
-| Undercity labor syndicate | Labor and maintenance | First to see the signs below |
-| Biotech house | Food and biotech | Wants to harvest it |
-| Media house | Public opinion | Can break the story |
-| Dome cult | Belief; recruits across layers | Worships it |
-
-The responses are starting points to shape act structure; each faction's goals, leaders and relationships still need writing.
+| Senate | Speaker Ines Halloran | Her career rides on the bicentennial; torn over telling the city |
+| Pax Mutual | CEO Dorian Kessane | Sincerely believes paid protection is more honest than taxes; wants to absorb the agency |
+| Wellspring Authority | Director Mara Vale | The best-informed person outside the archive; knows the sunset clause has already passed |
+| Watershed Conservancy | Augustin Calder | Founding-family heir who plays his ancestor in the Pageant |
+| Caisson Syndicate | Sabine Oduya | Former shift chief whose crews heard the deep sounds first |
+| House Amarant | Lio Ferrant | Charming visionary who wants to harvest the sleeper |
+| Panorama | Priya Castellane | The voice of every Founding Day broadcast; could break the story, but her audience runs on optimism |
+| Skyward | The Lamplighter | A former Wellspring engineer who saw the tap and found religion |
+| Founders' Reserve | Honora Pell | Holds the senate's debt and underwrites the bicentennial |
+| The agency | The Caretaker | Last living member of the dormant office; came with the headquarters, holds the archive keys and won't open it yet |
 
 ### How relationships work
 
@@ -119,15 +169,15 @@ Relations are tracked between every pair of factions, not only with the agency, 
 
 ```mermaid
 flowchart LR
-    Media["Media house"]
+    Media["Panorama"]
     Senate["Senate"]
-    Finance["Finance house (proposed)"]
-    Police["Police corporation"]
-    Water["Water monopoly"]
-    Power["Power utility"]
-    Cult["Dome cult"]
-    Labor["Labor syndicate"]
-    Biotech["Biotech house"]
+    Finance["Founders' Reserve (proposed)"]
+    Police["Pax Mutual"]
+    Water["Watershed Conservancy"]
+    Power["Wellspring Authority"]
+    Cult["Skyward"]
+    Labor["Caisson Syndicate"]
+    Biotech["House Amarant"]
     Media ---|allied| Senate
     Police ---|allied| Water
     Cult ---|allied| Labor
@@ -162,7 +212,7 @@ More can be added later from the shortlist: a private security firm, district co
 
 The player runs a small agency that is funded by the senate but needs cooperation from factions that distrust each other. It cannot stay neutral: every action favors someone.
 
-- **Origin.** The senate believes it is founding a new agency, but it quietly reactivates a dormant founding-era office. The agency inherits that office's charter, an undercity headquarters and a sealed archive it cannot open at first. In act 2 it learns that its predecessors ran the original cover-up and maintained the Veil.
+- **Origin.** The senate believes it is founding a new agency, the Bureau of Civic Assurance ("Assurance"), but it quietly reactivates a dormant founding-era office whose charter names it the Office of Civic Continuity. The agency inherits that office's charter, an undercity headquarters and a sealed archive it cannot open at first. In act 2 it learns that its predecessors ran the original cover-up and maintained the Veil.
 
 - **Missions are the politics.** Each operation has stakes: whose district it is in, whose property is damaged, who takes credit, and which faction quietly asked for it to go a certain way.
 - **The cover-up dilemma.** The agency decides what the city learns. Suppressing the truth keeps the city stable while the horror spreads; disclosing it causes panic and empowers whichever faction exploits it.
@@ -346,7 +396,8 @@ The length of act 1 is the main pacing risk (see Open questions and risks).
 
 **Open questions**
 
-- [ ] Working title, city name and faction names.
+- [ ] Working title. Candidates: Borrowed Daylight (no direct match found), Sightline (several existing games use it). City and faction names are agreed for now (see The city and Factions).
+- [ ] Names for the other enclaves, and the faction liaisons.
 - [ ] Whether to add a real-time tactical mode later (Apocalypse offered both); missions are turn-based for now.
 - [ ] What losing looks like: the agency defunded, the cover-up collapsing, or the city falling.
 - [ ] Endings: refine the four ending families and which factions back each.
