@@ -12,7 +12,7 @@ Divinity: Original Sin 1 makes the environment matter through status effects: a 
 Two statuses, applied per unit. Numbers are provisional and named constants in `crates/sim`.
 
 - **Burning.** At the start of the unit's turn, it takes `BURN_DAMAGE` (2) and the status counts down one turn. It lasts `BURN_TURNS` (3) turns. A new burn does not stack, it refreshes the count.
-- **Knocked down.** The unit skips its turn (no AP, no action, straight to the next unit). The status lasts `KNOCKDOWN_TURNS` (1) skipped turns, then the unit stands up. A unit that is knocked down cannot act until it stands up.
+- **Knocked down.** The unit skips its turn: it gets no AP and no action, and the turn passes on. Each skipped turn counts one off, and when the count reaches zero the unit stands up at the end of that skipped turn (so it acts again on its next turn). The count is `KNOCKDOWN_TURNS` (1). A unit that is knocked down cannot act until it stands up.
 
 Statuses are applied by commands (`Command::Ignite`, `Command::KnockDown`) for now. Nothing in the rules creates them from terrain yet. Surfaces that cause them are a separate decision.
 
