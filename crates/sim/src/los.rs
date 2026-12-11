@@ -13,11 +13,14 @@
 //!   hole) do not.
 //! - Props and rubble do not block sight within a level. They are cover, which comes
 //!   later.
+//! - Steam acts like smoke (ADR 0010): a line through any cell with steam is blocked,
+//!   the two end cells included, so a unit standing in steam neither sees out nor is
+//!   seen. Units in neighbouring cells on one level still see each other.
 //!
 //! Visibility is symmetric by construction: the line is always traced from the lower
 //! of the two positions, so `a` sees `b` exactly when `b` sees `a`.
 
-use crate::grid::{GridPos, PartKind, TileGrid};
+use crate::grid::{Cloud, GridPos, PartKind, TileGrid};
 
 /// Sub-cell units per cell edge, and per level of height.
 pub const CELL: i64 = 12;
@@ -32,8 +35,12 @@ pub fn has_line_of_sight(grid: &TileGrid, from: GridPos, to: GridPos) -> bool {
         return false;
     }
     let (a, b) = if from <= to { (from, to) } else { (to, from) };
+    let neighbours = a.z == b.z && a.x.abs_diff(b.x) + a.y.abs_diff(b.y) == 1;
     let start = eye(a);
     let end = eye(b);
+    if !neighbours && has_steam(grid, cell_of(start)) {
+        return false;
+    }
     let delta = [end[0] - start[0], end[1] - start[1], end[2] - start[2]];
     let steps = delta.iter().map(|d| d.abs()).max().unwrap_or(0);
     let mut prev = cell_of(start);
@@ -48,6 +55,9 @@ pub fn has_line_of_sight(grid: &TileGrid, from: GridPos, to: GridPos) -> bool {
             continue;
         }
         if !step_is_clear(grid, prev, next, cell_of(end)) {
+            return false;
+        }
+        if !neighbours && has_steam(grid, next) {
             return false;
         }
         prev = next;
@@ -83,6 +93,21 @@ fn step_is_clear(grid: &TileGrid, prev: Point, next: Point, end: Point) -> bool 
     true
 }
 
+fn has_steam(grid: &TileGrid, cell: Point) -> bool {
+    let Some(p) = grid_pos(cell) else {
+        return false;
+    };
+    matches!(grid.cloud(p), Some(Cloud::Steam { .. }))
+}
+
+fn grid_pos(cell: Point) -> Option<GridPos> {
+    Some(GridPos {
+        x: u16::try_from(cell[0]).ok()?,
+        y: u16::try_from(cell[1]).ok()?,
+        z: u8::try_from(cell[2]).ok()?,
+    })
+}
+
 fn blocks_between_levels(grid: &TileGrid, cell: Point) -> bool {
     part_kind(grid, cell)
         .is_some_and(|k| matches!(k, PartKind::Floor | PartKind::Wall | PartKind::Prop))
@@ -93,12 +118,7 @@ fn is_kind(grid: &TileGrid, cell: Point, kind: PartKind) -> bool {
 }
 
 fn part_kind(grid: &TileGrid, cell: Point) -> Option<PartKind> {
-    let p = GridPos {
-        x: u16::try_from(cell[0]).ok()?,
-        y: u16::try_from(cell[1]).ok()?,
-        z: u8::try_from(cell[2]).ok()?,
-    };
-    grid.get(p).map(|part| part.kind)
+    grid.get(grid_pos(cell)?).map(|part| part.kind)
 }
 
 fn eye(p: GridPos) -> Point {

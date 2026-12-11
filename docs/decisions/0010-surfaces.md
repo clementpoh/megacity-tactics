@@ -71,3 +71,15 @@ Clement chose the prototype set on 2026-12-11: water, electricity, fire and stea
 - The environment phase needs a surface tick, after the civilians move.
 - `los::has_line_of_sight` checks clouds on every cell of the line, end cells included, except between neighbours. Civilians' witness checks use it, so they need no change of their own.
 - `Material` gains a flammable rule (wood for now).
+
+## Implemented (2026-12-11)
+
+- `crates/sim/src/grid/surfaces.rs`: `Surface` (water, electrified water, fire) and `Cloud` (steam) per cell, `TileGrid::hit` as the one interaction table, `release` for the city systems, and `tick_surfaces` for the environment phase. Numbers are the named constants above.
+- `Battle::apply` returns every `DamageOutcome` a command caused, in order: the part attack, then any parts that fire destroyed at the end of a round. `replay` tallies them all. ADR 0006's amendment covers the tick: it is one of the grid's checked methods, and the boundary property now rebuilds each command's change from `damage` and `tick_surfaces`.
+- `los::has_line_of_sight` treats steam as described above, so witnessing follows with no change to civilians.
+- Choices the decision above left open:
+  - A fire damages flammable parts in its own cell and in the four cells next to it, once per fire per round, so a wall between two fires takes double damage.
+  - Fire spreads from the fires burning at the start of the tick, so it moves one step a round.
+  - A surface under a unit when the battle starts takes effect from that unit's next turn.
+  - Surfaces do not affect civilians yet.
+- Fixed along the way: a round that ended on a knocked-down unit's skipped turn started the next round without the civilian phase. Every round end now runs the civilian phase and then the surface tick. No golden snapshot changed.

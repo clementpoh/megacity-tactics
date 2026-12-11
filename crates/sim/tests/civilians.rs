@@ -62,7 +62,7 @@ fn awareness(b: &Battle, id: u16) -> Option<Awareness> {
 fn finish_round(b: &mut Battle, grid: &mut TileGrid) {
     let round = b.round_number();
     while b.round_number() == round {
-        assert_eq!(b.apply(grid, Command::EndTurn), Ok(None));
+        assert_eq!(b.apply(grid, Command::EndTurn), Ok(vec![]));
     }
 }
 

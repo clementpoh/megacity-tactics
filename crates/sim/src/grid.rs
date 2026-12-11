@@ -24,6 +24,13 @@ pub enum Material {
     Glass,
 }
 
+impl Material {
+    /// Whether fire can start on, spread over and damage this material (ADR 0010).
+    pub fn flammable(self) -> bool {
+        self == Material::Wood
+    }
+}
+
 /// A city system running through a map part. Breaking the part breaks the system.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EmbeddedSystem {
@@ -43,11 +50,27 @@ pub struct Embedded {
     pub value: u32,
 }
 
-/// What covers a cell's floor. The prototype has water only (design doc, "Environment":
-/// 2 or 3 surfaces to start).
+mod surfaces;
+
+pub use surfaces::{ELECTRIFIED_ROUNDS, Element, FIRE_PART_DAMAGE, FIRE_ROUNDS, STEAM_ROUNDS};
+
+/// What covers a cell's floor (ADR 0010). Timed surfaces carry the rounds they have left.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Surface {
     Water,
+    /// Water carrying current. Goes back to plain water when its rounds run out.
+    ElectrifiedWater {
+        rounds: u8,
+    },
+    Fire {
+        rounds: u8,
+    },
+}
+
+/// What hangs in a cell's air (ADR 0010). Steam acts like smoke and blocks sight.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cloud {
+    Steam { rounds: u8 },
 }
 
 /// How far a burst water main floods, in steps across the level. Provisional.
@@ -138,6 +161,7 @@ pub struct TileGrid {
     levels: u8,
     cells: Vec<Option<MapPart>>,
     surfaces: Vec<Option<Surface>>,
+    clouds: Vec<Option<Cloud>>,
 }
 
 impl TileGrid {
@@ -149,6 +173,7 @@ impl TileGrid {
             levels,
             cells: vec![None; len],
             surfaces: vec![None; len],
+            clouds: vec![None; len],
         }
     }
 
@@ -187,9 +212,15 @@ impl TileGrid {
         self.index(p).and_then(|i| self.surfaces[i])
     }
 
+    /// The cloud in the cell at `p`, if any.
+    pub fn cloud(&self, p: GridPos) -> Option<Cloud> {
+        self.index(p).and_then(|i| self.clouds[i])
+    }
+
     /// Apply damage to the part at `p`. A destroyed part turns into rubble that stays
     /// on the map, and reports who owned it, its value and any released city system.
-    /// A released water main floods the area around `p` (see `flood`).
+    /// A released city system acts on the area around `p` (ADR 0010): a water main
+    /// floods, a power conduit electrifies water, a gas line lights fire.
     pub fn damage(&mut self, p: GridPos, amount: u16) -> DamageOutcome {
         let Some(i) = self.index(p) else {
             return DamageOutcome::NoPart;
@@ -222,9 +253,8 @@ impl TileGrid {
         if let DamageOutcome::Destroyed {
             released: Some(e), ..
         } = &outcome
-            && e.system == EmbeddedSystem::WaterMain
         {
-            self.flood(p);
+            self.release(p, e.system);
         }
         outcome
     }
@@ -246,7 +276,7 @@ impl TileGrid {
             if !holds_water {
                 continue;
             }
-            self.surfaces[i] = Some(Surface::Water);
+            self.hit(p, Element::Water);
             if dist < FLOOD_RADIUS {
                 for n in neighbours_on_level(p) {
                     frontier.push_back((n, dist + 1));
@@ -258,7 +288,7 @@ impl TileGrid {
 
 /// The four cells next to `p` on its level, in a fixed order. Positions off the low
 /// edge are left out; positions off the high edge are refused later by `index`.
-fn neighbours_on_level(p: GridPos) -> impl Iterator<Item = GridPos> {
+pub(crate) fn neighbours_on_level(p: GridPos) -> impl Iterator<Item = GridPos> {
     let GridPos { x, y, z } = p;
     [
         y.checked_sub(1).map(|y| GridPos { x, y, z }),

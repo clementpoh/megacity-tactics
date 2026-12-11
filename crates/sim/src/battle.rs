@@ -8,9 +8,9 @@
 //! Hits always land. The design does not yet decide hit chance, and a fixed outcome
 //! keeps replays exact; that is the first thing to revisit with playtesting.
 
-use crate::ap::Ap;
+use crate::ap::{Ap, UNITS_PER_AP};
 use crate::civilians::{Civilian, CivilianId, Crowd, EVACUATE_AP, EvacuateError};
-use crate::grid::{DamageOutcome, GridPos, TileGrid};
+use crate::grid::{DamageOutcome, GridPos, Surface, TileGrid};
 use crate::turn::{Entry, Round, UnitId};
 
 /// Damage per attack.
@@ -19,6 +19,10 @@ pub const ATTACK_DAMAGE: u16 = 4;
 pub const ATTACK_AP: u8 = 2;
 /// AP per tile moved.
 pub const MOVE_AP: u8 = 1;
+/// Cost of a straight step, in quarter-points (ADR 0011): 1 AP.
+pub const STRAIGHT_STEP_UNITS: u16 = 4;
+/// Cost of a diagonal step, in quarter-points (ADR 0011): 1.5 AP, a rounded √2.
+pub const DIAGONAL_STEP_UNITS: u16 = 6;
 
 /// Which force a unit belongs to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -195,7 +199,12 @@ impl Battle {
             round,
             round_number: 1,
         };
-        battle.start_turn_of_active();
+        // Nobody has a status yet, so the first turn only needs its AP. Surfaces under
+        // a unit at the start take effect from its next turn.
+        if let Some(id) = battle.active() {
+            let ap = battle.ap_of(id).begin_turn();
+            battle.set_ap(id, ap);
+        }
         battle
     }
 
@@ -209,6 +218,11 @@ impl Battle {
 
     pub fn unit(&self, id: UnitId) -> Option<&Unit> {
         self.units.iter().map(|(u, _)| u).find(|u| u.id == id)
+    }
+
+    /// The exact pool in quarter-points (ADR 0011).
+    pub fn ap_units(&self, id: UnitId) -> u16 {
+        self.ap_of(id).units()
     }
 
     pub fn ap(&self, id: UnitId) -> u8 {
@@ -276,37 +290,59 @@ impl Battle {
     /// listed only if the game would accept a legal path of steps to it. The unit's own
     /// cell is not listed. Empty when the unit cannot act.
     pub fn reach(&self, grid: &TileGrid) -> std::collections::BTreeMap<GridPos, u8> {
-        let mut out = std::collections::BTreeMap::new();
+        let mut out: std::collections::BTreeMap<GridPos, u8> = std::collections::BTreeMap::new();
         let Some(id) = self.active() else { return out };
         let Some(start) = self.unit(id).map(Unit::pos) else {
             return out;
         };
-        // Breadth-first: each cell is first reached by a shortest legal path. Every step
-        // costs the same AP, so the AP left at a cell does not depend on which shortest
-        // path reached it.
-        let mut frontier = std::collections::VecDeque::new();
-        frontier.push_back((start, self.clone()));
-        while let Some((pos, state)) = frontier.pop_front() {
+        let start_pool = self.ap_of(id).units();
+        // Dijkstra on AP spent: the cheapest way to reach a cell is the one that leaves the
+        // most AP there. Each entry carries the pool left at its cell.
+        let mut best: std::collections::BTreeMap<GridPos, u16> = std::collections::BTreeMap::new();
+        let mut open = std::collections::BinaryHeap::new();
+        best.insert(start, start_pool);
+        open.push((start_pool, start));
+        while let Some((pool, pos)) = open.pop() {
+            // A later, lower-pool entry for a cell is stale: a better one was expanded.
+            if best.get(&pos).is_some_and(|b| *b > pool) {
+                continue;
+            }
             for next in step_cells(pos) {
+                let Some(cost) = step_cost(pos, next) else {
+                    continue;
+                };
+                if next == start || cost > pool {
+                    continue;
+                }
+                // Probe from the state at `pos`: the unit has `pool` AP there, not its
+                // starting pool. Checking from `self` would hide every step after the first.
                 let cmd = Command::Move { unit: id, to: next };
-                if next == start || out.contains_key(&next) {
+                let mut probe = self.clone();
+                probe.set_ap(id, Ap::from_units(pool));
+                probe.move_to_for_search(id, pos);
+                if probe.apply(&mut grid.clone(), cmd).is_err() {
                     continue;
                 }
-                let mut after = state.clone();
-                if after.apply(&mut grid.clone(), cmd).is_err() {
-                    continue;
+                let left = probe.ap_of(id).units();
+                if best.get(&next).is_none_or(|b| left > *b) {
+                    best.insert(next, left);
+                    open.push((left, next));
                 }
-                out.insert(next, after.ap(id));
-                frontier.push_back((next, after));
+            }
+        }
+        for (cell, units) in best {
+            if cell != start {
+                out.insert(cell, u8::try_from(units / UNITS_PER_AP).unwrap_or(u8::MAX));
             }
         }
         out
     }
 
     /// Apply a command. The map belongs to the caller (`SimState`). A battle reads it to
-    /// check moves and what civilians can see, and changes it only through
-    /// `TileGrid::damage` when a unit attacks a part. That damage is returned, so the
-    /// caller can tally collateral.
+    /// check moves and what civilians can see, and changes it only through `TileGrid`'s
+    /// rule-checked methods (ADR 0006, amended): `damage` when a unit attacks a part, and
+    /// `tick_surfaces` in the environment phase at the end of each round. Every damage
+    /// dealt is returned, in order, so the caller can tally collateral.
     ///
     /// Civilians look around before and after every command, accepted or not: anyone
     /// who can see an enemy becomes a witness. Looking before means an enemy killed by
@@ -315,41 +351,77 @@ impl Battle {
         &mut self,
         grid: &mut TileGrid,
         command: Command,
-    ) -> Result<Option<DamageOutcome>, BattleError> {
+    ) -> Result<Vec<DamageOutcome>, BattleError> {
         if self.outcome().is_some() {
             return Err(BattleError::BattleOver);
         }
         self.notice_horrors(grid);
-        let result = match command {
-            Command::AttackPart { unit, at } => self
-                .require_up(unit)
-                .and_then(|()| self.attack_part(grid, unit, at))
-                .map(Some),
-            other => self.apply_unit_command(grid, other).map(|()| None),
-        };
+        let mut damage = Vec::new();
+        let result = self.apply_command(grid, &mut damage, command);
         self.notice_horrors(grid);
-        result
+        result.map(|()| damage)
     }
 
-    /// Every command that does not touch the map's parts.
-    fn apply_unit_command(&mut self, grid: &TileGrid, command: Command) -> Result<(), BattleError> {
+    fn apply_command(
+        &mut self,
+        grid: &mut TileGrid,
+        damage: &mut Vec<DamageOutcome>,
+        command: Command,
+    ) -> Result<(), BattleError> {
         match command {
-            Command::Move { unit, to } => self
-                .require_up(unit)
-                .and_then(|()| self.move_unit(grid, unit, to)),
+            Command::Move { unit, to } => {
+                self.require_up(unit)?;
+                self.move_unit(grid, unit, to)?;
+                self.step_onto_surface(grid, damage, unit);
+                Ok(())
+            }
             Command::Attack { unit, target } => self
                 .require_up(unit)
                 .and_then(|()| self.attack(unit, target)),
-            // Handled in `apply`, which owns the mutable grid.
-            Command::AttackPart { .. } => Err(BattleError::NotTargetable),
-            Command::Delay { unit } => self.delay(unit),
-            Command::Evacuate { unit, civilian } => self.evacuate(unit, civilian),
-            Command::Ignite { unit } => self.add_condition(unit, Status::Burning, BURN_TURNS),
-            Command::KnockDown { unit } => self.knock_down(unit),
-            Command::EndTurn => {
-                self.end_turn(grid);
+            Command::AttackPart { unit, at } => {
+                self.require_up(unit)?;
+                damage.push(self.attack_part(grid, unit, at)?);
                 Ok(())
             }
+            Command::Delay { unit } => self.delay(grid, damage, unit),
+            Command::Evacuate { unit, civilian } => self.evacuate(unit, civilian),
+            Command::Ignite { unit } => self.add_condition(unit, Status::Burning, BURN_TURNS),
+            Command::KnockDown { unit } => self.knock_down(grid, damage, unit),
+            Command::EndTurn => {
+                self.end_turn(grid, damage);
+                Ok(())
+            }
+        }
+    }
+
+    /// What the surface under a unit does to it (ADR 0010): fire sets it burning, and
+    /// electrified water knocks it down. Applied when it steps onto the cell and when
+    /// its turn starts there.
+    fn surface_status(grid: &TileGrid, pos: GridPos) -> Option<Status> {
+        match grid.surface(pos) {
+            Some(Surface::Fire { .. }) => Some(Status::Burning),
+            Some(Surface::ElectrifiedWater { .. }) => Some(Status::KnockedDown),
+            Some(Surface::Water) | None => None,
+        }
+    }
+
+    fn step_onto_surface(
+        &mut self,
+        grid: &mut TileGrid,
+        damage: &mut Vec<DamageOutcome>,
+        id: UnitId,
+    ) {
+        let Some(pos) = self.unit(id).map(Unit::pos) else {
+            return;
+        };
+        match Self::surface_status(grid, pos) {
+            Some(Status::Burning) => {
+                let _ = self.add_condition(id, Status::Burning, BURN_TURNS);
+            }
+            Some(Status::KnockedDown) => {
+                let _ = self.knock_down(grid, damage, id);
+            }
+            None => {}
         }
     }
 
@@ -372,7 +444,7 @@ impl Battle {
         }
         let ap = self
             .ap_of(id)
-            .spend(ATTACK_AP)
+            .spend(u16::from(ATTACK_AP) * UNITS_PER_AP)
             .ok_or(BattleError::NotEnoughAp)?;
         self.set_ap(id, ap);
         Ok(grid.damage(at, ATTACK_DAMAGE))
@@ -404,7 +476,7 @@ impl Battle {
         }
         let ap = self
             .ap_of(id)
-            .spend(EVACUATE_AP)
+            .spend(u16::from(EVACUATE_AP) * UNITS_PER_AP)
             .ok_or(BattleError::NotEnoughAp)?;
         self.crowd.order_evacuation(civilian).map_err(|e| match e {
             EvacuateError::NotPresent => BattleError::UnknownCivilian,
@@ -428,8 +500,12 @@ impl Battle {
             return Err(BattleError::OffMap);
         }
         let from = self.unit(id).ok_or(BattleError::UnknownUnit)?.pos;
-        if manhattan(from, to) != 1 {
+        let Some(cost) = step_cost(from, to) else {
             return Err(BattleError::NotAdjacent);
+        };
+        // ADR 0011: a diagonal step may not pass between two walls.
+        if is_diagonal(from, to) && corner_blocked(grid, from, to) {
+            return Err(BattleError::Blocked);
         }
         if self.occupied(to) {
             return Err(BattleError::Occupied);
@@ -438,10 +514,7 @@ impl Battle {
         if !crate::path::is_standable(grid, to) {
             return Err(BattleError::Blocked);
         }
-        let ap = self
-            .ap_of(id)
-            .spend(MOVE_AP)
-            .ok_or(BattleError::NotEnoughAp)?;
+        let ap = self.ap_of(id).spend(cost).ok_or(BattleError::NotEnoughAp)?;
         self.set_ap(id, ap);
         if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
             u.pos = to;
@@ -461,7 +534,7 @@ impl Battle {
         }
         let ap = self
             .ap_of(id)
-            .spend(ATTACK_AP)
+            .spend(u16::from(ATTACK_AP) * UNITS_PER_AP)
             .ok_or(BattleError::NotEnoughAp)?;
         self.set_ap(id, ap);
         let remaining = victim.hp.saturating_sub(ATTACK_DAMAGE);
@@ -473,31 +546,40 @@ impl Battle {
         Ok(())
     }
 
-    fn delay(&mut self, id: UnitId) -> Result<(), BattleError> {
+    fn delay(
+        &mut self,
+        grid: &mut TileGrid,
+        damage: &mut Vec<DamageOutcome>,
+        id: UnitId,
+    ) -> Result<(), BattleError> {
         self.round.delay(id).map_err(|_| BattleError::CannotDelay)?;
         // The next unit in the queue now has its turn, so it receives its AP.
-        self.start_turn_of_active();
+        self.start_turn_of_active(grid, damage);
         Ok(())
     }
 
-    fn end_turn(&mut self, grid: &TileGrid) {
+    fn end_turn(&mut self, grid: &mut TileGrid, damage: &mut Vec<DamageOutcome>) {
         self.round.finish_turn();
         if self.round.is_over() {
-            // Civilians and the environment act together once per round (ADR 0003).
-            let units: Vec<GridPos> = self.units.iter().map(|(u, _)| u.pos).collect();
-            self.crowd.civilian_phase(grid, |p| units.contains(&p));
-            self.round_number += 1;
-            self.round = Round::new(self.units.iter().map(|(u, _)| Entry {
-                unit: u.id,
-                initiative: u.initiative,
-            }));
+            self.start_new_round(grid, damage);
         }
-        self.start_turn_of_active();
+        self.start_turn_of_active(grid, damage);
     }
 
-    /// When a unit's turn begins it receives its turn's AP, carried over from before.
-    fn start_turn_of_active(&mut self) {
+    /// When a unit's turn begins, the surface it stands on acts on it, and it receives
+    /// its turn's AP, carried over from before.
+    fn start_turn_of_active(&mut self, grid: &mut TileGrid, damage: &mut Vec<DamageOutcome>) {
         let Some(id) = self.active() else { return };
+        if let Some(status) = self
+            .unit(id)
+            .and_then(|u| Self::surface_status(grid, u.pos))
+        {
+            let turns = match status {
+                Status::Burning => BURN_TURNS,
+                Status::KnockedDown => KNOCKDOWN_TURNS,
+            };
+            let _ = self.add_condition(id, status, turns);
+        }
         self.tick_burn(id);
         if self.outcome().is_some() {
             return;
@@ -508,16 +590,22 @@ impl Battle {
             self.tick_knockdown(id);
             self.round.finish_turn();
             if self.round.is_over() {
-                self.start_new_round();
+                self.start_new_round(grid, damage);
             }
-            self.start_turn_of_active();
+            self.start_turn_of_active(grid, damage);
             return;
         }
         let ap = self.ap_of(id).begin_turn();
         self.set_ap(id, ap);
     }
 
-    fn start_new_round(&mut self) {
+    /// The end of a round. Civilians and the environment act together once per round
+    /// (ADR 0003): civilians move, then surfaces tick (ADR 0010). Then the next round
+    /// starts. Every round ends here, including one that ends on a skipped turn.
+    fn start_new_round(&mut self, grid: &mut TileGrid, damage: &mut Vec<DamageOutcome>) {
+        let units: Vec<GridPos> = self.units.iter().map(|(u, _)| u.pos).collect();
+        self.crowd.civilian_phase(grid, |p| units.contains(&p));
+        damage.extend(grid.tick_surfaces().into_iter().map(|(_, outcome)| outcome));
         self.round_number += 1;
         self.round = Round::new(self.units.iter().map(|(u, _)| Entry {
             unit: u.id,
@@ -541,18 +629,23 @@ impl Battle {
 
     /// Knock a unit down. If it is the active unit, its turn is skipped straight away
     /// (ADR 0009): the knockdown takes effect now, not at its next turn start.
-    fn knock_down(&mut self, id: UnitId) -> Result<(), BattleError> {
+    fn knock_down(
+        &mut self,
+        grid: &mut TileGrid,
+        damage: &mut Vec<DamageOutcome>,
+        id: UnitId,
+    ) -> Result<(), BattleError> {
         let was_active = self.active() == Some(id);
         self.add_condition(id, Status::KnockedDown, KNOCKDOWN_TURNS)?;
         if was_active {
-            self.skip_active_turn();
+            self.skip_active_turn(grid, damage);
         }
         Ok(())
     }
 
     /// The active unit's turn ends without it acting: the round moves on, and the next
     /// unit's turn starts (which may itself be skipped).
-    fn skip_active_turn(&mut self) {
+    fn skip_active_turn(&mut self, grid: &mut TileGrid, damage: &mut Vec<DamageOutcome>) {
         // The skipped turn is spent: count the knockdown off now, so the unit stands up
         // at the end of the turn it lost (ADR 0009) and acts on its next turn.
         if let Some(id) = self.active() {
@@ -560,9 +653,9 @@ impl Battle {
         }
         self.round.finish_turn();
         if self.round.is_over() {
-            self.start_new_round();
+            self.start_new_round(grid, damage);
         }
-        self.start_turn_of_active();
+        self.start_turn_of_active(grid, damage);
     }
 
     fn is_knocked_down(&self, id: UnitId) -> bool {
@@ -626,6 +719,14 @@ impl Battle {
             .map_or(Ap::empty(), |(_, ap)| *ap)
     }
 
+    /// Place a unit on `pos` without a command. Used only by `reach`, which searches
+    /// over hypothetical positions; `apply` never calls this.
+    fn move_to_for_search(&mut self, id: UnitId, pos: GridPos) {
+        if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+            u.pos = pos;
+        }
+    }
+
     fn set_ap(&mut self, id: UnitId, ap: Ap) {
         if let Some((_, slot)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
             *slot = ap;
@@ -642,20 +743,69 @@ impl Battle {
     }
 }
 
-/// The cells one single step from `p` can reach: four on its level, and the cells
-/// directly above and below (stairs). Only in-range coordinates are returned.
+/// The cost of moving from `from` to the adjacent cell `to`, in quarter-points, or `None`
+/// if they are not adjacent. Straight steps (including stairs) cost 1 AP; diagonals on one
+/// level cost 1.5 AP (ADR 0011).
+pub fn step_cost(from: GridPos, to: GridPos) -> Option<u16> {
+    if from.z != to.z {
+        return (manhattan(from, to) == 1).then_some(STRAIGHT_STEP_UNITS);
+    }
+    match (from.x.abs_diff(to.x), from.y.abs_diff(to.y)) {
+        (1, 0) | (0, 1) => Some(STRAIGHT_STEP_UNITS),
+        (1, 1) => Some(DIAGONAL_STEP_UNITS),
+        _ => None,
+    }
+}
+
+fn is_diagonal(from: GridPos, to: GridPos) -> bool {
+    from.z == to.z && from.x != to.x && from.y != to.y
+}
+
+/// A diagonal step is blocked when both cells beside it are walls: it would pass between
+/// them. ADR 0007 refuses the same corner for sight.
+fn corner_blocked(grid: &TileGrid, from: GridPos, to: GridPos) -> bool {
+    let a = GridPos {
+        x: to.x,
+        y: from.y,
+        z: from.z,
+    };
+    let b = GridPos {
+        x: from.x,
+        y: to.y,
+        z: from.z,
+    };
+    let walled = |p: GridPos| grid.get(p).is_some_and(|part| part.blocks());
+    walled(a) && walled(b)
+}
+
+/// The cells one move from `p` may go to: the eight neighbours on its level (four straight,
+/// four diagonal, ADR 0011) and the cells directly above and below (stairs). Only
+/// in-range coordinates are returned; `step_cost` and `move_unit` decide what each costs
+/// and whether it is allowed.
 fn step_cells(p: GridPos) -> Vec<GridPos> {
-    [
-        p.x.checked_add(1).map(|x| GridPos { x, ..p }),
-        p.x.checked_sub(1).map(|x| GridPos { x, ..p }),
-        p.y.checked_add(1).map(|y| GridPos { y, ..p }),
-        p.y.checked_sub(1).map(|y| GridPos { y, ..p }),
-        p.z.checked_add(1).map(|z| GridPos { z, ..p }),
-        p.z.checked_sub(1).map(|z| GridPos { z, ..p }),
-    ]
-    .into_iter()
-    .flatten()
-    .collect()
+    let xs = [p.x.checked_add(1), p.x.checked_sub(1)];
+    let ys = [p.y.checked_add(1), p.y.checked_sub(1)];
+    let mut out: Vec<GridPos> = Vec::with_capacity(10);
+    for x in xs.into_iter().flatten() {
+        out.push(GridPos { x, ..p });
+    }
+    for y in ys.into_iter().flatten() {
+        out.push(GridPos { y, ..p });
+    }
+    for x in xs.into_iter().flatten() {
+        for y in ys.into_iter().flatten() {
+            out.push(GridPos { x, y, z: p.z });
+        }
+    }
+    out.extend(
+        [
+            p.z.checked_add(1).map(|z| GridPos { z, ..p }),
+            p.z.checked_sub(1).map(|z| GridPos { z, ..p }),
+        ]
+        .into_iter()
+        .flatten(),
+    );
+    out
 }
 
 fn manhattan(a: GridPos, b: GridPos) -> u16 {

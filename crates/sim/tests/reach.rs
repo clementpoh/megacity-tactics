@@ -64,51 +64,92 @@ fn a_fresh_unit_reaches_every_cell_within_its_ap() {
 }
 
 #[test]
-fn every_reachable_cell_is_one_the_battle_accepts_by_some_path() {
-    // The display must not promise a cell the game would refuse: each reported cell is
-    // reachable by a sequence of legal single steps that ends with that AP left.
+fn reach_agrees_with_an_independent_search_over_the_rule() {
+    // An independent cost-ordered search, written against the rule's own pieces
+    // (`step_cost` and the battle's `check`), not against `reach`. It must give exactly
+    // the same cells with the same AP left, in both directions: nothing reported that it
+    // cannot reach, and nothing reachable that it leaves out.
+    use std::collections::{BTreeMap, BinaryHeap};
     let g = grid(12, 12);
     let b = battle(at(5, 5));
-    let reach = b.reach(&g);
-    for (cell, left) in &reach {
-        let mut probe = b.clone();
-        let mut g = g.clone();
-        let mut walked = false;
-        // Walk the reported cell's Manhattan path greedily; the game must accept each step.
-        let (mut x, mut y) = (5u16, 5u16);
-        while (x, y) != (cell.x, cell.y) {
-            let nx = if x < cell.x {
-                x + 1
-            } else if x > cell.x {
-                x - 1
-            } else {
-                x
-            };
-            let ny = if nx != x {
-                y
-            } else if y < cell.y {
-                y + 1
-            } else {
-                y - 1
-            };
-            probe
-                .apply(
-                    &mut g,
-                    Command::Move {
-                        unit: UnitId(1),
-                        to: at(nx, ny),
-                    },
-                )
-                .unwrap_or_else(|e| {
-                    panic!("{cell:?} reported but step to {nx},{ny} refused: {e:?}")
-                });
-            x = nx;
-            y = ny;
-            walked = true;
+    let got = b.reach(&g);
+
+    let start = at(5, 5);
+    let pool0 = b.ap_units(UnitId(1));
+    let mut best: BTreeMap<GridPos, u16> = BTreeMap::new();
+    let mut best_route: BTreeMap<GridPos, Vec<GridPos>> = BTreeMap::new();
+    let mut open = BinaryHeap::new();
+    best.insert(start, pool0);
+    best_route.insert(start, Vec::new());
+    open.push((pool0, start));
+    while let Some((pool, pos)) = open.pop() {
+        if best.get(&pos).is_some_and(|b| *b > pool) {
+            continue;
         }
-        assert!(walked || *cell == at(5, 5));
-        assert_eq!(probe.ap(UnitId(1)), *left, "AP left at {cell:?} must match");
+        for dx in -1i32..=1 {
+            for dy in -1i32..=1 {
+                if (dx, dy) == (0, 0) {
+                    continue;
+                }
+                let x = i32::from(pos.x) + dx;
+                let y = i32::from(pos.y) + dy;
+                if !(0..12).contains(&x) || !(0..12).contains(&y) {
+                    continue;
+                }
+                let next = at(x as u16, y as u16);
+                let diagonal = dx != 0 && dy != 0;
+                let cost: u16 = if diagonal { 6 } else { 4 };
+                if cost > pool {
+                    continue;
+                }
+                // Legal by the battle's own rule: replay the route that reached `pos` on a fresh
+                // battle, then check this step. No setter, so the rules are not bypassed.
+                let route = route_to(&best_route, pos);
+                let mut probe = b.clone();
+                let mut g2 = g.clone();
+                let mut ok = true;
+                for step in route.iter().chain(std::iter::once(&next)) {
+                    if probe
+                        .apply(
+                            &mut g2,
+                            Command::Move {
+                                unit: UnitId(1),
+                                to: *step,
+                            },
+                        )
+                        .is_err()
+                    {
+                        ok = false;
+                        break;
+                    }
+                }
+                if !ok {
+                    continue;
+                }
+                let left = pool - cost;
+                if best.get(&next).is_none_or(|b| left > *b) {
+                    best.insert(next, left);
+                    let mut route = best_route[&pos].clone();
+                    route.push(next);
+                    best_route.insert(next, route);
+                    open.push((left, next));
+                }
+            }
+        }
     }
+    fn route_to(routes: &BTreeMap<GridPos, Vec<GridPos>>, pos: GridPos) -> Vec<GridPos> {
+        routes[&pos].clone()
+    }
+    let mut want: BTreeMap<GridPos, u8> = BTreeMap::new();
+    for (cell, units) in best {
+        if cell != start {
+            want.insert(cell, u8::try_from(units / 4).unwrap());
+        }
+    }
+    assert_eq!(
+        got, want,
+        "reach disagrees with the independent search over the rule"
+    );
 }
 
 #[test]
