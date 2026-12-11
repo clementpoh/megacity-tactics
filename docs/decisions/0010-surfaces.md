@@ -16,7 +16,7 @@ Clement chose the prototype set on 2026-12-11: water, electricity, fire and stea
 **Layers.** Each cell holds at most one ground surface and at most one cloud.
 
 - Ground: `Water`, `ElectrifiedWater`, `Fire`.
-- Cloud: `Steam`, which blocks line of sight. It is a byproduct, not a fourth element, so the prototype stays within 3 elements.
+- Cloud: `Steam`, which acts like smoke and blocks vision (Clement, 2026-12-11; see "Steam and sight" below). It is a byproduct, not a fourth element, so the prototype stays within 3 elements.
 
 **Sources are the embedded city systems.**
 
@@ -36,7 +36,15 @@ Clement chose the prototype set on 2026-12-11: water, electricity, fire and stea
 
 - `Fire`: Burning.
 - `ElectrifiedWater`: Knocked down, standing in for Divinity's stun.
-- `Water` and `Steam`: no status. Steam only blocks sight.
+- `Water` and `Steam`: no status. Steam only blocks sight (see below).
+
+**Steam and sight.** Steam acts like smoke: it occludes vision, and it is the same tool the design doc names for blocking sightlines.
+
+- A sight line is blocked if it passes through any cell with steam, including either end cell. This extends ADR 0007, where the end cells are never checked. So a unit standing in steam can't see out and can't be seen.
+- Exception: units in neighbouring cells (no diagonals) still see each other, so steam never hides an adjacent attacker.
+- It stays symmetric: `a` sees `b` exactly when `b` sees `a`, as ADR 0007 requires.
+- Witnesses follow the same rule. A civilian whose line to a horror event is blocked by steam does not become a witness. Steaming a street before a fight is a legitimate cover-up move.
+- Steam does not block movement or attacks between adjacent cells, and it gives no status.
 
 **Timing.** Surfaces tick once per round, in the civilian and environment phase the design already has. Electrified water goes back to water after 1 round, steam clears after 2 rounds, and fire burns for 3 rounds. In each tick, fire spreads to the flammable cells next to it (wood parts) and damages flammable parts. Starting numbers are named constants.
 
@@ -60,5 +68,5 @@ Clement chose the prototype set on 2026-12-11: water, electricity, fire and stea
 
 - `TileGrid` gains a cloud layer and more surface variants. The replay hash covers both.
 - The environment phase needs a surface tick, after the civilians move.
-- Line of sight must treat steam as blocking.
+- `los::has_line_of_sight` checks clouds on every cell of the line, end cells included, except between neighbours. Civilians' witness checks use it, so they need no change of their own.
 - `Material` gains a flammable rule (wood for now).
