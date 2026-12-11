@@ -7,22 +7,30 @@
 //! the only horror event is an enemy unit being in view; horror tech and rule-breaking
 //! effects come later. Ordinary gunfire never makes a witness.
 //!
-//! Prototype rules, provisional until playtesting:
-//! - A civilian who is not evacuating stays where it is.
-//! - An evacuating civilian walks up to `CIVILIAN_STEPS` tiles per civilian phase
-//!   toward the nearest map edge, in a straight line, and leaves the map from an edge
-//!   tile. A cell it cannot stand on (`path::is_standable`) or anyone in the way stops
-//!   it for that phase. Routing around obstacles with `path::find_path` comes later.
+//! Prototype rules, provisional until playtesting (ADR 0008, amended):
+//! - A civilian within `FLEE_RADIUS` tiles of a hazard (fire, electrified water or
+//!   flood water) on its level flees on its own, with no order and no AP, and keeps
+//!   fleeing until it leaves the map. Otherwise it stays unless ordered to evacuate.
+//! - A fleeing or evacuating civilian walks up to `CIVILIAN_STEPS` tiles per civilian
+//!   phase along a shortest route (`path::neighbours`) to the nearest reachable exit
+//!   (`TileGrid::is_exit`), and leaves the map from the exit tile. It never enters a
+//!   hazard cell, a unit's tile or another civilian's tile. Ties between exits break on
+//!   the lowest cell (level, then row, then column).
+//! - With no exit reachable, it steps away from the nearest hazard instead, or stays.
 //! - Witnessing is permanent: leaving the map does not unsee anything.
 //! - Civilians cannot be attacked yet. Civilian harm (design doc, "Civilian harm") needs
 //!   area damage, which does not exist yet.
 
-use crate::grid::{FactionId, GridPos, TileGrid};
+use std::collections::{BTreeSet, VecDeque};
+
+use crate::grid::{FactionId, GridPos, Surface, TileGrid};
 use crate::los::has_line_of_sight;
-use crate::path::is_standable;
+use crate::path::neighbours;
 
 /// Tiles an evacuating civilian walks in one civilian phase.
 pub const CIVILIAN_STEPS: u8 = 2;
+/// How close a hazard must be, in tiles on the same level, for a civilian to flee it.
+pub const FLEE_RADIUS: u16 = 2;
 /// AP a squad unit spends to order an adjacent civilian to evacuate.
 pub const EVACUATE_AP: u8 = 1;
 
@@ -51,7 +59,10 @@ pub enum Awareness {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Movement {
     Staying,
+    /// Ordered out by the squad.
     Evacuating,
+    /// Running from fire or flooding on its own (ADR 0008, amended).
+    Fleeing,
 }
 
 /// One civilian. Fields are private: a civilian starts unaware and staying, and only
@@ -182,13 +193,28 @@ impl Crowd {
         }
     }
 
-    /// The civilian phase: evacuating civilians walk toward the nearest edge and leave
-    /// from it. `unit_at` says whether a unit stands on a tile.
+    /// The civilian phase: civilians near a hazard start fleeing, then every fleeing or
+    /// evacuating civilian walks toward the nearest exit and leaves from it. `unit_at`
+    /// says whether a unit stands on a tile.
     pub(crate) fn civilian_phase(&mut self, grid: &TileGrid, unit_at: impl Fn(GridPos) -> bool) {
+        let hazards: Vec<GridPos> = grid
+            .iter()
+            .map(|(p, _)| p)
+            .filter(|p| is_hazard(grid, *p))
+            .collect();
+        for c in &mut self.present {
+            if c.movement == Movement::Staying
+                && hazards
+                    .iter()
+                    .any(|h| h.z == c.pos.z && distance(*h, c.pos) <= FLEE_RADIUS)
+            {
+                c.movement = Movement::Fleeing;
+            }
+        }
         let ids: Vec<CivilianId> = self
             .present
             .iter()
-            .filter(|c| c.movement == Movement::Evacuating)
+            .filter(|c| c.movement != Movement::Staying)
             .map(|c| c.id)
             .collect();
         for id in ids {
@@ -197,69 +223,94 @@ impl Crowd {
                     break;
                 };
                 let pos = self.present[i].pos;
-                match exit_step(grid, pos) {
-                    Step::Leave => {
-                        let c = self.present.remove(i);
-                        self.evacuated.push(c);
-                        break;
-                    }
-                    Step::To(next) => {
-                        let free =
-                            is_standable(grid, next) && !unit_at(next) && !self.occupies(next);
-                        if !free {
-                            break;
-                        }
-                        self.present[i].pos = next;
-                    }
+                if grid.is_exit(pos) {
+                    let c = self.present.remove(i);
+                    self.evacuated.push(c);
+                    break;
+                }
+                let open = |q: GridPos| !is_hazard(grid, q) && !unit_at(q) && !self.occupies(q);
+                let next = step_to_exit(grid, pos, &open)
+                    .or_else(|| step_from_hazards(grid, pos, &hazards, &open));
+                match next {
+                    Some(next) => self.present[i].pos = next,
+                    None => break,
                 }
             }
         }
     }
 }
 
-enum Step {
-    Leave,
-    To(GridPos),
+/// Fire, electrified water and flood water: what civilians flee and never step into.
+fn is_hazard(grid: &TileGrid, p: GridPos) -> bool {
+    matches!(
+        grid.surface(p),
+        Some(Surface::Fire { .. } | Surface::ElectrifiedWater { .. } | Surface::Water)
+    )
 }
 
-/// The next step toward the nearest map edge on the civilian's level. Ties between
-/// edges break in a fixed order: west, east, north, south.
-fn exit_step(grid: &TileGrid, p: GridPos) -> Step {
-    let (w, d, _) = grid.dims();
-    let west = p.x;
-    let east = w.saturating_sub(1).saturating_sub(p.x);
-    let north = p.y;
-    let south = d.saturating_sub(1).saturating_sub(p.y);
-    let nearest = west.min(east).min(north).min(south);
-    if nearest == 0 {
-        return Step::Leave;
-    }
-    let mut next = p;
-    if nearest == west {
-        next.x -= 1;
-    } else if nearest == east {
-        next.x += 1;
-    } else if nearest == north {
-        next.y -= 1;
-    } else {
-        next.y += 1;
-    }
-    Step::To(next)
+fn distance(a: GridPos, b: GridPos) -> u16 {
+    a.x.abs_diff(b.x) + a.y.abs_diff(b.y)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn at(x: u16, y: u16) -> GridPos {
-        GridPos { x, y, z: 0 }
+/// The first step of a shortest route from `from` to the nearest exit through cells
+/// where `open` holds. Breadth-first, so every route found is shortest in steps; of the
+/// nearest exits, the lowest cell wins, and so does the first route found to it.
+fn step_to_exit(
+    grid: &TileGrid,
+    from: GridPos,
+    open: &impl Fn(GridPos) -> bool,
+) -> Option<GridPos> {
+    // Each entry: a cell, and the first step taken from `from` to reach it.
+    let mut seen = BTreeSet::from([from]);
+    let mut frontier: VecDeque<(GridPos, GridPos)> = neighbours(grid, from)
+        .into_iter()
+        .filter(|q| open(*q))
+        .map(|q| (q, q))
+        .collect();
+    seen.extend(frontier.iter().map(|(q, _)| *q));
+    while !frontier.is_empty() {
+        let layer: Vec<(GridPos, GridPos)> = frontier.drain(..).collect();
+        let exits: Vec<(GridPos, GridPos)> = layer
+            .iter()
+            .copied()
+            .filter(|(q, _)| grid.is_exit(*q))
+            .collect();
+        if let Some((_, step)) = exits.into_iter().min_by_key(|(q, _)| (q.z, q.y, q.x)) {
+            return Some(step);
+        }
+        for (q, step) in layer {
+            for n in neighbours(grid, q) {
+                if open(n) && seen.insert(n) {
+                    frontier.push_back((n, step));
+                }
+            }
+        }
     }
+    None
+}
 
-    #[test]
-    fn the_nearest_edge_wins_and_an_edge_tile_leaves() {
-        let g = TileGrid::new(5, 5, 1);
-        assert!(matches!(exit_step(&g, at(1, 2)), Step::To(p) if p == at(0, 2)));
-        assert!(matches!(exit_step(&g, at(2, 3)), Step::To(p) if p == at(2, 4)));
-        assert!(matches!(exit_step(&g, at(0, 2)), Step::Leave));
+/// With no exit reachable: the open neighbour farthest from the nearest hazard, if it is
+/// farther than where the civilian stands. Ties go to the earlier neighbour.
+fn step_from_hazards(
+    grid: &TileGrid,
+    from: GridPos,
+    hazards: &[GridPos],
+    open: &impl Fn(GridPos) -> bool,
+) -> Option<GridPos> {
+    let clearance = |p: GridPos| {
+        hazards
+            .iter()
+            .filter(|h| h.z == p.z)
+            .map(|h| distance(*h, p))
+            .min()
+    };
+    let here = clearance(from)?;
+    let mut best: Option<(GridPos, u16)> = None;
+    for q in neighbours(grid, from).into_iter().filter(|q| open(*q)) {
+        let d = clearance(q).unwrap_or(u16::MAX);
+        if d > best.map_or(here, |(_, b)| b) {
+            best = Some((q, d));
+        }
     }
+    best.map(|(q, _)| q)
 }

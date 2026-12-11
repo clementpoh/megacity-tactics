@@ -47,7 +47,7 @@ One change, for the faction whose district the mission is in:
 
 ## Amended (2026-12-11): civilians flee chaos, toward map exits
 
-Agreed with Clement on 2026-12-11. Status: proposed, not yet built. The surface code (ADR 0010) does not affect civilians yet; this is the rule it should follow.
+Agreed with Clement on 2026-12-11. Built on 2026-12-11; see "Implemented" at the end of this amendment.
 
 **Exit points.** Each map defines exit tiles (street ends, stairwells out, transit doors) as map data. Civilians leave the mission only from an exit tile, not from any edge. Evacuation and fleeing both head for an exit.
 
@@ -66,3 +66,12 @@ Agreed with Clement on 2026-12-11. Status: proposed, not yet built. The surface 
 - Optional link to scrutiny: each civilian who flees chaos and exits adds scrutiny, in place of "+1 per round a fire burns" (ADR 0012). A fire in an empty building would then draw little notice. Not adopted yet.
 - Whether civilians also flee from enemies and gunfire.
 - Whether hazards can harm civilians caught in them; civilian harm still waits for area damage.
+
+**Implemented (2026-12-11).**
+
+- Exits are map data: `TileGridBuilder::exit` lists them, and `TileGrid::is_exit` answers for a cell. A map that lists no exits treats every edge tile as one, so older maps and tests keep working. The prototype map lists four, one in the middle of each ground-level edge. The replay hash covers exits only when a map lists some, so the prototype's golden hash changed and the others did not.
+- `Movement::Fleeing` joins `Staying` and `Evacuating`. The civilian phase first marks civilians within `FLEE_RADIUS` of a hazard on their level, then moves every fleeing or evacuating civilian in id order.
+- Hazards are fire, electrified water and flood water. Routes are breadth-first over `path::neighbours`, counted in tiles, not AP cost (rubble costs a civilian one step like any floor). They avoid hazards, units and other civilians.
+- A civilian standing on an exit leaves, which uses one of its steps.
+- Two civilian tests changed because the straight-line walk is gone: an evacuee now routes around a unit or a wall instead of waiting behind it.
+

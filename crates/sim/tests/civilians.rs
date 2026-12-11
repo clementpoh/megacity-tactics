@@ -232,11 +232,12 @@ fn an_evacuee_walks_at_most_civilian_steps_tiles_a_round() {
     )
     .unwrap();
     finish_round(&mut b, &mut g);
-    // Every edge is 5 away, so the tie goes west, but the squad unit at (4,5) is in the
-    // way: the civilian waits rather than pushing past.
+    // Every edge is 5 away. The squad unit at (4,5) blocks the way west, so the route
+    // goes to the lowest of the other nearest exits, (5,0) to the north, two steps a
+    // round (ADR 0008, amended: routes, not straight lines).
     assert_eq!(
         b.crowd().get(CivilianId(10)).map(|c| c.pos()),
-        Some(at(5, 5))
+        Some(at(5, 3))
     );
     let mut b = Battle::with_civilians(
         vec![squad(1, at(5, 6), 9), enemy(2, at(10, 10), 5)],
@@ -251,12 +252,12 @@ fn an_evacuee_walks_at_most_civilian_steps_tiles_a_round() {
     )
     .unwrap();
     finish_round(&mut b, &mut g);
-    let walked = 5 - b.crowd().get(CivilianId(10)).map(|c| c.pos().x).unwrap();
+    let walked = 5 - b.crowd().get(CivilianId(10)).map(|c| c.pos().y).unwrap();
     assert_eq!(walked, u16::from(CIVILIAN_STEPS));
 }
 
 #[test]
-fn a_wall_stops_an_evacuee() {
+fn an_evacuee_routes_around_a_wall() {
     let mut g = map(5, 5, &[at(0, 2)]);
     let mut b = Battle::with_civilians(
         vec![squad(1, at(1, 3), 9), enemy(2, at(4, 4), 5)],
@@ -271,10 +272,15 @@ fn a_wall_stops_an_evacuee() {
     )
     .unwrap();
     finish_round(&mut b, &mut g);
+    // West is walled and south has the squad unit, so it goes round by (1,1) to the
+    // nearest exit, (1,0), and leaves from there next round.
     assert_eq!(
         b.crowd().get(CivilianId(10)).map(|c| c.pos()),
-        Some(at(1, 2))
+        Some(at(1, 0))
     );
+    finish_round(&mut b, &mut g);
+    assert_eq!(b.crowd().get(CivilianId(10)), None);
+    assert_eq!(b.crowd().evacuated().len(), 1);
 }
 
 #[test]
