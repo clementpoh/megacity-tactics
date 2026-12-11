@@ -22,6 +22,7 @@ fn main() {
         })
         .add_plugins(BattlePlugin {
             state: prototype_state(),
+            enemy_delay: std::time::Duration::ZERO,
         })
         .insert_resource(Out(out))
         .add_systems(Update, drive)

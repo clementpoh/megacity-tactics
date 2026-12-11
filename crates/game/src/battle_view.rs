@@ -2,22 +2,31 @@
 //! and showing the HUD.
 //!
 //! The battle itself lives in `sim`. `BattleSim` holds a `SimState`, and the only way to
-//! change it is `send`, which runs the command through `replay::step`, so every change
+//! change it is `send`, which runs the command through `replay::apply`, so every change
 //! is a replayable command (ADR 0006). Systems read the state; they never edit it.
 
+use std::collections::VecDeque;
+use std::time::Duration;
+
 use bevy::prelude::*;
-use sim::battle::{Battle, Command, Outcome, Side};
+use sim::ap::AP_CAP;
+use sim::battle::{Battle, BattleError, Command, Outcome, Side};
 use sim::enemy_ai::plan_turn;
 use sim::grid::{GridPos, TileGrid};
-use sim::replay::{Command as SimCommand, SimState, step};
+use sim::replay::{Command as SimCommand, SimState, StepError, apply};
 use sim::turn::UnitId;
 
+use crate::View;
 use crate::battle_input::command_for_click;
 
 /// The running battle. Read with `state`; change only with `send`.
 #[derive(Resource)]
 pub struct BattleSim {
     state: SimState,
+    /// The state the session started from, for restarts and replays.
+    start: SimState,
+    /// Why the last command was refused, if it was. Cleared by the next accepted one.
+    refusal: Option<StepError>,
     /// Every command sent, in order, so a session can be replayed (AGENTS.md, "Runtime
     /// checks": record every playtest session).
     log: Vec<SimCommand>,
@@ -26,9 +35,28 @@ pub struct BattleSim {
 impl BattleSim {
     pub fn new(state: SimState) -> Self {
         Self {
+            start: state.clone(),
             state,
+            refusal: None,
             log: Vec::new(),
         }
+    }
+
+    /// The state the session started from. `replay(start, log)` gives `state`.
+    pub fn start(&self) -> &SimState {
+        &self.start
+    }
+
+    /// Why the last command was refused, if it was.
+    pub fn refusal(&self) -> Option<StepError> {
+        self.refusal
+    }
+
+    /// Back to the starting state, with an empty log.
+    pub fn restart(&mut self) {
+        self.state = self.start.clone();
+        self.log.clear();
+        self.refusal = None;
     }
 
     pub fn state(&self) -> &SimState {
@@ -43,14 +71,11 @@ impl BattleSim {
         &self.log
     }
 
-    /// Run one battle command through the replay step.
+    /// Run one battle command through the replay layer and log it. A refused command
+    /// is logged too (it still advances the tick), and its reason kept for the HUD.
     pub fn send(&mut self, command: Command) {
         let c = SimCommand::Battle(command);
-        // `step` consumes the state and returns the next one. Swap in a placeholder that
-        // shares no allocation worth keeping, so the map is moved, not copied.
-        let placeholder = SimState::new(TileGrid::new(0, 0, 0), 0);
-        let state = std::mem::replace(&mut self.state, placeholder);
-        self.state = step(state, &c);
+        self.refusal = apply(&mut self.state, &c).err();
         self.log.push(c);
     }
 }
@@ -63,8 +88,12 @@ pub struct UnitMarker(pub UnitId, pub GridPos);
 #[derive(Component)]
 pub struct Hud;
 
-/// Space ends the active squad unit's turn; D delays it.
+/// Space ends the active squad unit's turn; D delays it; R restarts the mission.
 pub fn end_turn_and_delay_keys(keys: Res<ButtonInput<KeyCode>>, mut sim: ResMut<BattleSim>) {
+    if keys.just_pressed(KeyCode::KeyR) {
+        sim.restart();
+        return;
+    }
     let Some(active) = squad_active(&sim) else {
         return;
     };
@@ -75,9 +104,75 @@ pub fn end_turn_and_delay_keys(keys: Res<ButtonInput<KeyCode>>, mut sim: ResMut<
     }
 }
 
-/// Play every enemy turn that is up, through the AI, until a squad unit is active or the
-/// battle is decided. Bounded so a stuck plan can't hang the frame.
-pub fn run_enemy_turns(mut sim: ResMut<BattleSim>) {
+/// Paces enemy turns so the player can follow them: one planned command each time the
+/// timer fires. Without this resource, enemy turns play out instantly.
+#[derive(Resource, Debug)]
+pub struct EnemyPace {
+    timer: Timer,
+    plan: VecDeque<Command>,
+    /// The log length the plan was made for; anything else means it is stale.
+    log_len: usize,
+}
+
+impl EnemyPace {
+    pub fn new(delay: Duration) -> Self {
+        Self {
+            timer: Timer::new(delay, TimerMode::Repeating),
+            plan: VecDeque::new(),
+            log_len: 0,
+        }
+    }
+}
+
+/// Play enemy turns through the AI until a squad unit is active or the battle is
+/// decided: all at once, or one command per tick when `EnemyPace` is present.
+pub fn run_enemy_turns(
+    mut sim: ResMut<BattleSim>,
+    pace: Option<ResMut<EnemyPace>>,
+    time: Res<Time>,
+) {
+    match pace {
+        Some(pace) => run_enemy_paced(&mut sim, pace.into_inner(), time.delta()),
+        None => run_enemy_instantly(&mut sim),
+    }
+}
+
+fn enemy_active(sim: &BattleSim) -> bool {
+    sim.battle().is_some_and(|b| {
+        b.outcome().is_none()
+            && b.active()
+                .and_then(|id| b.unit(id))
+                .is_some_and(|u| u.side() == Side::Enemy)
+    })
+}
+
+fn run_enemy_paced(sim: &mut BattleSim, pace: &mut EnemyPace, delta: Duration) {
+    if !enemy_active(sim) {
+        pace.plan.clear();
+        pace.timer.reset();
+        return;
+    }
+    if pace.plan.is_empty() || pace.log_len != sim.log().len() {
+        let Some(battle) = sim.battle() else { return };
+        pace.plan = plan_turn(&sim.state().grid, battle).into();
+        // A plan that does not end the turn would be asked for again forever.
+        if pace.plan.back() != Some(&Command::EndTurn) {
+            pace.plan.push_back(Command::EndTurn);
+        }
+        pace.log_len = sim.log().len();
+    }
+    pace.timer.tick(delta);
+    if !pace.timer.just_finished() {
+        return;
+    }
+    if let Some(c) = pace.plan.pop_front() {
+        sim.send(c);
+        pace.log_len = sim.log().len();
+    }
+}
+
+/// Bounded so a stuck plan can't hang the frame.
+fn run_enemy_instantly(sim: &mut BattleSim) {
     for _ in 0..64 {
         let Some(battle) = sim.battle() else { return };
         if battle.outcome().is_some() {
@@ -145,29 +240,77 @@ pub fn sync_units(
 /// Round, active unit and its AP, or the outcome once the battle is decided.
 pub fn hud_text(sim: Res<BattleSim>, mut hud: Query<&mut Text, With<Hud>>) {
     let Some(battle) = sim.battle() else { return };
-    let line = match battle.outcome() {
-        Some(Outcome::SquadWon) => "Squad wins".to_string(),
-        Some(Outcome::EnemyWon) => "Squad defeated".to_string(),
-        None => match battle.active() {
-            Some(id) => {
-                let side = match battle.unit(id).map(|u| u.side()) {
-                    Some(Side::Squad) => "squad",
-                    _ => "enemy",
-                };
-                format!(
-                    "Round {}  |  Unit {} ({side})  |  AP {}\nClick: move or attack | Space: end turn | D: delay",
-                    battle.round_number(),
-                    id.0,
-                    battle.ap(id)
-                )
-            }
-            None => format!("Round {}", battle.round_number()),
-        },
-    };
+    let line = hud_lines(battle, sim.refusal());
     for mut text in &mut hud {
         if text.0 != line {
             text.0.clone_from(&line);
         }
+    }
+}
+
+/// The HUD's text: outcome or whose turn it is, turn order, controls, and why the last
+/// command was refused.
+pub fn hud_lines(battle: &Battle, refusal: Option<StepError>) -> String {
+    let mut lines = Vec::new();
+    match battle.outcome() {
+        Some(Outcome::SquadWon) => lines.push("Squad wins".to_string()),
+        Some(Outcome::EnemyWon) => lines.push("Squad defeated".to_string()),
+        None => match battle.active().and_then(|id| battle.unit(id)) {
+            Some(u) => {
+                let side = match u.side() {
+                    Side::Squad => "squad",
+                    Side::Enemy => "enemy",
+                };
+                lines.push(format!(
+                    "Round {}  |  Unit {} ({side})  |  AP {}/{AP_CAP}  |  HP {}",
+                    battle.round_number(),
+                    u.id().0,
+                    battle.ap(u.id()),
+                    u.hp(),
+                ));
+                let order: Vec<String> = battle
+                    .queue_ids()
+                    .filter_map(|id| battle.unit(id))
+                    .map(|u| {
+                        let tag = if u.side() == Side::Squad { "S" } else { "E" };
+                        format!("{tag}{} ({} HP)", u.id().0, u.hp())
+                    })
+                    .collect();
+                lines.push(format!("Turn order: {}", order.join(", ")));
+            }
+            None => lines.push(format!("Round {}", battle.round_number())),
+        },
+    }
+    lines.push(
+        "Click: move (green) or attack (red) | Space: end turn | D: delay | Up/Down: level | R: restart"
+            .to_string(),
+    );
+    if let Some(r) = refusal {
+        lines.push(explain(r).to_string());
+    }
+    lines.join("\n")
+}
+
+/// A short reason for a refused command, in the player's terms.
+pub fn explain(refusal: StepError) -> &'static str {
+    match refusal {
+        StepError::NoBattle => "No battle is running.",
+        StepError::Battle(e) => match e {
+            BattleError::NotActive => "It is not that unit's turn.",
+            BattleError::UnknownUnit => "That unit is not in the battle.",
+            BattleError::NotEnoughAp => "Not enough AP.",
+            BattleError::Occupied => "Someone is already standing there.",
+            BattleError::OffMap => "That is off the map.",
+            BattleError::NotAdjacent => "Move one tile at a time.",
+            BattleError::OutOfRange => "Too far to attack: get next to the target.",
+            BattleError::FriendlyFire => "That is one of ours.",
+            BattleError::CannotDelay => "Cannot delay: already delayed, or last to act.",
+            BattleError::BattleOver => "The battle is over. Press R to play again.",
+            BattleError::Blocked => "Blocked: units walk on floor or rubble only.",
+            BattleError::UnknownCivilian => "No civilian like that nearby.",
+            BattleError::AlreadyEvacuating => "That civilian is already on the way out.",
+            BattleError::NotSquad => "Only the squad can give civilians orders.",
+        },
     }
 }
 
@@ -194,10 +337,15 @@ pub fn cell_centre(p: GridPos) -> Vec3 {
 /// enemy turns through the AI, and the HUD.
 pub struct BattlePlugin {
     pub state: SimState,
+    /// Time between enemy commands. Zero plays each enemy turn instantly.
+    pub enemy_delay: Duration,
 }
 
 impl Plugin for BattlePlugin {
     fn build(&self, app: &mut App) {
+        if !self.enemy_delay.is_zero() {
+            app.insert_resource(EnemyPace::new(self.enemy_delay));
+        }
         app.insert_resource(BattleSim::new(self.state.clone()))
             .add_systems(Startup, (spawn_hud, unit_assets))
             .add_systems(
@@ -212,7 +360,86 @@ impl Plugin for BattlePlugin {
                 )
                     .chain(),
             );
+        // Tile outlines need gizmos, which headless test apps do not load.
+        if app.is_plugin_added::<bevy::gizmos::GizmoPlugin>() {
+            app.add_systems(Update, draw_highlights.after(sync_units));
+        }
     }
+}
+
+/// Outline the cells the active squad unit can move to (green) or attack (red).
+fn draw_highlights(sim: Res<BattleSim>, view: Option<Res<View>>, mut gizmos: Gizmos) {
+    let Some(battle) = sim.battle() else { return };
+    let Some(me) = squad_active(&sim).and_then(|id| battle.unit(id)) else {
+        return;
+    };
+    let grid = &sim.state().grid;
+    for cell in neighbours(me.pos()) {
+        if view.as_ref().is_some_and(|v| !v.0.shows(cell.z)) {
+            continue;
+        }
+        let Some(c) = command_for_click(grid, battle, cell) else {
+            continue;
+        };
+        if battle.check(grid, c).is_err() {
+            continue;
+        }
+        let color = match c {
+            Command::Attack { .. } => Color::srgb(1.0, 0.25, 0.2),
+            _ => Color::srgb(0.3, 1.0, 0.4),
+        };
+        let centre = Vec3::new(
+            f32::from(cell.x) + 0.5,
+            floor_height(cell.z) + 0.02,
+            f32::from(cell.y) + 0.5,
+        );
+        gizmos.rect(
+            Isometry3d::new(centre, Quat::from_rotation_x(std::f32::consts::FRAC_PI_2)),
+            Vec2::splat(0.9),
+            color,
+        );
+    }
+}
+
+/// The six cells a unit can step to: four on its level, one above, one below.
+fn neighbours(p: GridPos) -> impl Iterator<Item = GridPos> {
+    [
+        p.x.checked_add(1).map(|x| GridPos { x, ..p }),
+        p.x.checked_sub(1).map(|x| GridPos { x, ..p }),
+        p.y.checked_add(1).map(|y| GridPos { y, ..p }),
+        p.y.checked_sub(1).map(|y| GridPos { y, ..p }),
+        p.z.checked_add(1).map(|z| GridPos { z, ..p }),
+        p.z.checked_sub(1).map(|z| GridPos { z, ..p }),
+    ]
+    .into_iter()
+    .flatten()
+}
+
+/// Height of the walkable surface on level `z` (floor slabs are 0.2 tiles thick).
+pub fn floor_height(z: u8) -> f32 {
+    f32::from(z) + 0.2
+}
+
+/// The cell a mouse ray points at. Tries the viewed level first, then each level below
+/// it, and takes the first whose cell holds a map part, so clicking the ground beside a
+/// platform still finds the ground.
+pub fn pick_cell(ray: Ray3d, grid: &TileGrid, top_level: u8) -> Option<GridPos> {
+    (0..=top_level).rev().find_map(|z| {
+        let point =
+            ray.plane_intersection_point(Vec3::Y * floor_height(z), InfinitePlane3d::new(Vec3::Y))?;
+        if point.x < 0.0 || point.z < 0.0 || point.x >= 65535.0 || point.z >= 65535.0 {
+            return None;
+        }
+        // Truncation to the containing cell is intended; the range check above keeps
+        // the casts from wrapping.
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let cell = GridPos {
+            x: point.x as u16,
+            y: point.z as u16,
+            z,
+        };
+        grid.get(cell).map(|_| cell)
+    })
 }
 
 /// Shared meshes and materials for unit markers.
@@ -282,13 +509,15 @@ fn spawn_hud(mut commands: Commands) {
     ));
 }
 
-/// Left click: cast the cursor onto the ground plane of level 0 and send the command
-/// that click means. The cell maths is the only untested part; `command_for_click` is
-/// tested headless.
+/// Left click: pick the cell under the cursor on the viewed level (or the first level
+/// below it with something there) and send the command that click means. The cell
+/// maths is `pick_cell`, and `command_for_click` decides the command; both are tested
+/// headless.
 fn mouse_click(
     buttons: Res<ButtonInput<MouseButton>>,
     windows: Query<&Window>,
     cameras: Query<(&Camera, &GlobalTransform)>,
+    view: Option<Res<View>>,
     mut sim: ResMut<BattleSim>,
 ) {
     if !buttons.just_pressed(MouseButton::Left) {
@@ -303,20 +532,9 @@ fn mouse_click(
     let Ok(ray) = camera.viewport_to_world(camera_transform, cursor) else {
         return;
     };
-    let Some(point) = ray.plane_intersection_point(Vec3::ZERO, InfinitePlane3d::new(Vec3::Y))
-    else {
-        return;
-    };
-    if point.x < 0.0 || point.z < 0.0 {
-        return;
+    let grid = &sim.state().grid;
+    let top = view.map_or(grid.dims().2.saturating_sub(1), |v| v.0.level());
+    if let Some(cell) = pick_cell(ray, grid, top) {
+        click_cell(&mut sim, cell);
     }
-    // Truncation to the containing cell is intended; the casts can't wrap because the
-    // values are non-negative and far below u16::MAX for any real map.
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    let cell = GridPos {
-        x: point.x as u16,
-        y: point.z as u16,
-        z: 0,
-    };
-    click_cell(&mut sim, cell);
 }

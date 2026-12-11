@@ -292,3 +292,101 @@ fn every_planned_command_is_accepted_in_order_across_many_battles() {
         }
     }
 }
+
+/// A w x h arena with walls on the given tiles.
+fn walled(w: u16, h: u16, walls: &[(u16, u16)]) -> TileGrid {
+    let mut g = TileGridBuilder::new(w, h, 1);
+    for y in 0..h {
+        for x in 0..w {
+            let kind = if walls.contains(&(x, y)) {
+                PartKind::Wall
+            } else {
+                PartKind::Floor
+            };
+            g.place(at(x, y), MapPart { kind, ..floor() });
+        }
+    }
+    g.build()
+}
+
+#[test]
+fn a_wall_in_the_way_is_stepped_around() {
+    // East of the enemy is a wall; south also closes the distance, so it goes south.
+    let grid = walled(6, 6, &[(1, 0)]);
+    let mut b = Battle::new(vec![
+        unit(1, Side::Enemy, at(0, 0), 9),
+        unit(2, Side::Squad, at(5, 5), 5),
+    ]);
+    let plan = run_active_turn(&grid, &mut b).unwrap();
+    assert_eq!(
+        plan.first(),
+        Some(&Command::Move {
+            unit: UnitId(1),
+            to: at(0, 1)
+        })
+    );
+}
+
+#[test]
+fn a_walled_in_unit_ends_its_turn_and_keeps_its_ap() {
+    let grid = walled(6, 6, &[(1, 0), (0, 1)]);
+    let mut b = Battle::new(vec![
+        unit(1, Side::Enemy, at(0, 0), 9),
+        unit(2, Side::Squad, at(5, 5), 5),
+    ]);
+    let plan = run_active_turn(&grid, &mut b).unwrap();
+    assert_eq!(plan, vec![Command::EndTurn]);
+    assert_eq!(b.ap(UnitId(1)), sim::ap::TURN_AP, "unspent AP carries over");
+}
+
+#[test]
+fn prototype_units_start_on_floor_on_distinct_tiles() {
+    use sim::prototype_map::{prototype_map, prototype_units};
+    let grid = prototype_map();
+    let units = prototype_units();
+    let squad = units.iter().filter(|u| u.side() == Side::Squad).count();
+    assert_eq!(squad, 4, "milestone: a squad of 4");
+    for u in &units {
+        assert_eq!(grid.get(u.pos()).map(|p| p.kind), Some(PartKind::Floor));
+    }
+    let mut tiles: Vec<_> = units.iter().map(|u| u.pos()).collect();
+    tiles.sort();
+    tiles.dedup();
+    assert_eq!(tiles.len(), units.len());
+}
+
+/// The prototype mission with the squad only ending its turns and the AI playing the
+/// enemy, all through the replay layer.
+fn passive_squad_game() -> (u64, Option<sim::battle::Outcome>) {
+    use sim::prototype_map::prototype_state;
+    use sim::replay::{Command as Replay, apply, state_hash};
+    let mut s = prototype_state();
+    for _ in 0..500 {
+        let Some(b) = s.battle.as_ref() else { break };
+        if b.outcome().is_some() {
+            break;
+        }
+        let enemy_turn = b
+            .active()
+            .and_then(|id| b.unit(id))
+            .is_some_and(|u| u.side() == Side::Enemy);
+        let plan = if enemy_turn {
+            plan_turn(&s.grid, b)
+        } else {
+            vec![Command::EndTurn]
+        };
+        for c in plan {
+            let applied = apply(&mut s, &Replay::Battle(c));
+            assert_eq!(applied, Ok(()), "{c:?}");
+        }
+    }
+    let outcome = s.battle.as_ref().and_then(Battle::outcome);
+    (state_hash(&s), outcome)
+}
+
+#[test]
+fn enemies_left_alone_defeat_a_passive_squad_the_same_way_every_time() {
+    let (hash, outcome) = passive_squad_game();
+    assert_eq!(outcome, Some(sim::battle::Outcome::EnemyWon));
+    assert_eq!(passive_squad_game().0, hash);
+}

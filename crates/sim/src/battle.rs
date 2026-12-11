@@ -207,6 +207,12 @@ impl Battle {
         }
     }
 
+    /// Whether `command` would succeed, without applying it. For the view and the enemy
+    /// AI, which need to ask before they act.
+    pub fn check(&self, grid: &TileGrid, command: Command) -> Result<(), BattleError> {
+        self.clone().apply(grid, command)
+    }
+
     /// Apply a command. The map belongs to the caller (`SimState`); a battle only reads
     /// it, to check moves and what civilians can see.
     ///

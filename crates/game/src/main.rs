@@ -23,6 +23,7 @@ fn main() {
         })
         .add_plugins(BattlePlugin {
             state: prototype_state(),
+            enemy_delay: std::time::Duration::from_millis(350),
         })
         // Shows the results panel once the battle sets `MissionResults`.
         .add_plugins(ResultsPlugin)
