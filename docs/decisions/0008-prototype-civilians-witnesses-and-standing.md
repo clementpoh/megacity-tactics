@@ -44,3 +44,25 @@ One change, for the faction whose district the mission is in:
 - Whether witnesses should also cost standing with the faction whose personnel saw it.
 - Civilian panic and fleeing, and how civilian harm feeds the tally.
 - Whether the mission context (district owner, requested or not) belongs in `SimState`, so a replay log alone reproduces the report. For now it is a parameter of `mission_report`.
+
+## Amended (2026-12-11): civilians flee chaos, toward map exits
+
+Agreed with Clement on 2026-12-11. Status: proposed, not yet built. The surface code (ADR 0010) does not affect civilians yet; this is the rule it should follow.
+
+**Exit points.** Each map defines exit tiles (street ends, stairwells out, transit doors) as map data. Civilians leave the mission only from an exit tile, not from any edge. Evacuation and fleeing both head for an exit.
+
+**Fleeing.** In the civilian phase, before surfaces tick, a civilian within 2 tiles (`FLEE_RADIUS`) of fire, electrified water or flood water flees on its own, without an order or AP. It keeps fleeing until it leaves the map.
+
+- A fleeing or evacuating civilian moves up to 2 tiles per civilian phase (`CIVILIAN_STEPS`) along a path to the nearest reachable exit (`sim::path`), never entering a hazard cell. This replaces the straight-line walk above.
+- Ties between exits or paths break by a fixed order (lowest cell index), so replays stay deterministic.
+- If no exit is reachable without crossing a hazard, the civilian moves away from the nearest hazard instead, or stays put if it cannot.
+- Fleeing civilians still look before and after every command, so one that runs into an enemy's line of sight becomes a witness.
+
+**Why.** Civilians standing in a fire read as broken. Fleeing also makes chaos a double-edged cover-up tool: a fire can clear a street before the horror shows itself, at a cost in collateral and scrutiny (ADR 0011), but a panicking crowd goes where it wants and may run into view. Exits make the map's shape matter: an exit blocked by fire, flooding or a cordon traps civilians where they can see.
+
+**Open.**
+
+- Whether fleeing becomes the dominant way to avoid witnesses. Needs playtesting.
+- Optional link to scrutiny: each civilian who flees chaos and exits adds scrutiny, in place of "+1 per round a fire burns" (ADR 0011). A fire in an empty building would then draw little notice. Not adopted yet.
+- Whether civilians also flee from enemies and gunfire.
+- Whether hazards can harm civilians caught in them; civilian harm still waits for area damage.
