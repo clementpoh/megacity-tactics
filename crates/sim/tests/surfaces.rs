@@ -479,3 +479,126 @@ proptest! {
         }
     }
 }
+
+// Enemies avoid hazards (ADR 0003's open gap): fire and electrified water cost more in the
+// enemy route search, so an enemy goes round them when a reasonable way exists, and still
+// crosses them when nothing else reaches its target. The extra cost is a search weight
+// only; the enemy still pays ordinary AP for each step.
+
+/// A plain wall with nothing inside it.
+fn plain_wall() -> MapPart {
+    MapPart {
+        kind: PartKind::Wall,
+        material: Material::Concrete,
+        owner: Some(OWNER),
+        value: 50,
+        hp: 10,
+        embedded: None,
+    }
+}
+
+/// A burst gas line at (4, 3) lights a plus of fire: (4,2), (3,3), (4,3), (5,3), (4,4).
+fn fire_across_row_3(w: u16, d: u16) -> SimState {
+    let g = map(w, d, &[(at(4, 3), wall_with(EmbeddedSystem::GasLine))]);
+    replay(SimState::new(g, 1), &[burst(at(4, 3))])
+}
+
+fn on_fire(g: &TileGrid, p: GridPos) -> bool {
+    matches!(g.surface(p), Some(Surface::Fire { .. }))
+}
+
+/// Play the active enemy's whole turn with the AI and return the cells it stepped on.
+/// `None` if the state has no battle.
+fn enemy_walk(state: SimState) -> Option<Vec<GridPos>> {
+    let mut s = state;
+    let mut cells = Vec::new();
+    let plan = sim::enemy_ai::plan_turn(&s.grid, s.battle.as_ref()?);
+    for c in plan {
+        if let BattleCommand::Move { to, .. } = c {
+            cells.push(to);
+        }
+        s = replay(s, &[Command::Battle(c)]);
+    }
+    Some(cells)
+}
+
+#[test]
+fn an_enemy_goes_round_fire_when_a_way_round_exists() {
+    // Enemy at (0,3) and its target at (8,3), on a row the fire crosses. Rows 1 and 5
+    // are open, so a short detour avoids every fire cell.
+    let mut s = fire_across_row_3(9, 7);
+    s.battle = Some(Battle::new(vec![
+        Unit::new(UnitId(10), Side::Enemy, at(0, 3), 10, 9),
+        Unit::new(UnitId(1), Side::Squad, at(8, 3), 10, 1),
+    ]));
+    let grid = s.grid.clone();
+    let walked = enemy_walk(s).unwrap();
+    assert!(!walked.is_empty(), "the enemy moved");
+    for cell in &walked {
+        assert!(
+            !on_fire(&grid, *cell),
+            "stepped into fire at {cell:?}: {walked:?}"
+        );
+    }
+}
+
+#[test]
+fn an_enemy_still_crosses_fire_when_nothing_else_reaches_its_target() {
+    // A one-row corridor: walls above and below row 0, fire across it. The only way to
+    // the target is through the fire, so the enemy must still walk in rather than stall.
+    let mut parts = vec![(at(2, 1), wall_with(EmbeddedSystem::GasLine))];
+    for x in 0..7u16 {
+        if x != 2 {
+            parts.push((at(x, 1), plain_wall()));
+        }
+    }
+    let g = map(7, 2, &parts);
+    let mut s = replay(SimState::new(g, 1), &[burst(at(2, 1))]);
+    assert!(
+        on_fire(&s.grid, at(2, 0)),
+        "the burst set the corridor on fire"
+    );
+    s.battle = Some(Battle::new(vec![
+        Unit::new(UnitId(10), Side::Enemy, at(0, 0), 10, 9),
+        Unit::new(UnitId(1), Side::Squad, at(6, 0), 10, 1),
+    ]));
+    let grid = s.grid.clone();
+    let walked = enemy_walk(s).unwrap();
+    // Every way past x = 2 is on fire: (2,0) burns, and so does the rubble the burst left
+    // at (2,1). An enemy that refused hazards outright would stall at (1,0). It must walk
+    // into a burning cell instead.
+    assert!(
+        walked.iter().any(|c| on_fire(&grid, *c)),
+        "with no way round, the enemy still walks into the fire: {walked:?}"
+    );
+}
+
+#[test]
+fn an_enemy_goes_round_electrified_water_when_a_way_round_exists() {
+    // A burst main floods a diamond around (4,3); a cut conduit at (4,1) electrifies all
+    // of it: (2..=6, 3) and the cells round it on rows 2, 4 and 5. Row 0, row 1 and row 6
+    // stay dry, so there is a way round.
+    let g = map(
+        9,
+        7,
+        &[
+            (at(4, 3), wall_with(EmbeddedSystem::WaterMain)),
+            (at(4, 1), wall_with(EmbeddedSystem::PowerConduit)),
+        ],
+    );
+    let mut s = replay(SimState::new(g, 1), &[burst(at(4, 3)), burst(at(4, 1))]);
+    assert!(live(&s.grid, at(3, 3)), "the water on row 3 is live");
+    s.battle = Some(Battle::new(vec![
+        Unit::new(UnitId(10), Side::Enemy, at(0, 3), 10, 9),
+        Unit::new(UnitId(1), Side::Squad, at(8, 3), 10, 1),
+    ]));
+    let grid = s.grid.clone();
+    let walked = enemy_walk(s).unwrap();
+    assert!(!walked.is_empty(), "the enemy moved");
+    for cell in &walked {
+        assert!(
+            !live(&grid, *cell),
+            "stepped into live water at {cell:?}: {walked:?}"
+        );
+    }
+}

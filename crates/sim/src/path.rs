@@ -144,6 +144,19 @@ pub fn find_path(
     to: GridPos,
     blocked: impl Fn(GridPos) -> bool,
 ) -> Option<Path> {
+    find_path_weighted(grid, from, to, blocked, |_| 0)
+}
+
+/// `find_path`, with `extra(p)` added to the cost of entering `p`. The extra cost steers the
+/// search (an enemy prefers to go round a hazard) but is not part of what a move costs:
+/// `Path::cost` includes it, so callers that need AP should price the steps themselves.
+pub fn find_path_weighted(
+    grid: &TileGrid,
+    from: GridPos,
+    to: GridPos,
+    blocked: impl Fn(GridPos) -> bool,
+    extra: impl Fn(GridPos) -> u32,
+) -> Option<Path> {
     if !grid.in_bounds(from) || !grid.in_bounds(to) {
         return None;
     }
@@ -178,7 +191,7 @@ pub fn find_path(
             let Some(step) = step_cost(grid, p, q) else {
                 continue;
             };
-            let next = cost.saturating_add(step);
+            let next = cost.saturating_add(step).saturating_add(extra(q));
             if best.get(&q).is_none_or(|b| next < *b) {
                 best.insert(q, next);
                 came_from.insert(q, p);

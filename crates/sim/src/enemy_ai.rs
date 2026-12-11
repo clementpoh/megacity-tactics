@@ -8,18 +8,35 @@
 //! Policy, in order:
 //! 1. If an enemy is adjacent and there is AP for an attack, attack the lowest-id one.
 //! 2. Otherwise walk toward the nearest enemy while AP lasts, one step at a time along a
-//!    shortest route (`path::find_path`) around walls, units and civilians, so a wall
+//!    shortest route (`path::find_path_weighted`) around walls, units and civilians, so a wall
 //!    between it and its target does not stop it. With no route, it takes the first
 //!    step in `STEPS` order that brings it closer, if any. Ties in distance go to the
-//!    lower id. Hazards are not avoided: enemies walk into fire and live wires.
-//! 3. Stop planning as soon as the battle is decided, and end the turn otherwise.
+//!    lower id.
+//! 3. Fire and electrified water (the surfaces that set Burning or Knocked down, ADR 0010)
+//!    cost `HAZARD_DETOUR` more in that route search, so an enemy goes round them when a
+//!    way round is not much longer, and still walks in when nothing else reaches its
+//!    target. The surcharge steers the search only; each step still costs ordinary AP.
+//! 4. Stop planning as soon as the battle is decided, and end the turn otherwise.
 //!
 //! No randomness and no clock, so the same battle always gets the same plan.
 
 use crate::ap::UNITS_PER_AP;
 use crate::battle::{ATTACK_AP, Battle, Command, MOVE_AP, STRAIGHT_STEP_UNITS, Side, Unit};
+use crate::grid::Surface;
 use crate::grid::{GridPos, TileGrid};
-use crate::path::find_path;
+use crate::path::find_path_weighted;
+
+/// Extra route-search cost of entering a hazard cell, in quarter-points (10 AP). Larger than
+/// any short detour, so enemies go round; finite, so they still cross when they must.
+pub const HAZARD_DETOUR: u32 = 40;
+
+/// Whether `p` holds a surface that hurts a unit standing in it (ADR 0010).
+fn is_hazard(grid: &TileGrid, p: GridPos) -> bool {
+    matches!(
+        grid.surface(p),
+        Some(Surface::Fire { .. } | Surface::ElectrifiedWater { .. })
+    )
+}
 
 /// Directions tried for a step, in a fixed order. Earlier directions win ties.
 const STEPS: [(i32, i32); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
@@ -146,20 +163,26 @@ fn step_toward(
     from: GridPos,
     goal: GridPos,
 ) -> Option<GridPos> {
-    let routed = find_path(grid, from, goal, |p| p != goal && !battle.grid_free(p))
-        .and_then(|path| path.steps.first().copied())
-        .filter(|next| *next != goal)
-        .filter(|next| {
-            battle
-                .check(
-                    grid,
-                    Command::Move {
-                        unit: me,
-                        to: *next,
-                    },
-                )
-                .is_ok()
-        });
+    let routed = find_path_weighted(
+        grid,
+        from,
+        goal,
+        |p| p != goal && !battle.grid_free(p),
+        |p| if is_hazard(grid, p) { HAZARD_DETOUR } else { 0 },
+    )
+    .and_then(|path| path.steps.first().copied())
+    .filter(|next| *next != goal)
+    .filter(|next| {
+        battle
+            .check(
+                grid,
+                Command::Move {
+                    unit: me,
+                    to: *next,
+                },
+            )
+            .is_ok()
+    });
     if routed.is_some() {
         return routed;
     }
