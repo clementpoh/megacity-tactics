@@ -16,8 +16,8 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 | --- | --- |
 | `docs/design.md` | The design doc. Single source of truth for game design. |
 | `docs/decisions/` | Architecture and design decision records (ADRs), one file per decision. |
-| `src/main.rs` | App setup and plugin wiring. |
-| `src/grid.rs` | The tactical map grid: authoritative map data, independent of rendering. |
+| `crates/game/src/main.rs` | Bevy app (the `megacity-tactics` crate): App setup and plugin wiring. |
+| `crates/sim/src/grid.rs` | The tactical map grid (the `sim` crate): authoritative map data, independent of rendering. `sim` has no Bevy dependency. |
 
 ## Key decisions (see `docs/decisions/` for reasoning)
 
@@ -74,8 +74,8 @@ Out of scope for now: the city layer, research, collapse, mental exposure, more 
 
 ```sh
 cargo run              # run the game
-cargo test             # run tests (simulation logic must be covered)
-cargo clippy -- -D warnings
+cargo test --workspace # run tests (simulation logic must be covered)
+cargo clippy --workspace -- -D warnings
 cargo fmt
 ```
 

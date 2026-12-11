@@ -4,8 +4,6 @@
 //! Pathfinding, line of sight and destruction read and write it; rendering follows it.
 //! Nothing in this module depends on rendering, so it can be unit-tested headless.
 
-use bevy::prelude::Resource;
-
 /// A cell position. `z` is the level (0 = ground level of the map).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct GridPos {
@@ -69,7 +67,7 @@ pub enum DamageOutcome {
 }
 
 /// The map: one optional part per cell, stored flat.
-#[derive(Resource, Clone, Debug)]
+#[derive(Clone, Debug)]
 pub struct TileGrid {
     width: u16,
     depth: u16,

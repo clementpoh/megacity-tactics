@@ -4,10 +4,16 @@
 //! independent of rendering (see AGENTS.md).
 
 use bevy::prelude::*;
-use megacity_tactics::grid::TileGrid;
+use sim::grid::TileGrid;
 
 /// Prototype map size: width, depth, levels.
 const PROTOTYPE_MAP: (u16, u16, u8) = (24, 24, 2);
+
+/// Bevy resource wrapping the authoritative map. The newtype lives here, not in
+/// `sim`, so `sim` stays free of Bevy (the orphan rule forbids implementing
+/// `Resource` for `TileGrid` from this crate).
+#[derive(Resource, Clone, Debug)]
+pub struct MapGrid(pub TileGrid);
 
 fn main() {
     App::new()
@@ -18,11 +24,11 @@ fn main() {
             }),
             ..default()
         }))
-        .insert_resource(TileGrid::new(
+        .insert_resource(MapGrid(TileGrid::new(
             PROTOTYPE_MAP.0,
             PROTOTYPE_MAP.1,
             PROTOTYPE_MAP.2,
-        ))
+        )))
         .add_systems(Startup, setup_scene)
         .run();
 }
