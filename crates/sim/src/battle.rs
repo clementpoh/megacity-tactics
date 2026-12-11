@@ -206,6 +206,10 @@ impl Battle {
         if self.occupied(to) {
             return Err(BattleError::Occupied);
         }
+        // ADR 0007: one walkability rule for movement, shared with pathfinding.
+        if !crate::path::is_standable(grid, to) {
+            return Err(BattleError::Blocked);
+        }
         let ap = self
             .ap_of(id)
             .spend(MOVE_AP)

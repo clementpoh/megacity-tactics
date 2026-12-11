@@ -1,6 +1,6 @@
 # 0007: Line of sight and movement on the grid (provisional)
 
-- Status: proposed
+- Status: proposed (battle move wired to `is_standable`; the rest is unchanged)
 - Date: 2026-12-11
 
 ## Context
@@ -36,4 +36,4 @@ Prototype rules, chosen to get witnesses and movement working, not tuned. Number
 - One part per cell cannot express a prop or a wall standing on a floor, so the rules read a wall or prop as also having a base under it, and rubble as having none. When a wall on an upper level is destroyed, its cell becomes a hole in both sight and support. Splitting a cell into a floor slot and a content slot would fix this, and will be needed for collapse.
 - Stairs are a vertical link in one column, closer to a ladder than a staircase. Good enough to test multi-level maps; ramps that span cells can come later.
 - The prototype map has no stairs yet, so its upper level is unreachable on foot.
-- `Battle`'s move does not use `path` yet. The battle should use `path::is_standable` as its single walkability rule.
+- `Battle`'s move uses `path::is_standable` as its single walkability rule (done when this PR merged, with a test that a unit cannot step into a wall). The battle still charges 1 AP per step, not `path`'s cost: rubble costs 2 in `path` but 1 in the battle until the two are unified.
