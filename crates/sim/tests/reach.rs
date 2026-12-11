@@ -223,3 +223,37 @@ fn reach_follows_the_ap_pool_after_a_move() {
     );
     assert!(!reach.contains_key(&at(5, 10)));
 }
+
+/// `route` gives the steps to a reachable cell, each one a move `apply` accepts.
+#[test]
+fn a_route_to_a_reachable_cell_replays_as_moves() {
+    let mut g = grid(6, 6);
+    let mut b = battle(at(0, 0));
+    let to = at(2, 1);
+    let route = b.route(&g, to).expect("in reach");
+    assert_eq!(route.last(), Some(&to));
+    for step in route {
+        b.apply(
+            &mut g,
+            Command::Move {
+                unit: UnitId(1),
+                to: step,
+            },
+        )
+        .expect("each step is legal");
+    }
+    assert_eq!(b.unit(UnitId(1)).map(|u| u.pos()), Some(to));
+}
+
+#[test]
+fn every_cell_in_reach_has_a_route_and_no_other_cell_does() {
+    let g = grid(8, 8);
+    let b = battle(at(3, 3));
+    let reach = b.reach(&g);
+    for y in 0..8 {
+        for x in 0..8 {
+            let p = at(x, y);
+            assert_eq!(b.route(&g, p).is_some(), reach.contains_key(&p), "{p:?}");
+        }
+    }
+}
