@@ -6,7 +6,7 @@
 //! keeps replays exact; that is the first thing to revisit with playtesting.
 
 use crate::ap::Ap;
-use crate::grid::{GridPos, PartKind, TileGrid};
+use crate::grid::{GridPos, TileGrid};
 use crate::turn::{Entry, Round, UnitId};
 
 /// Damage per attack.
@@ -212,7 +212,8 @@ impl Battle {
         if self.occupied(to) {
             return Err(BattleError::Occupied);
         }
-        if !walkable(grid, to) {
+        // ADR 0007: one walkability rule for movement, shared with pathfinding.
+        if !crate::path::is_standable(grid, to) {
             return Err(BattleError::Blocked);
         }
         let ap = self
@@ -298,14 +299,6 @@ impl Battle {
         self.units.retain(|(u, _)| u.id != id);
         self.round.remove(id);
     }
-}
-
-/// A unit can stand on a floor or on rubble. Walls, props and empty cells block it.
-fn walkable(grid: &TileGrid, pos: GridPos) -> bool {
-    matches!(
-        grid.get(pos).map(|p| p.kind),
-        Some(PartKind::Floor | PartKind::Rubble)
-    )
 }
 
 fn manhattan(a: GridPos, b: GridPos) -> u16 {

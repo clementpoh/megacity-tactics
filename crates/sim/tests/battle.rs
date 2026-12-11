@@ -549,3 +549,40 @@ fn replay_apply_reports_refusals_and_still_ticks() {
         Err(StepError::NoBattle)
     );
 }
+
+#[test]
+fn a_unit_cannot_step_into_a_wall() {
+    // ADR 0007: the battle uses path::is_standable as its single walkability rule. A wall
+    // fills its cell, so stepping into one is refused.
+    use sim::grid::{MapPart, Material, PartKind};
+    let mut b_grid = TileGridBuilder::new(3, 1, 1);
+    b_grid.place(at(0, 0), floor());
+    b_grid.place(
+        at(1, 0),
+        MapPart {
+            kind: PartKind::Wall,
+            material: Material::Concrete,
+            owner: None,
+            value: 1,
+            hp: 5,
+            embedded: None,
+        },
+    );
+    b_grid.place(at(2, 0), floor());
+    let grid = b_grid.build();
+    let mut b = Battle::new(vec![
+        unit(1, Side::Squad, at(0, 0), 9),
+        unit(2, Side::Enemy, at(2, 0), 5),
+    ]);
+    assert_eq!(
+        b.apply(
+            &grid,
+            Command::Move {
+                unit: UnitId(1),
+                to: at(1, 0)
+            }
+        ),
+        Err(BattleError::Blocked)
+    );
+    assert_eq!(b.ap(UnitId(1)), 4, "a refused step costs nothing");
+}

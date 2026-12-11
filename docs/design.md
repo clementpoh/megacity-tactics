@@ -378,6 +378,16 @@ Research is the investigation: the story is revealed through the lab, and every 
 | The unknown | Studying the horror itself | Mental exposure, breaches, attention |
 | Hybrid | Human and horror tech combined | Strongest and most dangerous; factions split on whether it should exist |
 
+### How research tells the story
+
+Provisional: agreed in principle, details to refine.
+
+- **Research reveals the sleeper; missions reveal the people.** The lab uncovers how the entity works. Missions, events and faction politics uncover who knew, who lied and who profits.
+- **The archive is a research project.** Unsealing the agency's archive means breaking a founding-era cipher on the conventional track, so the agency's own history comes out through the lab, when the player chooses.
+- **Every reveal has a price.** The unknown track raises exposure and draws attention, so learning faster feeds the sleeper.
+- **Sharing is how factions learn.** Each finding handed to a faction tells it part of the truth, which moves it toward one ending family rather than through scripted turns.
+- **Hybrid tech unlocks endings.** Blinding the city needs memory-dampening tech, and severing the tap probably needs hybrid research too, so the research path shapes which endings are open.
+
 ## Campaign structure
 
 The campaign runs in three acts, one for each face of the horror. Each act changes the mission types and brings a different set of factions to the front.
@@ -392,12 +402,44 @@ flowchart TD
 
 The length of act 1 is the main pacing risk (see Open questions and risks).
 
+### Story arc
+
+Provisional: the beats below fill in the acts above and are agreed in principle, not final.
+
+| Act | Research reveals | Missions and events reveal |
+| --- | --- | --- |
+| 1 · Within | The strangeness has one source; witnesses and cultists share a pattern, and knowledge spreads it | Skyward's growth, the silent route, and the bicentennial incident |
+| 2 · Below | The Wellspring is tied to the horror; the tap runs both ways and understanding minds become its eyes | The Caisson crews' deep sounds and Foundation Night songs, Mara Vale and the passed sunset clause, Station Zero, and the opened archive |
+| 3 · Outside | The earlier civilization drew on the sleeper too, and what happened outside | The mine going dark, and the colonies' reports starting to change |
+
+- **Act 1, a city at its brightest.** The new Bureau of Civic Assurance is eager; the Caretaker hints at a past they won't explain. Each mission teaches that hiding things keeps the peace. The climax is the bicentennial (see Founding Day): an incident during the Hush or the Lighting creates the most witnesses of the campaign, and the silent enclave's delegation never lands.
+- **Act 2, the agency's own past.** The archive reveals the Office of Civic Continuity, the Veil and the sister sites. The turn: the player learns that they are the cover-up. Factions learn different amounts of the truth and begin sorting toward the endings.
+- **Act 3, what a failed Veil looks like.** A mission to the silent mine shows Calyx its own future, and changing colony reports show that distance protects no one.
+- **Endings.** Which ending families are open depends on faction standings, how much the city knows, and research: severing the tap needs the Caisson Syndicate and Panorama on side; blinding the city needs Pax Mutual and the Senate.
+
+### Calendar anchors
+
+Provisional proposal. A few fixed events on the city clock pace the campaign whatever the player does; research and incidents fill the time between. Each anchor happens on schedule, and the player's preparation decides how it goes, in the same spirit as triage: what you ignore plays out without you. Day numbers are placeholders counted from the campaign start.
+
+| When | Anchor | What it tests | Story role |
+| --- | --- | --- | --- |
+| Day 30 | **Bicentennial Founding Day** | Secrecy: the most witnesses of the campaign | Act 1 climax; the silent enclave's delegation never lands |
+| Day 60 | **Caisson Syndicate contract expiry** | Standing with labor and the Watershed Conservancy's rations | A strike stops maintenance and pushes the story below; a likely way into act 2 |
+| Day 90, then quarterly | **Senate budget vote** | Standing with the Senate, and secrecy | Sets the agency's funding; repeated failures are a route to losing |
+| Yearly | **The Dimming** | Readiness for a deep expedition | The night the Wellspring is throttled for maintenance and the Canopy dims; the only window to reach Station Zero |
+
+- **A short act 1.** Putting the bicentennial about 30 days in caps act 1's length, which answers its pacing risk.
+- **Tension with research gating.** If research gates the acts, a player can reach an anchor before its act. The anchor still happens and plays differently: for example, a Dimming before the Wellspring link is researched is a maintenance night where strange things happen, not an expedition window.
+
 ## Open questions and risks
 
 **Open questions**
 
 - [ ] Working title. Candidates: Borrowed Daylight (no direct match found), Sightline (several existing games use it). City and faction names are agreed for now (see The city and Factions).
 - [ ] Names for the other enclaves, and the faction liaisons.
+- [ ] Whether research or events gate the acts. Leaning toward research (act 2 opens when the Wellspring link is researched), which fits the knowledge-has-a-cost pillar but risks players stalling.
+- [ ] Who controls the dome in act 3.
+- [ ] Campaign length in in-game days, which sets where the calendar anchors fall.
 - [ ] Whether to add a real-time tactical mode later (Apocalypse offered both); missions are turn-based for now.
 - [ ] What losing looks like: the agency defunded, the cover-up collapsing, or the city falling.
 - [ ] Endings: refine the four ending families and which factions back each.
