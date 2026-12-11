@@ -2,7 +2,8 @@
 //!
 //! Civilians are not in the initiative round. They act together in one civilian phase
 //! at the end of each round (ADR 0003), so a long crowd never drags the turn order.
-//! A civilian becomes a witness on line of sight to a horror event. In the prototype
+//! A civilian becomes a witness on line of sight (`los::has_line_of_sight`) to a horror
+//! event. In the prototype
 //! the only horror event is an enemy unit being in view; horror tech and rule-breaking
 //! effects come later. Ordinary gunfire never makes a witness.
 //!
@@ -10,13 +11,15 @@
 //! - A civilian who is not evacuating stays where it is.
 //! - An evacuating civilian walks up to `CIVILIAN_STEPS` tiles per civilian phase
 //!   toward the nearest map edge, in a straight line, and leaves the map from an edge
-//!   tile. A wall, a prop or anyone in the way stops it for that phase. Real paths
-//!   arrive with pathfinding.
+//!   tile. A cell it cannot stand on (`path::is_standable`) or anyone in the way stops
+//!   it for that phase. Routing around obstacles with `path::find_path` comes later.
 //! - Witnessing is permanent: leaving the map does not unsee anything.
 //! - Civilians cannot be attacked yet. Civilian harm (design doc, "Civilian harm") needs
 //!   area damage, which does not exist yet.
 
-use crate::grid::{FactionId, GridPos, PartKind, TileGrid};
+use crate::grid::{FactionId, GridPos, TileGrid};
+use crate::los::has_line_of_sight;
+use crate::path::is_standable;
 
 /// Tiles an evacuating civilian walks in one civilian phase.
 pub const CIVILIAN_STEPS: u8 = 2;
@@ -201,7 +204,8 @@ impl Crowd {
                         break;
                     }
                     Step::To(next) => {
-                        let free = !walls_off(grid, next) && !unit_at(next) && !self.occupies(next);
+                        let free =
+                            is_standable(grid, next) && !unit_at(next) && !self.occupies(next);
                         if !free {
                             break;
                         }
@@ -243,109 +247,12 @@ fn exit_step(grid: &TileGrid, p: GridPos) -> Step {
     Step::To(next)
 }
 
-/// Whether a part on this tile stops a civilian walking onto it.
-fn walls_off(grid: &TileGrid, p: GridPos) -> bool {
-    matches!(
-        grid.get(p).map(|part| part.kind),
-        Some(PartKind::Wall | PartKind::Prop)
-    )
-}
-
-/// Placeholder line of sight until `sim::los::has_line_of_sight` lands from the line of
-/// sight work, with the same signature and the same rules for one level: symmetric,
-/// endpoints never block, walls block, props and rubble do not. Lines between levels are
-/// treated as blocked by the floor. Replace this with the real one when it merges.
-fn has_line_of_sight(grid: &TileGrid, from: GridPos, to: GridPos) -> bool {
-    if !grid.in_bounds(from) || !grid.in_bounds(to) {
-        return false;
-    }
-    if from.z != to.z {
-        return false;
-    }
-    // Walk the line from the lower endpoint, so a sees b exactly when b sees a.
-    let (a, b) = if (from.x, from.y) <= (to.x, to.y) {
-        (from, to)
-    } else {
-        (to, from)
-    };
-    line(a, b)
-        .into_iter()
-        .filter(|p| *p != a && *p != b)
-        .all(|p| grid.get(p).map(|part| part.kind) != Some(PartKind::Wall))
-}
-
-/// Integer Bresenham line from `a` to `b` on one level, both ends included.
-fn line(a: GridPos, b: GridPos) -> Vec<GridPos> {
-    let (x0, y0) = (i32::from(a.x), i32::from(a.y));
-    let (x1, y1) = (i32::from(b.x), i32::from(b.y));
-    let dx = (x1 - x0).abs();
-    let dy = -(y1 - y0).abs();
-    let sx = if x0 < x1 { 1 } else { -1 };
-    let sy = if y0 < y1 { 1 } else { -1 };
-    let (mut x, mut y, mut err) = (x0, y0, dx + dy);
-    let mut out = Vec::new();
-    loop {
-        if let (Ok(px), Ok(py)) = (u16::try_from(x), u16::try_from(y)) {
-            out.push(GridPos {
-                x: px,
-                y: py,
-                z: a.z,
-            });
-        }
-        if x == x1 && y == y1 {
-            break;
-        }
-        let e2 = 2 * err;
-        if e2 >= dy {
-            err += dy;
-            x += sx;
-        }
-        if e2 <= dx {
-            err += dx;
-            y += sy;
-        }
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::grid::{MapPart, Material, TileGridBuilder};
-
-    fn wall() -> MapPart {
-        MapPart {
-            kind: PartKind::Wall,
-            material: Material::Concrete,
-            owner: None,
-            value: 0,
-            hp: 5,
-            embedded: None,
-        }
-    }
 
     fn at(x: u16, y: u16) -> GridPos {
         GridPos { x, y, z: 0 }
-    }
-
-    #[test]
-    fn sight_is_blocked_by_a_wall_between_but_not_at_the_ends() {
-        let mut b = TileGridBuilder::new(5, 1, 1);
-        b.place(at(2, 0), wall());
-        let g = b.build();
-        assert!(!has_line_of_sight(&g, at(0, 0), at(4, 0)));
-        assert!(has_line_of_sight(&g, at(0, 0), at(1, 0)));
-        assert!(has_line_of_sight(&g, at(2, 0), at(4, 0)));
-    }
-
-    #[test]
-    fn sight_is_symmetric_on_a_diagonal() {
-        let mut b = TileGridBuilder::new(6, 6, 1);
-        b.place(at(2, 1), wall());
-        let g = b.build();
-        for (p, q) in [(at(0, 0), at(5, 3)), (at(0, 3), at(5, 0))] {
-            assert_eq!(has_line_of_sight(&g, p, q), has_line_of_sight(&g, q, p));
-        }
     }
 
     #[test]

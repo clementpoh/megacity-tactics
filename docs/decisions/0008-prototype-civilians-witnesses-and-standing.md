@@ -13,7 +13,7 @@ Milestone items 4 and 5 need civilians who become witnesses, a per-faction colla
 
 - Civilians are not in the initiative round. They act in one civilian phase at the end of each round (ADR 0003).
 - A civilian stands still unless the squad orders it to evacuate. Evacuating costs 1 AP from an adjacent squad unit (`EVACUATE_AP`); enemies cannot order it.
-- An evacuating civilian walks up to 2 tiles per civilian phase (`CIVILIAN_STEPS`) toward the nearest map edge, in a straight line, and leaves the map from an edge tile. A wall, a prop or anyone in the way stops it for that phase. It will use pathfinding once that lands.
+- An evacuating civilian walks up to 2 tiles per civilian phase (`CIVILIAN_STEPS`) toward the nearest map edge, in a straight line, and leaves the map from an edge tile. A cell it cannot stand on (ADR 0007) or anyone in the way stops it for that phase. Routing around obstacles with pathfinding comes later.
 - Units cannot walk onto a civilian's tile. Civilians cannot be attacked yet; civilian harm waits for area damage.
 
 **Witnesses**
@@ -21,7 +21,7 @@ Milestone items 4 and 5 need civilians who become witnesses, a per-faction colla
 - The only horror event in the prototype is an enemy unit in view. Ordinary gunfire, and the squad itself, never make a witness.
 - Civilians look before and after every battle command. Any civilian with line of sight to an enemy becomes a witness, permanently, including after evacuating.
 - Ordinary citizens count against citywide secrecy; faction personnel are counted per faction they report to. Witnesses do not move standing in the prototype: secrecy belongs to the city layer.
-- Line of sight uses a private placeholder in `sim::civilians` (walls block, same level only) until `sim::los` lands; then the placeholder is deleted.
+- Line of sight is `sim::los::has_line_of_sight` (ADR 0007).
 
 **Standing change**
 
