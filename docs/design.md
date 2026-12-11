@@ -229,9 +229,16 @@ Factions come in two tiers. The 8 to 10 major factions above have full agendas a
 | Arms manufacturer | Police corporation or finance house | Sells gear; buys what the agency manufactures | Wants horror-derived tech to sell |
 | Clinic | Biotech house | Treats soldiers' mental exposure | Sees strange patients early |
 | University | Senate | Research partner that speeds up projects | Shared findings can leak |
-| Undercity gangs | Rivals of the police | Human enemies on missions; sometimes informants | Hear about the signs below first |
+| Undercity gangs | Rivals of the police; hired by any faction for proxy work | Human enemies on missions; sometimes informants | Hear about the signs below first |
 
-More can be added later from the shortlist: a private security firm, district councils, a leisure corporation, a beyond-the-dome movement, a rival secret agency and a transit consortium (which could instead become a major faction).
+**Proxy violence.** Provisional. Factions fight each other, but deniably: open corporate war would break the optimistic-city pillar.
+
+- **House security forces:** each major faction fields its own security (for example Wellspring grid wardens and Conservancy water bailiffs). These are unit rosters under existing factions, not new organizations.
+- **Gangs as hired proxies:** factions hire undercity gangs for deniable raids on rivals. Raids are an incident type the player can stop, join or ignore, and they put the faction web on the map, especially in act 1, which should look like crime and political violence.
+- **A cover story:** the city already hushes up proxy violence, so "it was a gang raid" is a ready public story for a horror incident; the agency borrows the city's habit.
+- **Three-way battles** need AI that handles two hostile sides; beyond the prototype.
+
+More can be added later from the shortlist: a private security firm (promote it if spire missions need professional raiders), district councils, a leisure corporation, a beyond-the-dome movement, a rival secret agency and a transit consortium (which could instead become a major faction).
 
 ## The player
 
