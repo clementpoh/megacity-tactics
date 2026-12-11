@@ -63,7 +63,7 @@ Prefer mechanisms that decide deterministically over instructions that rely on j
     - `debug_assert!` invariant checks on simulation state after each tick or action in debug builds.
     - Record every playtest session (seed + commands) so any bug can be replayed exactly.
 5. **Feedback loop.**
-    - Local gates run on every push: a git `pre-push` hook (`.githooks/pre-push`) runs `scripts/check.sh`, which runs `cargo fmt --check`, `cargo clippy --workspace -- -D warnings` and `cargo test --workspace`. After each change, run `scripts/check.sh --quick` (fmt and sim tests). Each clone enables the hook once with `git config core.hooksPath .githooks`.
+    - Local gates run on every push: a git `pre-push` hook (`.githooks/pre-push`) refuses a push that does not contain the latest `origin/main`, then runs `scripts/check.sh`, which runs `cargo fmt --check`, `cargo clippy --workspace -- -D warnings` and `cargo test --workspace`. After each change, run `scripts/check.sh --quick` (fmt and sim tests). Each clone enables the hook once with `git config core.hooksPath .githooks`.
     - Hosted CI (`.github/workflows/sim.yml`) runs on pushes to `main` and on pull requests: fmt for the workspace, plus clippy and tests for `sim` only. It deliberately does not compile Bevy, to stay fast and cheap; the game crate is covered by the local hook.
     - Keep `cargo test -p sim` fast (target: under 10 seconds) and headless, so it can run after every change.
 6. **Agent judgment** (this file, reviews) only for what none of the above can decide: game feel, design intent, naming.
@@ -96,6 +96,7 @@ scripts/check.sh --quick  # fmt and sim tests, for every change
 ## Conventions
 
 - Run `scripts/check.sh` before committing (the `pre-push` hook runs it again on push).
+- Before every push, fetch and rebase on (or merge) the latest `origin/main`, and rerun the checks if anything changed. Several agents push to this repo, so main moves often. The `pre-push` hook refuses a push that does not contain the latest `origin/main`.
 - Every simulation rule (grid, damage, AP, witnesses, collateral) gets a scenario or property test in the same change.
 - Small, focused commits; one concern per commit.
 - Ask before changing a design decision recorded in `docs/design/` or `docs/decisions/`; propose the change with reasoning instead of making it silently.
