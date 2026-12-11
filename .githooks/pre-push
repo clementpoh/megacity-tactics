@@ -1,5 +1,26 @@
 #!/usr/bin/env bash
-# Runs the full local gates before every push. Install once per clone:
+# Runs before every push. Install once per clone:
 #   git config core.hooksPath .githooks
 # Skip only in an emergency with: git push --no-verify
+set -euo pipefail
+
+# 1. Refuse to push anything that does not contain the latest main, so the
+#    checks below always run against what main will become.
+remote="${1:-origin}"
+zero=0000000000000000000000000000000000000000
+if git fetch --quiet "$remote" main; then
+  latest_main="$(git rev-parse FETCH_HEAD)"
+  while read -r local_ref local_sha _remote_ref _remote_sha; do
+    [ "$local_sha" = "$zero" ] && continue # deleting a branch
+    if ! git merge-base --is-ancestor "$latest_main" "$local_sha"; then
+      echo "pre-push: $local_ref does not contain the latest $remote/main." >&2
+      echo "Rebase on (or merge) $remote/main, rerun scripts/check.sh, then push again." >&2
+      exit 1
+    fi
+  done
+else
+  echo "pre-push: could not fetch $remote/main; skipping the up-to-date check." >&2
+fi
+
+# 2. Run the full local gates.
 exec "$(git rev-parse --show-toplevel)/scripts/check.sh"
