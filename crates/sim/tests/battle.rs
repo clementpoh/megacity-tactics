@@ -1,0 +1,470 @@
+//! Battle scenarios (AGENTS.md, "Testing": scenario tests over unit tests). Each test
+//! sets up a small map and units, runs commands, and asserts the outcome.
+
+use sim::battle::{Battle, BattleError, Command, Side, Unit};
+use sim::grid::{GridPos, MapPart, Material, PartKind, TileGrid};
+use sim::turn::UnitId;
+
+fn floor() -> MapPart {
+    MapPart {
+        kind: PartKind::Floor,
+        material: Material::Concrete,
+        owner: None,
+        value: 0,
+        hp: 1,
+        embedded: None,
+    }
+}
+
+/// A 5 x 5 single-level arena with floor everywhere.
+fn arena() -> TileGrid {
+    let mut g = TileGrid::new(5, 5, 1);
+    for y in 0..5 {
+        for x in 0..5 {
+            g.set(GridPos { x, y, z: 0 }, Some(floor()));
+        }
+    }
+    g
+}
+
+fn at(x: u16, y: u16) -> GridPos {
+    GridPos { x, y, z: 0 }
+}
+
+fn unit(id: u16, side: Side, pos: GridPos, initiative: u8) -> Unit {
+    Unit {
+        id: UnitId(id),
+        side,
+        pos,
+        hp: 10,
+        initiative,
+    }
+}
+
+#[test]
+fn a_new_battle_starts_with_the_highest_initiative_unit_to_act() {
+    let b = Battle::new(
+        arena(),
+        vec![
+            unit(1, Side::Squad, at(0, 0), 5),
+            unit(2, Side::Enemy, at(4, 4), 9),
+        ],
+    );
+    assert_eq!(b.active(), Some(UnitId(2)));
+}
+
+#[test]
+fn the_active_unit_can_move_one_tile_for_one_ap() {
+    let mut b = Battle::new(
+        arena(),
+        vec![
+            unit(1, Side::Squad, at(0, 0), 9),
+            unit(2, Side::Enemy, at(4, 4), 5),
+        ],
+    );
+    b.apply(Command::Move {
+        unit: UnitId(1),
+        to: at(1, 0),
+    })
+    .unwrap();
+    assert_eq!(b.unit(UnitId(1)).unwrap().pos, at(1, 0));
+    assert_eq!(b.ap(UnitId(1)), 3);
+}
+
+#[test]
+fn a_unit_cannot_move_once_its_ap_is_spent() {
+    let mut b = Battle::new(
+        arena(),
+        vec![
+            unit(1, Side::Squad, at(0, 0), 9),
+            unit(2, Side::Enemy, at(4, 4), 5),
+        ],
+    );
+    // Four single steps spend the whole turn's 4 AP.
+    for x in 1..=4 {
+        b.apply(Command::Move {
+            unit: UnitId(1),
+            to: at(x, 0),
+        })
+        .unwrap();
+    }
+    assert_eq!(b.ap(UnitId(1)), 0);
+    let result = b.apply(Command::Move {
+        unit: UnitId(1),
+        to: at(4, 1),
+    });
+    assert_eq!(result, Err(BattleError::NotEnoughAp));
+    assert_eq!(b.unit(UnitId(1)).unwrap().pos, at(4, 0));
+}
+
+#[test]
+fn a_multi_tile_move_in_one_command_is_refused() {
+    let mut b = Battle::new(
+        arena(),
+        vec![
+            unit(1, Side::Squad, at(0, 0), 9),
+            unit(2, Side::Enemy, at(4, 4), 5),
+        ],
+    );
+    let result = b.apply(Command::Move {
+        unit: UnitId(1),
+        to: at(3, 0),
+    });
+    assert_eq!(result, Err(BattleError::NotAdjacent));
+    assert_eq!(b.ap(UnitId(1)), 4);
+}
+
+#[test]
+fn a_unit_cannot_move_onto_an_occupied_tile() {
+    let mut b = Battle::new(
+        arena(),
+        vec![
+            unit(1, Side::Squad, at(0, 0), 9),
+            unit(2, Side::Enemy, at(1, 0), 5),
+        ],
+    );
+    let result = b.apply(Command::Move {
+        unit: UnitId(1),
+        to: at(1, 0),
+    });
+    assert_eq!(result, Err(BattleError::Occupied));
+}
+
+#[test]
+fn only_the_active_unit_can_act() {
+    let mut b = Battle::new(
+        arena(),
+        vec![
+            unit(1, Side::Squad, at(0, 0), 9),
+            unit(2, Side::Enemy, at(4, 4), 5),
+        ],
+    );
+    let result = b.apply(Command::Move {
+        unit: UnitId(2),
+        to: at(4, 3),
+    });
+    assert_eq!(result, Err(BattleError::NotActive));
+}
+
+#[test]
+fn finishing_a_turn_gives_the_next_unit_its_turn_and_fresh_ap() {
+    let mut b = Battle::new(
+        arena(),
+        vec![
+            unit(1, Side::Squad, at(0, 0), 9),
+            unit(2, Side::Enemy, at(4, 4), 5),
+        ],
+    );
+    b.apply(Command::EndTurn).unwrap();
+    assert_eq!(b.active(), Some(UnitId(2)));
+    assert_eq!(b.ap(UnitId(2)), 4);
+}
+
+#[test]
+fn attacking_an_adjacent_enemy_costs_ap_and_deals_damage() {
+    let mut b = Battle::new(
+        arena(),
+        vec![
+            unit(1, Side::Squad, at(0, 0), 9),
+            unit(2, Side::Enemy, at(1, 0), 5),
+        ],
+    );
+    b.apply(Command::Attack {
+        unit: UnitId(1),
+        target: UnitId(2),
+    })
+    .unwrap();
+    assert_eq!(
+        b.unit(UnitId(2)).unwrap().hp,
+        10 - sim::battle::ATTACK_DAMAGE
+    );
+    assert_eq!(b.ap(UnitId(1)), 4 - sim::battle::ATTACK_AP);
+}
+
+#[test]
+fn attacking_from_too_far_away_is_refused() {
+    let mut b = Battle::new(
+        arena(),
+        vec![
+            unit(1, Side::Squad, at(0, 0), 9),
+            unit(2, Side::Enemy, at(3, 0), 5),
+        ],
+    );
+    let result = b.apply(Command::Attack {
+        unit: UnitId(1),
+        target: UnitId(2),
+    });
+    assert_eq!(result, Err(BattleError::OutOfRange));
+}
+
+#[test]
+fn a_unit_cannot_attack_its_own_side() {
+    let mut b = Battle::new(
+        arena(),
+        vec![
+            unit(1, Side::Squad, at(0, 0), 9),
+            unit(2, Side::Squad, at(1, 0), 5),
+            unit(3, Side::Enemy, at(4, 4), 1),
+        ],
+    );
+    let result = b.apply(Command::Attack {
+        unit: UnitId(1),
+        target: UnitId(2),
+    });
+    assert_eq!(result, Err(BattleError::FriendlyFire));
+}
+
+#[test]
+fn a_unit_that_reaches_zero_hp_is_removed_from_the_battle() {
+    let mut b = Battle::new(
+        arena(),
+        vec![
+            unit(1, Side::Squad, at(0, 0), 9),
+            unit(2, Side::Enemy, at(1, 0), 5),
+        ],
+    );
+    b.set_hp(UnitId(2), sim::battle::ATTACK_DAMAGE);
+    b.apply(Command::Attack {
+        unit: UnitId(1),
+        target: UnitId(2),
+    })
+    .unwrap();
+    assert!(b.unit(UnitId(2)).is_none());
+    assert_eq!(b.living(Side::Enemy), 0);
+}
+
+#[test]
+fn delay_lets_a_unit_act_after_the_one_behind_it() {
+    let mut b = Battle::new(
+        arena(),
+        vec![
+            unit(1, Side::Squad, at(0, 0), 9),
+            unit(2, Side::Squad, at(0, 1), 7),
+            unit(3, Side::Enemy, at(4, 4), 5),
+        ],
+    );
+    b.apply(Command::Delay { unit: UnitId(1) }).unwrap();
+    assert_eq!(b.active(), Some(UnitId(2)));
+    b.apply(Command::EndTurn).unwrap();
+    assert_eq!(b.active(), Some(UnitId(3)));
+    b.apply(Command::EndTurn).unwrap();
+    assert_eq!(b.active(), Some(UnitId(1)));
+}
+
+#[test]
+fn a_round_ends_when_everyone_has_acted_and_a_new_round_begins_with_fresh_ap() {
+    let mut b = Battle::new(
+        arena(),
+        vec![
+            unit(1, Side::Squad, at(0, 0), 9),
+            unit(2, Side::Enemy, at(4, 4), 5),
+        ],
+    );
+    b.apply(Command::Move {
+        unit: UnitId(1),
+        to: at(1, 0),
+    })
+    .unwrap(); // 3 AP left
+    b.apply(Command::EndTurn).unwrap();
+    b.apply(Command::EndTurn).unwrap(); // round over, new round
+    assert_eq!(b.round_number(), 2);
+    // 3 carried over + 4 new = 7, capped at AP_CAP (6).
+    assert_eq!(3 + sim::ap::TURN_AP, 7);
+    assert_eq!(b.ap(UnitId(1)), sim::ap::AP_CAP);
+}
+
+#[test]
+fn the_battle_is_won_when_one_side_has_no_living_units() {
+    let mut b = Battle::new(
+        arena(),
+        vec![
+            unit(1, Side::Squad, at(0, 0), 9),
+            unit(2, Side::Enemy, at(1, 0), 5),
+        ],
+    );
+    b.set_hp(UnitId(2), sim::battle::ATTACK_DAMAGE);
+    b.apply(Command::Attack {
+        unit: UnitId(1),
+        target: UnitId(2),
+    })
+    .unwrap();
+    assert_eq!(b.outcome(), Some(sim::battle::Outcome::SquadWon));
+}
+
+#[test]
+fn a_kill_mid_round_keeps_the_delay_record_of_units_that_already_delayed() {
+    // Unit 1 delays (queue: 2, 3, 1). Unit 2 is now active and kills unit 3, which
+    // removes unit 3 from the queue. Unit 1 has already delayed this round, so it must
+    // not be allowed to delay again when its turn comes back.
+    let mut b = Battle::new(
+        arena(),
+        vec![
+            unit(1, Side::Squad, at(0, 0), 9),
+            unit(2, Side::Squad, at(0, 1), 7),
+            unit(3, Side::Enemy, at(1, 1), 5),
+            unit(4, Side::Enemy, at(4, 4), 1),
+        ],
+    );
+    b.apply(Command::Delay { unit: UnitId(1) }).unwrap(); // queue: 2, 3, 4, 1
+    b.set_hp(UnitId(3), sim::battle::ATTACK_DAMAGE);
+    b.apply(Command::Attack {
+        unit: UnitId(2),
+        target: UnitId(3),
+    })
+    .unwrap();
+    assert!(b.unit(UnitId(3)).is_none());
+    b.apply(Command::EndTurn).unwrap(); // 4 acts
+    b.apply(Command::EndTurn).unwrap(); // unit 1's turn again
+    assert_eq!(b.active(), Some(UnitId(1)));
+    assert_eq!(
+        b.apply(Command::Delay { unit: UnitId(1) }),
+        Err(BattleError::CannotDelay),
+        "unit 1 delayed earlier this round, so a second delay must be refused"
+    );
+}
+
+#[test]
+fn after_a_delay_the_next_unit_starts_its_turn_with_ap() {
+    let mut b = Battle::new(
+        arena(),
+        vec![
+            unit(1, Side::Squad, at(0, 0), 9),
+            unit(2, Side::Squad, at(0, 1), 7),
+            unit(3, Side::Enemy, at(4, 4), 5),
+        ],
+    );
+    assert_eq!(b.ap(UnitId(2)), 0, "unit 2 has not had a turn yet");
+    b.apply(Command::Delay { unit: UnitId(1) }).unwrap();
+    assert_eq!(b.active(), Some(UnitId(2)));
+    assert_eq!(b.ap(UnitId(2)), sim::ap::TURN_AP);
+}
+
+#[test]
+fn a_dead_unit_does_not_act_later_in_the_round() {
+    let mut b = Battle::new(
+        arena(),
+        vec![
+            unit(1, Side::Squad, at(0, 0), 9),
+            unit(2, Side::Enemy, at(1, 0), 5),
+            unit(3, Side::Enemy, at(4, 4), 1),
+        ],
+    );
+    b.set_hp(UnitId(2), sim::battle::ATTACK_DAMAGE);
+    b.apply(Command::Attack {
+        unit: UnitId(1),
+        target: UnitId(2),
+    })
+    .unwrap();
+    b.apply(Command::EndTurn).unwrap();
+    assert_eq!(b.active(), Some(UnitId(3)), "dead unit 2 must be skipped");
+}
+
+#[test]
+fn a_battle_inside_the_replay_state_changes_its_hash_when_it_changes() {
+    use sim::replay::{SimState, state_hash};
+    let mut base = SimState::new(arena(), 1);
+    base.battle = Some(Battle::new(
+        arena(),
+        vec![
+            unit(1, Side::Squad, at(0, 0), 9),
+            unit(2, Side::Enemy, at(4, 4), 5),
+        ],
+    ));
+    let mut moved = base.clone();
+    moved
+        .battle
+        .as_mut()
+        .unwrap()
+        .apply(Command::Move {
+            unit: UnitId(1),
+            to: at(1, 0),
+        })
+        .unwrap();
+    assert_ne!(
+        state_hash(&base),
+        state_hash(&moved),
+        "a unit move must change the state hash"
+    );
+}
+
+fn battle_state() -> sim::replay::SimState {
+    let mut s = sim::replay::SimState::new(arena(), 7);
+    s.battle = Some(Battle::new(
+        arena(),
+        vec![
+            unit(1, Side::Squad, at(0, 0), 9),
+            unit(2, Side::Enemy, at(3, 0), 5),
+        ],
+    ));
+    s
+}
+
+#[test]
+fn a_battle_command_log_replays_to_the_same_state() {
+    use sim::replay::{Command as Replay, replay, state_hash};
+    let log = [
+        Replay::Battle(Command::Move {
+            unit: UnitId(1),
+            to: at(1, 0),
+        }),
+        Replay::Battle(Command::Move {
+            unit: UnitId(1),
+            to: at(2, 0),
+        }),
+        Replay::Battle(Command::Attack {
+            unit: UnitId(1),
+            target: UnitId(2),
+        }),
+        Replay::Battle(Command::EndTurn),
+    ];
+    let a = replay(battle_state(), &log);
+    let b = replay(battle_state(), &log);
+    assert_eq!(state_hash(&a), state_hash(&b));
+    let battle = a.battle.as_ref().unwrap();
+    assert_eq!(
+        battle.unit(UnitId(2)).unwrap().hp,
+        10 - sim::battle::ATTACK_DAMAGE
+    );
+    assert_eq!(battle.active(), Some(UnitId(2)));
+}
+
+#[test]
+fn a_refused_battle_command_leaves_the_battle_unchanged_but_still_ticks() {
+    use sim::replay::{Command as Replay, replay, state_hash};
+    let refused = [Replay::Battle(Command::Move {
+        unit: UnitId(2),
+        to: at(3, 1),
+    })]; // not active
+    let end = replay(battle_state(), &refused);
+    let before = battle_state();
+    assert_eq!(end.tick, 1);
+    assert_eq!(
+        end.battle.as_ref().unwrap().unit(UnitId(2)).unwrap().pos,
+        before.battle.as_ref().unwrap().unit(UnitId(2)).unwrap().pos
+    );
+    assert_ne!(
+        state_hash(&end),
+        state_hash(&before),
+        "the tick still advanced"
+    );
+}
+
+#[test]
+fn different_battle_logs_give_different_hashes() {
+    use sim::replay::{Command as Replay, replay, state_hash};
+    let a = replay(
+        battle_state(),
+        &[Replay::Battle(Command::Move {
+            unit: UnitId(1),
+            to: at(1, 0),
+        })],
+    );
+    let b = replay(
+        battle_state(),
+        &[Replay::Battle(Command::Move {
+            unit: UnitId(1),
+            to: at(0, 1),
+        })],
+    );
+    assert_ne!(state_hash(&a), state_hash(&b));
+}

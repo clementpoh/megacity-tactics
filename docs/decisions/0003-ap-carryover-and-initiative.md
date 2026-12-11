@@ -24,3 +24,14 @@ Options were XCOM-style two actions per turn, Phoenix Point's pool of about 4 ac
 ## Open
 
 Pool size, recovery per turn and the carryover cap need tuning in the prototype.
+
+## Prototype values (provisional, 2026-12-11)
+
+Chosen to get the battle running, not tuned. Each is one named constant in `crates/sim`:
+
+- 4 AP at the start of each turn (`ap::TURN_AP`), carryover cap 6 (`ap::AP_CAP`).
+- Move costs 1 AP per tile and only to an adjacent tile (`battle::MOVE_AP`); attack costs 2 AP (`battle::ATTACK_AP`) and deals 4 damage (`battle::ATTACK_DAMAGE`), range 1.
+- Hits always land. No hit chance is modelled, because the design doc does not define one; this is the first thing to decide with playtesting.
+- A unit may delay once per round. Delaying twice would let two units swap places forever.
+- Initiative ties break by unit id, so turn order is the same on every run.
+- Civilians and the environment do not act yet; the one phase per round is not implemented.

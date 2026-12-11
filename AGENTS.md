@@ -20,6 +20,7 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 | `crates/sim/src/grid.rs` | The tactical map grid (the `sim` crate): authoritative map data, independent of rendering. `sim` has no Bevy dependency. |
 | `crates/sim/clippy.toml` | Determinism bans for `sim` (wall-clock time, std hash collections). Scoped to `sim` so the game crate is not affected. |
 | `crates/sim/src/replay.rs` | Seeded RNG, `Command`, `SimState`, `step`, `replay` and `state_hash` (FNV-1a over a fixed encoding). |
+| `crates/sim/src/ap.rs`, `turn.rs`, `battle.rs` | Action points with carryover, initiative order with delay, and the `Battle` (units, commands, rounds). Prototype numbers are named constants. |
 | `crates/sim/tests/` | Grid properties (`proptest`), replay properties, and the golden replay (`insta` snapshots in `tests/snapshots/`). Snapshot values are pinned, not independently verified: review any change to them. |
 
 ## Key decisions (see `docs/decisions/` for reasoning)

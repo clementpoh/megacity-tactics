@@ -8,6 +8,7 @@
 //! algorithm (FNV-1a) with a fixed byte encoding, so it is stable across runs and
 //! does not depend on `std`'s randomly-seeded hasher.
 
+use crate::battle::{Battle, Command as BattleCommand, Side};
 use crate::grid::{DamageOutcome, FactionId, GridPos, MapPart, TileGrid};
 
 /// SplitMix64: a small seeded generator. Same seed, same sequence, on every platform.
@@ -39,7 +40,12 @@ impl Rng {
 /// One player or system action. More variants arrive with the prototype mission.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Command {
-    Damage { at: GridPos, amount: u16 },
+    Damage {
+        at: GridPos,
+        amount: u16,
+    },
+    /// A tactical command for the battle in progress. Ignored if no battle is running.
+    Battle(BattleCommand),
 }
 
 /// The full simulation state. Everything that affects the future must live here,
@@ -51,6 +57,8 @@ pub struct SimState {
     pub tick: u64,
     /// Collateral tallied per owning faction, in a fixed order.
     pub collateral: std::collections::BTreeMap<FactionId, u32>,
+    /// The tactical battle, when one is running. Hashed with everything else.
+    pub battle: Option<Battle>,
 }
 
 impl SimState {
@@ -60,6 +68,7 @@ impl SimState {
             rng: Rng::new(seed),
             tick: 0,
             collateral: std::collections::BTreeMap::new(),
+            battle: None,
         }
     }
 }
@@ -77,6 +86,13 @@ pub fn step(mut state: SimState, command: &Command) -> SimState {
             {
                 let total = state.collateral.entry(owner).or_insert(0);
                 *total = total.saturating_add(value);
+            }
+        }
+        Command::Battle(battle_command) => {
+            if let Some(battle) = state.battle.as_mut() {
+                // A refused command changes nothing, and the tick still advances, so a
+                // replay log stays aligned with the ticks it was recorded at.
+                let _ = battle.apply(*battle_command);
             }
         }
     }
@@ -116,7 +132,45 @@ pub fn state_hash(state: &SimState) -> u64 {
         h.write_u64(u64::from(faction.0));
         h.write_u64(u64::from(*total));
     }
+    match &state.battle {
+        None => h.write_u64(0),
+        Some(b) => {
+            h.write_u64(1);
+            write_battle(&mut h, b);
+        }
+    }
     h.finish()
+}
+
+/// Hash a battle in a fixed order: round, active unit, every unit with its AP, and the
+/// queue order. Units are written sorted by id so the encoding does not depend on the
+/// order they were added.
+fn write_battle(h: &mut Fnv1a, b: &Battle) {
+    h.write_u64(u64::from(b.round_number()));
+    h.write_u64(b.active().map_or(u64::MAX, |u| u64::from(u.0)));
+    let mut ids: Vec<_> = b.unit_ids();
+    ids.sort_unstable();
+    h.write_u64(ids.len() as u64);
+    for id in ids {
+        h.write_u64(u64::from(id.0));
+        if let Some(u) = b.unit(id) {
+            h.write_u64(match u.side {
+                Side::Squad => 0,
+                Side::Enemy => 1,
+            });
+            h.write_u64(u64::from(u.pos.x));
+            h.write_u64(u64::from(u.pos.y));
+            h.write_u64(u64::from(u.pos.z));
+            h.write_u64(u64::from(u.hp));
+            h.write_u64(u64::from(u.initiative));
+        }
+        h.write_u64(u64::from(b.ap(id)));
+    }
+    let queue: Vec<_> = b.queue_ids().collect();
+    h.write_u64(queue.len() as u64);
+    for id in queue {
+        h.write_u64(u64::from(id.0));
+    }
 }
 
 fn write_part(h: &mut Fnv1a, p: &MapPart) {
