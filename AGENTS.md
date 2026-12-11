@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Context for AI coding agents (Claude Code, Codex and others) working in this repo. Read this first, then `docs/design.md` for anything about game design. If `docs/handover.md` exists, follow its task list before other work.
+Context for AI coding agents (Claude Code, Codex and others) working in this repo. Read this first, then `docs/design/README.md` for anything about game design; it indexes the topic files. If `docs/handover.md` exists, follow its task list before other work.
 
 ## Project
 
@@ -14,7 +14,7 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 
 | Path | What |
 | --- | --- |
-| `docs/design.md` | The design doc. Single source of truth for game design. |
+| `docs/design/` | The design, one file per topic (world, factions, tactical, story, open questions), indexed by `README.md`. Single source of truth for game design. |
 | `docs/decisions/` | Architecture and design decision records (ADRs), one file per decision. |
 | `crates/game/src/main.rs` | Bevy app (the `megacity-tactics` crate): App setup and plugin wiring. |
 | `crates/sim/src/grid.rs` | The tactical map grid (the `sim` crate): authoritative map data (parts, surfaces such as flood water), destruction and flooding, independent of rendering. `sim` has no Bevy dependency. |
@@ -99,6 +99,6 @@ scripts/check.sh --quick  # fmt and sim tests, for every change
 - Run `scripts/check.sh` before committing (the `pre-push` hook runs it again on push).
 - Every simulation rule (grid, damage, AP, witnesses, collateral) gets a scenario or property test in the same change.
 - Small, focused commits; one concern per commit.
-- Ask before changing a design decision recorded in `docs/design.md` or `docs/decisions/`; propose the change with reasoning instead of making it silently.
-- When a design decision changes, update `docs/design.md` in the same change, and add or amend a record in `docs/decisions/`.
+- Ask before changing a design decision recorded in `docs/design/` or `docs/decisions/`; propose the change with reasoning instead of making it silently.
+- When a design decision changes, update the relevant file in `docs/design/` in the same change, and add or amend a record in `docs/decisions/`.
 - Bevy's API changes between minor versions. Check the installed version's docs and examples rather than relying on memory of older APIs.

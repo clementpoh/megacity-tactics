@@ -5,7 +5,7 @@
 
 ## Context
 
-Milestone items 4 and 5 need civilians who become witnesses, a per-faction collateral tally and one standing change. The design doc ("Witnesses, collateral and civilians") sets the direction but leaves the mechanics open. These are the choices made to get the prototype running. None of them changes a recorded decision; they fill gaps, so they are proposed here for review rather than written into `docs/design.md`.
+Milestone items 4 and 5 need civilians who become witnesses, a per-faction collateral tally and one standing change. The design doc ("Witnesses, collateral and civilians") sets the direction but leaves the mechanics open. These are the choices made to get the prototype running. None of them changes a recorded decision; they fill gaps, so they are proposed here for review rather than written into the design doc (now `docs/design/tactical.md`).
 
 ## Decision (provisional, for playtesting)
 

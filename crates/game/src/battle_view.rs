@@ -369,38 +369,74 @@ impl Plugin for BattlePlugin {
     }
 }
 
-/// Outline the cells the active squad unit can move to (green) or attack (red).
+/// How much AP a unit would have left on a reachable cell, as a display tier. The
+/// thresholds are provisional: they match the 4-AP turn (ADR 0003).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReachTier {
+    /// Three or more AP left: a free move.
+    Plenty,
+    /// One or two AP left: the unit would be nearly spent.
+    Little,
+    /// No AP left: the unit would end its turn there.
+    None,
+}
+
+/// The display tier for a cell where `ap` AP remain.
+pub fn reach_tier(ap: u8) -> ReachTier {
+    match ap {
+        3.. => ReachTier::Plenty,
+        1..=2 => ReachTier::Little,
+        0 => ReachTier::None,
+    }
+}
+
+fn tier_colour(tier: ReachTier) -> Color {
+    match tier {
+        ReachTier::Plenty => Color::srgb(0.3, 1.0, 0.4),
+        ReachTier::Little => Color::srgb(1.0, 0.8, 0.2),
+        ReachTier::None => Color::srgb(0.8, 0.35, 0.2),
+    }
+}
+
+/// Outline every cell the active squad unit can reach, coloured by the AP left there,
+/// and the enemies it can attack from where it stands (red). The cells come from
+/// `Battle::reach`, so the display never shows a move the game would refuse.
 fn draw_highlights(sim: Res<BattleSim>, view: Option<Res<View>>, mut gizmos: Gizmos) {
     let Some(battle) = sim.battle() else { return };
     let Some(me) = squad_active(&sim).and_then(|id| battle.unit(id)) else {
         return;
     };
     let grid = &sim.state().grid;
+    for (cell, ap_left) in battle.reach(grid) {
+        if view.as_ref().is_some_and(|v| !v.0.shows(cell.z)) {
+            continue;
+        }
+        draw_cell(&mut gizmos, cell, tier_colour(reach_tier(ap_left)));
+    }
     for cell in neighbours(me.pos()) {
         if view.as_ref().is_some_and(|v| !v.0.shows(cell.z)) {
             continue;
         }
-        let Some(c) = command_for_click(grid, battle, cell) else {
+        let Some(c @ Command::Attack { .. }) = command_for_click(grid, battle, cell) else {
             continue;
         };
-        if battle.check(grid, c).is_err() {
-            continue;
+        if battle.check(grid, c).is_ok() {
+            draw_cell(&mut gizmos, cell, Color::srgb(1.0, 0.25, 0.2));
         }
-        let color = match c {
-            Command::Attack { .. } => Color::srgb(1.0, 0.25, 0.2),
-            _ => Color::srgb(0.3, 1.0, 0.4),
-        };
-        let centre = Vec3::new(
-            f32::from(cell.x) + 0.5,
-            floor_height(cell.z) + 0.02,
-            f32::from(cell.y) + 0.5,
-        );
-        gizmos.rect(
-            Isometry3d::new(centre, Quat::from_rotation_x(std::f32::consts::FRAC_PI_2)),
-            Vec2::splat(0.9),
-            color,
-        );
     }
+}
+
+fn draw_cell(gizmos: &mut Gizmos, cell: GridPos, color: Color) {
+    let centre = Vec3::new(
+        f32::from(cell.x) + 0.5,
+        floor_height(cell.z) + 0.02,
+        f32::from(cell.y) + 0.5,
+    );
+    gizmos.rect(
+        Isometry3d::new(centre, Quat::from_rotation_x(std::f32::consts::FRAC_PI_2)),
+        Vec2::splat(0.9),
+        color,
+    );
 }
 
 /// The six cells a unit can step to: four on its level, one above, one below.
