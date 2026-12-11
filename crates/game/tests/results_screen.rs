@@ -2,9 +2,14 @@
 //! when the report changes, and goes away when the report is cleared.
 
 use bevy::prelude::*;
+use megacity_tactics::battle_view::BattleSim;
 use megacity_tactics::results::{MissionResults, ResultsPanel, ResultsPlugin};
+use sim::battle::{ATTACK_DAMAGE, Battle, Command, Side, Unit};
 use sim::grid::FactionId;
+use sim::grid::{GridPos, TileGrid};
+use sim::replay::SimState;
 use sim::results::{MissionContext, MissionReport, Stance, standing_change};
+use sim::turn::UnitId;
 use std::collections::BTreeMap;
 
 fn report(damage: u32) -> MissionReport {
@@ -75,4 +80,27 @@ fn a_new_report_replaces_the_panel_and_clearing_removes_it() {
     app.update();
     assert_eq!(panels(&mut app), 0);
     assert!(texts(&mut app).is_empty(), "the panel's text goes with it");
+}
+
+#[test]
+fn the_report_appears_when_the_battle_is_decided() {
+    let mut state = SimState::new(TileGrid::new(3, 1, 1), 1);
+    let at = |x| GridPos { x, y: 0, z: 0 };
+    state.battle = Some(Battle::new(vec![
+        Unit::new(UnitId(1), Side::Squad, at(0), 10, 9),
+        Unit::new(UnitId(2), Side::Enemy, at(1), ATTACK_DAMAGE, 5),
+    ]));
+    let mut app = app();
+    app.insert_resource(BattleSim::new(state));
+    app.update();
+    assert_eq!(panels(&mut app), 0, "no panel while the battle runs");
+    app.world_mut()
+        .resource_mut::<BattleSim>()
+        .send(Command::Attack {
+            unit: UnitId(1),
+            target: UnitId(2),
+        });
+    app.update();
+    assert_eq!(panels(&mut app), 1);
+    assert!(texts(&mut app).join("\n").contains("squad victorious"));
 }

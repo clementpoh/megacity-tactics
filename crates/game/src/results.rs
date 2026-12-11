@@ -1,19 +1,37 @@
 //! The results screen (AGENTS.md, "Current milestone", item 5).
 //!
 //! `sim::results` computes the report; this module only turns it into text and puts it
-//! on screen. Whoever ends the battle sets `MissionResults` to `Some(report)` and the
-//! panel appears; setting it back to `None` removes it.
+//! on screen. When the battle in `BattleSim` is decided, `publish_results` sets
+//! `MissionResults` to `Some(report)` and the panel appears; setting it back to `None`
+//! removes it.
 
 use std::collections::BTreeMap;
 
 use bevy::prelude::*;
 use sim::battle::Outcome;
 use sim::grid::FactionId;
-use sim::results::{MissionReport, Stance};
+use sim::results::{MissionContext, MissionReport, Stance, mission_report};
+
+use crate::battle_view::BattleSim;
 
 /// The report to show, if the mission has ended.
 #[derive(Resource, Clone, Debug, Default)]
 pub struct MissionResults(pub Option<MissionReport>);
+
+/// The mission's politics: whose district it is, and whether they asked for it.
+#[derive(Resource, Clone, Copy, Debug)]
+pub struct Mission(pub MissionContext);
+
+impl Default for Mission {
+    /// The prototype mission: the agency entered faction 1's district uninvited.
+    /// Faction 1 owns the prototype map's walls.
+    fn default() -> Self {
+        Self(MissionContext {
+            district_owner: FactionId(1),
+            stance: Stance::Uninvited,
+        })
+    }
+}
 
 /// Display names for factions. Placeholder until the faction roster moves into data
 /// files (AGENTS.md, "Data over hard-coding"); unnamed factions show as "Faction N".
@@ -40,7 +58,8 @@ impl Plugin for ResultsPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<MissionResults>()
             .init_resource::<FactionNames>()
-            .add_systems(Update, show_results);
+            .init_resource::<Mission>()
+            .add_systems(Update, (publish_results, show_results).chain());
     }
 }
 
@@ -101,6 +120,23 @@ fn signed(n: i32) -> String {
         format!("+{n}")
     } else {
         n.to_string()
+    }
+}
+
+/// Once the battle is decided, compute its report, once. Does nothing without a
+/// `BattleSim`, so the results screen also works on its own.
+pub fn publish_results(
+    sim: Option<Res<BattleSim>>,
+    mission: Res<Mission>,
+    mut results: ResMut<MissionResults>,
+) {
+    let Some(sim) = sim else { return };
+    if results.0.is_some() {
+        return;
+    }
+    let decided = sim.battle().is_some_and(|b| b.outcome().is_some());
+    if decided {
+        results.0 = Some(mission_report(sim.state(), mission.0));
     }
 }
 
