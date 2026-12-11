@@ -27,7 +27,7 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 | `crates/sim/tests/compile_fail/` | `trybuild` cases that must not compile: private unit fields, no public grid writes, no battle-owned grid (ADR 0006). Their `.stderr` files are the expected errors. |
 | `crates/game/src/battle_view.rs`, `battle_input.rs` | The playable battle: unit markers, click picking on the viewed level, move/attack tile outlines, paced enemy turns, HUD with refusal reasons, R to restart. Every command goes through `BattleSim::send`, which logs it for replay. |
 | `crates/game/src/view.rs` | Which level the camera shows. Presentation state, so it lives in the game crate, not `sim` (ADR 0006). |
-| `crates/sim/src/civilians.rs` | Civilians, the civilian phase, evacuation and witnesses (ADR 0008). Owned by `Battle`. |
+| `crates/sim/src/civilians.rs` | Civilians, the civilian phase, evacuation, fleeing to map exits, and witnesses (ADR 0008). Owned by `Battle`. |
 | `crates/sim/src/results.rs` | The mission report: per-faction collateral, witnesses and the one standing change (ADR 0008). |
 | `crates/game/src/results.rs` | The results screen. Shows `MissionResults` when the battle sets it. |
 

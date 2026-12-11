@@ -22,6 +22,15 @@ pub const GROUND_WALL_Y: u16 = 4;
 pub const GROUND_WALL_X: std::ops::Range<u16> = 10..14;
 pub const WATER_MAIN_AT: GridPos = GridPos { x: 12, y: 4, z: 0 };
 
+/// Where civilians leave the map (ADR 0008, amended): the middle of each ground-level
+/// edge, standing in for street ends. Placeholders until maps are authored.
+pub const EXITS: [GridPos; 4] = [
+    GridPos { x: 12, y: 0, z: 0 },
+    GridPos { x: 0, y: 12, z: 0 },
+    GridPos { x: 23, y: 12, z: 0 },
+    GridPos { x: 12, y: 23, z: 0 },
+];
+
 /// Prototype map size: width, depth, levels.
 pub const PROTOTYPE_SIZE: (u16, u16, u8) = (24, 24, 2);
 
@@ -66,6 +75,9 @@ pub fn prototype_map() -> TileGrid {
             });
         }
         grid.place(p, wall);
+    }
+    for p in EXITS {
+        grid.exit(p);
     }
     grid.build()
 }
@@ -171,6 +183,19 @@ mod tests {
                 let part = g.get(GridPos { x, y, z: 0 });
                 assert_eq!(part.map(|p| p.kind), Some(expected), "({x},{y})");
             }
+        }
+    }
+
+    #[test]
+    fn the_map_lists_its_exits_on_standable_ground() {
+        let g = prototype_map();
+        assert_eq!(g.exits(), &{
+            let mut e = EXITS;
+            e.sort();
+            e
+        });
+        for p in EXITS {
+            assert!(crate::path::is_standable(&g, p), "{p:?}");
         }
     }
 

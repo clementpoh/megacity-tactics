@@ -148,6 +148,16 @@ impl TileGridBuilder {
         self
     }
 
+    /// Mark `p` as an exit: civilians leave the mission from exit tiles (ADR 0008,
+    /// amended). Off-map positions are ignored.
+    pub fn exit(&mut self, p: GridPos) -> &mut Self {
+        if self.grid.in_bounds(p) && !self.grid.exits.contains(&p) {
+            self.grid.exits.push(p);
+            self.grid.exits.sort();
+        }
+        self
+    }
+
     pub fn build(self) -> TileGrid {
         self.grid
     }
@@ -162,6 +172,8 @@ pub struct TileGrid {
     cells: Vec<Option<MapPart>>,
     surfaces: Vec<Option<Surface>>,
     clouds: Vec<Option<Cloud>>,
+    /// Exit tiles, sorted. Empty means every edge tile is an exit.
+    exits: Vec<GridPos>,
 }
 
 impl TileGrid {
@@ -174,6 +186,7 @@ impl TileGrid {
             cells: vec![None; len],
             surfaces: vec![None; len],
             clouds: vec![None; len],
+            exits: Vec::new(),
         }
     }
 
@@ -210,6 +223,25 @@ impl TileGrid {
     /// The surface covering the cell at `p`, if any.
     pub fn surface(&self, p: GridPos) -> Option<Surface> {
         self.index(p).and_then(|i| self.surfaces[i])
+    }
+
+    /// The exit tiles the map lists, sorted. Empty if it lists none.
+    pub fn exits(&self) -> &[GridPos] {
+        &self.exits
+    }
+
+    /// Whether civilians can leave the mission from `p`. A map that lists no exits
+    /// treats every tile on its outer edge as one, as civilians did before exits existed.
+    pub fn is_exit(&self, p: GridPos) -> bool {
+        if !self.in_bounds(p) {
+            return false;
+        }
+        if self.exits.is_empty() {
+            let (w, d, _) = self.dims();
+            p.x == 0 || p.y == 0 || p.x + 1 == w || p.y + 1 == d
+        } else {
+            self.exits.binary_search(&p).is_ok()
+        }
     }
 
     /// The cloud in the cell at `p`, if any.

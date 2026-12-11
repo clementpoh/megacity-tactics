@@ -156,6 +156,16 @@ pub fn state_hash(state: &SimState) -> u64 {
     h.write_u64(u64::from(w));
     h.write_u64(u64::from(d));
     h.write_u64(u64::from(l));
+    // Exits are written only when a map lists some, so maps without them hash as they
+    // did before exits existed.
+    if !state.grid.exits().is_empty() {
+        h.write_u64(state.grid.exits().len() as u64);
+        for p in state.grid.exits() {
+            h.write_u64(u64::from(p.x));
+            h.write_u64(u64::from(p.y));
+            h.write_u64(u64::from(p.z));
+        }
+    }
     for (pos, part) in state.grid.iter() {
         h.write_u64(u64::from(pos.x));
         h.write_u64(u64::from(pos.y));
@@ -247,6 +257,7 @@ fn write_civilian(h: &mut Fnv1a, c: &Civilian) {
     h.write_u64(match c.movement() {
         Movement::Staying => 0,
         Movement::Evacuating => 1,
+        Movement::Fleeing => 2,
     });
 }
 
