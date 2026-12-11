@@ -403,6 +403,20 @@ Research is how the agency learns what the horror is: the lab reveals the sleepe
 | The unknown | Studying the horror itself | Mental exposure, breaches, attention |
 | Hybrid | Human and horror tech combined | Strongest and most dangerous; factions split on whether it should exist |
 
+### Technology level
+
+Provisional. The city's technology is **near-future plus, energy-rich and matter-poor**. This leaves research room to climb, and it explains why a city with flyers and liners still fights with conservative gear.
+
+- **Power is nearly free.** The Wellspring makes lighting, flyers, lifts, made daylight and fabrication cheap and everywhere, so the city looks rich.
+- **Matter is scarce.** Six isolated enclaves share one mine, so metals, rare elements and high-end components are dear. Weapons and armor stay conservative: ballistics, breaching charges, stun batons and nets.
+- **Energy weapons run on Wellspring cells.** The Wellspring Authority charges, meters and licenses every cell, so energy weapons are rare. Pax Mutual fields premium energy kit through a Wellspring supply contract.
+- **Two supply chains, two dependencies.** Energy weapons tie the agency to the Wellspring Authority, which can throttle recharges when standing drops. Ballistics tie it to the mine, the arms manufacturer and the Caisson Syndicate. Loadout is a political choice.
+- **The Dimming:** cells cannot be recharged that night, so a Station Zero expedition must ration its energy.
+- **The agency cannot make its own power** until hybrid research, so breaking the dependency is a mid-game goal.
+- **Every charge draws on the tap.** Act 2 reveals that energy weapons feed the sleeper a little. Keep this mostly as story, or at most a small attention cost; a heavy penalty would punish using the best gear. Needs playtesting.
+- **Spaceflight is inherited, not cutting-edge:** the liners are old-world designs the shipwrights keep flying, which is why tickets are scarce.
+- **Losing the mine** in act 3 cuts manufacturing, and hybrid research is the only real leap past the city's ceiling.
+
 ### How research tells the story
 
 Provisional: agreed in principle, details to refine.
@@ -463,6 +477,7 @@ Provisional proposal. A few fixed events on the city clock pace the campaign wha
 
 - [ ] Working title. Candidates: Borrowed Daylight (no direct match found), Sightline (several existing games use it). City and faction names are agreed for now (see The city and Factions).
 - [ ] Names for the other enclaves, and the faction liaisons.
+- [ ] Whether general AI exists. Option: the founders banned thinking machines, since understanding minds become the sleeper's eyes; tidy, but adds a rule and may feel derivative.
 - [ ] District names and count (about 7 proposed), and which faction owns each.
 - [ ] Whether research or events gate the acts. Leaning toward research (act 2 opens when the Wellspring link is researched), which fits the knowledge-has-a-cost pillar but risks players stalling.
 - [ ] Who controls the dome in act 3.
