@@ -49,7 +49,7 @@ Dates use the city's calendar, AF (After Founding). All numbers are placeholders
 | --- | --- | --- |
 | Before the founding | The Collapse: war and climate made the world uninhabitable | An earlier civilization drew on the sleeper; it stirred, and its attention hollowed out the world |
 | AF 0, the founding | Visionary founders built the dome to shelter survivors from poisoned air | The dome was built as the Veil, a screen to hide survivors' minds from the entity; whether the founders fully understood is disputed |
-| Around AF 30, the Wellspring | A deep-energy breakthrough powers the city | The founders tapped the sleeper again, meant to be temporary; the power utility's charter hides a sealed sunset clause |
+| Around AF 30, the Wellspring | A deep-energy breakthrough powers the city | The Veil's own plant was failing, so the founders tapped the sleeper to keep the Veil up, meant to be temporary; the daylight is the surplus, and the power utility's charter hides a sealed sunset clause |
 | Around AF 60 to 120, the network | Contact with other survivor enclaves; air routes open; the city becomes the hub exporting power | True as told, but the whole network now depends on the tap without knowing it; some routes are avoided "for weather" where attention lingers |
 | Around AF 120 to 200, the golden age | Prosperity; the garden city rises over the old city | The founding city is buried as the undercity, along with its records; the tap draws harder as the city grows |
 | AF 200, the present | The bicentennial Founding Day approaches, and civic optimism is at its peak | The sleeper stirs: incidents begin, a ship route goes silent, and the agency is called in |
@@ -80,7 +80,7 @@ An optional seventh enclave appears on founding-era maps in the sealed archive, 
 Founding Day is the city's great civic holiday. Its traditions are fossilized Veil protocols that everyone takes for celebration.
 
 - **The Hush:** at the founding hour the whole city closes its eyes for a minute "to remember". It began as a protocol from the hour the Veil first closed. Skyward members keep their eyes open.
-- **The Lighting:** at dusk, instead of fading to night, the Canopy is held at full day from the Wellspring until dawn. It is the year's peak draw on the tap, so incidents spike on Founding Day.
+- **The Lighting:** at dusk, instead of fading to night, the Canopy is held at full day from the Wellspring until dawn. It is the year's peak draw on the tap that also holds the Veil, so incidents spike on Founding Day.
 - **The Pageant:** founding families reenact the founding, and who plays which founder is a political prize.
 - **Foundation Night:** the Caisson Syndicate's older, quieter version in the undercity, honoring the builders. Its songs are oddly specific ("don't look up past the lamps"): an act 2 clue.
 - **The bicentennial:** the largest Founding Day ever, underwritten by the Founders' Reserve and broadcast by Panorama to every enclave as delegations fly in. The delegation that never arrives is the silent route.
