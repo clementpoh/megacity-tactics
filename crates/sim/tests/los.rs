@@ -117,17 +117,17 @@ fn stairs_are_open_between_levels() {
 }
 
 #[test]
-fn on_the_prototype_map_the_platform_hides_what_is_under_it() {
+fn on_the_prototype_map_the_deck_hides_what_is_under_it() {
     let g = prototype_map();
-    // Platform: x 4..20, y 8..16 on level 1, with a glass wall along y = 12.
-    let on_platform = at(10, 10, 1);
-    let under_platform = at(10, 10, 0);
-    assert!(!sees(&g, on_platform, under_platform));
-    // Someone at the platform edge sees the ground just beyond it.
-    assert!(sees(&g, at(10, 8, 1), at(10, 7, 0)));
-    // The wall line splits the platform.
-    assert!(!sees(&g, at(10, 10, 1), at(10, 14, 1)));
-    // Two units on the open ground outside the platform see each other.
+    // Office deck: x 14..22, y 2..9 on level 1.
+    let on_deck = at(18, 5, 1);
+    let under_deck = at(18, 5, 0);
+    assert!(!sees(&g, on_deck, under_deck));
+    // Someone at the deck's edge sees the ground just beyond it.
+    assert!(sees(&g, at(18, 8, 1), at(18, 9, 0)));
+    // The utility spine (a wall along y = 11) blocks sight across it.
+    assert!(!sees(&g, at(11, 9, 0), at(11, 13, 0)));
+    // Two units on the open street along the north edge see each other.
     assert!(sees(&g, at(0, 0, 0), at(23, 0, 0)));
 }
 

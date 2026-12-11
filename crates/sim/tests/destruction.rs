@@ -8,7 +8,9 @@ use sim::grid::{
     DamageOutcome, Embedded, EmbeddedSystem, FLOOD_RADIUS, FactionId, GridPos, MapPart, Material,
     PartKind, Surface, TileGrid, TileGridBuilder,
 };
-use sim::prototype_map::{DISTRICT_OWNER, WATER_MAIN_AT, WATER_MONOPOLY, prototype_map};
+use sim::prototype_map::{
+    CONDUIT_AT, DISTRICT_OWNER, POWER_UTILITY, WATER_MAIN_AT, WATER_MONOPOLY, prototype_map,
+};
 use sim::replay::{Command, SimState, replay, state_hash};
 use sim::turn::UnitId;
 
@@ -252,14 +254,15 @@ fn damage_outcome_reports_the_released_system_with_its_owner() {
     );
 }
 
-/// The prototype mission: a squad unit walks up to the water-main wall and shoots it
-/// until it breaks. Golden: the tally and the final hash are snapshotted, so any change
-/// in the rules shows up as a reviewed diff.
+/// The prototype map's utility spine: a squad unit breaks the water main, which floods
+/// both sides of the wall, then steps into the water and cuts the power conduit next to
+/// it, which electrifies the flood. Golden: the tally and the final hash are
+/// snapshotted, so any change in the rules shows up as a reviewed diff.
 #[test]
 fn golden_prototype_water_main_burst() {
     let mut start = SimState::new(prototype_map(), 2026);
     start.battle = Some(Battle::new(vec![
-        Unit::new(SQUAD, Side::Squad, at(12, 1), 10, 9),
+        Unit::new(SQUAD, Side::Squad, at(11, 10), 10, 9),
         Unit::new(ENEMY, Side::Enemy, at(20, 20), 10, 1),
     ]));
     let end_turns = || {
@@ -268,30 +271,33 @@ fn golden_prototype_water_main_burst() {
             Command::Battle(BattleCommand::EndTurn),
         ]
     };
-    let mut log = vec![
-        Command::Battle(BattleCommand::Move {
-            unit: SQUAD,
-            to: at(12, 2),
-        }),
-        Command::Battle(BattleCommand::Move {
-            unit: SQUAD,
-            to: at(12, 3),
-        }),
-        shoot(12, 4),
-    ];
-    // 20 hp at 4 damage is 5 hits; 2 AP each with 4 AP a turn.
-    for _ in 0..2 {
-        log.extend(end_turns());
-        log.extend([shoot(12, 4), shoot(12, 4)]);
-    }
+    // System walls have SYSTEM_HP 8: two hits at 4 damage, 2 AP each, 4 AP a turn.
+    let mut log = vec![shoot(11, 11), shoot(11, 11)];
+    log.extend(end_turns());
+    log.push(Command::Battle(BattleCommand::Move {
+        unit: SQUAD,
+        to: at(12, 10),
+    }));
+    log.push(shoot(12, 11));
+    log.extend(end_turns());
+    log.push(shoot(12, 11));
     let end = replay(start, &log);
     assert_eq!(
         end.grid.get(WATER_MAIN_AT).map(|p| p.kind),
         Some(PartKind::Rubble)
     );
-    assert_eq!(end.grid.surface(WATER_MAIN_AT), Some(Surface::Water));
-    assert_eq!(end.collateral.get(&DISTRICT_OWNER), Some(&50));
+    assert_eq!(
+        end.grid.get(CONDUIT_AT).map(|p| p.kind),
+        Some(PartKind::Rubble)
+    );
+    assert!(matches!(
+        end.grid.surface(at(12, 10)),
+        Some(Surface::ElectrifiedWater { .. })
+    ));
+    assert_eq!(end.collateral.get(&DISTRICT_OWNER), Some(&100));
     assert_eq!(end.collateral.get(&WATER_MONOPOLY), Some(&200));
+    assert_eq!(end.collateral.get(&POWER_UTILITY), Some(&150));
+    assert_eq!(end.scrutiny, 2 * sim::scrutiny::BURST);
     insta::assert_debug_snapshot!("golden_prototype_water_main_collateral", end.collateral);
     insta::assert_snapshot!(
         "golden_prototype_water_main_hash",
