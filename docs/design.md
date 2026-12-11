@@ -49,7 +49,7 @@ Dates use the city's calendar, AF (After Founding). All numbers are placeholders
 | Era | Official history | True history |
 | --- | --- | --- |
 | Before the founding | The Collapse: war and climate made the world uninhabitable | An earlier civilization drew on the sleeper; it stirred, and its attention hollowed out the world |
-| AF 0, the founding | Visionary founders built the dome to shelter survivors from poisoned air | The dome was built as a blindfold to hide survivors' minds; whether the founders fully understood is disputed |
+| AF 0, the founding | Visionary founders built the dome to shelter survivors from poisoned air | The dome was built as the Veil, a screen to hide survivors' minds from the entity; whether the founders fully understood is disputed |
 | Around AF 30, the Wellspring | A deep-energy breakthrough powers the city | The founders tapped the sleeper again, meant to be temporary; the power utility's charter hides a sealed sunset clause |
 | Around AF 60 to 120, the network | Contact with other survivor enclaves; air routes open; the city becomes the hub exporting power | True as told, but the whole network now depends on the tap without knowing it; some routes are avoided "for weather" where attention lingers |
 | Around AF 120 to 200, the golden age | Prosperity; the garden city rises over the old city | The founding city is buried as the undercity, along with its records; the tap draws harder as the city grows |
@@ -58,7 +58,7 @@ Dates use the city's calendar, AF (After Founding). All numbers are placeholders
 - **Starting at the bicentennial** puts the city's optimism at its highest just as the cracks appear.
 - **The undercity is the old founding city**, so act 2's descent is also a descent into the true history.
 - **Act 3 extends to the wastes and the routes:** lost ships, an enclave that stops answering, and what lies between the domes.
-- **Still open:** how the agency's own origins tie to the founders, and how many enclaves there are (a handful keeps them mysterious).
+- **Still open:** how many enclaves there are (a handful keeps them mysterious).
 
 ### Off-world colonies
 
@@ -161,6 +161,8 @@ More can be added later from the shortlist: a private security firm, district co
 ## The player
 
 The player runs a small agency that is funded by the senate but needs cooperation from factions that distrust each other. It cannot stay neutral: every action favors someone.
+
+- **Origin.** The senate believes it is founding a new agency, but it quietly reactivates a dormant founding-era office. The agency inherits that office's charter, an undercity headquarters and a sealed archive it cannot open at first. In act 2 it learns that its predecessors ran the original cover-up and maintained the Veil.
 
 - **Missions are the politics.** Each operation has stakes: whose district it is in, whose property is damaged, who takes credit, and which faction quietly asked for it to go a certain way.
 - **The cover-up dilemma.** The agency decides what the city learns. Suppressing the truth keeps the city stable while the horror spreads; disclosing it causes panic and empowers whichever faction exploits it.
@@ -292,13 +294,14 @@ Research reveals how the entity works, never fully what it is or what it wants. 
 
 ### The founding secret
 
-The dome is a blindfold, not a shelter: the city was founded on a cover-up, mirroring the player's own dilemma.
+The dome is not a shelter but the Veil, a screen that hides minds from the entity: the city was founded on a cover-up, mirroring the player's own dilemma.
 
 - An earlier civilization drew on the sleeper too. It stirred, and its attention hollowed out the world, which is why only scattered domed enclaves survive in the hollowed wastes.
 - The founders built the dome to hide the survivors' minds from the entity, then tapped it again because they needed power. The power utility's deepest secret is that the tap was meant to be temporary.
+- A secret founding-era office maintained the Veil and its cover story, then went dormant during the golden age. The player's agency is that office, revived without knowing it (see The player).
 - The founders' guilt stays unresolved. Factions believe different versions of whether they knew they were repeating the disaster, and the game never settles it.
 
-Reveals are staggered so the late game is not an explanation dump: act 1 hints that the official history has gaps, act 2 reveals the tap, act 3 reveals what happened outside.
+Reveals are staggered so the late game is not an explanation dump: act 1 hints that the official history has gaps, act 2 reveals the tap and the agency's own past, act 3 reveals what happened outside.
 
 ### Endings
 
