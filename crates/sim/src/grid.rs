@@ -5,7 +5,7 @@
 //! Nothing in this module depends on rendering, so it can be unit-tested headless.
 
 /// A cell position. `z` is the level (0 = ground level of the map).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct GridPos {
     pub x: u16,
     pub y: u16,
@@ -13,7 +13,7 @@ pub struct GridPos {
 }
 
 /// Placeholder faction id until the faction roster lives in data files.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct FactionId(pub u8);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -86,8 +86,24 @@ impl TileGrid {
         }
     }
 
+    pub fn dims(&self) -> (u16, u16, u8) {
+        (self.width, self.depth, self.levels)
+    }
+
     pub fn in_bounds(&self, p: GridPos) -> bool {
         p.x < self.width && p.y < self.depth && p.z < self.levels
+    }
+
+    /// Every cell in a fixed order (level, then row, then column), with its part if any.
+    pub fn iter(&self) -> impl Iterator<Item = (GridPos, Option<&MapPart>)> + '_ {
+        (0..self.levels).flat_map(move |z| {
+            (0..self.depth).flat_map(move |y| {
+                (0..self.width).map(move |x| {
+                    let p = GridPos { x, y, z };
+                    (p, self.get(p))
+                })
+            })
+        })
     }
 
     fn index(&self, p: GridPos) -> Option<usize> {

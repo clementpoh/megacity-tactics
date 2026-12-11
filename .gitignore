@@ -1,3 +1,7 @@
 /target
 **/*.rs.bk
 .DS_Store
+
+# Proptest records failing seeds here. They come from deliberate mutation checks,
+# not real bugs, so they are not committed.
+*.proptest-regressions

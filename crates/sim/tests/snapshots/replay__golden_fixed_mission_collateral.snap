@@ -1,0 +1,15 @@
+---
+source: crates/sim/tests/replay.rs
+expression: end.collateral
+---
+{
+    FactionId(
+        0,
+    ): 100,
+    FactionId(
+        1,
+    ): 101,
+    FactionId(
+        3,
+    ): 103,
+}

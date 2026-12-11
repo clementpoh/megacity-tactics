@@ -5,11 +5,13 @@
 # Wall-clock time, unseeded randomness and randomly-hashed collections make
 # replays diverge, so these are banned in `sim` at the lint level.
 
-# Unseeded RNG is not listed yet: no RNG crate is a dependency until step 5 (seeded
-# RNG resource). Add `rand::random` and `rand::thread_rng` here when it is added.
 disallowed-methods = [
     { path = "std::time::Instant::now", reason = "wall-clock time breaks deterministic replay; use the fixed tick counter" },
     { path = "std::time::SystemTime::now", reason = "wall-clock time breaks deterministic replay; use the fixed tick counter" },
+    { path = "std::hash::RandomState::new", reason = "randomly seeded hasher makes results vary between runs; use FNV-1a or BTreeMap" },
+    # rand::random and rand::thread_rng are not listed: `rand` is not a dependency,
+    # so clippy cannot resolve the paths (it warns and the ban does nothing). Add them
+    # in the same change that adds the rand crate.
 ]
 
 disallowed-types = [
