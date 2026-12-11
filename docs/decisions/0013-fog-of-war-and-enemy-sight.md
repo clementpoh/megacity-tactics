@@ -1,0 +1,43 @@
+# 0013: Fog of war and enemy sight (provisional)
+
+- Status: proposed
+- Date: 2026-12-12
+
+## Context
+
+The whole map is visible from the first turn, for the squad and the enemy alike. The enemy picks its target by distance across every unit on the map, with no check that it could see that unit. The design doc asks for "line of sight that can't be trusted" and "enemies only some soldiers can see" (Tactical layer), and ADR 0007 already defines what blocks sight. What is missing is who can see what, and what the player is shown.
+
+Witnesses and fleeing civilians depend on this too: a monster should only frighten a civilian that can see it. That is a later decision (ADR 0008's open list); this one sets the sight rules they will use.
+
+## Decision
+
+Prototype rules, named constants in `crates/sim`:
+
+**Sight.** A unit sees every cell it has line of sight to (`los::has_line_of_sight`, ADR 0007 and ADR 0010 steam rules) within `SIGHT_RADIUS` = 6 steps, counted as the greater of the x and y distance on one level. Sight does not pass a level change except as ADR 0007 allows.
+
+**Squad vision.** The squad's visible set is the union of what its units see. A cell the squad can see now is *visible*.
+
+**Memory.** A cell that was visible at some point stays *remembered*: its terrain, walls and surfaces stay drawn as last seen. Units and civilians are shown only on visible cells. A remembered cell shows no enemy, and the last-known position of a unit is not shown.
+
+**Enemy sight.** An enemy knows a squad unit only if the enemy can see it with the same rule (radius 6, line of sight). Its target choice for the approach (`enemy_ai::nearest_enemy`) considers only the squad units it can see. If it can see none, it does not move toward an unseen unit; it ends its turn. Enemies share no information with each other in this rule.
+
+**Civilians** keep their present behaviour (they look before and after each command, ADR 0008) and are not changed here.
+
+## Reasons
+
+- The sight check already exists and is tested; the new rule is a radius over it, so the cost stays low.
+- Memory of terrain keeps the map readable while enemies are hidden, which is the usual trade in tactical games with fog.
+- Using the same radius for both sides keeps the rule symmetric and the game fair to test, so any change to it is one constant.
+
+## Consequences
+
+- `battle` gains a function that computes the squad's visible set; `enemy_ai` filters its targets through it. The replay state does not change: visibility is derived from positions and walls, so the state hash stays the same.
+- The game shows only visible units and remembers terrain. This needs a per-cell memory in the game (not the sim): it is presentation state, like `View`, and it is rebuilt from the replay.
+- Enemies that cannot see the squad end their turn, so an unseen squad can be approached without being seen first.
+
+## Open
+
+- Whether the squad can see into the level above, and whether a unit sees further up or down than one level.
+- Whether enemies should have a larger or smaller radius than the squad (for example, to make a monster in the dark more dangerous).
+- Whether an enemy that has seen a unit should remember its last position for a few turns.
+- Whether steam and smoke should hide a unit from its own side (ADR 0010 says they hide from sight in general).
