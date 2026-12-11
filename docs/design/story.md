@@ -1,0 +1,137 @@
+# Story
+
+## The threat
+
+The horror has one source with three faces, revealed in turn so that each discovery reframes the last. Three unrelated threats would muddy the mystery; one source makes every reveal land harder.
+
+- **Within.** It spreads through people and ideas: odd behavior, cult growth, beliefs that move like an infection.
+- **Below.** Its foothold is in the city's foundations, tied to the energy source that made the dome possible. The city's prosperity is the bait.
+- **Outside.** What lies below is a point of contact with something vast beyond the dome. The scale shifts from the city to the cosmos.
+
+Proposed, not yet decided: the enemies adapt to how the player fights, as in Phoenix Point, so the threat feels like one intelligence that is learning. The entity behind all three faces is described below.
+
+### The sleeper
+
+The city runs on a tap into something vast and asleep beyond the dome, and the three faces are one mechanism.
+
+- **Below: the tap.** The founding energy source is not a reactor; it draws power from the entity. That power is why the city can afford to be optimistic.
+- **Outside: the sleeper.** The entity is vast, ancient and indifferent rather than evil. The city is an insect drinking from something that is starting to stir.
+- **Within: its eyes.** The tap runs both ways: the entity perceives through minds that understand it. Witnesses, researchers and cultists all become its eyes, which is why knowledge spreads it and why it learns as it wakes.
+
+Research reveals how the entity works, never fully what it is or what it wants. The gap is deliberate: a full explanation would shrink it.
+
+### The founding secret
+
+The dome is not a shelter but the Veil, a screen that hides minds from the entity: the city was founded on a cover-up, mirroring the player's own dilemma.
+
+- An earlier civilization drew on the sleeper too. It stirred, and its attention hollowed out the world, which is why only scattered domed enclaves survive in the hollowed wastes.
+- The founders built the dome to hide the survivors' minds from the entity, then tapped it again because they needed power. The power utility's deepest secret is that the tap was meant to be temporary.
+- A secret founding-era office maintained the Veil and its cover story, then went dormant during the golden age. The player's agency is that office, revived without knowing it (see [The player](README.md#the-player)).
+- The founders' guilt stays unresolved. Factions believe different versions of whether they knew they were repeating the disaster, and the game never settles it.
+
+Reveals are staggered so the late game is not an explanation dump: act 1 hints that the official history has gaps, act 2 reveals the tap and the agency's own past, act 3 reveals what happened outside.
+
+### Endings
+
+The ending turns on the tap the city depends on. These four families are a draft.
+
+| Ending | What happens | Likely backers |
+| --- | --- | --- |
+| Sever the tap | The entity loses its hold; the golden age ends and the city survives dimmer and poorer | Labor syndicate, media house |
+| Blind it | Memory-dampening tech wipes knowledge citywide; the city stays bright, built on a permanent lie | Police corporation, senate |
+| Keep drawing | Prosperity continues at a managed cost that someone pays | Finance house, biotech house, power utility |
+| Wake it | The cult gets its wish; the bad ending | Dome cult |
+
+## Research and technology
+
+Research is how the agency learns what the horror is: the lab reveals the sleeper, and every step toward the truth carries a risk. Investigation in the field is a separate activity that feeds it (see How research tells the story).
+
+- **Forbidden knowledge.** Researching the horror gives power but raises risk: scientists' mental state, containment breaches, and drawing the horror's attention.
+- **Technology is political.** Factions own human tech, which the agency can license, trade for or steal. Sharing a discovery strengthens that faction's system and tells it part of the truth.
+- **A contaminating economy.** As in Apocalypse, the agency can manufacture and sell gear. Selling horror-derived tech funds the agency but spreads the horror through the city.
+
+| Track | What it covers | Risk |
+| --- | --- | --- |
+| Conventional | Human tech, much of it faction-owned | Political: who you trade with or steal from |
+| The unknown | Studying the horror itself | Mental exposure, breaches, attention |
+| Hybrid | Human and horror tech combined | Strongest and most dangerous; factions split on whether it should exist |
+
+### Technology level
+
+Provisional. The city's technology is **near-future plus, energy-rich and matter-poor**. This leaves research room to climb, and it explains why a city with flyers and liners still fights with conservative gear.
+
+- **Power is nearly free.** The Wellspring makes lighting, flyers, lifts, made daylight and fabrication cheap and everywhere, so the city looks rich.
+- **Matter is scarce.** Six isolated enclaves share one mine, so metals, rare elements and high-end components are dear. Weapons and armor stay conservative: ballistics, breaching charges, stun batons and nets.
+- **Energy weapons run on Wellspring cells.** The Wellspring Authority charges, meters and licenses every cell, so energy weapons are rare. Pax Mutual fields premium energy kit through a Wellspring supply contract.
+- **Two supply chains, two dependencies.** Energy weapons tie the agency to the Wellspring Authority, which can throttle recharges when standing drops. Ballistics tie it to the mine, the arms manufacturer and the Caisson Syndicate. Loadout is a political choice.
+- **The Dimming:** cells cannot be recharged that night, so a Station Zero expedition must ration its energy.
+- **The agency cannot make its own power** until hybrid research, so breaking the dependency is a mid-game goal.
+- **Every charge draws on the tap.** Act 2 reveals that energy weapons feed the sleeper a little. Keep this mostly as story, or at most a small attention cost; a heavy penalty would punish using the best gear. Needs playtesting.
+- **Spaceflight is inherited, not cutting-edge:** the liners are old-world designs the shipwrights keep flying, which is why tickets are scarce.
+- **Losing the mine** in act 3 cuts manufacturing, and hybrid research is the only real leap past the city's ceiling.
+
+### How research tells the story
+
+Provisional: agreed in principle, details to refine.
+
+- **Research reveals the sleeper; missions reveal the people.** The lab uncovers how the entity works. Missions, events and faction politics uncover who knew, who lied and who profits.
+- **Investigation feeds research through evidence.** Investigation is field work: missions, witnesses and faction politics answer who knew, lied or profits. What the squad recovers (a cultist's notebook, a Caisson recording, a body) unlocks research projects, as captures did in X-COM, so the field has its own reward and the lab has its inputs. Provisional; no investigation mechanic exists yet.
+- **The archive is a research project.** Unsealing the agency's archive means breaking a founding-era cipher on the conventional track, so the agency's own history comes out through the lab, when the player chooses.
+- **Every reveal has a price.** The unknown track raises exposure and draws attention, so learning faster feeds the sleeper.
+- **Sharing is how factions learn.** Each finding handed to a faction tells it part of the truth, which moves it toward one ending family rather than through scripted turns.
+- **Hybrid tech unlocks endings.** Blinding the city needs memory-dampening tech, and severing the tap probably needs hybrid research too, so the research path shapes which endings are open.
+
+## Campaign structure
+
+The campaign runs in three acts, one for each face of the horror. Each act changes the mission types and brings a different set of factions to the front.
+
+```mermaid
+flowchart TD
+    A1["<b>Act 1 · Within</b><br/>It looks like crime and political violence<br/>Missions: investigations in civilian spaces, where witnesses matter most<br/>Factions in focus: dome cult, media house, police corporation<br/>Research: the first signs that the strangeness has a single source"]
+    A2["<b>Act 2 · Below</b><br/>The trail leads into the city's foundations<br/>Missions: expeditions into the undercity and its infrastructure<br/>Factions in focus: power utility, water monopoly, labor syndicate<br/>Research: the founding energy source is tied to the horror"]
+    A3["<b>Act 3 · Outside</b><br/>The contact point opens onto something vast<br/>Missions: operations beyond the edges of the dome<br/>Factions in focus: the senate and whoever controls the dome<br/>Research: what happened outside, and whether to tell the city"]
+    A1 --> A2 --> A3
+```
+
+The length of act 1 is the main pacing risk (see [Open questions and risks](open-questions.md)).
+
+### Story arc
+
+Provisional: the beats below fill in the acts above and are agreed in principle, not final.
+
+| Act | Research reveals | Missions and events reveal |
+| --- | --- | --- |
+| 1 · Within | The strangeness has one source; witnesses and cultists share a pattern, and knowledge spreads it | Skyward's growth, the silent route, and the bicentennial incident |
+| 2 · Below | The Wellspring is tied to the horror; the tap runs both ways and understanding minds become its eyes | The Caisson crews' deep sounds and Foundation Night songs, Mara Vale and the passed sunset clause, Station Zero, and the opened archive |
+| 3 · Outside | The earlier civilization drew on the sleeper too, and what happened outside | The mine going dark, and the colonies' reports starting to change |
+
+- **Act 1, a city at its brightest.** The new Bureau of Civic Assurance is eager; the Caretaker hints at a past they won't explain. Each mission teaches that hiding things keeps the peace. The climax is the bicentennial (see [Founding Day](world.md#founding-day)): an incident during the Hush or the Lighting creates the most witnesses of the campaign, and the silent enclave's delegation never lands.
+- **Act 2, the agency's own past.** The archive reveals the Office of Civic Continuity, the Veil and the sister sites. The turn: the player learns that they are the cover-up. Factions learn different amounts of the truth and begin sorting toward the endings.
+- **Act 3, what a failed Veil looks like.** A mission to the silent mine shows Calyx its own future, and changing colony reports show that distance protects no one.
+- **Endings.** Which ending families are open depends on faction standings, how much the city knows, and research: severing the tap needs the Caisson Syndicate and Panorama on side; blinding the city needs Pax Mutual and the Senate.
+
+### Calendar anchors
+
+Provisional proposal. A few fixed events on the city clock pace the campaign whatever the player does; research and incidents fill the time between. Each anchor happens on schedule, and the player's preparation decides how it goes, in the same spirit as triage: what you ignore plays out without you. Day numbers are placeholders counted from the campaign start.
+
+| When | Anchor | What it tests | Story role |
+| --- | --- | --- | --- |
+| Day 30 | **Bicentennial Founding Day** | Secrecy: the most witnesses of the campaign | Act 1 climax; the silent enclave's delegation never lands |
+| Day 60 | **Caisson Syndicate contract expiry** | Standing with labor and the Watershed Conservancy's rations | A strike stops maintenance and pushes the story below; a likely way into act 2 |
+| Day 90, then quarterly | **Senate budget vote** | Standing with the Senate, and secrecy | Sets the agency's funding; repeated failures are a route to losing |
+| Yearly | **The Dimming** | Readiness for a deep expedition | The night the Wellspring is throttled for maintenance and the Canopy goes dark, the city's only true night; the only window to reach Station Zero |
+
+- **A short act 1.** Putting the bicentennial about 30 days in caps act 1's length, which answers its pacing risk.
+- **Tension with research gating.** If research gates the acts, a player can reach an anchor before its act. The anchor still happens and plays differently: for example, a Dimming before the Wellspring link is researched is a maintenance night where strange things happen, not an expedition window.
+
+### Fun to the end
+
+Provisional. The campaign must stay fun to the last mission. The warning case is Phoenix Point, whose late game felt like a chore despite better gear: enemies scaled with the player, missions were many and similar, late missions were longer rather than deeper, and logistics added busywork.
+
+- **Escalate by kind, not stats.** Each act brings new enemies and new mission types; old threats stay beatable, so the player feels their growth. Enemies do not adapt to the player's tactics.
+- **Fewer, distinct missions.** Small incidents can be handed to Pax Mutual or resolved without a battle, at a political cost, so the player fights only what is worth fighting. Calendar anchors are the set pieces.
+- **Budget mission length, not headcount.** Late missions may field more enemies if better gear makes them quick to kill; a horde of weak foes can feel powerful. What must stay short is total mission time, so enemy turns resolve fast (grouped or quick moves) even when many enemies act.
+- **Late difficulty from constraints.** Witnesses, collateral, civilians and fragile infrastructure make missions harder without making turns slower.
+- **New tech gives new verbs.** Hybrid tech changes how the player plays (for example clouding witnesses' memories or seeing through walls), not just bigger numbers.
+- **Logistics stay abstract.** Energy cells and metal are a per-mission budget; no ammo counting between missions.
+- **A short campaign** that ends before the pattern wears out. 20 to 30 hours is a guess, not validated.

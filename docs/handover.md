@@ -1,10 +1,10 @@
 # Handover: first Claude Code sessions
 
-This repo was set up in a design conversation and is now handed to Claude Code. Read `AGENTS.md` (especially "Engineering principles") and skim `docs/design.md` before starting. Delete this file once every step below is done.
+This repo was set up in a design conversation and is now handed to Claude Code. Read `AGENTS.md` (especially "Engineering principles") and skim `docs/design/README.md` before starting. Delete this file once every step below is done.
 
 ## Current state
 
-- `docs/design.md`: complete high-level design; the source of truth.
+- `docs/design/`: complete high-level design, split by topic; the source of truth.
 - `docs/decisions/`: records 0001 to 0005.
 - `src/main.rs`: minimal Bevy 0.20 app with a grey-box scene. **Never compiled**: it was written without access to a matching toolchain, and Bevy 0.20 may differ from the APIs used. Expect small fixes.
 - `src/grid.rs`: `TileGrid` with damage, rubble and collateral reporting; 3 unit tests that pass.
@@ -27,6 +27,6 @@ Each step ends with fmt, clippy and tests passing, and its own commit.
 ## How to work
 
 - Small commits; run the gates before each.
-- If something in the design doesn't work in practice, propose a change to `docs/design.md` with reasoning; don't change design decisions silently.
+- If something in the design doesn't work in practice, propose a change to the relevant file in `docs/design/` with reasoning; don't change design decisions silently.
 - When you're about to write a new rule into AGENTS.md, check whether a type, lint, boundary or test could enforce it instead.
 - Report anything surprising (a Bevy limitation, a design conflict) rather than working around it quietly.

@@ -1,0 +1,83 @@
+# Tactical
+
+## Tactical layer
+
+Squad missions are the core of the game, and they take place in civilian spaces where every choice carries both a political cost and a secrecy cost.
+
+- **Witnesses.** Civilians who see something raise panic and weaken the cover-up.
+- **Collateral damage.** Damaged property hurts relations with the faction that owns it.
+- **Human opposition.** Faction forces can be the enemy too: riots, rogue security units, sabotage.
+- **Rules that break.** Rooms that don't stay mapped, line of sight that can't be trusted, enemies only some soldiers can see, things that don't die the normal way.
+- **Mental exposure.** Soldiers carry psychological damage between missions, which keeps the roster fragile and gives each soldier a story.
+
+**Actions**
+
+- **Action points with carryover**, in the style of Divinity: Original Sin 1. Each soldier has an AP pool (around 4 per turn as a starting point); unspent AP carries over up to a maximum, so a soldier can save up for a big turn.
+- Movement costs AP by distance; shooting, throwing and interacting with objects have varied costs.
+- **Turn order by initiative**, as in Divinity: each unit acts individually, interleaved with enemies and faction units.
+- **Delay turn:** any unit can move itself later in the round, so the squad can still set up coordinated plays.
+- **Civilians and the environment** act together in one quick phase each round, so long queues don't drag.
+
+**Environment**
+
+- Surfaces and elements interact, as in Divinity: water conducts electricity, fire spreads, smoke and steam block sight.
+- The city's essential systems are battlefield hazards: burst a water main, cut a power line, and the street is electrified, while two factions' property is damaged.
+- Environmental chaos is political chaos: spreading fire raises collateral damage and draws attention. It does not create witnesses; only horror events do.
+- The prototype starts with water, electricity and fire, plus steam as a byproduct, because every added element multiplies the combinations to test (ADR 0010, proposed). Each cell has one ground surface and one cloud. Burst water mains flood, cut power conduits electrify connected water, and gas lines ignite. Fire burns units, electrified water knocks them down, and steam acts like smoke: it blocks sight lines through it, so it can keep civilians from becoming witnesses.
+
+## Maps and destruction
+
+Maps use tile-based destruction on a 3D grid, as in the original X-COM and Apocalypse: floors, wall segments and props are modular parts with hit points that turn to rubble. Full voxel or physics destruction is out of scope.
+
+**What each map part carries**
+
+- **Material:** wood burns, metal conducts, glass shatters, concrete holds; this drives the environmental interactions.
+- **Owner:** the faction it belongs to, so collateral damage is counted automatically.
+- **Embedded city systems:** water mains, power conduits and gas lines inside walls and floors; breaking them floods, electrifies or ignites the area.
+- **Support:** a floor with nothing holding it up collapses, taking anyone on it down a level. Collapse follows rules, not physics.
+- **Targetable:** any map part can be targeted directly, not only units, so the squad can shoot a water main or blow a hole in a wall.
+- **Rubble stays:** destroyed parts leave rubble that acts as rough terrain or low cover, so destruction reshapes the battlefield (unlike Phoenix Point, where debris vanishes).
+
+**Verticality**
+
+- The grid is 3D from day one, so pathfinding, line of sight and collapse work on any number of levels.
+- Most maps have 2 to 4 levels, flavored by city layer: spires have terraces, walkways and long drops; mid-levels are dense with 2 to 3 floors; the undercity has shafts and deep levels for act 2's descent.
+- The camera and level-switching controls get early attention in the prototype; Phoenix Point's designer flagged verticality's interface as a hard problem.
+
+**Build approach (Bevy)**
+
+- The grid is the authoritative data; pathfinding, line of sight and destruction read and write it, and the 3D visuals follow. This keeps the simulation deterministic and easy to test.
+- Visuals are modular 3D pieces snapped to the grid, swapped for damaged and destroyed versions rather than physically fractured.
+- Maps are assembled procedurally from hand-made rooms and blocks, with a different kit per city layer and era stratum.
+
+**Prototype scope:** one map, 2 levels, destructible walls and props, owner tags, and one embedded system (a water main). Collapse comes after.
+
+## Witnesses, collateral and civilians
+
+Witnesses and collateral damage are what turn a mission into politics: every sighting threatens the cover-up, and every broken wall belongs to someone.
+
+**Witnesses**
+
+- A civilian becomes a witness on line of sight to a horror event: an enemy, a rule-breaking effect, or the squad using horror-derived tech. Ordinary gunfire doesn't count.
+- Ordinary civilians reduce citywide secrecy. Faction personnel report to their faction, which learns part of the truth.
+- Witnesses also spread the horror: knowledge is the infection, so a district full of witnesses is where the "within" face grows. Balance needs playtesting, since this makes each sighting doubly costly.
+- During a mission: evacuate civilians (costs AP; they move in the civilian phase), block sightlines with smoke, doors or cordons, or finish fast.
+- After a mission: each witness is a cover-up cost, paid in media or police favors, or let through.
+
+**Collateral**
+
+- Every map part has an owner and a value. The results screen tallies damage per faction and the resulting change in standing.
+- A faction that requested the mission tolerates more damage than one whose district the agency entered uninvited.
+- Damage to embedded systems persists after the mission (a burst water main leaves a district dry for days, raising unrest). The prototype only counts it.
+
+**Civilian harm**
+
+Civilians can be harmed, because the environmental chaos needs it, but killing them is always a losing move:
+
+1. **It backfires on secrecy.** A death is a bigger story than a sighting: the body is evidence, bystanders witness a killing, and the media gets a story.
+2. **It feeds the horror.** Fear and violent death speed up the "within" face.
+3. **It is politically ruinous.** Large standing losses with the senate and the public, a police investigation into the agency, and charter suspension for repeat incidents.
+4. **It costs the squad.** Orders to harm civilians bring heavy mental exposure; soldiers may refuse or break.
+5. **Better tools exist.** Evacuation, cordons, smoke, and possibly memory-dampening tech from research (horror-derived, with side effects).
+
+Accidental harm costs less than deliberate harm. Directly targeting a civilian counts as deliberate; area damage counts as accidental. Civilians in an area of effect are shown in the targeting preview, and actions that will hit them ask for confirmation.
