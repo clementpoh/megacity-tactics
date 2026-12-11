@@ -7,7 +7,8 @@
 - [ ] Whether general AI exists. Option: the founders banned thinking machines, since understanding minds become the sleeper's eyes; tidy, but adds a rule and may feel derivative.
 - [ ] District names and count (about 7 proposed), and which faction owns each.
 - [ ] Whether research or events gate the acts. Leaning toward research (act 2 opens when the Wellspring link is researched), which fits the knowledge-has-a-cost pillar but risks players stalling.
-- [ ] Who controls the dome in act 3.
+- [x] Who controls the dome in act 3: the agency, by its dormant charter (see [Who controls the dome](story.md#who-controls-the-dome)).
+- [ ] What powers the Veil: its own pre-collapse plant (assumed), or the tap. If the tap, severing it drops the Veil.
 - [ ] Campaign length in in-game days, which sets where the calendar anchors fall.
 - [ ] Whether to add a real-time tactical mode later (Apocalypse offered both); missions are turn-based for now.
 - [ ] What losing looks like: the agency defunded, the cover-up collapsing, or the city falling.
