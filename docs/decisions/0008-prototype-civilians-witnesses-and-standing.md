@@ -1,4 +1,4 @@
-# 0007: Prototype rules for civilians, witnesses and the standing change
+# 0008: Prototype rules for civilians, witnesses and the standing change
 
 - Status: proposed
 - Date: 2026-12-11
