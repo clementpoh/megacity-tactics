@@ -17,11 +17,11 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 | `docs/design.md` | The design doc. Single source of truth for game design. |
 | `docs/decisions/` | Architecture and design decision records (ADRs), one file per decision. |
 | `crates/game/src/main.rs` | Bevy app (the `megacity-tactics` crate): App setup and plugin wiring. |
-| `crates/sim/src/grid.rs` | The tactical map grid (the `sim` crate): authoritative map data, independent of rendering. `sim` has no Bevy dependency. |
+| `crates/sim/src/grid.rs` | The tactical map grid (the `sim` crate): authoritative map data (parts, surfaces such as flood water), destruction and flooding, independent of rendering. `sim` has no Bevy dependency. |
 | `crates/sim/clippy.toml` | Determinism bans for `sim` (wall-clock time, std hash collections). Scoped to `sim` so the game crate is not affected. |
 | `crates/sim/src/replay.rs` | Seeded RNG, `Command`, `SimState`, `step`, `replay` and `state_hash` (FNV-1a over a fixed encoding). |
 | `crates/sim/src/ap.rs`, `turn.rs`, `battle.rs` | Action points with carryover, initiative order with delay, and the `Battle` (units, commands, rounds). Prototype numbers are named constants. |
-| `crates/sim/tests/` | Grid properties (`proptest`), replay properties, the golden replay (`insta` snapshots in `tests/snapshots/`), battle scenarios, and boundary tests. Snapshot values are pinned, not independently verified: review any change to them. |
+| `crates/sim/tests/` | Grid properties (`proptest`), replay properties, the golden replay (`insta` snapshots in `tests/snapshots/`), battle and destruction scenarios (including a golden prototype water-main burst), and boundary tests. Snapshot values are pinned, not independently verified: review any change to them. |
 | `crates/sim/tests/compile_fail/` | `trybuild` cases that must not compile: private unit fields, no public grid writes, no battle-owned grid (ADR 0006). Their `.stderr` files are the expected errors. |
 | `crates/game/src/view.rs` | Which level the camera shows. Presentation state, so it lives in the game crate, not `sim` (ADR 0006). |
 

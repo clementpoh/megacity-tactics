@@ -1,8 +1,23 @@
 //! The prototype mission map (AGENTS.md, "Current milestone", item 1: a 3D grid with
 //! 2 levels). Grey-box layout for now: a floor on each level and a wall line on the
-//! upper level, so the level switch has something to show.
+//! upper level, so the level switch has something to show. A short concrete wall on the
+//! ground level carries a water main (milestone item 3), so one shot can damage two
+//! factions' property.
 
-use crate::grid::{FactionId, GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder};
+use crate::grid::{
+    Embedded, EmbeddedSystem, FactionId, GridPos, MapPart, Material, PartKind, TileGrid,
+    TileGridBuilder,
+};
+
+/// Placeholder faction ids until the roster lives in data files.
+pub const DISTRICT_OWNER: FactionId = FactionId(1);
+pub const WATER_MONOPOLY: FactionId = FactionId(2);
+
+/// The ground-level wall cells, x 10..14 at y = 4. The water main runs through the
+/// middle one.
+pub const GROUND_WALL_Y: u16 = 4;
+pub const GROUND_WALL_X: std::ops::Range<u16> = 10..14;
+pub const WATER_MAIN_AT: GridPos = GridPos { x: 12, y: 4, z: 0 };
 
 /// Prototype map size: width, depth, levels.
 pub const PROTOTYPE_SIZE: (u16, u16, u8) = (24, 24, 2);
@@ -30,8 +45,24 @@ pub fn prototype_map() -> TileGrid {
     for x in 4..20 {
         grid.place(
             GridPos { x, y: 12, z: 1 },
-            part(PartKind::Wall, Material::Glass, Some(FactionId(1)), 100),
+            part(PartKind::Wall, Material::Glass, Some(DISTRICT_OWNER), 100),
         );
+    }
+    for x in GROUND_WALL_X {
+        let p = GridPos {
+            x,
+            y: GROUND_WALL_Y,
+            z: 0,
+        };
+        let mut wall = part(PartKind::Wall, Material::Concrete, Some(DISTRICT_OWNER), 50);
+        if p == WATER_MAIN_AT {
+            wall.embedded = Some(Embedded {
+                system: EmbeddedSystem::WaterMain,
+                owner: Some(WATER_MONOPOLY),
+                value: 200,
+            });
+        }
+        grid.place(p, wall);
     }
     grid.build()
 }
@@ -57,15 +88,34 @@ mod tests {
     }
 
     #[test]
-    fn every_ground_cell_has_a_floor() {
+    fn every_ground_cell_has_a_floor_except_the_ground_wall() {
         let g = prototype_map();
         let (w, d, _) = PROTOTYPE_SIZE;
         for y in 0..d {
             for x in 0..w {
+                let expected = if y == GROUND_WALL_Y && GROUND_WALL_X.contains(&x) {
+                    PartKind::Wall
+                } else {
+                    PartKind::Floor
+                };
                 let part = g.get(GridPos { x, y, z: 0 });
-                assert_eq!(part.map(|p| p.kind), Some(PartKind::Floor), "({x},{y})");
+                assert_eq!(part.map(|p| p.kind), Some(expected), "({x},{y})");
             }
         }
+    }
+
+    #[test]
+    fn one_ground_wall_carries_the_water_main() {
+        let g = prototype_map();
+        let mains: Vec<GridPos> = g
+            .iter()
+            .filter(|(_, part)| part.is_some_and(|p| p.embedded.is_some()))
+            .map(|(p, _)| p)
+            .collect();
+        assert_eq!(mains, vec![WATER_MAIN_AT]);
+        let main = g.get(WATER_MAIN_AT).and_then(|p| p.embedded);
+        assert_eq!(main.map(|e| e.system), Some(EmbeddedSystem::WaterMain));
+        assert_eq!(main.and_then(|e| e.owner), Some(WATER_MONOPOLY));
     }
 
     #[test]

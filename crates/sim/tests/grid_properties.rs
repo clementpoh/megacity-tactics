@@ -5,9 +5,11 @@
 
 use proptest::prelude::*;
 use sim::grid::{
-    DamageOutcome, EmbeddedSystem, FactionId, GridPos, MapPart, Material, PartKind, TileGrid,
-    TileGridBuilder,
+    DamageOutcome, Embedded, EmbeddedSystem, FLOOD_RADIUS, FactionId, GridPos, MapPart, Material,
+    PartKind, Surface, TileGrid, TileGridBuilder,
 };
+use sim::replay::{Command, SimState, replay};
+use std::collections::BTreeMap;
 
 const W: u16 = 6;
 const D: u16 = 6;
@@ -34,11 +36,7 @@ fn part_strategy() -> impl Strategy<Value = MapPart> {
         // Hit points of at least 1: a 0-hp part is refused by the builder, since
         // `damage` would never leave one on the map (ADR 0006).
         1u16..500,
-        prop::option::of(prop_oneof![
-            Just(EmbeddedSystem::WaterMain),
-            Just(EmbeddedSystem::PowerConduit),
-            Just(EmbeddedSystem::GasLine),
-        ]),
+        prop::option::of(embedded_strategy()),
     )
         .prop_map(|(kind, owner, value, hp, embedded)| MapPart {
             kind,
@@ -47,6 +45,23 @@ fn part_strategy() -> impl Strategy<Value = MapPart> {
             value,
             hp,
             embedded,
+        })
+}
+
+fn embedded_strategy() -> impl Strategy<Value = Embedded> {
+    (
+        prop_oneof![
+            Just(EmbeddedSystem::WaterMain),
+            Just(EmbeddedSystem::PowerConduit),
+            Just(EmbeddedSystem::GasLine),
+        ],
+        prop::option::of(0u8..4),
+        0u32..10_000,
+    )
+        .prop_map(|(system, owner, value)| Embedded {
+            system,
+            owner: owner.map(FactionId),
+            value,
         })
 }
 
@@ -125,6 +140,61 @@ proptest! {
             prop_assert_eq!(pa, pb);
             prop_assert_eq!(a, b);
         }
+    }
+
+    /// Water only lies on cells that hold it (floor or rubble), on the level of a water
+    /// main that burst, within `FLOOD_RADIUS` steps of it. Without a burst main there is
+    /// no water at all.
+    #[test]
+    fn water_stays_near_burst_mains_on_cells_that_hold_it((parts, hits) in scenario()) {
+        let mut g = build(&(parts, hits.clone()));
+        let mut bursts = Vec::new();
+        for (p, amount) in hits {
+            if let DamageOutcome::Destroyed { released: Some(e), .. } = g.damage(p, amount)
+                && e.system == EmbeddedSystem::WaterMain
+            {
+                bursts.push(p);
+            }
+        }
+        for (p, part) in g.iter() {
+            if g.surface(p) != Some(Surface::Water) {
+                continue;
+            }
+            let part = part.expect("water must lie on a part");
+            prop_assert!(matches!(part.kind, PartKind::Floor | PartKind::Rubble));
+            let near = bursts.iter().any(|b| {
+                b.z == p.z && b.x.abs_diff(p.x) + b.y.abs_diff(p.y) <= FLOOD_RADIUS
+            });
+            prop_assert!(near, "water at {:?} with bursts {:?}", p, bursts);
+        }
+    }
+
+    /// The collateral tally equals the owned value of every part that ended as rubble
+    /// (its own value to its owner, its embedded system's value to that owner), counted
+    /// once. The builder refuses rubble, so all rubble at the end was destroyed here.
+    #[test]
+    fn collateral_counts_each_destroyed_part_once((parts, hits) in scenario()) {
+        let start = build(&(parts, hits.clone()));
+        let log: Vec<Command> = hits
+            .iter()
+            .map(|&(at, amount)| Command::Damage { at, amount })
+            .collect();
+        let end = replay(SimState::new(start.clone(), 0), &log);
+        let mut expected: BTreeMap<FactionId, u32> = BTreeMap::new();
+        for ((p, before), (_, after)) in start.iter().zip(end.grid.iter()) {
+            let (Some(before), Some(after)) = (before, after) else { continue };
+            if after.kind != PartKind::Rubble {
+                continue;
+            }
+            let embedded = before.embedded.map(|e| (e.owner, e.value));
+            for (owner, value) in [(before.owner, before.value)].into_iter().chain(embedded) {
+                if let Some(owner) = owner {
+                    *expected.entry(owner).or_insert(0) += value;
+                }
+            }
+            prop_assert!(before.kind != PartKind::Rubble, "{:?} started as rubble", p);
+        }
+        prop_assert_eq!(end.collateral, expected);
     }
 
     /// Damage never increases a part's hit points.

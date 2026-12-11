@@ -46,7 +46,7 @@ fn a_battle_takes_its_map_from_the_state_that_owns_it() {
     // The move must be checked against the state's grid: a move off the map is refused.
     let mut bad = state.clone();
     let refused = bad.battle.as_mut().unwrap().apply(
-        &bad.grid,
+        &mut bad.grid,
         Command::Move {
             unit: UnitId(1),
             to: GridPos { x: 9, y: 0, z: 0 },

@@ -2,11 +2,14 @@
 //!
 //! Every rule here is a prototype choice, recorded as provisional. Numbers live in
 //! named constants so tuning them is a one-line change (ADR 0003 leaves them open).
+//! Units can target map parts as well as units: walls and props, not floors, since
+//! collapse is out of the prototype's scope. Part attacks use the same reach, AP and
+//! damage as unit attacks for now, so a unit must stand next to a wall to break it.
 //! Hits always land. The design does not yet decide hit chance, and a fixed outcome
 //! keeps replays exact; that is the first thing to revisit with playtesting.
 
 use crate::ap::Ap;
-use crate::grid::{GridPos, TileGrid};
+use crate::grid::{DamageOutcome, GridPos, PartKind, TileGrid};
 use crate::turn::{Entry, Round, UnitId};
 
 /// Damage per attack.
@@ -71,9 +74,22 @@ impl Unit {
 /// `EndTurn`, which passes the turn on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
-    Move { unit: UnitId, to: GridPos },
-    Attack { unit: UnitId, target: UnitId },
-    Delay { unit: UnitId },
+    Move {
+        unit: UnitId,
+        to: GridPos,
+    },
+    Attack {
+        unit: UnitId,
+        target: UnitId,
+    },
+    /// Attack the wall or prop at `at`.
+    AttackPart {
+        unit: UnitId,
+        at: GridPos,
+    },
+    Delay {
+        unit: UnitId,
+    },
     EndTurn,
 }
 
@@ -90,6 +106,8 @@ pub enum BattleError {
     CannotDelay,
     BattleOver,
     Blocked,
+    /// Only intact walls and props can be targeted: not floors, rubble or empty cells.
+    NotTargetable,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -163,19 +181,25 @@ impl Battle {
         }
     }
 
-    /// Apply a command. The map belongs to the caller (`SimState`); a battle only reads
-    /// it, to check that a move stays on the map.
-    pub fn apply(&mut self, grid: &TileGrid, command: Command) -> Result<(), BattleError> {
+    /// Apply a command. The map belongs to the caller (`SimState`). A battle reads it to
+    /// check moves, and changes it only through `TileGrid::damage` when a unit attacks a
+    /// part. That damage is returned, so the caller can tally collateral.
+    pub fn apply(
+        &mut self,
+        grid: &mut TileGrid,
+        command: Command,
+    ) -> Result<Option<DamageOutcome>, BattleError> {
         if self.outcome().is_some() {
             return Err(BattleError::BattleOver);
         }
         match command {
-            Command::Move { unit, to } => self.move_unit(grid, unit, to),
-            Command::Attack { unit, target } => self.attack(unit, target),
-            Command::Delay { unit } => self.delay(unit),
+            Command::Move { unit, to } => self.move_unit(grid, unit, to).map(|()| None),
+            Command::Attack { unit, target } => self.attack(unit, target).map(|()| None),
+            Command::AttackPart { unit, at } => self.attack_part(grid, unit, at).map(Some),
+            Command::Delay { unit } => self.delay(unit).map(|()| None),
             Command::EndTurn => {
                 self.end_turn();
-                Ok(())
+                Ok(None)
             }
         }
     }
@@ -196,6 +220,12 @@ impl Battle {
         let from = self.unit(id).ok_or(BattleError::UnknownUnit)?.pos;
         if manhattan(from, to) != 1 {
             return Err(BattleError::NotAdjacent);
+        }
+        let walkable = grid
+            .get(to)
+            .is_some_and(|part| matches!(part.kind, PartKind::Floor | PartKind::Rubble));
+        if !walkable {
+            return Err(BattleError::Blocked);
         }
         if self.occupied(to) {
             return Err(BattleError::Occupied);
@@ -233,6 +263,31 @@ impl Battle {
             u.hp = remaining;
         }
         Ok(())
+    }
+
+    fn attack_part(
+        &mut self,
+        grid: &mut TileGrid,
+        id: UnitId,
+        at: GridPos,
+    ) -> Result<DamageOutcome, BattleError> {
+        self.require_active(id)?;
+        let from = self.unit(id).ok_or(BattleError::UnknownUnit)?.pos;
+        if !grid.in_bounds(at) {
+            return Err(BattleError::OffMap);
+        }
+        if manhattan(from, at) != 1 {
+            return Err(BattleError::OutOfRange);
+        }
+        if !grid.get(at).is_some_and(|part| part.blocks()) {
+            return Err(BattleError::NotTargetable);
+        }
+        let ap = self
+            .ap_of(id)
+            .spend(ATTACK_AP)
+            .ok_or(BattleError::NotEnoughAp)?;
+        self.set_ap(id, ap);
+        Ok(grid.damage(at, ATTACK_DAMAGE))
     }
 
     fn delay(&mut self, id: UnitId) -> Result<(), BattleError> {
