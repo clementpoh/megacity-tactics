@@ -5,8 +5,11 @@ expression: end.collateral
 {
     FactionId(
         1,
-    ): 50,
+    ): 100,
     FactionId(
         2,
     ): 200,
+    FactionId(
+        3,
+    ): 150,
 }

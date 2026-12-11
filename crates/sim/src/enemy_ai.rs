@@ -7,8 +7,11 @@
 //!
 //! Policy, in order:
 //! 1. If an enemy is adjacent and there is AP for an attack, attack the lowest-id one.
-//! 2. Otherwise step one tile toward the nearest enemy while AP lasts. Ties in distance
-//!    go to the lower id; ties in step go to the earlier direction in `STEPS`.
+//! 2. Otherwise walk toward the nearest enemy while AP lasts, one step at a time along a
+//!    shortest route (`path::find_path`) around walls, units and civilians, so a wall
+//!    between it and its target does not stop it. With no route, it takes the first
+//!    step in `STEPS` order that brings it closer, if any. Ties in distance go to the
+//!    lower id. Hazards are not avoided: enemies walk into fire and live wires.
 //! 3. Stop planning as soon as the battle is decided, and end the turn otherwise.
 //!
 //! No randomness and no clock, so the same battle always gets the same plan.
@@ -16,6 +19,7 @@
 use crate::ap::UNITS_PER_AP;
 use crate::battle::{ATTACK_AP, Battle, Command, MOVE_AP, STRAIGHT_STEP_UNITS, Side, Unit};
 use crate::grid::{GridPos, TileGrid};
+use crate::path::find_path;
 
 /// Directions tried for a step, in a fixed order. Earlier directions win ties.
 const STEPS: [(i32, i32); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
@@ -131,9 +135,10 @@ fn nearest_enemy(battle: &Battle, me: crate::turn::UnitId, me_side: Side) -> Opt
         .map(|u| u.pos())
 }
 
-/// The first step (in `STEPS` order) that reduces distance to `goal` and is legal.
-/// Legality is whatever `Battle::check` says, so the AI never disagrees with the rules
-/// (walls, missing floor, occupied tiles, the map edge).
+/// The next step toward `goal`: the first step of a shortest route to it, or, with no
+/// route, the first step (in `STEPS` order) that reduces distance to it. Either way the
+/// step must be legal, and legality is whatever `Battle::check` says, so the AI never
+/// disagrees with the rules (walls, missing floor, occupied tiles, the map edge).
 fn step_toward(
     grid: &TileGrid,
     battle: &Battle,
@@ -141,6 +146,23 @@ fn step_toward(
     from: GridPos,
     goal: GridPos,
 ) -> Option<GridPos> {
+    let routed = find_path(grid, from, goal, |p| p != goal && !battle.grid_free(p))
+        .and_then(|path| path.steps.first().copied())
+        .filter(|next| *next != goal)
+        .filter(|next| {
+            battle
+                .check(
+                    grid,
+                    Command::Move {
+                        unit: me,
+                        to: *next,
+                    },
+                )
+                .is_ok()
+        });
+    if routed.is_some() {
+        return routed;
+    }
     let here = distance(from, goal);
     STEPS.iter().find_map(|(dx, dy)| {
         let to = offset(from, *dx, *dy)?;

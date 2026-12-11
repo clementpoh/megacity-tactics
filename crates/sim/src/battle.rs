@@ -290,21 +290,60 @@ impl Battle {
     /// listed only if the game would accept a legal path of steps to it. The unit's own
     /// cell is not listed. Empty when the unit cannot act.
     pub fn reach(&self, grid: &TileGrid) -> std::collections::BTreeMap<GridPos, u8> {
-        let mut out: std::collections::BTreeMap<GridPos, u8> = std::collections::BTreeMap::new();
-        let Some(id) = self.active() else { return out };
+        let Some(start) = self.active().and_then(|id| self.unit(id)).map(Unit::pos) else {
+            return std::collections::BTreeMap::new();
+        };
+        self.search_reach(grid)
+            .into_iter()
+            .filter(|(cell, _)| *cell != start)
+            .map(|(cell, (units, _))| (cell, u8::try_from(units / UNITS_PER_AP).unwrap_or(u8::MAX)))
+            .collect()
+    }
+
+    /// The steps the active unit would take to reach `to` for the least AP, in order and
+    /// ending at `to`, or `None` if `reach` does not list it. Each step is a `Move` that
+    /// `apply` accepts in turn, so the view can send them one by one.
+    pub fn route(&self, grid: &TileGrid, to: GridPos) -> Option<Vec<GridPos>> {
+        let start = self.unit(self.active()?)?.pos;
+        if to == start {
+            return None;
+        }
+        let found = self.search_reach(grid);
+        let mut steps = vec![to];
+        let mut at = to;
+        while let Some((_, Some(prev))) = found.get(&at) {
+            if *prev == start {
+                steps.reverse();
+                return Some(steps);
+            }
+            steps.push(*prev);
+            at = *prev;
+        }
+        None
+    }
+
+    /// Dijkstra on AP spent from the active unit's cell: for every reachable cell, the
+    /// most AP (in quarter-points) the unit can have left there, and the cell it steps
+    /// from on that route (`None` for the start).
+    fn search_reach(
+        &self,
+        grid: &TileGrid,
+    ) -> std::collections::BTreeMap<GridPos, (u16, Option<GridPos>)> {
+        let mut best: std::collections::BTreeMap<GridPos, (u16, Option<GridPos>)> =
+            std::collections::BTreeMap::new();
+        let Some(id) = self.active() else { return best };
         let Some(start) = self.unit(id).map(Unit::pos) else {
-            return out;
+            return best;
         };
         let start_pool = self.ap_of(id).units();
-        // Dijkstra on AP spent: the cheapest way to reach a cell is the one that leaves the
-        // most AP there. Each entry carries the pool left at its cell.
-        let mut best: std::collections::BTreeMap<GridPos, u16> = std::collections::BTreeMap::new();
+        // The cheapest way to reach a cell is the one that leaves the most AP there.
+        // Each entry carries the pool left at its cell.
         let mut open = std::collections::BinaryHeap::new();
-        best.insert(start, start_pool);
+        best.insert(start, (start_pool, None));
         open.push((start_pool, start));
         while let Some((pool, pos)) = open.pop() {
             // A later, lower-pool entry for a cell is stale: a better one was expanded.
-            if best.get(&pos).is_some_and(|b| *b > pool) {
+            if best.get(&pos).is_some_and(|(b, _)| *b > pool) {
                 continue;
             }
             for next in step_cells(pos) {
@@ -324,18 +363,13 @@ impl Battle {
                     continue;
                 }
                 let left = probe.ap_of(id).units();
-                if best.get(&next).is_none_or(|b| left > *b) {
-                    best.insert(next, left);
+                if best.get(&next).is_none_or(|(b, _)| left > *b) {
+                    best.insert(next, (left, Some(pos)));
                     open.push((left, next));
                 }
             }
         }
-        for (cell, units) in best {
-            if cell != start {
-                out.insert(cell, u8::try_from(units / UNITS_PER_AP).unwrap_or(u8::MAX));
-            }
-        }
-        out
+        best
     }
 
     /// Apply a command. The map belongs to the caller (`SimState`). A battle reads it to

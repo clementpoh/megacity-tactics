@@ -192,10 +192,10 @@ fn ray_down_at(x: f32, y: f32) -> Ray3d {
 
 #[test]
 fn a_click_on_the_platform_picks_the_upper_level() {
-    // The prototype platform covers x 4..20, y 8..16 on level 1.
+    // The prototype office deck covers x 14..22, y 2..9 on level 1.
     assert_eq!(
-        pick_cell(ray_down_at(5.0, 9.0), &prototype_map(), 1),
-        Some(GridPos { x: 5, y: 9, z: 1 })
+        pick_cell(ray_down_at(15.0, 4.0), &prototype_map(), 1),
+        Some(GridPos { x: 15, y: 4, z: 1 })
     );
 }
 
@@ -210,8 +210,8 @@ fn a_click_beside_the_platform_falls_through_to_the_ground() {
 #[test]
 fn viewing_the_ground_picks_the_ground_under_the_platform() {
     assert_eq!(
-        pick_cell(ray_down_at(5.0, 9.0), &prototype_map(), 0),
-        Some(at(5, 9))
+        pick_cell(ray_down_at(15.0, 4.0), &prototype_map(), 0),
+        Some(at(15, 4))
     );
 }
 

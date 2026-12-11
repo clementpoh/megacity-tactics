@@ -24,6 +24,9 @@ fn report(damage: u32) -> MissionReport {
         faction_witnesses: BTreeMap::new(),
         evacuated: 0,
         standing: standing_change(mission, None, damage),
+        scrutiny: 0,
+        scrutiny_band: sim::scrutiny::Band::Low,
+        cover_up_cost: 0,
     }
 }
 

@@ -1,10 +1,45 @@
-//! The prototype mission map (AGENTS.md, "Current milestone", item 1: a 3D grid with
-//! 2 levels). Grey-box layout for now: a floor on each level and a wall line on the
-//! upper level, so the level switch has something to show. A short concrete wall on the
-//! ground level carries a water main (milestone item 3), so one shot can damage two
-//! factions' property.
+//! The prototype mission map (AGENTS.md, "Current milestone"). Grey-box layout, built to
+//! put every prototype system in reach of one short mission, so a playtest can judge
+//! whether the political consequences are fun. Ground level, x east and y south:
+//!
+//! ```text
+//!    0         1         2
+//!    012345678901234567890123
+//!  0 ............X...........   X exits (street ends, ADR 0008 amended)
+//!  1 ........................
+//!  2 ..SS..........dddddddd..   S squad start
+//!  3 ..SS..........ddddddfd..   d level 1 overhead: the office deck, and the
+//!  4 ..............dddddddd..     pump station's roof
+//!  5 ..............dddddddd..   f Watershed staff on the deck (level 1)
+//!  6 .........c....dddddddf..   c public civilians
+//!  7 ..............dddddddd..
+//!  8 ..............^ddddddd..   ^ stairs up to the deck
+//!  9 ........................
+//! 10 ........................
+//! 11 .......###GWP###........   utility spine: G gas, W water main, P power conduit
+//! 12 X......................X
+//! 13 .............c.......c..
+//! 14 .#G##...................   kitchen wall with the market's gas line
+//! 15 .wwwwwww................   w wooden market floor, s wooden stalls
+//! 16 .wswwsww.........#d####.   # pump station walls (Watershed property), with
+//! 17 .wwcwwww.........#dddd#.     doors at (18,16) and (22,19), under a roof
+//! 18 .wwwwwcw.........#ddEd#.
+//! 19 .wswwsww.........#dEddd.   E enemies inside the derelict pump station
+//! 20 .wwwcwww.........#ddEd#.
+//! 21 .wwwwwww.........#dddd#.
+//! 22 .................######.
+//! 23 ............X...........
+//! ```
+//!
+//! The utility spine is where the systems meet: a burst water main floods both sides of
+//! it, cutting the conduit next to it electrifies that water, and cutting the gas line
+//! next to the flood turns it to steam, which blocks sight (and so witnessing). The
+//! market's gas line sets fire to wooden floors that spread it. Enemies start out of
+//! every civilian's sight, so who witnesses them depends on where the squad fights.
+//! System walls are weaker than plain walls so that two hits break one.
 
 use crate::battle::{Battle, Side, Unit};
+use crate::civilians::{Affiliation, Civilian, CivilianId};
 use crate::grid::{
     Embedded, EmbeddedSystem, FactionId, GridPos, MapPart, Material, PartKind, TileGrid,
     TileGridBuilder,
@@ -13,14 +48,43 @@ use crate::replay::SimState;
 use crate::turn::UnitId;
 
 /// Placeholder faction ids until the roster lives in data files.
+/// The faction whose district this is. It owns the streets, walls and market.
 pub const DISTRICT_OWNER: FactionId = FactionId(1);
+/// The Watershed Conservancy: water mains, the pump station and the office deck staff.
 pub const WATER_MONOPOLY: FactionId = FactionId(2);
+/// The Wellspring Authority: power conduits and, in the prototype, gas lines too.
+pub const POWER_UTILITY: FactionId = FactionId(3);
 
-/// The ground-level wall cells, x 10..14 at y = 4. The water main runs through the
-/// middle one.
-pub const GROUND_WALL_Y: u16 = 4;
-pub const GROUND_WALL_X: std::ops::Range<u16> = 10..14;
-pub const WATER_MAIN_AT: GridPos = GridPos { x: 12, y: 4, z: 0 };
+/// The utility spine: a concrete wall along y = 11, x 7..16, carrying three systems.
+pub const SPINE_Y: u16 = 11;
+pub const SPINE_X: std::ops::Range<u16> = 7..16;
+pub const SPINE_GAS_AT: GridPos = GridPos { x: 10, y: 11, z: 0 };
+pub const WATER_MAIN_AT: GridPos = GridPos { x: 11, y: 11, z: 0 };
+pub const CONDUIT_AT: GridPos = GridPos { x: 12, y: 11, z: 0 };
+/// The market's kitchen wall, along y = 14, x 1..5, with a gas line in it.
+pub const KITCHEN_Y: u16 = 14;
+pub const KITCHEN_X: std::ops::Range<u16> = 1..5;
+pub const MARKET_GAS_AT: GridPos = GridPos { x: 2, y: 14, z: 0 };
+/// The wooden market floor: x 1..8, y 15..22.
+pub const MARKET_X: std::ops::Range<u16> = 1..8;
+pub const MARKET_Y: std::ops::Range<u16> = 15..22;
+/// Wooden stalls (props) on the market floor.
+pub const STALLS: [(u16, u16); 4] = [(2, 16), (5, 16), (2, 19), (5, 19)];
+/// The pump station's outer cells, x 17..23, y 16..23; its walls are the border.
+pub const STATION_X: std::ops::Range<u16> = 17..23;
+pub const STATION_Y: std::ops::Range<u16> = 16..23;
+/// Gaps in the station's walls. Its roof (level 1) hides it from the office deck.
+pub const STATION_DOORS: [(u16, u16); 2] = [(18, 16), (22, 19)];
+/// The office deck on level 1: x 14..22, y 2..9, reached by stairs at (14, 8).
+pub const DECK_X: std::ops::Range<u16> = 14..22;
+pub const DECK_Y: std::ops::Range<u16> = 2..9;
+pub const STAIRS_AT: GridPos = GridPos { x: 14, y: 8, z: 0 };
+
+/// Hit points of a plain part, and of a part carrying a city system.
+pub const PART_HP: u16 = 20;
+pub const SYSTEM_HP: u16 = 8;
+/// Wood burns through: a fire does `FIRE_PART_DAMAGE` a round.
+pub const WOOD_HP: u16 = 10;
 
 /// Where civilians leave the map (ADR 0008, amended): the middle of each ground-level
 /// edge, standing in for street ends. Placeholders until maps are authored.
@@ -36,57 +100,94 @@ pub const PROTOTYPE_SIZE: (u16, u16, u8) = (24, 24, 2);
 
 /// Build the prototype map. Pure: the same call always returns the same map.
 pub fn prototype_map() -> TileGrid {
-    let (w, d, l) = PROTOTYPE_SIZE;
-    let mut grid = TileGridBuilder::new(w, d, l);
+    let (w, d, _) = PROTOTYPE_SIZE;
+    let mut grid = TileGridBuilder::new(w, d, PROTOTYPE_SIZE.2);
     for y in 0..d {
         for x in 0..w {
-            grid.place(
-                GridPos { x, y, z: 0 },
-                part(PartKind::Floor, Material::Concrete, None, 0),
-            );
+            let p = GridPos { x, y, z: 0 };
+            let floor = if MARKET_X.contains(&x) && MARKET_Y.contains(&y) {
+                MapPart {
+                    hp: WOOD_HP,
+                    ..part(PartKind::Floor, Material::Wood, Some(DISTRICT_OWNER), 5)
+                }
+            } else {
+                part(PartKind::Floor, Material::Concrete, None, 0)
+            };
+            grid.place(p, floor);
         }
     }
-    for y in 8..16 {
-        for x in 4..20 {
-            grid.place(
-                GridPos { x, y, z: 1 },
-                part(PartKind::Floor, Material::Concrete, None, 0),
-            );
-        }
-    }
-    for x in 4..20 {
-        grid.place(
-            GridPos { x, y: 12, z: 1 },
-            part(PartKind::Wall, Material::Glass, Some(DISTRICT_OWNER), 100),
-        );
-    }
-    for x in GROUND_WALL_X {
+    for x in SPINE_X {
         let p = GridPos {
             x,
-            y: GROUND_WALL_Y,
+            y: SPINE_Y,
             z: 0,
         };
-        let mut wall = part(PartKind::Wall, Material::Concrete, Some(DISTRICT_OWNER), 50);
-        if p == WATER_MAIN_AT {
-            wall.embedded = Some(Embedded {
-                system: EmbeddedSystem::WaterMain,
-                owner: Some(WATER_MONOPOLY),
-                value: 200,
-            });
-        }
-        grid.place(p, wall);
+        let system = match p {
+            SPINE_GAS_AT => Some((EmbeddedSystem::GasLine, POWER_UTILITY, 120)),
+            WATER_MAIN_AT => Some((EmbeddedSystem::WaterMain, WATER_MONOPOLY, 200)),
+            CONDUIT_AT => Some((EmbeddedSystem::PowerConduit, POWER_UTILITY, 150)),
+            _ => None,
+        };
+        grid.place(p, wall(Some(DISTRICT_OWNER), 50, system));
     }
+    for x in KITCHEN_X {
+        let p = GridPos {
+            x,
+            y: KITCHEN_Y,
+            z: 0,
+        };
+        let system = (p == MARKET_GAS_AT).then_some((EmbeddedSystem::GasLine, POWER_UTILITY, 120));
+        grid.place(p, wall(Some(DISTRICT_OWNER), 50, system));
+    }
+    for (x, y) in STALLS {
+        grid.place(
+            GridPos { x, y, z: 0 },
+            MapPart {
+                hp: WOOD_HP,
+                ..part(PartKind::Prop, Material::Wood, Some(DISTRICT_OWNER), 40)
+            },
+        );
+    }
+    for y in STATION_Y {
+        for x in STATION_X {
+            let border = x == STATION_X.start
+                || x + 1 == STATION_X.end
+                || y == STATION_Y.start
+                || y + 1 == STATION_Y.end;
+            if border && !STATION_DOORS.contains(&(x, y)) {
+                grid.place(GridPos { x, y, z: 0 }, wall(Some(WATER_MONOPOLY), 30, None));
+            }
+            // The roof hides the station from the office deck.
+            grid.place(
+                GridPos { x, y, z: 1 },
+                part(PartKind::Floor, Material::Concrete, Some(WATER_MONOPOLY), 0),
+            );
+        }
+    }
+    for y in DECK_Y {
+        for x in DECK_X {
+            grid.place(
+                GridPos { x, y, z: 1 },
+                part(PartKind::Floor, Material::Concrete, Some(WATER_MONOPOLY), 0),
+            );
+        }
+    }
+    grid.place(
+        STAIRS_AT,
+        part(PartKind::Stairs, Material::Metal, Some(WATER_MONOPOLY), 20),
+    );
     for p in EXITS {
         grid.exit(p);
     }
     grid.build()
 }
 
-/// The prototype battle: a squad of 4 against 3 placeholder enemies on the ground level
-/// (AGENTS.md, "Current milestone", item 2). Values are provisional (ADR 0003).
+/// The prototype battle: a squad of 4 in the north-west against 3 placeholder enemies
+/// inside the pump station (AGENTS.md, "Current milestone", item 2). Values are
+/// provisional (ADR 0003).
 pub fn prototype_units() -> Vec<Unit> {
     let squad = [(2, 2, 9), (3, 2, 8), (2, 3, 7), (3, 3, 6)];
-    let enemies = [(20, 20, 8), (21, 19, 5), (19, 21, 4)];
+    let enemies = [(20, 18, 8), (19, 19, 5), (20, 20, 4)];
     let mut units = Vec::new();
     for (i, (x, y, init)) in squad.into_iter().enumerate() {
         units.push(Unit::new(
@@ -109,10 +210,43 @@ pub fn prototype_units() -> Vec<Unit> {
     units
 }
 
+/// The prototype's civilians: shoppers in the market, passers-by on the streets, and
+/// Watershed staff on the office deck, who report to their faction (ADR 0008).
+pub fn prototype_civilians() -> Vec<Civilian> {
+    let public = [
+        (3, 17, 0),
+        (6, 18, 0),
+        (4, 20, 0),
+        (9, 6, 0),
+        (13, 13, 0),
+        (21, 13, 0),
+    ];
+    let staff = [(20, 3, 1), (21, 6, 1)];
+    let mut out = Vec::new();
+    for (i, (x, y, z)) in public.into_iter().enumerate() {
+        out.push(Civilian::new(
+            CivilianId(1 + i as u16),
+            GridPos { x, y, z },
+            Affiliation::Public,
+        ));
+    }
+    for (i, (x, y, z)) in staff.into_iter().enumerate() {
+        out.push(Civilian::new(
+            CivilianId(20 + i as u16),
+            GridPos { x, y, z },
+            Affiliation::Faction(WATER_MONOPOLY),
+        ));
+    }
+    out
+}
+
 /// The prototype mission's starting state: the map, a fixed seed and the battle.
 pub fn prototype_state() -> SimState {
     let mut state = SimState::new(prototype_map(), 1);
-    state.battle = Some(Battle::new(prototype_units()));
+    state.battle = Some(Battle::with_civilians(
+        prototype_units(),
+        prototype_civilians(),
+    ));
     state
 }
 
@@ -122,14 +256,34 @@ fn part(kind: PartKind, material: Material, owner: Option<FactionId>, value: u32
         material,
         owner,
         value,
-        hp: 20,
+        hp: PART_HP,
         embedded: None,
     }
+}
+
+/// A concrete wall, optionally carrying a city system with its own owner and value.
+fn wall(
+    owner: Option<FactionId>,
+    value: u32,
+    system: Option<(EmbeddedSystem, FactionId, u32)>,
+) -> MapPart {
+    let mut w = part(PartKind::Wall, Material::Concrete, owner, value);
+    if let Some((system, owner, value)) = system {
+        w.hp = SYSTEM_HP;
+        w.embedded = Some(Embedded {
+            system,
+            owner: Some(owner),
+            value,
+        });
+    }
+    w
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::los::has_line_of_sight;
+    use crate::path::{find_path, is_standable};
 
     #[test]
     fn the_battle_is_a_squad_of_four_against_placeholder_enemies() {
@@ -141,27 +295,34 @@ mod tests {
     }
 
     #[test]
-    fn every_unit_starts_on_its_own_floor_cell_of_the_map() {
+    fn every_unit_and_civilian_starts_on_its_own_standable_cell() {
         let g = prototype_map();
-        let units = prototype_units();
         let mut cells = std::collections::BTreeSet::new();
-        for u in &units {
-            assert!(g.in_bounds(u.pos()), "unit {:?} is off the map", u.id());
-            assert_eq!(
-                g.get(u.pos()).map(|p| p.kind),
-                Some(PartKind::Floor),
-                "unit {:?} is not on a floor",
-                u.id()
-            );
-            assert!(cells.insert(u.pos()), "two units share {:?}", u.pos());
+        for u in prototype_units() {
+            assert!(is_standable(&g, u.pos()), "unit {:?}", u.id());
+            assert!(cells.insert(u.pos()), "two share {:?}", u.pos());
+        }
+        for c in prototype_civilians() {
+            assert!(is_standable(&g, c.pos()), "civilian {:?}", c.id());
+            assert!(cells.insert(c.pos()), "two share {:?}", c.pos());
         }
     }
 
     #[test]
-    fn unit_ids_are_unique() {
+    fn the_battle_keeps_every_civilian() {
+        let s = prototype_state();
+        let crowd = s.battle.as_ref().map(|b| b.crowd().present().len());
+        assert_eq!(crowd, Some(prototype_civilians().len()));
+    }
+
+    #[test]
+    fn ids_are_unique() {
         let units = prototype_units();
         let ids: std::collections::BTreeSet<_> = units.iter().map(|u| u.id()).collect();
         assert_eq!(ids.len(), units.len());
+        let civs = prototype_civilians();
+        let ids: std::collections::BTreeSet<_> = civs.iter().map(|c| c.id()).collect();
+        assert_eq!(ids.len(), civs.len());
     }
 
     #[test]
@@ -169,21 +330,49 @@ mod tests {
         assert_eq!(prototype_map().dims(), PROTOTYPE_SIZE);
     }
 
+    /// The map has one of each city system the surfaces rules know, plus a second gas
+    /// line for the market, each owned by its utility.
     #[test]
-    fn every_ground_cell_has_a_floor_except_the_ground_wall() {
+    fn the_map_carries_every_city_system() {
         let g = prototype_map();
-        let (w, d, _) = PROTOTYPE_SIZE;
-        for y in 0..d {
-            for x in 0..w {
-                let expected = if y == GROUND_WALL_Y && GROUND_WALL_X.contains(&x) {
-                    PartKind::Wall
-                } else {
-                    PartKind::Floor
-                };
+        let systems: Vec<(GridPos, EmbeddedSystem, Option<FactionId>)> = g
+            .iter()
+            .filter_map(|(p, part)| part?.embedded.map(|e| (p, e.system, e.owner)))
+            .collect();
+        assert_eq!(
+            systems,
+            vec![
+                (SPINE_GAS_AT, EmbeddedSystem::GasLine, Some(POWER_UTILITY)),
+                (
+                    WATER_MAIN_AT,
+                    EmbeddedSystem::WaterMain,
+                    Some(WATER_MONOPOLY)
+                ),
+                (
+                    CONDUIT_AT,
+                    EmbeddedSystem::PowerConduit,
+                    Some(POWER_UTILITY)
+                ),
+                (MARKET_GAS_AT, EmbeddedSystem::GasLine, Some(POWER_UTILITY)),
+            ]
+        );
+    }
+
+    #[test]
+    fn the_market_is_wood_and_burns() {
+        let g = prototype_map();
+        for y in MARKET_Y {
+            for x in MARKET_X {
                 let part = g.get(GridPos { x, y, z: 0 });
-                assert_eq!(part.map(|p| p.kind), Some(expected), "({x},{y})");
+                assert_eq!(part.map(|p| p.material), Some(Material::Wood), "({x},{y})");
             }
         }
+        // The market gas line touches the wooden floor, so its fire can spread.
+        let below = GridPos {
+            y: MARKET_GAS_AT.y + 1,
+            ..MARKET_GAS_AT
+        };
+        assert!(g.get(below).is_some_and(|p| p.material.flammable()));
     }
 
     #[test]
@@ -195,44 +384,72 @@ mod tests {
             e
         });
         for p in EXITS {
-            assert!(crate::path::is_standable(&g, p), "{p:?}");
+            assert!(is_standable(&g, p), "{p:?}");
         }
     }
 
     #[test]
-    fn one_ground_wall_carries_the_water_main() {
+    fn every_civilian_can_reach_an_exit() {
         let g = prototype_map();
-        let mains: Vec<GridPos> = g
-            .iter()
-            .filter(|(_, part)| part.is_some_and(|p| p.embedded.is_some()))
-            .map(|(p, _)| p)
-            .collect();
-        assert_eq!(mains, vec![WATER_MAIN_AT]);
-        let main = g.get(WATER_MAIN_AT).and_then(|p| p.embedded);
-        assert_eq!(main.map(|e| e.system), Some(EmbeddedSystem::WaterMain));
-        assert_eq!(main.and_then(|e| e.owner), Some(WATER_MONOPOLY));
+        for c in prototype_civilians() {
+            let out = EXITS
+                .iter()
+                .any(|e| find_path(&g, c.pos(), *e, |_| false).is_some());
+            assert!(out, "civilian {:?} is walled in", c.id());
+        }
     }
 
     #[test]
-    fn upper_level_is_a_platform_with_a_wall_line_on_it() {
+    fn the_deck_is_reached_by_its_stairs() {
         let g = prototype_map();
-        let upper: Vec<(GridPos, PartKind)> = g
-            .iter()
-            .filter(|(p, _)| p.z == 1)
-            .filter_map(|(p, part)| part.map(|part| (p, part.kind)))
-            .collect();
-        let walls: Vec<GridPos> = upper
-            .iter()
-            .filter(|(_, k)| *k == PartKind::Wall)
-            .map(|(p, _)| *p)
-            .collect();
-        let floors = upper.iter().filter(|(_, k)| *k == PartKind::Floor).count();
-        assert_eq!(walls.len(), 16);
-        assert!(walls.iter().all(|p| p.y == 12 && (4..20).contains(&p.x)));
-        assert_eq!(
-            floors,
-            16 * 8 - 16,
-            "platform is x 4..20, y 8..16; the wall row y=12 takes 16 of its cells"
-        );
+        let deck = GridPos { x: 18, y: 5, z: 1 };
+        let path = find_path(&g, GridPos { x: 2, y: 2, z: 0 }, deck, |_| false);
+        assert!(path.is_some_and(|p| p.steps.contains(&STAIRS_AT)));
+    }
+
+    #[test]
+    fn every_enemy_can_walk_to_the_squad() {
+        let g = prototype_map();
+        for u in prototype_units().iter().filter(|u| u.side() == Side::Enemy) {
+            let path = find_path(&g, u.pos(), GridPos { x: 2, y: 2, z: 0 }, |_| false);
+            assert!(path.is_some(), "enemy {:?} is walled in", u.id());
+        }
+    }
+
+    /// Witnessing must depend on what the squad does: nobody sees an enemy at the start.
+    #[test]
+    fn no_civilian_starts_in_sight_of_an_enemy() {
+        let g = prototype_map();
+        for c in prototype_civilians() {
+            for u in prototype_units().iter().filter(|u| u.side() == Side::Enemy) {
+                assert!(
+                    !has_line_of_sight(&g, c.pos(), u.pos()),
+                    "civilian {:?} sees enemy {:?}",
+                    c.id(),
+                    u.id()
+                );
+            }
+        }
+    }
+
+    /// The spine's combination: a burst main floods the cells beside the conduit and
+    /// the gas line, so the next cut electrifies or steams that water.
+    #[test]
+    fn the_water_main_floods_next_to_the_conduit_and_the_gas_line() {
+        let mut g = prototype_map();
+        let _ = g.damage(WATER_MAIN_AT, SYSTEM_HP);
+        for system in [CONDUIT_AT, SPINE_GAS_AT] {
+            for dy in [-1i32, 1] {
+                let q = GridPos {
+                    y: u16::try_from(i32::from(system.y) + dy).unwrap_or(0),
+                    ..system
+                };
+                assert_eq!(
+                    g.surface(q),
+                    Some(crate::grid::Surface::Water),
+                    "{q:?} beside {system:?}"
+                );
+            }
+        }
     }
 }

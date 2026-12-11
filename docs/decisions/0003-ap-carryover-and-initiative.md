@@ -44,3 +44,4 @@ The design doc does not describe enemy behaviour, so the prototype uses the simp
 - Otherwise step one tile toward the nearest enemy while AP lasts. Distance ties go to the lower id; step ties go to east, south, west, north in that order.
 - Stop as soon as the battle is decided; otherwise end the turn.
 - No randomness and no pathfinding around obstacles: a unit blocked on every closer tile ends its turn. Pathfinding comes with line of sight.
+- Amended 2026-12-11 (richer prototype map): the walls of the new prototype map trapped the greedy step, so each step now follows a shortest route to the target (`path::find_path`, around walls, units and civilians, and up stairs). The greedy step above is the fallback when no route exists. Enemies still do not avoid hazards, so they walk into fire and electrified water.

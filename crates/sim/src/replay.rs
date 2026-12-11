@@ -13,6 +13,7 @@ use std::collections::BTreeMap;
 use crate::battle::{Battle, BattleError, Command as BattleCommand, Side};
 use crate::civilians::{Affiliation, Awareness, Civilian, Movement};
 use crate::grid::{Cloud, DamageOutcome, FactionId, GridPos, MapPart, Surface, TileGrid};
+use crate::scrutiny;
 
 /// SplitMix64: a small seeded generator. Same seed, same sequence, on every platform.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -62,6 +63,9 @@ pub struct SimState {
     pub collateral: BTreeMap<FactionId, u32>,
     /// The tactical battle, when one is running. Hashed with everything else.
     pub battle: Option<Battle>,
+    /// Scrutiny drawn by events so far: bursts and rounds of fire (ADR 0012). The
+    /// mission's total adds its length; see `results::mission_report`.
+    pub scrutiny: u32,
 }
 
 impl SimState {
@@ -72,6 +76,7 @@ impl SimState {
             tick: 0,
             collateral: BTreeMap::new(),
             battle: None,
+            scrutiny: 0,
         }
     }
 }
@@ -102,22 +107,45 @@ pub fn apply(state: &mut SimState, command: &Command) -> Result<(), StepError> {
         Command::Damage { at, amount } => {
             let outcome = state.grid.damage(*at, *amount);
             tally(&mut state.collateral, &outcome);
+            state.scrutiny = state
+                .scrutiny
+                .saturating_add(scrutiny::from_damage(&outcome));
             Ok(())
         }
         Command::Battle(battle_command) => match state.battle.as_mut() {
-            Some(battle) => battle
-                .apply(&mut state.grid, *battle_command)
-                .map(|outcomes| {
-                    for outcome in &outcomes {
-                        tally(&mut state.collateral, outcome);
-                    }
-                })
-                .map_err(StepError::Battle),
+            Some(battle) => {
+                let round_before = battle.round_number();
+                let fire_before = has_fire(&state.grid);
+                let result = battle.apply(&mut state.grid, *battle_command);
+                // Each round that ended during this command, with fire burning through
+                // it, draws scrutiny once (ADR 0012).
+                let rounds_ended = battle.round_number().saturating_sub(round_before);
+                if rounds_ended > 0 && (fire_before || has_fire(&state.grid)) {
+                    state.scrutiny = state
+                        .scrutiny
+                        .saturating_add(rounds_ended.saturating_mul(scrutiny::FIRE_ROUND));
+                }
+                result
+                    .map(|outcomes| {
+                        for outcome in &outcomes {
+                            tally(&mut state.collateral, outcome);
+                            state.scrutiny = state
+                                .scrutiny
+                                .saturating_add(scrutiny::from_damage(outcome));
+                        }
+                    })
+                    .map_err(StepError::Battle)
+            }
             None => Err(StepError::NoBattle),
         },
     };
     state.tick = state.tick.saturating_add(1);
     result
+}
+
+fn has_fire(grid: &TileGrid) -> bool {
+    grid.iter()
+        .any(|(p, _)| matches!(grid.surface(p), Some(Surface::Fire { .. })))
 }
 
 /// Add a destroyed part to the collateral tally: its value to its owner, and the value
@@ -185,6 +213,13 @@ pub fn state_hash(state: &SimState) -> u64 {
     for (faction, total) in &state.collateral {
         h.write_u64(u64::from(faction.0));
         h.write_u64(u64::from(*total));
+    }
+    // Written only once it is non-zero, so states without chaos hash as they did
+    // before scrutiny existed.
+    // The tag keeps it apart from the battle's 0 or 1 that follows.
+    if state.scrutiny > 0 {
+        h.write_u64(SCRUTINY_TAG);
+        h.write_u64(u64::from(state.scrutiny));
     }
     match &state.battle {
         None => h.write_u64(0),
@@ -306,6 +341,9 @@ fn write_part(h: &mut Fnv1a, p: &MapPart) {
         }
     }
 }
+
+/// Marks the scrutiny field in the hash encoding.
+const SCRUTINY_TAG: u64 = 0x5C;
 
 struct Fnv1a(u64);
 

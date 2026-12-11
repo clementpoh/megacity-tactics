@@ -6,7 +6,7 @@
 use bevy::prelude::*;
 use megacity_tactics::MapViewPlugin;
 use megacity_tactics::battle_view::BattlePlugin;
-use megacity_tactics::results::ResultsPlugin;
+use megacity_tactics::results::{ResultsPlugin, prototype_faction_names};
 use sim::prototype_map::{prototype_map, prototype_state};
 
 fn main() {
@@ -27,5 +27,6 @@ fn main() {
         })
         // Shows the results panel once the battle sets `MissionResults`.
         .add_plugins(ResultsPlugin)
+        .insert_resource(prototype_faction_names())
         .run();
 }

@@ -25,10 +25,13 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 | `crates/sim/src/ap.rs`, `turn.rs`, `battle.rs` | Action points with carryover, initiative order with delay, and the `Battle` (units, commands, rounds). Prototype numbers are named constants. |
 | `crates/sim/tests/` | Grid properties (`proptest`), replay properties, the golden replay (`insta` snapshots in `tests/snapshots/`), battle and destruction scenarios (including a golden prototype water-main burst), and boundary tests. Snapshot values are pinned, not independently verified: review any change to them. |
 | `crates/sim/tests/compile_fail/` | `trybuild` cases that must not compile: private unit fields, no public grid writes, no battle-owned grid (ADR 0006). Their `.stderr` files are the expected errors. |
-| `crates/game/src/battle_view.rs`, `battle_input.rs` | The playable battle: unit markers, click picking on the viewed level, move/attack tile outlines, paced enemy turns, HUD with refusal reasons, R to restart. Every command goes through `BattleSim::send`, which logs it for replay. |
+| `crates/game/src/lib.rs` | The map view: draws `MapGrid` (parts, city systems, surfaces, steam) and redraws the cells that change. |
+| `crates/game/src/battle_view.rs`, `battle_input.rs` | The playable battle: unit and civilian markers, click picking on the viewed level, clicks that walk, attack, break walls and props or evacuate civilians, tile outlines, paced enemy turns, HUD with refusal reasons and scrutiny, R to restart. Every command goes through `BattleSim::send`, which logs it for replay. |
 | `crates/game/src/view.rs` | Which level the camera shows. Presentation state, so it lives in the game crate, not `sim` (ADR 0006). |
 | `crates/sim/src/civilians.rs` | Civilians, the civilian phase, evacuation, fleeing to map exits, and witnesses (ADR 0008). Owned by `Battle`. |
-| `crates/sim/src/results.rs` | The mission report: per-faction collateral, witnesses and the one standing change (ADR 0008). |
+| `crates/sim/src/results.rs` | The mission report: per-faction collateral, witnesses, scrutiny band and cover-up cost, and the one standing change (ADR 0008, 0012). |
+| `crates/sim/src/scrutiny.rs` | Mission scrutiny (ADR 0012, prototype scope): what raises it, the bands, the cover-up cost. |
+| `crates/sim/src/prototype_map.rs` | The prototype mission: map (with an ASCII plan in its doc comment), units and civilians. |
 | `crates/game/src/results.rs` | The results screen. Shows `MissionResults` when the battle sets it. |
 
 ## Key decisions (see `docs/decisions/` for reasoning)

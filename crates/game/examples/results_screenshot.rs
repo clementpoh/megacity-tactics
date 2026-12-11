@@ -28,6 +28,9 @@ fn sample_report() -> MissionReport {
         faction_witnesses: BTreeMap::from([(FactionId(2), 1)]),
         evacuated: 2,
         standing: standing_change(mission, Some(Outcome::SquadWon), 200),
+        scrutiny: 7,
+        scrutiny_band: sim::scrutiny::Band::High,
+        cover_up_cost: 80,
     }
 }
 
