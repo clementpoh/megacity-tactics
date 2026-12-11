@@ -5,7 +5,9 @@
 
 use bevy::prelude::*;
 use megacity_tactics::MapViewPlugin;
-use sim::prototype_map::prototype_map;
+use megacity_tactics::battle_view::BattlePlugin;
+use megacity_tactics::results::ResultsPlugin;
+use sim::prototype_map::{prototype_map, prototype_state};
 
 fn main() {
     App::new()
@@ -19,5 +21,11 @@ fn main() {
         .add_plugins(MapViewPlugin {
             grid: prototype_map(),
         })
+        .add_plugins(BattlePlugin {
+            state: prototype_state(),
+            enemy_delay: std::time::Duration::from_millis(350),
+        })
+        // Shows the results panel once the battle sets `MissionResults`.
+        .add_plugins(ResultsPlugin)
         .run();
 }

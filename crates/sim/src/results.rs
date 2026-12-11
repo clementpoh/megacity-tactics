@@ -1,0 +1,146 @@
+//! Mission results (AGENTS.md, "Current milestone", item 5; design doc, "Witnesses,
+//! collateral and civilians").
+//!
+//! The report is computed from the final `SimState`, so a replay of the same log gives
+//! the same report. It tallies collateral per faction, counts witnesses by who they
+//! report to, and works out one standing change: for the faction whose district the
+//! mission was in.
+//!
+//! The standing rule is a prototype choice, provisional until playtesting:
+//!
+//! `change = outcome bonus - collateral against that faction / tolerance`
+//!
+//! The tolerance is how much damage costs one point of standing. A faction that asked
+//! for the mission tolerates more damage than one whose district the agency entered
+//! uninvited (design doc, "Collateral"). Witnesses do not move standing here: they cost
+//! secrecy, which the city layer will track. Numbers live in named constants.
+
+use std::collections::BTreeMap;
+
+use crate::battle::Outcome;
+use crate::civilians::Affiliation;
+use crate::grid::FactionId;
+use crate::replay::SimState;
+
+/// Standing gained with the district's faction when the squad wins.
+pub const VICTORY_STANDING: i32 = 10;
+/// Standing lost with the district's faction when the squad loses.
+pub const DEFEAT_STANDING: i32 = -10;
+/// Collateral value that costs one point of standing, when the faction asked for the
+/// mission.
+pub const REQUESTED_TOLERANCE: u32 = 50;
+/// Collateral value that costs one point of standing, when the agency came uninvited.
+pub const UNINVITED_TOLERANCE: u32 = 20;
+
+/// How the district's faction feels about the agency being there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stance {
+    /// The faction asked for the mission, so it tolerates more damage.
+    Requested,
+    /// The agency entered the faction's district uninvited.
+    Uninvited,
+}
+
+impl Stance {
+    pub fn tolerance(self) -> u32 {
+        match self {
+            Stance::Requested => REQUESTED_TOLERANCE,
+            Stance::Uninvited => UNINVITED_TOLERANCE,
+        }
+    }
+}
+
+/// What the mission was, politically: whose district, and whether they asked.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MissionContext {
+    pub district_owner: FactionId,
+    pub stance: Stance,
+}
+
+/// The one standing change the prototype reports, with its parts so the results
+/// screen can explain it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StandingChange {
+    pub faction: FactionId,
+    pub stance: Stance,
+    /// From winning or losing; 0 while the battle is still running.
+    pub from_outcome: i32,
+    /// From damage to the faction's property; never positive.
+    pub from_collateral: i32,
+}
+
+impl StandingChange {
+    pub fn total(&self) -> i32 {
+        self.from_outcome.saturating_add(self.from_collateral)
+    }
+}
+
+/// Everything the results screen shows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MissionReport {
+    /// `None` when there is no battle, or it has not ended.
+    pub outcome: Option<Outcome>,
+    /// Value of destroyed property, per owning faction.
+    pub collateral: BTreeMap<FactionId, u32>,
+    /// Ordinary citizens who saw a horror event: a cost to citywide secrecy.
+    pub public_witnesses: u32,
+    /// Faction personnel who saw a horror event, per faction they report to.
+    pub faction_witnesses: BTreeMap<FactionId, u32>,
+    /// Civilians who left the map before the end.
+    pub evacuated: u32,
+    pub standing: StandingChange,
+}
+
+/// Build the report for a mission from its current state.
+pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionReport {
+    let outcome = state.battle.as_ref().and_then(|b| b.outcome());
+    let mut public_witnesses = 0u32;
+    let mut faction_witnesses: BTreeMap<FactionId, u32> = BTreeMap::new();
+    let mut evacuated = 0u32;
+    if let Some(battle) = &state.battle {
+        for w in battle.crowd().witnesses() {
+            match w.affiliation() {
+                Affiliation::Public => public_witnesses = public_witnesses.saturating_add(1),
+                Affiliation::Faction(f) => {
+                    let n = faction_witnesses.entry(f).or_insert(0);
+                    *n = n.saturating_add(1);
+                }
+            }
+        }
+        evacuated = u32::try_from(battle.crowd().evacuated().len()).unwrap_or(u32::MAX);
+    }
+    let damage = state
+        .collateral
+        .get(&mission.district_owner)
+        .copied()
+        .unwrap_or(0);
+    MissionReport {
+        outcome,
+        collateral: state.collateral.clone(),
+        public_witnesses,
+        faction_witnesses,
+        evacuated,
+        standing: standing_change(mission, outcome, damage),
+    }
+}
+
+/// The standing rule on its own, so it can be tested without building a battle.
+pub fn standing_change(
+    mission: MissionContext,
+    outcome: Option<Outcome>,
+    damage: u32,
+) -> StandingChange {
+    let from_outcome = match outcome {
+        Some(Outcome::SquadWon) => VICTORY_STANDING,
+        Some(Outcome::EnemyWon) => DEFEAT_STANDING,
+        None => 0,
+    };
+    let lost = damage / mission.stance.tolerance().max(1);
+    let from_collateral = i32::try_from(lost).map_or(i32::MIN, |l| l.saturating_neg());
+    StandingChange {
+        faction: mission.district_owner,
+        stance: mission.stance,
+        from_outcome,
+        from_collateral,
+    }
+}

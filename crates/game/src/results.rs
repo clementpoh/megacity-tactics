@@ -1,0 +1,220 @@
+//! The results screen (AGENTS.md, "Current milestone", item 5).
+//!
+//! `sim::results` computes the report; this module only turns it into text and puts it
+//! on screen. When the battle in `BattleSim` is decided, `publish_results` sets
+//! `MissionResults` to `Some(report)` and the panel appears; setting it back to `None`
+//! removes it.
+
+use std::collections::BTreeMap;
+
+use bevy::prelude::*;
+use sim::battle::Outcome;
+use sim::grid::FactionId;
+use sim::results::{MissionContext, MissionReport, Stance, mission_report};
+
+use crate::battle_view::BattleSim;
+
+/// The report to show, if the mission has ended.
+#[derive(Resource, Clone, Debug, Default)]
+pub struct MissionResults(pub Option<MissionReport>);
+
+/// The mission's politics: whose district it is, and whether they asked for it.
+#[derive(Resource, Clone, Copy, Debug)]
+pub struct Mission(pub MissionContext);
+
+impl Default for Mission {
+    /// The prototype mission: the agency entered faction 1's district uninvited.
+    /// Faction 1 owns the prototype map's walls.
+    fn default() -> Self {
+        Self(MissionContext {
+            district_owner: FactionId(1),
+            stance: Stance::Uninvited,
+        })
+    }
+}
+
+/// Display names for factions. Placeholder until the faction roster moves into data
+/// files (AGENTS.md, "Data over hard-coding"); unnamed factions show as "Faction N".
+#[derive(Resource, Clone, Debug, Default)]
+pub struct FactionNames(pub BTreeMap<FactionId, String>);
+
+impl FactionNames {
+    pub fn name(&self, id: FactionId) -> String {
+        self.0
+            .get(&id)
+            .cloned()
+            .unwrap_or_else(|| format!("Faction {}", id.0))
+    }
+}
+
+/// Marks the results panel so it can be replaced or removed.
+#[derive(Component, Clone, Copy, Debug)]
+pub struct ResultsPanel;
+
+/// Shows `MissionResults` as an overlay panel.
+pub struct ResultsPlugin;
+
+impl Plugin for ResultsPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<MissionResults>()
+            .init_resource::<FactionNames>()
+            .init_resource::<Mission>()
+            .add_systems(Update, (publish_results, show_results).chain());
+    }
+}
+
+/// The lines of the results screen, top to bottom.
+pub fn report_lines(report: &MissionReport, names: &FactionNames) -> Vec<String> {
+    let mut lines = vec!["MISSION RESULTS".to_string(), String::new()];
+    lines.push(format!(
+        "Outcome: {}",
+        match report.outcome {
+            Some(Outcome::SquadWon) => "squad victorious",
+            Some(Outcome::EnemyWon) => "squad lost",
+            None => "unfinished",
+        }
+    ));
+    lines.push(String::new());
+    lines.push("Collateral damage by faction".to_string());
+    if report.collateral.is_empty() {
+        lines.push("  none".to_string());
+    }
+    for (faction, value) in &report.collateral {
+        lines.push(format!("  {}: {}", names.name(*faction), value));
+    }
+    lines.push(String::new());
+    lines.push("Witnesses".to_string());
+    lines.push(format!(
+        "  Citizens (lower city secrecy): {}",
+        report.public_witnesses
+    ));
+    for (faction, count) in &report.faction_witnesses {
+        lines.push(format!(
+            "  {} personnel (report to their faction): {}",
+            names.name(*faction),
+            count
+        ));
+    }
+    lines.push(format!("  Civilians evacuated: {}", report.evacuated));
+    lines.push(String::new());
+    let s = report.standing;
+    lines.push(format!(
+        "Standing with {} ({}): {}",
+        names.name(s.faction),
+        match s.stance {
+            Stance::Requested => "requested the mission",
+            Stance::Uninvited => "uninvited",
+        },
+        signed(s.total())
+    ));
+    lines.push(format!("  Outcome: {}", signed(s.from_outcome)));
+    lines.push(format!(
+        "  Damage to their property: {}",
+        signed(s.from_collateral)
+    ));
+    lines
+}
+
+fn signed(n: i32) -> String {
+    if n > 0 {
+        format!("+{n}")
+    } else {
+        n.to_string()
+    }
+}
+
+/// Once the battle is decided, compute its report, once. Does nothing without a
+/// `BattleSim`, so the results screen also works on its own.
+pub fn publish_results(
+    sim: Option<Res<BattleSim>>,
+    mission: Res<Mission>,
+    mut results: ResMut<MissionResults>,
+) {
+    let Some(sim) = sim else { return };
+    if results.0.is_some() {
+        return;
+    }
+    let decided = sim.battle().is_some_and(|b| b.outcome().is_some());
+    if decided {
+        results.0 = Some(mission_report(sim.state(), mission.0));
+    }
+}
+
+/// Rebuild the panel whenever the results or the names change.
+pub fn show_results(
+    mut commands: Commands,
+    results: Res<MissionResults>,
+    names: Res<FactionNames>,
+    panels: Query<Entity, With<ResultsPanel>>,
+) {
+    if !results.is_changed() && !names.is_changed() {
+        return;
+    }
+    for panel in &panels {
+        commands.entity(panel).despawn();
+    }
+    let Some(report) = &results.0 else {
+        return;
+    };
+    commands.spawn((
+        ResultsPanel,
+        Node {
+            position_type: PositionType::Absolute,
+            left: Val::Px(24.0),
+            top: Val::Px(24.0),
+            padding: UiRect::all(Val::Px(16.0)),
+            ..default()
+        },
+        BackgroundColor(Color::srgba(0.05, 0.07, 0.1, 0.85)),
+        children![(
+            Text::new(report_lines(report, &names).join("\n")),
+            TextFont {
+                font_size: FontSize::Px(18.0),
+                ..default()
+            },
+            TextColor(Color::srgb(0.92, 0.94, 0.9)),
+        )],
+    ));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sim::results::StandingChange;
+
+    fn report() -> MissionReport {
+        MissionReport {
+            outcome: Some(Outcome::SquadWon),
+            collateral: BTreeMap::from([(FactionId(1), 200), (FactionId(2), 300)]),
+            public_witnesses: 1,
+            faction_witnesses: BTreeMap::from([(FactionId(2), 1)]),
+            evacuated: 2,
+            standing: StandingChange {
+                faction: FactionId(1),
+                stance: Stance::Uninvited,
+                from_outcome: 10,
+                from_collateral: -10,
+            },
+        }
+    }
+
+    #[test]
+    fn lines_show_each_faction_by_name_and_explain_the_standing_change() {
+        let names = FactionNames(BTreeMap::from([(FactionId(2), "Water monopoly".into())]));
+        let lines = report_lines(&report(), &names);
+        assert!(lines.contains(&"  Faction 1: 200".to_string()));
+        assert!(lines.contains(&"  Water monopoly: 300".to_string()));
+        assert!(lines.contains(&"  Water monopoly personnel (report to their faction): 1".into()));
+        assert!(lines.contains(&"Standing with Faction 1 (uninvited): 0".into()));
+        assert!(lines.contains(&"  Outcome: +10".into()));
+        assert!(lines.contains(&"  Damage to their property: -10".into()));
+    }
+
+    #[test]
+    fn no_collateral_says_none() {
+        let mut r = report();
+        r.collateral.clear();
+        let lines = report_lines(&r, &FactionNames::default());
+        assert!(lines.contains(&"  none".to_string()));
+    }
+}

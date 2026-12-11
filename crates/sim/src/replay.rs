@@ -8,9 +8,10 @@
 //! algorithm (FNV-1a) with a fixed byte encoding, so it is stable across runs and
 //! does not depend on `std`'s randomly-seeded hasher.
 
-use crate::battle::{Battle, Command as BattleCommand, Side};
 use std::collections::BTreeMap;
 
+use crate::battle::{Battle, BattleError, Command as BattleCommand, Side};
+use crate::civilians::{Affiliation, Awareness, Civilian, Movement};
 use crate::grid::{DamageOutcome, FactionId, GridPos, MapPart, Surface, TileGrid};
 
 /// SplitMix64: a small seeded generator. Same seed, same sequence, on every platform.
@@ -75,26 +76,48 @@ impl SimState {
     }
 }
 
+/// Why a command was refused. A refused command changes nothing but the tick.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StepError {
+    /// A battle command arrived when no battle is running.
+    NoBattle,
+    /// The battle refused the command.
+    Battle(BattleError),
+}
+
 /// Apply one command and advance the tick. Pure: the same input always gives the
 /// same output.
 pub fn step(mut state: SimState, command: &Command) -> SimState {
-    match command {
+    // A refused command changes nothing, and the tick still advances, so a replay log
+    // stays aligned with the ticks it was recorded at.
+    let _ = apply(&mut state, command);
+    state
+}
+
+/// Apply one command in place and advance the tick, reporting whether it was refused.
+/// `step` is this with the result dropped; the game uses this one so it can tell the
+/// player why a click did nothing. Either way the tick advances.
+pub fn apply(state: &mut SimState, command: &Command) -> Result<(), StepError> {
+    let result = match command {
         Command::Damage { at, amount } => {
             let outcome = state.grid.damage(*at, *amount);
             tally(&mut state.collateral, &outcome);
+            Ok(())
         }
-        Command::Battle(battle_command) => {
-            if let Some(battle) = state.battle.as_mut() {
-                // A refused command changes nothing, and the tick still advances, so a
-                // replay log stays aligned with the ticks it was recorded at.
-                if let Ok(Some(outcome)) = battle.apply(&mut state.grid, *battle_command) {
-                    tally(&mut state.collateral, &outcome);
-                }
-            }
-        }
-    }
+        Command::Battle(battle_command) => match state.battle.as_mut() {
+            Some(battle) => battle
+                .apply(&mut state.grid, *battle_command)
+                .map(|outcome| {
+                    if let Some(outcome) = outcome {
+                        tally(&mut state.collateral, &outcome);
+                    }
+                })
+                .map_err(StepError::Battle),
+            None => Err(StepError::NoBattle),
+        },
+    };
     state.tick = state.tick.saturating_add(1);
-    state
+    result
 }
 
 /// Add a destroyed part to the collateral tally: its value to its owner, and the value
@@ -195,6 +218,39 @@ fn write_battle(h: &mut Fnv1a, b: &Battle) {
     for id in queue {
         h.write_u64(u64::from(id.0));
     }
+    let crowd = b.crowd();
+    h.write_u64(crowd.present().len() as u64);
+    for c in crowd.present() {
+        write_civilian(h, c);
+    }
+    h.write_u64(crowd.evacuated().len() as u64);
+    for c in crowd.evacuated() {
+        write_civilian(h, c);
+    }
+}
+
+/// Hash one civilian. Civilians on the map are already in id order, and the evacuated
+/// list keeps the order they left in, which is itself part of the state.
+fn write_civilian(h: &mut Fnv1a, c: &Civilian) {
+    h.write_u64(u64::from(c.id().0));
+    h.write_u64(u64::from(c.pos().x));
+    h.write_u64(u64::from(c.pos().y));
+    h.write_u64(u64::from(c.pos().z));
+    match c.affiliation() {
+        Affiliation::Public => h.write_u64(0),
+        Affiliation::Faction(f) => {
+            h.write_u64(1);
+            h.write_u64(u64::from(f.0));
+        }
+    }
+    h.write_u64(match c.awareness() {
+        Awareness::Unaware => 0,
+        Awareness::Witness => 1,
+    });
+    h.write_u64(match c.movement() {
+        Movement::Staying => 0,
+        Movement::Evacuating => 1,
+    });
 }
 
 fn write_part(h: &mut Fnv1a, p: &MapPart) {

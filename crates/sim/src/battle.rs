@@ -9,7 +9,8 @@
 //! keeps replays exact; that is the first thing to revisit with playtesting.
 
 use crate::ap::Ap;
-use crate::grid::{DamageOutcome, GridPos, PartKind, TileGrid};
+use crate::civilians::{Civilian, CivilianId, Crowd, EVACUATE_AP, EvacuateError};
+use crate::grid::{DamageOutcome, GridPos, TileGrid};
 use crate::turn::{Entry, Round, UnitId};
 
 /// Damage per attack.
@@ -26,16 +27,38 @@ pub enum Side {
     Enemy,
 }
 
+/// Damage a burning unit takes at the start of each of its turns (ADR 0009, provisional).
+pub const BURN_DAMAGE: u16 = 2;
+/// Turns a burn lasts, counted in the affected unit's own turns (ADR 0009, provisional).
+pub const BURN_TURNS: u8 = 3;
+/// Skipped turns a knockdown lasts before the unit stands up (ADR 0009, provisional).
+pub const KNOCKDOWN_TURNS: u8 = 1;
+
+/// A condition on a unit that lasts for a fixed number of its turns (ADR 0009).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Status {
+    Burning,
+    KnockedDown,
+}
+
+/// A status and how many of its turns are left.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Condition {
+    pub status: Status,
+    pub turns: u8,
+}
+
 /// One unit in a battle. Fields are private: position and hit points change only through
 /// battle commands, so the rules (one unit per tile, no healing past the start) hold for
 /// every caller (ADR 0006).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Unit {
     id: UnitId,
     side: Side,
     pos: GridPos,
     hp: u16,
     initiative: u8,
+    conditions: Vec<Condition>,
 }
 
 impl Unit {
@@ -46,6 +69,7 @@ impl Unit {
             pos,
             hp,
             initiative,
+            conditions: Vec::new(),
         }
     }
 
@@ -90,6 +114,21 @@ pub enum Command {
     Delay {
         unit: UnitId,
     },
+    /// A squad unit tells an adjacent civilian to leave the map. The civilian walks in
+    /// the civilian phase at the end of the round.
+    Evacuate {
+        unit: UnitId,
+        civilian: CivilianId,
+    },
+    /// Set a unit on fire: it takes `BURN_DAMAGE` at the start of each of its turns for
+    /// `BURN_TURNS` turns. A burn on a burning unit refreshes it; it does not stack.
+    Ignite {
+        unit: UnitId,
+    },
+    /// Knock a unit down: it skips its turns until it has skipped `KNOCKDOWN_TURNS`.
+    KnockDown {
+        unit: UnitId,
+    },
     EndTurn,
 }
 
@@ -108,6 +147,13 @@ pub enum BattleError {
     Blocked,
     /// Only intact walls and props can be targeted: not floors, rubble or empty cells.
     NotTargetable,
+    /// The unit is knocked down and cannot act until it stands up.
+    KnockedDown,
+    /// No civilian with that id is on the map.
+    UnknownCivilian,
+    AlreadyEvacuating,
+    /// Only the squad can give civilians orders.
+    NotSquad,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -119,6 +165,7 @@ pub enum Outcome {
 #[derive(Clone, Debug)]
 pub struct Battle {
     units: Vec<(Unit, Ap)>,
+    crowd: Crowd,
     round: Round,
     round_number: u32,
 }
@@ -126,6 +173,17 @@ pub struct Battle {
 impl Battle {
     /// Start a battle. Every unit gets its first turn's AP when its turn begins, not here.
     pub fn new(units: Vec<Unit>) -> Self {
+        Self::with_civilians(units, Vec::new())
+    }
+
+    /// Start a battle with civilians on the map. A civilian placed on a unit's tile is
+    /// left out, so no tile starts with two occupants.
+    pub fn with_civilians(units: Vec<Unit>, civilians: Vec<Civilian>) -> Self {
+        let crowd = Crowd::new(
+            civilians
+                .into_iter()
+                .filter(|c| !units.iter().any(|u| u.pos == c.pos())),
+        );
         let round = Round::new(units.iter().map(|u| Entry {
             unit: u.id,
             initiative: u.initiative,
@@ -133,6 +191,7 @@ impl Battle {
         let units = units.into_iter().map(|u| (u, Ap::empty())).collect();
         let mut battle = Self {
             units,
+            crowd,
             round,
             round_number: 1,
         };
@@ -169,6 +228,31 @@ impl Battle {
         self.round.waiting()
     }
 
+    /// The civilians, on the map and evacuated, with what they have seen.
+    pub fn crowd(&self) -> &Crowd {
+        &self.crowd
+    }
+
+    /// Whether no unit or civilian stands on `pos`. Used to find a free cell to move
+    /// into; it does not check the map (use `TileGrid::in_bounds` for that).
+    pub fn grid_free(&self, pos: GridPos) -> bool {
+        !self.occupied(pos)
+    }
+
+    /// Whether a living unit has `status`.
+    pub fn has_status(&self, id: UnitId, status: Status) -> bool {
+        self.status_turns(id, status).is_some()
+    }
+
+    /// The turns left on a status, if the unit has it.
+    pub fn status_turns(&self, id: UnitId, status: Status) -> Option<u8> {
+        self.unit(id)?
+            .conditions
+            .iter()
+            .find(|c| c.status == status)
+            .map(|c| c.turns)
+    }
+
     pub fn living(&self, side: Side) -> usize {
         self.units.iter().filter(|(u, _)| u.side == side).count()
     }
@@ -181,9 +265,20 @@ impl Battle {
         }
     }
 
+    /// Whether `command` would succeed, without applying it. For the view and the enemy
+    /// AI, which need to ask before they act.
+    pub fn check(&self, grid: &TileGrid, command: Command) -> Result<(), BattleError> {
+        self.clone().apply(&mut grid.clone(), command).map(|_| ())
+    }
+
     /// Apply a command. The map belongs to the caller (`SimState`). A battle reads it to
-    /// check moves, and changes it only through `TileGrid::damage` when a unit attacks a
-    /// part. That damage is returned, so the caller can tally collateral.
+    /// check moves and what civilians can see, and changes it only through
+    /// `TileGrid::damage` when a unit attacks a part. That damage is returned, so the
+    /// caller can tally collateral.
+    ///
+    /// Civilians look around before and after every command, accepted or not: anyone
+    /// who can see an enemy becomes a witness. Looking before means an enemy killed by
+    /// the first command was still seen while it stood there.
     pub fn apply(
         &mut self,
         grid: &mut TileGrid,
@@ -192,77 +287,38 @@ impl Battle {
         if self.outcome().is_some() {
             return Err(BattleError::BattleOver);
         }
+        self.notice_horrors(grid);
+        let result = match command {
+            Command::AttackPart { unit, at } => self
+                .require_up(unit)
+                .and_then(|()| self.attack_part(grid, unit, at))
+                .map(Some),
+            other => self.apply_unit_command(grid, other).map(|()| None),
+        };
+        self.notice_horrors(grid);
+        result
+    }
+
+    /// Every command that does not touch the map's parts.
+    fn apply_unit_command(&mut self, grid: &TileGrid, command: Command) -> Result<(), BattleError> {
         match command {
-            Command::Move { unit, to } => self.move_unit(grid, unit, to).map(|()| None),
-            Command::Attack { unit, target } => self.attack(unit, target).map(|()| None),
-            Command::AttackPart { unit, at } => self.attack_part(grid, unit, at).map(Some),
-            Command::Delay { unit } => self.delay(unit).map(|()| None),
+            Command::Move { unit, to } => self
+                .require_up(unit)
+                .and_then(|()| self.move_unit(grid, unit, to)),
+            Command::Attack { unit, target } => self
+                .require_up(unit)
+                .and_then(|()| self.attack(unit, target)),
+            // Handled in `apply`, which owns the mutable grid.
+            Command::AttackPart { .. } => Err(BattleError::NotTargetable),
+            Command::Delay { unit } => self.delay(unit),
+            Command::Evacuate { unit, civilian } => self.evacuate(unit, civilian),
+            Command::Ignite { unit } => self.add_condition(unit, Status::Burning, BURN_TURNS),
+            Command::KnockDown { unit } => self.knock_down(unit),
             Command::EndTurn => {
-                self.end_turn();
-                Ok(None)
+                self.end_turn(grid);
+                Ok(())
             }
         }
-    }
-
-    fn require_active(&self, unit: UnitId) -> Result<(), BattleError> {
-        if self.active() == Some(unit) {
-            Ok(())
-        } else {
-            Err(BattleError::NotActive)
-        }
-    }
-
-    fn move_unit(&mut self, grid: &TileGrid, id: UnitId, to: GridPos) -> Result<(), BattleError> {
-        self.require_active(id)?;
-        if !grid.in_bounds(to) {
-            return Err(BattleError::OffMap);
-        }
-        let from = self.unit(id).ok_or(BattleError::UnknownUnit)?.pos;
-        if manhattan(from, to) != 1 {
-            return Err(BattleError::NotAdjacent);
-        }
-        let walkable = grid
-            .get(to)
-            .is_some_and(|part| matches!(part.kind, PartKind::Floor | PartKind::Rubble));
-        if !walkable {
-            return Err(BattleError::Blocked);
-        }
-        if self.occupied(to) {
-            return Err(BattleError::Occupied);
-        }
-        let ap = self
-            .ap_of(id)
-            .spend(MOVE_AP)
-            .ok_or(BattleError::NotEnoughAp)?;
-        self.set_ap(id, ap);
-        if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
-            u.pos = to;
-        }
-        Ok(())
-    }
-
-    fn attack(&mut self, id: UnitId, target: UnitId) -> Result<(), BattleError> {
-        self.require_active(id)?;
-        let attacker = *self.unit(id).ok_or(BattleError::UnknownUnit)?;
-        let victim = *self.unit(target).ok_or(BattleError::UnknownUnit)?;
-        if attacker.side == victim.side {
-            return Err(BattleError::FriendlyFire);
-        }
-        if manhattan(attacker.pos, victim.pos) != 1 {
-            return Err(BattleError::OutOfRange);
-        }
-        let ap = self
-            .ap_of(id)
-            .spend(ATTACK_AP)
-            .ok_or(BattleError::NotEnoughAp)?;
-        self.set_ap(id, ap);
-        let remaining = victim.hp.saturating_sub(ATTACK_DAMAGE);
-        if remaining == 0 {
-            self.remove(target);
-        } else if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == target) {
-            u.hp = remaining;
-        }
-        Ok(())
     }
 
     fn attack_part(
@@ -290,6 +346,101 @@ impl Battle {
         Ok(grid.damage(at, ATTACK_DAMAGE))
     }
 
+    /// In the prototype, the only horror event is an enemy in view.
+    fn notice_horrors(&mut self, grid: &TileGrid) {
+        let horrors: Vec<GridPos> = self
+            .units
+            .iter()
+            .filter(|(u, _)| u.side == Side::Enemy)
+            .map(|(u, _)| u.pos)
+            .collect();
+        self.crowd.notice(grid, &horrors);
+    }
+
+    fn evacuate(&mut self, id: UnitId, civilian: CivilianId) -> Result<(), BattleError> {
+        self.require_active(id)?;
+        let unit = self.unit(id).ok_or(BattleError::UnknownUnit)?.clone();
+        if unit.side != Side::Squad {
+            return Err(BattleError::NotSquad);
+        }
+        let target = self
+            .crowd
+            .get(civilian)
+            .ok_or(BattleError::UnknownCivilian)?;
+        if manhattan(unit.pos, target.pos()) != 1 {
+            return Err(BattleError::OutOfRange);
+        }
+        let ap = self
+            .ap_of(id)
+            .spend(EVACUATE_AP)
+            .ok_or(BattleError::NotEnoughAp)?;
+        self.crowd.order_evacuation(civilian).map_err(|e| match e {
+            EvacuateError::NotPresent => BattleError::UnknownCivilian,
+            EvacuateError::AlreadyEvacuating => BattleError::AlreadyEvacuating,
+        })?;
+        self.set_ap(id, ap);
+        Ok(())
+    }
+
+    fn require_active(&self, unit: UnitId) -> Result<(), BattleError> {
+        if self.active() == Some(unit) {
+            Ok(())
+        } else {
+            Err(BattleError::NotActive)
+        }
+    }
+
+    fn move_unit(&mut self, grid: &TileGrid, id: UnitId, to: GridPos) -> Result<(), BattleError> {
+        self.require_active(id)?;
+        if !grid.in_bounds(to) {
+            return Err(BattleError::OffMap);
+        }
+        let from = self.unit(id).ok_or(BattleError::UnknownUnit)?.pos;
+        if manhattan(from, to) != 1 {
+            return Err(BattleError::NotAdjacent);
+        }
+        if self.occupied(to) {
+            return Err(BattleError::Occupied);
+        }
+        // ADR 0007: one walkability rule for movement, shared with pathfinding.
+        if !crate::path::is_standable(grid, to) {
+            return Err(BattleError::Blocked);
+        }
+        let ap = self
+            .ap_of(id)
+            .spend(MOVE_AP)
+            .ok_or(BattleError::NotEnoughAp)?;
+        self.set_ap(id, ap);
+        if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+            u.pos = to;
+        }
+        Ok(())
+    }
+
+    fn attack(&mut self, id: UnitId, target: UnitId) -> Result<(), BattleError> {
+        self.require_active(id)?;
+        let attacker = self.unit(id).ok_or(BattleError::UnknownUnit)?.clone();
+        let victim = self.unit(target).ok_or(BattleError::UnknownUnit)?.clone();
+        if attacker.side == victim.side {
+            return Err(BattleError::FriendlyFire);
+        }
+        if manhattan(attacker.pos, victim.pos) != 1 {
+            return Err(BattleError::OutOfRange);
+        }
+        let ap = self
+            .ap_of(id)
+            .spend(ATTACK_AP)
+            .ok_or(BattleError::NotEnoughAp)?;
+        self.set_ap(id, ap);
+        let remaining = victim.hp.saturating_sub(ATTACK_DAMAGE);
+        if remaining == 0 {
+            self.remove(target);
+        } else if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == target) {
+            u.hp = remaining;
+        }
+        Ok(())
+    }
+
     fn delay(&mut self, id: UnitId) -> Result<(), BattleError> {
         self.round.delay(id).map_err(|_| BattleError::CannotDelay)?;
         // The next unit in the queue now has its turn, so it receives its AP.
@@ -297,9 +448,12 @@ impl Battle {
         Ok(())
     }
 
-    fn end_turn(&mut self) {
+    fn end_turn(&mut self, grid: &TileGrid) {
         self.round.finish_turn();
         if self.round.is_over() {
+            // Civilians and the environment act together once per round (ADR 0003).
+            let units: Vec<GridPos> = self.units.iter().map(|(u, _)| u.pos).collect();
+            self.crowd.civilian_phase(grid, |p| units.contains(&p));
             self.round_number += 1;
             self.round = Round::new(self.units.iter().map(|(u, _)| Entry {
                 unit: u.id,
@@ -311,9 +465,125 @@ impl Battle {
 
     /// When a unit's turn begins it receives its turn's AP, carried over from before.
     fn start_turn_of_active(&mut self) {
+        let Some(id) = self.active() else { return };
+        self.tick_burn(id);
+        if self.outcome().is_some() {
+            return;
+        }
+        if self.is_knocked_down(id) {
+            // A knocked-down unit gets no AP and no action. Its skipped turn counts down,
+            // and it stands up when the count reaches zero, at the end of this turn.
+            self.tick_knockdown(id);
+            self.round.finish_turn();
+            if self.round.is_over() {
+                self.start_new_round();
+            }
+            self.start_turn_of_active();
+            return;
+        }
+        let ap = self.ap_of(id).begin_turn();
+        self.set_ap(id, ap);
+    }
+
+    fn start_new_round(&mut self) {
+        self.round_number += 1;
+        self.round = Round::new(self.units.iter().map(|(u, _)| Entry {
+            unit: u.id,
+            initiative: u.initiative,
+        }));
+    }
+
+    fn add_condition(&mut self, id: UnitId, status: Status, turns: u8) -> Result<(), BattleError> {
+        let unit = self
+            .units
+            .iter_mut()
+            .find(|(u, _)| u.id == id)
+            .map(|(u, _)| u)
+            .ok_or(BattleError::UnknownUnit)?;
+        match unit.conditions.iter_mut().find(|c| c.status == status) {
+            Some(existing) => existing.turns = turns,
+            None => unit.conditions.push(Condition { status, turns }),
+        }
+        Ok(())
+    }
+
+    /// Knock a unit down. If it is the active unit, its turn is skipped straight away
+    /// (ADR 0009): the knockdown takes effect now, not at its next turn start.
+    fn knock_down(&mut self, id: UnitId) -> Result<(), BattleError> {
+        let was_active = self.active() == Some(id);
+        self.add_condition(id, Status::KnockedDown, KNOCKDOWN_TURNS)?;
+        if was_active {
+            self.skip_active_turn();
+        }
+        Ok(())
+    }
+
+    /// The active unit's turn ends without it acting: the round moves on, and the next
+    /// unit's turn starts (which may itself be skipped).
+    fn skip_active_turn(&mut self) {
+        // The skipped turn is spent: count the knockdown off now, so the unit stands up
+        // at the end of the turn it lost (ADR 0009) and acts on its next turn.
         if let Some(id) = self.active() {
-            let ap = self.ap_of(id).begin_turn();
-            self.set_ap(id, ap);
+            self.tick_knockdown(id);
+        }
+        self.round.finish_turn();
+        if self.round.is_over() {
+            self.start_new_round();
+        }
+        self.start_turn_of_active();
+    }
+
+    fn is_knocked_down(&self, id: UnitId) -> bool {
+        self.has_status(id, Status::KnockedDown)
+    }
+
+    fn require_up(&self, id: UnitId) -> Result<(), BattleError> {
+        if self.is_knocked_down(id) {
+            Err(BattleError::KnockedDown)
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Burn damage at the start of the unit's turn, counting the burn down. A burn that
+    /// kills removes the unit, which can decide the battle.
+    fn tick_burn(&mut self, id: UnitId) {
+        let Some(turns) = self.status_turns(id, Status::Burning) else {
+            return;
+        };
+        let Some(hp) = self.unit(id).map(Unit::hp) else {
+            return;
+        };
+        let remaining = hp.saturating_sub(BURN_DAMAGE);
+        if remaining == 0 {
+            self.remove(id);
+            return;
+        }
+        if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+            u.hp = remaining;
+            u.conditions.retain(|c| c.status != Status::Burning);
+            if turns > 1 {
+                u.conditions.push(Condition {
+                    status: Status::Burning,
+                    turns: turns - 1,
+                });
+            }
+        }
+    }
+
+    /// Count one skipped turn off a knockdown; the unit stands up at zero.
+    fn tick_knockdown(&mut self, id: UnitId) {
+        let Some(turns) = self.status_turns(id, Status::KnockedDown) else {
+            return;
+        };
+        if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+            u.conditions.retain(|c| c.status != Status::KnockedDown);
+            if turns > 1 {
+                u.conditions.push(Condition {
+                    status: Status::KnockedDown,
+                    turns: turns - 1,
+                });
+            }
         }
     }
 
@@ -331,7 +601,7 @@ impl Battle {
     }
 
     fn occupied(&self, pos: GridPos) -> bool {
-        self.units.iter().any(|(u, _)| u.pos == pos)
+        self.units.iter().any(|(u, _)| u.pos == pos) || self.crowd.occupies(pos)
     }
 
     fn remove(&mut self, id: UnitId) {

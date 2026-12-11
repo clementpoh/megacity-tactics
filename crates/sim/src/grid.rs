@@ -60,6 +60,9 @@ pub enum PartKind {
     Prop,
     /// What a destroyed part leaves behind: rough terrain or low cover.
     Rubble,
+    /// A way between levels: a unit on stairs can step straight up to the cell above,
+    /// and down from that cell. Standable, and open to sight between the two levels.
+    Stairs,
 }
 
 #[derive(Clone, Debug, PartialEq)]

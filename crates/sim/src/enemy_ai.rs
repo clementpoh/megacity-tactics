@@ -70,7 +70,7 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
         let Some(goal) = nearest_enemy(&work, me_id, me_side) else {
             break;
         };
-        let Some(to) = step_toward(grid, &work, pos, goal) else {
+        let Some(to) = step_toward(grid, &work, me_id, pos, goal) else {
             break;
         };
         if !take(&mut work, &mut plan, Command::Move { unit: me_id, to }) {
@@ -102,7 +102,7 @@ fn enemy_ids(battle: &Battle, me_side: Side) -> Vec<Unit> {
     let mut v: Vec<Unit> = battle
         .unit_ids()
         .into_iter()
-        .filter_map(|id| battle.unit(id).copied())
+        .filter_map(|id| battle.unit(id).cloned())
         .filter(|u| u.side() != me_side)
         .collect();
     v.sort_by_key(Unit::id);
@@ -131,11 +131,19 @@ fn nearest_enemy(battle: &Battle, me: crate::turn::UnitId, me_side: Side) -> Opt
 }
 
 /// The first step (in `STEPS` order) that reduces distance to `goal` and is legal.
-fn step_toward(grid: &TileGrid, battle: &Battle, from: GridPos, goal: GridPos) -> Option<GridPos> {
+/// Legality is whatever `Battle::check` says, so the AI never disagrees with the rules
+/// (walls, missing floor, occupied tiles, the map edge).
+fn step_toward(
+    grid: &TileGrid,
+    battle: &Battle,
+    me: crate::turn::UnitId,
+    from: GridPos,
+    goal: GridPos,
+) -> Option<GridPos> {
     let here = distance(from, goal);
     STEPS.iter().find_map(|(dx, dy)| {
         let to = offset(from, *dx, *dy)?;
-        let legal = grid.in_bounds(to) && !occupied(battle, to);
+        let legal = battle.check(grid, Command::Move { unit: me, to }).is_ok();
         (legal && distance(to, goal) < here).then_some(to)
     })
 }
@@ -144,14 +152,6 @@ fn offset(p: GridPos, dx: i32, dy: i32) -> Option<GridPos> {
     let x = u16::try_from(i32::from(p.x) + dx).ok()?;
     let y = u16::try_from(i32::from(p.y) + dy).ok()?;
     Some(GridPos { x, y, z: p.z })
-}
-
-fn occupied(battle: &Battle, pos: GridPos) -> bool {
-    battle
-        .unit_ids()
-        .into_iter()
-        .filter_map(|id| battle.unit(id))
-        .any(|u| u.pos() == pos)
 }
 
 fn distance(a: GridPos, b: GridPos) -> u16 {
