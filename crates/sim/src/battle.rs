@@ -271,6 +271,38 @@ impl Battle {
         self.clone().apply(&mut grid.clone(), command).map(|_| ())
     }
 
+    /// Every cell the active unit can reach by single steps with its remaining AP, and the
+    /// AP left there. Built on `check`, so it agrees with `apply` cell for cell: a cell is
+    /// listed only if the game would accept a legal path of steps to it. The unit's own
+    /// cell is not listed. Empty when the unit cannot act.
+    pub fn reach(&self, grid: &TileGrid) -> std::collections::BTreeMap<GridPos, u8> {
+        let mut out = std::collections::BTreeMap::new();
+        let Some(id) = self.active() else { return out };
+        let Some(start) = self.unit(id).map(Unit::pos) else {
+            return out;
+        };
+        // Breadth-first: each cell is first reached by a shortest legal path. Every step
+        // costs the same AP, so the AP left at a cell does not depend on which shortest
+        // path reached it.
+        let mut frontier = std::collections::VecDeque::new();
+        frontier.push_back((start, self.clone()));
+        while let Some((pos, state)) = frontier.pop_front() {
+            for next in step_cells(pos) {
+                let cmd = Command::Move { unit: id, to: next };
+                if next == start || out.contains_key(&next) {
+                    continue;
+                }
+                let mut after = state.clone();
+                if after.apply(&mut grid.clone(), cmd).is_err() {
+                    continue;
+                }
+                out.insert(next, after.ap(id));
+                frontier.push_back((next, after));
+            }
+        }
+        out
+    }
+
     /// Apply a command. The map belongs to the caller (`SimState`). A battle reads it to
     /// check moves and what civilians can see, and changes it only through
     /// `TileGrid::damage` when a unit attacks a part. That damage is returned, so the
@@ -608,6 +640,22 @@ impl Battle {
         self.units.retain(|(u, _)| u.id != id);
         self.round.remove(id);
     }
+}
+
+/// The cells one single step from `p` can reach: four on its level, and the cells
+/// directly above and below (stairs). Only in-range coordinates are returned.
+fn step_cells(p: GridPos) -> Vec<GridPos> {
+    [
+        p.x.checked_add(1).map(|x| GridPos { x, ..p }),
+        p.x.checked_sub(1).map(|x| GridPos { x, ..p }),
+        p.y.checked_add(1).map(|y| GridPos { y, ..p }),
+        p.y.checked_sub(1).map(|y| GridPos { y, ..p }),
+        p.z.checked_add(1).map(|z| GridPos { z, ..p }),
+        p.z.checked_sub(1).map(|z| GridPos { z, ..p }),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 fn manhattan(a: GridPos, b: GridPos) -> u16 {
