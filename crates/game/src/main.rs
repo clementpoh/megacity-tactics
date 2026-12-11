@@ -5,7 +5,8 @@
 
 use bevy::prelude::*;
 use megacity_tactics::MapViewPlugin;
-use sim::prototype_map::prototype_map;
+use megacity_tactics::battle_view::BattlePlugin;
+use sim::prototype_map::{prototype_map, prototype_state};
 
 fn main() {
     App::new()
@@ -18,6 +19,9 @@ fn main() {
         }))
         .add_plugins(MapViewPlugin {
             grid: prototype_map(),
+        })
+        .add_plugins(BattlePlugin {
+            state: prototype_state(),
         })
         .run();
 }
