@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use bevy::prelude::*;
 use sim::ap::AP_CAP;
-use sim::battle::{Battle, BattleError, Command, Outcome, Side};
+use sim::battle::{Battle, BattleError, Command, Outcome, Side, Status};
 use sim::civilians::{Affiliation, Awareness, Civilian, CivilianId, Movement};
 use sim::enemy_ai::plan_turn;
 use sim::grid::{GridPos, TileGrid};
@@ -386,6 +386,19 @@ pub fn hud_text(sim: Res<BattleSim>, mut hud: Query<&mut Text, With<Hud>>) {
 
 /// The HUD's text: outcome or whose turn it is, turn order, controls, and why the last
 /// command was refused.
+/// A unit's HP and any statuses (ADR 0009), for the turn order: "10 HP" with no status,
+/// "10 HP, burning 3" or "10 HP, down" with one, both when it has both.
+fn unit_condition(battle: &Battle, u: &sim::battle::Unit) -> String {
+    let mut parts = vec![format!("{} HP", u.hp())];
+    if let Some(turns) = battle.status_turns(u.id(), Status::Burning) {
+        parts.push(format!("burning {turns}"));
+    }
+    if battle.has_status(u.id(), Status::KnockedDown) {
+        parts.push("down".to_string());
+    }
+    parts.join(", ")
+}
+
 pub fn hud_lines(battle: &Battle, refusal: Option<StepError>) -> String {
     let mut lines = Vec::new();
     match battle.outcome() {
@@ -409,7 +422,7 @@ pub fn hud_lines(battle: &Battle, refusal: Option<StepError>) -> String {
                     .filter_map(|id| battle.unit(id))
                     .map(|u| {
                         let tag = if u.side() == Side::Squad { "S" } else { "E" };
-                        format!("{tag}{} ({} HP)", u.id().0, u.hp())
+                        format!("{tag}{} ({})", u.id().0, unit_condition(battle, u))
                     })
                     .collect();
                 lines.push(format!("Turn order: {}", order.join(", ")));
@@ -643,12 +656,57 @@ pub fn pick_cell(ray: Ray3d, grid: &TileGrid, top_level: u8) -> Option<GridPos> 
 }
 
 /// Shared meshes and materials for unit and civilian markers.
+/// What `dress_markers` reads and changes on each unit marker.
+type MarkerParts = (
+    Entity,
+    &'static UnitMarker,
+    Option<&'static MeshMaterial3d<StandardMaterial>>,
+    Option<&'static mut Transform>,
+);
+
+/// Which colour a unit marker takes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tint {
+    Squad,
+    Enemy,
+    Active,
+    Burning,
+}
+
+/// How a unit marker looks: its colour, and whether it lies flat (knocked down).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MarkerLook {
+    pub tint: Tint,
+    pub lying: bool,
+}
+
+/// The look for a unit (ADR 0009). Burning beats the active highlight and the side colour,
+/// since a fire on a unit is what the player most needs to spot. A knocked-down unit lies
+/// flat and keeps its colour, so its side still shows.
+pub fn marker_look(side: Side, active: bool, burning: bool, knocked_down: bool) -> MarkerLook {
+    let tint = if burning {
+        Tint::Burning
+    } else if active {
+        Tint::Active
+    } else {
+        match side {
+            Side::Squad => Tint::Squad,
+            Side::Enemy => Tint::Enemy,
+        }
+    };
+    MarkerLook {
+        tint,
+        lying: knocked_down,
+    }
+}
+
 #[derive(Resource)]
 pub struct UnitAssets {
     body: Handle<Mesh>,
     squad: Handle<StandardMaterial>,
     enemy: Handle<StandardMaterial>,
     active: Handle<StandardMaterial>,
+    burning: Handle<StandardMaterial>,
     civilian: Handle<Mesh>,
     staff: Handle<Mesh>,
     calm: Handle<StandardMaterial>,
@@ -666,6 +724,7 @@ fn unit_assets(
         squad: materials.add(Color::srgb(0.2, 0.5, 0.95)),
         enemy: materials.add(Color::srgb(0.9, 0.25, 0.25)),
         active: materials.add(Color::srgb(1.0, 0.85, 0.2)),
+        burning: materials.add(Color::srgb(1.0, 0.45, 0.05)),
         civilian: meshes.add(Capsule3d::new(0.2, 0.35)),
         staff: meshes.add(Cuboid::new(0.35, 0.6, 0.35)),
         calm: materials.add(Color::srgb(0.95, 0.93, 0.85)),
@@ -679,29 +738,43 @@ fn dress_markers(
     mut commands: Commands,
     sim: Res<BattleSim>,
     assets: Option<Res<UnitAssets>>,
-    markers: Query<(
-        Entity,
-        &UnitMarker,
-        Option<&MeshMaterial3d<StandardMaterial>>,
-    )>,
+    mut markers: Query<MarkerParts>,
 ) {
     let (Some(assets), Some(battle)) = (assets, sim.battle()) else {
         return;
     };
     let active = battle.active();
-    for (entity, marker, current) in &markers {
-        let side = battle.unit(marker.0).map(|u| u.side());
-        let want = if Some(marker.0) == active && battle.outcome().is_none() {
-            assets.active.clone()
-        } else if side == Some(Side::Enemy) {
-            assets.enemy.clone()
-        } else {
-            assets.squad.clone()
+    for (entity, marker, current, transform) in &mut markers {
+        let Some(unit) = battle.unit(marker.0) else {
+            continue;
+        };
+        let look = marker_look(
+            unit.side(),
+            Some(marker.0) == active && battle.outcome().is_none(),
+            battle.has_status(marker.0, Status::Burning),
+            battle.has_status(marker.0, Status::KnockedDown),
+        );
+        let want = match look.tint {
+            Tint::Squad => assets.squad.clone(),
+            Tint::Enemy => assets.enemy.clone(),
+            Tint::Active => assets.active.clone(),
+            Tint::Burning => assets.burning.clone(),
         };
         if current.map(|m| &m.0) != Some(&want) {
             commands
                 .entity(entity)
                 .insert((Mesh3d(assets.body.clone()), MeshMaterial3d(want)));
+        }
+        // Lying flat: a quarter turn about the x axis. Standing: upright.
+        if let Some(mut t) = transform {
+            let want_rot = if look.lying {
+                Quat::from_rotation_x(std::f32::consts::FRAC_PI_2)
+            } else {
+                Quat::IDENTITY
+            };
+            if t.rotation != want_rot {
+                t.rotation = want_rot;
+            }
         }
     }
 }

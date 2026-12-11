@@ -230,3 +230,204 @@ fn a_slanted_ray_lands_on_the_floor_surface() {
     let ray = Ray3d::new(origin, Dir3::new(target - origin).unwrap());
     assert_eq!(pick_cell(ray, &prototype_map(), 0), Some(at(2, 2)));
 }
+
+// Statuses in the HUD (ADR 0009): the turn order tags each unit that is burning or knocked
+// down, with the turns left, so a player sees who is burning without opening anything.
+
+#[test]
+fn a_burning_unit_is_tagged_in_the_turn_order() {
+    let mut s = state();
+    let mut g = s.grid.clone();
+    s.battle
+        .as_mut()
+        .unwrap()
+        .apply(&mut g, Command::Ignite { unit: UnitId(2) })
+        .unwrap();
+    let text = hud_lines(s.battle.as_ref().unwrap(), None);
+    assert!(
+        text.contains(&format!("E2 (10 HP, burning {})", sim::battle::BURN_TURNS)),
+        "{text}"
+    );
+    assert!(
+        text.contains("S1 (10 HP)"),
+        "an unaffected unit keeps its plain tag: {text}"
+    );
+}
+
+#[test]
+fn a_knocked_down_unit_is_tagged_in_the_turn_order() {
+    // Knock the enemy down while it waits, so it is still down when the HUD is read.
+    let mut s = state();
+    let mut g = s.grid.clone();
+    s.battle
+        .as_mut()
+        .unwrap()
+        .apply(&mut g, Command::KnockDown { unit: UnitId(2) })
+        .unwrap();
+    let text = hud_lines(s.battle.as_ref().unwrap(), None);
+    assert!(text.contains("E2 (10 HP, down)"), "{text}");
+}
+
+#[test]
+fn a_unit_with_two_statuses_shows_both() {
+    let mut s = state();
+    let mut g = s.grid.clone();
+    let b = s.battle.as_mut().unwrap();
+    b.apply(&mut g, Command::Ignite { unit: UnitId(2) })
+        .unwrap();
+    b.apply(&mut g, Command::KnockDown { unit: UnitId(2) })
+        .unwrap();
+    let text = hud_lines(s.battle.as_ref().unwrap(), None);
+    assert!(
+        text.contains(&format!(
+            "E2 (10 HP, burning {}, down)",
+            sim::battle::BURN_TURNS
+        )),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_unit_that_walks_into_fire_in_the_game_is_burning_in_the_hud() {
+    // Through the game's own BattleSim::send, not the sim directly. The squad unit at (3,1)
+    // attacks the gas-line wall at (3,0) until it breaks: the release sets fire on the cells
+    // round it. The unit then steps into a burning cell, and the HUD must show it burning.
+    use sim::grid::{Embedded, EmbeddedSystem, FactionId};
+    let mut g = TileGridBuilder::new(7, 3, 1);
+    for y in 0..3 {
+        for x in 0..7 {
+            g.place(at(x, y), part(PartKind::Floor));
+        }
+    }
+    g.place(
+        at(3, 0),
+        MapPart {
+            kind: PartKind::Wall,
+            material: Material::Concrete,
+            owner: Some(FactionId(0)),
+            value: 50,
+            hp: 1,
+            embedded: Some(Embedded {
+                system: EmbeddedSystem::GasLine,
+                owner: Some(FactionId(0)),
+                value: 40,
+            }),
+        },
+    );
+    let mut s = SimState::new(g.build(), 1);
+    s.battle = Some(Battle::new(vec![
+        Unit::new(UnitId(1), Side::Squad, at(3, 1), 10, 9),
+        Unit::new(UnitId(2), Side::Enemy, at(6, 2), 10, 5),
+    ]));
+    let mut bs = megacity_tactics::battle_view::BattleSim::new(s);
+    // One attack breaks the wall (hp 1) and releases the gas line.
+    bs.send(Command::AttackPart {
+        unit: UnitId(1),
+        at: at(3, 0),
+    });
+    assert!(
+        bs.state().grid.surface(at(2, 0)).is_some() || bs.state().grid.surface(at(3, 1)).is_some(),
+        "the released gas line set fire beside the wall"
+    );
+    // The unit attacked from (3,1), so it stands there. It has 2 AP left: step to (2,1),
+    // which is not burning, then to (2,0), which is. Entering the burning cell must set it
+    // burning, and the HUD must say so.
+    assert!(
+        bs.state().grid.surface(at(2, 0)).is_some(),
+        "(2,0) must be burning for the step to test fire"
+    );
+    bs.send(Command::Move {
+        unit: UnitId(1),
+        to: at(2, 1),
+    });
+    bs.send(Command::Move {
+        unit: UnitId(1),
+        to: at(2, 0),
+    });
+    let text = hud_lines(bs.battle().unwrap(), None);
+    assert!(
+        text.contains("S1 (10 HP, burning"),
+        "the squad unit that walked into fire must show as burning: {text}"
+    );
+}
+
+#[test]
+fn a_unit_that_walks_into_electrified_water_in_the_game_loses_its_turn() {
+    // Through the game's send path, the sim surface tests' sequence: a water main and a power
+    // conduit stand as walls; breaking each (one attack, from a cell orthogonally beside it)
+    // floods the main's cells and electrifies the water the conduit touches. Unit 3 waits on
+    // a dry cell, (1,2), next to live water at (2,2): it must start its turn off the water, or
+    // the surface knocks it down at once and the knockdown is spent before it can step. It
+    // then steps onto the live water, and the HUD shows it down.
+    use sim::grid::{Embedded, EmbeddedSystem, FactionId};
+    let wall = |sys: EmbeddedSystem| MapPart {
+        kind: PartKind::Wall,
+        material: Material::Concrete,
+        owner: Some(FactionId(0)),
+        value: 50,
+        hp: 1,
+        embedded: Some(Embedded {
+            system: sys,
+            owner: Some(FactionId(0)),
+            value: 40,
+        }),
+    };
+    let mut g = TileGridBuilder::new(9, 5, 1);
+    for y in 0..5 {
+        for x in 0..9 {
+            g.place(at(x, y), part(PartKind::Floor));
+        }
+    }
+    g.place(at(4, 2), wall(EmbeddedSystem::WaterMain));
+    g.place(at(5, 2), wall(EmbeddedSystem::PowerConduit));
+    let mut s = SimState::new(g.build(), 1);
+    s.battle = Some(Battle::new(vec![
+        Unit::new(UnitId(1), Side::Squad, at(4, 1), 10, 9),
+        Unit::new(UnitId(2), Side::Squad, at(5, 1), 10, 8),
+        Unit::new(UnitId(3), Side::Squad, at(1, 2), 10, 5),
+        Unit::new(UnitId(4), Side::Enemy, at(8, 4), 10, 1),
+    ]));
+    let mut bs = megacity_tactics::battle_view::BattleSim::new(s);
+    bs.send(Command::AttackPart {
+        unit: UnitId(1),
+        at: at(4, 2),
+    });
+    assert_eq!(bs.refusal(), None, "unit 1 breaks the water main");
+    bs.send(Command::EndTurn);
+    bs.send(Command::AttackPart {
+        unit: UnitId(2),
+        at: at(5, 2),
+    });
+    assert_eq!(bs.refusal(), None, "unit 2 cuts the conduit");
+    bs.send(Command::EndTurn);
+    assert_eq!(
+        bs.battle().unwrap().active(),
+        Some(UnitId(3)),
+        "unit 3 has the turn"
+    );
+    assert!(
+        bs.state().grid.surface(at(1, 2)).is_none(),
+        "unit 3 waits on a dry cell, so it starts its turn standing"
+    );
+    assert!(
+        matches!(
+            bs.state().grid.surface(at(2, 2)),
+            Some(sim::grid::Surface::ElectrifiedWater { .. })
+        ),
+        "the cell beside unit 3 is live"
+    );
+    bs.send(Command::Move {
+        unit: UnitId(3),
+        to: at(2, 2),
+    });
+    let text = hud_lines(bs.battle().unwrap(), None);
+    // Stepping onto live water knocks the active unit down, and ADR 0009 skips its turn at
+    // once and spends the knockdown there. So the step must be accepted and must pass the
+    // turn on: the next unit is the enemy.
+    assert_eq!(bs.refusal(), None, "the step into live water is accepted");
+    assert_eq!(
+        bs.battle().unwrap().active(),
+        Some(UnitId(4)),
+        "the knocked-down unit's turn passed on: {text}"
+    );
+}
