@@ -10,7 +10,7 @@
 
 use crate::ap::Ap;
 use crate::civilians::{Civilian, CivilianId, Crowd, EVACUATE_AP, EvacuateError};
-use crate::grid::{DamageOutcome, GridPos, TileGrid};
+use crate::grid::{DamageOutcome, GridPos, Surface, TileGrid};
 use crate::turn::{Entry, Round, UnitId};
 
 /// Damage per attack.
@@ -195,7 +195,12 @@ impl Battle {
             round,
             round_number: 1,
         };
-        battle.start_turn_of_active();
+        // Nobody has a status yet, so the first turn only needs its AP. Surfaces under
+        // a unit at the start take effect from its next turn.
+        if let Some(id) = battle.active() {
+            let ap = battle.ap_of(id).begin_turn();
+            battle.set_ap(id, ap);
+        }
         battle
     }
 
@@ -272,9 +277,10 @@ impl Battle {
     }
 
     /// Apply a command. The map belongs to the caller (`SimState`). A battle reads it to
-    /// check moves and what civilians can see, and changes it only through
-    /// `TileGrid::damage` when a unit attacks a part. That damage is returned, so the
-    /// caller can tally collateral.
+    /// check moves and what civilians can see, and changes it only through `TileGrid`'s
+    /// rule-checked methods (ADR 0006, amended): `damage` when a unit attacks a part, and
+    /// `tick_surfaces` in the environment phase at the end of each round. Every damage
+    /// dealt is returned, in order, so the caller can tally collateral.
     ///
     /// Civilians look around before and after every command, accepted or not: anyone
     /// who can see an enemy becomes a witness. Looking before means an enemy killed by
@@ -283,41 +289,77 @@ impl Battle {
         &mut self,
         grid: &mut TileGrid,
         command: Command,
-    ) -> Result<Option<DamageOutcome>, BattleError> {
+    ) -> Result<Vec<DamageOutcome>, BattleError> {
         if self.outcome().is_some() {
             return Err(BattleError::BattleOver);
         }
         self.notice_horrors(grid);
-        let result = match command {
-            Command::AttackPart { unit, at } => self
-                .require_up(unit)
-                .and_then(|()| self.attack_part(grid, unit, at))
-                .map(Some),
-            other => self.apply_unit_command(grid, other).map(|()| None),
-        };
+        let mut damage = Vec::new();
+        let result = self.apply_command(grid, &mut damage, command);
         self.notice_horrors(grid);
-        result
+        result.map(|()| damage)
     }
 
-    /// Every command that does not touch the map's parts.
-    fn apply_unit_command(&mut self, grid: &TileGrid, command: Command) -> Result<(), BattleError> {
+    fn apply_command(
+        &mut self,
+        grid: &mut TileGrid,
+        damage: &mut Vec<DamageOutcome>,
+        command: Command,
+    ) -> Result<(), BattleError> {
         match command {
-            Command::Move { unit, to } => self
-                .require_up(unit)
-                .and_then(|()| self.move_unit(grid, unit, to)),
+            Command::Move { unit, to } => {
+                self.require_up(unit)?;
+                self.move_unit(grid, unit, to)?;
+                self.step_onto_surface(grid, damage, unit);
+                Ok(())
+            }
             Command::Attack { unit, target } => self
                 .require_up(unit)
                 .and_then(|()| self.attack(unit, target)),
-            // Handled in `apply`, which owns the mutable grid.
-            Command::AttackPart { .. } => Err(BattleError::NotTargetable),
-            Command::Delay { unit } => self.delay(unit),
-            Command::Evacuate { unit, civilian } => self.evacuate(unit, civilian),
-            Command::Ignite { unit } => self.add_condition(unit, Status::Burning, BURN_TURNS),
-            Command::KnockDown { unit } => self.knock_down(unit),
-            Command::EndTurn => {
-                self.end_turn(grid);
+            Command::AttackPart { unit, at } => {
+                self.require_up(unit)?;
+                damage.push(self.attack_part(grid, unit, at)?);
                 Ok(())
             }
+            Command::Delay { unit } => self.delay(grid, damage, unit),
+            Command::Evacuate { unit, civilian } => self.evacuate(unit, civilian),
+            Command::Ignite { unit } => self.add_condition(unit, Status::Burning, BURN_TURNS),
+            Command::KnockDown { unit } => self.knock_down(grid, damage, unit),
+            Command::EndTurn => {
+                self.end_turn(grid, damage);
+                Ok(())
+            }
+        }
+    }
+
+    /// What the surface under a unit does to it (ADR 0010): fire sets it burning, and
+    /// electrified water knocks it down. Applied when it steps onto the cell and when
+    /// its turn starts there.
+    fn surface_status(grid: &TileGrid, pos: GridPos) -> Option<Status> {
+        match grid.surface(pos) {
+            Some(Surface::Fire { .. }) => Some(Status::Burning),
+            Some(Surface::ElectrifiedWater { .. }) => Some(Status::KnockedDown),
+            Some(Surface::Water) | None => None,
+        }
+    }
+
+    fn step_onto_surface(
+        &mut self,
+        grid: &mut TileGrid,
+        damage: &mut Vec<DamageOutcome>,
+        id: UnitId,
+    ) {
+        let Some(pos) = self.unit(id).map(Unit::pos) else {
+            return;
+        };
+        match Self::surface_status(grid, pos) {
+            Some(Status::Burning) => {
+                let _ = self.add_condition(id, Status::Burning, BURN_TURNS);
+            }
+            Some(Status::KnockedDown) => {
+                let _ = self.knock_down(grid, damage, id);
+            }
+            None => {}
         }
     }
 
@@ -441,31 +483,40 @@ impl Battle {
         Ok(())
     }
 
-    fn delay(&mut self, id: UnitId) -> Result<(), BattleError> {
+    fn delay(
+        &mut self,
+        grid: &mut TileGrid,
+        damage: &mut Vec<DamageOutcome>,
+        id: UnitId,
+    ) -> Result<(), BattleError> {
         self.round.delay(id).map_err(|_| BattleError::CannotDelay)?;
         // The next unit in the queue now has its turn, so it receives its AP.
-        self.start_turn_of_active();
+        self.start_turn_of_active(grid, damage);
         Ok(())
     }
 
-    fn end_turn(&mut self, grid: &TileGrid) {
+    fn end_turn(&mut self, grid: &mut TileGrid, damage: &mut Vec<DamageOutcome>) {
         self.round.finish_turn();
         if self.round.is_over() {
-            // Civilians and the environment act together once per round (ADR 0003).
-            let units: Vec<GridPos> = self.units.iter().map(|(u, _)| u.pos).collect();
-            self.crowd.civilian_phase(grid, |p| units.contains(&p));
-            self.round_number += 1;
-            self.round = Round::new(self.units.iter().map(|(u, _)| Entry {
-                unit: u.id,
-                initiative: u.initiative,
-            }));
+            self.start_new_round(grid, damage);
         }
-        self.start_turn_of_active();
+        self.start_turn_of_active(grid, damage);
     }
 
-    /// When a unit's turn begins it receives its turn's AP, carried over from before.
-    fn start_turn_of_active(&mut self) {
+    /// When a unit's turn begins, the surface it stands on acts on it, and it receives
+    /// its turn's AP, carried over from before.
+    fn start_turn_of_active(&mut self, grid: &mut TileGrid, damage: &mut Vec<DamageOutcome>) {
         let Some(id) = self.active() else { return };
+        if let Some(status) = self
+            .unit(id)
+            .and_then(|u| Self::surface_status(grid, u.pos))
+        {
+            let turns = match status {
+                Status::Burning => BURN_TURNS,
+                Status::KnockedDown => KNOCKDOWN_TURNS,
+            };
+            let _ = self.add_condition(id, status, turns);
+        }
         self.tick_burn(id);
         if self.outcome().is_some() {
             return;
@@ -476,16 +527,22 @@ impl Battle {
             self.tick_knockdown(id);
             self.round.finish_turn();
             if self.round.is_over() {
-                self.start_new_round();
+                self.start_new_round(grid, damage);
             }
-            self.start_turn_of_active();
+            self.start_turn_of_active(grid, damage);
             return;
         }
         let ap = self.ap_of(id).begin_turn();
         self.set_ap(id, ap);
     }
 
-    fn start_new_round(&mut self) {
+    /// The end of a round. Civilians and the environment act together once per round
+    /// (ADR 0003): civilians move, then surfaces tick (ADR 0010). Then the next round
+    /// starts. Every round ends here, including one that ends on a skipped turn.
+    fn start_new_round(&mut self, grid: &mut TileGrid, damage: &mut Vec<DamageOutcome>) {
+        let units: Vec<GridPos> = self.units.iter().map(|(u, _)| u.pos).collect();
+        self.crowd.civilian_phase(grid, |p| units.contains(&p));
+        damage.extend(grid.tick_surfaces().into_iter().map(|(_, outcome)| outcome));
         self.round_number += 1;
         self.round = Round::new(self.units.iter().map(|(u, _)| Entry {
             unit: u.id,
@@ -509,18 +566,23 @@ impl Battle {
 
     /// Knock a unit down. If it is the active unit, its turn is skipped straight away
     /// (ADR 0009): the knockdown takes effect now, not at its next turn start.
-    fn knock_down(&mut self, id: UnitId) -> Result<(), BattleError> {
+    fn knock_down(
+        &mut self,
+        grid: &mut TileGrid,
+        damage: &mut Vec<DamageOutcome>,
+        id: UnitId,
+    ) -> Result<(), BattleError> {
         let was_active = self.active() == Some(id);
         self.add_condition(id, Status::KnockedDown, KNOCKDOWN_TURNS)?;
         if was_active {
-            self.skip_active_turn();
+            self.skip_active_turn(grid, damage);
         }
         Ok(())
     }
 
     /// The active unit's turn ends without it acting: the round moves on, and the next
     /// unit's turn starts (which may itself be skipped).
-    fn skip_active_turn(&mut self) {
+    fn skip_active_turn(&mut self, grid: &mut TileGrid, damage: &mut Vec<DamageOutcome>) {
         // The skipped turn is spent: count the knockdown off now, so the unit stands up
         // at the end of the turn it lost (ADR 0009) and acts on its next turn.
         if let Some(id) = self.active() {
@@ -528,9 +590,9 @@ impl Battle {
         }
         self.round.finish_turn();
         if self.round.is_over() {
-            self.start_new_round();
+            self.start_new_round(grid, damage);
         }
-        self.start_turn_of_active();
+        self.start_turn_of_active(grid, damage);
     }
 
     fn is_knocked_down(&self, id: UnitId) -> bool {

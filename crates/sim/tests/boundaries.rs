@@ -4,8 +4,8 @@
 use proptest::prelude::*;
 use sim::battle::{ATTACK_DAMAGE, Battle, BattleError, Command, Side, Unit};
 use sim::grid::{
-    Embedded, EmbeddedSystem, FactionId, GridPos, MapPart, Material, PartKind, Surface, TileGrid,
-    TileGridBuilder,
+    Cloud, Embedded, EmbeddedSystem, FactionId, GridPos, MapPart, Material, PartKind, Surface,
+    TileGrid, TileGridBuilder,
 };
 use sim::replay::{Command as SimCommand, SimState, replay};
 use sim::turn::UnitId;
@@ -123,10 +123,13 @@ fn the_builder_will_not_place_a_destroyed_part() {
     assert!(g.get(at(1, 0)).is_none(), "rubble is not placed");
 }
 
-/// Every cell's part and surface, for comparing two grids.
-fn snapshot(g: &TileGrid) -> Vec<(GridPos, Option<MapPart>, Option<Surface>)> {
+/// One cell: its position, part, surface and cloud.
+type CellState = (GridPos, Option<MapPart>, Option<Surface>, Option<Cloud>);
+
+/// Every cell's state, for comparing two grids.
+fn snapshot(g: &TileGrid) -> Vec<CellState> {
     g.iter()
-        .map(|(p, part)| (p, part.cloned(), g.surface(p)))
+        .map(|(p, part)| (p, part.cloned(), g.surface(p), g.cloud(p)))
         .collect()
 }
 
@@ -173,10 +176,10 @@ fn battle_command() -> impl Strategy<Value = Command> {
 }
 
 proptest! {
-    /// A battle changes the map only through `TileGrid::damage` (ADR 0006, amended):
-    /// after any command, the grid is exactly what one `damage` call at the attacked
-    /// cell would make of it, or unchanged when no part was attacked. So the battle has
-    /// no write of its own, and every change is one the grid's rules allow.
+    /// A battle changes the map only through `TileGrid`'s rule-checked methods (ADR 0006,
+    /// amended): after any command, the grid is exactly what one `damage` call at the
+    /// attacked cell and one `tick_surfaces` per finished round would make of it. So the
+    /// battle has no write of its own, and every change is one the grid's rules allow.
     #[test]
     fn a_battle_changes_the_map_only_through_damage(
         log in prop::collection::vec(battle_command(), 0..60),
@@ -188,9 +191,19 @@ proptest! {
         ]);
         for c in log {
             let mut expected = grid.clone();
+            let round = b.round_number();
             let result = b.apply(&mut grid, c);
-            if let (Ok(Some(outcome)), Command::AttackPart { at, .. }) = (&result, c) {
-                prop_assert_eq!(&expected.damage(at, ATTACK_DAMAGE), outcome);
+            // Rebuild the change from the grid's own methods: one `damage` at the
+            // attacked cell, then one surface tick per round that ended.
+            let mut outcomes = Vec::new();
+            if let (Ok(_), Command::AttackPart { at, .. }) = (&result, c) {
+                outcomes.push(expected.damage(at, ATTACK_DAMAGE));
+            }
+            for _ in round..b.round_number() {
+                outcomes.extend(expected.tick_surfaces().into_iter().map(|(_, o)| o));
+            }
+            if let Ok(reported) = &result {
+                prop_assert_eq!(reported, &outcomes);
             }
             prop_assert_eq!(snapshot(&grid), snapshot(&expected), "after {:?} -> {:?}", c, result);
         }

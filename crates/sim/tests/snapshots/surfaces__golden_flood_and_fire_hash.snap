@@ -1,0 +1,5 @@
+---
+source: crates/sim/tests/surfaces.rs
+expression: "format!(\"{:016x}\", state_hash(&end))"
+---
+c54f06a3b9f1780d

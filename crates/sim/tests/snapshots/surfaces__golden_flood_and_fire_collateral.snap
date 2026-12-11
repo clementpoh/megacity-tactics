@@ -1,0 +1,15 @@
+---
+source: crates/sim/tests/surfaces.rs
+expression: end.collateral
+---
+{
+    FactionId(
+        1,
+    ): 100,
+    FactionId(
+        2,
+    ): 100,
+    FactionId(
+        4,
+    ): 100,
+}
