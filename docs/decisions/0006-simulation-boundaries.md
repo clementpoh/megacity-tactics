@@ -1,0 +1,40 @@
+# 0006: Simulation boundaries
+
+- Status: proposed
+- Date: 2026-12-11
+
+## Context
+
+ADR 0005 chose a `sim` crate with no rendering dependencies, enforced by the compiler. That boundary holds: `sim` depends on nothing outside std and its own tests. But the audit of the prototype's first simulation code found boundaries inside `sim` that are not enforced:
+
+- Two copies of the map. `SimState` holds a `TileGrid`, and `Battle` holds another. Nothing keeps them equal, so a battle and the campaign state can disagree about the same cell.
+- Public fields bypass rules. `Unit`, `MapPart` and the turn `Entry` have all-public fields, so a caller can set hit points above a unit's limit, move a unit onto another, or change a part's value without going through `damage`.
+- A test helper is public API. `Battle::set_hp` rewrites hit points and is callable from anywhere.
+- Unchecked writes. `TileGrid::set` accepts any part, including a rubble cell or a part with zero hit points, so the grid can be put into a state `damage` would never produce.
+- Presentation state in `sim`. `LevelView` (which level the camera shows) is in `sim` but used only by the game crate.
+
+## Decision
+
+1. **One owner per piece of state.** The authoritative map lives in exactly one place: `SimState.grid`. A `Battle` does not hold its own grid. Battle operations take the grid from the state that owns it.
+2. **Rules are enforced by the types, not by callers.** Fields that carry a rule (hit points, positions, AP) are private. Outside code reads them through accessors and changes them only through methods that check the rule.
+3. **Writes that bypass rules are not in the public API.** `TileGrid::set` is restricted to map construction (`TileGrid::build` or a builder), so a running simulation changes cells only through `damage` and the battle commands. Test helpers that break rules live behind `#[cfg(test)]` or a `testing` module that only dev-dependencies can reach.
+4. **Presentation state stays out of `sim`.** `LevelView` moves to the game crate. The rule for what belongs in `sim` is: it is state or a rule that affects the outcome of a replay. Anything that only affects what is drawn is out.
+5. **Replay is the only way to change a running simulation from outside.** Callers send `Command`s; they do not reach into `SimState` to change it. Read access to state stays public so renderers and tests can inspect it.
+
+## Reasons
+
+- Two copies of the map is a bug waiting to happen, and the battle and the campaign are meant to share it.
+- Private fields with checked methods make the rules (AP never negative, hit points never above the maximum, one owner per cell) hold for every caller, not only the ones that remember them.
+- Keeping rule-breaking writes out of the public API means a replay log is a complete record of how the state was reached, which the golden tests depend on.
+- Moving presentation state out keeps the test suite for `sim` free of view concerns, and matches the "simulation separate from presentation" principle in AGENTS.md.
+
+## Consequences
+
+- Breaking changes to `sim`'s public API: `Battle` will take the grid from `SimState`, unit fields become private, `TileGrid::set` moves behind map construction, and `LevelView` moves out. Tests and the game crate are updated in the same change.
+- Battle operations need the grid passed in, so `Battle` no longer owns a map. This is the main design cost; it is worth it to have one source of truth.
+- The golden replay hash may change again, because the state layout changes. It must be reviewed, not accepted blindly.
+
+## Not decided
+
+- Whether `SimState` should become the only root for all of `sim` (campaign, battle, rng) or stay one struct per concern. The prototype only needs the battle and the map, so this waits.
+- The exact name and form of the test-only module.
