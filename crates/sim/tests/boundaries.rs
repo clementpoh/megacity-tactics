@@ -1,8 +1,12 @@
 //! Boundary tests (ADR 0006). Each one states a rule the public API must uphold.
 //! They are compile-time or behavioural; a failure means a boundary has leaked.
 
-use sim::battle::{Battle, BattleError, Command, Side, Unit};
-use sim::grid::{GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder};
+use proptest::prelude::*;
+use sim::battle::{ATTACK_DAMAGE, Battle, BattleError, Command, Side, Unit};
+use sim::grid::{
+    Embedded, EmbeddedSystem, FactionId, GridPos, MapPart, Material, PartKind, Surface, TileGrid,
+    TileGridBuilder,
+};
 use sim::replay::{Command as SimCommand, SimState, replay};
 use sim::turn::UnitId;
 
@@ -117,4 +121,78 @@ fn the_builder_will_not_place_a_destroyed_part() {
     let g = b.build();
     assert!(g.get(at(0, 0)).is_none(), "a zero-hp part is not placed");
     assert!(g.get(at(1, 0)).is_none(), "rubble is not placed");
+}
+
+/// Every cell's part and surface, for comparing two grids.
+fn snapshot(g: &TileGrid) -> Vec<(GridPos, Option<MapPart>, Option<Surface>)> {
+    g.iter()
+        .map(|(p, part)| (p, part.cloned(), g.surface(p)))
+        .collect()
+}
+
+/// A street with walls, one of them carrying a water main, for the property below.
+fn street() -> TileGrid {
+    let mut g = TileGridBuilder::new(6, 6, 1);
+    for y in 0..6 {
+        for x in 0..6 {
+            g.place(at(x, y), floor());
+        }
+    }
+    let wall = |embedded| MapPart {
+        kind: PartKind::Wall,
+        material: Material::Concrete,
+        owner: Some(FactionId(1)),
+        value: 10,
+        hp: ATTACK_DAMAGE * 2,
+        embedded,
+    };
+    g.place(at(2, 1), wall(None));
+    g.place(at(3, 2), wall(None));
+    g.place(
+        at(2, 3),
+        wall(Some(Embedded {
+            system: EmbeddedSystem::WaterMain,
+            owner: Some(FactionId(2)),
+            value: 20,
+        })),
+    );
+    g.build()
+}
+
+fn battle_command() -> impl Strategy<Value = Command> {
+    let unit = (1u16..=2).prop_map(UnitId);
+    let pos = (0u16..7, 0u16..7).prop_map(|(x, y)| at(x, y));
+    prop_oneof![
+        (unit.clone(), pos.clone()).prop_map(|(unit, to)| Command::Move { unit, to }),
+        (unit.clone(), pos).prop_map(|(unit, at)| Command::AttackPart { unit, at }),
+        (unit.clone(), (1u16..=2).prop_map(UnitId))
+            .prop_map(|(unit, target)| Command::Attack { unit, target }),
+        unit.prop_map(|unit| Command::Delay { unit }),
+        Just(Command::EndTurn),
+    ]
+}
+
+proptest! {
+    /// A battle changes the map only through `TileGrid::damage` (ADR 0006, amended):
+    /// after any command, the grid is exactly what one `damage` call at the attacked
+    /// cell would make of it, or unchanged when no part was attacked. So the battle has
+    /// no write of its own, and every change is one the grid's rules allow.
+    #[test]
+    fn a_battle_changes_the_map_only_through_damage(
+        log in prop::collection::vec(battle_command(), 0..60),
+    ) {
+        let mut grid = street();
+        let mut b = Battle::new(vec![
+            unit(1, Side::Squad, at(2, 2), 9),
+            unit(2, Side::Enemy, at(5, 5), 5),
+        ]);
+        for c in log {
+            let mut expected = grid.clone();
+            let result = b.apply(&mut grid, c);
+            if let (Ok(Some(outcome)), Command::AttackPart { at, .. }) = (&result, c) {
+                prop_assert_eq!(&expected.damage(at, ATTACK_DAMAGE), outcome);
+            }
+            prop_assert_eq!(snapshot(&grid), snapshot(&expected), "after {:?} -> {:?}", c, result);
+        }
+    }
 }
