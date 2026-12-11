@@ -1,0 +1,32 @@
+---
+source: crates/sim/tests/results.rs
+expression: "mission_report(&end, mission(Stance::Uninvited))"
+---
+MissionReport {
+    outcome: Some(
+        SquadWon,
+    ),
+    collateral: {
+        FactionId(
+            1,
+        ): 200,
+        FactionId(
+            2,
+        ): 300,
+    },
+    public_witnesses: 1,
+    faction_witnesses: {
+        FactionId(
+            2,
+        ): 1,
+    },
+    evacuated: 0,
+    standing: StandingChange {
+        faction: FactionId(
+            1,
+        ),
+        stance: Uninvited,
+        from_outcome: 10,
+        from_collateral: -10,
+    },
+}
