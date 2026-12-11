@@ -18,7 +18,11 @@ Inspirations: X-COM: Apocalypse (single city, faction relations, manufacturing f
 
 The tone is an optimistic city under strain, and the clash between that optimism and cosmic horror is the game's theme. Cosmic horror works best when ordinary life looks intact, so the horror shows as cracks in something that seems fine.
 
-- **Look:** layered by era. The spires and mid-levels are a newer solarpunk garden city, green and sunlit; the undercity is the older brutalist city it was built on. The deeper the player goes, the older and stranger the architecture, so the art direction carries part of the three-act reveal.
+- **Look:** layered by era, in four strata. The deeper the player goes, the older and stranger the architecture, so the art direction carries part of the three-act reveal.
+    1. **Garden city** (AF 120 to 200): spires and mid-levels; solarpunk, green and lit by the Canopy's made daylight.
+    2. **Founding city** (AF 0 to 120): the upper undercity; brutalist megastructures, buried when the garden city rose over them.
+    3. **The Veil facility** (pre-collapse): the programme site the founders built on; clean, clinical and older than the founding.
+    4. **The deep** (before the collapse): what the earlier civilization left around Station Zero, at a scale that is not human.
 - **Why optimism:** it gives the player something to protect, and it sets the game apart from the many dystopian megacities.
 - **The turn:** the hopeful city slowly becomes a lie the player helps maintain (see the cover-up under The player).
 
@@ -30,7 +34,18 @@ The whole game takes place in one domed megacity, **Calyx** (a flower's protecti
 
 - **Spires:** wealth, government, corporate headquarters; garden-city towers.
 - **Mid-levels:** where most citizens live and work; dense, green and orderly, the city at its most hopeful.
-- **Undercity:** labor, maintenance, old infrastructure, and the city's foundations; older brutalist megastructures.
+- **Undercity:** labor, maintenance, old infrastructure, and the city's foundations; older brutalist megastructures, with the Veil facility and the deep below them (see Tone).
+
+**Shape and districts**
+
+Provisional. The city is built in concentric rings around a central Hub, and divided into about 7 districts. Each district is a vertical column through the layers with one dominant owner faction, so the city layer has places for incidents to land and collateral is easy to read. Names and the exact count are open; 7 is a guess sized to the simulation-scope risk.
+
+- **The Hub:** the central spires, over Station Zero; the Senate, the Wellspring Authority and the Founders' Reserve.
+- **The mid-level wards:** residential and working districts in the rings between, each with its own owner faction (for example House Amarant's terraced farms and the Watershed Conservancy's reservoirs).
+- **The Rim:** where the city meets the Canopy wall; ship gates, cheap housing and Skyward's strongest following.
+- **Below:** the undercity runs under every district, the Caisson Syndicate's ground.
+
+The rings put the three acts on the map: act 1 happens everywhere, act 2 goes down from the centre, act 3 goes out through the Rim. The Veil is thinnest at the Rim, and the tap sits under the Hub.
 
 **Essential systems:** power, water, transit, policing, media, food and biotech, finance, labor.
 
@@ -38,9 +53,17 @@ The whole game takes place in one domed megacity, **Calyx** (a flower's protecti
 
 **Pressure:** the horror is the main clock. Smaller pressures, such as resource shortages, a contested election or a strained dome, can run alongside it.
 
-**The Canopy:** citizens call the dome the Canopy. Only the founding-era records call it the Veil (see The founding secret).
+**The Canopy:** citizens call the dome the Canopy. Only the founding-era records call it the Veil (see The founding secret). Provisional: the Canopy is mostly opaque, and the city's daylight is made, lit from the Wellspring on a day-night cycle. Citizens know this and are proud of it ("we make our own day"); what they don't know is why the Canopy can't simply be clear. So power is in every scene, the gardens and farms grow under borrowed light, and the real sky is seen only through the ship gates.
 
-**Air traffic:** flying vehicles weave between the spires, and ships constantly arrive from other enclaves to trade for the city's power. The city is busy and connected, not sealed.
+**Air traffic:** flying vehicles weave between the spires, and ships constantly arrive through the Rim's ship gates from other enclaves to trade for the city's power. Liners also lift from the gates for the off-world colonies. The city is busy and connected, not sealed.
+
+**Daily life:** provisional. Each visible detail of ordinary life ties to a mechanic.
+
+- **Water meters and Conservancy fountains** on every street: water is rationed, and the Watershed Conservancy decides how much.
+- **Pax tier plaques** on doors: whether Pax Mutual answers a call depends on the tier paid.
+- **Panorama feeds** on every surface: news spreads fast, which is why witnesses matter.
+- **Allotment gardening as a civic duty:** civilians are out in open, shared spaces.
+- **Lifts** are the only way between layers, so they are chokepoints; this is the case for promoting the Span Consortium to a major faction.
 
 ## World and history
 
@@ -83,7 +106,7 @@ An optional seventh enclave appears on founding-era maps in the sealed archive, 
 Founding Day is the city's great civic holiday. Its traditions are fossilized Veil protocols that everyone takes for celebration.
 
 - **The Hush:** at the founding hour the whole city closes its eyes for a minute "to remember". It began as a protocol from the hour the Veil first closed. Skyward members keep their eyes open.
-- **The Lighting:** at dusk the Canopy is lit from the Wellspring. It is the year's peak draw on the tap, so incidents spike on Founding Day.
+- **The Lighting:** at dusk, instead of fading to night, the Canopy is held at full day from the Wellspring until dawn. It is the year's peak draw on the tap, so incidents spike on Founding Day.
 - **The Pageant:** founding families reenact the founding, and who plays which founder is a political prize.
 - **Foundation Night:** the Caisson Syndicate's older, quieter version in the undercity, honoring the builders. Its songs are oddly specific ("don't look up past the lamps"): an act 2 clue.
 - **The bicentennial:** the largest Founding Day ever, underwritten by the Founders' Reserve and broadcast by Panorama to every enclave as delegations fly in. The delegation that never arrives is the silent route.
@@ -94,6 +117,8 @@ Proposed: the bicentennial is the act 1 climax, a set piece with the most witnes
 
 A few off-world colonies exist, kept offscreen: they appear through ships, trade, news and politics, never as playable locations (at most one late mission at a launch port).
 
+- **Liners:** passenger liners lift from the Rim's ship gates as a constant, visible flavour of the escape dream.
+- **The orbital transfer station:** liners dock there before the long journey. It is not an enclave and has no Veil; it stays offscreen, and as the nearest off-world point its reports are the first to change in act 3.
 - **Origin:** founded by the old world before the collapse; they survived because they were far from the sleeper's attention. The city regained contact during the network era and may power their supply ships.
 - **The escape dream:** citizens long to emigrate, and leaving becomes a political promise the beyond-the-dome movement champions.
 - **Class tension:** passage off-world is expensive, so the senate and finance elites quietly hold tickets, a secret the media house could expose.
@@ -288,7 +313,7 @@ Maps use tile-based destruction on a 3D grid, as in the original X-COM and Apoca
 
 - The grid is the authoritative data; pathfinding, line of sight and destruction read and write it, and the 3D visuals follow. This keeps the simulation deterministic and easy to test.
 - Visuals are modular 3D pieces snapped to the grid, swapped for damaged and destroyed versions rather than physically fractured.
-- Maps are assembled procedurally from hand-made rooms and blocks, with a different kit per city layer.
+- Maps are assembled procedurally from hand-made rooms and blocks, with a different kit per city layer and era stratum.
 
 **Prototype scope:** one map, 2 levels, destructible walls and props, owner tags, and one embedded system (a water main). Collapse comes after.
 
@@ -426,7 +451,7 @@ Provisional proposal. A few fixed events on the city clock pace the campaign wha
 | Day 30 | **Bicentennial Founding Day** | Secrecy: the most witnesses of the campaign | Act 1 climax; the silent enclave's delegation never lands |
 | Day 60 | **Caisson Syndicate contract expiry** | Standing with labor and the Watershed Conservancy's rations | A strike stops maintenance and pushes the story below; a likely way into act 2 |
 | Day 90, then quarterly | **Senate budget vote** | Standing with the Senate, and secrecy | Sets the agency's funding; repeated failures are a route to losing |
-| Yearly | **The Dimming** | Readiness for a deep expedition | The night the Wellspring is throttled for maintenance and the Canopy dims; the only window to reach Station Zero |
+| Yearly | **The Dimming** | Readiness for a deep expedition | The night the Wellspring is throttled for maintenance and the Canopy goes dark, the city's only true night; the only window to reach Station Zero |
 
 - **A short act 1.** Putting the bicentennial about 30 days in caps act 1's length, which answers its pacing risk.
 - **Tension with research gating.** If research gates the acts, a player can reach an anchor before its act. The anchor still happens and plays differently: for example, a Dimming before the Wellspring link is researched is a maintenance night where strange things happen, not an expedition window.
@@ -437,6 +462,7 @@ Provisional proposal. A few fixed events on the city clock pace the campaign wha
 
 - [ ] Working title. Candidates: Borrowed Daylight (no direct match found), Sightline (several existing games use it). City and faction names are agreed for now (see The city and Factions).
 - [ ] Names for the other enclaves, and the faction liaisons.
+- [ ] District names and count (about 7 proposed), and which faction owns each.
 - [ ] Whether research or events gate the acts. Leaning toward research (act 2 opens when the Wellspring link is researched), which fits the knowledge-has-a-cost pillar but risks players stalling.
 - [ ] Who controls the dome in act 3.
 - [ ] Campaign length in in-game days, which sets where the calendar anchors fall.
