@@ -31,6 +31,30 @@ The dome is not a shelter but the Veil, a screen that hides minds from the entit
 
 Reveals are staggered so the late game is not an explanation dump: act 1 hints that the official history has gaps, act 2 reveals the tap and the agency's own past, act 3 reveals what happened outside.
 
+### Who controls the dome
+
+Provisional, agreed 2026-12-11. The agency controls the dome by law without knowing it, and nobody controls it in practice.
+
+- **Legally: the agency.** The Office of Civic Continuity's charter makes it keeper of the Veil. The charter was never revoked, only left dormant, so when the senate revived the office as the Bureau of Civic Assurance it handed over that authority without reading it. The agency learns this from the archive in act 2.
+- **In practice: no one.** The Caisson Syndicate patches the Canopy shell out of habit, and the Wellspring Authority lights it, but neither knows the shell is the Veil. The Veil's controls lie in the Veil facility and have been untended for about a century.
+- **What the Veil powers.** Assumed for now: the Veil predates the tap (AF 0 against AF 30) and runs on its own pre-collapse plant, so the tap only makes the daylight. Still open (see [Open questions](open-questions.md)).
+
+**How it shapes act 3.** Whoever holds the Veil decides three of the four endings, so act 3's political question becomes who controls the agency.
+
+- **Securing the controls** in the Veil facility is a physical act 3 objective.
+- **The senate** finds out what it revived, and can try to revoke or transfer the charter at a budget vote.
+- **Pax Mutual** already wants to absorb the agency (see [Key characters](factions.md#key-characters)); in act 3 it wants the keys.
+- **Act 2's turn pays off:** the player learned they are the cover-up, and now they hold the switch.
+
+**How it ties to the endings.**
+
+- **Blind it:** the Hush is a fossilized Veil protocol, so blinding the city could be the full Hush run citywide through the Veil.
+- **Sever the tap:** the sleeper stirs when the tap is cut, so the city survives only if the Veil holds.
+- **Keep drawing:** needs the Veil kept up to hide the city while it drinks.
+- **Wake it:** Skyward wants the Veil opened, and it is thinnest at the Rim.
+
+Alternatives considered: the Founders' Reserve holding the Canopy as collateral on the construction loans (close second; would confirm the Reserve as a faction), the Wellspring Authority (repeats act 2's focus), and a vacant dome every faction scrambles for (diffuse, hard to write). The main risk of the chosen version is that it feels self-referential and pulls focus from the faction web; needs playtesting.
+
 ### Endings
 
 The ending turns on the tap the city depends on. These four families are a draft.
@@ -89,7 +113,7 @@ The campaign runs in three acts, one for each face of the horror. Each act chang
 flowchart TD
     A1["<b>Act 1 · Within</b><br/>It looks like crime and political violence<br/>Missions: investigations in civilian spaces, where witnesses matter most<br/>Factions in focus: dome cult, media house, police corporation<br/>Research: the first signs that the strangeness has a single source"]
     A2["<b>Act 2 · Below</b><br/>The trail leads into the city's foundations<br/>Missions: expeditions into the undercity and its infrastructure<br/>Factions in focus: power utility, water monopoly, labor syndicate<br/>Research: the founding energy source is tied to the horror"]
-    A3["<b>Act 3 · Outside</b><br/>The contact point opens onto something vast<br/>Missions: operations beyond the edges of the dome<br/>Factions in focus: the senate and whoever controls the dome<br/>Research: what happened outside, and whether to tell the city"]
+    A3["<b>Act 3 · Outside</b><br/>The contact point opens onto something vast<br/>Missions: operations beyond the edges of the dome<br/>Factions in focus: the senate, and whoever controls the agency (it holds the Veil)<br/>Research: what happened outside, and whether to tell the city"]
     A1 --> A2 --> A3
 ```
 

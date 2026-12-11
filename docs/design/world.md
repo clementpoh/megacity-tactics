@@ -27,7 +27,7 @@ The rings put the three acts on the map: act 1 happens everywhere, act 2 goes do
 
 **Pressure:** the horror is the main clock. Smaller pressures, such as resource shortages, a contested election or a strained dome, can run alongside it.
 
-**The Canopy:** citizens call the dome the Canopy. Only the founding-era records call it the Veil (see [The founding secret](story.md#the-founding-secret)). Provisional: the Canopy is mostly opaque, and the city's daylight is made, lit from the Wellspring on a day-night cycle. Citizens know this and are proud of it ("we make our own day"); what they don't know is why the Canopy can't simply be clear. So power is in every scene, the gardens and farms grow under borrowed light, and the real sky is seen only through the ship gates.
+**The Canopy:** citizens call the dome the Canopy. Only the founding-era records call it the Veil (see [The founding secret](story.md#the-founding-secret)). Provisional: the Canopy is mostly opaque, and the city's daylight is made, lit from the Wellspring on a day-night cycle. Citizens know this and are proud of it ("we make our own day"); what they don't know is why the Canopy can't simply be clear. So power is in every scene, the gardens and farms grow under borrowed light, and the real sky is seen only through the ship gates. Who controls the Veil is covered in [Who controls the dome](story.md#who-controls-the-dome).
 
 **Air traffic:** flying vehicles weave between the spires, and ships constantly arrive through the Rim's ship gates from other enclaves to trade for the city's power. Liners also lift from the gates for the off-world colonies. The city is busy and connected, not sealed.
 
