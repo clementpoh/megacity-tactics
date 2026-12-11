@@ -22,6 +22,7 @@ fn main() {
         })
         .add_plugins(BattlePlugin {
             state: prototype_state(),
+            enemy_delay: std::time::Duration::from_millis(350),
         })
         .run();
 }
