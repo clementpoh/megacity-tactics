@@ -8,9 +8,11 @@
 //! algorithm (FNV-1a) with a fixed byte encoding, so it is stable across runs and
 //! does not depend on `std`'s randomly-seeded hasher.
 
+use std::collections::BTreeMap;
+
 use crate::battle::{Battle, BattleError, Command as BattleCommand, Side};
 use crate::civilians::{Affiliation, Awareness, Civilian, Movement};
-use crate::grid::{DamageOutcome, FactionId, GridPos, MapPart, TileGrid};
+use crate::grid::{DamageOutcome, FactionId, GridPos, MapPart, Surface, TileGrid};
 
 /// SplitMix64: a small seeded generator. Same seed, same sequence, on every platform.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -57,7 +59,7 @@ pub struct SimState {
     pub rng: Rng,
     pub tick: u64,
     /// Collateral tallied per owning faction, in a fixed order.
-    pub collateral: std::collections::BTreeMap<FactionId, u32>,
+    pub collateral: BTreeMap<FactionId, u32>,
     /// The tactical battle, when one is running. Hashed with everything else.
     pub battle: Option<Battle>,
 }
@@ -68,7 +70,7 @@ impl SimState {
             grid,
             rng: Rng::new(seed),
             tick: 0,
-            collateral: std::collections::BTreeMap::new(),
+            collateral: BTreeMap::new(),
             battle: None,
         }
     }
@@ -98,29 +100,47 @@ pub fn step(mut state: SimState, command: &Command) -> SimState {
 pub fn apply(state: &mut SimState, command: &Command) -> Result<(), StepError> {
     let result = match command {
         Command::Damage { at, amount } => {
-            if let DamageOutcome::Destroyed {
-                owner: Some(owner),
-                value,
-                ..
-            } = state.grid.damage(*at, *amount)
-            {
-                let total = state.collateral.entry(owner).or_insert(0);
-                *total = total.saturating_add(value);
-            }
+            let outcome = state.grid.damage(*at, *amount);
+            tally(&mut state.collateral, &outcome);
             Ok(())
         }
-        Command::Battle(battle_command) => {
-            let grid = &state.grid;
-            match state.battle.as_mut() {
-                Some(battle) => battle
-                    .apply(grid, *battle_command)
-                    .map_err(StepError::Battle),
-                None => Err(StepError::NoBattle),
-            }
-        }
+        Command::Battle(battle_command) => match state.battle.as_mut() {
+            Some(battle) => battle
+                .apply(&mut state.grid, *battle_command)
+                .map(|outcome| {
+                    if let Some(outcome) = outcome {
+                        tally(&mut state.collateral, &outcome);
+                    }
+                })
+                .map_err(StepError::Battle),
+            None => Err(StepError::NoBattle),
+        },
     };
     state.tick = state.tick.saturating_add(1);
     result
+}
+
+/// Add a destroyed part to the collateral tally: its value to its owner, and the value
+/// of any city system that broke with it to the system's owner. Every path that damages
+/// the map goes through here, so a part is counted once, when it is destroyed.
+fn tally(collateral: &mut BTreeMap<FactionId, u32>, outcome: &DamageOutcome) {
+    let DamageOutcome::Destroyed {
+        owner,
+        value,
+        released,
+    } = outcome
+    else {
+        return;
+    };
+    let losses = [(*owner, *value)]
+        .into_iter()
+        .chain(released.map(|e| (e.owner, e.value)));
+    for (faction, value) in losses {
+        if let Some(faction) = faction {
+            let total = collateral.entry(faction).or_insert(0);
+            *total = total.saturating_add(value);
+        }
+    }
 }
 
 /// Replay a whole command log from a starting state.
@@ -129,7 +149,7 @@ pub fn replay(start: SimState, log: &[Command]) -> SimState {
 }
 
 /// FNV-1a 64-bit over a fixed byte encoding of the state. Covers map dimensions,
-/// every cell, the RNG position, the tick and the collateral tally.
+/// every cell with its part and surface, the RNG position, the tick and the collateral tally.
 pub fn state_hash(state: &SimState) -> u64 {
     let mut h = Fnv1a::new();
     let (w, d, l) = state.grid.dims();
@@ -147,6 +167,10 @@ pub fn state_hash(state: &SimState) -> u64 {
                 write_part(&mut h, p);
             }
         }
+        h.write_u64(match state.grid.surface(pos) {
+            None => 0,
+            Some(Surface::Water) => 1,
+        });
     }
     h.write_u64(state.rng.position());
     h.write_u64(state.tick);
@@ -245,7 +269,15 @@ fn write_part(h: &mut Fnv1a, p: &MapPart) {
         None => h.write_u64(0),
         Some(e) => {
             h.write_u64(1);
-            h.write_u64(e as u64);
+            h.write_u64(e.system as u64);
+            match e.owner {
+                None => h.write_u64(0),
+                Some(f) => {
+                    h.write_u64(1);
+                    h.write_u64(u64::from(f.0));
+                }
+            }
+            h.write_u64(u64::from(e.value));
         }
     }
 }

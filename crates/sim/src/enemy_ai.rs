@@ -27,13 +27,16 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
         return plan;
     };
     let mut work = battle.clone();
+    // `apply` takes the grid mutably (a part attack damages it). The plan never attacks
+    // parts, but it plays on a scratch copy so the caller's grid is never touched.
+    let mut scratch = grid.clone();
     let Some(me_side) = work.unit(me_id).map(Unit::side) else {
         return plan;
     };
 
     // Play each choice on the working copy; stop as soon as the battle is decided.
-    let take = |work: &mut Battle, plan: &mut Vec<Command>, c: Command| -> bool {
-        if work.apply(grid, c).is_err() {
+    let mut take = |work: &mut Battle, plan: &mut Vec<Command>, c: Command| -> bool {
+        if work.apply(&mut scratch, c).is_err() {
             return false;
         }
         plan.push(c);

@@ -92,12 +92,12 @@ fn clicks_are_ignored_on_an_enemy_turn() {
 
 #[test]
 fn every_command_a_click_produces_is_accepted_by_the_battle() {
-    let grid = arena();
+    let mut grid = arena();
     for y in 0..6 {
         for x in 0..6 {
             let mut b = battle();
             if let Some(c) = command_for_click(&grid, &b, at(x, y)) {
-                b.apply(&grid, c)
+                b.apply(&mut grid, c)
                     .unwrap_or_else(|e| panic!("click ({x},{y}) -> {c:?} refused: {e:?}"));
             }
         }

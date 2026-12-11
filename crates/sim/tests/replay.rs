@@ -2,7 +2,9 @@
 //! replaying it must reproduce the same final state.
 
 use proptest::prelude::*;
-use sim::grid::{EmbeddedSystem, FactionId, GridPos, MapPart, Material, PartKind, TileGridBuilder};
+use sim::grid::{
+    Embedded, EmbeddedSystem, FactionId, GridPos, MapPart, Material, PartKind, TileGridBuilder,
+};
 use sim::replay::{Command, Rng, SimState, replay, state_hash};
 
 const W: u16 = 8;
@@ -24,7 +26,13 @@ fn start(seed: u64) -> SimState {
                 owner: Some(FactionId(i as u8)),
                 value: 100 + i as u32,
                 hp: 20,
-                embedded: (i == 0).then_some(EmbeddedSystem::WaterMain),
+                // The water main belongs to a faction with no wall on this map, so the
+                // golden tally shows the two owners of one destroyed part separately.
+                embedded: (i == 0).then_some(Embedded {
+                    system: EmbeddedSystem::WaterMain,
+                    owner: Some(FactionId(9)),
+                    value: 50,
+                }),
             },
         );
     }

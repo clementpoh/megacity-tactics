@@ -2,12 +2,15 @@
 //!
 //! Every rule here is a prototype choice, recorded as provisional. Numbers live in
 //! named constants so tuning them is a one-line change (ADR 0003 leaves them open).
+//! Units can target map parts as well as units: walls and props, not floors, since
+//! collapse is out of the prototype's scope. Part attacks use the same reach, AP and
+//! damage as unit attacks for now, so a unit must stand next to a wall to break it.
 //! Hits always land. The design does not yet decide hit chance, and a fixed outcome
 //! keeps replays exact; that is the first thing to revisit with playtesting.
 
 use crate::ap::Ap;
 use crate::civilians::{Civilian, CivilianId, Crowd, EVACUATE_AP, EvacuateError};
-use crate::grid::{GridPos, TileGrid};
+use crate::grid::{DamageOutcome, GridPos, TileGrid};
 use crate::turn::{Entry, Round, UnitId};
 
 /// Damage per attack.
@@ -103,6 +106,11 @@ pub enum Command {
         unit: UnitId,
         target: UnitId,
     },
+    /// Attack the wall or prop at `at`.
+    AttackPart {
+        unit: UnitId,
+        at: GridPos,
+    },
     Delay {
         unit: UnitId,
     },
@@ -137,6 +145,8 @@ pub enum BattleError {
     CannotDelay,
     BattleOver,
     Blocked,
+    /// Only intact walls and props can be targeted: not floors, rubble or empty cells.
+    NotTargetable,
     /// The unit is knocked down and cannot act until it stands up.
     KnockedDown,
     /// No civilian with that id is on the map.
@@ -258,27 +268,48 @@ impl Battle {
     /// Whether `command` would succeed, without applying it. For the view and the enemy
     /// AI, which need to ask before they act.
     pub fn check(&self, grid: &TileGrid, command: Command) -> Result<(), BattleError> {
-        self.clone().apply(grid, command)
+        self.clone().apply(&mut grid.clone(), command).map(|_| ())
     }
 
-    /// Apply a command. The map belongs to the caller (`SimState`); a battle only reads
-    /// it, to check moves and what civilians can see.
+    /// Apply a command. The map belongs to the caller (`SimState`). A battle reads it to
+    /// check moves and what civilians can see, and changes it only through
+    /// `TileGrid::damage` when a unit attacks a part. That damage is returned, so the
+    /// caller can tally collateral.
     ///
     /// Civilians look around before and after every command, accepted or not: anyone
     /// who can see an enemy becomes a witness. Looking before means an enemy killed by
     /// the first command was still seen while it stood there.
-    pub fn apply(&mut self, grid: &TileGrid, command: Command) -> Result<(), BattleError> {
+    pub fn apply(
+        &mut self,
+        grid: &mut TileGrid,
+        command: Command,
+    ) -> Result<Option<DamageOutcome>, BattleError> {
         if self.outcome().is_some() {
             return Err(BattleError::BattleOver);
         }
         self.notice_horrors(grid);
         let result = match command {
+            Command::AttackPart { unit, at } => self
+                .require_up(unit)
+                .and_then(|()| self.attack_part(grid, unit, at))
+                .map(Some),
+            other => self.apply_unit_command(grid, other).map(|()| None),
+        };
+        self.notice_horrors(grid);
+        result
+    }
+
+    /// Every command that does not touch the map's parts.
+    fn apply_unit_command(&mut self, grid: &TileGrid, command: Command) -> Result<(), BattleError> {
+        match command {
             Command::Move { unit, to } => self
                 .require_up(unit)
                 .and_then(|()| self.move_unit(grid, unit, to)),
             Command::Attack { unit, target } => self
                 .require_up(unit)
                 .and_then(|()| self.attack(unit, target)),
+            // Handled in `apply`, which owns the mutable grid.
+            Command::AttackPart { .. } => Err(BattleError::NotTargetable),
             Command::Delay { unit } => self.delay(unit),
             Command::Evacuate { unit, civilian } => self.evacuate(unit, civilian),
             Command::Ignite { unit } => self.add_condition(unit, Status::Burning, BURN_TURNS),
@@ -287,9 +318,32 @@ impl Battle {
                 self.end_turn(grid);
                 Ok(())
             }
-        };
-        self.notice_horrors(grid);
-        result
+        }
+    }
+
+    fn attack_part(
+        &mut self,
+        grid: &mut TileGrid,
+        id: UnitId,
+        at: GridPos,
+    ) -> Result<DamageOutcome, BattleError> {
+        self.require_active(id)?;
+        let from = self.unit(id).ok_or(BattleError::UnknownUnit)?.pos;
+        if !grid.in_bounds(at) {
+            return Err(BattleError::OffMap);
+        }
+        if manhattan(from, at) != 1 {
+            return Err(BattleError::OutOfRange);
+        }
+        if !grid.get(at).is_some_and(|part| part.blocks()) {
+            return Err(BattleError::NotTargetable);
+        }
+        let ap = self
+            .ap_of(id)
+            .spend(ATTACK_AP)
+            .ok_or(BattleError::NotEnoughAp)?;
+        self.set_ap(id, ap);
+        Ok(grid.damage(at, ATTACK_DAMAGE))
     }
 
     /// In the prototype, the only horror event is an enemy in view.

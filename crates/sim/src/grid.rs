@@ -32,6 +32,27 @@ pub enum EmbeddedSystem {
     GasLine,
 }
 
+/// A city system embedded in a part, with its own owner and value. The system's owner
+/// is often not the part's owner (a water monopoly's main inside a district's wall), so
+/// breaking one part can damage two factions' property (design doc, "Environment").
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Embedded {
+    pub system: EmbeddedSystem,
+    pub owner: Option<FactionId>,
+    /// Value used for the collateral tally, counted separately from the part's value.
+    pub value: u32,
+}
+
+/// What covers a cell's floor. The prototype has water only (design doc, "Environment":
+/// 2 or 3 surfaces to start).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Surface {
+    Water,
+}
+
+/// How far a burst water main floods, in steps across the level. Provisional.
+pub const FLOOD_RADIUS: u16 = 2;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PartKind {
     Floor,
@@ -52,7 +73,14 @@ pub struct MapPart {
     /// Value used for the collateral tally.
     pub value: u32,
     pub hp: u16,
-    pub embedded: Option<EmbeddedSystem>,
+    pub embedded: Option<Embedded>,
+}
+
+impl MapPart {
+    /// Walls and props stop units and water; floors and rubble do not.
+    pub fn blocks(&self) -> bool {
+        matches!(self.kind, PartKind::Wall | PartKind::Prop)
+    }
 }
 
 /// What happened when a part took damage.
@@ -65,7 +93,9 @@ pub enum DamageOutcome {
     Destroyed {
         owner: Option<FactionId>,
         value: u32,
-        released: Option<EmbeddedSystem>,
+        /// The city system that broke with the part, if any. A water main floods the
+        /// area around the part as it breaks.
+        released: Option<Embedded>,
     },
 }
 
@@ -100,13 +130,14 @@ impl TileGridBuilder {
     }
 }
 
-/// The map: one optional part per cell, stored flat.
+/// The map: one optional part and one optional surface per cell, stored flat.
 #[derive(Clone, Debug)]
 pub struct TileGrid {
     width: u16,
     depth: u16,
     levels: u8,
     cells: Vec<Option<MapPart>>,
+    surfaces: Vec<Option<Surface>>,
 }
 
 impl TileGrid {
@@ -117,6 +148,7 @@ impl TileGrid {
             depth,
             levels,
             cells: vec![None; len],
+            surfaces: vec![None; len],
         }
     }
 
@@ -150,8 +182,14 @@ impl TileGrid {
         self.index(p).and_then(|i| self.cells[i].as_ref())
     }
 
+    /// The surface covering the cell at `p`, if any.
+    pub fn surface(&self, p: GridPos) -> Option<Surface> {
+        self.index(p).and_then(|i| self.surfaces[i])
+    }
+
     /// Apply damage to the part at `p`. A destroyed part turns into rubble that stays
     /// on the map, and reports who owned it, its value and any released city system.
+    /// A released water main floods the area around `p` (see `flood`).
     pub fn damage(&mut self, p: GridPos, amount: u16) -> DamageOutcome {
         let Some(i) = self.index(p) else {
             return DamageOutcome::NoPart;
@@ -181,15 +219,62 @@ impl TileGrid {
             hp: 0,
             embedded: None,
         };
+        if let DamageOutcome::Destroyed {
+            released: Some(e), ..
+        } = &outcome
+            && e.system == EmbeddedSystem::WaterMain
+        {
+            self.flood(p);
+        }
         outcome
     }
+
+    /// Cover cells around `origin` with water: every cell on the same level reachable
+    /// in at most `FLOOD_RADIUS` steps (no diagonals) through cells that hold water,
+    /// meaning cells with a floor or rubble. Walls and props stop it, and so does an
+    /// empty cell; water does not fall to lower levels yet. Provisional rules.
+    fn flood(&mut self, origin: GridPos) {
+        let mut seen = vec![false; self.cells.len()];
+        let mut frontier = std::collections::VecDeque::from([(origin, 0u16)]);
+        while let Some((p, dist)) = frontier.pop_front() {
+            let Some(i) = self.index(p) else { continue };
+            if seen[i] {
+                continue;
+            }
+            seen[i] = true;
+            let holds_water = self.cells[i].as_ref().is_some_and(|part| !part.blocks());
+            if !holds_water {
+                continue;
+            }
+            self.surfaces[i] = Some(Surface::Water);
+            if dist < FLOOD_RADIUS {
+                for n in neighbours_on_level(p) {
+                    frontier.push_back((n, dist + 1));
+                }
+            }
+        }
+    }
+}
+
+/// The four cells next to `p` on its level, in a fixed order. Positions off the low
+/// edge are left out; positions off the high edge are refused later by `index`.
+fn neighbours_on_level(p: GridPos) -> impl Iterator<Item = GridPos> {
+    let GridPos { x, y, z } = p;
+    [
+        y.checked_sub(1).map(|y| GridPos { x, y, z }),
+        x.checked_sub(1).map(|x| GridPos { x, y, z }),
+        x.checked_add(1).map(|x| GridPos { x, y, z }),
+        y.checked_add(1).map(|y| GridPos { x, y, z }),
+    ]
+    .into_iter()
+    .flatten()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn wall(owner: u8, hp: u16, embedded: Option<EmbeddedSystem>) -> MapPart {
+    fn wall(owner: u8, hp: u16, embedded: Option<Embedded>) -> MapPart {
         MapPart {
             kind: PartKind::Wall,
             material: Material::Concrete,
@@ -201,6 +286,12 @@ mod tests {
     }
 
     const P: GridPos = GridPos { x: 2, y: 3, z: 1 };
+
+    const MAIN: Embedded = Embedded {
+        system: EmbeddedSystem::WaterMain,
+        owner: Some(FactionId(5)),
+        value: 50,
+    };
 
     #[test]
     fn out_of_bounds_is_ignored() {
@@ -223,14 +314,14 @@ mod tests {
     #[test]
     fn destroyed_part_leaves_rubble_and_reports_collateral() {
         let mut b = TileGridBuilder::new(4, 4, 2);
-        b.place(P, wall(3, 10, Some(EmbeddedSystem::WaterMain)));
+        b.place(P, wall(3, 10, Some(MAIN)));
         let mut g = b.build();
         assert_eq!(
             g.damage(P, 25),
             DamageOutcome::Destroyed {
                 owner: Some(FactionId(3)),
                 value: 100,
-                released: Some(EmbeddedSystem::WaterMain),
+                released: Some(MAIN),
             }
         );
         assert_eq!(g.get(P).map(|p| p.kind), Some(PartKind::Rubble));

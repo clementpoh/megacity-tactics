@@ -44,6 +44,18 @@ ADR 0005 chose a `sim` crate with no rendering dependencies, enforced by the com
 
 Two of my own test mistakes were fixed along the way: a boundary test had a `replay` call whose result was discarded, and a fixture generated zero-hp parts that the builder now refuses.
 
+## Amended (2026-12-11): battles change the map through `damage`
+
+Milestone item 3 lets units attack walls and props, so `Battle::apply` now takes the grid as `&mut TileGrid` and returns the `DamageOutcome`, which `replay` adds to the collateral tally. The "by reference" note above described the code at the time, when battles only read the map.
+
+This keeps the decision as written. Decision 1 holds: the map lives only in `SimState.grid`, and the battle borrows it and keeps no copy. Decision 3 already said a running simulation changes cells "only through `damage` and the battle commands". What is now explicit:
+
+- A battle changes the map only through `TileGrid`'s rule-checked methods: `damage` today, and the surface tick from ADR 0010 later. It never writes cells any other way. `TileGrid` has no public raw write, so the compiler enforces this for anything outside `grid.rs`.
+- One command applies all of its effects. Direct callers of `Battle::apply` (the AI, the view's `check`, tests) see the whole command, not half of one.
+- A boundary test pins this: `a_battle_changes_the_map_only_through_damage` in `tests/boundaries.rs`. After any battle command, the grid must equal one `damage` call at the attacked cell, or be unchanged. Two planted leaks were caught by it: an extra write on end turn, and a part attack that dealt the wrong damage.
+
+Clement chose this over moving the damage into `replay::step` (2026-12-11). With that alternative, direct `Battle::apply` callers would spend AP without breaking the wall, and every later environment effect would have to be passed back to `step` as a request.
+
 ## Not decided
 
 - Whether `SimState` should become the only root for all of `sim` (campaign, battle, rng) or stay one struct per concern. The prototype only needs the battle and the map, so this waits.

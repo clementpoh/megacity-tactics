@@ -62,7 +62,7 @@ fn the_active_unit_can_move_one_tile_for_one_ap() {
         unit(2, Side::Enemy, at(4, 4), 5),
     ]);
     b.apply(
-        &arena(),
+        &mut arena(),
         Command::Move {
             unit: UnitId(1),
             to: at(1, 0),
@@ -82,7 +82,7 @@ fn a_unit_cannot_move_once_its_ap_is_spent() {
     // Four single steps spend the whole turn's 4 AP.
     for x in 1..=4 {
         b.apply(
-            &arena(),
+            &mut arena(),
             Command::Move {
                 unit: UnitId(1),
                 to: at(x, 0),
@@ -92,7 +92,7 @@ fn a_unit_cannot_move_once_its_ap_is_spent() {
     }
     assert_eq!(b.ap(UnitId(1)), 0);
     let result = b.apply(
-        &arena(),
+        &mut arena(),
         Command::Move {
             unit: UnitId(1),
             to: at(4, 1),
@@ -109,7 +109,7 @@ fn a_multi_tile_move_in_one_command_is_refused() {
         unit(2, Side::Enemy, at(4, 4), 5),
     ]);
     let result = b.apply(
-        &arena(),
+        &mut arena(),
         Command::Move {
             unit: UnitId(1),
             to: at(3, 0),
@@ -126,7 +126,7 @@ fn a_unit_cannot_move_onto_an_occupied_tile() {
         unit(2, Side::Enemy, at(1, 0), 5),
     ]);
     let result = b.apply(
-        &arena(),
+        &mut arena(),
         Command::Move {
             unit: UnitId(1),
             to: at(1, 0),
@@ -142,7 +142,7 @@ fn only_the_active_unit_can_act() {
         unit(2, Side::Enemy, at(4, 4), 5),
     ]);
     let result = b.apply(
-        &arena(),
+        &mut arena(),
         Command::Move {
             unit: UnitId(2),
             to: at(4, 3),
@@ -157,7 +157,7 @@ fn finishing_a_turn_gives_the_next_unit_its_turn_and_fresh_ap() {
         unit(1, Side::Squad, at(0, 0), 9),
         unit(2, Side::Enemy, at(4, 4), 5),
     ]);
-    b.apply(&arena(), Command::EndTurn).unwrap();
+    b.apply(&mut arena(), Command::EndTurn).unwrap();
     assert_eq!(b.active(), Some(UnitId(2)));
     assert_eq!(b.ap(UnitId(2)), 4);
 }
@@ -169,7 +169,7 @@ fn attacking_an_adjacent_enemy_costs_ap_and_deals_damage() {
         unit(2, Side::Enemy, at(1, 0), 5),
     ]);
     b.apply(
-        &arena(),
+        &mut arena(),
         Command::Attack {
             unit: UnitId(1),
             target: UnitId(2),
@@ -190,7 +190,7 @@ fn attacking_from_too_far_away_is_refused() {
         unit(2, Side::Enemy, at(3, 0), 5),
     ]);
     let result = b.apply(
-        &arena(),
+        &mut arena(),
         Command::Attack {
             unit: UnitId(1),
             target: UnitId(2),
@@ -207,7 +207,7 @@ fn a_unit_cannot_attack_its_own_side() {
         unit(3, Side::Enemy, at(4, 4), 1),
     ]);
     let result = b.apply(
-        &arena(),
+        &mut arena(),
         Command::Attack {
             unit: UnitId(1),
             target: UnitId(2),
@@ -223,7 +223,7 @@ fn a_unit_that_reaches_zero_hp_is_removed_from_the_battle() {
         weak(2, Side::Enemy, at(1, 0), 5),
     ]);
     b.apply(
-        &arena(),
+        &mut arena(),
         Command::Attack {
             unit: UnitId(1),
             target: UnitId(2),
@@ -241,12 +241,12 @@ fn delay_lets_a_unit_act_after_the_one_behind_it() {
         unit(2, Side::Squad, at(0, 1), 7),
         unit(3, Side::Enemy, at(4, 4), 5),
     ]);
-    b.apply(&arena(), Command::Delay { unit: UnitId(1) })
+    b.apply(&mut arena(), Command::Delay { unit: UnitId(1) })
         .unwrap();
     assert_eq!(b.active(), Some(UnitId(2)));
-    b.apply(&arena(), Command::EndTurn).unwrap();
+    b.apply(&mut arena(), Command::EndTurn).unwrap();
     assert_eq!(b.active(), Some(UnitId(3)));
-    b.apply(&arena(), Command::EndTurn).unwrap();
+    b.apply(&mut arena(), Command::EndTurn).unwrap();
     assert_eq!(b.active(), Some(UnitId(1)));
 }
 
@@ -257,15 +257,15 @@ fn a_round_ends_when_everyone_has_acted_and_a_new_round_begins_with_fresh_ap() {
         unit(2, Side::Enemy, at(4, 4), 5),
     ]);
     b.apply(
-        &arena(),
+        &mut arena(),
         Command::Move {
             unit: UnitId(1),
             to: at(1, 0),
         },
     )
     .unwrap(); // 3 AP left
-    b.apply(&arena(), Command::EndTurn).unwrap();
-    b.apply(&arena(), Command::EndTurn).unwrap(); // round over, new round
+    b.apply(&mut arena(), Command::EndTurn).unwrap();
+    b.apply(&mut arena(), Command::EndTurn).unwrap(); // round over, new round
     assert_eq!(b.round_number(), 2);
     // 3 carried over + 4 new = 7, capped at AP_CAP (6).
     assert_eq!(3 + sim::ap::TURN_AP, 7);
@@ -279,7 +279,7 @@ fn the_battle_is_won_when_one_side_has_no_living_units() {
         weak(2, Side::Enemy, at(1, 0), 5),
     ]);
     b.apply(
-        &arena(),
+        &mut arena(),
         Command::Attack {
             unit: UnitId(1),
             target: UnitId(2),
@@ -300,10 +300,10 @@ fn a_kill_mid_round_keeps_the_delay_record_of_units_that_already_delayed() {
         weak(3, Side::Enemy, at(1, 1), 5),
         unit(4, Side::Enemy, at(4, 4), 1),
     ]);
-    b.apply(&arena(), Command::Delay { unit: UnitId(1) })
+    b.apply(&mut arena(), Command::Delay { unit: UnitId(1) })
         .unwrap(); // queue: 2, 3, 4, 1
     b.apply(
-        &arena(),
+        &mut arena(),
         Command::Attack {
             unit: UnitId(2),
             target: UnitId(3),
@@ -311,11 +311,11 @@ fn a_kill_mid_round_keeps_the_delay_record_of_units_that_already_delayed() {
     )
     .unwrap();
     assert!(b.unit(UnitId(3)).is_none());
-    b.apply(&arena(), Command::EndTurn).unwrap(); // 4 acts
-    b.apply(&arena(), Command::EndTurn).unwrap(); // unit 1's turn again
+    b.apply(&mut arena(), Command::EndTurn).unwrap(); // 4 acts
+    b.apply(&mut arena(), Command::EndTurn).unwrap(); // unit 1's turn again
     assert_eq!(b.active(), Some(UnitId(1)));
     assert_eq!(
-        b.apply(&arena(), Command::Delay { unit: UnitId(1) }),
+        b.apply(&mut arena(), Command::Delay { unit: UnitId(1) }),
         Err(BattleError::CannotDelay),
         "unit 1 delayed earlier this round, so a second delay must be refused"
     );
@@ -329,7 +329,7 @@ fn after_a_delay_the_next_unit_starts_its_turn_with_ap() {
         unit(3, Side::Enemy, at(4, 4), 5),
     ]);
     assert_eq!(b.ap(UnitId(2)), 0, "unit 2 has not had a turn yet");
-    b.apply(&arena(), Command::Delay { unit: UnitId(1) })
+    b.apply(&mut arena(), Command::Delay { unit: UnitId(1) })
         .unwrap();
     assert_eq!(b.active(), Some(UnitId(2)));
     assert_eq!(b.ap(UnitId(2)), sim::ap::TURN_AP);
@@ -343,14 +343,14 @@ fn a_dead_unit_does_not_act_later_in_the_round() {
         unit(3, Side::Enemy, at(4, 4), 1),
     ]);
     b.apply(
-        &arena(),
+        &mut arena(),
         Command::Attack {
             unit: UnitId(1),
             target: UnitId(2),
         },
     )
     .unwrap();
-    b.apply(&arena(), Command::EndTurn).unwrap();
+    b.apply(&mut arena(), Command::EndTurn).unwrap();
     assert_eq!(b.active(), Some(UnitId(3)), "dead unit 2 must be skipped");
 }
 
@@ -363,13 +363,13 @@ fn a_battle_inside_the_replay_state_changes_its_hash_when_it_changes() {
         unit(2, Side::Enemy, at(4, 4), 5),
     ]));
     let mut moved = base.clone();
-    let grid = moved.grid.clone();
+    let mut grid = moved.grid.clone();
     moved
         .battle
         .as_mut()
         .unwrap()
         .apply(
-            &grid,
+            &mut grid,
             Command::Move {
                 unit: UnitId(1),
                 to: at(1, 0),
@@ -489,7 +489,7 @@ fn walled_arena() -> TileGrid {
 
 #[test]
 fn a_unit_cannot_walk_into_a_wall_or_onto_a_missing_floor() {
-    let grid = walled_arena();
+    let mut grid = walled_arena();
     let mut b = Battle::new(vec![
         unit(1, Side::Squad, at(0, 0), 9),
         unit(2, Side::Enemy, at(4, 4), 5),
@@ -497,7 +497,7 @@ fn a_unit_cannot_walk_into_a_wall_or_onto_a_missing_floor() {
     for to in [at(1, 0), at(0, 1)] {
         assert_eq!(
             b.apply(
-                &grid,
+                &mut grid,
                 Command::Move {
                     unit: UnitId(1),
                     to
@@ -569,14 +569,14 @@ fn a_unit_cannot_step_into_a_wall() {
         },
     );
     b_grid.place(at(2, 0), floor());
-    let grid = b_grid.build();
+    let mut grid = b_grid.build();
     let mut b = Battle::new(vec![
         unit(1, Side::Squad, at(0, 0), 9),
         unit(2, Side::Enemy, at(2, 0), 5),
     ]);
     assert_eq!(
         b.apply(
-            &grid,
+            &mut grid,
             Command::Move {
                 unit: UnitId(1),
                 to: at(1, 0)

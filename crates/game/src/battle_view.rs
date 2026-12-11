@@ -308,6 +308,7 @@ pub fn explain(refusal: StepError) -> &'static str {
             BattleError::BattleOver => "The battle is over. Press R to play again.",
             BattleError::Blocked => "Blocked: units walk on floor or rubble only.",
             BattleError::KnockedDown => "Knocked down: this unit cannot act yet.",
+            BattleError::NotTargetable => "Not a target: only walls and props can be attacked.",
             BattleError::UnknownCivilian => "No civilian like that nearby.",
             BattleError::AlreadyEvacuating => "That civilian is already on the way out.",
             BattleError::NotSquad => "Only the squad can give civilians orders.",

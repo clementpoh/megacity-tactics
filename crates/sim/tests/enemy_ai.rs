@@ -37,7 +37,7 @@ fn unit(id: u16, side: Side, pos: GridPos, initiative: u8) -> Unit {
 
 /// Apply every command the AI plans for the active unit, in order. Returns the first
 /// refusal, so a test fails with the command that broke a rule.
-fn run_active_turn(grid: &TileGrid, battle: &mut Battle) -> Result<Vec<Command>, String> {
+fn run_active_turn(grid: &mut TileGrid, battle: &mut Battle) -> Result<Vec<Command>, String> {
     let plan = plan_turn(grid, battle);
     for c in &plan {
         battle
@@ -49,7 +49,7 @@ fn run_active_turn(grid: &TileGrid, battle: &mut Battle) -> Result<Vec<Command>,
 
 #[test]
 fn an_adjacent_enemy_is_attacked_first() {
-    let grid = arena(5, 5);
+    let mut grid = arena(5, 5);
     let mut b = Battle::new(vec![
         unit(1, Side::Enemy, at(2, 2), 9),
         unit(2, Side::Squad, at(2, 3), 5),
@@ -62,7 +62,7 @@ fn an_adjacent_enemy_is_attacked_first() {
             target: UnitId(2)
         })
     );
-    run_active_turn(&grid, &mut b).unwrap();
+    run_active_turn(&mut grid, &mut b).unwrap();
     assert!(b.unit(UnitId(2)).is_none_or(|u| u.hp() < 10));
 }
 
@@ -137,7 +137,7 @@ fn a_decided_battle_plans_nothing() {
 fn a_planned_attack_that_ends_the_battle_is_the_last_command() {
     // The squad's only other unit is one hit from death, so the enemy's attack wins the
     // battle. Nothing may be planned after the killing blow.
-    let grid = arena(3, 3);
+    let mut grid = arena(3, 3);
     let b = Battle::new(vec![
         unit(1, Side::Enemy, at(1, 1), 9),
         Unit::new(
@@ -152,7 +152,7 @@ fn a_planned_attack_that_ends_the_battle_is_the_last_command() {
     let plan = plan_turn(&grid, &b);
     let mut replay = b.clone();
     for (i, c) in plan.iter().enumerate() {
-        replay.apply(&grid, *c).expect("legal");
+        replay.apply(&mut grid, *c).expect("legal");
         if replay.outcome().is_some() {
             assert_eq!(
                 i,
@@ -169,7 +169,7 @@ fn a_planned_attack_that_ends_the_battle_is_the_last_command() {
 fn the_ai_never_plans_an_illegal_command() {
     // Running a whole battle with the AI must never trip a rule: every planned command
     // is accepted by `apply` when played in order.
-    let grid = arena(8, 8);
+    let mut grid = arena(8, 8);
     let mut b = Battle::new(vec![
         unit(1, Side::Squad, at(0, 0), 9),
         unit(2, Side::Enemy, at(7, 7), 8),
@@ -182,7 +182,7 @@ fn the_ai_never_plans_an_illegal_command() {
         }
         let plan = plan_turn(&grid, &b);
         for c in plan {
-            b.apply(&grid, c).expect("planned commands are legal");
+            b.apply(&mut grid, c).expect("planned commands are legal");
             commands_played += 1;
         }
     }
@@ -198,7 +198,7 @@ fn no_planned_command_follows_the_point_where_the_battle_is_decided() {
     // Replay each planned command on a copy and check the battle is undecided before
     // every command except possibly the last. A plan that kept going after a decision
     // would put a command after a decided battle, which `apply` refuses.
-    let grid = arena(6, 6);
+    let mut grid = arena(6, 6);
     let scenarios = [
         vec![
             unit(1, Side::Enemy, at(1, 1), 9),
@@ -231,7 +231,7 @@ fn no_planned_command_follows_the_point_where_the_battle_is_decided() {
                 replay.outcome().is_none(),
                 "command {i} ({c:?}) is planned after the battle was decided"
             );
-            replay.apply(&grid, *c).expect("legal");
+            replay.apply(&mut grid, *c).expect("legal");
         }
     }
 }
@@ -278,14 +278,14 @@ fn sweep_battle(seed: u64) -> (TileGrid, Battle) {
 #[test]
 fn every_planned_command_is_accepted_in_order_across_many_battles() {
     for seed in 0..200 {
-        let (grid, mut b) = sweep_battle(seed);
+        let (mut grid, mut b) = sweep_battle(seed);
         for _ in 0..60 {
             if b.outcome().is_some() {
                 break;
             }
             let plan = plan_turn(&grid, &b);
             for c in plan {
-                if let Err(e) = b.apply(&grid, c) {
+                if let Err(e) = b.apply(&mut grid, c) {
                     panic!("seed {seed}: planned {c:?} was refused ({e:?})");
                 }
             }
@@ -312,12 +312,12 @@ fn walled(w: u16, h: u16, walls: &[(u16, u16)]) -> TileGrid {
 #[test]
 fn a_wall_in_the_way_is_stepped_around() {
     // East of the enemy is a wall; south also closes the distance, so it goes south.
-    let grid = walled(6, 6, &[(1, 0)]);
+    let mut grid = walled(6, 6, &[(1, 0)]);
     let mut b = Battle::new(vec![
         unit(1, Side::Enemy, at(0, 0), 9),
         unit(2, Side::Squad, at(5, 5), 5),
     ]);
-    let plan = run_active_turn(&grid, &mut b).unwrap();
+    let plan = run_active_turn(&mut grid, &mut b).unwrap();
     assert_eq!(
         plan.first(),
         Some(&Command::Move {
@@ -329,12 +329,12 @@ fn a_wall_in_the_way_is_stepped_around() {
 
 #[test]
 fn a_walled_in_unit_ends_its_turn_and_keeps_its_ap() {
-    let grid = walled(6, 6, &[(1, 0), (0, 1)]);
+    let mut grid = walled(6, 6, &[(1, 0), (0, 1)]);
     let mut b = Battle::new(vec![
         unit(1, Side::Enemy, at(0, 0), 9),
         unit(2, Side::Squad, at(5, 5), 5),
     ]);
-    let plan = run_active_turn(&grid, &mut b).unwrap();
+    let plan = run_active_turn(&mut grid, &mut b).unwrap();
     assert_eq!(plan, vec![Command::EndTurn]);
     assert_eq!(b.ap(UnitId(1)), sim::ap::TURN_AP, "unspent AP carries over");
 }

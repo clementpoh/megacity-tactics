@@ -12,4 +12,7 @@ expression: end.collateral
     FactionId(
         3,
     ): 103,
+    FactionId(
+        9,
+    ): 50,
 }
