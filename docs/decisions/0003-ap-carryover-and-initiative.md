@@ -35,3 +35,12 @@ Chosen to get the battle running, not tuned. Each is one named constant in `crat
 - A unit may delay once per round. Delaying twice would let two units swap places forever.
 - Initiative ties break by unit id, so turn order is the same on every run.
 - Civilians and the environment do not act yet; the one phase per round is not implemented.
+
+### Enemy AI (provisional, 2026-12-11)
+
+The design doc does not describe enemy behaviour, so the prototype uses the simplest deterministic policy (`crates/sim/src/enemy_ai.rs`):
+
+- Attack an adjacent enemy if there is AP for it, lowest id first.
+- Otherwise step one tile toward the nearest enemy while AP lasts. Distance ties go to the lower id; step ties go to east, south, west, north in that order.
+- Stop as soon as the battle is decided; otherwise end the turn.
+- No randomness and no pathfinding around obstacles: a unit blocked on every closer tile ends its turn. Pathfinding comes with line of sight.

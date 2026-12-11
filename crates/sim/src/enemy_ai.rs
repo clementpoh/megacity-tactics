@@ -1,0 +1,156 @@
+//! A simple, deterministic enemy AI (ADR 0003, provisional).
+//!
+//! `plan_turn` is a pure function: it reads the battle and the grid and returns the
+//! commands the active unit should take this turn. It never changes the caller's battle.
+//! It works on a private copy, and each command is applied to that copy as it is chosen,
+//! so every planned command is one `Battle::apply` accepts at that point in the plan.
+//!
+//! Policy, in order:
+//! 1. If an enemy is adjacent and there is AP for an attack, attack the lowest-id one.
+//! 2. Otherwise step one tile toward the nearest enemy while AP lasts. Ties in distance
+//!    go to the lower id; ties in step go to the earlier direction in `STEPS`.
+//! 3. Stop planning as soon as the battle is decided, and end the turn otherwise.
+//!
+//! No randomness and no clock, so the same battle always gets the same plan.
+
+use crate::battle::{ATTACK_AP, Battle, Command, MOVE_AP, Side, Unit};
+use crate::grid::{GridPos, TileGrid};
+
+/// Directions tried for a step, in a fixed order. Earlier directions win ties.
+const STEPS: [(i32, i32); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
+
+/// Plan the active unit's turn. Empty when there is no active unit or the battle is
+/// already decided.
+pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
+    let mut plan = Vec::new();
+    let Some(me_id) = battle.active() else {
+        return plan;
+    };
+    let mut work = battle.clone();
+    let Some(me_side) = work.unit(me_id).map(Unit::side) else {
+        return plan;
+    };
+
+    // Play each choice on the working copy; stop as soon as the battle is decided.
+    let take = |work: &mut Battle, plan: &mut Vec<Command>, c: Command| -> bool {
+        if work.apply(grid, c).is_err() {
+            return false;
+        }
+        plan.push(c);
+        work.outcome().is_none()
+    };
+
+    if work.outcome().is_some() {
+        return plan;
+    }
+
+    // 1. Attack an adjacent enemy while there is AP for it.
+    if let Some(target) = adjacent_enemy(&work, me_id, me_side)
+        && work.ap(me_id) >= ATTACK_AP
+        && !take(
+            &mut work,
+            &mut plan,
+            Command::Attack {
+                unit: me_id,
+                target,
+            },
+        )
+    {
+        return plan;
+    }
+
+    // 2. Walk toward the nearest enemy while AP lasts and a step makes progress.
+    while work.ap(me_id) >= MOVE_AP {
+        let Some(pos) = work.unit(me_id).map(Unit::pos) else {
+            break;
+        };
+        let Some(goal) = nearest_enemy(&work, me_id, me_side) else {
+            break;
+        };
+        let Some(to) = step_toward(grid, &work, pos, goal) else {
+            break;
+        };
+        if !take(&mut work, &mut plan, Command::Move { unit: me_id, to }) {
+            return plan;
+        }
+        // A step that lands next to an enemy is followed by an attack if AP allows.
+        if work.ap(me_id) >= ATTACK_AP
+            && let Some(target) = adjacent_enemy(&work, me_id, me_side)
+            && !take(
+                &mut work,
+                &mut plan,
+                Command::Attack {
+                    unit: me_id,
+                    target,
+                },
+            )
+        {
+            return plan;
+        }
+    }
+
+    // 3. Nothing else to do: end the turn.
+    take(&mut work, &mut plan, Command::EndTurn);
+    plan
+}
+
+/// Living units on the other side, lowest id first.
+fn enemy_ids(battle: &Battle, me_side: Side) -> Vec<Unit> {
+    let mut v: Vec<Unit> = battle
+        .unit_ids()
+        .into_iter()
+        .filter_map(|id| battle.unit(id).copied())
+        .filter(|u| u.side() != me_side)
+        .collect();
+    v.sort_by_key(Unit::id);
+    v
+}
+
+fn adjacent_enemy(
+    battle: &Battle,
+    me: crate::turn::UnitId,
+    me_side: Side,
+) -> Option<crate::turn::UnitId> {
+    let pos = battle.unit(me)?.pos();
+    enemy_ids(battle, me_side)
+        .into_iter()
+        .find(|u| distance(u.pos(), pos) == 1)
+        .map(|u| u.id())
+}
+
+/// Position of the nearest enemy, ties to the lower id.
+fn nearest_enemy(battle: &Battle, me: crate::turn::UnitId, me_side: Side) -> Option<GridPos> {
+    let pos = battle.unit(me)?.pos();
+    enemy_ids(battle, me_side)
+        .into_iter()
+        .min_by_key(|u| (distance(u.pos(), pos), u.id()))
+        .map(|u| u.pos())
+}
+
+/// The first step (in `STEPS` order) that reduces distance to `goal` and is legal.
+fn step_toward(grid: &TileGrid, battle: &Battle, from: GridPos, goal: GridPos) -> Option<GridPos> {
+    let here = distance(from, goal);
+    STEPS.iter().find_map(|(dx, dy)| {
+        let to = offset(from, *dx, *dy)?;
+        let legal = grid.in_bounds(to) && !occupied(battle, to);
+        (legal && distance(to, goal) < here).then_some(to)
+    })
+}
+
+fn offset(p: GridPos, dx: i32, dy: i32) -> Option<GridPos> {
+    let x = u16::try_from(i32::from(p.x) + dx).ok()?;
+    let y = u16::try_from(i32::from(p.y) + dy).ok()?;
+    Some(GridPos { x, y, z: p.z })
+}
+
+fn occupied(battle: &Battle, pos: GridPos) -> bool {
+    battle
+        .unit_ids()
+        .into_iter()
+        .filter_map(|id| battle.unit(id))
+        .any(|u| u.pos() == pos)
+}
+
+fn distance(a: GridPos, b: GridPos) -> u16 {
+    a.x.abs_diff(b.x) + a.y.abs_diff(b.y)
+}
