@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Context for AI coding agents (Claude Code, Codex and others) working in this repo. Read this first, then `docs/design/README.md` for anything about game design; it indexes the topic files. If `docs/handover.md` exists, follow its task list before other work.
+Context for AI coding agents (Claude Code, Codex and others) working in this repo. Read this first, then `docs/design/README.md` for anything about game design; it indexes the topic files.
 
 ## Project
 
