@@ -48,11 +48,12 @@ Clement chose the prototype set on 2026-12-11: water, electricity, fire and stea
 
 **Timing.** Surfaces tick once per round, in the civilian and environment phase the design already has. Electrified water goes back to water after 1 round, steam clears after 2 rounds, and fire burns for 3 rounds. In each tick, fire spreads to the flammable cells next to it (wood parts) and damages flammable parts. Starting numbers are named constants.
 
+**Witnesses.** Only horror events make witnesses (Clement, 2026-12-11). Ordinary chaos such as fire, floods or electrified streets creates none. It raises collateral, and it is meant to draw attention instead, for example more media interest after the mission. How attention works is not designed yet.
+
 **Collateral.** A part that fire destroys is tallied to its owner like any other destroyed part, so spreading fire raises collateral. The system that caused a surface is charged once, when it breaks: power conduits belong to the Wellspring Authority, water mains to the Watershed Conservancy. Surfaces themselves add no collateral.
 
 ## Open
 
-- **Witnesses: the design doc contradicts itself.** "Environment" says spreading fire creates witnesses, but "Witnesses" says only horror events do, and ordinary gunfire doesn't count. Recommendation: only the horror makes witnesses, and ordinary chaos draws attention instead (for example, it raises media interest after the mission). Clement to decide; the design doc changes once he does.
 - Whether water falls to lower levels, and whether water or steam changes movement cost.
 - Oil, ice and poison come after the prototype, if playtesting shows the combinations are fun.
 - Later idea: Wellspring power that behaves wrong (current flowing uphill, through dry ground) could be the first surface that counts as a horror event for witnesses.

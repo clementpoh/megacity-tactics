@@ -262,7 +262,7 @@ Squad missions are the core of the game, and they take place in civilian spaces 
 
 - Surfaces and elements interact, as in Divinity: water conducts electricity, fire spreads, smoke and steam block sight.
 - The city's essential systems are battlefield hazards: burst a water main, cut a power line, and the street is electrified, while two factions' property is damaged.
-- Environmental chaos is political chaos: spreading fire raises collateral damage and creates witnesses.
+- Environmental chaos is political chaos: spreading fire raises collateral damage and draws attention. It does not create witnesses; only horror events do.
 - The prototype starts with water, electricity and fire, plus steam as a byproduct, because every added element multiplies the combinations to test (ADR 0010, proposed). Each cell has one ground surface and one cloud. Burst water mains flood, cut power conduits electrify connected water, and gas lines ignite. Fire burns units, electrified water knocks them down, and steam acts like smoke: it blocks sight lines through it, so it can keep civilians from becoming witnesses.
 
 ## Maps and destruction
@@ -446,7 +446,6 @@ Provisional proposal. A few fixed events on the city clock pace the campaign wha
 - [ ] Whether enemies adapt to the player's tactics.
 - [ ] How mental exposure works mechanically.
 - [ ] AP numbers: pool size, recovery per turn and the carryover cap.
-- [ ] Whether environmental chaos, such as spreading fire, creates witnesses. "Environment" says it does, but the witness rule counts only horror events. Recommended: only the horror makes witnesses, and ordinary chaos draws attention (ADR 0010).
 
 **Risks**
 
