@@ -1,0 +1,28 @@
+# Hosted gate for the simulation crate (AGENTS.md, "Feedback loop").
+#
+# Runs only what does not compile Bevy, so it stays fast and cheap on Actions
+# minutes: formatting for the whole workspace, plus clippy and tests for `sim`.
+# The full gates (including the game crate) still run locally via the pre-push hook.
+name: sim
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  sim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: fmt
+        run: cargo fmt --all --check
+      - name: clippy (sim, warnings denied)
+        run: cargo clippy -p sim --all-targets -- -D warnings
+      - name: test (sim)
+        run: cargo test -p sim

@@ -189,6 +189,12 @@ impl Battle {
         &self.crowd
     }
 
+    /// Whether no unit or civilian stands on `pos`. Used to find a free cell to move
+    /// into; it does not check the map (use `TileGrid::in_bounds` for that).
+    pub fn grid_free(&self, pos: GridPos) -> bool {
+        !self.occupied(pos)
+    }
+
     pub fn living(&self, side: Side) -> usize {
         self.units.iter().filter(|(u, _)| u.side == side).count()
     }
