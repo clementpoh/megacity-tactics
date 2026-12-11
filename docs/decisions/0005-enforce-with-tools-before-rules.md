@@ -15,7 +15,7 @@ Prefer, in order: codebase shape (types, crate boundaries), static analysis (lin
 - Enforce determinism in `sim` with lints: no floats, wall-clock time, unseeded RNG or randomly-hashed collections.
 - Golden replay tests: seed plus command log reproduces the same final state.
 - Property-based tests for simulation invariants.
-- CI gates on fmt, clippy with warnings denied, and tests.
+- Gates on fmt, clippy with warnings denied, and tests. They run locally: `scripts/check.sh` via a git `pre-push` hook. No hosted CI, for now.
 
 ## Reasons
 

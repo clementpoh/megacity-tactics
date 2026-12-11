@@ -53,7 +53,7 @@ Prefer mechanisms that decide deterministically over instructions that rely on j
     - `debug_assert!` invariant checks on simulation state after each tick or action in debug builds.
     - Record every playtest session (seed + commands) so any bug can be replayed exactly.
 5. **Feedback loop.**
-    - CI (GitHub Actions) gates every push: `cargo fmt --check`, `cargo clippy --workspace -- -D warnings`, `cargo test --workspace`.
+    - Local gates run on every push: a git `pre-push` hook (`.githooks/pre-push`) runs `scripts/check.sh`, which runs `cargo fmt --check`, `cargo clippy --workspace -- -D warnings` and `cargo test --workspace`. After each change, run `scripts/check.sh --quick` (fmt and sim tests). No hosted CI yet. Each clone enables the hook once with `git config core.hooksPath .githooks`.
     - Keep `cargo test -p sim` fast (target: under 10 seconds) and headless, so it can run after every change.
 6. **Agent judgment** (this file, reviews) only for what none of the above can decide: game feel, design intent, naming.
 
@@ -78,11 +78,13 @@ cargo run              # run the game
 cargo test --workspace # run tests (simulation logic must be covered)
 cargo clippy --workspace -- -D warnings
 cargo fmt
+scripts/check.sh          # all gates: fmt, clippy, tests
+scripts/check.sh --quick  # fmt and sim tests, for every change
 ```
 
 ## Conventions
 
-- Run `cargo fmt`, `cargo clippy` and `cargo test` before committing; CI runs the same gates.
+- Run `scripts/check.sh` before committing (the `pre-push` hook runs it again on push).
 - Every simulation rule (grid, damage, AP, witnesses, collateral) gets a scenario or property test in the same change.
 - Small, focused commits; one concern per commit.
 - Ask before changing a design decision recorded in `docs/design.md` or `docs/decisions/`; propose the change with reasoning instead of making it silently.

@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Runs the full local gates before every push. Install once per clone:
+#   git config core.hooksPath .githooks
+# Skip only in an emergency with: git push --no-verify
+exec "$(git rev-parse --show-toplevel)/scripts/check.sh"
