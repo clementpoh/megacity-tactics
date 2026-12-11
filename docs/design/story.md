@@ -46,7 +46,7 @@ The ending turns on the tap the city depends on. These four families are a draft
 
 Research is how the agency learns what the horror is: the lab reveals the sleeper, and every step toward the truth carries a risk. Investigation in the field is a separate activity that feeds it (see How research tells the story).
 
-- **Forbidden knowledge.** Researching the horror gives power but raises risk: scientists' mental state, containment breaches, and drawing the horror's attention.
+- **Forbidden knowledge.** Researching the horror gives power but raises risk: scientists' mental state, containment breaches, and drawing the horror's attention. The sleeper's attention is not a separate meter: it is part of what drives spread. Public attention is a different thing, called scrutiny (ADR 0011).
 - **Technology is political.** Factions own human tech, which the agency can license, trade for or steal. Sharing a discovery strengthens that faction's system and tells it part of the truth.
 - **A contaminating economy.** As in Apocalypse, the agency can manufacture and sell gear. Selling horror-derived tech funds the agency but spreads the horror through the city.
 
@@ -66,7 +66,7 @@ Provisional. The city's technology is **near-future plus, energy-rich and matter
 - **Two supply chains, two dependencies.** Energy weapons tie the agency to the Wellspring Authority, which can throttle recharges when standing drops. Ballistics tie it to the mine, the arms manufacturer and the Caisson Syndicate. Loadout is a political choice.
 - **The Dimming:** cells cannot be recharged that night, so a Station Zero expedition must ration its energy.
 - **The agency cannot make its own power** until hybrid research, so breaking the dependency is a mid-game goal.
-- **Every charge draws on the tap.** Act 2 reveals that energy weapons feed the sleeper a little. Keep this mostly as story, or at most a small attention cost; a heavy penalty would punish using the best gear. Needs playtesting.
+- **Every charge draws on the tap.** Act 2 reveals that energy weapons feed the sleeper a little. Keep this mostly as story, or at most a small cost in spread; a heavy penalty would punish using the best gear. Needs playtesting.
 - **Spaceflight is inherited, not cutting-edge:** the liners are old-world designs the shipwrights keep flying, which is why tickets are scarce.
 - **Losing the mine** in act 3 cuts manufacturing, and hybrid research is the only real leap past the city's ceiling.
 
@@ -77,7 +77,7 @@ Provisional: agreed in principle, details to refine.
 - **Research reveals the sleeper; missions reveal the people.** The lab uncovers how the entity works. Missions, events and faction politics uncover who knew, who lied and who profits.
 - **Investigation feeds research through evidence.** Investigation is field work: missions, witnesses and faction politics answer who knew, lied or profits. What the squad recovers (a cultist's notebook, a Caisson recording, a body) unlocks research projects, as captures did in X-COM, so the field has its own reward and the lab has its inputs. Provisional; no investigation mechanic exists yet.
 - **The archive is a research project.** Unsealing the agency's archive means breaking a founding-era cipher on the conventional track, so the agency's own history comes out through the lab, when the player chooses.
-- **Every reveal has a price.** The unknown track raises exposure and draws attention, so learning faster feeds the sleeper.
+- **Every reveal has a price.** The unknown track raises exposure and draws attention, so learning faster feeds the sleeper (as spread).
 - **Sharing is how factions learn.** Each finding handed to a faction tells it part of the truth, which moves it toward one ending family rather than through scripted turns.
 - **Hybrid tech unlocks endings.** Blinding the city needs memory-dampening tech, and severing the tap probably needs hybrid research too, so the research path shapes which endings are open.
 

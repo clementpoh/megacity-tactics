@@ -22,7 +22,7 @@ Squad missions are the core of the game, and they take place in civilian spaces 
 
 - Surfaces and elements interact, as in Divinity: water conducts electricity, fire spreads, smoke and steam block sight.
 - The city's essential systems are battlefield hazards: burst a water main, cut a power line, and the street is electrified, while two factions' property is damaged.
-- Environmental chaos is political chaos: spreading fire raises collateral damage and draws attention. It does not create witnesses; only horror events do.
+- Environmental chaos is political chaos: spreading fire raises collateral damage and scrutiny (see below). It does not create witnesses; only horror events do.
 - The prototype starts with water, electricity and fire, plus steam as a byproduct, because every added element multiplies the combinations to test (ADR 0010, proposed). Each cell has one ground surface and one cloud. Burst water mains flood, cut power conduits electrify connected water, and gas lines ignite. Fire burns units, electrified water knocks them down, and steam acts like smoke: it blocks sight lines through it, so it can keep civilians from becoming witnesses.
 
 ## Maps and destruction
@@ -62,7 +62,17 @@ Witnesses and collateral damage are what turn a mission into politics: every sig
 - Ordinary civilians reduce citywide secrecy. Faction personnel report to their faction, which learns part of the truth.
 - Witnesses also spread the horror: knowledge is the infection, so a district full of witnesses is where the "within" face grows. Balance needs playtesting, since this makes each sighting doubly costly.
 - During a mission: evacuate civilians (costs AP; they move in the civilian phase), block sightlines with smoke, doors or cordons, or finish fast.
-- After a mission: each witness is a cover-up cost, paid in media or police favors, or let through.
+- After a mission: each witness is a cover-up cost, paid in media or police favors, or let through. Scrutiny multiplies that cost.
+
+**Scrutiny**
+
+Provisional (ADR 0011). Scrutiny is how many eyes are on a district, not how much they know. It never reveals the truth by itself; it makes the next leak there costlier.
+
+- Raised by visibility, not by value: burst systems, burning fire, outages, gunfire in public and long missions. Who owns the damage stays collateral's job, so nothing is counted twice.
+- During a mission it is a press clock: at a threshold, a Panorama drone or news crew arrives and heads for the chaos, and their sightings count double. Steam blocks them like any civilian.
+- After a mission it adds to the district's scrutiny, which fades as the city clock runs. High scrutiny multiplies witness cover-up costs there, means missions there start with press and crowds, and can trigger a Panorama exposé or a Pax Mutual inquiry into the agency.
+- It falls with time, by staying out of the district, or with a media favor. It is never spent, so it is not a fifth core resource.
+- The prototype has only the in-mission part: scrutiny bands on the results screen as a multiplier on witness cover-up cost.
 
 **Collateral**
 

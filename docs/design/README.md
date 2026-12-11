@@ -67,4 +67,4 @@ flowchart TD
 Triage is the heart of the loop: there are more incidents than squads, and anything ignored plays out without the player, handled by a faction its own way or left to grow.
 
 - **Time controls:** pause, several speeds, and auto-pause on new incidents, finished research and faction offers.
-- **Core resources:** funding (senate money plus sales), standing with each faction, secrecy (how much the city knows), and spread (how far the horror has reached, per district). Kept to four so the game doesn't become a spreadsheet.
+- **Core resources:** funding (senate money plus sales), standing with each faction, secrecy (how much the city knows), and spread (how far the horror has reached, per district). Kept to four so the game doesn't become a spreadsheet. Scrutiny (how many eyes are on a district, see [Tactical](tactical.md#witnesses-collateral-and-civilians)) decays on its own and is never spent, so it is a condition rather than a fifth resource.

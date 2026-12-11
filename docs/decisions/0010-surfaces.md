@@ -48,7 +48,7 @@ Clement chose the prototype set on 2026-12-11: water, electricity, fire and stea
 
 **Timing.** Surfaces tick once per round, in the civilian and environment phase the design already has. Electrified water goes back to water after 1 round, steam clears after 2 rounds, and fire burns for 3 rounds. In each tick, fire spreads to the flammable cells next to it (wood parts) and damages flammable parts. Starting numbers are named constants.
 
-**Witnesses.** Only horror events make witnesses (Clement, 2026-12-11). Ordinary chaos such as fire, floods or electrified streets creates none. It raises collateral, and it is meant to draw attention instead, for example more media interest after the mission. How attention works is not designed yet.
+**Witnesses.** Only horror events make witnesses (Clement, 2026-12-11). Ordinary chaos such as fire, floods or electrified streets creates none. It raises collateral, and it raises scrutiny instead (ADR 0011): public attention that makes witnesses in that district costlier to cover up.
 
 **Collateral.** A part that fire destroys is tallied to its owner like any other destroyed part, so spreading fire raises collateral. The system that caused a surface is charged once, when it breaks: power conduits belong to the Wellspring Authority, water mains to the Watershed Conservancy. Surfaces themselves add no collateral.
 
