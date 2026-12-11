@@ -8,4 +8,5 @@ pub mod path;
 pub mod prototype_map;
 pub mod replay;
 pub mod results;
+pub mod scrutiny;
 pub mod turn;

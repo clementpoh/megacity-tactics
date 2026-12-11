@@ -14,13 +14,18 @@
 //! for the mission tolerates more damage than one whose district the agency entered
 //! uninvited (design doc, "Collateral"). Witnesses do not move standing here: they cost
 //! secrecy, which the city layer will track. Numbers live in named constants.
+//!
+//! The report also carries the mission's scrutiny band (ADR 0012) and what covering up
+//! its witnesses would cost under it. Both public and faction witnesses count, at the
+//! same base cost: ADR 0012 does not split them yet.
 
 use std::collections::BTreeMap;
 
-use crate::battle::Outcome;
+use crate::battle::{Battle, Outcome};
 use crate::civilians::Affiliation;
 use crate::grid::FactionId;
 use crate::replay::SimState;
+use crate::scrutiny::{self, Band};
 
 /// Standing gained with the district's faction when the squad wins.
 pub const VICTORY_STANDING: i32 = 10;
@@ -89,6 +94,11 @@ pub struct MissionReport {
     /// Civilians who left the map before the end.
     pub evacuated: u32,
     pub standing: StandingChange,
+    /// The mission's scrutiny (ADR 0012): events plus rounds past the grace period.
+    pub scrutiny: u32,
+    pub scrutiny_band: Band,
+    /// What covering up every witness costs, with the band's multiplier applied.
+    pub cover_up_cost: u32,
 }
 
 /// Build the report for a mission from its current state.
@@ -109,6 +119,12 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
         }
         evacuated = u32::try_from(battle.crowd().evacuated().len()).unwrap_or(u32::MAX);
     }
+    let rounds = state.battle.as_ref().map_or(0, Battle::round_number);
+    let scrutiny = state.scrutiny.saturating_add(scrutiny::from_rounds(rounds));
+    let scrutiny_band = Band::of(scrutiny);
+    let witnesses = faction_witnesses
+        .values()
+        .fold(public_witnesses, |a, n| a.saturating_add(*n));
     let damage = state
         .collateral
         .get(&mission.district_owner)
@@ -121,6 +137,9 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
         faction_witnesses,
         evacuated,
         standing: standing_change(mission, outcome, damage),
+        scrutiny,
+        scrutiny_band,
+        cover_up_cost: scrutiny::cover_up_cost(witnesses, scrutiny_band),
     }
 }
 

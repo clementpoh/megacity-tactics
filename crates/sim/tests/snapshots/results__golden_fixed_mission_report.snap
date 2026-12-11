@@ -29,4 +29,7 @@ MissionReport {
         from_outcome: 10,
         from_collateral: -10,
     },
+    scrutiny: 0,
+    scrutiny_band: Low,
+    cover_up_cost: 20,
 }

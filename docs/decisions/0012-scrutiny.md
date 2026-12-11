@@ -68,3 +68,11 @@ The ×1.5 band is computed in integers (cost × 3 / 2), as `sim` bans floating p
 - Whether per district is too fine-grained for about 7 districts, and the decay rate.
 - Later idea: chaos as a cover story. "A gas main blew" could make witnesses cheaper to dismiss while scrutiny rises and the owning faction takes the blame.
 - Whether the senate budget vote reads city-wide scrutiny.
+
+## Implemented (2026-12-11, prototype scope)
+
+- `crates/sim/src/scrutiny.rs`: the placeholder numbers, the bands and the cover-up cost (base 10 a witness, public and faction witnesses alike; x1.5 is computed as x3 / 2).
+- `SimState::scrutiny` counts events through `replay::apply`: +2 for every destroyed part that releases a city system, and +1 for every round that ends with fire anywhere on the map. The state hash covers it once it is non-zero.
+- Interpretation to confirm: "each round a fire burns" is counted once a round however many cells burn, since fire spreads cell by cell and a per-cell count would grow with the map rather than with how visible the chaos is.
+- `results::mission_report` adds one per round past round 6 and reports the total, the band and the cover-up cost. The battle HUD shows scrutiny live, and the results screen shows the band and cost.
+- Not built: press units, district heat, and scrutiny from gunfire, outages or civilians fleeing.
