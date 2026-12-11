@@ -6,7 +6,7 @@ The player runs a small agency in one bright, domed megacity, fighting a cosmic-
 
 ## Docs
 
-- [Design doc](docs/design.md): the game design, source of truth
+- [Design](docs/design/README.md): the game design, split by topic; source of truth
 - [Decision records](docs/decisions/): why key technical and design choices were made
 - [AGENTS.md](AGENTS.md): context for AI coding agents
 

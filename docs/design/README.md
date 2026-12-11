@@ -1,0 +1,70 @@
+# Megacity Tactics — design
+
+_Last updated 2026-12-11. These files are the source of truth for game design; edit them here._
+
+The design is split by topic:
+
+| File | Covers |
+| --- | --- |
+| [README.md](README.md) | Vision and pillars, tone, the player, the core loop |
+| [world.md](world.md) | The city, world and history, the enclaves, Founding Day, off-world colonies |
+| [factions.md](factions.md) | Factions, key characters, relationships, agendas, the faction web, minor organizations |
+| [tactical.md](tactical.md) | Tactical layer, maps and destruction, witnesses, collateral and civilians |
+| [story.md](story.md) | The threat, research and technology, campaign structure, story arc, pacing |
+| [open-questions.md](open-questions.md) | Open questions and risks |
+
+## Vision and pillars
+
+A squad-based tactical game set in one domed megacity, in the spirit of X-COM: Apocalypse. The player runs a small agency fighting a cosmic-horror threat while depending on rival factions that run the city, so every mission is also a political act.
+
+- **A city worth saving.** The megacity is bright, working and hopeful. The horror matters because there is something to lose.
+- **Missions are politics.** Where you fight, what you break, who sees it and who gets the credit all move faction relations.
+- **Knowledge has a cost.** Research is how the truth comes out, and learning it is dangerous.
+- **One horror, three faces.** The threat appears within people, below the city and beyond the dome, revealed in that order.
+- **Tactical at heart.** The squad layer is the main game; the city and research layers feed it.
+
+Inspirations: X-COM: Apocalypse (single city, faction relations, manufacturing for sale), Phoenix Point (faction-owned tech, adaptive enemies, Lovecraftian horror), and the X-COM tradition of research as story.
+
+## Tone
+
+The tone is an optimistic city under strain, and the clash between that optimism and cosmic horror is the game's theme. Cosmic horror works best when ordinary life looks intact, so the horror shows as cracks in something that seems fine.
+
+- **Look:** layered by era, in four strata. The deeper the player goes, the older and stranger the architecture, so the art direction carries part of the three-act reveal.
+    1. **Garden city** (AF 120 to 200): spires and mid-levels; solarpunk, green and lit by the Canopy's made daylight.
+    2. **Founding city** (AF 0 to 120): the upper undercity; brutalist megastructures, buried when the garden city rose over them.
+    3. **The Veil facility** (pre-collapse): the programme site the founders built on; clean, clinical and older than the founding.
+    4. **The deep** (before the collapse): what the earlier civilization left around Station Zero, at a scale that is not human.
+- **Why optimism:** it gives the player something to protect, and it sets the game apart from the many dystopian megacities.
+- **The turn:** the hopeful city slowly becomes a lie the player helps maintain (see the cover-up under The player).
+
+## The player
+
+The player runs a small agency that is funded by the senate but needs cooperation from factions that distrust each other. It cannot stay neutral: every action favors someone.
+
+- **Origin.** The senate believes it is founding a new agency, the Bureau of Civic Assurance ("Assurance"), but it quietly reactivates a dormant founding-era office whose charter names it the Office of Civic Continuity. The agency inherits that office's charter, an undercity headquarters and a sealed archive it cannot open at first. In act 2 it learns that its predecessors ran the original cover-up and maintained the Veil.
+
+- **Missions are the politics.** Each operation has stakes: whose district it is in, whose property is damaged, who takes credit, and which faction quietly asked for it to go a certain way.
+- **The cover-up dilemma.** The agency decides what the city learns. Suppressing the truth keeps the city stable while the horror spreads; disclosing it causes panic and empowers whichever faction exploits it.
+- **Funding.** Senate money plus whatever the agency earns by manufacturing and selling gear (see [Research and technology](story.md#research-and-technology)).
+- **Raids.** Factions that turn hostile or become compromised can be raided, at a political cost.
+
+## Core loop
+
+The city layer runs in pausable real time, as in X-COM: Apocalypse, and missions are turn-based. Under the hood the simulation advances in fixed ticks (for example, one per in-game hour), so it stays as simple to build and test as discrete turns.
+
+```mermaid
+flowchart TD
+    C["<b>City clock runs</b><br/>Factions act, systems shift, the horror spreads"]
+    I["<b>An incident or request arrives</b><br/>The game auto-pauses so you can decide"]
+    T["<b>Triage and prep</b><br/>Pick what to answer and what to leave; pick the squad"]
+    M["<b>Tactical mission</b><br/>Turn-based; the city clock stops"]
+    F["<b>Fallout and cover-up</b><br/>Witnesses, collateral, standing; suppress or disclose"]
+    W["<b>Agency work</b><br/>Research, manufacturing, recruiting and recovery progress as time runs"]
+    C --> I --> T --> M --> F --> C
+    C -.- W
+```
+
+Triage is the heart of the loop: there are more incidents than squads, and anything ignored plays out without the player, handled by a faction its own way or left to grow.
+
+- **Time controls:** pause, several speeds, and auto-pause on new incidents, finished research and faction offers.
+- **Core resources:** funding (senate money plus sales), standing with each faction, secrecy (how much the city knows), and spread (how far the horror has reached, per district). Kept to four so the game doesn't become a spreadsheet.

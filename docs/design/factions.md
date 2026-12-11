@@ -1,0 +1,117 @@
+# Factions
+
+## Factions
+
+Factions have agendas toward each other, not just attitudes toward the player. Alliances, rivalries and debts play out whether or not the player gets involved, so every favor ripples through the web.
+
+Names follow the era they come from: founding-era and undercity groups have heavy, engineering names; garden-city monopolies have patrician or greenwashed ones; the police corporation has service branding. Most hide an irony that pays off once the truth is out. Names are agreed for now, not final.
+
+| Faction | Name | Controls | Response to the horror |
+| --- | --- | --- | --- |
+| Senate (legitimate, bankrupt) | The Senate of Calyx | Government, agency funding | Torn over whether to tell the city |
+| Privatized police corporation | Pax Mutual (tiers such as "Pax Silver") | Policing, sold by tier | Contain it quietly |
+| Power utility | Wellspring Authority; the tap site is Station Zero | Energy, including the city's founding energy source | Knew more than it admits |
+| Water monopoly | Watershed Conservancy, run by the Calder family | Water, rationed to keep control | Protects its supply at any cost |
+| Undercity labor syndicate | Caisson Syndicate; members call themselves Load-Bearers | Labor and maintenance | First to see the signs below |
+| Biotech house | House Amarant | Food and biotech | Wants to harvest it |
+| Media house | Panorama | Public opinion | Can break the story |
+| Dome cult | Skyward; members are the Open-Eyed, police call them the Lidless | Belief; recruits across layers | Worships it |
+| Finance house (proposed) | Founders' Reserve | The senate's debt, back to the construction loans | Keep drawing |
+
+If transit is promoted to a faction, it is the Span Consortium.
+
+The responses are starting points to shape act structure.
+
+### Key characters
+
+Each major faction has two named characters: a head, who appears at the big story beats, and a liaison, who offers missions and is the agency's day-to-day contact. Heads are drafted below, each with a secret tied to the truth; liaisons are still to write.
+
+| Faction | Head | Hook |
+| --- | --- | --- |
+| Senate | Speaker Ines Halloran | Her career rides on the bicentennial; torn over telling the city |
+| Pax Mutual | CEO Dorian Kessane | Sincerely believes paid protection is more honest than taxes; wants to absorb the agency |
+| Wellspring Authority | Director Mara Vale | The best-informed person outside the archive; knows the sunset clause has already passed |
+| Watershed Conservancy | Augustin Calder | Founding-family heir who plays his ancestor in the Pageant |
+| Caisson Syndicate | Sabine Oduya | Former shift chief whose crews heard the deep sounds first |
+| House Amarant | Lio Ferrant | Charming visionary who wants to harvest the sleeper |
+| Panorama | Priya Castellane | The voice of every Founding Day broadcast; could break the story, but her audience runs on optimism |
+| Skyward | The Lamplighter | A former Wellspring engineer who saw the tap and found religion |
+| Founders' Reserve | Honora Pell | Holds the senate's debt and underwrites the bicentennial |
+| The agency | The Caretaker | Last living member of the dormant office; came with the headquarters, holds the archive keys and won't open it yet |
+
+### How relationships work
+
+Relations are tracked between every pair of factions, not only with the agency, so the city's politics move on their own. This section is a first draft to react to.
+
+- **Pair values and types.** Each pair has a value from hostile to allied, plus a type where it matters: allied, rival, or dependent (one needs the other's system, or owes it money).
+- **Ripples.** Helping a faction raises its allies' view of the agency a little and lowers its rivals' view. No favor is neutral.
+- **Faction actions.** On city ticks, factions act on each other: lobbying, strikes, sabotage, exposés, buyouts, recruitment. These shift relations and disrupt city systems.
+- **Leverage.** A faction that controls a system others depend on has leverage over them. When a system is disrupted, power shifts to whoever can restore it.
+- **Knowledge.** Each faction knows a certain amount of the truth, raised by its own witnesses and by research the agency shares. What it knows changes how it behaves (see its response in the roster).
+- **Corruption.** The horror can secretly compromise a faction. Its relations drift in ways that don't fit its agenda, and investigation can reveal why.
+
+**Gaps in the roster.** Finance and transit are essential systems with no faction. A finance house that holds the senate's debt would make the senate's bankruptcy political, so it is proposed below. Transit could get its own consortium or be run by the senate; that is still open.
+
+### Agendas and leverage
+
+| Faction | Agenda | Depends on | Leverage |
+| --- | --- | --- | --- |
+| Senate | Stay solvent and keep its authority | Finance house (debt) | Funds the agency; legal legitimacy |
+| Police corporation | Replace public authority with paid protection | Senate contracts | Force; controls cordons and investigations |
+| Power utility | Protect the founding energy source and its secret | Labor (maintenance) | Every faction needs power |
+| Water monopoly | Keep control through rationing | Power, labor | Every faction needs water |
+| Labor syndicate | Better conditions for the undercity | Water rations | A strike stops power, water and maintenance |
+| Biotech house | Profit, later from harvesting the horror | Water, finance house | Food supply; research partner |
+| Media house | Audience and influence | Power | Shapes public opinion and secrecy |
+| Dome cult | Spread the faith | Labor (recruits) | Followers in every layer |
+| Finance house (proposed) | Turn the senate's debt into control | Senate stability | Holds the senate's debt |
+
+### The faction web
+
+```mermaid
+flowchart LR
+    Media["Panorama"]
+    Senate["Senate"]
+    Finance["Founders' Reserve (proposed)"]
+    Police["Pax Mutual"]
+    Water["Watershed Conservancy"]
+    Power["Wellspring Authority"]
+    Cult["Skyward"]
+    Labor["Caisson Syndicate"]
+    Biotech["House Amarant"]
+    Media ---|allied| Senate
+    Police ---|allied| Water
+    Cult ---|allied| Labor
+    Finance ---|allied| Biotech
+    Media ---|rival| Police
+    Senate ---|rival| Police
+    Police ---|rival| Labor
+    Water ---|rival| Power
+    Finance ---|rival| Labor
+    Cult ---|rival| Biotech
+    Senate -.->|owes money to| Finance
+```
+
+Every faction has at least one rival; the police corporation has three.
+
+The police corporation sits at the center of the city's conflicts, opposed by the senate it wants to replace, the media it wants to silence and the labor it breaks strikes against. Every faction depends on power and water, and both depend on labor's maintenance (see the table above).
+
+### Minor organizations
+
+Factions come in two tiers. The 8 to 10 major factions above have full agendas and places in the web. Minor organizations are lighter: each has one agenda, a patron major faction whose relationships it mostly follows, and a practical role for the player. They make the city feel crowded without growing the web.
+
+| Organization | Patron | Role for the player | Horror angle |
+| --- | --- | --- | --- |
+| Arms manufacturer | Police corporation or finance house | Sells gear; buys what the agency manufactures | Wants horror-derived tech to sell |
+| Clinic | Biotech house | Treats soldiers' mental exposure | Sees strange patients early |
+| University | Senate | Research partner that speeds up projects | Shared findings can leak |
+| Undercity gangs | Rivals of the police; hired by any faction for proxy work | Human enemies on missions; sometimes informants | Hear about the signs below first |
+
+**Proxy violence.** Provisional. Factions fight each other, but deniably: open corporate war would break the optimistic-city pillar.
+
+- **House security forces:** each major faction fields its own security (for example Wellspring grid wardens and Conservancy water bailiffs). These are unit rosters under existing factions, not new organizations.
+- **Gangs as hired proxies:** factions hire undercity gangs for deniable raids on rivals. Raids are an incident type the player can stop, join or ignore, and they put the faction web on the map, especially in act 1, which should look like crime and political violence.
+- **A cover story:** the city already hushes up proxy violence, so "it was a gang raid" is a ready public story for a horror incident; the agency borrows the city's habit.
+- **Three-way battles** need AI that handles two hostile sides; beyond the prototype.
+
+More can be added later from the shortlist: a private security firm (promote it if spire missions need professional raiders), district councils, a leisure corporation, a beyond-the-dome movement, a rival secret agency and a transit consortium (which could instead become a major faction).

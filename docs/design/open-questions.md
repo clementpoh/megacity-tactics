@@ -1,0 +1,22 @@
+# Open questions and risks
+
+**Open questions**
+
+- [ ] Working title. Candidates: Borrowed Daylight (no direct match found), Sightline (several existing games use it). City and faction names are agreed for now (see [The city](world.md#the-city) and [Factions](factions.md)).
+- [ ] Names for the other enclaves, and the faction liaisons.
+- [ ] Whether general AI exists. Option: the founders banned thinking machines, since understanding minds become the sleeper's eyes; tidy, but adds a rule and may feel derivative.
+- [ ] District names and count (about 7 proposed), and which faction owns each.
+- [ ] Whether research or events gate the acts. Leaning toward research (act 2 opens when the Wellspring link is researched), which fits the knowledge-has-a-cost pillar but risks players stalling.
+- [ ] Who controls the dome in act 3.
+- [ ] Campaign length in in-game days, which sets where the calendar anchors fall.
+- [ ] Whether to add a real-time tactical mode later (Apocalypse offered both); missions are turn-based for now.
+- [ ] What losing looks like: the agency defunded, the cover-up collapsing, or the city falling.
+- [ ] Endings: refine the four ending families and which factions back each.
+- [ ] How mental exposure works mechanically.
+- [ ] AP numbers: pool size, recovery per turn and the carryover cap.
+
+**Risks**
+
+- **Act 1 pacing.** If early missions run long, they may feel like ordinary police work before the horror arrives. Needs playtesting.
+- **Simulation scope.** A city where factions act on each other and systems have knock-on effects is expensive to build and balance. Decide early how deep the simulation goes.
+- **Two games in one.** A deep political layer can pull attention from the tactical core. Every political system should feed into missions.
