@@ -25,7 +25,7 @@ Research reveals how the entity works, never fully what it is or what it wants. 
 The dome is not a shelter but the Veil, a screen that hides minds from the entity: the city was founded on a cover-up, mirroring the player's own dilemma.
 
 - An earlier civilization drew on the sleeper too. It stirred, and its attention hollowed out the world, which is why only scattered domed enclaves survive in the hollowed wastes.
-- The founders built the dome to hide the survivors' minds from the entity, then tapped it again because they needed power. The power utility's deepest secret is that the tap was meant to be temporary.
+- The founders built the dome to hide the survivors' minds from the entity. When the Veil's own plant began to fail, they tapped the sleeper again to keep the Veil up (see [What powers the Veil](#what-powers-the-veil)). The power utility's deepest secret is that the tap was meant to be temporary.
 - A secret founding-era office maintained the Veil and its cover story, then went dormant during the golden age. The player's agency is that office, revived without knowing it (see [The player](README.md#the-player)).
 - The founders' guilt stays unresolved. Factions believe different versions of whether they knew they were repeating the disaster, and the game never settles it.
 
@@ -37,7 +37,27 @@ Provisional, agreed 2026-12-11. The agency controls the dome by law without know
 
 - **Legally: the agency.** The Office of Civic Continuity's charter makes it keeper of the Veil. The charter was never revoked, only left dormant, so when the senate revived the office as the Bureau of Civic Assurance it handed over that authority without reading it. The agency learns this from the archive in act 2.
 - **In practice: no one.** The Caisson Syndicate patches the Canopy shell out of habit, and the Wellspring Authority lights it, but neither knows the shell is the Veil. The Veil's controls lie in the Veil facility and have been untended for about a century.
-- **What the Veil powers.** Assumed for now: the Veil predates the tap (AF 0 against AF 30) and runs on its own pre-collapse plant, so the tap only makes the daylight. Still open (see [Open questions](open-questions.md)).
+- **What powers the Veil:** the tap (see [What powers the Veil](#what-powers-the-veil)).
+
+### What powers the Veil
+
+Provisional, agreed 2026-12-11. The tap powers the Veil: the thing that hides the city is powered by the thing it hides from.
+
+- **A bridge that became permanent.** The Veil came with its own pre-collapse plant (AF 0), but by AF 30 the plant was failing. The founders tapped the sleeper to keep the Veil up while they repaired it. The sunset clause in the Wellspring charter was meant to end the tap once the plant was restored; the repair was never finished, and the golden age forgot why the tap existed.
+- **Daylight is a by-product.** The tap gave far more power than the Veil needed. The founders turned the surplus into made daylight and cheap power, and "a deep-energy breakthrough" became the cover story. The city's prosperity grew out of keeping the Veil alive.
+- **The founders' guilt stays open.** They tapped the sleeper to save the Veil, not for wealth, which makes them easier to sympathise with, but they still repeated the earlier civilization's mistake. Factions still disagree on whether they knew.
+- **The old plant still exists** in the Veil facility, dead or barely running. Restoring it is one way to free the Veil from the tap.
+- **The Dimming is the Veil's weakest night.** When the Wellspring is throttled, the Veil thins too, so the city's only true night is also when it is least hidden. This is why strange things happen that night, and why the Station Zero expedition window is also the most dangerous night of the year.
+- **The Lighting** draws on the same tap that holds the Veil, so Founding Day spends the Veil's margin on celebration.
+
+**What it means for the endings.**
+
+- **Sever the tap** drops the Veil unless something replaces the tap first: the restored plant, or hybrid research. Sever is the hardest ending to reach, and its price is paid in research and in holding the Veil facility. Risk: it may become too hard to reach; needs playtesting.
+- **Keep drawing** keeps the Veil up by default, which is why its backers can call it the safe choice.
+- **Wake it:** Skyward does not need the Veil's controls; cutting the tap at Station Zero is enough. Guarding the tap becomes an act 3 threat and a mission hook.
+- **Blind it** is unchanged: the Veil and the tap stay up, and the city forgets.
+
+Alternatives considered: the Veil runs on its own pre-collapse plant and the tap only makes daylight (simplest, but kept the tap and the Veil as separate stories, and left unclear why an untended plant still runs), and the Veil runs on the city's minds through the Hush (thematically tight, but overlapped spread and made the facility's physical controls matter less).
 
 **How it shapes act 3.** Whoever holds the Veil decides three of the four endings, so act 3's political question becomes who controls the agency.
 
@@ -49,7 +69,7 @@ Provisional, agreed 2026-12-11. The agency controls the dome by law without know
 **How it ties to the endings.**
 
 - **Blind it:** the Hush is a fossilized Veil protocol, so blinding the city could be the full Hush run citywide through the Veil.
-- **Sever the tap:** the sleeper stirs when the tap is cut, so the city survives only if the Veil holds.
+- **Sever the tap:** the tap powers the Veil, so the Veil must be moved to another power source before the tap is cut, or the city is exposed just as the sleeper stirs.
 - **Keep drawing:** needs the Veil kept up to hide the city while it drinks.
 - **Wake it:** Skyward wants the Veil opened, and it is thinnest at the Rim.
 
@@ -103,7 +123,7 @@ Provisional: agreed in principle, details to refine.
 - **The archive is a research project.** Unsealing the agency's archive means breaking a founding-era cipher on the conventional track, so the agency's own history comes out through the lab, when the player chooses.
 - **Every reveal has a price.** The unknown track raises exposure and draws attention, so learning faster feeds the sleeper (as spread).
 - **Sharing is how factions learn.** Each finding handed to a faction tells it part of the truth, which moves it toward one ending family rather than through scripted turns.
-- **Hybrid tech unlocks endings.** Blinding the city needs memory-dampening tech, and severing the tap probably needs hybrid research too, so the research path shapes which endings are open.
+- **Hybrid tech unlocks endings.** Blinding the city needs memory-dampening tech, and severing the tap needs a new power source for the Veil (hybrid research or the restored founding plant), so the research path shapes which endings are open.
 
 ## Campaign structure
 
