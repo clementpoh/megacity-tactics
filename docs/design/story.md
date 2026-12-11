@@ -46,7 +46,7 @@ The ending turns on the tap the city depends on. These four families are a draft
 
 Research is how the agency learns what the horror is: the lab reveals the sleeper, and every step toward the truth carries a risk. Investigation in the field is a separate activity that feeds it (see How research tells the story).
 
-- **Forbidden knowledge.** Researching the horror gives power but raises risk: scientists' mental state, containment breaches, and drawing the horror's attention. The sleeper's attention is not a separate meter: it is part of what drives spread. Public attention is a different thing, called scrutiny (ADR 0011).
+- **Forbidden knowledge.** Researching the horror gives power but raises risk: scientists' mental state, containment breaches, and drawing the horror's attention. The sleeper's attention is not a separate meter: it is part of what drives spread. Public attention is a different thing, called scrutiny (ADR 0012).
 - **Technology is political.** Factions own human tech, which the agency can license, trade for or steal. Sharing a discovery strengthens that faction's system and tells it part of the truth.
 - **A contaminating economy.** As in Apocalypse, the agency can manufacture and sell gear. Selling horror-derived tech funds the agency but spreads the horror through the city.
 

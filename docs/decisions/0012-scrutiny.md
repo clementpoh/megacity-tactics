@@ -1,4 +1,4 @@
-# 0011: Scrutiny, the public attention that ordinary chaos draws
+# 0012: Scrutiny, the public attention that ordinary chaos draws
 
 - Status: proposed
 - Date: 2026-12-11

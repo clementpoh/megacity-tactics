@@ -58,11 +58,11 @@ Agreed with Clement on 2026-12-11. Status: proposed, not yet built. The surface 
 - If no exit is reachable without crossing a hazard, the civilian moves away from the nearest hazard instead, or stays put if it cannot.
 - Fleeing civilians still look before and after every command, so one that runs into an enemy's line of sight becomes a witness.
 
-**Why.** Civilians standing in a fire read as broken. Fleeing also makes chaos a double-edged cover-up tool: a fire can clear a street before the horror shows itself, at a cost in collateral and scrutiny (ADR 0011), but a panicking crowd goes where it wants and may run into view. Exits make the map's shape matter: an exit blocked by fire, flooding or a cordon traps civilians where they can see.
+**Why.** Civilians standing in a fire read as broken. Fleeing also makes chaos a double-edged cover-up tool: a fire can clear a street before the horror shows itself, at a cost in collateral and scrutiny (ADR 0012), but a panicking crowd goes where it wants and may run into view. Exits make the map's shape matter: an exit blocked by fire, flooding or a cordon traps civilians where they can see.
 
 **Open.**
 
 - Whether fleeing becomes the dominant way to avoid witnesses. Needs playtesting.
-- Optional link to scrutiny: each civilian who flees chaos and exits adds scrutiny, in place of "+1 per round a fire burns" (ADR 0011). A fire in an empty building would then draw little notice. Not adopted yet.
+- Optional link to scrutiny: each civilian who flees chaos and exits adds scrutiny, in place of "+1 per round a fire burns" (ADR 0012). A fire in an empty building would then draw little notice. Not adopted yet.
 - Whether civilians also flee from enemies and gunfire.
 - Whether hazards can harm civilians caught in them; civilian harm still waits for area damage.

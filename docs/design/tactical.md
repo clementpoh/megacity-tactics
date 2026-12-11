@@ -67,7 +67,7 @@ Witnesses and collateral damage are what turn a mission into politics: every sig
 
 **Scrutiny**
 
-Provisional (ADR 0011). Scrutiny is how many eyes are on a district, not how much they know. It never reveals the truth by itself; it makes the next leak there costlier.
+Provisional (ADR 0012). Scrutiny is how many eyes are on a district, not how much they know. It never reveals the truth by itself; it makes the next leak there costlier.
 
 - Raised by visibility, not by value: burst systems, burning fire, outages, gunfire in public and long missions. Who owns the damage stays collateral's job, so nothing is counted twice.
 - During a mission it is a press clock: at a threshold, a Panorama drone or news crew arrives and heads for the chaos, and their sightings count double. Steam blocks them like any civilian.
