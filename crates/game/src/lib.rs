@@ -6,6 +6,7 @@
 use bevy::prelude::*;
 use sim::grid::{MapPart, PartKind, TileGrid};
 
+pub mod results;
 pub mod view;
 use view::LevelView;
 

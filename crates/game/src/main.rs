@@ -5,6 +5,7 @@
 
 use bevy::prelude::*;
 use megacity_tactics::MapViewPlugin;
+use megacity_tactics::results::ResultsPlugin;
 use sim::prototype_map::prototype_map;
 
 fn main() {
@@ -19,5 +20,7 @@ fn main() {
         .add_plugins(MapViewPlugin {
             grid: prototype_map(),
         })
+        // Shows the results panel once the battle sets `MissionResults`.
+        .add_plugins(ResultsPlugin)
         .run();
 }
