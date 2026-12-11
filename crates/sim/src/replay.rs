@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 
 use crate::battle::{Battle, BattleError, Command as BattleCommand, Side};
 use crate::civilians::{Affiliation, Awareness, Civilian, Movement};
-use crate::grid::{DamageOutcome, FactionId, GridPos, MapPart, Surface, TileGrid};
+use crate::grid::{Cloud, DamageOutcome, FactionId, GridPos, MapPart, Surface, TileGrid};
 
 /// SplitMix64: a small seeded generator. Same seed, same sequence, on every platform.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -107,9 +107,9 @@ pub fn apply(state: &mut SimState, command: &Command) -> Result<(), StepError> {
         Command::Battle(battle_command) => match state.battle.as_mut() {
             Some(battle) => battle
                 .apply(&mut state.grid, *battle_command)
-                .map(|outcome| {
-                    if let Some(outcome) = outcome {
-                        tally(&mut state.collateral, &outcome);
+                .map(|outcomes| {
+                    for outcome in &outcomes {
+                        tally(&mut state.collateral, outcome);
                     }
                 })
                 .map_err(StepError::Battle),
@@ -167,10 +167,7 @@ pub fn state_hash(state: &SimState) -> u64 {
                 write_part(&mut h, p);
             }
         }
-        h.write_u64(match state.grid.surface(pos) {
-            None => 0,
-            Some(Surface::Water) => 1,
-        });
+        h.write_u64(surface_code(state.grid.surface(pos), state.grid.cloud(pos)));
     }
     h.write_u64(state.rng.position());
     h.write_u64(state.tick);
@@ -251,6 +248,23 @@ fn write_civilian(h: &mut Fnv1a, c: &Civilian) {
         Movement::Staying => 0,
         Movement::Evacuating => 1,
     });
+}
+
+/// One word per cell for its surface and cloud: the surface in the low 32 bits, the
+/// cloud in the high 32, each a kind plus its rounds left. A cell with neither is 0 and
+/// plain water is 1, as before clouds and timed surfaces existed.
+fn surface_code(surface: Option<Surface>, cloud: Option<Cloud>) -> u64 {
+    let ground = match surface {
+        None => 0,
+        Some(Surface::Water) => 1,
+        Some(Surface::ElectrifiedWater { rounds }) => 2 | u64::from(rounds) << 8,
+        Some(Surface::Fire { rounds }) => 3 | u64::from(rounds) << 8,
+    };
+    let air = match cloud {
+        None => 0,
+        Some(Cloud::Steam { rounds }) => 1 | u64::from(rounds) << 8,
+    };
+    ground | air << 32
 }
 
 fn write_part(h: &mut Fnv1a, p: &MapPart) {
