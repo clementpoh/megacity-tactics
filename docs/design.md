@@ -471,6 +471,18 @@ Provisional proposal. A few fixed events on the city clock pace the campaign wha
 - **A short act 1.** Putting the bicentennial about 30 days in caps act 1's length, which answers its pacing risk.
 - **Tension with research gating.** If research gates the acts, a player can reach an anchor before its act. The anchor still happens and plays differently: for example, a Dimming before the Wellspring link is researched is a maintenance night where strange things happen, not an expedition window.
 
+### Fun to the end
+
+Provisional. The campaign must stay fun to the last mission. The warning case is Phoenix Point, whose late game felt like a chore despite better gear: enemies scaled with the player, missions were many and similar, late missions were longer rather than deeper, and logistics added busywork.
+
+- **Escalate by kind, not stats.** Each act brings new enemies and new mission types; old threats stay beatable, so the player feels their growth. Enemies do not adapt to the player's tactics.
+- **Fewer, distinct missions.** Small incidents can be handed to Pax Mutual or resolved without a battle, at a political cost, so the player fights only what is worth fighting. Calendar anchors are the set pieces.
+- **Budget mission length, not headcount.** Late missions may field more enemies if better gear makes them quick to kill; a horde of weak foes can feel powerful. What must stay short is total mission time, so enemy turns resolve fast (grouped or quick moves) even when many enemies act.
+- **Late difficulty from constraints.** Witnesses, collateral, civilians and fragile infrastructure make missions harder without making turns slower.
+- **New tech gives new verbs.** Hybrid tech changes how the player plays (for example clouding witnesses' memories or seeing through walls), not just bigger numbers.
+- **Logistics stay abstract.** Energy cells and metal are a per-mission budget; no ammo counting between missions.
+- **A short campaign** that ends before the pattern wears out. 20 to 30 hours is a guess, not validated.
+
 ## Open questions and risks
 
 **Open questions**
@@ -485,7 +497,6 @@ Provisional proposal. A few fixed events on the city clock pace the campaign wha
 - [ ] Whether to add a real-time tactical mode later (Apocalypse offered both); missions are turn-based for now.
 - [ ] What losing looks like: the agency defunded, the cover-up collapsing, or the city falling.
 - [ ] Endings: refine the four ending families and which factions back each.
-- [ ] Whether enemies adapt to the player's tactics.
 - [ ] How mental exposure works mechanically.
 - [ ] AP numbers: pool size, recovery per turn and the carryover cap.
 
