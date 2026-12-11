@@ -417,6 +417,20 @@ Provisional: the beats below fill in the acts above and are agreed in principle,
 - **Act 3, what a failed Veil looks like.** A mission to the silent mine shows Calyx its own future, and changing colony reports show that distance protects no one.
 - **Endings.** Which ending families are open depends on faction standings, how much the city knows, and research: severing the tap needs the Caisson Syndicate and Panorama on side; blinding the city needs Pax Mutual and the Senate.
 
+### Calendar anchors
+
+Provisional proposal. A few fixed events on the city clock pace the campaign whatever the player does; research and incidents fill the time between. Each anchor happens on schedule, and the player's preparation decides how it goes, in the same spirit as triage: what you ignore plays out without you. Day numbers are placeholders counted from the campaign start.
+
+| When | Anchor | What it tests | Story role |
+| --- | --- | --- | --- |
+| Day 30 | **Bicentennial Founding Day** | Secrecy: the most witnesses of the campaign | Act 1 climax; the silent enclave's delegation never lands |
+| Day 60 | **Caisson Syndicate contract expiry** | Standing with labor and the Watershed Conservancy's rations | A strike stops maintenance and pushes the story below; a likely way into act 2 |
+| Day 90, then quarterly | **Senate budget vote** | Standing with the Senate, and secrecy | Sets the agency's funding; repeated failures are a route to losing |
+| Yearly | **The Dimming** | Readiness for a deep expedition | The night the Wellspring is throttled for maintenance and the Canopy dims; the only window to reach Station Zero |
+
+- **A short act 1.** Putting the bicentennial about 30 days in caps act 1's length, which answers its pacing risk.
+- **Tension with research gating.** If research gates the acts, a player can reach an anchor before its act. The anchor still happens and plays differently: for example, a Dimming before the Wellspring link is researched is a maintenance night where strange things happen, not an expedition window.
+
 ## Open questions and risks
 
 **Open questions**
@@ -425,6 +439,7 @@ Provisional: the beats below fill in the acts above and are agreed in principle,
 - [ ] Names for the other enclaves, and the faction liaisons.
 - [ ] Whether research or events gate the acts. Leaning toward research (act 2 opens when the Wellspring link is researched), which fits the knowledge-has-a-cost pillar but risks players stalling.
 - [ ] Who controls the dome in act 3.
+- [ ] Campaign length in in-game days, which sets where the calendar anchors fall.
 - [ ] Whether to add a real-time tactical mode later (Apocalypse offered both); missions are turn-based for now.
 - [ ] What losing looks like: the agency defunded, the cover-up collapsing, or the city falling.
 - [ ] Endings: refine the four ending families and which factions back each.
