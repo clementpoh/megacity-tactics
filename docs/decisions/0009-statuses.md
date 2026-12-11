@@ -1,0 +1,30 @@
+# 0009: Statuses: burning and knocked down (provisional)
+
+- Status: proposed
+- Date: 2026-12-11
+
+## Context
+
+Divinity: Original Sin 1 makes the environment matter through status effects: a fire surface sets a unit on fire, and ice can knock a unit down so it skips turns. The design doc asks for status-affecting environments (Tactical layer, "Environment"), but does not say which statuses exist or how long they last. The prototype has no statuses yet, and its surfaces are still under review (PR #1, ADR 0006).
+
+## Decision
+
+Two statuses, applied per unit. Numbers are provisional and named constants in `crates/sim`.
+
+- **Burning.** At the start of the unit's turn, it takes `BURN_DAMAGE` (2) and the status counts down one turn. It lasts `BURN_TURNS` (3) turns. A new burn does not stack, it refreshes the count.
+- **Knocked down.** The unit skips its turn (no AP, no action, straight to the next unit). The status lasts `KNOCKDOWN_TURNS` (1) skipped turns, then the unit stands up. A unit that is knocked down cannot act until it stands up.
+
+Statuses are applied by commands (`Command::Ignite`, `Command::KnockDown`) for now. Nothing in the rules creates them from terrain yet. Surfaces that cause them are a separate decision.
+
+No randomness: there is no saving throw. DOS1's saving throw is a candidate for later, on the seeded RNG.
+
+## Reasons
+
+- Statuses carry the environment's consequences without a full damage model.
+- Fixed durations keep replays exact and tests simple.
+- Applying statuses by command means the rules don't depend on the surface model still being decided.
+
+## Consequences
+
+- `Unit` gains a status list. The replay hash covers it.
+- A burning unit can die at the start of its turn, which ends the battle the same way an attack does.
