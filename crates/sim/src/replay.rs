@@ -8,7 +8,7 @@
 //! algorithm (FNV-1a) with a fixed byte encoding, so it is stable across runs and
 //! does not depend on `std`'s randomly-seeded hasher.
 
-use crate::battle::{Battle, Command as BattleCommand, Side};
+use crate::battle::{Battle, BattleError, Command as BattleCommand, Side};
 use crate::grid::{DamageOutcome, FactionId, GridPos, MapPart, TileGrid};
 
 /// SplitMix64: a small seeded generator. Same seed, same sequence, on every platform.
@@ -73,10 +73,29 @@ impl SimState {
     }
 }
 
+/// Why a command was refused. A refused command changes nothing but the tick.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StepError {
+    /// A battle command arrived when no battle is running.
+    NoBattle,
+    /// The battle refused the command.
+    Battle(BattleError),
+}
+
 /// Apply one command and advance the tick. Pure: the same input always gives the
 /// same output.
 pub fn step(mut state: SimState, command: &Command) -> SimState {
-    match command {
+    // A refused command changes nothing, and the tick still advances, so a replay log
+    // stays aligned with the ticks it was recorded at.
+    let _ = apply(&mut state, command);
+    state
+}
+
+/// Apply one command in place and advance the tick, reporting whether it was refused.
+/// `step` is this with the result dropped; the game uses this one so it can tell the
+/// player why a click did nothing. Either way the tick advances.
+pub fn apply(state: &mut SimState, command: &Command) -> Result<(), StepError> {
+    let result = match command {
         Command::Damage { at, amount } => {
             if let DamageOutcome::Destroyed {
                 owner: Some(owner),
@@ -87,18 +106,20 @@ pub fn step(mut state: SimState, command: &Command) -> SimState {
                 let total = state.collateral.entry(owner).or_insert(0);
                 *total = total.saturating_add(value);
             }
+            Ok(())
         }
         Command::Battle(battle_command) => {
             let grid = &state.grid;
-            if let Some(battle) = state.battle.as_mut() {
-                // A refused command changes nothing, and the tick still advances, so a
-                // replay log stays aligned with the ticks it was recorded at.
-                let _ = battle.apply(grid, *battle_command);
+            match state.battle.as_mut() {
+                Some(battle) => battle
+                    .apply(grid, *battle_command)
+                    .map_err(StepError::Battle),
+                None => Err(StepError::NoBattle),
             }
         }
-    }
+    };
     state.tick = state.tick.saturating_add(1);
-    state
+    result
 }
 
 /// Replay a whole command log from a starting state.

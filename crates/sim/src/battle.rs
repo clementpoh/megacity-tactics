@@ -6,7 +6,7 @@
 //! keeps replays exact; that is the first thing to revisit with playtesting.
 
 use crate::ap::Ap;
-use crate::grid::{GridPos, TileGrid};
+use crate::grid::{GridPos, PartKind, TileGrid};
 use crate::turn::{Entry, Round, UnitId};
 
 /// Damage per attack.
@@ -151,12 +151,6 @@ impl Battle {
         self.round.waiting()
     }
 
-    /// Whether no living unit stands on `pos`. Used to find a free cell to move into;
-    /// it does not check the map (use `TileGrid::in_bounds` for that).
-    pub fn grid_free(&self, pos: GridPos) -> bool {
-        !self.occupied(pos)
-    }
-
     pub fn living(&self, side: Side) -> usize {
         self.units.iter().filter(|(u, _)| u.side == side).count()
     }
@@ -167,6 +161,18 @@ impl Battle {
             (0, _) => Some(Outcome::EnemyWon),
             _ => None,
         }
+    }
+
+    /// Whether no living unit stands on `pos`. Used to find a free cell to move into;
+    /// it does not check the map (use `TileGrid::in_bounds` for that).
+    pub fn grid_free(&self, pos: GridPos) -> bool {
+        !self.occupied(pos)
+    }
+
+    /// Whether `command` would succeed, without applying it. For the view and the enemy
+    /// AI, which need to ask before they act.
+    pub fn check(&self, grid: &TileGrid, command: Command) -> Result<(), BattleError> {
+        self.clone().apply(grid, command)
     }
 
     /// Apply a command. The map belongs to the caller (`SimState`); a battle only reads
@@ -205,6 +211,9 @@ impl Battle {
         }
         if self.occupied(to) {
             return Err(BattleError::Occupied);
+        }
+        if !walkable(grid, to) {
+            return Err(BattleError::Blocked);
         }
         let ap = self
             .ap_of(id)
@@ -289,6 +298,14 @@ impl Battle {
         self.units.retain(|(u, _)| u.id != id);
         self.round.remove(id);
     }
+}
+
+/// A unit can stand on a floor or on rubble. Walls, props and empty cells block it.
+fn walkable(grid: &TileGrid, pos: GridPos) -> bool {
+    matches!(
+        grid.get(pos).map(|p| p.kind),
+        Some(PartKind::Floor | PartKind::Rubble)
+    )
 }
 
 fn manhattan(a: GridPos, b: GridPos) -> u16 {

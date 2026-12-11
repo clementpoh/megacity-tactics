@@ -467,3 +467,85 @@ fn different_battle_logs_give_different_hashes() {
     );
     assert_ne!(state_hash(&a), state_hash(&b));
 }
+
+/// The arena with one wall at (1, 0) and no floor at (0, 1).
+fn walled_arena() -> TileGrid {
+    let mut g = TileGridBuilder::new(5, 5, 1);
+    for y in 0..5 {
+        for x in 0..5 {
+            if (x, y) == (0, 1) {
+                continue;
+            }
+            let kind = if (x, y) == (1, 0) {
+                PartKind::Wall
+            } else {
+                PartKind::Floor
+            };
+            g.place(GridPos { x, y, z: 0 }, MapPart { kind, ..floor() });
+        }
+    }
+    g.build()
+}
+
+#[test]
+fn a_unit_cannot_walk_into_a_wall_or_onto_a_missing_floor() {
+    let grid = walled_arena();
+    let mut b = Battle::new(vec![
+        unit(1, Side::Squad, at(0, 0), 9),
+        unit(2, Side::Enemy, at(4, 4), 5),
+    ]);
+    for to in [at(1, 0), at(0, 1)] {
+        assert_eq!(
+            b.apply(
+                &grid,
+                Command::Move {
+                    unit: UnitId(1),
+                    to
+                }
+            ),
+            Err(BattleError::Blocked),
+            "{to:?}"
+        );
+    }
+    assert_eq!(b.ap(UnitId(1)), 4, "a blocked move spends nothing");
+    assert_eq!(b.unit(UnitId(1)).unwrap().pos(), at(0, 0));
+}
+
+#[test]
+fn check_reports_the_result_without_changing_the_battle() {
+    let grid = walled_arena();
+    let b = Battle::new(vec![
+        unit(1, Side::Squad, at(0, 0), 9),
+        unit(2, Side::Enemy, at(4, 4), 5),
+    ]);
+    let blocked = Command::Move {
+        unit: UnitId(1),
+        to: at(1, 0),
+    };
+    assert_eq!(b.check(&grid, blocked), Err(BattleError::Blocked));
+    assert_eq!(b.check(&grid, Command::EndTurn), Ok(()));
+    assert_eq!(b.active(), Some(UnitId(1)), "check did not end the turn");
+}
+
+#[test]
+fn replay_apply_reports_refusals_and_still_ticks() {
+    use sim::replay::{Command as Replay, StepError, apply};
+    let mut s = battle_state();
+    let refused = Replay::Battle(Command::Move {
+        unit: UnitId(2),
+        to: at(3, 1),
+    });
+    assert_eq!(
+        apply(&mut s, &refused),
+        Err(StepError::Battle(BattleError::NotActive))
+    );
+    assert_eq!(s.tick, 1);
+    assert_eq!(apply(&mut s, &Replay::Battle(Command::EndTurn)), Ok(()));
+    assert_eq!(s.tick, 2);
+
+    let mut no_battle = sim::replay::SimState::new(arena(), 7);
+    assert_eq!(
+        apply(&mut no_battle, &Replay::Battle(Command::EndTurn)),
+        Err(StepError::NoBattle)
+    );
+}
