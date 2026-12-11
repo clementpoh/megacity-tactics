@@ -18,6 +18,7 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 | `docs/decisions/` | Architecture and design decision records (ADRs), one file per decision. |
 | `crates/game/src/main.rs` | Bevy app (the `megacity-tactics` crate): App setup and plugin wiring. |
 | `crates/sim/src/grid.rs` | The tactical map grid (the `sim` crate): authoritative map data, independent of rendering. `sim` has no Bevy dependency. |
+| `crates/sim/clippy.toml` | Determinism bans for `sim` (wall-clock time, std hash collections). Scoped to `sim` so the game crate is not affected. |
 
 ## Key decisions (see `docs/decisions/` for reasoning)
 

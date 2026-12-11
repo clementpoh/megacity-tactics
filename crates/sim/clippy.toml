@@ -1,0 +1,23 @@
+# Clippy configuration for the workspace. Lint levels live in Cargo.toml
+# ([workspace.lints.clippy]); this file only lists the disallowed items.
+#
+# Why: the simulation must be deterministic (AGENTS.md, "Architecture principles").
+# Wall-clock time, unseeded randomness and randomly-hashed collections make
+# replays diverge, so these are banned in `sim` at the lint level.
+
+# Unseeded RNG is not listed yet: no RNG crate is a dependency until step 5 (seeded
+# RNG resource). Add `rand::random` and `rand::thread_rng` here when it is added.
+disallowed-methods = [
+    { path = "std::time::Instant::now", reason = "wall-clock time breaks deterministic replay; use the fixed tick counter" },
+    { path = "std::time::SystemTime::now", reason = "wall-clock time breaks deterministic replay; use the fixed tick counter" },
+]
+
+disallowed-types = [
+    { path = "std::collections::HashMap", reason = "random hashing makes iteration order vary; use BTreeMap or a fixed hasher" },
+    { path = "std::collections::HashSet", reason = "random hashing makes iteration order vary; use BTreeSet or a fixed hasher" },
+]
+
+# Tests may unwrap and panic to fail loudly; the lints target shipped simulation code.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true

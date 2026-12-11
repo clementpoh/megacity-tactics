@@ -4,6 +4,12 @@ version.workspace = true
 edition.workspace = true
 publish.workspace = true
 
+# This crate does not inherit [workspace.lints], because those deny float arithmetic
+# and panics, which the rendering code needs. Only `sim` opts in. Silence Cargo's
+# reminder about it so the opt-out is explicit and warnings stay empty.
+[lints.cargo]
+missing_lints_inheritance = "allow"
+
 [dependencies]
 bevy = { workspace = true }
 sim = { path = "../sim" }

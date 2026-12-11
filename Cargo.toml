@@ -10,6 +10,17 @@ publish = false
 [workspace.dependencies]
 bevy = "0.20"
 
+# Lints for crates that opt in with `[lints] workspace = true`. Only `sim` opts in:
+# the game crate renders with floats and may use panics on startup failures.
+# Disallowed paths and their reasons are in clippy.toml.
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+float_arithmetic = "deny"
+disallowed_methods = "deny"
+disallowed_types = "deny"
+
 # Faster iteration: light optimization for our code, full optimization for dependencies.
 [profile.dev]
 opt-level = 1

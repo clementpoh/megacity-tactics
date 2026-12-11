@@ -6,4 +6,7 @@ publish.workspace = true
 
 # Pure simulation: no rendering, windowing or audio dependencies.
 # This crate must not depend on bevy (see AGENTS.md, "Architecture principles").
+[lints]
+workspace = true
+
 [dependencies]
