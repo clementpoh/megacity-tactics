@@ -9,6 +9,7 @@
 //! does not depend on `std`'s randomly-seeded hasher.
 
 use crate::battle::{Battle, Command as BattleCommand, Side};
+use crate::civilians::{Affiliation, Awareness, Civilian, Movement};
 use crate::grid::{DamageOutcome, FactionId, GridPos, MapPart, TileGrid};
 
 /// SplitMix64: a small seeded generator. Same seed, same sequence, on every platform.
@@ -172,6 +173,39 @@ fn write_battle(h: &mut Fnv1a, b: &Battle) {
     for id in queue {
         h.write_u64(u64::from(id.0));
     }
+    let crowd = b.crowd();
+    h.write_u64(crowd.present().len() as u64);
+    for c in crowd.present() {
+        write_civilian(h, c);
+    }
+    h.write_u64(crowd.evacuated().len() as u64);
+    for c in crowd.evacuated() {
+        write_civilian(h, c);
+    }
+}
+
+/// Hash one civilian. Civilians on the map are already in id order, and the evacuated
+/// list keeps the order they left in, which is itself part of the state.
+fn write_civilian(h: &mut Fnv1a, c: &Civilian) {
+    h.write_u64(u64::from(c.id().0));
+    h.write_u64(u64::from(c.pos().x));
+    h.write_u64(u64::from(c.pos().y));
+    h.write_u64(u64::from(c.pos().z));
+    match c.affiliation() {
+        Affiliation::Public => h.write_u64(0),
+        Affiliation::Faction(f) => {
+            h.write_u64(1);
+            h.write_u64(u64::from(f.0));
+        }
+    }
+    h.write_u64(match c.awareness() {
+        Awareness::Unaware => 0,
+        Awareness::Witness => 1,
+    });
+    h.write_u64(match c.movement() {
+        Movement::Staying => 0,
+        Movement::Evacuating => 1,
+    });
 }
 
 fn write_part(h: &mut Fnv1a, p: &MapPart) {

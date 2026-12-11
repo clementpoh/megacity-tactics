@@ -6,6 +6,7 @@
 //! keeps replays exact; that is the first thing to revisit with playtesting.
 
 use crate::ap::Ap;
+use crate::civilians::{Civilian, CivilianId, Crowd, EVACUATE_AP, EvacuateError};
 use crate::grid::{GridPos, TileGrid};
 use crate::turn::{Entry, Round, UnitId};
 
@@ -71,9 +72,23 @@ impl Unit {
 /// `EndTurn`, which passes the turn on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
-    Move { unit: UnitId, to: GridPos },
-    Attack { unit: UnitId, target: UnitId },
-    Delay { unit: UnitId },
+    Move {
+        unit: UnitId,
+        to: GridPos,
+    },
+    Attack {
+        unit: UnitId,
+        target: UnitId,
+    },
+    Delay {
+        unit: UnitId,
+    },
+    /// A squad unit tells an adjacent civilian to leave the map. The civilian walks in
+    /// the civilian phase at the end of the round.
+    Evacuate {
+        unit: UnitId,
+        civilian: CivilianId,
+    },
     EndTurn,
 }
 
@@ -90,6 +105,11 @@ pub enum BattleError {
     CannotDelay,
     BattleOver,
     Blocked,
+    /// No civilian with that id is on the map.
+    UnknownCivilian,
+    AlreadyEvacuating,
+    /// Only the squad can give civilians orders.
+    NotSquad,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -101,6 +121,7 @@ pub enum Outcome {
 #[derive(Clone, Debug)]
 pub struct Battle {
     units: Vec<(Unit, Ap)>,
+    crowd: Crowd,
     round: Round,
     round_number: u32,
 }
@@ -108,6 +129,17 @@ pub struct Battle {
 impl Battle {
     /// Start a battle. Every unit gets its first turn's AP when its turn begins, not here.
     pub fn new(units: Vec<Unit>) -> Self {
+        Self::with_civilians(units, Vec::new())
+    }
+
+    /// Start a battle with civilians on the map. A civilian placed on a unit's tile is
+    /// left out, so no tile starts with two occupants.
+    pub fn with_civilians(units: Vec<Unit>, civilians: Vec<Civilian>) -> Self {
+        let crowd = Crowd::new(
+            civilians
+                .into_iter()
+                .filter(|c| !units.iter().any(|u| u.pos == c.pos())),
+        );
         let round = Round::new(units.iter().map(|u| Entry {
             unit: u.id,
             initiative: u.initiative,
@@ -115,6 +147,7 @@ impl Battle {
         let units = units.into_iter().map(|u| (u, Ap::empty())).collect();
         let mut battle = Self {
             units,
+            crowd,
             round,
             round_number: 1,
         };
@@ -151,6 +184,11 @@ impl Battle {
         self.round.waiting()
     }
 
+    /// The civilians, on the map and evacuated, with what they have seen.
+    pub fn crowd(&self) -> &Crowd {
+        &self.crowd
+    }
+
     pub fn living(&self, side: Side) -> usize {
         self.units.iter().filter(|(u, _)| u.side == side).count()
     }
@@ -164,20 +202,64 @@ impl Battle {
     }
 
     /// Apply a command. The map belongs to the caller (`SimState`); a battle only reads
-    /// it, to check that a move stays on the map.
+    /// it, to check moves and what civilians can see.
+    ///
+    /// Civilians look around before and after every command, accepted or not: anyone
+    /// who can see an enemy becomes a witness. Looking before means an enemy killed by
+    /// the first command was still seen while it stood there.
     pub fn apply(&mut self, grid: &TileGrid, command: Command) -> Result<(), BattleError> {
         if self.outcome().is_some() {
             return Err(BattleError::BattleOver);
         }
-        match command {
+        self.notice_horrors(grid);
+        let result = match command {
             Command::Move { unit, to } => self.move_unit(grid, unit, to),
             Command::Attack { unit, target } => self.attack(unit, target),
             Command::Delay { unit } => self.delay(unit),
+            Command::Evacuate { unit, civilian } => self.evacuate(unit, civilian),
             Command::EndTurn => {
-                self.end_turn();
+                self.end_turn(grid);
                 Ok(())
             }
+        };
+        self.notice_horrors(grid);
+        result
+    }
+
+    /// In the prototype, the only horror event is an enemy in view.
+    fn notice_horrors(&mut self, grid: &TileGrid) {
+        let horrors: Vec<GridPos> = self
+            .units
+            .iter()
+            .filter(|(u, _)| u.side == Side::Enemy)
+            .map(|(u, _)| u.pos)
+            .collect();
+        self.crowd.notice(grid, &horrors);
+    }
+
+    fn evacuate(&mut self, id: UnitId, civilian: CivilianId) -> Result<(), BattleError> {
+        self.require_active(id)?;
+        let unit = *self.unit(id).ok_or(BattleError::UnknownUnit)?;
+        if unit.side != Side::Squad {
+            return Err(BattleError::NotSquad);
         }
+        let target = self
+            .crowd
+            .get(civilian)
+            .ok_or(BattleError::UnknownCivilian)?;
+        if manhattan(unit.pos, target.pos()) != 1 {
+            return Err(BattleError::OutOfRange);
+        }
+        let ap = self
+            .ap_of(id)
+            .spend(EVACUATE_AP)
+            .ok_or(BattleError::NotEnoughAp)?;
+        self.crowd.order_evacuation(civilian).map_err(|e| match e {
+            EvacuateError::NotPresent => BattleError::UnknownCivilian,
+            EvacuateError::AlreadyEvacuating => BattleError::AlreadyEvacuating,
+        })?;
+        self.set_ap(id, ap);
+        Ok(())
     }
 
     fn require_active(&self, unit: UnitId) -> Result<(), BattleError> {
@@ -242,9 +324,12 @@ impl Battle {
         Ok(())
     }
 
-    fn end_turn(&mut self) {
+    fn end_turn(&mut self, grid: &TileGrid) {
         self.round.finish_turn();
         if self.round.is_over() {
+            // Civilians and the environment act together once per round (ADR 0003).
+            let units: Vec<GridPos> = self.units.iter().map(|(u, _)| u.pos).collect();
+            self.crowd.civilian_phase(grid, |p| units.contains(&p));
             self.round_number += 1;
             self.round = Round::new(self.units.iter().map(|(u, _)| Entry {
                 unit: u.id,
@@ -276,7 +361,7 @@ impl Battle {
     }
 
     fn occupied(&self, pos: GridPos) -> bool {
-        self.units.iter().any(|(u, _)| u.pos == pos)
+        self.units.iter().any(|(u, _)| u.pos == pos) || self.crowd.occupies(pos)
     }
 
     fn remove(&mut self, id: UnitId) {
