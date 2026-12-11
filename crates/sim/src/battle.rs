@@ -23,13 +23,48 @@ pub enum Side {
     Enemy,
 }
 
+/// One unit in a battle. Fields are private: position and hit points change only through
+/// battle commands, so the rules (one unit per tile, no healing past the start) hold for
+/// every caller (ADR 0006).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Unit {
-    pub id: UnitId,
-    pub side: Side,
-    pub pos: GridPos,
-    pub hp: u16,
-    pub initiative: u8,
+    id: UnitId,
+    side: Side,
+    pos: GridPos,
+    hp: u16,
+    initiative: u8,
+}
+
+impl Unit {
+    pub fn new(id: UnitId, side: Side, pos: GridPos, hp: u16, initiative: u8) -> Self {
+        Self {
+            id,
+            side,
+            pos,
+            hp,
+            initiative,
+        }
+    }
+
+    pub fn id(&self) -> UnitId {
+        self.id
+    }
+
+    pub fn side(&self) -> Side {
+        self.side
+    }
+
+    pub fn pos(&self) -> GridPos {
+        self.pos
+    }
+
+    pub fn hp(&self) -> u16 {
+        self.hp
+    }
+
+    pub fn initiative(&self) -> u8 {
+        self.initiative
+    }
 }
 
 /// What the active unit can do. Each command is for the unit whose turn it is, except
@@ -65,7 +100,6 @@ pub enum Outcome {
 
 #[derive(Clone, Debug)]
 pub struct Battle {
-    grid: TileGrid,
     units: Vec<(Unit, Ap)>,
     round: Round,
     round_number: u32,
@@ -73,14 +107,13 @@ pub struct Battle {
 
 impl Battle {
     /// Start a battle. Every unit gets its first turn's AP when its turn begins, not here.
-    pub fn new(grid: TileGrid, units: Vec<Unit>) -> Self {
+    pub fn new(units: Vec<Unit>) -> Self {
         let round = Round::new(units.iter().map(|u| Entry {
             unit: u.id,
             initiative: u.initiative,
         }));
         let units = units.into_iter().map(|u| (u, Ap::empty())).collect();
         let mut battle = Self {
-            grid,
             units,
             round,
             round_number: 1,
@@ -108,10 +141,6 @@ impl Battle {
             .map_or(0, |(_, ap)| ap.get())
     }
 
-    pub fn grid(&self) -> &TileGrid {
-        &self.grid
-    }
-
     /// Every unit id in the battle, in the order they were added.
     pub fn unit_ids(&self) -> Vec<UnitId> {
         self.units.iter().map(|(u, _)| u.id).collect()
@@ -126,14 +155,6 @@ impl Battle {
         self.units.iter().filter(|(u, _)| u.side == side).count()
     }
 
-    /// Test helper: set a unit's hit points directly, so a scenario can start with a
-    /// unit one hit from death.
-    pub fn set_hp(&mut self, id: UnitId, hp: u16) {
-        if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
-            u.hp = hp;
-        }
-    }
-
     pub fn outcome(&self) -> Option<Outcome> {
         match (self.living(Side::Squad), self.living(Side::Enemy)) {
             (_, 0) => Some(Outcome::SquadWon),
@@ -142,12 +163,14 @@ impl Battle {
         }
     }
 
-    pub fn apply(&mut self, command: Command) -> Result<(), BattleError> {
+    /// Apply a command. The map belongs to the caller (`SimState`); a battle only reads
+    /// it, to check that a move stays on the map.
+    pub fn apply(&mut self, grid: &TileGrid, command: Command) -> Result<(), BattleError> {
         if self.outcome().is_some() {
             return Err(BattleError::BattleOver);
         }
         match command {
-            Command::Move { unit, to } => self.move_unit(unit, to),
+            Command::Move { unit, to } => self.move_unit(grid, unit, to),
             Command::Attack { unit, target } => self.attack(unit, target),
             Command::Delay { unit } => self.delay(unit),
             Command::EndTurn => {
@@ -165,9 +188,9 @@ impl Battle {
         }
     }
 
-    fn move_unit(&mut self, id: UnitId, to: GridPos) -> Result<(), BattleError> {
+    fn move_unit(&mut self, grid: &TileGrid, id: UnitId, to: GridPos) -> Result<(), BattleError> {
         self.require_active(id)?;
-        if !self.grid.in_bounds(to) {
+        if !grid.in_bounds(to) {
             return Err(BattleError::OffMap);
         }
         let from = self.unit(id).ok_or(BattleError::UnknownUnit)?.pos;

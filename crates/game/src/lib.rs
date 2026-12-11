@@ -5,7 +5,9 @@
 
 use bevy::prelude::*;
 use sim::grid::{MapPart, PartKind, TileGrid};
-use sim::view::LevelView;
+
+pub mod view;
+use view::LevelView;
 
 /// Bevy resource wrapping the authoritative map. The newtype lives here, not in
 /// `sim`, so `sim` stays free of Bevy (the orphan rule forbids implementing

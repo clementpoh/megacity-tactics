@@ -1,0 +1,11 @@
+error[E0599]: no method named `set` found for struct `TileGrid` in the current scope
+ --> tests/compile_fail/map_set_is_not_public.rs:6:7
+  |
+6 |     g.set(GridPos { x: 0, y: 0, z: 0 }, None);
+  |       ^^^
+  |
+help: there is a method `get` with a similar name, but with different arguments
+ --> src/grid.rs
+  |
+  |     pub fn get(&self, p: GridPos) -> Option<&MapPart> {
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

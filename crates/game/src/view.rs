@@ -1,8 +1,7 @@
 //! Which level the player is looking at.
 //!
 //! This is presentation state, not game state: it never changes the map and nothing
-//! in the rules depends on it. It lives in `sim` only so the level rules can be
-//! unit-tested without a window (AGENTS.md, "Architecture principles").
+//! in the rules depends on it, so it lives in the game crate, not `sim` (ADR 0006).
 
 /// The level the camera is showing. Levels run from 0 (ground) up to `levels - 1`.
 ///

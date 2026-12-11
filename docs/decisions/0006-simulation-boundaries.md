@@ -1,6 +1,6 @@
 # 0006: Simulation boundaries
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-11
 
 ## Context
@@ -33,6 +33,16 @@ ADR 0005 chose a `sim` crate with no rendering dependencies, enforced by the com
 - Breaking changes to `sim`'s public API: `Battle` will take the grid from `SimState`, unit fields become private, `TileGrid::set` moves behind map construction, and `LevelView` moves out. Tests and the game crate are updated in the same change.
 - Battle operations need the grid passed in, so `Battle` no longer owns a map. This is the main design cost; it is worth it to have one source of truth.
 - The golden replay hash may change again, because the state layout changes. It must be reviewed, not accepted blindly.
+
+## Implemented (2026-12-11)
+
+- One map: `SimState.grid` is the only map. `Battle` no longer owns one; `Battle::apply` takes the grid by reference.
+- `Unit` has private fields, a constructor and accessors. `Battle::set_hp` is removed. Scenarios that need a unit near death build it with low hit points.
+- `TileGrid::set` is removed. `TileGridBuilder` places parts before a simulation starts and refuses rubble and zero-hp parts, which `damage` would never leave on the map.
+- `LevelView` moved from `sim` to the game crate.
+- Boundaries are tested with behaviour tests (`tests/boundaries.rs`) and with `trybuild` compile-fail cases (`tests/compile_fail/`). Each leak was planted and caught by the test meant to catch it.
+
+Two of my own test mistakes were fixed along the way: a boundary test had a `replay` call whose result was discarded, and a fixture generated zero-hp parts that the builder now refuses.
 
 ## Not decided
 

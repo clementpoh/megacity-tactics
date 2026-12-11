@@ -1,0 +1,5 @@
+error[E0616]: field `hp` of struct `Unit` is private
+ --> tests/compile_fail/unit_hp_is_private.rs:7:7
+  |
+7 |     u.hp = 9999; // hit points are changed only through battle commands
+  |       ^^ private field

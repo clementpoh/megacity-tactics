@@ -6,6 +6,7 @@
 use proptest::prelude::*;
 use sim::grid::{
     DamageOutcome, EmbeddedSystem, FactionId, GridPos, MapPart, Material, PartKind, TileGrid,
+    TileGridBuilder,
 };
 
 const W: u16 = 6;
@@ -30,7 +31,9 @@ fn part_strategy() -> impl Strategy<Value = MapPart> {
         kind_strategy(),
         prop::option::of(0u8..4),
         0u32..10_000,
-        0u16..500,
+        // Hit points of at least 1: a 0-hp part is refused by the builder, since
+        // `damage` would never leave one on the map (ADR 0006).
+        1u16..500,
         prop::option::of(prop_oneof![
             Just(EmbeddedSystem::WaterMain),
             Just(EmbeddedSystem::PowerConduit),
@@ -60,11 +63,11 @@ fn scenario() -> impl Strategy<Value = Scenario> {
 }
 
 fn build((parts, _): &Scenario) -> TileGrid {
-    let mut g = TileGrid::new(W, D, L);
+    let mut b = TileGridBuilder::new(W, D, L);
     for (p, part) in parts {
-        g.set(*p, Some(part.clone()));
+        b.place(*p, part.clone());
     }
-    g
+    b.build()
 }
 
 proptest! {
@@ -105,15 +108,16 @@ proptest! {
     /// Damage outside the map changes nothing and reports `NoPart`.
     #[test]
     fn out_of_bounds_damage_is_a_no_op(x in W..=u16::MAX, y in 0..=u16::MAX, z in 0..=u8::MAX, amount in 0u16..=u16::MAX) {
-        let mut g = TileGrid::new(W, D, L);
-        g.set(GridPos { x: 0, y: 0, z: 0 }, Some(MapPart {
+        let mut b = TileGridBuilder::new(W, D, L);
+        b.place(GridPos { x: 0, y: 0, z: 0 }, MapPart {
             kind: PartKind::Wall,
             material: Material::Metal,
             owner: Some(FactionId(1)),
             value: 5,
             hp: 9,
             embedded: None,
-        }));
+        });
+        let mut g = b.build();
         let before = g.clone();
         let far = GridPos { x, y, z };
         prop_assert_eq!(g.damage(far, amount), DamageOutcome::NoPart);

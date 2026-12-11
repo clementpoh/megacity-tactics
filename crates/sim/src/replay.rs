@@ -89,10 +89,11 @@ pub fn step(mut state: SimState, command: &Command) -> SimState {
             }
         }
         Command::Battle(battle_command) => {
+            let grid = &state.grid;
             if let Some(battle) = state.battle.as_mut() {
                 // A refused command changes nothing, and the tick still advances, so a
                 // replay log stays aligned with the ticks it was recorded at.
-                let _ = battle.apply(*battle_command);
+                let _ = battle.apply(grid, *battle_command);
             }
         }
     }
@@ -154,15 +155,15 @@ fn write_battle(h: &mut Fnv1a, b: &Battle) {
     for id in ids {
         h.write_u64(u64::from(id.0));
         if let Some(u) = b.unit(id) {
-            h.write_u64(match u.side {
+            h.write_u64(match u.side() {
                 Side::Squad => 0,
                 Side::Enemy => 1,
             });
-            h.write_u64(u64::from(u.pos.x));
-            h.write_u64(u64::from(u.pos.y));
-            h.write_u64(u64::from(u.pos.z));
-            h.write_u64(u64::from(u.hp));
-            h.write_u64(u64::from(u.initiative));
+            h.write_u64(u64::from(u.pos().x));
+            h.write_u64(u64::from(u.pos().y));
+            h.write_u64(u64::from(u.pos().z));
+            h.write_u64(u64::from(u.hp()));
+            h.write_u64(u64::from(u.initiative()));
         }
         h.write_u64(u64::from(b.ap(id)));
     }

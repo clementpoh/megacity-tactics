@@ -2,7 +2,7 @@
 //! replaying it must reproduce the same final state.
 
 use proptest::prelude::*;
-use sim::grid::{EmbeddedSystem, FactionId, GridPos, MapPart, Material, PartKind, TileGrid};
+use sim::grid::{EmbeddedSystem, FactionId, GridPos, MapPart, Material, PartKind, TileGridBuilder};
 use sim::replay::{Command, Rng, SimState, replay, state_hash};
 
 const W: u16 = 8;
@@ -11,23 +11,24 @@ const L: u8 = 2;
 
 /// The same prototype-sized starting map every time, with a few parts placed.
 fn start(seed: u64) -> SimState {
-    let mut grid = TileGrid::new(W, D, L);
+    let mut b = TileGridBuilder::new(W, D, L);
     for (i, (x, y)) in [(1u16, 1u16), (3, 2), (5, 5), (6, 1)]
         .into_iter()
         .enumerate()
     {
-        grid.set(
+        b.place(
             GridPos { x, y, z: 0 },
-            Some(MapPart {
+            MapPart {
                 kind: PartKind::Wall,
                 material: Material::Concrete,
                 owner: Some(FactionId(i as u8)),
                 value: 100 + i as u32,
                 hp: 20,
                 embedded: (i == 0).then_some(EmbeddedSystem::WaterMain),
-            }),
+            },
         );
     }
+    let grid = b.build();
     SimState::new(grid, seed)
 }
 
@@ -89,16 +90,22 @@ proptest! {
     #[test]
     fn hash_sees_a_single_cell_change(seed in any::<u64>(), x in 0..W, y in 0..D) {
         let base = start(seed);
-        let mut changed = start(seed);
         let p = GridPos { x, y, z: 0 };
-        changed.grid.set(p, Some(MapPart {
+        // Build the changed map through the builder: one extra cell, the rest identical.
+        let mut changed = start(seed);
+        let mut b = TileGridBuilder::new(W, D, L);
+        for (q, part) in base.grid.iter().filter_map(|(q, part)| part.map(|x| (q, x.clone()))) {
+            b.place(q, part);
+        }
+        b.place(p, MapPart {
             kind: PartKind::Prop,
             material: Material::Wood,
             owner: None,
             value: 1,
             hp: 1,
             embedded: None,
-        }));
+        });
+        changed.grid = b.build();
         prop_assume!(base.grid.get(p) != changed.grid.get(p));
         prop_assert_ne!(state_hash(&base), state_hash(&changed));
     }

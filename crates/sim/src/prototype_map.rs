@@ -2,7 +2,7 @@
 //! 2 levels). Grey-box layout for now: a floor on each level and a wall line on the
 //! upper level, so the level switch has something to show.
 
-use crate::grid::{FactionId, GridPos, MapPart, Material, PartKind, TileGrid};
+use crate::grid::{FactionId, GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder};
 
 /// Prototype map size: width, depth, levels.
 pub const PROTOTYPE_SIZE: (u16, u16, u8) = (24, 24, 2);
@@ -10,35 +10,30 @@ pub const PROTOTYPE_SIZE: (u16, u16, u8) = (24, 24, 2);
 /// Build the prototype map. Pure: the same call always returns the same map.
 pub fn prototype_map() -> TileGrid {
     let (w, d, l) = PROTOTYPE_SIZE;
-    let mut grid = TileGrid::new(w, d, l);
+    let mut grid = TileGridBuilder::new(w, d, l);
     for y in 0..d {
         for x in 0..w {
-            grid.set(
+            grid.place(
                 GridPos { x, y, z: 0 },
-                Some(part(PartKind::Floor, Material::Concrete, None, 0)),
+                part(PartKind::Floor, Material::Concrete, None, 0),
             );
         }
     }
     for y in 8..16 {
         for x in 4..20 {
-            grid.set(
+            grid.place(
                 GridPos { x, y, z: 1 },
-                Some(part(PartKind::Floor, Material::Concrete, None, 0)),
+                part(PartKind::Floor, Material::Concrete, None, 0),
             );
         }
     }
     for x in 4..20 {
-        grid.set(
+        grid.place(
             GridPos { x, y: 12, z: 1 },
-            Some(part(
-                PartKind::Wall,
-                Material::Glass,
-                Some(FactionId(1)),
-                100,
-            )),
+            part(PartKind::Wall, Material::Glass, Some(FactionId(1)), 100),
         );
     }
-    grid
+    grid.build()
 }
 
 fn part(kind: PartKind, material: Material, owner: Option<FactionId>, value: u32) -> MapPart {

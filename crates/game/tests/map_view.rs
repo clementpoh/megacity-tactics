@@ -3,9 +3,9 @@
 //! same systems the game uses.
 
 use bevy::prelude::*;
+use megacity_tactics::view::LevelView;
 use megacity_tactics::{CellLevel, View, apply_level_visibility, handle_level_keys};
-use sim::grid::{FactionId, GridPos, MapPart, Material, PartKind, TileGrid};
-use sim::view::LevelView;
+use sim::grid::{FactionId, GridPos, MapPart, Material, PartKind, TileGridBuilder};
 
 fn part(kind: PartKind) -> MapPart {
     MapPart {
@@ -117,10 +117,11 @@ fn unrelated_keys_do_nothing() {
 
 #[test]
 fn plugin_spawns_one_entity_per_map_part() {
-    let mut grid = TileGrid::new(4, 4, 2);
-    grid.set(GridPos { x: 0, y: 0, z: 0 }, Some(part(PartKind::Floor)));
-    grid.set(GridPos { x: 1, y: 0, z: 0 }, Some(part(PartKind::Floor)));
-    grid.set(GridPos { x: 2, y: 2, z: 1 }, Some(part(PartKind::Wall)));
+    let mut b = TileGridBuilder::new(4, 4, 2);
+    b.place(GridPos { x: 0, y: 0, z: 0 }, part(PartKind::Floor));
+    b.place(GridPos { x: 1, y: 0, z: 0 }, part(PartKind::Floor));
+    b.place(GridPos { x: 2, y: 2, z: 1 }, part(PartKind::Wall));
+    let grid = b.build();
 
     let mut app = App::new();
     app.add_plugins(MinimalPlugins)

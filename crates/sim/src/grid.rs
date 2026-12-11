@@ -66,6 +66,37 @@ pub enum DamageOutcome {
     },
 }
 
+/// Builds a map before any simulation runs. Placing parts here is the only way to
+/// write cells directly. A part that `damage` would never leave on the map (rubble, or
+/// zero hit points) is refused, so a map can only start in a state the rules can reach
+/// (ADR 0006).
+#[derive(Clone, Debug)]
+pub struct TileGridBuilder {
+    grid: TileGrid,
+}
+
+impl TileGridBuilder {
+    pub fn new(width: u16, depth: u16, levels: u8) -> Self {
+        Self {
+            grid: TileGrid::new(width, depth, levels),
+        }
+    }
+
+    /// Place a part at `p`. Off-map positions and parts `damage` could never produce are
+    /// ignored.
+    pub fn place(&mut self, p: GridPos, part: MapPart) -> &mut Self {
+        let reachable = part.kind != PartKind::Rubble && part.hp > 0;
+        if let Some(i) = self.grid.index(p).filter(|_| reachable) {
+            self.grid.cells[i] = Some(part);
+        }
+        self
+    }
+
+    pub fn build(self) -> TileGrid {
+        self.grid
+    }
+}
+
 /// The map: one optional part per cell, stored flat.
 #[derive(Clone, Debug)]
 pub struct TileGrid {
@@ -114,12 +145,6 @@ impl TileGrid {
 
     pub fn get(&self, p: GridPos) -> Option<&MapPart> {
         self.index(p).and_then(|i| self.cells[i].as_ref())
-    }
-
-    pub fn set(&mut self, p: GridPos, part: Option<MapPart>) {
-        if let Some(i) = self.index(p) {
-            self.cells[i] = part;
-        }
     }
 
     /// Apply damage to the part at `p`. A destroyed part turns into rubble that stays
@@ -176,24 +201,27 @@ mod tests {
 
     #[test]
     fn out_of_bounds_is_ignored() {
-        let mut g = TileGrid::new(4, 4, 2);
+        let mut b = TileGridBuilder::new(4, 4, 2);
         let far = GridPos { x: 9, y: 0, z: 0 };
-        g.set(far, Some(wall(1, 10, None)));
+        b.place(far, wall(1, 10, None));
+        let mut g = b.build();
         assert_eq!(g.get(far), None);
         assert_eq!(g.damage(far, 5), DamageOutcome::NoPart);
     }
 
     #[test]
     fn damage_reduces_hp() {
-        let mut g = TileGrid::new(4, 4, 2);
-        g.set(P, Some(wall(1, 10, None)));
+        let mut b = TileGridBuilder::new(4, 4, 2);
+        b.place(P, wall(1, 10, None));
+        let mut g = b.build();
         assert_eq!(g.damage(P, 4), DamageOutcome::Damaged { remaining_hp: 6 });
     }
 
     #[test]
     fn destroyed_part_leaves_rubble_and_reports_collateral() {
-        let mut g = TileGrid::new(4, 4, 2);
-        g.set(P, Some(wall(3, 10, Some(EmbeddedSystem::WaterMain))));
+        let mut b = TileGridBuilder::new(4, 4, 2);
+        b.place(P, wall(3, 10, Some(EmbeddedSystem::WaterMain)));
+        let mut g = b.build();
         assert_eq!(
             g.damage(P, 25),
             DamageOutcome::Destroyed {
