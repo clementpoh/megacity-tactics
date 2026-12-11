@@ -537,8 +537,8 @@ impl Battle {
         let Some(cost) = step_cost(from, to) else {
             return Err(BattleError::NotAdjacent);
         };
-        // ADR 0011: a diagonal step may not pass between two walls.
-        if is_diagonal(from, to) && corner_blocked(grid, from, to) {
+        // ADR 0011: a diagonal step may not pass between two walls (shared with `path`).
+        if crate::path::corner_blocked(grid, from, to) {
             return Err(BattleError::Blocked);
         }
         if self.occupied(to) {
@@ -779,7 +779,8 @@ impl Battle {
 
 /// The cost of moving from `from` to the adjacent cell `to`, in quarter-points, or `None`
 /// if they are not adjacent. Straight steps (including stairs) cost 1 AP; diagonals on one
-/// level cost 1.5 AP (ADR 0011).
+/// level cost 1.5 AP (ADR 0011). Shares its rule with `path`, so the search and the battle
+/// cannot disagree about what a move costs.
 pub fn step_cost(from: GridPos, to: GridPos) -> Option<u16> {
     if from.z != to.z {
         return (manhattan(from, to) == 1).then_some(STRAIGHT_STEP_UNITS);
@@ -789,27 +790,6 @@ pub fn step_cost(from: GridPos, to: GridPos) -> Option<u16> {
         (1, 1) => Some(DIAGONAL_STEP_UNITS),
         _ => None,
     }
-}
-
-fn is_diagonal(from: GridPos, to: GridPos) -> bool {
-    from.z == to.z && from.x != to.x && from.y != to.y
-}
-
-/// A diagonal step is blocked when both cells beside it are walls: it would pass between
-/// them. ADR 0007 refuses the same corner for sight.
-fn corner_blocked(grid: &TileGrid, from: GridPos, to: GridPos) -> bool {
-    let a = GridPos {
-        x: to.x,
-        y: from.y,
-        z: from.z,
-    };
-    let b = GridPos {
-        x: from.x,
-        y: to.y,
-        z: from.z,
-    };
-    let walled = |p: GridPos| grid.get(p).is_some_and(|part| part.blocks());
-    walled(a) && walled(b)
 }
 
 /// The cells one move from `p` may go to: the eight neighbours on its level (four straight,

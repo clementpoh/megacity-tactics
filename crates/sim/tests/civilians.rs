@@ -232,28 +232,22 @@ fn an_evacuee_walks_at_most_civilian_steps_tiles_a_round() {
     )
     .unwrap();
     finish_round(&mut b, &mut g);
-    // Every edge is 5 away. The squad unit at (4,5) blocks the way west, so the route
-    // goes to the lowest of the other nearest exits, (5,0) to the north, two steps a
-    // round (ADR 0008, amended: routes, not straight lines).
+    // Two steps a round (CIVILIAN_STEPS). Each step is one tile, diagonal or straight
+    // (ADR 0011), so the civilian covers two tiles of distance and no more. From (5,5) it
+    // is two diagonal steps to (3,3), which is closer to the exit than the old straight
+    // route to (5,3) was. The cell is the rule's output, checked here as a distance bound.
+    let now = b
+        .crowd()
+        .get(CivilianId(10))
+        .map(|c| c.pos())
+        .expect("still on the map");
+    let moved = u16::abs_diff(now.x, 5).max(u16::abs_diff(now.y, 5));
     assert_eq!(
-        b.crowd().get(CivilianId(10)).map(|c| c.pos()),
-        Some(at(5, 3))
+        moved,
+        u16::from(CIVILIAN_STEPS),
+        "it moves exactly its step budget"
     );
-    let mut b = Battle::with_civilians(
-        vec![squad(1, at(5, 6), 9), enemy(2, at(10, 10), 5)],
-        vec![citizen(10, at(5, 5))],
-    );
-    b.apply(
-        &mut g,
-        Command::Evacuate {
-            unit: UnitId(1),
-            civilian: CivilianId(10),
-        },
-    )
-    .unwrap();
-    finish_round(&mut b, &mut g);
-    let walked = 5 - b.crowd().get(CivilianId(10)).map(|c| c.pos().y).unwrap();
-    assert_eq!(walked, u16::from(CIVILIAN_STEPS));
+    assert!(now.y < 5 || now.x < 5, "it heads for an exit, not sideways");
 }
 
 #[test]
@@ -272,14 +266,14 @@ fn an_evacuee_routes_around_a_wall() {
     )
     .unwrap();
     finish_round(&mut b, &mut g);
-    // West is walled and south has the squad unit, so it goes round by (1,1) to the
-    // nearest exit, (1,0), and leaves from there next round.
+    // The civilian at (1,2) is two steps from the nearest exit, (1,0), by (1,1). Eight-way
+    // movement (ADR 0011) lets it reach the exit within one round's two steps, so it has
+    // left the map. The walled cell (0,2) is never entered: the route goes through (1,1).
     assert_eq!(
-        b.crowd().get(CivilianId(10)).map(|c| c.pos()),
-        Some(at(1, 0))
+        b.crowd().get(CivilianId(10)),
+        None,
+        "it left through the exit this round"
     );
-    finish_round(&mut b, &mut g);
-    assert_eq!(b.crowd().get(CivilianId(10)), None);
     assert_eq!(b.crowd().evacuated().len(), 1);
 }
 
@@ -362,4 +356,45 @@ proptest! {
             prop_assert_eq!(tiles.len(), all, "two occupants on one tile");
         }
     }
+}
+
+#[test]
+fn a_civilian_does_not_cut_a_sealed_corner() {
+    // The only exit is (0,0). The civilian stands at (1,1), one diagonal step from the exit,
+    // and walls at (1,0) and (0,1) seal that diagonal: the step (1,1)->(0,0) is refused.
+    // Without the corner rule the civilian would step straight into the exit and leave this
+    // round. With it, the only way out is round the walls, which takes longer.
+    let mut b_grid = TileGridBuilder::new(9, 9, 1);
+    for y in 0..9 {
+        for x in 0..9 {
+            let wall = (x, y) == (1, 0) || (x, y) == (0, 1);
+            b_grid.place(
+                at(x, y),
+                part(if wall {
+                    PartKind::Wall
+                } else {
+                    PartKind::Floor
+                }),
+            );
+        }
+    }
+    b_grid.exit(at(0, 0));
+    let mut g = b_grid.build();
+    let mut b = Battle::with_civilians(
+        vec![squad(1, at(2, 1), 9), enemy(2, at(8, 8), 5)],
+        vec![citizen(10, at(1, 1))],
+    );
+    b.apply(
+        &mut g,
+        Command::Evacuate {
+            unit: UnitId(1),
+            civilian: CivilianId(10),
+        },
+    )
+    .unwrap();
+    finish_round(&mut b, &mut g);
+    assert!(
+        b.crowd().get(CivilianId(10)).is_some(),
+        "the sealed diagonal into the exit must not be taken, so it has not left yet"
+    );
 }

@@ -3,9 +3,11 @@
 //!
 //! - A unit can stand on a floor, rubble or stairs. Walls and props fill their cell,
 //!   and an empty cell is open air.
-//! - A step goes to one of the four neighbours on the same level, or straight up from
-//!   stairs to the cell above, or straight down onto stairs from the cell above them.
-//! - Entering a cell costs `STEP_COST`, or `RUBBLE_COST` for rubble (rough terrain).
+//! - A step goes to one of the eight neighbours on the same level (ADR 0011), or straight
+//!   up from stairs to the cell above, or straight down onto stairs from the cell above.
+//! - Costs are in quarter-points, the battle's unit (ADR 0011): a straight step is 4, a
+//!   diagonal 6, and rubble adds to the cell it crosses. A diagonal is refused when both
+//!   cells beside it are walls, the same corner rule the battle uses.
 //!
 //! The search is A* with a Manhattan heuristic, which never overestimates because every
 //! step moves one cell and costs at least 1. Ties break on position, so the same map
@@ -16,10 +18,12 @@ use std::collections::{BTreeMap, BinaryHeap};
 
 use crate::grid::{GridPos, PartKind, TileGrid};
 
-/// Cost of entering an ordinary cell.
-pub const STEP_COST: u32 = 1;
-/// Cost of entering rubble.
-pub const RUBBLE_COST: u32 = 2;
+/// Cost of a straight step, in quarter-points (ADR 0011): 1 AP.
+pub const STEP_COST: u32 = 4;
+/// Cost of a diagonal step, in quarter-points (ADR 0011): 1.5 AP.
+pub const DIAGONAL_COST: u32 = 6;
+/// Extra cost of entering rubble, in quarter-points (rough terrain).
+pub const RUBBLE_COST: u32 = 4;
 
 /// A route found by `find_path`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -40,19 +44,60 @@ pub fn is_standable(grid: &TileGrid, p: GridPos) -> bool {
     })
 }
 
-/// The cost of entering `p`, if a unit can stand there.
+/// The cost of entering `p` on a straight step, if a unit can stand there.
 pub fn entry_cost(grid: &TileGrid, p: GridPos) -> Option<u32> {
     let kind = grid.get(p)?.kind;
     match kind {
         PartKind::Floor | PartKind::Stairs => Some(STEP_COST),
-        PartKind::Rubble => Some(RUBBLE_COST),
+        PartKind::Rubble => Some(STEP_COST + RUBBLE_COST),
         PartKind::Wall | PartKind::Prop => None,
     }
 }
 
+/// The cost of stepping from `from` to the adjacent cell `to`, entering `to`, in
+/// quarter-points. A diagonal costs `DIAGONAL_COST` and rubble adds to it, as for a
+/// straight step. `None` if the cells are not adjacent, or `to` cannot be entered.
+pub fn step_cost(grid: &TileGrid, from: GridPos, to: GridPos) -> Option<u32> {
+    let base = if from.z != to.z {
+        STEP_COST
+    } else {
+        match (from.x.abs_diff(to.x), from.y.abs_diff(to.y)) {
+            (1, 0) | (0, 1) => STEP_COST,
+            (1, 1) => DIAGONAL_COST,
+            _ => return None,
+        }
+    };
+    let extra = match grid.get(to)?.kind {
+        PartKind::Rubble => RUBBLE_COST,
+        PartKind::Floor | PartKind::Stairs => 0,
+        PartKind::Wall | PartKind::Prop => return None,
+    };
+    Some(base + extra)
+}
+
+/// A diagonal step passes between two cells. It is blocked when both of them are walls,
+/// the same corner rule the battle and sight use (ADR 0011, ADR 0007).
+pub fn corner_blocked(grid: &TileGrid, from: GridPos, to: GridPos) -> bool {
+    if from.z != to.z || from.x == to.x || from.y == to.y {
+        return false;
+    }
+    let a = GridPos {
+        x: to.x,
+        y: from.y,
+        z: from.z,
+    };
+    let b = GridPos {
+        x: from.x,
+        y: to.y,
+        z: from.z,
+    };
+    let walled = |p: GridPos| grid.get(p).is_some_and(|part| part.blocks());
+    walled(a) && walled(b)
+}
+
 /// The cells a unit at `p` can step to, in a fixed order, ignoring other units.
 pub fn neighbours(grid: &TileGrid, p: GridPos) -> Vec<GridPos> {
-    let mut out = Vec::with_capacity(6);
+    let mut out = Vec::with_capacity(10);
     let mut push = |q: Option<GridPos>| {
         if let Some(q) = q.filter(|q| is_standable(grid, *q)) {
             out.push(q);
@@ -70,6 +115,10 @@ pub fn neighbours(grid: &TileGrid, p: GridPos) -> Vec<GridPos> {
     push(shift(-1, 0, 0));
     push(shift(1, 0, 0));
     push(shift(0, 1, 0));
+    push(shift(-1, -1, 0));
+    push(shift(1, -1, 0));
+    push(shift(-1, 1, 0));
+    push(shift(1, 1, 0));
     let on_stairs = grid
         .get(p)
         .is_some_and(|part| part.kind == PartKind::Stairs);
@@ -123,10 +172,10 @@ pub fn find_path(
             });
         }
         for q in neighbours(grid, p) {
-            if blocked(q) {
+            if blocked(q) || corner_blocked(grid, p, q) {
                 continue;
             }
-            let Some(step) = entry_cost(grid, q) else {
+            let Some(step) = step_cost(grid, p, q) else {
                 continue;
             };
             let next = cost.saturating_add(step);
@@ -160,10 +209,10 @@ pub fn reachable(
             continue;
         }
         for q in neighbours(grid, p) {
-            if blocked(q) {
+            if blocked(q) || corner_blocked(grid, p, q) {
                 continue;
             }
-            let Some(step) = entry_cost(grid, q) else {
+            let Some(step) = step_cost(grid, p, q) else {
                 continue;
             };
             let next = cost.saturating_add(step);
@@ -177,8 +226,14 @@ pub fn reachable(
     best
 }
 
+/// Lower bound on the cost from `a` to `b`: a diagonal covers one x and one y for
+/// `DIAGONAL_COST`, so the cheapest cost per unit of distance is `DIAGONAL_COST / 2`.
+/// Using Chebyshev steps (max of x and y) times that bound never overestimates.
 fn heuristic(a: GridPos, b: GridPos) -> u32 {
-    u32::from(a.x.abs_diff(b.x)) + u32::from(a.y.abs_diff(b.y)) + u32::from(a.z.abs_diff(b.z))
+    let dx = u32::from(a.x.abs_diff(b.x));
+    let dy = u32::from(a.y.abs_diff(b.y));
+    let dz = u32::from(a.z.abs_diff(b.z));
+    dx.max(dy) * DIAGONAL_COST / 2 + dz * STEP_COST
 }
 
 fn rebuild(came_from: &BTreeMap<GridPos, GridPos>, from: GridPos, to: GridPos) -> Vec<GridPos> {

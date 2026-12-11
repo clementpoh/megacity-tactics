@@ -25,7 +25,7 @@ use std::collections::{BTreeSet, VecDeque};
 
 use crate::grid::{FactionId, GridPos, Surface, TileGrid};
 use crate::los::has_line_of_sight;
-use crate::path::neighbours;
+use crate::path::{corner_blocked, neighbours};
 
 /// Tiles an evacuating civilian walks in one civilian phase.
 pub const CIVILIAN_STEPS: u8 = 2;
@@ -262,9 +262,11 @@ fn step_to_exit(
 ) -> Option<GridPos> {
     // Each entry: a cell, and the first step taken from `from` to reach it.
     let mut seen = BTreeSet::from([from]);
+    // The first step obeys the corner rule too: a diagonal out of `from` cannot cut a
+    // sealed corner into an exit (the bug this line fixes was checking it only from layer 2).
     let mut frontier: VecDeque<(GridPos, GridPos)> = neighbours(grid, from)
         .into_iter()
-        .filter(|q| open(*q))
+        .filter(|q| !corner_blocked(grid, from, *q) && open(*q))
         .map(|q| (q, q))
         .collect();
     seen.extend(frontier.iter().map(|(q, _)| *q));
@@ -280,6 +282,10 @@ fn step_to_exit(
         }
         for (q, step) in layer {
             for n in neighbours(grid, q) {
+                // A diagonal may not cut a sealed corner (ADR 0011, the battle's rule).
+                if corner_blocked(grid, q, n) {
+                    continue;
+                }
                 if open(n) && seen.insert(n) {
                     frontier.push_back((n, step));
                 }
@@ -306,7 +312,10 @@ fn step_from_hazards(
     };
     let here = clearance(from)?;
     let mut best: Option<(GridPos, u16)> = None;
-    for q in neighbours(grid, from).into_iter().filter(|q| open(*q)) {
+    for q in neighbours(grid, from)
+        .into_iter()
+        .filter(|q| !corner_blocked(grid, from, *q) && open(*q))
+    {
         let d = clearance(q).unwrap_or(u16::MAX);
         if d > best.map_or(here, |(_, b)| b) {
             best = Some((q, d));

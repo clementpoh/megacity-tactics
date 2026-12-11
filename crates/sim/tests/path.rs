@@ -4,7 +4,8 @@
 use proptest::prelude::*;
 use sim::grid::{GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder};
 use sim::path::{
-    RUBBLE_COST, STEP_COST, entry_cost, find_path, is_standable, neighbours, reachable,
+    RUBBLE_COST, STEP_COST, corner_blocked, find_path, is_standable, neighbours, reachable,
+    step_cost,
 };
 
 fn part(kind: PartKind) -> MapPart {
@@ -44,7 +45,8 @@ fn room(w: u16, d: u16, walls: &[GridPos]) -> TileGrid {
 fn a_straight_route_on_open_floor() {
     let g = room(5, 5, &[]);
     let path = find_path(&g, at(0, 2, 0), at(4, 2, 0), nobody).unwrap();
-    assert_eq!(path.cost, 4);
+    // Four straight steps at 4 quarter-points each (1 AP each).
+    assert_eq!(path.cost, 4 * 4);
     assert_eq!(path.steps.last(), Some(&at(4, 2, 0)));
     assert_eq!(path.steps.len(), 4);
 }
@@ -56,7 +58,9 @@ fn the_route_goes_around_a_wall() {
     let g = room(5, 5, &wall);
     let path = find_path(&g, at(0, 0, 0), at(4, 0, 0), nobody).unwrap();
     assert!(path.steps.contains(&at(2, 4, 0)));
-    assert_eq!(path.cost, 12);
+    // Four straight steps (4 each) and four diagonals (6 each): 16 + 24 = 40. The route
+    // goes diagonally round the wall's end, so it is cheaper than eight straight steps.
+    assert_eq!(path.cost, 4 * 4 + 4 * 6);
 }
 
 #[test]
@@ -73,18 +77,36 @@ fn destroying_a_wall_opens_a_shorter_route() {
     let mut g = room(5, 5, &wall);
     g.damage(at(2, 0, 0), 99);
     let path = find_path(&g, at(0, 0, 0), at(4, 0, 0), nobody).unwrap();
-    // Through the rubble: three floor steps and one rubble step.
-    assert_eq!(path.cost, 3 * STEP_COST + RUBBLE_COST);
+    // Through the rubble: three floor steps and one rubble step. Each step costs STEP_COST,
+    // and entering rubble adds RUBBLE_COST: 3 * 4 + (4 + 4) = 20.
+    assert_eq!(path.cost, 3 * STEP_COST + (STEP_COST + RUBBLE_COST));
     assert!(path.steps.contains(&at(2, 0, 0)));
 }
 
 #[test]
-fn crossing_rubble_costs_more_but_beats_a_longer_detour() {
-    // Rubble directly between: 2 + 1 to cross it, against 4 to walk round it.
+fn rubble_costs_more_than_floor() {
+    // Rubble at (1,1) between (0,1) and (2,1). Crossing it: entering rubble costs 4 + 4 = 8,
+    // then the step to (2,1) costs 4, total 12. The detour via (1,0) is two diagonals (6 +
+    // 6 = 12), so the two routes tie. The search returns the cheaper cost either way; what
+    // this pins is that rubble is charged more than floor, not that it is avoided.
     let mut g = room(3, 3, &[at(1, 1, 0)]);
     g.damage(at(1, 1, 0), 99);
     let path = find_path(&g, at(0, 1, 0), at(2, 1, 0), nobody).unwrap();
-    assert_eq!(path.cost, 3);
+    assert_eq!(path.cost, 12);
+    // Same two steps across open floor would cost 8, so rubble added 4.
+    let open_route = find_path(&room(3, 3, &[]), at(0, 1, 0), at(2, 1, 0), nobody).unwrap();
+    assert_eq!(open_route.cost, 2 * STEP_COST);
+    assert_eq!(path.cost - open_route.cost, RUBBLE_COST);
+}
+
+#[test]
+fn rubble_is_crossed_when_it_is_the_only_way() {
+    // A one-cell-wide corridor: the rubble at (1,1) is the only way across, so the route
+    // crosses it at its full cost: 8 + 4 = 12.
+    let mut g = room(3, 3, &[at(1, 0, 0), at(1, 2, 0)]);
+    g.damage(at(1, 1, 0), 99);
+    let path = find_path(&g, at(0, 1, 0), at(2, 1, 0), nobody).unwrap();
+    assert_eq!(path.cost, (STEP_COST + RUBBLE_COST) + STEP_COST);
     assert_eq!(path.steps, vec![at(1, 1, 0), at(2, 1, 0)]);
 }
 
@@ -151,10 +173,12 @@ fn walls_props_and_air_cannot_be_stood_on() {
 #[test]
 fn reachable_respects_the_budget() {
     let g = room(7, 7, &[]);
-    let r = reachable(&g, at(3, 3, 0), 2, nobody);
-    // A diamond of radius 2 around the start, without the start: 4 + 8 cells.
+    // Budget 8 quarter-points is two straight steps (4 + 4): the radius-2 diamond, which
+    // is 4 + 8 cells without the start. Diagonals cost 6, so a diagonal-cheap cell can still
+    // fit, but the budget is never exceeded.
+    let r = reachable(&g, at(3, 3, 0), 8, nobody);
     assert_eq!(r.len(), 12);
-    assert!(r.values().all(|c| *c <= 2));
+    assert!(r.values().all(|c| *c <= 8));
     assert!(!r.contains_key(&at(3, 3, 0)));
 }
 
@@ -216,7 +240,9 @@ proptest! {
             for step in &path.steps {
                 prop_assert!(neighbours(&g, at).contains(step));
                 prop_assert!(!blocked(*step));
-                cost += entry_cost(&g, *step).unwrap();
+                prop_assert!(!corner_blocked(&g, at, *step));
+                // Price each step as the search does: a diagonal costs more than a straight.
+                cost += step_cost(&g, at, *step).unwrap();
                 at = *step;
             }
             prop_assert_eq!(at, b);
@@ -254,4 +280,61 @@ proptest! {
             }
         }
     }
+}
+
+// ADR 0011: routes move in eight directions and cost what the battle charges (a straight
+// step 4 quarter-points, a diagonal 6). A diagonal between two walls is not taken.
+
+#[test]
+fn an_open_diagonal_costs_one_and_a_half_ap() {
+    let g = room(5, 5, &[]);
+    let path = find_path(&g, at(0, 0, 0), at(1, 1, 0), nobody).unwrap();
+    assert_eq!(path.steps, vec![at(1, 1, 0)], "one diagonal step");
+    assert_eq!(path.cost, 6, "a diagonal is 6 quarter-points (1.5 AP)");
+}
+
+#[test]
+fn a_route_across_open_floor_prefers_diagonals_when_cheaper() {
+    // (0,0) to (2,2): two diagonals (12) beat four straight steps (16).
+    let g = room(5, 5, &[]);
+    let path = find_path(&g, at(0, 0, 0), at(2, 2, 0), nobody).unwrap();
+    assert_eq!(path.cost, 12);
+    assert_eq!(path.steps.len(), 2);
+}
+
+#[test]
+fn a_diagonal_between_two_walls_is_not_taken() {
+    // The corner rule blocks a diagonal only when BOTH cells beside it are walls.
+    // Walls at (1,0) and (0,1) seal the corner between (0,0) and (1,1): the start cannot
+    // leave, so there is no route at all.
+    let sealed = room(4, 4, &[at(1, 0, 0), at(0, 1, 0)]);
+    assert!(
+        find_path(&sealed, at(0, 0, 0), at(1, 1, 0), nobody).is_none(),
+        "the sealed corner must not let the start out diagonally"
+    );
+    // With only one of the two cells walled, the diagonal is allowed (the rule is "both").
+    let one_wall = room(4, 4, &[at(1, 0, 0)]);
+    let path = find_path(&one_wall, at(0, 0, 0), at(1, 1, 0), nobody).unwrap();
+    assert_eq!(
+        path.steps,
+        vec![at(1, 1, 0)],
+        "one wall beside the diagonal does not block it"
+    );
+}
+
+#[test]
+fn a_diagonal_past_one_wall_is_still_taken() {
+    let g = room(3, 3, &[at(1, 0, 0)]);
+    let path = find_path(&g, at(0, 0, 0), at(1, 1, 0), nobody).unwrap();
+    assert_eq!(path.steps, vec![at(1, 1, 0)]);
+}
+
+#[test]
+fn neighbours_include_the_four_diagonals_on_a_level() {
+    let g = room(3, 3, &[]);
+    let n = neighbours(&g, at(1, 1, 0));
+    for diag in [at(0, 0, 0), at(2, 0, 0), at(0, 2, 0), at(2, 2, 0)] {
+        assert!(n.contains(&diag), "missing diagonal {diag:?}");
+    }
+    assert_eq!(n.len(), 8, "eight neighbours in the open");
 }

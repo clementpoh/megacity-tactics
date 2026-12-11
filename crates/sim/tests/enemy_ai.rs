@@ -311,7 +311,12 @@ fn walled(w: u16, h: u16, walls: &[(u16, u16)]) -> TileGrid {
 
 #[test]
 fn a_wall_in_the_way_is_stepped_around() {
-    // East of the enemy is a wall; south also closes the distance, so it goes south.
+    // A wall east of the enemy at (0,0). Going south (0,1) or diagonally to (1,1) both avoid
+    // it. Costs to the target (5,5) with the rule (straight 4, diagonal 6, ADR 0011):
+    //   south (0,1): step 4, then a lower bound of 28 to the goal, total 32;
+    //   diagonal (1,1): step 6, then a lower bound of 24, total 30.
+    // The diagonal is cheaper to the goal, so the enemy takes it: the step goes round the
+    // wall and closer, not just round it.
     let mut grid = walled(6, 6, &[(1, 0)]);
     let mut b = Battle::new(vec![
         unit(1, Side::Enemy, at(0, 0), 9),
@@ -322,8 +327,9 @@ fn a_wall_in_the_way_is_stepped_around() {
         plan.first(),
         Some(&Command::Move {
             unit: UnitId(1),
-            to: at(0, 1)
-        })
+            to: at(1, 1)
+        }),
+        "the diagonal round the wall is cheaper to the goal than south"
     );
 }
 
