@@ -390,3 +390,27 @@ fn enemies_left_alone_defeat_a_passive_squad_the_same_way_every_time() {
     assert_eq!(outcome, Some(sim::battle::Outcome::EnemyWon));
     assert_eq!(passive_squad_game().0, hash);
 }
+
+/// A wall across the direct line used to stop the greedy step: every closer cell was
+/// blocked. Following a route, the enemy walks around the end of the wall.
+#[test]
+fn a_wall_across_the_way_is_walked_around() {
+    // Squad due north behind a wall along y = 2, x 0..5; the gap is at x = 5.
+    let wall: Vec<(u16, u16)> = (0..5).map(|x| (x, 2)).collect();
+    let mut grid = walled(6, 6, &wall);
+    let mut b = Battle::new(vec![
+        unit(1, Side::Enemy, at(2, 3), 9),
+        unit(2, Side::Squad, at(2, 0), 5),
+    ]);
+    let plan = run_active_turn(&mut grid, &mut b).unwrap();
+    assert_eq!(
+        plan.first(),
+        Some(&Command::Move {
+            unit: UnitId(1),
+            to: at(3, 3)
+        }),
+        "heads for the gap"
+    );
+    let pos = b.unit(UnitId(1)).map(|u| u.pos());
+    assert!(pos.is_some_and(|p| p.x > 2), "ended at {pos:?}");
+}
