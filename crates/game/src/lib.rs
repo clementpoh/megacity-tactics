@@ -104,7 +104,9 @@ enum Shade {
 fn appearance(part: &MapPart, level: u8) -> (Shape, Shade, f32) {
     let base = f32::from(level) * TILE;
     match part.kind {
-        PartKind::Floor | PartKind::Rubble => (Shape::Slab, Shade::Floor, base + TILE * 0.1),
+        PartKind::Floor | PartKind::Rubble | PartKind::Stairs => {
+            (Shape::Slab, Shade::Floor, base + TILE * 0.1)
+        }
         PartKind::Wall | PartKind::Prop => (Shape::Block, Shade::Wall, base + TILE * 0.5),
     }
 }
