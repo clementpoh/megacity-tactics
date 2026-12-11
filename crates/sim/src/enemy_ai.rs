@@ -13,7 +13,8 @@
 //!
 //! No randomness and no clock, so the same battle always gets the same plan.
 
-use crate::battle::{ATTACK_AP, Battle, Command, MOVE_AP, Side, Unit};
+use crate::ap::UNITS_PER_AP;
+use crate::battle::{ATTACK_AP, Battle, Command, MOVE_AP, STRAIGHT_STEP_UNITS, Side, Unit};
 use crate::grid::{GridPos, TileGrid};
 
 /// Directions tried for a step, in a fixed order. Earlier directions win ties.
@@ -49,7 +50,7 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
 
     // 1. Attack an adjacent enemy while there is AP for it.
     if let Some(target) = adjacent_enemy(&work, me_id, me_side)
-        && work.ap(me_id) >= ATTACK_AP
+        && work.ap_units(me_id) >= u16::from(ATTACK_AP) * UNITS_PER_AP
         && !take(
             &mut work,
             &mut plan,
@@ -63,7 +64,7 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
     }
 
     // 2. Walk toward the nearest enemy while AP lasts and a step makes progress.
-    while work.ap(me_id) >= MOVE_AP {
+    while work.ap_units(me_id) >= STRAIGHT_STEP_UNITS.max(u16::from(MOVE_AP) * UNITS_PER_AP) {
         let Some(pos) = work.unit(me_id).map(Unit::pos) else {
             break;
         };
@@ -77,7 +78,7 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
             return plan;
         }
         // A step that lands next to an enemy is followed by an attack if AP allows.
-        if work.ap(me_id) >= ATTACK_AP
+        if work.ap_units(me_id) >= u16::from(ATTACK_AP) * UNITS_PER_AP
             && let Some(target) = adjacent_enemy(&work, me_id, me_side)
             && !take(
                 &mut work,

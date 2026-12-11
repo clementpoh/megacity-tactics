@@ -211,7 +211,7 @@ fn write_battle(h: &mut Fnv1a, b: &Battle) {
             h.write_u64(u64::from(u.hp()));
             h.write_u64(u64::from(u.initiative()));
         }
-        h.write_u64(u64::from(b.ap(id)));
+        h.write_u64(u64::from(b.ap_units(id)));
     }
     let queue: Vec<_> = b.queue_ids().collect();
     h.write_u64(queue.len() as u64);

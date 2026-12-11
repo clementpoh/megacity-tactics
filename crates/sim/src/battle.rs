@@ -8,7 +8,7 @@
 //! Hits always land. The design does not yet decide hit chance, and a fixed outcome
 //! keeps replays exact; that is the first thing to revisit with playtesting.
 
-use crate::ap::Ap;
+use crate::ap::{Ap, UNITS_PER_AP};
 use crate::civilians::{Civilian, CivilianId, Crowd, EVACUATE_AP, EvacuateError};
 use crate::grid::{DamageOutcome, GridPos, TileGrid};
 use crate::turn::{Entry, Round, UnitId};
@@ -19,6 +19,10 @@ pub const ATTACK_DAMAGE: u16 = 4;
 pub const ATTACK_AP: u8 = 2;
 /// AP per tile moved.
 pub const MOVE_AP: u8 = 1;
+/// Cost of a straight step, in quarter-points (ADR 0011): 1 AP.
+pub const STRAIGHT_STEP_UNITS: u16 = 4;
+/// Cost of a diagonal step, in quarter-points (ADR 0011): 1.5 AP, a rounded √2.
+pub const DIAGONAL_STEP_UNITS: u16 = 6;
 
 /// Which force a unit belongs to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -211,6 +215,11 @@ impl Battle {
         self.units.iter().map(|(u, _)| u).find(|u| u.id == id)
     }
 
+    /// The exact pool in quarter-points (ADR 0011).
+    pub fn ap_units(&self, id: UnitId) -> u16 {
+        self.ap_of(id).units()
+    }
+
     pub fn ap(&self, id: UnitId) -> u8 {
         self.units
             .iter()
@@ -276,28 +285,49 @@ impl Battle {
     /// listed only if the game would accept a legal path of steps to it. The unit's own
     /// cell is not listed. Empty when the unit cannot act.
     pub fn reach(&self, grid: &TileGrid) -> std::collections::BTreeMap<GridPos, u8> {
-        let mut out = std::collections::BTreeMap::new();
+        let mut out: std::collections::BTreeMap<GridPos, u8> = std::collections::BTreeMap::new();
         let Some(id) = self.active() else { return out };
         let Some(start) = self.unit(id).map(Unit::pos) else {
             return out;
         };
-        // Breadth-first: each cell is first reached by a shortest legal path. Every step
-        // costs the same AP, so the AP left at a cell does not depend on which shortest
-        // path reached it.
-        let mut frontier = std::collections::VecDeque::new();
-        frontier.push_back((start, self.clone()));
-        while let Some((pos, state)) = frontier.pop_front() {
+        let start_pool = self.ap_of(id).units();
+        // Dijkstra on AP spent: the cheapest way to reach a cell is the one that leaves the
+        // most AP there. Each entry carries the pool left at its cell.
+        let mut best: std::collections::BTreeMap<GridPos, u16> = std::collections::BTreeMap::new();
+        let mut open = std::collections::BinaryHeap::new();
+        best.insert(start, start_pool);
+        open.push((start_pool, start));
+        while let Some((pool, pos)) = open.pop() {
+            // A later, lower-pool entry for a cell is stale: a better one was expanded.
+            if best.get(&pos).is_some_and(|b| *b > pool) {
+                continue;
+            }
             for next in step_cells(pos) {
+                let Some(cost) = step_cost(pos, next) else {
+                    continue;
+                };
+                if next == start || cost > pool {
+                    continue;
+                }
+                // Probe from the state at `pos`: the unit has `pool` AP there, not its
+                // starting pool. Checking from `self` would hide every step after the first.
                 let cmd = Command::Move { unit: id, to: next };
-                if next == start || out.contains_key(&next) {
+                let mut probe = self.clone();
+                probe.set_ap(id, Ap::from_units(pool));
+                probe.move_to_for_search(id, pos);
+                if probe.apply(&mut grid.clone(), cmd).is_err() {
                     continue;
                 }
-                let mut after = state.clone();
-                if after.apply(&mut grid.clone(), cmd).is_err() {
-                    continue;
+                let left = probe.ap_of(id).units();
+                if best.get(&next).is_none_or(|b| left > *b) {
+                    best.insert(next, left);
+                    open.push((left, next));
                 }
-                out.insert(next, after.ap(id));
-                frontier.push_back((next, after));
+            }
+        }
+        for (cell, units) in best {
+            if cell != start {
+                out.insert(cell, u8::try_from(units / UNITS_PER_AP).unwrap_or(u8::MAX));
             }
         }
         out
@@ -372,7 +402,7 @@ impl Battle {
         }
         let ap = self
             .ap_of(id)
-            .spend(ATTACK_AP)
+            .spend(u16::from(ATTACK_AP) * UNITS_PER_AP)
             .ok_or(BattleError::NotEnoughAp)?;
         self.set_ap(id, ap);
         Ok(grid.damage(at, ATTACK_DAMAGE))
@@ -404,7 +434,7 @@ impl Battle {
         }
         let ap = self
             .ap_of(id)
-            .spend(EVACUATE_AP)
+            .spend(u16::from(EVACUATE_AP) * UNITS_PER_AP)
             .ok_or(BattleError::NotEnoughAp)?;
         self.crowd.order_evacuation(civilian).map_err(|e| match e {
             EvacuateError::NotPresent => BattleError::UnknownCivilian,
@@ -428,8 +458,12 @@ impl Battle {
             return Err(BattleError::OffMap);
         }
         let from = self.unit(id).ok_or(BattleError::UnknownUnit)?.pos;
-        if manhattan(from, to) != 1 {
+        let Some(cost) = step_cost(from, to) else {
             return Err(BattleError::NotAdjacent);
+        };
+        // ADR 0011: a diagonal step may not pass between two walls.
+        if is_diagonal(from, to) && corner_blocked(grid, from, to) {
+            return Err(BattleError::Blocked);
         }
         if self.occupied(to) {
             return Err(BattleError::Occupied);
@@ -438,10 +472,7 @@ impl Battle {
         if !crate::path::is_standable(grid, to) {
             return Err(BattleError::Blocked);
         }
-        let ap = self
-            .ap_of(id)
-            .spend(MOVE_AP)
-            .ok_or(BattleError::NotEnoughAp)?;
+        let ap = self.ap_of(id).spend(cost).ok_or(BattleError::NotEnoughAp)?;
         self.set_ap(id, ap);
         if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
             u.pos = to;
@@ -461,7 +492,7 @@ impl Battle {
         }
         let ap = self
             .ap_of(id)
-            .spend(ATTACK_AP)
+            .spend(u16::from(ATTACK_AP) * UNITS_PER_AP)
             .ok_or(BattleError::NotEnoughAp)?;
         self.set_ap(id, ap);
         let remaining = victim.hp.saturating_sub(ATTACK_DAMAGE);
@@ -626,6 +657,14 @@ impl Battle {
             .map_or(Ap::empty(), |(_, ap)| *ap)
     }
 
+    /// Place a unit on `pos` without a command. Used only by `reach`, which searches
+    /// over hypothetical positions; `apply` never calls this.
+    fn move_to_for_search(&mut self, id: UnitId, pos: GridPos) {
+        if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+            u.pos = pos;
+        }
+    }
+
     fn set_ap(&mut self, id: UnitId, ap: Ap) {
         if let Some((_, slot)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
             *slot = ap;
@@ -642,20 +681,69 @@ impl Battle {
     }
 }
 
-/// The cells one single step from `p` can reach: four on its level, and the cells
-/// directly above and below (stairs). Only in-range coordinates are returned.
+/// The cost of moving from `from` to the adjacent cell `to`, in quarter-points, or `None`
+/// if they are not adjacent. Straight steps (including stairs) cost 1 AP; diagonals on one
+/// level cost 1.5 AP (ADR 0011).
+pub fn step_cost(from: GridPos, to: GridPos) -> Option<u16> {
+    if from.z != to.z {
+        return (manhattan(from, to) == 1).then_some(STRAIGHT_STEP_UNITS);
+    }
+    match (from.x.abs_diff(to.x), from.y.abs_diff(to.y)) {
+        (1, 0) | (0, 1) => Some(STRAIGHT_STEP_UNITS),
+        (1, 1) => Some(DIAGONAL_STEP_UNITS),
+        _ => None,
+    }
+}
+
+fn is_diagonal(from: GridPos, to: GridPos) -> bool {
+    from.z == to.z && from.x != to.x && from.y != to.y
+}
+
+/// A diagonal step is blocked when both cells beside it are walls: it would pass between
+/// them. ADR 0007 refuses the same corner for sight.
+fn corner_blocked(grid: &TileGrid, from: GridPos, to: GridPos) -> bool {
+    let a = GridPos {
+        x: to.x,
+        y: from.y,
+        z: from.z,
+    };
+    let b = GridPos {
+        x: from.x,
+        y: to.y,
+        z: from.z,
+    };
+    let walled = |p: GridPos| grid.get(p).is_some_and(|part| part.blocks());
+    walled(a) && walled(b)
+}
+
+/// The cells one move from `p` may go to: the eight neighbours on its level (four straight,
+/// four diagonal, ADR 0011) and the cells directly above and below (stairs). Only
+/// in-range coordinates are returned; `step_cost` and `move_unit` decide what each costs
+/// and whether it is allowed.
 fn step_cells(p: GridPos) -> Vec<GridPos> {
-    [
-        p.x.checked_add(1).map(|x| GridPos { x, ..p }),
-        p.x.checked_sub(1).map(|x| GridPos { x, ..p }),
-        p.y.checked_add(1).map(|y| GridPos { y, ..p }),
-        p.y.checked_sub(1).map(|y| GridPos { y, ..p }),
-        p.z.checked_add(1).map(|z| GridPos { z, ..p }),
-        p.z.checked_sub(1).map(|z| GridPos { z, ..p }),
-    ]
-    .into_iter()
-    .flatten()
-    .collect()
+    let xs = [p.x.checked_add(1), p.x.checked_sub(1)];
+    let ys = [p.y.checked_add(1), p.y.checked_sub(1)];
+    let mut out: Vec<GridPos> = Vec::with_capacity(10);
+    for x in xs.into_iter().flatten() {
+        out.push(GridPos { x, ..p });
+    }
+    for y in ys.into_iter().flatten() {
+        out.push(GridPos { y, ..p });
+    }
+    for x in xs.into_iter().flatten() {
+        for y in ys.into_iter().flatten() {
+            out.push(GridPos { x, y, z: p.z });
+        }
+    }
+    out.extend(
+        [
+            p.z.checked_add(1).map(|z| GridPos { z, ..p }),
+            p.z.checked_sub(1).map(|z| GridPos { z, ..p }),
+        ]
+        .into_iter()
+        .flatten(),
+    );
+    out
 }
 
 fn manhattan(a: GridPos, b: GridPos) -> u16 {
