@@ -391,7 +391,7 @@ The ending turns on the tap the city depends on. These four families are a draft
 
 ## Research and technology
 
-Research is the investigation: the story is revealed through the lab, and every step toward the truth carries a risk.
+Research is how the agency learns what the horror is: the lab reveals the sleeper, and every step toward the truth carries a risk. Investigation in the field is a separate activity that feeds it (see How research tells the story).
 
 - **Forbidden knowledge.** Researching the horror gives power but raises risk: scientists' mental state, containment breaches, and drawing the horror's attention.
 - **Technology is political.** Factions own human tech, which the agency can license, trade for or steal. Sharing a discovery strengthens that faction's system and tells it part of the truth.
@@ -408,6 +408,7 @@ Research is the investigation: the story is revealed through the lab, and every 
 Provisional: agreed in principle, details to refine.
 
 - **Research reveals the sleeper; missions reveal the people.** The lab uncovers how the entity works. Missions, events and faction politics uncover who knew, who lied and who profits.
+- **Investigation feeds research through evidence.** Investigation is field work: missions, witnesses and faction politics answer who knew, lied or profits. What the squad recovers (a cultist's notebook, a Caisson recording, a body) unlocks research projects, as captures did in X-COM, so the field has its own reward and the lab has its inputs. Provisional; no investigation mechanic exists yet.
 - **The archive is a research project.** Unsealing the agency's archive means breaking a founding-era cipher on the conventional track, so the agency's own history comes out through the lab, when the player chooses.
 - **Every reveal has a price.** The unknown track raises exposure and draws attention, so learning faster feeds the sleeper.
 - **Sharing is how factions learn.** Each finding handed to a faction tells it part of the truth, which moves it toward one ending family rather than through scripted turns.
