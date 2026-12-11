@@ -1,7 +1,7 @@
 //! The pure part of battle input: which command a click on a cell means for the active
 //! unit. No window is involved; the cursor-to-cell step is drawn and checked visually.
 
-use megacity_tactics::battle_input::command_for_click;
+use megacity_tactics::battle_input::{command_for_click, commands_for_click};
 use sim::battle::{Battle, Command, Side, Unit};
 use sim::grid::{GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder};
 use sim::turn::UnitId;
@@ -68,7 +68,8 @@ fn clicking_a_friendly_unit_does_nothing() {
 
 #[test]
 fn clicking_a_far_cell_does_nothing() {
-    // One tile per move command (battle rule), so a far click is not a move.
+    // One tile per move command (battle rule), so a far click is not one command;
+    // `commands_for_click` turns it into a walk.
     assert_eq!(command_for_click(&arena(), &battle(), at(4, 4)), None);
 }
 
@@ -113,4 +114,90 @@ fn a_unit_on_the_edge_cannot_be_moved_off_the_map() {
         Unit::new(UnitId(2), Side::Enemy, at(0, 0), 10, 5),
     ]);
     assert_eq!(command_for_click(&arena(), &b, at(5, 2)), None);
+}
+
+fn wall() -> MapPart {
+    MapPart {
+        kind: PartKind::Wall,
+        hp: 8,
+        ..floor()
+    }
+}
+
+#[test]
+fn clicking_an_adjacent_wall_attacks_it() {
+    let mut b = TileGridBuilder::new(5, 5, 1);
+    for y in 0..5 {
+        for x in 0..5 {
+            let part = if (x, y) == (2, 1) { wall() } else { floor() };
+            b.place(GridPos { x, y, z: 0 }, part);
+        }
+    }
+    assert_eq!(
+        command_for_click(&b.build(), &battle(), at(2, 1)),
+        Some(Command::AttackPart {
+            unit: UnitId(1),
+            at: at(2, 1)
+        })
+    );
+}
+
+#[test]
+fn clicking_an_adjacent_civilian_evacuates_them() {
+    use sim::civilians::{Affiliation, Civilian, CivilianId};
+    let b = Battle::with_civilians(
+        vec![
+            Unit::new(UnitId(1), Side::Squad, at(2, 2), 10, 9),
+            Unit::new(UnitId(2), Side::Enemy, at(4, 4), 10, 5),
+        ],
+        vec![Civilian::new(CivilianId(7), at(3, 2), Affiliation::Public)],
+    );
+    let c = command_for_click(&arena(), &b, at(3, 2));
+    assert_eq!(
+        c,
+        Some(Command::Evacuate {
+            unit: UnitId(1),
+            civilian: CivilianId(7)
+        })
+    );
+    let mut grid = arena();
+    let mut b = b;
+    assert!(c.is_some_and(|c| b.apply(&mut grid, c).is_ok()));
+}
+
+#[test]
+fn clicking_a_far_cell_in_reach_walks_there_step_by_step() {
+    let mut grid = arena();
+    let mut b = battle();
+    let cmds = commands_for_click(&grid, &b, at(4, 1));
+    assert!(cmds.len() > 1, "{cmds:?}");
+    for c in cmds {
+        b.apply(&mut grid, c).expect("each step is accepted");
+    }
+    assert_eq!(b.unit(UnitId(1)).map(|u| u.pos()), Some(at(4, 1)));
+}
+
+/// A walk (more than one command) is built from `Battle::route`, so every step of it is
+/// accepted. A single command can still be refused, and the HUD says why.
+#[test]
+fn every_walk_on_the_prototype_map_is_accepted_in_full() {
+    let start = sim::prototype_map::prototype_state();
+    let (w, d, l) = start.grid.dims();
+    for z in 0..l {
+        for y in 0..d {
+            for x in 0..w {
+                let mut s = start.clone();
+                let Some(b) = s.battle.as_mut() else { return };
+                let cell = GridPos { x, y, z };
+                let cmds = commands_for_click(&s.grid, b, cell);
+                if cmds.len() < 2 {
+                    continue;
+                }
+                for c in cmds {
+                    b.apply(&mut s.grid, c)
+                        .unwrap_or_else(|e| panic!("click {cell:?} -> {c:?} refused: {e:?}"));
+                }
+            }
+        }
+    }
 }

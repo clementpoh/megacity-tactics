@@ -11,13 +11,17 @@ use std::time::Duration;
 use bevy::prelude::*;
 use sim::ap::AP_CAP;
 use sim::battle::{Battle, BattleError, Command, Outcome, Side};
+use sim::civilians::{Affiliation, Awareness, Civilian, CivilianId, Movement};
 use sim::enemy_ai::plan_turn;
 use sim::grid::{GridPos, TileGrid};
 use sim::replay::{Command as SimCommand, SimState, StepError, apply};
+use sim::results::mission_report;
+use sim::scrutiny::Band;
 use sim::turn::UnitId;
 
-use crate::View;
-use crate::battle_input::command_for_click;
+use crate::battle_input::{command_for_click, commands_for_click};
+use crate::results::Mission;
+use crate::{CellLevel, MapGrid, View};
 
 /// The running battle. Read with `state`; change only with `send`.
 #[derive(Resource)]
@@ -30,6 +34,8 @@ pub struct BattleSim {
     /// Every command sent, in order, so a session can be replayed (AGENTS.md, "Runtime
     /// checks": record every playtest session).
     log: Vec<SimCommand>,
+    /// Counts every change (a command sent, a restart), so views can tell when to redraw.
+    version: u64,
 }
 
 impl BattleSim {
@@ -39,7 +45,13 @@ impl BattleSim {
             state,
             refusal: None,
             log: Vec::new(),
+            version: 0,
         }
+    }
+
+    /// Goes up by one on every command sent and every restart.
+    pub fn version(&self) -> u64 {
+        self.version
     }
 
     /// The state the session started from. `replay(start, log)` gives `state`.
@@ -57,6 +69,7 @@ impl BattleSim {
         self.state = self.start.clone();
         self.log.clear();
         self.refusal = None;
+        self.version += 1;
     }
 
     pub fn state(&self) -> &SimState {
@@ -77,6 +90,7 @@ impl BattleSim {
         let c = SimCommand::Battle(command);
         self.refusal = apply(&mut self.state, &c).err();
         self.log.push(c);
+        self.version += 1;
     }
 }
 
@@ -194,12 +208,32 @@ fn run_enemy_instantly(sim: &mut BattleSim) {
     }
 }
 
-/// Turn a click on `cell` into a command for the active squad unit, and send it.
+/// Turn a click on `cell` into commands for the active squad unit, and send them in
+/// order: one action, or one move per step of a walk. A walk stops at the first refused
+/// step, so the HUD shows why.
 pub fn click_cell(sim: &mut BattleSim, cell: GridPos) {
     let Some(battle) = sim.battle() else { return };
-    if let Some(c) = command_for_click(&sim.state().grid, battle, cell) {
+    for c in commands_for_click(&sim.state().grid, battle, cell) {
         sim.send(c);
+        if sim.refusal().is_some() {
+            return;
+        }
     }
+}
+
+/// Keep the map view's copy of the grid in step with the simulation, so destroyed parts,
+/// surfaces and steam are drawn as they change.
+pub fn publish_grid(
+    sim: Res<BattleSim>,
+    grid: Option<ResMut<MapGrid>>,
+    mut seen: Local<Option<u64>>,
+) {
+    let Some(mut grid) = grid else { return };
+    if *seen == Some(sim.version()) {
+        return;
+    }
+    *seen = Some(sim.version());
+    grid.0 = sim.state().grid.clone();
 }
 
 /// Keep one marker per living unit, at its current cell. Spawns markers for new units,
@@ -217,6 +251,7 @@ pub fn sync_units(
                 seen.insert(marker.0);
                 if marker.1 != u.pos() {
                     marker.1 = u.pos();
+                    commands.entity(entity).insert(CellLevel(u.pos().z));
                     if let Some(mut t) = transform {
                         t.translation = cell_centre(u.pos());
                     }
@@ -232,15 +267,116 @@ pub fn sync_units(
             commands.spawn((
                 UnitMarker(id, u.pos()),
                 Transform::from_translation(cell_centre(u.pos())),
+                CellLevel(u.pos().z),
             ));
         }
     }
 }
 
+/// A civilian's drawn marker: who it shows, and how it was last drawn.
+#[derive(Component, Clone, Copy, Debug)]
+pub struct CivilianMarker(pub CivilianId, pub GridPos, pub CivilianLook);
+
+/// How a civilian is drawn: its colour says what it knows and does, its shape whom it
+/// reports to (a capsule for the public, a block for faction staff).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CivilianLook {
+    pub staff: bool,
+    pub state: CivilianState,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CivilianState {
+    /// Unaware and staying put.
+    Calm,
+    /// Unaware, and leaving: evacuating or fleeing.
+    Leaving,
+    /// Has seen a horror: a witness, whatever it does now.
+    Witness,
+}
+
+pub fn civilian_look(c: &Civilian) -> CivilianLook {
+    let state = match (c.awareness(), c.movement()) {
+        (Awareness::Witness, _) => CivilianState::Witness,
+        (Awareness::Unaware, Movement::Staying) => CivilianState::Calm,
+        (Awareness::Unaware, _) => CivilianState::Leaving,
+    };
+    CivilianLook {
+        staff: matches!(c.affiliation(), Affiliation::Faction(_)),
+        state,
+    }
+}
+
+/// Keep one marker per civilian on the map, at its cell and in its look. Civilians who
+/// leave the map lose their marker.
+pub fn sync_civilians(
+    mut commands: Commands,
+    sim: Res<BattleSim>,
+    assets: Option<Res<UnitAssets>>,
+    mut markers: Query<(Entity, &mut CivilianMarker)>,
+) {
+    let Some(battle) = sim.battle() else { return };
+    let crowd = battle.crowd();
+    let dress = |look: CivilianLook| -> Option<(Mesh3d, MeshMaterial3d<StandardMaterial>)> {
+        let assets = assets.as_ref()?;
+        let mesh = if look.staff {
+            assets.staff.clone()
+        } else {
+            assets.civilian.clone()
+        };
+        let material = match look.state {
+            CivilianState::Calm => assets.calm.clone(),
+            CivilianState::Leaving => assets.leaving.clone(),
+            CivilianState::Witness => assets.witness.clone(),
+        };
+        Some((Mesh3d(mesh), MeshMaterial3d(material)))
+    };
+    let mut seen = std::collections::BTreeSet::new();
+    for (entity, mut marker) in &mut markers {
+        let Some(c) = crowd.get(marker.0) else {
+            commands.entity(entity).despawn();
+            continue;
+        };
+        seen.insert(marker.0);
+        let look = civilian_look(c);
+        if marker.1 != c.pos() || marker.2 != look {
+            *marker = CivilianMarker(c.id(), c.pos(), look);
+            let mut e = commands.entity(entity);
+            e.insert((
+                Transform::from_translation(civilian_centre(c.pos())),
+                CellLevel(c.pos().z),
+            ));
+            if let Some(d) = dress(look) {
+                e.insert(d);
+            }
+        }
+    }
+    for c in crowd.present() {
+        if seen.contains(&c.id()) {
+            continue;
+        }
+        let look = civilian_look(c);
+        let mut e = commands.spawn((
+            CivilianMarker(c.id(), c.pos(), look),
+            Transform::from_translation(civilian_centre(c.pos())),
+            CellLevel(c.pos().z),
+        ));
+        if let Some(d) = dress(look) {
+            e.insert(d);
+        }
+    }
+}
+
+fn civilian_centre(p: GridPos) -> Vec3 {
+    cell_centre(p) - Vec3::Y * 0.15
+}
+
 /// Round, active unit and its AP, or the outcome once the battle is decided.
 pub fn hud_text(sim: Res<BattleSim>, mut hud: Query<&mut Text, With<Hud>>) {
     let Some(battle) = sim.battle() else { return };
-    let line = hud_lines(battle, sim.refusal());
+    let mut line = hud_lines(battle, sim.refusal());
+    line.push('\n');
+    line.push_str(&mission_line(sim.state()));
     for mut text in &mut hud {
         if text.0 != line {
             text.0.clone_from(&line);
@@ -282,13 +418,31 @@ pub fn hud_lines(battle: &Battle, refusal: Option<StepError>) -> String {
         },
     }
     lines.push(
-        "Click: move (green) or attack (red) | Space: end turn | D: delay | Up/Down: level | R: restart"
+        "Click: move (green/amber), attack (red), break a wall or prop (orange), evacuate (white) | Space: end turn | D: delay | Up/Down: level | R: restart"
             .to_string(),
     );
     if let Some(r) = refusal {
         lines.push(explain(r).to_string());
     }
     lines.join("\n")
+}
+
+/// The mission's politics so far: scrutiny with its band (ADR 0012), witnesses and
+/// civilians gone, and a key to what the map's colours mean.
+pub fn mission_line(state: &SimState) -> String {
+    let report = mission_report(state, Mission::default().0);
+    let band = match report.scrutiny_band {
+        Band::Low => "low",
+        Band::Medium => "medium",
+        Band::High => "high",
+    };
+    let witnesses = report.public_witnesses + report.faction_witnesses.values().sum::<u32>();
+    format!(
+        "Scrutiny {} ({band})  |  Witnesses {witnesses}  |  Evacuated {}\n\
+         Walls: blue water main, yellow power conduit, orange gas line  |  \
+         Civilians: white calm, green leaving, purple witness",
+        report.scrutiny, report.evacuated,
+    )
 }
 
 /// A short reason for a refused command, in the player's terms.
@@ -358,6 +512,8 @@ impl Plugin for BattlePlugin {
                     run_enemy_turns,
                     sync_units,
                     dress_markers,
+                    sync_civilians,
+                    publish_grid,
                     hud_text,
                 )
                     .chain(),
@@ -399,7 +555,8 @@ fn tier_colour(tier: ReachTier) -> Color {
 }
 
 /// Outline every cell the active squad unit can reach, coloured by the AP left there,
-/// and the enemies it can attack from where it stands (red). The cells come from
+/// the enemies it can attack from where it stands (red), the walls and props it can
+/// break (orange) and the civilians it can send away (white). The cells come from
 /// `Battle::reach`, so the display never shows a move the game would refuse.
 fn draw_highlights(sim: Res<BattleSim>, view: Option<Res<View>>, mut gizmos: Gizmos) {
     let Some(battle) = sim.battle() else { return };
@@ -417,11 +574,16 @@ fn draw_highlights(sim: Res<BattleSim>, view: Option<Res<View>>, mut gizmos: Giz
         if view.as_ref().is_some_and(|v| !v.0.shows(cell.z)) {
             continue;
         }
-        let Some(c @ Command::Attack { .. }) = command_for_click(grid, battle, cell) else {
-            continue;
+        let colour = match command_for_click(grid, battle, cell) {
+            Some(Command::Attack { .. }) => Color::srgb(1.0, 0.25, 0.2),
+            Some(Command::AttackPart { .. }) => Color::srgb(1.0, 0.55, 0.1),
+            Some(Command::Evacuate { .. }) => Color::srgb(1.0, 1.0, 1.0),
+            _ => continue,
         };
-        if battle.check(grid, c).is_ok() {
-            draw_cell(&mut gizmos, cell, Color::srgb(1.0, 0.25, 0.2));
+        if let Some(c) = command_for_click(grid, battle, cell)
+            && battle.check(grid, c).is_ok()
+        {
+            draw_cell(&mut gizmos, cell, colour);
         }
     }
 }
@@ -480,13 +642,18 @@ pub fn pick_cell(ray: Ray3d, grid: &TileGrid, top_level: u8) -> Option<GridPos> 
     })
 }
 
-/// Shared meshes and materials for unit markers.
+/// Shared meshes and materials for unit and civilian markers.
 #[derive(Resource)]
-struct UnitAssets {
+pub struct UnitAssets {
     body: Handle<Mesh>,
     squad: Handle<StandardMaterial>,
     enemy: Handle<StandardMaterial>,
     active: Handle<StandardMaterial>,
+    civilian: Handle<Mesh>,
+    staff: Handle<Mesh>,
+    calm: Handle<StandardMaterial>,
+    leaving: Handle<StandardMaterial>,
+    witness: Handle<StandardMaterial>,
 }
 
 fn unit_assets(
@@ -499,6 +666,11 @@ fn unit_assets(
         squad: materials.add(Color::srgb(0.2, 0.5, 0.95)),
         enemy: materials.add(Color::srgb(0.9, 0.25, 0.25)),
         active: materials.add(Color::srgb(1.0, 0.85, 0.2)),
+        civilian: meshes.add(Capsule3d::new(0.2, 0.35)),
+        staff: meshes.add(Cuboid::new(0.35, 0.6, 0.35)),
+        calm: materials.add(Color::srgb(0.95, 0.93, 0.85)),
+        leaving: materials.add(Color::srgb(0.45, 0.9, 0.45)),
+        witness: materials.add(Color::srgb(0.65, 0.2, 0.85)),
     });
 }
 

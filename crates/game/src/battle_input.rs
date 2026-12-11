@@ -6,12 +6,16 @@
 use sim::battle::{Battle, Command, Side};
 use sim::grid::{GridPos, TileGrid};
 
-/// The command a click on `cell` issues for the active unit, or `None` if the click
-/// means nothing. Only squad units take clicks; enemies act through the AI.
+/// The single command a click on `cell` issues for the active unit, or `None` if the
+/// click is not a one-command action. Only squad units take clicks; enemies act through
+/// the AI.
 ///
 /// - An adjacent cell with an enemy: attack it.
+/// - An adjacent cell with a civilian: tell them to evacuate.
+/// - An adjacent wall or prop: attack it (it may carry a city system).
 /// - An adjacent empty cell on the map: move there.
 /// - Anything else (far cells, friendly units, off the map, an enemy's turn): nothing.
+///   `commands_for_click` turns a far click into a walk.
 pub fn command_for_click(grid: &TileGrid, battle: &Battle, cell: GridPos) -> Option<Command> {
     let me = battle.unit(battle.active()?)?;
     if me.side() != Side::Squad || !grid.in_bounds(cell) {
@@ -25,17 +29,50 @@ pub fn command_for_click(grid: &TileGrid, battle: &Battle, cell: GridPos) -> Opt
         .into_iter()
         .filter_map(|id| battle.unit(id))
         .find(|u| u.pos() == cell);
-    match occupant {
-        Some(u) if u.side() != me.side() => Some(Command::Attack {
+    if let Some(u) = occupant {
+        return (u.side() != me.side()).then_some(Command::Attack {
             unit: me.id(),
             target: u.id(),
-        }),
-        Some(_) => None,
-        None => Some(Command::Move {
-            unit: me.id(),
-            to: cell,
-        }),
+        });
     }
+    if let Some(c) = battle.crowd().present().iter().find(|c| c.pos() == cell) {
+        return Some(Command::Evacuate {
+            unit: me.id(),
+            civilian: c.id(),
+        });
+    }
+    if grid.get(cell).is_some_and(|part| part.blocks()) {
+        return Some(Command::AttackPart {
+            unit: me.id(),
+            at: cell,
+        });
+    }
+    Some(Command::Move {
+        unit: me.id(),
+        to: cell,
+    })
+}
+
+/// Every command a click on `cell` issues, in order: the single command from
+/// `command_for_click` if there is one, otherwise one `Move` per step of the cheapest
+/// route to a cell in the unit's reach (`Battle::route`). Empty if the click means
+/// nothing.
+pub fn commands_for_click(grid: &TileGrid, battle: &Battle, cell: GridPos) -> Vec<Command> {
+    if let Some(c) = command_for_click(grid, battle, cell) {
+        return vec![c];
+    }
+    let Some(me) = battle.active().and_then(|id| battle.unit(id)) else {
+        return Vec::new();
+    };
+    if me.side() != Side::Squad {
+        return Vec::new();
+    }
+    battle
+        .route(grid, cell)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|to| Command::Move { unit: me.id(), to })
+        .collect()
 }
 
 fn distance(a: GridPos, b: GridPos) -> u16 {

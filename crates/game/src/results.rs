@@ -11,6 +11,7 @@ use bevy::prelude::*;
 use sim::battle::Outcome;
 use sim::grid::FactionId;
 use sim::results::{MissionContext, MissionReport, Stance, mission_report};
+use sim::scrutiny::Band;
 
 use crate::battle_view::BattleSim;
 
@@ -45,6 +46,17 @@ impl FactionNames {
             .cloned()
             .unwrap_or_else(|| format!("Faction {}", id.0))
     }
+}
+
+/// The prototype map's factions (`sim::prototype_map`). Placeholders until the roster
+/// lives in data files; the district's owner is not named yet.
+pub fn prototype_faction_names() -> FactionNames {
+    use sim::prototype_map::{DISTRICT_OWNER, POWER_UTILITY, WATER_MONOPOLY};
+    FactionNames(BTreeMap::from([
+        (DISTRICT_OWNER, "District owner".to_string()),
+        (WATER_MONOPOLY, "Watershed Conservancy".to_string()),
+        (POWER_UTILITY, "Wellspring Authority".to_string()),
+    ]))
 }
 
 /// Marks the results panel so it can be replaced or removed.
@@ -96,6 +108,20 @@ pub fn report_lines(report: &MissionReport, names: &FactionNames) -> Vec<String>
         ));
     }
     lines.push(format!("  Civilians evacuated: {}", report.evacuated));
+    lines.push(String::new());
+    lines.push(format!(
+        "Scrutiny: {} ({})",
+        report.scrutiny,
+        match report.scrutiny_band {
+            Band::Low => "low, cover-ups x1",
+            Band::Medium => "medium, cover-ups x1.5",
+            Band::High => "high, cover-ups x2",
+        }
+    ));
+    lines.push(format!(
+        "  Cost to cover up every witness: {}",
+        report.cover_up_cost
+    ));
     lines.push(String::new());
     let s = report.standing;
     lines.push(format!(
@@ -195,6 +221,9 @@ mod tests {
                 from_outcome: 10,
                 from_collateral: -10,
             },
+            scrutiny: 4,
+            scrutiny_band: Band::Medium,
+            cover_up_cost: 30,
         }
     }
 
@@ -208,6 +237,8 @@ mod tests {
         assert!(lines.contains(&"Standing with Faction 1 (uninvited): 0".into()));
         assert!(lines.contains(&"  Outcome: +10".into()));
         assert!(lines.contains(&"  Damage to their property: -10".into()));
+        assert!(lines.contains(&"Scrutiny: 4 (medium, cover-ups x1.5)".into()));
+        assert!(lines.contains(&"  Cost to cover up every witness: 30".into()));
     }
 
     #[test]
