@@ -99,7 +99,7 @@ fn enemy_ids(battle: &Battle, me_side: Side) -> Vec<Unit> {
     let mut v: Vec<Unit> = battle
         .unit_ids()
         .into_iter()
-        .filter_map(|id| battle.unit(id).copied())
+        .filter_map(|id| battle.unit(id).cloned())
         .filter(|u| u.side() != me_side)
         .collect();
     v.sort_by_key(Unit::id);
