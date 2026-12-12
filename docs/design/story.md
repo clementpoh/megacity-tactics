@@ -140,7 +140,18 @@ Provisional: agreed in principle, details to refine.
 
 ### Research structure
 
-Provisional, agreed 2026-12-12 (ADR 0016). Day-to-day research is an evidence-driven web: projects appear when the agency acquires faction tech or recovers evidence, not from a fixed tree. Only the three revelations that move the acts are case boards, so the big story moments feel like detective work while the routine lab queue stays a plain list.
+Provisional, agreed 2026-12-12 (ADR 0016). Day-to-day research is an evidence-driven web: beyond a set of human starting projects, projects appear when the agency acquires faction tech or recovers evidence, not from a fixed tree. Only the three revelations that move the acts are case boards, so the big story moments feel like detective work while the routine lab queue stays a plain list.
+
+**Open from day one.** The lab is never idle at the start. The agency has its own human research, needing no evidence and no faction: a short list of starting projects that grows as they finish. Placeholders:
+
+- **Forensics:** better evidence recovery, so missions yield more clues and the case boards flag some false leads.
+- **Cordon and crowd kit:** barriers, smoke and loudhailers that cut witnesses.
+- **Lean composites:** armour and gear that use less mine metal, the agency's answer to a matter-poor city.
+- **Signals:** listening to Pax and Panorama traffic for earlier incident warnings.
+- **Home-built charges:** breaching kit that doesn't depend on Caisson supply.
+- **The archive's first cipher stage.**
+
+These are ordinary human tech, so they cost only time and money, and they can be parents of hybrid projects later.
 
 **Four sources of projects.**
 
@@ -148,7 +159,7 @@ Provisional, agreed 2026-12-12 (ADR 0016). Day-to-day research is an evidence-dr
 | --- | --- | --- | --- |
 | Conventional | Licensing, trading for or stealing a faction's gear | Gear, mostly acquired rather than invented; short lab work to reverse-engineer or upgrade it | Political: a reverse-engineered licence is cheaper, but its owner is angry if it finds out |
 | The unknown | A recovered item arrives: a notebook, a body, a Caisson recording, residue from a rule-breaking event | Mostly knowledge: story reveals, enemy weak points, clues for the case boards | Researcher exposure and the sleeper's attention (spread) |
-| Hybrid | One finished conventional project plus one finished unknown project | New verbs, not bigger numbers; the ending gates | The strongest and most dangerous tech; factions split on whether it should exist |
+| Hybrid | One finished conventional or starting project plus one finished unknown project | New verbs, not bigger numbers; the ending gates | The strongest and most dangerous tech; factions split on whether it should exist |
 | The archive | A linear spine of 3 or 4 cipher stages on the conventional track | The agency's own history and founding-era tech | Time; each stage tells the player more than they may want to know |
 
 **Faction gear families.** Each faction owns one family of conventional gear, so loadout is a choice of whom to depend on. Placeholders:
@@ -175,7 +186,7 @@ Provisional, agreed 2026-12-12 (ADR 0016). Day-to-day research is an evidence-dr
 
 **Sharing.** Any finished project can be given to a faction for money or standing. The faction learns part of the truth and gains the tech, and may sell it on, which spreads the horror.
 
-**Size.** About 35 projects: 10 conventional, 12 to 15 unknown, 8 hybrid, 4 archive stages, plus the 3 boards. A guess scaled to a 20 to 30 hour campaign, not tested.
+**Size.** About 40 projects: 6 starting, 10 conventional, 12 to 15 unknown, 8 hybrid, 4 archive stages, plus the 3 boards. A guess scaled to a 20 to 30 hour campaign, not tested.
 
 ## Campaign structure
 

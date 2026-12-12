@@ -18,10 +18,11 @@ Three shapes were considered:
 Clement chose a middle path on 2026-12-12:
 
 - **Day-to-day research is the web (option 2).** Conventional gear is mostly acquired by licence, trade or theft, with short lab work to reverse-engineer or upgrade it. Every unknown project needs a recovered item and costs exposure and the sleeper's attention. Every hybrid project has one conventional parent and one unknown parent, and gives new verbs rather than bigger numbers. The archive is a linear spine of 3 or 4 cipher stages.
+- **Research is open from day one.** Clement asked (2026-12-12) that the lab have work before any evidence or faction deal: the agency has its own human starting projects (placeholders: forensics, cordon kit, lean composites, signals, home-built charges, the first cipher stage) that cost only time and money and can parent hybrids.
 - **The three revelations that gate the acts are case boards (option 3, small).** The one source, the Wellspring link and what happened outside are each a board of about 5 to 8 slots. Correct links fill it and advance the act; wrong links are false leads that cost time and exposure and can start a bad mission. Each slot accepts 2 or 3 pieces of evidence, and calendar anchors drop key clues as a backstop.
 - **Sharing:** any finished project can be given to a faction for money or standing; the faction learns part of the truth, gains the tech and may sell it on (spread).
 
-The details are in story.md, "Research structure". The project count (about 35), board size, gear families and hybrid examples are placeholders.
+The details are in story.md, "Research structure". The project count (about 40), board size, gear families and hybrid examples are placeholders.
 
 ## Consequences
 
