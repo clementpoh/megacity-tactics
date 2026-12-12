@@ -54,7 +54,7 @@ Provisional, agreed 2026-12-11. The tap powers the Veil: the thing that hides th
 
 - **Sever the tap** drops the Veil unless something replaces the tap first: the restored plant, or hybrid research. Sever is the hardest ending to reach, and its price is paid in research and in holding the Veil facility. Risk: it may become too hard to reach; needs playtesting.
 - **Keep drawing** keeps the Veil up by default, which is why its backers can call it the safe choice.
-- **Wake it:** Skyward does not need the Veil's controls; cutting the tap at Station Zero is enough. Guarding the tap becomes an act 3 threat and a mission hook.
+- **Wake it:** Skyward does not need the Veil's controls; cutting the tap at Station Zero is enough, which makes guarding the tap an act 3 set piece (see [Station Zero](#station-zero)).
 - **Blind it** is unchanged: the Veil and the tap stay up, and the city forgets.
 
 Alternatives considered: the Veil runs on its own pre-collapse plant and the tap only makes daylight (simplest, but kept the tap and the Veil as separate stories, and left unclear why an untended plant still runs), and the Veil runs on the city's minds through the Hush (thematically tight, but overlapped spread and made the facility's physical controls matter less).
@@ -74,6 +74,19 @@ Alternatives considered: the Veil runs on its own pre-collapse plant and the tap
 - **Wake it:** Skyward wants the Veil opened, and it is thinnest at the Rim.
 
 Alternatives considered: the Founders' Reserve holding the Canopy as collateral on the construction loans (close second; would confirm the Reserve as a faction), the Wellspring Authority (repeats act 2's focus), and a vacant dome every faction scrambles for (diffuse, hard to write). The main risk of the chosen version is that it feels self-referential and pulls focus from the faction web; needs playtesting.
+
+### Station Zero
+
+Provisional, agreed 2026-12-12. Station Zero, the Wellspring Authority's tap site under the Hub, is the city's weak point: cutting the tap drops the Veil. It gets two missions and no recurring guard duty, in keeping with [Fun to the end](#fun-to-the-end).
+
+- **Why it is hard to reach.** While the tap runs, the tap head is deadly to approach, so the Dimming is normally the only window. This holds for Skyward as much as for the agency. Wellspring grid wardens hold the site the rest of the year.
+- **Act 2, the Dimming expedition.** The first visit and the big reveal (see [Calendar anchors](#calendar-anchors)). How far Mara Vale's grid wardens help depends on standing with the Wellspring Authority.
+- **Act 3, the Lamplighter's Dimming.** The campaign may be shorter than a year, so there may be only one natural Dimming. The Lamplighter, a former Wellspring engineer, knows how to trip the throttle: Skyward sabotages distribution in the Hub and forces an unscheduled Dimming. The city goes dark, the Veil thins, Station Zero becomes reachable, and the agency fights one defence at the tap head. This is the act 3 set piece.
+- **Guarding is a choice, not a chore.** Between the two missions, the player picks who holds Station Zero: the grid wardens (default), Pax Mutual (stronger, but hands Pax leverage over the Veil and the agency), or an agency post (costs funding and raises scrutiny). The choice sets the defence's starting conditions: who is on the map and who has already been bought.
+- **Losing is not instant defeat.** If the defence fails, the tap is damaged and the Veil flickers. A short clock starts to repair the tap or restore the old plant; only when it runs out does the campaign end in Wake it. This is the only clock: there is no background timer unless the player loses.
+- **Sever ends here too.** In the Sever ending the agency deliberately does what Skyward tried, once the replacement power is ready. The finale reuses the map and mirrors the defence.
+
+Risks: the forced Dimming needs a clear tell in act 3 so it does not feel arbitrary, and the failure clock must be long enough to act on but short enough to matter. Both need playtesting. If the campaign turns out to span more than a year, the defence can fall on the second natural Dimming instead.
 
 ### Endings
 
@@ -147,7 +160,7 @@ Provisional: the beats below fill in the acts above and are agreed in principle,
 | --- | --- | --- |
 | 1 · Within | The strangeness has one source; witnesses and cultists share a pattern, and knowledge spreads it | Skyward's growth, the silent route, and the bicentennial incident |
 | 2 · Below | The Wellspring is tied to the horror; the tap runs both ways and understanding minds become its eyes | The Caisson crews' deep sounds and Foundation Night songs, Mara Vale and the passed sunset clause, Station Zero, and the opened archive |
-| 3 · Outside | The earlier civilization drew on the sleeper too, and what happened outside | The mine going dark, and the colonies' reports starting to change |
+| 3 · Outside | The earlier civilization drew on the sleeper too, and what happened outside | The mine going dark, the Lamplighter's Dimming at Station Zero, and the colonies' reports starting to change |
 
 - **Act 1, a city at its brightest.** The new Bureau of Civic Assurance is eager; the Caretaker hints at a past they won't explain. Each mission teaches that hiding things keeps the peace. The climax is the bicentennial (see [Founding Day](world.md#founding-day)): an incident during the Hush or the Lighting creates the most witnesses of the campaign, and the silent enclave's delegation never lands.
 - **Act 2, the agency's own past.** The archive reveals the Office of Civic Continuity, the Veil and the sister sites. The turn: the player learns that they are the cover-up. Factions learn different amounts of the truth and begin sorting toward the endings.
@@ -163,7 +176,7 @@ Provisional proposal. A few fixed events on the city clock pace the campaign wha
 | Day 30 | **Bicentennial Founding Day** | Secrecy: the most witnesses of the campaign | Act 1 climax; the silent enclave's delegation never lands |
 | Day 60 | **Caisson Syndicate contract expiry** | Standing with labor and the Watershed Conservancy's rations | A strike stops maintenance and pushes the story below; a likely way into act 2 |
 | Day 90, then quarterly | **Senate budget vote** | Standing with the Senate, and secrecy | Sets the agency's funding; repeated failures are a route to losing |
-| Yearly | **The Dimming** | Readiness for a deep expedition | The night the Wellspring is throttled for maintenance and the Canopy goes dark, the city's only true night; the only window to reach Station Zero |
+| Yearly | **The Dimming** | Readiness for a deep expedition | The night the Wellspring is throttled for maintenance and the Canopy goes dark, the city's only true night; the only natural window to reach Station Zero (Skyward forces a second one in act 3; see [Station Zero](#station-zero)) |
 
 - **A short act 1.** Putting the bicentennial about 30 days in caps act 1's length, which answers its pacing risk.
 - **Tension with research gating.** If research gates the acts, a player can reach an anchor before its act. The anchor still happens and plays differently: for example, a Dimming before the Wellspring link is researched is a maintenance night where strange things happen, not an expedition window.
