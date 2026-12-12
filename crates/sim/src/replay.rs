@@ -11,7 +11,7 @@
 use std::collections::BTreeMap;
 
 use crate::battle::{Battle, BattleError, Command as BattleCommand, Side};
-use crate::civilians::{Affiliation, Awareness, Civilian, Movement};
+use crate::civilians::{Affiliation, Awareness, Civilian, Movement, Role};
 use crate::grid::{Cloud, DamageOutcome, FactionId, GridPos, MapPart, Surface, TileGrid};
 use crate::scrutiny;
 
@@ -64,8 +64,11 @@ pub struct SimState {
     /// The tactical battle, when one is running. Hashed with everything else.
     pub battle: Option<Battle>,
     /// Scrutiny drawn by events so far: bursts and rounds of fire (ADR 0012). The
-    /// mission's total adds its length; see `results::mission_report`.
+    /// mission's total adds its length and the district's heat; see `scrutiny::total`.
     pub scrutiny: u32,
+    /// The heat of the mission's district when the mission began (ADR 0012, `heat`).
+    /// It counts toward the mission's scrutiny and never changes during the mission.
+    pub district_heat: u32,
 }
 
 impl SimState {
@@ -77,7 +80,19 @@ impl SimState {
             collateral: BTreeMap::new(),
             battle: None,
             scrutiny: 0,
+            district_heat: 0,
         }
+    }
+
+    /// The start of a mission: the map, the seed, the battle, and the heat of the
+    /// district it is in. A district already hot enough has the press on site from the
+    /// first turn.
+    pub fn mission(grid: TileGrid, seed: u64, battle: Battle, district_heat: u32) -> Self {
+        let mut state = Self::new(grid, seed);
+        state.battle = Some(battle);
+        state.district_heat = district_heat;
+        call_press(&mut state);
+        state
     }
 }
 
@@ -139,8 +154,21 @@ pub fn apply(state: &mut SimState, command: &Command) -> Result<(), StepError> {
             None => Err(StepError::NoBattle),
         },
     };
+    call_press(state);
     state.tick = state.tick.saturating_add(1);
     result
+}
+
+/// Once the mission's scrutiny reaches `scrutiny::PRESS_ARRIVES`, the news crew arrives
+/// (ADR 0012). Checked after every command, refused or not, so the press comes the
+/// moment the clock runs out; a crew that found every exit taken tries again next time.
+fn call_press(state: &mut SimState) {
+    if scrutiny::total(state) < scrutiny::PRESS_ARRIVES {
+        return;
+    }
+    if let Some(battle) = state.battle.as_mut() {
+        battle.admit_press(&state.grid);
+    }
 }
 
 fn has_fire(grid: &TileGrid) -> bool {
@@ -220,6 +248,11 @@ pub fn state_hash(state: &SimState) -> u64 {
     if state.scrutiny > 0 {
         h.write_u64(SCRUTINY_TAG);
         h.write_u64(u64::from(state.scrutiny));
+    }
+    // The same for the district's heat.
+    if state.district_heat > 0 {
+        h.write_u64(HEAT_TAG);
+        h.write_u64(u64::from(state.district_heat));
     }
     match &state.battle {
         None => h.write_u64(0),
@@ -318,6 +351,10 @@ fn write_civilian(h: &mut Fnv1a, c: &Civilian) {
         h.write_u64(u64::from(home.y));
         h.write_u64(u64::from(home.z));
     }
+    // Only the press writes its role, so crowds without press hash as before.
+    if c.role() == Role::Press {
+        h.write_u64(PRESS_TAG);
+    }
 }
 
 /// One word per cell for its surface and cloud: the surface in the low 32 bits, the
@@ -368,6 +405,10 @@ fn write_part(h: &mut Fnv1a, p: &MapPart) {
 
 /// Marks the scrutiny field in the hash encoding.
 const SCRUTINY_TAG: u64 = 0x5C;
+/// Marks the district heat field in the hash encoding.
+const HEAT_TAG: u64 = 0x4EA7;
+/// Marks a press civilian in the hash encoding.
+const PRESS_TAG: u64 = 0x9E55;
 
 struct Fnv1a(u64);
 

@@ -11,7 +11,7 @@ use std::time::Duration;
 use bevy::prelude::*;
 use sim::ap::AP_CAP;
 use sim::battle::{Battle, BattleError, Command, Outcome, Side, Status};
-use sim::civilians::{Affiliation, Awareness, Civilian, CivilianId, Movement};
+use sim::civilians::{Affiliation, Awareness, Civilian, CivilianId, Movement, Role};
 use sim::enemy_ai::plan_turn;
 use sim::grid::{GridPos, TileGrid};
 use sim::replay::{Command as SimCommand, SimState, StepError, apply};
@@ -280,10 +280,12 @@ pub fn sync_units(
 pub struct CivilianMarker(pub CivilianId, pub GridPos, pub CivilianLook);
 
 /// How a civilian is drawn: its colour says what it knows and does, its shape whom it
-/// reports to (a capsule for the public, a block for faction staff).
+/// reports to (a capsule for the public, a block for faction staff, a tall thin post for
+/// the press).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CivilianLook {
     pub staff: bool,
+    pub press: bool,
     pub state: CivilianState,
 }
 
@@ -305,6 +307,7 @@ pub fn civilian_look(c: &Civilian) -> CivilianLook {
     };
     CivilianLook {
         staff: matches!(c.affiliation(), Affiliation::Faction(_)),
+        press: c.role() == Role::Press,
         state,
     }
 }
@@ -321,7 +324,9 @@ pub fn sync_civilians(
     let crowd = battle.crowd();
     let dress = |look: CivilianLook| -> Option<(Mesh3d, MeshMaterial3d<StandardMaterial>)> {
         let assets = assets.as_ref()?;
-        let mesh = if look.staff {
+        let mesh = if look.press {
+            assets.press.clone()
+        } else if look.staff {
             assets.staff.clone()
         } else {
             assets.civilian.clone()
@@ -452,11 +457,18 @@ pub fn mission_line(state: &SimState) -> String {
         Band::Medium => "medium",
         Band::High => "high",
     };
-    let witnesses = report.public_witnesses + report.faction_witnesses.values().sum::<u32>();
+    let witnesses = report.public_witnesses
+        + report.press_witnesses
+        + report.faction_witnesses.values().sum::<u32>();
+    let press = if report.press_on_site {
+        format!("Press on site, {} saw it", report.press_witnesses)
+    } else {
+        format!("Press arrive at {}", sim::scrutiny::PRESS_ARRIVES)
+    };
     format!(
-        "Scrutiny {} ({band})  |  Witnesses {witnesses}  |  Evacuated {}\n\
+        "Scrutiny {} ({band})  |  {press}  |  Witnesses {witnesses}  |  Evacuated {}\n\
          Walls: blue water main, yellow power conduit, orange gas line  |  \
-         Civilians: white calm, green leaving, purple witness",
+         Civilians: white calm, green leaving, purple witness, tall post press",
         report.scrutiny, report.evacuated,
     )
 }
@@ -482,6 +494,7 @@ pub fn explain(refusal: StepError) -> &'static str {
             BattleError::UnknownCivilian => "No civilian like that nearby.",
             BattleError::AlreadyEvacuating => "That civilian is already on the way out.",
             BattleError::NotSquad => "Only the squad can give civilians orders.",
+            BattleError::Press => "The press takes no orders from the agency.",
         },
     }
 }
@@ -718,6 +731,7 @@ pub struct UnitAssets {
     burning: Handle<StandardMaterial>,
     civilian: Handle<Mesh>,
     staff: Handle<Mesh>,
+    press: Handle<Mesh>,
     calm: Handle<StandardMaterial>,
     leaving: Handle<StandardMaterial>,
     witness: Handle<StandardMaterial>,
@@ -736,6 +750,7 @@ fn unit_assets(
         burning: materials.add(Color::srgb(1.0, 0.45, 0.05)),
         civilian: meshes.add(Capsule3d::new(0.2, 0.35)),
         staff: meshes.add(Cuboid::new(0.35, 0.6, 0.35)),
+        press: meshes.add(Cuboid::new(0.18, 0.9, 0.18)),
         calm: materials.add(Color::srgb(0.95, 0.93, 0.85)),
         leaving: materials.add(Color::srgb(0.45, 0.9, 0.45)),
         witness: materials.add(Color::srgb(0.65, 0.2, 0.85)),

@@ -73,7 +73,7 @@ Provisional (ADR 0012). Scrutiny is how many eyes are on a district, not how muc
 - During a mission it is a press clock: at a threshold, a Panorama drone or news crew arrives and heads for the chaos, and their sightings count double. Steam blocks them like any civilian.
 - After a mission it adds to the district's scrutiny, which fades as the city clock runs. High scrutiny multiplies witness cover-up costs there, means missions there start with press and crowds, and can trigger a Panorama exposé or a Pax Mutual inquiry into the agency.
 - It falls with time, by staying out of the district, or with a media favor. It is never spent, so it is not a fifth core resource.
-- The prototype has only the in-mission part: scrutiny bands on the results screen as a multiplier on witness cover-up cost.
+- Built so far: scrutiny bands on the results screen as a multiplier on witness cover-up cost, the news crew (on foot; no drones yet), and district heat in `sim` without a city layer to carry it between missions. A district's heat counts toward the next mission's scrutiny there, so a hot district starts with costlier cover-ups and, past the press threshold, with the press already on site. See ADR 0012, "Implemented", for the numbers and what is stubbed.
 
 **Collateral**
 

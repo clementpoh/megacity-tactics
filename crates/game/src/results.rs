@@ -107,6 +107,10 @@ pub fn report_lines(report: &MissionReport, names: &FactionNames) -> Vec<String>
             count
         ));
     }
+    lines.push(format!(
+        "  Press (count double): {}",
+        report.press_witnesses
+    ));
     lines.push(format!("  Civilians evacuated: {}", report.evacuated));
     lines.push(String::new());
     lines.push(format!(
@@ -121,6 +125,10 @@ pub fn report_lines(report: &MissionReport, names: &FactionNames) -> Vec<String>
     lines.push(format!(
         "  Cost to cover up every witness: {}",
         report.cover_up_cost
+    ));
+    lines.push(format!(
+        "  Adds {} to the district's heat, which fades a point a day",
+        report.heat_added
     ));
     lines.push(String::new());
     let s = report.standing;
@@ -213,6 +221,7 @@ mod tests {
             outcome: Some(Outcome::SquadWon),
             collateral: BTreeMap::from([(FactionId(1), 200), (FactionId(2), 300)]),
             public_witnesses: 1,
+            press_witnesses: 1,
             faction_witnesses: BTreeMap::from([(FactionId(2), 1)]),
             evacuated: 2,
             standing: StandingChange {
@@ -222,8 +231,10 @@ mod tests {
                 from_collateral: -10,
             },
             scrutiny: 4,
+            heat_added: 4,
+            press_on_site: true,
             scrutiny_band: Band::Medium,
-            cover_up_cost: 30,
+            cover_up_cost: 60,
         }
     }
 
@@ -238,7 +249,11 @@ mod tests {
         assert!(lines.contains(&"  Outcome: +10".into()));
         assert!(lines.contains(&"  Damage to their property: -10".into()));
         assert!(lines.contains(&"Scrutiny: 4 (medium, cover-ups x1.5)".into()));
-        assert!(lines.contains(&"  Cost to cover up every witness: 30".into()));
+        assert!(lines.contains(&"  Press (count double): 1".into()));
+        assert!(lines.contains(&"  Cost to cover up every witness: 60".into()));
+        assert!(
+            lines.contains(&"  Adds 4 to the district's heat, which fades a point a day".into())
+        );
     }
 
     #[test]

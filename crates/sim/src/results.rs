@@ -17,12 +17,14 @@
 //!
 //! The report also carries the mission's scrutiny band (ADR 0012) and what covering up
 //! its witnesses would cost under it. Both public and faction witnesses count, at the
-//! same base cost: ADR 0012 does not split them yet.
+//! same base cost: ADR 0012 does not split them yet. A press witness counts as
+//! `civilians::PRESS_WEIGHT` witnesses. The scrutiny includes the district's heat at the
+//! start, and the report says how much heat the mission adds to the district.
 
 use std::collections::BTreeMap;
 
-use crate::battle::{Battle, Outcome};
-use crate::civilians::Affiliation;
+use crate::battle::Outcome;
+use crate::civilians::{Affiliation, Role};
 use crate::grid::FactionId;
 use crate::replay::SimState;
 use crate::scrutiny::{self, Band};
@@ -87,15 +89,25 @@ pub struct MissionReport {
     pub outcome: Option<Outcome>,
     /// Value of destroyed property, per owning faction.
     pub collateral: BTreeMap<FactionId, u32>,
-    /// Ordinary citizens who saw a horror event: a cost to citywide secrecy.
+    /// Ordinary citizens who saw a horror event: a cost to citywide secrecy. Press
+    /// witnesses are counted apart, in `press_witnesses`.
     pub public_witnesses: u32,
+    /// Press who saw a horror event (ADR 0012). Each counts as
+    /// `civilians::PRESS_WEIGHT` witnesses in the cover-up cost.
+    pub press_witnesses: u32,
     /// Faction personnel who saw a horror event, per faction they report to.
     pub faction_witnesses: BTreeMap<FactionId, u32>,
     /// Civilians who left the map before the end.
     pub evacuated: u32,
     pub standing: StandingChange,
-    /// The mission's scrutiny (ADR 0012): events plus rounds past the grace period.
+    /// The mission's scrutiny (ADR 0012): the district's heat at the start, plus events
+    /// and rounds past the grace period.
     pub scrutiny: u32,
+    /// What the mission adds to its district's heat: its scrutiny without the heat it
+    /// started with (`heat::DistrictHeat::record_mission`).
+    pub heat_added: u32,
+    /// Whether a news crew came to the mission.
+    pub press_on_site: bool,
     pub scrutiny_band: Band,
     /// What covering up every witness costs, with the band's multiplier applied.
     pub cover_up_cost: u32,
@@ -105,13 +117,19 @@ pub struct MissionReport {
 pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionReport {
     let outcome = state.battle.as_ref().and_then(|b| b.outcome());
     let mut public_witnesses = 0u32;
+    let mut press_witnesses = 0u32;
     let mut faction_witnesses: BTreeMap<FactionId, u32> = BTreeMap::new();
     let mut evacuated = 0u32;
+    let mut weighted = 0u32;
     if let Some(battle) = &state.battle {
         for w in battle.crowd().witnesses() {
-            match w.affiliation() {
-                Affiliation::Public => public_witnesses = public_witnesses.saturating_add(1),
-                Affiliation::Faction(f) => {
+            weighted = weighted.saturating_add(w.witness_weight());
+            match (w.role(), w.affiliation()) {
+                (Role::Press, _) => press_witnesses = press_witnesses.saturating_add(1),
+                (Role::Bystander, Affiliation::Public) => {
+                    public_witnesses = public_witnesses.saturating_add(1);
+                }
+                (Role::Bystander, Affiliation::Faction(f)) => {
                     let n = faction_witnesses.entry(f).or_insert(0);
                     *n = n.saturating_add(1);
                 }
@@ -119,12 +137,8 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
         }
         evacuated = u32::try_from(battle.crowd().evacuated().len()).unwrap_or(u32::MAX);
     }
-    let rounds = state.battle.as_ref().map_or(0, Battle::round_number);
-    let scrutiny = state.scrutiny.saturating_add(scrutiny::from_rounds(rounds));
+    let scrutiny = scrutiny::total(state);
     let scrutiny_band = Band::of(scrutiny);
-    let witnesses = faction_witnesses
-        .values()
-        .fold(public_witnesses, |a, n| a.saturating_add(*n));
     let damage = state
         .collateral
         .get(&mission.district_owner)
@@ -134,12 +148,15 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
         outcome,
         collateral: state.collateral.clone(),
         public_witnesses,
+        press_witnesses,
         faction_witnesses,
         evacuated,
         standing: standing_change(mission, outcome, damage),
         scrutiny,
+        heat_added: scrutiny::drawn(state),
+        press_on_site: state.battle.as_ref().is_some_and(|b| b.crowd().has_press()),
         scrutiny_band,
-        cover_up_cost: scrutiny::cover_up_cost(witnesses, scrutiny_band),
+        cover_up_cost: scrutiny::cover_up_cost(weighted, scrutiny_band),
     }
 }
 

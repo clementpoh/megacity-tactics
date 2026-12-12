@@ -244,11 +244,15 @@ pub fn prototype_civilians() -> Vec<Civilian> {
     out
 }
 
-/// The prototype mission's starting state: the map, a fixed seed and the battle.
+/// The prototype mission's starting state: the map, a fixed seed and the battle, in a
+/// district with no heat.
 pub fn prototype_state() -> SimState {
-    let mut state = SimState::new(prototype_map(), 1);
-    state.battle = Some(prototype_battle());
-    state
+    prototype_state_with_heat(0)
+}
+
+/// The prototype mission in a district that already has `district_heat` (ADR 0012).
+pub fn prototype_state_with_heat(district_heat: u32) -> SimState {
+    SimState::mission(prototype_map(), 1, prototype_battle(), district_heat)
 }
 
 /// The prototype's enemy beats (ADR 0014): each enemy walks a short beat inside the derelict

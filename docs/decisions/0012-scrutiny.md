@@ -76,3 +76,29 @@ The ×1.5 band is computed in integers (cost × 3 / 2), as `sim` bans floating p
 - Interpretation to confirm: "each round a fire burns" is counted once a round however many cells burn, since fire spreads cell by cell and a per-cell count would grow with the map rather than with how visible the chaos is.
 - `results::mission_report` adds one per round past round 6 and reports the total, the band and the cover-up cost. The battle HUD shows scrutiny live, and the results screen shows the band and cost.
 - Not built: press units, district heat, and scrutiny from gunfire, outages or civilians fleeing.
+
+## Implemented (2026-12-12): the press and district heat
+
+Built at Clement's request ("finish scrutiny"). Every number is a placeholder in a named constant; the choices marked "to confirm" are interpretations of the decision above, not changes to it.
+
+**The press** (`civilians.rs`, "The press"; `replay::call_press`).
+
+- A news crew of `PRESS_CREW` = 2 arrives once the mission's scrutiny reaches `scrutiny::PRESS_ARRIVES` = 3, the start of the medium band. The replay layer checks after every command, so the crew arrives the moment the clock runs out. To confirm: the threshold.
+- The crew stands on the free exits nearest the chaos, one each. With every exit taken it tries again after the next command.
+- Press are civilians with `Role::Press`. They never flee, refuse evacuation orders (`BattleError::Press`), and never leave. Each civilian phase they walk up to `CIVILIAN_STEPS` tiles toward the nearest chaos (a hazard cell or any unit), never into a hazard, and stop within `PRESS_STANDOFF` = 3 tiles of it. To confirm: units count as chaos, so a quiet mission that hit the clock by running long still draws the crew to the fight.
+- They witness through the same line of sight as everyone, so steam hides a horror from them. A press witness counts `PRESS_WEIGHT` = 2 in the cover-up cost; the report lists press witnesses apart (`MissionReport::press_witnesses`).
+- The battle HUD says when the press is on site, the map draws them as tall thin posts, and the results screen lists press witnesses.
+
+**District heat** (`heat.rs`).
+
+- `DistrictHeat` keeps each district's heat and the city clock. `record_mission` adds what a mission drew (`MissionReport::heat_added`: its own scrutiny, without the heat it started with), and `advance` loses `DECAY_PER_DAY` = 1 for every 24 hours. One high-band mission keeps the press coming to its district for about four in-game days. To confirm: the decay rate (listed as open above).
+- A mission starts from its district's heat (`SimState::district_heat`, set by `SimState::mission`). To confirm: heat counts toward the mission's scrutiny, so it raises the band, and with it the cover-up multiplier, rather than being a second multiplier on top. This caps the multiplier at x2 and makes "missions start with press" fall out of the same press clock: a district at 3 or more has the press on site from the first turn.
+- Fallout: climbing past `EXPOSE_AT` = 12 runs a Panorama exposé, and past `INQUIRY_AT` = 18 opens a Pax Mutual inquiry. Each fires once per climb and re-arms when the heat cools below its line. To confirm: an exposé first and an inquiry at higher heat, rather than one or the other.
+
+**Stubbed or not built.**
+
+- No city layer owns a `DistrictHeat`: the game does not carry heat between missions (R restarts the same mission cold), and nothing advances the clock in real time. The results screen says how much heat the mission adds.
+- Fallout is reported, but has no effect yet: exposés and inquiries need secrecy, standing and funding, which live in the city layer.
+- Missions in hot districts do not yet start with extra crowds: maps have a fixed civilian list.
+- Drones: only crews on foot. Shooting a drone (collateral against Panorama, more scrutiny) needs civilians that can be attacked.
+- Media favors that lower heat, and scrutiny from gunfire, outages or civilians fleeing.

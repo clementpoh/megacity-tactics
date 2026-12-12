@@ -25,12 +25,16 @@ fn sample_report() -> MissionReport {
         outcome: Some(Outcome::SquadWon),
         collateral: BTreeMap::from([(FactionId(1), 200), (FactionId(2), 300)]),
         public_witnesses: 3,
+        press_witnesses: 1,
         faction_witnesses: BTreeMap::from([(FactionId(2), 1)]),
         evacuated: 2,
         standing: standing_change(mission, Some(Outcome::SquadWon), 200),
         scrutiny: 7,
+        heat_added: 7,
+        press_on_site: true,
         scrutiny_band: sim::scrutiny::Band::High,
-        cover_up_cost: 80,
+        // 3 citizens, 1 faction witness and 1 press witness counting double: 6 x 10 x 2.
+        cover_up_cost: 120,
     }
 }
 
