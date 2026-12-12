@@ -1,6 +1,6 @@
 # 0011: Diagonal movement and quarter-point AP (provisional)
 
-- Status: proposed (partly accepted, 2026-12-12: accepted for what is built; diagonal attacks (the review's rule change) are not built yet; see "Review" at the end)
+- Status: accepted (2026-12-12, with diagonal attacks; see "Review" at the end)
 - Date: 2026-12-11
 
 Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
@@ -22,7 +22,7 @@ Playtesting felt wrong with four-way movement. Phoenix Point (from memory, and a
 
 **Corner rule.** A diagonal step is refused when both cells beside it are walls, the same corner ADR 0007 refuses for sight. One wall alone does not block it.
 
-**Attacks stay orthogonal.** An attack still needs an orthogonal neighbour; only movement gets diagonals.
+**Attacks stay orthogonal.** An attack still needs an orthogonal neighbour; only movement gets diagonals. (Replaced by the review below: attacks may be diagonal.)
 
 **Display.** `Battle::reach` is a cost-ordered search over the same move rule, so the reach display shows exactly the cells the game accepts, with the AP left there rounded down.
 
@@ -46,4 +46,4 @@ Playtesting felt wrong with four-way movement. Phoenix Point (from memory, and a
 
 ## Review (2026-12-12)
 
-Accepted by Clement on 2026-12-12, with one rule change: **attacks may be diagonal** too, under the same corner rule as movement (refused when both cells beside the diagonal are walls). Moving diagonally but attacking only orthogonally would read as a bug. The 1.5 AP diagonal stays a placeholder. Not built yet.
+Accepted by Clement on 2026-12-12, with one rule change: **attacks may be diagonal** too, under the same corner rule as movement (refused when both cells beside the diagonal are walls). Moving diagonally but attacking only orthogonally would read as a bug. The 1.5 AP diagonal stays a placeholder. Built 2026-12-12: `battle::in_melee_reach` decides reach for unit and part attacks, the enemy AI attacks a diagonal neighbour rather than stepping round it, and a click on a diagonal enemy or wall attacks it. Evacuation orders still need an orthogonal neighbour, since the review ruled on attacks only.

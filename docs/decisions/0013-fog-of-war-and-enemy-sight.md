@@ -1,6 +1,6 @@
 # 0013: Fog of war and enemy sight (provisional)
 
-- Status: proposed (partly accepted, 2026-12-12: accepted for what is built; the sight radius of 8 is not built yet (SIGHT_RADIUS is 6); see "Review" at the end)
+- Status: accepted (2026-12-12; see "Review" at the end)
 - Date: 2026-12-12
 
 Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
@@ -15,13 +15,13 @@ Witnesses and fleeing civilians depend on this too: a monster should only fright
 
 Prototype rules, named constants in `crates/sim`:
 
-**Sight.** A unit sees every cell it has line of sight to (`los::has_line_of_sight`, ADR 0007 and ADR 0010 steam rules) within `SIGHT_RADIUS` = 6 steps, counted as the greater of the x and y distance on one level. Sight does not pass a level change except as ADR 0007 allows.
+**Sight.** A unit sees every cell it has line of sight to (`los::has_line_of_sight`, ADR 0007 and ADR 0010 steam rules) within `SIGHT_RADIUS` = 8 steps (6 until the review below), counted as the greater of the x and y distance on one level. Sight does not pass a level change except as ADR 0007 allows.
 
 **Squad vision.** The squad's visible set is the union of what its units see. A cell the squad can see now is *visible*.
 
 **Memory.** A cell that was visible at some point stays *remembered*: its terrain, walls and surfaces stay drawn as last seen. Units and civilians are shown only on visible cells. A remembered cell shows no enemy, and the last-known position of a unit is not shown.
 
-**Enemy sight.** An enemy knows a squad unit only if the enemy can see it with the same rule (radius 6, line of sight). Its target choice for the approach (`enemy_ai::nearest_enemy`) considers only the squad units it can see. If it can see none, it does not move toward an unseen unit; it ends its turn. Enemies share no information with each other in this rule.
+**Enemy sight.** An enemy knows a squad unit only if the enemy can see it with the same rule (the same radius, line of sight). Its target choice for the approach (`enemy_ai::nearest_enemy`) considers only the squad units it can see. If it can see none, it does not move toward an unseen unit; it ends its turn. Enemies share no information with each other in this rule.
 
 **Civilians** keep their present behaviour (they look before and after each command, ADR 0008) and are not changed here.
 
@@ -48,5 +48,5 @@ Prototype rules, named constants in `crates/sim`:
 
 Accepted by Clement on 2026-12-12. On how far anyone sees, the options were one shared radius, walls only with no radius, different ranges by role, and a range set by light. Clement chose:
 
-- **One shared radius for now.** Squad, enemies and civilians (ADR 0008 review) all use `SIGHT_RADIUS`, raised from 6 to 8 for the first playtest. On the 24 x 24 prototype map, 6 covers a 13 x 13 box (169 of 576 cells, about 29%) and 8 a 17 x 17 box (289 cells, about 50%). Not built yet.
+- **One shared radius for now.** Squad, enemies and civilians (ADR 0008 review) all use `SIGHT_RADIUS`, raised from 6 to 8 for the first playtest. On the 24 x 24 prototype map, 6 covers a 13 x 13 box (169 of 576 cells, about 29%) and 8 a 17 x 17 box (289 cells, about 50%). Built 2026-12-12: `fog::SIGHT_RADIUS` is 8, and civilians witness through `fog::sees` (ADR 0008).
 - **Light-based range is the later direction**: shorter in dark or steam-filled areas, longer under the dome's daylight, once maps carry lighting data.

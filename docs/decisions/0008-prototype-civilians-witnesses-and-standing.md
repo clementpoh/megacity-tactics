@@ -1,6 +1,6 @@
 # 0008: Prototype rules for civilians, witnesses and the standing change
 
-- Status: proposed (partly accepted, 2026-12-12: accepted for what is built; the witness-range, fleeing-from-horror and sight-range rulings are not built yet; see "Review" at the end)
+- Status: accepted (2026-12-12; see "Review" at the end)
 - Date: 2026-12-11
 
 Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
@@ -21,7 +21,7 @@ Milestone items 4 and 5 need civilians who become witnesses, a per-faction colla
 **Witnesses**
 
 - The only horror event in the prototype is an enemy unit in view. Ordinary gunfire, and the squad itself, never make a witness.
-- Civilians look before and after every battle command. Any civilian with line of sight to an enemy becomes a witness, permanently, including after evacuating.
+- Civilians look before and after every battle command. Any civilian with line of sight to an enemy becomes a witness, permanently, including after evacuating. (Since the review below, only within sight range, and a new witness flees.)
 - Ordinary citizens count against citywide secrecy; faction personnel are counted per faction they report to. Witnesses do not move standing in the prototype: secrecy belongs to the city layer.
 - Line of sight is `sim::los::has_line_of_sight` (ADR 0007).
 
@@ -82,8 +82,8 @@ Agreed with Clement on 2026-12-11. Built on 2026-12-11; see "Implemented" at the
 
 Accepted by Clement on 2026-12-12, with these rulings on the open points:
 
-- **Witness range.** Civilians witness only within the same sight range as units (`SIGHT_RADIUS`, ADR 0013), not at any distance. One sight rule for everyone, and distance becomes a cover-up tool. The range itself is still open: see ADR 0013. Not built yet.
+- **Witness range.** Civilians witness only within the same sight range as units (`SIGHT_RADIUS`, ADR 0013), not at any distance. One sight rule for everyone, and distance becomes a cover-up tool. The range is 8 for the first playtest (ADR 0013). Built 2026-12-12: `Crowd::notice` uses `fog::sees`, the units' rule, so a civilian also sees only on its own level, as units do.
 - **Witnesses do not cost standing.** They count against secrecy only; collateral alone moves standing, so nothing is counted twice (ADR 0012). Revisit when the city layer has secrecy.
-- **Civilians who see a horror flee.** A civilian who becomes a witness flees to the nearest exit, by the same rules as fleeing a hazard. Gunfire alone does not make civilians flee for now. Not built yet.
+- **Civilians who see a horror flee.** A civilian who becomes a witness flees to the nearest exit, by the same rules as fleeing a hazard. Gunfire alone does not make civilians flee for now. Built 2026-12-12: a staying bystander who becomes a witness switches to `Movement::Fleeing`; one already evacuating keeps evacuating, and the press stays to film. Tests: `a_civilian_who_sees_a_horror_flees_to_an_exit`, `gunfire_alone_does_not_make_civilians_flee`, `an_enemy_beyond_sight_range_makes_no_witness`.
 - **Scrutiny from fleeing civilians stays open** until playtesting; fire keeps its +1 a round (ADR 0012).
 - **The standing formula stays**, with its numbers as placeholders.

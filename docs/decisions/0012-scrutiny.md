@@ -1,6 +1,6 @@
 # 0012: Scrutiny, the public attention that ordinary chaos draws
 
-- Status: proposed (partly accepted, 2026-12-12: accepted for what is built; the press threshold of 6 and its travel delay are not built yet; see "Review" at the end)
+- Status: accepted (2026-12-12, with the press threshold of 6 and its travel delay; see "Review" at the end)
 - Date: 2026-12-11
 
 Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
@@ -114,4 +114,4 @@ One change: **the press takes longer to arrive.** Clement chose both a higher th
 - It reaches the map some rounds after it is dispatched, and the HUD counts the rounds down. The hotter the district, the faster it comes (Clement): the delay is `PRESS_TRAVEL_ROUNDS` = 3, less one round for every `HEAT_PER_ROUND_SAVED` = 2 heat the district started with, and never under 1 round. So heat 0 or 1 gives 3 rounds, heat 2 or 3 gives 2, and heat 4 or 5 gives 1.
 - A mission that starts at or above the threshold from district heat has the press on site from the first turn, as before.
 
-Not built yet.
+Built 2026-12-12. `SimState::press_due` holds the round the crew arrives on, set when scrutiny first reaches the threshold and covered by the state hash once set. The crew arrives after the command that starts that round. `scrutiny::press_travel` gives the delay (`PRESS_MIN_TRAVEL` = 1 is the floor), and the HUD reads `scrutiny::press_rounds_left` for its countdown. The numbers in "Implemented (2026-12-12)" above that say the press arrives at 3 are superseded by these.

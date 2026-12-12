@@ -58,11 +58,11 @@ Witnesses and collateral damage are what turn a mission into politics: every sig
 
 **Witnesses**
 
-- A civilian becomes a witness on line of sight to a horror event: an enemy, a rule-breaking effect, or the squad using horror-derived tech. Ordinary gunfire doesn't count.
+- A civilian becomes a witness on line of sight to a horror event, within the same sight range as units: an enemy, a rule-breaking effect, or the squad using horror-derived tech. Ordinary gunfire doesn't count.
 - Ordinary civilians reduce citywide secrecy. Faction personnel report to their faction, which learns part of the truth.
 - Witnesses also spread the horror: knowledge is the infection, so a district full of witnesses is where the "within" face grows. Balance needs playtesting, since this makes each sighting doubly costly.
 - During a mission: evacuate civilians (costs AP; they move in the civilian phase), block sightlines with smoke, doors or cordons, or finish fast.
-- Civilians flee fire and floods on their own, heading for the map's exit points; evacuated civilians use the same exits (ADR 0008, amended). Chaos can clear a street before the horror appears, at a cost in collateral and scrutiny, but a panicking crowd may run into view, and a blocked exit traps people where they can see.
+- Civilians flee fire, floods and any horror they witness on their own, heading for the map's exit points (gunfire alone doesn't make them flee); evacuated civilians use the same exits (ADR 0008, amended). Chaos can clear a street before the horror appears, at a cost in collateral and scrutiny, but a panicking crowd may run into view, and a blocked exit traps people where they can see.
 - After a mission: each witness is a cover-up cost, paid in media or police favors, or let through. Scrutiny multiplies that cost.
 
 **Scrutiny**
