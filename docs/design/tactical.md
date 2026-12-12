@@ -7,7 +7,7 @@ Squad missions are the core of the game, and they take place in civilian spaces 
 - **Witnesses.** Civilians who see something raise panic and weaken the cover-up.
 - **Collateral damage.** Damaged property hurts relations with the faction that owns it.
 - **Human opposition.** Faction forces can be the enemy too: riots, rogue security units, sabotage.
-- **Rules that break.** Rooms that don't stay mapped, line of sight that can't be trusted, enemies only some soldiers can see, things that don't die the normal way.
+- **Rules that break.** Rooms that don't stay mapped, line of sight that can't be trusted, enemies only some soldiers can see, things that don't die the normal way. The non-human enemies that carry these rules are in [enemies.md](enemies.md).
 - **Mental exposure.** Soldiers carry psychological damage between missions, which keeps the roster fragile and gives each soldier a story.
 
 **Actions**
