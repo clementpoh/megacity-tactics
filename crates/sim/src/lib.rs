@@ -4,6 +4,7 @@ pub mod civilians;
 pub mod enemy_ai;
 pub mod fog;
 pub mod grid;
+pub mod heat;
 pub mod los;
 pub mod path;
 pub mod prototype_map;
