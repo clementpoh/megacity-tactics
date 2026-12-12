@@ -1,0 +1,102 @@
+# Enemies
+
+Provisional, agreed in principle 2026-12-12 (ADR 0018, proposed). Names and numbers are placeholders. The human enemies (faction security, undercity gangs, Skyward's Lidless) are in [factions.md](factions.md); this file covers what the agency fights that is not a human faction.
+
+## Shape of the roster
+
+The sleeper is indifferent, not invading, so there is no alien army. Every non-human enemy is a side effect of the tap, and each act adds the family that matches its face of the horror (see [The threat](story.md#the-threat)):
+
+| Act | Face | Family | Strange ones | Creatures | Large |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Within | People it looks through, and the city's own animals | Windows, Afterimages | Murmurations, Vatborn | Bulwark |
+| 2 | Below | Things grown along the tap | Seep | Silt, Borers | Stoker; Keelworm (set piece) |
+| 3 | Outside | Its attention, and what lives in the hollowed wastes | Folds, the Regard | Husks | Shepherd (set piece) |
+
+- **Creatures are the bulk of most fights.** The strange ones are mixed in and carry the rule-breaking (see [Tactical layer](tactical.md#tactical-layer)).
+- **Escalate by kind, not stats** ([Fun to the end](story.md#fun-to-the-end)). Older families stay beatable in later acts. Enemies do not adapt to the player's tactics.
+- **Every kind has a weakness that is a verb**, mostly from the surface system: fire, flood, electrify, steam, evacuate, flank.
+- **Hordes die fast.** Swarming kinds (Murmurations, Silt) have low HP and resolve their turns as a group, so enemy turns stay short.
+- **The sleeper is never fought.** Showing it fully would shrink it.
+- **Every kind drops evidence** that feeds research (see [How research tells the story](story.md#how-research-tells-the-story)).
+
+## Act 1: Within
+
+**Windows.** People the sleeper sees through. They look like civilians until they turn.
+- While a Window has line of sight to a squad unit, every enemy knows where that unit is: the sleeper's eyes, made literal. Steam or a closed door blinds the whole group.
+- Shooting one before it turns looks, to onlookers, like the agency killing a civilian (deliberate harm).
+- Witnesses: only after it turns. Evidence: the body, for an autopsy.
+
+**Afterimages.** Figures that form where witnesses saw a horror event.
+- Only soldiers with some mental exposure can see or target them (the "enemies only some soldiers can see" rule).
+- Fragile, but they return while the witness who sustains them is on the map. Evacuating that witness ends them for good, so a failing cover-up becomes pressure in the fight.
+- Evidence: corrupted Panorama footage.
+
+**Murmurations.** Flocks of the garden city's ornamental birds, turned.
+- Fast, many, one hit kills. They fly, so walls do not stop them and they reach every level, which tests the vertical camera.
+- Fire scatters them. Very public, so they make many witnesses. Cover story: an animal attack.
+
+**Vatborn.** Mid-sized brutes House Amarant grows from harvested horror tissue, escaped or released.
+- Their bodies are Amarant property: killing one counts as collateral against Amarant, and returning a body earns Amarant standing instead of research. A political choice over loot.
+- Evidence: the body, or Amarant's lab records.
+
+**Bulwark (large).** An Amarant war-graft, 2x2, armoured in front. Flank it, or flood and electrify its cell. Also Amarant property.
+
+## Act 2: Below
+
+**Silt.** Small swarmers that rise from flooded cells and move only through water. A horde that dies fast; electrifying the water clears a street. Little research value beyond the first sample.
+
+**Seep.** A growth inside walls, a map part rather than a unit.
+- Each environment phase it spreads one tile along connected water mains and conduits.
+- Fire kills it; flooding spreads it; breaking a seeped system releases something worse.
+- Hidden until a wall is opened, so it can only be witnessed once exposed. Evidence: a contained sample.
+
+**Borers.** Heavy tunnellers that move by breaking walls and floors, leaving rubble and collateral, and later feeding collapse.
+- Fire does not harm them; electrified water knocks them down.
+- Evidence: a gut stone of founding-era alloy, a clue toward the Veil facility.
+
+**Stoker (large).** Grows to 2x2 and lives in heat. Fire heals it; it breathes steam around itself, which hides it from the squad but also blocks witnesses. Flooding the fire takes its healing away. Evidence: a heat organ, a lead toward the agency's own power.
+
+**Keelworm (act 2 set piece).** One tile wide, three levels tall, living in undercity shafts and moving through floors. Each segment is a target; cutting the middle segment splits it.
+
+## Act 3: Outside
+
+**Folds.** Zones where rooms do not stay mapped: doorways lead elsewhere and remembered cells are wrong. Destroying the anchor ends the Fold. Evidence: survey data that does not match the map.
+
+**The Regard.** A moving cone of the sleeper's attention. It cannot be killed, only blocked by walls, steam and, later, darkness. Anything in the cone takes exposure and becomes a witness. A positional puzzle for the Station Zero set pieces. Evidence: the squad's own soldiers, debriefed at a cost to their sanity.
+
+**Husks.** Animals from the hollowed wastes that come through the ship gates and the mine. At 0 HP a Husk becomes a shell that keeps walking until burnt or electrified. Evidence: tissue that matches what the founders saw outside, a clue for the "what happened outside" revelation.
+
+**Shepherd (act 3 set piece).** A 3x3 thing from the wastes that carries a Fold. It cannot be harmed while the Fold is up; the squad first breaks the anchors growing on its body. Fits the mine or the [Station Zero](story.md#station-zero) defence.
+
+## Large enemies
+
+- **Tough by mechanic, not HP:** multi-tile bodies that cannot pass one-wide doors and break walls instead, separate weak points, and at most one per ordinary mission.
+- **2x2 at most for regular enemies;** larger bodies only for the unique set pieces.
+- Multi-tile units are a new sim rule (today one unit fills one cell); pathing, collision and line of sight need their own ADR before any is built.
+
+## Rules this roster would change
+
+Each needs its own ADR before it is built:
+
+- **Windows share sight,** an exception to ADR 0013's "enemies share no information".
+- **Afterimages need per-soldier visibility,** where ADR 0013 has one squad-wide visible set.
+- **Folds make remembered cells lie,** against ADR 0013's terrain memory.
+- **Flying** (Murmurations) is not covered by ADR 0007's movement.
+- **Multi-tile bodies** (large enemies).
+- **Water-only movement** (Silt): a creature that moves only through flooded cells. Not in `path` or the battle, which treat all floor alike.
+- **Civilians turning into enemies** (Windows): a witness that becomes a unit. Nothing in the sim does this.
+
+## Prototype order
+
+Silt and Windows are the first two to build, but neither needs only what is built. Each needs one rule that does not exist yet, and each needs its own ADR first:
+
+- **Silt** moves only through water. The battle and `path` treat all floor alike, so water-only movement is a new movement rule.
+- **Windows** turn into enemies, which nothing in the sim does, and they share sight, an exception to ADR 0013.
+
+Silt is the smaller addition, so it goes first, once water-only movement has its ADR.
+
+## Open
+
+- Final names, counts and numbers.
+- Whether Afterimages need mental exposure to be designed first, or use a placeholder flag.
+- Where a returned Vatborn body goes politically if the player also owes Amarant research.
