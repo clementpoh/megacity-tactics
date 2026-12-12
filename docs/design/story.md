@@ -138,6 +138,45 @@ Provisional: agreed in principle, details to refine.
 - **Sharing is how factions learn.** Each finding handed to a faction tells it part of the truth, which moves it toward one ending family rather than through scripted turns.
 - **Hybrid tech unlocks endings.** Blinding the city needs memory-dampening tech, and severing the tap needs a new power source for the Veil (hybrid research or the restored founding plant), so the research path shapes which endings are open.
 
+### Research structure
+
+Provisional, agreed 2026-12-12 (ADR 0016). Day-to-day research is an evidence-driven web: projects appear when the agency acquires faction tech or recovers evidence, not from a fixed tree. Only the three revelations that move the acts are case boards, so the big story moments feel like detective work while the routine lab queue stays a plain list.
+
+**Four sources of projects.**
+
+| Source | How a project appears | What it gives | Cost |
+| --- | --- | --- | --- |
+| Conventional | Licensing, trading for or stealing a faction's gear | Gear, mostly acquired rather than invented; short lab work to reverse-engineer or upgrade it | Political: a reverse-engineered licence is cheaper, but its owner is angry if it finds out |
+| The unknown | A recovered item arrives: a notebook, a body, a Caisson recording, residue from a rule-breaking event | Mostly knowledge: story reveals, enemy weak points, clues for the case boards | Researcher exposure and the sleeper's attention (spread) |
+| Hybrid | One finished conventional project plus one finished unknown project | New verbs, not bigger numbers; the ending gates | The strongest and most dangerous tech; factions split on whether it should exist |
+| The archive | A linear spine of 3 or 4 cipher stages on the conventional track | The agency's own history and founding-era tech | Time; each stage tells the player more than they may want to know |
+
+**Faction gear families.** Each faction owns one family of conventional gear, so loadout is a choice of whom to depend on. Placeholders:
+
+| Owner | Gear family |
+| --- | --- |
+| Pax Mutual | Energy kit (on Wellspring cells) |
+| Arms manufacturer | Ballistics |
+| Caisson Syndicate | Breaching and engineering tools |
+| House Amarant | Medicine and biotech |
+| Panorama | Drones and surveillance |
+| Watershed Conservancy | Pumps and foam for controlling surfaces |
+
+**Hybrid examples.** Placeholders that show the intended verbs: clouding witnesses' memories (the start of memory-dampening, which Blind it needs), seeing through walls, the agency's own power cell (ends the Wellspring dependency), and last a replacement Veil source (one route to Sever). The archive's final stage gives the restored founding plant's schematics, the other route to Sever.
+
+**Revelation case boards.** Three always-visible projects gate the acts: the one source (act 1 to 2), the Wellspring link (the act 2 turn) and what happened outside (act 3). Each is a small board of about 5 to 8 slots.
+
+- The player fills slots with specific evidence from research and missions, and links them. A correct link fills the board; a full board finishes the revelation and advances the act.
+- A wrong link is a false lead: it costs researcher time and exposure, and can send the squad on a bad mission.
+- A slot that needs a piece the player lacks shows as a half-finished thread that says where to look next.
+- Each slot accepts 2 or 3 possible pieces of evidence, so one missed mission does not stall the campaign.
+- Calendar anchors are the backstop: each anchor drops a key clue for the current board.
+- Limits on links and the cost of false leads stop brute-forcing every pair.
+
+**Sharing.** Any finished project can be given to a faction for money or standing. The faction learns part of the truth and gains the tech, and may sell it on, which spreads the horror.
+
+**Size.** About 35 projects: 10 conventional, 12 to 15 unknown, 8 hybrid, 4 archive stages, plus the 3 boards. A guess scaled to a 20 to 30 hour campaign, not tested.
+
 ## Campaign structure
 
 The campaign runs in three acts, one for each face of the horror. Each act changes the mission types and brings a different set of factions to the front.

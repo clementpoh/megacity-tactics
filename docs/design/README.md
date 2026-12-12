@@ -1,6 +1,6 @@
 # Megacity Tactics — design
 
-_Last updated 2026-12-11. These files are the source of truth for game design; edit them here._
+_Last updated 2026-12-12. These files are the source of truth for game design; edit them here._
 
 The design is split by topic:
 
