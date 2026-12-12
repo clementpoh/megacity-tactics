@@ -529,7 +529,7 @@ fn an_enemy_goes_round_fire_when_a_way_round_exists() {
     let mut s = fire_across_row_3(9, 7);
     s.battle = Some(Battle::new(vec![
         Unit::new(UnitId(10), Side::Enemy, at(0, 3), 10, 9),
-        Unit::new(UnitId(1), Side::Squad, at(8, 3), 10, 1),
+        Unit::new(UnitId(1), Side::Squad, at(6, 3), 10, 1),
     ]));
     let grid = s.grid.clone();
     let walked = enemy_walk(s).unwrap();
@@ -590,7 +590,7 @@ fn an_enemy_goes_round_electrified_water_when_a_way_round_exists() {
     assert!(live(&s.grid, at(3, 3)), "the water on row 3 is live");
     s.battle = Some(Battle::new(vec![
         Unit::new(UnitId(10), Side::Enemy, at(0, 3), 10, 9),
-        Unit::new(UnitId(1), Side::Squad, at(8, 3), 10, 1),
+        Unit::new(UnitId(1), Side::Squad, at(6, 3), 10, 1),
     ]));
     let grid = s.grid.clone();
     let walked = enemy_walk(s).unwrap();

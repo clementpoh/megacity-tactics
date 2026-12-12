@@ -1,0 +1,142 @@
+//! Fog of war on the battle map (ADR 0013): what the player sees of the map.
+//!
+//! The squad's view comes from the sim (`sim::fog::squad_view`). The game keeps a memory of
+//! every cell the squad has seen, so terrain stays drawn once seen. This is presentation
+//! state only: it never changes the battle, and it can be rebuilt from the replay.
+
+use std::collections::BTreeSet;
+
+use bevy::prelude::*;
+use sim::battle::Side;
+use sim::fog::squad_view;
+use sim::grid::GridPos;
+
+use crate::battle_view::{BattleSim, CivilianMarker, UnitMarker};
+
+/// What the player is shown of a cell.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FogLook {
+    /// In view now: everything on the cell is drawn, units and civilians included.
+    Visible,
+    /// Seen before, not now: terrain and surfaces are drawn as last seen; no units.
+    Remembered,
+    /// Never seen: nothing is drawn on the cell.
+    Unseen,
+}
+
+/// Every cell the squad has ever seen.
+#[derive(Resource, Clone, Debug, Default, PartialEq, Eq)]
+pub struct FogMemory {
+    seen: BTreeSet<GridPos>,
+}
+
+impl FogMemory {
+    /// Add the cells in view now to the memory. The memory only grows.
+    pub fn update(&mut self, view: &BTreeSet<GridPos>) {
+        self.seen.extend(view.iter().copied());
+    }
+
+    /// Whether the squad has ever seen `p`.
+    pub fn knows(&self, p: GridPos) -> bool {
+        self.seen.contains(&p)
+    }
+}
+
+/// The look of cell `p`, given the memory and the cells in view now.
+pub fn fog_look(memory: &FogMemory, view: &BTreeSet<GridPos>, p: GridPos) -> FogLook {
+    if view.contains(&p) {
+        FogLook::Visible
+    } else if memory.knows(p) {
+        FogLook::Remembered
+    } else {
+        FogLook::Unseen
+    }
+}
+
+/// Units and civilians are drawn only on visible cells.
+pub fn shows_units(look: FogLook) -> bool {
+    look == FogLook::Visible
+}
+
+/// Whether the marker of a unit on `p` is drawn: squad units always are (they see their own
+/// cells), and anything else only on a visible cell. Enemies out of the squad's view are
+/// hidden rather than drawn in the dark.
+pub fn marker_shown(look: FogLook, is_squad: bool) -> bool {
+    is_squad || shows_units(look)
+}
+
+/// Apply fog of war to the enemy and civilian markers (ADR 0013). Recomputes the squad's
+/// view when the battle changes, grows the memory with it, then shows or hides each marker
+/// by `marker_shown`. Squad markers are never hidden. Presentation only: nothing here
+/// changes the battle.
+pub fn apply_fog(
+    sim: Res<BattleSim>,
+    view: Option<Res<crate::View>>,
+    mut memory: ResMut<FogMemory>,
+    mut units: Query<(&UnitMarker, &mut Visibility), Without<CivilianMarker>>,
+    mut civilians: Query<(&CivilianMarker, &mut Visibility), Without<UnitMarker>>,
+) {
+    let Some(battle) = sim.battle() else { return };
+    let grid = &sim.state().grid;
+    let squad = squad_view(grid, battle);
+    memory.update(&squad);
+    let look = |p: GridPos| fog_look(&memory, &squad, p);
+    for (marker, mut visibility) in &mut units {
+        let is_squad = battle
+            .unit(marker.0)
+            .is_some_and(|u| u.side() == Side::Squad);
+        let shown = shown_with_level(on_viewed_level(&view, marker.1), look(marker.1), is_squad);
+        set_visibility(&mut visibility, shown);
+    }
+    for (marker, mut visibility) in &mut civilians {
+        let shown = shown_with_level(on_viewed_level(&view, marker.1), look(marker.1), false);
+        set_visibility(&mut visibility, shown);
+    }
+}
+
+fn set_visibility(visibility: &mut Visibility, shown: bool) {
+    let want = if shown {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    };
+    if *visibility != want {
+        *visibility = want;
+    }
+}
+
+/// Whether `p` is on a level the player is viewing. With no view resource, everything is.
+fn on_viewed_level(view: &Option<Res<crate::View>>, p: GridPos) -> bool {
+    view.as_ref().is_none_or(|v| v.0.shows(p.z))
+}
+
+/// Whether an entity with a level is shown: its level must be in view (the level rule,
+/// `view::LevelView`) and fog must allow it (`marker_shown`). Both systems write the same
+/// `Visibility`, so the result is combined here rather than let one overwrite the other.
+pub fn shown_with_level(on_viewed_level: bool, look: FogLook, is_squad: bool) -> bool {
+    on_viewed_level && marker_shown(look, is_squad)
+}
+
+/// Whether a map cell's terrain is drawn (ADR 0013): visible and remembered cells keep
+/// their terrain, so the map stays readable; only cells never seen are hidden.
+pub fn terrain_shown(look: FogLook) -> bool {
+    look != FogLook::Unseen
+}
+
+/// Hide the map cells the squad has never seen, and show the rest (ADR 0013). Terrain that
+/// has been seen stays drawn. Combined with the level rule like the markers are, so the
+/// two systems never overwrite each other. Run after `apply_fog`, which updates the memory.
+pub fn apply_terrain_fog(
+    sim: Res<BattleSim>,
+    view: Option<Res<crate::View>>,
+    memory: Res<FogMemory>,
+    mut cells: Query<(&crate::CellPos, &mut Visibility)>,
+) {
+    let Some(battle) = sim.battle() else { return };
+    let squad = squad_view(&sim.state().grid, battle);
+    for (cell, mut visibility) in &mut cells {
+        let look = fog_look(&memory, &squad, cell.0);
+        let shown = on_viewed_level(&view, cell.0) && terrain_shown(look);
+        set_visibility(&mut visibility, shown);
+    }
+}

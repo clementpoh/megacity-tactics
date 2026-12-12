@@ -20,6 +20,7 @@ use sim::scrutiny::Band;
 use sim::turn::UnitId;
 
 use crate::battle_input::{command_for_click, commands_for_click};
+use crate::fog::{FogMemory, apply_fog, apply_terrain_fog};
 use crate::results::Mission;
 use crate::{CellLevel, MapGrid, View};
 
@@ -268,6 +269,7 @@ pub fn sync_units(
                 UnitMarker(id, u.pos()),
                 Transform::from_translation(cell_centre(u.pos())),
                 CellLevel(u.pos().z),
+                Visibility::Inherited,
             ));
         }
     }
@@ -360,6 +362,7 @@ pub fn sync_civilians(
             CivilianMarker(c.id(), c.pos(), look),
             Transform::from_translation(civilian_centre(c.pos())),
             CellLevel(c.pos().z),
+            Visibility::Inherited,
         ));
         if let Some(d) = dress(look) {
             e.insert(d);
@@ -516,6 +519,7 @@ impl Plugin for BattlePlugin {
             app.insert_resource(EnemyPace::new(self.enemy_delay));
         }
         app.insert_resource(BattleSim::new(self.state.clone()))
+            .init_resource::<FogMemory>()
             .add_systems(Startup, (spawn_hud, unit_assets))
             .add_systems(
                 Update,
@@ -526,6 +530,11 @@ impl Plugin for BattlePlugin {
                     sync_units,
                     dress_markers,
                     sync_civilians,
+                    // Fog runs after both marker syncs, so a marker spawned this frame is
+                    // hidden in the same frame and never shows for one frame (ADR 0013).
+                    (apply_fog, apply_terrain_fog)
+                        .chain()
+                        .after(crate::MapViewSet::Levels),
                     publish_grid,
                     hud_text,
                 )

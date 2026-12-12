@@ -89,7 +89,7 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
         let Some(pos) = work.unit(me_id).map(Unit::pos) else {
             break;
         };
-        let Some(goal) = nearest_enemy(&work, me_id, me_side) else {
+        let Some(goal) = nearest_enemy(grid, &work, me_id, me_side) else {
             break;
         };
         let Some(to) = step_toward(grid, &work, me_id, pos, goal) else {
@@ -144,10 +144,19 @@ fn adjacent_enemy(
 }
 
 /// Position of the nearest enemy, ties to the lower id.
-fn nearest_enemy(battle: &Battle, me: crate::turn::UnitId, me_side: Side) -> Option<GridPos> {
+/// The nearest squad unit this enemy can see (ADR 0013), by distance, ties to the lower id.
+/// `None` if it sees none: the enemy then does not approach anyone. Other sides (only the
+/// squad is seen by enemies here) are not targets it can see.
+fn nearest_enemy(
+    grid: &TileGrid,
+    battle: &Battle,
+    me: crate::turn::UnitId,
+    me_side: Side,
+) -> Option<GridPos> {
     let pos = battle.unit(me)?.pos();
     enemy_ids(battle, me_side)
         .into_iter()
+        .filter(|u| crate::fog::sees(grid, pos, u.pos()))
         .min_by_key(|u| (distance(u.pos(), pos), u.id()))
         .map(|u| u.pos())
 }

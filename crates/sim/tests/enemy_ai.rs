@@ -391,32 +391,36 @@ fn passive_squad_game() -> (u64, Option<sim::battle::Outcome>) {
 }
 
 #[test]
-fn enemies_left_alone_defeat_a_passive_squad_the_same_way_every_time() {
+fn enemies_that_cannot_see_a_passive_squad_never_approach_it() {
+    // ADR 0013: the prototype starts about 17 cells apart, beyond the 6-step sight radius,
+    // so no enemy sees the squad and none approaches. The battle stalls rather than ending,
+    // and it stalls the same way every time. This pins that consequence; the balance is open.
     let (hash, outcome) = passive_squad_game();
-    assert_eq!(outcome, Some(sim::battle::Outcome::EnemyWon));
+    assert_eq!(
+        outcome, None,
+        "no enemy sees the squad, so no fight happens"
+    );
     assert_eq!(passive_squad_game().0, hash);
 }
 
 /// A wall across the direct line used to stop the greedy step: every closer cell was
-/// blocked. Following a route, the enemy walks around the end of the wall.
+/// blocked. Following a route, the enemy walks round the wall's end toward a squad unit it
+/// can see (ADR 0013: the squad must be in sight). The wall is at (1,0); the squad at (2,2)
+/// is in view and reached by stepping round the wall's corner, diagonally to (1,1).
 #[test]
 fn a_wall_across_the_way_is_walked_around() {
-    // Squad due north behind a wall along y = 2, x 0..5; the gap is at x = 5.
-    let wall: Vec<(u16, u16)> = (0..5).map(|x| (x, 2)).collect();
-    let mut grid = walled(6, 6, &wall);
+    let mut grid = walled(6, 6, &[(1, 0)]);
     let mut b = Battle::new(vec![
-        unit(1, Side::Enemy, at(2, 3), 9),
-        unit(2, Side::Squad, at(2, 0), 5),
+        unit(1, Side::Enemy, at(0, 0), 9),
+        unit(2, Side::Squad, at(2, 2), 5),
     ]);
     let plan = run_active_turn(&mut grid, &mut b).unwrap();
     assert_eq!(
         plan.first(),
         Some(&Command::Move {
             unit: UnitId(1),
-            to: at(3, 3)
+            to: at(1, 1)
         }),
-        "heads for the gap"
+        "the route goes round the wall's corner, not into the wall: {plan:?}"
     );
-    let pos = b.unit(UnitId(1)).map(|u| u.pos());
-    assert!(pos.is_some_and(|p| p.x > 2), "ended at {pos:?}");
 }

@@ -10,6 +10,7 @@ use sim::grid::{EmbeddedSystem, GridPos, MapPart, Material, PartKind, Surface, T
 
 pub mod battle_input;
 pub mod battle_view;
+pub mod fog;
 pub mod results;
 pub mod view;
 use view::LevelView;
@@ -27,6 +28,19 @@ pub struct View(pub LevelView);
 /// Marks a spawned cell so its level visibility can be updated.
 #[derive(Component, Clone, Copy, Debug)]
 pub struct CellLevel(pub u8);
+
+/// System sets of the map view, so other plugins can order themselves against it. Fog of
+/// war (ADR 0013) runs after `Levels`: both write `Visibility`, and the fog systems fold the
+/// level rule in, so the fog result must be written last.
+#[derive(SystemSet, Clone, Debug, PartialEq, Eq, Hash)]
+pub enum MapViewSet {
+    Levels,
+}
+
+/// The grid cell a map entity draws (parts, surfaces and clouds, not unit markers), so fog
+/// of war can hide the cells the squad has never seen (ADR 0013).
+#[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CellPos(pub GridPos);
 
 /// Size of one tile in world units.
 const TILE: f32 = 1.0;
@@ -47,7 +61,9 @@ impl Plugin for MapViewPlugin {
             .add_systems(Startup, (setup_camera_and_light, map_assets).chain())
             .add_systems(
                 Update,
-                (handle_level_keys, sync_map, apply_level_visibility).chain(),
+                (handle_level_keys, sync_map, apply_level_visibility)
+                    .chain()
+                    .in_set(MapViewSet::Levels),
             );
     }
 }
@@ -330,6 +346,7 @@ fn sync_map(
                     f32::from(pos.y) * TILE + TILE / 2.0,
                 ),
                 CellLevel(pos.z),
+                CellPos(pos),
             ))
             .id();
         drawn.0.insert((pos, layer), (look, entity));
