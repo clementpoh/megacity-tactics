@@ -6,7 +6,8 @@
 //! - The next mission there starts with the heat as scrutiny (`SimState::district_heat`),
 //!   so its witnesses cost more to cover up (`scrutiny::Band`).
 //! - A district at `scrutiny::PRESS_ARRIVES` or more has the press on site from the first
-//!   turn (`SimState::mission`).
+//!   turn (`SimState::mission`); a cooler one that is still warm gets a dispatched crew
+//!   sooner (`scrutiny::press_travel`).
 //! - Climbing past `EXPOSE_AT` makes Panorama run an exposé, and past `INQUIRY_AT` makes
 //!   Pax Mutual open an inquiry into the agency (`Fallout`). Each fires once per climb,
 //!   and again only after the heat has dropped back below its line.
@@ -17,8 +18,8 @@
 //!
 //! Numbers are placeholders, provisional until playtesting. The city runs one tick per
 //! in-game hour (ADR 0002), and heat loses `DECAY_PER_DAY` every `HOURS_PER_DAY` ticks,
-//! so one high-band mission (scrutiny 6 or more) keeps the press in its district for
-//! about four days.
+//! so a district takes days to cool, and while it is warm a dispatched press crew
+//! arrives sooner (`scrutiny::press_travel`).
 
 use std::collections::BTreeMap;
 

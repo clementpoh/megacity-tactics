@@ -4,7 +4,8 @@
 
 use sim::ap::{AP_CAP, Ap, TURN_AP};
 use sim::battle::{
-    Battle, BattleError, Command, DIAGONAL_STEP_UNITS, MOVE_AP, STRAIGHT_STEP_UNITS, Side, Unit,
+    ATTACK_DAMAGE, Battle, BattleError, Command, DIAGONAL_STEP_UNITS, MOVE_AP, STRAIGHT_STEP_UNITS,
+    Side, Unit,
 };
 use sim::grid::{GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder};
 use sim::turn::UnitId;
@@ -36,6 +37,18 @@ fn grid(w: u16, h: u16) -> TileGrid {
     for y in 0..h {
         for x in 0..w {
             b.place(GridPos { x, y, z: 0 }, floor());
+        }
+    }
+    b.build()
+}
+
+/// A floor with walls at `walls`.
+fn room_with(w: u16, h: u16, walls: &[GridPos]) -> TileGrid {
+    let mut b = TileGridBuilder::new(w, h, 1);
+    for y in 0..h {
+        for x in 0..w {
+            let p = GridPos { x, y, z: 0 };
+            b.place(p, if walls.contains(&p) { wall() } else { floor() });
         }
     }
     b.build()
@@ -177,25 +190,80 @@ fn a_diagonal_past_only_one_wall_is_allowed() {
 }
 
 #[test]
-fn attacks_keep_their_whole_ap_cost() {
-    // An attack is still 2 AP (8 units). Diagonal reach does not make attacks cheaper.
+fn a_diagonal_attack_lands_and_keeps_its_whole_ap_cost() {
+    // ADR 0011 review: attacks may be diagonal. An attack is still 2 AP (8 units).
     let mut g = grid(5, 5);
     let mut b = Battle::new(vec![
         Unit::new(UnitId(1), Side::Squad, at(2, 2), 10, 9),
         Unit::new(UnitId(2), Side::Enemy, at(3, 3), 10, 5),
     ]);
-    // Diagonal attacks are out of range: an attack needs an orthogonal neighbour.
-    assert_eq!(
-        b.apply(
-            &mut g,
-            Command::Attack {
-                unit: UnitId(1),
-                target: UnitId(2)
-            }
-        ),
-        Err(BattleError::OutOfRange)
+    let attack = Command::Attack {
+        unit: UnitId(1),
+        target: UnitId(2),
+    };
+    assert!(b.apply(&mut g, attack).is_ok());
+    assert_eq!(b.ap_units(UnitId(1)), 16 - 8, "an attack costs 2 AP");
+    assert_eq!(b.unit(UnitId(2)).map(Unit::hp), Some(10 - ATTACK_DAMAGE));
+}
+
+#[test]
+fn a_diagonal_attack_cannot_cut_a_sealed_corner() {
+    // Walls at (3,2) and (2,3) seal the corner between (2,2) and (3,3): the same rule
+    // that refuses the diagonal move refuses the attack. One wall alone does not.
+    let sealed = room_with(5, 5, &[at(3, 2), at(2, 3)]);
+    let half = room_with(5, 5, &[at(3, 2)]);
+    for (mut g, expected) in [(sealed, Err(BattleError::OutOfRange)), (half, Ok(()))] {
+        let mut b = Battle::new(vec![
+            Unit::new(UnitId(1), Side::Squad, at(2, 2), 10, 9),
+            Unit::new(UnitId(2), Side::Enemy, at(3, 3), 10, 5),
+        ]);
+        let result = b
+            .apply(
+                &mut g,
+                Command::Attack {
+                    unit: UnitId(1),
+                    target: UnitId(2),
+                },
+            )
+            .map(|_| ());
+        assert_eq!(result, expected);
+    }
+}
+
+#[test]
+fn a_wall_can_be_attacked_diagonally() {
+    let mut g = room_with(5, 5, &[at(3, 3)]);
+    let mut b = Battle::new(vec![
+        Unit::new(UnitId(1), Side::Squad, at(2, 2), 10, 9),
+        Unit::new(UnitId(2), Side::Enemy, at(0, 4), 10, 5),
+    ]);
+    let hit = b.apply(
+        &mut g,
+        Command::AttackPart {
+            unit: UnitId(1),
+            at: at(3, 3),
+        },
     );
-    assert_eq!(b.ap_units(UnitId(1)), 16, "a refused attack costs nothing");
+    assert!(hit.is_ok(), "{hit:?}");
+}
+
+#[test]
+fn an_enemy_attacks_diagonally_instead_of_stepping_round() {
+    // The enemy stands diagonal to the squad unit with AP for an attack: it attacks from
+    // where it is rather than spending a step to get orthogonal.
+    let g = grid(5, 5);
+    let b = Battle::new(vec![
+        Unit::new(UnitId(1), Side::Enemy, at(2, 2), 10, 9),
+        Unit::new(UnitId(2), Side::Squad, at(3, 3), 10, 5),
+    ]);
+    let plan = sim::enemy_ai::plan_turn(&g, &b);
+    assert_eq!(
+        plan.first(),
+        Some(&Command::Attack {
+            unit: UnitId(1),
+            target: UnitId(2)
+        })
+    );
 }
 
 #[test]
@@ -239,4 +307,37 @@ fn reach_offers_diagonal_routes_not_only_straight_ones() {
         Some(&1),
         "the diagonal route must be searched"
     );
+}
+
+#[test]
+fn the_battle_charges_rubble_double() {
+    // ADR 0007 review: a step onto rubble costs twice the step, 2 AP straight and 3 AP
+    // diagonal, the same as `path::step_cost`.
+    for (to, cost) in [(at(3, 2), 8u16), (at(3, 3), 12u16)] {
+        let mut g = room_with(5, 5, &[to]);
+        let _ = g.damage(to, 99);
+        assert_eq!(g.get(to).map(|p| p.kind), Some(PartKind::Rubble));
+        let mut b = battle(at(2, 2));
+        let before = b.ap_units(UnitId(1));
+        assert!(
+            b.apply(
+                &mut g,
+                Command::Move {
+                    unit: UnitId(1),
+                    to
+                }
+            )
+            .is_ok()
+        );
+        assert_eq!(
+            before - b.ap_units(UnitId(1)),
+            cost,
+            "onto rubble at {to:?}"
+        );
+        assert_eq!(
+            sim::battle::step_cost(&g, at(2, 2), to).map(u32::from),
+            sim::path::step_cost(&g, at(2, 2), to),
+            "the battle and pathfinding agree"
+        );
+    }
 }

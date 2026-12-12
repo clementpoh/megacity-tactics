@@ -41,26 +41,32 @@ fn unit(id: u16, side: Side, pos: GridPos) -> Unit {
 }
 
 #[test]
-fn the_radius_is_six_steps() {
-    assert_eq!(SIGHT_RADIUS, 6);
+fn the_radius_is_eight_steps() {
+    // ADR 0013 review: 8 for the first playtest.
+    assert_eq!(SIGHT_RADIUS, 8);
 }
 
 #[test]
 fn a_unit_sees_an_open_cell_within_the_radius_and_not_beyond() {
     let g = room(20, 3, &[]);
-    assert!(sees(&g, at(0, 1), at(6, 1)), "six steps away is in sight");
+    let r = SIGHT_RADIUS;
     assert!(
-        !sees(&g, at(0, 1), at(7, 1)),
-        "seven steps away is out of sight"
+        sees(&g, at(0, 1), at(r, 1)),
+        "the radius itself is in sight"
+    );
+    assert!(
+        !sees(&g, at(0, 1), at(r + 1, 1)),
+        "one step past the radius is out of sight"
     );
 }
 
 #[test]
 fn distance_is_the_greater_of_x_and_y_so_diagonals_count_as_one_step() {
-    // (0,0) to (6,6) is six diagonal steps: in range. (0,0) to (7,7) is seven: out.
-    let g = room(10, 10, &[]);
-    assert!(sees(&g, at(0, 0), at(6, 6)));
-    assert!(!sees(&g, at(0, 0), at(7, 7)));
+    // (0,0) to (r,r) is r diagonal steps: in range. One more diagonal is out.
+    let g = room(12, 12, &[]);
+    let r = SIGHT_RADIUS;
+    assert!(sees(&g, at(0, 0), at(r, r)));
+    assert!(!sees(&g, at(0, 0), at(r + 1, r + 1)));
 }
 
 #[test]

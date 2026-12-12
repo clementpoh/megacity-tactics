@@ -4,7 +4,7 @@
 use proptest::prelude::*;
 use sim::grid::{GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder};
 use sim::path::{
-    RUBBLE_COST, STEP_COST, corner_blocked, find_path, is_standable, neighbours, reachable,
+    RUBBLE_FACTOR, STEP_COST, corner_blocked, find_path, is_standable, neighbours, reachable,
     step_cost,
 };
 
@@ -78,14 +78,14 @@ fn destroying_a_wall_opens_a_shorter_route() {
     g.damage(at(2, 0, 0), 99);
     let path = find_path(&g, at(0, 0, 0), at(4, 0, 0), nobody).unwrap();
     // Through the rubble: three floor steps and one rubble step. Each step costs STEP_COST,
-    // and entering rubble adds RUBBLE_COST: 3 * 4 + (4 + 4) = 20.
-    assert_eq!(path.cost, 3 * STEP_COST + (STEP_COST + RUBBLE_COST));
+    // and a step onto rubble costs double: 3 * 4 + 4 * 2 = 20.
+    assert_eq!(path.cost, 3 * STEP_COST + STEP_COST * RUBBLE_FACTOR);
     assert!(path.steps.contains(&at(2, 0, 0)));
 }
 
 #[test]
 fn rubble_costs_more_than_floor() {
-    // Rubble at (1,1) between (0,1) and (2,1). Crossing it: entering rubble costs 4 + 4 = 8,
+    // Rubble at (1,1) between (0,1) and (2,1). Crossing it: entering rubble costs 4 * 2 = 8,
     // then the step to (2,1) costs 4, total 12. The detour via (1,0) is two diagonals (6 +
     // 6 = 12), so the two routes tie. The search returns the cheaper cost either way; what
     // this pins is that rubble is charged more than floor, not that it is avoided.
@@ -96,17 +96,17 @@ fn rubble_costs_more_than_floor() {
     // Same two steps across open floor would cost 8, so rubble added 4.
     let open_route = find_path(&room(3, 3, &[]), at(0, 1, 0), at(2, 1, 0), nobody).unwrap();
     assert_eq!(open_route.cost, 2 * STEP_COST);
-    assert_eq!(path.cost - open_route.cost, RUBBLE_COST);
+    assert_eq!(path.cost - open_route.cost, STEP_COST * (RUBBLE_FACTOR - 1));
 }
 
 #[test]
 fn rubble_is_crossed_when_it_is_the_only_way() {
     // A one-cell-wide corridor: the rubble at (1,1) is the only way across, so the route
-    // crosses it at its full cost: 8 + 4 = 12.
+    // crosses it at its full cost: 4 * 2 + 4 = 12.
     let mut g = room(3, 3, &[at(1, 0, 0), at(1, 2, 0)]);
     g.damage(at(1, 1, 0), 99);
     let path = find_path(&g, at(0, 1, 0), at(2, 1, 0), nobody).unwrap();
-    assert_eq!(path.cost, (STEP_COST + RUBBLE_COST) + STEP_COST);
+    assert_eq!(path.cost, STEP_COST * RUBBLE_FACTOR + STEP_COST);
     assert_eq!(path.steps, vec![at(1, 1, 0), at(2, 1, 0)]);
 }
 
@@ -337,4 +337,13 @@ fn neighbours_include_the_four_diagonals_on_a_level() {
         assert!(n.contains(&diag), "missing diagonal {diag:?}");
     }
     assert_eq!(n.len(), 8, "eight neighbours in the open");
+}
+
+#[test]
+fn a_diagonal_step_onto_rubble_costs_double_a_diagonal() {
+    // ADR 0007 review: rubble doubles the step, so a diagonal onto it is 6 * 2 = 12 (3 AP).
+    let mut g = room(3, 3, &[at(1, 1, 0)]);
+    g.damage(at(1, 1, 0), 99);
+    assert_eq!(step_cost(&g, at(0, 0, 0), at(1, 1, 0)), Some(12));
+    assert_eq!(step_cost(&g, at(0, 1, 0), at(1, 1, 0)), Some(8));
 }

@@ -3,7 +3,7 @@
 //! A unit sees a cell when the cell is within `SIGHT_RADIUS` steps on the same level (the
 //! greater of the x and y distance, so a diagonal counts as one step) and the sight line is
 //! clear (`los::has_line_of_sight`, ADR 0007 and ADR 0010). The squad's view is the union of
-//! its units' views. Visibility is derived from positions and walls, so it is not part of
+//! its units' views. Civilians witness by the same rule (ADR 0008, review). Visibility is derived from positions and walls, so it is not part of
 //! the replay state and never changes the state hash.
 
 use std::collections::BTreeSet;
@@ -12,8 +12,9 @@ use crate::battle::{Battle, Side};
 use crate::grid::{GridPos, TileGrid};
 use crate::los::has_line_of_sight;
 
-/// How far a unit can see, in steps (ADR 0013, provisional).
-pub const SIGHT_RADIUS: u16 = 6;
+/// How far anyone sees, in steps: squad, enemies and civilians alike (ADR 0013,
+/// provisional; 8 for the first playtest).
+pub const SIGHT_RADIUS: u16 = 8;
 
 /// Whether a unit standing at `from` sees the cell `to`.
 pub fn sees(grid: &TileGrid, from: GridPos, to: GridPos) -> bool {

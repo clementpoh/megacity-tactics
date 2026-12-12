@@ -5,6 +5,7 @@
 use proptest::prelude::*;
 use sim::battle::{Battle, BattleError, Command, Side, Unit};
 use sim::civilians::{Affiliation, Awareness, CIVILIAN_STEPS, Civilian, CivilianId, Movement};
+use sim::fog::SIGHT_RADIUS;
 use sim::grid::{FactionId, GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder};
 use sim::turn::UnitId;
 
@@ -110,6 +111,75 @@ fn ordinary_gunfire_makes_no_witness() {
     )
     .unwrap();
     assert_eq!(awareness(&b, 10), Some(Awareness::Unaware));
+}
+
+fn movement(b: &Battle, id: u16) -> Option<Movement> {
+    b.crowd().get(CivilianId(id)).map(Civilian::movement)
+}
+
+#[test]
+fn an_enemy_beyond_sight_range_makes_no_witness() {
+    // ADR 0008 review: civilians witness only within SIGHT_RADIUS, like units. A clear
+    // row, the enemy one step past the radius: no witness. One step closer: a witness.
+    let r = SIGHT_RADIUS;
+    for (gap, expected) in [(r + 1, Awareness::Unaware), (r, Awareness::Witness)] {
+        let mut g = map(r + 4, 1, &[]);
+        let mut b = Battle::with_civilians(
+            vec![squad(1, at(r + 3, 0), 9), enemy(2, at(1 + gap, 0), 5)],
+            vec![citizen(10, at(1, 0))],
+        );
+        b.apply(&mut g, Command::EndTurn).unwrap();
+        assert_eq!(awareness(&b, 10), Some(expected), "enemy {gap} away");
+    }
+}
+
+#[test]
+fn a_civilian_who_sees_a_horror_flees_to_an_exit() {
+    // ADR 0008 review: a new witness flees by the same rules as fleeing a hazard.
+    let mut g = map(7, 3, &[]);
+    let mut b = Battle::with_civilians(
+        vec![squad(1, at(0, 0), 9), enemy(2, at(6, 1), 5)],
+        vec![citizen(10, at(2, 1))],
+    );
+    b.apply(&mut g, Command::EndTurn).unwrap();
+    assert_eq!(awareness(&b, 10), Some(Awareness::Witness));
+    assert_eq!(movement(&b, 10), Some(Movement::Fleeing));
+    // With no exits listed every edge tile is one: (2,1) is a step from the edge.
+    finish_round(&mut b, &mut g);
+    finish_round(&mut b, &mut g);
+    assert_eq!(movement(&b, 10), None, "it left the map");
+    assert_eq!(b.crowd().evacuated().len(), 1);
+    assert_eq!(
+        awareness(&b, 10),
+        Some(Awareness::Witness),
+        "and still saw it"
+    );
+}
+
+#[test]
+fn gunfire_alone_does_not_make_civilians_flee() {
+    // The squad shoots a wall in full view of the civilian, but the enemy is hidden
+    // behind another wall: no horror seen, so the civilian stays where it is.
+    let mut g = map(7, 1, &[at(3, 0), at(5, 0)]);
+    let mut b = Battle::with_civilians(
+        vec![squad(1, at(2, 0), 9), enemy(2, at(6, 0), 5)],
+        vec![citizen(10, at(0, 0))],
+    );
+    let shot = b.apply(
+        &mut g,
+        Command::AttackPart {
+            unit: UnitId(1),
+            at: at(3, 0),
+        },
+    );
+    assert!(shot.is_ok(), "{shot:?}");
+    finish_round(&mut b, &mut g);
+    assert_eq!(awareness(&b, 10), Some(Awareness::Unaware));
+    assert_eq!(movement(&b, 10), Some(Movement::Staying));
+    assert_eq!(
+        b.crowd().get(CivilianId(10)).map(Civilian::pos),
+        Some(at(0, 0))
+    );
 }
 
 #[test]

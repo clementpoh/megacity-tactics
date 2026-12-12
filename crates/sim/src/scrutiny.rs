@@ -2,8 +2,8 @@
 //!
 //! Scrutiny counts up during a mission, from the heat its district already had
 //! (`SimState::district_heat`, see `heat`), and ends in a band that multiplies the cost
-//! of covering up its witnesses. At `PRESS_ARRIVES` a news crew arrives
-//! (`civilians`, "The press"). All numbers are ADR 0012's placeholders or this module's
+//! of covering up its witnesses. At `PRESS_ARRIVES` a news crew is dispatched and
+//! reaches the map `press_travel` rounds later (`civilians`, "The press"). All numbers are ADR 0012's placeholders or this module's
 //! own, provisional until playtesting.
 //!
 //! - A city system bursting (any destroyed part that releases one): `BURST`.
@@ -27,9 +27,17 @@ pub const LOW_MAX: u32 = 2;
 pub const MEDIUM_MAX: u32 = 5;
 /// Base cost of covering up one witness, before the band's multiplier.
 pub const WITNESS_COVER_UP: u32 = 10;
-/// The scrutiny at which a news crew arrives: the start of the medium band, so the press
-/// shows up while there is still a mission left to play.
-pub const PRESS_ARRIVES: u32 = LOW_MAX + 1;
+/// The scrutiny at which a news crew is dispatched: the start of the high band (ADR 0012,
+/// review). It reaches the map `press_travel` rounds later. A district this hot before
+/// the mission starts has the press on site from the first turn.
+pub const PRESS_ARRIVES: u32 = MEDIUM_MAX + 1;
+/// Rounds a dispatched crew takes to reach a cold district's map.
+pub const PRESS_TRAVEL_ROUNDS: u32 = 3;
+/// District heat that saves the crew one round of travel: a hotter district has the
+/// press closer at hand.
+pub const HEAT_PER_ROUND_SAVED: u32 = 2;
+/// The shortest travel time, however hot the district.
+pub const PRESS_MIN_TRAVEL: u32 = 1;
 
 /// How much attention a mission drew.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -92,6 +100,27 @@ pub fn total(state: &SimState) -> u32 {
     state.district_heat.saturating_add(drawn(state))
 }
 
+/// Rounds from dispatch to arrival in a district that started the mission at
+/// `district_heat`: `PRESS_TRAVEL_ROUNDS`, less one per `HEAT_PER_ROUND_SAVED` heat, and
+/// never under `PRESS_MIN_TRAVEL`.
+pub fn press_travel(district_heat: u32) -> u32 {
+    PRESS_TRAVEL_ROUNDS
+        .saturating_sub(district_heat / HEAT_PER_ROUND_SAVED)
+        .max(PRESS_MIN_TRAVEL)
+}
+
+/// Rounds until a dispatched crew arrives, for the HUD's countdown: `None` before it is
+/// dispatched and once it is on site.
+pub fn press_rounds_left(state: &SimState) -> Option<u32> {
+    let battle = state.battle.as_ref()?;
+    if battle.crowd().has_press() {
+        return None;
+    }
+    state
+        .press_due
+        .map(|due| due.saturating_sub(battle.round_number()))
+}
+
 /// What it costs to cover up `witnesses` under `band`.
 pub fn cover_up_cost(witnesses: u32, band: Band) -> u32 {
     band.multiply(witnesses.saturating_mul(WITNESS_COVER_UP))
@@ -100,6 +129,16 @@ pub fn cover_up_cost(witnesses: u32, band: Band) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// ADR 0012 review: 3 rounds, one fewer per 2 heat, never under 1.
+    #[test]
+    fn hotter_districts_get_the_press_sooner() {
+        let travel: Vec<u32> = (0..=7).map(press_travel).collect();
+        assert_eq!(travel, vec![3, 3, 2, 2, 1, 1, 1, 1]);
+        assert_eq!(PRESS_ARRIVES, 6, "dispatched at the start of the high band");
+        assert_eq!(Band::of(PRESS_ARRIVES), Band::High);
+        assert_eq!(Band::of(PRESS_ARRIVES - 1), Band::Medium);
+    }
 
     #[test]
     fn bands_follow_adr_0012() {

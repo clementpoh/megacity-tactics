@@ -49,12 +49,13 @@ fn finish_round(b: &mut Battle, grid: &mut TileGrid) {
 
 #[test]
 fn a_shopper_never_wanders_beyond_its_routine_radius() {
-    // Over many rounds a shopper at home (5,5) stays within ROUTINE_RADIUS of it.
-    let mut g = map(11, 11, &[]);
+    // Over many rounds a shopper at home (5,5) stays within ROUTINE_RADIUS of it. The
+    // enemy stands beyond sight range, so the shopper never sees it and flees.
+    let mut g = map(20, 20, &[]);
     let mut b = Battle::with_civilians(
         vec![
             Unit::new(UnitId(1), Side::Squad, at(0, 0), 10, 9),
-            Unit::new(UnitId(2), Side::Enemy, at(10, 10), 10, 1),
+            Unit::new(UnitId(2), Side::Enemy, at(19, 19), 10, 1),
         ],
         vec![shopper(10, at(5, 5))],
     );

@@ -69,6 +69,9 @@ pub struct SimState {
     /// The heat of the mission's district when the mission began (ADR 0012, `heat`).
     /// It counts toward the mission's scrutiny and never changes during the mission.
     pub district_heat: u32,
+    /// The round on which the dispatched news crew reaches the map (ADR 0012). `None`
+    /// until scrutiny reaches `scrutiny::PRESS_ARRIVES`. Set by `apply`, never cleared.
+    pub press_due: Option<u32>,
 }
 
 impl SimState {
@@ -81,6 +84,7 @@ impl SimState {
             battle: None,
             scrutiny: 0,
             district_heat: 0,
+            press_due: None,
         }
     }
 
@@ -91,6 +95,10 @@ impl SimState {
         let mut state = Self::new(grid, seed);
         state.battle = Some(battle);
         state.district_heat = district_heat;
+        // A district already past the threshold has the press waiting: no travel.
+        if district_heat >= scrutiny::PRESS_ARRIVES {
+            state.press_due = state.battle.as_ref().map(Battle::round_number);
+        }
         call_press(&mut state);
         state
     }
@@ -159,14 +167,22 @@ pub fn apply(state: &mut SimState, command: &Command) -> Result<(), StepError> {
     result
 }
 
-/// Once the mission's scrutiny reaches `scrutiny::PRESS_ARRIVES`, the news crew arrives
-/// (ADR 0012). Checked after every command, refused or not, so the press comes the
-/// moment the clock runs out; a crew that found every exit taken tries again next time.
+/// Once the mission's scrutiny reaches `scrutiny::PRESS_ARRIVES`, a news crew is
+/// dispatched, and it arrives `scrutiny::press_travel` rounds later (ADR 0012, review).
+/// Checked after every command, refused or not, so the clock starts the moment the
+/// threshold is reached and the crew arrives as its round begins; a crew that found
+/// every exit taken tries again after the next command.
 fn call_press(state: &mut SimState) {
-    if scrutiny::total(state) < scrutiny::PRESS_ARRIVES {
+    let Some(round) = state.battle.as_ref().map(Battle::round_number) else {
         return;
+    };
+    if state.press_due.is_none() && scrutiny::total(state) >= scrutiny::PRESS_ARRIVES {
+        let travel = scrutiny::press_travel(state.district_heat);
+        state.press_due = Some(round.saturating_add(travel));
     }
-    if let Some(battle) = state.battle.as_mut() {
+    if state.press_due.is_some_and(|due| round >= due)
+        && let Some(battle) = state.battle.as_mut()
+    {
         battle.admit_press(&state.grid);
     }
 }
@@ -253,6 +269,11 @@ pub fn state_hash(state: &SimState) -> u64 {
     if state.district_heat > 0 {
         h.write_u64(HEAT_TAG);
         h.write_u64(u64::from(state.district_heat));
+    }
+    // And for the press's arrival round, once a crew is dispatched.
+    if let Some(due) = state.press_due {
+        h.write_u64(PRESS_DUE_TAG);
+        h.write_u64(u64::from(due));
     }
     match &state.battle {
         None => h.write_u64(0),
@@ -409,6 +430,8 @@ const SCRUTINY_TAG: u64 = 0x5C;
 const HEAT_TAG: u64 = 0x4EA7;
 /// Marks a press civilian in the hash encoding.
 const PRESS_TAG: u64 = 0x9E55;
+/// Marks the press's arrival round in the hash.
+const PRESS_DUE_TAG: u64 = 0xD0E;
 
 struct Fnv1a(u64);
 

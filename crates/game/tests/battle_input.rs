@@ -201,3 +201,33 @@ fn every_walk_on_the_prototype_map_is_accepted_in_full() {
         }
     }
 }
+
+#[test]
+fn clicking_a_diagonal_enemy_attacks_it() {
+    // ADR 0011 review: attacks may be diagonal.
+    let b = Battle::new(vec![
+        Unit::new(UnitId(1), Side::Squad, at(2, 2), 10, 9),
+        Unit::new(UnitId(2), Side::Enemy, at(3, 3), 10, 5),
+    ]);
+    assert_eq!(
+        command_for_click(&arena(), &b, at(3, 3)),
+        Some(Command::Attack {
+            unit: UnitId(1),
+            target: UnitId(2)
+        })
+    );
+}
+
+#[test]
+fn clicking_a_diagonal_civilian_does_not_evacuate_them() {
+    // Evacuation orders still need an orthogonal neighbour.
+    use sim::civilians::{Affiliation, Civilian, CivilianId};
+    let b = Battle::with_civilians(
+        vec![
+            Unit::new(UnitId(1), Side::Squad, at(2, 2), 10, 9),
+            Unit::new(UnitId(2), Side::Enemy, at(0, 4), 10, 5),
+        ],
+        vec![Civilian::new(CivilianId(10), at(3, 3), Affiliation::Public)],
+    );
+    assert_eq!(command_for_click(&arena(), &b, at(3, 3)), None);
+}

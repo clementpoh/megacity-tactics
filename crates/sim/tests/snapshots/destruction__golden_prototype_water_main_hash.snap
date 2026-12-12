@@ -2,4 +2,4 @@
 source: crates/sim/tests/destruction.rs
 expression: "format!(\"{:016x}\", state_hash(&end))"
 ---
-d2841c84773a61ba
+33ab82f5c6a01511
