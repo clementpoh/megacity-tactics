@@ -54,6 +54,9 @@ pub const DISTRICT_OWNER: FactionId = FactionId(1);
 pub const WATER_MONOPOLY: FactionId = FactionId(2);
 /// The Wellspring Authority: power conduits and, in the prototype, gas lines too.
 pub const POWER_UTILITY: FactionId = FactionId(3);
+/// House Amarant, the biotech house. Owns a district in the city layer's placeholder
+/// roster (`city::prototype_districts`); nothing on the prototype map is theirs.
+pub const BIOTECH_HOUSE: FactionId = FactionId(4);
 
 /// The utility spine: a concrete wall along y = 11, x 7..16, carrying three systems.
 pub const SPINE_Y: u16 = 11;
@@ -100,6 +103,14 @@ pub const PROTOTYPE_SIZE: (u16, u16, u8) = (24, 24, 2);
 
 /// Build the prototype map. Pure: the same call always returns the same map.
 pub fn prototype_map() -> TileGrid {
+    prototype_map_owned_by(DISTRICT_OWNER)
+}
+
+/// The prototype map in a district owned by `owner`: the streets, walls and market that
+/// `DISTRICT_OWNER` owns in `prototype_map` belong to `owner` instead. The utilities keep
+/// their own owners. The city layer reuses this one map for every district until maps
+/// are assembled per district (design, "Maps and destruction").
+pub fn prototype_map_owned_by(owner: FactionId) -> TileGrid {
     let (w, d, _) = PROTOTYPE_SIZE;
     let mut grid = TileGridBuilder::new(w, d, PROTOTYPE_SIZE.2);
     for y in 0..d {
@@ -108,7 +119,7 @@ pub fn prototype_map() -> TileGrid {
             let floor = if MARKET_X.contains(&x) && MARKET_Y.contains(&y) {
                 MapPart {
                     hp: WOOD_HP,
-                    ..part(PartKind::Floor, Material::Wood, Some(DISTRICT_OWNER), 5)
+                    ..part(PartKind::Floor, Material::Wood, Some(owner), 5)
                 }
             } else {
                 part(PartKind::Floor, Material::Concrete, None, 0)
@@ -128,7 +139,7 @@ pub fn prototype_map() -> TileGrid {
             CONDUIT_AT => Some((EmbeddedSystem::PowerConduit, POWER_UTILITY, 150)),
             _ => None,
         };
-        grid.place(p, wall(Some(DISTRICT_OWNER), 50, system));
+        grid.place(p, wall(Some(owner), 50, system));
     }
     for x in KITCHEN_X {
         let p = GridPos {
@@ -137,14 +148,14 @@ pub fn prototype_map() -> TileGrid {
             z: 0,
         };
         let system = (p == MARKET_GAS_AT).then_some((EmbeddedSystem::GasLine, POWER_UTILITY, 120));
-        grid.place(p, wall(Some(DISTRICT_OWNER), 50, system));
+        grid.place(p, wall(Some(owner), 50, system));
     }
     for (x, y) in STALLS {
         grid.place(
             GridPos { x, y, z: 0 },
             MapPart {
                 hp: WOOD_HP,
-                ..part(PartKind::Prop, Material::Wood, Some(DISTRICT_OWNER), 40)
+                ..part(PartKind::Prop, Material::Wood, Some(owner), 40)
             },
         );
     }
@@ -252,7 +263,18 @@ pub fn prototype_state() -> SimState {
 
 /// The prototype mission in a district that already has `district_heat` (ADR 0012).
 pub fn prototype_state_with_heat(district_heat: u32) -> SimState {
-    SimState::mission(prototype_map(), 1, prototype_battle(), district_heat)
+    prototype_mission(DISTRICT_OWNER, district_heat, 1)
+}
+
+/// The prototype mission as the city layer launches it (ADR 0015): in a district owned by
+/// `owner`, with that district's heat, and a seed drawn from the campaign.
+pub fn prototype_mission(owner: FactionId, district_heat: u32, seed: u64) -> SimState {
+    SimState::mission(
+        prototype_map_owned_by(owner),
+        seed,
+        prototype_battle(),
+        district_heat,
+    )
 }
 
 /// The prototype's enemy beats (ADR 0014): each enemy walks a short beat inside the derelict

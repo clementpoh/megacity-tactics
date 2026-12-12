@@ -97,8 +97,7 @@ Built at Clement's request ("finish scrutiny"). Every number is a placeholder in
 
 **Stubbed or not built.**
 
-- No city layer owns a `DistrictHeat`: the game does not carry heat between missions (R restarts the same mission cold), and nothing advances the clock in real time. The results screen says how much heat the mission adds.
-- Fallout is reported, but has no effect yet: exposés and inquiries need secrecy, standing and funding, which live in the city layer.
+- ~~No city layer owns a `DistrictHeat`~~ and ~~fallout has no effect~~: now built by the minimal city layer (ADR 0015, proposed). Heat carries between missions, days pass on command, an exposé cuts funding and an inquiry closes the district. The clock is still not real time.
 - Missions in hot districts do not yet start with extra crowds: maps have a fixed civilian list.
 - Drones: only crews on foot. Shooting a drone (collateral against Panorama, more scrutiny) needs civilians that can be attacked.
 - Media favors that lower heat, and scrutiny from gunfire, outages or civilians fleeing.

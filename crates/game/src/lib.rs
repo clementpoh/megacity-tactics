@@ -10,6 +10,7 @@ use sim::grid::{EmbeddedSystem, GridPos, MapPart, Material, PartKind, Surface, T
 
 pub mod battle_input;
 pub mod battle_view;
+pub mod city;
 pub mod fog;
 pub mod results;
 pub mod view;

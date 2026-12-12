@@ -65,6 +65,13 @@ impl BattleSim {
         self.refusal
     }
 
+    /// Start a different mission: `state` becomes the start, with an empty log. Views
+    /// redraw, since the version goes up.
+    pub fn begin(&mut self, state: SimState) {
+        self.start = state;
+        self.restart();
+    }
+
     /// Back to the starting state, with an empty log.
     pub fn restart(&mut self) {
         self.state = self.start.clone();
@@ -102,6 +109,11 @@ pub struct UnitMarker(pub UnitId, pub GridPos);
 /// The HUD text node.
 #[derive(Component)]
 pub struct Hud;
+
+/// While this resource exists, the battle takes no input and enemies do not act: the
+/// city map is on screen (`city::CityPlugin`).
+#[derive(Resource, Clone, Copy, Debug, Default)]
+pub struct BattlePaused;
 
 /// Space ends the active squad unit's turn; D delays it; R restarts the mission.
 pub fn end_turn_and_delay_keys(keys: Res<ButtonInput<KeyCode>>, mut sim: ResMut<BattleSim>) {
@@ -537,9 +549,9 @@ impl Plugin for BattlePlugin {
             .add_systems(
                 Update,
                 (
-                    mouse_click,
-                    end_turn_and_delay_keys,
-                    run_enemy_turns,
+                    (mouse_click, end_turn_and_delay_keys, run_enemy_turns)
+                        .chain()
+                        .run_if(not(resource_exists::<BattlePaused>)),
                     sync_units,
                     dress_markers,
                     sync_civilians,

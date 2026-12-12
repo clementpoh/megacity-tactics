@@ -13,7 +13,7 @@ use sim::grid::FactionId;
 use sim::results::{MissionContext, MissionReport, Stance, mission_report};
 use sim::scrutiny::Band;
 
-use crate::battle_view::BattleSim;
+use crate::battle_view::{BattlePaused, BattleSim};
 
 /// The report to show, if the mission has ended.
 #[derive(Resource, Clone, Debug, Default)]
@@ -48,12 +48,13 @@ impl FactionNames {
     }
 }
 
-/// The prototype map's factions (`sim::prototype_map`). Placeholders until the roster
-/// lives in data files; the district's owner is not named yet.
+/// The prototype's factions (`sim::prototype_map`). Placeholders until the roster lives
+/// in data files; the market ward's owner is not named yet.
 pub fn prototype_faction_names() -> FactionNames {
-    use sim::prototype_map::{DISTRICT_OWNER, POWER_UTILITY, WATER_MONOPOLY};
+    use sim::prototype_map::{BIOTECH_HOUSE, DISTRICT_OWNER, POWER_UTILITY, WATER_MONOPOLY};
     FactionNames(BTreeMap::from([
-        (DISTRICT_OWNER, "District owner".to_string()),
+        (DISTRICT_OWNER, "Market owner (unnamed)".to_string()),
+        (BIOTECH_HOUSE, "House Amarant".to_string()),
         (WATER_MONOPOLY, "Watershed Conservancy".to_string()),
         (POWER_UTILITY, "Wellspring Authority".to_string()),
     ]))
@@ -161,10 +162,15 @@ fn signed(n: i32) -> String {
 /// `BattleSim`, so the results screen also works on its own.
 pub fn publish_results(
     sim: Option<Res<BattleSim>>,
+    paused: Option<Res<BattlePaused>>,
     mission: Res<Mission>,
     mut results: ResMut<MissionResults>,
 ) {
     let Some(sim) = sim else { return };
+    // On the city map, the last battle is over and already debriefed.
+    if paused.is_some() {
+        return;
+    }
     if results.0.is_some() {
         return;
     }
