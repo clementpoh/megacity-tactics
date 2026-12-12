@@ -166,12 +166,63 @@ pub enum Outcome {
     EnemyWon,
 }
 
+/// A patrolling enemy's beat (ADR 0014): the cells it walks, the index of the cell it is
+/// heading for, and which way along the beat it is walking.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Patrol {
+    id: UnitId,
+    beat: Vec<GridPos>,
+    heading: usize,
+    forward: bool,
+}
+
+impl Patrol {
+    /// The beat cell the enemy is walking toward.
+    pub fn target(&self) -> Option<GridPos> {
+        self.beat.get(self.heading).copied()
+    }
+
+    pub fn id(&self) -> UnitId {
+        self.id
+    }
+
+    pub fn beat(&self) -> &[GridPos] {
+        &self.beat
+    }
+
+    pub fn heading_index(&self) -> usize {
+        self.heading
+    }
+
+    pub fn is_forward(&self) -> bool {
+        self.forward
+    }
+
+    /// Head for the next cell along the beat, turning round at either end.
+    fn advance(&mut self) {
+        let last = self.beat.len().saturating_sub(1);
+        if self.forward && self.heading >= last {
+            self.forward = false;
+        } else if !self.forward && self.heading == 0 {
+            self.forward = true;
+        }
+        self.heading = if self.forward {
+            self.heading.saturating_add(1).min(last)
+        } else {
+            self.heading.saturating_sub(1)
+        };
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Battle {
     units: Vec<(Unit, Ap)>,
     crowd: Crowd,
     round: Round,
     round_number: u32,
+    /// Each patrolling enemy's beat (ADR 0014): the cells it walks, reversing at each end.
+    /// Enemies with no beat do not patrol.
+    beats: Vec<Patrol>,
 }
 
 impl Battle {
@@ -198,6 +249,7 @@ impl Battle {
             crowd,
             round,
             round_number: 1,
+            beats: Vec::new(),
         };
         // Nobody has a status yet, so the first turn only needs its AP. Surfaces under
         // a unit at the start take effect from its next turn.
@@ -206,6 +258,41 @@ impl Battle {
             battle.set_ap(id, ap);
         }
         battle
+    }
+
+    /// Give an enemy a patrol beat (ADR 0014): the cells it walks in order, reversing at
+    /// each end. The enemy should stand on the beat's first cell; it heads for the second.
+    /// Setting a beat again replaces it; a beat of fewer than two cells removes the patrol.
+    pub fn set_beat(&mut self, id: UnitId, beat: Vec<GridPos>) {
+        self.beats.retain(|p| p.id != id);
+        if beat.len() >= 2 {
+            self.beats.push(Patrol {
+                id,
+                beat,
+                heading: 1,
+                forward: true,
+            });
+        }
+    }
+
+    /// Every patrol, in the order they were set.
+    pub fn patrols(&self) -> impl Iterator<Item = &Patrol> {
+        self.beats.iter()
+    }
+
+    /// The patrol of an enemy, if it patrols.
+    pub fn patrol_of(&self, id: UnitId) -> Option<&Patrol> {
+        self.beats.iter().find(|p| p.id == id)
+    }
+
+    /// Once a patrolling enemy reaches the cell it was heading for, it heads for the next
+    /// one along its beat, reversing at each end (ADR 0014).
+    fn advance_patrol(&mut self, id: UnitId, now_at: GridPos) {
+        if let Some(p) = self.beats.iter_mut().find(|p| p.id == id)
+            && p.target() == Some(now_at)
+        {
+            p.advance();
+        }
     }
 
     pub fn active(&self) -> Option<UnitId> {
@@ -553,6 +640,7 @@ impl Battle {
         if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
             u.pos = to;
         }
+        self.advance_patrol(id, to);
         Ok(())
     }
 

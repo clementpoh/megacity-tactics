@@ -260,6 +260,22 @@ fn write_battle(h: &mut Fnv1a, b: &Battle) {
     for id in queue {
         h.write_u64(u64::from(id.0));
     }
+    // Patrols (ADR 0014): each enemy's beat and where it is heading, in unit id order. A
+    // battle with no patrols writes nothing here, so its hash is the one it had before.
+    let mut patrols: Vec<_> = b.patrols().collect();
+    patrols.sort_by_key(|p| p.id());
+    for p in patrols {
+        h.write_u64(1);
+        h.write_u64(u64::from(p.id().0));
+        h.write_u64(p.beat().len() as u64);
+        for c in p.beat() {
+            h.write_u64(u64::from(c.x));
+            h.write_u64(u64::from(c.y));
+            h.write_u64(u64::from(c.z));
+        }
+        h.write_u64(p.heading_index() as u64);
+        h.write_u64(u64::from(p.is_forward()));
+    }
     let crowd = b.crowd();
     h.write_u64(crowd.present().len() as u64);
     for c in crowd.present() {
@@ -294,6 +310,14 @@ fn write_civilian(h: &mut Fnv1a, c: &Civilian) {
         Movement::Evacuating => 1,
         Movement::Fleeing => 2,
     });
+    // A shopper's routine home (ADR 0014). Passers-by write nothing, so a battle with no
+    // shoppers hashes as it did before routines existed.
+    if let Some(home) = c.home() {
+        h.write_u64(2);
+        h.write_u64(u64::from(home.x));
+        h.write_u64(u64::from(home.y));
+        h.write_u64(u64::from(home.z));
+    }
 }
 
 /// One word per cell for its surface and cloud: the surface in the low 32 bits, the

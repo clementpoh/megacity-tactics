@@ -74,7 +74,12 @@ pub struct Civilian {
     affiliation: Affiliation,
     awareness: Awareness,
     movement: Movement,
+    /// The cell this civilian keeps to while idle (ADR 0014). `None` for passers-by.
+    home: Option<GridPos>,
 }
+
+/// How far a shopper wanders from its home cell, in steps (ADR 0014, provisional).
+pub const ROUTINE_RADIUS: u16 = 2;
 
 impl Civilian {
     pub fn new(id: CivilianId, pos: GridPos, affiliation: Affiliation) -> Self {
@@ -84,7 +89,27 @@ impl Civilian {
             affiliation,
             awareness: Awareness::Unaware,
             movement: Movement::Staying,
+            home: None,
         }
+    }
+
+    /// A shopper: a civilian that keeps to `home` while idle (ADR 0014). It starts at `pos`,
+    /// which is normally `home` itself, so it begins where its stall is.
+    pub fn with_home(
+        id: CivilianId,
+        pos: GridPos,
+        affiliation: Affiliation,
+        home: GridPos,
+    ) -> Self {
+        Self {
+            home: Some(home),
+            ..Self::new(id, pos, affiliation)
+        }
+    }
+
+    /// Where a shopper keeps to while idle, if it has a routine.
+    pub fn home(&self) -> Option<GridPos> {
+        self.home
     }
 
     pub fn id(&self) -> CivilianId {
@@ -197,6 +222,50 @@ impl Crowd {
     /// evacuating civilian walks toward the nearest exit and leaves from it. `unit_at`
     /// says whether a unit stands on a tile.
     pub(crate) fn civilian_phase(&mut self, grid: &TileGrid, unit_at: impl Fn(GridPos) -> bool) {
+        self.run_fleeing_and_evacuation(grid, &unit_at);
+        self.run_routines(grid, &unit_at);
+    }
+
+    /// Idle shoppers keep to their stall (ADR 0014): a staying civilian with a home cell
+    /// takes one step to a legal cell within `ROUTINE_RADIUS` of it, chosen in a fixed order
+    /// (no randomness), or stays put if none is legal. Fleeing and evacuating civilians
+    /// never reach this step.
+    fn run_routines(&mut self, grid: &TileGrid, unit_at: &impl Fn(GridPos) -> bool) {
+        let hazards: Vec<GridPos> = grid
+            .iter()
+            .map(|(p, _)| p)
+            .filter(|p| is_hazard(grid, *p))
+            .collect();
+        for i in 0..self.present.len() {
+            let c = self.present[i];
+            let Some(home) = c.home else { continue };
+            if c.movement != Movement::Staying {
+                continue;
+            }
+            let others: Vec<GridPos> = self.present.iter().map(|o| o.pos).collect();
+            let open = |q: GridPos| {
+                q.z == home.z
+                    && grid
+                        .get(q)
+                        .is_some_and(|p| p.kind == crate::grid::PartKind::Floor)
+                    && !is_hazard(grid, q)
+                    && !unit_at(q)
+                    && !others.contains(&q)
+                    && !hazards.contains(&q)
+                    && distance(q, home) <= ROUTINE_RADIUS
+            };
+            let next = neighbours(grid, c.pos)
+                .into_iter()
+                .filter(|q| *q != c.pos && open(*q))
+                .filter(|q| !corner_blocked(grid, c.pos, *q))
+                .min_by_key(|q| (q.y, q.x));
+            if let Some(next) = next {
+                self.present[i].pos = next;
+            }
+        }
+    }
+
+    fn run_fleeing_and_evacuation(&mut self, grid: &TileGrid, unit_at: &impl Fn(GridPos) -> bool) {
         let hazards: Vec<GridPos> = grid
             .iter()
             .map(|(p, _)| p)

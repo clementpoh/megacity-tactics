@@ -84,12 +84,18 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
         return plan;
     }
 
-    // 2. Walk toward the nearest enemy while AP lasts and a step makes progress.
+    // 2. Walk toward the nearest enemy it can see. With none in sight, a patrolling enemy
+    // takes one step along its beat instead (ADR 0014), and then its turn ends.
     while work.ap_units(me_id) >= STRAIGHT_STEP_UNITS.max(u16::from(MOVE_AP) * UNITS_PER_AP) {
         let Some(pos) = work.unit(me_id).map(Unit::pos) else {
             break;
         };
         let Some(goal) = nearest_enemy(grid, &work, me_id, me_side) else {
+            if let Some(to) = patrol_step(grid, &work, me_id)
+                && !take(&mut work, &mut plan, Command::Move { unit: me_id, to })
+            {
+                return plan;
+            }
             break;
         };
         let Some(to) = step_toward(grid, &work, me_id, pos, goal) else {
@@ -211,4 +217,16 @@ fn offset(p: GridPos, dx: i32, dy: i32) -> Option<GridPos> {
 
 fn distance(a: GridPos, b: GridPos) -> u16 {
     a.x.abs_diff(b.x) + a.y.abs_diff(b.y)
+}
+
+/// One step of a patrol (ADR 0014): toward the beat cell the enemy is heading for. The step
+/// is whatever `step_toward` finds, so it is legal by `Battle::check`; with no legal step
+/// (or already on the cell) there is none, and the enemy waits.
+fn patrol_step(grid: &TileGrid, battle: &Battle, me: crate::turn::UnitId) -> Option<GridPos> {
+    let target = battle.patrol_of(me)?.target()?;
+    let pos = battle.unit(me)?.pos();
+    if pos == target {
+        return None;
+    }
+    step_toward(grid, battle, me, pos, target)
 }

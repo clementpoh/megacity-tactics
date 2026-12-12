@@ -213,22 +213,26 @@ pub fn prototype_units() -> Vec<Unit> {
 /// The prototype's civilians: shoppers in the market, passers-by on the streets, and
 /// Watershed staff on the office deck, who report to their faction (ADR 0008).
 pub fn prototype_civilians() -> Vec<Civilian> {
+    // Shoppers at the market stalls (x < 15) keep to their cell as a home (ADR 0014); the
+    // passers-by on the street stay still, so they have no home.
     let public = [
-        (3, 17, 0),
-        (6, 18, 0),
-        (4, 20, 0),
-        (9, 6, 0),
-        (13, 13, 0),
-        (21, 13, 0),
+        (3, 17, 0, true),
+        (6, 18, 0, true),
+        (4, 20, 0, true),
+        (9, 6, 0, false),
+        (13, 13, 0, false),
+        (21, 13, 0, false),
     ];
     let staff = [(20, 3, 1), (21, 6, 1)];
     let mut out = Vec::new();
-    for (i, (x, y, z)) in public.into_iter().enumerate() {
-        out.push(Civilian::new(
-            CivilianId(1 + i as u16),
-            GridPos { x, y, z },
-            Affiliation::Public,
-        ));
+    for (i, (x, y, z, shopper)) in public.into_iter().enumerate() {
+        let pos = GridPos { x, y, z };
+        let id = CivilianId(1 + i as u16);
+        out.push(if shopper {
+            Civilian::with_home(id, pos, Affiliation::Public, pos)
+        } else {
+            Civilian::new(id, pos, Affiliation::Public)
+        });
     }
     for (i, (x, y, z)) in staff.into_iter().enumerate() {
         out.push(Civilian::new(
@@ -243,11 +247,48 @@ pub fn prototype_civilians() -> Vec<Civilian> {
 /// The prototype mission's starting state: the map, a fixed seed and the battle.
 pub fn prototype_state() -> SimState {
     let mut state = SimState::new(prototype_map(), 1);
-    state.battle = Some(Battle::with_civilians(
-        prototype_units(),
-        prototype_civilians(),
-    ));
+    state.battle = Some(prototype_battle());
     state
+}
+
+/// The prototype's enemy beats (ADR 0014): each enemy walks a short beat inside the derelict
+/// pump station until it sees a squad unit. A beat starts on the enemy's own cell.
+pub fn prototype_beats() -> Vec<(UnitId, Vec<GridPos>)> {
+    vec![
+        (
+            UnitId(10),
+            vec![
+                GridPos { x: 20, y: 18, z: 0 },
+                GridPos { x: 21, y: 18, z: 0 },
+                GridPos { x: 21, y: 19, z: 0 },
+                GridPos { x: 20, y: 19, z: 0 },
+            ],
+        ),
+        (
+            UnitId(11),
+            vec![
+                GridPos { x: 19, y: 19, z: 0 },
+                GridPos { x: 19, y: 20, z: 0 },
+            ],
+        ),
+        (
+            UnitId(12),
+            vec![
+                GridPos { x: 20, y: 20, z: 0 },
+                GridPos { x: 21, y: 20, z: 0 },
+                GridPos { x: 21, y: 21, z: 0 },
+            ],
+        ),
+    ]
+}
+
+/// The prototype battle: units, civilians, and each enemy's beat.
+pub fn prototype_battle() -> Battle {
+    let mut battle = Battle::with_civilians(prototype_units(), prototype_civilians());
+    for (id, beat) in prototype_beats() {
+        battle.set_beat(id, beat);
+    }
+    battle
 }
 
 fn part(kind: PartKind, material: Material, owner: Option<FactionId>, value: u32) -> MapPart {
