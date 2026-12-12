@@ -28,4 +28,4 @@ Option 1, agreed in principle by Clement on 2026-12-12. Within each family:
 
 ## Consequences
 
-Building parts of the roster needs rule decisions of their own, each a separate ADR: Windows sharing sight (an exception to ADR 0013), per-soldier visibility for Afterimages (ADR 0013), Folds that make remembered cells lie (ADR 0013), flying movement (ADR 0007) and multi-tile units. Silt and Windows are suggested first because they use only what is built.
+Building parts of the roster needs rule decisions of their own, each a separate ADR: Windows sharing sight (an exception to ADR 0013), per-soldier visibility for Afterimages (ADR 0013), Folds that make remembered cells lie (ADR 0013), flying movement (ADR 0007) and multi-tile units. Silt is suggested first. It needs one rule that is not built yet (water-only movement, with its own ADR). Windows need two (turning into enemies, and sharing sight), so they come after it.
