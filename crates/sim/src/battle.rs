@@ -158,6 +158,8 @@ pub enum BattleError {
     AlreadyEvacuating,
     /// Only the squad can give civilians orders.
     NotSquad,
+    /// The press takes no orders (ADR 0012).
+    Press,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -332,6 +334,22 @@ impl Battle {
     /// The civilians, on the map and evacuated, with what they have seen.
     pub fn crowd(&self) -> &Crowd {
         &self.crowd
+    }
+
+    /// Bring the news crew onto the map, once (ADR 0012). The replay layer calls this
+    /// when the mission's scrutiny reaches `scrutiny::PRESS_ARRIVES`. Does nothing once
+    /// the press is here or the battle is over. The crew looks around as it arrives.
+    /// Returns whether any press arrived.
+    pub(crate) fn admit_press(&mut self, grid: &TileGrid) -> bool {
+        if self.crowd.has_press() || self.outcome().is_some() {
+            return false;
+        }
+        let units: Vec<GridPos> = self.units.iter().map(|(u, _)| u.pos).collect();
+        let arrived = self.crowd.admit_press(grid, &units) > 0;
+        if arrived {
+            self.notice_horrors(grid);
+        }
+        arrived
     }
 
     /// Whether no unit or civilian stands on `pos`. Used to find a free cell to move
@@ -602,6 +620,7 @@ impl Battle {
         self.crowd.order_evacuation(civilian).map_err(|e| match e {
             EvacuateError::NotPresent => BattleError::UnknownCivilian,
             EvacuateError::AlreadyEvacuating => BattleError::AlreadyEvacuating,
+            EvacuateError::Press => BattleError::Press,
         })?;
         self.set_ap(id, ap);
         Ok(())
@@ -726,7 +745,7 @@ impl Battle {
     /// starts. Every round ends here, including one that ends on a skipped turn.
     fn start_new_round(&mut self, grid: &mut TileGrid, damage: &mut Vec<DamageOutcome>) {
         let units: Vec<GridPos> = self.units.iter().map(|(u, _)| u.pos).collect();
-        self.crowd.civilian_phase(grid, |p| units.contains(&p));
+        self.crowd.civilian_phase(grid, &units);
         damage.extend(grid.tick_surfaces().into_iter().map(|(_, outcome)| outcome));
         self.round_number += 1;
         self.round = Round::new(self.units.iter().map(|(u, _)| Entry {

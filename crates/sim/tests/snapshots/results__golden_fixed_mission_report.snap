@@ -15,6 +15,7 @@ MissionReport {
         ): 300,
     },
     public_witnesses: 1,
+    press_witnesses: 0,
     faction_witnesses: {
         FactionId(
             2,
@@ -30,6 +31,8 @@ MissionReport {
         from_collateral: -10,
     },
     scrutiny: 0,
+    heat_added: 0,
+    press_on_site: false,
     scrutiny_band: Low,
     cover_up_cost: 20,
 }

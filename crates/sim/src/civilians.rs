@@ -20,6 +20,14 @@
 //! - Witnessing is permanent: leaving the map does not unsee anything.
 //! - Civilians cannot be attacked yet. Civilian harm (design doc, "Civilian harm") needs
 //!   area damage, which does not exist yet.
+//!
+//! The press (ADR 0012, provisional): once a mission's scrutiny reaches
+//! `scrutiny::PRESS_ARRIVES`, a news crew of `PRESS_CREW` civilians arrives on the free
+//! exits nearest the chaos. Press never flee and take no orders. In each civilian phase
+//! they walk up to `CIVILIAN_STEPS` tiles toward the nearest chaos (a hazard cell or a
+//! unit) and stop within `PRESS_STANDOFF` tiles of it on its level. They witness like
+//! anyone else, so steam blocks their view, but a press witness counts `PRESS_WEIGHT`
+//! times in the cover-up (`Civilian::witness_weight`).
 
 use std::collections::{BTreeSet, VecDeque};
 
@@ -33,6 +41,14 @@ pub const CIVILIAN_STEPS: u8 = 2;
 pub const FLEE_RADIUS: u16 = 2;
 /// AP a squad unit spends to order an adjacent civilian to evacuate.
 pub const EVACUATE_AP: u8 = 1;
+/// How many press civilians arrive when scrutiny calls them.
+pub const PRESS_CREW: u16 = 2;
+/// Press civilians get ids from here up, clear of the ids a map hands out.
+pub const PRESS_FIRST_ID: u16 = 1000;
+/// How close, in tiles on the same level, the press gets to the chaos before stopping.
+pub const PRESS_STANDOFF: u16 = 3;
+/// How many witnesses one press witness counts as: their footage reaches everyone.
+pub const PRESS_WEIGHT: u32 = 2;
 
 /// Identifies one civilian. Separate from `UnitId`, so a civilian can never be the
 /// target of a unit command such as an attack.
@@ -55,6 +71,17 @@ pub enum Awareness {
     Witness,
 }
 
+/// Who a civilian is on the street, which decides how it moves and how much its
+/// sighting costs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Role {
+    /// Shoppers, passers-by and staff: they stay, flee hazards or evacuate.
+    Bystander,
+    /// A news crew (ADR 0012): heads for the chaos, takes no orders, and its sightings
+    /// count double.
+    Press,
+}
+
 /// What a civilian does in the civilian phase.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Movement {
@@ -72,6 +99,7 @@ pub struct Civilian {
     id: CivilianId,
     pos: GridPos,
     affiliation: Affiliation,
+    role: Role,
     awareness: Awareness,
     movement: Movement,
     /// The cell this civilian keeps to while idle (ADR 0014). `None` for passers-by.
@@ -87,6 +115,7 @@ impl Civilian {
             id,
             pos,
             affiliation,
+            role: Role::Bystander,
             awareness: Awareness::Unaware,
             movement: Movement::Staying,
             home: None,
@@ -107,6 +136,14 @@ impl Civilian {
         }
     }
 
+    /// A member of a news crew. The press reports to the public.
+    pub fn press(id: CivilianId, pos: GridPos) -> Self {
+        Self {
+            role: Role::Press,
+            ..Self::new(id, pos, Affiliation::Public)
+        }
+    }
+
     /// Where a shopper keeps to while idle, if it has a routine.
     pub fn home(&self) -> Option<GridPos> {
         self.home
@@ -124,8 +161,22 @@ impl Civilian {
         self.affiliation
     }
 
+    pub fn role(&self) -> Role {
+        self.role
+    }
+
     pub fn awareness(&self) -> Awareness {
         self.awareness
+    }
+
+    /// How many witnesses this civilian counts as once it has seen a horror: 1, or
+    /// `PRESS_WEIGHT` for the press. 0 while it is unaware.
+    pub fn witness_weight(&self) -> u32 {
+        match (self.awareness, self.role) {
+            (Awareness::Unaware, _) => 0,
+            (Awareness::Witness, Role::Bystander) => 1,
+            (Awareness::Witness, Role::Press) => PRESS_WEIGHT,
+        }
     }
 
     pub fn movement(&self) -> Movement {
@@ -139,6 +190,8 @@ pub enum EvacuateError {
     /// No civilian with that id is on the map (unknown, or already evacuated).
     NotPresent,
     AlreadyEvacuating,
+    /// The press takes no orders from the agency.
+    Press,
 }
 
 /// Every civilian in a battle: those still on the map, and those who have left it.
@@ -200,6 +253,9 @@ impl Crowd {
             .iter_mut()
             .find(|c| c.id == id)
             .ok_or(EvacuateError::NotPresent)?;
+        if c.role == Role::Press {
+            return Err(EvacuateError::Press);
+        }
         if c.movement == Movement::Evacuating {
             return Err(EvacuateError::AlreadyEvacuating);
         }
@@ -218,12 +274,86 @@ impl Crowd {
         }
     }
 
+    /// Whether a news crew has arrived. The press never leaves the map, so this stays
+    /// true once it is.
+    pub fn has_press(&self) -> bool {
+        self.present.iter().any(|c| c.role == Role::Press)
+    }
+
+    /// Bring a news crew onto the map: up to `PRESS_CREW` press civilians, one on each
+    /// free exit, nearest the chaos first (ties on the lowest cell). `units` are the
+    /// units' cells, which count as chaos and as taken. Returns how many arrived; none
+    /// arrive if every exit is taken, and the caller may try again later.
+    pub(crate) fn admit_press(&mut self, grid: &TileGrid, units: &[GridPos]) -> u16 {
+        let chaos = chaos(grid, units);
+        let mut exits: Vec<GridPos> = grid
+            .exits()
+            .iter()
+            .copied()
+            .filter(|p| !units.contains(p) && !self.occupies(*p) && !is_hazard(grid, *p))
+            .collect();
+        exits.sort_by_key(|p| {
+            let near = chaos
+                .iter()
+                .map(|c| distance(*c, *p).saturating_add(u16::from(c.z.abs_diff(p.z))))
+                .min()
+                .unwrap_or(u16::MAX);
+            (near, p.z, p.y, p.x)
+        });
+        let mut arrived = 0u16;
+        for pos in exits.into_iter().take(usize::from(PRESS_CREW)) {
+            let id = CivilianId(PRESS_FIRST_ID.saturating_add(arrived));
+            self.present.push(Civilian::press(id, pos));
+            arrived = arrived.saturating_add(1);
+        }
+        self.present.sort_by_key(|c| c.id);
+        arrived
+    }
+
     /// The civilian phase: civilians near a hazard start fleeing, then every fleeing or
-    /// evacuating civilian walks toward the nearest exit and leaves from it. `unit_at`
-    /// says whether a unit stands on a tile.
-    pub(crate) fn civilian_phase(&mut self, grid: &TileGrid, unit_at: impl Fn(GridPos) -> bool) {
+    /// evacuating civilian walks toward the nearest exit and leaves from it, the press
+    /// walks toward the chaos, and idle shoppers keep to their stalls. `units` are the
+    /// cells units stand on.
+    pub(crate) fn civilian_phase(&mut self, grid: &TileGrid, units: &[GridPos]) {
+        let unit_at = |p: GridPos| units.contains(&p);
         self.run_fleeing_and_evacuation(grid, &unit_at);
+        self.run_press(grid, units);
         self.run_routines(grid, &unit_at);
+    }
+
+    /// The press walks up to `CIVILIAN_STEPS` tiles toward the nearest chaos and stops
+    /// within `PRESS_STANDOFF` of it (ADR 0012). It never enters a hazard or an occupied
+    /// cell.
+    fn run_press(&mut self, grid: &TileGrid, units: &[GridPos]) {
+        let chaos = chaos(grid, units);
+        let near_chaos = |q: GridPos| {
+            chaos
+                .iter()
+                .any(|c| c.z == q.z && distance(*c, q) <= PRESS_STANDOFF)
+        };
+        let ids: Vec<CivilianId> = self
+            .present
+            .iter()
+            .filter(|c| c.role == Role::Press)
+            .map(|c| c.id)
+            .collect();
+        for id in ids {
+            for _ in 0..CIVILIAN_STEPS {
+                let Some(i) = self.present.iter().position(|c| c.id == id) else {
+                    break;
+                };
+                let pos = self.present[i].pos;
+                if near_chaos(pos) {
+                    break;
+                }
+                let open =
+                    |q: GridPos| !is_hazard(grid, q) && !units.contains(&q) && !self.occupies(q);
+                match step_toward(grid, pos, &open, &near_chaos) {
+                    Some(next) => self.present[i].pos = next,
+                    None => break,
+                }
+            }
+        }
     }
 
     /// Idle shoppers keep to their stall (ADR 0014): a staying civilian with a home cell
@@ -272,7 +402,8 @@ impl Crowd {
             .filter(|p| is_hazard(grid, *p))
             .collect();
         for c in &mut self.present {
-            if c.movement == Movement::Staying
+            if c.role == Role::Bystander
+                && c.movement == Movement::Staying
                 && hazards
                     .iter()
                     .any(|h| h.z == c.pos.z && distance(*h, c.pos) <= FLEE_RADIUS)
@@ -298,7 +429,7 @@ impl Crowd {
                     break;
                 }
                 let open = |q: GridPos| !is_hazard(grid, q) && !unit_at(q) && !self.occupies(q);
-                let next = step_to_exit(grid, pos, &open)
+                let next = step_toward(grid, pos, &open, &|q| grid.is_exit(q))
                     .or_else(|| step_from_hazards(grid, pos, &hazards, &open));
                 match next {
                     Some(next) => self.present[i].pos = next,
@@ -307,6 +438,15 @@ impl Crowd {
             }
         }
     }
+}
+
+/// What the press heads for: every hazard cell and every unit.
+fn chaos(grid: &TileGrid, units: &[GridPos]) -> Vec<GridPos> {
+    grid.iter()
+        .map(|(p, _)| p)
+        .filter(|p| is_hazard(grid, *p))
+        .chain(units.iter().copied())
+        .collect()
 }
 
 /// Fire, electrified water and flood water: what civilians flee and never step into.
@@ -321,13 +461,15 @@ fn distance(a: GridPos, b: GridPos) -> u16 {
     a.x.abs_diff(b.x) + a.y.abs_diff(b.y)
 }
 
-/// The first step of a shortest route from `from` to the nearest exit through cells
-/// where `open` holds. Breadth-first, so every route found is shortest in steps; of the
-/// nearest exits, the lowest cell wins, and so does the first route found to it.
-fn step_to_exit(
+/// The first step of a shortest route from `from` to the nearest cell where `goal`
+/// holds (an exit, or a spot near the chaos), through cells where `open` holds.
+/// Breadth-first, so every route found is shortest in steps; of the nearest goals, the
+/// lowest cell wins, and so does the first route found to it.
+fn step_toward(
     grid: &TileGrid,
     from: GridPos,
     open: &impl Fn(GridPos) -> bool,
+    goal: &impl Fn(GridPos) -> bool,
 ) -> Option<GridPos> {
     // Each entry: a cell, and the first step taken from `from` to reach it.
     let mut seen = BTreeSet::from([from]);
@@ -341,12 +483,9 @@ fn step_to_exit(
     seen.extend(frontier.iter().map(|(q, _)| *q));
     while !frontier.is_empty() {
         let layer: Vec<(GridPos, GridPos)> = frontier.drain(..).collect();
-        let exits: Vec<(GridPos, GridPos)> = layer
-            .iter()
-            .copied()
-            .filter(|(q, _)| grid.is_exit(*q))
-            .collect();
-        if let Some((_, step)) = exits.into_iter().min_by_key(|(q, _)| (q.z, q.y, q.x)) {
+        let goals: Vec<(GridPos, GridPos)> =
+            layer.iter().copied().filter(|(q, _)| goal(*q)).collect();
+        if let Some((_, step)) = goals.into_iter().min_by_key(|(q, _)| (q.z, q.y, q.x)) {
             return Some(step);
         }
         for (q, step) in layer {

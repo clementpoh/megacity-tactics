@@ -1,8 +1,10 @@
 //! Mission scrutiny: how many eyes the mission's visible chaos draws (ADR 0012).
 //!
-//! Prototype scope only: scrutiny counts up during one mission and ends in a band that
-//! multiplies the cost of covering up its witnesses. Press units and district heat come
-//! later. All numbers are ADR 0012's placeholders.
+//! Scrutiny counts up during a mission, from the heat its district already had
+//! (`SimState::district_heat`, see `heat`), and ends in a band that multiplies the cost
+//! of covering up its witnesses. At `PRESS_ARRIVES` a news crew arrives
+//! (`civilians`, "The press"). All numbers are ADR 0012's placeholders or this module's
+//! own, provisional until playtesting.
 //!
 //! - A city system bursting (any destroyed part that releases one): `BURST`.
 //! - Each round that ends with fire on the map: `FIRE_ROUND`. ADR 0012 says "each round
@@ -10,7 +12,9 @@
 //!   fire would otherwise count every cell it reaches.
 //! - Each round past `GRACE_ROUNDS`: 1, worked out from the round number at the end.
 
+use crate::battle::Battle;
 use crate::grid::DamageOutcome;
+use crate::replay::SimState;
 
 /// Scrutiny from a burst city system.
 pub const BURST: u32 = 2;
@@ -23,6 +27,9 @@ pub const LOW_MAX: u32 = 2;
 pub const MEDIUM_MAX: u32 = 5;
 /// Base cost of covering up one witness, before the band's multiplier.
 pub const WITNESS_COVER_UP: u32 = 10;
+/// The scrutiny at which a news crew arrives: the start of the medium band, so the press
+/// shows up while there is still a mission left to play.
+pub const PRESS_ARRIVES: u32 = LOW_MAX + 1;
 
 /// How much attention a mission drew.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -69,6 +76,20 @@ pub fn from_damage(outcome: &DamageOutcome) -> u32 {
 /// Scrutiny for a long mission, from the round it has reached.
 pub fn from_rounds(round_number: u32) -> u32 {
     round_number.saturating_sub(GRACE_ROUNDS)
+}
+
+/// What this mission has drawn so far: events plus rounds past the grace period,
+/// without the heat the district started with. This is what the mission adds to the
+/// district's heat afterwards.
+pub fn drawn(state: &SimState) -> u32 {
+    let rounds = state.battle.as_ref().map_or(0, Battle::round_number);
+    state.scrutiny.saturating_add(from_rounds(rounds))
+}
+
+/// The mission's scrutiny now: the district's heat at the start plus what the mission
+/// has drawn. The press clock and the band both read this.
+pub fn total(state: &SimState) -> u32 {
+    state.district_heat.saturating_add(drawn(state))
 }
 
 /// What it costs to cover up `witnesses` under `band`.
