@@ -259,7 +259,7 @@ pub fn city_lines(city: &CityLayer, names: &FactionNames) -> Vec<String> {
     }
     lines.push(String::new());
     lines.push(format!(
-        "Heat fades 1 a day. From {PRESS_ARRIVES} the press is there from the start; at {EXPOSE_AT} Panorama runs an exposé (funding cut); at {INQUIRY_AT} Pax Mutual shuts the agency out of the district."
+        "Heat fades 1 a day. From {PRESS_ARRIVES} the press is there from the start, and a warm district gets it sooner; at {EXPOSE_AT} Panorama runs an exposé (funding cut); at {INQUIRY_AT} Pax Mutual shuts the agency out of the district."
     ));
     if let Some(refusal) = city.refusal {
         lines.push(String::new());

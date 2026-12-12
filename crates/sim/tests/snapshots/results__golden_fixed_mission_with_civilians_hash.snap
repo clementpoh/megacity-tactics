@@ -1,6 +1,5 @@
 ---
 source: crates/sim/tests/results.rs
-assertion_line: 173
 expression: "format!(\"{:016x}\", state_hash(&end))"
 ---
-6ab464444e071f80
+d9319805a8d17700

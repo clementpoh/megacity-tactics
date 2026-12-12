@@ -99,8 +99,13 @@ fn a_hot_district_starts_the_next_mission_with_press_and_costlier_cover_ups() {
     );
     let report = mission_report(&first, mission());
     assert_eq!(report.heat_added, 4);
-    assert!(report.press_on_site, "two bursts reach the press clock");
+    assert!(
+        !report.press_on_site,
+        "two bursts stay under the press clock"
+    );
+    // Two such missions in the district in a row.
     let mut city = DistrictHeat::new();
+    city.record_mission(NORTH, report.heat_added);
     city.record_mission(NORTH, report.heat_added);
     // A day later the district has cooled by one, still past the press clock.
     city.advance(HOURS_PER_DAY);
@@ -111,7 +116,7 @@ fn a_hot_district_starts_the_next_mission_with_press_and_costlier_cover_ups() {
     assert!(opening.press_on_site);
     assert_eq!(opening.scrutiny, heat);
     assert_eq!(opening.heat_added, 0, "the start's heat is not added again");
-    assert_eq!(opening.scrutiny_band, Band::Medium);
+    assert_eq!(opening.scrutiny_band, Band::High);
 }
 
 proptest! {

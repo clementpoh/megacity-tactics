@@ -345,7 +345,7 @@ impl Battle {
     }
 
     /// Bring the news crew onto the map, once (ADR 0012). The replay layer calls this
-    /// when the mission's scrutiny reaches `scrutiny::PRESS_ARRIVES`. Does nothing once
+    /// when a dispatched crew's travel time is up (`SimState::press_due`). Does nothing once
     /// the press is here or the battle is over. The crew looks around as it arrives.
     /// Returns whether any press arrived.
     pub(crate) fn admit_press(&mut self, grid: &TileGrid) -> bool {
@@ -460,7 +460,7 @@ impl Battle {
                 continue;
             }
             for next in step_cells(pos) {
-                let Some(cost) = step_cost(pos, next) else {
+                let Some(cost) = step_cost(grid, pos, next) else {
                     continue;
                 };
                 if next == start || cost > pool {
@@ -524,7 +524,7 @@ impl Battle {
             }
             Command::Attack { unit, target } => self
                 .require_up(unit)
-                .and_then(|()| self.attack(unit, target)),
+                .and_then(|()| self.attack(grid, unit, target)),
             Command::AttackPart { unit, at } => {
                 self.require_up(unit)?;
                 damage.push(self.attack_part(grid, unit, at)?);
@@ -583,7 +583,7 @@ impl Battle {
         if !grid.in_bounds(at) {
             return Err(BattleError::OffMap);
         }
-        if manhattan(from, at) != 1 {
+        if !in_melee_reach(grid, from, at) {
             return Err(BattleError::OutOfRange);
         }
         if !grid.get(at).is_some_and(|part| part.blocks()) {
@@ -648,9 +648,9 @@ impl Battle {
             return Err(BattleError::OffMap);
         }
         let from = self.unit(id).ok_or(BattleError::UnknownUnit)?.pos;
-        let Some(cost) = step_cost(from, to) else {
+        if !is_step(from, to) {
             return Err(BattleError::NotAdjacent);
-        };
+        }
         // ADR 0011: a diagonal step may not pass between two walls (shared with `path`).
         if crate::path::corner_blocked(grid, from, to) {
             return Err(BattleError::Blocked);
@@ -662,6 +662,8 @@ impl Battle {
         if !crate::path::is_standable(grid, to) {
             return Err(BattleError::Blocked);
         }
+        // ADR 0007: rubble costs double, by the same cost rule as pathfinding.
+        let cost = step_cost(grid, from, to).ok_or(BattleError::Blocked)?;
         let ap = self.ap_of(id).spend(cost).ok_or(BattleError::NotEnoughAp)?;
         self.set_ap(id, ap);
         if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
@@ -671,14 +673,14 @@ impl Battle {
         Ok(())
     }
 
-    fn attack(&mut self, id: UnitId, target: UnitId) -> Result<(), BattleError> {
+    fn attack(&mut self, grid: &TileGrid, id: UnitId, target: UnitId) -> Result<(), BattleError> {
         self.require_active(id)?;
         let attacker = self.unit(id).ok_or(BattleError::UnknownUnit)?.clone();
         let victim = self.unit(target).ok_or(BattleError::UnknownUnit)?.clone();
         if attacker.side == victim.side {
             return Err(BattleError::FriendlyFire);
         }
-        if manhattan(attacker.pos, victim.pos) != 1 {
+        if !in_melee_reach(grid, attacker.pos, victim.pos) {
             return Err(BattleError::OutOfRange);
         }
         let ap = self
@@ -893,18 +895,38 @@ impl Battle {
 }
 
 /// The cost of moving from `from` to the adjacent cell `to`, in quarter-points, or `None`
-/// if they are not adjacent. Straight steps (including stairs) cost 1 AP; diagonals on one
-/// level cost 1.5 AP (ADR 0011). Shares its rule with `path`, so the search and the battle
-/// cannot disagree about what a move costs.
-pub fn step_cost(from: GridPos, to: GridPos) -> Option<u16> {
+/// if they are not adjacent or `to` cannot be entered. Straight steps (including stairs)
+/// cost 1 AP; diagonals on one level cost 1.5 AP (ADR 0011); a step onto rubble costs
+/// double (ADR 0007). This is `path::step_cost`, so the search and the battle cannot
+/// disagree about what a move costs.
+pub fn step_cost(grid: &TileGrid, from: GridPos, to: GridPos) -> Option<u16> {
+    if !is_step(from, to) {
+        return None;
+    }
+    crate::path::step_cost(grid, from, to).and_then(|c| u16::try_from(c).ok())
+}
+
+/// Whether `to` is one move from `from`: one of the eight neighbours on its level, or
+/// the cell straight above or below.
+fn is_step(from: GridPos, to: GridPos) -> bool {
     if from.z != to.z {
-        return (manhattan(from, to) == 1).then_some(STRAIGHT_STEP_UNITS);
+        return manhattan(from, to) == 1;
     }
-    match (from.x.abs_diff(to.x), from.y.abs_diff(to.y)) {
-        (1, 0) | (0, 1) => Some(STRAIGHT_STEP_UNITS),
-        (1, 1) => Some(DIAGONAL_STEP_UNITS),
-        _ => None,
-    }
+    matches!(
+        (from.x.abs_diff(to.x), from.y.abs_diff(to.y)),
+        (1, 0) | (0, 1) | (1, 1)
+    )
+}
+
+/// Whether a unit at `from` can attack `to` (ADR 0011, review): an orthogonal neighbour
+/// (on its level, or straight above or below), or a diagonal neighbour on its level whose
+/// corner is not sealed by two walls, the same corner rule as movement and sight.
+pub fn in_melee_reach(grid: &TileGrid, from: GridPos, to: GridPos) -> bool {
+    manhattan(from, to) == 1
+        || (from.z == to.z
+            && from.x.abs_diff(to.x) == 1
+            && from.y.abs_diff(to.y) == 1
+            && !crate::path::corner_blocked(grid, from, to))
 }
 
 /// The cells one move from `p` may go to: the eight neighbours on its level (four straight,

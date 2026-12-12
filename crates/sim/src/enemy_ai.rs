@@ -6,7 +6,8 @@
 //! so every planned command is one `Battle::apply` accepts at that point in the plan.
 //!
 //! Policy, in order:
-//! 1. If an enemy is adjacent and there is AP for an attack, attack the lowest-id one.
+//! 1. If an enemy is within melee reach (an orthogonal neighbour, or a diagonal one past
+//!    an open corner) and there is AP for an attack, attack the lowest-id one.
 //! 2. Otherwise walk toward the nearest enemy while AP lasts, one step at a time along a
 //!    shortest route (`path::find_path_weighted`) around walls, units and civilians, so a wall
 //!    between it and its target does not stop it. With no route, it takes the first
@@ -21,7 +22,9 @@
 //! No randomness and no clock, so the same battle always gets the same plan.
 
 use crate::ap::UNITS_PER_AP;
-use crate::battle::{ATTACK_AP, Battle, Command, MOVE_AP, STRAIGHT_STEP_UNITS, Side, Unit};
+use crate::battle::{
+    ATTACK_AP, Battle, Command, MOVE_AP, STRAIGHT_STEP_UNITS, Side, Unit, in_melee_reach,
+};
 use crate::grid::Surface;
 use crate::grid::{GridPos, TileGrid};
 use crate::path::find_path_weighted;
@@ -70,7 +73,7 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
     }
 
     // 1. Attack an adjacent enemy while there is AP for it.
-    if let Some(target) = adjacent_enemy(&work, me_id, me_side)
+    if let Some(target) = adjacent_enemy(grid, &work, me_id, me_side)
         && work.ap_units(me_id) >= u16::from(ATTACK_AP) * UNITS_PER_AP
         && !take(
             &mut work,
@@ -98,6 +101,11 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
             }
             break;
         };
+        // Already within reach but short of AP for an attack: stepping closer gains
+        // nothing, so it keeps the AP for its next turn.
+        if in_melee_reach(grid, pos, goal) {
+            break;
+        }
         let Some(to) = step_toward(grid, &work, me_id, pos, goal) else {
             break;
         };
@@ -106,7 +114,7 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
         }
         // A step that lands next to an enemy is followed by an attack if AP allows.
         if work.ap_units(me_id) >= u16::from(ATTACK_AP) * UNITS_PER_AP
-            && let Some(target) = adjacent_enemy(&work, me_id, me_side)
+            && let Some(target) = adjacent_enemy(grid, &work, me_id, me_side)
             && !take(
                 &mut work,
                 &mut plan,
@@ -137,7 +145,10 @@ fn enemy_ids(battle: &Battle, me_side: Side) -> Vec<Unit> {
     v
 }
 
+/// The lowest-id enemy within melee reach: an orthogonal neighbour, or a diagonal one
+/// past an open corner (`battle::in_melee_reach`, ADR 0011).
 fn adjacent_enemy(
+    grid: &TileGrid,
     battle: &Battle,
     me: crate::turn::UnitId,
     me_side: Side,
@@ -145,7 +156,7 @@ fn adjacent_enemy(
     let pos = battle.unit(me)?.pos();
     enemy_ids(battle, me_side)
         .into_iter()
-        .find(|u| distance(u.pos(), pos) == 1)
+        .find(|u| in_melee_reach(grid, pos, u.pos()))
         .map(|u| u.id())
 }
 

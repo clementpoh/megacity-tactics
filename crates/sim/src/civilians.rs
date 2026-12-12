@@ -2,15 +2,17 @@
 //!
 //! Civilians are not in the initiative round. They act together in one civilian phase
 //! at the end of each round (ADR 0003), so a long crowd never drags the turn order.
-//! A civilian becomes a witness on line of sight (`los::has_line_of_sight`) to a horror
-//! event. In the prototype
+//! A civilian becomes a witness when it sees a horror event by the same rule as units
+//! (`fog::sees`: line of sight within `fog::SIGHT_RADIUS`, on its level). In the prototype
 //! the only horror event is an enemy unit being in view; horror tech and rule-breaking
 //! effects come later. Ordinary gunfire never makes a witness.
 //!
 //! Prototype rules, provisional until playtesting (ADR 0008, amended):
 //! - A civilian within `FLEE_RADIUS` tiles of a hazard (fire, electrified water or
 //!   flood water) on its level flees on its own, with no order and no AP, and keeps
-//!   fleeing until it leaves the map. Otherwise it stays unless ordered to evacuate.
+//!   fleeing until it leaves the map. A civilian that becomes a witness flees the same
+//!   way (ADR 0008, review). Gunfire alone does not make anyone flee. Otherwise it stays
+//!   unless ordered to evacuate.
 //! - A fleeing or evacuating civilian walks up to `CIVILIAN_STEPS` tiles per civilian
 //!   phase along a shortest route (`path::neighbours`) to the nearest reachable exit
 //!   (`TileGrid::is_exit`), and leaves the map from the exit tile. It never enters a
@@ -22,8 +24,8 @@
 //!   area damage, which does not exist yet.
 //!
 //! The press (ADR 0012, provisional): once a mission's scrutiny reaches
-//! `scrutiny::PRESS_ARRIVES`, a news crew of `PRESS_CREW` civilians arrives on the free
-//! exits nearest the chaos. Press never flee and take no orders. In each civilian phase
+//! `scrutiny::PRESS_ARRIVES`, a news crew of `PRESS_CREW` civilians is dispatched, and
+//! `scrutiny::press_travel` rounds later it arrives on the free exits nearest the chaos. Press never flee and take no orders. In each civilian phase
 //! they walk up to `CIVILIAN_STEPS` tiles toward the nearest chaos (a hazard cell or a
 //! unit) and stop within `PRESS_STANDOFF` tiles of it on its level. They witness like
 //! anyone else, so steam blocks their view, but a press witness counts `PRESS_WEIGHT`
@@ -31,8 +33,8 @@
 
 use std::collections::{BTreeSet, VecDeque};
 
+use crate::fog::sees;
 use crate::grid::{FactionId, GridPos, Surface, TileGrid};
-use crate::los::has_line_of_sight;
 use crate::path::{corner_blocked, neighbours};
 
 /// Tiles an evacuating civilian walks in one civilian phase.
@@ -89,7 +91,7 @@ pub enum Movement {
     Staying,
     /// Ordered out by the squad.
     Evacuating,
-    /// Running from fire or flooding on its own (ADR 0008, amended).
+    /// Running from fire, flooding or a horror it saw, on its own (ADR 0008).
     Fleeing,
 }
 
@@ -264,13 +266,16 @@ impl Crowd {
         Ok(())
     }
 
-    /// Every civilian on the map who can see a horror event becomes a witness.
+    /// Every civilian on the map who can see a horror event, within sight range
+    /// (`fog::sees`), becomes a witness. A bystander who was staying put starts fleeing
+    /// to an exit (ADR 0008, review); the press stays to film.
     pub(crate) fn notice(&mut self, grid: &TileGrid, horrors: &[GridPos]) {
         for c in &mut self.present {
-            if c.awareness == Awareness::Unaware
-                && horrors.iter().any(|h| has_line_of_sight(grid, c.pos, *h))
-            {
+            if c.awareness == Awareness::Unaware && horrors.iter().any(|h| sees(grid, c.pos, *h)) {
                 c.awareness = Awareness::Witness;
+                if c.role == Role::Bystander && c.movement == Movement::Staying {
+                    c.movement = Movement::Fleeing;
+                }
             }
         }
     }

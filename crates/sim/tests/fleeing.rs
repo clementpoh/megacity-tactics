@@ -114,10 +114,12 @@ fn a_civilian_near_fire_flees_to_an_exit_and_leaves() {
 
 #[test]
 fn a_civilian_further_than_the_flee_radius_stays() {
+    // A wall row at y = 6 hides the enemy, so the civilian does not flee it as a witness.
+    let wall: Vec<GridPos> = (0..9).map(|x| at(x, 6)).collect();
     let mut g = map(
         9,
         9,
-        &[],
+        &wall,
         &[at(0, 3)],
         &[(at(5, 0), EmbeddedSystem::GasLine)],
     );

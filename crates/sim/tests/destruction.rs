@@ -298,8 +298,10 @@ fn golden_prototype_water_main_burst() {
     assert_eq!(end.collateral.get(&WATER_MONOPOLY), Some(&200));
     assert_eq!(end.collateral.get(&POWER_UTILITY), Some(&150));
     assert_eq!(end.scrutiny, 2 * sim::scrutiny::BURST);
-    // Two bursts reach the press clock (ADR 0012), so a news crew is on the map.
-    assert!(end.battle.as_ref().is_some_and(|b| b.crowd().has_press()));
+    // Two bursts stay under the press clock (ADR 0012, review: 6), so no crew is called.
+    assert!(end.scrutiny < sim::scrutiny::PRESS_ARRIVES);
+    assert_eq!(end.press_due, None);
+    assert!(end.battle.as_ref().is_some_and(|b| !b.crowd().has_press()));
     insta::assert_debug_snapshot!("golden_prototype_water_main_collateral", end.collateral);
     insta::assert_snapshot!(
         "golden_prototype_water_main_hash",

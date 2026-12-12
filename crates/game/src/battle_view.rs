@@ -474,8 +474,11 @@ pub fn mission_line(state: &SimState) -> String {
         + report.faction_witnesses.values().sum::<u32>();
     let press = if report.press_on_site {
         format!("Press on site, {} saw it", report.press_witnesses)
+    } else if let Some(left) = sim::scrutiny::press_rounds_left(state) {
+        let rounds = if left == 1 { "round" } else { "rounds" };
+        format!("Press on the way, {left} {rounds} out")
     } else {
-        format!("Press arrive at {}", sim::scrutiny::PRESS_ARRIVES)
+        format!("Press called at {}", sim::scrutiny::PRESS_ARRIVES)
     };
     format!(
         "Scrutiny {} ({band})  |  {press}  |  Witnesses {witnesses}  |  Evacuated {}\n\

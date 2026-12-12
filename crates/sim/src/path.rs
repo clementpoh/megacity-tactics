@@ -6,7 +6,7 @@
 //! - A step goes to one of the eight neighbours on the same level (ADR 0011), or straight
 //!   up from stairs to the cell above, or straight down onto stairs from the cell above.
 //! - Costs are in quarter-points, the battle's unit (ADR 0011): a straight step is 4, a
-//!   diagonal 6, and rubble adds to the cell it crosses. A diagonal is refused when both
+//!   diagonal 6, and a step onto rubble costs double (ADR 0007): 8 straight, 12 diagonal. A diagonal is refused when both
 //!   cells beside it are walls, the same corner rule the battle uses.
 //!
 //! The search is A* with a Manhattan heuristic, which never overestimates because every
@@ -22,8 +22,8 @@ use crate::grid::{GridPos, PartKind, TileGrid};
 pub const STEP_COST: u32 = 4;
 /// Cost of a diagonal step, in quarter-points (ADR 0011): 1.5 AP.
 pub const DIAGONAL_COST: u32 = 6;
-/// Extra cost of entering rubble, in quarter-points (rough terrain).
-pub const RUBBLE_COST: u32 = 4;
+/// How many times the usual cost a step onto rubble costs (rough terrain, ADR 0007).
+pub const RUBBLE_FACTOR: u32 = 2;
 
 /// A route found by `find_path`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -49,14 +49,14 @@ pub fn entry_cost(grid: &TileGrid, p: GridPos) -> Option<u32> {
     let kind = grid.get(p)?.kind;
     match kind {
         PartKind::Floor | PartKind::Stairs => Some(STEP_COST),
-        PartKind::Rubble => Some(STEP_COST + RUBBLE_COST),
+        PartKind::Rubble => Some(STEP_COST * RUBBLE_FACTOR),
         PartKind::Wall | PartKind::Prop => None,
     }
 }
 
 /// The cost of stepping from `from` to the adjacent cell `to`, entering `to`, in
-/// quarter-points. A diagonal costs `DIAGONAL_COST` and rubble adds to it, as for a
-/// straight step. `None` if the cells are not adjacent, or `to` cannot be entered.
+/// quarter-points. A diagonal costs `DIAGONAL_COST`, and a step onto rubble costs
+/// `RUBBLE_FACTOR` times as much, straight or diagonal. `None` if the cells are not adjacent, or `to` cannot be entered.
 pub fn step_cost(grid: &TileGrid, from: GridPos, to: GridPos) -> Option<u32> {
     let base = if from.z != to.z {
         STEP_COST
@@ -67,12 +67,12 @@ pub fn step_cost(grid: &TileGrid, from: GridPos, to: GridPos) -> Option<u32> {
             _ => return None,
         }
     };
-    let extra = match grid.get(to)?.kind {
-        PartKind::Rubble => RUBBLE_COST,
-        PartKind::Floor | PartKind::Stairs => 0,
+    let factor = match grid.get(to)?.kind {
+        PartKind::Rubble => RUBBLE_FACTOR,
+        PartKind::Floor | PartKind::Stairs => 1,
         PartKind::Wall | PartKind::Prop => return None,
     };
-    Some(base + extra)
+    Some(base * factor)
 }
 
 /// A diagonal step passes between two cells. It is blocked when both of them are walls,
