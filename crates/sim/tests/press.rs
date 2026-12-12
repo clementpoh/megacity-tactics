@@ -256,6 +256,35 @@ fn the_press_walks_toward_the_chaos_and_stops_at_its_standoff() {
 }
 
 #[test]
+fn the_press_holds_a_slight_gap_from_the_fight_and_never_closes_it() {
+    // The crew keeps back from the fight rather than standing on its edge (ADR 0012): it
+    // holds PRESS_STANDOFF tiles from the nearest unit, and no closer, however long it runs.
+    let g = map(20, 3, &[], &[at(0, 1)]);
+    let mut s = SimState::mission(
+        g,
+        1,
+        Battle::new(units(at(16, 1), at(17, 1))),
+        PRESS_ARRIVES,
+    );
+    for _ in 0..12 {
+        s = replay(s, &[end_turn(), end_turn()]);
+        let now = press(&s)[0].pos();
+        let gap = 16u16.abs_diff(now.x);
+        assert!(
+            gap >= PRESS_STANDOFF,
+            "the crew closed to {gap}, inside its standoff"
+        );
+    }
+    let last = press(&s)[0].pos();
+    assert_eq!(16 - last.x, PRESS_STANDOFF, "it holds exactly its standoff");
+    // The gap is a decision (ADR 0012): a slight one, wider than the old edge of 3.
+    assert_eq!(
+        PRESS_STANDOFF, 4,
+        "the press holds a gap of 4 from the fight"
+    );
+}
+
+#[test]
 fn replaying_a_mission_with_the_press_is_exact() {
     let log = vec![
         burst(at(4, 0)),

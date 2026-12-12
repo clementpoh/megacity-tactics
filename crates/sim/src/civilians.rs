@@ -45,8 +45,9 @@ pub const EVACUATE_AP: u8 = 1;
 pub const PRESS_CREW: u16 = 2;
 /// Press civilians get ids from here up, clear of the ids a map hands out.
 pub const PRESS_FIRST_ID: u16 = 1000;
-/// How close, in tiles on the same level, the press gets to the chaos before stopping.
-pub const PRESS_STANDOFF: u16 = 3;
+/// How far, in tiles on the same level, the press keeps back from the chaos. It approaches
+/// to this gap and holds it, never closer (ADR 0012, provisional).
+pub const PRESS_STANDOFF: u16 = 4;
 /// How many witnesses one press witness counts as: their footage reaches everyone.
 pub const PRESS_WEIGHT: u32 = 2;
 
