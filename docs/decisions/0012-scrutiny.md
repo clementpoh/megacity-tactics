@@ -1,7 +1,9 @@
 # 0012: Scrutiny, the public attention that ordinary chaos draws
 
-- Status: proposed
+- Status: accepted (Clement, 2026-12-12; see "Review" at the end)
 - Date: 2026-12-11
+
+Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
 
 ## Context
 
@@ -101,3 +103,15 @@ Built at Clement's request ("finish scrutiny"). Every number is a placeholder in
 - Missions in hot districts do not yet start with extra crowds: maps have a fixed civilian list.
 - Drones: only crews on foot. Shooting a drone (collateral against Panorama, more scrutiny) needs civilians that can be attacked.
 - Media favors that lower heat, and scrutiny from gunfire, outages or civilians fleeing.
+
+## Review (2026-12-12)
+
+Accepted by Clement on 2026-12-12. The interpretations marked "to confirm" above are confirmed: fire counts once a round however many cells burn; squad and enemy units count as chaos the press walks toward; district heat adds to the mission's scrutiny rather than multiplying it again; fallout escalates from an exposé to an inquiry; heat decays steadily by the day.
+
+One change: **the press takes longer to arrive.** Clement chose both a higher threshold and a travel delay.
+
+- The crew is dispatched when the mission's scrutiny reaches `PRESS_ARRIVES` = 6, the start of the high band (was 3).
+- It reaches the map some rounds after it is dispatched, and the HUD counts the rounds down. The hotter the district, the faster it comes (Clement): the delay is `PRESS_TRAVEL_ROUNDS` = 3, less one round for every `HEAT_PER_ROUND_SAVED` = 2 heat the district started with, and never under 1 round. So heat 0 or 1 gives 3 rounds, heat 2 or 3 gives 2, and heat 4 or 5 gives 1.
+- A mission that starts at or above the threshold from district heat has the press on site from the first turn, as before.
+
+Not built yet.

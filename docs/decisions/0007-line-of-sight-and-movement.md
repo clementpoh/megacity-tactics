@@ -1,7 +1,9 @@
 # 0007: Line of sight and movement on the grid (provisional)
 
-- Status: proposed (battle move wired to `is_standable`; the rest is unchanged)
+- Status: accepted (Clement, 2026-12-12; see "Review" at the end)
 - Date: 2026-12-11
+
+Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
 
 ## Context
 
@@ -25,7 +27,7 @@ Prototype rules, chosen to get witnesses and movement working, not tuned. Number
 **Movement** (`sim::path`):
 
 - A unit can stand on a floor, rubble or stairs. Walls and props fill their cell; an empty cell is air.
-- Steps go to the four neighbours on the same level. No diagonal moves, matching the battle's adjacent-tile move (ADR 0003).
+- Steps go to the four neighbours on the same level. ADR 0011 later added diagonal steps; see there.
 - A new part kind, `Stairs`, connects levels: a unit on stairs steps straight up to the cell above, and back down.
 - Entering a cell costs 1 (`path::STEP_COST`), or 2 for rubble (`path::RUBBLE_COST`), since the design doc calls rubble rough terrain.
 - `find_path` is A* with a Manhattan heuristic and position tie-breaks; `reachable` lists every cell within a budget, for movement range.
@@ -35,5 +37,13 @@ Prototype rules, chosen to get witnesses and movement working, not tuned. Number
 - Witness checks and multi-tile moves can be built on these two functions.
 - One part per cell cannot express a prop or a wall standing on a floor, so the rules read a wall or prop as also having a base under it, and rubble as having none. When a wall on an upper level is destroyed, its cell becomes a hole in both sight and support. Splitting a cell into a floor slot and a content slot would fix this, and will be needed for collapse.
 - Stairs are a vertical link in one column, closer to a ladder than a staircase. Good enough to test multi-level maps; ramps that span cells can come later.
-- The prototype map has no stairs yet, so its upper level is unreachable on foot.
+- The prototype map reaches its office deck by stairs at (14, 8).
 - `Battle`'s move uses `path::is_standable` as its single walkability rule (done when this PR merged, with a test that a unit cannot step into a wall). The battle still charges 1 AP per step, not `path`'s cost: rubble costs 2 in `path` but 1 in the battle until the two are unified.
+
+## Review (2026-12-12)
+
+Accepted by Clement on 2026-12-12, with these rulings on the open points:
+
+- **Stairs stay one column** (a ladder-like vertical link) for the prototype. Staircases that span cells can come later.
+- **Splitting a cell into a floor slot and a content slot is the decided direction**, built when collapse starts. Until then a wall or prop destroyed on an upper level leaves a hole, as described above.
+- **The battle charges rubble double**, matching `path::RUBBLE_COST`: 2 AP for a straight step onto rubble and 3 AP for a diagonal one (ADR 0011). Not built yet.
