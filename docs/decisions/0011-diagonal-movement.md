@@ -1,7 +1,9 @@
 # 0011: Diagonal movement and quarter-point AP (provisional)
 
-- Status: proposed
+- Status: accepted (Clement, 2026-12-12; see "Review" at the end)
 - Date: 2026-12-11
+
+Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
 
 ## Context
 
@@ -41,3 +43,7 @@ Playtesting felt wrong with four-way movement. Phoenix Point (from memory, and a
 - Whether 1.5 is the right diagonal cost, and whether a diagonal should cost more when it is the last step a unit can afford.
 - Whether attacks should be possible diagonally.
 - Phoenix Point's exact rule, which we could not verify from its guide.
+
+## Review (2026-12-12)
+
+Accepted by Clement on 2026-12-12, with one rule change: **attacks may be diagonal** too, under the same corner rule as movement (refused when both cells beside the diagonal are walls). Moving diagonally but attacking only orthogonally would read as a bug. The 1.5 AP diagonal stays a placeholder. Not built yet.

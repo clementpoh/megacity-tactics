@@ -1,7 +1,9 @@
 # 0013: Fog of war and enemy sight (provisional)
 
-- Status: proposed
+- Status: accepted (Clement, 2026-12-12; see "Review" at the end)
 - Date: 2026-12-12
+
+Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
 
 ## Context
 
@@ -41,3 +43,10 @@ Prototype rules, named constants in `crates/sim`:
 - Whether enemies should have a larger or smaller radius than the squad (for example, to make a monster in the dark more dangerous).
 - Whether an enemy that has seen a unit should remember its last position for a few turns.
 - Whether steam and smoke should hide a unit from its own side (ADR 0010 says they hide from sight in general).
+
+## Review (2026-12-12)
+
+Accepted by Clement on 2026-12-12. On how far anyone sees, the options were one shared radius, walls only with no radius, different ranges by role, and a range set by light. Clement chose:
+
+- **One shared radius for now.** Squad, enemies and civilians (ADR 0008 review) all use `SIGHT_RADIUS`, raised from 6 to 8 for the first playtest. On the 24 x 24 prototype map, 6 covers a 13 x 13 box (169 of 576 cells, about 29%) and 8 a 17 x 17 box (289 cells, about 50%). Not built yet.
+- **Light-based range is the later direction**: shorter in dark or steam-filled areas, longer under the dome's daylight, once maps carry lighting data.

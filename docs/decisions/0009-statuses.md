@@ -1,7 +1,9 @@
 # 0009: Statuses: burning and knocked down (provisional)
 
-- Status: proposed
+- Status: accepted (Clement, 2026-12-12; see "Review" at the end)
 - Date: 2026-12-11
+
+Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
 
 ## Context
 
@@ -14,7 +16,7 @@ Two statuses, applied per unit. Numbers are provisional and named constants in `
 - **Burning.** At the start of the unit's turn, it takes `BURN_DAMAGE` (2) and the status counts down one turn. It lasts `BURN_TURNS` (3) turns. A new burn does not stack, it refreshes the count.
 - **Knocked down.** The unit skips its turn: it gets no AP and no action, and the turn passes on. Each skipped turn counts one off, and when the count reaches zero the unit stands up at the end of that skipped turn (so it acts again on its next turn). The count is `KNOCKDOWN_TURNS` (1). A unit that is knocked down cannot act until it stands up.
 
-Statuses are applied by commands (`Command::Ignite`, `Command::KnockDown`) for now. Nothing in the rules creates them from terrain yet. Surfaces that cause them are a separate decision.
+Statuses are applied by commands (`Command::Ignite`, `Command::KnockDown`). Since ADR 0010, fire and electrified water also apply them.
 
 No randomness: there is no saving throw. DOS1's saving throw is a candidate for later, on the seeded RNG.
 
@@ -28,3 +30,7 @@ No randomness: there is no saving throw. DOS1's saving throw is a candidate for 
 
 - `Unit` gains a status list. The replay hash covers it.
 - A burning unit can die at the start of its turn, which ends the battle the same way an attack does.
+
+## Review (2026-12-12)
+
+Accepted by Clement on 2026-12-12 as written, with the numbers as placeholders.

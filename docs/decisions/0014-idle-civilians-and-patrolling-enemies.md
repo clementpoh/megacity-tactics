@@ -1,7 +1,9 @@
 # 0014: Idle civilians and patrolling enemies (provisional)
 
-- Status: proposed
+- Status: accepted (Clement, 2026-12-12; see "Review" at the end)
 - Date: 2026-12-12
+
+Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
 
 ## Context
 
@@ -38,3 +40,7 @@ Patrol steps cost ordinary AP and must be legal under `Battle::check`, as every 
 - Whether passers-by should walk routes along the streets.
 - Whether shoppers should react to the squad (for example, step back from a unit that walks close).
 - Whether a patrol should resume its beat after it has seen and lost the squad, or restart it.
+
+## Review (2026-12-12)
+
+Accepted by Clement on 2026-12-12 as written, with the numbers as placeholders.

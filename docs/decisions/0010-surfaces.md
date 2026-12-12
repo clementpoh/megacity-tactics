@@ -1,7 +1,9 @@
 # 0010: Surfaces and their interactions (prototype)
 
-- Status: proposed
+- Status: accepted (Clement, 2026-12-12; see "Review" at the end)
 - Date: 2026-12-11
+
+Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
 
 ## Context
 
@@ -83,3 +85,7 @@ Clement chose the prototype set on 2026-12-11: water, electricity, fire and stea
   - A surface under a unit when the battle starts takes effect from that unit's next turn.
   - Surfaces do not affect civilians yet.
 - Fixed along the way: a round that ended on a knocked-down unit's skipped turn started the next round without the civilian phase. Every round end now runs the civilian phase and then the surface tick. No golden snapshot changed.
+
+## Review (2026-12-12)
+
+Accepted by Clement on 2026-12-12. On the open points: water does not fall to lower levels in the prototype, and water and steam do not change movement cost. Both can be revisited after playtesting.
