@@ -1,7 +1,9 @@
 # 0008: Prototype rules for civilians, witnesses and the standing change
 
-- Status: proposed
+- Status: proposed (partly accepted, 2026-12-12: accepted for what is built; the witness-range, fleeing-from-horror and sight-range rulings are not built yet; see "Review" at the end)
 - Date: 2026-12-11
+
+Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
 
 ## Context
 
@@ -12,7 +14,7 @@ Milestone items 4 and 5 need civilians who become witnesses, a per-faction colla
 **Civilians**
 
 - Civilians are not in the initiative round. They act in one civilian phase at the end of each round (ADR 0003).
-- A civilian stands still unless the squad orders it to evacuate. Evacuating costs 1 AP from an adjacent squad unit (`EVACUATE_AP`); enemies cannot order it.
+- A civilian stands still unless the squad orders it to evacuate. (Replaced: civilians now flee hazards, see the amendment below, and shoppers wander near their stall, ADR 0014.) Evacuating costs 1 AP from an adjacent squad unit (`EVACUATE_AP`); enemies cannot order it.
 - An evacuating civilian walks up to 2 tiles per civilian phase (`CIVILIAN_STEPS`) toward the nearest map edge, in a straight line, and leaves the map from an edge tile. A cell it cannot stand on (ADR 0007) or anyone in the way stops it for that phase. Routing around obstacles with pathfinding comes later.
 - Units cannot walk onto a civilian's tile. Civilians cannot be attacked yet; civilian harm waits for area damage.
 
@@ -43,7 +45,7 @@ One change, for the faction whose district the mission is in:
 
 - Whether witnesses should also cost standing with the faction whose personnel saw it.
 - Civilian panic and fleeing, and how civilian harm feeds the tally.
-- Whether the mission context (district owner, requested or not) belongs in `SimState`, so a replay log alone reproduces the report. For now it is a parameter of `mission_report`.
+- ~~Whether the mission context belongs in `SimState`~~: `SimState::mission` now carries the district heat; the district owner and request are still a `MissionContext` parameter of `mission_report`.
 
 ## Amended (2026-12-11): civilians flee chaos, toward map exits
 
@@ -75,3 +77,13 @@ Agreed with Clement on 2026-12-11. Built on 2026-12-11; see "Implemented" at the
 - A civilian standing on an exit leaves, which uses one of its steps.
 - Two civilian tests changed because the straight-line walk is gone: an evacuee now routes around a unit or a wall instead of waiting behind it.
 
+
+## Review (2026-12-12)
+
+Accepted by Clement on 2026-12-12, with these rulings on the open points:
+
+- **Witness range.** Civilians witness only within the same sight range as units (`SIGHT_RADIUS`, ADR 0013), not at any distance. One sight rule for everyone, and distance becomes a cover-up tool. The range itself is still open: see ADR 0013. Not built yet.
+- **Witnesses do not cost standing.** They count against secrecy only; collateral alone moves standing, so nothing is counted twice (ADR 0012). Revisit when the city layer has secrecy.
+- **Civilians who see a horror flee.** A civilian who becomes a witness flees to the nearest exit, by the same rules as fleeing a hazard. Gunfire alone does not make civilians flee for now. Not built yet.
+- **Scrutiny from fleeing civilians stays open** until playtesting; fire keeps its +1 a round (ADR 0012).
+- **The standing formula stays**, with its numbers as placeholders.
