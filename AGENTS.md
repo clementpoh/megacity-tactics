@@ -31,9 +31,11 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 | `crates/sim/src/civilians.rs` | Civilians, the civilian phase, evacuation, fleeing to map exits, and witnesses (ADR 0008). Owned by `Battle`. |
 | `crates/sim/src/results.rs` | The mission report: per-faction collateral, witnesses, scrutiny band and cover-up cost, and the one standing change (ADR 0008, 0012). |
 | `crates/sim/src/scrutiny.rs` | Mission scrutiny (ADR 0012): what raises it, the bands, the cover-up cost, and the press clock threshold. The news crew itself is in `civilians.rs`. |
-| `crates/sim/src/heat.rs` | District heat (ADR 0012): scrutiny that outlasts a mission, its decay on the city clock, and exposé and inquiry fallout. No city layer owns it yet. |
+| `crates/sim/src/heat.rs` | District heat (ADR 0012): scrutiny that outlasts a mission, its decay on the city clock, and exposé and inquiry fallout. Owned by `city::Campaign`. |
 | `crates/sim/src/prototype_map.rs` | The prototype mission: map (with an ASCII plan in its doc comment), units and civilians. |
 | `crates/game/src/results.rs` | The results screen. Shows `MissionResults` when the battle sets it. |
+| `crates/sim/src/city.rs` | The minimal city layer (ADR 0015): `Campaign` with placeholder districts, incidents, funding, standing, days, and heat's fallout. |
+| `crates/game/src/city.rs` | The city map panel: pick a district's incident (1 to 4), wait a day (Space), debrief with Enter. The game starts here. |
 
 ## Key decisions (see `docs/decisions/` for reasoning)
 
@@ -85,7 +87,7 @@ One mission, end to end, to test whether the political consequences of a mission
 4. Civilians who become witnesses on line of sight to horror events
 5. Results screen: per-faction collateral tally and a standing change for one faction
 
-Out of scope for now: the city layer, research, collapse, mental exposure, more than 2 or 3 surface types.
+Out of scope for now: a city layer beyond the minimal one in ADR 0015 (heat carried between missions), research, collapse, mental exposure, more than 2 or 3 surface types.
 
 ## Commands
 

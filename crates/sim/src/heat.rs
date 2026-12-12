@@ -11,8 +11,8 @@
 //!   Pax Mutual open an inquiry into the agency (`Fallout`). Each fires once per climb,
 //!   and again only after the heat has dropped back below its line.
 //!
-//! There is no city layer yet, so nothing owns a `DistrictHeat` in the game, nothing
-//! calls `advance` on a real clock, and fallout has no effect beyond being reported.
+//! `city::Campaign` owns the `DistrictHeat`, advances it a day at a time, and gives the
+//! fallout its effects (ADR 0015). Nothing calls `advance` on a real-time clock yet.
 //! Media favors, which ADR 0012 says can also lower heat, do not exist yet.
 //!
 //! Numbers are placeholders, provisional until playtesting. The city runs one tick per

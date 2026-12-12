@@ -1,0 +1,69 @@
+# 0015: A minimal city layer for the prototype
+
+- Status: proposed
+- Date: 2026-12-12
+
+## Context
+
+ADR 0012 built district heat in `sim`, but nothing kept it between missions: R restarted the same mission cold, no clock advanced, and an exposé or inquiry had no effect because funding and standing lived nowhere. Scrutiny, cover-ups and Station Zero all need a place outside a mission. Clement asked for a minimal city layer to test whether heat carrying over is fun.
+
+The design (README.md, "Core loop") calls for a city in pausable real time with triage of incidents, four core resources (funding, standing, secrecy, spread), and about 7 districts whose names, count and owners are still open. The "fun to the end" principles ask for a short campaign and abstract logistics.
+
+## Decision (proposed, for playtesting)
+
+Build the smallest loop that makes heat matter: districts, incidents to choose between, days passing, and heat's fallout acting on funding and on where the agency may work. Everything else in the city layer waits.
+
+**Placeholder districts.** Four, following the ring sketch in world.md; names and owners are placeholders, not decisions:
+
+| Key | District | Owner |
+| --- | --- | --- |
+| 1 | Hub | Wellspring Authority |
+| 2 | Reservoir ward | Watershed Conservancy |
+| 3 | Terrace ward | House Amarant |
+| 4 | Market ward | the prototype map's unnamed owner |
+
+Every district fights on the prototype map, with the streets, walls and market owned by that district's owner.
+
+**Incidents and triage.** Two incidents are open at the start and one more opens at the end of every day, in a district that has none (seeded). An incident is either requested by the owner (more damage tolerated, ADR 0008) or uninvited. It waits 2 days; left that long, the owner deals with it its own way and the agency loses 3 standing with them.
+
+**The clock.** Days pass on the player's command, not in real time: Space waits a day, and a mission takes a day. Each day heat decays by 1 (ADR 0012), the senate pays a grant of 20, inquiries count down, stale incidents go to their owners and a new incident opens. The clock still counts city ticks (hours), so a pausable real-time clock can drive the same day later without changing the rules.
+
+**Debrief.** A mission's report carries into the city: its heat goes to its district, the cover-up cost is paid from funding (the agency always covers up in the prototype), and the standing change applies.
+
+**Fallout made real.**
+
+- **Exposé (Panorama, heat 12):** the senate cuts 60 funding. It does not touch secrecy, since ADR 0012 says scrutiny never lowers secrecy by itself.
+- **Inquiry (Pax Mutual, heat 18):** the district is closed to the agency for 3 days, the mission's own day included. No incidents open there for the agency (Pax Mutual handles them), and staying out lets the heat fall. This is ADR 0012's "staying out of the district (for example handing incidents to Pax Mutual)" turned into a consequence.
+
+**Resources.** Funding starts at 200 and may go negative (shown, no effect yet). Standing is a number per faction. Secrecy and spread are not built.
+
+All numbers are named constants in `crates/sim/src/city.rs`.
+
+## Reasons
+
+- Incidents give the player a reason to go to one district rather than another, so heat creates a real choice ("send someone quiet, that district is hot") instead of a number on a screen.
+- Funding is what a cover-up is paid with, so the heat multiplier finally costs something.
+- An inquiry that closes a district is a consequence the player feels in triage, not just a resource tick, and it is how ADR 0012 said heat falls.
+- Days on command rather than real time keep the prototype small; the rules are tick-based, as ADR 0002 requires, so real time is a presentation change later.
+
+## Alternatives considered
+
+- **Real-time clock now.** Closer to ADR 0002, but needs speed controls and auto-pause on every new incident for no new rule to test. Deferred.
+- **Any district, any time, no incidents.** Simpler, but the player would always choose the coolest district and heat would never bite.
+- **Exposé lowers secrecy.** Contradicts ADR 0012.
+- **Inquiry costs standing with Pax Mutual.** Pax Mutual owns no district here, so it would be a number with no consequence yet.
+
+## Open
+
+- Whether 4 districts are enough to make triage interesting, or the design's ~7 is needed.
+- Whether ignoring incidents should also raise spread, once spread exists.
+- Whether the player should choose between covering up and disclosing at the debrief (the design's cover-up dilemma), which needs secrecy.
+- What negative funding does.
+- Campaign length and the calendar anchors (bicentennial day 30) are not wired in.
+- A campaign log for replays: missions are logged, city commands are not yet.
+
+## Implemented (2026-12-12)
+
+- `crates/sim/src/city.rs`: `Campaign` (`wait`, `launch`, `debrief`), placeholder roster, events and refusals. Tests in `crates/sim/tests/city.rs`, including properties: the same seed and choices give the same campaign, funding is fully accounted for by grants, cover-ups and exposés, and closed districts never have incidents.
+- `crates/sim/src/prototype_map.rs`: `prototype_map_owned_by` and `prototype_mission` fight the prototype map in any district.
+- `crates/game/src/city.rs`: the city map, a full-screen panel. 1 to 4 answer an incident, Space waits a day, Enter on the results screen debriefs and returns to the city. `BattlePaused` stops battle input while the map is up.

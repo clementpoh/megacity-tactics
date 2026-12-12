@@ -6,6 +6,7 @@
 use bevy::prelude::*;
 use megacity_tactics::MapViewPlugin;
 use megacity_tactics::battle_view::BattlePlugin;
+use megacity_tactics::city::CityPlugin;
 use megacity_tactics::results::{ResultsPlugin, prototype_faction_names};
 use sim::prototype_map::{prototype_map, prototype_state};
 
@@ -27,6 +28,8 @@ fn main() {
         })
         // Shows the results panel once the battle sets `MissionResults`.
         .add_plugins(ResultsPlugin)
+        // Starts on the city map; choosing a district launches its mission (ADR 0015).
+        .add_plugins(CityPlugin)
         .insert_resource(prototype_faction_names())
         .run();
 }
