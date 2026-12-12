@@ -21,10 +21,13 @@ fn report(damage: u32) -> MissionReport {
         outcome: None,
         collateral: BTreeMap::from([(FactionId(1), damage)]),
         public_witnesses: 0,
+        press_witnesses: 0,
         faction_witnesses: BTreeMap::new(),
         evacuated: 0,
         standing: standing_change(mission, None, damage),
         scrutiny: 0,
+        heat_added: 0,
+        press_on_site: false,
         scrutiny_band: sim::scrutiny::Band::Low,
         cover_up_cost: 0,
     }
