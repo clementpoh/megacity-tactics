@@ -1,6 +1,6 @@
 # Megacity Tactics — design
 
-_Last updated 2026-12-11. These files are the source of truth for game design; edit them here._
+_Last updated 2026-12-12. These files are the source of truth for game design; edit them here._
 
 The design is split by topic:
 
@@ -46,6 +46,10 @@ The player runs a small agency that is funded by the senate but needs cooperatio
 - **Missions are the politics.** Each operation has stakes: whose district it is in, whose property is damaged, who takes credit, and which faction quietly asked for it to go a certain way.
 - **The cover-up dilemma.** The agency decides what the city learns. Suppressing the truth keeps the city stable while the horror spreads; disclosing it causes panic and empowers whichever faction exploits it.
 - **Funding.** Senate money plus whatever the agency earns by manufacturing and selling gear (see [Research and technology](story.md#research-and-technology)).
+- **Bases.** Provisional (ADR 0017). One headquarters plus a few leased outposts, with staff housing kept abstract:
+    - **The headquarters** is the inherited founding-era office in the undercity. The agency expands it by digging down, unsealing or restoring rooms: labs, workshop, quarters, containment. Deeper rooms are older and larger but closer to the horror, so containment belongs deep, and digging down runs alongside the archive's reveal.
+    - **Leased outposts** (2 or 3, placeholders such as a lab annex at the University, a Caisson workshop or an Amarant clinic ward) speed research, manufacturing or recovery. The landlord sees what the agency works on there, so findings leak to it, and it can evict the agency when standing drops.
+    - **Staff are pools, not people.** Quarters cap headcount. Scientists and engineers cost salaries, which is how research and manufacturing draw on funding; scientists also take exposure from work on the unknown. No individual needs to manage.
 - **Raids.** Factions that turn hostile or become compromised can be raided, at a political cost.
 
 ## Core loop

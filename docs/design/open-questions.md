@@ -6,7 +6,9 @@
 - [ ] Names for the other enclaves, and the faction liaisons.
 - [ ] Whether general AI exists. Option: the founders banned thinking machines, since understanding minds become the sleeper's eyes; tidy, but adds a rule and may feel derivative.
 - [ ] District names and count (about 7 proposed), and which faction owns each.
-- [ ] Whether research or events gate the acts. Leaning toward research (act 2 opens when the Wellspring link is researched), which fits the knowledge-has-a-cost pillar but risks players stalling.
+- [ ] Whether research or events gate the acts. Leaning toward research: revelation case boards could gate the acts, with calendar anchors dropping key clues so players do not stall (proposed, see [Research structure](story.md#research-structure), ADR 0016). Needs playtesting before it is decided.
+- [ ] How a case board shows links and limits them, and how many false leads it allows.
+- [ ] Whether the headquarters can be raided, and whether outposts speed response in their districts (ADR 0017).
 - [x] Who controls the dome in act 3: the agency, by its dormant charter (see [Who controls the dome](story.md#who-controls-the-dome)).
 - [x] What powers the Veil: the tap, as a bridge that became permanent; severing it drops the Veil unless it is replaced first (see [What powers the Veil](story.md#what-powers-the-veil)).
 - [ ] Campaign length in in-game days, which sets where the calendar anchors fall and whether a second natural Dimming occurs (see [Station Zero](story.md#station-zero)).
