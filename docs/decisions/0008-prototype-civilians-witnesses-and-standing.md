@@ -1,6 +1,6 @@
 # 0008: Prototype rules for civilians, witnesses and the standing change
 
-- Status: accepted (Clement, 2026-12-12; see "Review" at the end)
+- Status: proposed (partly accepted, 2026-12-12: accepted for what is built; the witness-range, fleeing-from-horror and sight-range rulings are not built yet; see "Review" at the end)
 - Date: 2026-12-11
 
 Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
