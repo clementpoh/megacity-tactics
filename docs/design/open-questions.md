@@ -6,7 +6,7 @@
 - [ ] Names for the other enclaves, and the faction liaisons.
 - [ ] Whether general AI exists. Option: the founders banned thinking machines, since understanding minds become the sleeper's eyes; tidy, but adds a rule and may feel derivative.
 - [ ] District names and count (about 7 proposed), and which faction owns each.
-- [ ] Whether research or events gate the acts. Leaning toward research: the revelation case boards gate the acts, with calendar anchors dropping key clues so players do not stall (see [Research structure](story.md#research-structure), ADR 0016). Needs playtesting.
+- [ ] Whether research or events gate the acts. Leaning toward research: revelation case boards could gate the acts, with calendar anchors dropping key clues so players do not stall (proposed, see [Research structure](story.md#research-structure), ADR 0016). Needs playtesting before it is decided.
 - [ ] How a case board shows links and limits them, and how many false leads it allows.
 - [ ] Whether the headquarters can be raided, and whether outposts speed response in their districts (ADR 0017).
 - [x] Who controls the dome in act 3: the agency, by its dormant charter (see [Who controls the dome](story.md#who-controls-the-dome)).

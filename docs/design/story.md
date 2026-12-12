@@ -140,11 +140,11 @@ Provisional: agreed in principle, details to refine.
 
 ### Research structure
 
-Provisional, agreed 2026-12-12 (ADR 0016). Day-to-day research is an evidence-driven web: beyond a set of human starting projects, projects appear when the agency acquires faction tech or recovers evidence, not from a fixed tree. Only the three revelations that move the acts are case boards, so the big story moments feel like detective work while the routine lab queue stays a plain list.
+Provisional, agreed 2026-12-12 (ADR 0016). Day-to-day research is an evidence-driven web: beyond a set of human starting projects, projects appear when the agency acquires faction tech or recovers evidence, not from a fixed tree. Proposed: the three revelations that move the acts could be case boards, so the big story moments feel like detective work while the routine lab queue stays a plain list. The boards need playtesting before they are adopted.
 
 **Open from day one.** The lab is never idle at the start. The agency has its own human research, needing no evidence and no faction: a short list of starting projects that grows as they finish. Placeholders:
 
-- **Forensics:** better evidence recovery, so missions yield more clues and the case boards flag some false leads.
+- **Forensics:** better evidence recovery, so missions yield more clues (and, if the case boards are adopted, flags on some false leads).
 - **Cordon and crowd kit:** barriers, smoke and loudhailers that cut witnesses.
 - **Lean composites:** armour and gear that use less mine metal, the agency's answer to a matter-poor city.
 - **Signals:** listening to Pax and Panorama traffic for earlier incident warnings.
@@ -158,7 +158,7 @@ These are ordinary human tech, so they cost only time and money, and they can be
 | Source | How a project appears | What it gives | Cost |
 | --- | --- | --- | --- |
 | Conventional | Licensing, trading for or stealing a faction's gear | Gear, mostly acquired rather than invented; short lab work to reverse-engineer or upgrade it | Political: a reverse-engineered licence is cheaper, but its owner is angry if it finds out |
-| The unknown | A recovered item arrives: a notebook, a body, a Caisson recording, residue from a rule-breaking event | Mostly knowledge: story reveals, enemy weak points, clues for the case boards | Researcher exposure and the sleeper's attention (spread) |
+| The unknown | A recovered item arrives: a notebook, a body, a Caisson recording, residue from a rule-breaking event | Mostly knowledge: story reveals, enemy weak points, clues (for the case boards, if adopted) | Researcher exposure and the sleeper's attention (spread) |
 | Hybrid | One finished conventional or starting project plus one finished unknown project | New verbs, not bigger numbers; the ending gates | The strongest and most dangerous tech; factions split on whether it should exist |
 | The archive | A linear spine of 3 or 4 cipher stages on the conventional track | The agency's own history and founding-era tech | Time; each stage tells the player more than they may want to know |
 
@@ -175,7 +175,7 @@ These are ordinary human tech, so they cost only time and money, and they can be
 
 **Hybrid examples.** Placeholders that show the intended verbs: clouding witnesses' memories (the start of memory-dampening, which Blind it needs), seeing through walls, the agency's own power cell (ends the Wellspring dependency), and last a replacement Veil source (one route to Sever). The archive's final stage gives the restored founding plant's schematics, the other route to Sever.
 
-**Revelation case boards.** Three always-visible projects gate the acts: the one source (act 1 to 2), the Wellspring link (the act 2 turn) and what happened outside (act 3). Each is a small board of about 5 to 8 slots.
+**Revelation case boards (proposed, not yet accepted).** Three always-visible projects would gate the acts: the one source (act 1 to 2), the Wellspring link (the act 2 turn) and what happened outside (act 3). Each is a small board of about 5 to 8 slots.
 
 - The player fills slots with specific evidence from research and missions, and links them. A correct link fills the board; a full board finishes the revelation and advances the act.
 - A wrong link is a false lead: it costs researcher time and exposure, and can send the squad on a bad mission.
@@ -186,7 +186,7 @@ These are ordinary human tech, so they cost only time and money, and they can be
 
 **Sharing.** Any finished project can be given to a faction for money or standing. The faction learns part of the truth and gains the tech, and may sell it on, which spreads the horror.
 
-**Size.** About 40 projects: 6 starting, 10 conventional, 12 to 15 unknown, 8 hybrid, 4 archive stages, plus the 3 boards. A guess scaled to a 20 to 30 hour campaign, not tested.
+**Size.** About 40 projects: 6 starting, 10 conventional, 12 to 15 unknown, 8 hybrid, 4 archive stages, plus the 3 boards if they are adopted. A guess scaled to a 20 to 30 hour campaign, not tested.
 
 ## Campaign structure
 
