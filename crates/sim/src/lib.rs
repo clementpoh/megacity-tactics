@@ -1,5 +1,6 @@
 pub mod ap;
 pub mod battle;
+pub mod city;
 pub mod civilians;
 pub mod enemy_ai;
 pub mod fog;
