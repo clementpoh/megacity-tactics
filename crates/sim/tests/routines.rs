@@ -241,7 +241,8 @@ fn patrol_battle(beat: Vec<GridPos>) -> Battle {
         // At (19,0): 16 or more cells from every beat cell, beyond SIGHT_RADIUS (6).
         Unit::new(UnitId(1), Side::Squad, at(19, 0), 10, 1),
     ]);
-    b.set_beat(UnitId(10), beat);
+    let set = b.set_beat(UnitId(10), beat);
+    assert!(set.is_ok(), "the test beat is valid: {set:?}");
     b
 }
 
@@ -330,7 +331,8 @@ fn a_patrol_stops_patrolling_once_it_sees_the_squad() {
         Unit::new(UnitId(10), Side::Enemy, at(0, 1), 10, 9),
         Unit::new(UnitId(1), Side::Squad, at(4, 1), 10, 1),
     ]);
-    b.set_beat(UnitId(10), vec![at(0, 1), at(1, 1), at(2, 1)]);
+    let set = b.set_beat(UnitId(10), vec![at(0, 1), at(1, 1), at(2, 1)]);
+    assert!(set.is_ok());
     let before = b.patrol_of(UnitId(10)).cloned();
     // The squad at (4,1) is in sight, so the enemy closes on it instead of walking its beat.
     // Its first step is toward the squad (east), and the beat is left as it was.
@@ -344,4 +346,65 @@ fn a_patrol_stops_patrolling_once_it_sees_the_squad() {
         before,
         "planning does not move the patrol"
     );
+}
+
+#[test]
+fn a_blocked_patrol_cell_makes_the_enemy_wait_not_detour() {
+    // ADR 0014: a patrol steps only onto its beat. With its next beat cell (2,1) blocked by a
+    // unit on the beat's path, the enemy must not step off the beat to route round it. It
+    // waits. The beat is three cells, so its next cell (1,1) is the blocked one.
+    use sim::enemy_ai::plan_turn;
+    let mut bd = TileGridBuilder::new(20, 3, 1);
+    for y in 0..3 {
+        for x in 0..20 {
+            bd.place(at(x, y), part(PartKind::Floor));
+        }
+    }
+    let grid = bd.build();
+    let mut b = Battle::new(vec![
+        Unit::new(UnitId(10), Side::Enemy, at(0, 1), 10, 9),
+        Unit::new(UnitId(11), Side::Enemy, at(1, 1), 10, 1),
+        // Far outside the enemy's sight, so it is patrolling and not approaching.
+        Unit::new(UnitId(1), Side::Squad, at(19, 0), 10, 1),
+    ]);
+    let set = b.set_beat(UnitId(10), vec![at(0, 1), at(1, 1), at(2, 1)]);
+    assert!(set.is_ok());
+    let moved: Vec<GridPos> = plan_turn(&grid, &b)
+        .iter()
+        .filter_map(|c| match c {
+            Command::Move { unit, to } if *unit == UnitId(10) => Some(*to),
+            _ => None,
+        })
+        .collect();
+    // Every step the patrol plans must be on its beat.
+    let beat = [at(0, 1), at(1, 1), at(2, 1)];
+    assert!(
+        moved.iter().all(|to| beat.contains(to)),
+        "a patrol steps only onto its beat: planned {moved:?}"
+    );
+}
+
+#[test]
+fn a_beat_with_non_adjacent_cells_is_refused() {
+    // A patrol whose cells are two apart can never move, so set_beat refuses it and stores
+    // nothing (ADR 0014).
+    let mut b = Battle::new(vec![Unit::new(UnitId(10), Side::Enemy, at(0, 1), 10, 9)]);
+    assert!(b.set_beat(UnitId(10), vec![at(0, 1), at(2, 1)]).is_err());
+    assert!(
+        b.patrol_of(UnitId(10)).is_none(),
+        "nothing is stored for a refused beat"
+    );
+}
+
+#[test]
+fn every_prototype_beat_is_accepted() {
+    // The prototype's beats are fixed data. Each must be a legal beat, or the patrol is dead.
+    use sim::prototype_map::prototype_beats;
+    for (id, beat) in prototype_beats() {
+        let mut b = Battle::new(vec![Unit::new(id, Side::Enemy, beat[0], 10, 9)]);
+        assert!(
+            b.set_beat(id, beat.clone()).is_ok(),
+            "prototype beat {id:?} is refused"
+        );
+    }
 }

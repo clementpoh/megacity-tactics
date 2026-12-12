@@ -312,7 +312,9 @@ pub fn prototype_beats() -> Vec<(UnitId, Vec<GridPos>)> {
 pub fn prototype_battle() -> Battle {
     let mut battle = Battle::with_civilians(prototype_units(), prototype_civilians());
     for (id, beat) in prototype_beats() {
-        battle.set_beat(id, beat);
+        // The prototype's beats are fixed data, checked by a test: a refusal here is a bug in
+        // the map, so the battle keeps no patrol for it rather than panicking in the game.
+        let _ = battle.set_beat(id, beat);
     }
     battle
 }

@@ -219,14 +219,23 @@ fn distance(a: GridPos, b: GridPos) -> u16 {
     a.x.abs_diff(b.x) + a.y.abs_diff(b.y)
 }
 
-/// One step of a patrol (ADR 0014): toward the beat cell the enemy is heading for. The step
-/// is whatever `step_toward` finds, so it is legal by `Battle::check`; with no legal step
-/// (or already on the cell) there is none, and the enemy waits.
+/// One step of a patrol (ADR 0014): onto the beat cell the enemy is heading for, and no other
+/// cell. A patrol walks its beat, so a blocked beat cell means waiting, not a detour round
+/// it. The step must be legal by `Battle::check`; otherwise there is none.
 fn patrol_step(grid: &TileGrid, battle: &Battle, me: crate::turn::UnitId) -> Option<GridPos> {
     let target = battle.patrol_of(me)?.target()?;
     let pos = battle.unit(me)?.pos();
-    if pos == target {
+    if pos == target || distance(pos, target) != 1 {
         return None;
     }
-    step_toward(grid, battle, me, pos, target)
+    battle
+        .check(
+            grid,
+            Command::Move {
+                unit: me,
+                to: target,
+            },
+        )
+        .ok()
+        .map(|()| target)
 }

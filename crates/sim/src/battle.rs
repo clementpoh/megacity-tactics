@@ -264,8 +264,15 @@ impl Battle {
 
     /// Give an enemy a patrol beat (ADR 0014): the cells it walks in order, reversing at
     /// each end. The enemy should stand on the beat's first cell; it heads for the second.
-    /// Setting a beat again replaces it; a beat of fewer than two cells removes the patrol.
-    pub fn set_beat(&mut self, id: UnitId, beat: Vec<GridPos>) {
+    /// Consecutive cells must be adjacent on one level, so every step is a single move; a
+    /// beat that is not is refused, rather than stored as a patrol that can never move.
+    /// A beat of fewer than two cells removes the patrol.
+    pub fn set_beat(&mut self, id: UnitId, beat: Vec<GridPos>) -> Result<(), BattleError> {
+        let adjacent =
+            |a: GridPos, b: GridPos| a.z == b.z && a.x.abs_diff(b.x) + a.y.abs_diff(b.y) == 1;
+        if beat.windows(2).any(|w| !adjacent(w[0], w[1])) {
+            return Err(BattleError::NotAdjacent);
+        }
         self.beats.retain(|p| p.id != id);
         if beat.len() >= 2 {
             self.beats.push(Patrol {
@@ -275,6 +282,7 @@ impl Battle {
                 forward: true,
             });
         }
+        Ok(())
     }
 
     /// Every patrol, in the order they were set.
