@@ -40,6 +40,7 @@
 
 use crate::battle::{Battle, Side, Unit};
 use crate::civilians::{Affiliation, Civilian, CivilianId};
+use crate::fog::Facing;
 use crate::grid::{
     Embedded, EmbeddedSystem, FactionId, GridPos, MapPart, Material, PartKind, TileGrid,
     TileGridBuilder,
@@ -209,13 +210,18 @@ pub fn prototype_units() -> Vec<Unit> {
             init,
         ));
     }
+    // Each enemy's starting facing (ADR 0019, proposed): enemies never turn toward a unit they
+    // cannot see, so these are fixed. Chosen to face the squad's side of the pump station,
+    // on the open floor each enemy can see down; the squad starts out of every enemy's sight.
+    let facings = [Facing::NorthWest, Facing::North, Facing::North];
     for (i, (x, y, init)) in enemies.into_iter().enumerate() {
-        units.push(Unit::new(
+        units.push(Unit::with_facing(
             UnitId(10 + i as u16),
             Side::Enemy,
             GridPos { x, y, z: 0 },
             8,
             init,
+            facings[i],
         ));
     }
     units

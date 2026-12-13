@@ -308,3 +308,24 @@ fn the_attack_roll_draws_from_the_seeded_rng_and_is_reproducible() {
         "the same seed gives the same state"
     );
 }
+
+#[test]
+fn the_prototype_enemies_start_with_their_chosen_facings() {
+    // ADR 0019: each enemy starts facing the way it was chosen to (see prototype_map). A change
+    // here is a deliberate design change, so the test pins the three facings.
+    use sim::fog::Facing;
+    use sim::prototype_map::prototype_units;
+    let facings: Vec<(u16, Facing)> = prototype_units()
+        .iter()
+        .filter(|u| u.side() == Side::Enemy)
+        .map(|u| (u.id().0, u.facing()))
+        .collect();
+    assert_eq!(
+        facings,
+        vec![
+            (10, Facing::NorthWest),
+            (11, Facing::North),
+            (12, Facing::North)
+        ]
+    );
+}
