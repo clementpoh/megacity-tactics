@@ -88,10 +88,10 @@ Each needs its own ADR before it is built:
 
 ## Prototype order
 
-Silt and Windows are the first two to build, but neither needs only what is built. Each needs one rule that does not exist yet, and each needs its own ADR first:
+Silt and Windows are the first two to build, but neither needs only what is built. Silt needs one rule that does not exist yet and Windows need two; each new rule needs its own ADR first:
 
 - **Silt** moves only through water. The battle and `path` treat all floor alike, so water-only movement is a new movement rule.
-- **Windows** turn into enemies, which nothing in the sim does, and they share sight, an exception to ADR 0013.
+- **Windows** need two: turning from civilian into enemy, which nothing in the sim does, and sharing sight, an exception to ADR 0013.
 
 Silt is the smaller addition, so it goes first, once water-only movement has its ADR.
 
