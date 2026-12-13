@@ -1,4 +1,4 @@
-//! Window scenarios (ADR 0020, provisional): a hidden Window turns into an enemy after
+//! Window scenarios (ADR 0021, provisional): a hidden Window turns into an enemy after
 //! it first witnesses a horror, and what a Window sees, every enemy knows.
 
 use sim::battle::{Battle, Command, Side, Unit, UnitKind};

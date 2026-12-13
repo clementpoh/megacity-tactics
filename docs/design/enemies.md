@@ -78,13 +78,13 @@ The sleeper is indifferent, not invading, so there is no alien army. Every non-h
 
 Each needs its own ADR before it is built:
 
-- **Windows share sight,** an exception to ADR 0013's "enemies share no information". Built in ADR 0020 (proposed).
+- **Windows share sight,** an exception to ADR 0013's "enemies share no information". Built in ADR 0021 (proposed).
 - **Afterimages need per-soldier visibility,** where ADR 0013 has one squad-wide visible set.
 - **Folds make remembered cells lie,** against ADR 0013's terrain memory.
 - **Flying** (Murmurations) is not covered by ADR 0007's movement.
 - **Multi-tile bodies** (large enemies).
-- **Water-only movement** (Silt): a creature that moves only through flooded cells. Built in ADR 0019 (proposed): Silt step only into water and die in electrified water. Spawning is not built yet.
-- **Civilians turning into enemies** (Windows): built in ADR 0020 (proposed). A hidden Window turns at the end of the round after it first witnesses a horror.
+- **Water-only movement** (Silt): a creature that moves only through flooded cells. Built in ADR 0020 (proposed): Silt step only into water and die in electrified water. Spawning is not built yet.
+- **Civilians turning into enemies** (Windows): built in ADR 0021 (proposed). A hidden Window turns at the end of the round after it first witnesses a horror.
 
 ## Prototype order
 
@@ -93,7 +93,7 @@ Silt and Windows are the first two to build, but neither needed only what was bu
 - **Silt** moves only through water. The battle and `path` treated all floor alike, so water-only movement was a new movement rule.
 - **Windows** need two: turning from civilian into enemy, which nothing in the sim did, and sharing sight, an exception to ADR 0013.
 
-Silt is the smaller addition, so it went first. Both are now built in `sim`: Silt in ADR 0019 and Windows in ADR 0020, both proposed. No map places either yet.
+Silt is the smaller addition, so it went first. Both are now built in `sim`: Silt in ADR 0020 and Windows in ADR 0021, both proposed. No map places either yet.
 
 ## Open
 

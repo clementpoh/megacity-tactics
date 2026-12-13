@@ -16,6 +16,64 @@ use crate::los::has_line_of_sight;
 /// provisional; 8 for the first playtest).
 pub const SIGHT_RADIUS: u16 = 8;
 
+/// Which way a unit faces (ADR 0019). `All` is the default: all-round sight, so units made
+/// without a facing see as they always did. The eight others are the compass directions,
+/// with `x` east and `y` south.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Facing {
+    All,
+    North,
+    NorthEast,
+    East,
+    SouthEast,
+    South,
+    SouthWest,
+    West,
+    NorthWest,
+}
+
+impl Facing {
+    /// The unit step this facing points along, or `None` for `All`.
+    pub fn step(self) -> Option<(i32, i32)> {
+        match self {
+            Facing::All => None,
+            Facing::North => Some((0, -1)),
+            Facing::NorthEast => Some((1, -1)),
+            Facing::East => Some((1, 0)),
+            Facing::SouthEast => Some((1, 1)),
+            Facing::South => Some((0, 1)),
+            Facing::SouthWest => Some((-1, 1)),
+            Facing::West => Some((-1, 0)),
+            Facing::NorthWest => Some((-1, -1)),
+        }
+    }
+}
+
+/// Whether `to` lies in the front arc of a unit at `from` facing `facing` (ADR 0019): the
+/// facing's own direction, the two beside it and the two beyond those, five of the eight
+/// directions. `All` has no front and sees everything. A cell in the same spot is in front.
+pub fn in_front_arc(from: GridPos, to: GridPos, facing: Facing) -> bool {
+    let Some((fx, fy)) = facing.step() else {
+        return true;
+    };
+    let dx = i32::from(to.x) - i32::from(from.x);
+    let dy = i32::from(to.y) - i32::from(from.y);
+    if dx == 0 && dy == 0 {
+        return true;
+    }
+    // The front arc is the directions whose dot product with the facing is not negative:
+    // the facing (1), its two neighbours (1 each), and the two beside them on the axis
+    // (0 each). That is five of the eight directions, and it is symmetric about the facing.
+    // The three directions behind (dot -1) are excluded.
+    fx * dx + fy * dy >= 0
+}
+
+/// Whether a unit at `from` facing `facing` sees the cell `to`: the same radius and line of
+/// sight as `sees`, restricted to the front arc for a unit with a facing (ADR 0019).
+pub fn sees_from_facing(grid: &TileGrid, from: GridPos, to: GridPos, facing: Facing) -> bool {
+    in_front_arc(from, to, facing) && sees(grid, from, to)
+}
+
 /// Whether a unit standing at `from` sees the cell `to`.
 pub fn sees(grid: &TileGrid, from: GridPos, to: GridPos) -> bool {
     from.z == to.z
@@ -26,16 +84,16 @@ pub fn sees(grid: &TileGrid, from: GridPos, to: GridPos) -> bool {
 /// Every cell the squad can see: the union of what each living squad unit sees.
 pub fn squad_view(grid: &TileGrid, battle: &Battle) -> BTreeSet<GridPos> {
     let mut seen = BTreeSet::new();
-    let squad: Vec<GridPos> = battle
+    let squad: Vec<(GridPos, Facing)> = battle
         .unit_ids()
         .into_iter()
         .filter_map(|id| battle.unit(id))
         .filter(|u| u.side() == Side::Squad)
-        .map(|u| u.pos())
+        .map(|u| (u.pos(), u.facing()))
         .collect();
-    for origin in squad {
+    for (origin, facing) in squad {
         for (cell, _) in grid.iter() {
-            if sees(grid, origin, cell) {
+            if sees_from_facing(grid, origin, cell, facing) {
                 seen.insert(cell);
             }
         }

@@ -37,14 +37,34 @@ pub enum Side {
 pub enum UnitKind {
     #[default]
     Standard,
-    /// Moves only through flood water and dies in electrified water (ADR 0019).
+    /// Moves only through flood water and dies in electrified water (ADR 0020).
     Silt,
-    /// A civilian the sleeper sees through, turned (ADR 0020). Shares its sight with every
+    /// A civilian the sleeper sees through, turned (ADR 0021). Shares its sight with every
     /// enemy.
     Window,
 }
 
 /// Damage a burning unit takes at the start of each of its turns (ADR 0009, provisional).
+/// Chance, out of 100, that a melee attack lands (ADR 0003, ADR 0019). 100 means every
+/// attack lands, which is how the prototype worked before hit chance existed.
+pub const BASE_HIT_CHANCE: u8 = 100;
+/// Extra chance, out of 100, for a melee attack from outside the target's front arc
+/// (ADR 0019, option 1). Capped so the total never exceeds 100.
+pub const FLANK_HIT_BONUS: u8 = 20;
+
+/// The chance, out of 100, that a melee attack from `attacker` lands on a target at
+/// `target` facing `facing`. A front attack gets the base; a flank adds `FLANK_HIT_BONUS`.
+/// A target with no facing (`All`) has no front, so it cannot be flanked.
+pub fn hit_chance(attacker: GridPos, target: GridPos, facing: crate::fog::Facing) -> u8 {
+    if crate::fog::in_front_arc(target, attacker, facing) {
+        BASE_HIT_CHANCE
+    } else {
+        BASE_HIT_CHANCE.saturating_add(FLANK_HIT_BONUS).min(100)
+    }
+}
+
+/// AP a turn costs (ADR 0019, provisional).
+pub const TURN_AP: u8 = 1;
 pub const BURN_DAMAGE: u16 = 2;
 /// Turns a burn lasts, counted in the affected unit's own turns (ADR 0009, provisional).
 pub const BURN_TURNS: u8 = 3;
@@ -77,6 +97,8 @@ pub struct Unit {
     initiative: u8,
     kind: UnitKind,
     conditions: Vec<Condition>,
+    /// Which way the unit faces (ADR 0019). `All` by default: all-round sight.
+    facing: crate::fog::Facing,
 }
 
 impl Unit {
@@ -89,6 +111,7 @@ impl Unit {
             initiative,
             kind: UnitKind::Standard,
             conditions: Vec::new(),
+            facing: crate::fog::Facing::All,
         }
     }
 
@@ -100,6 +123,27 @@ impl Unit {
 
     pub fn kind(&self) -> UnitKind {
         self.kind
+    }
+
+    /// A unit that starts facing `facing` (ADR 0019). Facing is set at setup here, and changes
+    /// during a battle only through `Command::Turn`, so the AP cost cannot be skipped.
+    pub fn with_facing(
+        id: UnitId,
+        side: Side,
+        pos: GridPos,
+        hp: u16,
+        initiative: u8,
+        facing: crate::fog::Facing,
+    ) -> Self {
+        Self {
+            facing,
+            ..Self::new(id, side, pos, hp, initiative)
+        }
+    }
+
+    /// Which way the unit faces (ADR 0019).
+    pub fn facing(&self) -> crate::fog::Facing {
+        self.facing
     }
 
     pub fn id(&self) -> UnitId {
@@ -143,6 +187,11 @@ pub enum Command {
     Delay {
         unit: UnitId,
     },
+    /// Turn to face `facing` (ADR 0019). Costs `TURN_AP`; the unit does not move.
+    Turn {
+        unit: UnitId,
+        facing: crate::fog::Facing,
+    },
     /// A squad unit tells an adjacent civilian to leave the map. The civilian walks in
     /// the civilian phase at the end of the round.
     Evacuate {
@@ -185,7 +234,7 @@ pub enum BattleError {
     NotSquad,
     /// The press takes no orders (ADR 0012).
     Press,
-    /// A Silt can only step into flood water (ADR 0019).
+    /// A Silt can only step into flood water (ADR 0020).
     NeedsWater,
 }
 
@@ -347,6 +396,11 @@ impl Battle {
     /// The exact pool in quarter-points (ADR 0011).
     pub fn ap_units(&self, id: UnitId) -> u16 {
         self.ap_of(id).units()
+    }
+
+    /// The facing of a unit (ADR 0019); `All` for an unknown id.
+    pub fn facing(&self, id: UnitId) -> crate::fog::Facing {
+        self.unit(id).map_or(crate::fog::Facing::All, Unit::facing)
     }
 
     pub fn ap(&self, id: UnitId) -> u8 {
@@ -526,12 +580,29 @@ impl Battle {
         grid: &mut TileGrid,
         command: Command,
     ) -> Result<Vec<DamageOutcome>, BattleError> {
+        self.apply_with_hit(grid, command, true)
+    }
+
+    /// `apply`, with a melee attack's hit or miss already decided by the caller (ADR 0019).
+    /// Every command goes through the same horror checks and game-over check; `hits` only
+    /// matters to an attack, and `apply` passes `true`.
+    pub fn apply_with_hit(
+        &mut self,
+        grid: &mut TileGrid,
+        command: Command,
+        hits: bool,
+    ) -> Result<Vec<DamageOutcome>, BattleError> {
         if self.outcome().is_some() {
             return Err(BattleError::BattleOver);
         }
         self.notice_horrors(grid);
         let mut damage = Vec::new();
-        let result = self.apply_command(grid, &mut damage, command);
+        let result = match command {
+            Command::Attack { unit, target } => self
+                .require_up(unit)
+                .and_then(|()| self.attack(grid, unit, target, hits)),
+            other => self.apply_command(grid, &mut damage, other),
+        };
         if result.is_ok() {
             self.short_out_silt(grid, &mut damage);
         }
@@ -554,13 +625,14 @@ impl Battle {
             }
             Command::Attack { unit, target } => self
                 .require_up(unit)
-                .and_then(|()| self.attack(grid, unit, target)),
+                .and_then(|()| self.attack(grid, unit, target, true)),
             Command::AttackPart { unit, at } => {
                 self.require_up(unit)?;
                 damage.push(self.attack_part(grid, unit, at)?);
                 Ok(())
             }
             Command::Delay { unit } => self.delay(grid, damage, unit),
+            Command::Turn { unit, facing } => self.turn(unit, facing),
             Command::Evacuate { unit, civilian } => self.evacuate(unit, civilian),
             Command::Ignite { unit } => self.add_condition(unit, Status::Burning, BURN_TURNS),
             Command::KnockDown { unit } => self.knock_down(grid, damage, unit),
@@ -664,7 +736,7 @@ impl Battle {
         Ok(())
     }
 
-    /// Every Silt in electrified water dies (ADR 0019). Runs after every accepted command,
+    /// Every Silt in electrified water dies (ADR 0020). Runs after every accepted command,
     /// so it does not matter whether the Silt stepped in, a conduit was cut, or the
     /// environment phase spread the charge. If the active unit dies, the next unit's turn
     /// starts, as after any other ended turn.
@@ -701,6 +773,20 @@ impl Battle {
         }
     }
 
+    /// Face `facing`, at `TURN_AP` (ADR 0019). A refused turn changes nothing.
+    fn turn(&mut self, id: UnitId, facing: crate::fog::Facing) -> Result<(), BattleError> {
+        self.require_active(id)?;
+        let ap = self
+            .ap_of(id)
+            .spend(u16::from(TURN_AP) * UNITS_PER_AP)
+            .ok_or(BattleError::NotEnoughAp)?;
+        self.set_ap(id, ap);
+        if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+            u.facing = facing;
+        }
+        Ok(())
+    }
+
     fn move_unit(&mut self, grid: &TileGrid, id: UnitId, to: GridPos) -> Result<(), BattleError> {
         self.require_active(id)?;
         if !grid.in_bounds(to) {
@@ -721,7 +807,7 @@ impl Battle {
         if !crate::path::is_standable(grid, to) {
             return Err(BattleError::Blocked);
         }
-        // ADR 0019: a Silt steps only into flood water.
+        // ADR 0020: a Silt steps only into flood water.
         if self.unit(id).is_some_and(|u| u.kind == UnitKind::Silt)
             && !crate::silt::is_water(grid, to)
         {
@@ -738,7 +824,13 @@ impl Battle {
         Ok(())
     }
 
-    fn attack(&mut self, grid: &TileGrid, id: UnitId, target: UnitId) -> Result<(), BattleError> {
+    fn attack(
+        &mut self,
+        grid: &TileGrid,
+        id: UnitId,
+        target: UnitId,
+        hits: bool,
+    ) -> Result<(), BattleError> {
         self.require_active(id)?;
         let attacker = self.unit(id).ok_or(BattleError::UnknownUnit)?.clone();
         let victim = self.unit(target).ok_or(BattleError::UnknownUnit)?.clone();
@@ -753,6 +845,10 @@ impl Battle {
             .spend(u16::from(ATTACK_AP) * UNITS_PER_AP)
             .ok_or(BattleError::NotEnoughAp)?;
         self.set_ap(id, ap);
+        // A miss spends the AP and deals nothing (ADR 0019): the roll is made by the caller.
+        if !hits {
+            return Ok(());
+        }
         let remaining = victim.hp.saturating_sub(ATTACK_DAMAGE);
         if remaining == 0 {
             self.remove(target);
@@ -831,7 +927,7 @@ impl Battle {
     }
 
     /// Windows that have witnessed a horror turn into enemies before civilians move, so a
-    /// fleeing Window cannot slip out first (ADR 0020). They join the next round. A Window
+    /// fleeing Window cannot slip out first (ADR 0021). They join the next round. A Window
     /// whose unit id is already taken stays a civilian.
     fn turn_windows(&mut self) {
         for c in self.crowd.take_turning_windows() {

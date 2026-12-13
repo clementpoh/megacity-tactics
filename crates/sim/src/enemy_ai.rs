@@ -17,9 +17,9 @@
 //!    cost `HAZARD_DETOUR` more in that route search, so an enemy goes round them when a
 //!    way round is not much longer, and still walks in when nothing else reaches its
 //!    target. The surcharge steers the search only; each step still costs ordinary AP.
-//! 4. A Silt routes only through flood water (ADR 0019), so it waits at the water's edge
+//! 4. A Silt routes only through flood water (ADR 0020), so it waits at the water's edge
 //!    rather than step onto dry ground.
-//! 5. What a Window sees, every enemy knows (ADR 0020): a squad unit a Window sees counts
+//! 5. What a Window sees, every enemy knows (ADR 0021): a squad unit a Window sees counts
 //!    as seen when choosing whom to approach.
 //! 6. Stop planning as soon as the battle is decided, and end the turn otherwise.
 //!
@@ -178,7 +178,7 @@ fn nearest_enemy(
     enemy_ids(battle, me_side)
         .into_iter()
         .filter(|u| {
-            crate::fog::sees(grid, pos, u.pos())
+            crate::fog::sees_from_facing(grid, pos, u.pos(), battle.facing(me))
                 || crate::windows::window_sees(grid, battle, u.pos())
         })
         .min_by_key(|u| (distance(u.pos(), pos), u.id()))
@@ -196,7 +196,7 @@ fn step_toward(
     from: GridPos,
     goal: GridPos,
 ) -> Option<GridPos> {
-    // A Silt routes only through flood water (ADR 0019); the goal itself may be dry, since
+    // A Silt routes only through flood water (ADR 0020); the goal itself may be dry, since
     // it attacks from the water's edge.
     let silt = battle.unit(me).is_some_and(|u| u.kind() == UnitKind::Silt);
     let routed = find_path_weighted(

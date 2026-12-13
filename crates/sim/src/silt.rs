@@ -1,4 +1,4 @@
-//! Silt: small swarmers that live in flood water (ADR 0019, provisional; roster in
+//! Silt: small swarmers that live in flood water (ADR 0020, provisional; roster in
 //! `docs/design/enemies.md`).
 //!
 //! - A Silt can only step into a flooded cell: water or electrified water. It may stand on

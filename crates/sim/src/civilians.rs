@@ -85,14 +85,14 @@ pub enum Role {
     Press,
 }
 
-/// What a civilian really is. A Window (ADR 0020) looks and acts like anyone else until
+/// What a civilian really is. A Window (ADR 0021) looks and acts like anyone else until
 /// it turns into an enemy, so the view must not show this.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Nature {
     #[default]
     Human,
     /// Someone the sleeper sees through. It turns into an enemy at the start of the
-    /// civilian phase after it first witnesses a horror (ADR 0020).
+    /// civilian phase after it first witnesses a horror (ADR 0021).
     Window,
 }
 
@@ -304,7 +304,7 @@ impl Crowd {
     }
 
     /// Take every Window on the map that has witnessed a horror out of the crowd, in id
-    /// order, so the battle can turn them into enemies (ADR 0020). A Window that left the
+    /// order, so the battle can turn them into enemies (ADR 0021). A Window that left the
     /// map never turns.
     pub(crate) fn take_turning_windows(&mut self) -> Vec<Civilian> {
         let (turning, staying): (Vec<Civilian>, Vec<Civilian>) = self

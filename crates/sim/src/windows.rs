@@ -1,4 +1,4 @@
-//! Windows: people the sleeper sees through (ADR 0020, provisional; roster in
+//! Windows: people the sleeper sees through (ADR 0021, provisional; roster in
 //! `docs/design/enemies.md`).
 //!
 //! - A Window starts as an ordinary-looking civilian (`civilians::Nature::Window`). It

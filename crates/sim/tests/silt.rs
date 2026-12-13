@@ -1,4 +1,4 @@
-//! Silt scenarios (ADR 0019, provisional): moves only through flood water, dies in
+//! Silt scenarios (ADR 0020, provisional): moves only through flood water, dies in
 //! electrified water, and one hit kills it.
 
 use sim::battle::{Battle, BattleError, Command, Side, Unit, UnitKind};
