@@ -93,14 +93,14 @@ fn space_ends_the_squad_units_turn() {
 }
 
 #[test]
-fn d_delays_the_squad_units_turn() {
+fn f_delays_the_squad_units_turn() {
     let mut app = app(vec![
         Unit::new(UnitId(1), Side::Squad, at(0, 0), 10, 9),
         Unit::new(UnitId(2), Side::Squad, at(0, 1), 10, 7),
         Unit::new(UnitId(3), Side::Enemy, at(5, 5), 10, 1),
     ]);
     app.update();
-    press(&mut app, KeyCode::KeyD);
+    press(&mut app, KeyCode::KeyF);
     assert_eq!(battle(&app).active(), Some(UnitId(2)));
     assert_eq!(battle(&app).queue_ids().last(), Some(UnitId(1)));
 }

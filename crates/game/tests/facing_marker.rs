@@ -69,3 +69,68 @@ fn the_game_turns_the_selected_unit_through_the_sim_and_it_costs_ap() {
     assert_eq!(b.facing(UnitId(1)), turn);
     assert!(b.ap(UnitId(1)) < before, "a turn costs AP");
 }
+
+// The arc is drawn as an outline of its boundary, not a filled area (ADR 0019 playtest): a
+// filled arc covered the whole map and hid where the front ended.
+
+use megacity_tactics::battle_view::arc_outline;
+
+type Edge = ((f32, f32), (f32, f32));
+
+fn midpoint(e: &Edge) -> (f32, f32) {
+    (((e.0).0 + (e.1).0) / 2.0, ((e.0).1 + (e.1).1) / 2.0)
+}
+
+/// The cells on either side of an axis-aligned edge, as (x, y) cell coordinates.
+fn sides(e: &Edge) -> [(i32, i32); 2] {
+    let (mx, my) = midpoint(e);
+    if (e.0).0 == (e.1).0 {
+        // A vertical edge at x = mx separates the cells to its west and east.
+        [
+            ((mx - 0.5) as i32, my.floor() as i32),
+            (mx as i32, my.floor() as i32),
+        ]
+    } else {
+        [
+            (mx.floor() as i32, (my - 0.5) as i32),
+            (mx.floor() as i32, my as i32),
+        ]
+    }
+}
+
+#[test]
+fn a_unit_with_no_facing_draws_no_outline() {
+    assert!(arc_outline(at(4, 4), Facing::All, 3).is_empty());
+}
+
+#[test]
+fn every_outline_edge_separates_the_arc_from_the_rest() {
+    // The region is the arc plus the unit's own cell. An edge on the boundary has exactly one
+    // region cell on one side: an edge between two region cells would be drawn inside the arc.
+    let from = at(6, 6);
+    let mut region: Vec<(i32, i32)> =
+        megacity_tactics::battle_view::facing_arc_cells(from, Facing::East, 3)
+            .iter()
+            .map(|c| (i32::from(c.x), i32::from(c.y)))
+            .collect();
+    region.push((6, 6));
+    let edges = arc_outline(from, Facing::East, 3);
+    assert!(!edges.is_empty());
+    for e in &edges {
+        let inside = sides(e).iter().filter(|c| region.contains(c)).count();
+        assert_eq!(inside, 1, "edge {e:?} is not on the boundary");
+    }
+}
+
+#[test]
+fn the_outline_closes_off_the_back_of_the_unit() {
+    // Facing east, the unit's west side is the boundary: there is an edge at x = 6 beside it.
+    let edges = arc_outline(at(6, 6), Facing::East, 3);
+    assert!(
+        edges.iter().any(|e| (e.0).0 == 6.0
+            && (e.1).0 == 6.0
+            && midpoint(e).1 > 6.0
+            && midpoint(e).1 < 7.0),
+        "no boundary edge behind the unit: {edges:?}"
+    );
+}

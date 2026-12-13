@@ -116,7 +116,7 @@ pub struct Hud;
 #[derive(Resource, Clone, Copy, Debug, Default)]
 pub struct BattlePaused;
 
-/// Space ends the active squad unit's turn; D delays it; Q and E turn it left and right
+/// Space ends the active squad unit's turn; F delays it; Q and E turn it left and right
 /// (ADR 0019); R restarts the mission.
 pub fn end_turn_and_delay_keys(keys: Res<ButtonInput<KeyCode>>, mut sim: ResMut<BattleSim>) {
     if keys.just_pressed(KeyCode::KeyR) {
@@ -128,7 +128,8 @@ pub fn end_turn_and_delay_keys(keys: Res<ButtonInput<KeyCode>>, mut sim: ResMut<
     };
     if keys.just_pressed(KeyCode::Space) {
         sim.send(Command::EndTurn);
-    } else if keys.just_pressed(KeyCode::KeyD) {
+    } else if keys.just_pressed(KeyCode::KeyF) {
+        // F, not D: D pans the camera right (camera.rs). See tests/key_bindings.rs.
         sim.send(Command::Delay { unit: active });
     } else if keys.just_pressed(KeyCode::KeyQ) || keys.just_pressed(KeyCode::KeyE) {
         // Q turns the unit one step left, E one step right (ADR 0019). A turn costs AP and
@@ -467,7 +468,7 @@ pub fn hud_lines(battle: &Battle, refusal: Option<StepError>) -> String {
         },
     }
     lines.push(
-        "Click: move (green/amber), attack (red), break a wall or prop (orange), evacuate (white) | Space: end turn | D: delay | Q/E: turn (1 AP) | PageUp/PageDown: level | Arrows or WASD: pan | R: restart"
+        "Click: move (green/amber), attack (red), break a wall or prop (orange), evacuate (white) | Space: end turn | F: delay | Q/E: turn (1 AP) | PageUp/PageDown: level | Arrows or WASD: pan | R: restart"
             .to_string(),
     );
     if let Some(r) = refusal {
@@ -575,7 +576,6 @@ impl Plugin for BattlePlugin {
                     sync_units,
                     dress_markers,
                     sync_civilians,
-                    sync_arc,
                     // Fog runs after both marker syncs, so a marker spawned this frame is
                     // hidden in the same frame and never shows for one frame (ADR 0013).
                     (apply_fog, apply_terrain_fog)
@@ -661,6 +661,7 @@ fn draw_highlights(sim: Res<BattleSim>, view: Option<Res<View>>, mut gizmos: Giz
         return;
     };
     let grid = &sim.state().grid;
+    draw_facing(&mut gizmos, me.pos(), me.facing(), view.as_deref());
     for (cell, ap_left) in battle.reach(grid) {
         if view.as_ref().is_some_and(|v| !v.0.shows(cell.z)) {
             continue;
@@ -685,52 +686,55 @@ fn draw_highlights(sim: Res<BattleSim>, view: Option<Res<View>>, mut gizmos: Giz
     }
 }
 
-/// Marks a flat tile of the selected unit's front arc (ADR 0019), so the arc reads as a
-/// filled area over the floor rather than a faint outline.
-#[derive(Component)]
-pub struct ArcTile;
-
-/// Shows the selected squad unit's front arc as filled tiles, rebuilt from the sim so it
-/// always matches the unit's facing and the sight rule. Runs each frame; cheap for a radius
-/// of eight.
-pub fn sync_arc(
-    mut commands: Commands,
-    sim: Res<BattleSim>,
-    view: Option<Res<View>>,
-    tiles: Query<Entity, With<ArcTile>>,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-) {
-    for e in &tiles {
-        commands.entity(e).despawn();
+/// The boundary of the unit's front arc, as edges in map coordinates `((x0, y0), (x1, y1))`
+/// with `x` east and `y` south, where a cell is the square `[x, x+1] x [y, y+1]` (ADR 0019).
+/// The region is the arc plus the unit's own cell. An edge is on the boundary when exactly one
+/// of the two cells it separates is in the region, so edges inside the arc are not drawn.
+pub fn arc_outline(from: GridPos, facing: Facing, radius: u16) -> Vec<((f32, f32), (f32, f32))> {
+    let mut region: std::collections::BTreeSet<(i32, i32)> = facing_arc_cells(from, facing, radius)
+        .iter()
+        .map(|c| (i32::from(c.x), i32::from(c.y)))
+        .collect();
+    if region.is_empty() {
+        return Vec::new();
     }
-    let Some(battle) = sim.battle() else { return };
-    let Some(me) = squad_active(&sim).and_then(|id| battle.unit(id)) else {
-        return;
-    };
-    let mesh = meshes.add(Plane3d::default().mesh().size(0.92, 0.92));
-    let material = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.25, 0.8, 1.0),
-        emissive: LinearRgba::rgb(0.05, 0.25, 0.35),
-        unlit: true,
-        alpha_mode: AlphaMode::Blend,
-        ..default()
-    });
-    for cell in facing_arc_cells(me.pos(), me.facing(), sim::fog::SIGHT_RADIUS) {
-        if view.as_ref().is_some_and(|v| !v.0.shows(cell.z)) {
-            continue;
+    region.insert((i32::from(from.x), i32::from(from.y)));
+    let mut edges = Vec::new();
+    for &(x, y) in &region {
+        let (fx, fy) = (x as f32, y as f32);
+        // North, south, west and east neighbours, each with the edge between them.
+        let sides = [
+            ((x, y - 1), ((fx, fy), (fx + 1.0, fy))),
+            ((x, y + 1), ((fx, fy + 1.0), (fx + 1.0, fy + 1.0))),
+            ((x - 1, y), ((fx, fy), (fx, fy + 1.0))),
+            ((x + 1, y), ((fx + 1.0, fy), (fx + 1.0, fy + 1.0))),
+        ];
+        for (neighbour, edge) in sides {
+            if !region.contains(&neighbour) {
+                edges.push(edge);
+            }
         }
-        commands.spawn((
-            ArcTile,
-            Mesh3d(mesh.clone()),
-            MeshMaterial3d(material.clone()),
-            Transform::from_xyz(
-                f32::from(cell.x) + 0.5,
-                floor_height(cell.z) + 0.04,
-                f32::from(cell.y) + 0.5,
-            ),
-            CellLevel(cell.z),
-        ));
+    }
+    edges
+}
+
+/// Draws the selected squad unit's front arc as an outline, with an arrow from the unit along
+/// its facing, so the front reads at a glance (ADR 0019). The outline is the real sight
+/// boundary, drawn at the real radius.
+fn draw_facing(gizmos: &mut Gizmos, from: GridPos, facing: Facing, view: Option<&View>) {
+    if view.is_some_and(|v| !v.0.shows(from.z)) {
+        return;
+    }
+    let y = floor_height(from.z) + 0.06;
+    let colour = Color::srgb(1.0, 0.9, 0.1);
+    for ((x0, z0), (x1, z1)) in arc_outline(from, facing, sim::fog::SIGHT_RADIUS) {
+        gizmos.line(Vec3::new(x0, y, z0), Vec3::new(x1, y, z1), colour);
+    }
+    if let Some((dx, dy)) = facing.step() {
+        let start = Vec3::new(f32::from(from.x) + 0.5, y + 0.3, f32::from(from.y) + 0.5);
+        let len = if dx != 0 && dy != 0 { 1.6 } else { 2.2 };
+        let end = start + Vec3::new(dx as f32, 0.0, dy as f32).normalize() * len;
+        gizmos.arrow(start, end, colour);
     }
 }
 

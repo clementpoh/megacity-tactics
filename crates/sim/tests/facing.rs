@@ -357,3 +357,17 @@ fn an_all_round_unit_turns_to_a_definite_facing() {
     assert_eq!(Facing::All.turned_right(), Facing::NorthEast);
     assert_eq!(Facing::All.turned_left(), Facing::NorthWest);
 }
+
+#[test]
+fn the_squad_starts_facing_east_so_its_arc_shows_from_the_first_frame() {
+    use sim::fog::Facing;
+    use sim::prototype_map::prototype_units;
+    for u in prototype_units().iter().filter(|u| u.side() == Side::Squad) {
+        assert_eq!(
+            u.facing(),
+            Facing::East,
+            "squad unit {:?} starts facing east",
+            u.id()
+        );
+    }
+}

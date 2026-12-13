@@ -83,7 +83,8 @@ impl Plugin for MapViewPlugin {
 fn setup_camera_and_light(mut commands: Commands) {
     commands.spawn((
         Camera3d::default(),
-        Transform::from_xyz(-5.0, 17.0, -5.0).looking_at(Vec3::new(13.0, 0.0, 13.0), Vec3::Y),
+        Transform::from_translation(Vec3::new(13.0, 0.0, 13.0) + Vec3::from(camera::CAMERA_OFFSET))
+            .looking_at(Vec3::new(13.0, 0.0, 13.0), Vec3::Y),
     ));
     commands.spawn((
         DirectionalLight::default(),

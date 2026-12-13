@@ -201,13 +201,16 @@ pub fn prototype_units() -> Vec<Unit> {
     let squad = [(2, 2, 9), (3, 2, 8), (2, 3, 7), (3, 3, 6)];
     let enemies = [(20, 18, 8), (19, 19, 5), (20, 20, 4)];
     let mut units = Vec::new();
+    // Squad units start facing east (ADR 0019): toward the pump station, so the front arc is
+    // visible from the first frame and points at the way the squad needs to go.
     for (i, (x, y, init)) in squad.into_iter().enumerate() {
-        units.push(Unit::new(
+        units.push(Unit::with_facing(
             UnitId(1 + i as u16),
             Side::Squad,
             GridPos { x, y, z: 0 },
             10,
             init,
+            Facing::East,
         ));
     }
     // Each enemy's starting facing (ADR 0019, proposed): enemies never turn toward a unit they
