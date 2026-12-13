@@ -23,7 +23,7 @@ ADR 0013 gives every unit the same all-round sight, and the design asks for flan
 
 **Hit chance.** Melee attacks roll on the seeded RNG in `replay::apply`, against `hit_chance` (the attacker's position and the target's facing). `Battle` never draws a number: `Battle::apply_with_hit` takes the decided hit. `BASE_HIT_CHANCE` is 100, so every attack still lands and play does not change until a lower base is chosen. Later, accuracy will come from each unit's stats (Clement), and the base becomes an input to it.
 
-**Enemies.** Enemy units use the same sight arcs (built). An enemy turning toward a squad unit is not built, and the rule is open: an enemy that cannot see a unit never approaches it, so it never turns. See Open.
+**Enemies.** Enemy units use the same sight arcs (built). An enemy never turns toward a unit it cannot see, so enemies keep the facing they start with. This keeps ADR 0013's "enemies share no information" rule unchanged, and gives flanking meaning: the squad can get behind a fixed front. Each enemy's starting facing is set deliberately in the prototype map, not left at the default. If playtesting shows enemies feel stuck, a blind enemy noticing a unit behind it is a separate later decision.
 
 ## Reasons
 
@@ -40,7 +40,6 @@ ADR 0013 gives every unit the same all-round sight, and the design asks for flan
 ## Open
 
 - Whether the front half-plane (five directions) is right, or a narrower front of three directions (sight behind a unit is blocked either way).
-- How a blind enemy turns toward a unit it cannot see. Either it never turns (no rule change, and a turn would be pointless), or it notices a unit behind it with all-round awareness, which changes ADR 0013's "enemies share no information" and needs a decision before it is built.
-- Whether a turn an enemy makes to approach costs AP, once the above is settled.
+- Whether a blind enemy should notice a unit behind it and turn toward it. Deferred until playtesting shows enemies feel stuck; it would change ADR 0013's "enemies share no information".
 - The base hit chance, and the flank bonus once the base is below 100.
 - Whether steam, smoke or a closed door blinds an arc, as the roster suggests for Windows.
