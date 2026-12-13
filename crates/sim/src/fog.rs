@@ -32,7 +32,36 @@ pub enum Facing {
     NorthWest,
 }
 
+/// The eight directions in clockwise order from north, for turning one step at a time.
+const RING: [Facing; 8] = [
+    Facing::North,
+    Facing::NorthEast,
+    Facing::East,
+    Facing::SouthEast,
+    Facing::South,
+    Facing::SouthWest,
+    Facing::West,
+    Facing::NorthWest,
+];
+
 impl Facing {
+    /// The facing one step clockwise (to the right). From `All`, which has no direction, it
+    /// is north-east: one step right of north, the reference for a unit with no facing.
+    pub fn turned_right(self) -> Facing {
+        match RING.iter().position(|f| *f == self) {
+            Some(i) => RING[(i + 1) % RING.len()],
+            None => Facing::NorthEast,
+        }
+    }
+
+    /// The facing one step anticlockwise (to the left). From `All` it is north-west.
+    pub fn turned_left(self) -> Facing {
+        match RING.iter().position(|f| *f == self) {
+            Some(i) => RING[(i + RING.len() - 1) % RING.len()],
+            None => Facing::NorthWest,
+        }
+    }
+
     /// The unit step this facing points along, or `None` for `All`.
     pub fn step(self) -> Option<(i32, i32)> {
         match self {

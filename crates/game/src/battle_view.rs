@@ -116,7 +116,8 @@ pub struct Hud;
 #[derive(Resource, Clone, Copy, Debug, Default)]
 pub struct BattlePaused;
 
-/// Space ends the active squad unit's turn; D delays it; R restarts the mission.
+/// Space ends the active squad unit's turn; D delays it; Q and E turn it left and right
+/// (ADR 0019); R restarts the mission.
 pub fn end_turn_and_delay_keys(keys: Res<ButtonInput<KeyCode>>, mut sim: ResMut<BattleSim>) {
     if keys.just_pressed(KeyCode::KeyR) {
         sim.restart();
@@ -129,6 +130,20 @@ pub fn end_turn_and_delay_keys(keys: Res<ButtonInput<KeyCode>>, mut sim: ResMut<
         sim.send(Command::EndTurn);
     } else if keys.just_pressed(KeyCode::KeyD) {
         sim.send(Command::Delay { unit: active });
+    } else if keys.just_pressed(KeyCode::KeyQ) || keys.just_pressed(KeyCode::KeyE) {
+        // Q turns the unit one step left, E one step right (ADR 0019). A turn costs AP and
+        // goes through the sim like every command, so it is logged and refused when it
+        // cannot be afforded.
+        let now = sim.battle().map_or(Facing::All, |b| b.facing(active));
+        let facing = if keys.just_pressed(KeyCode::KeyQ) {
+            now.turned_left()
+        } else {
+            now.turned_right()
+        };
+        sim.send(Command::Turn {
+            unit: active,
+            facing,
+        });
     }
 }
 
@@ -452,7 +467,7 @@ pub fn hud_lines(battle: &Battle, refusal: Option<StepError>) -> String {
         },
     }
     lines.push(
-        "Click: move (green/amber), attack (red), break a wall or prop (orange), evacuate (white) | Space: end turn | D: delay | Up/Down: level | R: restart"
+        "Click: move (green/amber), attack (red), break a wall or prop (orange), evacuate (white) | Space: end turn | D: delay | Q/E: turn (1 AP) | Up/Down: level | R: restart"
             .to_string(),
     );
     if let Some(r) = refusal {

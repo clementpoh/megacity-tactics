@@ -329,3 +329,31 @@ fn the_prototype_enemies_start_with_their_chosen_facings() {
         ]
     );
 }
+
+#[test]
+fn turning_steps_through_the_eight_directions_in_order() {
+    // Clockwise from north: N, NE, E, SE, S, SW, W, NW, then back to N.
+    let order = [
+        Facing::North,
+        Facing::NorthEast,
+        Facing::East,
+        Facing::SouthEast,
+        Facing::South,
+        Facing::SouthWest,
+        Facing::West,
+        Facing::NorthWest,
+    ];
+    for (i, f) in order.iter().enumerate() {
+        assert_eq!(f.turned_right(), order[(i + 1) % 8], "right of {f:?}");
+        assert_eq!(f.turned_left(), order[(i + 7) % 8], "left of {f:?}");
+    }
+}
+
+#[test]
+fn an_all_round_unit_turns_to_a_definite_facing() {
+    // A unit with no facing has nowhere to turn from, so a turn gives it a facing: the
+    // first turn right faces north-east, the first turn left north-west, both a single step
+    // from north, the arbitrary reference.
+    assert_eq!(Facing::All.turned_right(), Facing::NorthEast);
+    assert_eq!(Facing::All.turned_left(), Facing::NorthWest);
+}
