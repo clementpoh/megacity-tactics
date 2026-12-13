@@ -553,12 +553,29 @@ impl Battle {
         grid: &mut TileGrid,
         command: Command,
     ) -> Result<Vec<DamageOutcome>, BattleError> {
+        self.apply_with_hit(grid, command, true)
+    }
+
+    /// `apply`, with a melee attack's hit or miss already decided by the caller (ADR 0019).
+    /// Every command goes through the same horror checks and game-over check; `hits` only
+    /// matters to an attack, and `apply` passes `true`.
+    pub fn apply_with_hit(
+        &mut self,
+        grid: &mut TileGrid,
+        command: Command,
+        hits: bool,
+    ) -> Result<Vec<DamageOutcome>, BattleError> {
         if self.outcome().is_some() {
             return Err(BattleError::BattleOver);
         }
         self.notice_horrors(grid);
         let mut damage = Vec::new();
-        let result = self.apply_command(grid, &mut damage, command);
+        let result = match command {
+            Command::Attack { unit, target } => self
+                .require_up(unit)
+                .and_then(|()| self.attack(grid, unit, target, hits)),
+            other => self.apply_command(grid, &mut damage, other),
+        };
         self.notice_horrors(grid);
         result.map(|()| damage)
     }
@@ -578,7 +595,7 @@ impl Battle {
             }
             Command::Attack { unit, target } => self
                 .require_up(unit)
-                .and_then(|()| self.attack(grid, unit, target)),
+                .and_then(|()| self.attack(grid, unit, target, true)),
             Command::AttackPart { unit, at } => {
                 self.require_up(unit)?;
                 damage.push(self.attack_part(grid, unit, at)?);
@@ -742,7 +759,13 @@ impl Battle {
         Ok(())
     }
 
-    fn attack(&mut self, grid: &TileGrid, id: UnitId, target: UnitId) -> Result<(), BattleError> {
+    fn attack(
+        &mut self,
+        grid: &TileGrid,
+        id: UnitId,
+        target: UnitId,
+        hits: bool,
+    ) -> Result<(), BattleError> {
         self.require_active(id)?;
         let attacker = self.unit(id).ok_or(BattleError::UnknownUnit)?.clone();
         let victim = self.unit(target).ok_or(BattleError::UnknownUnit)?.clone();
@@ -757,6 +780,10 @@ impl Battle {
             .spend(u16::from(ATTACK_AP) * UNITS_PER_AP)
             .ok_or(BattleError::NotEnoughAp)?;
         self.set_ap(id, ap);
+        // A miss spends the AP and deals nothing (ADR 0019): the roll is made by the caller.
+        if !hits {
+            return Ok(());
+        }
         let remaining = victim.hp.saturating_sub(ATTACK_DAMAGE);
         if remaining == 0 {
             self.remove(target);

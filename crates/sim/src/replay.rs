@@ -139,7 +139,15 @@ pub fn apply(state: &mut SimState, command: &Command) -> Result<(), StepError> {
             Some(battle) => {
                 let round_before = battle.round_number();
                 let fire_before = has_fire(&state.grid);
-                let result = battle.apply(&mut state.grid, *battle_command);
+                // A melee attack is rolled here, on the seeded RNG, against its hit chance
+                // (ADR 0019). The battle never draws a number itself.
+                let hits = match *battle_command {
+                    BattleCommand::Attack { unit, target } => {
+                        attack_hits(battle, &mut state.rng, unit, target)
+                    }
+                    _ => true,
+                };
+                let result = battle.apply_with_hit(&mut state.grid, *battle_command, hits);
                 // Each round that ended during this command, with fire burning through
                 // it, draws scrutiny once (ADR 0012).
                 let rounds_ended = battle.round_number().saturating_sub(round_before);
@@ -165,6 +173,23 @@ pub fn apply(state: &mut SimState, command: &Command) -> Result<(), StepError> {
     call_press(state);
     state.tick = state.tick.saturating_add(1);
     result
+}
+
+/// Whether a melee attack by `unit` on `target` lands (ADR 0019). The chance comes from the
+/// attacker's position and the target's facing; the seeded RNG decides within it. A chance
+/// of 100 always lands, and the RNG still advances, so the replay stays the same.
+fn attack_hits(
+    battle: &Battle,
+    rng: &mut Rng,
+    unit: crate::turn::UnitId,
+    target: crate::turn::UnitId,
+) -> bool {
+    let (Some(attacker), Some(victim)) = (battle.unit(unit), battle.unit(target)) else {
+        return false;
+    };
+    let chance = crate::battle::hit_chance(attacker.pos(), victim.pos(), victim.facing());
+    let roll = rng.next_u64() % 100;
+    roll < u64::from(chance)
 }
 
 /// Once the mission's scrutiny reaches `scrutiny::PRESS_ARRIVES`, a news crew is
