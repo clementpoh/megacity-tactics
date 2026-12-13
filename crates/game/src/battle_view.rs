@@ -510,6 +510,7 @@ pub fn explain(refusal: StepError) -> &'static str {
             BattleError::AlreadyEvacuating => "That civilian is already on the way out.",
             BattleError::NotSquad => "Only the squad can give civilians orders.",
             BattleError::Press => "The press takes no orders from the agency.",
+            BattleError::NeedsWater => "Silt can only move through flood water.",
         },
     }
 }

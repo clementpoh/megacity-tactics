@@ -31,6 +31,16 @@ pub enum Side {
     Enemy,
 }
 
+/// What kind of creature a unit is, where kinds follow different rules (roster in
+/// `docs/design/enemies.md`). Most units are `Standard`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum UnitKind {
+    #[default]
+    Standard,
+    /// Moves only through flood water and dies in electrified water (ADR 0019).
+    Silt,
+}
+
 /// Damage a burning unit takes at the start of each of its turns (ADR 0009, provisional).
 pub const BURN_DAMAGE: u16 = 2;
 /// Turns a burn lasts, counted in the affected unit's own turns (ADR 0009, provisional).
@@ -62,6 +72,7 @@ pub struct Unit {
     pos: GridPos,
     hp: u16,
     initiative: u8,
+    kind: UnitKind,
     conditions: Vec<Condition>,
 }
 
@@ -73,8 +84,19 @@ impl Unit {
             pos,
             hp,
             initiative,
+            kind: UnitKind::Standard,
             conditions: Vec::new(),
         }
+    }
+
+    /// The same unit, of another kind.
+    pub fn with_kind(mut self, kind: UnitKind) -> Self {
+        self.kind = kind;
+        self
+    }
+
+    pub fn kind(&self) -> UnitKind {
+        self.kind
     }
 
     pub fn id(&self) -> UnitId {
@@ -160,6 +182,8 @@ pub enum BattleError {
     NotSquad,
     /// The press takes no orders (ADR 0012).
     Press,
+    /// A Silt can only step into flood water (ADR 0019).
+    NeedsWater,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -505,6 +529,9 @@ impl Battle {
         self.notice_horrors(grid);
         let mut damage = Vec::new();
         let result = self.apply_command(grid, &mut damage, command);
+        if result.is_ok() {
+            self.short_out_silt(grid, &mut damage);
+        }
         self.notice_horrors(grid);
         result.map(|()| damage)
     }
@@ -634,6 +661,35 @@ impl Battle {
         Ok(())
     }
 
+    /// Every Silt in electrified water dies (ADR 0019). Runs after every accepted command,
+    /// so it does not matter whether the Silt stepped in, a conduit was cut, or the
+    /// environment phase spread the charge. If the active unit dies, the next unit's turn
+    /// starts, as after any other ended turn.
+    fn short_out_silt(&mut self, grid: &mut TileGrid, damage: &mut Vec<DamageOutcome>) {
+        let active = self.active();
+        let dead: Vec<UnitId> = self
+            .units
+            .iter()
+            .filter(|(u, _)| u.kind == UnitKind::Silt && crate::silt::is_live(grid, u.pos))
+            .map(|(u, _)| u.id)
+            .collect();
+        if dead.is_empty() {
+            return;
+        }
+        for id in dead {
+            self.remove(id);
+        }
+        if self.outcome().is_some() || self.active() == active {
+            return;
+        }
+        if self.round.is_over() {
+            self.start_new_round(grid, damage);
+        }
+        self.start_turn_of_active(grid, damage);
+        // A new round's environment phase can electrify more water.
+        self.short_out_silt(grid, damage);
+    }
+
     fn require_active(&self, unit: UnitId) -> Result<(), BattleError> {
         if self.active() == Some(unit) {
             Ok(())
@@ -661,6 +717,12 @@ impl Battle {
         // ADR 0007: one walkability rule for movement, shared with pathfinding.
         if !crate::path::is_standable(grid, to) {
             return Err(BattleError::Blocked);
+        }
+        // ADR 0019: a Silt steps only into flood water.
+        if self.unit(id).is_some_and(|u| u.kind == UnitKind::Silt)
+            && !crate::silt::is_water(grid, to)
+        {
+            return Err(BattleError::NeedsWater);
         }
         // ADR 0007: rubble costs double, by the same cost rule as pathfinding.
         let cost = step_cost(grid, from, to).ok_or(BattleError::Blocked)?;

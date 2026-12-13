@@ -17,13 +17,15 @@
 //!    cost `HAZARD_DETOUR` more in that route search, so an enemy goes round them when a
 //!    way round is not much longer, and still walks in when nothing else reaches its
 //!    target. The surcharge steers the search only; each step still costs ordinary AP.
-//! 4. Stop planning as soon as the battle is decided, and end the turn otherwise.
+//! 4. A Silt routes only through flood water (ADR 0019), so it waits at the water's edge
+//!    rather than step onto dry ground.
+//! 5. Stop planning as soon as the battle is decided, and end the turn otherwise.
 //!
 //! No randomness and no clock, so the same battle always gets the same plan.
 
 use crate::ap::UNITS_PER_AP;
 use crate::battle::{
-    ATTACK_AP, Battle, Command, MOVE_AP, STRAIGHT_STEP_UNITS, Side, Unit, in_melee_reach,
+    ATTACK_AP, Battle, Command, MOVE_AP, STRAIGHT_STEP_UNITS, Side, Unit, UnitKind, in_melee_reach,
 };
 use crate::grid::Surface;
 use crate::grid::{GridPos, TileGrid};
@@ -189,11 +191,14 @@ fn step_toward(
     from: GridPos,
     goal: GridPos,
 ) -> Option<GridPos> {
+    // A Silt routes only through flood water (ADR 0019); the goal itself may be dry, since
+    // it attacks from the water's edge.
+    let silt = battle.unit(me).is_some_and(|u| u.kind() == UnitKind::Silt);
     let routed = find_path_weighted(
         grid,
         from,
         goal,
-        |p| p != goal && !battle.grid_free(p),
+        |p| p != goal && (!battle.grid_free(p) || (silt && !crate::silt::is_water(grid, p))),
         |p| if is_hazard(grid, p) { HAZARD_DETOUR } else { 0 },
     )
     .and_then(|path| path.steps.first().copied())

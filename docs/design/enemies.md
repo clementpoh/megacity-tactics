@@ -83,7 +83,7 @@ Each needs its own ADR before it is built:
 - **Folds make remembered cells lie,** against ADR 0013's terrain memory.
 - **Flying** (Murmurations) is not covered by ADR 0007's movement.
 - **Multi-tile bodies** (large enemies).
-- **Water-only movement** (Silt): a creature that moves only through flooded cells. Not in `path` or the battle, which treat all floor alike.
+- **Water-only movement** (Silt): a creature that moves only through flooded cells. Built in ADR 0019 (proposed): Silt step only into water and die in electrified water. Spawning is not built yet.
 - **Civilians turning into enemies** (Windows): a witness that becomes a unit. Nothing in the sim does this.
 
 ## Prototype order
@@ -93,7 +93,7 @@ Silt and Windows are the first two to build, but neither needs only what is buil
 - **Silt** moves only through water. The battle and `path` treat all floor alike, so water-only movement is a new movement rule.
 - **Windows** need two: turning from civilian into enemy, which nothing in the sim does, and sharing sight, an exception to ADR 0013.
 
-Silt is the smaller addition, so it goes first, once water-only movement has its ADR.
+Silt is the smaller addition, so it goes first. Its rules are in ADR 0019 (proposed) and built in `sim`; no map places Silt yet.
 
 ## Open
 

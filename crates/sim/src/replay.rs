@@ -10,7 +10,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::battle::{Battle, BattleError, Command as BattleCommand, Side};
+use crate::battle::{Battle, BattleError, Command as BattleCommand, Side, UnitKind};
 use crate::civilians::{Affiliation, Awareness, Civilian, Movement, Role};
 use crate::grid::{Cloud, DamageOutcome, FactionId, GridPos, MapPart, Surface, TileGrid};
 use crate::scrutiny;
@@ -306,6 +306,15 @@ fn write_battle(h: &mut Fnv1a, b: &Battle) {
             h.write_u64(u64::from(u.pos().z));
             h.write_u64(u64::from(u.hp()));
             h.write_u64(u64::from(u.initiative()));
+            // Only kinds other than standard are written, so battles without them hash
+            // as they did before kinds existed. The tag keeps it apart from the AP after.
+            if u.kind() != UnitKind::Standard {
+                h.write_u64(KIND_TAG);
+                h.write_u64(match u.kind() {
+                    UnitKind::Standard => 0,
+                    UnitKind::Silt => 1,
+                });
+            }
         }
         h.write_u64(u64::from(b.ap_units(id)));
     }
@@ -432,6 +441,8 @@ const HEAT_TAG: u64 = 0x4EA7;
 const PRESS_TAG: u64 = 0x9E55;
 /// Marks the press's arrival round in the hash.
 const PRESS_DUE_TAG: u64 = 0xD0E;
+/// Marks a unit kind other than standard in the battle encoding (ADR 0019).
+const KIND_TAG: u64 = 0x5117;
 
 struct Fnv1a(u64);
 
