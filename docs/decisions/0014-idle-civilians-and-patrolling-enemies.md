@@ -13,7 +13,7 @@ Playtesting showed that nothing moves unless something is burning or ordered. Ma
 
 Prototype rules, named constants in `crates/sim`:
 
-**Shoppers keep to their stall.** A public civilian may be given a home cell. While it is staying (not evacuating, not fleeing), it wanders: on each civilian phase it may step to one floor cell within `ROUTINE_RADIUS` = 2 steps (the greater of x and y) of its home, on the same level. It never leaves that radius and never steps onto a unit, another civilian or a hazard. Its routine does not change its awareness, so a shopper who has seen a horror event remains a witness. Fleeing and evacuation take priority over the routine, as they do now.
+**Shoppers keep to their stall.** A public civilian may be given a home cell. While it is staying (not evacuating, not fleeing), it wanders: on each civilian phase it may step to one floor cell within `ROUTINE_RADIUS` = 2 steps (Manhattan distance, the same metric as the flee and press radii) of its home, on the same level. It never leaves that radius and never steps onto a unit, another civilian or a hazard. Its routine does not change its awareness, so a shopper who has seen a horror event remains a witness. Fleeing and evacuation take priority over the routine, as they do now.
 
 **Passers-by stay still.** Civilians without a home cell keep their current behaviour. Giving them routes along the streets is a later decision.
 
