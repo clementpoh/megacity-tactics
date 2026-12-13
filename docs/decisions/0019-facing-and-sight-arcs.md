@@ -19,15 +19,17 @@ ADR 0013 gives every unit the same all-round sight, and the design asks for flan
 
 **Sight arcs.** A unit with a facing sees only the cells in its front arc: the facing's own direction and the two directions either side of it, plus the two directions beside those (five of the eight directions). A 90 degree arc would cover only three directions, which is lopsided on an eight-way grid, so the arc is the front half-plane. The radius (`SIGHT_RADIUS`) and the line-of-sight rule are unchanged.
 
-**Flanking.** An attack on a target from outside the target's front arc counts as a flank. A flank does double damage, `FLANK_DAMAGE_MULTIPLIER` = 2. Attacks from the front are unchanged.
+**Flanking.** A melee attack on a target from outside the target's front arc is a flank. A flank adds `FLANK_HIT_BONUS` (20) to the attack's hit chance, out of 100, capped at 100 (Clement: raise hit chance, a bit more but not double; melee only, not ranged). Damage is unchanged. A target with no facing (`All`) has no front and cannot be flanked.
 
-**Enemies.** Enemy units use the same sight arcs. An enemy's facing turns toward the squad unit it approaches, at no AP cost, when it takes its first step toward it.
+**Hit chance.** Melee attacks roll on the seeded RNG in `replay::apply`, against `hit_chance` (the attacker's position and the target's facing). `Battle` never draws a number: `Battle::apply_with_hit` takes the decided hit. `BASE_HIT_CHANCE` is 100, so every attack still lands and play does not change until a lower base is chosen. Later, accuracy will come from each unit's stats (Clement), and the base becomes an input to it.
+
+**Enemies.** Enemy units use the same sight arcs (built). Enemies turning toward the squad as they approach is not built yet.
 
 ## Reasons
 
 - A stored facing lets a unit hold a front, which a derived facing cannot.
 - A default of all-round sight keeps every existing scenario and golden hash unchanged until a scenario asks for an arc.
-- Flanking as a damage bonus, not a reach change, keeps attack reach (ADR 0011) the same for every unit.
+- Flanking as a hit-chance bonus, not a reach change, keeps attack reach (ADR 0011) the same for every unit.
 
 ## Consequences
 
@@ -38,5 +40,6 @@ ADR 0013 gives every unit the same all-round sight, and the design asks for flan
 ## Open
 
 - Whether the front half-plane (five directions) is right, or a narrower front of three directions (sight behind a unit is blocked either way).
-- Whether an enemy turns at no cost, or pays `TURN_AP`.
+- Whether an enemy turns at no cost, or pays `TURN_AP`, and building it.
+- The base hit chance, and the flank bonus once the base is below 100.
 - Whether steam, smoke or a closed door blinds an arc, as the roster suggests for Windows.
