@@ -147,3 +147,102 @@ fn turning_does_not_move_the_unit() {
     .expect("turns");
     assert_eq!(b.unit(UnitId(1)).map(Unit::pos), Some(at(4, 4)));
 }
+
+// Enemy sight (ADR 0019): an enemy with a facing sees only its front arc, and an enemy with
+// no facing keeps all-round sight.
+
+fn enemy_facing_battle(facing: sim::fog::Facing, squad_at: GridPos) -> Battle {
+    let enemy = Unit::with_facing(UnitId(10), Side::Enemy, at(8, 8), 10, 9, facing);
+    Battle::new(vec![
+        enemy,
+        Unit::new(UnitId(1), Side::Squad, squad_at, 10, 1),
+    ])
+}
+
+#[test]
+fn an_enemy_with_a_facing_approaches_a_unit_in_its_front_arc() {
+    // Facing east with the squad three cells east: in the arc, so the enemy sees it and moves.
+    use sim::enemy_ai::plan_turn;
+    let g = floor(17, 17);
+    let b = enemy_facing_battle(sim::fog::Facing::East, at(11, 8));
+    let moved = plan_turn(&g, &b)
+        .iter()
+        .any(|c| matches!(c, Command::Move { .. }));
+    assert!(moved, "a unit in front is seen and approached");
+}
+
+#[test]
+fn an_enemy_with_a_facing_does_not_see_a_squad_unit_behind_it() {
+    // An enemy facing east, with the squad three cells west: out of its arc, so it does not
+    // see the squad and does not approach it.
+    use sim::enemy_ai::plan_turn;
+    let g = floor(17, 17);
+    let b = enemy_facing_battle(sim::fog::Facing::East, at(5, 8));
+    let moves: Vec<_> = plan_turn(&g, &b)
+        .into_iter()
+        .filter(|c| matches!(c, Command::Move { .. }))
+        .collect();
+    assert!(
+        moves.is_empty(),
+        "a blind enemy does not approach: {moves:?}"
+    );
+}
+
+#[test]
+fn an_enemy_with_no_facing_still_sees_a_unit_behind_it() {
+    use sim::enemy_ai::plan_turn;
+    let g = floor(17, 17);
+    let b = enemy_facing_battle(sim::fog::Facing::All, at(5, 8));
+    let moved = plan_turn(&g, &b)
+        .iter()
+        .any(|c| matches!(c, Command::Move { .. }));
+    assert!(moved, "an enemy with no facing sees all round, as before");
+}
+
+// Flanking (ADR 0019, option 1, provisional): a melee attack from outside the target's front
+// arc gets a flat hit-chance bonus. Hit chance is out of 100; a base of 100 means every
+// attack lands, so nothing changes until a base below 100 is chosen.
+
+#[test]
+fn a_front_attack_uses_the_base_hit_chance() {
+    use sim::battle::hit_chance;
+    // The squad attacks an enemy from its front; the enemy faces the squad.
+    let att = at(4, 4);
+    let tgt = at(5, 4);
+    let chance = hit_chance(att, tgt, Facing::West);
+    assert_eq!(
+        chance,
+        sim::battle::BASE_HIT_CHANCE,
+        "a front attack gets the base"
+    );
+}
+
+#[test]
+fn a_flank_attack_adds_the_flank_bonus_capped_at_100() {
+    use sim::battle::{BASE_HIT_CHANCE, FLANK_HIT_BONUS, hit_chance};
+    // The squad attacks from behind: the target faces east, the attacker is west of it.
+    let att = at(4, 4);
+    let tgt = at(5, 4);
+    let flank = hit_chance(att, tgt, Facing::East);
+    assert_eq!(
+        flank,
+        (BASE_HIT_CHANCE + FLANK_HIT_BONUS).min(100),
+        "the bonus, capped at 100"
+    );
+}
+
+#[test]
+fn the_flank_bonus_is_capped_so_no_chance_exceeds_100() {
+    // Whatever the base, the flank never takes a chance past 100. This holds for any base.
+    use sim::battle::hit_chance;
+    let flank = hit_chance(at(4, 4), at(5, 4), Facing::East);
+    assert!(flank <= 100, "a chance above 100 is meaningless: {flank}");
+}
+
+#[test]
+fn a_unit_with_no_facing_takes_no_flank_bonus() {
+    use sim::battle::{BASE_HIT_CHANCE, hit_chance};
+    // A unit with All has no front, so every attack on it is a front attack.
+    let chance = hit_chance(at(4, 4), at(5, 4), Facing::All);
+    assert_eq!(chance, BASE_HIT_CHANCE);
+}

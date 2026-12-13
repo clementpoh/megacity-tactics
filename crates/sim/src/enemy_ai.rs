@@ -173,7 +173,7 @@ fn nearest_enemy(
     let pos = battle.unit(me)?.pos();
     enemy_ids(battle, me_side)
         .into_iter()
-        .filter(|u| crate::fog::sees(grid, pos, u.pos()))
+        .filter(|u| crate::fog::sees_from_facing(grid, pos, u.pos(), battle.facing(me)))
         .min_by_key(|u| (distance(u.pos(), pos), u.id()))
         .map(|u| u.pos())
 }

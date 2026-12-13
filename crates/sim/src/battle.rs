@@ -32,6 +32,24 @@ pub enum Side {
 }
 
 /// Damage a burning unit takes at the start of each of its turns (ADR 0009, provisional).
+/// Chance, out of 100, that a melee attack lands (ADR 0003, ADR 0019). 100 means every
+/// attack lands, which is how the prototype worked before hit chance existed.
+pub const BASE_HIT_CHANCE: u8 = 100;
+/// Extra chance, out of 100, for a melee attack from outside the target's front arc
+/// (ADR 0019, option 1). Capped so the total never exceeds 100.
+pub const FLANK_HIT_BONUS: u8 = 20;
+
+/// The chance, out of 100, that a melee attack from `attacker` lands on a target at
+/// `target` facing `facing`. A front attack gets the base; a flank adds `FLANK_HIT_BONUS`.
+/// A target with no facing (`All`) has no front, so it cannot be flanked.
+pub fn hit_chance(attacker: GridPos, target: GridPos, facing: crate::fog::Facing) -> u8 {
+    if crate::fog::in_front_arc(target, attacker, facing) {
+        BASE_HIT_CHANCE
+    } else {
+        BASE_HIT_CHANCE.saturating_add(FLANK_HIT_BONUS).min(100)
+    }
+}
+
 /// AP a turn costs (ADR 0019, provisional).
 pub const TURN_AP: u8 = 1;
 pub const BURN_DAMAGE: u16 = 2;
@@ -79,6 +97,22 @@ impl Unit {
             initiative,
             conditions: Vec::new(),
             facing: crate::fog::Facing::All,
+        }
+    }
+
+    /// A unit that starts facing `facing` (ADR 0019). Facing is set at setup here, and changes
+    /// during a battle only through `Command::Turn`, so the AP cost cannot be skipped.
+    pub fn with_facing(
+        id: UnitId,
+        side: Side,
+        pos: GridPos,
+        hp: u16,
+        initiative: u8,
+        facing: crate::fog::Facing,
+    ) -> Self {
+        Self {
+            facing,
+            ..Self::new(id, side, pos, hp, initiative)
         }
     }
 
