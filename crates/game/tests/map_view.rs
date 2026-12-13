@@ -66,20 +66,20 @@ fn starts_showing_every_level() {
 }
 
 #[test]
-fn down_arrow_hides_the_top_level() {
+fn page_down_hides_the_top_level() {
     let mut app = app();
-    press(&mut app, KeyCode::ArrowDown);
+    press(&mut app, KeyCode::PageDown);
     assert_eq!(app.world().resource::<View>().0.level(), 1);
     assert_eq!(visible_levels(&mut app), vec![0, 1]);
 }
 
 #[test]
-fn up_arrow_raises_the_view() {
+fn page_up_raises_the_view() {
     let mut app = app();
-    press(&mut app, KeyCode::ArrowDown);
-    press(&mut app, KeyCode::ArrowDown);
+    press(&mut app, KeyCode::PageDown);
+    press(&mut app, KeyCode::PageDown);
     assert_eq!(app.world().resource::<View>().0.level(), 0);
-    press(&mut app, KeyCode::ArrowUp);
+    press(&mut app, KeyCode::PageUp);
     assert_eq!(app.world().resource::<View>().0.level(), 1);
     assert_eq!(visible_levels(&mut app), vec![0, 1]);
 }
@@ -95,14 +95,14 @@ fn page_keys_also_switch_levels() {
 }
 
 #[test]
-fn keys_cannot_move_the_view_past_either_end() {
+fn page_keys_cannot_move_the_view_past_either_end() {
     let mut app = app();
     for _ in 0..5 {
-        press(&mut app, KeyCode::ArrowUp);
+        press(&mut app, KeyCode::PageUp);
     }
     assert_eq!(app.world().resource::<View>().0.level(), 2);
     for _ in 0..5 {
-        press(&mut app, KeyCode::ArrowDown);
+        press(&mut app, KeyCode::PageDown);
     }
     assert_eq!(app.world().resource::<View>().0.level(), 0);
     assert_eq!(visible_levels(&mut app), vec![0]);

@@ -10,6 +10,7 @@ use sim::grid::{EmbeddedSystem, GridPos, MapPart, Material, PartKind, Surface, T
 
 pub mod battle_input;
 pub mod battle_view;
+pub mod camera;
 pub mod city;
 pub mod fog;
 pub mod results;
@@ -59,10 +60,20 @@ impl Plugin for MapViewPlugin {
         app.insert_resource(MapGrid(self.grid.clone()))
             .insert_resource(View(LevelView::new(levels)))
             .init_resource::<DrawnCells>()
+            .insert_resource(camera::CameraFocus((13.0, 13.0)))
+            .insert_resource(MapBounds {
+                width: f32::from(self.grid.dims().0),
+                depth: f32::from(self.grid.dims().1),
+            })
             .add_systems(Startup, (setup_camera_and_light, map_assets).chain())
             .add_systems(
                 Update,
-                (handle_level_keys, sync_map, apply_level_visibility)
+                (
+                    handle_level_keys,
+                    camera::pan_camera,
+                    sync_map,
+                    apply_level_visibility,
+                )
                     .chain()
                     .in_set(MapViewSet::Levels),
             );
@@ -78,6 +89,13 @@ fn setup_camera_and_light(mut commands: Commands) {
         DirectionalLight::default(),
         Transform::from_xyz(10.0, 30.0, 5.0).looking_at(Vec3::ZERO, Vec3::Y),
     ));
+}
+
+/// The map's size in cells, for clamping the camera's pan.
+#[derive(Resource, Clone, Copy, Debug)]
+pub struct MapBounds {
+    pub width: f32,
+    pub depth: f32,
 }
 
 /// What one drawn layer of a cell looks like. The map is redrawn from `MapGrid` by
@@ -370,10 +388,11 @@ fn look_height(look: Look, level: u8) -> f32 {
 
 /// Up and down arrows, or PageUp and PageDown, change the viewed level.
 pub fn handle_level_keys(keys: Res<ButtonInput<KeyCode>>, mut view: ResMut<View>) {
-    if keys.just_pressed(KeyCode::ArrowUp) || keys.just_pressed(KeyCode::PageUp) {
+    // Levels are on PageUp and PageDown; the arrow keys and WASD pan the camera (camera.rs).
+    if keys.just_pressed(KeyCode::PageUp) {
         view.0 = view.0.up();
     }
-    if keys.just_pressed(KeyCode::ArrowDown) || keys.just_pressed(KeyCode::PageDown) {
+    if keys.just_pressed(KeyCode::PageDown) {
         view.0 = view.0.down();
     }
 }

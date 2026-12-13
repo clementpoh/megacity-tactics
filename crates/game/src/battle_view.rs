@@ -467,7 +467,7 @@ pub fn hud_lines(battle: &Battle, refusal: Option<StepError>) -> String {
         },
     }
     lines.push(
-        "Click: move (green/amber), attack (red), break a wall or prop (orange), evacuate (white) | Space: end turn | D: delay | Q/E: turn (1 AP) | Up/Down: level | R: restart"
+        "Click: move (green/amber), attack (red), break a wall or prop (orange), evacuate (white) | Space: end turn | D: delay | Q/E: turn (1 AP) | PageUp/PageDown: level | Arrows or WASD: pan | R: restart"
             .to_string(),
     );
     if let Some(r) = refusal {
@@ -574,6 +574,7 @@ impl Plugin for BattlePlugin {
                     sync_units,
                     dress_markers,
                     sync_civilians,
+                    sync_arc,
                     // Fog runs after both marker syncs, so a marker spawned this frame is
                     // hidden in the same frame and never shows for one frame (ADR 0013).
                     (apply_fog, apply_terrain_fog)
@@ -659,14 +660,6 @@ fn draw_highlights(sim: Res<BattleSim>, view: Option<Res<View>>, mut gizmos: Giz
         return;
     };
     let grid = &sim.state().grid;
-    // The facing marker (ADR 0019): the selected unit's front arc, so a player can see what
-    // it can see. Drawn beneath the reach cells, in a pale tint.
-    for cell in facing_arc_cells(me.pos(), me.facing(), sim::fog::SIGHT_RADIUS) {
-        if view.as_ref().is_some_and(|v| !v.0.shows(cell.z)) {
-            continue;
-        }
-        draw_cell(&mut gizmos, cell, Color::srgba(0.6, 0.85, 1.0, 0.35));
-    }
     for (cell, ap_left) in battle.reach(grid) {
         if view.as_ref().is_some_and(|v| !v.0.shows(cell.z)) {
             continue;
@@ -688,6 +681,55 @@ fn draw_highlights(sim: Res<BattleSim>, view: Option<Res<View>>, mut gizmos: Giz
         {
             draw_cell(&mut gizmos, cell, colour);
         }
+    }
+}
+
+/// Marks a flat tile of the selected unit's front arc (ADR 0019), so the arc reads as a
+/// filled area over the floor rather than a faint outline.
+#[derive(Component)]
+pub struct ArcTile;
+
+/// Shows the selected squad unit's front arc as filled tiles, rebuilt from the sim so it
+/// always matches the unit's facing and the sight rule. Runs each frame; cheap for a radius
+/// of eight.
+pub fn sync_arc(
+    mut commands: Commands,
+    sim: Res<BattleSim>,
+    view: Option<Res<View>>,
+    tiles: Query<Entity, With<ArcTile>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    for e in &tiles {
+        commands.entity(e).despawn();
+    }
+    let Some(battle) = sim.battle() else { return };
+    let Some(me) = squad_active(&sim).and_then(|id| battle.unit(id)) else {
+        return;
+    };
+    let mesh = meshes.add(Plane3d::default().mesh().size(0.92, 0.92));
+    let material = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.25, 0.8, 1.0),
+        emissive: LinearRgba::rgb(0.05, 0.25, 0.35),
+        unlit: true,
+        alpha_mode: AlphaMode::Blend,
+        ..default()
+    });
+    for cell in facing_arc_cells(me.pos(), me.facing(), sim::fog::SIGHT_RADIUS) {
+        if view.as_ref().is_some_and(|v| !v.0.shows(cell.z)) {
+            continue;
+        }
+        commands.spawn((
+            ArcTile,
+            Mesh3d(mesh.clone()),
+            MeshMaterial3d(material.clone()),
+            Transform::from_xyz(
+                f32::from(cell.x) + 0.5,
+                floor_height(cell.z) + 0.04,
+                f32::from(cell.y) + 0.5,
+            ),
+            CellLevel(cell.z),
+        ));
     }
 }
 
