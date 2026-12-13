@@ -21,7 +21,7 @@ Prototype rules, named constants in `crates/sim`:
 
 **Memory.** A cell that was visible at some point stays *remembered*: its terrain, walls and surfaces stay drawn as last seen. Units and civilians are shown only on visible cells. A remembered cell shows no enemy, and the last-known position of a unit is not shown.
 
-**Enemy sight.** An enemy knows a squad unit only if the enemy can see it with the same rule (the same radius, line of sight). Its target choice for the approach (`enemy_ai::nearest_enemy`) considers only the squad units it can see. If it can see none, it does not move toward an unseen unit; it ends its turn. Enemies share no information with each other in this rule.
+**Enemy sight.** An enemy knows a squad unit only if the enemy can see it with the same rule (the same radius, line of sight). Its target choice for the approach (`enemy_ai::nearest_enemy`) considers only the squad units it can see. If it can see none, it does not move toward an unseen unit; it ends its turn. Enemies share no information with each other in this rule. (Exception, ADR 0020 proposed: what a Window sees, every enemy knows.)
 
 **Civilians** keep their present behaviour (they look before and after each command, ADR 0008) and are not changed here.
 

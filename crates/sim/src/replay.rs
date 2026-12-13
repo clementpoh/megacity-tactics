@@ -11,7 +11,7 @@
 use std::collections::BTreeMap;
 
 use crate::battle::{Battle, BattleError, Command as BattleCommand, Side, UnitKind};
-use crate::civilians::{Affiliation, Awareness, Civilian, Movement, Role};
+use crate::civilians::{Affiliation, Awareness, Civilian, Movement, Nature, Role};
 use crate::grid::{Cloud, DamageOutcome, FactionId, GridPos, MapPart, Surface, TileGrid};
 use crate::scrutiny;
 
@@ -313,6 +313,7 @@ fn write_battle(h: &mut Fnv1a, b: &Battle) {
                 h.write_u64(match u.kind() {
                     UnitKind::Standard => 0,
                     UnitKind::Silt => 1,
+                    UnitKind::Window => 2,
                 });
             }
         }
@@ -381,6 +382,10 @@ fn write_civilian(h: &mut Fnv1a, c: &Civilian) {
         h.write_u64(u64::from(home.y));
         h.write_u64(u64::from(home.z));
     }
+    // Only a hidden Window writes its nature, so crowds without one hash as before.
+    if c.nature() == Nature::Window {
+        h.write_u64(WINDOW_TAG);
+    }
     // Only the press writes its role, so crowds without press hash as before.
     if c.role() == Role::Press {
         h.write_u64(PRESS_TAG);
@@ -443,6 +448,8 @@ const PRESS_TAG: u64 = 0x9E55;
 const PRESS_DUE_TAG: u64 = 0xD0E;
 /// Marks a unit kind other than standard in the battle encoding (ADR 0019).
 const KIND_TAG: u64 = 0x5117;
+/// Marks a hidden Window in the crowd encoding (ADR 0020).
+const WINDOW_TAG: u64 = 0x3171;
 
 struct Fnv1a(u64);
 

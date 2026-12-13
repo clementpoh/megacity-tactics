@@ -39,6 +39,9 @@ pub enum UnitKind {
     Standard,
     /// Moves only through flood water and dies in electrified water (ADR 0019).
     Silt,
+    /// A civilian the sleeper sees through, turned (ADR 0020). Shares its sight with every
+    /// enemy.
+    Window,
 }
 
 /// Damage a burning unit takes at the start of each of its turns (ADR 0009, provisional).
@@ -816,6 +819,7 @@ impl Battle {
     /// (ADR 0003): civilians move, then surfaces tick (ADR 0010). Then the next round
     /// starts. Every round ends here, including one that ends on a skipped turn.
     fn start_new_round(&mut self, grid: &mut TileGrid, damage: &mut Vec<DamageOutcome>) {
+        self.turn_windows();
         let units: Vec<GridPos> = self.units.iter().map(|(u, _)| u.pos).collect();
         self.crowd.civilian_phase(grid, &units);
         damage.extend(grid.tick_surfaces().into_iter().map(|(_, outcome)| outcome));
@@ -824,6 +828,20 @@ impl Battle {
             unit: u.id,
             initiative: u.initiative,
         }));
+    }
+
+    /// Windows that have witnessed a horror turn into enemies before civilians move, so a
+    /// fleeing Window cannot slip out first (ADR 0020). They join the next round. A Window
+    /// whose unit id is already taken stays a civilian.
+    fn turn_windows(&mut self) {
+        for c in self.crowd.take_turning_windows() {
+            let unit = crate::windows::turned(&c);
+            if self.unit(unit.id).is_some() {
+                self.crowd.return_civilian(c);
+                continue;
+            }
+            self.units.push((unit, Ap::empty()));
+        }
     }
 
     fn add_condition(&mut self, id: UnitId, status: Status, turns: u8) -> Result<(), BattleError> {

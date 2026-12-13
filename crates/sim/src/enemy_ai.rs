@@ -19,7 +19,9 @@
 //!    target. The surcharge steers the search only; each step still costs ordinary AP.
 //! 4. A Silt routes only through flood water (ADR 0019), so it waits at the water's edge
 //!    rather than step onto dry ground.
-//! 5. Stop planning as soon as the battle is decided, and end the turn otherwise.
+//! 5. What a Window sees, every enemy knows (ADR 0020): a squad unit a Window sees counts
+//!    as seen when choosing whom to approach.
+//! 6. Stop planning as soon as the battle is decided, and end the turn otherwise.
 //!
 //! No randomness and no clock, so the same battle always gets the same plan.
 
@@ -175,7 +177,10 @@ fn nearest_enemy(
     let pos = battle.unit(me)?.pos();
     enemy_ids(battle, me_side)
         .into_iter()
-        .filter(|u| crate::fog::sees(grid, pos, u.pos()))
+        .filter(|u| {
+            crate::fog::sees(grid, pos, u.pos())
+                || crate::windows::window_sees(grid, battle, u.pos())
+        })
         .min_by_key(|u| (distance(u.pos(), pos), u.id()))
         .map(|u| u.pos())
 }

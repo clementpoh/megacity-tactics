@@ -33,6 +33,7 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 | `crates/sim/src/scrutiny.rs` | Mission scrutiny (ADR 0012): what raises it, the bands, the cover-up cost, the press clock threshold and its travel time. The news crew itself is in `civilians.rs`. |
 | `crates/sim/src/heat.rs` | District heat (ADR 0012): scrutiny that outlasts a mission, its decay on the city clock, and exposé and inquiry fallout. Owned by `city::Campaign`. |
 | `crates/sim/src/silt.rs` | Silt (ADR 0019): water-only movement, death in electrified water, `SILT_HP`. The rules sit in `battle.rs`; this module holds the helpers and constants. |
+| `crates/sim/src/windows.rs` | Windows (ADR 0020): hidden civilians who turn into enemies after witnessing, and their shared sight. Turning runs in `battle.rs` at the end of each round. |
 | `crates/sim/src/prototype_map.rs` | The prototype mission: map (with an ASCII plan in its doc comment), units and civilians. |
 | `crates/game/src/results.rs` | The results screen. Shows `MissionResults` when the battle sets it. |
 | `crates/sim/src/city.rs` | The minimal city layer (ADR 0015): `Campaign` with placeholder districts, incidents, funding, standing, days, and heat's fallout. |
