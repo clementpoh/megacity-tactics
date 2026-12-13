@@ -39,7 +39,7 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 
 ## Key decisions (see `docs/decisions/` for reasoning)
 
-- **City layer runs in pausable real time on fixed ticks** (one tick per in-game hour, tunable). Auto-pause on incidents, finished research and faction offers. Simulation logic must stay tick-based and deterministic.
+- **The city layer runs on fixed ticks** (one tick per in-game hour, tunable). In the prototype, days pass on the player's command (ADR 0015); real time with auto-pause on incidents, finished research and faction offers is the later direction (ADR 0002). Simulation logic must stay tick-based and deterministic.
 - **Missions are turn-based.** Action points with carryover (around 4 per turn), individual initiative order, delay turn for every unit. Civilians and the environment act together in one phase per round.
 - **Maps are a 3D tile grid with tile-based destruction.** Floors, wall segments and props are parts with hit points, material, owner faction and optional embedded city systems (water, power, gas). Destroyed parts leave rubble. Collapse follows support rules, not physics.
 - **The grid is the authoritative data.** Pathfinding, line of sight and destruction read and write the grid; 3D visuals follow it. Never derive game state from meshes or physics.
