@@ -85,6 +85,17 @@ pub enum Role {
     Press,
 }
 
+/// What a civilian really is. A Window (ADR 0021) looks and acts like anyone else until
+/// it turns into an enemy, so the view must not show this.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Nature {
+    #[default]
+    Human,
+    /// Someone the sleeper sees through. It turns into an enemy at the start of the
+    /// civilian phase after it first witnesses a horror (ADR 0021).
+    Window,
+}
+
 /// What a civilian does in the civilian phase.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Movement {
@@ -103,6 +114,7 @@ pub struct Civilian {
     pos: GridPos,
     affiliation: Affiliation,
     role: Role,
+    nature: Nature,
     awareness: Awareness,
     movement: Movement,
     /// The cell this civilian keeps to while idle (ADR 0014). `None` for passers-by.
@@ -119,6 +131,7 @@ impl Civilian {
             pos,
             affiliation,
             role: Role::Bystander,
+            nature: Nature::Human,
             awareness: Awareness::Unaware,
             movement: Movement::Staying,
             home: None,
@@ -145,6 +158,16 @@ impl Civilian {
             role: Role::Press,
             ..Self::new(id, pos, Affiliation::Public)
         }
+    }
+
+    /// The same civilian, with another nature: `Nature::Window` hides a Window in the crowd.
+    pub fn with_nature(mut self, nature: Nature) -> Self {
+        self.nature = nature;
+        self
+    }
+
+    pub fn nature(&self) -> Nature {
+        self.nature
     }
 
     /// Where a shopper keeps to while idle, if it has a routine.
@@ -278,6 +301,24 @@ impl Crowd {
                 }
             }
         }
+    }
+
+    /// Take every Window on the map that has witnessed a horror out of the crowd, in id
+    /// order, so the battle can turn them into enemies (ADR 0021). A Window that left the
+    /// map never turns.
+    pub(crate) fn take_turning_windows(&mut self) -> Vec<Civilian> {
+        let (turning, staying): (Vec<Civilian>, Vec<Civilian>) = self
+            .present
+            .drain(..)
+            .partition(|c| c.nature == Nature::Window && c.awareness == Awareness::Witness);
+        self.present = staying;
+        turning
+    }
+
+    /// Put a civilian back on the map, keeping id order.
+    pub(crate) fn return_civilian(&mut self, c: Civilian) {
+        self.present.push(c);
+        self.present.sort_by_key(|c| c.id);
     }
 
     /// Whether a news crew has arrived. The press never leaves the map, so this stays

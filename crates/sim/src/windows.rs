@@ -1,0 +1,50 @@
+//! Windows: people the sleeper sees through (ADR 0021, provisional; roster in
+//! `docs/design/enemies.md`).
+//!
+//! - A Window starts as an ordinary-looking civilian (`civilians::Nature::Window`). It
+//!   witnesses, flees and evacuates like anyone else.
+//! - At the start of the civilian phase after it first witnesses a horror, if it is still
+//!   on the map, it leaves the crowd and becomes an enemy unit of kind `Window` on its
+//!   cell, joining the next round. Blocking its view (steam, walls) or getting it off the
+//!   map first stops it turning.
+//! - Shared sight: while a living Window sees a squad unit (`fog::sees`), every enemy
+//!   knows where that unit is and may approach it. This is the one exception to ADR 0013's
+//!   rule that enemies share no information.
+//!
+//! The numbers are named constants, to be tuned by playtesting.
+
+use crate::battle::{Battle, Side, Unit, UnitKind};
+use crate::civilians::Civilian;
+use crate::fog::sees;
+use crate::grid::{GridPos, TileGrid};
+use crate::turn::UnitId;
+
+/// A turned Window's hit points.
+pub const WINDOW_HP: u16 = 8;
+/// A turned Window's initiative.
+pub const WINDOW_INITIATIVE: u8 = 5;
+/// A turned Window's unit id is this plus its civilian id, clear of the ids a map hands out
+/// and of the press's civilian ids.
+pub const WINDOW_UNIT_BASE: u16 = 2000;
+
+/// The enemy a Window civilian turns into, on its cell.
+pub fn turned(c: &Civilian) -> Unit {
+    Unit::new(
+        UnitId(WINDOW_UNIT_BASE.saturating_add(c.id().0)),
+        Side::Enemy,
+        c.pos(),
+        WINDOW_HP,
+        WINDOW_INITIATIVE,
+    )
+    .with_kind(UnitKind::Window)
+}
+
+/// Whether any living Window sees the cell `p`, so every enemy knows what stands there.
+pub fn window_sees(grid: &TileGrid, battle: &Battle, p: GridPos) -> bool {
+    battle
+        .unit_ids()
+        .into_iter()
+        .filter_map(|id| battle.unit(id))
+        .filter(|u| u.kind() == UnitKind::Window)
+        .any(|u| sees(grid, u.pos(), p))
+}

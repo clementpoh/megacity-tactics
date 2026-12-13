@@ -31,6 +31,19 @@ pub enum Side {
     Enemy,
 }
 
+/// What kind of creature a unit is, where kinds follow different rules (roster in
+/// `docs/design/enemies.md`). Most units are `Standard`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum UnitKind {
+    #[default]
+    Standard,
+    /// Moves only through flood water and dies in electrified water (ADR 0020).
+    Silt,
+    /// A civilian the sleeper sees through, turned (ADR 0021). Shares its sight with every
+    /// enemy.
+    Window,
+}
+
 /// Damage a burning unit takes at the start of each of its turns (ADR 0009, provisional).
 /// Chance, out of 100, that a melee attack lands (ADR 0003, ADR 0019). 100 means every
 /// attack lands, which is how the prototype worked before hit chance existed.
@@ -82,6 +95,7 @@ pub struct Unit {
     pos: GridPos,
     hp: u16,
     initiative: u8,
+    kind: UnitKind,
     conditions: Vec<Condition>,
     /// Which way the unit faces (ADR 0019). `All` by default: all-round sight.
     facing: crate::fog::Facing,
@@ -95,9 +109,20 @@ impl Unit {
             pos,
             hp,
             initiative,
+            kind: UnitKind::Standard,
             conditions: Vec::new(),
             facing: crate::fog::Facing::All,
         }
+    }
+
+    /// The same unit, of another kind.
+    pub fn with_kind(mut self, kind: UnitKind) -> Self {
+        self.kind = kind;
+        self
+    }
+
+    pub fn kind(&self) -> UnitKind {
+        self.kind
     }
 
     /// A unit that starts facing `facing` (ADR 0019). Facing is set at setup here, and changes
@@ -209,6 +234,8 @@ pub enum BattleError {
     NotSquad,
     /// The press takes no orders (ADR 0012).
     Press,
+    /// A Silt can only step into flood water (ADR 0020).
+    NeedsWater,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -576,6 +603,9 @@ impl Battle {
                 .and_then(|()| self.attack(grid, unit, target, hits)),
             other => self.apply_command(grid, &mut damage, other),
         };
+        if result.is_ok() {
+            self.short_out_silt(grid, &mut damage);
+        }
         self.notice_horrors(grid);
         result.map(|()| damage)
     }
@@ -706,6 +736,35 @@ impl Battle {
         Ok(())
     }
 
+    /// Every Silt in electrified water dies (ADR 0020). Runs after every accepted command,
+    /// so it does not matter whether the Silt stepped in, a conduit was cut, or the
+    /// environment phase spread the charge. If the active unit dies, the next unit's turn
+    /// starts, as after any other ended turn.
+    fn short_out_silt(&mut self, grid: &mut TileGrid, damage: &mut Vec<DamageOutcome>) {
+        let active = self.active();
+        let dead: Vec<UnitId> = self
+            .units
+            .iter()
+            .filter(|(u, _)| u.kind == UnitKind::Silt && crate::silt::is_live(grid, u.pos))
+            .map(|(u, _)| u.id)
+            .collect();
+        if dead.is_empty() {
+            return;
+        }
+        for id in dead {
+            self.remove(id);
+        }
+        if self.outcome().is_some() || self.active() == active {
+            return;
+        }
+        if self.round.is_over() {
+            self.start_new_round(grid, damage);
+        }
+        self.start_turn_of_active(grid, damage);
+        // A new round's environment phase can electrify more water.
+        self.short_out_silt(grid, damage);
+    }
+
     fn require_active(&self, unit: UnitId) -> Result<(), BattleError> {
         if self.active() == Some(unit) {
             Ok(())
@@ -747,6 +806,12 @@ impl Battle {
         // ADR 0007: one walkability rule for movement, shared with pathfinding.
         if !crate::path::is_standable(grid, to) {
             return Err(BattleError::Blocked);
+        }
+        // ADR 0020: a Silt steps only into flood water.
+        if self.unit(id).is_some_and(|u| u.kind == UnitKind::Silt)
+            && !crate::silt::is_water(grid, to)
+        {
+            return Err(BattleError::NeedsWater);
         }
         // ADR 0007: rubble costs double, by the same cost rule as pathfinding.
         let cost = step_cost(grid, from, to).ok_or(BattleError::Blocked)?;
@@ -850,6 +915,7 @@ impl Battle {
     /// (ADR 0003): civilians move, then surfaces tick (ADR 0010). Then the next round
     /// starts. Every round ends here, including one that ends on a skipped turn.
     fn start_new_round(&mut self, grid: &mut TileGrid, damage: &mut Vec<DamageOutcome>) {
+        self.turn_windows();
         let units: Vec<GridPos> = self.units.iter().map(|(u, _)| u.pos).collect();
         self.crowd.civilian_phase(grid, &units);
         damage.extend(grid.tick_surfaces().into_iter().map(|(_, outcome)| outcome));
@@ -858,6 +924,20 @@ impl Battle {
             unit: u.id,
             initiative: u.initiative,
         }));
+    }
+
+    /// Windows that have witnessed a horror turn into enemies before civilians move, so a
+    /// fleeing Window cannot slip out first (ADR 0021). They join the next round. A Window
+    /// whose unit id is already taken stays a civilian.
+    fn turn_windows(&mut self) {
+        for c in self.crowd.take_turning_windows() {
+            let unit = crate::windows::turned(&c);
+            if self.unit(unit.id).is_some() {
+                self.crowd.return_civilian(c);
+                continue;
+            }
+            self.units.push((unit, Ap::empty()));
+        }
     }
 
     fn add_condition(&mut self, id: UnitId, status: Status, turns: u8) -> Result<(), BattleError> {
