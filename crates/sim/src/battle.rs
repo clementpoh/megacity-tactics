@@ -32,6 +32,8 @@ pub enum Side {
 }
 
 /// Damage a burning unit takes at the start of each of its turns (ADR 0009, provisional).
+/// AP a turn costs (ADR 0019, provisional).
+pub const TURN_AP: u8 = 1;
 pub const BURN_DAMAGE: u16 = 2;
 /// Turns a burn lasts, counted in the affected unit's own turns (ADR 0009, provisional).
 pub const BURN_TURNS: u8 = 3;
@@ -63,6 +65,8 @@ pub struct Unit {
     hp: u16,
     initiative: u8,
     conditions: Vec<Condition>,
+    /// Which way the unit faces (ADR 0019). `All` by default: all-round sight.
+    facing: crate::fog::Facing,
 }
 
 impl Unit {
@@ -74,7 +78,13 @@ impl Unit {
             hp,
             initiative,
             conditions: Vec::new(),
+            facing: crate::fog::Facing::All,
         }
+    }
+
+    /// Which way the unit faces (ADR 0019).
+    pub fn facing(&self) -> crate::fog::Facing {
+        self.facing
     }
 
     pub fn id(&self) -> UnitId {
@@ -117,6 +127,11 @@ pub enum Command {
     },
     Delay {
         unit: UnitId,
+    },
+    /// Turn to face `facing` (ADR 0019). Costs `TURN_AP`; the unit does not move.
+    Turn {
+        unit: UnitId,
+        facing: crate::fog::Facing,
     },
     /// A squad unit tells an adjacent civilian to leave the map. The civilian walks in
     /// the civilian phase at the end of the round.
@@ -320,6 +335,11 @@ impl Battle {
     /// The exact pool in quarter-points (ADR 0011).
     pub fn ap_units(&self, id: UnitId) -> u16 {
         self.ap_of(id).units()
+    }
+
+    /// The facing of a unit (ADR 0019); `All` for an unknown id.
+    pub fn facing(&self, id: UnitId) -> crate::fog::Facing {
+        self.unit(id).map_or(crate::fog::Facing::All, Unit::facing)
     }
 
     pub fn ap(&self, id: UnitId) -> u8 {
@@ -531,6 +551,7 @@ impl Battle {
                 Ok(())
             }
             Command::Delay { unit } => self.delay(grid, damage, unit),
+            Command::Turn { unit, facing } => self.turn(unit, facing),
             Command::Evacuate { unit, civilian } => self.evacuate(unit, civilian),
             Command::Ignite { unit } => self.add_condition(unit, Status::Burning, BURN_TURNS),
             Command::KnockDown { unit } => self.knock_down(grid, damage, unit),
@@ -640,6 +661,20 @@ impl Battle {
         } else {
             Err(BattleError::NotActive)
         }
+    }
+
+    /// Face `facing`, at `TURN_AP` (ADR 0019). A refused turn changes nothing.
+    fn turn(&mut self, id: UnitId, facing: crate::fog::Facing) -> Result<(), BattleError> {
+        self.require_active(id)?;
+        let ap = self
+            .ap_of(id)
+            .spend(u16::from(TURN_AP) * UNITS_PER_AP)
+            .ok_or(BattleError::NotEnoughAp)?;
+        self.set_ap(id, ap);
+        if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+            u.facing = facing;
+        }
+        Ok(())
     }
 
     fn move_unit(&mut self, grid: &TileGrid, id: UnitId, to: GridPos) -> Result<(), BattleError> {
