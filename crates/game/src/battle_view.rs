@@ -13,6 +13,7 @@ use sim::ap::AP_CAP;
 use sim::battle::{Battle, BattleError, Command, Outcome, Side, Status};
 use sim::civilians::{Affiliation, Awareness, Civilian, CivilianId, Movement, Role};
 use sim::enemy_ai::plan_turn;
+use sim::fog::{Facing, in_front_arc};
 use sim::grid::{GridPos, TileGrid};
 use sim::replay::{Command as SimCommand, SimState, StepError, apply};
 use sim::results::mission_report;
@@ -588,6 +589,35 @@ pub enum ReachTier {
 }
 
 /// The display tier for a cell where `ap` AP remain.
+/// The cells within `radius` steps of `from` that lie in its front arc, for the facing marker
+/// (ADR 0019). Uses the sim's own arc rule, so the marker never disagrees with sight. A unit
+/// with no facing has no arc and marks nothing. The unit's own cell is not in its arc.
+pub fn facing_arc_cells(from: GridPos, facing: Facing, radius: u16) -> Vec<GridPos> {
+    if facing == Facing::All {
+        return Vec::new();
+    }
+    let r = i32::from(radius);
+    let mut cells = Vec::new();
+    for dy in -r..=r {
+        for dx in -r..=r {
+            if dx == 0 && dy == 0 {
+                continue;
+            }
+            let (Ok(x), Ok(y)) = (
+                u16::try_from(i32::from(from.x) + dx),
+                u16::try_from(i32::from(from.y) + dy),
+            ) else {
+                continue;
+            };
+            let cell = GridPos { x, y, z: from.z };
+            if in_front_arc(from, cell, facing) {
+                cells.push(cell);
+            }
+        }
+    }
+    cells
+}
+
 pub fn reach_tier(ap: u8) -> ReachTier {
     match ap {
         3.. => ReachTier::Plenty,
@@ -614,6 +644,14 @@ fn draw_highlights(sim: Res<BattleSim>, view: Option<Res<View>>, mut gizmos: Giz
         return;
     };
     let grid = &sim.state().grid;
+    // The facing marker (ADR 0019): the selected unit's front arc, so a player can see what
+    // it can see. Drawn beneath the reach cells, in a pale tint.
+    for cell in facing_arc_cells(me.pos(), me.facing(), sim::fog::SIGHT_RADIUS) {
+        if view.as_ref().is_some_and(|v| !v.0.shows(cell.z)) {
+            continue;
+        }
+        draw_cell(&mut gizmos, cell, Color::srgba(0.6, 0.85, 1.0, 0.35));
+    }
     for (cell, ap_left) in battle.reach(grid) {
         if view.as_ref().is_some_and(|v| !v.0.shows(cell.z)) {
             continue;
