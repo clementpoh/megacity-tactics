@@ -17,7 +17,7 @@ ADR 0013 gives every unit the same all-round sight, and the design asks for flan
 
 **Default.** A unit created without a facing keeps all-round sight (`Facing::All`). Existing units and tests are unchanged until a unit is given a facing, so the nine tests stay as they are until their scenarios set one.
 
-**Sight arcs.** A unit with a facing sees only cells within `FRONT_ARC` = 90 degrees of its facing, i.e. a half-plane of the eight directions (the facing, its two neighbours each side, and the diagonals and straights that fall within the arc). The radius (`SIGHT_RADIUS`) and the line-of-sight rule are unchanged.
+**Sight arcs.** A unit with a facing sees only the cells in its front arc: the facing's own direction and the two directions either side of it, plus the two directions beside those (five of the eight directions). A 90 degree arc would cover only three directions, which is lopsided on an eight-way grid, so the arc is the front half-plane. The radius (`SIGHT_RADIUS`) and the line-of-sight rule are unchanged.
 
 **Flanking.** An attack on a target from outside the target's front arc counts as a flank. A flank does double damage, `FLANK_DAMAGE_MULTIPLIER` = 2. Attacks from the front are unchanged.
 
@@ -37,6 +37,6 @@ ADR 0013 gives every unit the same all-round sight, and the design asks for flan
 
 ## Open
 
-- Whether a 90 degree arc is right, or 180 degrees (sight behind a unit).
+- Whether the front half-plane (five directions) is right, or a narrower front of three directions (sight behind a unit is blocked either way).
 - Whether an enemy turns at no cost, or pays `TURN_AP`.
 - Whether steam, smoke or a closed door blinds an arc, as the roster suggests for Windows.
