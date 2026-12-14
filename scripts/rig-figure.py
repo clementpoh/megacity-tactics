@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Rig a Sculta figure with BoneDry and restore its facing for Bevy."""
 
+import argparse
 import json
 import math
 import os
 from pathlib import Path
 import struct
 import subprocess
-import sys
 import tempfile
 
 
@@ -69,6 +69,14 @@ def attachment(part):
     return "chest"
 
 
+def inverse_bind(document, binary, skin, bone):
+    accessor = document["accessors"][skin["inverseBindMatrices"]]
+    view = document["bufferViews"][accessor["bufferView"]]
+    offset = view.get("byteOffset", 0) + accessor.get("byteOffset", 0)
+    offset += skin["joints"].index(bone) * view.get("byteStride", 64)
+    return struct.unpack_from("<16f", binary, offset)
+
+
 def attach_rigid_parts(document, binary):
     # Cloth deforms. Solid equipment follows one joint using the same inverse bind
     # transform as the exported skin, which also keeps it in place in the rest pose.
@@ -81,11 +89,7 @@ def attach_rigid_parts(document, binary):
             continue
         bone = bones[attachment(node["name"])]
         skin = document["skins"][node.pop("skin")]
-        accessor = document["accessors"][skin["inverseBindMatrices"]]
-        view = document["bufferViews"][accessor["bufferView"]]
-        offset = view.get("byteOffset", 0) + accessor.get("byteOffset", 0)
-        offset += skin["joints"].index(bone) * view.get("byteStride", 64)
-        node["matrix"] = struct.unpack_from("<16f", binary, offset)
+        node["matrix"] = inverse_bind(document, binary, skin, bone)
         for field in ("translation", "rotation", "scale"):
             node.pop(field, None)
         nodes[parents[i]]["children"].remove(i)
@@ -101,7 +105,18 @@ def attach_rigid_parts(document, binary):
     document["skins"] = [document["skins"][index] for index in used]
 
 
-def main(source, destination):
+def add_helmet_socket(document, binary):
+    nodes = document["nodes"]
+    skin = document["skins"][0]
+    head = next(joint for joint in skin["joints"] if nodes[joint]["name"] == "head")
+    # BoneDry's mesh inverse bind already maps Sculta's export space into the
+    # head joint, including the facing transform applied before rigging.
+    matrix = inverse_bind(document, binary, skin, head)
+    nodes[head].setdefault("children", []).append(len(nodes))
+    nodes.append({"name": "helmet_socket", "matrix": matrix})
+
+
+def main(source, destination, helmet_socket):
     recipe = Path(__file__).resolve().parents[1] / "art/bonedry/walk.bd"
     with tempfile.TemporaryDirectory() as directory:
         prepared = Path(directory) / "input.glb"
@@ -118,9 +133,15 @@ def main(source, destination):
         if [clip["name"] for clip in document.get("animations", ())] != ["idle", "walk"]:
             raise ValueError(f"{source} is missing the idle or walk clip")
         attach_rigid_parts(document, binary)
+        if helmet_socket:
+            add_helmet_socket(document, binary)
         turn_model(document, -1)
         write_glb(destination, document, binary)
 
 
 if __name__ == "__main__":
-    main(*map(Path, sys.argv[1:]))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", type=Path)
+    parser.add_argument("destination", type=Path)
+    parser.add_argument("--helmet-socket", action="store_true")
+    main(**vars(parser.parse_args()))

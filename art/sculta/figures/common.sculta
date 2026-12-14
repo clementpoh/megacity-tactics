@@ -1,0 +1,13 @@
+# The game uses a one-unit tile. Feet are at -0.40 and the front faces -Y.
+head_drop = 0.017
+
+def oval(x,y,rx,ry) = [(x+rx*cos(2*pi*i/16),y+ry*sin(2*pi*i/16)) for i in range(16)]
+def ell(x,y,z,rx,ry,rz) = sphere(1) | scale(rx,ry,rz) | move(x,y,z) | smooth(55)
+def fit(x,y,z,w,d,h,r) = box(w,d,h) | bevel(vertical,r,segs=2) | move(x,y,z)
+def cloth(mesh) = mesh | mat("uniform",color=(coat_r,coat_g,coat_b),roughness=0.91)
+def pants(mesh) = mesh | mat("trousers",color=(pants_r,pants_g,pants_b),roughness=0.88)
+def mark(mesh) = mesh | mat("role and status",color=(accent_r,accent_g,accent_b),roughness=0.57)
+def skin(mesh) = mesh | mat("skin",color=(0.69,0.47,0.34),roughness=0.71)
+def boot(mesh) = mesh | mat("boot leather",color=(0.14,0.18,0.20),roughness=0.80)
+def sole(mesh) = mesh | mat("rubber sole",color=(0.075,0.093,0.104),roughness=0.95)
+def hardware(mesh) = mesh | mat("fasteners",color=(0.42,0.48,0.48),metallic=0.34,roughness=0.48)

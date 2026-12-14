@@ -1,18 +1,4 @@
-# The game uses a one-unit tile. Feet are at -0.40 and the front faces -Y.
 # A 0.112-unit head on a 0.82-unit figure is about 7.3 heads tall.
-head_drop = 0.017
-
-def oval(x,y,rx,ry) = [(x+rx*cos(2*pi*i/16),y+ry*sin(2*pi*i/16)) for i in range(16)]
-def ell(x,y,z,rx,ry,rz) = sphere(1) | scale(rx,ry,rz) | move(x,y,z) | smooth(55)
-def fit(x,y,z,w,d,h,r) = box(w,d,h) | bevel(vertical,r,segs=2) | move(x,y,z)
-def cloth(mesh) = mesh | mat("uniform",color=(coat_r,coat_g,coat_b),roughness=0.91)
-def pants(mesh) = mesh | mat("trousers",color=(pants_r,pants_g,pants_b),roughness=0.88)
-def mark(mesh) = mesh | mat("role and status",color=(accent_r,accent_g,accent_b),roughness=0.57)
-def skin(mesh) = mesh | mat("skin",color=(0.69,0.47,0.34),roughness=0.71)
-def boot(mesh) = mesh | mat("boot leather",color=(0.14,0.18,0.20),roughness=0.80)
-def sole(mesh) = mesh | mat("rubber sole",color=(0.075,0.093,0.104),roughness=0.95)
-def hardware(mesh) = mesh | mat("fasteners",color=(0.42,0.48,0.48),metallic=0.34,roughness=0.48)
-
 def leg(s) = loft([(-0.36,oval(s*0.052,0.002,0.018,0.022)),(-0.30,oval(s*0.05,0.008,0.028,0.032)),(-0.20,oval(s*0.047,-0.005,0.026,0.026)),(-0.105,oval(s*0.042,0.005,0.035,0.04)),(0.014,oval(s*0.041,0.008,0.039,0.043))],segs=16) | smooth(45)
 def sleeve(s) = loft([(-0.06,oval(s*0.104,-0.034,0.014,0.017)),(-0.003,oval(s*0.115,-0.012,0.018,0.022)),(0.063,oval(s*0.126,0.003,0.023,0.025)),(0.126,oval(s*0.118,0.0,0.023,0.025)),(0.19,oval(s*0.101,0.012,0.03,0.034)),(0.219,oval(s*0.093,0.011,0.028,0.03)),(0.242,oval(s*0.078,0.011,0.023,0.024)),(0.251,oval(s*0.061,0.011,0.014,0.018))],segs=16) | smooth(45)
 def shoe(s) = loft([(-0.394,oval(s*0.052,-0.029,0.029,0.054)),(-0.385,oval(s*0.052,-0.03,0.031,0.057)),(-0.363,oval(s*0.052,-0.018,0.028,0.054)),(-0.345,oval(s*0.052,0.001,0.024,0.038)),(-0.324,oval(s*0.052,0.002,0.020,0.027))],segs=16) | smooth(45)

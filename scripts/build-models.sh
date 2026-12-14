@@ -44,6 +44,7 @@ scenery() {
 
 figure() {
     local name="$1" coat="$2" pants="$3" accent="$4" source
+    local socket=''
     shift 4
     {
         printf 'units("m")\n'
@@ -55,15 +56,27 @@ figure() {
         done
     } >"$staging/$name.sculta"
     export_scene "$name"
+    if [[ "$name" == squad* ]]; then
+        socket=--helmet-socket
+    fi
     case "$name" in
         squad*|enemy*|public*|staff*|press*)
-            if ! python3 scripts/rig-figure.py "$staging/$name.glb" "$staging/$name.glb" >"$staging/rig.log" 2>&1; then
+            if ! python3 scripts/rig-figure.py "$staging/$name.glb" "$staging/$name.glb" ${socket:+"$socket"} >"$staging/rig.log" 2>&1; then
                 cat "$staging/rig.log" >&2
                 echo "BoneDry export failed for $name." >&2
                 exit 1
             fi
             ;;
     esac
+}
+
+helmet() {
+    local name="$1"
+    {
+        printf 'units("m")\n'
+        cat art/sculta/figures/common.sculta "art/sculta/gear/$name.sculta"
+    } >"$staging/$name.sculta"
+    export_scene "$name"
 }
 
 combatant() {
@@ -76,9 +89,9 @@ combatant() {
 
 civilian() {
     local name="$1" coat="$2" pants="$3"
-    figure "$name" "$coat" "$pants" '0.92 0.87 0.74' body civilian "$name"
-    figure "$name-leaving" "$coat" "$pants" '0.47 0.90 0.45' body civilian "$name"
-    figure "$name-witness" "$coat" "$pants" '0.71 0.40 0.91' body civilian "$name"
+    figure "$name" "$coat" "$pants" '0.92 0.87 0.74' common body civilian "$name"
+    figure "$name-leaving" "$coat" "$pants" '0.47 0.90 0.45' common body civilian "$name"
+    figure "$name-witness" "$coat" "$pants" '0.71 0.40 0.91' common body civilian "$name"
 }
 
 gray='0.35 0.43 0.45'
@@ -108,13 +121,15 @@ scenery broken-water-main "$blue" $'pipe_radius=0.106\npipe_y=0.026' rubble brok
 scenery broken-power-conduit "$amber" '' rubble broken-power
 scenery broken-gas-line "$orange" $'pipe_radius=0.053\npipe_y=-0.075' rubble broken-pipe broken-gas-extra
 
-combatant squad '0.17 0.23 0.27' '0.15 0.21 0.25' '0.29 0.57 0.72' body squad
-combatant enemy '0.32 0.17 0.19' '0.20 0.22 0.26' '0.66 0.30 0.29' body enemy
-combatant window '0.45 0.29 0.34' '0.26 0.22 0.29' '0.68 0.43 0.75' body window
+combatant squad '0.17 0.23 0.27' '0.15 0.21 0.25' '0.29 0.57 0.72' common body squad
+combatant enemy '0.32 0.17 0.19' '0.20 0.22 0.26' '0.66 0.30 0.29' common body enemy
+combatant window '0.45 0.29 0.34' '0.26 0.22 0.29' '0.68 0.43 0.75' common body window
 combatant silt "$gray" "$gray" '0.39 0.76 0.64' silt
 civilian public '0.61 0.36 0.28' '0.25 0.30 0.34'
 civilian staff '0.26 0.49 0.43' '0.26 0.33 0.33'
 civilian press '0.28 0.43 0.55' '0.21 0.27 0.33'
+helmet helmet-patrol
+helmet helmet-recon
 
 mkdir -p crates/game/assets/models
 mv "$staging"/*.glb crates/game/assets/models/
