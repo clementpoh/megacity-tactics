@@ -20,6 +20,7 @@ fn app() -> App {
         .init_resource::<Assets<StandardMaterial>>()
         .add_plugins(MapViewPlugin {
             grid: prototype_map(),
+            focus: (13.0, 13.0),
         })
         .add_plugins(BattlePlugin {
             state: prototype_state(),

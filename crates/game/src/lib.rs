@@ -14,6 +14,7 @@ pub mod camera;
 pub mod city;
 pub mod fog;
 mod models;
+pub use models::required_models;
 pub mod results;
 pub mod view;
 use models::scenery::Scenery;
@@ -54,6 +55,8 @@ const TILE: f32 = 1.0;
 /// that changed. The battle keeps it in step with the simulation.
 pub struct MapViewPlugin {
     pub grid: TileGrid,
+    /// Where the camera starts, on the ground (x, z) in map cells.
+    pub focus: (f32, f32),
 }
 
 impl Plugin for MapViewPlugin {
@@ -63,7 +66,7 @@ impl Plugin for MapViewPlugin {
             .insert_resource(MapBlueprint(self.grid.clone()))
             .insert_resource(View(LevelView::new(levels)))
             .init_resource::<DrawnCells>()
-            .insert_resource(camera::CameraFocus((13.0, 13.0)))
+            .insert_resource(camera::CameraFocus(self.focus))
             .insert_resource(MapBounds {
                 width: f32::from(self.grid.dims().0),
                 depth: f32::from(self.grid.dims().1),
@@ -87,16 +90,25 @@ impl Plugin for MapViewPlugin {
 #[derive(Resource)]
 struct MapBlueprint(TileGrid);
 
-fn setup_camera_and_light(mut commands: Commands) {
+fn setup_camera_and_light(mut commands: Commands, focus: Res<camera::CameraFocus>) {
+    let (x, z) = focus.0;
+    let target = Vec3::new(x, 0.0, z);
     commands.spawn((
         Camera3d::default(),
-        Transform::from_translation(Vec3::new(13.0, 0.0, 13.0) + Vec3::from(camera::CAMERA_OFFSET))
-            .looking_at(Vec3::new(13.0, 0.0, 13.0), Vec3::Y),
+        Transform::from_translation(target + Vec3::from(camera::CAMERA_OFFSET))
+            .looking_at(target, Vec3::Y),
     ));
     commands.spawn((
         DirectionalLight::default(),
         Transform::from_xyz(-9.0, 27.0, -13.0).looking_at(Vec3::ZERO, Vec3::Y),
     ));
+}
+
+/// Where the game's shipped assets live: the crate's `assets` folder, fixed at compile time.
+/// Bevy otherwise looks next to the binary, which hides every model when the game is run from
+/// `target/debug` (ADR 0019 playtest).
+pub fn asset_root() -> std::path::PathBuf {
+    std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets")
 }
 
 /// The map's size in cells, for clamping the camera's pan.

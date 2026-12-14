@@ -43,3 +43,22 @@ fn screen_up_is_up_the_screen_for_this_camera() {
         "offset is behind-left of focus"
     );
 }
+
+#[test]
+fn the_camera_starts_on_the_squad() {
+    // The battle opens on the squad, so the camera should frame it, not the empty map centre.
+    // The start focus is the squad's centre of mass (ADR 0019 playtest).
+    use megacity_tactics::camera::start_focus;
+    let (x, z) = start_focus(&sim::prototype_map::prototype_units());
+    let squad: Vec<(f32, f32)> = sim::prototype_map::prototype_units()
+        .iter()
+        .filter(|u| u.side() == sim::battle::Side::Squad)
+        .map(|u| (f32::from(u.pos().x) + 0.5, f32::from(u.pos().y) + 0.5))
+        .collect();
+    let cx = squad.iter().map(|p| p.0).sum::<f32>() / squad.len() as f32;
+    let cz = squad.iter().map(|p| p.1).sum::<f32>() / squad.len() as f32;
+    assert!(
+        (x - cx).abs() < 1e-4 && (z - cz).abs() < 1e-4,
+        "focus {x},{z} vs squad {cx},{cz}"
+    );
+}

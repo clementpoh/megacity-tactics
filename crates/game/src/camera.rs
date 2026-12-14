@@ -11,6 +11,25 @@ pub const PAN_STEP: f32 = 2.0;
 #[derive(Resource, Clone, Copy, Debug)]
 pub struct CameraFocus(pub (f32, f32));
 
+/// The camera's starting focus: the centre of the squad (ADR 0019 playtest), so the battle
+/// opens framed on the units rather than the empty middle of the map. Falls back to the map
+/// centre when there is no squad.
+pub fn start_focus(units: &[sim::battle::Unit]) -> (f32, f32) {
+    let squad: Vec<(f32, f32)> = units
+        .iter()
+        .filter(|u| u.side() == sim::battle::Side::Squad)
+        .map(|u| (f32::from(u.pos().x) + 0.5, f32::from(u.pos().y) + 0.5))
+        .collect();
+    if squad.is_empty() {
+        return (13.0, 13.0);
+    }
+    let n = squad.len() as f32;
+    (
+        squad.iter().map(|p| p.0).sum::<f32>() / n,
+        squad.iter().map(|p| p.1).sum::<f32>() / n,
+    )
+}
+
 /// Where the camera sits relative to its focus. Setup in `lib.rs` and panning both use this,
 /// so the screen axes below always match what is drawn.
 pub const CAMERA_OFFSET: (f32, f32, f32) = (-18.0, 17.0, -18.0);

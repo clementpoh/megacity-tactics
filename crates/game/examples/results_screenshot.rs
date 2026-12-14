@@ -44,6 +44,7 @@ fn main() {
         .add_plugins(DefaultPlugins)
         .add_plugins(MapViewPlugin {
             grid: prototype_map(),
+            focus: megacity_tactics::camera::start_focus(&sim::prototype_map::prototype_units()),
         })
         .add_plugins(ResultsPlugin)
         .insert_resource(MissionResults(Some(sample_report())))

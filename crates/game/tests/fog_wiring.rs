@@ -246,7 +246,10 @@ fn with_both_real_plugins_an_out_of_view_enemy_stays_hidden_frame_after_frame() 
         .init_resource::<ButtonInput<MouseButton>>()
         .init_resource::<Assets<Mesh>>()
         .init_resource::<Assets<StandardMaterial>>()
-        .add_plugins(MapViewPlugin { grid })
+        .add_plugins(MapViewPlugin {
+            grid,
+            focus: (13.0, 13.0),
+        })
         .add_plugins(BattlePlugin {
             state: s,
             enemy_delay: std::time::Duration::ZERO,

@@ -21,6 +21,7 @@ fn main() {
         }))
         .add_plugins(MapViewPlugin {
             grid: prototype_map(),
+            focus: megacity_tactics::camera::start_focus(&sim::prototype_map::prototype_units()),
         })
         .add_plugins(BattlePlugin {
             state: prototype_state(),

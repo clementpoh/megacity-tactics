@@ -930,12 +930,12 @@ fn unit_assets(
     let (Some(server), Some(_)) = (server, worlds) else {
         return;
     };
-    let combatants = Actor::COMBATANTS.into_iter().flat_map(|actor| {
-        [Variant::Normal, Variant::Active, Variant::Burning].map(|variant| (actor, variant))
-    });
-    let civilians = Actor::CIVILIANS.into_iter().flat_map(|actor| {
-        [Variant::Normal, Variant::Leaving, Variant::Witness].map(|variant| (actor, variant))
-    });
+    let combatants = Actor::COMBATANTS
+        .into_iter()
+        .flat_map(|actor| crate::models::COMBATANT_VARIANTS.map(|variant| (actor, variant)));
+    let civilians = Actor::CIVILIANS
+        .into_iter()
+        .flat_map(|actor| crate::models::CIVILIAN_VARIANTS.map(|variant| (actor, variant)));
     let mut models = BTreeMap::new();
     let mut locomotion = HashMap::new();
     for (actor, variant) in combatants.chain(civilians) {

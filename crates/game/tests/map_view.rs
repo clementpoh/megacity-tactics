@@ -125,7 +125,10 @@ fn map_app(grid: TileGrid) -> App {
         .init_asset::<Mesh>()
         .init_asset::<StandardMaterial>()
         .init_resource::<ButtonInput<KeyCode>>()
-        .add_plugins(MapViewPlugin { grid });
+        .add_plugins(MapViewPlugin {
+            grid,
+            focus: (13.0, 13.0),
+        });
     app
 }
 

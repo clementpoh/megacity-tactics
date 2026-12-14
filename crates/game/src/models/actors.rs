@@ -48,7 +48,7 @@ impl Actor {
         )
     }
 
-    fn model_name(self, variant: Variant) -> String {
+    pub(crate) fn model_name(self, variant: Variant) -> String {
         let name = match self {
             Self::Squad => "squad",
             Self::Enemy => "enemy",
