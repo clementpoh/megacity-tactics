@@ -39,13 +39,15 @@ What the cursor's cell would do if clicked, drawn every frame from the current b
 
 The panel sits beside the cursor; the route and ghost are drawn in the world. A hover over a unit or civilian anywhere on the map (not only the neighbours) shows the same facts as a tooltip (see Tooltips).
 
-### 2. Combat log and floating numbers
+### 2. Event callouts, health on the unit, and a combat log
 
-The player should never have to work out what happened by comparing the screen before and after.
+The player should never have to work out what happened by comparing the screen before and after. What matters in this game is what changed, not how much: a wall breached, a main burst, a new witness, a faction's property hit. So there are no floating damage numbers.
 
-- **Floating text** over the cell where something happened, rising and fading over about a second: damage ("-4"), "Miss", "Destroyed", "Burst!" for a city system, "Witness" in purple over a civilian who saw a horror, "+1 scrutiny".
-- **Combat log**, bottom left, the last 6 lines, toggled with L to show the whole mission. One line per event, in the player's terms: "S2 hits E1 for 4 (E1 down to 2 HP)", "S1 breaks a Caisson wall: water main bursts", "2 civilians saw E1: witnesses", "Press arrives".
-- **Events come from the sim.** `Battle` should report what each applied command caused (a list of events returned by `apply`, or a per-step event list on `SimState`), rather than the game diffing two states. Both the log and floating numbers read that list, and replay tests can pin it. This is the one change in `sim` this doc asks for, and it would need its own ADR.
+- **Event callouts.** A short word or two over the cell where something changed, fading over about a second, only for changes of state: "Breached", "Destroyed", "Main burst", "Electrified", "On fire", "Down", "Witness" (in purple, over a civilian who saw a horror), "Press arrives". Never a bare number. If location damage is added later, callouts name the effect, not the damage: "Leg hit: slowed".
+- **Health on the unit.** Each unit shows its health as pips (one per few HP) on its marker, so the player reads damage from the unit itself rather than from a number. Map parts show damage states instead (cracked, holed), drawn on the part. If location damage is added, the pips become a small body diagram with the hit location marked.
+- **Combat log**, bottom left, the last 6 lines, toggled with L to show the whole mission. The log keeps the exact numbers for players who want them. One line per event, in the player's terms: "S2 hits E1 for 4 (E1 down to 2 HP)", "S1 breaks a Caisson wall: water main bursts", "2 civilians saw E1: witnesses", "Press arrives".
+- **Events come from the sim.** `Battle` should report what each applied command caused (a list of events returned by `apply`, or a per-step event list on `SimState`), rather than the game diffing two states. The log and the callouts both read that list, and replay tests can pin it. This is the one change in `sim` this doc asks for, and it would need its own ADR.
+- **Revisit later.** Once ranged attacks and hit chance exist, players will want to see near misses and partial damage. Decide then whether a callout ("Miss", "Grazed") is enough or whether numbers come back.
 
 ### 3. Camera follows the action
 
@@ -120,7 +122,7 @@ Free keys today, proposed use:
 
 These are usual in tactics games but need rules before they need a UI. Notes for when the rules exist:
 
-- **Hit chance.** `hit_chance` exists but the base is 100 (ADR 0019). Once it drops, the attack preview shows the number and its parts (base, flank bonus, later stats), and the log shows rolls as hit or miss.
+- **Hit chance.** `hit_chance` exists but the base is 100 (ADR 0019). Once it drops, the attack preview shows the number and its parts (base, flank bonus, later stats), and the log shows rolls as hit or miss (see the revisit note under event callouts).
 - **Cover.** No cover rule yet (rubble is described as low cover in [tactical.md](tactical.md)). Once one exists: half or full shield icons on the edges of each hovered cell, and the attack preview shows how much the target's cover reduces the chance.
 - **Ranged attacks.** Attacks are melee only. Ranged attacks need a target mode: a key or button enters aiming, the cursor shows line of fire, and enemies in range get a hit chance badge.
 - **Overwatch or reaction fire.** Not in the design. If added: a key to set it, an icon over units holding it, and their watched cone drawn on hover, using the same arc drawing as facing.
