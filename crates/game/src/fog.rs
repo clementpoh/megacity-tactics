@@ -12,6 +12,7 @@ use sim::fog::squad_view;
 use sim::grid::GridPos;
 
 use crate::battle_view::{BattleSim, CivilianMarker, UnitMarker};
+use crate::models::motion::WalkMotion;
 
 /// What the player is shown of a cell.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -73,24 +74,39 @@ pub fn apply_fog(
     sim: Res<BattleSim>,
     view: Option<Res<crate::View>>,
     mut memory: ResMut<FogMemory>,
-    mut units: Query<(&UnitMarker, &mut Visibility), Without<CivilianMarker>>,
-    mut civilians: Query<(&CivilianMarker, &mut Visibility), Without<UnitMarker>>,
+    mut units: Query<(&UnitMarker, &mut Visibility, Option<&WalkMotion>), Without<CivilianMarker>>,
+    mut civilians: Query<
+        (&CivilianMarker, &mut Visibility, Option<&WalkMotion>),
+        Without<UnitMarker>,
+    >,
 ) {
     let Some(battle) = sim.battle() else { return };
     let grid = &sim.state().grid;
     let squad = squad_view(grid, battle);
     memory.update(&squad);
-    let look = |p: GridPos| fog_look(&memory, &squad, p);
-    for (marker, mut visibility) in &mut units {
+    let shown = |position: GridPos, is_squad, motion: Option<&WalkMotion>| {
+        let cell_shown = |p: GridPos| {
+            shown_with_level(
+                on_viewed_level(&view, p),
+                fog_look(&memory, &squad, p),
+                is_squad,
+            )
+        };
+        // A model can still be on an earlier segment when the battle already has it at
+        // its destination. Don't draw any part of that walk across a hidden cell.
+        cell_shown(position)
+            && motion
+                .and_then(WalkMotion::segment)
+                .is_none_or(|segment| segment.into_iter().all(cell_shown))
+    };
+    for (marker, mut visibility, motion) in &mut units {
         let is_squad = battle
             .unit(marker.0)
             .is_some_and(|u| u.side() == Side::Squad);
-        let shown = shown_with_level(on_viewed_level(&view, marker.1), look(marker.1), is_squad);
-        set_visibility(&mut visibility, shown);
+        set_visibility(&mut visibility, shown(marker.1, is_squad, motion));
     }
-    for (marker, mut visibility) in &mut civilians {
-        let shown = shown_with_level(on_viewed_level(&view, marker.1), look(marker.1), false);
-        set_visibility(&mut visibility, shown);
+    for (marker, mut visibility, motion) in &mut civilians {
+        set_visibility(&mut visibility, shown(marker.1, false, motion));
     }
 }
 

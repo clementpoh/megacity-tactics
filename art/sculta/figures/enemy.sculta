@@ -1,0 +1,8 @@
+def enemy_panel(mesh) = mesh | mat("red coat",color=(accent_r,accent_g,accent_b),roughness=0.78)
+left_glove = boot(fingers(-1))
+right_glove = boot(fingers(1))
+outer_coat = enemy_panel(loft([(0.012,oval(0,0.018,0.085,0.053)),(0.071,oval(0,0.012,0.084,0.054)),(0.159,oval(0,0.012,0.09,0.056)),(0.225,oval(0,0.002,0.101,0.051)),(0.252,oval(0,-0.009,0.063,0.042))],segs=20) | smooth(45))
+hood = enemy_panel(ell(0,0.014,0.362-head_drop,0.046,0.049,0.059))
+mask = boot(ell(0,-0.030,0.352-head_drop,0.034,0.024,0.029))
+lenses = hardware(fit(0,-0.046,0.367-head_drop,0.058,0.011,0.012,0.003))
+belt = boot(ell(0,-0.001,0.048,0.088,0.055,0.015))

@@ -1,0 +1,6 @@
+pipe_left_second = part_paint(torn(1,0.083))
+pipe_right_second = part_paint(torn(-1,0.083))
+cuff_left_second = cuff(1,0.083)
+cuff_right_second = cuff(-1,0.083)
+peel_left_second = peel(1,0.083)
+peel_right_second = peel(-1,0.083)

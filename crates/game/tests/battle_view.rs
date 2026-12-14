@@ -1,11 +1,21 @@
 //! Headless tests for the battle wiring. The app runs on `MinimalPlugins` with the same
 //! systems the game uses; no window or GPU.
 
+use std::time::{Duration, Instant};
+
+use bevy::animation::AnimationPlugin;
+use bevy::gltf::{GltfAssetLabel, GltfPlugin};
+use bevy::image::{CompressedImageFormatSupport, CompressedImageFormats, ImagePlugin};
+use bevy::mesh::MeshPlugin;
 use bevy::prelude::*;
+use bevy::time::TimeUpdateStrategy;
+use bevy::world_serialization::WorldSerializationPlugin;
 use megacity_tactics::battle_view::{
-    BattleSim, Hud, UnitMarker, end_turn_and_delay_keys, hud_text, run_enemy_turns, sync_units,
+    BattlePlugin, BattleSim, Hud, UnitMarker, cell_centre, click_cell, end_turn_and_delay_keys,
+    hud_text, run_enemy_turns, sync_units,
 };
-use sim::battle::{Battle, Side, Unit};
+use sim::battle::{Battle, Command, Side, Unit};
+use sim::fog::Facing;
 use sim::grid::{GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder};
 use sim::replay::SimState;
 use sim::turn::UnitId;
@@ -77,6 +87,155 @@ fn battle(app: &App) -> &Battle {
         .battle
         .as_ref()
         .unwrap()
+}
+
+fn app_with_models(units: Vec<Unit>) -> App {
+    let mut app = App::new();
+    app.add_plugins((
+        MinimalPlugins,
+        AssetPlugin {
+            file_path: concat!(env!("CARGO_MANIFEST_DIR"), "/assets").into(),
+            ..default()
+        },
+        TransformPlugin,
+        WorldSerializationPlugin,
+        MeshPlugin,
+        ImagePlugin::default(),
+        AnimationPlugin,
+        GltfPlugin::default(),
+    ))
+    .init_asset::<StandardMaterial>()
+    .init_resource::<ButtonInput<KeyCode>>()
+    .init_resource::<ButtonInput<MouseButton>>()
+    .insert_resource(CompressedImageFormatSupport(CompressedImageFormats::NONE))
+    .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+        20,
+    )))
+    .add_plugins(BattlePlugin {
+        state: state(units),
+        // Leave enough time for these tests to issue enemy commands by hand.
+        enemy_delay: Duration::from_secs(10),
+    });
+    app.finish();
+    app.cleanup();
+    app
+}
+
+fn marker(app: &mut App, id: UnitId) -> Entity {
+    let world = app.world_mut();
+    world
+        .query::<(Entity, &UnitMarker)>()
+        .iter(world)
+        .find(|(_, marker)| marker.0 == id)
+        .unwrap()
+        .0
+}
+
+fn thigh_rotation(app: &mut App, marker: Entity) -> Option<Quat> {
+    let world = app.world_mut();
+    let mut children = world.query::<&Children>();
+    let thigh = children
+        .query(world)
+        .iter_descendants(marker)
+        .find(|&entity| {
+            world
+                .get::<Name>(entity)
+                .is_some_and(|name| name.as_str() == "thigh_L")
+        })?;
+    Some(world.get::<Transform>(thigh)?.rotation)
+}
+
+#[test]
+fn a_multi_cell_walk_animates_the_shipped_rig_and_returns_to_idle() {
+    let mut app = app_with_models(vec![
+        Unit::new(UnitId(1), Side::Squad, at(1, 1), 10, 9),
+        Unit::new(UnitId(2), Side::Enemy, at(5, 5), 10, 1),
+    ]);
+    app.update();
+    let marker = marker(&mut app, UnitId(1));
+    let server = app.world().resource::<AssetServer>();
+    let clips = [0, 1].map(|index| {
+        server
+            .get_handle::<AnimationClip>(
+                GltfAssetLabel::Animation(index).from_asset("models/squad-active.glb"),
+            )
+            .expect("the battle requests both clips")
+    });
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let idle_rotation = loop {
+        app.update();
+        let assets = app.world().resource::<Assets<AnimationClip>>();
+        if clips.iter().all(|clip| assets.contains(clip))
+            && let Some(rotation) = thigh_rotation(&mut app, marker)
+        {
+            break rotation;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "the active squad model did not load"
+        );
+        std::thread::sleep(Duration::from_millis(1));
+    };
+    let target = at(3, 1);
+    click_cell(&mut app.world_mut().resource_mut::<BattleSim>(), target);
+    app.update();
+    assert_eq!(app.world().get::<UnitMarker>(marker).unwrap().1, target);
+    let mid_walk = app.world().get::<Transform>(marker).unwrap().translation;
+    assert!(mid_walk.x > cell_centre(at(1, 1)).x);
+    assert!(mid_walk.x < cell_centre(at(2, 1)).x);
+    let mut animated = false;
+    for _ in 0..16 {
+        app.update();
+        animated |= thigh_rotation(&mut app, marker)
+            .is_some_and(|rotation| rotation.angle_between(idle_rotation) > 0.05);
+    }
+    assert!(animated, "the rig bends its leg during the first step");
+
+    // Two 340 ms steps plus the 65 ms return blend take less than 800 ms.
+    for _ in 0..40 {
+        app.update();
+    }
+    assert_eq!(
+        app.world().get::<Transform>(marker).unwrap().translation,
+        cell_centre(target)
+    );
+    assert!(
+        thigh_rotation(&mut app, marker)
+            .expect("the squad rig is present after the walk")
+            .angle_between(idle_rotation)
+            < 0.001
+    );
+}
+
+#[test]
+fn a_walk_does_not_reveal_an_enemy_in_a_hidden_cell() {
+    let enemy = UnitId(2);
+    let target = at(2, 2);
+    let mut app = app_with_models(vec![
+        Unit::with_facing(UnitId(1), Side::Squad, at(2, 1), 10, 9, Facing::East),
+        Unit::new(enemy, Side::Enemy, at(1, 2), 10, 1),
+    ]);
+    app.update();
+    let marker = marker(&mut app, enemy);
+    let visibility = |app: &App| *app.world().get::<Visibility>(marker).unwrap();
+    assert_eq!(visibility(&app), Visibility::Hidden);
+
+    let mut sim = app.world_mut().resource_mut::<BattleSim>();
+    sim.send(Command::EndTurn);
+    sim.send(Command::Move {
+        unit: enemy,
+        to: target,
+    });
+    assert!(sim.refusal().is_none());
+    app.update();
+    assert_eq!(app.world().get::<UnitMarker>(marker).unwrap().1, target);
+    assert_eq!(visibility(&app), Visibility::Hidden);
+
+    // The visible destination is shown when the figure reaches it.
+    for _ in 0..18 {
+        app.update();
+    }
+    assert_eq!(visibility(&app), Visibility::Inherited);
 }
 
 #[test]

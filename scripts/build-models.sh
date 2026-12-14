@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+# Rebuild the shipped Bevy model assets from editable Sculta scenes.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+command -v sculta >/dev/null || { echo 'Install the Sculta CLI to rebuild the models.' >&2; exit 1; }
+command -v "${BONEDRY:-bonedry}" >/dev/null || {
+    echo 'Set BONEDRY to the BoneDry executable, or put bonedry on your path.' >&2
+    exit 1
+}
+staging="$(mktemp -d)"
+trap 'rm -rf "$staging"' EXIT
+
+palette() {
+    local prefix="$1" r g b
+    read -r r g b <<< "$2"
+    printf '%s_r=%s\n%s_g=%s\n%s_b=%s\n' "$prefix" "$r" "$prefix" "$g" "$prefix" "$b"
+}
+
+export_scene() {
+    local name="$1"
+    if ! sculta eval --scene --strict --out "$staging/$name.glb" "$staging/$name.sculta" >"$staging/$name.log" 2>&1; then
+        cat "$staging/$name.log" >&2
+        echo "Sculta export failed for $name." >&2
+        exit 1
+    fi
+    printf 'Built %s\n' "$name"
+}
+
+scenery() {
+    local name="$1" color="$2" settings="$3" source
+    shift 3
+    {
+        printf 'units("m")\n'
+        palette paint "$color"
+        printf '%s\n' "$settings"
+        cat art/sculta/scenery/common.sculta
+        for source; do
+            cat "art/sculta/scenery/$source.sculta"
+        done
+    } >"$staging/$name.sculta"
+    export_scene "$name"
+}
+
+figure() {
+    local name="$1" coat="$2" pants="$3" accent="$4" source
+    shift 4
+    {
+        printf 'units("m")\n'
+        palette coat "$coat"
+        palette pants "$pants"
+        palette accent "$accent"
+        for source; do
+            cat "art/sculta/figures/$source.sculta"
+        done
+    } >"$staging/$name.sculta"
+    export_scene "$name"
+    case "$name" in
+        squad*|enemy*|public*|staff*|press*)
+            if ! python3 scripts/rig-figure.py "$staging/$name.glb" "$staging/$name.glb" >"$staging/rig.log" 2>&1; then
+                cat "$staging/rig.log" >&2
+                echo "BoneDry export failed for $name." >&2
+                exit 1
+            fi
+            ;;
+    esac
+}
+
+combatant() {
+    local name="$1" coat="$2" pants="$3" normal="$4"
+    shift 4
+    figure "$name" "$coat" "$pants" "$normal" "$@"
+    figure "$name-active" "$coat" "$pants" '0.98 0.78 0.28' "$@"
+    figure "$name-burning" "$coat" "$pants" '0.95 0.33 0.16' "$@"
+}
+
+civilian() {
+    local name="$1" coat="$2" pants="$3"
+    figure "$name" "$coat" "$pants" '0.92 0.87 0.74' body civilian "$name"
+    figure "$name-leaving" "$coat" "$pants" '0.47 0.90 0.45' body civilian "$name"
+    figure "$name-witness" "$coat" "$pants" '0.71 0.40 0.91' body civilian "$name"
+}
+
+gray='0.35 0.43 0.45'
+teal='0.27 0.55 0.51'
+blue='0.28 0.62 0.78'
+amber='0.89 0.71 0.28'
+orange='0.90 0.52 0.28'
+scenery paving "$gray" '' paving
+scenery deck "$gray" '' deck
+scenery deck-stripe "$teal" '' deck deck-stripe
+scenery wood-floor "$gray" '' wood-floor
+scenery stairs "$amber" '' stairs
+scenery wall '0.61 0.63 0.57' '' wall
+scenery wood-wall '0.56 0.36 0.24' '' wall
+scenery station-wall "$teal" '' wall
+scenery glass-wall "$gray" 'glass_height=0.91' glass
+scenery glass-prop "$gray" 'glass_height=0.48' glass
+scenery crate "$gray" '' crate
+scenery stall '0.80 0.35 0.26' '' stall
+scenery stall-teal "$teal" '' stall
+scenery pump "$teal" '' pump
+scenery rubble "$gray" '' rubble
+scenery water-main "$blue" '' utility water
+scenery power-conduit "$amber" '' utility power
+scenery gas-line "$orange" '' utility gas
+scenery broken-water-main "$blue" $'pipe_radius=0.106\npipe_y=0.026' rubble broken-pipe
+scenery broken-power-conduit "$amber" '' rubble broken-power
+scenery broken-gas-line "$orange" $'pipe_radius=0.053\npipe_y=-0.075' rubble broken-pipe broken-gas-extra
+
+combatant squad '0.17 0.23 0.27' '0.15 0.21 0.25' '0.29 0.57 0.72' body squad
+combatant enemy '0.32 0.17 0.19' '0.20 0.22 0.26' '0.66 0.30 0.29' body enemy
+combatant window '0.45 0.29 0.34' '0.26 0.22 0.29' '0.68 0.43 0.75' body window
+combatant silt "$gray" "$gray" '0.39 0.76 0.64' silt
+civilian public '0.61 0.36 0.28' '0.25 0.30 0.34'
+civilian staff '0.26 0.49 0.43' '0.26 0.33 0.33'
+civilian press '0.28 0.43 0.55' '0.21 0.27 0.33'
+
+mkdir -p crates/game/assets/models
+mv "$staging"/*.glb crates/game/assets/models/

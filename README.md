@@ -19,6 +19,14 @@ cargo run
 cargo test
 ```
 
+## 3D models
+
+The editable Sculta scenes are in `art/sculta/`, and the humanoid rig and walk
+cycle are in `art/bonedry/`. Bevy loads the shipped GLBs in `crates/game/assets/models/`.
+To regenerate them, run `scripts/build-models.sh` with Sculta, Python 3, and
+BoneDry on your path. Set `BONEDRY` to the executable path to use a local
+BoneDry build, including the WASM CLI from its source checkout.
+
 ## Status
 
 Pre-prototype. Current milestone: one playable mission, end to end (see AGENTS.md).

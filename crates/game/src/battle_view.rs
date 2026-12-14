@@ -5,10 +5,11 @@
 //! change it is `send`, which runs the command through `replay::apply`, so every change
 //! is a replayable command (ADR 0006). Systems read the state; they never edit it.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::time::Duration;
 
 use bevy::prelude::*;
+use bevy::world_serialization::WorldInstanceReady;
 use sim::ap::AP_CAP;
 use sim::battle::{Battle, BattleError, Command, Outcome, Side, Status, UnitKind};
 use sim::civilians::{Affiliation, Awareness, Civilian, CivilianId, Movement, Role};
@@ -22,7 +23,8 @@ use sim::turn::UnitId;
 
 use crate::battle_input::{command_for_click, commands_for_click};
 use crate::fog::{FogMemory, apply_fog, apply_terrain_fog};
-use crate::models::actors::Actor;
+use crate::models::actors::{Actor, Variant};
+use crate::models::motion::{Locomotion, WalkMotion, play_locomotion};
 use crate::results::Mission;
 use crate::{CellLevel, MapGrid, View};
 
@@ -37,6 +39,10 @@ pub struct BattleSim {
     /// Every command sent, in order, so a session can be replayed (AGENTS.md, "Runtime
     /// checks": record every playtest session).
     log: Vec<SimCommand>,
+    /// Accepted unit steps waiting for the presentation layer to pick them up.
+    steps: BTreeMap<UnitId, Vec<GridPos>>,
+    /// Identifies a mission instance even if a restart is followed by commands in the same frame.
+    generation: u64,
     /// Counts every change (a command sent, a restart), so views can tell when to redraw.
     version: u64,
 }
@@ -48,6 +54,8 @@ impl BattleSim {
             state,
             refusal: None,
             log: Vec::new(),
+            steps: BTreeMap::new(),
+            generation: 0,
             version: 0,
         }
     }
@@ -78,6 +86,8 @@ impl BattleSim {
     pub fn restart(&mut self) {
         self.state = self.start.clone();
         self.log.clear();
+        self.steps.clear();
+        self.generation += 1;
         self.refusal = None;
         self.version += 1;
     }
@@ -99,6 +109,11 @@ impl BattleSim {
     pub fn send(&mut self, command: Command) {
         let c = SimCommand::Battle(command);
         self.refusal = apply(&mut self.state, &c).err();
+        if self.refusal.is_none()
+            && let SimCommand::Battle(Command::Move { unit, to }) = &c
+        {
+            self.steps.entry(*unit).or_default().push(*to);
+        }
         self.log.push(c);
         self.version += 1;
     }
@@ -267,40 +282,77 @@ pub fn publish_grid(
     grid.0 = sim.state().grid.clone();
 }
 
-/// Keep one marker per living unit, at its current cell. Spawns markers for new units,
-/// moves them when units move, and despawns markers of dead units.
+/// Keep one marker per living unit. The marker keeps the exact simulation cell for
+/// fog and picking, while the model travels along the accepted steps.
 pub fn sync_units(
     mut commands: Commands,
-    sim: Res<BattleSim>,
-    mut markers: Query<(Entity, &mut UnitMarker, Option<&mut Transform>)>,
+    mut sim: ResMut<BattleSim>,
+    time: Res<Time>,
+    assets: Option<Res<UnitAssets>>,
+    mut markers: Query<(
+        Entity,
+        &mut UnitMarker,
+        Option<&mut Transform>,
+        Option<&mut WalkMotion>,
+    )>,
 ) {
-    let Some(battle) = sim.battle() else { return };
+    let mut steps = if sim.steps.is_empty() {
+        BTreeMap::new()
+    } else {
+        std::mem::take(&mut sim.steps)
+    };
+    let battle = sim.battle();
     let mut seen = std::collections::BTreeSet::new();
-    for (entity, mut marker, transform) in &mut markers {
-        match battle.unit(marker.0) {
-            Some(u) => {
-                seen.insert(marker.0);
-                if marker.1 != u.pos() {
-                    marker.1 = u.pos();
-                    commands.entity(entity).insert(CellLevel(u.pos().z));
-                    if let Some(mut t) = transform {
-                        t.translation = cell_centre(u.pos());
-                    }
+    for (entity, mut marker, transform, walk) in &mut markers {
+        let Some(unit) = battle.and_then(|battle| battle.unit(marker.0)) else {
+            commands.entity(entity).despawn();
+            continue;
+        };
+        seen.insert(marker.0);
+        let position = unit.pos();
+        let moved = marker.1 != position;
+        if moved {
+            marker.1 = position;
+            commands.entity(entity).insert(CellLevel(position.z));
+        }
+        let Some(mut transform) = transform else {
+            continue;
+        };
+        if let Some(mut walk) = walk {
+            let accepted = (assets.is_some() && unit.kind() == UnitKind::Standard)
+                .then(|| steps.remove(&marker.0))
+                .flatten();
+            let knocked_down =
+                battle.is_some_and(|battle| battle.has_status(marker.0, Status::KnockedDown));
+            if walk.generation != sim.generation || knocked_down || (moved && accepted.is_none()) {
+                *walk = WalkMotion::at(position, sim.generation);
+            } else if let Some(accepted) = accepted {
+                for step in accepted {
+                    walk.push(step);
                 }
             }
-            None => commands.entity(entity).despawn(),
+            walk.advance(time.delta_secs());
+            let translation = walk.translation();
+            if transform.translation != translation {
+                transform.translation = translation;
+            }
+        } else if moved {
+            transform.translation = cell_centre(position);
         }
     }
-    for id in battle.unit_ids() {
-        if !seen.contains(&id)
-            && let Some(u) = battle.unit(id)
-        {
-            commands.spawn((
-                UnitMarker(id, u.pos()),
-                Transform::from_translation(cell_centre(u.pos())),
-                CellLevel(u.pos().z),
-                Visibility::Inherited,
-            ));
+    if let Some(battle) = battle {
+        for id in battle.unit_ids() {
+            if !seen.contains(&id)
+                && let Some(unit) = battle.unit(id)
+            {
+                commands.spawn((
+                    UnitMarker(id, unit.pos()),
+                    Transform::from_translation(cell_centre(unit.pos())),
+                    WalkMotion::at(unit.pos(), sim.generation),
+                    CellLevel(unit.pos().z),
+                    Visibility::Inherited,
+                ));
+            }
         }
     }
 }
@@ -345,12 +397,18 @@ pub fn civilian_look(c: &Civilian) -> CivilianLook {
 pub fn sync_civilians(
     mut commands: Commands,
     sim: Res<BattleSim>,
+    time: Res<Time>,
     assets: Option<Res<UnitAssets>>,
-    mut markers: Query<(Entity, &mut CivilianMarker)>,
+    mut markers: Query<(Entity, &mut CivilianMarker, &mut Transform, &mut WalkMotion)>,
 ) {
-    let Some(battle) = sim.battle() else { return };
+    let Some(battle) = sim.battle() else {
+        for (entity, _, _, _) in &mut markers {
+            commands.entity(entity).despawn();
+        }
+        return;
+    };
     let crowd = battle.crowd();
-    let dress = |look: CivilianLook| -> Option<(Mesh3d, MeshMaterial3d<StandardMaterial>)> {
+    let dress = |look: CivilianLook| -> Option<WorldAssetRoot> {
         let assets = assets.as_ref()?;
         let actor = if look.press {
             Actor::Press
@@ -359,29 +417,39 @@ pub fn sync_civilians(
         } else {
             Actor::Public
         };
-        Some((
-            Mesh3d(assets.civilians[&(actor, look.state)].clone()),
-            MeshMaterial3d(assets.material.clone()),
-        ))
+        let variant = match look.state {
+            CivilianState::Calm => Variant::Normal,
+            CivilianState::Leaving => Variant::Leaving,
+            CivilianState::Witness => Variant::Witness,
+        };
+        assets.root(actor, variant)
     };
     let mut seen = std::collections::BTreeSet::new();
-    for (entity, mut marker) in &mut markers {
+    for (entity, mut marker, mut transform, mut walk) in &mut markers {
         let Some(c) = crowd.get(marker.0) else {
             commands.entity(entity).despawn();
             continue;
         };
         seen.insert(marker.0);
         let look = civilian_look(c);
-        if marker.1 != c.pos() || marker.2 != look {
+        let outfit_changed = marker.2 != look;
+        if walk.generation != sim.generation {
+            *walk = WalkMotion::at(c.pos(), sim.generation);
+        }
+        if marker.1 != c.pos() {
+            walk.push(c.pos());
+            commands.entity(entity).insert(CellLevel(c.pos().z));
+        }
+        if outfit_changed && let Some(model) = dress(look) {
+            commands.entity(entity).insert(model);
+        }
+        if marker.1 != c.pos() || outfit_changed {
             *marker = CivilianMarker(c.id(), c.pos(), look);
-            let mut e = commands.entity(entity);
-            e.insert((
-                Transform::from_translation(civilian_centre(c.pos())),
-                CellLevel(c.pos().z),
-            ));
-            if let Some(d) = dress(look) {
-                e.insert(d);
-            }
+        }
+        walk.advance(time.delta_secs());
+        transform.translation = walk.translation();
+        if let Some(yaw) = walk.yaw() {
+            transform.rotation = Quat::from_rotation_y(yaw);
         }
     }
     for c in crowd.present() {
@@ -391,7 +459,8 @@ pub fn sync_civilians(
         let look = civilian_look(c);
         let mut e = commands.spawn((
             CivilianMarker(c.id(), c.pos(), look),
-            Transform::from_translation(civilian_centre(c.pos())),
+            Transform::from_translation(cell_centre(c.pos())),
+            WalkMotion::at(c.pos(), sim.generation),
             CellLevel(c.pos().z),
             Visibility::Inherited,
         ));
@@ -399,10 +468,6 @@ pub fn sync_civilians(
             e.insert(d);
         }
     }
-}
-
-fn civilian_centre(p: GridPos) -> Vec3 {
-    cell_centre(p) - Vec3::Y * 0.02
 }
 
 /// Round, active unit and its AP, or the outcome once the battle is decided.
@@ -564,6 +629,7 @@ impl Plugin for BattlePlugin {
         app.insert_resource(BattleSim::new(self.state.clone()))
             .init_resource::<FogMemory>()
             .add_systems(Startup, (spawn_hud, unit_assets))
+            .add_observer(start_figure_player)
             .add_systems(
                 Update,
                 (
@@ -573,6 +639,7 @@ impl Plugin for BattlePlugin {
                     sync_units,
                     dress_markers,
                     sync_civilians,
+                    play_locomotion,
                     // Fog runs after both marker syncs, so a marker spawned this frame is
                     // hidden in the same frame and never shows for one frame (ADR 0013).
                     (apply_fog, apply_terrain_fog)
@@ -798,8 +865,9 @@ pub fn pick_cell(ray: Ray3d, grid: &TileGrid, top_level: u8) -> Option<GridPos> 
 type MarkerParts = (
     Entity,
     &'static UnitMarker,
-    Option<&'static Mesh3d>,
+    Option<&'static WorldAssetRoot>,
     Option<&'static mut Transform>,
+    &'static WalkMotion,
 );
 
 /// Which colour a unit marker takes.
@@ -840,46 +908,81 @@ pub fn marker_look(side: Side, active: bool, burning: bool, knocked_down: bool) 
 
 #[derive(Resource)]
 pub struct UnitAssets {
-    combatants: BTreeMap<(Actor, Tint), Handle<Mesh>>,
-    civilians: BTreeMap<(Actor, CivilianState), Handle<Mesh>>,
-    material: Handle<StandardMaterial>,
+    models: BTreeMap<(Actor, Variant), Handle<WorldAsset>>,
+    locomotion: HashMap<AssetId<WorldAsset>, Locomotion>,
+}
+
+impl UnitAssets {
+    fn root(&self, actor: Actor, variant: Variant) -> Option<WorldAssetRoot> {
+        self.models
+            .get(&(actor, variant))
+            .cloned()
+            .map(WorldAssetRoot)
+    }
 }
 
 fn unit_assets(
     mut commands: Commands,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    mut images: Option<ResMut<Assets<Image>>>,
+    server: Option<Res<AssetServer>>,
+    worlds: Option<Res<Assets<WorldAsset>>>,
+    mut graphs: Option<ResMut<Assets<AnimationGraph>>>,
 ) {
-    let mut combatants = BTreeMap::new();
-    for actor in Actor::COMBATANTS {
-        let normal = meshes.add(actor.mesh(None));
-        combatants.insert((actor, Tint::Squad), normal.clone());
-        combatants.insert((actor, Tint::Enemy), normal);
-        combatants.insert(
-            (actor, Tint::Active),
-            meshes.add(actor.mesh(Some(0xffdf52))),
-        );
-        combatants.insert(
-            (actor, Tint::Burning),
-            meshes.add(actor.mesh(Some(0xff672c))),
-        );
-    }
-    let mut civilians = BTreeMap::new();
-    for actor in Actor::CIVILIANS {
-        for (state, accent) in [
-            (CivilianState::Calm, None),
-            (CivilianState::Leaving, Some(0x87de6c)),
-            (CivilianState::Witness, Some(0xbd70ed)),
-        ] {
-            civilians.insert((actor, state), meshes.add(actor.mesh(accent)));
-        }
-    }
-    commands.insert_resource(UnitAssets {
-        combatants,
-        civilians,
-        material: materials.add(crate::models::finishes::material(images.as_deref_mut())),
+    let (Some(server), Some(_)) = (server, worlds) else {
+        return;
+    };
+    let combatants = Actor::COMBATANTS.into_iter().flat_map(|actor| {
+        [Variant::Normal, Variant::Active, Variant::Burning].map(|variant| (actor, variant))
     });
+    let civilians = Actor::CIVILIANS.into_iter().flat_map(|actor| {
+        [Variant::Normal, Variant::Leaving, Variant::Witness].map(|variant| (actor, variant))
+    });
+    let mut models = BTreeMap::new();
+    let mut locomotion = HashMap::new();
+    for (actor, variant) in combatants.chain(civilians) {
+        let model = actor.load(&server, variant);
+        if let Some(graphs) = &mut graphs
+            && let Some([idle, walk]) = actor.locomotion(&server, variant)
+        {
+            let mut graph = AnimationGraph::new();
+            let idle = graph.add_clip(idle, 1., graph.root);
+            let walk = graph.add_clip(walk, 1., graph.root);
+            locomotion.insert(
+                model.id(),
+                Locomotion {
+                    graph: graphs.add(graph),
+                    idle,
+                    walk,
+                },
+            );
+        }
+        models.insert((actor, variant), model);
+    }
+    commands.insert_resource(UnitAssets { models, locomotion });
+}
+
+/// Each GLB variant spawns its own Bevy AnimationPlayer. Wire the graph once its
+/// descendants are present so switching colours can recreate a working player.
+fn start_figure_player(
+    event: On<WorldInstanceReady>,
+    mut commands: Commands,
+    assets: Option<Res<UnitAssets>>,
+    models: Query<&WorldAssetRoot, With<WalkMotion>>,
+    children: Query<&Children>,
+    players: Query<(), With<AnimationPlayer>>,
+) {
+    let entity = event.entity;
+    let (Some(assets), Ok(model)) = (assets, models.get(entity)) else {
+        return;
+    };
+    let Some(locomotion) = assets.locomotion.get(&model.id()) else {
+        return;
+    };
+    if let Some(player) = children
+        .iter_descendants(entity)
+        .find(|&child| players.contains(child))
+    {
+        locomotion.attach(entity, player, &mut commands);
+    }
 }
 
 /// Draw the unit's silhouette, accent, facing and posture from its current battle state.
@@ -889,11 +992,9 @@ fn dress_markers(
     assets: Option<Res<UnitAssets>>,
     mut markers: Query<MarkerParts>,
 ) {
-    let (Some(assets), Some(battle)) = (assets, sim.battle()) else {
-        return;
-    };
+    let Some(battle) = sim.battle() else { return };
     let active = battle.active();
-    for (entity, marker, current, transform) in &mut markers {
+    for (entity, marker, current, transform, walk) in &mut markers {
         let Some(unit) = battle.unit(marker.0) else {
             continue;
         };
@@ -909,12 +1010,17 @@ fn dress_markers(
             (UnitKind::Standard, Side::Squad) => Actor::Squad,
             (UnitKind::Standard, Side::Enemy) => Actor::Enemy,
         };
-        let want = &assets.combatants[&(actor, look.tint)];
-        if current.map(|m| &m.0) != Some(want) {
-            commands.entity(entity).insert((
-                Mesh3d(want.clone()),
-                MeshMaterial3d(assets.material.clone()),
-            ));
+        let variant = match look.tint {
+            Tint::Squad | Tint::Enemy => Variant::Normal,
+            Tint::Active => Variant::Active,
+            Tint::Burning => Variant::Burning,
+        };
+        if let Some(want) = assets
+            .as_ref()
+            .and_then(|assets| assets.root(actor, variant))
+            && current != Some(&want)
+        {
+            commands.entity(entity).insert(want);
         }
         if let Some(mut t) = transform {
             let yaw = unit.facing().step().map_or_else(
@@ -925,14 +1031,14 @@ fn dress_markers(
                 },
                 |(x, z)| (x as f32).atan2(z as f32),
             );
-            let heading = Quat::from_rotation_y(yaw);
+            let heading = Quat::from_rotation_y(walk.yaw().unwrap_or(yaw));
             let (want_rot, y) = if look.lying {
                 (
                     heading * Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
                     cell_centre(marker.1).y - 0.23,
                 )
             } else {
-                (heading, cell_centre(marker.1).y)
+                (heading, walk.translation().y)
             };
             if t.rotation != want_rot || t.translation.y != y {
                 t.rotation = want_rot;

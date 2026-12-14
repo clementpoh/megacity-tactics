@@ -216,90 +216,43 @@ impl DrawnCells {
     pub fn look(&self, pos: GridPos, layer: Layer) -> Option<Look> {
         self.0.get(&(pos, layer)).map(|(look, _, _)| *look)
     }
+
+    /// The authored model selected for the part in this cell.
+    pub fn model(&self, pos: GridPos) -> Option<&'static str> {
+        self.0.get(&(pos, Layer::Part))?.1.map(Scenery::name)
+    }
 }
 
-/// Shared meshes and materials for the map.
+/// Shared authored scenery and the runtime water, fire and steam overlays.
 #[derive(Resource)]
 struct MapAssets {
-    meshes: BTreeMap<MeshKey, Handle<Mesh>>,
-    materials: BTreeMap<Look, Handle<StandardMaterial>>,
-    scenery: BTreeMap<Scenery, Handle<Mesh>>,
-    painted: Handle<StandardMaterial>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-enum MeshKey {
-    Shape(Shape),
-    Sheet,
-    Cloud,
+    scenery: BTreeMap<Scenery, Handle<WorldAsset>>,
+    surface: Handle<Mesh>,
+    cloud: Handle<Mesh>,
+    effects: BTreeMap<Look, Handle<StandardMaterial>>,
 }
 
 fn map_assets(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    mut images: Option<ResMut<Assets<Image>>>,
+    server: Option<Res<AssetServer>>,
+    worlds: Option<Res<Assets<WorldAsset>>>,
 ) {
-    let mesh = BTreeMap::from([
-        (
-            MeshKey::Shape(Shape::Slab),
-            meshes.add(Cuboid::new(TILE, TILE * 0.2, TILE)),
-        ),
-        (
-            MeshKey::Shape(Shape::Block),
-            meshes.add(Cuboid::new(TILE, TILE, TILE)),
-        ),
-        (
-            MeshKey::Shape(Shape::Low),
-            meshes.add(Cuboid::new(TILE * 0.8, TILE * 0.5, TILE * 0.8)),
-        ),
-        (
-            MeshKey::Shape(Shape::Heap),
-            meshes.add(Cuboid::new(TILE * 0.9, TILE * 0.35, TILE * 0.9)),
-        ),
-        (
-            MeshKey::Sheet,
-            meshes.add(Cuboid::new(TILE * 0.96, TILE * 0.04, TILE * 0.96)),
-        ),
-        (
-            MeshKey::Cloud,
-            meshes.add(Cuboid::new(TILE * 0.95, TILE * 0.9, TILE * 0.95)),
-        ),
-    ]);
-    let solid = |c: Color| StandardMaterial::from(c);
-    let see_through = |c: Color, alpha: f32| StandardMaterial {
+    let scenery = match (server, worlds) {
+        (Some(server), Some(_)) => Scenery::ALL
+            .into_iter()
+            .map(|model| (model, model.load(&server)))
+            .collect(),
+        _ => BTreeMap::new(),
+    };
+    let flat = |c: Color, alpha: f32| StandardMaterial {
         base_color: c.with_alpha(alpha),
         alpha_mode: AlphaMode::Blend,
+        unlit: true,
         ..default()
     };
-    // Surfaces ignore the light, so their colours read the same from every angle.
-    let flat = |c: Color, alpha: f32| StandardMaterial {
-        unlit: true,
-        ..see_through(c, alpha)
-    };
-    let parts = [
-        (Shade::Floor, solid(Color::srgb(0.55, 0.6, 0.55))),
-        (Shade::WoodFloor, solid(Color::srgb(0.55, 0.38, 0.2))),
-        (Shade::Stairs, solid(Color::srgb(0.85, 0.8, 0.35))),
-        (Shade::Wall, solid(Color::srgb(0.7, 0.75, 0.85))),
-        (
-            Shade::Glass,
-            see_through(Color::srgb(0.6, 0.85, 0.95), 0.45),
-        ),
-        (Shade::Wood, solid(Color::srgb(0.45, 0.28, 0.12))),
-        (Shade::Rubble, solid(Color::srgb(0.35, 0.33, 0.3))),
-        (Shade::WaterMain, solid(Color::srgb(0.2, 0.4, 0.95))),
-        (Shade::PowerConduit, solid(Color::srgb(0.95, 0.85, 0.15))),
-        (Shade::GasLine, solid(Color::srgb(0.95, 0.5, 0.1))),
-    ];
-    let mut material = BTreeMap::new();
-    for (shade, m) in parts {
-        let handle = materials.add(m);
-        for shape in [Shape::Slab, Shape::Block, Shape::Low, Shape::Heap] {
-            material.insert(Look::Part(shape, shade), handle.clone());
-        }
-    }
-    let surfaces = [
+    let effects = [
         (
             Look::Surface(SurfaceShade::Water),
             flat(Color::srgb(0.1, 0.3, 0.85), 0.85),
@@ -313,18 +266,15 @@ fn map_assets(
             flat(Color::srgb(1.0, 0.3, 0.0), 0.95),
         ),
         (Look::Steam, flat(Color::srgb(0.97, 0.97, 0.97), 0.6)),
-    ];
-    for (look, m) in surfaces {
-        material.insert(look, materials.add(m));
-    }
+    ]
+    .into_iter()
+    .map(|(look, material)| (look, materials.add(material)))
+    .collect();
     commands.insert_resource(MapAssets {
-        meshes: mesh,
-        materials: material,
-        scenery: Scenery::ALL
-            .into_iter()
-            .map(|model| (model, meshes.add(model.mesh())))
-            .collect(),
-        painted: materials.add(models::finishes::material(images.as_deref_mut())),
+        scenery,
+        surface: meshes.add(Cuboid::new(TILE * 0.96, TILE * 0.04, TILE * 0.96)),
+        cloud: meshes.add(Cuboid::new(TILE * 0.95, TILE * 0.9, TILE * 0.95)),
+        effects,
     });
 }
 
@@ -369,52 +319,37 @@ fn sync_map(
             continue;
         }
         let (pos, layer) = key;
-        let (mesh, material, height) = if let Some(model) = model {
-            (
-                &assets.scenery[&model],
-                &assets.painted,
-                f32::from(pos.z) * TILE,
-            )
-        } else {
-            let mesh_key = match look {
-                Look::Part(shape, _) => MeshKey::Shape(shape),
-                Look::Surface(_) => MeshKey::Sheet,
-                Look::Steam => MeshKey::Cloud,
+        let height = f32::from(pos.z) * TILE
+            + match look {
+                Look::Part(_, _) => 0.0,
+                Look::Surface(_) => TILE * 0.22,
+                Look::Steam => TILE * 0.7,
             };
-            (
-                &assets.meshes[&mesh_key],
-                &assets.materials[&look],
-                look_height(look, pos.z),
-            )
-        };
-        let entity = commands
-            .spawn((
+        let mut entity = commands.spawn((
+            Transform::from_xyz(
+                f32::from(pos.x) * TILE + TILE / 2.0,
+                height,
+                f32::from(pos.y) * TILE + TILE / 2.0,
+            ),
+            Visibility::Inherited,
+            CellLevel(pos.z),
+            CellPos(pos),
+        ));
+        if let Some(model) = model {
+            if let Some(scene) = assets.scenery.get(&model) {
+                entity.insert(WorldAssetRoot(scene.clone()));
+            }
+        } else {
+            let mesh = match look {
+                Look::Steam => &assets.cloud,
+                _ => &assets.surface,
+            };
+            entity.insert((
                 Mesh3d(mesh.clone()),
-                MeshMaterial3d(material.clone()),
-                Transform::from_xyz(
-                    f32::from(pos.x) * TILE + TILE / 2.0,
-                    height,
-                    f32::from(pos.y) * TILE + TILE / 2.0,
-                ),
-                CellLevel(pos.z),
-                CellPos(pos),
-            ))
-            .id();
-        drawn.0.insert((pos, layer), (look, model, entity));
-    }
-}
-
-/// Height of a look's centre on level `level`. Floors are thin slabs at the level's
-/// base; walls and props stand on that base; surfaces lie just on top of the floor.
-fn look_height(look: Look, level: u8) -> f32 {
-    let base = f32::from(level) * TILE;
-    match look {
-        Look::Part(Shape::Slab, _) => base + TILE * 0.1,
-        Look::Part(Shape::Block, _) => base + TILE * 0.5,
-        Look::Part(Shape::Low, _) => base + TILE * 0.25,
-        Look::Part(Shape::Heap, _) => base + TILE * 0.175,
-        Look::Surface(_) => base + TILE * 0.22,
-        Look::Steam => base + TILE * 0.7,
+                MeshMaterial3d(assets.effects[&look].clone()),
+            ));
+        }
+        drawn.0.insert((pos, layer), (look, model, entity.id()));
     }
 }
 

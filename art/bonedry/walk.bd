@@ -1,0 +1,27 @@
+// BoneDry's walk generator faces +X (Z-up). The build rotates the Sculta model
+// into this frame, then restores its game-facing axis after exporting the clips.
+figure = load("-")
+rig = skeleton("figure")
+  | bone("pelvis", head=(-0.014,0,0.030), tail=(-0.012,0,0.109), tag="pelvis")
+  | bone("spine", parent="pelvis", head=(-0.012,0,0.109), tail=(-0.015,0,0.181), tag="spine")
+  | bone("chest", parent="spine", head=(-0.015,0,0.181), tail=(-0.012,0,0.254), tag="chest")
+  | bone("head", parent="chest", head=(-0.012,0,0.254), tail=(0.002,0,0.392), tag="head")
+  | bone("thigh_L", parent="pelvis", head=(-0.008,-0.041,0.014), tail=(0.005,-0.047,-0.2), tag="leg_L")
+  | bone("shin_L", parent="thigh_L", head=(0.005,-0.047,-0.2), tail=(-0.002,-0.052,-0.349), tag="leg_L")
+  | bone("foot_L", parent="shin_L", head=(-0.002,-0.052,-0.349), tail=(0.067,-0.052,-0.38), tag="foot_L")
+  | bone("thigh_R", parent="pelvis", head=(-0.008,0.041,0.014), tail=(0.005,0.047,-0.2), tag="leg_R")
+  | bone("shin_R", parent="thigh_R", head=(0.005,0.047,-0.2), tail=(-0.002,0.052,-0.349), tag="leg_R")
+  | bone("foot_R", parent="shin_R", head=(-0.002,0.052,-0.349), tail=(0.067,0.052,-0.38), tag="foot_R")
+  | bone("upper_arm_L", parent="chest", head=(-0.011,-0.093,0.222), tail=(-0.003,-0.126,0.063), tag="arm_L")
+  | bone("forearm_L", parent="upper_arm_L", head=(-0.003,-0.126,0.063), tail=(0.042,-0.104,-0.08), tag="arm_L")
+  | bone("upper_arm_R", parent="chest", head=(-0.011,0.093,0.222), tail=(-0.003,0.126,0.063), tag="arm_R")
+  | bone("forearm_R", parent="upper_arm_R", head=(-0.003,0.126,0.063), tail=(0.042,0.104,-0.08), tag="arm_R")
+  | bind_skin(mesh="figure", res=24, mode="lbs", cor=false)
+
+// A zero-turn clip holds the bind pose when the unit is standing.
+idle = rig | animate(name="idle", duration=0.2, fps=15, loop=true) | turntable(turns=0)
+walk = rig
+  | animate(name="walk", duration=0.35, fps=48, loop=true)
+  | walk_cycle(speed=2.0, stride=0.56, step_height=0.042, bounce=0.009, lean=0.035)
+  | root_motion("in_place")
+pack = pack_clips([idle, walk])

@@ -1,0 +1,12 @@
+# Oblique cuts leave open pipe ends. The bent strips extend toward the break.
+def torn(left, y) = pipe(pipe_radius,pipe_radius*0.74,0.284)
+  | cut(box(0.41,0.41,0.168) | rot(34,13,0) | move(0.0,0.0,0.179))
+  | rot(3,left*77,left*8) | move(left*-0.266,y,0.229)
+def cuff(left,y) = steel(cyl(pipe_radius*1.17,0.031,24,axis="x",at=(left*-0.36,y,0.21)))
+def peel(left,y) = steel(tube([(left*-0.197,y-0.02,0.278),(left*-0.138,y-0.037,0.308),(left*-0.091,y-0.061,0.295)],r=pipe_radius*0.095))
+pipe_left = part_paint(torn(1,pipe_y))
+pipe_right = part_paint(torn(-1,pipe_y))
+cuff_left = cuff(1,pipe_y)
+cuff_right = cuff(-1,pipe_y)
+peel_left = peel(1,pipe_y)
+peel_right = peel(-1,pipe_y)

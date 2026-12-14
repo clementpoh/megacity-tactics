@@ -1,0 +1,5 @@
+bed = timber(block(0,0,0.082,1,1,0.164))
+board_left = varnish(block(-0.328,0,0.149,0.314,0.982,0.102))
+board_middle = block(0,0,0.149,0.32,0.982,0.102)
+  | mat("golden boards",color=(0.66,0.43,0.28),roughness=0.83)
+board_right = varnish(block(0.328,0,0.149,0.314,0.982,0.102))
