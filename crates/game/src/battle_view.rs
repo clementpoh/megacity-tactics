@@ -530,7 +530,7 @@ pub fn hud_lines(battle: &Battle, refusal: Option<StepError>) -> String {
         },
     }
     lines.push(
-        "Click: move (green/amber), attack (red), break a wall or prop (orange), evacuate (white) | Space: end turn | F: delay | Q/E: turn (1 AP) | PageUp/PageDown: level | Arrows or WASD: pan | R: restart"
+        "Click: move (green/amber), attack (red), break a wall or prop (orange), evacuate (white) | Space: end turn | F: delay | Q/E: turn (half an AP) | PageUp/PageDown: level | Arrows or WASD: pan | R: restart"
             .to_string(),
     );
     if let Some(r) = refusal {
