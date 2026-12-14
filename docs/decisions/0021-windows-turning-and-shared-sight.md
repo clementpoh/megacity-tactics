@@ -27,7 +27,7 @@ Prototype rules, in `crates/sim/src/windows.rs`, `civilians.rs` and `battle.rs`:
 
 ## Consequences
 
-- No Window is on the prototype map yet, so nothing changes in play until a map places one.
+- The prototype mission hides a Window among the public civilians south of the utility spine. It uses the public civilian model until it turns and then takes the Window silhouette.
 - Not built: shooting a Window before it turns (civilians cannot be attacked yet, ADR 0008), which the design wants to read as harming a civilian to onlookers.
 
 ## Open

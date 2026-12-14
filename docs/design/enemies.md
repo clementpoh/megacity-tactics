@@ -118,7 +118,7 @@ Silt and Windows are the first two to build, but neither needed only what was bu
 - **Silt** moves only through water. The battle and `path` treated all floor alike, so water-only movement was a new movement rule.
 - **Windows** need two: turning from civilian into enemy, which nothing in the sim did, and sharing sight, an exception to ADR 0013.
 
-Silt is the smaller addition, so it went first. Both are now built in `sim`: Silt in ADR 0020 and Windows in ADR 0021, both proposed. No map places either yet.
+The prototype mission places one Silt in standing water north of the utility spine and a hidden Window on the street to the south. The wall keeps civilians from seeing the Silt at the start. Breaking the main can expose it to the street, and cutting the conduit can electrify its water. The Silt and the turned Window have their own silhouettes (ADR 0020 and ADR 0021, both proposed).
 
 ## Open
 

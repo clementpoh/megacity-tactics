@@ -5,12 +5,12 @@
 //! change it is `send`, which runs the command through `replay::apply`, so every change
 //! is a replayable command (ADR 0006). Systems read the state; they never edit it.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::time::Duration;
 
 use bevy::prelude::*;
 use sim::ap::AP_CAP;
-use sim::battle::{Battle, BattleError, Command, Outcome, Side, Status};
+use sim::battle::{Battle, BattleError, Command, Outcome, Side, Status, UnitKind};
 use sim::civilians::{Affiliation, Awareness, Civilian, CivilianId, Movement, Role};
 use sim::enemy_ai::plan_turn;
 use sim::fog::{Facing, in_front_arc};
@@ -22,6 +22,7 @@ use sim::turn::UnitId;
 
 use crate::battle_input::{command_for_click, commands_for_click};
 use crate::fog::{FogMemory, apply_fog, apply_terrain_fog};
+use crate::models::actors::Actor;
 use crate::results::Mission;
 use crate::{CellLevel, MapGrid, View};
 
@@ -308,9 +309,7 @@ pub fn sync_units(
 #[derive(Component, Clone, Copy, Debug)]
 pub struct CivilianMarker(pub CivilianId, pub GridPos, pub CivilianLook);
 
-/// How a civilian is drawn: its colour says what it knows and does, its shape whom it
-/// reports to (a capsule for the public, a block for faction staff, a tall thin post for
-/// the press).
+/// A civilian's colour shows their state. Their outfit shows who they report to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CivilianLook {
     pub staff: bool,
@@ -318,7 +317,7 @@ pub struct CivilianLook {
     pub state: CivilianState,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum CivilianState {
     /// Unaware and staying put.
     Calm,
@@ -353,19 +352,17 @@ pub fn sync_civilians(
     let crowd = battle.crowd();
     let dress = |look: CivilianLook| -> Option<(Mesh3d, MeshMaterial3d<StandardMaterial>)> {
         let assets = assets.as_ref()?;
-        let mesh = if look.press {
-            assets.press.clone()
+        let actor = if look.press {
+            Actor::Press
         } else if look.staff {
-            assets.staff.clone()
+            Actor::Staff
         } else {
-            assets.civilian.clone()
+            Actor::Public
         };
-        let material = match look.state {
-            CivilianState::Calm => assets.calm.clone(),
-            CivilianState::Leaving => assets.leaving.clone(),
-            CivilianState::Witness => assets.witness.clone(),
-        };
-        Some((Mesh3d(mesh), MeshMaterial3d(material)))
+        Some((
+            Mesh3d(assets.civilians[&(actor, look.state)].clone()),
+            MeshMaterial3d(assets.material.clone()),
+        ))
     };
     let mut seen = std::collections::BTreeSet::new();
     for (entity, mut marker) in &mut markers {
@@ -405,7 +402,7 @@ pub fn sync_civilians(
 }
 
 fn civilian_centre(p: GridPos) -> Vec3 {
-    cell_centre(p) - Vec3::Y * 0.15
+    cell_centre(p) - Vec3::Y * 0.02
 }
 
 /// Round, active unit and its AP, or the outcome once the battle is decided.
@@ -499,8 +496,8 @@ pub fn mission_line(state: &SimState) -> String {
     };
     format!(
         "Scrutiny {} ({band})  |  {press}  |  Witnesses {witnesses}  |  Evacuated {}\n\
-         Walls: blue water main, yellow power conduit, orange gas line  |  \
-         Civilians: white calm, green leaving, purple witness, tall post press",
+         Utilities: blue water, yellow power, orange gas  |  \
+         Civilians: white calm, green leaving, purple witness",
         report.scrutiny, report.evacuated,
     )
 }
@@ -581,10 +578,15 @@ impl Plugin for BattlePlugin {
                     (apply_fog, apply_terrain_fog)
                         .chain()
                         .after(crate::MapViewSet::Levels),
-                    publish_grid,
                     hud_text,
                 )
                     .chain(),
+            )
+            .add_systems(
+                Update,
+                publish_grid
+                    .after(run_enemy_turns)
+                    .before(crate::MapViewSet::Levels),
             );
         // Tile outlines need gizmos, which headless test apps do not load.
         if app.is_plugin_added::<bevy::gizmos::GizmoPlugin>() {
@@ -792,17 +794,16 @@ pub fn pick_cell(ray: Ray3d, grid: &TileGrid, top_level: u8) -> Option<GridPos> 
     })
 }
 
-/// Shared meshes and materials for unit and civilian markers.
 /// What `dress_markers` reads and changes on each unit marker.
 type MarkerParts = (
     Entity,
     &'static UnitMarker,
-    Option<&'static MeshMaterial3d<StandardMaterial>>,
+    Option<&'static Mesh3d>,
     Option<&'static mut Transform>,
 );
 
 /// Which colour a unit marker takes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Tint {
     Squad,
     Enemy,
@@ -839,40 +840,49 @@ pub fn marker_look(side: Side, active: bool, burning: bool, knocked_down: bool) 
 
 #[derive(Resource)]
 pub struct UnitAssets {
-    body: Handle<Mesh>,
-    squad: Handle<StandardMaterial>,
-    enemy: Handle<StandardMaterial>,
-    active: Handle<StandardMaterial>,
-    burning: Handle<StandardMaterial>,
-    civilian: Handle<Mesh>,
-    staff: Handle<Mesh>,
-    press: Handle<Mesh>,
-    calm: Handle<StandardMaterial>,
-    leaving: Handle<StandardMaterial>,
-    witness: Handle<StandardMaterial>,
+    combatants: BTreeMap<(Actor, Tint), Handle<Mesh>>,
+    civilians: BTreeMap<(Actor, CivilianState), Handle<Mesh>>,
+    material: Handle<StandardMaterial>,
 }
 
 fn unit_assets(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut images: Option<ResMut<Assets<Image>>>,
 ) {
+    let mut combatants = BTreeMap::new();
+    for actor in Actor::COMBATANTS {
+        let normal = meshes.add(actor.mesh(None));
+        combatants.insert((actor, Tint::Squad), normal.clone());
+        combatants.insert((actor, Tint::Enemy), normal);
+        combatants.insert(
+            (actor, Tint::Active),
+            meshes.add(actor.mesh(Some(0xffdf52))),
+        );
+        combatants.insert(
+            (actor, Tint::Burning),
+            meshes.add(actor.mesh(Some(0xff672c))),
+        );
+    }
+    let mut civilians = BTreeMap::new();
+    for actor in Actor::CIVILIANS {
+        for (state, accent) in [
+            (CivilianState::Calm, None),
+            (CivilianState::Leaving, Some(0x87de6c)),
+            (CivilianState::Witness, Some(0xbd70ed)),
+        ] {
+            civilians.insert((actor, state), meshes.add(actor.mesh(accent)));
+        }
+    }
     commands.insert_resource(UnitAssets {
-        body: meshes.add(Capsule3d::new(0.3, 0.6)),
-        squad: materials.add(Color::srgb(0.2, 0.5, 0.95)),
-        enemy: materials.add(Color::srgb(0.9, 0.25, 0.25)),
-        active: materials.add(Color::srgb(1.0, 0.85, 0.2)),
-        burning: materials.add(Color::srgb(1.0, 0.45, 0.05)),
-        civilian: meshes.add(Capsule3d::new(0.2, 0.35)),
-        staff: meshes.add(Cuboid::new(0.35, 0.6, 0.35)),
-        press: meshes.add(Cuboid::new(0.18, 0.9, 0.18)),
-        calm: materials.add(Color::srgb(0.95, 0.93, 0.85)),
-        leaving: materials.add(Color::srgb(0.45, 0.9, 0.45)),
-        witness: materials.add(Color::srgb(0.65, 0.2, 0.85)),
+        combatants,
+        civilians,
+        material: materials.add(crate::models::finishes::material(images.as_deref_mut())),
     });
 }
 
-/// Give each marker a mesh and colour it by side, with the active unit highlighted.
+/// Draw the unit's silhouette, accent, facing and posture from its current battle state.
 fn dress_markers(
     mut commands: Commands,
     sim: Res<BattleSim>,
@@ -893,26 +903,40 @@ fn dress_markers(
             battle.has_status(marker.0, Status::Burning),
             battle.has_status(marker.0, Status::KnockedDown),
         );
-        let want = match look.tint {
-            Tint::Squad => assets.squad.clone(),
-            Tint::Enemy => assets.enemy.clone(),
-            Tint::Active => assets.active.clone(),
-            Tint::Burning => assets.burning.clone(),
+        let actor = match (unit.kind(), unit.side()) {
+            (UnitKind::Silt, _) => Actor::Silt,
+            (UnitKind::Window, _) => Actor::Window,
+            (UnitKind::Standard, Side::Squad) => Actor::Squad,
+            (UnitKind::Standard, Side::Enemy) => Actor::Enemy,
         };
-        if current.map(|m| &m.0) != Some(&want) {
-            commands
-                .entity(entity)
-                .insert((Mesh3d(assets.body.clone()), MeshMaterial3d(want)));
+        let want = &assets.combatants[&(actor, look.tint)];
+        if current.map(|m| &m.0) != Some(want) {
+            commands.entity(entity).insert((
+                Mesh3d(want.clone()),
+                MeshMaterial3d(assets.material.clone()),
+            ));
         }
-        // Lying flat: a quarter turn about the x axis. Standing: upright.
         if let Some(mut t) = transform {
-            let want_rot = if look.lying {
-                Quat::from_rotation_x(std::f32::consts::FRAC_PI_2)
+            let yaw = unit.facing().step().map_or_else(
+                || {
+                    // All-round sight has no gameplay heading. Show the face to the player.
+                    let (x, _, z) = crate::camera::CAMERA_OFFSET;
+                    x.atan2(z)
+                },
+                |(x, z)| (x as f32).atan2(z as f32),
+            );
+            let heading = Quat::from_rotation_y(yaw);
+            let (want_rot, y) = if look.lying {
+                (
+                    heading * Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
+                    cell_centre(marker.1).y - 0.23,
+                )
             } else {
-                Quat::IDENTITY
+                (heading, cell_centre(marker.1).y)
             };
-            if t.rotation != want_rot {
+            if t.rotation != want_rot || t.translation.y != y {
                 t.rotation = want_rot;
+                t.translation.y = y;
             }
         }
     }

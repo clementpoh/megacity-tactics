@@ -6,19 +6,19 @@
 //!    0         1         2
 //!    012345678901234567890123
 //!  0 ............X...........   X exits (street ends, ADR 0008 amended)
-//!  1 ........................
+//!  1 .....c..................
 //!  2 ..SS..........dddddddd..   S squad start
 //!  3 ..SS..........ddddddfd..   d level 1 overhead: the office deck, and the
 //!  4 ..............dddddddd..     pump station's roof
 //!  5 ..............dddddddd..   f Watershed staff on the deck (level 1)
-//!  6 .........c....dddddddf..   c public civilians
+//!  6 ..............dddddddf..   c public civilians
 //!  7 ..............dddddddd..
 //!  8 ..............^ddddddd..   ^ stairs up to the deck
-//!  9 ........................
-//! 10 ........................
+//!  9 ...........~............   ~ standing water; a Silt starts beside the main
+//! 10 ...........E~...........
 //! 11 .......###GWP###........   utility spine: G gas, W water main, P power conduit
 //! 12 X......................X
-//! 13 .............c.......c..
+//! 13 ...........c.........c..
 //! 14 .#G##...................   kitchen wall with the market's gas line
 //! 15 .wwwwwww................   w wooden market floor, s wooden stalls
 //! 16 .wswwsww.........#d####.   # pump station walls (Watershed property), with
@@ -36,10 +36,11 @@
 //! next to the flood turns it to steam, which blocks sight (and so witnessing). The
 //! market's gas line sets fire to wooden floors that spread it. Enemies start out of
 //! every civilian's sight, so who witnesses them depends on where the squad fights.
+//! The solid utility spine hides the Silt from the street south of it until a breach.
 //! System walls are weaker than plain walls so that two hits break one.
 
 use crate::battle::{Battle, Side, Unit};
-use crate::civilians::{Affiliation, Civilian, CivilianId};
+use crate::civilians::{Affiliation, Civilian, CivilianId, Nature};
 use crate::fog::Facing;
 use crate::grid::{
     Embedded, EmbeddedSystem, FactionId, GridPos, MapPart, Material, PartKind, TileGrid,
@@ -65,6 +66,9 @@ pub const SPINE_X: std::ops::Range<u16> = 7..16;
 pub const SPINE_GAS_AT: GridPos = GridPos { x: 10, y: 11, z: 0 };
 pub const WATER_MAIN_AT: GridPos = GridPos { x: 11, y: 11, z: 0 };
 pub const CONDUIT_AT: GridPos = GridPos { x: 12, y: 11, z: 0 };
+const SILT_START: GridPos = GridPos { x: 11, y: 10, z: 0 };
+const SILT_ID: UnitId = UnitId(13);
+const WINDOW_CIVILIAN: CivilianId = CivilianId(5);
 /// The market's kitchen wall, along y = 14, x 1..5, with a gas line in it.
 pub const KITCHEN_Y: u16 = 14;
 pub const KITCHEN_X: std::ops::Range<u16> = 1..5;
@@ -191,12 +195,20 @@ pub fn prototype_map_owned_by(owner: FactionId) -> TileGrid {
     for p in EXITS {
         grid.exit(p);
     }
+    for p in [
+        SILT_START,
+        GridPos { y: 9, ..SILT_START },
+        GridPos {
+            x: CONDUIT_AT.x,
+            ..SILT_START
+        },
+    ] {
+        grid.water(p);
+    }
     grid.build()
 }
 
-/// The prototype battle: a squad of 4 in the north-west against 3 placeholder enemies
-/// inside the pump station (AGENTS.md, "Current milestone", item 2). Values are
-/// provisional (ADR 0003).
+/// A squad of four, three enemies in the pump station and a Silt in standing water.
 pub fn prototype_units() -> Vec<Unit> {
     let squad = [(2, 2, 9), (3, 2, 8), (2, 3, 7), (3, 3, 6)];
     let enemies = [(20, 18, 8), (19, 19, 5), (20, 20, 4)];
@@ -227,6 +239,7 @@ pub fn prototype_units() -> Vec<Unit> {
             facings[i],
         ));
     }
+    units.push(crate::silt::silt(SILT_ID, SILT_START, 3));
     units
 }
 
@@ -239,8 +252,8 @@ pub fn prototype_civilians() -> Vec<Civilian> {
         (3, 17, 0, true),
         (6, 18, 0, true),
         (4, 20, 0, true),
-        (9, 6, 0, false),
-        (13, 13, 0, false),
+        (5, 1, 0, false),
+        (11, 13, 0, false),
         (21, 13, 0, false),
     ];
     let staff = [(20, 3, 1), (21, 6, 1)];
@@ -248,10 +261,15 @@ pub fn prototype_civilians() -> Vec<Civilian> {
     for (i, (x, y, z, shopper)) in public.into_iter().enumerate() {
         let pos = GridPos { x, y, z };
         let id = CivilianId(1 + i as u16);
-        out.push(if shopper {
+        let civilian = if shopper {
             Civilian::with_home(id, pos, Affiliation::Public, pos)
         } else {
             Civilian::new(id, pos, Affiliation::Public)
+        };
+        out.push(if id == WINDOW_CIVILIAN {
+            civilian.with_nature(Nature::Window)
+        } else {
+            civilian
         });
     }
     for (i, (x, y, z)) in staff.into_iter().enumerate() {
@@ -360,7 +378,7 @@ fn wall(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::los::has_line_of_sight;
+    use crate::fog::sees;
     use crate::path::{find_path, is_standable};
 
     #[test]
@@ -486,9 +504,12 @@ mod tests {
     }
 
     #[test]
-    fn every_enemy_can_walk_to_the_squad() {
+    fn every_pump_station_enemy_can_walk_to_the_squad() {
         let g = prototype_map();
-        for u in prototype_units().iter().filter(|u| u.side() == Side::Enemy) {
+        for u in prototype_units()
+            .iter()
+            .filter(|u| u.side() == Side::Enemy && u.kind() == crate::battle::UnitKind::Standard)
+        {
             let path = find_path(&g, u.pos(), GridPos { x: 2, y: 2, z: 0 }, |_| false);
             assert!(path.is_some(), "enemy {:?} is walled in", u.id());
         }
@@ -501,13 +522,104 @@ mod tests {
         for c in prototype_civilians() {
             for u in prototype_units().iter().filter(|u| u.side() == Side::Enemy) {
                 assert!(
-                    !has_line_of_sight(&g, c.pos(), u.pos()),
+                    !sees(&g, c.pos(), u.pos()),
                     "civilian {:?} sees enemy {:?}",
                     c.id(),
                     u.id()
                 );
             }
         }
+    }
+
+    #[test]
+    fn opening_the_spine_can_reveal_the_window_and_power_can_clear_the_silt() {
+        use crate::battle::{Command, UnitKind};
+        use crate::civilians::Awareness;
+        use crate::replay::{Command as ReplayCommand, apply};
+
+        let scout = UnitId(1);
+        let g = prototype_map();
+        assert!(crate::silt::is_water(&g, SILT_START));
+        let mut state = SimState::mission(
+            g,
+            1,
+            Battle::with_civilians(
+                vec![
+                    Unit::new(
+                        scout,
+                        Side::Squad,
+                        GridPos {
+                            y: 12,
+                            ..WATER_MAIN_AT
+                        },
+                        10,
+                        9,
+                    ),
+                    crate::silt::silt(SILT_ID, SILT_START, 3),
+                ],
+                prototype_civilians(),
+            ),
+            0,
+        );
+        let awareness = |s: &SimState| {
+            s.battle
+                .as_ref()?
+                .crowd()
+                .get(WINDOW_CIVILIAN)
+                .map(Civilian::awareness)
+        };
+        let attack = ReplayCommand::Battle(Command::AttackPart {
+            unit: scout,
+            at: WATER_MAIN_AT,
+        });
+        assert_eq!(apply(&mut state, &attack), Ok(()));
+        assert_eq!(awareness(&state), Some(Awareness::Unaware));
+        assert_eq!(apply(&mut state, &attack), Ok(()));
+        assert_eq!(awareness(&state), Some(Awareness::Witness));
+        for _ in 0..2 {
+            assert_eq!(
+                apply(&mut state, &ReplayCommand::Battle(Command::EndTurn)),
+                Ok(())
+            );
+        }
+        let turned_id = UnitId(crate::windows::WINDOW_UNIT_BASE + WINDOW_CIVILIAN.0);
+        assert_eq!(awareness(&state), None);
+        assert_eq!(
+            state
+                .battle
+                .as_ref()
+                .and_then(|b| b.unit(turned_id))
+                .map(Unit::kind),
+            Some(UnitKind::Window)
+        );
+
+        let move_to_conduit = ReplayCommand::Battle(Command::Move {
+            unit: scout,
+            to: GridPos {
+                y: 12,
+                ..CONDUIT_AT
+            },
+        });
+        let cut = ReplayCommand::Battle(Command::AttackPart {
+            unit: scout,
+            at: CONDUIT_AT,
+        });
+        assert_eq!(apply(&mut state, &move_to_conduit), Ok(()));
+        assert_eq!(apply(&mut state, &cut), Ok(()));
+        for _ in 0..3 {
+            assert_eq!(
+                apply(&mut state, &ReplayCommand::Battle(Command::EndTurn)),
+                Ok(())
+            );
+        }
+        assert_eq!(apply(&mut state, &cut), Ok(()));
+        assert!(crate::silt::is_live(&state.grid, SILT_START));
+        assert!(
+            state
+                .battle
+                .as_ref()
+                .is_some_and(|b| b.unit(SILT_ID).is_none())
+        );
     }
 
     /// The spine's combination: a burst main floods the cells beside the conduit and

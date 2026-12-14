@@ -29,8 +29,8 @@ Prototype rules, in `crates/sim/src/silt.rs` and `battle.rs`:
 
 ## Consequences
 
-- No Silt is on the prototype map yet, so nothing changes in play until a map places some.
-- Not built: Silt rising from flooded cells (spawning), swarms resolving their turns as one group in the game's pacing, and a distinct marker in the view (Silt shows as an ordinary enemy).
+- The prototype mission places one Silt in standing water beside the utility spine and draws it with a distinct low silhouette.
+- Not built: Silt rising from flooded cells (spawning) and swarms resolving their turns as one group in the game's pacing.
 
 ## Open
 

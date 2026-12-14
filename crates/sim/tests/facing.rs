@@ -317,7 +317,7 @@ fn the_prototype_enemies_start_with_their_chosen_facings() {
     use sim::prototype_map::prototype_units;
     let facings: Vec<(u16, Facing)> = prototype_units()
         .iter()
-        .filter(|u| u.side() == Side::Enemy)
+        .filter(|u| u.side() == Side::Enemy && u.kind() == sim::battle::UnitKind::Standard)
         .map(|u| (u.id().0, u.facing()))
         .collect();
     assert_eq!(

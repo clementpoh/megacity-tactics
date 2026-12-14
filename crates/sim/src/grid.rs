@@ -143,6 +143,9 @@ impl TileGridBuilder {
     pub fn place(&mut self, p: GridPos, part: MapPart) -> &mut Self {
         let reachable = part.kind != PartKind::Rubble && part.hp > 0;
         if let Some(i) = self.grid.index(p).filter(|_| reachable) {
+            if part.blocks() {
+                self.grid.surfaces[i] = None;
+            }
             self.grid.cells[i] = Some(part);
         }
         self
@@ -155,6 +158,13 @@ impl TileGridBuilder {
             self.grid.exits.push(p);
             self.grid.exits.sort();
         }
+        self
+    }
+
+    /// Place standing water on a cell that already has a supporting part. Uses the
+    /// same surface rule as a flood, so water cannot occupy a wall or empty space.
+    pub fn water(&mut self, p: GridPos) -> &mut Self {
+        self.grid.hit(p, Element::Water);
         self
     }
 
@@ -371,6 +381,25 @@ mod tests {
         b.place(P, wall(1, 10, None));
         let mut g = b.build();
         assert_eq!(g.damage(P, 4), DamageOutcome::Damaged { remaining_hp: 6 });
+    }
+
+    #[test]
+    fn standing_water_stays_on_cells_that_can_hold_it() {
+        let mut b = TileGridBuilder::new(4, 4, 2);
+        let floor = MapPart {
+            kind: PartKind::Floor,
+            ..wall(1, 10, None)
+        };
+        let wet = GridPos { x: 1, ..P };
+        let empty = GridPos { x: 0, ..P };
+        b.place(P, floor.clone())
+            .water(P)
+            .place(P, wall(1, 10, None));
+        b.place(wet, floor).water(wet).water(empty);
+        let g = b.build();
+        assert_eq!(g.surface(P), None);
+        assert_eq!(g.surface(wet), Some(Surface::Water));
+        assert_eq!(g.surface(empty), None);
     }
 
     #[test]

@@ -4,8 +4,11 @@
 
 use bevy::prelude::*;
 use megacity_tactics::view::LevelView;
-use megacity_tactics::{CellLevel, View, apply_level_visibility, handle_level_keys};
-use sim::grid::{FactionId, GridPos, MapPart, Material, PartKind, TileGridBuilder};
+use megacity_tactics::{
+    CellLevel, CellPos, MapGrid, MapViewPlugin, View, apply_level_visibility, handle_level_keys,
+};
+use sim::grid::{FactionId, GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder};
+use sim::prototype_map::{CONDUIT_AT, SPINE_GAS_AT, SYSTEM_HP, WATER_MAIN_AT, prototype_map};
 
 fn part(kind: PartKind) -> MapPart {
     MapPart {
@@ -115,21 +118,24 @@ fn unrelated_keys_do_nothing() {
     assert_eq!(app.world().resource::<View>().0.level(), 2);
 }
 
-#[test]
-fn plugin_spawns_one_entity_per_map_part() {
-    let mut b = TileGridBuilder::new(4, 4, 2);
-    b.place(GridPos { x: 0, y: 0, z: 0 }, part(PartKind::Floor));
-    b.place(GridPos { x: 1, y: 0, z: 0 }, part(PartKind::Floor));
-    b.place(GridPos { x: 2, y: 2, z: 1 }, part(PartKind::Wall));
-    let grid = b.build();
-
+fn map_app(grid: TileGrid) -> App {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins)
         .add_plugins(bevy::asset::AssetPlugin::default())
         .init_asset::<Mesh>()
         .init_asset::<StandardMaterial>()
         .init_resource::<ButtonInput<KeyCode>>()
-        .add_plugins(megacity_tactics::MapViewPlugin { grid });
+        .add_plugins(MapViewPlugin { grid });
+    app
+}
+
+#[test]
+fn plugin_spawns_one_entity_per_map_part() {
+    let mut b = TileGridBuilder::new(4, 4, 2);
+    b.place(GridPos { x: 0, y: 0, z: 0 }, part(PartKind::Floor));
+    b.place(GridPos { x: 1, y: 0, z: 0 }, part(PartKind::Floor));
+    b.place(GridPos { x: 2, y: 2, z: 1 }, part(PartKind::Wall));
+    let mut app = map_app(b.build());
     app.update();
 
     let mut levels: Vec<u8> = app
@@ -140,4 +146,35 @@ fn plugin_spawns_one_entity_per_map_part() {
         .collect();
     levels.sort_unstable();
     assert_eq!(levels, vec![0, 0, 1]);
+}
+
+#[test]
+fn destroyed_utilities_keep_their_identity_in_the_rubble_mesh() {
+    fn part_mesh(app: &mut App, pos: GridPos) -> AssetId<Mesh> {
+        app.world_mut()
+            .query::<(&CellPos, &Transform, &Mesh3d)>()
+            .iter(app.world())
+            .find(|(cell, transform, _)| cell.0 == pos && transform.translation.y == 0.)
+            .expect("ground-level scenery mesh")
+            .2
+            .id()
+    }
+
+    let positions = [WATER_MAIN_AT, CONDUIT_AT, SPINE_GAS_AT];
+    let mut app = map_app(prototype_map());
+    app.update();
+    let intact = positions.map(|pos| part_mesh(&mut app, pos));
+    for pos in positions {
+        app.world_mut()
+            .resource_mut::<MapGrid>()
+            .0
+            .damage(pos, SYSTEM_HP);
+    }
+    app.update();
+    let broken = positions.map(|pos| part_mesh(&mut app, pos));
+    assert!(broken.iter().all(|mesh| !intact.contains(mesh)));
+    assert_eq!(
+        std::collections::HashSet::from(broken).len(),
+        positions.len()
+    );
 }

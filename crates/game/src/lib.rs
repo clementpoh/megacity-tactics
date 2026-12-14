@@ -13,8 +13,10 @@ pub mod battle_view;
 pub mod camera;
 pub mod city;
 pub mod fog;
+mod models;
 pub mod results;
 pub mod view;
+use models::scenery::Scenery;
 use view::LevelView;
 
 /// Bevy resource wrapping the authoritative map. The newtype lives here, not in
@@ -58,6 +60,7 @@ impl Plugin for MapViewPlugin {
     fn build(&self, app: &mut App) {
         let levels = self.grid.dims().2;
         app.insert_resource(MapGrid(self.grid.clone()))
+            .insert_resource(MapBlueprint(self.grid.clone()))
             .insert_resource(View(LevelView::new(levels)))
             .init_resource::<DrawnCells>()
             .insert_resource(camera::CameraFocus((13.0, 13.0)))
@@ -80,6 +83,10 @@ impl Plugin for MapViewPlugin {
     }
 }
 
+/// The starting layout supplies the original hardware when a cell has become rubble.
+#[derive(Resource)]
+struct MapBlueprint(TileGrid);
+
 fn setup_camera_and_light(mut commands: Commands) {
     commands.spawn((
         Camera3d::default(),
@@ -88,7 +95,7 @@ fn setup_camera_and_light(mut commands: Commands) {
     ));
     commands.spawn((
         DirectionalLight::default(),
-        Transform::from_xyz(10.0, 30.0, 5.0).looking_at(Vec3::ZERO, Vec3::Y),
+        Transform::from_xyz(-9.0, 27.0, -13.0).looking_at(Vec3::ZERO, Vec3::Y),
     ));
 }
 
@@ -202,12 +209,12 @@ pub fn part_look(part: &MapPart) -> (Shape, Shade) {
 
 /// The entities drawn for each cell's layers, with the look each one shows.
 #[derive(Resource, Default, Debug)]
-pub struct DrawnCells(BTreeMap<(GridPos, Layer), (Look, Entity)>);
+pub struct DrawnCells(BTreeMap<(GridPos, Layer), (Look, Option<Scenery>, Entity)>);
 
 impl DrawnCells {
     /// The look drawn for one layer of a cell, if any.
     pub fn look(&self, pos: GridPos, layer: Layer) -> Option<Look> {
-        self.0.get(&(pos, layer)).map(|(look, _)| *look)
+        self.0.get(&(pos, layer)).map(|(look, _, _)| *look)
     }
 }
 
@@ -216,6 +223,8 @@ impl DrawnCells {
 struct MapAssets {
     meshes: BTreeMap<MeshKey, Handle<Mesh>>,
     materials: BTreeMap<Look, Handle<StandardMaterial>>,
+    scenery: BTreeMap<Scenery, Handle<Mesh>>,
+    painted: Handle<StandardMaterial>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -229,6 +238,7 @@ fn map_assets(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut images: Option<ResMut<Assets<Image>>>,
 ) {
     let mesh = BTreeMap::from([
         (
@@ -310,6 +320,11 @@ fn map_assets(
     commands.insert_resource(MapAssets {
         meshes: mesh,
         materials: material,
+        scenery: Scenery::ALL
+            .into_iter()
+            .map(|model| (model, meshes.add(model.mesh())))
+            .collect(),
+        painted: materials.add(models::finishes::material(images.as_deref_mut())),
     });
 }
 
@@ -319,6 +334,8 @@ fn map_assets(
 fn sync_map(
     mut commands: Commands,
     grid: Res<MapGrid>,
+    blueprint: Res<MapBlueprint>,
+    sim: Option<Res<battle_view::BattleSim>>,
     assets: Option<Res<MapAssets>>,
     mut drawn: ResMut<DrawnCells>,
     mut drawn_once: Local<bool>,
@@ -328,33 +345,47 @@ fn sync_map(
         return;
     }
     *drawn_once = true;
-    let mut wanted: BTreeMap<(GridPos, Layer), Look> = BTreeMap::new();
+    let original = sim
+        .as_ref()
+        .map_or(&blueprint.0, |battle| &battle.start().grid);
+    let mut wanted = BTreeMap::new();
     for (pos, _) in grid.0.iter() {
         for (layer, look) in cell_looks(&grid.0, pos) {
-            wanted.insert((pos, layer), look);
+            wanted.insert(
+                (pos, layer),
+                (look, Scenery::for_cell(look, pos, original.get(pos))),
+            );
         }
     }
-    drawn.0.retain(|key, (look, entity)| {
-        let keep = wanted.get(key) == Some(look);
+    drawn.0.retain(|key, (look, model, entity)| {
+        let keep = wanted.get(key) == Some(&(*look, *model));
         if !keep {
             commands.entity(*entity).despawn();
         }
         keep
     });
-    for (key, look) in wanted {
+    for (key, (look, model)) in wanted {
         if drawn.0.contains_key(&key) {
             continue;
         }
         let (pos, layer) = key;
-        let mesh_key = match look {
-            Look::Part(shape, _) => MeshKey::Shape(shape),
-            Look::Surface(_) => MeshKey::Sheet,
-            Look::Steam => MeshKey::Cloud,
-        };
-        let (Some(mesh), Some(material)) =
-            (assets.meshes.get(&mesh_key), assets.materials.get(&look))
-        else {
-            continue;
+        let (mesh, material, height) = if let Some(model) = model {
+            (
+                &assets.scenery[&model],
+                &assets.painted,
+                f32::from(pos.z) * TILE,
+            )
+        } else {
+            let mesh_key = match look {
+                Look::Part(shape, _) => MeshKey::Shape(shape),
+                Look::Surface(_) => MeshKey::Sheet,
+                Look::Steam => MeshKey::Cloud,
+            };
+            (
+                &assets.meshes[&mesh_key],
+                &assets.materials[&look],
+                look_height(look, pos.z),
+            )
         };
         let entity = commands
             .spawn((
@@ -362,14 +393,14 @@ fn sync_map(
                 MeshMaterial3d(material.clone()),
                 Transform::from_xyz(
                     f32::from(pos.x) * TILE + TILE / 2.0,
-                    look_height(look, pos.z),
+                    height,
                     f32::from(pos.y) * TILE + TILE / 2.0,
                 ),
                 CellLevel(pos.z),
                 CellPos(pos),
             ))
             .id();
-        drawn.0.insert((pos, layer), (look, entity));
+        drawn.0.insert((pos, layer), (look, model, entity));
     }
 }
 
