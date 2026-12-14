@@ -27,8 +27,8 @@ To regenerate them, run `scripts/build-models.sh` with Sculta, Python 3, and
 BoneDry on your path. Set `BONEDRY` to the executable path to use a local
 BoneDry build, including the WASM CLI from its source checkout.
 
-In a mission, press **H** to swap the active squad member's helmet. The patrol
-and recon helmets are authored in `art/sculta/gear/` and attach to the head rig.
+Two squad members wear Patrol helmets and two wear Recon helmets. Both are
+authored in `art/sculta/gear/` and attach to the head rig.
 
 ## Status
 

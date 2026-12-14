@@ -25,7 +25,7 @@ use sim::turn::UnitId;
 use crate::battle_input::{command_for_click, commands_for_click};
 use crate::fog::{FogMemory, apply_fog, apply_terrain_fog};
 use crate::models::actors::{Actor, Variant};
-use crate::models::gear::{HELMET_SOCKET, Helmet, MountedHelmet, mount_helmet};
+use crate::models::gear::{HELMET_SOCKET, Helmet, HelmetMount, mount_helmet};
 use crate::models::motion::{Locomotion, WalkMotion, play_locomotion};
 use crate::results::Mission;
 use crate::{CellLevel, MapGrid, View};
@@ -554,7 +554,7 @@ pub fn hud_lines(battle: &Battle, refusal: Option<StepError>) -> String {
         },
     }
     lines.push(
-        "Click: move (green/amber), attack (red), break a wall or prop (orange), evacuate (white) | Space: end turn | F: delay | Q/E: turn (half an AP) | H: swap helmet | PageUp/PageDown: level | Arrows or WASD: pan | Z/C: rotate | wheel or -/=: zoom | R: restart"
+        "Click: move (green/amber), attack (red), break a wall or prop (orange), evacuate (white) | Space: end turn | F: delay | Q/E: turn (half an AP) | PageUp/PageDown: level | Arrows or WASD: pan | Z/C: rotate | wheel or -/=: zoom | R: restart"
             .to_string(),
     );
     if let Some(r) = refusal {
@@ -657,12 +657,7 @@ impl Plugin for BattlePlugin {
             .add_systems(
                 Update,
                 (
-                    (
-                        mouse_click,
-                        swap_helmet_key,
-                        end_turn_and_delay_keys,
-                        run_enemy_turns,
-                    )
+                    (mouse_click, end_turn_and_delay_keys, run_enemy_turns)
                         .chain()
                         .run_if(not(resource_exists::<BattlePaused>)),
                     sync_units,
@@ -1037,7 +1032,7 @@ fn start_figure_player(
     event: On<WorldInstanceReady>,
     mut commands: Commands,
     assets: Option<Res<UnitAssets>>,
-    models: Query<(&WorldAssetRoot, Has<Helmet>), With<WalkMotion>>,
+    models: Query<(&WorldAssetRoot, Option<&Helmet>), With<WalkMotion>>,
     children: Query<&Children>,
     players: Query<(), With<AnimationPlayer>>,
     names: Query<&Name>,
@@ -1053,54 +1048,31 @@ fn start_figure_player(
     {
         locomotion.attach(entity, player, &mut commands);
     }
-    if helmet
+    if let Some(&helmet) = helmet
         && let Some(socket) = children.iter_descendants(entity).find(|&child| {
             names
                 .get(child)
                 .is_ok_and(|name| name.as_str() == HELMET_SOCKET)
         })
     {
-        commands.entity(socket).insert(HelmetMount(entity));
+        commands.entity(socket).insert(HelmetMount(helmet));
     }
 }
-
-/// A socket lives on a spawned model, while the equipped helmet lives on the unit marker.
-#[derive(Component)]
-struct HelmetMount(Entity);
 
 fn sync_helmets(
     mut commands: Commands,
     assets: Option<Res<UnitAssets>>,
     worlds: Option<Res<Assets<WorldAsset>>>,
-    helmets: Query<&Helmet>,
-    mounts: Query<(Entity, &HelmetMount, Option<&MountedHelmet>)>,
+    mounts: Query<(Entity, &HelmetMount)>,
 ) {
     let (Some(assets), Some(worlds)) = (assets, worlds) else {
         return;
     };
-    for (socket, mount, current) in &mounts {
-        let Ok(helmet) = helmets.get(mount.0) else {
-            continue;
-        };
-        let helmet = *helmet;
+    for (socket, &HelmetMount(helmet)) in &mounts {
         let model = assets.helmets[&helmet].id();
-        // Keep the current helmet until the replacement scene is ready to spawn.
-        if current.is_none_or(|current| current.helmet != helmet) && worlds.contains(model) {
+        if worlds.contains(model) {
             commands.queue(move |world: &mut World| mount_helmet(world, socket, helmet, model));
         }
-    }
-}
-
-fn swap_helmet_key(
-    keys: Res<ButtonInput<KeyCode>>,
-    sim: Res<BattleSim>,
-    mut helmets: Query<(&UnitMarker, &mut Helmet)>,
-) {
-    if keys.just_pressed(KeyCode::KeyH)
-        && let Some(active) = squad_active(&sim)
-        && let Some((_, mut helmet)) = helmets.iter_mut().find(|(marker, _)| marker.0 == active)
-    {
-        *helmet = helmet.other();
     }
 }
 

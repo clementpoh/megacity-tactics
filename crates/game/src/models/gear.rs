@@ -13,10 +13,7 @@ pub(crate) enum Helmet {
 }
 
 #[derive(Component)]
-pub(crate) struct MountedHelmet {
-    pub(crate) helmet: Helmet,
-    root: Entity,
-}
+pub(crate) struct HelmetMount(pub(crate) Helmet);
 
 pub(crate) fn mount_helmet(
     world: &mut World,
@@ -46,38 +43,23 @@ pub(crate) fn mount_helmet(
         }
         return;
     }
-    let root = world
-        .spawn((Transform::IDENTITY, Visibility::Inherited, ChildOf(socket)))
-        .id();
     for &entity in entities.values() {
         if world.get::<ChildOf>(entity).is_none() {
-            world.entity_mut(entity).insert(ChildOf(root));
+            world.entity_mut(entity).insert(ChildOf(socket));
         }
     }
-    if let Some(previous) = world.get::<MountedHelmet>(socket).map(|mount| mount.root) {
-        world.despawn(previous);
-    }
-    world
-        .entity_mut(socket)
-        .insert(MountedHelmet { helmet, root });
+    world.entity_mut(socket).remove::<HelmetMount>();
 }
 
 impl Helmet {
     pub(crate) const ALL: [Self; 2] = [Self::Patrol, Self::Recon];
 
-    // Give the prototype squad a mix of helmets before the player changes one.
+    // The prototype squad has IDs 1–4, so alternating assigns two of each helmet.
     pub(crate) fn for_unit(unit: UnitId) -> Self {
         if unit.0.is_multiple_of(2) {
             Self::Recon
         } else {
             Self::Patrol
-        }
-    }
-
-    pub(crate) fn other(self) -> Self {
-        match self {
-            Self::Patrol => Self::Recon,
-            Self::Recon => Self::Patrol,
         }
     }
 

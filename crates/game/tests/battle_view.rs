@@ -217,19 +217,25 @@ fn wait_for_helmet(app: &mut App, unit: Entity, path: &str, detail: &str) -> Ent
 }
 
 #[test]
-fn squad_helmets_swap_independently_and_follow_the_rig_after_a_turn_change() {
+fn the_squad_splits_helmets_evenly_and_keeps_them_after_a_turn_change() {
     let mut app = app_with_models(state(vec![
         Unit::new(UnitId(1), Side::Squad, at(1, 1), 10, 9),
         Unit::new(UnitId(2), Side::Squad, at(1, 2), 10, 8),
-        Unit::new(UnitId(3), Side::Enemy, at(5, 5), 10, 1),
+        Unit::new(UnitId(3), Side::Squad, at(1, 3), 10, 7),
+        Unit::new(UnitId(4), Side::Squad, at(1, 4), 10, 6),
+        Unit::new(UnitId(5), Side::Enemy, at(5, 5), 10, 1),
     ]));
     app.update();
     let first = marker(&mut app, UnitId(1));
     let second = marker(&mut app, UnitId(2));
+    let third = marker(&mut app, UnitId(3));
+    let fourth = marker(&mut app, UnitId(4));
     let patrol = "helmet-patrol.glb";
     let recon = "helmet-recon.glb";
     let first_socket = wait_for_helmet(&mut app, first, patrol, "left_receiver");
     let second_socket = wait_for_helmet(&mut app, second, recon, "antenna");
+    wait_for_helmet(&mut app, third, patrol, "left_receiver");
+    wait_for_helmet(&mut app, fourth, recon, "antenna");
     let global = |app: &App, entity| *app.world().get::<GlobalTransform>(entity).unwrap();
     let socket_at_rest = global(&app, first_socket);
     let body_at_rest = global(&app, first);
@@ -243,8 +249,6 @@ fn squad_helmets_swap_independently_and_follow_the_rig_after_a_turn_change() {
                 < 0.001
         );
     }
-    let body_asset = app.world().get::<WorldAssetRoot>(first).unwrap().clone();
-
     click_cell(&mut app.world_mut().resource_mut::<BattleSim>(), at(3, 1));
     app.update();
     let walking_position = app.world().get::<Transform>(first).unwrap().translation;
@@ -256,30 +260,9 @@ fn squad_helmets_swap_independently_and_follow_the_rig_after_a_turn_change() {
             .distance(socket_at_rest.translation())
             > 0.01
     );
-    let commands_before_swap = app.world().resource::<BattleSim>().log().len();
-
-    press(&mut app, KeyCode::KeyH);
-    assert_eq!(
-        wait_for_helmet(&mut app, first, recon, "antenna"),
-        first_socket
-    );
-    assert!(named_descendant(&mut app, first_socket, "left_receiver").is_none());
-    assert_eq!(
-        app.world().get::<WorldAssetRoot>(first).unwrap(),
-        &body_asset
-    );
-    assert_eq!(
-        wait_for_helmet(&mut app, second, recon, "antenna"),
-        second_socket
-    );
-    assert_eq!(
-        app.world().resource::<BattleSim>().log().len(),
-        commands_before_swap
-    );
-
     press(&mut app, KeyCode::Space);
     assert_eq!(battle(&app).active(), Some(UnitId(2)));
-    let first_socket_after_turn = wait_for_helmet(&mut app, first, recon, "antenna");
+    let first_socket_after_turn = wait_for_helmet(&mut app, first, patrol, "left_receiver");
     let second_socket_after_turn = wait_for_helmet(&mut app, second, recon, "antenna");
     assert!(app.world().get_entity(first_socket).is_err());
     assert!(app.world().get_entity(second_socket).is_err());
@@ -287,16 +270,6 @@ fn squad_helmets_swap_independently_and_follow_the_rig_after_a_turn_change() {
         let head = app.world().get::<ChildOf>(socket).unwrap().parent();
         assert_eq!(app.world().get::<Name>(head).unwrap().as_str(), "head");
     }
-
-    press(&mut app, KeyCode::KeyH);
-    assert_eq!(
-        wait_for_helmet(&mut app, second, patrol, "left_receiver"),
-        second_socket_after_turn
-    );
-    assert_eq!(
-        wait_for_helmet(&mut app, first, recon, "antenna"),
-        first_socket_after_turn
-    );
 
     press(&mut app, KeyCode::KeyR);
     wait_for_helmet(&mut app, first, patrol, "left_receiver");
