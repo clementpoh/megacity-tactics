@@ -63,8 +63,21 @@ pub fn hit_chance(attacker: GridPos, target: GridPos, facing: crate::fog::Facing
     }
 }
 
-/// AP a turn costs (ADR 0019, provisional).
-pub const TURN_AP: u8 = 1;
+/// The facing for a one-cell step from `from` to `to` on one level, or `None` for a stair
+/// step between levels or a step that is not one of the eight directions (ADR 0019).
+fn facing_of_step(from: GridPos, to: GridPos) -> Option<crate::fog::Facing> {
+    if from.z != to.z {
+        return None;
+    }
+    crate::fog::Facing::from_step(
+        i32::from(to.x) - i32::from(from.x),
+        i32::from(to.y) - i32::from(from.y),
+    )
+}
+
+/// AP a turn costs (ADR 0019). Zero for now: turning is free in play (2026-12-14). It stays in
+/// the code so the cost is one number to change, and `turn` charges it like every other cost.
+pub const TURN_AP: u8 = 0;
 pub const BURN_DAMAGE: u16 = 2;
 /// Turns a burn lasts, counted in the affected unit's own turns (ADR 0009, provisional).
 pub const BURN_TURNS: u8 = 3;
@@ -819,6 +832,11 @@ impl Battle {
         self.set_ap(id, ap);
         if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
             u.pos = to;
+            // A unit faces the way it moved (ADR 0019): the step's direction, when it is one
+            // of the eight. A stair step between levels leaves the facing as it was.
+            if let Some(dir) = facing_of_step(from, to) {
+                u.facing = dir;
+            }
         }
         self.advance_patrol(id, to);
         Ok(())

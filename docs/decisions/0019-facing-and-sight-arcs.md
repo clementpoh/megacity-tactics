@@ -13,7 +13,7 @@ ADR 0013 gives every unit the same all-round sight, and the design asks for flan
 
 **Facing.** Each unit has a facing: one of the eight directions (`Facing`). A unit's facing is stored, not derived from its last move, so a unit that holds position keeps its front.
 
-**Turning.** A unit changes facing with `Command::Turn { unit, facing }`, which costs `TURN_AP` (1 AP) and is refused when the unit has no AP. Turning does not move the unit.
+**Turning.** A unit changes facing with `Command::Turn { unit, facing }`. Turning costs no AP and does not move the unit (changed 2026-12-14: a turn that cost AP was a drag in play, and facing should follow movement). A unit also faces the way it moves: a successful step sets its facing to that step's direction, so units turn naturally as they walk. A unit that stands still keeps its front until it turns.
 
 **Default.** A unit created without a facing keeps all-round sight (`Facing::All`). Existing units and tests are unchanged until a unit is given a facing, so the nine tests stay as they are until their scenarios set one.
 

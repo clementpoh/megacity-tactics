@@ -28,7 +28,7 @@ fn a_unit_with_no_facing_marks_no_arc() {
 }
 
 #[test]
-fn the_game_turns_the_selected_unit_through_the_sim_and_it_costs_ap() {
+fn the_game_turns_the_selected_unit_through_the_sim_and_charges_turn_ap() {
     // Q and E go through the same command path as every other key, so a turn is logged and
     // costs AP. Checked through the sim's own turn command, the one the key sends.
     use sim::battle::{Battle, Command, Side, Unit};
@@ -67,7 +67,12 @@ fn the_game_turns_the_selected_unit_through_the_sim_and_it_costs_ap() {
     )
     .expect("a turn is legal");
     assert_eq!(b.facing(UnitId(1)), turn);
-    assert!(b.ap(UnitId(1)) < before, "a turn costs AP");
+    // The turn is charged TURN_AP, which is 0 for now (ADR 0019): the charge, not a fixed AP drop.
+    assert_eq!(
+        b.ap(UnitId(1)),
+        before - sim::battle::TURN_AP,
+        "a turn is charged TURN_AP"
+    );
 }
 
 // The arc is drawn as an outline of its boundary, not a filled area (ADR 0019 playtest): a

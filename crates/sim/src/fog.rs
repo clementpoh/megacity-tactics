@@ -62,6 +62,11 @@ impl Facing {
         }
     }
 
+    /// The facing for a unit step `(dx, dy)`, or `None` unless it is one of the eight.
+    pub fn from_step(dx: i32, dy: i32) -> Option<Facing> {
+        RING.iter().copied().find(|f| f.step() == Some((dx, dy)))
+    }
+
     /// The unit step this facing points along, or `None` for `All`.
     pub fn step(self) -> Option<(i32, i32)> {
         match self {
