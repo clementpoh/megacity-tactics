@@ -4,6 +4,7 @@ use bevy::gltf::GltfAssetLabel;
 use bevy::prelude::*;
 
 pub(crate) mod actors;
+pub(crate) mod gear;
 pub(crate) mod motion;
 pub(crate) mod scenery;
 
@@ -36,6 +37,7 @@ pub fn required_models() -> Vec<String> {
         )
         .collect();
     names.extend(Scenery::ALL.iter().map(|s| s.name().to_string()));
+    names.extend(gear::Helmet::ALL.map(|helmet| helmet.name().to_string()));
     names.sort();
     names.dedup();
     names

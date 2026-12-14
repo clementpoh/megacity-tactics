@@ -485,3 +485,124 @@ fn a_unit_that_stands_still_keeps_its_front() {
         "standing still keeps the front"
     );
 }
+
+// ADR 0019 (2026-12-14): acting on a target turns the actor to face it, as a step does. An
+// attack, a wall attack or an evacuation order faces the target at no extra cost: the AP is
+// the action's own cost.
+
+#[test]
+fn attacking_a_unit_turns_the_attacker_to_face_it() {
+    let mut g = floor(9, 9);
+    let mut b = Battle::new(vec![
+        Unit::with_facing(UnitId(1), Side::Squad, at(4, 4), 10, 9, Facing::North),
+        Unit::new(UnitId(2), Side::Enemy, at(5, 4), 10, 1),
+    ]);
+    b.apply(
+        &mut g,
+        Command::Attack {
+            unit: UnitId(1),
+            target: UnitId(2),
+        },
+    )
+    .expect("attacks");
+    assert_eq!(
+        b.facing(UnitId(1)),
+        Facing::East,
+        "the attacker faces the enemy it hit"
+    );
+}
+
+#[test]
+fn attacking_a_wall_turns_the_attacker_to_face_it() {
+    use sim::grid::{MapPart, Material, PartKind, TileGridBuilder};
+    let mut bd = TileGridBuilder::new(9, 9, 1);
+    for y in 0..9 {
+        for x in 0..9 {
+            let kind = if (x, y) == (5, 4) {
+                PartKind::Wall
+            } else {
+                PartKind::Floor
+            };
+            bd.place(
+                at(x, y),
+                MapPart {
+                    kind,
+                    material: Material::Concrete,
+                    owner: None,
+                    value: 10,
+                    hp: 5,
+                    embedded: None,
+                },
+            );
+        }
+    }
+    let mut g = bd.build();
+    let mut b = Battle::new(vec![
+        Unit::with_facing(UnitId(1), Side::Squad, at(4, 4), 10, 9, Facing::North),
+        Unit::new(UnitId(2), Side::Enemy, at(8, 8), 10, 1),
+    ]);
+    b.apply(
+        &mut g,
+        Command::AttackPart {
+            unit: UnitId(1),
+            at: at(5, 4),
+        },
+    )
+    .expect("breaks the wall");
+    assert_eq!(
+        b.facing(UnitId(1)),
+        Facing::East,
+        "the attacker faces the wall it broke"
+    );
+}
+
+#[test]
+fn a_refused_attack_does_not_turn_the_attacker() {
+    // An attack out of reach is refused; the attacker keeps its facing.
+    let mut g = floor(9, 9);
+    let mut b = Battle::new(vec![
+        Unit::with_facing(UnitId(1), Side::Squad, at(4, 4), 10, 9, Facing::North),
+        Unit::new(UnitId(2), Side::Enemy, at(8, 8), 10, 1),
+    ]);
+    assert!(
+        b.apply(
+            &mut g,
+            Command::Attack {
+                unit: UnitId(1),
+                target: UnitId(2)
+            }
+        )
+        .is_err()
+    );
+    assert_eq!(
+        b.facing(UnitId(1)),
+        Facing::North,
+        "a refused attack changes nothing"
+    );
+}
+
+#[test]
+fn evacuating_a_civilian_turns_the_unit_to_face_them() {
+    use sim::civilians::{Affiliation, Civilian, CivilianId};
+    let mut g = floor(9, 9);
+    let mut b = Battle::with_civilians(
+        vec![
+            Unit::with_facing(UnitId(1), Side::Squad, at(4, 4), 10, 9, Facing::North),
+            Unit::new(UnitId(2), Side::Enemy, at(8, 8), 10, 1),
+        ],
+        vec![Civilian::new(CivilianId(30), at(4, 5), Affiliation::Public)],
+    );
+    b.apply(
+        &mut g,
+        Command::Evacuate {
+            unit: UnitId(1),
+            civilian: CivilianId(30),
+        },
+    )
+    .expect("orders");
+    assert_eq!(
+        b.facing(UnitId(1)),
+        Facing::South,
+        "the unit faces the civilian it sent away"
+    );
+}

@@ -68,6 +68,10 @@ impl Plugin for MapViewPlugin {
             .init_resource::<DrawnCells>()
             .insert_resource(camera::CameraFocus(self.focus))
             .init_resource::<camera::CameraRig>()
+            .insert_resource(camera::CameraTarget {
+                rig: camera::CameraRig::default(),
+                focus: self.focus,
+            })
             .insert_resource(MapBounds {
                 width: f32::from(self.grid.dims().0),
                 depth: f32::from(self.grid.dims().1),
@@ -78,6 +82,7 @@ impl Plugin for MapViewPlugin {
                 (
                     handle_level_keys,
                     camera::move_camera,
+                    camera::ease_camera,
                     sync_map,
                     apply_level_visibility,
                 )

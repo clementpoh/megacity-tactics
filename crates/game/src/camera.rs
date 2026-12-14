@@ -13,6 +13,14 @@ pub const PAN_STEP: f32 = 2.0;
 #[derive(Resource, Clone, Copy, Debug)]
 pub struct CameraFocus(pub (f32, f32));
 
+/// Where the camera is heading: the keys move this, and the live rig and focus ease toward it
+/// each frame, so movement is smooth and not a jump (ADR 0019 playtest).
+#[derive(Resource, Clone, Copy, Debug)]
+pub struct CameraTarget {
+    pub rig: CameraRig,
+    pub focus: (f32, f32),
+}
+
 /// The camera's starting focus: the centre of the squad (ADR 0019 playtest), so the battle
 /// opens framed on the units rather than the empty middle of the map. Falls back to the map
 /// centre when there is no squad.
@@ -63,6 +71,32 @@ impl CameraRig {
     pub fn zoom(&mut self, steps: f32) {
         self.distance =
             (self.distance + steps * Self::ZOOM_STEP).clamp(Self::MIN_DISTANCE, Self::MAX_DISTANCE);
+    }
+
+    /// Move this rig part of the way toward `target` over `dt` seconds: distance eases, and yaw
+    /// eases the short way round. Returns whether it is still moving, so the caller knows when
+    /// the camera has settled and can stop updating.
+    pub fn ease_toward(&mut self, target: &CameraRig, dt: f32) -> bool {
+        self.distance = ease(self.distance, target.distance, dt);
+        let gap = target.shortest_yaw_gap(self.yaw);
+        self.yaw = (self.yaw + gap - ease(gap, 0.0, dt)).rem_euclid(std::f32::consts::TAU);
+        let moving = (self.distance - target.distance).abs() > 1e-3
+            || target.shortest_yaw_gap(self.yaw).abs() > 1e-3;
+        if !moving {
+            self.distance = target.distance;
+            self.yaw = target.yaw;
+        }
+        moving
+    }
+
+    /// The signed yaw difference from `other` the short way round, in (-pi, pi].
+    pub fn shortest_yaw_gap(&self, other: f32) -> f32 {
+        let tau = std::f32::consts::TAU;
+        let mut d = (self.yaw - other).rem_euclid(tau);
+        if d > std::f32::consts::PI {
+            d -= tau;
+        }
+        d
     }
 
     /// Orbit the camera about the focus by `radians` of yaw.
@@ -132,6 +166,18 @@ impl Default for CameraRig {
     }
 }
 
+/// How quickly the camera closes the gap to its target, per second (exponential ease). Higher
+/// is snappier. Tunable in play; kept as one number.
+pub const EASE_RATE: f32 = 9.0;
+
+/// Move `current` toward `target` over a frame of `dt` seconds. The gap shrinks by the same
+/// fraction for the same elapsed time whatever the frame rate, and the value never passes the
+/// target, however long the frame. Pure, so it is tested without a window.
+pub fn ease(current: f32, target: f32, dt: f32) -> f32 {
+    let keep = (-EASE_RATE * dt.max(0.0)).exp();
+    target + (current - target) * keep
+}
+
 /// Where a pan of `screen` `(right, up)` takes a focus, in ground coordinates, for the rig's
 /// current yaw. Clamped to the map `[0, width] x [0, depth]`. Pure, so the alignment with the
 /// screen is tested without a window.
@@ -159,27 +205,25 @@ pub fn pan_focus(focus: (f32, f32), dir: (f32, f32), width: f32, depth: f32) -> 
 pub fn move_camera(
     keys: Res<ButtonInput<KeyCode>>,
     scroll: Option<Res<bevy::input::mouse::AccumulatedMouseScroll>>,
-    mut focus: ResMut<CameraFocus>,
-    mut rig: ResMut<CameraRig>,
-    mut cameras: Query<&mut Transform, With<Camera3d>>,
+    mut target: ResMut<CameraTarget>,
     bounds: Option<Res<crate::MapBounds>>,
+    time: Res<Time>,
 ) {
-    let mut changed = false;
+    let dt = time.delta_secs();
 
-    // Rotation: Z turns the view left, C turns it right.
+    // Rotation: Z turns the view left, C turns it right; a press adds one step to the target.
     if keys.just_pressed(KeyCode::KeyZ) {
-        rig.rotate(-CameraRig::ROTATE_STEP);
-        changed = true;
+        target.rig.rotate(-CameraRig::ROTATE_STEP);
     }
     if keys.just_pressed(KeyCode::KeyC) {
-        rig.rotate(CameraRig::ROTATE_STEP);
-        changed = true;
+        target.rig.rotate(CameraRig::ROTATE_STEP);
     }
 
-    // Zoom: the wheel, or `-` out and `=` in. A wheel up zooms in.
+    // Zoom: the wheel, or `-` out and `=` in. The wheel is continuous, so it scales by how far
+    // it scrolled; the keys are one step per press. A wheel up zooms in.
     let mut zoom = 0.0f32;
     if let Some(scroll) = scroll {
-        zoom -= scroll.delta.y.signum() * if scroll.delta.y == 0.0 { 0.0 } else { 1.0 };
+        zoom -= scroll.delta.y * 0.5;
     }
     if keys.just_pressed(KeyCode::Equal) {
         zoom -= 1.0;
@@ -188,33 +232,79 @@ pub fn move_camera(
         zoom += 1.0;
     }
     if zoom != 0.0 {
-        rig.zoom(zoom);
-        changed = true;
+        target.rig.zoom(zoom);
     }
 
-    // Pan: screen directions, converted to the ground through the rig's current yaw.
+    // Pan: held keys keep moving the target at a steady speed, so a press is smooth, not a
+    // single jump. Screen directions, through the target's yaw.
     let mut screen = (0.0f32, 0.0f32);
-    if keys.just_pressed(KeyCode::ArrowLeft) || keys.just_pressed(KeyCode::KeyA) {
+    let held = |a: KeyCode, b: KeyCode| keys.pressed(a) || keys.pressed(b);
+    if held(KeyCode::ArrowLeft, KeyCode::KeyA) {
         screen.0 -= 1.0;
     }
-    if keys.just_pressed(KeyCode::ArrowRight) || keys.just_pressed(KeyCode::KeyD) {
+    if held(KeyCode::ArrowRight, KeyCode::KeyD) {
         screen.0 += 1.0;
     }
-    if keys.just_pressed(KeyCode::ArrowUp) || keys.just_pressed(KeyCode::KeyW) {
+    if held(KeyCode::ArrowUp, KeyCode::KeyW) {
         screen.1 += 1.0;
     }
-    if keys.just_pressed(KeyCode::ArrowDown) || keys.just_pressed(KeyCode::KeyS) {
+    if held(KeyCode::ArrowDown, KeyCode::KeyS) {
         screen.1 -= 1.0;
     }
     if screen != (0.0, 0.0) {
         let (w, d) = bounds.map_or((24.0, 24.0), |b| (b.width, b.depth));
-        focus.0 = pan_focus_on_screen(&rig, focus.0, screen, w, d);
-        changed = true;
+        let step = PAN_SPEED * dt;
+        let dir = target.rig.to_ground(screen);
+        let len = (dir.0 * dir.0 + dir.1 * dir.1).sqrt().max(1e-6);
+        let (x, z) = target.focus;
+        target.focus = (
+            (x + dir.0 / len * step).clamp(0.0, w),
+            (z + dir.1 / len * step).clamp(0.0, d),
+        );
     }
+}
 
-    if changed {
+/// Eases the live camera toward the target every frame, so every input is smooth (ADR 0019
+/// playtest). The live rig and focus are what the camera is drawn from; the target is what the
+/// keys set.
+pub fn ease_camera(
+    time: Res<Time>,
+    target: Res<CameraTarget>,
+    mut focus: ResMut<CameraFocus>,
+    mut rig: ResMut<CameraRig>,
+    mut cameras: Query<&mut Transform, With<Camera3d>>,
+) {
+    let dt = time.delta_secs();
+    let moving = rig.ease_toward(&target.rig, dt);
+    let fx = ease(focus.0.0, target.focus.0, dt);
+    let fz = ease(focus.0.1, target.focus.1, dt);
+    let still_panning = (fx - target.focus.0).abs() > 1e-3 || (fz - target.focus.1).abs() > 1e-3;
+    focus.0 = if still_panning {
+        (fx, fz)
+    } else {
+        target.focus
+    };
+    if moving || still_panning {
         for mut t in &mut cameras {
             *t = rig.transform(focus.0);
         }
     }
 }
+
+/// Ease a rotation toward `target` over `dt` seconds, the short way round, at the same rate as
+/// the camera so units and the view feel alike. Never overshoots. Used when a unit's facing
+/// changes, so it turns instead of snapping (ADR 0019 playtest).
+pub fn ease_rotation(current: Quat, target: Quat, dt: f32) -> Quat {
+    let keep = (-EASE_RATE * dt.max(0.0)).exp();
+    // slerp(t) moves fraction t of the way; the share left to travel is `keep`. slerp takes the
+    // shorter arc, flipping the target's sign when needed.
+    let target = if current.dot(target) < 0.0 {
+        -target
+    } else {
+        target
+    };
+    current.slerp(target, 1.0 - keep).normalize()
+}
+
+/// How fast a held pan key moves the focus, in map cells per second.
+pub const PAN_SPEED: f32 = 9.0;

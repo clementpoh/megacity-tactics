@@ -1,6 +1,6 @@
 //! Model names and the material variants baked from each figure's Sculta source.
 
-use bevy::gltf::GltfAssetLabel;
+use bevy::gltf::Gltf;
 use bevy::prelude::*;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -27,25 +27,8 @@ impl Actor {
     pub(crate) const COMBATANTS: [Self; 4] = [Self::Squad, Self::Enemy, Self::Silt, Self::Window];
     pub(crate) const CIVILIANS: [Self; 3] = [Self::Public, Self::Staff, Self::Press];
 
-    pub(crate) fn load(self, server: &AssetServer, variant: Variant) -> Handle<WorldAsset> {
-        super::scene(server, &self.model_name(variant))
-    }
-
-    pub(crate) fn locomotion(
-        self,
-        server: &AssetServer,
-        variant: Variant,
-    ) -> Option<[Handle<AnimationClip>; 2]> {
-        if matches!(self, Self::Silt | Self::Window) {
-            return None;
-        }
-        let path = format!("models/{}.glb", self.model_name(variant));
-        // The BoneDry recipe packs idle and walk in this order.
-        Some(
-            [0, 1].map(|index| {
-                server.load(GltfAssetLabel::Animation(index).from_asset(path.clone()))
-            }),
-        )
+    pub(crate) fn load(self, server: &AssetServer, variant: Variant) -> Handle<Gltf> {
+        server.load(format!("models/{}.glb", self.model_name(variant)))
     }
 
     pub(crate) fn model_name(self, variant: Variant) -> String {

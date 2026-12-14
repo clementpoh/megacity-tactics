@@ -4,17 +4,18 @@
 use std::time::{Duration, Instant};
 
 use bevy::animation::AnimationPlugin;
-use bevy::gltf::{GltfAssetLabel, GltfPlugin};
+use bevy::gltf::GltfPlugin;
 use bevy::image::{CompressedImageFormatSupport, CompressedImageFormats, ImagePlugin};
 use bevy::mesh::MeshPlugin;
 use bevy::prelude::*;
 use bevy::time::TimeUpdateStrategy;
 use bevy::world_serialization::WorldSerializationPlugin;
 use megacity_tactics::battle_view::{
-    BattlePlugin, BattleSim, Hud, UnitMarker, cell_centre, click_cell, end_turn_and_delay_keys,
-    hud_text, run_enemy_turns, sync_units,
+    BattlePlugin, BattleSim, CivilianMarker, Hud, UnitMarker, cell_centre, click_cell,
+    end_turn_and_delay_keys, hud_text, run_enemy_turns, sync_units,
 };
 use sim::battle::{Battle, Command, Side, Unit};
+use sim::civilians::{Affiliation, Civilian, CivilianId};
 use sim::fog::Facing;
 use sim::grid::{GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder};
 use sim::replay::SimState;
@@ -89,7 +90,7 @@ fn battle(app: &App) -> &Battle {
         .unwrap()
 }
 
-fn app_with_models(units: Vec<Unit>) -> App {
+fn app_with_models(state: SimState) -> App {
     let mut app = App::new();
     app.add_plugins((
         MinimalPlugins,
@@ -112,7 +113,7 @@ fn app_with_models(units: Vec<Unit>) -> App {
         20,
     )))
     .add_plugins(BattlePlugin {
-        state: state(units),
+        state,
         // Leave enough time for these tests to issue enemy commands by hand.
         enemy_delay: Duration::from_secs(10),
     });
@@ -131,43 +132,37 @@ fn marker(app: &mut App, id: UnitId) -> Entity {
         .0
 }
 
-fn thigh_rotation(app: &mut App, marker: Entity) -> Option<Quat> {
+fn named_descendant(app: &mut App, root: Entity, name: &str) -> Option<Entity> {
     let world = app.world_mut();
     let mut children = world.query::<&Children>();
-    let thigh = children
+    children
         .query(world)
-        .iter_descendants(marker)
+        .iter_descendants(root)
         .find(|&entity| {
             world
                 .get::<Name>(entity)
-                .is_some_and(|name| name.as_str() == "thigh_L")
-        })?;
+                .is_some_and(|entity_name| entity_name.as_str() == name)
+        })
+}
+
+fn thigh_rotation(app: &mut App, marker: Entity) -> Option<Quat> {
+    let thigh = named_descendant(app, marker, "thigh_L")?;
+    let world = app.world();
     Some(world.get::<Transform>(thigh)?.rotation)
 }
 
 #[test]
 fn a_multi_cell_walk_animates_the_shipped_rig_and_returns_to_idle() {
-    let mut app = app_with_models(vec![
+    let mut app = app_with_models(state(vec![
         Unit::new(UnitId(1), Side::Squad, at(1, 1), 10, 9),
         Unit::new(UnitId(2), Side::Enemy, at(5, 5), 10, 1),
-    ]);
+    ]));
     app.update();
     let marker = marker(&mut app, UnitId(1));
-    let server = app.world().resource::<AssetServer>();
-    let clips = [0, 1].map(|index| {
-        server
-            .get_handle::<AnimationClip>(
-                GltfAssetLabel::Animation(index).from_asset("models/squad-active.glb"),
-            )
-            .expect("the battle requests both clips")
-    });
     let deadline = Instant::now() + Duration::from_secs(5);
     let idle_rotation = loop {
         app.update();
-        let assets = app.world().resource::<Assets<AnimationClip>>();
-        if clips.iter().all(|clip| assets.contains(clip))
-            && let Some(rotation) = thigh_rotation(&mut app, marker)
-        {
+        if let Some(rotation) = thigh_rotation(&mut app, marker) {
             break rotation;
         }
         assert!(
@@ -207,14 +202,147 @@ fn a_multi_cell_walk_animates_the_shipped_rig_and_returns_to_idle() {
     );
 }
 
+fn wait_for_helmet(app: &mut App, unit: Entity, path: &str, detail: &str) -> Entity {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        app.update();
+        if let Some(socket) = named_descendant(app, unit, "helmet_socket")
+            && named_descendant(app, socket, detail).is_some()
+        {
+            return socket;
+        }
+        assert!(Instant::now() < deadline, "helmet {path} did not spawn");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}
+
+#[test]
+fn squad_helmets_swap_independently_and_follow_the_rig_after_a_turn_change() {
+    let mut app = app_with_models(state(vec![
+        Unit::new(UnitId(1), Side::Squad, at(1, 1), 10, 9),
+        Unit::new(UnitId(2), Side::Squad, at(1, 2), 10, 8),
+        Unit::new(UnitId(3), Side::Enemy, at(5, 5), 10, 1),
+    ]));
+    app.update();
+    let first = marker(&mut app, UnitId(1));
+    let second = marker(&mut app, UnitId(2));
+    let patrol = "helmet-patrol.glb";
+    let recon = "helmet-recon.glb";
+    let first_socket = wait_for_helmet(&mut app, first, patrol, "left_receiver");
+    let second_socket = wait_for_helmet(&mut app, second, recon, "antenna");
+    let global = |app: &App, entity| *app.world().get::<GlobalTransform>(entity).unwrap();
+    let socket_at_rest = global(&app, first_socket);
+    let body_at_rest = global(&app, first);
+    // Helmet GLBs use the figure's Sculta coordinates. The bind-space socket should
+    // preserve that origin and orientation when the figure is idle.
+    for point in [Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::Z] {
+        assert!(
+            socket_at_rest
+                .transform_point(point)
+                .distance(body_at_rest.transform_point(point))
+                < 0.001
+        );
+    }
+    let body_asset = app.world().get::<WorldAssetRoot>(first).unwrap().clone();
+
+    click_cell(&mut app.world_mut().resource_mut::<BattleSim>(), at(3, 1));
+    app.update();
+    let walking_position = app.world().get::<Transform>(first).unwrap().translation;
+    assert!(walking_position.x > body_at_rest.translation().x);
+    assert!(walking_position.x < cell_centre(at(2, 1)).x);
+    assert!(
+        global(&app, first_socket)
+            .translation()
+            .distance(socket_at_rest.translation())
+            > 0.01
+    );
+    let commands_before_swap = app.world().resource::<BattleSim>().log().len();
+
+    press(&mut app, KeyCode::KeyH);
+    assert_eq!(
+        wait_for_helmet(&mut app, first, recon, "antenna"),
+        first_socket
+    );
+    assert!(named_descendant(&mut app, first_socket, "left_receiver").is_none());
+    assert_eq!(
+        app.world().get::<WorldAssetRoot>(first).unwrap(),
+        &body_asset
+    );
+    assert_eq!(
+        wait_for_helmet(&mut app, second, recon, "antenna"),
+        second_socket
+    );
+    assert_eq!(
+        app.world().resource::<BattleSim>().log().len(),
+        commands_before_swap
+    );
+
+    press(&mut app, KeyCode::Space);
+    assert_eq!(battle(&app).active(), Some(UnitId(2)));
+    let first_socket_after_turn = wait_for_helmet(&mut app, first, recon, "antenna");
+    let second_socket_after_turn = wait_for_helmet(&mut app, second, recon, "antenna");
+    assert!(app.world().get_entity(first_socket).is_err());
+    assert!(app.world().get_entity(second_socket).is_err());
+    for socket in [first_socket_after_turn, second_socket_after_turn] {
+        let head = app.world().get::<ChildOf>(socket).unwrap().parent();
+        assert_eq!(app.world().get::<Name>(head).unwrap().as_str(), "head");
+    }
+
+    press(&mut app, KeyCode::KeyH);
+    assert_eq!(
+        wait_for_helmet(&mut app, second, patrol, "left_receiver"),
+        second_socket_after_turn
+    );
+    assert_eq!(
+        wait_for_helmet(&mut app, first, recon, "antenna"),
+        first_socket_after_turn
+    );
+
+    press(&mut app, KeyCode::KeyR);
+    wait_for_helmet(&mut app, first, patrol, "left_receiver");
+    wait_for_helmet(&mut app, second, recon, "antenna");
+}
+
+#[test]
+fn a_civilian_marker_picks_up_its_figure_after_startup() {
+    let mission = SimState::mission(
+        arena(),
+        1,
+        Battle::with_civilians(
+            vec![
+                Unit::new(UnitId(1), Side::Squad, at(1, 1), 10, 9),
+                Unit::new(UnitId(2), Side::Enemy, at(5, 5), 10, 1),
+            ],
+            vec![Civilian::new(CivilianId(1), at(2, 2), Affiliation::Public)],
+        ),
+        0,
+    );
+    let mut app = app_with_models(mission);
+    app.update();
+    let world = app.world_mut();
+    let marker = world
+        .query_filtered::<Entity, With<CivilianMarker>>()
+        .single(world)
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while named_descendant(&mut app, marker, "head").is_none() {
+        assert!(
+            Instant::now() < deadline,
+            "the civilian figure did not spawn"
+        );
+        std::thread::sleep(Duration::from_millis(1));
+        app.update();
+    }
+}
+
 #[test]
 fn a_walk_does_not_reveal_an_enemy_in_a_hidden_cell() {
     let enemy = UnitId(2);
     let target = at(2, 2);
-    let mut app = app_with_models(vec![
+    let mut app = app_with_models(state(vec![
         Unit::with_facing(UnitId(1), Side::Squad, at(2, 1), 10, 9, Facing::East),
         Unit::new(enemy, Side::Enemy, at(1, 2), 10, 1),
-    ]);
+    ]));
     app.update();
     let marker = marker(&mut app, enemy);
     let visibility = |app: &App| *app.world().get::<Visibility>(marker).unwrap();

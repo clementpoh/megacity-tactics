@@ -65,6 +65,16 @@ pub fn hit_chance(attacker: GridPos, target: GridPos, facing: crate::fog::Facing
 
 /// The facing for a one-cell step from `from` to `to` on one level, or `None` for a stair
 /// step between levels or a step that is not one of the eight directions (ADR 0019).
+/// Turn `id` to face the cell `target` from `from` (ADR 0019): an attack or an evacuation order
+/// faces what it acts on. Costs nothing extra; the action's own AP already paid for it.
+fn face_target(units: &mut [(Unit, Ap)], id: UnitId, from: GridPos, target: GridPos) {
+    if let Some(dir) = facing_of_step(from, target)
+        && let Some((u, _)) = units.iter_mut().find(|(u, _)| u.id == id)
+    {
+        u.facing = dir;
+    }
+}
+
 fn facing_of_step(from: GridPos, to: GridPos) -> Option<crate::fog::Facing> {
     if from.z != to.z {
         return None;
@@ -709,6 +719,7 @@ impl Battle {
             .spend(u16::from(ATTACK_AP) * UNITS_PER_AP)
             .ok_or(BattleError::NotEnoughAp)?;
         self.set_ap(id, ap);
+        face_target(&mut self.units, id, from, at);
         Ok(grid.damage(at, ATTACK_DAMAGE))
     }
 
@@ -733,7 +744,8 @@ impl Battle {
             .crowd
             .get(civilian)
             .ok_or(BattleError::UnknownCivilian)?;
-        if manhattan(unit.pos, target.pos()) != 1 {
+        let target_pos = target.pos();
+        if manhattan(unit.pos, target_pos) != 1 {
             return Err(BattleError::OutOfRange);
         }
         let ap = self
@@ -746,6 +758,8 @@ impl Battle {
             EvacuateError::Press => BattleError::Press,
         })?;
         self.set_ap(id, ap);
+        // The order faces the civilian (ADR 0019), once it is accepted.
+        face_target(&mut self.units, id, unit.pos, target_pos);
         Ok(())
     }
 
@@ -863,6 +877,7 @@ impl Battle {
             .spend(u16::from(ATTACK_AP) * UNITS_PER_AP)
             .ok_or(BattleError::NotEnoughAp)?;
         self.set_ap(id, ap);
+        face_target(&mut self.units, id, attacker.pos, victim.pos);
         // A miss spends the AP and deals nothing (ADR 0019): the roll is made by the caller.
         if !hits {
             return Ok(());

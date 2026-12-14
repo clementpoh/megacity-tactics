@@ -8,6 +8,7 @@
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::time::Duration;
 
+use bevy::gltf::Gltf;
 use bevy::prelude::*;
 use bevy::world_serialization::WorldInstanceReady;
 use sim::ap::AP_CAP;
@@ -24,6 +25,7 @@ use sim::turn::UnitId;
 use crate::battle_input::{command_for_click, commands_for_click};
 use crate::fog::{FogMemory, apply_fog, apply_terrain_fog};
 use crate::models::actors::{Actor, Variant};
+use crate::models::gear::{HELMET_SOCKET, Helmet, MountedHelmet, mount_helmet};
 use crate::models::motion::{Locomotion, WalkMotion, play_locomotion};
 use crate::results::Mission;
 use crate::{CellLevel, MapGrid, View};
@@ -324,6 +326,9 @@ pub fn sync_units(
                 .flatten();
             let knocked_down =
                 battle.is_some_and(|battle| battle.has_status(marker.0, Status::KnockedDown));
+            if walk.generation != sim.generation {
+                equip_default_helmet(&mut commands.entity(entity), unit);
+            }
             if walk.generation != sim.generation || knocked_down || (moved && accepted.is_none()) {
                 *walk = WalkMotion::at(position, sim.generation);
             } else if let Some(accepted) = accepted {
@@ -345,15 +350,24 @@ pub fn sync_units(
             if !seen.contains(&id)
                 && let Some(unit) = battle.unit(id)
             {
-                commands.spawn((
+                let mut entity = commands.spawn((
                     UnitMarker(id, unit.pos()),
                     Transform::from_translation(cell_centre(unit.pos())),
                     WalkMotion::at(unit.pos(), sim.generation),
                     CellLevel(unit.pos().z),
                     Visibility::Inherited,
                 ));
+                equip_default_helmet(&mut entity, unit);
             }
         }
+    }
+}
+
+fn equip_default_helmet(entity: &mut EntityCommands, unit: &sim::battle::Unit) {
+    if unit.side() == Side::Squad && unit.kind() == UnitKind::Standard {
+        entity.insert(Helmet::for_unit(unit.id()));
+    } else {
+        entity.remove::<Helmet>();
     }
 }
 
@@ -399,10 +413,10 @@ pub fn sync_civilians(
     sim: Res<BattleSim>,
     time: Res<Time>,
     assets: Option<Res<UnitAssets>>,
-    mut markers: Query<(Entity, &mut CivilianMarker, &mut Transform, &mut WalkMotion)>,
+    mut markers: Query<CivilianMarkerParts>,
 ) {
     let Some(battle) = sim.battle() else {
-        for (entity, _, _, _) in &mut markers {
+        for (entity, _, _, _, _) in &mut markers {
             commands.entity(entity).despawn();
         }
         return;
@@ -425,7 +439,7 @@ pub fn sync_civilians(
         assets.root(actor, variant)
     };
     let mut seen = std::collections::BTreeSet::new();
-    for (entity, mut marker, mut transform, mut walk) in &mut markers {
+    for (entity, mut marker, mut transform, mut walk, current) in &mut markers {
         let Some(c) = crowd.get(marker.0) else {
             commands.entity(entity).despawn();
             continue;
@@ -440,7 +454,9 @@ pub fn sync_civilians(
             walk.push(c.pos());
             commands.entity(entity).insert(CellLevel(c.pos().z));
         }
-        if outfit_changed && let Some(model) = dress(look) {
+        if let Some(model) = dress(look)
+            && current != Some(&model)
+        {
             commands.entity(entity).insert(model);
         }
         if marker.1 != c.pos() || outfit_changed {
@@ -469,6 +485,14 @@ pub fn sync_civilians(
         }
     }
 }
+
+type CivilianMarkerParts = (
+    Entity,
+    &'static mut CivilianMarker,
+    &'static mut Transform,
+    &'static mut WalkMotion,
+    Option<&'static WorldAssetRoot>,
+);
 
 /// Round, active unit and its AP, or the outcome once the battle is decided.
 pub fn hud_text(sim: Res<BattleSim>, mut hud: Query<&mut Text, With<Hud>>) {
@@ -530,7 +554,7 @@ pub fn hud_lines(battle: &Battle, refusal: Option<StepError>) -> String {
         },
     }
     lines.push(
-        "Click: move (green/amber), attack (red), break a wall or prop (orange), evacuate (white) | Space: end turn | F: delay | Q/E: turn (half an AP) | PageUp/PageDown: level | Arrows or WASD: pan | Z/C: rotate | wheel or -/=: zoom | R: restart"
+        "Click: move (green/amber), attack (red), break a wall or prop (orange), evacuate (white) | Space: end turn | F: delay | Q/E: turn (half an AP) | H: swap helmet | PageUp/PageDown: level | Arrows or WASD: pan | Z/C: rotate | wheel or -/=: zoom | R: restart"
             .to_string(),
     );
     if let Some(r) = refusal {
@@ -633,11 +657,18 @@ impl Plugin for BattlePlugin {
             .add_systems(
                 Update,
                 (
-                    (mouse_click, end_turn_and_delay_keys, run_enemy_turns)
+                    (
+                        mouse_click,
+                        swap_helmet_key,
+                        end_turn_and_delay_keys,
+                        run_enemy_turns,
+                    )
                         .chain()
                         .run_if(not(resource_exists::<BattlePaused>)),
                     sync_units,
+                    resolve_figure_assets,
                     dress_markers,
+                    sync_helmets,
                     sync_civilians,
                     play_locomotion,
                     // Fog runs after both marker syncs, so a marker spawned this frame is
@@ -908,8 +939,10 @@ pub fn marker_look(side: Side, active: bool, burning: bool, knocked_down: bool) 
 
 #[derive(Resource)]
 pub struct UnitAssets {
+    loading: BTreeMap<(Actor, Variant), Handle<Gltf>>,
     models: BTreeMap<(Actor, Variant), Handle<WorldAsset>>,
     locomotion: HashMap<AssetId<WorldAsset>, Locomotion>,
+    helmets: BTreeMap<Helmet, Handle<WorldAsset>>,
 }
 
 impl UnitAssets {
@@ -924,10 +957,9 @@ impl UnitAssets {
 fn unit_assets(
     mut commands: Commands,
     server: Option<Res<AssetServer>>,
-    worlds: Option<Res<Assets<WorldAsset>>>,
-    mut graphs: Option<ResMut<Assets<AnimationGraph>>>,
+    gltfs: Option<Res<Assets<Gltf>>>,
 ) {
-    let (Some(server), Some(_)) = (server, worlds) else {
+    let (Some(server), Some(_)) = (server, gltfs) else {
         return;
     };
     let combatants = Actor::COMBATANTS
@@ -936,52 +968,139 @@ fn unit_assets(
     let civilians = Actor::CIVILIANS
         .into_iter()
         .flat_map(|actor| crate::models::CIVILIAN_VARIANTS.map(|variant| (actor, variant)));
-    let mut models = BTreeMap::new();
-    let mut locomotion = HashMap::new();
-    for (actor, variant) in combatants.chain(civilians) {
-        let model = actor.load(&server, variant);
-        if let Some(graphs) = &mut graphs
-            && let Some([idle, walk]) = actor.locomotion(&server, variant)
-        {
-            let mut graph = AnimationGraph::new();
-            let idle = graph.add_clip(idle, 1., graph.root);
-            let walk = graph.add_clip(walk, 1., graph.root);
-            locomotion.insert(
-                model.id(),
-                Locomotion {
-                    graph: graphs.add(graph),
-                    idle,
-                    walk,
-                },
-            );
-        }
-        models.insert((actor, variant), model);
+    let loading = combatants
+        .chain(civilians)
+        .map(|(actor, variant)| ((actor, variant), actor.load(&server, variant)))
+        .collect();
+    let helmets = Helmet::ALL
+        .into_iter()
+        .map(|helmet| (helmet, helmet.load(&server)))
+        .collect();
+    commands.insert_resource(UnitAssets {
+        loading,
+        models: BTreeMap::new(),
+        locomotion: HashMap::new(),
+        helmets,
+    });
+}
+
+fn resolve_figure_assets(
+    gltfs: Option<Res<Assets<Gltf>>>,
+    mut graphs: Option<ResMut<Assets<AnimationGraph>>>,
+    assets: Option<ResMut<UnitAssets>>,
+) {
+    let (Some(gltfs), Some(assets)) = (gltfs, assets) else {
+        return;
+    };
+    if assets.loading.is_empty() {
+        return;
     }
-    commands.insert_resource(UnitAssets { models, locomotion });
+    let UnitAssets {
+        loading,
+        models,
+        locomotion,
+        ..
+    } = assets.into_inner();
+    loading.retain(|key, handle| {
+        // Loading the scene and each clip by label independently would parse the same
+        // GLB multiple times and can respawn a figure after it has already been shown.
+        let Some(gltf) = gltfs.get(handle) else {
+            return true;
+        };
+        if let Some(model) = gltf.scenes.first() {
+            if let (Some(graphs), Some(idle), Some(walk)) = (
+                graphs.as_deref_mut(),
+                gltf.named_animations.get("idle"),
+                gltf.named_animations.get("walk"),
+            ) {
+                let mut graph = AnimationGraph::new();
+                let idle = graph.add_clip(idle.clone(), 1., graph.root);
+                let walk = graph.add_clip(walk.clone(), 1., graph.root);
+                locomotion.insert(
+                    model.id(),
+                    Locomotion {
+                        graph: graphs.add(graph),
+                        idle,
+                        walk,
+                    },
+                );
+            }
+            models.insert(*key, model.clone());
+        }
+        false
+    });
 }
 
 /// Each GLB variant spawns its own Bevy AnimationPlayer. Wire the graph once its
-/// descendants are present so switching colours can recreate a working player.
+/// descendants are present, and find the new attachment point for the unit's helmet.
 fn start_figure_player(
     event: On<WorldInstanceReady>,
     mut commands: Commands,
     assets: Option<Res<UnitAssets>>,
-    models: Query<&WorldAssetRoot, With<WalkMotion>>,
+    models: Query<(&WorldAssetRoot, Has<Helmet>), With<WalkMotion>>,
     children: Query<&Children>,
     players: Query<(), With<AnimationPlayer>>,
+    names: Query<&Name>,
 ) {
     let entity = event.entity;
-    let (Some(assets), Ok(model)) = (assets, models.get(entity)) else {
+    let (Some(assets), Ok((model, helmet))) = (assets, models.get(entity)) else {
         return;
     };
-    let Some(locomotion) = assets.locomotion.get(&model.id()) else {
-        return;
-    };
-    if let Some(player) = children
-        .iter_descendants(entity)
-        .find(|&child| players.contains(child))
+    if let Some(locomotion) = assets.locomotion.get(&model.id())
+        && let Some(player) = children
+            .iter_descendants(entity)
+            .find(|&child| players.contains(child))
     {
         locomotion.attach(entity, player, &mut commands);
+    }
+    if helmet
+        && let Some(socket) = children.iter_descendants(entity).find(|&child| {
+            names
+                .get(child)
+                .is_ok_and(|name| name.as_str() == HELMET_SOCKET)
+        })
+    {
+        commands.entity(socket).insert(HelmetMount(entity));
+    }
+}
+
+/// A socket lives on a spawned model, while the equipped helmet lives on the unit marker.
+#[derive(Component)]
+struct HelmetMount(Entity);
+
+fn sync_helmets(
+    mut commands: Commands,
+    assets: Option<Res<UnitAssets>>,
+    worlds: Option<Res<Assets<WorldAsset>>>,
+    helmets: Query<&Helmet>,
+    mounts: Query<(Entity, &HelmetMount, Option<&MountedHelmet>)>,
+) {
+    let (Some(assets), Some(worlds)) = (assets, worlds) else {
+        return;
+    };
+    for (socket, mount, current) in &mounts {
+        let Ok(helmet) = helmets.get(mount.0) else {
+            continue;
+        };
+        let helmet = *helmet;
+        let model = assets.helmets[&helmet].id();
+        // Keep the current helmet until the replacement scene is ready to spawn.
+        if current.is_none_or(|current| current.helmet != helmet) && worlds.contains(model) {
+            commands.queue(move |world: &mut World| mount_helmet(world, socket, helmet, model));
+        }
+    }
+}
+
+fn swap_helmet_key(
+    keys: Res<ButtonInput<KeyCode>>,
+    sim: Res<BattleSim>,
+    mut helmets: Query<(&UnitMarker, &mut Helmet)>,
+) {
+    if keys.just_pressed(KeyCode::KeyH)
+        && let Some(active) = squad_active(&sim)
+        && let Some((_, mut helmet)) = helmets.iter_mut().find(|(marker, _)| marker.0 == active)
+    {
+        *helmet = helmet.other();
     }
 }
 
@@ -991,6 +1110,7 @@ fn dress_markers(
     sim: Res<BattleSim>,
     assets: Option<Res<UnitAssets>>,
     rig: Option<Res<crate::camera::CameraRig>>,
+    time: Res<Time>,
     mut markers: Query<MarkerParts>,
 ) {
     let Some(battle) = sim.battle() else { return };
@@ -1043,8 +1163,15 @@ fn dress_markers(
             } else {
                 (heading, walk.translation().y)
             };
-            if t.rotation != want_rot || t.translation.y != y {
-                t.rotation = want_rot;
+            // Turn smoothly toward the wanted facing, and drop to the ground height. A unit that
+            // is lying down snaps: knocked-down is an event, not a turn.
+            let rotation = if look.lying {
+                want_rot
+            } else {
+                crate::camera::ease_rotation(t.rotation, want_rot, time.delta_secs())
+            };
+            if t.rotation != rotation || t.translation.y != y {
+                t.rotation = rotation;
                 t.translation.y = y;
             }
         }
