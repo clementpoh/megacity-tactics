@@ -72,16 +72,15 @@ fn the_front_arc_is_five_directions_and_symmetric() {
 }
 
 #[test]
-fn turning_costs_turn_ap_and_changes_the_facing() {
-    // The cost is the TURN_AP constant (0 for now, ADR 0019), charged through the same spend
-    // path as every other cost. The facing changes whatever the cost.
+fn a_turn_costs_half_an_ap_and_changes_the_facing() {
+    // ADR 0019: a turn costs half an AP (TURN_UNITS, two quarter-points), charged through the
+    // same spend path as every other cost, so the pool is exact.
     let mut g = floor(9, 9);
     let mut b = Battle::new(vec![
         Unit::new(UnitId(1), Side::Squad, at(4, 4), 10, 9),
         Unit::new(UnitId(2), Side::Enemy, at(8, 8), 10, 1),
     ]);
     let before = b.ap_units(UnitId(1));
-    let cost = u16::from(sim::battle::TURN_AP) * sim::ap::UNITS_PER_AP;
     b.apply(
         &mut g,
         Command::Turn {
@@ -93,40 +92,66 @@ fn turning_costs_turn_ap_and_changes_the_facing() {
     assert_eq!(b.facing(UnitId(1)), Facing::West);
     assert_eq!(
         b.ap_units(UnitId(1)),
-        before - cost,
-        "the turn is charged TURN_AP"
+        before - sim::battle::TURN_UNITS,
+        "a turn is half an AP"
+    );
+    assert_eq!(
+        sim::battle::TURN_UNITS,
+        sim::ap::UNITS_PER_AP / 2,
+        "half an AP in quarter-points"
     );
 }
 
 #[test]
-fn turning_with_no_ap_is_refused_and_changes_nothing() {
-    // Turning costs TURN_AP (now 0), charged through the same spend path as attacks. A turn
-    // never moves the unit, and a refused turn never changes its facing. Checked here with
-    // the real cost: the pool is spent by attacks, which always cost AP, and then a turn is
-    // either free (cost 0) or refused (cost > 0), never a half-applied change.
+fn a_turn_with_too_little_ap_is_refused_and_changes_nothing() {
+    // A turn costs TURN_UNITS (half an AP). With less than that left, it is refused and the
+    // facing and position stay as they were. The pool is drained with an attack, which always
+    // costs AP, so no turn is needed to run it down.
     let mut g = floor(9, 9);
     let mut b = Battle::new(vec![
         Unit::new(UnitId(1), Side::Squad, at(4, 4), 10, 9),
         Unit::new(UnitId(2), Side::Enemy, at(5, 4), 10, 1),
     ]);
+    // Leave the unit with less than half an AP: attacks cost 2 AP each, so spend down to 0.
+    while b.ap_units(UnitId(1)) >= sim::battle::TURN_UNITS
+        && b.ap_units(UnitId(1)) >= 2 * sim::ap::UNITS_PER_AP
+    {
+        if b.apply(
+            &mut g,
+            Command::Attack {
+                unit: UnitId(1),
+                target: UnitId(2),
+            },
+        )
+        .is_err()
+        {
+            break;
+        }
+        if b.outcome().is_some() {
+            break;
+        }
+    }
     let before_facing = b.facing(UnitId(1));
     let before_pos = b.unit(UnitId(1)).map(Unit::pos);
-    let result = b.apply(
-        &mut g,
-        Command::Turn {
-            unit: UnitId(1),
-            facing: Facing::South,
-        },
-    );
-    if sim::battle::TURN_AP == 0 {
-        assert!(result.is_ok(), "a free turn is always accepted");
-        assert_eq!(b.facing(UnitId(1)), Facing::South);
-    } else {
+    let before_ap = b.ap_units(UnitId(1));
+    if before_ap < sim::battle::TURN_UNITS {
+        let result = b.apply(
+            &mut g,
+            Command::Turn {
+                unit: UnitId(1),
+                facing: Facing::South,
+            },
+        );
         assert_eq!(result, Err(BattleError::NotEnoughAp));
         assert_eq!(
             b.facing(UnitId(1)),
             before_facing,
             "a refused turn changes nothing"
+        );
+        assert_eq!(
+            b.ap_units(UnitId(1)),
+            before_ap,
+            "a refused turn spends nothing"
         );
     }
     assert_eq!(
@@ -382,13 +407,14 @@ fn the_squad_starts_facing_east_so_its_arc_shows_from_the_first_frame() {
 // ADR 0019 (updated 2026-12-14): turning costs no AP, and a step sets facing to its direction.
 
 #[test]
-fn turning_costs_no_ap() {
+fn turning_costs_half_an_ap() {
+    // ADR 0019 (2026-12-14): a turn costs half an AP. It changes facing and nothing else.
     let mut g = floor(9, 9);
     let mut b = Battle::new(vec![
         Unit::new(UnitId(1), Side::Squad, at(4, 4), 10, 9),
         Unit::new(UnitId(2), Side::Enemy, at(8, 8), 10, 1),
     ]);
-    let before = b.ap(UnitId(1));
+    let before = b.ap_units(UnitId(1));
     b.apply(
         &mut g,
         Command::Turn {
@@ -397,7 +423,11 @@ fn turning_costs_no_ap() {
         },
     )
     .expect("turns");
-    assert_eq!(b.ap(UnitId(1)), before, "a turn is free");
+    assert_eq!(
+        b.ap_units(UnitId(1)),
+        before - sim::battle::TURN_UNITS,
+        "a turn is half an AP"
+    );
     assert_eq!(b.facing(UnitId(1)), Facing::North);
 }
 

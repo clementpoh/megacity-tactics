@@ -56,7 +56,7 @@ fn the_game_turns_the_selected_unit_through_the_sim_and_charges_turn_ap() {
         Unit::new(UnitId(1), Side::Squad, GridPos { x: 4, y: 4, z: 0 }, 10, 9),
         Unit::new(UnitId(2), Side::Enemy, GridPos { x: 8, y: 8, z: 0 }, 10, 1),
     ]);
-    let before = b.ap(UnitId(1));
+    let before = b.ap_units(UnitId(1));
     let turn = Facing::All.turned_right();
     b.apply(
         &mut g,
@@ -67,11 +67,11 @@ fn the_game_turns_the_selected_unit_through_the_sim_and_charges_turn_ap() {
     )
     .expect("a turn is legal");
     assert_eq!(b.facing(UnitId(1)), turn);
-    // The turn is charged TURN_AP, which is 0 for now (ADR 0019): the charge, not a fixed AP drop.
+    // A turn is charged TURN_UNITS, half an AP (ADR 0019): the charge, not a fixed AP drop.
     assert_eq!(
-        b.ap(UnitId(1)),
-        before - sim::battle::TURN_AP,
-        "a turn is charged TURN_AP"
+        b.ap_units(UnitId(1)),
+        before - sim::battle::TURN_UNITS,
+        "a turn is charged TURN_UNITS"
     );
 }
 

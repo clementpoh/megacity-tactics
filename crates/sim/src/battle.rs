@@ -75,9 +75,9 @@ fn facing_of_step(from: GridPos, to: GridPos) -> Option<crate::fog::Facing> {
     )
 }
 
-/// AP a turn costs (ADR 0019). Zero for now: turning is free in play (2026-12-14). It stays in
-/// the code so the cost is one number to change, and `turn` charges it like every other cost.
-pub const TURN_AP: u8 = 0;
+/// What a turn costs, in quarter-points (ADR 0019): half an AP. Kept in quarter-points so the
+/// pool stays exact and the cost is one number to change. `turn` spends it like every cost.
+pub const TURN_UNITS: u16 = 2;
 pub const BURN_DAMAGE: u16 = 2;
 /// Turns a burn lasts, counted in the affected unit's own turns (ADR 0009, provisional).
 pub const BURN_TURNS: u8 = 3;
@@ -791,7 +791,7 @@ impl Battle {
         self.require_active(id)?;
         let ap = self
             .ap_of(id)
-            .spend(u16::from(TURN_AP) * UNITS_PER_AP)
+            .spend(TURN_UNITS)
             .ok_or(BattleError::NotEnoughAp)?;
         self.set_ap(id, ap);
         if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
