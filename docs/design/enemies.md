@@ -74,6 +74,28 @@ The sleeper is indifferent, not invading, so there is no alien army. Every non-h
 - **2x2 at most for regular enemies;** larger bodies only for the unique set pieces.
 - Multi-tile units are a new sim rule (today one unit fills one cell); pathing, collision and line of sight need their own ADR before any is built.
 
+## Enemy gear
+
+Provisional, agreed in principle 2026-12-13 (ADR 0022, proposed). Creatures escalate by kind; people escalate by gear. Human and half-human enemies (faction security, gangs, Skyward, Vatborn grafts, turned Windows) carry gear that changes over the campaign, as in X-COM, but tied to the city's politics.
+
+**Where enemy gear comes from**
+
+- **Faction issue.** Pax security, Wellspring grid wardens and Caisson crews carry what their faction can afford and license, so their gear grows with the faction's power. Energy weapons still run on Wellspring cells (see [Technology level](story.md#technology-level)).
+- **The black market.** Gangs and the Lidless buy from the arms manufacturer. Whatever the agency manufactures and sells reaches enemy hands later, so the contaminating economy (see [Research and technology](story.md#research-and-technology)) comes back in the fight.
+- **Horror-derived kit.** In acts 2 and 3, Skyward and House Amarant field hybrid gear: grafts and relics. Each piece is evidence for the research web.
+
+**Every step adds a verb.** A ladder that only adds damage is stat escalation, which [Fun to the end](story.md#fun-to-the-end) rules out. Each new piece of enemy gear brings something to play around, for example smoke that blocks the squad's sight lines, breaching charges that open walls (and cause collateral), cell weapons that electrify water, or a jammer that hides enemies from the squad's view. Better numbers may come with a new verb, never alone.
+
+**How the agency gets gear.** The same three routes as all faction tech:
+
+| Route | Cost | Catch |
+| --- | --- | --- |
+| License or buy | Funding, and enough standing for the faction to sell | The faction knows what the agency carries and can cut supply (the Wellspring can throttle cell recharges) |
+| Trade | Research findings instead of money | Tells the faction part of the truth and moves it toward an ending family |
+| Steal or capture | Free, taken in the field | No resupply or upgrades; carrying it where its owner sees is evidence, and costs standing with that faction |
+
+Captured gear also feeds the conventional research track (ADR 0016).
+
 ## Rules this roster would change
 
 Each needs its own ADR before it is built:
@@ -85,6 +107,9 @@ Each needs its own ADR before it is built:
 - **Multi-tile bodies** (large enemies).
 - **Water-only movement** (Silt): a creature that moves only through flooded cells. Built in ADR 0020 (proposed): Silt step only into water and die in electrified water. Spawning is not built yet.
 - **Civilians turning into enemies** (Windows): built in ADR 0021 (proposed). A hidden Window turns at the end of the round after it first witnesses a horror.
+- **Unit loadouts** (ADR 0022): units carry a gear loadout. Nothing in the sim has one yet: every unit has the same melee attack and no gear. Needed before any enemy gear, or any agency gear, can be built.
+- **Gear verbs** (ADR 0022): each gear item that changes play (smoke, breaching, electrifying, jamming) is a rule change with its own ADR when built, not a number in a table.
+- **Faction gear issue and black-market pass-on** (ADR 0022): the city layer must record what the agency has sold, so the black market can return it to enemy hands. Nothing records a sale yet.
 
 ## Prototype order
 
@@ -97,6 +122,7 @@ Silt is the smaller addition, so it went first. Both are now built in `sim`: Sil
 
 ## Open
 
-- Final names, counts and numbers.
+- Final names, counts and numbers. Target about 12 regular kinds plus 2 or 3 set pieces (Clement agreed 2026-12-13); trim the rule-breakers first if needed.
+- Which gear each faction fields in each act, and how fast the black market passes on what the agency sells.
 - Whether Afterimages need mental exposure to be designed first, or use a placeholder flag.
 - Where a returned Vatborn body goes politically if the player also owes Amarant research.
