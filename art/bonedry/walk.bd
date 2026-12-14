@@ -21,7 +21,7 @@ rig = skeleton("figure")
 // A zero-turn clip holds the bind pose when the unit is standing.
 idle = rig | animate(name="idle", duration=0.2, fps=15, loop=true) | turntable(turns=0)
 walk = rig
-  | animate(name="walk", duration=0.35, fps=48, loop=true)
-  | walk_cycle(speed=2.0, stride=0.56, step_height=0.042, bounce=0.009, lean=0.035)
+  | animate(name="walk", duration=0.36, fps=60, loop=true)
+  | walk_cycle(speed=2.0, stride=0.72, step_height=0.050, bounce=0.008, lean=0.028)
   | root_motion("in_place")
 pack = pack_clips([idle, walk])

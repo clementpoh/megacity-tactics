@@ -178,6 +178,14 @@ fn a_multi_cell_walk_animates_the_shipped_rig_and_returns_to_idle() {
     let mid_walk = app.world().get::<Transform>(marker).unwrap().translation;
     assert!(mid_walk.x > cell_centre(at(1, 1)).x);
     assert!(mid_walk.x < cell_centre(at(2, 1)).x);
+    let animation_root = named_descendant(&mut app, marker, "Facing").unwrap();
+    let player = app.world().get::<AnimationPlayer>(animation_root).unwrap();
+    let (_, gait) = player
+        .playing_animations()
+        .find(|(_, clip)| clip.speed() == 0.)
+        .expect("the walk clip is driven by distance travelled");
+    let travelled = mid_walk.x - cell_centre(at(1, 1)).x;
+    assert!((gait.seek_time() - travelled / 2.).abs() < 0.0001);
     let mut animated = false;
     for _ in 0..16 {
         app.update();
@@ -186,8 +194,8 @@ fn a_multi_cell_walk_animates_the_shipped_rig_and_returns_to_idle() {
     }
     assert!(animated, "the rig bends its leg during the first step");
 
-    // Two 340 ms steps plus the 65 ms return blend take less than 800 ms.
-    for _ in 0..40 {
+    // Let the rest of the route finish, including the slowdown at the destination.
+    for _ in 0..30 {
         app.update();
     }
     assert_eq!(
@@ -250,6 +258,7 @@ fn the_squad_splits_helmets_evenly_and_keeps_them_after_a_turn_change() {
         );
     }
     click_cell(&mut app.world_mut().resource_mut::<BattleSim>(), at(3, 1));
+    app.update();
     app.update();
     let walking_position = app.world().get::<Transform>(first).unwrap().translation;
     assert!(walking_position.x > body_at_rest.translation().x);
@@ -333,7 +342,7 @@ fn a_walk_does_not_reveal_an_enemy_in_a_hidden_cell() {
     assert_eq!(visibility(&app), Visibility::Hidden);
 
     // The visible destination is shown when the figure reaches it.
-    for _ in 0..18 {
+    for _ in 0..24 {
         app.update();
     }
     assert_eq!(visibility(&app), Visibility::Inherited);

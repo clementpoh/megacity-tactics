@@ -1,16 +1,17 @@
 //! Presentation-only playback of grid steps. Logical positions still come from the battle.
 
 use std::collections::VecDeque;
-use std::time::Duration;
 
 use bevy::animation::graph::{AnimationGraphHandle, AnimationNodeIndex};
-use bevy::animation::transition::AnimationTransitions;
 use bevy::prelude::*;
 use sim::grid::GridPos;
 
 use crate::battle_view::cell_centre;
 
-const SECONDS_PER_TILE: f32 = 0.34;
+const CRUISE_SPEED: f32 = 1. / 0.34;
+const ACCELERATION: f32 = CRUISE_SPEED / 0.10;
+const MAX_MOTION_STEP: f32 = 1. / 120.;
+const ARRIVAL_EPSILON: f32 = 0.0001;
 // The speed baked by walk_cycle() in art/bonedry/walk.bd, in world units per second.
 const RIG_WALK_SPEED: f32 = 2.0;
 
@@ -19,7 +20,9 @@ pub struct WalkMotion {
     pub(crate) generation: u64,
     origin: GridPos,
     steps: VecDeque<GridPos>,
-    elapsed: f32,
+    segment_distance: f32,
+    distance_walked: f32,
+    speed: f32,
 }
 
 pub(crate) struct Locomotion {
@@ -33,19 +36,16 @@ pub(crate) struct FigurePlayer {
     figure: Entity,
     idle: AnimationNodeIndex,
     walk: AnimationNodeIndex,
-    walking: bool,
 }
 
 impl Locomotion {
     pub(crate) fn attach(&self, figure: Entity, player: Entity, commands: &mut Commands) {
         commands.entity(player).insert((
             AnimationGraphHandle(self.graph.clone()),
-            AnimationTransitions::new(),
             FigurePlayer {
                 figure,
                 idle: self.idle,
                 walk: self.walk,
-                walking: false,
             },
         ));
     }
@@ -53,30 +53,23 @@ impl Locomotion {
 
 pub(crate) fn play_locomotion(
     motions: Query<&WalkMotion>,
-    mut players: Query<(
-        &mut AnimationPlayer,
-        &mut AnimationTransitions,
-        &mut FigurePlayer,
-    )>,
+    mut players: Query<(&mut AnimationPlayer, &FigurePlayer)>,
 ) {
-    for (mut player, mut transitions, mut figure) in &mut players {
+    for (mut player, figure) in &mut players {
         let Ok(walk) = motions.get(figure.figure) else {
             continue;
         };
-        let moving = walk.is_walking();
-        let clip = if moving { figure.walk } else { figure.idle };
-        if figure.walking != moving || !player.is_playing_animation(clip) {
-            figure.walking = moving;
-            let speed = if moving {
-                (SECONDS_PER_TILE * RIG_WALK_SPEED).recip()
-            } else {
-                1.
-            };
-            transitions
-                .play(&mut player, clip, Duration::from_millis(65))
-                .repeat()
-                .set_speed(speed);
-        }
+        let blend = (walk.speed / (0.75 * CRUISE_SPEED)).min(1.);
+        let weight = blend * blend * (3. - 2. * blend);
+        player.play(figure.idle).repeat().set_weight(1. - weight);
+        // The baked gait moves at RIG_WALK_SPEED. Advancing it by distance keeps
+        // the foot motion in step with the body during acceleration and braking.
+        player
+            .play(figure.walk)
+            .repeat()
+            .set_speed(0.)
+            .set_seek_time(walk.distance_walked / RIG_WALK_SPEED)
+            .set_weight(weight);
     }
 }
 
@@ -86,7 +79,9 @@ impl WalkMotion {
             generation,
             origin: cell,
             steps: VecDeque::new(),
-            elapsed: 0.,
+            segment_distance: 0.,
+            distance_walked: 0.,
+            speed: 0.,
         }
     }
 
@@ -96,43 +91,61 @@ impl WalkMotion {
         }
     }
 
-    pub(crate) fn is_walking(&self) -> bool {
-        !self.steps.is_empty()
-    }
-
     pub(crate) fn segment(&self) -> Option<[GridPos; 2]> {
         Some([self.origin, *self.steps.front()?])
     }
 
-    pub(crate) fn advance(&mut self, delta: f32) {
-        self.elapsed += delta;
-        while let Some(&next) = self.steps.front() {
-            let duration = self.duration(next);
-            if self.elapsed < duration {
+    pub(crate) fn advance(&mut self, mut delta: f32) {
+        let Some(&destination) = self.steps.back() else {
+            return;
+        };
+        let mut previous = self.origin;
+        let mut remaining = -self.segment_distance;
+        for &step in &self.steps {
+            remaining += cell_centre(previous).distance(cell_centre(step));
+            previous = step;
+        }
+
+        // Brake for the end of the queued route, so passing a tile boundary at
+        // cruising speed or appending another step does not restart the gait.
+        let mut distance = 0.;
+        while delta > 0. {
+            let dt = delta.min(MAX_MOTION_STEP);
+            delta -= dt;
+            let target = CRUISE_SPEED.min((2. * ACCELERATION * (remaining - distance)).sqrt());
+            let change = ACCELERATION * dt;
+            let next_speed = self.speed + (target - self.speed).clamp(-change, change);
+            distance += (self.speed + next_speed) * 0.5 * dt;
+            self.speed = next_speed;
+            if remaining - distance <= ARRIVAL_EPSILON {
+                *self = Self::at(destination, self.generation);
                 return;
+            }
+        }
+        self.distance_walked += distance;
+        self.segment_distance += distance;
+        while let Some(&next) = self.steps.front() {
+            let segment_length = cell_centre(self.origin).distance(cell_centre(next));
+            if self.segment_distance < segment_length {
+                break;
             }
             self.origin = next;
             self.steps.pop_front();
-            self.elapsed -= duration;
+            self.segment_distance -= segment_length;
         }
-        // The next command starts a fresh step, even after a long pause.
-        self.elapsed = 0.;
     }
 
     pub(crate) fn translation(&self) -> Vec3 {
         let origin = cell_centre(self.origin);
         self.steps.front().map_or(origin, |&next| {
-            origin.lerp(cell_centre(next), self.elapsed / self.duration(next))
+            let next = cell_centre(next);
+            origin.lerp(next, self.segment_distance / origin.distance(next))
         })
     }
 
     pub(crate) fn yaw(&self) -> Option<f32> {
         let direction = cell_centre(*self.steps.front()?) - cell_centre(self.origin);
         (direction.x != 0. || direction.z != 0.).then(|| direction.x.atan2(direction.z))
-    }
-
-    fn duration(&self, next: GridPos) -> f32 {
-        cell_centre(self.origin).distance(cell_centre(next)) * SECONDS_PER_TILE
     }
 }
 
@@ -145,17 +158,25 @@ mod tests {
     }
 
     #[test]
-    fn a_walk_follows_every_accepted_cell_and_then_stops() {
+    fn a_walk_eases_at_the_route_ends_and_carries_speed_through_a_tile() {
         let mut walk = WalkMotion::at(at(1, 1), 0);
         walk.push(at(2, 1));
         walk.push(at(2, 2));
-        walk.advance(SECONDS_PER_TILE * 0.5);
-        assert_eq!(walk.translation(), Vec3::new(2., 0.6, 1.5));
-        walk.advance(SECONDS_PER_TILE);
-        assert!(walk.translation().distance(Vec3::new(2.5, 0.6, 2.)) < 0.0001);
+        walk.advance(0.05);
+        assert!(walk.translation().x > 1.5 && walk.translation().x < 1.6);
+        assert!(walk.speed < CRUISE_SPEED);
+
+        walk.advance(0.37);
+        assert_eq!(walk.segment(), Some([at(2, 1), at(2, 2)]));
+        assert!((walk.speed - CRUISE_SPEED).abs() < 0.001);
         assert_eq!(walk.yaw(), Some(0.));
-        walk.advance(SECONDS_PER_TILE);
-        assert!(!walk.is_walking());
+
+        walk.advance(0.32);
+        assert!(walk.translation().z > 2.4 && walk.translation().z < 2.5);
+        assert!(walk.speed < CRUISE_SPEED);
+        walk.advance(0.10);
+        assert!(walk.segment().is_none());
+        assert_eq!(walk.speed, 0.);
         assert_eq!(walk.translation(), cell_centre(at(2, 2)));
     }
 }
