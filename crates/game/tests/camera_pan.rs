@@ -2,7 +2,7 @@
 //! screen, not the world: right always moves the view right, up always moves it up the
 //! screen. The camera sits at a fixed offset, so the screen axes are derived from it.
 
-use megacity_tactics::camera::{CAMERA_OFFSET, PAN_STEP, pan_focus, screen_to_ground};
+use megacity_tactics::camera::{CameraRig, PAN_STEP, pan_focus};
 
 #[test]
 fn panning_moves_the_focus_by_one_step() {
@@ -18,10 +18,10 @@ fn panning_stops_at_the_map_edge() {
 }
 
 #[test]
-fn screen_right_is_right_on_the_ground_for_this_camera() {
-    // The camera looks along -offset. Screen-right on the ground is perpendicular to the
-    // view, so for the offset (-18, -18) it is (-18, +18) normalised: away from +x.
-    let (rx, rz) = screen_to_ground((1.0, 0.0));
+fn screen_right_is_right_on_the_ground_for_the_default_view() {
+    // The default view looks along (+18, +18) on the ground. Screen-right is perpendicular to
+    // that, toward (-18, +18): away from +x. D must move the view right.
+    let (rx, rz) = CameraRig::default().to_ground((1.0, 0.0));
     assert!(
         rx < 0.0 && rz > 0.0,
         "D must move the view right: ({rx}, {rz})"
@@ -29,18 +29,13 @@ fn screen_right_is_right_on_the_ground_for_this_camera() {
 }
 
 #[test]
-fn screen_up_is_up_the_screen_for_this_camera() {
-    // Up the screen is the view's forward direction on the ground: (+18, +18) for this
-    // offset, toward the far side of the map.
-    // Input convention: `up` is positive, the same as the key handler (W adds +1 to up).
-    let (ux, uz) = screen_to_ground((0.0, 1.0));
+fn screen_up_is_up_the_screen_for_the_default_view() {
+    // Up the screen is the view's forward direction on the ground: (+18, +18), toward the far
+    // side of the map. Input convention: `up` is positive, as the key handler uses.
+    let (ux, uz) = CameraRig::default().to_ground((0.0, 1.0));
     assert!(
         ux > 0.0 && uz > 0.0,
         "W must move the view up the screen: ({ux}, {uz})"
-    );
-    assert!(
-        CAMERA_OFFSET.0 < 0.0 && CAMERA_OFFSET.2 < 0.0,
-        "offset is behind-left of focus"
     );
 }
 

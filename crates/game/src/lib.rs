@@ -67,6 +67,7 @@ impl Plugin for MapViewPlugin {
             .insert_resource(View(LevelView::new(levels)))
             .init_resource::<DrawnCells>()
             .insert_resource(camera::CameraFocus(self.focus))
+            .init_resource::<camera::CameraRig>()
             .insert_resource(MapBounds {
                 width: f32::from(self.grid.dims().0),
                 depth: f32::from(self.grid.dims().1),
@@ -76,7 +77,7 @@ impl Plugin for MapViewPlugin {
                 Update,
                 (
                     handle_level_keys,
-                    camera::pan_camera,
+                    camera::move_camera,
                     sync_map,
                     apply_level_visibility,
                 )
@@ -90,14 +91,12 @@ impl Plugin for MapViewPlugin {
 #[derive(Resource)]
 struct MapBlueprint(TileGrid);
 
-fn setup_camera_and_light(mut commands: Commands, focus: Res<camera::CameraFocus>) {
-    let (x, z) = focus.0;
-    let target = Vec3::new(x, 0.0, z);
-    commands.spawn((
-        Camera3d::default(),
-        Transform::from_translation(target + Vec3::from(camera::CAMERA_OFFSET))
-            .looking_at(target, Vec3::Y),
-    ));
+fn setup_camera_and_light(
+    mut commands: Commands,
+    focus: Res<camera::CameraFocus>,
+    rig: Res<camera::CameraRig>,
+) {
+    commands.spawn((Camera3d::default(), rig.transform(focus.0)));
     commands.spawn((
         DirectionalLight::default(),
         Transform::from_xyz(-9.0, 27.0, -13.0).looking_at(Vec3::ZERO, Vec3::Y),

@@ -530,7 +530,7 @@ pub fn hud_lines(battle: &Battle, refusal: Option<StepError>) -> String {
         },
     }
     lines.push(
-        "Click: move (green/amber), attack (red), break a wall or prop (orange), evacuate (white) | Space: end turn | F: delay | Q/E: turn (half an AP) | PageUp/PageDown: level | Arrows or WASD: pan | R: restart"
+        "Click: move (green/amber), attack (red), break a wall or prop (orange), evacuate (white) | Space: end turn | F: delay | Q/E: turn (half an AP) | PageUp/PageDown: level | Arrows or WASD: pan | Z/C: rotate | wheel or -/=: zoom | R: restart"
             .to_string(),
     );
     if let Some(r) = refusal {
@@ -990,10 +990,13 @@ fn dress_markers(
     mut commands: Commands,
     sim: Res<BattleSim>,
     assets: Option<Res<UnitAssets>>,
+    rig: Option<Res<crate::camera::CameraRig>>,
     mut markers: Query<MarkerParts>,
 ) {
     let Some(battle) = sim.battle() else { return };
     let active = battle.active();
+    // Headless test apps load no camera, so fall back to the default rig's view.
+    let rig = rig.map_or_else(crate::camera::CameraRig::default, |r| *r);
     for (entity, marker, current, transform, walk) in &mut markers {
         let Some(unit) = battle.unit(marker.0) else {
             continue;
@@ -1025,9 +1028,9 @@ fn dress_markers(
         if let Some(mut t) = transform {
             let yaw = unit.facing().step().map_or_else(
                 || {
-                    // All-round sight has no gameplay heading. Show the face to the player.
-                    let (x, _, z) = crate::camera::CAMERA_OFFSET;
-                    x.atan2(z)
+                    // All-round sight has no gameplay heading. Show the face to the player,
+                    // wherever the camera has been rotated to.
+                    rig.face_camera_yaw()
                 },
                 |(x, z)| (x as f32).atan2(z as f32),
             );
