@@ -88,3 +88,40 @@ fn zoom_and_rotate_stay_out_of_each_others_way() {
         "zooming keeps the camera above the ground"
     );
 }
+
+// Wheel zoom (ADR 0019 playtest): one notch is one zoom step, and a trackpad's pixel scroll is
+// scaled so a swipe does not run the camera to its limit in one event.
+
+use bevy::input::mouse::MouseScrollUnit;
+use bevy::math::Vec2;
+use megacity_tactics::camera::wheel_steps;
+
+#[test]
+fn one_wheel_notch_is_one_zoom_step() {
+    let steps = wheel_steps(MouseScrollUnit::Line, Vec2::new(0.0, 1.0));
+    assert!((steps - 1.0).abs() < 1e-6, "one notch: {steps}");
+}
+
+#[test]
+fn a_trackpad_swipe_is_a_small_fraction_of_a_notch_per_pixel() {
+    // A swipe of 100 pixels should be a modest zoom, not 100 notches of it.
+    let steps = wheel_steps(MouseScrollUnit::Pixel, Vec2::new(0.0, 100.0));
+    assert!(
+        steps > 0.0 && steps < 3.0,
+        "a swipe is a few steps at most: {steps}"
+    );
+}
+
+#[test]
+fn the_wheel_zooms_the_same_way_for_both_units() {
+    let line = wheel_steps(MouseScrollUnit::Line, Vec2::new(0.0, 1.0));
+    let pixel = wheel_steps(MouseScrollUnit::Pixel, Vec2::new(0.0, 1.0));
+    assert!(line > 0.0 && pixel > 0.0, "up zooms in either way");
+    assert!(pixel < line, "a pixel is less than a notch");
+}
+
+#[test]
+fn scrolling_up_is_zooming_in_and_down_is_out() {
+    assert!(wheel_steps(MouseScrollUnit::Line, Vec2::new(0.0, 1.0)) > 0.0);
+    assert!(wheel_steps(MouseScrollUnit::Line, Vec2::new(0.0, -1.0)) < 0.0);
+}

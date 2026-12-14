@@ -223,7 +223,8 @@ pub fn move_camera(
     // it scrolled; the keys are one step per press. A wheel up zooms in.
     let mut zoom = 0.0f32;
     if let Some(scroll) = scroll {
-        zoom -= scroll.delta.y * 0.5;
+        // Up (positive) zooms in, which is a negative change in distance.
+        zoom -= wheel_steps(scroll.unit, Vec2::new(scroll.delta.x, scroll.delta.y));
     }
     if keys.just_pressed(KeyCode::Equal) {
         zoom -= 1.0;
@@ -304,6 +305,20 @@ pub fn ease_rotation(current: Quat, target: Quat, dt: f32) -> Quat {
         target
     };
     current.slerp(target, 1.0 - keep).normalize()
+}
+
+/// Zoom steps for one wheel event (ADR 0019 playtest). A notch of a mouse wheel (line units) is
+/// one step, so scrolling up zooms in by one notch. A trackpad reports pixels, and a single
+/// swipe is hundreds of them; each pixel counts for a hundredth of a notch so a swipe is a
+/// modest zoom, not the whole range. Up is positive and zooms in, so the result is negated
+/// into `CameraRig::zoom`'s convention (negative is closer).
+pub fn wheel_steps(unit: bevy::input::mouse::MouseScrollUnit, delta: bevy::math::Vec2) -> f32 {
+    use bevy::input::mouse::MouseScrollUnit;
+    let per_unit = match unit {
+        MouseScrollUnit::Line => 1.0,
+        MouseScrollUnit::Pixel => 0.01,
+    };
+    delta.y * per_unit
 }
 
 /// How fast a held pan key moves the focus, in map cells per second.
