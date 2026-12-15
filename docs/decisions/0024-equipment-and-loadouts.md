@@ -13,14 +13,14 @@ Clement asked on 2026-12-15 how equipment should work. The full design is in `do
 
 ## Decision (proposed)
 
-1. **Four slots, no weight.** Weapon, armour and two belt slots, each belt slot one use. Bare-handed melee needs no slot. Bulk is paid only by heavy armour (each step costs more AP units) and heavy weapons (they also take a belt slot).
+1. **Six slots, no weight, no swapping.** Main weapon, sidearm, melee weapon, armour and two belt slots, each belt slot one use (Clement asked for the sidearm and melee slots on 2026-12-15). Each attack names the weapon it uses and costs that weapon's AP; there is no draw or holster action. The melee slot sets the melee attack's damage and AP under ADR 0019's rules, and an empty slot is an unarmed strike. Creatures have no slots: their attacks belong to their kind (ADR 0018). Bulk is paid only by heavy armour (each step costs more AP units) and heavy weapons (they also take a belt slot).
 2. **Ablative armour, no location damage.** Armour points soak damage before HP and do not return in the mission. Worn armour is repaired after the mission for funding and time. Health stays as pips, with an armour row; no body diagram. Effects such as slowed or disarmed come from specific weapons as statuses (ADR 0009 style), not from hit locations.
 3. **Belt items are used up.** Throws land exactly on a visible cell in range, with no roll; the area effect carries the risk. Placed charges go off at the start of the placer's next turn. Explosions count as gunfire for scrutiny and make no witnesses.
 4. **Magazines for every gun in the main game; no ammunition in the prototype.** Clement (2026-12-15): keep it simple for the prototype, not necessarily for the main game. Proposed for the main game: each gun has a magazine of fixed shots; reloading costs 1 AP and uses a spare; a belt slot holds 2 spares of one type, so spares compete with grenades and charges. Energy weapons follow the same rule with a scarcer magazine, the Wellspring cell: metered, recharged at headquarters, throttled by Wellspring standing, never recharged during the Dimming. The prototype keeps ADR 0023's no ammunition and tracks nothing.
 5. **Dropped gear can be picked up.** A dead unit drops what it carries. Taking an item costs 1 AP from the same or an adjacent cell. Using captured faction gear in sight of that faction's people costs standing at the end of the mission.
 6. **An armoury with provenance, persistent loadouts that refill themselves.** The stockpile counts items tagged by how they were obtained (licensed or bought, traded, captured, made). Loadouts stay with soldiers and refill from stock before each mission; the prep screen shows only shortages.
 7. **Recovery depends on holding the field.** If no enemy is left standing, everything on the map comes home. If the squad withdraws, only what it carries does. The first captured item of each faction kind opens a conventional research project (ADR 0016).
-8. **Prototype set:** carbine, pistol, patrol vest (3 points), smoke canister (thrown cloud that blocks sight and witnessing like steam), breaching charge (placed, 20 damage to the part).
+8. **Prototype set:** carbine, pistol, knife (today's melee numbers, so melee tests do not move), unarmed strike (2 damage), patrol vest (3 points), smoke canister (thrown cloud that blocks sight and witnessing like steam), breaching charge (placed, 20 damage to the part).
 
 ## Options considered
 
@@ -29,6 +29,11 @@ Clement asked on 2026-12-15 how equipment should work. The full design is in `do
 1. **Fixed slots, no weight** (recommended). Readable, quick to edit, and leaves AP as the only budget in the fight.
 2. **Weight against a strength stat,** with overload cutting AP, as in the 1990s X-COM games. Rich, but it is the inventory management "Fun to the end" warns about, and with 4 AP a turn every point of overload is a large penalty.
 3. **A free grid inventory** (item tetris). Most flexible, most busywork.
+
+**Changing weapons**
+
+1. **No swapping; each attack names its weapon** (recommended). The choice was made when the slot was filled, and the preview can show every weapon's hit chance side by side.
+2. **Drawing costs 1 AP.** Adds a decision, but with 4 AP a turn it makes the sidearm a poor backup, and it is bookkeeping more than tactics.
 
 **Armour**
 
@@ -49,7 +54,7 @@ Clement asked on 2026-12-15 how equipment should work. The full design is in `do
 
 ## Consequences
 
-- **`Unit` gains a `Loadout`** (weapon, armour with remaining points, two belt slots) and the state hash covers it. Magazines, when built after the prototype, add shots left to the weapon, a `Reload` command and a refusal for shooting or watching on empty. Item kinds are a small enum for the prototype and move to a data file later (AGENTS.md: data over hard-coding).
+- **`Unit` gains a `Loadout`** (main weapon, sidearm, melee weapon, armour with remaining points, two belt slots); `Shoot`, `Watch` and the melee attack name the slot they use, and `ATTACK_DAMAGE` becomes the knife's damage and the state hash covers it. Magazines, when built after the prototype, add shots left to the weapon, a `Reload` command and a refusal for shooting or watching on empty. Item kinds are a small enum for the prototype and move to a data file later (AGENTS.md: data over hard-coding).
 - **Battles start from loadouts.** The prototype map's units, and the replay's starting parameters, name each unit's loadout, so golden values move when this is built.
 - **New commands:** `Throw { unit, item, at }`, `Place { unit, item, at }`, `PickUp { unit, at }`. Each refuses with a reason the HUD can show. A placed charge is battle state that goes off at the start of its placer's turn.
 - **Smoke is a new cloud** alongside steam in the surfaces table (ADR 0010). That extends ADR 0010's prototype set of three surfaces plus steam, which the milestone limits to 2 or 3 surface types; smoke reuses steam's rules, so it adds a source, not an interaction.

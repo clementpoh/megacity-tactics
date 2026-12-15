@@ -11,15 +11,25 @@ Provisional (ADR 0024, proposed). How weapons, armour and items work in a fight 
 
 ## In the fight
 
-**Four slots per soldier**
+**Six slots per soldier**
+
+Clement asked on 2026-12-15 for room for a sidearm and a melee weapon as well.
 
 | Slot | Holds | Notes |
 | --- | --- | --- |
-| Weapon | One gun | Sets shot AP, damage, accuracy and ranges (ADR 0023). Bare-handed melee is always available and needs no slot. |
+| Main weapon | One gun | Sets shot AP, damage, accuracy and ranges (ADR 0023) |
+| Sidearm | One light gun (pistol class) | The backup when the main weapon is empty (main game), and a shot that may cost less AP |
+| Melee | One melee weapon (knife, baton, tool) | Sets the melee attack's AP, damage and any verb. Empty means an unarmed strike. |
 | Armour | One armour | Ablative points and a move cost (below) |
 | Belt 1, Belt 2 | One use each, or 2 spare magazines | Grenades, charges, kits, spare magazines (main game). A heavy weapon also takes Belt 2. |
 
 There is no weight. Bulk is paid in two ways only: heavy armour makes each step cost more AP, and a heavy weapon takes a belt slot.
+
+**No swapping.** Every attack names the weapon it uses, and costs that weapon's AP. There is no draw or holster action. Going on watch names the gun that will fire. Swapping would be a tax on a choice the player has already made by filling the slot.
+
+**Melee** keeps ADR 0019's rules (base hit 100, flank bonus). The melee slot sets its damage and AP, so the current melee attack becomes a knife. Melee weapons never use ammunition. Later melee weapons add verbs: a stun baton knocks down (ADR 0009) for taking captives, a Caisson breaching tool damages walls and props in melee.
+
+**Creatures have no slots.** Creatures escalate by kind, not gear (ADR 0018, 0022), so a Silt's or a turned Window's attack belongs to its kind and is unchanged. Gear for half-human enemies such as turned Windows comes later, as ADR 0022 says.
 
 **Armour wears down**
 
@@ -75,18 +85,21 @@ Enough to test the rules in the prototype mission; names are placeholders.
 
 | Item | Slot | Owner family | What it does |
 | --- | --- | --- | --- |
-| Carbine | Weapon | Arms manufacturer | 2 AP, 4 damage, 75 accuracy, optimal 5, max 8 (ADR 0023) |
-| Pistol | Weapon | Arms manufacturer | 2 AP, 3 damage, 70 accuracy, optimal 3, max 6 (pump-station enemies) |
+| Carbine | Main weapon | Arms manufacturer | 2 AP, 4 damage, 75 accuracy, optimal 5, max 8 (ADR 0023) |
+| Pistol | Main weapon or sidearm | Arms manufacturer | 2 AP, 3 damage, 70 accuracy, optimal 3, max 6 (pump-station enemies) |
+| Knife | Melee | Arms manufacturer | 2 AP, 4 damage: today's melee attack, unchanged |
+| (Unarmed) | Melee, empty | None | 2 AP, 2 damage |
 | Patrol vest | Armour | Arms manufacturer | 3 armour points, normal move |
 | Smoke canister | Belt | Agency (cordon kit) | Thrown, 2 AP, range 6: a smoke cloud in a radius of 1 for 3 rounds. Blocks sight and witnessing like steam. |
 | Breaching charge | Belt | Caisson Syndicate | Placed, 1 AP, on an adjacent wall or prop: 20 damage to it at the start of the placer's next turn (enough to break a prototype wall, which has 20 HP), 4 to units next to it |
 
-The squad carries carbine, vest, one smoke canister and one breaching charge. The pump-station enemies carry a pistol and no armour.
+The squad carries a carbine, a knife, a vest, one smoke canister and one breaching charge, with the sidearm slot empty: with no ammunition in the prototype, a pistol would only be a worse carbine. The pump-station enemies carry a pistol and a knife, and no armour. Because the knife keeps today's melee numbers, melee-only tests and golden replays do not move.
 
 ## Open
 
 - Which gear each faction fields in each act (also open in enemies.md).
 - Stun and restraint (batons, nets) for taking captives, which the investigation design will need.
-- Whether a soldier can carry a second weapon, and how heavy weapons work beyond taking a belt slot.
+- How heavy weapons work beyond taking a belt slot.
+- Whether a sidearm's shot should cost less AP than a main weapon's (1 instead of 2), which would give it a role in the prototype too.
 - Whether magazines stay as proposed for the main game once the prototype has been played (Clement left this open).
 - What a faction learns from gear the squad left behind.
