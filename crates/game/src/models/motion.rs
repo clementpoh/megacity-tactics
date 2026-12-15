@@ -278,6 +278,12 @@ impl WalkMotion {
         self.skitter_elapsed = 0.;
     }
 
+    pub(crate) fn skitter_phase(&self) -> Option<f32> {
+        self.steps
+            .front()
+            .map(|_| self.skitter_elapsed / SKITTER_STEP)
+    }
+
     pub(crate) fn yaw(&self) -> Option<f32> {
         self.steps
             .front()

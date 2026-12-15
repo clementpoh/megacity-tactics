@@ -35,6 +35,11 @@ To regenerate them, run `scripts/build-models.sh` with Sculta, Python 3, and
 BoneDry on your path. Set `BONEDRY` to the executable path to use a local
 BoneDry build, including the WASM CLI from its source checkout.
 
+Ship a single GLB per figure. Bevy applies status colors to the named accent
+material while reusing the mesh and rig. The asset tests check that the shipped
+GLBs match the runtime list and catch new files with duplicate binary payloads.
+Keep rendered playtest previews out of Git.
+
 Two squad members wear Patrol helmets and two wear Recon helmets. Both are
 authored in `art/sculta/gear/` and attach to the head rig.
 

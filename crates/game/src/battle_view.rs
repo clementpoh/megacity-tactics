@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use bevy::gltf::Gltf;
 use bevy::prelude::*;
+use bevy::transform::TransformSystems;
 use bevy::world_serialization::WorldInstanceReady;
 use sim::ap::AP_CAP;
 use sim::battle::{Battle, BattleError, Command, Outcome, Side, Status, UnitKind};
@@ -26,10 +27,11 @@ use sim::turn::UnitId;
 
 use crate::battle_input::{command_for_click, commands_for_click};
 use crate::fog::{FogMemory, apply_fog, apply_fog_tint, apply_terrain_fog};
-use crate::models::actors::{Actor, Variant};
+use crate::models::actors::{Accent, Actor, ActorLook, apply_actor_accents, bind_actor_accents};
 use crate::models::gear::{HELMET_SOCKET, Helmet, HelmetMount, mount_helmet};
 use crate::models::motion::{CombatCue, CombatPlayback, Locomotion, WalkMotion, play_locomotion};
-use crate::models::window::{WindowReveal, bind_window_head, play_window_reveals};
+use crate::models::silt::{bind_silt_body, pose_silt_bodies};
+use crate::models::window::{WindowReveal, bind_window_reveal, play_window_reveals};
 use crate::playtest::Recorder;
 use crate::results::Mission;
 use crate::{CellLevel, MapGrid, View};
@@ -490,7 +492,7 @@ pub fn civilian_look(c: &Civilian) -> CivilianLook {
 
 /// Keep one marker per civilian on the map, at its cell and in its look. Civilians who
 /// leave the map lose their marker.
-pub fn sync_civilians(
+fn sync_civilians(
     mut commands: Commands,
     sim: Res<BattleSim>,
     time: Res<Time>,
@@ -504,8 +506,7 @@ pub fn sync_civilians(
         return;
     };
     let crowd = battle.crowd();
-    let dress = |look: CivilianLook| -> Option<WorldAssetRoot> {
-        let assets = assets.as_ref()?;
+    let actor_look = |look: CivilianLook| {
         let actor = if look.press {
             Actor::Press
         } else if look.staff {
@@ -513,12 +514,12 @@ pub fn sync_civilians(
         } else {
             Actor::Public
         };
-        let variant = match look.state {
-            CivilianState::Calm => Variant::Normal,
-            CivilianState::Leaving => Variant::Leaving,
-            CivilianState::Witness => Variant::Witness,
+        let accent = match look.state {
+            CivilianState::Calm => Accent::Normal,
+            CivilianState::Leaving => Accent::Leaving,
+            CivilianState::Witness => Accent::Witness,
         };
-        assets.root(actor, variant)
+        ActorLook(actor, accent)
     };
     let mut seen = std::collections::BTreeSet::new();
     for (entity, mut marker, mut transform, mut walk, current) in &mut markers {
@@ -536,10 +537,8 @@ pub fn sync_civilians(
             walk.push(c.pos());
             commands.entity(entity).insert(CellLevel(c.pos().z));
         }
-        if let Some(model) = dress(look)
-            && current != Some(&model)
-        {
-            commands.entity(entity).insert(model);
+        if let Some(assets) = &assets {
+            assets.dress(&mut commands.entity(entity), current, actor_look(look));
         }
         if marker.1 != c.pos() || outfit_changed {
             *marker = CivilianMarker(c.id(), c.pos(), look);
@@ -562,8 +561,8 @@ pub fn sync_civilians(
             CellLevel(c.pos().z),
             Visibility::Inherited,
         ));
-        if let Some(d) = dress(look) {
-            e.insert(d);
+        if let Some(assets) = &assets {
+            assets.dress(&mut e, None, actor_look(look));
         }
     }
 }
@@ -573,7 +572,7 @@ type CivilianMarkerParts = (
     &'static mut CivilianMarker,
     &'static mut Transform,
     &'static mut WalkMotion,
-    Option<&'static WorldAssetRoot>,
+    Option<&'static ActorLook>,
 );
 
 /// Round, active unit and its AP, or the outcome once the battle is decided.
@@ -737,7 +736,16 @@ impl Plugin for BattlePlugin {
             .init_resource::<CombatPlayback>()
             .add_systems(Startup, (spawn_hud, unit_assets))
             .add_observer(start_figure_player)
-            .add_observer(bind_window_head)
+            .add_observer(bind_actor_accents)
+            .add_observer(bind_silt_body)
+            .add_observer(bind_window_reveal)
+            .add_systems(
+                PostUpdate,
+                (
+                    apply_actor_accents.run_if(resource_exists::<Assets<StandardMaterial>>),
+                    pose_silt_bodies.before(TransformSystems::Propagate),
+                ),
+            )
             .add_systems(
                 Update,
                 (
@@ -977,7 +985,7 @@ pub fn pick_cell(ray: Ray3d, grid: &TileGrid, top_level: u8) -> Option<GridPos> 
 type MarkerParts = (
     Entity,
     &'static UnitMarker,
-    Option<&'static WorldAssetRoot>,
+    Option<&'static ActorLook>,
     Option<&'static mut Transform>,
     &'static WalkMotion,
 );
@@ -1020,18 +1028,23 @@ pub fn marker_look(side: Side, active: bool, burning: bool, knocked_down: bool) 
 
 #[derive(Resource)]
 pub struct UnitAssets {
-    loading: BTreeMap<(Actor, Variant), Handle<Gltf>>,
-    models: BTreeMap<(Actor, Variant), Handle<WorldAsset>>,
+    loading: BTreeMap<Actor, Handle<Gltf>>,
+    models: BTreeMap<Actor, Handle<WorldAsset>>,
     locomotion: HashMap<AssetId<WorldAsset>, Locomotion>,
     helmets: BTreeMap<Helmet, Handle<WorldAsset>>,
 }
 
 impl UnitAssets {
-    fn root(&self, actor: Actor, variant: Variant) -> Option<WorldAssetRoot> {
-        self.models
-            .get(&(actor, variant))
-            .cloned()
-            .map(WorldAssetRoot)
+    fn dress(&self, entity: &mut EntityCommands, current: Option<&ActorLook>, look: ActorLook) {
+        let Some(model) = self.models.get(&look.0) else {
+            return;
+        };
+        if current.is_none_or(|current| current.0 != look.0) {
+            entity.insert(WorldAssetRoot(model.clone()));
+        }
+        if current != Some(&look) {
+            entity.insert(look);
+        }
     }
 }
 
@@ -1043,15 +1056,9 @@ fn unit_assets(
     let (Some(server), Some(_)) = (server, gltfs) else {
         return;
     };
-    let combatants = Actor::COMBATANTS
+    let loading = Actor::ALL
         .into_iter()
-        .flat_map(|actor| crate::models::COMBATANT_VARIANTS.map(|variant| (actor, variant)));
-    let civilians = Actor::CIVILIANS
-        .into_iter()
-        .flat_map(|actor| crate::models::CIVILIAN_VARIANTS.map(|variant| (actor, variant)));
-    let loading = combatants
-        .chain(civilians)
-        .map(|(actor, variant)| ((actor, variant), actor.load(&server, variant)))
+        .map(|actor| (actor, actor.load(&server)))
         .collect();
     let helmets = Helmet::ALL
         .into_iter()
@@ -1120,8 +1127,7 @@ fn resolve_figure_assets(
     });
 }
 
-/// Each GLB variant spawns its own Bevy AnimationPlayer. Wire the graph once its
-/// descendants are present, and find the new attachment point for the unit's helmet.
+/// Wire the figure's animation graph and helmet attachment once its scene is ready.
 fn start_figure_player(
     event: On<WorldInstanceReady>,
     mut commands: Commands,
@@ -1199,17 +1205,17 @@ fn dress_markers(
             (UnitKind::Standard, Side::Squad) => Actor::Squad,
             (UnitKind::Standard, Side::Enemy) => Actor::Enemy,
         };
-        let variant = match look.tint {
-            Tint::Squad | Tint::Enemy => Variant::Normal,
-            Tint::Active => Variant::Active,
-            Tint::Burning => Variant::Burning,
+        let accent = match look.tint {
+            Tint::Squad | Tint::Enemy => Accent::Normal,
+            Tint::Active => Accent::Active,
+            Tint::Burning => Accent::Burning,
         };
-        if let Some(want) = assets
-            .as_ref()
-            .and_then(|assets| assets.root(actor, variant))
-            && current != Some(&want)
-        {
-            commands.entity(entity).insert(want);
+        if let Some(assets) = &assets {
+            assets.dress(
+                &mut commands.entity(entity),
+                current,
+                ActorLook(actor, accent),
+            );
         }
         if let Some(mut t) = transform {
             let yaw = unit.facing().step().map_or_else(

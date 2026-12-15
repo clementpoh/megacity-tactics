@@ -5,10 +5,12 @@ use std::time::{Duration, Instant};
 
 use bevy::animation::AnimationPlugin;
 use bevy::animation::graph::{AnimationGraphHandle, AnimationNodeType};
-use bevy::gltf::GltfPlugin;
+use bevy::gltf::{GltfMaterialName, GltfPlugin};
 use bevy::image::{CompressedImageFormatSupport, CompressedImageFormats, ImagePlugin};
 use bevy::mesh::MeshPlugin;
+use bevy::pbr::PbrPlugin;
 use bevy::prelude::*;
+use bevy::shader::{Shader, ShaderLoader};
 use bevy::time::TimeUpdateStrategy;
 use bevy::world_serialization::WorldSerializationPlugin;
 use megacity_tactics::battle_view::{
@@ -93,7 +95,9 @@ fn app_with_models(state: SimState) -> App {
     app.add_plugins((
         MinimalPlugins,
         AssetPlugin {
-            file_path: concat!(env!("CARGO_MANIFEST_DIR"), "/assets").into(),
+            file_path: megacity_tactics::asset_root()
+                .to_string_lossy()
+                .into_owned(),
             ..default()
         },
         TransformPlugin,
@@ -103,7 +107,9 @@ fn app_with_models(state: SimState) -> App {
         AnimationPlugin,
         GltfPlugin::default(),
     ))
-    .init_asset::<StandardMaterial>()
+    .init_asset::<Shader>()
+    .init_asset_loader::<ShaderLoader>()
+    .add_plugins(PbrPlugin::default())
     .init_resource::<ButtonInput<KeyCode>>()
     .init_resource::<ButtonInput<MouseButton>>()
     .insert_resource(CompressedImageFormatSupport(CompressedImageFormats::NONE))
@@ -141,6 +147,48 @@ fn named_descendant(app: &mut App, root: Entity, name: &str) -> Option<Entity> {
                 .get::<Name>(entity)
                 .is_some_and(|entity_name| entity_name.as_str() == name)
         })
+}
+
+fn wait_for_descendant(app: &mut App, root: Entity, name: &str) -> Entity {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        if let Some(entity) = named_descendant(app, root, name) {
+            return entity;
+        }
+        assert!(Instant::now() < deadline, "figure part {name} did not load");
+        std::thread::sleep(Duration::from_millis(1));
+        app.update();
+    }
+}
+
+fn assert_accent(app: &mut App, root: Entity, name: &str, expected: Color) {
+    let world = app.world_mut();
+    let parts = world
+        .query::<&Children>()
+        .query(world)
+        .iter_descendants(root)
+        .filter(|&entity| {
+            world
+                .get::<GltfMaterialName>(entity)
+                .is_some_and(|mat| mat.0 == name)
+        })
+        .collect::<Vec<_>>();
+    assert!(!parts.is_empty(), "missing accent material {name}");
+    let assets = world.resource::<Assets<StandardMaterial>>();
+    for part in parts {
+        let handle = world.get::<MeshMaterial3d<StandardMaterial>>(part).unwrap();
+        let actual = assets.get(&handle.0).unwrap().base_color.to_linear();
+        let expected = expected.to_linear();
+        let delta = Vec3::new(
+            actual.red - expected.red,
+            actual.green - expected.green,
+            actual.blue - expected.blue,
+        );
+        assert!(
+            delta.length() < 1e-5,
+            "{name}: expected {expected:?}, got {actual:?}"
+        );
+    }
 }
 
 fn thigh_rotation(app: &mut App, marker: Entity) -> Option<Quat> {
@@ -185,7 +233,12 @@ fn a_silt_darts_between_accepted_water_cells() {
     let mut app = app_with_models(SimState::mission(grid.build(), 1, Battle::new(units), 0));
     app.update();
     let entity = marker(&mut app, id);
+    let midbody = wait_for_descendant(&mut app, entity, "silt_midbody");
+    let tail = wait_for_descendant(&mut app, entity, "silt_tail");
     let drawn = |app: &App| app.world().get::<Transform>(entity).unwrap().translation;
+    let pose = |app: &App, joint| *app.world().get::<Transform>(joint).unwrap();
+    assert_eq!(pose(&app, midbody), Transform::IDENTITY);
+    assert_eq!(pose(&app, tail), Transform::IDENTITY);
     let mut sim = app.world_mut().resource_mut::<BattleSim>();
     sim.send(Command::Move {
         unit: id,
@@ -201,14 +254,18 @@ fn a_silt_darts_between_accepted_water_cells() {
     }
     assert!(drawn(&app).x > cell_centre(origin).x);
     assert!(drawn(&app).x < cell_centre(destination).x);
+    assert!(pose(&app, midbody).rotation.angle_between(Quat::IDENTITY) > 0.1);
+    assert!(pose(&app, tail).rotation.angle_between(Quat::IDENTITY) > 0.1);
     for _ in 0..7 {
         app.update();
     }
     assert_eq!(drawn(&app), cell_centre(destination));
+    assert_eq!(pose(&app, midbody), Transform::IDENTITY);
+    assert_eq!(pose(&app, tail), Transform::IDENTITY);
 }
 
 #[test]
-fn turning_a_window_plays_the_shipped_heads_reveal_once() {
+fn turning_a_window_opens_its_eyes_and_unfurls_its_tendrils_once() {
     use sim::prototype_map::{WATER_MAIN_AT, prototype_civilians, prototype_map, prototype_units};
     use sim::windows::WINDOW_UNIT_BASE;
 
@@ -227,6 +284,14 @@ fn turning_a_window_plays_the_shipped_heads_reveal_once() {
         0,
     ));
     app.update();
+    let world = app.world_mut();
+    let civilian = world
+        .query::<(Entity, &CivilianMarker)>()
+        .iter(world)
+        .find(|(_, marker)| marker.0 == CivilianId(5))
+        .unwrap()
+        .0;
+    let civilian_head = wait_for_descendant(&mut app, civilian, "head");
     let mut sim = app.world_mut().resource_mut::<BattleSim>();
     for _ in 0..2 {
         sim.send(Command::AttackPart {
@@ -235,35 +300,50 @@ fn turning_a_window_plays_the_shipped_heads_reveal_once() {
         });
         assert!(sim.refusal().is_none());
     }
+    app.update();
+    assert_eq!(
+        named_descendant(&mut app, civilian, "head"),
+        Some(civilian_head)
+    );
+    assert_accent(
+        &mut app,
+        civilian,
+        "role and status",
+        Color::srgb(0.71, 0.40, 0.91),
+    );
+    let mut sim = app.world_mut().resource_mut::<BattleSim>();
     for _ in 0..2 {
         sim.send(Command::EndTurn);
         assert!(sim.refusal().is_none());
     }
     app.update();
     let window = marker(&mut app, UnitId(WINDOW_UNIT_BASE + 5));
-    let deadline = Instant::now() + Duration::from_secs(5);
-    let head = loop {
-        if let Some(head) = named_descendant(&mut app, window, "window_head") {
-            break head;
-        }
-        assert!(Instant::now() < deadline, "the Window model did not load");
-        std::thread::sleep(Duration::from_millis(1));
-        app.update();
-    };
-    let held = app.world().get::<Transform>(head).unwrap().rotation;
+    let head = wait_for_descendant(&mut app, window, "window_head");
+    let forehead = wait_for_descendant(&mut app, window, "window_forehead_eyes");
+    let jaw = wait_for_descendant(&mut app, window, "window_jaw_eyes");
+    let neck = wait_for_descendant(&mut app, window, "window_neck_eyes");
+    let tendrils = wait_for_descendant(&mut app, window, "window_tendrils");
+    let pose = |app: &App, part| *app.world().get::<Transform>(part).unwrap();
+    let held = pose(&app, head).rotation;
     assert!(held.angle_between(Quat::IDENTITY) > 0.3);
+    assert!(pose(&app, tendrils).rotation.angle_between(Quat::IDENTITY) > 0.4);
+    for eyes in [forehead, jaw, neck] {
+        assert!(pose(&app, eyes).scale.y < 0.06);
+    }
     for _ in 0..10 {
         app.update();
     }
-    let snapped = app.world().get::<Transform>(head).unwrap().rotation;
+    let snapped = pose(&app, head).rotation;
     assert!(held.angle_between(snapped) > 1.);
+    assert!(pose(&app, forehead).scale.y > 0.2);
+    assert!(pose(&app, jaw).scale.y < 0.06);
+    assert!(pose(&app, neck).scale.y < 0.06);
     for _ in 0..35 {
         app.update();
     }
-    assert_eq!(
-        app.world().get::<Transform>(head),
-        Some(&Transform::IDENTITY)
-    );
+    for part in [head, forehead, jaw, neck, tendrils] {
+        assert_eq!(pose(&app, part), Transform::IDENTITY);
+    }
 }
 
 #[test]
@@ -443,6 +523,19 @@ fn the_squad_splits_helmets_evenly_and_keeps_them_after_a_turn_change() {
     let global = |app: &App, entity| *app.world().get::<GlobalTransform>(entity).unwrap();
     let socket_at_rest = global(&app, first_socket);
     let body_at_rest = global(&app, first);
+    let first_player = named_descendant(&mut app, first, "Facing").unwrap();
+    assert_accent(
+        &mut app,
+        first,
+        "armor enamel",
+        Color::srgb(0.98, 0.78, 0.28),
+    );
+    assert_accent(
+        &mut app,
+        second,
+        "armor enamel",
+        Color::srgb(0.29, 0.57, 0.72),
+    );
     // Helmet GLBs use the figure's Sculta coordinates. The bind-space socket should
     // preserve that origin and orientation when the figure is idle.
     for point in [Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::Z] {
@@ -469,8 +562,34 @@ fn the_squad_splits_helmets_evenly_and_keeps_them_after_a_turn_change() {
     assert_eq!(battle(&app).active(), Some(UnitId(2)));
     let first_socket_after_turn = wait_for_helmet(&mut app, first, patrol, "left_receiver");
     let second_socket_after_turn = wait_for_helmet(&mut app, second, recon, "antenna");
-    assert!(app.world().get_entity(first_socket).is_err());
-    assert!(app.world().get_entity(second_socket).is_err());
+    assert_eq!(first_socket_after_turn, first_socket);
+    assert_eq!(second_socket_after_turn, second_socket);
+    assert_eq!(
+        named_descendant(&mut app, first, "Facing"),
+        Some(first_player)
+    );
+    assert_accent(
+        &mut app,
+        first,
+        "armor enamel",
+        Color::srgb(0.29, 0.57, 0.72),
+    );
+    assert_accent(
+        &mut app,
+        second,
+        "armor enamel",
+        Color::srgb(0.98, 0.78, 0.28),
+    );
+    app.world_mut()
+        .resource_mut::<BattleSim>()
+        .send(Command::Ignite { unit: UnitId(2) });
+    app.update();
+    assert_accent(
+        &mut app,
+        second,
+        "armor enamel",
+        Color::srgb(0.95, 0.33, 0.16),
+    );
     for socket in [first_socket_after_turn, second_socket_after_turn] {
         let head = app.world().get::<ChildOf>(socket).unwrap().parent();
         assert_eq!(app.world().get::<Name>(head).unwrap().as_str(), "head");
@@ -482,16 +601,20 @@ fn the_squad_splits_helmets_evenly_and_keeps_them_after_a_turn_change() {
 }
 
 #[test]
-fn a_civilian_marker_picks_up_its_figure_after_startup() {
+fn an_evacuating_civilian_recolors_its_existing_figure() {
+    let mut grid = TileGridBuilder::new(14, 1, 1);
+    for x in 0..14 {
+        grid.place(at(x, 0), floor());
+    }
     let mission = SimState::mission(
-        arena(),
+        grid.build(),
         1,
         Battle::with_civilians(
             vec![
-                Unit::new(UnitId(1), Side::Squad, at(1, 1), 10, 9),
-                Unit::new(UnitId(2), Side::Enemy, at(5, 5), 10, 1),
+                Unit::new(UnitId(1), Side::Squad, at(1, 0), 10, 9),
+                Unit::new(UnitId(2), Side::Enemy, at(13, 0), 10, 1),
             ],
-            vec![Civilian::new(CivilianId(1), at(2, 2), Affiliation::Public)],
+            vec![Civilian::new(CivilianId(1), at(2, 0), Affiliation::Public)],
         ),
         0,
     );
@@ -502,15 +625,28 @@ fn a_civilian_marker_picks_up_its_figure_after_startup() {
         .query_filtered::<Entity, With<CivilianMarker>>()
         .single(world)
         .unwrap();
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while named_descendant(&mut app, marker, "head").is_none() {
-        assert!(
-            Instant::now() < deadline,
-            "the civilian figure did not spawn"
-        );
-        std::thread::sleep(Duration::from_millis(1));
-        app.update();
-    }
+    let head = wait_for_descendant(&mut app, marker, "head");
+    assert_accent(
+        &mut app,
+        marker,
+        "role and status",
+        Color::srgb(0.92, 0.87, 0.74),
+    );
+    app.world_mut()
+        .resource_mut::<BattleSim>()
+        .send(Command::Evacuate {
+            unit: UnitId(1),
+            civilian: CivilianId(1),
+        });
+    assert!(app.world().resource::<BattleSim>().refusal().is_none());
+    app.update();
+    assert_eq!(named_descendant(&mut app, marker, "head"), Some(head));
+    assert_accent(
+        &mut app,
+        marker,
+        "role and status",
+        Color::srgb(0.47, 0.90, 0.45),
+    );
 }
 
 #[test]

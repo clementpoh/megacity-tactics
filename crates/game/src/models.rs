@@ -7,36 +7,14 @@ pub(crate) mod actors;
 pub(crate) mod gear;
 pub(crate) mod motion;
 pub(crate) mod scenery;
+pub(crate) mod silt;
 pub(crate) mod window;
 
-/// Every model file name the game can load, built from the same enums and name functions the
-/// loaders use, so this list cannot drift from the code. The asset-root test checks each one
-/// exists in `assets/models` (a missing model shows as an invisible unit).
-pub const COMBATANT_VARIANTS: [actors::Variant; 3] = [
-    actors::Variant::Normal,
-    actors::Variant::Active,
-    actors::Variant::Burning,
-];
-
-/// The civilian variants the loader requests: calm, leaving and witness.
-pub const CIVILIAN_VARIANTS: [actors::Variant; 3] = [
-    actors::Variant::Normal,
-    actors::Variant::Leaving,
-    actors::Variant::Witness,
-];
-
+/// Every model file name the game can load. The asset test compares this list with the shipped GLBs.
 pub fn required_models() -> Vec<String> {
     use actors::Actor;
     use scenery::Scenery;
-    let mut names: Vec<String> = Actor::COMBATANTS
-        .iter()
-        .flat_map(|a| COMBATANT_VARIANTS.iter().map(move |v| a.model_name(*v)))
-        .chain(
-            Actor::CIVILIANS
-                .iter()
-                .flat_map(|a| CIVILIAN_VARIANTS.iter().map(move |v| a.model_name(*v))),
-        )
-        .collect();
+    let mut names = Actor::ALL.map(|actor| actor.name().to_string()).to_vec();
     names.extend(Scenery::ALL.iter().map(|s| s.name().to_string()));
     names.extend(gear::Helmet::ALL.map(|helmet| helmet.name().to_string()));
     names.sort();

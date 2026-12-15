@@ -1,23 +1,32 @@
-//! The newly revealed Window pauses, then snaps its gaze to one side.
+//! The Window turns its head, opens its eyes in waves, and unfurls its tendrils.
 
 use bevy::prelude::*;
 use bevy::world_serialization::WorldInstanceReady;
 
-const HEAD_GROUP: &str = "window_head";
 // The base of the head in window.sculta, converted from Sculta's Z-up coordinates.
 const NECK: Vec3 = Vec3::new(-0.012, 0.288, 0.005);
+const SHOULDER: Vec3 = Vec3::new(-0.084, 0.265, -0.053);
 const HOLD_END: f32 = 0.10;
 const SNAP_END: f32 = 0.20;
-const REVEAL_END: f32 = 0.55;
+const REVEAL_END: f32 = 0.60;
 
-/// Lives on the marker, so switching GLB variants does not replay the reveal.
+type RevealPose = fn(f32) -> Transform;
+const SCENE_PARTS: [(&str, RevealPose); 5] = [
+    ("window_head", head_pose),
+    ("window_forehead_eyes", |time| eye_pose(time, 0.407, 0.15)),
+    ("window_jaw_eyes", |time| eye_pose(time, 0.345, 0.24)),
+    ("window_neck_eyes", |time| eye_pose(time, 0.270, 0.34)),
+    ("window_tendrils", tendril_pose),
+];
+
+/// Lives on the marker so the reveal clock survives a scene reload.
 #[derive(Component, Default)]
 pub(crate) struct WindowReveal {
     elapsed: f32,
-    head: Option<Entity>,
+    parts: [Option<Entity>; SCENE_PARTS.len()],
 }
 
-pub(crate) fn bind_window_head(
+pub(crate) fn bind_window_reveal(
     event: On<WorldInstanceReady>,
     mut reveals: Query<&mut WindowReveal>,
     children: Query<&Children>,
@@ -26,14 +35,15 @@ pub(crate) fn bind_window_head(
     let Ok(mut reveal) = reveals.get_mut(event.entity) else {
         return;
     };
-    reveal.head = None;
+    reveal.parts = [None; SCENE_PARTS.len()];
     for child in children.iter_descendants(event.entity) {
         if let Ok((name, mut transform)) = parts.get_mut(child)
-            && name.as_str() == HEAD_GROUP
+            && let Some(part) = SCENE_PARTS
+                .iter()
+                .position(|(label, _)| *label == name.as_str())
         {
-            *transform = head_pose(reveal.elapsed);
-            reveal.head = Some(child);
-            break;
+            *transform = SCENE_PARTS[part].1(reveal.elapsed);
+            reveal.parts[part] = Some(child);
         }
     }
 }
@@ -45,16 +55,43 @@ pub(crate) fn play_window_reveals(
     mut transforms: Query<&mut Transform>,
 ) {
     for (marker, mut reveal) in &mut reveals {
-        // Start when the model is ready. A briefly missing variant pauses the pose.
-        let Some(mut head) = reveal.head.and_then(|head| transforms.get_mut(head).ok()) else {
+        // Start when the model is ready, and pause if the asset is reloading.
+        if reveal
+            .parts
+            .iter()
+            .flatten()
+            .all(|&part| !transforms.contains(part))
+        {
             continue;
-        };
+        }
         reveal.elapsed += time.delta_secs();
-        *head = head_pose(reveal.elapsed);
+        for ((_, pose), part) in SCENE_PARTS.into_iter().zip(reveal.parts) {
+            if let Some(part) = part
+                && let Ok(mut transform) = transforms.get_mut(part)
+            {
+                *transform = pose(reveal.elapsed);
+            }
+        }
         if reveal.elapsed >= REVEAL_END {
             commands.entity(marker).remove::<WindowReveal>();
         }
     }
+}
+
+fn ease(t: f32) -> f32 {
+    let t = t.clamp(0., 1.);
+    t * t * (3. - 2. * t)
+}
+
+fn eye_pose(elapsed: f32, height: f32, opens_at: f32) -> Transform {
+    let aperture = 0.04 + 0.96 * ease((elapsed - opens_at) / 0.15);
+    Transform::from_xyz(0., height * (1. - aperture), 0.).with_scale(Vec3::new(1., aperture, 1.))
+}
+
+fn tendril_pose(elapsed: f32) -> Transform {
+    let unfurl = 1. - ease((elapsed - HOLD_END) / (REVEAL_END - HOLD_END));
+    let bend = Quat::from_rotation_y(0.65 * unfurl) * Quat::from_rotation_z(-0.75 * unfurl);
+    Transform::from_translation(SHOULDER - bend * SHOULDER).with_rotation(bend)
 }
 
 fn head_pose(elapsed: f32) -> Transform {
@@ -63,7 +100,6 @@ fn head_pose(elapsed: f32) -> Transform {
     };
     let held = rotation(-28., 15.);
     let snapped = rotation(33., -21.);
-    let ease = |t: f32| t * t * (3. - 2. * t);
     let rotation = if elapsed <= HOLD_END {
         held
     } else if elapsed < SNAP_END {

@@ -83,21 +83,6 @@ helmet() {
     export_scene "$name"
 }
 
-combatant() {
-    local name="$1" coat="$2" pants="$3" normal="$4"
-    shift 4
-    figure "$name" "$coat" "$pants" "$normal" "$@"
-    figure "$name-active" "$coat" "$pants" '0.98 0.78 0.28' "$@"
-    figure "$name-burning" "$coat" "$pants" '0.95 0.33 0.16' "$@"
-}
-
-civilian() {
-    local name="$1" coat="$2" pants="$3"
-    figure "$name" "$coat" "$pants" '0.92 0.87 0.74' common body civilian "$name"
-    figure "$name-leaving" "$coat" "$pants" '0.47 0.90 0.45' common body civilian "$name"
-    figure "$name-witness" "$coat" "$pants" '0.71 0.40 0.91' common body civilian "$name"
-}
-
 gray='0.35 0.43 0.45'
 teal='0.27 0.55 0.51'
 blue='0.28 0.62 0.78'
@@ -127,15 +112,15 @@ scenery broken-water-main "$blue" $'pipe_radius=0.106\npipe_y=0.026' rubble brok
 scenery broken-power-conduit "$amber" '' rubble broken-power
 scenery broken-gas-line "$orange" $'pipe_radius=0.053\npipe_y=-0.075' rubble broken-pipe broken-gas-extra
 
-combatant squad '0.17 0.23 0.27' '0.15 0.21 0.25' '0.29 0.57 0.72' common body squad
-combatant enemy '0.38 0.18 0.19' '0.20 0.22 0.26' '0.66 0.30 0.29' common body enemy
+figure squad '0.17 0.23 0.27' '0.15 0.21 0.25' '0.29 0.57 0.72' common body squad
+figure enemy '0.38 0.18 0.19' '0.20 0.22 0.26' '0.66 0.30 0.29' common body enemy
 public_coat='0.61 0.36 0.28'
 public_pants='0.25 0.30 0.34'
-combatant window "$public_coat" "$public_pants" '0.46 0.32 0.45' common body public window
-combatant silt "$gray" "$gray" '0.36 0.43 0.31' silt
-civilian public "$public_coat" "$public_pants"
-civilian staff '0.26 0.49 0.43' '0.26 0.33 0.33'
-civilian press '0.28 0.43 0.55' '0.21 0.27 0.33'
+figure window "$public_coat" "$public_pants" '0.46 0.32 0.45' common body public window
+figure silt "$gray" "$gray" '0.36 0.43 0.31' silt
+figure public "$public_coat" "$public_pants" '0.92 0.87 0.74' common body civilian public
+figure staff '0.26 0.49 0.43' '0.26 0.33 0.33' '0.92 0.87 0.74' common body civilian staff
+figure press '0.28 0.43 0.55' '0.21 0.27 0.33' '0.92 0.87 0.74' common body civilian press
 helmet helmet-patrol
 helmet helmet-recon
 

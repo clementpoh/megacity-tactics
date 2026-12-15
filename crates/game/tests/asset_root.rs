@@ -3,6 +3,8 @@
 //! asset root is the crate's own `assets` folder, fixed at compile time, and these tests pin
 //! that it holds the models the code asks for.
 
+use std::collections::{BTreeSet, HashMap};
+use std::fs;
 use std::path::PathBuf;
 
 fn asset_root() -> PathBuf {
@@ -23,23 +25,62 @@ fn the_asset_root_is_the_crate_assets_folder() {
 }
 
 #[test]
-fn every_model_the_code_asks_for_is_in_the_asset_root() {
-    let models = asset_root().join("models");
-    let entries: Vec<_> = std::fs::read_dir(&models)
-        .unwrap_or_else(|e| panic!("cannot read {models:?}: {e}"))
-        .filter_map(Result::ok)
+fn shipped_glbs_match_the_models_the_game_loads() {
+    let shipped = shipped_glbs();
+    let required: BTreeSet<_> = megacity_tactics::required_models()
+        .into_iter()
+        .map(|name| format!("{name}.glb"))
         .collect();
+    let missing: Vec<_> = required.difference(&shipped).collect();
+    let extra: Vec<_> = shipped.difference(&required).collect();
     assert!(
-        entries.len() >= 42,
-        "expected the shipped models, found {}",
-        entries.len()
+        missing.is_empty() && extra.is_empty(),
+        "missing GLBs: {missing:?}; unused GLBs: {extra:?}"
     );
-    let required = megacity_tactics::required_models();
-    assert!(!required.is_empty());
-    for name in &required {
+}
+
+#[test]
+fn new_glbs_do_not_duplicate_binary_payloads() {
+    let models = asset_root().join("models");
+    let files: Vec<_> = shipped_glbs()
+        .into_iter()
+        .map(|name| {
+            let data = fs::read(models.join(&name)).unwrap();
+            (name, data)
+        })
+        .collect();
+    let mut seen = HashMap::new();
+    for (name, data) in &files {
+        let payload = glb_binary(data);
+        let Some(prior) = seen.insert(payload, name.as_str()) else {
+            continue;
+        };
+        // Existing terrain palettes. Figure status colors are shared at runtime.
         assert!(
-            models.join(format!("{name}.glb")).is_file(),
-            "missing model {name}.glb"
+            matches!(
+                (prior, name.as_str()),
+                ("stall-teal.glb", "stall.glb") | ("wall.glb", "wood-wall.glb")
+            ),
+            "{prior} and {name} contain identical binary data. Reuse one GLB for color variants."
         );
     }
+}
+
+fn shipped_glbs() -> BTreeSet<String> {
+    let models = asset_root().join("models");
+    fs::read_dir(&models)
+        .unwrap_or_else(|e| panic!("cannot read {models:?}: {e}"))
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .filter(|name| name.ends_with(".glb"))
+        .collect()
+}
+
+fn glb_binary(glb: &[u8]) -> &[u8] {
+    assert_eq!(&glb[..8], b"glTF\x02\0\0\0");
+    assert_eq!(&glb[16..20], b"JSON");
+    let json_len = u32::from_le_bytes(glb[12..16].try_into().unwrap()) as usize;
+    let binary = &glb[20 + json_len..];
+    assert_eq!(&binary[4..8], b"BIN\0");
+    let bin_len = u32::from_le_bytes(binary[..4].try_into().unwrap()) as usize;
+    &binary[8..8 + bin_len]
 }
