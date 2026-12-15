@@ -2,7 +2,7 @@
 
 use bevy::prelude::*;
 use sim::grid::{EmbeddedSystem, GridPos, MapPart};
-use sim::prototype_map::{STATION_X, STATION_Y, WATER_MONOPOLY};
+use sim::prototype_map::{STATION_DOORS, STATION_X, STATION_Y, WATER_MONOPOLY};
 
 use crate::{Look, Shade, Shape};
 
@@ -38,6 +38,8 @@ pub(crate) enum Scenery {
     Stall,
     StallTeal,
     StationWall,
+    StationSign,
+    StationPlanter,
     Pump,
     Rubble,
     Utility(Utility),
@@ -45,7 +47,7 @@ pub(crate) enum Scenery {
 }
 
 impl Scenery {
-    pub(crate) const ALL: [Self; 21] = [
+    pub(crate) const ALL: [Self; 23] = [
         Self::Paving,
         Self::Deck,
         Self::DeckStripe,
@@ -59,6 +61,8 @@ impl Scenery {
         Self::Stall,
         Self::StallTeal,
         Self::StationWall,
+        Self::StationSign,
+        Self::StationPlanter,
         Self::Pump,
         Self::Rubble,
         Self::Utility(Utility::Water),
@@ -109,14 +113,22 @@ impl Scenery {
                     && STATION_Y.contains(&pos.y)
                     && original.is_some_and(|part| part.owner == Some(WATER_MONOPOLY)) =>
             {
-                if (u32::from(pos.x) + u32::from(pos.y)).is_multiple_of(4) {
-                    Self::Pump
-                } else {
-                    Self::StationWall
-                }
+                Self::station_wall(pos)
             }
             Shade::Wall => Self::Wall,
         })
+    }
+
+    fn station_wall(pos: GridPos) -> Self {
+        let (entrance_x, entrance_y) = STATION_DOORS[0];
+        match (pos.x, pos.y) {
+            (x, y) if y == entrance_y && x == entrance_x + 1 => Self::StationSign,
+            (x, y) if y == entrance_y && (x + 1 == entrance_x || x == entrance_x + 3) => {
+                Self::StationPlanter
+            }
+            (x, y) if (u32::from(x) + u32::from(y)).is_multiple_of(4) => Self::Pump,
+            _ => Self::StationWall,
+        }
     }
 
     pub(crate) fn name(self) -> &'static str {
@@ -134,6 +146,8 @@ impl Scenery {
             Self::Stall => "stall",
             Self::StallTeal => "stall-teal",
             Self::StationWall => "station-wall",
+            Self::StationSign => "station-sign",
+            Self::StationPlanter => "station-planter",
             Self::Pump => "pump",
             Self::Rubble => "rubble",
             Self::Utility(Utility::Water) => "water-main",

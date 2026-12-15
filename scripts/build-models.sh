@@ -106,7 +106,9 @@ scenery wood-floor "$gray" '' wood-floor
 scenery stairs "$amber" '' stairs
 scenery wall '0.61 0.63 0.57' '' wall
 scenery wood-wall '0.56 0.36 0.24' '' wall
-scenery station-wall "$teal" '' wall
+scenery station-wall "$teal" '' station-wall
+scenery station-sign "$teal" '' station-wall station-sign
+scenery station-planter "$teal" '' station-planter
 scenery glass-wall "$gray" 'glass_height=0.91' glass
 scenery glass-prop "$gray" 'glass_height=0.48' glass
 scenery crate "$gray" '' crate

@@ -1,0 +1,5 @@
+# Cream ceramic above a dark kick plate, with a teal civic band below the cap.
+body = ivory(fit(0,0,0.435,0.987,0.865,0.87,0.029))
+band = part_paint(fit(0,0,0.724,0.991,0.878,0.16,0.018))
+cap = ivory(fit(0,0,0.905,0.994,0.929,0.07,0.023))
+footing = graphite(fit(0,0,0.122,0.992,0.936,0.244,0.022))
