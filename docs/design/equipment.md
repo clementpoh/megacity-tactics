@@ -11,15 +11,14 @@ Provisional (ADR 0024, proposed). How weapons, armour and items work in a fight 
 
 ## In the fight
 
-**Six slots per soldier**
+**Five slots per soldier**
 
-Clement asked on 2026-12-15 for room for a sidearm and a melee weapon as well.
+Clement chose on 2026-12-15 one secondary slot that holds either a sidearm or a melee weapon, so the two compete.
 
 | Slot | Holds | Notes |
 | --- | --- | --- |
 | Main weapon | One gun | Sets shot AP, damage, accuracy and ranges (ADR 0023) |
-| Sidearm | One light gun (pistol class) | The backup when the main weapon is empty (main game), and a shot that may cost less AP |
-| Melee | One melee weapon (knife, baton, tool) | Sets the melee attack's AP, damage and any verb. Empty means an unarmed strike. |
+| Secondary | A sidearm (pistol class) or a melee weapon (knife, baton, tool) | A sidearm is the backup when the main weapon is empty (main game). A melee weapon sets the melee attack's AP, damage and any verb. |
 | Armour | One armour | Ablative points and a move cost (below) |
 | Belt 1, Belt 2 | One use each, or 2 spare magazines | Grenades, charges, kits, spare magazines (main game). A heavy weapon also takes Belt 2. |
 
@@ -27,7 +26,9 @@ There is no weight. Bulk is paid in two ways only: heavy armour makes each step 
 
 **No swapping.** Every attack names the weapon it uses, and costs that weapon's AP. There is no draw or holster action. Going on watch names the gun that will fire. Swapping would be a tax on a choice the player has already made by filling the slot.
 
-**Melee** keeps ADR 0019's rules (base hit 100, flank bonus). The melee slot sets its damage and AP, so the current melee attack becomes a knife. Melee weapons never use ammunition. Later melee weapons add verbs: a stun baton knocks down (ADR 0009) for taking captives, a Caisson breaching tool damages walls and props in melee.
+**Melee** keeps ADR 0019's rules (base hit 100, flank bonus). A melee weapon in the secondary slot sets its damage and AP, so the current melee attack becomes a knife. A soldier carrying a sidearm instead still has an unarmed strike. Melee weapons never use ammunition. Later melee weapons add verbs: a stun baton knocks down (ADR 0009) for taking captives, a Caisson breaching tool damages walls and props in melee.
+
+**Melee is quiet.** Only shots and explosions raise gunfire scrutiny (ADR 0023), so a fight settled in melee adds none. That is the trade for the secondary slot: a sidearm keeps a soldier shooting when the main weapon is empty, a melee weapon keeps a fight out of the news. Melee is not a horror event, so it makes no witnesses either way; what is seen being killed still might.
 
 **Creatures have no slots.** Creatures escalate by kind, not gear (ADR 0018, 0022), so a Silt's or a turned Window's attack belongs to its kind and is unchanged. Gear for half-human enemies such as turned Windows comes later, as ADR 0022 says.
 
@@ -86,14 +87,14 @@ Enough to test the rules in the prototype mission; names are placeholders.
 | Item | Slot | Owner family | What it does |
 | --- | --- | --- | --- |
 | Carbine | Main weapon | Arms manufacturer | 2 AP, 4 damage, 75 accuracy, optimal 5, max 8 (ADR 0023) |
-| Pistol | Main weapon or sidearm | Arms manufacturer | 2 AP, 3 damage, 70 accuracy, optimal 3, max 6 (pump-station enemies) |
-| Knife | Melee | Arms manufacturer | 2 AP, 4 damage: today's melee attack, unchanged |
-| (Unarmed) | Melee, empty | None | 2 AP, 2 damage |
+| Pistol | Main weapon or secondary | Arms manufacturer | 2 AP, 3 damage, 70 accuracy, optimal 3, max 6 (pump-station enemies) |
+| Knife | Secondary | Arms manufacturer | 2 AP, 4 damage: today's melee attack, unchanged |
+| (Unarmed) | None, always available | None | 2 AP, 2 damage |
 | Patrol vest | Armour | Arms manufacturer | 3 armour points, normal move |
 | Smoke canister | Belt | Agency (cordon kit) | Thrown, 2 AP, range 6: a smoke cloud in a radius of 1 for 3 rounds. Blocks sight and witnessing like steam. |
 | Breaching charge | Belt | Caisson Syndicate | Placed, 1 AP, on an adjacent wall or prop: 20 damage to it at the start of the placer's next turn (enough to break a prototype wall, which has 20 HP), 4 to units next to it |
 
-The squad carries a carbine, a knife, a vest, one smoke canister and one breaching charge, with the sidearm slot empty: with no ammunition in the prototype, a pistol would only be a worse carbine. The pump-station enemies carry a pistol and a knife, and no armour. Because the knife keeps today's melee numbers, melee-only tests and golden replays do not move.
+The squad carries a carbine, a knife, a vest, one smoke canister and one breaching charge. With no ammunition in the prototype, a pistol in the secondary slot would only be a worse carbine, so the knife is the useful choice there. The pump-station enemies carry a pistol and a knife, and no armour. Because the knife keeps today's melee numbers, melee-only tests and golden replays do not move.
 
 ## Open
 
