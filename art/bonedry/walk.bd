@@ -24,4 +24,3 @@ walk = rig
   | animate(name="walk", duration=0.36, fps=60, loop=true)
   | walk_cycle(speed=2.0, stride=0.72, step_height=0.050, bounce=0.008, lean=0.028)
   | root_motion("in_place")
-pack = pack_clips([idle, walk])
