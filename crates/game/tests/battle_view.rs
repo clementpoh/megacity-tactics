@@ -233,7 +233,12 @@ fn a_silt_darts_between_accepted_water_cells() {
     let mut app = app_with_models(SimState::mission(grid.build(), 1, Battle::new(units), 0));
     app.update();
     let entity = marker(&mut app, id);
+    let midbody = wait_for_descendant(&mut app, entity, "silt_midbody");
+    let tail = wait_for_descendant(&mut app, entity, "silt_tail");
     let drawn = |app: &App| app.world().get::<Transform>(entity).unwrap().translation;
+    let pose = |app: &App, joint| *app.world().get::<Transform>(joint).unwrap();
+    assert_eq!(pose(&app, midbody), Transform::IDENTITY);
+    assert_eq!(pose(&app, tail), Transform::IDENTITY);
     let mut sim = app.world_mut().resource_mut::<BattleSim>();
     sim.send(Command::Move {
         unit: id,
@@ -249,14 +254,18 @@ fn a_silt_darts_between_accepted_water_cells() {
     }
     assert!(drawn(&app).x > cell_centre(origin).x);
     assert!(drawn(&app).x < cell_centre(destination).x);
+    assert!(pose(&app, midbody).rotation.angle_between(Quat::IDENTITY) > 0.1);
+    assert!(pose(&app, tail).rotation.angle_between(Quat::IDENTITY) > 0.1);
     for _ in 0..7 {
         app.update();
     }
     assert_eq!(drawn(&app), cell_centre(destination));
+    assert_eq!(pose(&app, midbody), Transform::IDENTITY);
+    assert_eq!(pose(&app, tail), Transform::IDENTITY);
 }
 
 #[test]
-fn turning_a_window_plays_the_shipped_heads_reveal_once() {
+fn turning_a_window_opens_its_eyes_and_unfurls_its_tendrils_once() {
     use sim::prototype_map::{WATER_MAIN_AT, prototype_civilians, prototype_map, prototype_units};
     use sim::windows::WINDOW_UNIT_BASE;
 
@@ -310,20 +319,31 @@ fn turning_a_window_plays_the_shipped_heads_reveal_once() {
     app.update();
     let window = marker(&mut app, UnitId(WINDOW_UNIT_BASE + 5));
     let head = wait_for_descendant(&mut app, window, "window_head");
-    let held = app.world().get::<Transform>(head).unwrap().rotation;
+    let forehead = wait_for_descendant(&mut app, window, "window_forehead_eyes");
+    let jaw = wait_for_descendant(&mut app, window, "window_jaw_eyes");
+    let neck = wait_for_descendant(&mut app, window, "window_neck_eyes");
+    let tendrils = wait_for_descendant(&mut app, window, "window_tendrils");
+    let pose = |app: &App, part| *app.world().get::<Transform>(part).unwrap();
+    let held = pose(&app, head).rotation;
     assert!(held.angle_between(Quat::IDENTITY) > 0.3);
+    assert!(pose(&app, tendrils).rotation.angle_between(Quat::IDENTITY) > 0.4);
+    for eyes in [forehead, jaw, neck] {
+        assert!(pose(&app, eyes).scale.y < 0.06);
+    }
     for _ in 0..10 {
         app.update();
     }
-    let snapped = app.world().get::<Transform>(head).unwrap().rotation;
+    let snapped = pose(&app, head).rotation;
     assert!(held.angle_between(snapped) > 1.);
+    assert!(pose(&app, forehead).scale.y > 0.2);
+    assert!(pose(&app, jaw).scale.y < 0.06);
+    assert!(pose(&app, neck).scale.y < 0.06);
     for _ in 0..35 {
         app.update();
     }
-    assert_eq!(
-        app.world().get::<Transform>(head),
-        Some(&Transform::IDENTITY)
-    );
+    for part in [head, forehead, jaw, neck, tendrils] {
+        assert_eq!(pose(&app, part), Transform::IDENTITY);
+    }
 }
 
 #[test]

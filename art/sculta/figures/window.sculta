@@ -5,6 +5,9 @@ def chitin(mesh) = mesh | mat("chitin",color=(0.31,0.25,0.30),roughness=0.69)
 def mutant_skin(mesh) = mesh | mat("pale skin",color=(0.67,0.60,0.51),roughness=0.55)
 def cavity(mesh) = mesh | mat("eye socket",color=(0.095,0.073,0.081),roughness=0.6)
 def eye(mesh) = mesh | mat("clouded eye",color=(0.58,0.58,0.48),roughness=0.43)
+def eye_rim(x,y,z,r) = cavity(ell(x,y,z,r,r*0.45,r*0.74))
+def eye_sheen(x,y,z,r) = eye(ell(x,y-r*0.33,z,r*0.67,r*0.34,r*0.42))
+def feeler(points,r) = chitin(sweep(oval(0,0,r,r),bezier(points,segs=18),scale_end=0.14) | smooth(44))
 
 # Cut a diagonal socket into the face, then set the clouded eye in its rear wall.
 _socket_cutter = sphere(1) | scale(0.015,0.036,0.043) | rot(0,-19,0) | move(-0.021,-0.039,0.370)
@@ -13,10 +16,36 @@ socket = cavity(sphere(1) | scale(0.011,0.008,0.035) | rot(0,-19,0) | move(-0.02
 iris = eye(tube([(-0.028,-0.027,0.382),(-0.020,-0.028,0.370)],r=0.0045))
 group("window_head", ["head", "socket", "iris"])
 
-# The growth displaces one shoulder and tapers sideways into a ridge.
-left_rib = chitin(loft([(0.218,oval(-0.055,0.041,0.026,0.019)),(0.265,oval(-0.062,0.043,0.023,0.018)),(0.307,oval(-0.080,0.039,0.018,0.015)),(0.353,oval(-0.107,0.032,0.014,0.012)),(0.384,oval(-0.138,0.015,0.005,0.007))],segs=14) | smooth(34))
+# Each row has a pivot in the reveal animation. The face and jaw follow the head.
+forehead_a = eye_rim(-0.046,-0.018,0.406,0.012)
+forehead_a_lens = eye_sheen(-0.046,-0.018,0.406,0.012)
+forehead_b = eye_rim(-0.013,-0.032,0.423,0.011)
+forehead_b_lens = eye_sheen(-0.013,-0.032,0.423,0.011)
+forehead_c = eye_rim(0.019,-0.024,0.398,0.015)
+forehead_c_lens = eye_sheen(0.019,-0.024,0.398,0.015)
+group("window_head/window_forehead_eyes", ["forehead_a", "forehead_b", "forehead_c", "forehead_a_lens", "forehead_b_lens", "forehead_c_lens"])
+
+jaw_a = eye_rim(0.013,-0.040,0.355,0.012)
+jaw_a_lens = eye_sheen(0.013,-0.040,0.355,0.012)
+jaw_b = eye_rim(-0.030,-0.036,0.335,0.010)
+jaw_b_lens = eye_sheen(-0.030,-0.036,0.335,0.010)
+group("window_head/window_jaw_eyes", ["jaw_a", "jaw_b", "jaw_a_lens", "jaw_b_lens"])
+
+throat_growth = mutant_skin(ell(-0.011,-0.014,0.267,0.036,0.022,0.038))
+neck_a = eye_rim(-0.027,-0.033,0.277,0.012)
+neck_a_lens = eye_sheen(-0.027,-0.033,0.277,0.012)
+neck_b = eye_rim(0.004,-0.032,0.263,0.011)
+neck_b_lens = eye_sheen(0.004,-0.032,0.263,0.011)
+group("window_neck_eyes", ["neck_a", "neck_b", "neck_a_lens", "neck_b_lens"])
+
+# Tendrils spill out of one shoulder seam. The jacket, strap, and satchel survive the turn.
+left_rib = chitin(loft([(0.210,oval(-0.055,0.040,0.027,0.021)),(0.250,oval(-0.068,0.053,0.038,0.025)),(0.279,oval(-0.092,0.059,0.025,0.020)),(0.306,oval(-0.105,0.061,0.010,0.012))],segs=14) | smooth(41))
+long_tendril = feeler([(-0.075,0.052,0.267),(-0.154,0.073,0.301),(-0.231,0.029,0.449),(-0.178,-0.058,0.445),(-0.145,-0.060,0.410)],0.019)
+side_tendril = feeler([(-0.092,0.052,0.269),(-0.176,0.026,0.321),(-0.261,-0.012,0.341),(-0.278,-0.054,0.282)],0.015)
+lower_tendril = feeler([(-0.101,0.057,0.252),(-0.198,0.107,0.247),(-0.211,0.040,0.179),(-0.161,-0.042,0.199)],0.012)
+group("window_tendrils", ["long_tendril", "side_tendril", "lower_tendril"])
 right_rib = chitin(loft([(0.218,oval(0.029,0.044,0.021,0.016)),(0.255,oval(0.041,0.041,0.017,0.015)),(0.291,oval(0.058,0.041,0.012,0.010)),(0.316,oval(0.081,0.036,0.005,0.006))],segs=14) | smooth(34))
-rib_vein = mark(tube([(-0.052,0.060,0.237),(-0.065,0.060,0.277),(-0.091,0.052,0.323)],r=0.0045))
+rib_vein = mark(tube([(-0.054,0.015,0.236),(-0.073,0.025,0.261),(-0.102,0.036,0.277)],r=0.009))
 left_sleeve = cloth(tube([(-0.081,0.009,0.227),(-0.127,0.003,0.188),(-0.141,-0.007,0.158)],r=0.028))
 right_sleeve = cloth(tube([(0.08,0.01,0.226),(0.117,0.006,0.158),(0.142,-0.006,0.126)],r=0.026))
 left_arm = mutant_skin(tube([(-0.136,-0.008,0.169),(-0.153,-0.023,0.103),(-0.182,-0.055,0.022),(-0.213,-0.051,-0.09)],r=0.014))

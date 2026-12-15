@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use bevy::gltf::Gltf;
 use bevy::prelude::*;
+use bevy::transform::TransformSystems;
 use bevy::world_serialization::WorldInstanceReady;
 use sim::ap::AP_CAP;
 use sim::battle::{Battle, BattleError, Command, Outcome, Side, Status, UnitKind};
@@ -29,7 +30,8 @@ use crate::fog::{FogMemory, apply_fog, apply_fog_tint, apply_terrain_fog};
 use crate::models::actors::{Accent, Actor, ActorLook, apply_actor_accents, bind_actor_accents};
 use crate::models::gear::{HELMET_SOCKET, Helmet, HelmetMount, mount_helmet};
 use crate::models::motion::{CombatCue, CombatPlayback, Locomotion, WalkMotion, play_locomotion};
-use crate::models::window::{WindowReveal, bind_window_head, play_window_reveals};
+use crate::models::silt::{bind_silt_body, pose_silt_bodies};
+use crate::models::window::{WindowReveal, bind_window_reveal, play_window_reveals};
 use crate::playtest::Recorder;
 use crate::results::Mission;
 use crate::{CellLevel, MapGrid, View};
@@ -735,10 +737,14 @@ impl Plugin for BattlePlugin {
             .add_systems(Startup, (spawn_hud, unit_assets))
             .add_observer(start_figure_player)
             .add_observer(bind_actor_accents)
-            .add_observer(bind_window_head)
+            .add_observer(bind_silt_body)
+            .add_observer(bind_window_reveal)
             .add_systems(
                 PostUpdate,
-                apply_actor_accents.run_if(resource_exists::<Assets<StandardMaterial>>),
+                (
+                    apply_actor_accents.run_if(resource_exists::<Assets<StandardMaterial>>),
+                    pose_silt_bodies.before(TransformSystems::Propagate),
+                ),
             )
             .add_systems(
                 Update,

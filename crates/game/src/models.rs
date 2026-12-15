@@ -7,6 +7,7 @@ pub(crate) mod actors;
 pub(crate) mod gear;
 pub(crate) mod motion;
 pub(crate) mod scenery;
+pub(crate) mod silt;
 pub(crate) mod window;
 
 /// Every model file name the game can load. The asset test compares this list with the shipped GLBs.
