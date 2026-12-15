@@ -51,12 +51,16 @@ fn state(material: Material) -> SimState {
             }),
         },
     );
-    let mut s = SimState::new(b.build(), 7);
-    s.battle = Some(Battle::new(vec![
-        Unit::new(SQUAD, Side::Squad, at(1, 1), 10, 9),
-        Unit::new(ENEMY, Side::Enemy, at(7, 0), 10, 1),
-    ]));
-    s
+
+    SimState::mission(
+        b.build(),
+        7,
+        Battle::new(vec![
+            Unit::new(SQUAD, Side::Squad, at(1, 1), 10, 9),
+            Unit::new(ENEMY, Side::Enemy, at(7, 0), 10, 1),
+        ]),
+        0,
+    )
 }
 
 fn cut_gas() -> Command {
@@ -76,7 +80,7 @@ fn round() -> [Command; 2] {
 #[test]
 fn a_burst_system_draws_scrutiny() {
     let s = replay(state(Material::Concrete), &[cut_gas()]);
-    assert_eq!(s.scrutiny, BURST);
+    assert_eq!(s.event_scrutiny(), BURST);
 }
 
 #[test]
@@ -84,10 +88,10 @@ fn each_round_ending_with_fire_adds_one_however_many_cells_burn() {
     let mut log = vec![cut_gas()];
     log.extend(round());
     let s = replay(state(Material::Wood), &log);
-    assert_eq!(s.scrutiny, BURST + FIRE_ROUND);
+    assert_eq!(s.event_scrutiny(), BURST + FIRE_ROUND);
     log.extend(round());
     let s = replay(state(Material::Wood), &log);
-    assert_eq!(s.scrutiny, BURST + 2 * FIRE_ROUND);
+    assert_eq!(s.event_scrutiny(), BURST + 2 * FIRE_ROUND);
 }
 
 #[test]
@@ -97,7 +101,7 @@ fn rounds_without_fire_or_bursts_draw_nothing() {
         log.extend(round());
     }
     let s = replay(state(Material::Wood), &log);
-    assert_eq!(s.scrutiny, 0);
+    assert_eq!(s.event_scrutiny(), 0);
 }
 
 /// The report adds a point for each round past the grace period, and the band follows.
@@ -113,7 +117,7 @@ fn a_long_mission_raises_the_band() {
         stance: Stance::Uninvited,
     };
     let report = mission_report(&s, mission);
-    let rounds = s.battle.as_ref().map_or(0, Battle::round_number);
+    let rounds = s.battle().map_or(0, Battle::round_number);
     assert_eq!(report.scrutiny, rounds - GRACE_ROUNDS);
     assert_eq!(report.scrutiny_band, Band::of(report.scrutiny));
     assert_eq!(report.cover_up_cost, 0, "no witnesses, nothing to cover up");

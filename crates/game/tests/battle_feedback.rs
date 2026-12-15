@@ -46,12 +46,15 @@ fn at(x: u16, y: u16) -> GridPos {
 }
 
 fn state() -> SimState {
-    let mut s = SimState::new(walled(), 1);
-    s.battle = Some(Battle::new(vec![
-        Unit::new(UnitId(1), Side::Squad, at(0, 0), 10, 9),
-        Unit::new(UnitId(2), Side::Enemy, at(5, 5), 10, 5),
-    ]));
-    s
+    SimState::mission(
+        walled(),
+        1,
+        Battle::new(vec![
+            Unit::new(UnitId(1), Side::Squad, at(0, 0), 10, 9),
+            Unit::new(UnitId(2), Side::Enemy, at(5, 5), 10, 5),
+        ]),
+        0,
+    )
 }
 
 fn app(pace: Option<EnemyPace>) -> App {
@@ -131,7 +134,7 @@ fn walking_into_a_wall_is_refused_and_the_hud_says_why() {
 #[test]
 fn the_hud_lists_the_turn_order_with_hp() {
     let s = state();
-    let text = hud_lines(s.battle.as_ref().unwrap(), None);
+    let text = hud_lines(s.battle().unwrap(), None);
     assert!(
         text.contains("Turn order: S1 (10 HP), E2 (10 HP)"),
         "{text}"
@@ -236,14 +239,12 @@ fn a_slanted_ray_lands_on_the_floor_surface() {
 
 #[test]
 fn a_burning_unit_is_tagged_in_the_turn_order() {
-    let mut s = state();
-    let mut g = s.grid.clone();
-    s.battle
-        .as_mut()
-        .unwrap()
-        .apply(&mut g, Command::Ignite { unit: UnitId(2) })
+    let s = state();
+    let mut g = s.grid().clone();
+    let mut b = s.battle().unwrap().clone();
+    b.apply(&mut g, Command::Ignite { unit: UnitId(2) })
         .unwrap();
-    let text = hud_lines(s.battle.as_ref().unwrap(), None);
+    let text = hud_lines(&b, None);
     assert!(
         text.contains(&format!("E2 (10 HP, burning {})", sim::battle::BURN_TURNS)),
         "{text}"
@@ -257,27 +258,25 @@ fn a_burning_unit_is_tagged_in_the_turn_order() {
 #[test]
 fn a_knocked_down_unit_is_tagged_in_the_turn_order() {
     // Knock the enemy down while it waits, so it is still down when the HUD is read.
-    let mut s = state();
-    let mut g = s.grid.clone();
-    s.battle
-        .as_mut()
-        .unwrap()
-        .apply(&mut g, Command::KnockDown { unit: UnitId(2) })
+    let s = state();
+    let mut g = s.grid().clone();
+    let mut b = s.battle().unwrap().clone();
+    b.apply(&mut g, Command::KnockDown { unit: UnitId(2) })
         .unwrap();
-    let text = hud_lines(s.battle.as_ref().unwrap(), None);
+    let text = hud_lines(&b, None);
     assert!(text.contains("E2 (10 HP, down)"), "{text}");
 }
 
 #[test]
 fn a_unit_with_two_statuses_shows_both() {
-    let mut s = state();
-    let mut g = s.grid.clone();
-    let b = s.battle.as_mut().unwrap();
+    let s = state();
+    let mut g = s.grid().clone();
+    let mut b = s.battle().unwrap().clone();
     b.apply(&mut g, Command::Ignite { unit: UnitId(2) })
         .unwrap();
     b.apply(&mut g, Command::KnockDown { unit: UnitId(2) })
         .unwrap();
-    let text = hud_lines(s.battle.as_ref().unwrap(), None);
+    let text = hud_lines(&b, None);
     assert!(
         text.contains(&format!(
             "E2 (10 HP, burning {}, down)",
@@ -314,11 +313,15 @@ fn a_unit_that_walks_into_fire_in_the_game_is_burning_in_the_hud() {
             }),
         },
     );
-    let mut s = SimState::new(g.build(), 1);
-    s.battle = Some(Battle::new(vec![
-        Unit::new(UnitId(1), Side::Squad, at(3, 1), 10, 9),
-        Unit::new(UnitId(2), Side::Enemy, at(6, 2), 10, 5),
-    ]));
+    let s = SimState::mission(
+        g.build(),
+        1,
+        Battle::new(vec![
+            Unit::new(UnitId(1), Side::Squad, at(3, 1), 10, 9),
+            Unit::new(UnitId(2), Side::Enemy, at(6, 2), 10, 5),
+        ]),
+        0,
+    );
     let mut bs = megacity_tactics::battle_view::BattleSim::new(s);
     // One attack breaks the wall (hp 1) and releases the gas line.
     bs.send(Command::AttackPart {
@@ -326,14 +329,15 @@ fn a_unit_that_walks_into_fire_in_the_game_is_burning_in_the_hud() {
         at: at(3, 0),
     });
     assert!(
-        bs.state().grid.surface(at(2, 0)).is_some() || bs.state().grid.surface(at(3, 1)).is_some(),
+        bs.state().grid().surface(at(2, 0)).is_some()
+            || bs.state().grid().surface(at(3, 1)).is_some(),
         "the released gas line set fire beside the wall"
     );
     // The unit attacked from (3,1), so it stands there. It has 2 AP left: step to (2,1),
     // which is not burning, then to (2,0), which is. Entering the burning cell must set it
     // burning, and the HUD must say so.
     assert!(
-        bs.state().grid.surface(at(2, 0)).is_some(),
+        bs.state().grid().surface(at(2, 0)).is_some(),
         "(2,0) must be burning for the step to test fire"
     );
     bs.send(Command::Move {
@@ -380,13 +384,17 @@ fn a_unit_that_walks_into_electrified_water_in_the_game_loses_its_turn() {
     }
     g.place(at(4, 2), wall(EmbeddedSystem::WaterMain));
     g.place(at(5, 2), wall(EmbeddedSystem::PowerConduit));
-    let mut s = SimState::new(g.build(), 1);
-    s.battle = Some(Battle::new(vec![
-        Unit::new(UnitId(1), Side::Squad, at(4, 1), 10, 9),
-        Unit::new(UnitId(2), Side::Squad, at(5, 1), 10, 8),
-        Unit::new(UnitId(3), Side::Squad, at(1, 2), 10, 5),
-        Unit::new(UnitId(4), Side::Enemy, at(8, 4), 10, 1),
-    ]));
+    let s = SimState::mission(
+        g.build(),
+        1,
+        Battle::new(vec![
+            Unit::new(UnitId(1), Side::Squad, at(4, 1), 10, 9),
+            Unit::new(UnitId(2), Side::Squad, at(5, 1), 10, 8),
+            Unit::new(UnitId(3), Side::Squad, at(1, 2), 10, 5),
+            Unit::new(UnitId(4), Side::Enemy, at(8, 4), 10, 1),
+        ]),
+        0,
+    );
     let mut bs = megacity_tactics::battle_view::BattleSim::new(s);
     bs.send(Command::AttackPart {
         unit: UnitId(1),
@@ -406,12 +414,12 @@ fn a_unit_that_walks_into_electrified_water_in_the_game_loses_its_turn() {
         "unit 3 has the turn"
     );
     assert!(
-        bs.state().grid.surface(at(1, 2)).is_none(),
+        bs.state().grid().surface(at(1, 2)).is_none(),
         "unit 3 waits on a dry cell, so it starts its turn standing"
     );
     assert!(
         matches!(
-            bs.state().grid.surface(at(2, 2)),
+            bs.state().grid().surface(at(2, 2)),
             Some(sim::grid::Surface::ElectrifiedWater { .. })
         ),
         "the cell beside unit 3 is live"

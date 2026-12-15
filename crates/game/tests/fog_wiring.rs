@@ -33,8 +33,7 @@ fn at(x: u16, y: u16) -> GridPos {
 }
 
 fn app(units: Vec<Unit>, w: u16) -> App {
-    let mut s = SimState::new(arena(w), 1);
-    s.battle = Some(Battle::new(units));
+    let s = SimState::mission(arena(w), 1, Battle::new(units), 0);
     let mut app = App::new();
     app.add_plugins(MinimalPlugins)
         .insert_resource(BattleSim::new(s))
@@ -114,11 +113,15 @@ fn the_battle_plugin_applies_fog_by_itself() {
     // The wiring above adds `apply_fog` by hand. The game uses BattlePlugin, so the plugin
     // itself must register the fog: an enemy out of view is hidden after one update.
     use megacity_tactics::battle_view::BattlePlugin;
-    let mut s = SimState::new(arena(20), 1);
-    s.battle = Some(Battle::new(vec![
-        Unit::new(UnitId(1), Side::Squad, at(0, 0), 10, 9),
-        Unit::new(UnitId(2), Side::Enemy, at(15, 0), 10, 5),
-    ]));
+    let s = SimState::mission(
+        arena(20),
+        1,
+        Battle::new(vec![
+            Unit::new(UnitId(1), Side::Squad, at(0, 0), 10, 9),
+            Unit::new(UnitId(2), Side::Enemy, at(15, 0), 10, 5),
+        ]),
+        0,
+    );
     let mut app = App::new();
     app.add_plugins(MinimalPlugins)
         .init_resource::<ButtonInput<KeyCode>>()
@@ -146,12 +149,16 @@ fn the_level_system_and_the_fog_system_agree_on_a_marker() {
         b.place(GridPos { x, y: 0, z: 0 }, floor());
         b.place(GridPos { x, y: 0, z: 1 }, floor());
     }
-    let mut s = SimState::new(b.build(), 1);
-    s.battle = Some(Battle::new(vec![
-        Unit::new(UnitId(1), Side::Squad, GridPos { x: 0, y: 0, z: 0 }, 10, 9),
-        Unit::new(UnitId(2), Side::Squad, GridPos { x: 1, y: 0, z: 1 }, 10, 8),
-        Unit::new(UnitId(3), Side::Enemy, GridPos { x: 7, y: 0, z: 0 }, 10, 1),
-    ]));
+    let s = SimState::mission(
+        b.build(),
+        1,
+        Battle::new(vec![
+            Unit::new(UnitId(1), Side::Squad, GridPos { x: 0, y: 0, z: 0 }, 10, 9),
+            Unit::new(UnitId(2), Side::Squad, GridPos { x: 1, y: 0, z: 1 }, 10, 8),
+            Unit::new(UnitId(3), Side::Enemy, GridPos { x: 7, y: 0, z: 0 }, 10, 1),
+        ]),
+        0,
+    );
     let mut app = App::new();
     app.add_plugins(MinimalPlugins)
         .insert_resource(BattleSim::new(s))
@@ -193,11 +200,15 @@ fn map_cells_the_squad_has_never_seen_are_hidden_and_seen_ones_stay_drawn() {
     // never seen is hidden. Cells are map entities carrying CellPos and Visibility.
     use megacity_tactics::CellPos;
     use megacity_tactics::fog::apply_terrain_fog;
-    let mut s = SimState::new(arena(20), 1);
-    s.battle = Some(Battle::new(vec![
-        Unit::new(UnitId(1), Side::Squad, at(0, 0), 10, 9),
-        Unit::new(UnitId(2), Side::Enemy, at(15, 0), 10, 5),
-    ]));
+    let s = SimState::mission(
+        arena(20),
+        1,
+        Battle::new(vec![
+            Unit::new(UnitId(1), Side::Squad, at(0, 0), 10, 9),
+            Unit::new(UnitId(2), Side::Enemy, at(15, 0), 10, 5),
+        ]),
+        0,
+    );
     let mut app = App::new();
     app.add_plugins(MinimalPlugins)
         .insert_resource(BattleSim::new(s))
@@ -235,11 +246,15 @@ fn with_both_real_plugins_an_out_of_view_enemy_stays_hidden_frame_after_frame() 
     use megacity_tactics::MapViewPlugin;
     use megacity_tactics::battle_view::BattlePlugin;
     let grid = arena(20);
-    let mut s = SimState::new(grid.clone(), 1);
-    s.battle = Some(Battle::new(vec![
-        Unit::new(UnitId(1), Side::Squad, at(0, 0), 10, 9),
-        Unit::new(UnitId(2), Side::Enemy, at(15, 0), 10, 5),
-    ]));
+    let s = SimState::mission(
+        grid.clone(),
+        1,
+        Battle::new(vec![
+            Unit::new(UnitId(1), Side::Squad, at(0, 0), 10, 9),
+            Unit::new(UnitId(2), Side::Enemy, at(15, 0), 10, 5),
+        ]),
+        0,
+    );
     let mut app = App::new();
     app.add_plugins(MinimalPlugins)
         .init_resource::<ButtonInput<KeyCode>>()

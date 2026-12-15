@@ -57,12 +57,15 @@ fn street(main: Option<EmbeddedSystem>) -> TileGrid {
 
 /// The squad unit stands south of the wall at (4, 4), the enemy far away.
 fn battle_state(main: Option<EmbeddedSystem>) -> SimState {
-    let mut s = SimState::new(street(main), 1);
-    s.battle = Some(Battle::new(vec![
-        Unit::new(SQUAD, Side::Squad, at(4, 3), 10, 9),
-        Unit::new(ENEMY, Side::Enemy, at(8, 8), 10, 1),
-    ]));
-    s
+    SimState::mission(
+        street(main),
+        1,
+        Battle::new(vec![
+            Unit::new(SQUAD, Side::Squad, at(4, 3), 10, 9),
+            Unit::new(ENEMY, Side::Enemy, at(8, 8), 10, 1),
+        ]),
+        0,
+    )
 }
 
 fn shoot(x: u16, y: u16) -> Command {
@@ -75,28 +78,31 @@ fn shoot(x: u16, y: u16) -> Command {
 #[test]
 fn a_unit_damages_an_adjacent_wall_for_attack_ap() {
     let s = replay(battle_state(None), &[shoot(4, 4)]);
-    let wall = s.grid.get(at(4, 4)).expect("wall still there");
+    let wall = s.grid().get(at(4, 4)).expect("wall still there");
     assert_eq!(wall.kind, PartKind::Wall);
     assert_eq!(wall.hp, ATTACK_DAMAGE);
-    assert_eq!(s.battle.as_ref().unwrap().ap(SQUAD), 4 - ATTACK_AP);
+    assert_eq!(s.battle().unwrap().ap(SQUAD), 4 - ATTACK_AP);
     assert!(
-        s.collateral.is_empty(),
+        s.collateral().is_empty(),
         "a damaged wall is not collateral yet"
     );
 }
 
 #[test]
 fn a_destroyed_wall_becomes_rubble_and_opens_the_way() {
-    let mut s = battle_state(None);
-    let mut grid = s.grid.clone();
-    let b = s.battle.as_mut().expect("battle");
+    let s = battle_state(None);
+    let mut grid = s.grid().clone();
+    let mut b = s.battle().expect("battle").clone();
     let step = BattleCommand::Move {
         unit: SQUAD,
         to: at(4, 4),
     };
     assert_eq!(b.apply(&mut grid, step), Err(BattleError::Blocked));
     let s = replay(battle_state(None), &[shoot(4, 4), shoot(4, 4)]);
-    assert_eq!(s.grid.get(at(4, 4)).map(|p| p.kind), Some(PartKind::Rubble));
+    assert_eq!(
+        s.grid().get(at(4, 4)).map(|p| p.kind),
+        Some(PartKind::Rubble)
+    );
     // Out of AP now; next turn the unit walks onto the rubble.
     let s = replay(
         s,
@@ -107,7 +113,7 @@ fn a_destroyed_wall_becomes_rubble_and_opens_the_way() {
         ],
     );
     assert_eq!(
-        s.battle.as_ref().unwrap().unit(SQUAD).map(|u| u.pos()),
+        s.battle().unwrap().unit(SQUAD).map(|u| u.pos()),
         Some(at(4, 4))
     );
 }
@@ -121,9 +127,9 @@ fn only_adjacent_walls_and_props_can_be_targeted_and_refusals_cost_nothing() {
         (GridPos { x: 4, y: 3, z: 5 }, BattleError::OffMap),
     ];
     for (target, expected) in cases {
-        let mut s = battle_state(None);
-        let mut grid = s.grid.clone();
-        let b = s.battle.as_mut().expect("battle");
+        let s = battle_state(None);
+        let mut grid = s.grid().clone();
+        let mut b = s.battle().expect("battle").clone();
         let result = b.apply(
             &mut grid,
             BattleCommand::AttackPart {
@@ -139,15 +145,15 @@ fn only_adjacent_walls_and_props_can_be_targeted_and_refusals_cost_nothing() {
 #[test]
 fn rubble_cannot_be_targeted_again() {
     let s = replay(battle_state(None), &[shoot(4, 4), shoot(4, 4)]);
-    let mut s = replay(
+    let s = replay(
         s,
         &[
             Command::Battle(BattleCommand::EndTurn),
             Command::Battle(BattleCommand::EndTurn),
         ],
     );
-    let mut grid = s.grid.clone();
-    let b = s.battle.as_mut().expect("battle");
+    let mut grid = s.grid().clone();
+    let mut b = s.battle().expect("battle").clone();
     assert_eq!(
         b.apply(
             &mut grid,
@@ -162,9 +168,9 @@ fn rubble_cannot_be_targeted_again() {
 
 #[test]
 fn only_the_active_unit_can_attack_a_part() {
-    let mut s = battle_state(None);
-    let mut grid = s.grid.clone();
-    let b = s.battle.as_mut().expect("battle");
+    let s = battle_state(None);
+    let mut grid = s.grid().clone();
+    let mut b = s.battle().expect("battle").clone();
     let result = b.apply(
         &mut grid,
         BattleCommand::AttackPart {
@@ -182,7 +188,10 @@ fn breaking_a_water_main_charges_both_owners_once() {
         &[shoot(4, 4), shoot(4, 4)],
     );
     assert_eq!(
-        s.collateral.into_iter().collect::<Vec<_>>(),
+        s.collateral()
+            .iter()
+            .map(|(&faction, &value)| (faction, value))
+            .collect::<Vec<_>>(),
         vec![(OWNER, 100), (UTILITY, 40)]
     );
 }
@@ -193,7 +202,7 @@ fn a_burst_water_main_floods_the_cells_around_it() {
         battle_state(Some(EmbeddedSystem::WaterMain)),
         &[shoot(4, 4), shoot(4, 4)],
     );
-    let wet = |p: GridPos| s.grid.surface(p) == Some(Surface::Water);
+    let wet = |p: GridPos| s.grid().surface(p) == Some(Surface::Water);
     let r = FLOOD_RADIUS;
     // The rubble where the main was, and floor within reach, are wet.
     assert!(wet(at(4, 4)));
@@ -209,7 +218,7 @@ fn a_burst_water_main_floods_the_cells_around_it() {
     assert!(!wet(at(4, 6)));
     // The level above is dry.
     assert!(!wet(GridPos { x: 4, y: 4, z: 1 }));
-    let count = s.grid.iter().filter(|(p, _)| wet(*p)).count();
+    let count = s.grid().iter().filter(|(p, _)| wet(*p)).count();
     // A diamond of radius 2 has 13 cells; the wall and the cell it shields are dry.
     assert_eq!(count, 11);
 }
@@ -220,9 +229,12 @@ fn other_embedded_systems_do_not_flood() {
         battle_state(Some(EmbeddedSystem::PowerConduit)),
         &[shoot(4, 4), shoot(4, 4)],
     );
-    assert_eq!(s.grid.get(at(4, 4)).map(|p| p.kind), Some(PartKind::Rubble));
-    assert!(s.grid.iter().all(|(p, _)| s.grid.surface(p).is_none()));
-    assert_eq!(s.collateral.get(&UTILITY), Some(&40));
+    assert_eq!(
+        s.grid().get(at(4, 4)).map(|p| p.kind),
+        Some(PartKind::Rubble)
+    );
+    assert!(s.grid().iter().all(|(p, _)| s.grid().surface(p).is_none()));
+    assert_eq!(s.collateral().get(&UTILITY), Some(&40));
 }
 
 #[test]
@@ -234,7 +246,7 @@ fn the_damage_command_floods_too() {
             amount: 99,
         }],
     );
-    assert_eq!(s.grid.surface(at(3, 4)), Some(Surface::Water));
+    assert_eq!(s.grid().surface(at(3, 4)), Some(Surface::Water));
 }
 
 #[test]
@@ -260,11 +272,15 @@ fn damage_outcome_reports_the_released_system_with_its_owner() {
 /// snapshotted, so any change in the rules shows up as a reviewed diff.
 #[test]
 fn golden_prototype_water_main_burst() {
-    let mut start = SimState::new(prototype_map(), 2026);
-    start.battle = Some(Battle::new(vec![
-        Unit::new(SQUAD, Side::Squad, at(11, 10), 10, 9),
-        Unit::new(ENEMY, Side::Enemy, at(20, 20), 10, 1),
-    ]));
+    let start = SimState::mission(
+        prototype_map(),
+        2026,
+        Battle::new(vec![
+            Unit::new(SQUAD, Side::Squad, at(11, 10), 10, 9),
+            Unit::new(ENEMY, Side::Enemy, at(20, 20), 10, 1),
+        ]),
+        0,
+    );
     let end_turns = || {
         [
             Command::Battle(BattleCommand::EndTurn),
@@ -283,26 +299,26 @@ fn golden_prototype_water_main_burst() {
     log.push(shoot(12, 11));
     let end = replay(start, &log);
     assert_eq!(
-        end.grid.get(WATER_MAIN_AT).map(|p| p.kind),
+        end.grid().get(WATER_MAIN_AT).map(|p| p.kind),
         Some(PartKind::Rubble)
     );
     assert_eq!(
-        end.grid.get(CONDUIT_AT).map(|p| p.kind),
+        end.grid().get(CONDUIT_AT).map(|p| p.kind),
         Some(PartKind::Rubble)
     );
     assert!(matches!(
-        end.grid.surface(at(12, 10)),
+        end.grid().surface(at(12, 10)),
         Some(Surface::ElectrifiedWater { .. })
     ));
-    assert_eq!(end.collateral.get(&DISTRICT_OWNER), Some(&100));
-    assert_eq!(end.collateral.get(&WATER_MONOPOLY), Some(&200));
-    assert_eq!(end.collateral.get(&POWER_UTILITY), Some(&150));
-    assert_eq!(end.scrutiny, 2 * sim::scrutiny::BURST);
+    assert_eq!(end.collateral().get(&DISTRICT_OWNER), Some(&100));
+    assert_eq!(end.collateral().get(&WATER_MONOPOLY), Some(&200));
+    assert_eq!(end.collateral().get(&POWER_UTILITY), Some(&150));
+    assert_eq!(end.event_scrutiny(), 2 * sim::scrutiny::BURST);
     // Two bursts stay under the press clock (ADR 0012, review: 6), so no crew is called.
-    assert!(end.scrutiny < sim::scrutiny::PRESS_ARRIVES);
-    assert_eq!(end.press_due, None);
-    assert!(end.battle.as_ref().is_some_and(|b| !b.crowd().has_press()));
-    insta::assert_debug_snapshot!("golden_prototype_water_main_collateral", end.collateral);
+    assert!(end.event_scrutiny() < sim::scrutiny::PRESS_ARRIVES);
+    assert_eq!(end.press_due(), None);
+    assert!(end.battle().is_some_and(|b| !b.crowd().has_press()));
+    insta::assert_debug_snapshot!("golden_prototype_water_main_collateral", end.collateral());
     insta::assert_snapshot!(
         "golden_prototype_water_main_hash",
         format!("{:016x}", state_hash(&end))

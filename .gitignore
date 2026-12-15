@@ -1,4 +1,7 @@
 /target
+/playtests/
+/mutants.out/
+/mutants.out.old/
 **/*.rs.bk
 .DS_Store
 

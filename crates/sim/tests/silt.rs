@@ -224,12 +224,16 @@ fn the_enemy_ai_keeps_a_silt_in_the_water() {
 
 #[test]
 fn a_silt_hashes_differently_from_an_ordinary_enemy() {
-    let state = |kind: UnitKind| SimState {
-        battle: Some(Battle::new(vec![
-            Unit::new(UnitId(1), Side::Enemy, at(4, 0), SILT_HP, 9).with_kind(kind),
-            trooper(2, Side::Squad, at(8, 0), 1),
-        ])),
-        ..SimState::new(street(true), 7)
+    let state = |kind: UnitKind| {
+        SimState::mission(
+            street(true),
+            7,
+            Battle::new(vec![
+                Unit::new(UnitId(1), Side::Enemy, at(4, 0), SILT_HP, 9).with_kind(kind),
+                trooper(2, Side::Squad, at(8, 0), 1),
+            ]),
+            0,
+        )
     };
     assert_ne!(
         state_hash(&state(UnitKind::Standard)),

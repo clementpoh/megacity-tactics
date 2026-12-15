@@ -6,10 +6,8 @@ use megacity_tactics::{Layer, Look, Shade, Shape, SurfaceShade, cell_looks};
 use sim::battle::{Command, Side, Unit};
 use sim::civilians::{Affiliation, Civilian, CivilianId};
 use sim::grid::GridPos;
-use sim::prototype_map::{
-    CONDUIT_AT, MARKET_GAS_AT, SPINE_GAS_AT, WATER_MAIN_AT, prototype_map, prototype_state,
-};
-use sim::replay::{Command as SimCommand, apply};
+use sim::prototype_map::{CONDUIT_AT, MARKET_GAS_AT, SPINE_GAS_AT, WATER_MAIN_AT, prototype_map};
+use sim::replay::{Command as SimCommand, SimState, apply};
 use sim::turn::UnitId;
 
 fn part_look(g: &sim::grid::TileGrid, p: GridPos) -> Option<Look> {
@@ -37,19 +35,23 @@ fn each_city_system_has_its_own_colour() {
 /// Break the water main on the prototype map: its cell draws as rubble under water.
 #[test]
 fn a_burst_main_draws_rubble_and_water() {
-    let mut s = prototype_state();
     let squad = UnitId(1);
     // Put the squad next to the main through the battle's own rules.
-    s.battle = Some(sim::battle::Battle::new(vec![
-        Unit::new(squad, Side::Squad, GridPos { x: 11, y: 10, z: 0 }, 10, 9),
-        Unit::new(
-            UnitId(10),
-            Side::Enemy,
-            GridPos { x: 20, y: 18, z: 0 },
-            8,
-            1,
-        ),
-    ]));
+    let mut s = SimState::mission(
+        prototype_map(),
+        1,
+        sim::battle::Battle::new(vec![
+            Unit::new(squad, Side::Squad, GridPos { x: 11, y: 10, z: 0 }, 10, 9),
+            Unit::new(
+                UnitId(10),
+                Side::Enemy,
+                GridPos { x: 20, y: 18, z: 0 },
+                8,
+                1,
+            ),
+        ]),
+        0,
+    );
     for _ in 0..2 {
         let c = SimCommand::Battle(Command::AttackPart {
             unit: squad,
@@ -57,7 +59,7 @@ fn a_burst_main_draws_rubble_and_water() {
         });
         assert_eq!(apply(&mut s, &c), Ok(()));
     }
-    let looks = cell_looks(&s.grid, WATER_MAIN_AT);
+    let looks = cell_looks(s.grid(), WATER_MAIN_AT);
     assert!(looks.contains(&(Layer::Part, Look::Part(Shape::Heap, Shade::Rubble))));
     assert!(looks.contains(&(Layer::Surface, Look::Surface(SurfaceShade::Water))));
 }

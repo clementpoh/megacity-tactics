@@ -11,7 +11,6 @@
 use bevy::prelude::*;
 use sim::city::{Campaign, CityError, CityEvent, MissionPlan};
 use sim::heat::{EXPOSE_AT, INQUIRY_AT};
-use sim::prototype_map::prototype_mission;
 use sim::results::Stance;
 use sim::scrutiny::PRESS_ARRIVES;
 
@@ -120,11 +119,7 @@ pub fn city_keys(
             city.news.clear();
             city.mission = Some(plan);
             if let Some(mut sim) = sim {
-                sim.begin(prototype_mission(
-                    plan.context.district_owner,
-                    plan.heat,
-                    plan.seed,
-                ));
+                sim.launch(plan);
             }
             if let Some(mut fog) = fog {
                 *fog = FogMemory::default();

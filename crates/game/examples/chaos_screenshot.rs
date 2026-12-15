@@ -47,9 +47,12 @@ fn start() -> SimState {
             .into_iter()
             .filter(|u| u.side() == Side::Enemy),
     );
-    let mut s = SimState::new(prototype_map(), 1);
-    s.battle = Some(Battle::with_civilians(units, prototype_civilians()));
-    s
+    SimState::mission(
+        prototype_map(),
+        1,
+        Battle::with_civilians(units, prototype_civilians()),
+        0,
+    )
 }
 
 fn script() -> Script {

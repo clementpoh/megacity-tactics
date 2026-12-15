@@ -81,7 +81,7 @@ pub fn apply_fog(
     >,
 ) {
     let Some(battle) = sim.battle() else { return };
-    let grid = &sim.state().grid;
+    let grid = sim.state().grid();
     let squad = squad_view(grid, battle);
     memory.update(&squad);
     let shown = |position: GridPos, is_squad, motion: Option<&WalkMotion>| {
@@ -149,7 +149,7 @@ pub fn apply_terrain_fog(
     mut cells: Query<(&crate::CellPos, &mut Visibility)>,
 ) {
     let Some(battle) = sim.battle() else { return };
-    let squad = squad_view(&sim.state().grid, battle);
+    let squad = squad_view(sim.state().grid(), battle);
     for (cell, mut visibility) in &mut cells {
         let look = fog_look(&memory, &squad, cell.0);
         let shown = on_viewed_level(&view, cell.0) && terrain_shown(look);

@@ -1,0 +1,30 @@
+name: sim mutation tests
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '25 19 1 * *'
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-mutants
+      - name: Check replay tests against mutations
+        run: cargo mutants -p sim --file crates/sim/src/replay.rs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sim-replay-mutations
+          path: mutants.out/

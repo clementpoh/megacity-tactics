@@ -11,6 +11,7 @@ use megacity_tactics::MapViewPlugin;
 use megacity_tactics::battle_view::BattlePlugin;
 use sim::battle::Command;
 use sim::prototype_map::{prototype_map, prototype_state};
+use sim::replay::{Command as ReplayCommand, replay};
 use sim::turn::UnitId;
 
 #[derive(Resource)]
@@ -18,14 +19,14 @@ struct Out(String);
 
 fn main() {
     let out = std::env::args().nth(1).unwrap_or_else(|| ".".to_string());
-    let mut state = prototype_state();
-    let mut grid = state.grid.clone();
-    if let Some(b) = state.battle.as_mut() {
-        // Unit 2 burns; unit 3 is knocked down while it waits, so it stays down in frame.
-        let _ = b.apply(&mut grid, Command::Ignite { unit: UnitId(2) });
-        let _ = b.apply(&mut grid, Command::KnockDown { unit: UnitId(3) });
-    }
-    state.grid = grid;
+    // Unit 2 burns; unit 3 is knocked down while it waits, so it stays down in frame.
+    let state = replay(
+        prototype_state(),
+        &[
+            ReplayCommand::Battle(Command::Ignite { unit: UnitId(2) }),
+            ReplayCommand::Battle(Command::KnockDown { unit: UnitId(3) }),
+        ],
+    );
     App::new()
         .add_plugins(DefaultPlugins)
         .add_plugins(MapViewPlugin {

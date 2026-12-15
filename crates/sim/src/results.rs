@@ -115,13 +115,13 @@ pub struct MissionReport {
 
 /// Build the report for a mission from its current state.
 pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionReport {
-    let outcome = state.battle.as_ref().and_then(|b| b.outcome());
+    let outcome = state.battle().and_then(|b| b.outcome());
     let mut public_witnesses = 0u32;
     let mut press_witnesses = 0u32;
     let mut faction_witnesses: BTreeMap<FactionId, u32> = BTreeMap::new();
     let mut evacuated = 0u32;
     let mut weighted = 0u32;
-    if let Some(battle) = &state.battle {
+    if let Some(battle) = state.battle() {
         for w in battle.crowd().witnesses() {
             weighted = weighted.saturating_add(w.witness_weight());
             match (w.role(), w.affiliation()) {
@@ -140,13 +140,13 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
     let scrutiny = scrutiny::total(state);
     let scrutiny_band = Band::of(scrutiny);
     let damage = state
-        .collateral
+        .collateral()
         .get(&mission.district_owner)
         .copied()
         .unwrap_or(0);
     MissionReport {
         outcome,
-        collateral: state.collateral.clone(),
+        collateral: state.collateral().clone(),
         public_witnesses,
         press_witnesses,
         faction_witnesses,
@@ -154,7 +154,7 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
         standing: standing_change(mission, outcome, damage),
         scrutiny,
         heat_added: scrutiny::drawn(state),
-        press_on_site: state.battle.as_ref().is_some_and(|b| b.crowd().has_press()),
+        press_on_site: state.battle().is_some_and(|b| b.crowd().has_press()),
         scrutiny_band,
         cover_up_cost: scrutiny::cover_up_cost(weighted, scrutiny_band),
     }

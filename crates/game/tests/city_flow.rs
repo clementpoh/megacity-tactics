@@ -1,15 +1,20 @@
 //! The city map wired to the battle (ADR 0015): choosing a district launches its mission
 //! with the district's heat, Enter on the results debriefs it, and heat carries over.
 
+use std::io::Write;
+
 use bevy::prelude::*;
 use megacity_tactics::MapViewPlugin;
 use megacity_tactics::battle_view::{BattlePaused, BattlePlugin, BattleSim};
 use megacity_tactics::city::{CityLayer, CityPlugin};
+use megacity_tactics::playtest::replay_file;
 use megacity_tactics::results::{MissionResults, ResultsPlugin};
-use sim::battle::Outcome;
+use sim::battle::{Command, Outcome};
 use sim::heat::{DECAY_PER_DAY, DistrictId};
 use sim::prototype_map::{prototype_map, prototype_state};
+use sim::replay::state_hash;
 use sim::results::mission_report;
+use sim::turn::UnitId;
 
 fn app() -> App {
     let mut app = App::new();
@@ -129,6 +134,66 @@ fn heat_from_one_mission_starts_the_next_one_in_that_district() {
         .expect("listed");
     tap(&mut app, KEYS[i]);
     let sim = app.world().resource::<BattleSim>();
-    assert_eq!(sim.start().district_heat, heat);
+    assert_eq!(sim.start().district_heat(), heat);
     assert!(sim.log().is_empty(), "a fresh mission, with a fresh log");
+}
+
+#[test]
+fn a_playtest_recording_replays_after_a_restart() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut app = app();
+    app.world_mut()
+        .resource_mut::<BattleSim>()
+        .record_to(directory.path().to_owned());
+    let (key, _) = open_district(&app);
+    tap(&mut app, key);
+
+    // The live recorder captures refusals and the same commands used by the player and AI.
+    let mut sim = app.world_mut().resource_mut::<BattleSim>();
+    sim.send(Command::Delay {
+        unit: UnitId(u16::MAX),
+    });
+    assert!(sim.refusal().is_some());
+    for _ in 0..4 {
+        tap(&mut app, KeyCode::Space);
+    }
+    let sim = app.world().resource::<BattleSim>();
+    let ticks = sim.state().tick();
+    let hash = state_hash(sim.state());
+    assert!(ticks > 5, "space passed play through to the enemy");
+    assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 1);
+    let first = std::fs::read_dir(directory.path())
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+
+    tap(&mut app, KeyCode::KeyR);
+    assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 2);
+    // A process interrupted in the middle of a write leaves the complete prefix usable.
+    std::fs::OpenOptions::new()
+        .append(true)
+        .open(&first)
+        .unwrap()
+        .write_all(b"{\"move\":")
+        .unwrap();
+    let replayed = replay_file(&first).unwrap();
+    assert_eq!(replayed.tick(), ticks);
+    assert_eq!(state_hash(&replayed), hash);
+
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_megacity-tactics"))
+        .arg("--replay")
+        .arg(&first)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap().trim(),
+        format!("Replayed {ticks} commands. State hash {hash:016x}")
+    );
 }

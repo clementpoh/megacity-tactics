@@ -182,19 +182,19 @@ fn clicking_a_far_cell_in_reach_walks_there_step_by_step() {
 #[test]
 fn every_walk_on_the_prototype_map_is_accepted_in_full() {
     let start = sim::prototype_map::prototype_state();
-    let (w, d, l) = start.grid.dims();
+    let (w, d, l) = start.grid().dims();
     for z in 0..l {
         for y in 0..d {
             for x in 0..w {
                 let mut s = start.clone();
-                let Some(b) = s.battle.as_mut() else { return };
+                let Some(b) = s.battle() else { return };
                 let cell = GridPos { x, y, z };
-                let cmds = commands_for_click(&s.grid, b, cell);
+                let cmds = commands_for_click(s.grid(), b, cell);
                 if cmds.len() < 2 {
                     continue;
                 }
                 for c in cmds {
-                    b.apply(&mut s.grid, c)
+                    sim::replay::apply(&mut s, &sim::replay::Command::Battle(c))
                         .unwrap_or_else(|e| panic!("click {cell:?} -> {c:?} refused: {e:?}"));
                 }
             }

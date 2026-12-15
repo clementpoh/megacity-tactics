@@ -42,21 +42,27 @@ fn unit(id: u16, side: Side, pos: GridPos, initiative: u8) -> Unit {
 #[test]
 fn a_battle_takes_its_map_from_the_state_that_owns_it() {
     // One map, one owner: the battle is given the grid by the state, not its own copy.
-    let mut state = SimState::new(arena(), 1);
-    state.battle = Some(Battle::new(vec![
-        unit(1, Side::Squad, at(0, 0), 9),
-        unit(2, Side::Enemy, at(4, 4), 5),
-    ]));
+    let mut state = SimState::mission(
+        arena(),
+        1,
+        Battle::new(vec![
+            unit(1, Side::Squad, at(0, 0), 9),
+            unit(2, Side::Enemy, at(4, 4), 5),
+        ]),
+        0,
+    );
     // The move must be checked against the state's grid: a move off the map is refused.
-    let mut bad = state.clone();
-    let refused = bad.battle.as_mut().unwrap().apply(
-        &mut bad.grid,
-        Command::Move {
+    let refused = sim::replay::apply(
+        &mut state,
+        &SimCommand::Battle(Command::Move {
             unit: UnitId(1),
             to: GridPos { x: 9, y: 0, z: 0 },
-        },
+        }),
     );
-    assert_eq!(refused, Err(BattleError::OffMap));
+    assert_eq!(
+        refused,
+        Err(sim::replay::StepError::Battle(BattleError::OffMap))
+    );
 }
 
 #[test]
@@ -74,7 +80,7 @@ fn a_damage_command_is_the_only_way_a_replay_changes_a_wall() {
     // so the only way the map changes is a command in the log.
     let start = SimState::new(arena(), 1);
     let wall = GridPos { x: 0, y: 0, z: 0 };
-    let before = start.grid.get(wall).cloned();
+    let before = start.grid().get(wall).cloned();
     let after = replay(
         start.clone(),
         &[SimCommand::Damage {
@@ -83,12 +89,12 @@ fn a_damage_command_is_the_only_way_a_replay_changes_a_wall() {
         }],
     );
     assert_eq!(
-        start.grid.get(wall).cloned(),
+        start.grid().get(wall).cloned(),
         before,
         "the input state is unchanged"
     );
     assert_ne!(
-        after.grid.get(wall).cloned(),
+        after.grid().get(wall).cloned(),
         before,
         "the command changed the map"
     );

@@ -1,0 +1,38 @@
+error[E0616]: field `grid` of struct `SimState` is private
+ --> tests/compile_fail/replay_state_is_private.rs:7:11
+  |
+7 |     state.grid.damage(pos, 1);
+  |           ^^^^ private field
+  |
+help: a method `grid` also exists, call it with parentheses
+  |
+7 |     state.grid().damage(pos, 1);
+  |               ++
+
+error[E0616]: field `rng` of struct `SimState` is private
+ --> tests/compile_fail/replay_state_is_private.rs:8:11
+  |
+8 |     state.rng.next_u64();
+  |           ^^^ private field
+
+error[E0616]: field `collateral` of struct `SimState` is private
+ --> tests/compile_fail/replay_state_is_private.rs:9:11
+  |
+9 |     state.collateral.clear();
+  |           ^^^^^^^^^^ private field
+  |
+help: a method `collateral` also exists, call it with parentheses
+  |
+9 |     state.collateral().clear();
+  |                     ++
+
+error[E0616]: field `battle` of struct `SimState` is private
+  --> tests/compile_fail/replay_state_is_private.rs:10:11
+   |
+10 |     state.battle.take();
+   |           ^^^^^^ private field
+   |
+help: a method `battle` also exists, call it with parentheses
+   |
+10 |     state.battle().take();
+   |                 ++

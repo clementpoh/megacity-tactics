@@ -47,9 +47,7 @@ fn at(x: u16, y: u16) -> GridPos {
 }
 
 fn state(units: Vec<Unit>) -> SimState {
-    let mut s = SimState::new(arena(), 1);
-    s.battle = Some(Battle::new(units));
-    s
+    SimState::mission(arena(), 1, Battle::new(units), 0)
 }
 
 fn app(units: Vec<Unit>) -> App {
@@ -85,8 +83,7 @@ fn battle(app: &App) -> &Battle {
     app.world()
         .resource::<BattleSim>()
         .state()
-        .battle
-        .as_ref()
+        .battle()
         .unwrap()
 }
 
@@ -502,9 +499,9 @@ fn every_change_goes_through_replay_and_advances_the_tick() {
         Unit::new(UnitId(3), Side::Enemy, at(5, 5), 10, 1),
     ]);
     app.update();
-    let before = app.world().resource::<BattleSim>().state().tick;
+    let before = app.world().resource::<BattleSim>().state().tick();
     press(&mut app, KeyCode::Space);
-    let after = app.world().resource::<BattleSim>().state().tick;
+    let after = app.world().resource::<BattleSim>().state().tick();
     assert_eq!(after, before + 1, "one key, one command, one tick");
 }
 

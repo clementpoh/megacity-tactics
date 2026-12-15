@@ -55,23 +55,27 @@ fn mission(stance: Stance) -> MissionContext {
 /// The squad kills a weak enemy in plain view of one citizen and one water monopoly
 /// worker, and three map parts are destroyed along the way.
 fn fought_mission() -> SimState {
-    let mut state = SimState::new(street(), 7);
-    state.battle = Some(Battle::with_civilians(
-        vec![
-            Unit::new(UnitId(1), Side::Squad, at(2, 1), 10, 9),
-            Unit::new(
-                UnitId(2),
-                Side::Enemy,
-                at(3, 1),
-                sim::battle::ATTACK_DAMAGE,
-                5,
-            ),
-        ],
-        vec![
-            Civilian::new(CivilianId(10), at(5, 0), Affiliation::Public),
-            Civilian::new(CivilianId(11), at(5, 1), Affiliation::Faction(WATER)),
-        ],
-    ));
+    let state = SimState::mission(
+        street(),
+        7,
+        Battle::with_civilians(
+            vec![
+                Unit::new(UnitId(1), Side::Squad, at(2, 1), 10, 9),
+                Unit::new(
+                    UnitId(2),
+                    Side::Enemy,
+                    at(3, 1),
+                    sim::battle::ATTACK_DAMAGE,
+                    5,
+                ),
+            ],
+            vec![
+                Civilian::new(CivilianId(10), at(5, 0), Affiliation::Public),
+                Civilian::new(CivilianId(11), at(5, 1), Affiliation::Faction(WATER)),
+            ],
+        ),
+        0,
+    );
     let log = [
         Command::Damage {
             at: at(0, 2),
@@ -214,13 +218,16 @@ fn the_state_hash_covers_civilians() {
             Unit::new(UnitId(2), Side::Enemy, at(6, 0), 10, 5),
         ]
     };
-    let mut without = SimState::new(street(), 7);
-    without.battle = Some(Battle::new(units()));
-    let mut with = SimState::new(street(), 7);
-    with.battle = Some(Battle::with_civilians(
-        units(),
-        vec![Civilian::new(CivilianId(10), at(3, 1), Affiliation::Public)],
-    ));
+    let without = SimState::mission(street(), 7, Battle::new(units()), 0);
+    let with = SimState::mission(
+        street(),
+        7,
+        Battle::with_civilians(
+            units(),
+            vec![Civilian::new(CivilianId(10), at(3, 1), Affiliation::Public)],
+        ),
+        0,
+    );
     assert_ne!(state_hash(&without), state_hash(&with));
     // Seeing the enemy changes only the civilian's awareness, and the hash sees it.
     let before = state_hash(&with);
@@ -228,8 +235,7 @@ fn the_state_hash_covers_civilians() {
         with,
         &[Command::Battle(BattleCommand::Delay { unit: UnitId(1) })],
     );
-    let mut not_looked = SimState::new(street(), 7);
-    not_looked.battle = Some(Battle::new(units()));
+    let not_looked = SimState::mission(street(), 7, Battle::new(units()), 0);
     let not_looked = replay(
         not_looked,
         &[Command::Battle(BattleCommand::Delay { unit: UnitId(1) })],

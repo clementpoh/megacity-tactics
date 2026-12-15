@@ -14,6 +14,7 @@ pub mod camera;
 pub mod city;
 pub mod fog;
 mod models;
+pub mod playtest;
 pub use models::required_models;
 pub mod results;
 pub mod view;
@@ -313,7 +314,7 @@ fn sync_map(
     *drawn_once = true;
     let original = sim
         .as_ref()
-        .map_or(&blueprint.0, |battle| &battle.start().grid);
+        .map_or(&blueprint.0, |battle| battle.start().grid());
     let mut wanted = BTreeMap::new();
     for (pos, _) in grid.0.iter() {
         for (layer, look) in cell_looks(&grid.0, pos) {

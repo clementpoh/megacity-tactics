@@ -160,15 +160,21 @@ fn what_a_window_sees_every_enemy_knows() {
 
 #[test]
 fn a_hidden_window_hashes_differently_from_a_person() {
-    let state = |nature: Nature| SimState {
-        battle: Some(Battle::with_civilians(
-            vec![
-                unit(1, Side::Squad, at(0, 0), 9),
-                unit(2, Side::Enemy, at(19, 0), 1),
-            ],
-            vec![Civilian::new(CivilianId(1), at(4, 0), Affiliation::Public).with_nature(nature)],
-        )),
-        ..SimState::new(map(20, 1, &[]), 7)
+    let state = |nature: Nature| {
+        SimState::mission(
+            map(20, 1, &[]),
+            7,
+            Battle::with_civilians(
+                vec![
+                    unit(1, Side::Squad, at(0, 0), 9),
+                    unit(2, Side::Enemy, at(19, 0), 1),
+                ],
+                vec![
+                    Civilian::new(CivilianId(1), at(4, 0), Affiliation::Public).with_nature(nature),
+                ],
+            ),
+            0,
+        )
     };
     assert_ne!(
         state_hash(&state(Nature::Human)),

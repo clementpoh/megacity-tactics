@@ -327,6 +327,18 @@ pub struct Battle {
 }
 
 impl Battle {
+    #[cfg(debug_assertions)]
+    pub(crate) fn assert_invariants(&self) {
+        use crate::ap::AP_CAP;
+
+        debug_assert!(
+            self.units
+                .iter()
+                .all(|(_, ap)| ap.units() <= u16::from(AP_CAP) * UNITS_PER_AP),
+            "a unit's action points exceeded the battle cap"
+        );
+    }
+
     /// Start a battle. Every unit gets its first turn's AP when its turn begins, not here.
     pub fn new(units: Vec<Unit>) -> Self {
         Self::with_civilians(units, Vec::new())

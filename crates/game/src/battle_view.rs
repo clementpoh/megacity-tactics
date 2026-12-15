@@ -13,10 +13,12 @@ use bevy::prelude::*;
 use bevy::world_serialization::WorldInstanceReady;
 use sim::ap::AP_CAP;
 use sim::battle::{Battle, BattleError, Command, Outcome, Side, Status, UnitKind};
+use sim::city::MissionPlan;
 use sim::civilians::{Affiliation, Awareness, Civilian, CivilianId, Movement, Role};
 use sim::enemy_ai::plan_turn;
 use sim::fog::{Facing, in_front_arc};
 use sim::grid::{GridPos, TileGrid};
+use sim::prototype_map::prototype_mission;
 use sim::replay::{Command as SimCommand, SimState, StepError, apply};
 use sim::results::mission_report;
 use sim::scrutiny::Band;
@@ -27,6 +29,7 @@ use crate::fog::{FogMemory, apply_fog, apply_terrain_fog};
 use crate::models::actors::{Actor, Variant};
 use crate::models::gear::{HELMET_SOCKET, Helmet, HelmetMount, mount_helmet};
 use crate::models::motion::{Locomotion, WalkMotion, play_locomotion};
+use crate::playtest::Recorder;
 use crate::results::Mission;
 use crate::{CellLevel, MapGrid, View};
 
@@ -41,6 +44,7 @@ pub struct BattleSim {
     /// Every command sent, in order, so a session can be replayed (AGENTS.md, "Runtime
     /// checks": record every playtest session).
     log: Vec<SimCommand>,
+    recorder: Option<Recorder>,
     /// Accepted unit steps waiting for the presentation layer to pick them up.
     steps: BTreeMap<UnitId, Vec<GridPos>>,
     /// Identifies a mission instance even if a restart is followed by commands in the same frame.
@@ -56,6 +60,7 @@ impl BattleSim {
             state,
             refusal: None,
             log: Vec::new(),
+            recorder: None,
             steps: BTreeMap::new(),
             generation: 0,
             version: 0,
@@ -77,15 +82,24 @@ impl BattleSim {
         self.refusal
     }
 
-    /// Start a different mission: `state` becomes the start, with an empty log. Views
-    /// redraw, since the version goes up.
-    pub fn begin(&mut self, state: SimState) {
-        self.start = state;
+    /// Enable disk recording for missions launched from the city.
+    pub fn record_to(&mut self, directory: std::path::PathBuf) {
+        self.recorder = Some(Recorder::new(directory));
+    }
+
+    pub(crate) fn launch(&mut self, mission: MissionPlan) {
+        self.start = prototype_mission(mission.context.district_owner, mission.heat, mission.seed);
+        if let Some(recorder) = &mut self.recorder {
+            recorder.set_mission(mission, &self.start);
+        }
         self.restart();
     }
 
     /// Back to the starting state, with an empty log.
     pub fn restart(&mut self) {
+        if let Some(recorder) = &mut self.recorder {
+            recorder.restart();
+        }
         self.state = self.start.clone();
         self.log.clear();
         self.steps.clear();
@@ -99,7 +113,7 @@ impl BattleSim {
     }
 
     pub fn battle(&self) -> Option<&Battle> {
-        self.state.battle.as_ref()
+        self.state.battle()
     }
 
     pub fn log(&self) -> &[SimCommand] {
@@ -109,6 +123,9 @@ impl BattleSim {
     /// Run one battle command through the replay layer and log it. A refused command
     /// is logged too (it still advances the tick), and its reason kept for the HUD.
     pub fn send(&mut self, command: Command) {
+        if let Some(recorder) = &mut self.recorder {
+            recorder.append(command);
+        }
         let c = SimCommand::Battle(command);
         self.refusal = apply(&mut self.state, &c).err();
         if self.refusal.is_none()
@@ -216,7 +233,7 @@ fn run_enemy_paced(sim: &mut BattleSim, pace: &mut EnemyPace, delta: Duration) {
     }
     if pace.plan.is_empty() || pace.log_len != sim.log().len() {
         let Some(battle) = sim.battle() else { return };
-        pace.plan = plan_turn(&sim.state().grid, battle).into();
+        pace.plan = plan_turn(sim.state().grid(), battle).into();
         // A plan that does not end the turn would be asked for again forever.
         if pace.plan.back() != Some(&Command::EndTurn) {
             pace.plan.push_back(Command::EndTurn);
@@ -246,7 +263,7 @@ fn run_enemy_instantly(sim: &mut BattleSim) {
         if battle.unit(active).map(|u| u.side()) != Some(Side::Enemy) {
             return;
         }
-        let plan = plan_turn(&sim.state().grid, battle);
+        let plan = plan_turn(sim.state().grid(), battle);
         if plan.is_empty() {
             return;
         }
@@ -261,7 +278,7 @@ fn run_enemy_instantly(sim: &mut BattleSim) {
 /// step, so the HUD shows why.
 pub fn click_cell(sim: &mut BattleSim, cell: GridPos) {
     let Some(battle) = sim.battle() else { return };
-    for c in commands_for_click(&sim.state().grid, battle, cell) {
+    for c in commands_for_click(sim.state().grid(), battle, cell) {
         sim.send(c);
         if sim.refusal().is_some() {
             return;
@@ -281,7 +298,7 @@ pub fn publish_grid(
         return;
     }
     *seen = Some(sim.version());
-    grid.0 = sim.state().grid.clone();
+    grid.0 = sim.state().grid().clone();
 }
 
 /// Keep one marker per living unit. The marker keeps the exact simulation cell for
@@ -755,7 +772,7 @@ fn draw_highlights(sim: Res<BattleSim>, view: Option<Res<View>>, mut gizmos: Giz
     let Some(me) = squad_active(&sim).and_then(|id| battle.unit(id)) else {
         return;
     };
-    let grid = &sim.state().grid;
+    let grid = sim.state().grid();
     draw_facing(&mut gizmos, me.pos(), me.facing(), view.as_deref());
     for (cell, ap_left) in battle.reach(grid) {
         if view.as_ref().is_some_and(|v| !v.0.shows(cell.z)) {
@@ -1186,7 +1203,7 @@ fn mouse_click(
     let Ok(ray) = camera.viewport_to_world(camera_transform, cursor) else {
         return;
     };
-    let grid = &sim.state().grid;
+    let grid = sim.state().grid();
     let top = view.map_or(grid.dims().2.saturating_sub(1), |v| v.0.level());
     if let Some(cell) = pick_cell(ray, grid, top) {
         click_cell(&mut sim, cell);

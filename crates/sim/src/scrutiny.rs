@@ -90,14 +90,14 @@ pub fn from_rounds(round_number: u32) -> u32 {
 /// without the heat the district started with. This is what the mission adds to the
 /// district's heat afterwards.
 pub fn drawn(state: &SimState) -> u32 {
-    let rounds = state.battle.as_ref().map_or(0, Battle::round_number);
-    state.scrutiny.saturating_add(from_rounds(rounds))
+    let rounds = state.battle().map_or(0, Battle::round_number);
+    state.event_scrutiny().saturating_add(from_rounds(rounds))
 }
 
 /// The mission's scrutiny now: the district's heat at the start plus what the mission
 /// has drawn. The press clock and the band both read this.
 pub fn total(state: &SimState) -> u32 {
-    state.district_heat.saturating_add(drawn(state))
+    state.district_heat().saturating_add(drawn(state))
 }
 
 /// Rounds from dispatch to arrival in a district that started the mission at
@@ -112,12 +112,12 @@ pub fn press_travel(district_heat: u32) -> u32 {
 /// Rounds until a dispatched crew arrives, for the HUD's countdown: `None` before it is
 /// dispatched and once it is on site.
 pub fn press_rounds_left(state: &SimState) -> Option<u32> {
-    let battle = state.battle.as_ref()?;
+    let battle = state.battle()?;
     if battle.crowd().has_press() {
         return None;
     }
     state
-        .press_due
+        .press_due()
         .map(|due| due.saturating_sub(battle.round_number()))
 }
 

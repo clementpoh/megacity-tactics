@@ -288,11 +288,15 @@ fn a_melee_attack_that_lands_in_play_still_deals_damage() {
     use sim::battle::{ATTACK_DAMAGE, Command as BC};
     use sim::replay::{SimState, apply};
     let g = floor(9, 9);
-    let mut s = SimState::new(g, 7);
-    s.battle = Some(Battle::new(vec![
-        Unit::new(UnitId(1), Side::Squad, at(4, 4), 10, 9),
-        Unit::new(UnitId(2), Side::Enemy, at(5, 4), 10, 1),
-    ]));
+    let mut s = SimState::mission(
+        g,
+        7,
+        Battle::new(vec![
+            Unit::new(UnitId(1), Side::Squad, at(4, 4), 10, 9),
+            Unit::new(UnitId(2), Side::Enemy, at(5, 4), 10, 1),
+        ]),
+        0,
+    );
     let r = apply(
         &mut s,
         &sim::replay::Command::Battle(BC::Attack {
@@ -302,10 +306,7 @@ fn a_melee_attack_that_lands_in_play_still_deals_damage() {
     );
     assert!(r.is_ok());
     assert_eq!(
-        s.battle
-            .as_ref()
-            .and_then(|b| b.unit(UnitId(2)))
-            .map(|u| u.hp()),
+        s.battle().and_then(|b| b.unit(UnitId(2))).map(|u| u.hp()),
         Some(10 - ATTACK_DAMAGE)
     );
 }
@@ -317,23 +318,26 @@ fn the_attack_roll_draws_from_the_seeded_rng_and_is_reproducible() {
     use sim::battle::Command as BC;
     use sim::replay::{SimState, apply, state_hash};
     let make = || {
-        let mut s = SimState::new(floor(9, 9), 11);
-        s.battle = Some(Battle::new(vec![
-            Unit::new(UnitId(1), Side::Squad, at(4, 4), 10, 9),
-            Unit::new(UnitId(2), Side::Enemy, at(5, 4), 10, 1),
-        ]));
-        s
+        SimState::mission(
+            floor(9, 9),
+            11,
+            Battle::new(vec![
+                Unit::new(UnitId(1), Side::Squad, at(4, 4), 10, 9),
+                Unit::new(UnitId(2), Side::Enemy, at(5, 4), 10, 1),
+            ]),
+            0,
+        )
     };
     let mut a = make();
     let mut b = make();
-    let before = a.rng.position();
+    let before = a.rng_position();
     let cmd = sim::replay::Command::Battle(BC::Attack {
         unit: UnitId(1),
         target: UnitId(2),
     });
     apply(&mut a, &cmd).expect("attack");
     apply(&mut b, &cmd).expect("attack");
-    assert_ne!(a.rng.position(), before, "an attack rolls the seeded RNG");
+    assert_ne!(a.rng_position(), before, "an attack rolls the seeded RNG");
     assert_eq!(
         state_hash(&a),
         state_hash(&b),

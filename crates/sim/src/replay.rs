@@ -56,25 +56,58 @@ pub enum Command {
 /// so that `state_hash` covers it.
 #[derive(Clone, Debug)]
 pub struct SimState {
-    pub grid: TileGrid,
-    pub rng: Rng,
-    pub tick: u64,
+    grid: TileGrid,
+    rng: Rng,
+    tick: u64,
     /// Collateral tallied per owning faction, in a fixed order.
-    pub collateral: BTreeMap<FactionId, u32>,
+    collateral: BTreeMap<FactionId, u32>,
     /// The tactical battle, when one is running. Hashed with everything else.
-    pub battle: Option<Battle>,
+    battle: Option<Battle>,
     /// Scrutiny drawn by events so far: bursts and rounds of fire (ADR 0012). The
     /// mission's total adds its length and the district's heat; see `scrutiny::total`.
-    pub scrutiny: u32,
+    scrutiny: u32,
     /// The heat of the mission's district when the mission began (ADR 0012, `heat`).
     /// It counts toward the mission's scrutiny and never changes during the mission.
-    pub district_heat: u32,
+    district_heat: u32,
     /// The round on which the dispatched news crew reaches the map (ADR 0012). `None`
     /// until scrutiny reaches `scrutiny::PRESS_ARRIVES`. Set by `apply`, never cleared.
-    pub press_due: Option<u32>,
+    press_due: Option<u32>,
 }
 
 impl SimState {
+    pub fn grid(&self) -> &TileGrid {
+        &self.grid
+    }
+
+    pub fn battle(&self) -> Option<&Battle> {
+        self.battle.as_ref()
+    }
+
+    pub fn tick(&self) -> u64 {
+        self.tick
+    }
+
+    pub fn rng_position(&self) -> u64 {
+        self.rng.position()
+    }
+
+    pub fn collateral(&self) -> &BTreeMap<FactionId, u32> {
+        &self.collateral
+    }
+
+    /// Scrutiny drawn by events, before adding mission length and starting district heat.
+    pub fn event_scrutiny(&self) -> u32 {
+        self.scrutiny
+    }
+
+    pub fn district_heat(&self) -> u32 {
+        self.district_heat
+    }
+
+    pub fn press_due(&self) -> Option<u32> {
+        self.press_due
+    }
+
     pub fn new(grid: TileGrid, seed: u64) -> Self {
         Self {
             grid,
@@ -172,6 +205,17 @@ pub fn apply(state: &mut SimState, command: &Command) -> Result<(), StepError> {
     };
     call_press(state);
     state.tick = state.tick.saturating_add(1);
+    #[cfg(debug_assertions)]
+    {
+        if let Some(battle) = state.battle() {
+            battle.assert_invariants();
+        }
+        debug_assert!(
+            state.press_due.is_none()
+                || (state.battle.is_some() && scrutiny::total(state) >= scrutiny::PRESS_ARRIVES),
+            "only a battle past the scrutiny threshold can have a press arrival scheduled"
+        );
+    }
     result
 }
 
@@ -495,5 +539,18 @@ impl Fnv1a {
 
     fn finish(&self) -> u64 {
         self.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_press_arrival_round_is_part_of_the_state_hash() {
+        let cold = SimState::mission(TileGrid::new(1, 1, 1), 1, Battle::new(Vec::new()), 0);
+        let mut dispatched = cold.clone();
+        dispatched.press_due = Some(99);
+        assert_ne!(state_hash(&cold), state_hash(&dispatched));
     }
 }

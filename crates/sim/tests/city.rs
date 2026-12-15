@@ -96,9 +96,9 @@ fn heat_carries_from_one_mission_to_the_next_in_the_same_district() {
 
     // And the battle starts with it: past the press threshold the crew is already there.
     let state = prototype_mission(next.context.district_owner, next.heat, next.seed);
-    assert_eq!(state.district_heat, next.heat);
+    assert_eq!(state.district_heat(), next.heat);
     if next.heat >= PRESS_ARRIVES {
-        let battle = state.battle.as_ref().expect("a mission has a battle");
+        let battle = state.battle().expect("a mission has a battle");
         assert!(battle.crowd().has_press());
     }
 }

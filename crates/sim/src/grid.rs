@@ -298,6 +298,15 @@ impl TileGrid {
         {
             self.release(p, e.system);
         }
+        debug_assert!(
+            self.cells[i].as_ref().is_some_and(|part| {
+                part.kind == PartKind::Rubble
+                    && part.hp == 0
+                    && part.value == 0
+                    && part.embedded.is_none()
+            }),
+            "a destroyed part must leave non-targetable rubble without collateral or a city system"
+        );
         outcome
     }
 

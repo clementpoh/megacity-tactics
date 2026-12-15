@@ -3,20 +3,19 @@
 # Run from anywhere; the script moves to the repo root first.
 #
 #   scripts/check.sh          run all gates, stop at the first failure
-#   scripts/check.sh --quick  fmt and sim tests only (fast, for every change)
+#   scripts/check.sh --quick  formatting, sim dependency boundary and sim tests
+#   scripts/check.sh --sim    same checks as hosted CI, including sim clippy
 #
-# Gates run in order: fmt, clippy (warnings denied), tests. Each prints a header
-# so a failure is easy to find in the output.
+# Each gate prints a header so a failure is easy to find in the output.
 
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-quick=0
-case "${1:-}" in
-  --quick) quick=1 ;;
-  "") ;;
-  *) echo "usage: scripts/check.sh [--quick]" >&2; exit 2 ;;
+mode=${1:-}
+case "$mode" in
+  ""|--quick|--sim) ;;
+  *) echo "usage: scripts/check.sh [--quick|--sim]" >&2; exit 2 ;;
 esac
 
 step() { printf '\n==> %s\n' "$1"; }
@@ -24,15 +23,26 @@ step() { printf '\n==> %s\n' "$1"; }
 step "fmt"
 cargo fmt --all --check
 
-if [ "$quick" -eq 1 ]; then
-  step "test (sim)"
-  cargo test -p sim
-else
-  step "clippy (warnings denied)"
-  cargo clippy --workspace --all-targets -- -D warnings
-
-  step "test (workspace)"
-  cargo test --workspace
+step "sim dependency boundary"
+sim_tree=$(cargo tree --locked -p sim --target all --edges normal,build --depth 1 --prefix none)
+if [[ "$sim_tree" == *$'\n'* ]]; then
+  printf 'sim must have no production dependencies. Found:\n%s\n' "$sim_tree" >&2
+  exit 1
 fi
 
-printf '\nall gates passed%s\n' "$([ "$quick" -eq 1 ] && echo ' (quick)')"
+if [ -z "$mode" ]; then
+  step "clippy (workspace, warnings denied)"
+  cargo clippy --locked --workspace --all-targets -- -D warnings
+
+  step "test (workspace)"
+  cargo test --locked --workspace
+else
+  if [ "$mode" = "--sim" ]; then
+    step "clippy (sim, warnings denied)"
+    cargo clippy --locked -p sim --all-targets -- -D warnings
+  fi
+  step "test (sim)"
+  cargo test --locked -p sim
+fi
+
+printf '\nall gates passed\n'

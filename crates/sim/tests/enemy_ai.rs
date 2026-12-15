@@ -368,7 +368,7 @@ fn passive_squad_game() -> (u64, Option<sim::battle::Outcome>) {
     use sim::replay::{Command as Replay, apply, state_hash};
     let mut s = prototype_state();
     for _ in 0..500 {
-        let Some(b) = s.battle.as_ref() else { break };
+        let Some(b) = s.battle() else { break };
         if b.outcome().is_some() {
             break;
         }
@@ -377,7 +377,7 @@ fn passive_squad_game() -> (u64, Option<sim::battle::Outcome>) {
             .and_then(|id| b.unit(id))
             .is_some_and(|u| u.side() == Side::Enemy);
         let plan = if enemy_turn {
-            plan_turn(&s.grid, b)
+            plan_turn(s.grid(), b)
         } else {
             vec![Command::EndTurn]
         };
@@ -386,7 +386,7 @@ fn passive_squad_game() -> (u64, Option<sim::battle::Outcome>) {
             assert_eq!(applied, Ok(()), "{c:?}");
         }
     }
-    let outcome = s.battle.as_ref().and_then(Battle::outcome);
+    let outcome = s.battle().and_then(Battle::outcome);
     (state_hash(&s), outcome)
 }
 

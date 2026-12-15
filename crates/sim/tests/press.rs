@@ -80,8 +80,7 @@ fn units(squad: GridPos, enemy: GridPos) -> Vec<Unit> {
 
 fn press(state: &SimState) -> Vec<Civilian> {
     state
-        .battle
-        .as_ref()
+        .battle()
         .map(|b| {
             b.crowd()
                 .present()
@@ -131,7 +130,7 @@ fn round() -> [Command; 2] {
 }
 
 fn round_number(s: &SimState) -> u32 {
-    s.battle.as_ref().map_or(0, Battle::round_number)
+    s.battle().map_or(0, Battle::round_number)
 }
 
 #[test]
@@ -140,7 +139,7 @@ fn no_press_below_the_threshold() {
     let heat = PRESS_ARRIVES - BURST - 1;
     let s = replay(street(heat), &[burst(at(4, 0))]);
     assert_eq!(sim::scrutiny::total(&s), PRESS_ARRIVES - 1);
-    assert_eq!(s.press_due, None);
+    assert_eq!(s.press_due(), None);
     assert!(press(&s).is_empty());
     assert_eq!(press_rounds_left(&s), None);
 }
@@ -154,7 +153,7 @@ fn the_press_is_dispatched_at_the_threshold_and_arrives_after_its_travel() {
     for heat in [0, 2, 4] {
         let g = map(10, 3, &[], &[at(0, 1)]);
         let mut s = SimState::mission(g, 1, Battle::new(units(at(9, 0), at(9, 2))), heat);
-        while s.press_due.is_none() {
+        while s.press_due().is_none() {
             assert!(press(&s).is_empty());
             s = replay(s, &round());
         }
@@ -165,7 +164,7 @@ fn the_press_is_dispatched_at_the_threshold_and_arrives_after_its_travel() {
             "heat {heat}"
         );
         let travel = press_travel(heat);
-        assert_eq!(s.press_due, Some(dispatched + travel));
+        assert_eq!(s.press_due(), Some(dispatched + travel));
         for left in (1..=travel).rev() {
             assert!(press(&s).is_empty(), "heat {heat}: still {left} rounds out");
             assert_eq!(press_rounds_left(&s), Some(left));
@@ -180,15 +179,6 @@ fn the_press_is_dispatched_at_the_threshold_and_arrives_after_its_travel() {
         assert_eq!(press(&s)[0].pos(), at(0, 1));
         assert_eq!(press_rounds_left(&s), None, "no countdown once it is here");
     }
-}
-
-#[test]
-fn the_press_arrival_round_is_part_of_the_replay_state() {
-    let g = map(10, 3, &[], &[at(0, 1)]);
-    let cold = SimState::mission(g, 1, Battle::new(units(at(9, 0), at(9, 2))), 0);
-    let mut dispatched = cold.clone();
-    dispatched.press_due = Some(99);
-    assert_ne!(state_hash(&cold), state_hash(&dispatched));
 }
 
 #[test]
@@ -229,7 +219,7 @@ fn steam_blocks_the_press_like_anyone_else() {
     // (4, 0) into steam, and steam hides a unit standing in it (ADR 0010).
     let steamy = replay(street(4), &[burst(at(4, 0)), burst(at(5, 0))]);
     let steamy = replay(steamy, &round());
-    assert!(steamy.grid.cloud(at(4, 0)).is_some());
+    assert!(steamy.grid().cloud(at(4, 0)).is_some());
     assert_eq!(press(&steamy).len(), 1);
     assert_eq!(press(&steamy)[0].awareness(), Awareness::Unaware);
 }
@@ -271,13 +261,13 @@ fn the_press_holds_its_ground_by_a_flood_instead_of_fleeing() {
     // The main floods (4, 2), next to the crew's exit at (4, 3). A bystander there would
     // flee and leave by the exit; the press stays within reach of the chaos.
     let mut s = replay(street(4), &[burst(at(4, 0))]);
-    assert_eq!(s.grid.surface(at(4, 2)), Some(Surface::Water));
+    assert_eq!(s.grid().surface(at(4, 2)), Some(Surface::Water));
     for _ in 0..4 {
         s = replay(s, &[end_turn(), end_turn()]);
     }
     let crew = press(&s);
     assert_eq!(crew.len(), 1);
-    let b = s.battle.as_ref().map(|b| b.crowd());
+    let b = s.battle().map(|b| b.crowd());
     assert!(
         b.is_some_and(|c| c.evacuated().is_empty()),
         "the press never leaves"
@@ -403,11 +393,11 @@ proptest! {
                 prop_assert!(sim::scrutiny::total(&s) >= PRESS_ARRIVES);
             }
             had = crew.len();
-            let b = s.battle.as_ref().map(|b| b.crowd().evacuated().iter()
+            let b = s.battle().map(|b| b.crowd().evacuated().iter()
                 .all(|c| c.role() == Role::Bystander));
             prop_assert_eq!(b, Some(true));
             let mut tiles: Vec<GridPos> = Vec::new();
-            if let Some(b) = &s.battle {
+            if let Some(b) = s.battle() {
                 tiles.extend(b.crowd().present().iter().map(|c| c.pos()));
                 tiles.extend(b.unit_ids().iter().filter_map(|id| b.unit(*id)).map(|u| u.pos()));
             }

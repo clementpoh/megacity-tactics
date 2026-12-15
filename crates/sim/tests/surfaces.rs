@@ -111,16 +111,16 @@ fn flooded_then_burnt() -> SimState {
 #[test]
 fn a_gas_line_lights_its_cell_and_neighbours_and_boils_water_to_steam() {
     let s = flooded_then_burnt();
-    let g = &s.grid;
+    let g = &s.grid();
     assert!(burning(g, at(5, 0)) && burning(g, at(6, 0)));
     assert!(steam(g, at(4, 0)) && steam(g, at(5, 1)));
     assert_eq!(g.surface(at(4, 0)), None, "the water boiled away");
     assert_eq!(g.surface(at(5, 1)), None);
     assert!(wet(g, at(3, 1)), "water out of the gas's reach stays");
     // Both bursts are collateral: each wall's owner, and each system's owner.
-    assert_eq!(s.collateral.get(&OWNER), Some(&100));
-    assert_eq!(s.collateral.get(&WATER), Some(&100));
-    assert_eq!(s.collateral.get(&GAS), Some(&100));
+    assert_eq!(s.collateral().get(&OWNER), Some(&100));
+    assert_eq!(s.collateral().get(&WATER), Some(&100));
+    assert_eq!(s.collateral().get(&GAS), Some(&100));
 }
 
 #[test]
@@ -140,7 +140,7 @@ fn a_cut_power_conduit_electrifies_the_connected_water_only() {
         SimState::new(g, 1),
         &[burst(at(4, 0)), burst(at(0, 3)), burst(at(6, 1))],
     );
-    let g = &s.grid;
+    let g = &s.grid();
     for p in [
         at(4, 0),
         at(3, 0),
@@ -160,7 +160,7 @@ fn a_cut_power_conduit_electrifies_the_connected_water_only() {
         None,
         "the conduit's own dry cell has no water"
     );
-    assert_eq!(s.collateral.get(&POWER), Some(&100));
+    assert_eq!(s.collateral().get(&POWER), Some(&100));
 }
 
 #[test]
@@ -173,13 +173,13 @@ fn a_spark_on_dry_ground_only_catches_on_wood() {
     for (material, catches) in [(Material::Wood, true), (Material::Concrete, false)] {
         let g = map(3, 3, &[(at(1, 1), conduit(material))]);
         let s = replay(SimState::new(g, 1), &[burst(at(1, 1))]);
-        assert_eq!(burning(&s.grid, at(1, 1)), catches, "{material:?}");
+        assert_eq!(burning(s.grid(), at(1, 1)), catches, "{material:?}");
     }
 }
 
 #[test]
 fn timed_surfaces_run_out_in_the_environment_phase() {
-    let mut g = flooded_then_burnt().grid;
+    let mut g = flooded_then_burnt().grid().clone();
     for round in 1..=FIRE_ROUNDS.max(STEAM_ROUNDS) {
         let _ = g.tick_surfaces();
         assert_eq!(
@@ -206,7 +206,9 @@ fn electrified_water_goes_back_to_water() {
             (at(3, 0), wall_with(EmbeddedSystem::PowerConduit)),
         ],
     );
-    let mut g = replay(SimState::new(g, 1), &[burst(at(2, 0)), burst(at(3, 0))]).grid;
+    let mut g = replay(SimState::new(g, 1), &[burst(at(2, 0)), burst(at(3, 0))])
+        .grid()
+        .clone();
     assert!(live(&g, at(2, 1)));
     for _ in 0..ELECTRIFIED_ROUNDS {
         let _ = g.tick_surfaces();
@@ -221,7 +223,9 @@ fn fire_spreads_along_wood_one_step_a_round_and_burns_it() {
     let mut parts: Vec<(GridPos, MapPart)> =
         (0..6).map(|x| (at(x, 1), floor(Material::Wood))).collect();
     parts.push((at(0, 0), wall_with(EmbeddedSystem::GasLine)));
-    let mut g = replay(SimState::new(map(6, 3, &parts), 1), &[burst(at(0, 0))]).grid;
+    let mut g = replay(SimState::new(map(6, 3, &parts), 1), &[burst(at(0, 0))])
+        .grid()
+        .clone();
     assert!(burning(&g, at(0, 1)));
     assert!(!burning(&g, at(1, 1)));
     let _ = g.tick_surfaces();
@@ -254,11 +258,15 @@ fn parts_burnt_down_by_fire_are_tallied_once() {
             (at(2, 1), prop),
         ],
     );
-    let mut s = SimState::new(g, 1);
-    s.battle = Some(Battle::new(vec![
-        Unit::new(UnitId(1), Side::Squad, at(0, 0), 10, 9),
-        Unit::new(UnitId(2), Side::Enemy, at(3, 2), 10, 1),
-    ]));
+    let s = SimState::mission(
+        g,
+        1,
+        Battle::new(vec![
+            Unit::new(UnitId(1), Side::Squad, at(0, 0), 10, 9),
+            Unit::new(UnitId(2), Side::Enemy, at(3, 2), 10, 1),
+        ]),
+        0,
+    );
     let mut log = vec![burst(at(1, 1))];
     // Each pair of end turns is one round, and so one environment phase.
     for _ in 0..4 {
@@ -266,17 +274,23 @@ fn parts_burnt_down_by_fire_are_tallied_once() {
         log.push(Command::Battle(BattleCommand::EndTurn));
     }
     let s = replay(s, &log);
-    assert_eq!(s.grid.get(at(2, 1)).map(|p| p.kind), Some(PartKind::Rubble));
-    assert_eq!(s.collateral.get(&FactionId(7)), Some(&30));
+    assert_eq!(
+        s.grid().get(at(2, 1)).map(|p| p.kind),
+        Some(PartKind::Rubble)
+    );
+    assert_eq!(s.collateral().get(&FactionId(7)), Some(&30));
 }
 
 fn battle_on(grid: TileGrid, squad_at: GridPos) -> SimState {
-    let mut s = SimState::new(grid, 1);
-    s.battle = Some(Battle::new(vec![
-        Unit::new(UnitId(1), Side::Squad, squad_at, 10, 9),
-        Unit::new(UnitId(2), Side::Enemy, at(8, 3), 10, 1),
-    ]));
-    s
+    SimState::mission(
+        grid,
+        1,
+        Battle::new(vec![
+            Unit::new(UnitId(1), Side::Squad, squad_at, 10, 9),
+            Unit::new(UnitId(2), Side::Enemy, at(8, 3), 10, 1),
+        ]),
+        0,
+    )
 }
 
 fn step(to: GridPos) -> Command {
@@ -290,7 +304,7 @@ fn step(to: GridPos) -> Command {
 fn stepping_into_fire_sets_a_unit_burning() {
     let s = battle_on(street(), at(6, 1));
     let s = replay(s, &[burst(at(4, 0)), burst(at(5, 0)), step(at(6, 0))]);
-    let b = s.battle.as_ref().unwrap();
+    let b = s.battle().unwrap();
     assert_eq!(b.unit(UnitId(1)).map(|u| u.pos()), Some(at(6, 0)));
     assert!(b.has_status(UnitId(1), Status::Burning));
 }
@@ -307,7 +321,7 @@ fn stepping_into_electrified_water_knocks_a_unit_down_and_ends_its_turn() {
     );
     let s = battle_on(g, at(5, 2));
     let s = replay(s, &[burst(at(4, 0)), burst(at(6, 1)), step(at(5, 1))]);
-    let b = s.battle.as_ref().unwrap();
+    let b = s.battle().unwrap();
     // ADR 0009: a knockdown on the active unit skips the rest of its turn at once, and
     // that skipped turn is the one it loses, so it is already standing again.
     assert_eq!(b.unit(UnitId(1)).map(|u| u.pos()), Some(at(5, 1)));
@@ -331,7 +345,7 @@ fn starting_a_turn_in_fire_burns() {
             Command::Battle(BattleCommand::EndTurn),
         ],
     );
-    let b = s.battle.as_ref().unwrap();
+    let b = s.battle().unwrap();
     assert_eq!(b.active(), Some(UnitId(1)));
     assert!(b.has_status(UnitId(1), Status::Burning));
     assert_eq!(b.unit(UnitId(1)).map(|u| u.hp()), Some(10 - BURN_DAMAGE));
@@ -339,23 +353,24 @@ fn starting_a_turn_in_fire_burns() {
 
 #[test]
 fn steam_blocks_sight_through_it_and_out_of_it_but_not_between_neighbours() {
-    let g = flooded_then_burnt().grid;
+    let state = flooded_then_burnt();
+    let g = state.grid();
     // (5, 1) holds steam.
     assert!(
-        !has_line_of_sight(&g, at(0, 1), at(8, 1)),
+        !has_line_of_sight(g, at(0, 1), at(8, 1)),
         "through the steam"
     );
-    assert!(has_line_of_sight(&g, at(0, 3), at(8, 3)), "a clear row");
+    assert!(has_line_of_sight(g, at(0, 3), at(8, 3)), "a clear row");
     assert!(
-        !has_line_of_sight(&g, at(5, 1), at(5, 3)),
+        !has_line_of_sight(g, at(5, 1), at(5, 3)),
         "out of the steam"
     );
-    assert!(!has_line_of_sight(&g, at(5, 3), at(5, 1)), "into the steam");
+    assert!(!has_line_of_sight(g, at(5, 3), at(5, 1)), "into the steam");
     assert!(
-        has_line_of_sight(&g, at(5, 1), at(5, 2)),
+        has_line_of_sight(g, at(5, 1), at(5, 2)),
         "neighbours still see each other"
     );
-    assert!(has_line_of_sight(&g, at(5, 2), at(5, 1)));
+    assert!(has_line_of_sight(g, at(5, 2), at(5, 1)));
 }
 
 #[test]
@@ -363,7 +378,7 @@ fn steam_keeps_civilians_from_witnessing() {
     // An enemy at (5, 3) and a civilian at (5, 0)... the line between them crosses the
     // steam at (5, 1), so the civilian sees nothing; one at (8, 3) sees the enemy.
     let s = flooded_then_burnt();
-    let mut grid = s.grid.clone();
+    let mut grid = s.grid().clone();
     let mut b = Battle::with_civilians(
         vec![
             Unit::new(UnitId(1), Side::Squad, at(0, 3), 10, 9),
@@ -403,7 +418,7 @@ fn golden_flood_and_fire() {
         log.push(Command::Battle(BattleCommand::EndTurn));
     }
     let end = replay(s, &log);
-    insta::assert_debug_snapshot!("golden_flood_and_fire_collateral", end.collateral);
+    insta::assert_debug_snapshot!("golden_flood_and_fire_collateral", end.collateral());
     insta::assert_snapshot!(
         "golden_flood_and_fire_hash",
         format!("{:016x}", state_hash(&end))
@@ -498,9 +513,9 @@ fn plain_wall() -> MapPart {
 }
 
 /// A burst gas line at (4, 3) lights a plus of fire: (4,2), (3,3), (4,3), (5,3), (4,4).
-fn fire_across_row_3(w: u16, d: u16) -> SimState {
+fn fire_across_row_3(w: u16, d: u16, battle: Battle) -> SimState {
     let g = map(w, d, &[(at(4, 3), wall_with(EmbeddedSystem::GasLine))]);
-    replay(SimState::new(g, 1), &[burst(at(4, 3))])
+    replay(SimState::mission(g, 1, battle, 0), &[burst(at(4, 3))])
 }
 
 fn on_fire(g: &TileGrid, p: GridPos) -> bool {
@@ -512,7 +527,7 @@ fn on_fire(g: &TileGrid, p: GridPos) -> bool {
 fn enemy_walk(state: SimState) -> Option<Vec<GridPos>> {
     let mut s = state;
     let mut cells = Vec::new();
-    let plan = sim::enemy_ai::plan_turn(&s.grid, s.battle.as_ref()?);
+    let plan = sim::enemy_ai::plan_turn(s.grid(), s.battle()?);
     for c in plan {
         if let BattleCommand::Move { to, .. } = c {
             cells.push(to);
@@ -526,12 +541,15 @@ fn enemy_walk(state: SimState) -> Option<Vec<GridPos>> {
 fn an_enemy_goes_round_fire_when_a_way_round_exists() {
     // Enemy at (0,3) and its target at (8,3), on a row the fire crosses. Rows 1 and 5
     // are open, so a short detour avoids every fire cell.
-    let mut s = fire_across_row_3(9, 7);
-    s.battle = Some(Battle::new(vec![
-        Unit::new(UnitId(10), Side::Enemy, at(0, 3), 10, 9),
-        Unit::new(UnitId(1), Side::Squad, at(6, 3), 10, 1),
-    ]));
-    let grid = s.grid.clone();
+    let s = fire_across_row_3(
+        9,
+        7,
+        Battle::new(vec![
+            Unit::new(UnitId(10), Side::Enemy, at(0, 3), 10, 9),
+            Unit::new(UnitId(1), Side::Squad, at(6, 3), 10, 1),
+        ]),
+    );
+    let grid = s.grid().clone();
     let walked = enemy_walk(s).unwrap();
     assert!(!walked.is_empty(), "the enemy moved");
     for cell in &walked {
@@ -553,16 +571,21 @@ fn an_enemy_still_crosses_fire_when_nothing_else_reaches_its_target() {
         }
     }
     let g = map(7, 2, &parts);
-    let mut s = replay(SimState::new(g, 1), &[burst(at(2, 1))]);
+    let start = SimState::mission(
+        g,
+        1,
+        Battle::new(vec![
+            Unit::new(UnitId(10), Side::Enemy, at(0, 0), 10, 9),
+            Unit::new(UnitId(1), Side::Squad, at(6, 0), 10, 1),
+        ]),
+        0,
+    );
+    let s = replay(start, &[burst(at(2, 1))]);
     assert!(
-        on_fire(&s.grid, at(2, 0)),
+        on_fire(s.grid(), at(2, 0)),
         "the burst set the corridor on fire"
     );
-    s.battle = Some(Battle::new(vec![
-        Unit::new(UnitId(10), Side::Enemy, at(0, 0), 10, 9),
-        Unit::new(UnitId(1), Side::Squad, at(6, 0), 10, 1),
-    ]));
-    let grid = s.grid.clone();
+    let grid = s.grid().clone();
     let walked = enemy_walk(s).unwrap();
     // Every way past x = 2 is on fire: (2,0) burns, and so does the rubble the burst left
     // at (2,1). An enemy that refused hazards outright would stall at (1,0). It must walk
@@ -586,13 +609,18 @@ fn an_enemy_goes_round_electrified_water_when_a_way_round_exists() {
             (at(4, 1), wall_with(EmbeddedSystem::PowerConduit)),
         ],
     );
-    let mut s = replay(SimState::new(g, 1), &[burst(at(4, 3)), burst(at(4, 1))]);
-    assert!(live(&s.grid, at(3, 3)), "the water on row 3 is live");
-    s.battle = Some(Battle::new(vec![
-        Unit::new(UnitId(10), Side::Enemy, at(0, 3), 10, 9),
-        Unit::new(UnitId(1), Side::Squad, at(6, 3), 10, 1),
-    ]));
-    let grid = s.grid.clone();
+    let start = SimState::mission(
+        g,
+        1,
+        Battle::new(vec![
+            Unit::new(UnitId(10), Side::Enemy, at(0, 3), 10, 9),
+            Unit::new(UnitId(1), Side::Squad, at(6, 3), 10, 1),
+        ]),
+        0,
+    );
+    let s = replay(start, &[burst(at(4, 3)), burst(at(4, 1))]);
+    assert!(live(s.grid(), at(3, 3)), "the water on row 3 is live");
+    let grid = s.grid().clone();
     let walked = enemy_walk(s).unwrap();
     assert!(!walked.is_empty(), "the enemy moved");
     for cell in &walked {

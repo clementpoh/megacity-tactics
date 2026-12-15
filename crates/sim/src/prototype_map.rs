@@ -407,7 +407,7 @@ mod tests {
     #[test]
     fn the_battle_keeps_every_civilian() {
         let s = prototype_state();
-        let crowd = s.battle.as_ref().map(|b| b.crowd().present().len());
+        let crowd = s.battle().map(|b| b.crowd().present().len());
         assert_eq!(crowd, Some(prototype_civilians().len()));
     }
 
@@ -562,8 +562,7 @@ mod tests {
             0,
         );
         let awareness = |s: &SimState| {
-            s.battle
-                .as_ref()?
+            s.battle()?
                 .crowd()
                 .get(WINDOW_CIVILIAN)
                 .map(Civilian::awareness)
@@ -586,8 +585,7 @@ mod tests {
         assert_eq!(awareness(&state), None);
         assert_eq!(
             state
-                .battle
-                .as_ref()
+                .battle()
                 .and_then(|b| b.unit(turned_id))
                 .map(Unit::kind),
             Some(UnitKind::Window)
@@ -613,13 +611,8 @@ mod tests {
             );
         }
         assert_eq!(apply(&mut state, &cut), Ok(()));
-        assert!(crate::silt::is_live(&state.grid, SILT_START));
-        assert!(
-            state
-                .battle
-                .as_ref()
-                .is_some_and(|b| b.unit(SILT_ID).is_none())
-        );
+        assert!(crate::silt::is_live(state.grid(), SILT_START));
+        assert!(state.battle().is_some_and(|b| b.unit(SILT_ID).is_none()));
     }
 
     /// The spine's combination: a burst main floods the cells beside the conduit and

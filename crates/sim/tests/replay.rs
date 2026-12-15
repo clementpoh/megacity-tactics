@@ -83,7 +83,7 @@ proptest! {
         log in prop::collection::vec(command_strategy(), 0..120),
     ) {
         let end = replay(start(seed), &log);
-        prop_assert_eq!(end.tick, log.len() as u64);
+        prop_assert_eq!(end.tick(), log.len() as u64);
     }
 
     /// The hash changes when the seed changes. Without the RNG position in the hash
@@ -100,9 +100,8 @@ proptest! {
         let base = start(seed);
         let p = GridPos { x, y, z: 0 };
         // Build the changed map through the builder: one extra cell, the rest identical.
-        let mut changed = start(seed);
         let mut b = TileGridBuilder::new(W, D, L);
-        for (q, part) in base.grid.iter().filter_map(|(q, part)| part.map(|x| (q, x.clone()))) {
+        for (q, part) in base.grid().iter().filter_map(|(q, part)| part.map(|x| (q, x.clone()))) {
             b.place(q, part);
         }
         b.place(p, MapPart {
@@ -113,8 +112,8 @@ proptest! {
             hp: 1,
             embedded: None,
         });
-        changed.grid = b.build();
-        prop_assume!(base.grid.get(p) != changed.grid.get(p));
+        let changed = SimState::new(b.build(), seed);
+        prop_assume!(base.grid().get(p) != changed.grid().get(p));
         prop_assert_ne!(state_hash(&base), state_hash(&changed));
     }
 
@@ -158,7 +157,7 @@ fn golden_replay_of_a_fixed_mission() {
         },
     ];
     let end = replay(start(42), &log);
-    insta::assert_debug_snapshot!("golden_fixed_mission_collateral", end.collateral);
+    insta::assert_debug_snapshot!("golden_fixed_mission_collateral", end.collateral());
     insta::assert_snapshot!(
         "golden_fixed_mission_hash",
         format!("{:016x}", state_hash(&end))

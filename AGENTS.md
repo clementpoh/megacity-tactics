@@ -59,21 +59,22 @@ Prefer mechanisms that decide deterministically over instructions that rely on j
 
 1. **Codebase shape.** Make the right thing the easy thing.
     - Make illegal states unrepresentable: newtypes for ids and units (`FactionId`, `Ap`, `Hp`), enums instead of bool flags, typestate for mission phases where it helps.
-    - Deep modules with small interfaces and clear boundaries. Simulation lives in the `sim` crate, which must not depend on Bevy rendering, windowing or audio; the compiler enforces the boundary.
+    - Deep modules with small interfaces and clear boundaries. Only replay commands can change a running tactical `SimState`. The `sim` crate has no production dependencies, checked by `scripts/check.sh`.
     - Delete dead code and superseded APIs promptly, so no one copies the wrong pattern.
+    - Use syntax-aware tools for repo-wide mechanical rewrites.
 2. **Static analysis.** Workspace lints in `Cargo.toml` and `clippy.toml`, run with `-D warnings`.
     - In `sim`: no `unwrap`/`expect`/`panic` (return `Result` or use checked types), no floating-point arithmetic (integer or fixed-point math for determinism), no wall-clock time, no unseeded RNG, no `HashMap`/`HashSet` with random hashing where iteration order can affect results (use `BTreeMap` or a fixed hasher). Enforce these with `disallowed_methods`, `disallowed_types` and clippy lints, not by memory.
 3. **Testing.** Check behavior, cheapest first.
     - Scenario and integration tests over isolated unit tests: set up a small map, run commands, assert outcomes.
     - Property-based tests (`proptest`) for invariants, for example: collateral is never double-counted, AP never goes negative, destroyed parts always become rubble.
     - Golden replay tests: a mission is a seed plus a command log; replaying it must reproduce the same final state hash and snapshot (`insta`). Every reproduced bug becomes a replay test.
-    - Mutation testing (`cargo-mutants`) periodically on `sim`, to check the tests would catch real bugs. Not a CI gate yet.
+    - A monthly, manually runnable `cargo-mutants` workflow probes the replay module and uploads the results. Run `cargo mutants -p sim` for the full simulation crate.
 4. **Runtime checks.** The simulation is deterministic by design.
-    - `debug_assert!` invariant checks on simulation state after each tick or action in debug builds.
-    - Record every playtest session (seed + commands) so any bug can be replayed exactly.
+    - Debug checks verify the battle AP cap and press schedule after every replay command and rubble invariants after destruction.
+    - The game records each tactical mission attempt to `playtests/` as its starting parameters and command log. Run `cargo run -- --replay <file>` to replay it headlessly.
 5. **Feedback loop.**
-    - Local gates run on every push: a git `pre-push` hook (`.githooks/pre-push`) refuses a push that does not contain the latest `origin/main`, then runs `scripts/check.sh`, which runs `cargo fmt --check`, `cargo clippy --workspace -- -D warnings` and `cargo test --workspace`. After each change, run `scripts/check.sh --quick` (fmt and sim tests). Each clone enables the hook once with `git config core.hooksPath .githooks`.
-    - Hosted CI (`.github/workflows/sim.yml`) runs on pushes to `main` and on pull requests: fmt for the workspace, plus clippy and tests for `sim` only. It deliberately does not compile Bevy, to stay fast and cheap; the game crate is covered by the local hook.
+    - The pre-push hook checks ancestry against the latest `origin/main`, then runs workspace formatting, the sim dependency check, Clippy with warnings denied, and workspace tests. After each change, run `scripts/check.sh --quick` (formatting, dependency boundary, and sim tests). Each clone enables the hook once with `git config core.hooksPath .githooks`.
+    - Hosted CI runs `scripts/check.sh --sim` on pushes to `main` and on pull requests. It uses a pinned Rust version and the checked-in lockfile. This mode adds sim Clippy to the quick checks. The local hook covers the game crate.
     - Keep `cargo test -p sim` fast (target: under 10 seconds) and headless, so it can run after every change.
 6. **Agent judgment** (this file, reviews) only for what none of the above can decide: game feel, design intent, naming.
 
@@ -99,7 +100,7 @@ cargo test --workspace # run tests (simulation logic must be covered)
 cargo clippy --workspace -- -D warnings
 cargo fmt
 scripts/check.sh          # all gates: fmt, clippy, tests
-scripts/check.sh --quick  # fmt and sim tests, for every change
+scripts/check.sh --quick  # formatting, sim dependency boundary, sim tests
 ```
 
 ## Conventions

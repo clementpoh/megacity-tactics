@@ -16,13 +16,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: 1.100.1
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
-      - name: fmt
-        run: cargo fmt --all --check
-      - name: clippy (sim, warnings denied)
-        run: cargo clippy -p sim --all-targets -- -D warnings
-      - name: test (sim)
-        run: cargo test -p sim
+      - run: scripts/check.sh --sim

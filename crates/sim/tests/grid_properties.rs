@@ -181,7 +181,7 @@ proptest! {
             .collect();
         let end = replay(SimState::new(start.clone(), 0), &log);
         let mut expected: BTreeMap<FactionId, u32> = BTreeMap::new();
-        for ((p, before), (_, after)) in start.iter().zip(end.grid.iter()) {
+        for ((p, before), (_, after)) in start.iter().zip(end.grid().iter()) {
             let (Some(before), Some(after)) = (before, after) else { continue };
             if after.kind != PartKind::Rubble {
                 continue;
@@ -194,7 +194,7 @@ proptest! {
             }
             prop_assert!(before.kind != PartKind::Rubble, "{:?} started as rubble", p);
         }
-        prop_assert_eq!(end.collateral, expected);
+        prop_assert_eq!(end.collateral(), &expected);
     }
 
     /// Damage never increases a part's hit points.

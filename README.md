@@ -19,6 +19,14 @@ cargo run
 cargo test
 ```
 
+The game saves each tactical mission attempt to `playtests/` in the working
+directory. Starting or restarting a mission opens a new file. Replay an attempt
+headlessly with the same build to print its final simulation hash.
+
+```sh
+cargo run -- --replay playtests/<recording>.jsonl
+```
+
 ## 3D models
 
 The editable Sculta scenes are in `art/sculta/`, and the humanoid rig and walk

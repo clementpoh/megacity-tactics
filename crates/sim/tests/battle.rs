@@ -357,17 +357,18 @@ fn a_dead_unit_does_not_act_later_in_the_round() {
 #[test]
 fn a_battle_inside_the_replay_state_changes_its_hash_when_it_changes() {
     use sim::replay::{SimState, state_hash};
-    let mut base = SimState::new(arena(), 1);
-    base.battle = Some(Battle::new(vec![
-        unit(1, Side::Squad, at(0, 0), 9),
-        unit(2, Side::Enemy, at(4, 4), 5),
-    ]));
-    let mut moved = base.clone();
-    let mut grid = moved.grid.clone();
-    moved
-        .battle
-        .as_mut()
-        .unwrap()
+    let base = SimState::mission(
+        arena(),
+        1,
+        Battle::new(vec![
+            unit(1, Side::Squad, at(0, 0), 9),
+            unit(2, Side::Enemy, at(4, 4), 5),
+        ]),
+        0,
+    );
+    let mut moved_battle = base.battle().unwrap().clone();
+    let mut grid = base.grid().clone();
+    moved_battle
         .apply(
             &mut grid,
             Command::Move {
@@ -378,18 +379,21 @@ fn a_battle_inside_the_replay_state_changes_its_hash_when_it_changes() {
         .unwrap();
     assert_ne!(
         state_hash(&base),
-        state_hash(&moved),
+        state_hash(&SimState::mission(grid, 1, moved_battle, 0)),
         "a unit move must change the state hash"
     );
 }
 
 fn battle_state() -> sim::replay::SimState {
-    let mut s = sim::replay::SimState::new(arena(), 7);
-    s.battle = Some(Battle::new(vec![
-        unit(1, Side::Squad, at(0, 0), 9),
-        unit(2, Side::Enemy, at(3, 0), 5),
-    ]));
-    s
+    sim::replay::SimState::mission(
+        arena(),
+        7,
+        Battle::new(vec![
+            unit(1, Side::Squad, at(0, 0), 9),
+            unit(2, Side::Enemy, at(3, 0), 5),
+        ]),
+        0,
+    )
 }
 
 #[test]
@@ -413,7 +417,7 @@ fn a_battle_command_log_replays_to_the_same_state() {
     let a = replay(battle_state(), &log);
     let b = replay(battle_state(), &log);
     assert_eq!(state_hash(&a), state_hash(&b));
-    let battle = a.battle.as_ref().unwrap();
+    let battle = a.battle().unwrap();
     assert_eq!(
         battle.unit(UnitId(2)).unwrap().hp(),
         10 - sim::battle::ATTACK_DAMAGE
@@ -430,16 +434,10 @@ fn a_refused_battle_command_leaves_the_battle_unchanged_but_still_ticks() {
     })]; // not active
     let end = replay(battle_state(), &refused);
     let before = battle_state();
-    assert_eq!(end.tick, 1);
+    assert_eq!(end.tick(), 1);
     assert_eq!(
-        end.battle.as_ref().unwrap().unit(UnitId(2)).unwrap().pos(),
-        before
-            .battle
-            .as_ref()
-            .unwrap()
-            .unit(UnitId(2))
-            .unwrap()
-            .pos()
+        end.battle().unwrap().unit(UnitId(2)).unwrap().pos(),
+        before.battle().unwrap().unit(UnitId(2)).unwrap().pos()
     );
     assert_ne!(
         state_hash(&end),
@@ -539,9 +537,9 @@ fn replay_apply_reports_refusals_and_still_ticks() {
         apply(&mut s, &refused),
         Err(StepError::Battle(BattleError::NotActive))
     );
-    assert_eq!(s.tick, 1);
+    assert_eq!(s.tick(), 1);
     assert_eq!(apply(&mut s, &Replay::Battle(Command::EndTurn)), Ok(()));
-    assert_eq!(s.tick, 2);
+    assert_eq!(s.tick(), 2);
 
     let mut no_battle = sim::replay::SimState::new(arena(), 7);
     assert_eq!(
