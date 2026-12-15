@@ -51,7 +51,7 @@ def attachment(part):
     if part in {
         "head", "helmet", "helmet_chin", "visor", "visor_seal", "visor_reflection",
         "left_receiver", "right_receiver", "hair", "nose", "left_ear", "right_ear",
-        "left_brow", "right_brow", "cap", "cap_peak", "hood", "mask", "lenses",
+        "left_brow", "right_brow", "cap", "cap_peak", "hood", "mask", "lenses", "intake",
     }:
         return "head"
     if part in {
@@ -150,16 +150,14 @@ def aim_bone(rotation, previous, current):
     return normalized((*rotated, w * scalar - dot(axis, vector)))
 
 
-def flex_walk_knees(document, binary):
-    """Lower the moving body slightly and re-solve the legs with fixed ankles."""
-    clip = next(clip for clip in document["animations"] if clip["name"] == "walk")
+def joint_tracks(document, binary, clip_name):
+    clip = next(clip for clip in document["animations"] if clip["name"] == clip_name)
     nodes = document["nodes"]
     parents = {child: i for i, node in enumerate(nodes) for child in node.get("children", ())}
     # BoneDry bakes its joint tracks as siblings in one figure coordinate frame.
     if len({parents[channel["target"]["node"]] for channel in clip["channels"]}) != 1:
-        raise ValueError("Walk joints must share the same parent for knee adjustment")
+        raise ValueError(f"{clip_name} joints must share the same parent")
 
-    binary = bytearray(binary)
     tracks = {}
     for channel in clip["channels"]:
         target = channel["target"]
@@ -171,7 +169,7 @@ def flex_walk_knees(document, binary):
         if (accessor["componentType"], accessor["type"], sampler.get("interpolation", "LINEAR")) != (
             5126, f"VEC{dimension}", "LINEAR"
         ):
-            raise ValueError("Walk joint tracks must use linear float vectors")
+            raise ValueError(f"{clip_name} joint tracks must use linear float vectors")
         view = document["bufferViews"][accessor["bufferView"]]
         base = view.get("byteOffset", 0) + accessor.get("byteOffset", 0)
         vector = struct.Struct(f"<{dimension}f")
@@ -180,6 +178,28 @@ def flex_walk_knees(document, binary):
         name = nodes[target["node"]]["name"]
         values = [vector.unpack_from(binary, i) for i in offsets]
         tracks[name, target["path"]] = vector, offsets, values
+    return tracks
+
+
+def write_tracks(binary, tracks):
+    for vector, offsets, values in tracks.values():
+        for index, value in zip(offsets, values, strict=True):
+            vector.pack_into(binary, index, *value)
+
+
+def solve_joint(origin, endpoint, upper_length, lower_length, pole):
+    reach = offset_along(endpoint, origin, -1.0)
+    distance = math.hypot(*reach)
+    direction = normalized(reach)
+    bend = normalized(offset_along(pole, direction, -dot(pole, direction)))
+    along = (upper_length**2 + distance**2 - lower_length**2) / (2.0 * distance)
+    height = math.sqrt(max(0.0, upper_length**2 - along**2))
+    return offset_along(offset_along(origin, direction, along), bend, height)
+
+
+def flex_walk_knees(document, binary):
+    """Lower the moving body slightly and re-solve the legs with fixed ankles."""
+    tracks = joint_tracks(document, binary, "walk")
 
     for side in ("L", "R"):
         thigh, shin, foot = (f"{name}_{side}" for name in ("thigh", "shin", "foot"))
@@ -190,43 +210,82 @@ def flex_walk_knees(document, binary):
             lower = offset_along(ankle, knee, -1.0)
             upper_length, lower_length = math.hypot(*upper), math.hypot(*lower)
             hip = (hip[0], hip[1] - WALK_HIP_DROP, hip[2])
-            reach = offset_along(ankle, hip, -1.0)
-            distance = math.hypot(*reach)
-            direction = normalized(reach)
             # +X is forward in BoneDry's baked figure. Bend the knee in that plane.
-            forward = normalized(offset_along((1.0, 0.0, 0.0), direction, -direction[0]))
-            along = (upper_length**2 + distance**2 - lower_length**2) / (2.0 * distance)
-            height = math.sqrt(max(0.0, upper_length**2 - along**2))
-            knee = offset_along(offset_along(hip, direction, along), forward, height)
+            knee = solve_joint(hip, ankle, upper_length, lower_length, (1.0, 0.0, 0.0))
             knees[i] = knee
             thigh_rotations[i] = aim_bone(thigh_rotations[i], upper, offset_along(knee, hip, -1.0))
             shin_rotations[i] = aim_bone(shin_rotations[i], lower, offset_along(ankle, knee, -1.0))
 
-    for (name, channel), (vector, offsets, values) in tracks.items():
+    for (name, channel), (_, _, values) in tracks.items():
         if channel == "translation" and not name.startswith(("shin_", "foot_")):
-            values = [(x, y - WALK_HIP_DROP, z) for x, y, z in values]
-        for index, value in zip(offsets, values):
-            vector.pack_into(binary, index, *value)
-    return binary
+            values[:] = [(x, y - WALK_HIP_DROP, z) for x, y, z in values]
+    write_tracks(binary, tracks)
 
 
-def main(source, destination, helmet_socket):
-    recipe = Path(__file__).resolve().parents[1] / "art/bonedry/walk.bd"
+def aim_melee_strike(document, binary):
+    """Keep BoneDry's torso motion and give the fist a forward path at contact."""
+    tracks = joint_tracks(document, binary, "attack")
+    upper = "upper_arm_R"
+    lower = "forearm_R"
+    bones = {node["name"]: node for node in document["nodes"] if "mesh" not in node}
+    rest_shoulder = bones[upper]["translation"]
+    rest_elbow = bones[lower]["translation"]
+    # The forearm's tail in walk.bd, expressed in glTF's Y-up figure space.
+    rest_wrist = (0.042, -0.080, -0.104)
+    rest_upper = offset_along(rest_elbow, rest_shoulder, -1.0)
+    rest_lower = offset_along(rest_wrist, rest_elbow, -1.0)
+    upper_length, lower_length = math.hypot(*rest_upper), math.hypot(*rest_lower)
+    rest = offset_along(rest_wrist, rest_shoulder, -1.0)
+    windup = (-0.11, -0.13, -0.15)
+    extend = (0.30, -0.05, 0.01)
+    recovery = (0.27, -0.07, 0.065)
+    keys = [(0.0, rest), (0.27, windup), (0.46, extend), (0.55, recovery), (1.0, rest)]
+    shoulders = tracks[upper, "translation"][2]
+    elbows = tracks[lower, "translation"][2]
+    upper_rotations, lower_rotations = (tracks[bone, "rotation"][2] for bone in (upper, lower))
+    for i, shoulder in enumerate(shoulders):
+        phase = i / (len(shoulders) - 1)
+        for (start, a), (end, b) in zip(keys, keys[1:]):
+            if phase <= end:
+                t = (phase - start) / (end - start)
+                reach = offset_along(a, offset_along(b, a, -1.0), t * t * (3.0 - 2.0 * t))
+                break
+        wrist = offset_along(shoulder, reach, 1.0)
+        elbow = solve_joint(shoulder, wrist, upper_length, lower_length, (0.0, -1.0, -0.5))
+        elbows[i] = elbow
+        upper_rotations[i] = aim_bone(bones[upper]["rotation"], rest_upper, offset_along(elbow, shoulder, -1.0))
+        lower_rotations[i] = aim_bone(bones[lower]["rotation"], rest_lower, offset_along(wrist, elbow, -1.0))
+    write_tracks(binary, tracks)
+
+
+def main(source, destination, helmet_socket, combat):
+    recipes = Path(__file__).resolve().parents[1] / "art/bonedry"
+    clips = ["idle", "walk"]
+    recipe = (recipes / "walk.bd").read_text()
+    if combat:
+        recipe += (recipes / "combat.bd").read_text()
+        clips.extend(("attack", "hit"))
+    recipe += f"\npack = pack_clips([{', '.join(clips)}])\n"
     with tempfile.TemporaryDirectory() as directory:
         prepared = Path(directory) / "input.glb"
         rigged = Path(directory) / "output.glb"
+        script = Path(directory) / "figure.bd"
+        script.write_text(recipe)
         document, binary = read_glb(source)
         turn_model(document, 1)
         write_glb(prepared, document, binary)
         subprocess.run(
             [os.environ.get("BONEDRY", "bonedry"), "eval", "--strict", "--in", str(prepared),
-             "--out", str(rigged), str(recipe)],
+             "--out", str(rigged), str(script)],
             check=True,
         )
         document, binary = read_glb(rigged)
-        if [clip["name"] for clip in document.get("animations", ())] != ["idle", "walk"]:
-            raise ValueError(f"{source} is missing the idle or walk clip")
-        binary = flex_walk_knees(document, binary)
+        if [clip["name"] for clip in document.get("animations", ())] != clips:
+            raise ValueError(f"{source} did not export the expected clips: {', '.join(clips)}")
+        binary = bytearray(binary)
+        flex_walk_knees(document, binary)
+        if combat:
+            aim_melee_strike(document, binary)
         attach_rigid_parts(document, binary)
         if helmet_socket:
             add_helmet_socket(document, binary)
@@ -239,4 +298,5 @@ if __name__ == "__main__":
     parser.add_argument("source", type=Path)
     parser.add_argument("destination", type=Path)
     parser.add_argument("--helmet-socket", action="store_true")
+    parser.add_argument("--combat", action="store_true")
     main(**vars(parser.parse_args()))

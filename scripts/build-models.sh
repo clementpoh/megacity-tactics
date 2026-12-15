@@ -45,6 +45,7 @@ scenery() {
 figure() {
     local name="$1" coat="$2" pants="$3" accent="$4" source
     local socket=''
+    local combat=''
     shift 4
     {
         printf 'units("m")\n'
@@ -59,9 +60,12 @@ figure() {
     if [[ "$name" == squad* ]]; then
         socket=--helmet-socket
     fi
+    if [[ "$name" == squad* || "$name" == enemy* ]]; then
+        combat=--combat
+    fi
     case "$name" in
         squad*|enemy*|public*|staff*|press*)
-            if ! python3 scripts/rig-figure.py "$staging/$name.glb" "$staging/$name.glb" ${socket:+"$socket"} >"$staging/rig.log" 2>&1; then
+            if ! python3 scripts/rig-figure.py "$staging/$name.glb" "$staging/$name.glb" ${socket:+"$socket"} ${combat:+"$combat"} >"$staging/rig.log" 2>&1; then
                 cat "$staging/rig.log" >&2
                 echo "BoneDry export failed for $name." >&2
                 exit 1
@@ -124,10 +128,12 @@ scenery broken-power-conduit "$amber" '' rubble broken-power
 scenery broken-gas-line "$orange" $'pipe_radius=0.053\npipe_y=-0.075' rubble broken-pipe broken-gas-extra
 
 combatant squad '0.17 0.23 0.27' '0.15 0.21 0.25' '0.29 0.57 0.72' common body squad
-combatant enemy '0.32 0.17 0.19' '0.20 0.22 0.26' '0.66 0.30 0.29' common body enemy
-combatant window '0.45 0.29 0.34' '0.26 0.22 0.29' '0.68 0.43 0.75' common body window
-combatant silt "$gray" "$gray" '0.39 0.76 0.64' silt
-civilian public '0.61 0.36 0.28' '0.25 0.30 0.34'
+combatant enemy '0.38 0.18 0.19' '0.20 0.22 0.26' '0.66 0.30 0.29' common body enemy
+public_coat='0.61 0.36 0.28'
+public_pants='0.25 0.30 0.34'
+combatant window "$public_coat" "$public_pants" '0.46 0.32 0.45' common body public window
+combatant silt "$gray" "$gray" '0.36 0.43 0.31' silt
+civilian public "$public_coat" "$public_pants"
 civilian staff '0.26 0.49 0.43' '0.26 0.33 0.33'
 civilian press '0.28 0.43 0.55' '0.21 0.27 0.33'
 helmet helmet-patrol

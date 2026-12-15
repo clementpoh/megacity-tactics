@@ -4,6 +4,7 @@
 use std::time::{Duration, Instant};
 
 use bevy::animation::AnimationPlugin;
+use bevy::animation::graph::{AnimationGraphHandle, AnimationNodeType};
 use bevy::gltf::GltfPlugin;
 use bevy::image::{CompressedImageFormatSupport, CompressedImageFormats, ImagePlugin};
 use bevy::mesh::MeshPlugin;
@@ -146,6 +147,204 @@ fn thigh_rotation(app: &mut App, marker: Entity) -> Option<Quat> {
     let thigh = named_descendant(app, marker, "thigh_L")?;
     let world = app.world();
     Some(world.get::<Transform>(thigh)?.rotation)
+}
+
+fn combat_clip(app: &mut App, marker: Entity, label: &str) -> Option<f32> {
+    let root = named_descendant(app, marker, "Facing")?;
+    let world = app.world();
+    let handle = world.get::<AnimationGraphHandle>(root)?;
+    let graph = world.resource::<Assets<AnimationGraph>>().get(&handle.0)?;
+    world
+        .get::<AnimationPlayer>(root)?
+        .playing_animations()
+        .find_map(|(index, playing)| {
+            let AnimationNodeType::Clip(clip) = &graph[*index].node_type else {
+                return None;
+            };
+            (playing.weight() > 0. && clip.path().and_then(|path| path.label()) == Some(label))
+                .then_some(playing.seek_time())
+        })
+}
+
+#[test]
+fn a_silt_darts_between_accepted_water_cells() {
+    let id = UnitId(2);
+    let origin = at(2, 2);
+    let destination = at(3, 2);
+    let mut grid = TileGridBuilder::new(5, 5, 1);
+    for cell in [at(1, 2), origin, destination] {
+        grid.place(cell, floor());
+    }
+    for cell in [origin, destination] {
+        grid.water(cell);
+    }
+    let units = vec![
+        Unit::new(UnitId(1), Side::Squad, at(1, 2), 10, 1),
+        sim::silt::silt(id, origin, 9),
+    ];
+    let mut app = app_with_models(SimState::mission(grid.build(), 1, Battle::new(units), 0));
+    app.update();
+    let entity = marker(&mut app, id);
+    let drawn = |app: &App| app.world().get::<Transform>(entity).unwrap().translation;
+    let mut sim = app.world_mut().resource_mut::<BattleSim>();
+    sim.send(Command::Move {
+        unit: id,
+        to: destination,
+    });
+    assert!(sim.refusal().is_none());
+    assert_eq!(sim.battle().unwrap().unit(id).unwrap().pos(), destination);
+
+    app.update();
+    assert_eq!(drawn(&app), cell_centre(origin));
+    for _ in 0..4 {
+        app.update();
+    }
+    assert!(drawn(&app).x > cell_centre(origin).x);
+    assert!(drawn(&app).x < cell_centre(destination).x);
+    for _ in 0..7 {
+        app.update();
+    }
+    assert_eq!(drawn(&app), cell_centre(destination));
+}
+
+#[test]
+fn turning_a_window_plays_the_shipped_heads_reveal_once() {
+    use sim::prototype_map::{WATER_MAIN_AT, prototype_civilians, prototype_map, prototype_units};
+    use sim::windows::WINDOW_UNIT_BASE;
+
+    let scout = UnitId(1);
+    let silt = prototype_units()
+        .into_iter()
+        .find(|unit| unit.kind() == sim::battle::UnitKind::Silt)
+        .unwrap();
+    let mut app = app_with_models(SimState::mission(
+        prototype_map(),
+        1,
+        Battle::with_civilians(
+            vec![Unit::new(scout, Side::Squad, at(11, 12), 10, 9), silt],
+            prototype_civilians(),
+        ),
+        0,
+    ));
+    app.update();
+    let mut sim = app.world_mut().resource_mut::<BattleSim>();
+    for _ in 0..2 {
+        sim.send(Command::AttackPart {
+            unit: scout,
+            at: WATER_MAIN_AT,
+        });
+        assert!(sim.refusal().is_none());
+    }
+    for _ in 0..2 {
+        sim.send(Command::EndTurn);
+        assert!(sim.refusal().is_none());
+    }
+    app.update();
+    let window = marker(&mut app, UnitId(WINDOW_UNIT_BASE + 5));
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let head = loop {
+        if let Some(head) = named_descendant(&mut app, window, "window_head") {
+            break head;
+        }
+        assert!(Instant::now() < deadline, "the Window model did not load");
+        std::thread::sleep(Duration::from_millis(1));
+        app.update();
+    };
+    let held = app.world().get::<Transform>(head).unwrap().rotation;
+    assert!(held.angle_between(Quat::IDENTITY) > 0.3);
+    for _ in 0..10 {
+        app.update();
+    }
+    let snapped = app.world().get::<Transform>(head).unwrap().rotation;
+    assert!(held.angle_between(snapped) > 1.);
+    for _ in 0..35 {
+        app.update();
+    }
+    assert_eq!(
+        app.world().get::<Transform>(head),
+        Some(&Transform::IDENTITY)
+    );
+}
+
+#[test]
+fn melee_waits_for_the_walk_and_the_target_reacts_at_contact() {
+    let attacker = UnitId(1);
+    let target = UnitId(2);
+    let far = UnitId(3);
+    let mut app = app_with_models(state(vec![
+        Unit::new(attacker, Side::Squad, at(1, 1), 10, 9),
+        Unit::new(target, Side::Enemy, at(3, 1), 10, 8),
+        Unit::new(far, Side::Enemy, at(5, 5), 10, 1),
+    ]));
+    app.update();
+    let attacker_model = marker(&mut app, attacker);
+    let target_model = marker(&mut app, target);
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while thigh_rotation(&mut app, attacker_model).is_none()
+        || thigh_rotation(&mut app, target_model).is_none()
+    {
+        assert!(Instant::now() < deadline, "the melee rigs did not load");
+        std::thread::sleep(Duration::from_millis(1));
+        app.update();
+    }
+    // BoneDry exports the attack and hit clips after idle and walk.
+    let attack_clip = "Animation2";
+    let hit_clip = "Animation3";
+    app.world_mut()
+        .resource_mut::<BattleSim>()
+        .send(Command::Attack {
+            unit: attacker,
+            target: far,
+        });
+    assert!(app.world().resource::<BattleSim>().refusal().is_some());
+    for _ in 0..4 {
+        app.update();
+    }
+    assert!(combat_clip(&mut app, attacker_model, attack_clip).is_none());
+
+    let mut sim = app.world_mut().resource_mut::<BattleSim>();
+    click_cell(&mut sim, at(2, 1));
+    sim.send(Command::Attack {
+        unit: attacker,
+        target,
+    });
+    assert!(sim.refusal().is_none());
+    assert!(sim.battle().unwrap().unit(target).unwrap().hp() < 10);
+    for _ in 0..5 {
+        app.update();
+    }
+    assert!(combat_clip(&mut app, attacker_model, attack_clip).is_none());
+    assert!(combat_clip(&mut app, target_model, hit_clip).is_none());
+
+    let windup = (0..30)
+        .find_map(|_| {
+            app.update();
+            combat_clip(&mut app, attacker_model, attack_clip)
+        })
+        .expect("the model swings after walking into reach");
+    assert!(windup < 0.1);
+    assert_eq!(
+        app.world()
+            .get::<Transform>(attacker_model)
+            .unwrap()
+            .translation,
+        cell_centre(at(2, 1))
+    );
+    assert!(combat_clip(&mut app, target_model, hit_clip).is_none());
+
+    let recoil = (0..14)
+        .find_map(|_| {
+            app.update();
+            combat_clip(&mut app, target_model, hit_clip)
+        })
+        .expect("the target recoils at contact");
+    let strike = combat_clip(&mut app, attacker_model, attack_clip).unwrap();
+    assert!((strike - recoil - 0.46 * 0.38).abs() < 0.001);
+    for _ in 0..23 {
+        app.update();
+    }
+    assert!(combat_clip(&mut app, attacker_model, attack_clip).is_none());
+    assert!(combat_clip(&mut app, target_model, hit_clip).is_none());
 }
 
 #[test]

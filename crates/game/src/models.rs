@@ -7,6 +7,7 @@ pub(crate) mod actors;
 pub(crate) mod gear;
 pub(crate) mod motion;
 pub(crate) mod scenery;
+pub(crate) mod window;
 
 /// Every model file name the game can load, built from the same enums and name functions the
 /// loaders use, so this list cannot drift from the code. The asset-root test checks each one

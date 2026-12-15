@@ -28,7 +28,8 @@ use crate::battle_input::{command_for_click, commands_for_click};
 use crate::fog::{FogMemory, apply_fog, apply_fog_tint, apply_terrain_fog};
 use crate::models::actors::{Actor, Variant};
 use crate::models::gear::{HELMET_SOCKET, Helmet, HelmetMount, mount_helmet};
-use crate::models::motion::{Locomotion, WalkMotion, play_locomotion};
+use crate::models::motion::{CombatCue, CombatPlayback, Locomotion, WalkMotion, play_locomotion};
+use crate::models::window::{WindowReveal, bind_window_head, play_window_reveals};
 use crate::playtest::Recorder;
 use crate::results::Mission;
 use crate::{CellLevel, MapGrid, View};
@@ -47,6 +48,8 @@ pub struct BattleSim {
     recorder: Option<Recorder>,
     /// Accepted unit steps waiting for the presentation layer to pick them up.
     steps: BTreeMap<UnitId, Vec<GridPos>>,
+    /// Accepted attacks waiting for the view, including whether a living target took damage.
+    combat_cues: Vec<CombatCue>,
     /// Identifies a mission instance even if a restart is followed by commands in the same frame.
     generation: u64,
     /// Counts every change (a command sent, a restart), so views can tell when to redraw.
@@ -62,6 +65,7 @@ impl BattleSim {
             log: Vec::new(),
             recorder: None,
             steps: BTreeMap::new(),
+            combat_cues: Vec::new(),
             generation: 0,
             version: 0,
         }
@@ -103,6 +107,7 @@ impl BattleSim {
         self.state = self.start.clone();
         self.log.clear();
         self.steps.clear();
+        self.combat_cues.clear();
         self.generation += 1;
         self.refusal = None;
         self.version += 1;
@@ -126,16 +131,63 @@ impl BattleSim {
         if let Some(recorder) = &mut self.recorder {
             recorder.append(command);
         }
+        let target_before = match command {
+            Command::Attack { target, .. } => self
+                .battle()
+                .and_then(|battle| battle.unit(target))
+                .filter(|unit| unit.kind() == UnitKind::Standard)
+                .map(|unit| (target, unit.hp())),
+            _ => None,
+        };
         let c = SimCommand::Battle(command);
         self.refusal = apply(&mut self.state, &c).err();
-        if self.refusal.is_none()
-            && let SimCommand::Battle(Command::Move { unit, to }) = &c
-        {
-            self.steps.entry(*unit).or_default().push(*to);
+        if self.refusal.is_none() {
+            match command {
+                Command::Move { unit, to } => self.steps.entry(unit).or_default().push(to),
+                Command::Attack { unit, .. } | Command::AttackPart { unit, .. } => {
+                    if let Some(battle) = self.battle() {
+                        let swing = battle
+                            .unit(unit)
+                            .filter(|u| u.kind() == UnitKind::Standard)
+                            .map(|_| unit);
+                        let recoil = target_before
+                            .filter(|&(target, hp)| {
+                                battle.unit(target).is_some_and(|victim| victim.hp() < hp)
+                            })
+                            .map(|(target, _)| target);
+                        if swing.is_some() || recoil.is_some() {
+                            self.combat_cues.push(CombatCue { swing, recoil });
+                        }
+                    }
+                }
+                _ => {}
+            }
         }
         self.log.push(c);
         self.version += 1;
     }
+}
+
+fn advance_combat_playback(
+    mut sim: ResMut<BattleSim>,
+    mut playback: ResMut<CombatPlayback>,
+    time: Res<Time>,
+    units: Query<(&UnitMarker, &WalkMotion)>,
+) {
+    if playback.generation != sim.generation {
+        *playback = CombatPlayback::default();
+        playback.generation = sim.generation;
+    }
+    if !sim.combat_cues.is_empty() {
+        playback
+            .pending
+            .extend(std::mem::take(&mut sim.combat_cues));
+    }
+    playback.advance(time.delta_secs(), |actor| {
+        units
+            .iter()
+            .any(|(marker, walk)| marker.0 == actor && walk.segment().is_some())
+    });
 }
 
 /// A unit's drawn marker: which unit it shows, and the cell it was last drawn at.
@@ -338,9 +390,10 @@ pub fn sync_units(
             continue;
         };
         if let Some(mut walk) = walk {
-            let accepted = (assets.is_some() && unit.kind() == UnitKind::Standard)
-                .then(|| steps.remove(&marker.0))
-                .flatten();
+            let accepted = (assets.is_some()
+                && matches!(unit.kind(), UnitKind::Standard | UnitKind::Silt))
+            .then(|| steps.remove(&marker.0))
+            .flatten();
             let knocked_down =
                 battle.is_some_and(|battle| battle.has_status(marker.0, Status::KnockedDown));
             if walk.generation != sim.generation {
@@ -353,7 +406,11 @@ pub fn sync_units(
                     walk.push(step);
                 }
             }
-            walk.advance(time.delta_secs());
+            if unit.kind() == UnitKind::Silt {
+                walk.advance_skitter(time.delta_secs());
+            } else {
+                walk.advance(time.delta_secs());
+            }
             let translation = walk.translation();
             if transform.translation != translation {
                 transform.translation = translation;
@@ -375,6 +432,14 @@ pub fn sync_units(
                     Visibility::Inherited,
                 ));
                 equip_default_helmet(&mut entity, unit);
+                if unit.kind() == UnitKind::Window
+                    && sim
+                        .start()
+                        .battle()
+                        .is_none_or(|start| start.unit(id).is_none())
+                {
+                    entity.insert(WindowReveal::default());
+                }
             }
         }
     }
@@ -669,8 +734,10 @@ impl Plugin for BattlePlugin {
         }
         app.insert_resource(BattleSim::new(self.state.clone()))
             .init_resource::<FogMemory>()
+            .init_resource::<CombatPlayback>()
             .add_systems(Startup, (spawn_hud, unit_assets))
             .add_observer(start_figure_player)
+            .add_observer(bind_window_head)
             .add_systems(
                 Update,
                 (
@@ -682,7 +749,9 @@ impl Plugin for BattlePlugin {
                     dress_markers,
                     sync_helmets,
                     sync_civilians,
+                    advance_combat_playback,
                     play_locomotion,
+                    play_window_reveals,
                     // Fog runs after both marker syncs, so a marker spawned this frame is
                     // hidden in the same frame and never shows for one frame (ADR 0013).
                     (apply_fog, apply_terrain_fog, apply_fog_tint)
@@ -1028,12 +1097,20 @@ fn resolve_figure_assets(
                 let mut graph = AnimationGraph::new();
                 let idle = graph.add_clip(idle.clone(), 1., graph.root);
                 let walk = graph.add_clip(walk.clone(), 1., graph.root);
+                let combat = gltf
+                    .named_animations
+                    .get("attack")
+                    .zip(gltf.named_animations.get("hit"))
+                    .map(|(attack, hit)| {
+                        [attack, hit].map(|clip| graph.add_clip(clip.clone(), 1., graph.root))
+                    });
                 locomotion.insert(
                     model.id(),
                     Locomotion {
                         graph: graphs.add(graph),
                         idle,
                         walk,
+                        combat,
                     },
                 );
             }

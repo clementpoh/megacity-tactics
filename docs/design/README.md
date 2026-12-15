@@ -1,12 +1,12 @@
 # Megacity Tactics — design
 
-_Last updated 2026-12-12. These files are the source of truth for game design; edit them here._
+_Last updated 2026-12-15. These files are the source of truth for game design; edit them here._
 
 The design is split by topic:
 
 | File | Covers |
 | --- | --- |
-| [README.md](README.md) | Vision and pillars, tone, the player, the core loop |
+| [README.md](README.md) | Vision and pillars, tone, art direction, the player, the core loop |
 | [world.md](world.md) | The city, world and history, the enclaves, Founding Day, off-world colonies |
 | [factions.md](factions.md) | Factions, key characters, relationships, agendas, the faction web, minor organizations |
 | [tactical.md](tactical.md) | Tactical layer, maps and destruction, witnesses, collateral and civilians |
@@ -37,6 +37,12 @@ The tone is an optimistic city under strain, and the clash between that optimism
     4. **The deep** (before the collapse): what the earlier civilization left around Station Zero, at a scale that is not human.
 - **Why optimism:** it gives the player something to protect, and it sets the game apart from the many dystopian megacities.
 - **The turn:** the hopeful city slowly becomes a lie the player helps maintain (see the cover-up under The player).
+
+## Art direction
+
+- **City.** Use *X-COM: Apocalypse* as the reference for a civic, inhabited future. Give the garden districts planted terraces, colorful transit signage, and broad, clean architectural forms. Let older concrete infrastructure emerge at the lower levels. Early horror can appear in full daylight, among places people still use every day.
+- **Squad.** Draw on *Phoenix Point* for practical, modular field gear. Use slightly stylized proportions, distinct helmet profiles, and broad armor color blocks that read from the tactical camera. Check these shapes and colors with movement, selection, and terrain overlays visible.
+- **Horror.** Use *Phoenix Point*'s organic forms as a reference for creatures. Give each threat a recognizable silhouette and movement. A Window can pass for a commuter until it turns, then let a sudden change in timing and posture make it unsettling. [Enemy roster](enemies.md)
 
 ## The player
 

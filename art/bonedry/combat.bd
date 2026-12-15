@@ -1,0 +1,7 @@
+// Melee contact happens at 46% of the swing. Bevy times the hit reaction to it.
+attack = rig
+  | animate(name="attack", duration=0.38, fps=60, loop=false)
+  | swing_attack(arm="right")
+hit = rig
+  | animate(name="hit", duration=0.30, fps=60, loop=false)
+  | hit_react(dir=(-1,0,0), strength=0.45)

@@ -5,8 +5,9 @@ use std::collections::VecDeque;
 use bevy::animation::graph::{AnimationGraphHandle, AnimationNodeIndex};
 use bevy::prelude::*;
 use sim::grid::GridPos;
+use sim::turn::UnitId;
 
-use crate::battle_view::cell_centre;
+use crate::battle_view::{UnitMarker, cell_centre};
 
 const CRUISE_SPEED: f32 = 1. / 0.34;
 const ACCELERATION: f32 = CRUISE_SPEED / 0.10;
@@ -14,6 +15,87 @@ const MAX_MOTION_STEP: f32 = 1. / 120.;
 const ARRIVAL_EPSILON: f32 = 0.0001;
 // The speed baked by walk_cycle() in art/bonedry/walk.bd, in world units per second.
 const RIG_WALK_SPEED: f32 = 2.0;
+
+const SKITTER_STEP: f32 = 0.22;
+const SKITTER_HOLD: f32 = 0.035;
+const SKITTER_DART: f32 = 0.13;
+
+// Matches the clips in art/bonedry/combat.bd and BoneDry's swing contact marker.
+const ATTACK_SECONDS: f32 = 0.38;
+const CONTACT_SECONDS: f32 = 0.46 * ATTACK_SECONDS;
+const HIT_SECONDS: f32 = 0.30;
+
+#[derive(Clone, Copy)]
+pub(crate) struct CombatCue {
+    pub(crate) swing: Option<UnitId>,
+    pub(crate) recoil: Option<UnitId>,
+}
+
+#[derive(Resource, Default)]
+pub(crate) struct CombatPlayback {
+    pub(crate) generation: u64,
+    pub(crate) pending: VecDeque<CombatCue>,
+    current: Option<(CombatCue, f32)>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CombatPose {
+    Attack,
+    Hit,
+}
+
+impl CombatPose {
+    fn duration(self) -> f32 {
+        match self {
+            Self::Attack => ATTACK_SECONDS,
+            Self::Hit => HIT_SECONDS,
+        }
+    }
+
+    fn weight(self, time: f32) -> f32 {
+        (time.min(self.duration() - time) / 0.045).clamp(0., 1.)
+    }
+}
+
+impl CombatPlayback {
+    pub(crate) fn advance(&mut self, delta: f32, walking: impl Fn(UnitId) -> bool) {
+        if let Some((cue, elapsed)) = &mut self.current {
+            *elapsed += delta;
+            let duration = match (cue.swing, cue.recoil) {
+                (Some(_), Some(_)) => CONTACT_SECONDS + HIT_SECONDS,
+                (Some(_), None) => ATTACK_SECONDS,
+                (None, _) => HIT_SECONDS,
+            };
+            if *elapsed < duration {
+                return;
+            }
+            self.current = None;
+        }
+        // A swing waits for the unit to finish its displayed walk into reach.
+        if self
+            .pending
+            .front()
+            .is_some_and(|cue| !cue.swing.is_some_and(walking))
+        {
+            self.current = self.pending.pop_front().map(|cue| (cue, 0.));
+        }
+    }
+
+    fn pose(&self, unit: UnitId) -> Option<(CombatPose, f32)> {
+        let (cue, elapsed) = self.current?;
+        if cue.swing == Some(unit) && elapsed < ATTACK_SECONDS {
+            return Some((CombatPose::Attack, elapsed));
+        }
+        let hit_time = elapsed
+            - if cue.swing.is_some() {
+                CONTACT_SECONDS
+            } else {
+                0.
+            };
+        (cue.recoil == Some(unit) && (0. ..HIT_SECONDS).contains(&hit_time))
+            .then_some((CombatPose::Hit, hit_time))
+    }
+}
 
 #[derive(Component)]
 pub struct WalkMotion {
@@ -23,12 +105,15 @@ pub struct WalkMotion {
     segment_distance: f32,
     distance_walked: f32,
     speed: f32,
+    skitter_elapsed: f32,
+    skitter_heading: Option<f32>,
 }
 
 pub(crate) struct Locomotion {
     pub(crate) graph: Handle<AnimationGraph>,
     pub(crate) idle: AnimationNodeIndex,
     pub(crate) walk: AnimationNodeIndex,
+    pub(crate) combat: Option<[AnimationNodeIndex; 2]>,
 }
 
 #[derive(Component)]
@@ -36,6 +121,7 @@ pub(crate) struct FigurePlayer {
     figure: Entity,
     idle: AnimationNodeIndex,
     walk: AnimationNodeIndex,
+    combat: Option<[AnimationNodeIndex; 2]>,
 }
 
 impl Locomotion {
@@ -46,6 +132,7 @@ impl Locomotion {
                 figure,
                 idle: self.idle,
                 walk: self.walk,
+                combat: self.combat,
             },
         ));
     }
@@ -53,15 +140,42 @@ impl Locomotion {
 
 pub(crate) fn play_locomotion(
     motions: Query<&WalkMotion>,
+    units: Query<&UnitMarker>,
+    combat: Res<CombatPlayback>,
     mut players: Query<(&mut AnimationPlayer, &FigurePlayer)>,
 ) {
     for (mut player, figure) in &mut players {
         let Ok(walk) = motions.get(figure.figure) else {
             continue;
         };
+        let mut locomotion_weight = 1.;
+        if let Some([attack, hit]) = figure.combat {
+            let action = units
+                .get(figure.figure)
+                .ok()
+                .and_then(|unit| combat.pose(unit.0));
+            for (pose, index) in [(CombatPose::Attack, attack), (CombatPose::Hit, hit)] {
+                if let Some((kind, elapsed)) = action
+                    && kind == pose
+                {
+                    let weight = kind.weight(elapsed);
+                    player
+                        .play(index)
+                        .set_speed(0.)
+                        .set_seek_time(elapsed)
+                        .set_weight(weight);
+                    locomotion_weight = 1. - weight;
+                } else {
+                    player.stop(index);
+                }
+            }
+        }
         let blend = (walk.speed / (0.75 * CRUISE_SPEED)).min(1.);
         let weight = blend * blend * (3. - 2. * blend);
-        player.play(figure.idle).repeat().set_weight(1. - weight);
+        player
+            .play(figure.idle)
+            .repeat()
+            .set_weight((1. - weight) * locomotion_weight);
         // The baked gait moves at RIG_WALK_SPEED. Advancing it by distance keeps
         // the foot motion in step with the body during acceleration and braking.
         player
@@ -69,7 +183,7 @@ pub(crate) fn play_locomotion(
             .repeat()
             .set_speed(0.)
             .set_seek_time(walk.distance_walked / RIG_WALK_SPEED)
-            .set_weight(weight);
+            .set_weight(weight * locomotion_weight);
     }
 }
 
@@ -82,6 +196,8 @@ impl WalkMotion {
             segment_distance: 0.,
             distance_walked: 0.,
             speed: 0.,
+            skitter_elapsed: 0.,
+            skitter_heading: None,
         }
     }
 
@@ -143,9 +259,33 @@ impl WalkMotion {
         })
     }
 
+    /// Silt move in isolated bursts, with a short hold on either side of each dart.
+    pub(crate) fn advance_skitter(&mut self, delta: f32) {
+        self.skitter_elapsed += delta;
+        while let Some(&next) = self.steps.front() {
+            self.skitter_heading = self.yaw();
+            if self.skitter_elapsed < SKITTER_STEP {
+                let t = ((self.skitter_elapsed - SKITTER_HOLD) / SKITTER_DART).clamp(0., 1.);
+                let distance = cell_centre(self.origin).distance(cell_centre(next));
+                self.segment_distance = distance * t * t * (3. - 2. * t);
+                return;
+            }
+            self.skitter_elapsed -= SKITTER_STEP;
+            self.origin = next;
+            self.steps.pop_front();
+        }
+        self.segment_distance = 0.;
+        self.skitter_elapsed = 0.;
+    }
+
     pub(crate) fn yaw(&self) -> Option<f32> {
-        let direction = cell_centre(*self.steps.front()?) - cell_centre(self.origin);
-        (direction.x != 0. || direction.z != 0.).then(|| direction.x.atan2(direction.z))
+        self.steps
+            .front()
+            .and_then(|&next| {
+                let direction = cell_centre(next) - cell_centre(self.origin);
+                (direction.x != 0. || direction.z != 0.).then(|| direction.x.atan2(direction.z))
+            })
+            .or(self.skitter_heading)
     }
 }
 
