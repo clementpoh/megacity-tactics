@@ -1,6 +1,6 @@
 # 0023: Ranged combat, cover and watch (provisional)
 
-- Status: proposed
+- Status: proposed (three choices confirmed by Clement on 2026-12-15; see "Review" at the end)
 - Date: 2026-12-15
 
 Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
@@ -28,11 +28,12 @@ hit chance = weapon accuracy
            - RANGE_PENALTY per cell beyond the weapon's optimal range
            - the target's cover against this shooter (0, 20 or 40)
            - REACTION_PENALTY if this is a watch shot (15)
+           + HEIGHT_BONUS if the shooter stands on a higher level than the target (10)
            (+ the unit's aim, later)
 clamped to 0..=100
 ```
 
-Range is counted the same way as sight: the greater of the x and y distance. Damage is fixed per weapon; the only randomness is whether the shot hits and where a miss goes.
+Range is counted the same way as sight: the greater of the x and y distance. **Height:** a shooter on a higher level than its target gets `HEIGHT_BONUS` (10), whatever the difference in levels; a shooter below its target gets no penalty. Cover still counts as usual. Damage is fixed per weapon; the only randomness is whether the shot hits and where a miss goes.
 
 **Who can shoot what.** The shooter must see the target itself: its own line of sight, its own front arc and the sight radius (ADR 0013, 0019). Squad-wide sight is not enough ("squad sight" could be a later perk). A weapon's maximum range is at most `SIGHT_RADIUS`. Steam blocks a shot as it blocks sight, except between adjacent cells. Shooting faces the shooter toward the target at no extra cost, like any attack (ADR 0019), but a target behind the shooter is not visible, so the shooter must turn first (half an AP).
 
@@ -94,6 +95,7 @@ Silt and Windows stay melee only. Worked examples for the carbine (`RANGE_PENALT
 - 4 cells, no cover: 75.
 - 7 cells, half cover: 75 − 2 × 5 − 20 = 45.
 - 8 cells, full cover: 75 − 3 × 5 − 40 = 20.
+- 6 cells, half cover, shooting down from the office deck: 75 − 1 × 5 − 20 + 10 = 60.
 - Watch shot at 3 cells, no cover: 75 − 15 = 60.
 
 What that means for a fight: an enemy has 8 HP, so a carbine needs 2 hits. At 75 that is 2 / 0.75 ≈ 2.7 shots on average, about 5.3 AP, a turn and a half. Behind half cover (55) it is 2 / 0.55 ≈ 3.6 shots, about 7.3 AP, nearly two turns. A squad unit has 10 HP, so a pistol needs 4 hits. These are starting points for the first playtest, not tuned.
@@ -131,10 +133,18 @@ What that means for a fight: an enemy has 8 HP, so a carbine needs 2 hits. At 75
 
 ## Open questions for Clement
 
-1. **The roll model.** One exact percent roll, traced trajectories, or no rolls? (Recommended: the roll, with misses that go somewhere.)
-2. **Strays hitting people.** Should a stray be able to hit civilians and the squad's own units, or only map parts? (Recommended: anyone. That is the point of fighting in a street, but it is harsh.)
-3. **Clamping.** Should a shot always keep a small chance to hit and to miss (for example 5 to 95), or can cover and range bring it to 0 and point-blank stay certain?
-4. **Height.** Should shooting down from a higher level give a bonus, or ignore cover lower than the shooter? Nothing is proposed yet; the prototype's office deck would test it.
-5. **Watch cone.** The full front arc (five directions), or a narrower cone the player picks (Phoenix Point style)?
-6. **Ammunition and reloading.** None in the prototype. Wanted later, given the city's scarce matter (story.md)?
-7. **Shooting an unturned Window.** It looks like the agency shooting a civilian (enemies.md). Should the prototype refuse that shot, or allow it as deliberate harm?
+1. **Clamping.** Should a shot always keep a small chance to hit and to miss (for example 5 to 95), or can cover and range bring it to 0 and point-blank stay certain?
+2. **Height and cover.** Beyond the height bonus, should a higher shooter also ignore half cover (a prop or rubble seen from above)?
+3. **Watch cone.** The full front arc (five directions), or a narrower cone the player picks (Phoenix Point style)?
+4. **Ammunition and reloading.** None in the prototype. Wanted later, given the city's scarce matter (story.md)?
+5. **Shooting an unturned Window.** It looks like the agency shooting a civilian (enemies.md). Should the prototype refuse that shot, or allow it as deliberate harm?
+
+## Review (2026-12-15)
+
+Clement confirmed three choices on 2026-12-15:
+
+- **The roll model:** one percent roll per shot, shown exactly, with misses that go somewhere (option 1 under "How a shot is resolved").
+- **Strays hit anyone:** a stray can hit civilians (accidental harm) and the squad's own units (friendly fire), not only map parts.
+- **Height gives a bonus:** a shooter on a higher level than its target gets `HEIGHT_BONUS` (10) to hit. The value is a placeholder; whether height also ignores half cover is still open.
+
+The record stays proposed until the remaining questions are answered and Clement merges it.

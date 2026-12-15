@@ -27,12 +27,12 @@ Squad missions are the core of the game, and they take place in civilian spaces 
 
 **Ranged combat**
 
-Provisional (ADR 0023, proposed). Guns are where a fight touches the city: a shot that misses lands on someone's property.
+Provisional (ADR 0023, proposed; the roll, strays and height confirmed by Clement on 2026-12-15). Guns are where a fight touches the city: a shot that misses lands on someone's property.
 
-- **One roll, shown exactly.** A shot rolls once against its hit chance: the weapon's accuracy, less a penalty for range beyond the weapon's optimal range, less the target's cover, less a penalty for a watch shot. The preview shows that number and its parts, and the roll uses the same number. No hidden bonuses on any difficulty.
+- **One roll, shown exactly.** A shot rolls once against its hit chance: the weapon's accuracy, less a penalty for range beyond the weapon's optimal range, less the target's cover, less a penalty for a watch shot, plus a bonus for shooting down from a higher level. The preview shows that number and its parts, and the roll uses the same number. No hidden bonuses on any difficulty.
 - **The shooter must see the target itself:** its own sight line, front arc and radius. Steam blocks shots as it blocks sight. Damage is fixed per weapon.
 - **Cover is directional and comes from the map.** A wall beside the target, on the shooter's side, is full cover; a prop, rubble or glass is half cover. Nothing is stored: break the wall and the cover is gone, and a wall turned to rubble becomes half cover. Getting around a target's cover is ranged flanking; facing only matters for melee.
-- **A miss goes somewhere.** Against a covered target the miss hits the cover, so cover wears down and its owner counts collateral. Against an uncovered target the shot strays toward a neighbouring cell and hits the first wall, prop, unit or civilian on the way. The preview lists what a miss could hit, so a shot past a water main or a crowd is a political choice made in advance.
+- **A miss goes somewhere.** Against a covered target the miss hits the cover, so cover wears down and its owner counts collateral. Against an uncovered target the shot strays toward a neighbouring cell and hits the first wall, prop, unit or civilian on the way, the squad's own units included. The preview lists what a miss could hit, so a shot past a water main or a crowd is a political choice made in advance.
 - **Shooting the map always hits.** Walls and props don't dodge, so the squad can burst a main from range.
 - **Watch.** A unit can pay for a shot now and end its turn on watch: the first enemy that steps into its front arc and range draws one shot at a penalty. An unused watch is lost, so the player chooses between guarding and saving AP for a big turn.
 - **Gunfire raises scrutiny,** once per round with any shot, but makes no witnesses and does not make civilians flee on its own.
