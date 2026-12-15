@@ -133,10 +133,102 @@ pub fn shown_with_level(on_viewed_level: bool, look: FogLook, is_squad: bool) ->
     on_viewed_level && marker_shown(look, is_squad)
 }
 
+/// How strongly a cell is shaded grey, from 0 (clear) to 1 (solid). Remembered ground is
+/// tinted so it reads as "seen before, not now"; ground in view is clear; unseen ground is
+/// hidden, so it needs no tint (ADR 0013, presentation). One number to tune in play.
+pub fn fog_tint(look: FogLook) -> f32 {
+    match look {
+        FogLook::Visible | FogLook::Unseen => 0.0,
+        FogLook::Remembered => FOG_TINT_STRENGTH,
+    }
+}
+
+/// How dark a remembered cell is drawn, as a translucent grey over the terrain.
+pub const FOG_TINT_STRENGTH: f32 = 0.5;
+
 /// Whether a map cell's terrain is drawn (ADR 0013): visible and remembered cells keep
 /// their terrain, so the map stays readable; only cells never seen are hidden.
 pub fn terrain_shown(look: FogLook) -> bool {
     look != FogLook::Unseen
+}
+
+/// A grey plate laid over a cell the squad has seen but cannot see now (ADR 0013). The plate is
+/// a child of its cell, so the cell's visibility hides it with the terrain.
+#[derive(Component)]
+pub struct FogTint;
+
+/// The grey plate's material: a translucent dark grey, so the terrain shows through faintly.
+pub fn tint_colour() -> Color {
+    Color::srgba(0.35, 0.38, 0.42, FOG_TINT_STRENGTH)
+}
+
+/// Lay a grey plate over each remembered cell and clear it from every other cell. A cell gets
+/// one plate, created the first time it is needed and then shown or hidden, so nothing is
+/// rebuilt each frame. Runs after `apply_fog`, which updates the memory.
+pub fn apply_fog_tint(
+    mut commands: Commands,
+    sim: Res<BattleSim>,
+    memory: Res<FogMemory>,
+    cells: Query<(Entity, &crate::CellPos, Option<&Children>)>,
+    mut plates: Query<&mut Visibility, With<FogTint>>,
+    (mut meshes, mut materials): (ResMut<Assets<Mesh>>, ResMut<Assets<StandardMaterial>>),
+    mut shared: Local<Option<(Handle<Mesh>, Handle<StandardMaterial>)>>,
+) {
+    let Some(battle) = sim.battle() else { return };
+    let squad = squad_view(sim.state().grid(), battle);
+    let (mesh, material) = shared
+        .get_or_insert_with(|| {
+            (
+                meshes.add(Cuboid::new(
+                    crate::TILE * 0.98,
+                    crate::TILE * 0.02,
+                    crate::TILE * 0.98,
+                )),
+                materials.add(StandardMaterial {
+                    base_color: tint_colour(),
+                    alpha_mode: AlphaMode::Blend,
+                    unlit: true,
+                    ..default()
+                }),
+            )
+        })
+        .clone();
+    for (cell, pos, children) in &cells {
+        let tinted = fog_tint(fog_look(&memory, &squad, pos.0)) > 0.0;
+        let existing = children
+            .into_iter()
+            .flatten()
+            .copied()
+            .find(|child| plates.contains(*child));
+        match existing {
+            Some(plate) => {
+                if let Ok(mut visibility) = plates.get_mut(plate) {
+                    let want = if tinted {
+                        Visibility::Inherited
+                    } else {
+                        Visibility::Hidden
+                    };
+                    if *visibility != want {
+                        *visibility = want;
+                    }
+                }
+            }
+            None if tinted => {
+                // The plate sits just above the top of the terrain model.
+                let plate = commands
+                    .spawn((
+                        FogTint,
+                        Mesh3d(mesh.clone()),
+                        MeshMaterial3d(material.clone()),
+                        Transform::from_xyz(0.0, crate::TILE * 0.55, 0.0),
+                        Visibility::Inherited,
+                    ))
+                    .id();
+                commands.entity(cell).add_child(plate);
+            }
+            None => {}
+        }
+    }
 }
 
 /// Hide the map cells the squad has never seen, and show the rest (ADR 0013). Terrain that

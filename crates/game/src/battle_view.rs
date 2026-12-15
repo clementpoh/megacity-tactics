@@ -25,7 +25,7 @@ use sim::scrutiny::Band;
 use sim::turn::UnitId;
 
 use crate::battle_input::{command_for_click, commands_for_click};
-use crate::fog::{FogMemory, apply_fog, apply_terrain_fog};
+use crate::fog::{FogMemory, apply_fog, apply_fog_tint, apply_terrain_fog};
 use crate::models::actors::{Actor, Variant};
 use crate::models::gear::{HELMET_SOCKET, Helmet, HelmetMount, mount_helmet};
 use crate::models::motion::{Locomotion, WalkMotion, play_locomotion};
@@ -685,7 +685,7 @@ impl Plugin for BattlePlugin {
                     play_locomotion,
                     // Fog runs after both marker syncs, so a marker spawned this frame is
                     // hidden in the same frame and never shows for one frame (ADR 0013).
-                    (apply_fog, apply_terrain_fog)
+                    (apply_fog, apply_terrain_fog, apply_fog_tint)
                         .chain()
                         .after(crate::MapViewSet::Levels),
                     hud_text,
