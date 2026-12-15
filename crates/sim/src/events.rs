@@ -1,0 +1,106 @@
+//! What a command caused (ADR 0006, amended 2026-12-15). The sim reports its own changes as a
+//! list of values, for the log and callouts to read. Events are not state: they are not stored
+//! on `SimState` and are not part of the state hash. Wording is the game's (decision 4).
+
+use crate::battle::{ATTACK_DAMAGE, Battle};
+use crate::grid::GridPos;
+use crate::replay::{Command, SimState, StepError, apply};
+use crate::turn::UnitId;
+
+/// One thing a command caused.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Event {
+    /// A unit stepped to `to`.
+    Moved { unit: UnitId, to: GridPos },
+    /// An attack landed on `target` for `damage`. A kill is reported as well.
+    Hit {
+        attacker: UnitId,
+        target: UnitId,
+        damage: u16,
+    },
+    /// A unit left the battle with no hit points.
+    Killed { unit: UnitId },
+}
+
+/// Apply `command` and return the events it caused, in the order they happened. A refused
+/// command returns its error and no events, and leaves the state as it was.
+pub fn apply_with_events(state: &mut SimState, command: &Command) -> Result<Vec<Event>, StepError> {
+    let before = snapshot(state.battle());
+    apply(state, command)?;
+    let after = snapshot(state.battle());
+    Ok(diff(&before, &after, command))
+}
+
+/// The units a diff needs, by id: position, hit points and whether the unit is still there.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Snapshot {
+    units: Vec<(UnitId, GridPos, u16)>,
+}
+
+fn snapshot(battle: Option<&Battle>) -> Snapshot {
+    let units = battle
+        .map(|b| {
+            b.unit_ids()
+                .into_iter()
+                .filter_map(|id| b.unit(id).map(|u| (id, u.pos(), u.hp())))
+                .collect()
+        })
+        .unwrap_or_default();
+    Snapshot { units }
+}
+
+fn diff(before: &Snapshot, after: &Snapshot, command: &Command) -> Vec<Event> {
+    let mut events = Vec::new();
+    let Command::Battle(battle_cmd) = command else {
+        return events;
+    };
+    if let crate::battle::Command::Attack { unit, target } = battle_cmd {
+        // An attack is a hit whether or not the target survives: it spent the AP and dealt damage.
+        if let Some(damage) = hp_lost(before, after, *target).filter(|d| *d > 0) {
+            events.push(Event::Hit {
+                attacker: *unit,
+                target: *target,
+                damage,
+            });
+        } else if hp_lost(before, after, *target).is_none() {
+            // The target left the battle: the hit that killed it dealt its remaining hit points.
+            events.push(Event::Hit {
+                attacker: *unit,
+                target: *target,
+                damage: ATTACK_DAMAGE,
+            });
+        }
+    }
+    for (id, _, hp) in &before.units {
+        let still_there = after.units.iter().find(|(a, _, _)| a == id);
+        match still_there {
+            None if *hp > 0 => events.push(Event::Killed { unit: *id }),
+            Some((_, pos, _)) => {
+                let moved = before
+                    .units
+                    .iter()
+                    .find(|(b, _, _)| b == id)
+                    .is_some_and(|(_, old, _)| old != pos);
+                if moved {
+                    events.push(Event::Moved {
+                        unit: *id,
+                        to: *pos,
+                    });
+                }
+            }
+            None => {}
+        }
+    }
+    events
+}
+
+/// Hit points a unit lost, or `None` if it is no longer in the battle.
+fn hp_lost(before: &Snapshot, after: &Snapshot, id: UnitId) -> Option<u16> {
+    let old = before.units.iter().find(|(b, _, _)| *b == id)?.2;
+    let new = after
+        .units
+        .iter()
+        .find(|(a, _, _)| *a == id)
+        .map(|(_, _, hp)| *hp)?;
+    Some(old.saturating_sub(new))
+}
