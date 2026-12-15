@@ -1,0 +1,18 @@
+# The north entrance faces +Y in Sculta. Its blue sign carries a route number
+# and an arrow pointing west toward the station door.
+def sign_ink(mesh) = mesh | mat("station sign ink",color=(0.08,0.29,0.51),roughness=0.68)
+def sign_mark(x,z,w,h) = ivory(block(x,0.466,z,w,0.009,h))
+
+sign_frame = sign_ink(fit(0,0.452,0.738,0.79,0.025,0.261,0.008))
+sign_arrow_shaft = sign_mark(-0.205,0.738,0.135,0.022)
+sign_arrow_top = ivory(box(0.078,0.009,0.022) | rot(0,-45,0) | move(-0.277,0.466,0.760))
+sign_arrow_bottom = ivory(box(0.078,0.009,0.022) | rot(0,45,0) | move(-0.277,0.466,0.716))
+sign_zero_top = sign_mark(0.151,0.806,0.097,0.020)
+sign_zero_bottom = sign_mark(0.151,0.670,0.097,0.020)
+sign_zero_left = sign_mark(0.190,0.738,0.019,0.136)
+sign_zero_right = sign_mark(0.112,0.738,0.019,0.136)
+sign_two_top = sign_mark(-0.012,0.806,0.096,0.020)
+sign_two_mid = sign_mark(-0.012,0.738,0.096,0.020)
+sign_two_bottom = sign_mark(-0.012,0.670,0.096,0.020)
+sign_two_right = sign_mark(-0.051,0.772,0.019,0.068)
+sign_two_left = sign_mark(0.027,0.704,0.019,0.068)

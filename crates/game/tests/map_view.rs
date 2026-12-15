@@ -8,7 +8,9 @@ use megacity_tactics::{
     CellLevel, DrawnCells, MapGrid, MapViewPlugin, View, apply_level_visibility, handle_level_keys,
 };
 use sim::grid::{FactionId, GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder};
-use sim::prototype_map::{CONDUIT_AT, SPINE_GAS_AT, SYSTEM_HP, WATER_MAIN_AT, prototype_map};
+use sim::prototype_map::{
+    CONDUIT_AT, PART_HP, SPINE_GAS_AT, STATION_DOORS, SYSTEM_HP, WATER_MAIN_AT, prototype_map,
+};
 
 fn part(kind: PartKind) -> MapPart {
     MapPart {
@@ -176,4 +178,27 @@ fn destroyed_utilities_select_their_matching_glb_scene() {
             Some("broken-gas-line")
         ]
     );
+}
+
+#[test]
+fn station_entrance_dressing_uses_the_existing_destructible_walls() {
+    let (x, y) = STATION_DOORS[0];
+    let sign = GridPos { x: x + 1, y, z: 0 };
+    let planter = GridPos { x: x - 1, y, z: 0 };
+    let mut app = map_app(prototype_map());
+    app.update();
+    let terrain = app.world().resource::<DrawnCells>();
+    assert_eq!(terrain.model(sign), Some("station-sign"));
+    assert_eq!(terrain.model(planter), Some("station-planter"));
+
+    for cell in [sign, planter] {
+        app.world_mut()
+            .resource_mut::<MapGrid>()
+            .0
+            .damage(cell, PART_HP);
+    }
+    app.update();
+    let terrain = app.world().resource::<DrawnCells>();
+    assert_eq!(terrain.model(sign), Some("rubble"));
+    assert_eq!(terrain.model(planter), Some("rubble"));
 }
