@@ -1,6 +1,6 @@
 # 0023: Ranged combat, cover and watch (provisional)
 
-- Status: proposed (three choices confirmed by Clement on 2026-12-15; see "Review" at the end)
+- Status: proposed (every open question answered by Clement on 2026-12-15; see "Review" at the end)
 - Date: 2026-12-15
 
 Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
@@ -30,10 +30,12 @@ hit chance = weapon accuracy
            - REACTION_PENALTY if this is a watch shot (15)
            + HEIGHT_BONUS if the shooter stands on a higher level than the target (10)
            (+ the unit's aim, later)
-clamped to 0..=100
+clamped to MIN_HIT..=MAX_HIT (5..=95)
 ```
 
-Range is counted the same way as sight: the greater of the x and y distance. **Height:** a shooter on a higher level than its target gets `HEIGHT_BONUS` (10), whatever the difference in levels; a shooter below its target gets no penalty. Cover still counts as usual. Damage is fixed per weapon; the only randomness is whether the shot hits and where a miss goes.
+Range is counted the same way as sight: the greater of the x and y distance. **Height:** a shooter on a higher level than its target gets `HEIGHT_BONUS` (10), whatever the difference in levels; a shooter below its target gets no penalty. Cover still counts as usual: height does not cancel half cover.
+
+**No shot is certain.** A shot's chance is clamped to `MIN_HIT`..=`MAX_HIT` (5 to 95), so heavy cover never makes a shot pointless and point-blank can still miss. Melee keeps its own rule (base 100, ADR 0019). Damage is fixed per weapon; the only randomness is whether the shot hits and where a miss goes.
 
 **Who can shoot what.** The shooter must see the target itself: its own line of sight, its own front arc and the sight radius (ADR 0013, 0019). Squad-wide sight is not enough ("squad sight" could be a later perk). A weapon's maximum range is at most `SIGHT_RADIUS`. Steam blocks a shot as it blocks sight, except between adjacent cells. Shooting faces the shooter toward the target at no extra cost, like any attack (ADR 0019), but a target behind the shooter is not visible, so the shooter must turn first (half an AP).
 
@@ -70,6 +72,7 @@ The preview lists what a miss could hit, from the same sim call: the cover part,
 
 `Command::Watch { unit }` spends the weapon's shot AP and ends the unit's turn. Until the unit's next turn starts, the first enemy that finishes a step in a cell the watcher can see (its front arc, the sight radius, within the weapon's range) draws one shot at `REACTION_PENALTY`. Then the watch ends. If nothing triggers it, the AP is gone; it does not carry over.
 
+- The watched area is the unit's full front arc (the five directions it sees), not a narrower cone.
 - Only enemy units trigger a watch. Civilians, the press and Windows that have not turned never do.
 - A watch shot resolves after the triggering step and before the enemy's next one, and misses go somewhere as above. If the enemy survives, it continues its turn.
 - Facing matters here: the player aims a watch by turning the unit first, and an enemy that comes from behind is not seen.
@@ -90,11 +93,14 @@ Until loadouts exist (ADR 0022), the prototype gives everyone a placeholder:
 | Carbine | Squad | 2 | 4 | 75 | 5 | 8 |
 | Pistol | Pump-station enemies | 2 | 3 | 70 | 3 | 6 |
 
-Silt and Windows stay melee only. Worked examples for the carbine (`RANGE_PENALTY` 5):
+Silt and Windows stay melee only. No weapon has ammunition or reloading in the prototype.
+
+**Unturned Windows.** A Window that has not turned is a civilian on the map, and the squad may shoot it. To everyone watching it is the agency shooting a civilian, so it counts as deliberate harm (tactical.md, "Civilian harm"), even though it was a horror. Worked examples for the carbine (`RANGE_PENALTY` 5):
 
 - 4 cells, no cover: 75.
 - 7 cells, half cover: 75 − 2 × 5 − 20 = 45.
 - 8 cells, full cover: 75 − 3 × 5 − 40 = 20.
+- 8 cells, full cover, watch shot: 75 − 3 × 5 − 40 − 15 = 5, exactly the floor. With these placeholder numbers no carbine shot goes below 5 or above 85 (75 + 10 from height), so the clamp only starts to matter once unit aim or new penalties are added.
 - 6 cells, half cover, shooting down from the office deck: 75 − 1 × 5 − 20 + 10 = 60.
 - Watch shot at 3 cells, no cover: 75 − 15 = 60.
 
@@ -126,18 +132,10 @@ What that means for a fight: an enemy has 8 HP, so a carbine needs 2 hits. At 75
 - **Rolls.** ADR 0019 says `Battle` never draws a number: `replay::apply` decides the hit and passes it in. One command can now need several rolls (a move that triggers a watch shot that misses and strays), so `replay::apply` would pass a narrow roll source, drawing from the seeded RNG in a fixed order, into `Battle::apply` instead of a decided boolean. This amends that line of ADR 0019 and needs a boundary test that `Battle` cannot reach the RNG any other way.
 - **Units need a weapon.** `Unit` gains a weapon (a small enum for now, data later), and a watch flag that the state hash covers.
 - **Line of fire.** `los` needs a variant of `has_line_of_sight` that returns the first part, unit or civilian on the line, for strays. Sight and fire must use one trace so they can never disagree.
-- **Civilians can be hit.** Today civilians have no HP. The proposed minimum: a civilian struck by a stray is wounded, flees, and counts as accidental harm on the results screen. That extends ADR 0008 when built.
+- **Civilians can be hit and shot.** Today civilians have no HP, and no command can target one; shooting an unturned Window needs a command that targets a civilian. The proposed minimum: a civilian struck by a stray is wounded, flees, and counts as accidental harm on the results screen. That extends ADR 0008 when built.
 - **Golden values move.** The squad's and the pump-station enemies' weapons change the prototype's play and its golden replay; melee-only scenarios stay as they are.
 - **Previews and log.** The UX draft's "waiting on rules" entries become buildable: hit chance with its parts (accuracy, range, cover, reaction), cover icons on hovered cells, what a miss could hit, a watch icon and its arc. Callouts would read "Miss", "Hit cover" and "Stray: hit water main", never a number.
-- **Tests.** Scenario tests for cover from each side, cover lost when its wall breaks, a miss against cover damaging that cover, a stray hitting a wall and a civilian, watch triggering once and never on a civilian, and a property test that the hit chance stays within 0 to 100.
-
-## Open questions for Clement
-
-1. **Clamping.** Should a shot always keep a small chance to hit and to miss (for example 5 to 95), or can cover and range bring it to 0 and point-blank stay certain?
-2. **Height and cover.** Beyond the height bonus, should a higher shooter also ignore half cover (a prop or rubble seen from above)?
-3. **Watch cone.** The full front arc (five directions), or a narrower cone the player picks (Phoenix Point style)?
-4. **Ammunition and reloading.** None in the prototype. Wanted later, given the city's scarce matter (story.md)?
-5. **Shooting an unturned Window.** It looks like the agency shooting a civilian (enemies.md). Should the prototype refuse that shot, or allow it as deliberate harm?
+- **Tests.** Scenario tests for cover from each side, cover lost when its wall breaks, a miss against cover damaging that cover, a stray hitting a wall and a civilian, watch triggering once and never on a civilian, and a property test that the hit chance stays within 5 to 95.
 
 ## Review (2026-12-15)
 
@@ -147,4 +145,12 @@ Clement confirmed three choices on 2026-12-15:
 - **Strays hit anyone:** a stray can hit civilians (accidental harm) and the squad's own units (friendly fire), not only map parts.
 - **Height gives a bonus:** a shooter on a higher level than its target gets `HEIGHT_BONUS` (10) to hit. The value is a placeholder; whether height also ignores half cover is still open.
 
-The record stays proposed until the remaining questions are answered and Clement merges it.
+Clement also accepted these on 2026-12-15:
+
+- **Clamp:** every shot's chance stays between 5 and 95.
+- **Height does not cancel half cover;** the bonus alone is enough for now.
+- **Watch covers the full front arc.**
+- **Unturned Windows can be shot,** and it counts as deliberate civilian harm.
+- **No ammunition or reloading** in the prototype.
+
+The record stays proposed until Clement merges it.
