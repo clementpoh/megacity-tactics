@@ -6,7 +6,6 @@ use bevy::prelude::*;
 use bevy::render::view::screenshot::{Screenshot, save_to_disk};
 use megacity_tactics::MapViewPlugin;
 use megacity_tactics::battle_view::{BattlePlugin, BattleSim};
-use megacity_tactics::fog::{FogMemory, FogTint};
 use sim::battle::Command;
 use sim::prototype_map::{prototype_map, prototype_state, prototype_units};
 use sim::turn::UnitId;
@@ -33,14 +32,7 @@ fn main() {
 
 /// Walk unit 1 east along row 2, a few steps a turn, ending each turn, so the view slides off
 /// the cells it passed. Then shoot the result.
-fn drive(
-    mut frame: Local<u32>,
-    mut commands: Commands,
-    out: Res<Out>,
-    mut sim: ResMut<BattleSim>,
-    plates: Query<Entity, With<FogTint>>,
-    memory: Res<FogMemory>,
-) {
+fn drive(mut frame: Local<u32>, mut commands: Commands, out: Res<Out>, mut sim: ResMut<BattleSim>) {
     *frame += 1;
     let f = *frame;
     if f.is_multiple_of(6) && f <= 150 {
@@ -70,24 +62,6 @@ fn drive(
         commands
             .spawn(Screenshot::primary_window())
             .observe(save_to_disk(format!("{}/fog_moved.png", out.0)));
-    }
-    if f == 290 {
-        let grid = sim.state().grid();
-        let view = sim
-            .battle()
-            .map(|b| sim::fog::squad_view(grid, b))
-            .unwrap_or_default();
-        let remembered = grid
-            .iter()
-            .map(|(p, _)| p)
-            .filter(|p| memory.knows(*p) && !view.contains(p))
-            .count();
-        println!(
-            "DIAG plates={} seen_now={} remembered_not_in_view={}",
-            plates.iter().count(),
-            view.len(),
-            remembered
-        );
     }
     if f == 300 {
         std::process::exit(0);
