@@ -13,6 +13,7 @@ pub mod battle_view;
 pub mod camera;
 pub mod city;
 pub mod fog;
+pub mod hover;
 mod models;
 pub mod playtest;
 pub use models::required_models;
