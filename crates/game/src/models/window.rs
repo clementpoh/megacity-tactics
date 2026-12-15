@@ -10,7 +10,7 @@ const HOLD_END: f32 = 0.10;
 const SNAP_END: f32 = 0.20;
 const REVEAL_END: f32 = 0.55;
 
-/// Lives on the marker, so switching GLB variants does not replay the reveal.
+/// Lives on the marker so the reveal clock survives a scene reload.
 #[derive(Component, Default)]
 pub(crate) struct WindowReveal {
     elapsed: f32,
@@ -45,7 +45,7 @@ pub(crate) fn play_window_reveals(
     mut transforms: Query<&mut Transform>,
 ) {
     for (marker, mut reveal) in &mut reveals {
-        // Start when the model is ready. A briefly missing variant pauses the pose.
+        // Start when the model is ready, and pause if the asset is reloading.
         let Some(mut head) = reveal.head.and_then(|head| transforms.get_mut(head).ok()) else {
             continue;
         };
