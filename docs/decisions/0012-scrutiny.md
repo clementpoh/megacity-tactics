@@ -115,3 +115,7 @@ One change: **the press takes longer to arrive.** Clement chose both a higher th
 - A mission that starts at or above the threshold from district heat has the press on site from the first turn, as before.
 
 Built 2026-12-12. `SimState::press_due` holds the round the crew arrives on, set when scrutiny first reaches the threshold and covered by the state hash once set. The crew arrives after the command that starts that round. `scrutiny::press_travel` gives the delay (`PRESS_MIN_TRAVEL` = 1 is the floor), and the HUD reads `scrutiny::press_rounds_left` for its countdown. The numbers in "Implemented (2026-12-12)" above that say the press arrives at 3 are superseded by these.
+
+## Decided 2026-12-15: the political preview shows owner and value, not the exact standing change
+
+The hover preview for a wall or prop shows whose property it is and its value (for example "Caisson, value 3"). It does not show the exact standing change ("-2 Caisson"). Reason: showing the exact cost before a breach lets a player tune every wall against a faction's standing, which turns the political layer into a spreadsheet. The exact price is shown on the results screen, after the consequence is known. The number that moves standing is unchanged: collateral alone moves standing, as above. This is presentation, so the preview wording can change without a rule change.
