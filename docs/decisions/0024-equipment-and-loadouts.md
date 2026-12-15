@@ -16,7 +16,7 @@ Clement asked on 2026-12-15 how equipment should work. The full design is in `do
 1. **Four slots, no weight.** Weapon, armour and two belt slots, each belt slot one use. Bare-handed melee needs no slot. Bulk is paid only by heavy armour (each step costs more AP units) and heavy weapons (they also take a belt slot).
 2. **Ablative armour, no location damage.** Armour points soak damage before HP and do not return in the mission. Worn armour is repaired after the mission for funding and time. Health stays as pips, with an armour row; no body diagram. Effects such as slowed or disarmed come from specific weapons as statuses (ADR 0009 style), not from hit locations.
 3. **Belt items are used up.** Throws land exactly on a visible cell in range, with no roll; the area effect carries the risk. Placed charges go off at the start of the placer's next turn. Explosions count as gunfire for scrutiny and make no witnesses.
-4. **Ammunition only for energy weapons.** Ballistics have none in the mission; their upkeep is paid in the city. Energy weapons carry one Wellspring cell with a fixed number of shots per mission, recharged at headquarters and throttled by Wellspring standing, with no recharge during the Dimming.
+4. **Magazines for every gun in the main game; no ammunition in the prototype.** Clement (2026-12-15): keep it simple for the prototype, not necessarily for the main game. Proposed for the main game: each gun has a magazine of fixed shots; reloading costs 1 AP and uses a spare; a belt slot holds 2 spares of one type, so spares compete with grenades and charges. Energy weapons follow the same rule with a scarcer magazine, the Wellspring cell: metered, recharged at headquarters, throttled by Wellspring standing, never recharged during the Dimming. The prototype keeps ADR 0023's no ammunition and tracks nothing.
 5. **Dropped gear can be picked up.** A dead unit drops what it carries. Taking an item costs 1 AP from the same or an adjacent cell. Using captured faction gear in sight of that faction's people costs standing at the end of the mission.
 6. **An armoury with provenance, persistent loadouts that refill themselves.** The stockpile counts items tagged by how they were obtained (licensed or bought, traded, captured, made). Loadouts stay with soldiers and refill from stock before each mission; the prep screen shows only shortages.
 7. **Recovery depends on holding the field.** If no enemy is left standing, everything on the map comes home. If the squad withdraws, only what it carries does. The first captured item of each faction kind opens a conventional research project (ADR 0016).
@@ -43,13 +43,13 @@ Clement asked on 2026-12-15 how equipment should work. The full design is in `do
 
 **Ammunition**
 
-1. **Energy cells only** (recommended). Rationing appears where the story wants it (the Wellspring dependency and the Dimming) and nowhere else.
-2. **Magazines for every gun.** Familiar, adds a reload decision, but is bookkeeping on every turn.
+1. **Magazines for every gun, energy cells as the scarce kind, deferred past the prototype** (recommended, following Clement's steer). A reload decision on every gun, spares that compete for belt slots, and one rule that also carries the Wellspring dependency and the Dimming's rationing. The bookkeeping is per magazine, not per round, and the prototype skips it until the core is tested.
+2. **Energy cells only.** Rationing appears only where the story wants it, but ballistic guns never run dry, so there is no reload decision and ammunition is a special case.
 3. **None at all.** Simplest, but loses the Dimming's rationing and the Wellspring's lever.
 
 ## Consequences
 
-- **`Unit` gains a `Loadout`** (weapon, armour with remaining points, two belt slots) and the state hash covers it. Item kinds are a small enum for the prototype and move to a data file later (AGENTS.md: data over hard-coding).
+- **`Unit` gains a `Loadout`** (weapon, armour with remaining points, two belt slots) and the state hash covers it. Magazines, when built after the prototype, add shots left to the weapon, a `Reload` command and a refusal for shooting or watching on empty. Item kinds are a small enum for the prototype and move to a data file later (AGENTS.md: data over hard-coding).
 - **Battles start from loadouts.** The prototype map's units, and the replay's starting parameters, name each unit's loadout, so golden values move when this is built.
 - **New commands:** `Throw { unit, item, at }`, `Place { unit, item, at }`, `PickUp { unit, at }`. Each refuses with a reason the HUD can show. A placed charge is battle state that goes off at the start of its placer's turn.
 - **Smoke is a new cloud** alongside steam in the surfaces table (ADR 0010). That extends ADR 0010's prototype set of three surfaces plus steam, which the milestone limits to 2 or 3 surface types; smoke reuses steam's rules, so it adds a source, not an interaction.

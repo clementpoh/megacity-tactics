@@ -6,7 +6,7 @@ Provisional (ADR 0024, proposed). How weapons, armour and items work in a fight 
 
 - **Loadout is a political choice.** Each gear family belongs to a faction (see [Research structure](story.md#research-structure)), so what a soldier carries says whom the agency depends on.
 - **Every item adds a verb.** Gear that only adds damage is stat escalation, which [Fun to the end](story.md#fun-to-the-end) rules out. A better number may come with a new verb, never alone.
-- **No inventory busywork.** No weight tables, no ammunition counting for ballistics, no item tetris. Loadouts persist and refill themselves from the armoury.
+- **No inventory busywork.** No weight tables and no item tetris. Ammunition is counted in magazines, not rounds. Loadouts persist and refill themselves from the armoury.
 - **The city pays for what the fight uses.** Matter is scarce, so worn armour, spent charges and lost guns cost the agency money and dependence after the mission.
 
 ## In the fight
@@ -17,7 +17,7 @@ Provisional (ADR 0024, proposed). How weapons, armour and items work in a fight 
 | --- | --- | --- |
 | Weapon | One gun | Sets shot AP, damage, accuracy and ranges (ADR 0023). Bare-handed melee is always available and needs no slot. |
 | Armour | One armour | Ablative points and a move cost (below) |
-| Belt 1, Belt 2 | One use each | Grenades, charges, kits. A heavy weapon also takes Belt 2. |
+| Belt 1, Belt 2 | One use each, or 2 spare magazines | Grenades, charges, kits, spare magazines (main game). A heavy weapon also takes Belt 2. |
 
 There is no weight. Bulk is paid in two ways only: heavy armour makes each step cost more AP, and a heavy weapon takes a belt slot.
 
@@ -38,8 +38,16 @@ There is no weight. Bulk is paid in two ways only: heavy armour makes each step 
 
 **Ammunition**
 
-- **Ballistics:** no ammunition in the mission (as ADR 0023 decided for the prototype). The cost is paid in the city: each mission that fires a ballistic weapon uses a little stock, bought from the arms manufacturer or Caisson supply.
-- **Energy weapons** (later) carry one Wellspring cell with a fixed number of shots per mission. Cells recharge at headquarters between missions, metered by the Wellspring, which can throttle recharges when standing drops. During the Dimming no cell recharges, so an expedition rations shots. This is the only ammunition counting in the game.
+Clement, 2026-12-15: keep it simple for the prototype, not necessarily for the main game. Proposed for the main game:
+
+- **Every gun has a magazine** of a fixed number of shots and starts the mission loaded. Each shot, watch shots included, uses one. A gun with an empty magazine cannot shoot or go on watch; melee is still available.
+- **Reloading costs 1 AP** and uses a spare magazine.
+- **Spare magazines take a belt slot.** One belt slot holds 2 spares of one gun's type. So the trade is real: a second spare slot means one fewer grenade or charge. There is no backpack.
+- **Energy weapons use the same rule with a scarcer magazine:** a Wellspring cell. Cells are licensed, metered and recharged at headquarters between missions, the Wellspring can throttle recharges when standing drops, and none recharge during the Dimming, so an expedition rations them. Ballistic magazines are cheap and bought from the arms manufacturer or Caisson supply.
+- **Magazines can be picked up** from the dead like any item, if they fit a gun the unit carries.
+- Placeholder sizes: carbine 6 shots (3 turns of firing at 2 AP a shot), pistol 8, energy weapons 4 per cell.
+
+**Prototype: no ammunition at all** (ADR 0023). Guns never run dry and nothing is tracked. The prototype has no energy weapons, so nothing is lost by deferring the whole rule.
 
 **Picking things up**
 
@@ -80,4 +88,5 @@ The squad carries carbine, vest, one smoke canister and one breaching charge. Th
 - Which gear each faction fields in each act (also open in enemies.md).
 - Stun and restraint (batons, nets) for taking captives, which the investigation design will need.
 - Whether a soldier can carry a second weapon, and how heavy weapons work beyond taking a belt slot.
+- Whether magazines stay as proposed for the main game once the prototype has been played (Clement left this open).
 - What a faction learns from gear the squad left behind.
