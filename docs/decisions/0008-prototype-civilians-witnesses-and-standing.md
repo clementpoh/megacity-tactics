@@ -66,7 +66,7 @@ Agreed with Clement on 2026-12-11. Built on 2026-12-11; see "Implemented" at the
 
 - Whether fleeing becomes the dominant way to avoid witnesses. Needs playtesting.
 - Optional link to scrutiny: each civilian who flees chaos and exits adds scrutiny, in place of "+1 per round a fire burns" (ADR 0012). A fire in an empty building would then draw little notice. Not adopted yet.
-- Whether civilians also flee from enemies and gunfire.
+- Whether civilians also flee from enemies and gunfire. (Enemies: answered in the review below. Violence and noise: proposed in ADR 0025.)
 - Whether hazards can harm civilians caught in them; civilian harm still waits for area damage.
 
 **Implemented (2026-12-11).**
