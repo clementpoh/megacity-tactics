@@ -2,7 +2,7 @@
 //! Events are not state: they are not stored on SimState and not in the state hash.
 
 use sim::battle::{Battle, Command as BattleCommand, Side, Unit};
-use sim::events::{Event, apply_with_events};
+use sim::events::{Event, apply_with_events, apply_with_events_decided};
 use sim::grid::{GridPos, MapPart, Material, PartKind, TileGridBuilder};
 use sim::replay::Command;
 use sim::replay::SimState;
@@ -142,4 +142,52 @@ fn events_are_not_in_the_state_hash() {
         sim::replay::state_hash(&with_events),
         sim::replay::state_hash(&plain)
     );
+}
+
+#[test]
+fn a_missed_attack_reports_a_miss_and_no_hit() {
+    // A miss is reported from the decided roll, not inferred from hit points: a miss and a
+    // zero-damage hit look the same on hit points, so the roll is passed in explicitly.
+    let mut s = state(10);
+    let events = apply_with_events_decided(
+        &mut s,
+        &Command::Battle(BattleCommand::Attack {
+            unit: UnitId(1),
+            target: UnitId(2),
+        }),
+        false,
+    )
+    .expect("legal");
+    assert_eq!(
+        events,
+        vec![Event::Missed {
+            attacker: UnitId(1),
+            target: UnitId(2)
+        }]
+    );
+    assert_eq!(
+        s.battle().and_then(|b| b.unit(UnitId(2)).map(|u| u.hp())),
+        Some(10),
+        "a miss leaves the target's hit points alone"
+    );
+}
+
+#[test]
+fn a_landed_attack_reports_a_hit_not_a_miss() {
+    let mut s = state(10);
+    let events = apply_with_events_decided(
+        &mut s,
+        &Command::Battle(BattleCommand::Attack {
+            unit: UnitId(1),
+            target: UnitId(2),
+        }),
+        true,
+    )
+    .expect("legal");
+    assert!(events.contains(&Event::Hit {
+        attacker: UnitId(1),
+        target: UnitId(2),
+        damage: sim::battle::ATTACK_DAMAGE
+    }));
+    assert!(!events.iter().any(|e| matches!(e, Event::Missed { .. })));
 }

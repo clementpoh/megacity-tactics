@@ -159,6 +159,28 @@ pub fn step(mut state: SimState, command: &Command) -> SimState {
 /// `step` is this with the result dropped; the game uses this one so it can tell the
 /// player why a click did nothing. Either way the tick advances.
 pub fn apply(state: &mut SimState, command: &Command) -> Result<(), StepError> {
+    apply_reporting_roll(state, command).map(|_| ())
+}
+
+/// `apply`, also returning the decided hit for a melee attack (`Some(true)` landed,
+/// `Some(false)` missed), or `None` for any other command. The roll is made once, here; the
+/// event list reads it rather than inferring a miss from hit points (ADR 0006, 0019).
+pub fn apply_reporting_roll(
+    state: &mut SimState,
+    command: &Command,
+) -> Result<Option<bool>, StepError> {
+    apply_with_roll(state, command, None)
+}
+
+/// The one path a command takes through replay. `roll` is the decided hit for a melee attack;
+/// `None` rolls it on the seeded RNG as usual. Tests use `Some` to force a miss, and the event
+/// list reads the decided value, so the state and the events always agree.
+pub fn apply_with_roll(
+    state: &mut SimState,
+    command: &Command,
+    roll: Option<bool>,
+) -> Result<Option<bool>, StepError> {
+    let mut decided = None;
     let result = match command {
         Command::Damage { at, amount } => {
             let outcome = state.grid.damage(*at, *amount);
@@ -176,7 +198,12 @@ pub fn apply(state: &mut SimState, command: &Command) -> Result<(), StepError> {
                 // (ADR 0019). The battle never draws a number itself.
                 let hits = match *battle_command {
                     BattleCommand::Attack { unit, target } => {
-                        attack_hits(battle, &mut state.rng, unit, target)
+                        let landed = match roll {
+                            Some(hit) => hit,
+                            None => attack_hits(battle, &mut state.rng, unit, target),
+                        };
+                        decided = Some(landed);
+                        landed
                     }
                     _ => true,
                 };
@@ -216,7 +243,7 @@ pub fn apply(state: &mut SimState, command: &Command) -> Result<(), StepError> {
             "only a battle past the scrutiny threshold can have a press arrival scheduled"
         );
     }
-    result
+    result.map(|()| decided)
 }
 
 /// Whether a melee attack by `unit` on `target` lands (ADR 0019). The chance comes from the

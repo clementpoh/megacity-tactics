@@ -4,7 +4,7 @@
 
 use crate::battle::{ATTACK_DAMAGE, Battle};
 use crate::grid::GridPos;
-use crate::replay::{Command, SimState, StepError, apply};
+use crate::replay::{Command, SimState, StepError, apply_reporting_roll, apply_with_roll};
 use crate::turn::UnitId;
 
 /// One thing a command caused.
@@ -20,15 +20,31 @@ pub enum Event {
     },
     /// A unit left the battle with no hit points.
     Killed { unit: UnitId },
+    /// An attack was made and the roll missed: the AP was spent and nothing was dealt.
+    Missed { attacker: UnitId, target: UnitId },
 }
 
 /// Apply `command` and return the events it caused, in the order they happened. A refused
 /// command returns its error and no events, and leaves the state as it was.
 pub fn apply_with_events(state: &mut SimState, command: &Command) -> Result<Vec<Event>, StepError> {
     let before = snapshot(state.battle());
-    apply(state, command)?;
+    let decided = apply_reporting_roll(state, command)?;
     let after = snapshot(state.battle());
-    Ok(diff(&before, &after, command))
+    Ok(diff(&before, &after, command, decided))
+}
+
+/// `apply_with_events` with the melee roll given, for tests that need a known miss. The state
+/// is changed as the real command would change it only when the roll is a hit; a miss leaves
+/// the target alone. Events are the same as `apply_with_events` would report for that roll.
+pub fn apply_with_events_decided(
+    state: &mut SimState,
+    command: &Command,
+    hits: bool,
+) -> Result<Vec<Event>, StepError> {
+    let before = snapshot(state.battle());
+    apply_with_roll(state, command, Some(hits))?;
+    let after = snapshot(state.battle());
+    Ok(diff(&before, &after, command, Some(hits)))
 }
 
 /// The units a diff needs, by id: position, hit points and whether the unit is still there.
@@ -49,12 +65,24 @@ fn snapshot(battle: Option<&Battle>) -> Snapshot {
     Snapshot { units }
 }
 
-fn diff(before: &Snapshot, after: &Snapshot, command: &Command) -> Vec<Event> {
+fn diff(
+    before: &Snapshot,
+    after: &Snapshot,
+    command: &Command,
+    decided: Option<bool>,
+) -> Vec<Event> {
     let mut events = Vec::new();
     let Command::Battle(battle_cmd) = command else {
         return events;
     };
     if let crate::battle::Command::Attack { unit, target } = battle_cmd {
+        if decided == Some(false) {
+            events.push(Event::Missed {
+                attacker: *unit,
+                target: *target,
+            });
+            return events;
+        }
         // An attack is a hit whether or not the target survives: it spent the AP and dealt damage.
         if let Some(damage) = hp_lost(before, after, *target).filter(|d| *d > 0) {
             events.push(Event::Hit {
