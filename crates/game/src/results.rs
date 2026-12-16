@@ -13,7 +13,7 @@ use sim::grid::FactionId;
 use sim::results::{MissionContext, MissionReport, Stance, mission_report};
 use sim::scrutiny::Band;
 
-use crate::battle_view::{BattlePaused, BattleSim};
+use crate::battle_view::{BattlePaused, BattleSim, UnitAssets};
 use crate::models::motion::CombatPlayback;
 
 /// The report to show, if the mission has ended.
@@ -165,12 +165,16 @@ pub fn publish_results(
     sim: Option<Res<BattleSim>>,
     paused: Option<Res<BattlePaused>>,
     playback: Option<Res<CombatPlayback>>,
+    figures: Option<Res<UnitAssets>>,
     mission: Res<Mission>,
     mut results: ResMut<MissionResults>,
 ) {
     let Some(sim) = sim else { return };
     // On the city map, the last battle is over and already debriefed.
-    if paused.is_some() || sim.shot_in_progress(playback.as_deref()) {
+    if paused.is_some()
+        || sim.shot_in_progress(playback.as_deref())
+        || (figures.is_some() && sim.defeat_in_progress(playback.as_deref()))
+    {
         return;
     }
     if results.0.is_some() {

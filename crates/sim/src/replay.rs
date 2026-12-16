@@ -14,6 +14,7 @@ use crate::battle::{Battle, BattleError, Command as BattleCommand, Side, UnitKin
 use crate::civilians::{Affiliation, Awareness, Civilian, Movement, Nature, Role};
 use crate::grid::{Cloud, DamageOutcome, FactionId, GridPos, MapPart, Surface, TileGrid};
 use crate::scrutiny;
+use crate::turn::UnitId;
 
 /// SplitMix64: a small seeded generator. Same seed, same sequence, on every platform.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -180,7 +181,16 @@ pub fn apply_with_roll(
     command: &Command,
     roll: Option<bool>,
 ) -> Result<Option<bool>, StepError> {
+    apply_recording_effects(state, command, roll).map(|(decided, _)| decided)
+}
+
+pub(crate) fn apply_recording_effects(
+    state: &mut SimState,
+    command: &Command,
+    roll: Option<bool>,
+) -> Result<(Option<bool>, Vec<UnitId>), StepError> {
     let mut decided = None;
+    let mut knockdowns = Vec::new();
     let result = match command {
         Command::Damage { at, amount } => {
             let outcome = state.grid.damage(*at, *amount);
@@ -215,7 +225,7 @@ pub fn apply_with_roll(
                     }
                     _ => true,
                 };
-                let result = battle.apply_with_hit(&mut state.grid, *battle_command, hits);
+                let result = battle.apply_recording_effects(&mut state.grid, *battle_command, hits);
                 // Each round that ended during this command, with fire burning through
                 // it, draws scrutiny once (ADR 0012).
                 let rounds_ended = battle.round_number().saturating_sub(round_before);
@@ -225,8 +235,9 @@ pub fn apply_with_roll(
                         .saturating_add(rounds_ended.saturating_mul(scrutiny::FIRE_ROUND));
                 }
                 result
-                    .map(|outcomes| {
-                        for outcome in &outcomes {
+                    .map(|effects| {
+                        knockdowns = effects.knockdowns;
+                        for outcome in &effects.damage {
                             tally(&mut state.collateral, outcome);
                             state.scrutiny = state
                                 .scrutiny
@@ -251,7 +262,7 @@ pub fn apply_with_roll(
             "only a battle past the scrutiny threshold can have a press arrival scheduled"
         );
     }
-    result.map(|()| decided)
+    result.map(|()| (decided, knockdowns))
 }
 
 /// Whether a melee attack by `unit` on `target` lands (ADR 0019). The chance comes from the

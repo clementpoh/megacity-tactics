@@ -17,7 +17,7 @@ use megacity_tactics::battle_view::{
     BattlePlugin, BattleSim, CivilianMarker, Hud, UnitMarker, cell_centre, click_cell,
     end_turn_and_delay_keys, hud_text, run_enemy_turns, sync_units,
 };
-use sim::battle::{Battle, Command, Side, Unit};
+use sim::battle::{Battle, Command, Side, Unit, UnitKind};
 use sim::civilians::{Affiliation, Civilian, CivilianId};
 use sim::fog::Facing;
 use sim::grid::{GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder};
@@ -478,6 +478,8 @@ fn ranged_clicks_play_the_carbine_and_recoil_only_on_a_hit() {
         let target_model = marker(&mut app, target);
         wait_for_descendant(&mut app, shooter_model, "carbine_socket");
         wait_for_descendant(&mut app, target_model, "shin_L");
+        app.update();
+        assert!(combat_clip(&mut app, shooter_model, "Animation5").is_some());
 
         {
             let mut sim = app.world_mut().resource_mut::<BattleSim>();
@@ -512,10 +514,202 @@ fn ranged_clicks_play_the_carbine_and_recoil_only_on_a_hit() {
         }
         assert!(fired, "an accepted shot plays the ranged clip");
         assert_eq!(recoiled, hit);
-        app.update();
-        app.update();
+        let mut collapsed = false;
+        for _ in 0..30 {
+            app.update();
+            if app.world().get_entity(target_model).is_ok() {
+                collapsed |= combat_clip(&mut app, target_model, "Animation5").is_some();
+            }
+        }
+        assert_eq!(collapsed, hit);
         assert_eq!(app.world().get_entity(target_model).is_err(), hit);
+        assert!(combat_clip(&mut app, shooter_model, "Animation5").is_some());
     }
+}
+
+#[test]
+fn a_live_tile_animates_the_fall_even_when_the_skipped_turn_clears_the_status() {
+    use sim::battle::Status;
+    use sim::grid::{Embedded, EmbeddedSystem};
+    use sim::replay::{Command as ReplayCommand, replay};
+
+    let agent = UnitId(1);
+    let wet = at(2, 1);
+    let conduit = at(2, 2);
+    let mut grid = TileGridBuilder::new(6, 6, 1);
+    for y in 0..6 {
+        for x in 0..6 {
+            grid.place(at(x, y), floor());
+        }
+    }
+    grid.water(wet);
+    grid.place(
+        conduit,
+        MapPart {
+            kind: PartKind::Wall,
+            embedded: Some(Embedded {
+                system: EmbeddedSystem::PowerConduit,
+                owner: None,
+                value: 0,
+            }),
+            ..floor()
+        },
+    );
+    let start = SimState::mission(
+        grid.build(),
+        1,
+        Battle::new(vec![
+            Unit::new(agent, Side::Squad, at(1, 1), 10, 9),
+            Unit::new(UnitId(2), Side::Squad, at(2, 4), 10, 8),
+            Unit::new(UnitId(3), Side::Enemy, at(5, 5), 10, 1),
+        ]),
+        0,
+    );
+    let start = replay(
+        start,
+        &[ReplayCommand::Damage {
+            at: conduit,
+            amount: 1,
+        }],
+    );
+    let mut app = app_with_models(start);
+    app.update();
+    let model = marker(&mut app, agent);
+    wait_for_descendant(&mut app, model, "shin_L");
+    {
+        let mut sim = app.world_mut().resource_mut::<BattleSim>();
+        sim.send(Command::Move {
+            unit: agent,
+            to: wet,
+        });
+        assert!(sim.refusal().is_none());
+        assert_ne!(sim.battle().unwrap().active(), Some(agent));
+        assert!(!sim.battle().unwrap().has_status(agent, Status::KnockedDown));
+    }
+    let read = |app: &App| *app.world().get::<Transform>(model).unwrap();
+    app.update();
+    assert!(read(&app).translation.x < cell_centre(wet).x);
+    let mut grounded = false;
+    let mut rose = false;
+    for _ in 0..95 {
+        app.update();
+        let pose = read(&app);
+        let up = (pose.rotation * Vec3::Y).y;
+        if up < 0.32 {
+            assert!((pose.translation.y - 0.34).abs() < 0.13);
+            grounded = true;
+        } else if grounded && up > 0.98 {
+            rose = true;
+        }
+    }
+    assert!(grounded && rose);
+    assert_eq!(read(&app).translation, cell_centre(wet));
+}
+
+#[test]
+fn a_window_finishes_its_displayed_step_before_lunging() {
+    let target = UnitId(1);
+    let window = UnitId(2);
+    let origin = at(3, 2);
+    let destination = at(2, 2);
+    let mut app = app_with_models(state(vec![
+        Unit::new(target, Side::Squad, at(1, 2), 10, 1),
+        Unit::new(window, Side::Enemy, origin, 10, 9).with_kind(UnitKind::Window),
+    ]));
+    app.update();
+    let model = marker(&mut app, window);
+    let torso = wait_for_descendant(&mut app, model, "window_body");
+    {
+        let mut sim = app.world_mut().resource_mut::<BattleSim>();
+        sim.send(Command::Move {
+            unit: window,
+            to: destination,
+        });
+        assert!(sim.refusal().is_none());
+        sim.send(Command::Attack {
+            unit: window,
+            target,
+        });
+        assert!(sim.refusal().is_none());
+    }
+    let mut saw_stride = false;
+    let mut saw_lunge = false;
+    for _ in 0..43 {
+        app.update();
+        let x = app.world().get::<Transform>(model).unwrap().translation.x;
+        let lunge = (app.world().get::<Transform>(torso).unwrap().rotation * Vec3::Y).z > 0.5;
+        saw_stride |= x < cell_centre(origin).x && x > cell_centre(destination).x;
+        if lunge {
+            assert_eq!(x, cell_centre(destination).x);
+            saw_lunge = true;
+        }
+    }
+    assert!(saw_stride && saw_lunge);
+}
+
+#[test]
+fn a_witness_recoils_before_fleeing_and_the_press_raises_its_camera() {
+    let bystander = CivilianId(1);
+    let press = CivilianId(2);
+    let from = at(3, 2);
+    let mut grid = TileGridBuilder::new(6, 6, 1);
+    for y in 0..6 {
+        for x in 0..6 {
+            grid.place(at(x, y), floor());
+        }
+    }
+    grid.exit(at(3, 5));
+    let mut app = app_with_models(SimState::mission(
+        grid.build(),
+        1,
+        Battle::with_civilians(
+            vec![
+                Unit::new(UnitId(1), Side::Squad, at(1, 2), 10, 9),
+                Unit::new(UnitId(2), Side::Enemy, at(4, 2), 10, 1),
+            ],
+            vec![
+                Civilian::new(bystander, from, Affiliation::Public),
+                Civilian::press(press, at(2, 3)),
+            ],
+        ),
+        0,
+    ));
+    app.update();
+    let civilian = |app: &mut App, id| {
+        let world = app.world_mut();
+        world
+            .query::<(Entity, &CivilianMarker)>()
+            .iter(world)
+            .find(|(_, marker)| marker.0 == id)
+            .unwrap()
+            .0
+    };
+    let bystander = civilian(&mut app, bystander);
+    let press = civilian(&mut app, press);
+    let camera = wait_for_descendant(&mut app, press, "camera_socket");
+    wait_for_descendant(&mut app, bystander, "shin_L");
+    {
+        let mut sim = app.world_mut().resource_mut::<BattleSim>();
+        sim.send(Command::EndTurn);
+        sim.send(Command::EndTurn);
+    }
+    let location = |app: &App| app.world().get::<Transform>(bystander).unwrap().translation;
+    for _ in 0..10 {
+        app.update();
+        assert_eq!(location(&app), cell_centre(from));
+    }
+    assert!(combat_clip(&mut app, bystander, "Animation3").unwrap() > 0.);
+    for _ in 0..20 {
+        app.update();
+    }
+    let raised = app.world().get::<Transform>(camera).unwrap().translation.y;
+    let press_clip = combat_clip(&mut app, press, "Animation2");
+    assert!(
+        raised > 0.29,
+        "camera height {raised}, press clip time {press_clip:?}"
+    );
+    assert!(location(&app).distance(cell_centre(from)) > 0.);
+    assert!(combat_clip(&mut app, bystander, "Animation2").is_some());
 }
 
 #[test]

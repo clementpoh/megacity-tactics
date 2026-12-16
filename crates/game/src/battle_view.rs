@@ -5,7 +5,7 @@
 //! change it is `send`, which runs the command through `replay::apply`, so every change
 //! is a replayable command (ADR 0006). Systems read the state; they never edit it.
 
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::time::Duration;
 
 use crate::combat_log::{CombatLog, line_for};
@@ -30,13 +30,14 @@ use sim::turn::UnitId;
 use crate::battle_input::{command_for_click, commands_for_click, shot_for_cell};
 use crate::fog::{FogMemory, apply_fog, apply_fog_tint, apply_terrain_fog};
 use crate::models::actors::{Accent, Actor, ActorLook, apply_actor_accents, bind_actor_accents};
+use crate::models::fall::UnitFall;
 use crate::models::gear::{HELMET_SOCKET, Helmet, HelmetMount, mount_helmet};
 use crate::models::motion::{
-    CombatCue, CombatPlayback, FIRE_SECONDS, Locomotion, SHOT_FLIGHT, ShotCue, WalkMotion,
-    play_locomotion,
+    CarbineEquipped, CivilianMotion, CombatCue, CombatPlayback, FIRE_SECONDS, Locomotion,
+    SHOT_FLIGHT, ShotCue, WalkMotion, play_locomotion,
 };
 use crate::models::silt::{bind_silt_body, pose_silt_bodies};
-use crate::models::window::{WindowReveal, bind_window_reveal, play_window_reveals};
+use crate::models::window::{WindowReveal, bind_window_reveal, play_window_reveals, pose_windows};
 use crate::playtest::Recorder;
 use crate::results::Mission;
 use crate::{CellLevel, MapGrid, View};
@@ -56,13 +57,19 @@ pub struct BattleSim {
     combat_log: CombatLog,
     recorder: Option<Recorder>,
     /// Accepted unit steps waiting for the presentation layer to pick them up.
-    steps: BTreeMap<UnitId, Vec<GridPos>>,
+    steps: BTreeMap<UnitId, UnitSteps>,
     /// Accepted attacks waiting for the view, including whether a living target took damage.
     combat_cues: Vec<CombatCue>,
+    knockdowns: BTreeSet<UnitId>,
     /// Identifies a mission instance even if a restart is followed by commands in the same frame.
     generation: u64,
     /// Counts every change (a command sent, a restart), so views can tell when to redraw.
     version: u64,
+}
+
+struct UnitSteps {
+    origin: GridPos,
+    destinations: Vec<GridPos>,
 }
 
 impl BattleSim {
@@ -76,6 +83,7 @@ impl BattleSim {
             recorder: None,
             steps: BTreeMap::new(),
             combat_cues: Vec::new(),
+            knockdowns: BTreeSet::new(),
             generation: 0,
             version: 0,
         }
@@ -123,6 +131,7 @@ impl BattleSim {
         self.log.clear();
         self.steps.clear();
         self.combat_cues.clear();
+        self.knockdowns.clear();
         self.generation += 1;
         self.refusal = None;
         self.version += 1;
@@ -147,26 +156,37 @@ impl BattleSim {
             })
     }
 
+    pub(crate) fn defeat_in_progress(&self, playback: Option<&CombatPlayback>) -> bool {
+        self.combat_cues.iter().any(|cue| !cue.defeated.is_empty())
+            || playback.is_some_and(|playback| {
+                playback.generation == self.generation && playback.has_defeat()
+            })
+    }
+
     /// Run one battle command through the replay layer and log it. A refused command
     /// is logged too (it still advances the tick), and its reason kept for the HUD.
     pub fn send(&mut self, command: Command) {
         if let Some(recorder) = &mut self.recorder {
             recorder.append(command);
         }
-        let target_before = match command {
-            Command::Attack { target, .. } => self
-                .battle()
-                .and_then(|battle| battle.unit(target))
-                .filter(|unit| unit.kind() == UnitKind::Standard)
-                .map(|unit| (target, unit.hp())),
+        let target = match command {
+            Command::Shoot { target, .. } | Command::Attack { target, .. } => Some(target),
             _ => None,
         };
-        let aimed_at = match command {
-            Command::Shoot { unit, target } => self.battle().and_then(|battle| {
-                let shooter = battle.unit(unit)?;
-                let enemy = battle.unit(target)?;
-                Some((shooter.pos(), enemy.pos(), enemy.kind()))
-            }),
+        let target_before = target
+            .and_then(|id| self.battle()?.unit(id))
+            .map(|unit| (unit.pos(), unit.kind()));
+        let shot_from = match command {
+            Command::Shoot { unit, .. } => {
+                self.battle().and_then(|b| b.unit(unit)).map(|u| u.pos())
+            }
+            _ => None,
+        };
+        let move_from = match command {
+            Command::Move { unit, .. } => self
+                .battle()
+                .and_then(|battle| battle.unit(unit))
+                .map(|unit| unit.pos()),
             _ => None,
         };
         let c = SimCommand::Battle(command);
@@ -182,64 +202,62 @@ impl BattleSim {
                             .collect::<Vec<_>>()
                     })
                     .unwrap_or_default();
+                let mut defeated = Vec::new();
+                let mut hit = false;
                 for event in &events {
                     self.combat_log.push(line_for(event, &units));
+                    match event {
+                        Event::Killed { unit } => defeated.push(*unit),
+                        Event::KnockedDown { unit } => {
+                            self.knockdowns.insert(*unit);
+                        }
+                        Event::Hit { target: victim, .. } if Some(*victim) == target => hit = true,
+                        _ => {}
+                    }
                 }
-                if let Command::Shoot { unit, target } = command
-                    && let Some((from, to, target_kind)) = aimed_at
-                {
-                    let hit = events.iter().any(|event| {
-                        matches!(
-                            event, Event::Hit { attacker, target: victim, .. }
-                            if *attacker == unit && *victim == target
-                        )
+                let shot = shot_from
+                    .zip(target_before)
+                    .map(|(from, (to, target_kind))| ShotCue {
+                        from,
+                        to,
+                        hit,
+                        target_kind,
                     });
-                    let recoil = (hit && target_kind == UnitKind::Standard).then_some(target);
-                    let lethal = hit
-                        && self
-                            .battle()
-                            .is_some_and(|battle| battle.unit(target).is_none());
+                let swing = match command {
+                    Command::Shoot { unit, .. } => Some(unit),
+                    Command::Attack { unit, .. } | Command::AttackPart { unit, .. } => self
+                        .battle()
+                        .and_then(|battle| battle.unit(unit))
+                        .filter(|u| matches!(u.kind(), UnitKind::Standard | UnitKind::Window))
+                        .map(|_| unit),
+                    _ => None,
+                };
+                let recoil = target.filter(|_| {
+                    hit && target_before.is_some_and(|(_, kind)| kind == UnitKind::Standard)
+                });
+                if swing.is_some() || recoil.is_some() || !defeated.is_empty() {
                     self.combat_cues.push(CombatCue {
-                        swing: Some(unit),
+                        swing,
                         recoil,
-                        shot: Some(ShotCue {
-                            from,
-                            to,
-                            hit,
-                            target_kind,
-                            target,
-                            lethal,
-                        }),
+                        shot,
+                        defeated,
                     });
+                }
+
+                if let Command::Move { unit, to } = command
+                    && let Some(origin) = move_from
+                {
+                    self.steps
+                        .entry(unit)
+                        .or_insert_with(|| UnitSteps {
+                            origin,
+                            destinations: Vec::new(),
+                        })
+                        .destinations
+                        .push(to);
                 }
             }
             Err(error) => self.refusal = Some(error),
-        }
-        if self.refusal.is_none() {
-            match command {
-                Command::Move { unit, to } => self.steps.entry(unit).or_default().push(to),
-                Command::Attack { unit, .. } | Command::AttackPart { unit, .. } => {
-                    if let Some(battle) = self.battle() {
-                        let swing = battle
-                            .unit(unit)
-                            .filter(|u| u.kind() == UnitKind::Standard)
-                            .map(|_| unit);
-                        let recoil = target_before
-                            .filter(|&(target, hp)| {
-                                battle.unit(target).is_some_and(|victim| victim.hp() < hp)
-                            })
-                            .map(|(target, _)| target);
-                        if swing.is_some() || recoil.is_some() {
-                            self.combat_cues.push(CombatCue {
-                                swing,
-                                recoil,
-                                shot: None,
-                            });
-                        }
-                    }
-                }
-                _ => {}
-            }
         }
         self.log.push(c);
         self.version += 1;
@@ -250,7 +268,7 @@ fn advance_combat_playback(
     mut sim: ResMut<BattleSim>,
     mut playback: ResMut<CombatPlayback>,
     time: Res<Time>,
-    units: Query<(&UnitMarker, &WalkMotion)>,
+    units: Query<(&UnitMarker, &WalkMotion, &UnitFall, Has<WindowReveal>)>,
 ) {
     if playback.generation != sim.generation {
         *playback = CombatPlayback::default();
@@ -262,9 +280,15 @@ fn advance_combat_playback(
             .extend(std::mem::take(&mut sim.combat_cues));
     }
     playback.advance(time.delta_secs(), |actor| {
-        units
-            .iter()
-            .any(|(marker, walk)| marker.0 == actor && walk.segment().is_some())
+        sim.battle()
+            .is_some_and(|battle| battle.unit(actor).is_some())
+            && units.iter().any(|(marker, walk, fall, revealing)| {
+                marker.0 == actor
+                    && (revealing
+                        || walk.segment().is_some()
+                        || fall.is_occupied()
+                        || sim.knockdowns.contains(&actor))
+            })
     });
 }
 
@@ -431,6 +455,15 @@ pub fn publish_grid(
     grid.0 = sim.state().grid().clone();
 }
 
+type UnitMotionParts = (
+    Entity,
+    &'static mut UnitMarker,
+    Option<&'static mut Transform>,
+    Option<&'static mut WalkMotion>,
+    Option<&'static mut UnitFall>,
+    Has<WindowReveal>,
+);
+
 /// Keep one marker per living unit. The marker keeps the exact simulation cell for
 /// fog and picking, while the model travels along the accepted steps.
 pub fn sync_units(
@@ -439,30 +472,33 @@ pub fn sync_units(
     time: Res<Time>,
     assets: Option<Res<UnitAssets>>,
     playback: Option<Res<CombatPlayback>>,
-    mut markers: Query<(
-        Entity,
-        &mut UnitMarker,
-        Option<&mut Transform>,
-        Option<&mut WalkMotion>,
-    )>,
+    mut markers: Query<UnitMotionParts>,
 ) {
-    let mut steps = if sim.steps.is_empty() {
-        BTreeMap::new()
-    } else {
-        std::mem::take(&mut sim.steps)
-    };
+    let mut steps = std::mem::take(&mut sim.steps);
+    if assets.is_none() {
+        steps.clear();
+    }
     let battle = sim.battle();
     let mut seen = std::collections::BTreeSet::new();
-    for (entity, mut marker, transform, walk) in &mut markers {
+    for (entity, mut marker, transform, walk, mut fall, revealing) in &mut markers {
         let Some(unit) = battle.and_then(|battle| battle.unit(marker.0)) else {
             if assets.is_some()
-                && (sim.combat_cues.iter().any(|cue| {
-                    cue.shot
-                        .is_some_and(|shot| shot.lethal && shot.target == marker.0)
-                }) || playback.as_deref().is_some_and(|playback| {
-                    playback.generation == sim.generation && playback.holds_target(marker.0)
-                }))
+                && (sim
+                    .combat_cues
+                    .iter()
+                    .any(|cue| cue.defeated.contains(&marker.0))
+                    || playback.as_deref().is_some_and(|playback| {
+                        playback.generation == sim.generation && playback.holds_target(marker.0)
+                    }))
             {
+                // Silt can die in the same command that moves it onto live water.
+                if let (Some(mut walk), Some(pending)) = (walk, steps.remove(&marker.0))
+                    && let Some(&destination) = pending.destinations.last()
+                {
+                    *walk = WalkMotion::at(destination, sim.generation);
+                    marker.1 = destination;
+                    commands.entity(entity).insert(CellLevel(destination.z));
+                }
                 continue;
             }
             commands.entity(entity).despawn();
@@ -479,26 +515,29 @@ pub fn sync_units(
             continue;
         };
         if let Some(mut walk) = walk {
-            let accepted = (assets.is_some()
-                && matches!(unit.kind(), UnitKind::Standard | UnitKind::Silt))
-            .then(|| steps.remove(&marker.0))
-            .flatten();
-            let knocked_down =
-                battle.is_some_and(|battle| battle.has_status(marker.0, Status::KnockedDown));
+            let accepted = steps.remove(&marker.0);
             if walk.generation != sim.generation {
                 equip_default_helmet(&mut commands.entity(entity), unit);
+                if let Some(fall) = fall.as_deref_mut() {
+                    *fall = UnitFall::new(unit.kind(), unit.side() == Side::Squad);
+                }
+                let origin = accepted.as_ref().map_or(position, |steps| steps.origin);
+                *walk = WalkMotion::at(origin, sim.generation);
             }
-            if walk.generation != sim.generation || knocked_down || (moved && accepted.is_none()) {
+            if moved && accepted.is_none() {
                 *walk = WalkMotion::at(position, sim.generation);
             } else if let Some(accepted) = accepted {
-                for step in accepted {
+                for step in accepted.destinations {
                     walk.push(step);
                 }
             }
-            if unit.kind() == UnitKind::Silt {
-                walk.advance_skitter(time.delta_secs());
-            } else {
-                walk.advance(time.delta_secs());
+            if !fall.as_deref().is_some_and(UnitFall::is_occupied) {
+                match unit.kind() {
+                    UnitKind::Silt => walk.advance_skitter(time.delta_secs()),
+                    UnitKind::Window if !revealing => walk.advance_window(time.delta_secs()),
+                    UnitKind::Window => {}
+                    UnitKind::Standard => walk.advance(time.delta_secs()),
+                }
             }
             let translation = walk.translation();
             if transform.translation != translation {
@@ -513,15 +552,28 @@ pub fn sync_units(
             if !seen.contains(&id)
                 && let Some(unit) = battle.unit(id)
             {
+                let pending = steps.remove(&id);
+                let origin = pending.as_ref().map_or(unit.pos(), |steps| steps.origin);
+                let mut walk = WalkMotion::at(origin, sim.generation);
+                if let Some(pending) = pending {
+                    for step in pending.destinations {
+                        walk.push(step);
+                    }
+                }
                 let mut entity = commands.spawn((
                     UnitMarker(id, unit.pos()),
-                    Transform::from_translation(cell_centre(unit.pos())),
-                    WalkMotion::at(unit.pos(), sim.generation),
+                    Transform::from_translation(cell_centre(origin)),
+                    walk,
+                    UnitFall::new(unit.kind(), unit.side() == Side::Squad),
                     CellLevel(unit.pos().z),
                     Visibility::Inherited,
                 ));
                 equip_default_helmet(&mut entity, unit);
-                if unit.kind() == UnitKind::Window
+                if unit.side() == Side::Squad && unit.weapon().is_some() {
+                    entity.insert(CarbineEquipped);
+                }
+                if assets.is_some()
+                    && unit.kind() == UnitKind::Window
                     && sim
                         .start()
                         .battle()
@@ -577,8 +629,7 @@ pub fn civilian_look(c: &Civilian) -> CivilianLook {
     }
 }
 
-/// Keep one marker per civilian on the map, at its cell and in its look. Civilians who
-/// leave the map lose their marker.
+/// Keep one marker per civilian on the map through its last step to an exit.
 fn sync_civilians(
     mut commands: Commands,
     sim: Res<BattleSim>,
@@ -587,7 +638,7 @@ fn sync_civilians(
     mut markers: Query<CivilianMarkerParts>,
 ) {
     let Some(battle) = sim.battle() else {
-        for (entity, _, _, _, _) in &mut markers {
+        for (entity, _, _, _, _, _) in &mut markers {
             commands.entity(entity).despawn();
         }
         return;
@@ -609,16 +660,25 @@ fn sync_civilians(
         ActorLook(actor, accent)
     };
     let mut seen = std::collections::BTreeSet::new();
-    for (entity, mut marker, mut transform, mut walk, current) in &mut markers {
-        let Some(c) = crowd.get(marker.0) else {
+    for (entity, mut marker, mut transform, mut walk, mut motion, current) in &mut markers {
+        let present = crowd.get(marker.0);
+        let evacuee = || crowd.evacuated().iter().find(|c| c.id() == marker.0);
+        let Some(c) = present.or_else(evacuee) else {
             commands.entity(entity).despawn();
             continue;
         };
         seen.insert(marker.0);
         let look = civilian_look(c);
         let outfit_changed = marker.2 != look;
-        if walk.generation != sim.generation {
+        let restarted = walk.generation != sim.generation;
+        if restarted {
             *walk = WalkMotion::at(c.pos(), sim.generation);
+            *motion = CivilianMotion::default();
+        }
+        if look.state == CivilianState::Witness
+            && (restarted || marker.2.state != CivilianState::Witness)
+        {
+            motion.witness(look.press);
         }
         if marker.1 != c.pos() {
             walk.push(c.pos());
@@ -630,10 +690,33 @@ fn sync_civilians(
         if marker.1 != c.pos() || outfit_changed {
             *marker = CivilianMarker(c.id(), c.pos(), look);
         }
-        walk.advance(time.delta_secs());
+        motion.fleeing = c.movement() == Movement::Fleeing;
+        walk.advance(motion.advance(time.delta_secs()));
+        if present.is_none() && walk.segment().is_none() {
+            commands.entity(entity).despawn();
+            continue;
+        }
         transform.translation = walk.translation();
-        if let Some(yaw) = walk.yaw() {
-            transform.rotation = Quat::from_rotation_y(yaw);
+        let yaw = if motion.faces_horror(walk.segment().is_some()) {
+            let from = c.pos();
+            let grid = sim.state().grid();
+            battle
+                .unit_ids()
+                .into_iter()
+                .filter_map(|id| battle.unit(id))
+                .filter(|u| u.side() == Side::Enemy && sim::fog::sees(grid, from, u.pos()))
+                .map(|u| cell_centre(u.pos()) - cell_centre(from))
+                .min_by(|a, b| a.length_squared().total_cmp(&b.length_squared()))
+                .map(|direction| direction.x.atan2(direction.z))
+        } else {
+            walk.yaw()
+        };
+        if let Some(yaw) = yaw {
+            transform.rotation = crate::camera::ease_rotation(
+                transform.rotation,
+                Quat::from_rotation_y(yaw),
+                time.delta_secs(),
+            );
         }
     }
     for c in crowd.present() {
@@ -641,10 +724,16 @@ fn sync_civilians(
             continue;
         }
         let look = civilian_look(c);
+        let mut motion = CivilianMotion::default();
+        motion.fleeing = c.movement() == Movement::Fleeing;
+        if look.state == CivilianState::Witness {
+            motion.witness(look.press);
+        }
         let mut e = commands.spawn((
             CivilianMarker(c.id(), c.pos(), look),
             Transform::from_translation(cell_centre(c.pos())),
             WalkMotion::at(c.pos(), sim.generation),
+            motion,
             CellLevel(c.pos().z),
             Visibility::Inherited,
         ));
@@ -659,6 +748,7 @@ type CivilianMarkerParts = (
     &'static mut CivilianMarker,
     &'static mut Transform,
     &'static mut WalkMotion,
+    &'static mut CivilianMotion,
     Option<&'static ActorLook>,
 );
 
@@ -864,10 +954,10 @@ impl Plugin for BattlePlugin {
                     advance_combat_playback,
                     dress_markers,
                     sync_helmets,
-                    show_carbine,
                     sync_civilians,
                     play_locomotion,
                     play_window_reveals,
+                    pose_windows,
                     // Fog runs after both marker syncs, so a marker spawned this frame is
                     // hidden in the same frame and never shows for one frame (ADR 0013).
                     (apply_fog, apply_terrain_fog, apply_fog_tint)
@@ -1109,6 +1199,7 @@ type MarkerParts = (
     Option<&'static ActorLook>,
     Option<&'static mut Transform>,
     &'static WalkMotion,
+    &'static mut UnitFall,
 );
 
 /// Which colour a unit marker takes.
@@ -1238,6 +1329,24 @@ fn resolve_figure_assets(
                     .named_animations
                     .get("ranged")
                     .map(|clip| graph.add_clip(clip.clone(), 1., graph.root));
+                let mut optional_clip = |name| {
+                    gltf.named_animations
+                        .get(name)
+                        .map(|clip| graph.add_clip(clip.clone(), 1., graph.root))
+                };
+                let carry = match ["carry_idle", "carry_walk", "carry_attack", "carry_hit"]
+                    .map(&mut optional_clip)
+                {
+                    [Some(idle), Some(walk), Some(attack), Some(hit)] => {
+                        Some([idle, walk, attack, hit])
+                    }
+                    _ => None,
+                };
+                let hurry = optional_clip("hurry");
+                let witness = optional_clip("witness");
+                let fallen = optional_clip("brace_pose")
+                    .zip(optional_clip("defeat_pose"))
+                    .map(|(brace, defeated)| [brace, defeated]);
                 locomotion.insert(
                     model.id(),
                     Locomotion {
@@ -1246,6 +1355,10 @@ fn resolve_figure_assets(
                         walk,
                         combat,
                         ranged,
+                        carry,
+                        hurry,
+                        witness,
+                        fallen,
                     },
                 );
             }
@@ -1263,6 +1376,7 @@ type FigureModels<'w, 's> = Query<
         &'static WorldAssetRoot,
         Option<&'static Helmet>,
         Option<&'static UnitMarker>,
+        Has<CarbineEquipped>,
     ),
     With<WalkMotion>,
 >;
@@ -1277,7 +1391,7 @@ fn start_figure_player(
     names: Query<&Name>,
 ) {
     let entity = event.entity;
-    let (Some(assets), Ok((model, helmet, marker))) = (assets, models.get(entity)) else {
+    let (Some(assets), Ok((model, helmet, marker, armed))) = (assets, models.get(entity)) else {
         return;
     };
     if let Some(locomotion) = assets.locomotion.get(&model.id())
@@ -1296,7 +1410,8 @@ fn start_figure_player(
     {
         commands.entity(socket).insert(HelmetMount(helmet));
     }
-    if let Some(marker) = marker
+    if armed
+        && let Some(marker) = marker
         && let Some(socket) = children.iter_descendants(entity).find(|&child| {
             names
                 .get(child)
@@ -1307,7 +1422,7 @@ fn start_figure_player(
             ChildOf(socket),
             CarbineVisual(marker.0),
             WorldAssetRoot(assets.carbine.clone()),
-            Visibility::Hidden,
+            Visibility::Inherited,
         ));
     }
 }
@@ -1331,20 +1446,6 @@ fn sync_helmets(
 
 #[derive(Component)]
 struct CarbineVisual(UnitId);
-
-fn show_carbine(playback: Res<CombatPlayback>, mut guns: Query<(&CarbineVisual, &mut Visibility)>) {
-    let shooter = playback.shot().map(|(shooter, _, _)| shooter);
-    for (gun, mut visible) in &mut guns {
-        let want = if shooter == Some(gun.0) {
-            Visibility::Inherited
-        } else {
-            Visibility::Hidden
-        };
-        if *visible != want {
-            *visible = want;
-        }
-    }
-}
 
 fn draw_shot(
     playback: Res<CombatPlayback>,
@@ -1407,19 +1508,28 @@ fn draw_shot(
 /// Draw the unit's silhouette, accent, facing and posture from its current battle state.
 fn dress_markers(
     mut commands: Commands,
-    sim: Res<BattleSim>,
+    mut sim: ResMut<BattleSim>,
     assets: Option<Res<UnitAssets>>,
     rig: Option<Res<crate::camera::CameraRig>>,
     time: Res<Time>,
     playback: Res<CombatPlayback>,
     mut markers: Query<MarkerParts>,
 ) {
+    let mut knockdowns = std::mem::take(&mut sim.knockdowns);
     let Some(battle) = sim.battle() else { return };
     let active = battle.active();
     // Headless test apps load no camera, so fall back to the default rig's view.
     let rig = rig.map_or_else(crate::camera::CameraRig::default, |r| *r);
-    for (entity, marker, current, transform, walk) in &mut markers {
+    for (entity, marker, current, transform, walk, mut fall) in &mut markers {
         let Some(unit) = battle.unit(marker.0) else {
+            knockdowns.remove(&marker.0);
+            if let Some(mut transform) = transform
+                && let Some(elapsed) = playback.defeat_time(marker.0)
+            {
+                let heading = fall.heading(transform.rotation);
+                fall.collapse(elapsed);
+                *transform = fall.transform(walk.translation(), heading);
+            }
             continue;
         };
         let look = marker_look(
@@ -1447,6 +1557,7 @@ fn dress_markers(
             );
         }
         if let Some(mut t) = transform {
+            let current_yaw = fall.heading(t.rotation);
             let yaw = unit.facing().step().map_or_else(
                 || {
                     // All-round sight has no gameplay heading. Show the face to the player,
@@ -1462,27 +1573,30 @@ fn dress_markers(
                     let direction = cell_centre(shot.to) - cell_centre(shot.from);
                     direction.x.atan2(direction.z)
                 });
-            let heading = Quat::from_rotation_y(walk.yaw().unwrap_or(yaw));
-            let (want_rot, y) = if look.lying {
-                (
-                    heading * Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
-                    cell_centre(marker.1).y - 0.23,
-                )
+            if assets.is_some() {
+                let arrived = walk.segment().is_none() || fall.is_occupied();
+                let fell_this_frame = arrived && knockdowns.remove(&marker.0);
+                fall.advance(time.delta_secs(), look.lying && arrived, fell_this_frame);
+            }
+            let heading = if fall.is_occupied() {
+                current_yaw
             } else {
-                (heading, walk.translation().y)
+                let turned = crate::camera::ease_rotation(
+                    Quat::from_rotation_y(current_yaw),
+                    Quat::from_rotation_y(walk.yaw().unwrap_or(yaw)),
+                    time.delta_secs(),
+                ) * Vec3::Z;
+                turned.x.atan2(turned.z)
             };
-            // Turn smoothly toward the wanted facing, and drop to the ground height. A unit that
-            // is lying down snaps: knocked-down is an event, not a turn.
-            let rotation = if look.lying {
-                want_rot
-            } else {
-                crate::camera::ease_rotation(t.rotation, want_rot, time.delta_secs())
-            };
-            if t.rotation != rotation || t.translation.y != y {
-                t.rotation = rotation;
-                t.translation.y = y;
+            let pose = fall.transform(walk.translation(), heading);
+            if *t != pose {
+                *t = pose;
             }
         }
+    }
+    if assets.is_some() {
+        knockdowns.retain(|&unit| battle.unit(unit).is_some());
+        sim.knockdowns = knockdowns;
     }
 }
 

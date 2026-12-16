@@ -19,8 +19,10 @@ mod models;
 pub mod playtest;
 pub use models::required_models;
 pub mod results;
+mod utilities;
 pub mod view;
 use models::scenery::Scenery;
+use utilities::{UtilityAssets, animate_utilities, charge_distances};
 use view::LevelView;
 
 /// Bevy resource wrapping the authoritative map. The newtype lives here, not in
@@ -87,6 +89,7 @@ impl Plugin for MapViewPlugin {
                     camera::move_camera,
                     camera::ease_camera,
                     sync_map,
+                    animate_utilities,
                     apply_level_visibility,
                 )
                     .chain()
@@ -258,6 +261,7 @@ struct MapAssets {
     surface: Handle<Mesh>,
     cloud: Handle<Mesh>,
     effects: BTreeMap<Look, Handle<StandardMaterial>>,
+    utilities: UtilityAssets,
 }
 
 fn map_assets(
@@ -287,7 +291,7 @@ fn map_assets(
         ),
         (
             Look::Surface(SurfaceShade::Electrified),
-            flat(Color::srgb(0.55, 1.0, 1.0), 0.95),
+            flat(Color::srgb(0.28, 0.79, 0.93), 0.76),
         ),
         (
             Look::Surface(SurfaceShade::Fire),
@@ -303,6 +307,7 @@ fn map_assets(
         surface: meshes.add(Cuboid::new(TILE * 0.96, TILE * 0.04, TILE * 0.96)),
         cloud: meshes.add(Cuboid::new(TILE * 0.95, TILE * 0.9, TILE * 0.95)),
         effects,
+        utilities: UtilityAssets::new(&mut meshes, &mut materials),
     });
 }
 
@@ -332,6 +337,26 @@ fn sync_map(
             wanted.insert((pos, layer), (look, Scenery::for_cell(look, pos, original)));
         }
     }
+    let broken: BTreeMap<_, _> = wanted
+        .iter()
+        .filter_map(|(&(pos, layer), &(look, _))| {
+            if layer != Layer::Part || look != Look::Part(Shape::Heap, Shade::Rubble) {
+                return None;
+            }
+            match drawn.look(pos, Layer::Part) {
+                Some(Look::Part(_, shade @ (Shade::WaterMain | Shade::PowerConduit))) => {
+                    Some((pos, shade))
+                }
+                _ => None,
+            }
+        })
+        .collect();
+    let wave = charge_distances(
+        &grid.0,
+        broken
+            .iter()
+            .filter_map(|(&pos, &shade)| (shade == Shade::PowerConduit).then_some(pos)),
+    );
     drawn.0.retain(|key, (look, model, entity)| {
         let keep = wanted.get(key) == Some(&(*look, *model));
         if !keep {
@@ -356,7 +381,7 @@ fn sync_map(
             f32::from(pos.y) * TILE + TILE / 2.0,
         );
         let transform = model.map_or(position, |model| {
-            position.with_rotation(model.rotation_at(pos))
+            position.with_rotation(model.rotation_at(pos, grid.0.dims()))
         });
         let mut entity = commands.spawn((
             transform,
@@ -378,7 +403,23 @@ fn sync_map(
                 MeshMaterial3d(assets.effects[&look].clone()),
             ));
         }
-        drawn.0.insert((pos, layer), (look, model, entity.id()));
+        let entity = entity.id();
+        match (layer, broken.get(&pos), look) {
+            (Layer::Part, Some(Shade::WaterMain), _) => {
+                assets.utilities.burst(&mut commands, entity, pos)
+            }
+            (Layer::Part, Some(Shade::PowerConduit), _) => {
+                assets.utilities.spark(&mut commands, entity, pos)
+            }
+            (_, _, Look::Surface(SurfaceShade::Electrified)) => assets.utilities.live_water(
+                &mut commands,
+                entity,
+                pos,
+                wave.get(&pos).copied().unwrap_or(0),
+            ),
+            _ => {}
+        }
+        drawn.0.insert((pos, layer), (look, model, entity));
     }
 }
 

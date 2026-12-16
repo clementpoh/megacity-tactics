@@ -4,6 +4,7 @@ use bevy::gltf::GltfAssetLabel;
 use bevy::prelude::*;
 
 pub(crate) mod actors;
+pub(crate) mod fall;
 pub(crate) mod gear;
 pub(crate) mod motion;
 pub(crate) mod scenery;

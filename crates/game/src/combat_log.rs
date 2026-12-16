@@ -38,6 +38,7 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
             format!("{} misses {}", tag(units, *attacker), tag(units, *target))
         }
         Event::Killed { unit } => format!("{} is down", tag(units, *unit)),
+        Event::KnockedDown { unit } => format!("{} is knocked down", tag(units, *unit)),
     }
 }
 

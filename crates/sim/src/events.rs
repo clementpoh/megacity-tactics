@@ -4,7 +4,7 @@
 
 use crate::battle::{ATTACK_DAMAGE, Battle};
 use crate::grid::GridPos;
-use crate::replay::{Command, SimState, StepError, apply_reporting_roll, apply_with_roll};
+use crate::replay::{Command, SimState, StepError, apply_recording_effects};
 use crate::turn::UnitId;
 
 /// One thing a command caused.
@@ -20,6 +20,8 @@ pub enum Event {
     },
     /// A unit left the battle with no hit points.
     Killed { unit: UnitId },
+    /// The unit fell, even if this command also spent the turn it skips.
+    KnockedDown { unit: UnitId },
     /// An attack was made and the roll missed: the AP was spent and nothing was dealt.
     Missed { attacker: UnitId, target: UnitId },
 }
@@ -27,10 +29,7 @@ pub enum Event {
 /// Apply `command` and return the events it caused, in the order they happened. A refused
 /// command returns its error and no events, and leaves the state as it was.
 pub fn apply_with_events(state: &mut SimState, command: &Command) -> Result<Vec<Event>, StepError> {
-    let before = snapshot(state.battle());
-    let decided = apply_reporting_roll(state, command)?;
-    let after = snapshot(state.battle());
-    Ok(diff(&before, &after, command, decided))
+    apply_events(state, command, None)
 }
 
 /// `apply_with_events` with the melee roll given, for tests that need a known miss. The state
@@ -41,10 +40,24 @@ pub fn apply_with_events_decided(
     command: &Command,
     hits: bool,
 ) -> Result<Vec<Event>, StepError> {
+    apply_events(state, command, Some(hits))
+}
+
+fn apply_events(
+    state: &mut SimState,
+    command: &Command,
+    roll: Option<bool>,
+) -> Result<Vec<Event>, StepError> {
     let before = snapshot(state.battle());
-    apply_with_roll(state, command, Some(hits))?;
+    let (decided, knockdowns) = apply_recording_effects(state, command, roll)?;
     let after = snapshot(state.battle());
-    Ok(diff(&before, &after, command, Some(hits)))
+    let mut events = diff(&before, &after, command, decided);
+    events.extend(
+        knockdowns
+            .into_iter()
+            .map(|unit| Event::KnockedDown { unit }),
+    );
+    Ok(events)
 }
 
 /// The units a diff needs, by id: position, hit points and whether the unit is still there.

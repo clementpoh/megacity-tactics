@@ -5,3 +5,6 @@ attack = rig
 hit = rig
   | animate(name="hit", duration=0.30, fps=60, loop=false)
   | hit_react(dir=(-1,0,0), strength=0.45)
+// The game blends these poses as the figure falls or pushes up from the floor.
+brace_pose = rig | animate(name="brace_pose", duration=0.2, fps=15, loop=true) | turntable(turns=0)
+defeat_pose = rig | animate(name="defeat_pose", duration=0.2, fps=15, loop=true) | turntable(turns=0)

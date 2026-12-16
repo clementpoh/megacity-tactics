@@ -339,7 +339,7 @@ impl TileGrid {
 
 /// The four cells next to `p` on its level, in a fixed order. Positions off the low
 /// edge are left out; positions off the high edge are refused later by `index`.
-pub(crate) fn neighbours_on_level(p: GridPos) -> impl Iterator<Item = GridPos> {
+pub fn neighbours_on_level(p: GridPos) -> impl Iterator<Item = GridPos> {
     let GridPos { x, y, z } = p;
     [
         y.checked_sub(1).map(|y| GridPos { x, y, z }),
