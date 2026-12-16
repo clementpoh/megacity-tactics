@@ -1,0 +1,33 @@
+{
+  "created": "2026-12-15T13:47:23+00:00",
+  "status": "local retouch reviewed at crop scale",
+  "generator": "Pillow and NumPy",
+  "tool": "local retouch",
+  "edit": "Masked local retouch of the hairline and fork in the upper-left Canopy.",
+  "prompt_file": "art/concepts/strata-v3.txt",
+  "prompt_sha256": "9e1b85b1ec092a37591db697b71bb2ba7d9048e94d839423061012243d162722",
+  "prompt": "Use: the general architecture cutaway for the game's art bible.\nRequest: edit Image 1 in one place. Retouch the dark branching hairline on the upper-left Canopy panels. Reconstruct the warm luminous surface and the existing straight panel seams behind it. The panels across the ceiling are intact.\nComposition and finish: preserve the rest of Image 1, including the four architectural layers, central shaft, planted terraces, crop beds and coloured transit cabins.\nExclude: roof cracks, sky, skylights, transparent roof panels, creatures, tentacles, eyes, distinct faces, labels, arrows, letters, numbers, logos, borders and watermarks.\nOutput: portrait, 9:16.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/strata-v2-agy.jpg",
+      "role": "original image",
+      "sha256": "be3534e7cbfc7e41dabf8e13cc2c43f9a2233d4731a35549efc897826033fe46",
+      "width": 756,
+      "height": 1344,
+      "format": "JPEG"
+    }
+  ],
+  "repo": {
+    "commit": "3b35e94671e85109e078e642f82bffc5ff5ae38c",
+    "branch": "main",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/strata-v3-local.png",
+    "sha256": "cdaa56ec33e259103bd58c8e2808279ff8737b8019642e20f384783122ebad29",
+    "width": 756,
+    "height": 1344,
+    "format": "PNG"
+  }
+}

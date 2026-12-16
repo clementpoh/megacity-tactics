@@ -1,0 +1,40 @@
+{
+  "created": "2026-12-15T07:46:14+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.5.31",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/squad-sheet.txt",
+  "prompt_sha256": "290574704115af727b0b39a33f052c6daf1f4d629dada2f306d7ce4d9da2c31a",
+  "prompt": "Use: concept art for a turn-based tactical game played from a high three-quarter camera: a character sheet for the player's squad, to guide its 3D models.\nRequest: one sheet showing four field agents of a small civic agency in a bright, hopeful domed city, standing in a row, each seen from the front; and beneath the row, the same four again, small, seen from high above at a three-quarter angle, as the game's camera would see them.\nSubject: practical, modular field gear, slightly stylized proportions (hands and heads a little large, shoulders broad), simple silhouettes. Each wears a close-fitting dark grey-blue composite undersuit, broad smooth armour plates on chest, shoulders, forearms and shins in warm off-white enamel edged in dark composite, and a plain cream panel on the chest with no markings. Two wear the Patrol helmet: rounded and full-faced, sky-blue enamel, one cream stripe from brow to nape, a pale blue-glass visor. Two wear the Recon helmet: lower and angular, green enamel, a dark smoked visor that wraps round to the temples. The two helmet shapes must be told apart by silhouette alone.\nComposition: the four big figures evenly spaced, head to boots, the same height, in a neutral standing pose with arms a little away from the body; the small row beneath, each about a quarter of their height.\nFinish: clean game concept art, painted, broad flat colour blocks, crisp silhouettes, simple soft shading; not a photograph and not a 3D render.\nLight and palette: even, bright, shadowless light; the enamel colours clear and saturated against the plain light grey background.\nExclude: weapons; insignia, badges, logos, letters, numbers or any writing; camouflage; skulls; grime, battle damage or a grim military look; capes or cloth tabards; lettering or watermark.\nOutput: landscape, 16:9, plain light grey background. No lettering, border or watermark.\n",
+  "inputs": [],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "6c3fcf8ffa41f9e72a4a3731327139aaa323a5c5",
+    "branch": "main",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/squad-sheet-v1-agy.jpg",
+    "sha256": "df5349839980a13e93893387dba1f69371e8200f8f829502f53d3c8ebd4852a4",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "95ae69e5-195f-4a51-ab8a-37eaff75a45c",
+    "denied_actions": null,
+    "reply": "Generating the image via the image-generator subagent.\n/Users/cpoh/.gemini/antigravity-cli/brain/95ae69e5-195f-4a51-ab8a-37eaff75a45c/squad_character_sheet_1797320810265.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/95ae69e5-195f-4a51-ab8a-37eaff75a45c/squad_character_sheet_1797320810265.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

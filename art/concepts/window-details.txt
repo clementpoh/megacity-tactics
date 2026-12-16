@@ -1,0 +1,6 @@
+Use: a detail study of a turned Window for 3D modelling.
+Request: use Image 1 as the appearance reference. Draw three separate studies on a plain light grey sheet. Fill the left half with a close three-quarter view of the tilted turned head. On the right show their left and right hands from the back in the tense curled pose, each attached to enough forearm to show the wrist and the base of the dark chitin feelers.
+Subject: keep the commuter's hair, waxy skin, and dark violet-grey chitin from Image 1. The face has one deep diagonal socket, with a smooth continuous lip of skin. Put the largest cloudy pale eye between the two edges of that same socket, partly in the shadow of its upper lip. Arrange smaller cloudy eyes in short spaced rows across the forehead and both cheeks. Leave skin between the rows and the socket. Give each hand one thumb and four distinct fingers with enough separation to follow each finger to its own knuckle.
+Finish: painted model reference with clear edges and soft, even light.
+Exclude: blood, gore, raw flesh, open wounds, horns, glowing eyes, rot, letters, numbers, logos, borders and watermarks.
+Output: landscape, 16:9.

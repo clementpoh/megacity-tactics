@@ -1,0 +1,33 @@
+{
+  "created": "2026-12-15T13:47:23+00:00",
+  "status": "local retouch reviewed at crop scale",
+  "generator": "Pillow and NumPy",
+  "tool": "local retouch",
+  "edit": "Masked local retouch of the old crack, a fresh hairline inside the same tile, and a repositioned liner isolated from the original image.",
+  "prompt_file": "art/concepts/calyx-eve-v3.txt",
+  "prompt_sha256": "c7ff06f36cd0d94ec41041bcf103214f3c4b07672b00c4d7073db65cb60ee240",
+  "prompt": "Use: the title-screen image for Calyx on the eve of the bicentennial.\nRequest: edit Image 1 in two places. Paint over the existing forked crack in the upper-left Canopy. Add one short, unbranched dark hairline in the middle of that same panel. Centre it well within that tile, with broad uninterrupted luminous panel surface between the crack and the seams on every side.\nRequest for the ship gate: paint over the ship that overlaps the right jamb. Draw a smaller passenger liner wholly inside the storm-blue opening, up and to the left of its current position. There must be dark sky around its whole silhouette. Angle its bow up slightly, with a small row of warm portholes to identify it against the sky.\nComposition and finish: preserve the painted viewpoint, opaque warm Canopy, planted city rings, central spires, terrace crowd and plain-colour bunting.\nExclude: grime, decay, neon, rain inside the dome, sun, moon, stars, monsters, letters, words, numbers, logos, borders and watermarks.\nOutput: landscape, 16:9.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/calyx-eve-v2-agy.jpg",
+      "role": "original image",
+      "sha256": "805a959068fd719a0940faae63ec0b3c1d963879616edb4f8221600fe0a5574b",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "repo": {
+    "commit": "3b35e94671e85109e078e642f82bffc5ff5ae38c",
+    "branch": "main",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/calyx-eve-v3-local.png",
+    "sha256": "c90839c7466236c7c82dcd6837698547804584fac6970cc3a6baf8beb77618a4",
+    "width": 1344,
+    "height": 756,
+    "format": "PNG"
+  }
+}

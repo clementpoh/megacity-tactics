@@ -1,0 +1,7 @@
+Use: concept art for a game's title screen: a domed megacity on the eve of its two-hundredth founding day.
+Scene: a wide view across the city from a high terrace on a residential ring: concentric rings of garden-city towers and planted terraces rising to a cluster of tall spires at the centre; flying vehicles weaving between the spires; festive bunting and banners in plain colours strung along the walkways; crowds on the terraces. Above everything, the inside of an enormous opaque dome, its whole surface glowing with made daylight, held warm gold-white at dusk. Far off at the rim, a ship gate open in the dome's wall on a sliver of the real sky outside, dark and stormy, a passenger liner lifting through it. One quiet wrong note: a hairline dark crack across a single panel of the glowing dome, small and easy to miss.
+Composition: the terrace railing in the near foreground at the lower left; the central spires right of centre; the dome's curve filling the top third.
+Finish: painterly concept art, luminous and detailed; not a photograph and not a 3D render.
+Light and palette: warm, hopeful, festive; gold-white light from the dome, the greens of gardens, clean pale towers; the sky through the gate the only dark.
+Exclude: grime or dystopian decay; neon cyberpunk; rain; a sun, moon or stars inside the dome; monsters; letters, words, logos or numbers on banners or anywhere; lettering or watermark.
+Output: landscape, 16:9. No lettering, border or watermark.

@@ -1,0 +1,50 @@
+{
+  "created": "2026-12-15T08:51:46+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.5.31",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/calyx-eve-v2.txt",
+  "prompt_sha256": "210eed6717242eee1b94a45dbb50466971e64f71cd4af9d43d329ece62b9e4e8",
+  "prompt": "Use: title-screen concept art for Calyx on the eve of the bicentennial.\nRequest: edit Image 1 with two local changes. Replace the existing branching crack in the upper left with a single fine dark hairline contained well inside one of the luminous panels. Leave visible unbroken panel surface between both ends of the crack and the nearest seam.\nRequest for the ship gate: keep the gate at the same place on the distant rim with dark storm clouds beyond it. Set the passenger liner against the dark opening with a strip of sky visibly separating its entire silhouette from the gate jambs. Tip its bow slightly upward and outward as it departs. Give its hull a subtle row of warm passenger windows as small points of light.\nComposition and finish: preserve the painted view, opaque glowing dome, dusk palette, upper residential terrace, planted city rings, spires, crowds and plain-colour festivity of Image 1.\nExclude: grime, decay, neon, rain, sun, moon or stars inside the dome, monsters, letters, words, numbers, logos, lettering, borders and watermarks.\nOutput: landscape, 16:9.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/calyx-eve-v1-agy.jpg",
+      "role": "appearance reference",
+      "sha256": "3dfba621d067baf8d03f47a3647e8e1bb1dd4713fdb4924d6bbd7fb09c21e861",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "3b35e94671e85109e078e642f82bffc5ff5ae38c",
+    "branch": "main",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/calyx-eve-v2-agy.jpg",
+    "sha256": "805a959068fd719a0940faae63ec0b3c1d963879616edb4f8221600fe0a5574b",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "6ed96821-59e8-4217-829e-3a9e0158f11a",
+    "denied_actions": null,
+    "reply": "Generating image...\n/Users/cpoh/.gemini/antigravity-cli/brain/6ed96821-59e8-4217-829e-3a9e0158f11a/calyx_eve_v1_edit_1797324758357.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/6ed96821-59e8-4217-829e-3a9e0158f11a/calyx_eve_v1_edit_1797324758357.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

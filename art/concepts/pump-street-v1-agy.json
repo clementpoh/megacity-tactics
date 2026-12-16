@@ -1,0 +1,40 @@
+{
+  "created": "2026-12-15T07:48:59+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.5.31",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/pump-street.txt",
+  "prompt_sha256": "6848898f5f5dadd287ad91e90ceba54d05ca2de5be70e521662fdb829ceb26a0",
+  "prompt": "Use: concept art for a turn-based tactical game: a target look for its first mission's map, seen from the game's own camera.\nScene: a street in the mid-levels of a bright domed garden city, seen from high above at a 45-degree three-quarter angle, as an isometric tactical game sees its map. Across the middle runs a long concrete utility wall, head-high, carrying three exposed systems side by side: a yellow gas pipe, a thick blue water main and a power conduit in orange cable trays. North of the wall, a puddle of standing water beside it. At the upper right, an office deck raised one storey on columns, stairs up to it, two office workers at its railing. At the lower left, a busy covered market on wooden decking, wooden stalls and a kitchen wall behind them. At the lower right, a small disused pump station belonging to the water company: pale concrete walls, a closed metal door, a blank civic sign panel, planters by its entrance. Broad clean paving between, trees and planted beds, a few civilians in light colours. At the upper left corner, four small agents in coloured enamel armour, two with sky-blue helmets and two with green.\nComposition: the whole street in view like a game board, about twenty-four paces across each way; people small but readable; every wall, pipe and stall a clear, simple block.\nFinish: game concept art, painted, clean shapes, readable at a glance; not a photograph and not a 3D render.\nLight and palette: bright made daylight from the glowing ceiling of a dome high above (no sun and no sky), soft short shadows; warm whites, the greens of planting, pale concrete, clear signal colours on the pipes.\nExclude: grime, graffiti, ruins or dystopian decay; rain; night; neon; letters, words, numbers or logos on signs or anywhere (signs are colour and shape only); grid lines, interface or HUD; lettering or watermark.\nOutput: landscape, 16:9. No lettering, border or watermark.\n",
+  "inputs": [],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "6c3fcf8ffa41f9e72a4a3731327139aaa323a5c5",
+    "branch": "main",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/pump-street-v1-agy.jpg",
+    "sha256": "2672b82ba56e66753acc504f6ee9aea8b9bd46998b86726e5ae6c4c5f0776157",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "648479ab-07a0-4c72-aab7-11aea1121816",
+    "denied_actions": null,
+    "reply": "Generating the image now.\n/Users/cpoh/.gemini/antigravity-cli/brain/648479ab-07a0-4c72-aab7-11aea1121816/tactical_game_map_concept_1797320975141.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/648479ab-07a0-4c72-aab7-11aea1121816/tactical_game_map_concept_1797320975141.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}
