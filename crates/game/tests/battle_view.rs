@@ -439,6 +439,86 @@ fn melee_waits_for_the_walk_and_the_target_reacts_at_contact() {
 }
 
 #[test]
+fn ranged_clicks_play_the_carbine_and_recoil_only_on_a_hit() {
+    use sim::events::{Event, apply_with_events};
+    use sim::ranged::CARBINE;
+    use sim::replay::Command as ReplayCommand;
+
+    let shooter = UnitId(1);
+    let target = UnitId(2);
+    let units = || {
+        vec![
+            Unit::with_facing(shooter, Side::Squad, at(1, 1), 10, 9, Facing::East)
+                .with_weapon(CARBINE),
+            Unit::new(target, Side::Enemy, at(4, 1), 3, 5),
+        ]
+    };
+    let shot = Command::Shoot {
+        unit: shooter,
+        target,
+    };
+    for hit in [true, false] {
+        let start = (1..256)
+            .find_map(|seed| {
+                let start = SimState::mission(arena(), seed, Battle::new(units()), 0);
+                let events =
+                    apply_with_events(&mut start.clone(), &ReplayCommand::Battle(shot)).ok()?;
+                let did_hit = events.iter().any(|event| {
+                    matches!(
+                        event, Event::Hit { attacker, target: victim, damage: 3 }
+                        if *attacker == shooter && *victim == target
+                    )
+                });
+                (did_hit == hit).then_some(start)
+            })
+            .expect("a seed for this outcome");
+        let mut app = app_with_models(start);
+        app.update();
+        let shooter_model = marker(&mut app, shooter);
+        let target_model = marker(&mut app, target);
+        wait_for_descendant(&mut app, shooter_model, "carbine_socket");
+        wait_for_descendant(&mut app, target_model, "shin_L");
+
+        {
+            let mut sim = app.world_mut().resource_mut::<BattleSim>();
+            click_cell(&mut sim, at(4, 1));
+            assert_eq!(sim.log().last(), Some(&ReplayCommand::Battle(shot)));
+            assert!(sim.refusal().is_none());
+            assert_eq!(sim.battle().unwrap().unit(target).is_none(), hit);
+            assert_eq!(
+                sim.combat_log()
+                    .all()
+                    .iter()
+                    .any(|line| line.contains("hits")),
+                hit
+            );
+            assert_eq!(
+                sim.combat_log()
+                    .all()
+                    .iter()
+                    .any(|line| line.contains("misses")),
+                !hit
+            );
+        }
+        let mut fired = false;
+        let mut recoiled = false;
+        for _ in 0..38 {
+            app.update();
+            assert!(combat_clip(&mut app, shooter_model, "Animation2").is_none());
+            fired |= combat_clip(&mut app, shooter_model, "Animation4").is_some();
+            if app.world().get_entity(target_model).is_ok() {
+                recoiled |= combat_clip(&mut app, target_model, "Animation3").is_some();
+            }
+        }
+        assert!(fired, "an accepted shot plays the ranged clip");
+        assert_eq!(recoiled, hit);
+        app.update();
+        app.update();
+        assert_eq!(app.world().get_entity(target_model).is_err(), hit);
+    }
+}
+
+#[test]
 fn a_multi_cell_walk_animates_the_shipped_rig_and_returns_to_idle() {
     let mut app = app_with_models(state(vec![
         Unit::new(UnitId(1), Side::Squad, at(1, 1), 10, 9),

@@ -14,6 +14,7 @@ Squad missions are the core of the game, and they take place in civilian spaces 
 
 - **Action points with carryover**, in the style of Divinity: Original Sin 1. Each soldier has an AP pool (around 4 per turn as a starting point); unspent AP carries over up to a maximum, so a soldier can save up for a big turn.
 - Movement costs AP by distance; shooting, throwing and interacting with objects have varied costs.
+- In the armed prototype, click a visible enemy at range to shoot. Click an adjacent enemy to use melee, or Shift-click to shoot from close range. The shot preview uses the active agent's line of sight and shows the AP cost and the same hit chance used by the seeded roll.
 - **Turn order by initiative**, as in Divinity: each unit acts individually, interleaved with enemies and faction units.
 - **Delay turn:** any unit can move itself later in the round, so the squad can still set up coordinated plays.
 - **Civilians and the environment** act together in one quick phase each round, so long queues don't drag.

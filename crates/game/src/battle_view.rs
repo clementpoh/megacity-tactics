@@ -14,11 +14,11 @@ use bevy::prelude::*;
 use bevy::transform::TransformSystems;
 use bevy::world_serialization::WorldInstanceReady;
 use sim::ap::AP_CAP;
-use sim::battle::{Battle, BattleError, Command, Outcome, Side, Status, UnitKind};
+use sim::battle::{Battle, BattleError, Command, Outcome, Side, Status, UnitKind, in_melee_reach};
 use sim::city::MissionPlan;
 use sim::civilians::{Affiliation, Awareness, Civilian, CivilianId, Movement, Role};
 use sim::enemy_ai::plan_turn;
-use sim::events::apply_with_events;
+use sim::events::{Event, apply_with_events};
 use sim::fog::{Facing, in_front_arc};
 use sim::grid::{GridPos, TileGrid};
 use sim::prototype_map::prototype_mission;
@@ -27,11 +27,14 @@ use sim::results::mission_report;
 use sim::scrutiny::Band;
 use sim::turn::UnitId;
 
-use crate::battle_input::{command_for_click, commands_for_click};
+use crate::battle_input::{command_for_click, commands_for_click, shot_for_cell};
 use crate::fog::{FogMemory, apply_fog, apply_fog_tint, apply_terrain_fog};
 use crate::models::actors::{Accent, Actor, ActorLook, apply_actor_accents, bind_actor_accents};
 use crate::models::gear::{HELMET_SOCKET, Helmet, HelmetMount, mount_helmet};
-use crate::models::motion::{CombatCue, CombatPlayback, Locomotion, WalkMotion, play_locomotion};
+use crate::models::motion::{
+    CombatCue, CombatPlayback, FIRE_SECONDS, Locomotion, SHOT_FLIGHT, ShotCue, WalkMotion,
+    play_locomotion,
+};
 use crate::models::silt::{bind_silt_body, pose_silt_bodies};
 use crate::models::window::{WindowReveal, bind_window_reveal, play_window_reveals};
 use crate::playtest::Recorder;
@@ -137,6 +140,13 @@ impl BattleSim {
         &self.log
     }
 
+    pub(crate) fn shot_in_progress(&self, playback: Option<&CombatPlayback>) -> bool {
+        self.combat_cues.iter().any(|cue| cue.shot.is_some())
+            || playback.is_some_and(|playback| {
+                playback.generation == self.generation && playback.has_shot()
+            })
+    }
+
     /// Run one battle command through the replay layer and log it. A refused command
     /// is logged too (it still advances the tick), and its reason kept for the HUD.
     pub fn send(&mut self, command: Command) {
@@ -149,6 +159,14 @@ impl BattleSim {
                 .and_then(|battle| battle.unit(target))
                 .filter(|unit| unit.kind() == UnitKind::Standard)
                 .map(|unit| (target, unit.hp())),
+            _ => None,
+        };
+        let aimed_at = match command {
+            Command::Shoot { unit, target } => self.battle().and_then(|battle| {
+                let shooter = battle.unit(unit)?;
+                let enemy = battle.unit(target)?;
+                Some((shooter.pos(), enemy.pos(), enemy.kind()))
+            }),
             _ => None,
         };
         let c = SimCommand::Battle(command);
@@ -167,15 +185,40 @@ impl BattleSim {
                 for event in &events {
                     self.combat_log.push(line_for(event, &units));
                 }
+                if let Command::Shoot { unit, target } = command
+                    && let Some((from, to, target_kind)) = aimed_at
+                {
+                    let hit = events.iter().any(|event| {
+                        matches!(
+                            event, Event::Hit { attacker, target: victim, .. }
+                            if *attacker == unit && *victim == target
+                        )
+                    });
+                    let recoil = (hit && target_kind == UnitKind::Standard).then_some(target);
+                    let lethal = hit
+                        && self
+                            .battle()
+                            .is_some_and(|battle| battle.unit(target).is_none());
+                    self.combat_cues.push(CombatCue {
+                        swing: Some(unit),
+                        recoil,
+                        shot: Some(ShotCue {
+                            from,
+                            to,
+                            hit,
+                            target_kind,
+                            target,
+                            lethal,
+                        }),
+                    });
+                }
             }
             Err(error) => self.refusal = Some(error),
         }
         if self.refusal.is_none() {
             match command {
                 Command::Move { unit, to } => self.steps.entry(unit).or_default().push(to),
-                Command::Attack { unit, .. }
-                | Command::Shoot { unit, .. }
-                | Command::AttackPart { unit, .. } => {
+                Command::Attack { unit, .. } | Command::AttackPart { unit, .. } => {
                     if let Some(battle) = self.battle() {
                         let swing = battle
                             .unit(unit)
@@ -187,7 +230,11 @@ impl BattleSim {
                             })
                             .map(|(target, _)| target);
                         if swing.is_some() || recoil.is_some() {
-                            self.combat_cues.push(CombatCue { swing, recoil });
+                            self.combat_cues.push(CombatCue {
+                                swing,
+                                recoil,
+                                shot: None,
+                            });
                         }
                     }
                 }
@@ -391,6 +438,7 @@ pub fn sync_units(
     mut sim: ResMut<BattleSim>,
     time: Res<Time>,
     assets: Option<Res<UnitAssets>>,
+    playback: Option<Res<CombatPlayback>>,
     mut markers: Query<(
         Entity,
         &mut UnitMarker,
@@ -407,6 +455,16 @@ pub fn sync_units(
     let mut seen = std::collections::BTreeSet::new();
     for (entity, mut marker, transform, walk) in &mut markers {
         let Some(unit) = battle.and_then(|battle| battle.unit(marker.0)) else {
+            if assets.is_some()
+                && (sim.combat_cues.iter().any(|cue| {
+                    cue.shot
+                        .is_some_and(|shot| shot.lethal && shot.target == marker.0)
+                }) || playback.as_deref().is_some_and(|playback| {
+                    playback.generation == sim.generation && playback.holds_target(marker.0)
+                }))
+            {
+                continue;
+            }
             commands.entity(entity).despawn();
             continue;
         };
@@ -605,11 +663,22 @@ type CivilianMarkerParts = (
 );
 
 /// Round, active unit and its AP, or the outcome once the battle is decided.
-pub fn hud_text(sim: Res<BattleSim>, mut hud: Query<&mut Text, With<Hud>>) {
+#[derive(Default, Resource)]
+pub struct ShotHover(Option<String>);
+
+pub fn hud_text(
+    sim: Res<BattleSim>,
+    aim: Option<Res<ShotHover>>,
+    mut hud: Query<&mut Text, With<Hud>>,
+) {
     let Some(battle) = sim.battle() else { return };
     let mut line = hud_lines(battle, sim.refusal());
     line.push('\n');
     line.push_str(&mission_line(sim.state()));
+    if let Some(hint) = aim.as_deref().and_then(|aim| aim.0.as_deref()) {
+        line.push('\n');
+        line.push_str(hint);
+    }
     for mut text in &mut hud {
         if text.0 != line {
             text.0.clone_from(&line);
@@ -664,7 +733,7 @@ pub fn hud_lines(battle: &Battle, refusal: Option<StepError>) -> String {
         },
     }
     lines.push(
-        "Click: move (green/amber), attack (red), break a wall or prop (orange), evacuate (white) | Space: end turn | F: delay | Q/E: turn (half an AP) | PageUp/PageDown: level | Arrows or WASD: pan | Z/C: rotate | wheel or -/=: zoom | R: restart"
+        "Click: move, melee, shoot at range, break or evacuate | Shift-click: shoot | Space: end turn | F: delay | Q/E: turn (half an AP) | PageUp/PageDown: level | Arrows or WASD: pan | Z/C: rotate | wheel or -/=: zoom | R: restart"
             .to_string(),
     );
     if let Some(r) = refusal {
@@ -712,7 +781,9 @@ pub fn explain(refusal: StepError) -> &'static str {
             BattleError::Occupied => "Someone is already standing there.",
             BattleError::OffMap => "That is off the map.",
             BattleError::NotAdjacent => "Move one tile at a time.",
-            BattleError::OutOfRange => "Too far to attack: get next to the target.",
+            BattleError::OutOfRange => {
+                "Target is out of reach or outside this agent's line of sight."
+            }
             BattleError::FriendlyFire => "That is one of ours.",
             BattleError::CannotDelay => "Cannot delay: already delayed, or last to act.",
             BattleError::BattleOver => "The battle is over. Press R to play again.",
@@ -763,6 +834,7 @@ impl Plugin for BattlePlugin {
         app.insert_resource(BattleSim::new(self.state.clone()))
             .init_resource::<FogMemory>()
             .init_resource::<CombatPlayback>()
+            .init_resource::<ShotHover>()
             .init_resource::<CombatLogExpanded>()
             .add_systems(Startup, (spawn_hud, spawn_combat_log, unit_assets))
             .add_observer(start_figure_player)
@@ -779,15 +851,21 @@ impl Plugin for BattlePlugin {
             .add_systems(
                 Update,
                 (
-                    (mouse_click, end_turn_and_delay_keys, run_enemy_turns)
+                    (
+                        mouse_click,
+                        (end_turn_and_delay_keys, run_enemy_turns)
+                            .chain()
+                            .run_if(no_shot_in_progress),
+                    )
                         .chain()
                         .run_if(not(resource_exists::<BattlePaused>)),
                     sync_units,
                     resolve_figure_assets,
+                    advance_combat_playback,
                     dress_markers,
                     sync_helmets,
+                    show_carbine,
                     sync_civilians,
-                    advance_combat_playback,
                     play_locomotion,
                     play_window_reveals,
                     // Fog runs after both marker syncs, so a marker spawned this frame is
@@ -809,8 +887,13 @@ impl Plugin for BattlePlugin {
         // Tile outlines need gizmos, which headless test apps do not load.
         if app.is_plugin_added::<bevy::gizmos::GizmoPlugin>() {
             app.add_systems(Update, draw_highlights.after(sync_units));
+            app.add_systems(PostUpdate, draw_shot.after(TransformSystems::Propagate));
         }
     }
+}
+
+fn no_shot_in_progress(sim: Res<BattleSim>, playback: Res<CombatPlayback>) -> bool {
+    !sim.shot_in_progress(Some(&playback))
 }
 
 /// How much AP a unit would have left on a reachable cell, as a display tier. The
@@ -888,19 +971,26 @@ fn draw_highlights(sim: Res<BattleSim>, view: Option<Res<View>>, mut gizmos: Giz
         }
         draw_cell(&mut gizmos, cell, tier_colour(reach_tier(ap_left)));
     }
-    for cell in neighbours(me.pos()) {
+    let distant_enemies = battle
+        .unit_ids()
+        .into_iter()
+        .filter_map(|id| battle.unit(id))
+        .filter(|unit| unit.side() == Side::Enemy && !in_melee_reach(grid, me.pos(), unit.pos()))
+        .map(|unit| unit.pos());
+    for cell in neighbours(me.pos()).chain(distant_enemies) {
         if view.as_ref().is_some_and(|v| !v.0.shows(cell.z)) {
             continue;
         }
-        let colour = match command_for_click(grid, battle, cell) {
-            Some(Command::Attack { .. }) => Color::srgb(1.0, 0.25, 0.2),
-            Some(Command::AttackPart { .. }) => Color::srgb(1.0, 0.55, 0.1),
-            Some(Command::Evacuate { .. }) => Color::srgb(1.0, 1.0, 1.0),
+        let Some(command) = command_for_click(grid, battle, cell) else {
+            continue;
+        };
+        let colour = match command {
+            Command::Attack { .. } | Command::Shoot { .. } => Color::srgb(1.0, 0.25, 0.2),
+            Command::AttackPart { .. } => Color::srgb(1.0, 0.55, 0.1),
+            Command::Evacuate { .. } => Color::srgb(1.0, 1.0, 1.0),
             _ => continue,
         };
-        if let Some(c) = command_for_click(grid, battle, cell)
-            && battle.check(grid, c).is_ok()
-        {
+        if battle.check(grid, command).is_ok() {
             draw_cell(&mut gizmos, cell, colour);
         }
     }
@@ -1063,6 +1153,7 @@ pub struct UnitAssets {
     models: BTreeMap<Actor, Handle<WorldAsset>>,
     locomotion: HashMap<AssetId<WorldAsset>, Locomotion>,
     helmets: BTreeMap<Helmet, Handle<WorldAsset>>,
+    carbine: Handle<WorldAsset>,
 }
 
 impl UnitAssets {
@@ -1100,6 +1191,7 @@ fn unit_assets(
         models: BTreeMap::new(),
         locomotion: HashMap::new(),
         helmets,
+        carbine: crate::models::scene(&server, "carbine"),
     });
 }
 
@@ -1142,6 +1234,10 @@ fn resolve_figure_assets(
                     .map(|(attack, hit)| {
                         [attack, hit].map(|clip| graph.add_clip(clip.clone(), 1., graph.root))
                     });
+                let ranged = gltf
+                    .named_animations
+                    .get("ranged")
+                    .map(|clip| graph.add_clip(clip.clone(), 1., graph.root));
                 locomotion.insert(
                     model.id(),
                     Locomotion {
@@ -1149,6 +1245,7 @@ fn resolve_figure_assets(
                         idle,
                         walk,
                         combat,
+                        ranged,
                     },
                 );
             }
@@ -1159,17 +1256,28 @@ fn resolve_figure_assets(
 }
 
 /// Wire the figure's animation graph and helmet attachment once its scene is ready.
+type FigureModels<'w, 's> = Query<
+    'w,
+    's,
+    (
+        &'static WorldAssetRoot,
+        Option<&'static Helmet>,
+        Option<&'static UnitMarker>,
+    ),
+    With<WalkMotion>,
+>;
+
 fn start_figure_player(
     event: On<WorldInstanceReady>,
     mut commands: Commands,
     assets: Option<Res<UnitAssets>>,
-    models: Query<(&WorldAssetRoot, Option<&Helmet>), With<WalkMotion>>,
+    models: FigureModels,
     children: Query<&Children>,
     players: Query<(), With<AnimationPlayer>>,
     names: Query<&Name>,
 ) {
     let entity = event.entity;
-    let (Some(assets), Ok((model, helmet))) = (assets, models.get(entity)) else {
+    let (Some(assets), Ok((model, helmet, marker))) = (assets, models.get(entity)) else {
         return;
     };
     if let Some(locomotion) = assets.locomotion.get(&model.id())
@@ -1187,6 +1295,20 @@ fn start_figure_player(
         })
     {
         commands.entity(socket).insert(HelmetMount(helmet));
+    }
+    if let Some(marker) = marker
+        && let Some(socket) = children.iter_descendants(entity).find(|&child| {
+            names
+                .get(child)
+                .is_ok_and(|name| name.as_str() == "carbine_socket")
+        })
+    {
+        commands.spawn((
+            ChildOf(socket),
+            CarbineVisual(marker.0),
+            WorldAssetRoot(assets.carbine.clone()),
+            Visibility::Hidden,
+        ));
     }
 }
 
@@ -1207,6 +1329,81 @@ fn sync_helmets(
     }
 }
 
+#[derive(Component)]
+struct CarbineVisual(UnitId);
+
+fn show_carbine(playback: Res<CombatPlayback>, mut guns: Query<(&CarbineVisual, &mut Visibility)>) {
+    let shooter = playback.shot().map(|(shooter, _, _)| shooter);
+    for (gun, mut visible) in &mut guns {
+        let want = if shooter == Some(gun.0) {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        };
+        if *visible != want {
+            *visible = want;
+        }
+    }
+}
+
+fn draw_shot(
+    playback: Res<CombatPlayback>,
+    view: Option<Res<View>>,
+    guns: Query<(&CarbineVisual, &GlobalTransform, &InheritedVisibility)>,
+    mut origin: Local<Option<Vec3>>,
+    mut gizmos: Gizmos,
+) {
+    let Some((shooter, shot, elapsed)) = playback.shot() else {
+        *origin = None;
+        return;
+    };
+    let t = elapsed - FIRE_SECONDS;
+    if t < 0. {
+        *origin = None;
+        return;
+    }
+    if view.as_deref().is_some_and(|view| !view.0.shows(shot.to.z)) {
+        return;
+    }
+    let Some((_, gun, _)) = guns
+        .iter()
+        .find(|(gun, _, visible)| gun.0 == shooter && visible.get())
+    else {
+        return;
+    };
+    let muzzle = gun.transform_point(Vec3::new(0., 0.047, 0.245));
+    let start = *origin.get_or_insert(muzzle);
+    let mut target = cell_centre(shot.to);
+    target.y += if shot.target_kind == UnitKind::Silt {
+        -0.26
+    } else {
+        0.14
+    };
+    if !shot.hit {
+        let side = Vec3::Y.cross(target - start).normalize_or_zero();
+        target += side * 0.34;
+    }
+    let amber = Color::srgb(1., 0.73, 0.31);
+    if t < 0.045 {
+        gizmos.sphere(
+            Isometry3d::from_translation(muzzle),
+            0.062 * (1. - t / 0.05),
+            amber,
+        );
+    }
+    if t < SHOT_FLIGHT {
+        let head = start.lerp(target, t / SHOT_FLIGHT);
+        let tail = head - (target - start).normalize_or_zero() * head.distance(start).min(0.55);
+        gizmos.line(tail, head, amber);
+    } else if shot.hit && t < SHOT_FLIGHT + 0.10 {
+        gizmos.sphere(
+            Isometry3d::from_translation(target),
+            0.093 * (1. - (t - SHOT_FLIGHT) / 0.10),
+            amber,
+        );
+    }
+}
+
 /// Draw the unit's silhouette, accent, facing and posture from its current battle state.
 fn dress_markers(
     mut commands: Commands,
@@ -1214,6 +1411,7 @@ fn dress_markers(
     assets: Option<Res<UnitAssets>>,
     rig: Option<Res<crate::camera::CameraRig>>,
     time: Res<Time>,
+    playback: Res<CombatPlayback>,
     mut markers: Query<MarkerParts>,
 ) {
     let Some(battle) = sim.battle() else { return };
@@ -1257,6 +1455,13 @@ fn dress_markers(
                 },
                 |(x, z)| (x as f32).atan2(z as f32),
             );
+            let yaw = playback
+                .shot()
+                .filter(|(shooter, shot, _)| *shooter == marker.0 && shot.from == marker.1)
+                .map_or(yaw, |(_, shot, _)| {
+                    let direction = cell_centre(shot.to) - cell_centre(shot.from);
+                    direction.x.atan2(direction.z)
+                });
             let heading = Quat::from_rotation_y(walk.yaw().unwrap_or(yaw));
             let (want_rot, y) = if look.lying {
                 (
@@ -1343,13 +1548,16 @@ pub fn combat_log_text(
 /// maths is `pick_cell`, and `command_for_click` decides the command; both are tested
 /// headless.
 fn mouse_click(
-    buttons: Res<ButtonInput<MouseButton>>,
+    (buttons, keys): (Res<ButtonInput<MouseButton>>, Res<ButtonInput<KeyCode>>),
     windows: Query<&Window>,
     cameras: Query<(&Camera, &GlobalTransform)>,
     view: Option<Res<View>>,
+    playback: Res<CombatPlayback>,
+    mut aim: ResMut<ShotHover>,
     mut sim: ResMut<BattleSim>,
 ) {
-    if !buttons.just_pressed(MouseButton::Left) {
+    aim.0 = None;
+    if sim.shot_in_progress(Some(&playback)) {
         return;
     }
     let (Ok(window), Ok((camera, camera_transform))) = (windows.single(), cameras.single()) else {
@@ -1363,7 +1571,30 @@ fn mouse_click(
     };
     let grid = sim.state().grid();
     let top = view.map_or(grid.dims().2.saturating_sub(1), |v| v.0.level());
-    if let Some(cell) = pick_cell(ray, grid, top) {
+    let Some(cell) = pick_cell(ray, grid, top) else {
+        return;
+    };
+    let force_shot = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
+    if let Some(battle) = sim.battle()
+        && let Some(agent) = battle.active().and_then(|unit| battle.unit(unit))
+        && (force_shot || !in_melee_reach(grid, agent.pos(), cell))
+        && let Some(command @ Command::Shoot { target, .. }) = shot_for_cell(grid, battle, cell)
+    {
+        if let Err(error) = battle.check(grid, command) {
+            aim.0 = Some(explain(StepError::Battle(error)).to_string());
+            return;
+        }
+        if let Some((weapon, target)) = agent.weapon().zip(battle.unit(target))
+            && let Some(chance) = sim::ranged::shot_chance(grid, agent, target)
+        {
+            aim.0 = Some(format!("Shoot · {chance}% hit · {} AP", weapon.ap));
+        }
+        if buttons.just_pressed(MouseButton::Left) {
+            sim.send(command);
+        }
+        return;
+    }
+    if !force_shot && buttons.just_pressed(MouseButton::Left) {
         click_cell(&mut sim, cell);
     }
 }

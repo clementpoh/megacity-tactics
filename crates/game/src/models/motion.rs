@@ -24,15 +24,30 @@ const SKITTER_DART: f32 = 0.13;
 const ATTACK_SECONDS: f32 = 0.38;
 const CONTACT_SECONDS: f32 = 0.46 * ATTACK_SECONDS;
 const HIT_SECONDS: f32 = 0.30;
+// The raise, trigger and recovery keys in art/bonedry/ranged.bd and rig-figure.py.
+const SHOT_SECONDS: f32 = 0.78;
+pub(crate) const FIRE_SECONDS: f32 = 0.44 * SHOT_SECONDS;
+pub(crate) const SHOT_FLIGHT: f32 = 0.09;
+
+#[derive(Clone, Copy)]
+pub(crate) struct ShotCue {
+    pub(crate) from: GridPos,
+    pub(crate) to: GridPos,
+    pub(crate) hit: bool,
+    pub(crate) target_kind: sim::battle::UnitKind,
+    pub(crate) target: UnitId,
+    pub(crate) lethal: bool,
+}
 
 #[derive(Clone, Copy)]
 pub(crate) struct CombatCue {
     pub(crate) swing: Option<UnitId>,
     pub(crate) recoil: Option<UnitId>,
+    pub(crate) shot: Option<ShotCue>,
 }
 
 #[derive(Resource, Default)]
-pub(crate) struct CombatPlayback {
+pub struct CombatPlayback {
     pub(crate) generation: u64,
     pub(crate) pending: VecDeque<CombatCue>,
     current: Option<(CombatCue, f32)>,
@@ -41,6 +56,7 @@ pub(crate) struct CombatPlayback {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum CombatPose {
     Attack,
+    Shot,
     Hit,
 }
 
@@ -48,6 +64,7 @@ impl CombatPose {
     fn duration(self) -> f32 {
         match self {
             Self::Attack => ATTACK_SECONDS,
+            Self::Shot => SHOT_SECONDS,
             Self::Hit => HIT_SECONDS,
         }
     }
@@ -61,10 +78,14 @@ impl CombatPlayback {
     pub(crate) fn advance(&mut self, delta: f32, walking: impl Fn(UnitId) -> bool) {
         if let Some((cue, elapsed)) = &mut self.current {
             *elapsed += delta;
-            let duration = match (cue.swing, cue.recoil) {
-                (Some(_), Some(_)) => CONTACT_SECONDS + HIT_SECONDS,
-                (Some(_), None) => ATTACK_SECONDS,
-                (None, _) => HIT_SECONDS,
+            let duration = if cue.shot.is_some() {
+                SHOT_SECONDS
+            } else {
+                match (cue.swing, cue.recoil) {
+                    (Some(_), Some(_)) => CONTACT_SECONDS + HIT_SECONDS,
+                    (Some(_), None) => ATTACK_SECONDS,
+                    (None, _) => HIT_SECONDS,
+                }
             };
             if *elapsed < duration {
                 return;
@@ -83,17 +104,46 @@ impl CombatPlayback {
 
     fn pose(&self, unit: UnitId) -> Option<(CombatPose, f32)> {
         let (cue, elapsed) = self.current?;
-        if cue.swing == Some(unit) && elapsed < ATTACK_SECONDS {
-            return Some((CombatPose::Attack, elapsed));
+        let strike = if cue.shot.is_some() {
+            CombatPose::Shot
+        } else {
+            CombatPose::Attack
+        };
+        if cue.swing == Some(unit) && elapsed < strike.duration() {
+            return Some((strike, elapsed));
         }
         let hit_time = elapsed
-            - if cue.swing.is_some() {
+            - if cue.shot.is_some() {
+                FIRE_SECONDS + SHOT_FLIGHT
+            } else if cue.swing.is_some() {
                 CONTACT_SECONDS
             } else {
                 0.
             };
         (cue.recoil == Some(unit) && (0. ..HIT_SECONDS).contains(&hit_time))
             .then_some((CombatPose::Hit, hit_time))
+    }
+
+    pub(crate) fn shot(&self) -> Option<(UnitId, ShotCue, f32)> {
+        let (cue, elapsed) = self.current?;
+        Some((cue.swing?, cue.shot?, elapsed))
+    }
+
+    pub(crate) fn has_shot(&self) -> bool {
+        self.shot().is_some() || self.pending.iter().any(|cue| cue.shot.is_some())
+    }
+
+    pub(crate) fn holds_target(&self, unit: UnitId) -> bool {
+        let holds = |shot: ShotCue| shot.lethal && shot.target == unit;
+        self.pending.iter().any(|cue| cue.shot.is_some_and(holds))
+            || self.shot().is_some_and(|(_, shot, elapsed)| {
+                let recoil = if shot.target_kind == sim::battle::UnitKind::Standard {
+                    HIT_SECONDS
+                } else {
+                    0.
+                };
+                holds(shot) && elapsed < FIRE_SECONDS + SHOT_FLIGHT + recoil
+            })
     }
 }
 
@@ -114,6 +164,7 @@ pub(crate) struct Locomotion {
     pub(crate) idle: AnimationNodeIndex,
     pub(crate) walk: AnimationNodeIndex,
     pub(crate) combat: Option<[AnimationNodeIndex; 2]>,
+    pub(crate) ranged: Option<AnimationNodeIndex>,
 }
 
 #[derive(Component)]
@@ -122,6 +173,7 @@ pub(crate) struct FigurePlayer {
     idle: AnimationNodeIndex,
     walk: AnimationNodeIndex,
     combat: Option<[AnimationNodeIndex; 2]>,
+    ranged: Option<AnimationNodeIndex>,
 }
 
 impl Locomotion {
@@ -133,6 +185,7 @@ impl Locomotion {
                 idle: self.idle,
                 walk: self.walk,
                 combat: self.combat,
+                ranged: self.ranged,
             },
         ));
     }
@@ -149,25 +202,32 @@ pub(crate) fn play_locomotion(
             continue;
         };
         let mut locomotion_weight = 1.;
-        if let Some([attack, hit]) = figure.combat {
-            let action = units
-                .get(figure.figure)
-                .ok()
-                .and_then(|unit| combat.pose(unit.0));
-            for (pose, index) in [(CombatPose::Attack, attack), (CombatPose::Hit, hit)] {
-                if let Some((kind, elapsed)) = action
-                    && kind == pose
-                {
-                    let weight = kind.weight(elapsed);
-                    player
-                        .play(index)
-                        .set_speed(0.)
-                        .set_seek_time(elapsed)
-                        .set_weight(weight);
-                    locomotion_weight = 1. - weight;
+        let action = units
+            .get(figure.figure)
+            .ok()
+            .and_then(|unit| combat.pose(unit.0));
+        let actions = figure
+            .combat
+            .into_iter()
+            .flat_map(|[attack, hit]| [(CombatPose::Attack, attack), (CombatPose::Hit, hit)])
+            .chain(figure.ranged.map(|ranged| (CombatPose::Shot, ranged)));
+        for (pose, index) in actions {
+            if let Some((kind, elapsed)) = action
+                && kind == pose
+            {
+                let weight = if kind == CombatPose::Shot {
+                    1.
                 } else {
-                    player.stop(index);
-                }
+                    kind.weight(elapsed)
+                };
+                player
+                    .play(index)
+                    .set_speed(0.)
+                    .set_seek_time(elapsed)
+                    .set_weight(weight);
+                locomotion_weight = 1. - weight;
+            } else {
+                player.stop(index);
             }
         }
         let blend = (walk.speed / (0.75 * CRUISE_SPEED)).min(1.);

@@ -162,7 +162,7 @@ pub fn apply(state: &mut SimState, command: &Command) -> Result<(), StepError> {
     apply_reporting_roll(state, command).map(|_| ())
 }
 
-/// `apply`, also returning the decided hit for a melee attack (`Some(true)` landed,
+/// `apply`, also returning the decided hit for an attack (`Some(true)` landed,
 /// `Some(false)` missed), or `None` for any other command. The roll is made once, here; the
 /// event list reads it rather than inferring a miss from hit points (ADR 0006, 0019).
 pub fn apply_reporting_roll(
@@ -270,17 +270,9 @@ fn shot_hits(
     let (Some(attacker), Some(victim)) = (battle.unit(unit), battle.unit(target)) else {
         return false;
     };
-    let Some(weapon) = attacker.weapon() else {
+    let Some(chance) = crate::ranged::shot_chance(grid, attacker, victim) else {
         return false;
     };
-    let range = attacker
-        .pos()
-        .x
-        .abs_diff(victim.pos().x)
-        .max(attacker.pos().y.abs_diff(victim.pos().y));
-    let cover = crate::ranged::cover_against(grid, victim.pos(), attacker.pos());
-    let higher = attacker.pos().z > victim.pos().z;
-    let chance = crate::ranged::hit_chance(&weapon, range, cover, false, higher);
     let roll = rng.next_u64() % 100;
     roll < u64::from(chance)
 }

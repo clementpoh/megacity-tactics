@@ -131,6 +131,5 @@ gear helmet-patrol
 gear helmet-recon
 gear carbine
 
-mkdir -p crates/game/assets/models crates/game/assets/studies
-mv "$staging/carbine.glb" crates/game/assets/studies/
+mkdir -p crates/game/assets/models
 mv "$staging"/*.glb crates/game/assets/models/

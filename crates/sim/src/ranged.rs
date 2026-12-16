@@ -2,6 +2,7 @@
 //! target has from a shooter. Pure functions of the grid and integers, with no roll and no
 //! change to play yet. Numbers are tunable placeholders in named constants.
 
+use crate::battle::Unit;
 use crate::grid::{GridPos, PartKind, TileGrid};
 
 /// The lowest and highest chance a shot can have, in percent (ADR 0023: no shot is certain).
@@ -73,6 +74,21 @@ pub fn hit_chance(weapon: &Weapon, range: u16, cover: Cover, watch: bool, higher
         chance += i32::from(HEIGHT_BONUS);
     }
     chance.clamp(i32::from(MIN_HIT), i32::from(MAX_HIT)) as u8
+}
+
+/// The chance for a direct shot, shared by the targeting preview and the seeded roll.
+pub fn shot_chance(grid: &TileGrid, attacker: &Unit, target: &Unit) -> Option<u8> {
+    let weapon = attacker.weapon()?;
+    let from = attacker.pos();
+    let to = target.pos();
+    let range = from.x.abs_diff(to.x).max(from.y.abs_diff(to.y));
+    Some(hit_chance(
+        &weapon,
+        range,
+        cover_against(grid, to, from),
+        false,
+        from.z > to.z,
+    ))
 }
 
 /// The cover `target` has from `shooter`: the best part on the shooter's side of the target
