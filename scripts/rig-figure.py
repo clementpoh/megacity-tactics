@@ -64,11 +64,13 @@ def attachment(part):
             suffix = part[len(prefix):]
             if suffix in {"shoe", "sole"}:
                 return f"foot_{side}"
+            if suffix in {"thigh_band", "thigh_kit"}:
+                return f"thigh_{side}"
             if suffix in {"knee", "shin"}:
                 return f"shin_{side}"
-            if suffix in {"hand", "glove", "bracer"}:
+            if suffix in {"hand", "glove", "thumb", "bracer"}:
                 return f"forearm_{side}"
-            if suffix == "plate":
+            if suffix in {"plate", "status_plate"}:
                 return f"upper_arm_{side}"
     return "chest"
 

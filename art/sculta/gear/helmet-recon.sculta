@@ -1,10 +1,26 @@
-def recon_paint(mesh) = mesh | mat("recon enamel",color=(0.32,0.67,0.49),metallic=0.15,roughness=0.52)
-helmet = recon_paint(ell(0,0.005,0.369-head_drop,0.047,0.050,0.054))
-helmet_chin = boot(ell(0,-0.015,0.335-head_drop,0.042,0.037,0.026))
-brow = recon_paint(fit(0,-0.040,0.387-head_drop,0.101,0.059,0.023,0.008))
-visor = fit(0,-0.043,0.365-head_drop,0.083,0.032,0.029,0.008)
-  | mat("smoked visor",color=(0.075,0.17,0.19),metallic=0.32,roughness=0.21)
-visor_strip = fit(0,-0.059,0.371-head_drop,0.063,0.005,0.005,0.001)
-  | mat("visor reflection",color=(0.54,0.81,0.74),roughness=0.24)
-receiver = hardware(fit(0.047,0.006,0.365-head_drop,0.026,0.043,0.034,0.004))
-antenna = boot(cyl(0.004,0.064,12,axis="z",at=(0.048,0.014,0.399-head_drop)))
+def recon_fit(mesh) = mesh | move(0,0,head_drop-0.35) | scale(1.10,1.04,1.23) | move(0,0,0.347-head_drop)
+def recon_paint(mesh) = recon_fit(mesh) | mat("recon enamel",color=(0.27,0.53,0.36),metallic=0.13,roughness=0.51)
+helmet = recon_paint(loft([
+    (0.320-head_drop,oval(0,0.001,0.036,0.039)),
+    (0.345-head_drop,oval(0,0.004,0.053,0.048)),
+    (0.385-head_drop,oval(0,0.005,0.057,0.052)),
+    (0.416-head_drop,oval(0,0.009,0.042,0.041)),
+    (0.423-head_drop,oval(0,0.011,0.031,0.033))
+],segs=12) | smooth(31))
+helmet_chin = boot(recon_fit(ell(0,-0.028,0.329-head_drop,0.036,0.031,0.024)))
+brow = recon_paint(loft([
+    (0.376-head_drop,oval(0,-0.037,0.052,0.026)),
+    (0.394-head_drop,oval(0,-0.032,0.054,0.025)),
+    (0.411-head_drop,oval(0,-0.016,0.044,0.022))
+],segs=12) | smooth(42))
+visor = recon_fit(loft([
+    (0.350-head_drop,oval(0,-0.038,0.043,0.020)),
+    (0.361-head_drop,oval(0,-0.038,0.054,0.025)),
+    (0.381-head_drop,oval(0,-0.034,0.056,0.027))
+],segs=12) | smooth(44))
+  | mat("smoked visor",color=(0.08,0.13,0.14),metallic=0.26,roughness=0.24)
+left_receiver = recon_paint(fit(-0.052,0.002,0.358-head_drop,0.020,0.039,0.035,0.005))
+right_receiver = recon_paint(fit(0.052,0.002,0.358-head_drop,0.020,0.039,0.035,0.005))
+left_jaw = recon_paint(fit(0,0,0,0.026,0.041,0.049,0.008) | rot(0,-23,0) | move(-0.034,-0.038,0.334-head_drop))
+right_jaw = recon_paint(fit(0,0,0,0.026,0.041,0.049,0.008) | rot(0,23,0) | move(0.034,-0.038,0.334-head_drop))
+chin_panel = recon_paint(ell(0,-0.048,0.316-head_drop,0.025,0.019,0.014))

@@ -105,9 +105,18 @@ fn setup_camera_and_light(
     rig: Res<camera::CameraRig>,
 ) {
     commands.spawn((Camera3d::default(), rig.transform(focus.0)));
+    commands.insert_resource(GlobalAmbientLight {
+        color: Color::srgb(1.0, 0.96, 0.89),
+        brightness: 240.0,
+        ..default()
+    });
     commands.spawn((
-        DirectionalLight::default(),
-        Transform::from_xyz(-9.0, 27.0, -13.0).looking_at(Vec3::ZERO, Vec3::Y),
+        DirectionalLight {
+            color: Color::srgb(1.0, 0.94, 0.84),
+            shadow_maps_enabled: true,
+            ..default()
+        },
+        Transform::from_xyz(-9.0, 31.0, -13.0).looking_at(Vec3::ZERO, Vec3::Y),
     ));
 }
 
@@ -274,7 +283,7 @@ fn map_assets(
     let effects = [
         (
             Look::Surface(SurfaceShade::Water),
-            flat(Color::srgb(0.1, 0.3, 0.85), 0.85),
+            flat(Color::srgb(0.30, 0.55, 0.60), 0.53),
         ),
         (
             Look::Surface(SurfaceShade::Electrified),
@@ -320,10 +329,7 @@ fn sync_map(
     let mut wanted = BTreeMap::new();
     for (pos, _) in grid.0.iter() {
         for (layer, look) in cell_looks(&grid.0, pos) {
-            wanted.insert(
-                (pos, layer),
-                (look, Scenery::for_cell(look, pos, original.get(pos))),
-            );
+            wanted.insert((pos, layer), (look, Scenery::for_cell(look, pos, original)));
         }
     }
     drawn.0.retain(|key, (look, model, entity)| {
@@ -344,12 +350,16 @@ fn sync_map(
                 Look::Surface(_) => TILE * 0.22,
                 Look::Steam => TILE * 0.7,
             };
+        let position = Transform::from_xyz(
+            f32::from(pos.x) * TILE + TILE / 2.0,
+            height,
+            f32::from(pos.y) * TILE + TILE / 2.0,
+        );
+        let transform = model.map_or(position, |model| {
+            position.with_rotation(model.rotation_at(pos))
+        });
         let mut entity = commands.spawn((
-            Transform::from_xyz(
-                f32::from(pos.x) * TILE + TILE / 2.0,
-                height,
-                f32::from(pos.y) * TILE + TILE / 2.0,
-            ),
+            transform,
             Visibility::Inherited,
             CellLevel(pos.z),
             CellPos(pos),

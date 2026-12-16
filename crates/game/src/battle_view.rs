@@ -693,7 +693,7 @@ pub fn mission_line(state: &SimState) -> String {
     };
     format!(
         "Scrutiny {} ({band})  |  {press}  |  Witnesses {witnesses}  |  Evacuated {}\n\
-         Utilities: blue water, yellow power, orange gas  |  \
+         Utilities: blue water, orange power, yellow gas  |  \
          Civilians: white calm, green leaving, purple witness",
         report.scrutiny, report.evacuated,
     )

@@ -53,10 +53,11 @@ pub(crate) fn pose_silt_bodies(
         let angles = motion.skitter_phase().map_or([0.; JOINTS.len()], |phase| {
             let envelope = (PI * phase).sin();
             let wave = TAU * phase;
-            [
-                0.36 * envelope * (wave + 0.9).sin(),
-                0.48 * envelope * (wave - 0.9).sin(),
-            ]
+            let midbody_yaw = 0.42 * envelope * (wave + 0.9).sin();
+            let tail_yaw = 0.38 * envelope * (wave - 0.9).sin();
+            // The tail inherits the midbody's yaw. Counter it so the second bend
+            // is visible against the direction of travel.
+            [midbody_yaw, tail_yaw - midbody_yaw]
         });
         for ((entity, (_, pivot)), yaw) in body.0.into_iter().zip(JOINTS).zip(angles) {
             let Ok(mut transform) = transforms.get_mut(entity) else {

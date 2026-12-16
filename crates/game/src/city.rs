@@ -152,6 +152,7 @@ pub fn show_city(
     results: Res<MissionResults>,
     names: Res<FactionNames>,
     panels: Query<Entity, With<CityPanel>>,
+    assets: Option<Res<AssetServer>>,
 ) {
     if !city.is_changed() && !results.is_changed() && !names.is_changed() {
         return;
@@ -185,7 +186,7 @@ pub fn show_city(
         }
         return;
     }
-    commands.spawn((
+    let mut panel = commands.spawn((
         CityPanel,
         Node {
             position_type: PositionType::Absolute,
@@ -194,10 +195,36 @@ pub fn show_city(
             width: Val::Percent(100.0),
             height: Val::Percent(100.0),
             padding: UiRect::all(Val::Px(32.0)),
+            overflow: Overflow::clip(),
             ..default()
         },
         GlobalZIndex(10),
         BackgroundColor(Color::srgb(0.05, 0.07, 0.1)),
+    ));
+    if let Some(assets) = assets {
+        panel.with_child((
+            ImageNode::new(assets.load("city/calyx-eve.png")),
+            Node {
+                position_type: PositionType::Absolute,
+                right: Val::Px(0.0),
+                top: Val::Px(0.0),
+                width: Val::Vw(100.0),
+                height: Val::Vh(100.0),
+                min_width: Val::Vh(100.0 * 16.0 / 9.0),
+                min_height: Val::Vw(100.0 * 9.0 / 16.0),
+                ..default()
+            },
+        ));
+    }
+    panel.with_child((
+        Node {
+            width: Val::Percent(100.0),
+            max_width: Val::Px(770.0),
+            align_self: AlignSelf::FlexStart,
+            padding: UiRect::all(Val::Px(24.0)),
+            ..default()
+        },
+        BackgroundColor(Color::srgba(0.05, 0.07, 0.1, 0.91)),
         children![(
             Text::new(city_lines(&city, &names).join("\n")),
             text,
@@ -210,8 +237,7 @@ pub fn show_city(
 pub fn city_lines(city: &CityLayer, names: &FactionNames) -> Vec<String> {
     let c = &city.campaign;
     let mut lines = vec![
-        format!("THE CITY, day {}", c.day()),
-        "Placeholder districts: names, count and owners are still open.".to_string(),
+        format!("CALYX, day {}", c.day()),
         String::new(),
         format!("Funding: {}", c.funding()),
     ];
@@ -371,7 +397,7 @@ mod tests {
     fn the_map_lists_every_district_with_its_owner_heat_and_incident() {
         let city = CityLayer::prototype();
         let lines = city_lines(&city, &prototype_faction_names());
-        assert_eq!(lines[0], "THE CITY, day 1");
+        assert_eq!(lines[0], "CALYX, day 1");
         let rows: Vec<_> = lines.iter().filter(|l| l.contains(": heat ")).collect();
         assert_eq!(rows.len(), 4);
         assert!(rows[0].starts_with("  1  Hub (Wellspring Authority): heat 0"));

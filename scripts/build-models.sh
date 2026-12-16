@@ -89,8 +89,12 @@ blue='0.28 0.62 0.78'
 amber='0.89 0.71 0.28'
 orange='0.90 0.52 0.28'
 scenery paving "$gray" '' paving
+scenery paving-medallion "$gray" '' paving paving-medallion
+scenery paving-planter "$gray" '' paving paving-planter
 scenery deck "$gray" '' deck
 scenery deck-stripe "$teal" '' deck deck-stripe
+scenery deck-edge "$gray" '' deck deck-edge
+scenery deck-pier "$gray" '' deck deck-edge deck-pier
 scenery wood-floor "$gray" '' wood-floor
 scenery stairs "$amber" '' stairs
 scenery wall '0.61 0.63 0.57' '' wall
@@ -101,21 +105,21 @@ scenery station-planter "$teal" '' station-planter
 scenery glass-wall "$gray" 'glass_height=0.91' glass
 scenery glass-prop "$gray" 'glass_height=0.48' glass
 scenery crate "$gray" '' crate
-scenery stall '0.80 0.35 0.26' '' stall
-scenery stall-teal "$teal" '' stall
+scenery stall '0.69 0.51 0.30' '' stall
+scenery stall-teal '0.35 0.53 0.44' '' stall
 scenery pump "$teal" '' pump
 scenery rubble "$gray" '' rubble
 scenery water-main "$blue" '' utility water
-scenery power-conduit "$amber" '' utility power
-scenery gas-line "$orange" '' utility gas
+scenery power-conduit "$orange" '' utility power
+scenery gas-line "$amber" '' utility gas
 scenery broken-water-main "$blue" $'pipe_radius=0.106\npipe_y=0.026' rubble broken-pipe
-scenery broken-power-conduit "$amber" '' rubble broken-power
-scenery broken-gas-line "$orange" $'pipe_radius=0.053\npipe_y=-0.075' rubble broken-pipe broken-gas-extra
+scenery broken-power-conduit "$orange" '' rubble broken-power
+scenery broken-gas-line "$amber" $'pipe_radius=0.053\npipe_y=-0.075' rubble broken-pipe broken-gas-extra
 
-figure squad '0.17 0.23 0.27' '0.15 0.21 0.25' '0.29 0.57 0.72' common body squad
+figure squad '0.21 0.27 0.34' '0.19 0.25 0.31' '0.29 0.57 0.72' common body squad
 figure enemy '0.38 0.18 0.19' '0.20 0.22 0.26' '0.66 0.30 0.29' common body enemy
-public_coat='0.61 0.36 0.28'
-public_pants='0.25 0.30 0.34'
+public_coat='0.49 0.59 0.48'
+public_pants='0.65 0.59 0.46'
 figure window "$public_coat" "$public_pants" '0.46 0.32 0.45' common body public window
 figure silt "$gray" "$gray" '0.36 0.43 0.31' silt
 figure public "$public_coat" "$public_pants" '0.92 0.87 0.74' common body civilian public
