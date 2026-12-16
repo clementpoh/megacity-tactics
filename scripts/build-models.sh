@@ -46,6 +46,7 @@ figure() {
     local name="$1" coat="$2" pants="$3" accent="$4" source
     local socket=''
     local combat=''
+    local ranged=''
     shift 4
     {
         printf 'units("m")\n'
@@ -59,13 +60,14 @@ figure() {
     export_scene "$name"
     if [[ "$name" == squad* ]]; then
         socket=--helmet-socket
+        ranged=--ranged
     fi
     if [[ "$name" == squad* || "$name" == enemy* ]]; then
         combat=--combat
     fi
     case "$name" in
         squad*|enemy*|public*|staff*|press*)
-            if ! python3 scripts/rig-figure.py "$staging/$name.glb" "$staging/$name.glb" ${socket:+"$socket"} ${combat:+"$combat"} >"$staging/rig.log" 2>&1; then
+            if ! python3 scripts/rig-figure.py "$staging/$name.glb" "$staging/$name.glb" ${socket:+"$socket"} ${combat:+"$combat"} ${ranged:+"$ranged"} >"$staging/rig.log" 2>&1; then
                 cat "$staging/rig.log" >&2
                 echo "BoneDry export failed for $name." >&2
                 exit 1
@@ -74,7 +76,7 @@ figure() {
     esac
 }
 
-helmet() {
+gear() {
     local name="$1"
     {
         printf 'units("m")\n'
@@ -125,8 +127,10 @@ figure silt "$gray" "$gray" '0.36 0.43 0.31' silt
 figure public "$public_coat" "$public_pants" '0.92 0.87 0.74' common body civilian public
 figure staff '0.26 0.49 0.43' '0.26 0.33 0.33' '0.92 0.87 0.74' common body civilian staff
 figure press '0.28 0.43 0.55' '0.21 0.27 0.33' '0.92 0.87 0.74' common body civilian press
-helmet helmet-patrol
-helmet helmet-recon
+gear helmet-patrol
+gear helmet-recon
+gear carbine
 
-mkdir -p crates/game/assets/models
+mkdir -p crates/game/assets/models crates/game/assets/studies
+mv "$staging/carbine.glb" crates/game/assets/studies/
 mv "$staging"/*.glb crates/game/assets/models/

@@ -260,13 +260,107 @@ def aim_melee_strike(document, binary):
     write_tracks(binary, tracks)
 
 
-def main(source, destination, helmet_socket, combat):
+def ranged_grip(phase):
+    # Forward, height, lateral offset and pitch in the baked figure frame.
+    # The flash in the Bevy preview starts at the trigger key (44%).
+    keys = (
+        (0.00, (0.108, 0.106, -0.061, -21.0)),
+        (0.32, (0.141, 0.153, -0.060, 2.0)),
+        (0.44, (0.146, 0.151, -0.059, 0.0)),
+        (0.49, (0.120, 0.169, -0.059, 9.0)),
+        (0.66, (0.146, 0.151, -0.059, 0.0)),
+        (1.00, (0.108, 0.106, -0.061, -21.0)),
+    )
+    for (start, first), (end, last) in zip(keys, keys[1:]):
+        if phase <= end:
+            t = (phase - start) / (end - start)
+            w = t * t * (3.0 - 2.0 * t)
+            return offset_along(first, offset_along(last, first, -1.0), w)
+    raise ValueError("ranged phase must be between zero and one")
+
+
+def append_animation_track(document, binary, clip, node, path, values):
+    component_count = len(values[0])
+    offset = len(binary)
+    vector = struct.Struct(f"<{component_count}f")
+    binary.extend(b"".join(vector.pack(*value) for value in values))
+    document["buffers"][0]["byteLength"] = len(binary)
+    view = len(document["bufferViews"])
+    document["bufferViews"].append({"buffer": 0, "byteOffset": offset, "byteLength": len(binary) - offset})
+    output = len(document["accessors"])
+    document["accessors"].append({
+        "bufferView": view, "componentType": 5126,
+        "type": f"VEC{component_count}", "count": len(values),
+    })
+    sampler = len(clip["samplers"])
+    clip["samplers"].append({"input": clip["samplers"][0]["input"], "output": output})
+    clip["channels"].append({"sampler": sampler, "target": {"node": node, "path": path}})
+
+
+def pose_ranged(document, binary):
+    """Keep both gloves on points of the same prop as it raises and recoils."""
+    tracks = joint_tracks(document, binary, "ranged")
+    nodes = document["nodes"]
+    bones = {node["name"]: node for node in nodes if "mesh" not in node}
+    frames = len(tracks["chest", "translation"][2])
+    poses = [ranged_grip(i / (frames - 1)) for i in range(frames)]
+    grips = [pose[:3] for pose in poses]
+    angles = [math.radians(pose[3]) for pose in poses]
+    supports = [
+        # The support grip is forward of, below and to the left of the firing glove.
+        (x + 0.111 * math.cos(p) + 0.01 * math.sin(p),
+         y + 0.111 * math.sin(p) - 0.01 * math.cos(p), z + 0.024)
+        for (x, y, z), p in zip(grips, angles, strict=True)
+    ]
+    for side, hands, lateral in (("R", grips, -1.0), ("L", supports, 1.0)):
+        upper, lower = f"upper_arm_{side}", f"forearm_{side}"
+        rest_shoulder = bones[upper]["translation"]
+        rest_elbow = bones[lower]["translation"]
+        # Centre of the authored glove, in BoneDry's +X-forward, Y-up figure frame.
+        rest_hand = (0.038, -0.085, lateral * 0.153)
+        rest_upper = offset_along(rest_elbow, rest_shoulder, -1.0)
+        rest_lower = offset_along(rest_hand, rest_elbow, -1.0)
+        upper_length, lower_length = math.hypot(*rest_upper), math.hypot(*rest_lower)
+        shoulders = tracks[upper, "translation"][2]
+        elbows = tracks[lower, "translation"][2]
+        upper_rotations, lower_rotations = (tracks[bone, "rotation"][2] for bone in (upper, lower))
+        for i, (shoulder, hand) in enumerate(zip(shoulders, hands, strict=True)):
+            distance = math.dist(shoulder, hand)
+            if not abs(upper_length - lower_length) < distance < upper_length + lower_length:
+                raise ValueError(f"ranged grip is out of {side} arm reach at frame {i}")
+            elbow = solve_joint(shoulder, hand, upper_length, lower_length, (0.0, -1.0, lateral * 0.55))
+            elbows[i] = elbow
+            upper_rotations[i] = aim_bone(bones[upper]["rotation"], rest_upper, offset_along(elbow, shoulder, -1.0))
+            lower_rotations[i] = aim_bone(bones[lower]["rotation"], rest_lower, offset_along(hand, elbow, -1.0))
+    write_tracks(binary, tracks)
+
+    # The weapon is authored +Z-forward in glTF. Turn it into the frame's +X
+    # before applying the pitch about Z. The socket is a sibling of the bones.
+    socket = len(nodes)
+    rotations = []
+    q = math.sqrt(0.5)
+    for pitch in angles:
+        tilt, level = q * math.sin(pitch / 2), q * math.cos(pitch / 2)
+        rotations.append((-tilt, level, tilt, level))
+    clip = next(clip for clip in document["animations"] if clip["name"] == "ranged")
+    joint = clip["channels"][0]["target"]["node"]
+    parent = next(node for node in nodes if joint in node.get("children", ()))
+    parent["children"].append(socket)
+    nodes.append({"name": "carbine_socket", "translation": grips[0], "rotation": rotations[0]})
+    append_animation_track(document, binary, clip, socket, "translation", grips)
+    append_animation_track(document, binary, clip, socket, "rotation", rotations)
+
+
+def main(source, destination, helmet_socket, combat, ranged):
     recipes = Path(__file__).resolve().parents[1] / "art/bonedry"
     clips = ["idle", "walk"]
     recipe = (recipes / "walk.bd").read_text()
     if combat:
         recipe += (recipes / "combat.bd").read_text()
         clips.extend(("attack", "hit"))
+    if ranged:
+        recipe += (recipes / "ranged.bd").read_text()
+        clips.append("ranged")
     recipe += f"\npack = pack_clips([{', '.join(clips)}])\n"
     with tempfile.TemporaryDirectory() as directory:
         prepared = Path(directory) / "input.glb"
@@ -288,6 +382,8 @@ def main(source, destination, helmet_socket, combat):
         flex_walk_knees(document, binary)
         if combat:
             aim_melee_strike(document, binary)
+        if ranged:
+            pose_ranged(document, binary)
         attach_rigid_parts(document, binary)
         if helmet_socket:
             add_helmet_socket(document, binary)
@@ -301,4 +397,5 @@ if __name__ == "__main__":
     parser.add_argument("destination", type=Path)
     parser.add_argument("--helmet-socket", action="store_true")
     parser.add_argument("--combat", action="store_true")
+    parser.add_argument("--ranged", action="store_true")
     main(**vars(parser.parse_args()))
