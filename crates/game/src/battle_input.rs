@@ -76,10 +76,14 @@ fn shot_at(
     if range > weapon.max_range || !sim::fog::sees_from_facing(grid, me.pos(), cell, me.facing()) {
         return None;
     }
-    Some(Command::Shoot {
+    let shot = Command::Shoot {
         unit: me.id(),
         target: target.id(),
-    })
+    };
+    // Ask the battle, which runs the same checks `apply` does: AP, knockdown, range and
+    // sight. A click offers only a shot the battle would accept, so it can never send one
+    // that comes back refused.
+    battle.check(grid, shot).is_ok().then_some(shot)
 }
 
 /// Every command a click on `cell` issues, in order: the single command from
