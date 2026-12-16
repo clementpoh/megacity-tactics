@@ -8,6 +8,7 @@
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::time::Duration;
 
+use crate::combat_log::{CombatLog, line_for};
 use bevy::gltf::Gltf;
 use bevy::prelude::*;
 use bevy::transform::TransformSystems;
@@ -17,10 +18,11 @@ use sim::battle::{Battle, BattleError, Command, Outcome, Side, Status, UnitKind}
 use sim::city::MissionPlan;
 use sim::civilians::{Affiliation, Awareness, Civilian, CivilianId, Movement, Role};
 use sim::enemy_ai::plan_turn;
+use sim::events::apply_with_events;
 use sim::fog::{Facing, in_front_arc};
 use sim::grid::{GridPos, TileGrid};
 use sim::prototype_map::prototype_mission;
-use sim::replay::{Command as SimCommand, SimState, StepError, apply};
+use sim::replay::{Command as SimCommand, SimState, StepError};
 use sim::results::mission_report;
 use sim::scrutiny::Band;
 use sim::turn::UnitId;
@@ -47,6 +49,8 @@ pub struct BattleSim {
     /// Every command sent, in order, so a session can be replayed (AGENTS.md, "Runtime
     /// checks": record every playtest session).
     log: Vec<SimCommand>,
+    /// What happened, one line per event, for the HUD's combat log (ux.md).
+    combat_log: CombatLog,
     recorder: Option<Recorder>,
     /// Accepted unit steps waiting for the presentation layer to pick them up.
     steps: BTreeMap<UnitId, Vec<GridPos>>,
@@ -65,6 +69,7 @@ impl BattleSim {
             state,
             refusal: None,
             log: Vec::new(),
+            combat_log: CombatLog::default(),
             recorder: None,
             steps: BTreeMap::new(),
             combat_cues: Vec::new(),
@@ -84,6 +89,11 @@ impl BattleSim {
     }
 
     /// Why the last command was refused, if it was.
+    /// Every line of the mission so far (the expanded combat log, ux.md).
+    pub fn combat_log(&self) -> &CombatLog {
+        &self.combat_log
+    }
+
     pub fn refusal(&self) -> Option<StepError> {
         self.refusal
     }
@@ -142,7 +152,24 @@ impl BattleSim {
             _ => None,
         };
         let c = SimCommand::Battle(command);
-        self.refusal = apply(&mut self.state, &c).err();
+        match apply_with_events(&mut self.state, &c) {
+            Ok(events) => {
+                self.refusal = None;
+                let units = self
+                    .battle()
+                    .map(|b| {
+                        b.unit_ids()
+                            .into_iter()
+                            .filter_map(|id| b.unit(id).cloned())
+                            .collect::<Vec<_>>()
+                    })
+                    .unwrap_or_default();
+                for event in &events {
+                    self.combat_log.push(line_for(event, &units));
+                }
+            }
+            Err(error) => self.refusal = Some(error),
+        }
         if self.refusal.is_none() {
             match command {
                 Command::Move { unit, to } => self.steps.entry(unit).or_default().push(to),
@@ -734,7 +761,8 @@ impl Plugin for BattlePlugin {
         app.insert_resource(BattleSim::new(self.state.clone()))
             .init_resource::<FogMemory>()
             .init_resource::<CombatPlayback>()
-            .add_systems(Startup, (spawn_hud, unit_assets))
+            .init_resource::<CombatLogExpanded>()
+            .add_systems(Startup, (spawn_hud, spawn_combat_log, unit_assets))
             .add_observer(start_figure_player)
             .add_observer(bind_actor_accents)
             .add_observer(bind_silt_body)
@@ -766,6 +794,7 @@ impl Plugin for BattlePlugin {
                         .chain()
                         .after(crate::MapViewSet::Levels),
                     hud_text,
+                    combat_log_text,
                 )
                     .chain(),
             )
@@ -1261,6 +1290,50 @@ fn spawn_hud(mut commands: Commands) {
         },
         Hud,
     ));
+}
+
+/// The combat log panel, bottom left (ux.md): the last few lines, or all of them with L.
+#[derive(Component)]
+pub struct CombatLogPanel;
+
+fn spawn_combat_log(mut commands: Commands) {
+    commands.spawn((
+        Text::new(""),
+        Node {
+            position_type: PositionType::Absolute,
+            bottom: px(12),
+            left: px(12),
+            ..default()
+        },
+        CombatLogPanel,
+    ));
+}
+
+/// Expanded log: L toggles between the last lines and the whole mission. Presentation only.
+#[derive(Resource, Default)]
+pub struct CombatLogExpanded(pub bool);
+
+/// Shows the log panel's text: the recent lines, or every line when expanded.
+pub fn combat_log_text(
+    sim: Res<BattleSim>,
+    keys: Res<ButtonInput<KeyCode>>,
+    mut expanded: ResMut<CombatLogExpanded>,
+    mut panel: Query<&mut Text, With<CombatLogPanel>>,
+) {
+    // One mutable access to the expanded flag: reading and writing it through two parameters
+    // is a Bevy conflict (B0002) that stops the whole plugin from running.
+    if keys.just_pressed(KeyCode::KeyL) {
+        expanded.0 = !expanded.0;
+    }
+    let log = sim.combat_log();
+    let lines: Vec<String> = if expanded.0 {
+        log.all().to_vec()
+    } else {
+        log.recent()
+    };
+    for mut text in &mut panel {
+        *text = Text::new(lines.join("\n"));
+    }
 }
 
 /// Left click: pick the cell under the cursor on the viewed level (or the first level
