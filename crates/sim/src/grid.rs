@@ -309,32 +309,6 @@ impl TileGrid {
         );
         outcome
     }
-
-    /// Cover cells around `origin` with water: every cell on the same level reachable
-    /// in at most `FLOOD_RADIUS` steps (no diagonals) through cells that hold water,
-    /// meaning cells with a floor or rubble. Walls and props stop it, and so does an
-    /// empty cell; water does not fall to lower levels yet. Provisional rules.
-    fn flood(&mut self, origin: GridPos) {
-        let mut seen = vec![false; self.cells.len()];
-        let mut frontier = std::collections::VecDeque::from([(origin, 0u16)]);
-        while let Some((p, dist)) = frontier.pop_front() {
-            let Some(i) = self.index(p) else { continue };
-            if seen[i] {
-                continue;
-            }
-            seen[i] = true;
-            let holds_water = self.cells[i].as_ref().is_some_and(|part| !part.blocks());
-            if !holds_water {
-                continue;
-            }
-            self.hit(p, Element::Water);
-            if dist < FLOOD_RADIUS {
-                for n in neighbours_on_level(p) {
-                    frontier.push_back((n, dist + 1));
-                }
-            }
-        }
-    }
 }
 
 /// The four cells next to `p` on its level, in a fixed order. Positions off the low

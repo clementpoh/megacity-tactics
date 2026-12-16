@@ -351,11 +351,16 @@ fn sync_map(
             }
         })
         .collect();
+    let flooding = broken.values().any(|&shade| shade == Shade::WaterMain);
+    let already_live = drawn.0.iter().filter_map(|(&(pos, _), &(look, _, _))| {
+        (flooding && look == Look::Surface(SurfaceShade::Electrified)).then_some(pos)
+    });
     let wave = charge_distances(
         &grid.0,
         broken
             .iter()
-            .filter_map(|(&pos, &shade)| (shade == Shade::PowerConduit).then_some(pos)),
+            .filter_map(|(&pos, &shade)| (shade == Shade::PowerConduit).then_some(pos))
+            .chain(already_live),
     );
     drawn.0.retain(|key, (look, model, entity)| {
         let keep = wanted.get(key) == Some(&(*look, *model));

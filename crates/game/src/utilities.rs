@@ -252,10 +252,10 @@ fn segment(start: Vec3, end: Vec3, width: f32) -> Transform {
 /// Trace the on-screen wave along the same cardinal connections used by the sim.
 pub(crate) fn charge_distances(
     grid: &TileGrid,
-    conduits: impl Iterator<Item = GridPos>,
+    origins: impl Iterator<Item = GridPos>,
 ) -> BTreeMap<GridPos, u16> {
     let mut queue = VecDeque::new();
-    for source in conduits {
+    for source in origins {
         queue.extend(
             std::iter::once(source)
                 .chain(neighbours_on_level(source))

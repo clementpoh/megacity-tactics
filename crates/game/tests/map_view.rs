@@ -260,3 +260,41 @@ fn breaking_utilities_emits_effects_and_reset_clears_them() {
         assert_eq!(count(&mut app, label), 0);
     }
 }
+
+#[test]
+fn pump_street_draws_live_water_where_a_burst_extends_the_charged_pool() {
+    use megacity_tactics::{CellPos, Layer, Look, SurfaceShade};
+
+    let wet_before = GridPos { x: 12, y: 10, z: 0 };
+    let new_water = GridPos { x: 11, y: 12, z: 0 };
+    let electrified = Some(Look::Surface(SurfaceShade::Electrified));
+    let mut app = map_app(prototype_map());
+    app.update();
+    app.world_mut()
+        .resource_mut::<MapGrid>()
+        .0
+        .damage(CONDUIT_AT, SYSTEM_HP);
+    app.update();
+    let drawn = app.world().resource::<DrawnCells>();
+    assert_eq!(drawn.look(wet_before, Layer::Surface), electrified);
+    assert_eq!(drawn.look(new_water, Layer::Surface), None);
+
+    app.world_mut()
+        .resource_mut::<MapGrid>()
+        .0
+        .damage(WATER_MAIN_AT, SYSTEM_HP);
+    app.update();
+    let world = app.world_mut();
+    assert_eq!(
+        world
+            .resource::<DrawnCells>()
+            .look(new_water, Layer::Surface),
+        electrified
+    );
+    assert!(
+        world
+            .query::<(&Name, &CellPos)>()
+            .iter(world)
+            .any(|(name, cell)| { cell.0 == new_water && name.as_str() == "Live-water arc" })
+    );
+}
