@@ -254,9 +254,6 @@ pub fn apply_with_roll(
     result.map(|()| decided)
 }
 
-/// Whether a melee attack by `unit` on `target` lands (ADR 0019). The chance comes from the
-/// attacker's position and the target's facing; the seeded RNG decides within it. A chance
-/// of 100 always lands, and the RNG still advances, so the replay stays the same.
 /// Whether a shot lands (ADR 0023): one roll on the seeded RNG against the shot's chance,
 /// which is the weapon's accuracy less range and cover, and the watch and height terms.
 /// Draws exactly one value, as melee does, so the RNG order is the same either way.
@@ -285,6 +282,9 @@ fn shot_hits(
     roll < u64::from(chance)
 }
 
+/// Whether a melee attack by `unit` on `target` lands (ADR 0019). The chance comes from the
+/// attacker's position and the target's facing; the seeded RNG decides within it. A chance
+/// of 100 always lands, and the RNG still advances, so the replay stays the same.
 fn attack_hits(
     battle: &Battle,
     rng: &mut Rng,

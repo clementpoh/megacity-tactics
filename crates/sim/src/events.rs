@@ -2,7 +2,7 @@
 //! list of values, for the log and callouts to read. Events are not state: they are not stored
 //! on `SimState` and are not part of the state hash. Wording is the game's (decision 4).
 
-use crate::battle::{ATTACK_DAMAGE, Battle};
+use crate::battle::Battle;
 use crate::grid::GridPos;
 use crate::replay::{Command, SimState, StepError, apply_reporting_roll, apply_with_roll};
 use crate::turn::UnitId;
@@ -120,10 +120,15 @@ fn diff(
             });
         } else if hp_lost(before, after, *target).is_none() {
             // The target left the battle: the hit that killed it dealt its remaining hit points.
+            let remaining = before
+                .units
+                .iter()
+                .find(|(id, _, _)| id == target)
+                .map_or(0, |(_, _, hp)| *hp);
             events.push(Event::Hit {
                 attacker: *unit,
                 target: *target,
-                damage: ATTACK_DAMAGE,
+                damage: remaining,
             });
         }
     }

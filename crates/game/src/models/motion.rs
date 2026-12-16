@@ -24,11 +24,37 @@ const SKITTER_DART: f32 = 0.13;
 const ATTACK_SECONDS: f32 = 0.38;
 const CONTACT_SECONDS: f32 = 0.46 * ATTACK_SECONDS;
 const HIT_SECONDS: f32 = 0.30;
+// Matches the ranged clip in art/bonedry/ranged.bd and its trigger key at 44% of the clip.
+const FIRE_SECONDS: f32 = 0.78;
+const FIRE_TRIGGER_SECONDS: f32 = 0.44 * FIRE_SECONDS;
 
 #[derive(Clone, Copy)]
 pub(crate) struct CombatCue {
     pub(crate) swing: Option<UnitId>,
     pub(crate) recoil: Option<UnitId>,
+    /// A shot plays the ranged clip, and the target recoils at its trigger, not at the
+    /// swing's contact (ADR 0023).
+    pub(crate) shot: bool,
+}
+
+impl CombatCue {
+    /// When the target's recoil starts, measured from the start of the cue.
+    fn contact(self) -> f32 {
+        match (self.swing, self.shot) {
+            (None, _) => 0.,
+            (Some(_), true) => FIRE_TRIGGER_SECONDS,
+            (Some(_), false) => CONTACT_SECONDS,
+        }
+    }
+
+    /// How long the attacker's own pose lasts.
+    fn action(self) -> f32 {
+        if self.shot {
+            FIRE_SECONDS
+        } else {
+            ATTACK_SECONDS
+        }
+    }
 }
 
 #[derive(Resource, Default)]
@@ -38,9 +64,10 @@ pub(crate) struct CombatPlayback {
     current: Option<(CombatCue, f32)>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum CombatPose {
     Attack,
+    Fire,
     Hit,
 }
 
@@ -48,6 +75,7 @@ impl CombatPose {
     fn duration(self) -> f32 {
         match self {
             Self::Attack => ATTACK_SECONDS,
+            Self::Fire => FIRE_SECONDS,
             Self::Hit => HIT_SECONDS,
         }
     }
@@ -62,8 +90,8 @@ impl CombatPlayback {
         if let Some((cue, elapsed)) = &mut self.current {
             *elapsed += delta;
             let duration = match (cue.swing, cue.recoil) {
-                (Some(_), Some(_)) => CONTACT_SECONDS + HIT_SECONDS,
-                (Some(_), None) => ATTACK_SECONDS,
+                (Some(_), Some(_)) => (cue.contact() + HIT_SECONDS).max(cue.action()),
+                (Some(_), None) => cue.action(),
                 (None, _) => HIT_SECONDS,
             };
             if *elapsed < duration {
@@ -83,15 +111,15 @@ impl CombatPlayback {
 
     fn pose(&self, unit: UnitId) -> Option<(CombatPose, f32)> {
         let (cue, elapsed) = self.current?;
-        if cue.swing == Some(unit) && elapsed < ATTACK_SECONDS {
-            return Some((CombatPose::Attack, elapsed));
-        }
-        let hit_time = elapsed
-            - if cue.swing.is_some() {
-                CONTACT_SECONDS
+        if cue.swing == Some(unit) && elapsed < cue.action() {
+            let pose = if cue.shot {
+                CombatPose::Fire
             } else {
-                0.
+                CombatPose::Attack
             };
+            return Some((pose, elapsed));
+        }
+        let hit_time = elapsed - cue.contact();
         (cue.recoil == Some(unit) && (0. ..HIT_SECONDS).contains(&hit_time))
             .then_some((CombatPose::Hit, hit_time))
     }
@@ -114,6 +142,8 @@ pub(crate) struct Locomotion {
     pub(crate) idle: AnimationNodeIndex,
     pub(crate) walk: AnimationNodeIndex,
     pub(crate) combat: Option<[AnimationNodeIndex; 2]>,
+    /// The ranged clip, if the model has one. Without it a shot plays the melee swing.
+    pub(crate) fire: Option<AnimationNodeIndex>,
 }
 
 #[derive(Component)]
@@ -122,6 +152,7 @@ pub(crate) struct FigurePlayer {
     idle: AnimationNodeIndex,
     walk: AnimationNodeIndex,
     combat: Option<[AnimationNodeIndex; 2]>,
+    fire: Option<AnimationNodeIndex>,
 }
 
 impl Locomotion {
@@ -133,6 +164,7 @@ impl Locomotion {
                 idle: self.idle,
                 walk: self.walk,
                 combat: self.combat,
+                fire: self.fire,
             },
         ));
     }
@@ -154,7 +186,21 @@ pub(crate) fn play_locomotion(
                 .get(figure.figure)
                 .ok()
                 .and_then(|unit| combat.pose(unit.0));
-            for (pose, index) in [(CombatPose::Attack, attack), (CombatPose::Hit, hit)] {
+            // A shot plays the ranged clip when the model has one, and the swing otherwise.
+            let fire = figure.fire.unwrap_or(attack);
+            let action = action.map(|(kind, t)| match (kind, figure.fire) {
+                (CombatPose::Fire, None) => (CombatPose::Attack, t.min(ATTACK_SECONDS)),
+                other => (other.0, t),
+            });
+            let poses = [
+                (CombatPose::Attack, attack),
+                (CombatPose::Fire, fire),
+                (CombatPose::Hit, hit),
+            ];
+            for (pose, index) in poses {
+                if pose == CombatPose::Fire && figure.fire.is_none() {
+                    continue;
+                }
                 if let Some((kind, elapsed)) = action
                     && kind == pose
                 {
@@ -301,6 +347,59 @@ mod tests {
 
     fn at(x: u16, y: u16) -> GridPos {
         GridPos { x, y, z: 0 }
+    }
+
+    fn playing(cue: CombatCue) -> CombatPlayback {
+        let mut p = CombatPlayback::default();
+        p.pending.push_back(cue);
+        p.advance(0., |_| false);
+        p
+    }
+
+    #[test]
+    fn a_shot_plays_the_fire_pose_and_the_target_recoils_at_the_trigger() {
+        let (shooter, target) = (UnitId(1), UnitId(2));
+        let mut p = playing(CombatCue {
+            swing: Some(shooter),
+            recoil: Some(target),
+            shot: true,
+        });
+        assert!(matches!(p.pose(shooter), Some((CombatPose::Fire, _))));
+        assert_eq!(p.pose(target), None, "no recoil before the trigger");
+        p.advance(FIRE_TRIGGER_SECONDS + 0.01, |_| false);
+        assert!(
+            matches!(p.pose(target), Some((CombatPose::Hit, _))),
+            "recoil after the trigger"
+        );
+    }
+
+    #[test]
+    fn a_melee_cue_still_plays_the_swing() {
+        let p = playing(CombatCue {
+            swing: Some(UnitId(1)),
+            recoil: Some(UnitId(2)),
+            shot: false,
+        });
+        assert!(matches!(p.pose(UnitId(1)), Some((CombatPose::Attack, _))));
+    }
+
+    #[test]
+    fn a_shot_cue_lasts_until_the_recoil_and_the_shooters_clip_have_both_finished() {
+        // The ranged clip (0.78 s) outlasts trigger plus recoil (about 0.64 s), so the cue runs
+        // to the end of the clip: the shooter finishes its follow-through before the next cue.
+        let end = (FIRE_TRIGGER_SECONDS + HIT_SECONDS).max(FIRE_SECONDS);
+        let mut p = playing(CombatCue {
+            swing: Some(UnitId(1)),
+            recoil: Some(UnitId(2)),
+            shot: true,
+        });
+        p.advance(end - 0.01, |_| false);
+        assert!(
+            p.current.is_some(),
+            "the cue is still running just before its end"
+        );
+        p.advance(0.02, |_| false);
+        assert!(p.current.is_none(), "the cue ends once both have finished");
     }
 
     #[test]
