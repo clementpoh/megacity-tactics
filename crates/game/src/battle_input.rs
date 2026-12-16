@@ -10,8 +10,7 @@ use sim::grid::{GridPos, TileGrid};
 /// click is not a one-command action. Only squad units take clicks; enemies act through
 /// the AI.
 ///
-/// - An enemy within melee reach (an orthogonal neighbour, or a diagonal one past an open
-///   corner, ADR 0011): attack it.
+/// - An enemy within melee reach: attack it. A legal shot is the default at range.
 /// - A wall or prop within melee reach: attack it (it may carry a city system).
 /// - An orthogonal neighbour with a civilian: tell them to evacuate.
 /// - An adjacent empty cell on the map: move there.
@@ -22,10 +21,11 @@ pub fn command_for_click(grid: &TileGrid, battle: &Battle, cell: GridPos) -> Opt
     if me.side() != Side::Squad || !grid.in_bounds(cell) {
         return None;
     }
-    // A click on an enemy the unit can shoot, but cannot reach in melee, fires its gun
-    // (ADR 0023). Melee is checked first: next to an enemy the sure option stays melee.
+    // The same reach the battle checks for attacks: a diagonal past a sealed corner is
+    // out, so a click never issues a command the battle would refuse for its corner.
     if !in_melee_reach(grid, me.pos(), cell) {
-        return shot_at(grid, battle, me, cell);
+        return shot_for_cell(grid, battle, cell)
+            .filter(|command| battle.check(grid, *command).is_ok());
     }
     let orthogonal = distance(me.pos(), cell) == 1;
     let occupant = battle
@@ -58,32 +58,30 @@ pub fn command_for_click(grid: &TileGrid, battle: &Battle, cell: GridPos) -> Opt
     })
 }
 
-/// The shot a click on `cell` means for an armed unit: the enemy standing there, if the unit
-/// can see it and it is within the weapon's range. Anything else is not a shot.
-fn shot_at(
-    grid: &TileGrid,
-    battle: &Battle,
-    me: &sim::battle::Unit,
-    cell: GridPos,
-) -> Option<Command> {
-    let weapon = me.weapon()?;
+/// An armed agent can select a visible enemy. The sim decides whether that agent
+/// has the line of sight, range and AP to shoot from its own cell.
+pub(crate) fn shot_for_cell(grid: &TileGrid, battle: &Battle, cell: GridPos) -> Option<Command> {
+    let me = battle.unit(battle.active()?)?;
+    if me.side() != Side::Squad || me.weapon().is_none() || battle.outcome().is_some() {
+        return None;
+    }
     let target = battle
         .unit_ids()
         .into_iter()
         .filter_map(|id| battle.unit(id))
-        .find(|u| u.pos() == cell && u.side() != me.side())?;
-    let range = me.pos().x.abs_diff(cell.x).max(me.pos().y.abs_diff(cell.y));
-    if range > weapon.max_range || !sim::fog::sees_from_facing(grid, me.pos(), cell, me.facing()) {
-        return None;
-    }
-    let shot = Command::Shoot {
+        .find(|unit| unit.side() == Side::Enemy && unit.pos() == cell)?;
+    let squad_sees = battle
+        .unit_ids()
+        .into_iter()
+        .filter_map(|id| battle.unit(id))
+        .any(|unit| {
+            unit.side() == Side::Squad
+                && sim::fog::sees_from_facing(grid, unit.pos(), cell, unit.facing())
+        });
+    squad_sees.then_some(Command::Shoot {
         unit: me.id(),
         target: target.id(),
-    };
-    // Ask the battle, which runs the same checks `apply` does: AP, knockdown, range and
-    // sight. A click offers only a shot the battle would accept, so it can never send one
-    // that comes back refused.
-    battle.check(grid, shot).is_ok().then_some(shot)
+    })
 }
 
 /// Every command a click on `cell` issues, in order: the single command from

@@ -12,7 +12,9 @@ use sim::fog::squad_view;
 use sim::grid::GridPos;
 
 use crate::battle_view::{BattleSim, CivilianMarker, UnitMarker};
+use crate::models::fall::UnitFall;
 use crate::models::motion::WalkMotion;
+use crate::utilities::UtilityEffect;
 
 /// What the player is shown of a cell.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,11 +72,23 @@ pub fn marker_shown(look: FogLook, is_squad: bool) -> bool {
 /// view when the battle changes, grows the memory with it, then shows or hides each marker
 /// by `marker_shown`. Squad markers are never hidden. Presentation only: nothing here
 /// changes the battle.
+type FogUnits<'w, 's> = Query<
+    'w,
+    's,
+    (
+        &'static UnitMarker,
+        &'static mut Visibility,
+        Option<&'static WalkMotion>,
+        Option<&'static UnitFall>,
+    ),
+    Without<CivilianMarker>,
+>;
+
 pub fn apply_fog(
     sim: Res<BattleSim>,
     view: Option<Res<crate::View>>,
     mut memory: ResMut<FogMemory>,
-    mut units: Query<(&UnitMarker, &mut Visibility, Option<&WalkMotion>), Without<CivilianMarker>>,
+    mut units: FogUnits,
     mut civilians: Query<
         (&CivilianMarker, &mut Visibility, Option<&WalkMotion>),
         Without<UnitMarker>,
@@ -99,10 +113,11 @@ pub fn apply_fog(
                 .and_then(WalkMotion::segment)
                 .is_none_or(|segment| segment.into_iter().all(cell_shown))
     };
-    for (marker, mut visibility, motion) in &mut units {
-        let is_squad = battle
-            .unit(marker.0)
-            .is_some_and(|u| u.side() == Side::Squad);
+    for (marker, mut visibility, motion, fallen) in &mut units {
+        let is_squad = battle.unit(marker.0).map_or_else(
+            || fallen.is_some_and(|fall| fall.squad),
+            |u| u.side() == Side::Squad,
+        );
         set_visibility(&mut visibility, shown(marker.1, is_squad, motion));
     }
     for (marker, mut visibility, motion) in &mut civilians {
@@ -169,7 +184,7 @@ pub fn apply_fog_tint(
     mut commands: Commands,
     sim: Res<BattleSim>,
     memory: Res<FogMemory>,
-    cells: Query<(Entity, &crate::CellPos, Option<&Children>)>,
+    cells: Query<(Entity, &crate::CellPos, Option<&Children>), Without<UtilityEffect>>,
     mut plates: Query<&mut Visibility, With<FogTint>>,
     (mut meshes, mut materials): (ResMut<Assets<Mesh>>, ResMut<Assets<StandardMaterial>>),
     mut shared: Local<Option<(Handle<Mesh>, Handle<StandardMaterial>)>>,
@@ -238,13 +253,18 @@ pub fn apply_terrain_fog(
     sim: Res<BattleSim>,
     view: Option<Res<crate::View>>,
     memory: Res<FogMemory>,
-    mut cells: Query<(&crate::CellPos, &mut Visibility)>,
+    mut cells: Query<(&crate::CellPos, &mut Visibility, Has<UtilityEffect>)>,
 ) {
     let Some(battle) = sim.battle() else { return };
     let squad = squad_view(sim.state().grid(), battle);
-    for (cell, mut visibility) in &mut cells {
+    for (cell, mut visibility, utility) in &mut cells {
         let look = fog_look(&memory, &squad, cell.0);
-        let shown = on_viewed_level(&view, cell.0) && terrain_shown(look);
+        let visible = if utility {
+            look == FogLook::Visible
+        } else {
+            terrain_shown(look)
+        };
+        let shown = on_viewed_level(&view, cell.0) && visible;
         set_visibility(&mut visibility, shown);
     }
 }

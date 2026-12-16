@@ -112,7 +112,7 @@ fn setup(
         squad: assets.load("models/squad.glb"),
         enemy: assets.load("models/enemy.glb"),
         helmet: assets.load(Scene(0).from_asset("models/helmet-patrol.glb")),
-        carbine: assets.load(Scene(0).from_asset("studies/carbine.glb")),
+        carbine: assets.load(Scene(0).from_asset("models/carbine.glb")),
     });
     commands.spawn((
         Camera3d::default(),

@@ -32,6 +32,7 @@ pub(crate) enum Scenery {
     Paving,
     PavingMedallion,
     PavingPlanter,
+    PavingExit,
     Deck,
     DeckStripe,
     DeckEdge,
@@ -55,10 +56,11 @@ pub(crate) enum Scenery {
 }
 
 impl Scenery {
-    pub(crate) const ALL: [Self; 27] = [
+    pub(crate) const ALL: [Self; 28] = [
         Self::Paving,
         Self::PavingMedallion,
         Self::PavingPlanter,
+        Self::PavingExit,
         Self::Deck,
         Self::DeckStripe,
         Self::DeckEdge,
@@ -102,6 +104,7 @@ impl Scenery {
                 }),
             Shade::Stairs => Self::Stairs,
             Shade::WoodFloor => Self::Boards,
+            Shade::Floor if pos.z == 0 && blueprint.exits().contains(&pos) => Self::PavingExit,
             Shade::Floor
                 if is_prototype
                     && pos.z == 1
@@ -171,17 +174,21 @@ impl Scenery {
         let (width, depth, _) = PROTOTYPE_SIZE;
         match (pos.x, pos.y) {
             (0, 4 | 9 | 14 | 19) => Some(0.),
-            (x, 6 | 11 | 17) if x == width - 1 => Some(PI),
-            (5 | 11 | 17, 0) => Some(-FRAC_PI_2),
+            (x, 6 | 10 | 17) if x == width - 1 => Some(PI),
+            (5 | 10 | 17, 0) => Some(-FRAC_PI_2),
             (6 | 14 | 20, y) if y == depth - 1 => Some(FRAC_PI_2),
             _ => None,
         }
     }
 
-    pub(crate) fn rotation_at(self, pos: GridPos) -> Quat {
+    pub(crate) fn rotation_at(self, pos: GridPos, (width, depth, _): (u16, u16, u8)) -> Quat {
         let yaw = match self {
             Self::PavingPlanter => Self::planter_yaw(pos),
             Self::DeckEdge | Self::DeckPier => Self::deck_edge_yaw(pos),
+            Self::PavingExit if pos.y == 0 => Some(0.),
+            Self::PavingExit if pos.y == depth - 1 => Some(PI),
+            Self::PavingExit if pos.x == 0 => Some(FRAC_PI_2),
+            Self::PavingExit if pos.x == width - 1 => Some(-FRAC_PI_2),
             _ => None,
         };
         yaw.map_or(Quat::IDENTITY, Quat::from_rotation_y)
@@ -204,6 +211,7 @@ impl Scenery {
             Self::Paving => "paving",
             Self::PavingMedallion => "paving-medallion",
             Self::PavingPlanter => "paving-planter",
+            Self::PavingExit => "paving-exit",
             Self::Deck => "deck",
             Self::DeckStripe => "deck-stripe",
             Self::DeckEdge => "deck-edge",

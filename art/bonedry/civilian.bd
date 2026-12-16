@@ -1,0 +1,8 @@
+// Civilians hurry on the same distance-driven locomotion as the normal walk.
+hurry = rig
+  | animate(name="hurry", duration=0.28, fps=60, loop=true)
+  | walk_cycle(speed=2.0, stride=0.56, step_height=0.083, bounce=0.020, lean=0.10)
+  | root_motion("in_place")
+witness = rig
+  | animate(name="witness", duration=0.42, fps=60, loop=false)
+  | hit_react(dir=(-1,0,0), strength=0.65)

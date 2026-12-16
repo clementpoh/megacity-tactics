@@ -22,7 +22,7 @@ Clement chose the prototype set on 2026-12-11: water, electricity, fire and stea
 
 **Sources are the embedded city systems.**
 
-- A burst water main floods (already built: radius 2 on its level, through floor and rubble).
+- A burst water main floods (radius 2 on its level, through floor and rubble). When the flood expands or joins a live pool, the whole connected body shares the longest charge already remaining in it. It all goes back to plain water when that charge expires.
 - A cut power conduit electrifies water: every cell of the connected water body it touches becomes `ElectrifiedWater`. With no water next to it, it sparks and sets fire to a flammable cell.
 - A broken gas line sets `Fire` on its cell and the cells next to it.
 
