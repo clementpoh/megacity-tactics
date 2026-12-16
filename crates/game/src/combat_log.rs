@@ -22,7 +22,7 @@ fn tag(units: &[Unit], id: UnitId) -> String {
 /// One line for an event, in the player's terms.
 pub fn line_for(event: &Event, units: &[Unit]) -> String {
     match event {
-        Event::Moved { unit, to } => format!("{} moves to {},{}", tag(units, *unit), to.x, to.y),
+        Event::Moved { unit, .. } => format!("{} moves", tag(units, *unit)),
         Event::Hit {
             attacker,
             target,

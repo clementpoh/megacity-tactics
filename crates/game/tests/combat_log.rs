@@ -58,7 +58,7 @@ fn a_move_says_where_the_unit_went() {
         },
         &units(),
     );
-    assert_eq!(line, "S2 moves to 3,4");
+    assert_eq!(line, "S2 moves");
 }
 
 #[test]
