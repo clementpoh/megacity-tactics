@@ -173,7 +173,9 @@ impl BattleSim {
         if self.refusal.is_none() {
             match command {
                 Command::Move { unit, to } => self.steps.entry(unit).or_default().push(to),
-                Command::Attack { unit, .. } | Command::AttackPart { unit, .. } => {
+                Command::Attack { unit, .. }
+                | Command::Shoot { unit, .. }
+                | Command::AttackPart { unit, .. } => {
                     if let Some(battle) = self.battle() {
                         let swing = battle
                             .unit(unit)

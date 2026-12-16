@@ -205,6 +205,14 @@ pub fn apply_with_roll(
                         decided = Some(landed);
                         landed
                     }
+                    BattleCommand::Shoot { unit, target } => {
+                        let landed = match roll {
+                            Some(hit) => hit,
+                            None => shot_hits(battle, &state.grid, &mut state.rng, unit, target),
+                        };
+                        decided = Some(landed);
+                        landed
+                    }
                     _ => true,
                 };
                 let result = battle.apply_with_hit(&mut state.grid, *battle_command, hits);
@@ -249,6 +257,34 @@ pub fn apply_with_roll(
 /// Whether a melee attack by `unit` on `target` lands (ADR 0019). The chance comes from the
 /// attacker's position and the target's facing; the seeded RNG decides within it. A chance
 /// of 100 always lands, and the RNG still advances, so the replay stays the same.
+/// Whether a shot lands (ADR 0023): one roll on the seeded RNG against the shot's chance,
+/// which is the weapon's accuracy less range and cover, and the watch and height terms.
+/// Draws exactly one value, as melee does, so the RNG order is the same either way.
+fn shot_hits(
+    battle: &Battle,
+    grid: &TileGrid,
+    rng: &mut Rng,
+    unit: crate::turn::UnitId,
+    target: crate::turn::UnitId,
+) -> bool {
+    let (Some(attacker), Some(victim)) = (battle.unit(unit), battle.unit(target)) else {
+        return false;
+    };
+    let Some(weapon) = attacker.weapon() else {
+        return false;
+    };
+    let range = attacker
+        .pos()
+        .x
+        .abs_diff(victim.pos().x)
+        .max(attacker.pos().y.abs_diff(victim.pos().y));
+    let cover = crate::ranged::cover_against(grid, victim.pos(), attacker.pos());
+    let higher = attacker.pos().z > victim.pos().z;
+    let chance = crate::ranged::hit_chance(&weapon, range, cover, false, higher);
+    let roll = rng.next_u64() % 100;
+    roll < u64::from(chance)
+}
+
 fn attack_hits(
     battle: &Battle,
     rng: &mut Rng,
@@ -402,6 +438,16 @@ fn write_battle(h: &mut Fnv1a, b: &Battle) {
             h.write_u64(u64::from(u.pos().z));
             h.write_u64(u64::from(u.hp()));
             h.write_u64(u64::from(u.initiative()));
+            // Only an armed unit writes its weapon, so battles without weapons hash as they did
+            // before weapons existed (ADR 0023).
+            if let Some(w) = u.weapon() {
+                h.write_u64(WEAPON_TAG);
+                h.write_u64(u64::from(w.ap));
+                h.write_u64(u64::from(w.damage));
+                h.write_u64(u64::from(w.accuracy));
+                h.write_u64(u64::from(w.optimal_range));
+                h.write_u64(u64::from(w.max_range));
+            }
             // Only kinds other than standard are written, so battles without them hash
             // as they did before kinds existed. The tag keeps it apart from the AP after.
             if u.kind() != UnitKind::Standard {
@@ -544,6 +590,9 @@ const PRESS_TAG: u64 = 0x9E55;
 const PRESS_DUE_TAG: u64 = 0xD0E;
 /// Marks a unit kind other than standard in the battle encoding (ADR 0020).
 const KIND_TAG: u64 = 0x5117;
+/// Marks a unit's weapon in the battle encoding (ADR 0023). Written only for an armed unit,
+/// so battles without weapons hash as they did before weapons existed.
+const WEAPON_TAG: u64 = 0x9EA0;
 /// Marks a hidden Window in the crowd encoding (ADR 0021).
 const WINDOW_TAG: u64 = 0x3171;
 

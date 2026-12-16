@@ -73,6 +73,12 @@ enum CommandDef {
         #[serde(with = "UnitIdDef")]
         target: UnitId,
     },
+    Shoot {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "UnitIdDef")]
+        target: UnitId,
+    },
     AttackPart {
         #[serde(with = "UnitIdDef")]
         unit: UnitId,

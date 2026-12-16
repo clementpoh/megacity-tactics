@@ -122,6 +122,8 @@ pub struct Unit {
     conditions: Vec<Condition>,
     /// Which way the unit faces (ADR 0019). `All` by default: all-round sight.
     facing: crate::fog::Facing,
+    /// The unit's gun, if it has one (ADR 0023). `None` by default: melee only.
+    weapon: Option<crate::ranged::Weapon>,
 }
 
 impl Unit {
@@ -135,7 +137,19 @@ impl Unit {
             kind: UnitKind::Standard,
             conditions: Vec::new(),
             facing: crate::fog::Facing::All,
+            weapon: None,
         }
+    }
+
+    /// The same unit, armed with `weapon` (ADR 0023).
+    pub fn with_weapon(mut self, weapon: crate::ranged::Weapon) -> Self {
+        self.weapon = Some(weapon);
+        self
+    }
+
+    /// The unit's gun, if it has one.
+    pub fn weapon(&self) -> Option<crate::ranged::Weapon> {
+        self.weapon
     }
 
     /// The same unit, of another kind.
@@ -199,6 +213,12 @@ pub enum Command {
         to: GridPos,
     },
     Attack {
+        unit: UnitId,
+        target: UnitId,
+    },
+    /// Shoot an enemy the unit can see, within its weapon's range (ADR 0023). The hit is
+    /// rolled by `replay`, as for melee, and passed in; `Battle` draws no number.
+    Shoot {
         unit: UnitId,
         target: UnitId,
     },
@@ -636,6 +656,9 @@ impl Battle {
             Command::Attack { unit, target } => self
                 .require_up(unit)
                 .and_then(|()| self.attack(grid, unit, target, hits)),
+            Command::Shoot { unit, target } => self
+                .require_up(unit)
+                .and_then(|()| self.shoot(grid, unit, target, hits)),
             other => self.apply_command(grid, &mut damage, other),
         };
         if result.is_ok() {
@@ -661,6 +684,11 @@ impl Battle {
             Command::Attack { unit, target } => self
                 .require_up(unit)
                 .and_then(|()| self.attack(grid, unit, target, true)),
+            // Shots are decided in `apply_with_hit`, above, and never reach here. This arm
+            // keeps the match exhaustive, and mirrors the Attack arm.
+            Command::Shoot { unit, target } => self
+                .require_up(unit)
+                .and_then(|()| self.shoot(grid, unit, target, true)),
             Command::AttackPart { unit, at } => {
                 self.require_up(unit)?;
                 damage.push(self.attack_part(grid, unit, at)?);
@@ -895,6 +923,53 @@ impl Battle {
             return Ok(());
         }
         let remaining = victim.hp.saturating_sub(ATTACK_DAMAGE);
+        if remaining == 0 {
+            self.remove(target);
+        } else if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == target) {
+            u.hp = remaining;
+        }
+        Ok(())
+    }
+
+    /// A shot (ADR 0023). Spends the weapon's AP, faces the target, and on a hit deals the
+    /// weapon's damage. The shooter must have a weapon and see the target itself, within
+    /// the weapon's range: the same sight check as everything else (`fog::sees`), so sight
+    /// and fire cannot disagree.
+    fn shoot(
+        &mut self,
+        grid: &TileGrid,
+        id: UnitId,
+        target: UnitId,
+        hits: bool,
+    ) -> Result<(), BattleError> {
+        self.require_active(id)?;
+        let attacker = self.unit(id).ok_or(BattleError::UnknownUnit)?.clone();
+        let victim = self.unit(target).ok_or(BattleError::UnknownUnit)?.clone();
+        if attacker.side == victim.side {
+            return Err(BattleError::FriendlyFire);
+        }
+        let weapon = attacker.weapon().ok_or(BattleError::OutOfRange)?;
+        let range = attacker
+            .pos
+            .x
+            .abs_diff(victim.pos.x)
+            .max(attacker.pos.y.abs_diff(victim.pos.y));
+        if range > weapon.max_range
+            || !crate::fog::sees_from_facing(grid, attacker.pos, victim.pos, attacker.facing)
+        {
+            return Err(BattleError::OutOfRange);
+        }
+        let ap = self
+            .ap_of(id)
+            .spend(u16::from(weapon.ap) * UNITS_PER_AP)
+            .ok_or(BattleError::NotEnoughAp)?;
+        self.set_ap(id, ap);
+        face_target(&mut self.units, id, attacker.pos, victim.pos);
+        // A miss spends the AP and deals nothing; the roll is made by the caller.
+        if !hits {
+            return Ok(());
+        }
+        let remaining = victim.hp.saturating_sub(weapon.damage);
         if remaining == 0 {
             self.remove(target);
         } else if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == target) {
