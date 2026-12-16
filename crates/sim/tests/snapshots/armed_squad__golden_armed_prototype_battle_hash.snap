@@ -1,0 +1,6 @@
+---
+source: crates/sim/tests/armed_squad.rs
+assertion_line: 40
+expression: "format!(\"{:016x}\", sim::replay::state_hash(&state))"
+---
+dc2e1e02f54d2555
