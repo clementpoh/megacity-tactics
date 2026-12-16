@@ -206,8 +206,11 @@ pub(crate) fn apply_recording_effects(
                 let fire_before = has_fire(&state.grid);
                 // A melee attack is rolled here, on the seeded RNG, against its hit chance
                 // (ADR 0019). The battle never draws a number itself.
+                // A command the battle would refuse draws no number: a refusal changes nothing, the
+                // RNG included, so the state hash only moves for commands that happened.
+                let would_succeed = battle.check(&state.grid, *battle_command).is_ok();
                 let hits = match *battle_command {
-                    BattleCommand::Attack { unit, target } => {
+                    BattleCommand::Attack { unit, target } if would_succeed => {
                         let landed = match roll {
                             Some(hit) => hit,
                             None => attack_hits(battle, &mut state.rng, unit, target),
@@ -215,7 +218,7 @@ pub(crate) fn apply_recording_effects(
                         decided = Some(landed);
                         landed
                     }
-                    BattleCommand::Shoot { unit, target } => {
+                    BattleCommand::Shoot { unit, target } if would_succeed => {
                         let landed = match roll {
                             Some(hit) => hit,
                             None => shot_hits(battle, &state.grid, &mut state.rng, unit, target),
@@ -265,9 +268,6 @@ pub(crate) fn apply_recording_effects(
     result.map(|()| (decided, knockdowns))
 }
 
-/// Whether a melee attack by `unit` on `target` lands (ADR 0019). The chance comes from the
-/// attacker's position and the target's facing; the seeded RNG decides within it. A chance
-/// of 100 always lands, and the RNG still advances, so the replay stays the same.
 /// Whether a shot lands (ADR 0023): one roll on the seeded RNG against the shot's chance,
 /// which is the weapon's accuracy less range and cover, and the watch and height terms.
 /// Draws exactly one value, as melee does, so the RNG order is the same either way.
@@ -288,6 +288,9 @@ fn shot_hits(
     roll < u64::from(chance)
 }
 
+/// Whether a melee attack by `unit` on `target` lands (ADR 0019). The chance comes from the
+/// attacker's position and the target's facing; the seeded RNG decides within it. A chance
+/// of 100 always lands, and the RNG still advances, so the replay stays the same.
 fn attack_hits(
     battle: &Battle,
     rng: &mut Rng,

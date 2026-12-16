@@ -105,9 +105,12 @@ pub fn cover_against(grid: &TileGrid, target: GridPos, shooter: GridPos) -> Cove
     if dx.abs().max(dy.abs()) <= 1 {
         return Cover::None;
     }
-    // The shooter's side is the three neighbours that point most toward the shooter. Ranking
-    // by the dot product with the shooter's offset is exact in integers, so no floats.
-    const NEIGHBOURS: [(i32, i32); 8] = [
+    // The shooter's side: the neighbour in the direction nearest the shooter, and the two
+    // beside it on the ring. "Nearest" is an exact integer test: a direction is closer the
+    // larger its dot product with the shooter's offset, after scaling each direction by its
+    // length, so a diagonal is not favoured just for being longer. Mirror shooters get
+    // mirror sides, which a plain dot-product sort does not give at knight's-move offsets.
+    const RING: [(i32, i32); 8] = [
         (1, 0),
         (1, 1),
         (0, 1),
@@ -117,10 +120,23 @@ pub fn cover_against(grid: &TileGrid, target: GridPos, shooter: GridPos) -> Cove
         (0, -1),
         (1, -1),
     ];
-    let mut ranked = NEIGHBOURS;
-    ranked.sort_by_key(|&(ox, oy)| std::cmp::Reverse(ox * dx + oy * dy));
+    let score = |(ox, oy): (i32, i32)| -> i64 {
+        let len2 = i64::from(ox * ox + oy * oy);
+        let dot = i64::from(ox * dx + oy * dy);
+        // dot / |dir| compared exactly: the square keeps the sign only when dot is positive.
+        if dot <= 0 {
+            i64::MIN
+        } else {
+            dot * dot * 1_000_000 / len2
+        }
+    };
+    let nearest = (0..8)
+        .max_by_key(|&i| (score(RING[i]), std::cmp::Reverse(i)))
+        .unwrap_or(0);
+    let side = [nearest, (nearest + 1) % 8, (nearest + 7) % 8];
     let mut best = Cover::None;
-    for (ox, oy) in ranked.into_iter().take(3) {
+    for i in side {
+        let (ox, oy) = RING[i];
         let (nx, ny) = (i32::from(target.x) + ox, i32::from(target.y) + oy);
         let (Ok(nx), Ok(ny)) = (u16::try_from(nx), u16::try_from(ny)) else {
             continue;

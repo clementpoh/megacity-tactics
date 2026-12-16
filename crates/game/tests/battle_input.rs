@@ -361,3 +361,40 @@ fn a_short_ranged_weapon_refuses_a_visible_enemy_beyond_its_range() {
     ]);
     assert_eq!(command_for_click(&grid, &b, at(7, 2)), None);
 }
+
+#[test]
+fn a_click_offers_no_shot_the_battle_would_refuse() {
+    // The click must agree with the battle: it offers no shot the battle would refuse, for a
+    // unit that cannot pay the shot's AP. Walk the squad unit in range with too little AP:
+    // at (3,2) it has one whole AP, so the battle refuses a 2 AP shot, and the click must not
+    // offer one. Each step costs one whole AP.
+    use sim::battle::Command as C;
+    let grid = big_arena();
+    let mut battle = armed_battle(at(0, 2), at(6, 2));
+    let mut g = grid.clone();
+    for step in [at(1, 2), at(2, 2), at(3, 2)] {
+        battle
+            .apply(
+                &mut g,
+                C::Move {
+                    unit: UnitId(1),
+                    to: step,
+                },
+            )
+            .expect("the squad unit can walk toward its enemy");
+    }
+    assert_eq!(battle.active(), Some(UnitId(1)), "the unit is still active");
+    let shot = C::Shoot {
+        unit: UnitId(1),
+        target: UnitId(2),
+    };
+    assert!(
+        battle.check(&grid, shot).is_err(),
+        "the battle refuses the shot for AP"
+    );
+    assert_eq!(
+        command_for_click(&grid, &battle, at(6, 2)),
+        None,
+        "a click offers no shot the battle would refuse"
+    );
+}

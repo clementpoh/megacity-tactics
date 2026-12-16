@@ -308,7 +308,16 @@ pub(crate) fn play_locomotion(
         let mut locomotion_weight = 1.;
         let clips = &figure.clips;
         let unit = units.get(figure.figure).ok();
-        let action = unit.and_then(|(unit, _)| combat.pose(unit.0));
+        let action = unit
+            .and_then(|(unit, _)| combat.pose(unit.0))
+            .map(|(pose, elapsed)| {
+                // Older figures may have a melee clip and no dedicated ranged clip.
+                if pose == CombatPose::Shot && clips.ranged.is_none() {
+                    (CombatPose::Attack, elapsed)
+                } else {
+                    (pose, elapsed)
+                }
+            });
         let civilian = civilians.get(figure.figure).ok();
         let fallen_weights = falls.get(figure.figure).map_or([0., 0.], UnitFall::weights);
         let standing_weight = 1. - fallen_weights.into_iter().sum::<f32>();
@@ -529,6 +538,65 @@ mod tests {
 
     fn at(x: u16, y: u16) -> GridPos {
         GridPos { x, y, z: 0 }
+    }
+
+    fn playing(cue: CombatCue) -> CombatPlayback {
+        let mut playback = CombatPlayback::default();
+        playback.pending.push_back(cue);
+        playback.advance(0., |_| false);
+        playback
+    }
+
+    fn shot_cue(shooter: UnitId, target: UnitId) -> CombatCue {
+        CombatCue {
+            swing: Some(shooter),
+            recoil: Some(target),
+            shot: Some(ShotCue {
+                from: at(1, 1),
+                to: at(4, 1),
+                hit: true,
+                target_kind: sim::battle::UnitKind::Standard,
+            }),
+            defeated: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_shot_plays_the_ranged_pose_and_the_target_recoils_on_impact() {
+        let (shooter, target) = (UnitId(1), UnitId(2));
+        let mut playback = playing(shot_cue(shooter, target));
+        assert!(matches!(
+            playback.pose(shooter),
+            Some((CombatPose::Shot, _))
+        ));
+        playback.advance(FIRE_SECONDS + SHOT_FLIGHT - 0.01, |_| false);
+        assert!(playback.pose(target).is_none(), "no recoil before impact");
+        playback.advance(0.02, |_| false);
+        assert!(matches!(playback.pose(target), Some((CombatPose::Hit, _))));
+    }
+
+    #[test]
+    fn a_melee_cue_still_plays_the_swing() {
+        let playback = playing(CombatCue {
+            swing: Some(UnitId(1)),
+            recoil: Some(UnitId(2)),
+            shot: None,
+            defeated: Vec::new(),
+        });
+        assert!(matches!(
+            playback.pose(UnitId(1)),
+            Some((CombatPose::Attack, _))
+        ));
+    }
+
+    #[test]
+    fn a_shot_cue_lasts_until_recoil_and_follow_through_have_finished() {
+        let end = (FIRE_SECONDS + SHOT_FLIGHT + HIT_SECONDS).max(SHOT_SECONDS);
+        let mut playback = playing(shot_cue(UnitId(1), UnitId(2)));
+        playback.advance(end - 0.01, |_| false);
+        assert!(playback.current.is_some());
+        playback.advance(0.02, |_| false);
+        assert!(playback.current.is_none());
     }
 
     #[test]

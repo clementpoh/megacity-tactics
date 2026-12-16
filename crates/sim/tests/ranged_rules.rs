@@ -180,3 +180,36 @@ fn weapon_is_a_plain_value() {
         (2, 4, 75, 5, 8)
     );
 }
+
+#[test]
+fn cover_is_mirror_symmetric_for_off_axis_shooters() {
+    // Target (10,10). A shooter at (12,11) and its mirror (12,9) must get the same cover from
+    // the same wall positions: the cover side is symmetric about the line to the shooter.
+    let wall_south = grid_with(&[(g(10, 11), wall(Material::Concrete))]);
+    let wall_north = grid_with(&[(g(10, 9), wall(Material::Concrete))]);
+    assert_eq!(
+        cover_against(&wall_south, g(10, 10), g(12, 11)),
+        cover_against(&wall_north, g(10, 10), g(12, 9)),
+        "a wall on the shooter's side must count the same for both mirror shooters"
+    );
+    let wall_se = grid_with(&[(g(11, 11), wall(Material::Concrete))]);
+    let wall_ne = grid_with(&[(g(11, 9), wall(Material::Concrete))]);
+    assert_eq!(
+        cover_against(&wall_se, g(10, 10), g(12, 11)),
+        cover_against(&wall_ne, g(10, 10), g(12, 9)),
+    );
+}
+
+#[test]
+fn an_off_axis_shooter_uses_the_side_nearest_it() {
+    // Shooter at (12,11) from target (10,10), with +y pointing south: the offset (2,1) is 18
+    // degrees from south-east and 27 from east, so the nearest direction is south-east and
+    // the side is south-east, east and south. A wall to the north-east is off that side.
+    let south = grid_with(&[(g(10, 11), wall(Material::Concrete))]);
+    assert_eq!(cover_against(&south, g(10, 10), g(12, 11)), Cover::Full);
+    let north_east = grid_with(&[(g(11, 9), wall(Material::Concrete))]);
+    assert_eq!(
+        cover_against(&north_east, g(10, 10), g(12, 11)),
+        Cover::None
+    );
+}
