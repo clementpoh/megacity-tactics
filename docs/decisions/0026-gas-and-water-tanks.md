@@ -1,0 +1,103 @@
+# 0026: Gas and water tanks (provisional)
+
+- Status: proposed
+- Date: 2026-12-16
+
+Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
+
+## Context
+
+Clement asked on 2026-12-16 for gas tanks and water tanks on tactical maps. Today the only sources of surfaces are city systems embedded in walls (ADR 0004, ADR 0010):
+
+- A burst water main floods floor and rubble within `FLOOD_RADIUS` (2) on its level.
+- A cut power conduit electrifies the water it touches, or sparks.
+- A broken gas line sets fire on its cell and the four cells next to it.
+
+Lines are pipes: they release what flows through them, in a small area. A tank is a store: one object holding a lot of something, standing in the open, where a fight can reach it. Other rules that a tank touches:
+
+- **Ranged combat** (ADR 0023, proposed): a prop next to a target is half cover, and a miss against a covered target hits the cover. Strays hit the first wall or prop on their line. So any tank used as cover will be shot sooner or later.
+- **Scrutiny** (ADR 0012): a burst system adds +2. Explosions count as gunfire (+1 once a round) in ADR 0024 (proposed).
+- **Civilians** (ADR 0025, proposed): an explosion is heard within 12 tiles, a crash within 6.
+- **Water and levels** (ADR 0010, review): water does not fall to lower levels in the prototype.
+- **Sim boundaries** (ADR 0006, amended): `Battle` changes the map only through `TileGrid`'s checked methods. The grid never touches units.
+
+## Decision (proposed)
+
+**What a tank is.** A tank is a prop (it fills its cell and blocks movement, as props do) holding a stored city system: two new `EmbeddedSystem` variants, `GasTank` and `WaterTank`. Like lines, it has two owners: the part's owner (whoever owns the building or stall) and the contents' owner (the utility that fills it: the Wellspring Authority for gas, the Watershed Conservancy for water). The map builder refuses a tank system on anything but a prop, so a "gas tank inside a wall" can't be made.
+
+Tanks are fragile on purpose: `TANK_HP` 8, the same as a system wall, so two hits from a knife or a carbine (4 damage each) break one. A tank that is damaged but not destroyed does nothing yet (no leaks in the prototype).
+
+**A gas tank explodes when destroyed.**
+
+- **Blast area:** every cell within `BLAST_RADIUS` (2) steps on its level, spreading through open cells the way a flood does. Walls and props stop the spread, and the blocking parts at its edge take the blast. So a wall shields what is behind it, and cracks doing so.
+- **Parts** in or at the edge of the blast take `BLAST_PART_DAMAGE` (10). That breaks system walls (8 HP) and wooden parts (10 HP) but not a plain wall (20 HP).
+- **Units** in the blast area take `BLAST_UNIT_DAMAGE` (6) out of 10 HP, whichever side they are on. Armour, when ADR 0024 lands, soaks it as it soaks any hit.
+- **Civilians** in the blast area are wounded and flee, and count as harm on the results screen, the same minimum ADR 0023 proposes for a stray hitting a civilian.
+- **Fire** on every cell of the blast area, flammable or not, except that water there turns to steam, as a broken gas line does today. A gas tank is a much bigger gas line.
+
+**A water tank bursts when destroyed.** It floods within `TANK_FLOOD_RADIUS` (3) on its level, one step further than a main, using the existing flood. Everything the water table already does follows: it puts out fire and leaves steam, and a cut conduit next to it electrifies the whole pool. No blast and no damage to units.
+
+**Chains.** A part that the blast destroys releases its own system, in a fixed order (nearest first, then by position), within the same command. A gas tank in the blast of another explodes too, and a water main in the blast floods. Each part releases once, because a destroyed part is rubble. The whole chain reports every `DamageOutcome` so collateral and scrutiny count each part once.
+
+**Cook-off.** Fire damages a gas tank as if it were flammable: a gas tank in or next to a fire takes `FIRE_PART_DAMAGE` (5) per round in the environment phase, so it explodes on the second tick. The fire is a visible two-round fuse that the player can run from, put out with water, or use. Water tanks do not burn.
+
+**Cover.** A tank is a prop, so it is half cover (−20) under ADR 0023, with no special case. Because a miss against cover hits the cover, hiding behind a gas tank is a gamble the preview shows ("a miss could hit: gas tank"), as it shows any other cover.
+
+**Levels.** A tank affects only its own level, like every other surface and system. A water tank on a roof floods the roof; it does not pour onto the street below. A gas tank's blast does not reach through floors. Both can be revisited together with collapse, which is when levels start to interact.
+
+**Politics.**
+
+- Collateral: the tank part is tallied to its owner and the contents to the utility, like lines. Everything the blast breaks is tallied to its owners.
+- Scrutiny: a tank is a system, so it adds +2 when it goes, like any burst system. A gas tank's explosion also counts as gunfire for that round (+1, once a round), as ADR 0024 proposes for grenades. No tank-specific scrutiny.
+- Noise (when ADR 0025 is built): a gas tank is an `Explosion` (12 tiles), a water tank a `Crash` (6 tiles).
+- Witnesses: none. A tank going up is ordinary chaos, not a horror event (ADR 0010).
+
+**Who targets tanks.** The squad can melee or shoot a tank like any part. Enemies don't target tanks on purpose in the prototype, but their strays can hit one.
+
+## Options considered
+
+**Blast**
+
+1. **Flood-style spread, walls shield and take the hit** (recommended). Reuses the flood's walk, so it is cheap to build and test, and it makes walls matter in a city full of them.
+2. **Everything within a radius, walls or not.** Simpler to explain, but a tank would hurt people on the far side of a concrete wall, and the preview would look wrong.
+3. **Line of sight from the tank.** Most realistic, but a second geometry for one effect, and it disagrees with how water and fire spread.
+
+**Chains**
+
+1. **Full chains within the command, in a fixed order** (recommended). The X-COM moment: one stray in the market sets off the tank, the tank takes the kitchen's gas line with it. Deterministic, and a property test can check each part releases once.
+2. **No chains:** a blast damages parts but never releases their systems. Safer to balance, but it breaks the rule that any broken system releases.
+3. **Chains delayed to the environment phase.** Gives the player a round to react, but splits one explosion across two moments in the log.
+
+**Cook-off**
+
+1. **Fire damages gas tanks, two-round fuse** (recommended). Fire near a tank becomes a clock, and water tanks gain a use as firefighting.
+2. **Fire sets them off at once.** Faster chains, but fire spreading one cell a round makes it near certain, with no window to react.
+3. **Fire ignores tanks.** Tanks only go up when hit.
+
+**Water tank on an upper level**
+
+1. **Floods its own level only** (recommended). Keeps Clement's ADR 0010 ruling that water does not fall, and needs no new rule.
+2. **Pours onto the level below** around its cell. More dramatic, but it reverses that ruling for one object, and an open-edge test is needed that collapse will want to design properly anyway.
+
+**Cover**
+
+1. **Half cover, like any prop** (recommended). No special case, and the risk comes from ADR 0023's miss rule on its own.
+2. **No cover.** Avoids the trap, but a big metal cylinder that doesn't stop bullets is odd.
+3. **Full cover.** Makes the trap deadlier, and would need a second kind of prop.
+
+## Reasons
+
+- Tanks reuse the system machinery (owners, release, collateral, scrutiny), so the only new rules are the blast and the cook-off.
+- A gas tank's blast is the first explosion in the game, and it comes from the city, not from the squad's belt. Grenades and charges (ADR 0024) can reuse the same blast when built.
+- A water tank is the first tool that helps: it can put out a fire or flood a street before a conduit is cut, at a cost to the Watershed.
+- Tanks next to cover turn ADR 0023's stray rule into the political choice the design wants: shoot past the gas tank, or move.
+
+## Consequences
+
+- `EmbeddedSystem` gains `GasTank` and `WaterTank`; `TileGridBuilder` refuses them outside a `Prop`.
+- `TileGrid` gains a checked `explode` (blast parts, fire, chains), reachable only through `damage` releasing a gas tank, so ADR 0006's boundary property still rebuilds every change from `damage` and `tick_surfaces`. The flood takes a radius argument.
+- `DamageOutcome::Destroyed` already names the released system. `Battle` reads it and, for a gas tank, applies `BLAST_UNIT_DAMAGE` to its units and wounds civilians in the blast area the grid reports. The grid still never touches units.
+- `tick_surfaces` treats gas tanks as burnable.
+- The prototype map gains one of each (see `docs/design/tactical.md`). Golden replay values move when it does; review any snapshot change.
+- The game crate draws tanks as cylinders, with a blast or flood outline on hover (UX draft, PR 19).
+- Tests: a scenario for each tank, walls shielding a blast, a chain into a gas line, a two-round cook-off, a rooftop water tank staying on its level, and a property test that every part releases at most once in a chain.
