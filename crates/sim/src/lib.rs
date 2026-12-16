@@ -10,6 +10,7 @@ pub mod heat;
 pub mod los;
 pub mod path;
 pub mod prototype_map;
+pub mod ranged;
 pub mod replay;
 pub mod results;
 pub mod scrutiny;
