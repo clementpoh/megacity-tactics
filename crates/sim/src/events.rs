@@ -75,6 +75,34 @@ fn diff(
     let Command::Battle(battle_cmd) = command else {
         return events;
     };
+    // A shot reports like an attack (ADR 0023). A miss is a Missed; a hit is the damage the
+    // target lost, and a killing shot is the hit points it had left, not a melee constant.
+    if let crate::battle::Command::Shoot { unit, target } = battle_cmd {
+        if decided == Some(false) {
+            events.push(Event::Missed {
+                attacker: *unit,
+                target: *target,
+            });
+            return events;
+        }
+        let lost = hp_lost(before, after, *target);
+        let damage = match lost {
+            Some(d) => d,
+            // The target left the battle: the shot dealt what it had left.
+            None => before
+                .units
+                .iter()
+                .find(|(id, _, _)| id == target)
+                .map_or(0, |(_, _, hp)| *hp),
+        };
+        if damage > 0 {
+            events.push(Event::Hit {
+                attacker: *unit,
+                target: *target,
+                damage,
+            });
+        }
+    }
     if let crate::battle::Command::Attack { unit, target } = battle_cmd {
         if decided == Some(false) {
             events.push(Event::Missed {

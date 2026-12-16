@@ -231,3 +231,133 @@ fn clicking_a_diagonal_civilian_does_not_evacuate_them() {
     );
     assert_eq!(command_for_click(&arena(), &b, at(3, 3)), None);
 }
+
+// ADR 0023 phase 3c: a click on a visible enemy outside melee reach fires the carbine, and a
+// click within melee reach stays melee (the sure option).
+
+fn armed_battle(squad_at: GridPos, enemy_at: GridPos) -> Battle {
+    use sim::ranged::CARBINE;
+    Battle::new(vec![
+        Unit::new(UnitId(1), Side::Squad, squad_at, 10, 9).with_weapon(CARBINE),
+        Unit::new(UnitId(2), Side::Enemy, enemy_at, 10, 5),
+    ])
+}
+
+fn big_arena() -> TileGrid {
+    let mut b = TileGridBuilder::new(12, 12, 1);
+    for y in 0..12 {
+        for x in 0..12 {
+            b.place(GridPos { x, y, z: 0 }, floor());
+        }
+    }
+    b.build()
+}
+
+#[test]
+fn clicking_a_visible_enemy_in_range_outside_melee_fires_the_carbine() {
+    let grid = big_arena();
+    let b = armed_battle(at(2, 2), at(6, 2));
+    assert_eq!(
+        command_for_click(&grid, &b, at(6, 2)),
+        Some(Command::Shoot {
+            unit: UnitId(1),
+            target: UnitId(2)
+        })
+    );
+}
+
+#[test]
+fn clicking_an_adjacent_enemy_stays_melee_even_for_an_armed_unit() {
+    let grid = big_arena();
+    let b = armed_battle(at(2, 2), at(3, 2));
+    assert_eq!(
+        command_for_click(&grid, &b, at(3, 2)),
+        Some(Command::Attack {
+            unit: UnitId(1),
+            target: UnitId(2)
+        })
+    );
+}
+
+#[test]
+fn clicking_an_enemy_beyond_the_carbine_range_does_not_fire() {
+    // The carbine reaches 8 cells; an enemy 9 cells away is not a shot.
+    let grid = big_arena();
+    let b = armed_battle(at(0, 0), at(9, 0));
+    assert_eq!(command_for_click(&grid, &b, at(9, 0)), None);
+}
+
+#[test]
+fn clicking_an_enemy_the_shooter_cannot_see_does_not_fire() {
+    // A wall between the two blocks sight, so no shot is offered.
+    let mut b_grid = TileGridBuilder::new(12, 12, 1);
+    for y in 0..12 {
+        for x in 0..12 {
+            b_grid.place(GridPos { x, y, z: 0 }, floor());
+        }
+    }
+    b_grid.place(
+        at(4, 2),
+        MapPart {
+            kind: PartKind::Wall,
+            material: Material::Concrete,
+            owner: None,
+            value: 1,
+            hp: 10,
+            embedded: None,
+        },
+    );
+    let grid = b_grid.build();
+    let b = armed_battle(at(2, 2), at(6, 2));
+    assert_ne!(
+        command_for_click(&grid, &b, at(6, 2)),
+        Some(Command::Shoot {
+            unit: UnitId(1),
+            target: UnitId(2)
+        })
+    );
+}
+
+#[test]
+fn an_unarmed_unit_never_fires() {
+    let grid = big_arena();
+    let b = Battle::new(vec![
+        Unit::new(UnitId(1), Side::Squad, at(2, 2), 10, 9),
+        Unit::new(UnitId(2), Side::Enemy, at(6, 2), 10, 5),
+    ]);
+    assert!(!matches!(
+        command_for_click(&grid, &b, at(6, 2)),
+        Some(Command::Shoot { .. })
+    ));
+}
+
+#[test]
+fn every_shot_a_click_produces_is_accepted_by_the_battle() {
+    let mut grid = big_arena();
+    for y in 0..12 {
+        for x in 0..12 {
+            let mut b = armed_battle(at(2, 2), at(6, 2));
+            if let Some(c @ Command::Shoot { .. }) = command_for_click(&grid, &b, at(x, y)) {
+                b.apply(&mut grid, c)
+                    .unwrap_or_else(|e| panic!("click ({x},{y}) -> {c:?} refused: {e:?}"));
+            }
+        }
+    }
+}
+
+#[test]
+fn a_short_ranged_weapon_refuses_a_visible_enemy_beyond_its_range() {
+    // The carbine's range equals sight, so range never decides alone for it. A 3-cell gun
+    // makes the range check decisive: the enemy is in sight at 5 cells, but out of reach.
+    use sim::ranged::{CARBINE, Weapon};
+    let grid = big_arena();
+    let short = Weapon {
+        max_range: 3,
+        ..CARBINE
+    };
+    let b = Battle::new(vec![
+        Unit::new(UnitId(1), Side::Squad, at(2, 2), 10, 9).with_weapon(short),
+        Unit::new(UnitId(2), Side::Enemy, at(7, 2), 10, 5),
+    ]);
+    assert_eq!(command_for_click(&grid, &b, at(7, 2)), None);
+}

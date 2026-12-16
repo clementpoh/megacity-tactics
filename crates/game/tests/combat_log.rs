@@ -158,3 +158,26 @@ fn the_combat_log_panel_system_has_no_conflicting_access() {
         .add_systems(Update, combat_log_text);
     app.update();
 }
+
+#[test]
+fn a_shot_reads_in_the_same_words_as_a_swing() {
+    // A gun and a sword are the same action to the player (ADR 0023, ux.md): the log says
+    // "hits" and "misses" for both, so a shot needs no wording of its own.
+    let hit = line_for(
+        &Event::Hit {
+            attacker: UnitId(2),
+            target: UnitId(11),
+            damage: 4,
+        },
+        &units(),
+    );
+    assert_eq!(hit, "S2 hits E11 for 4");
+    let miss = line_for(
+        &Event::Missed {
+            attacker: UnitId(2),
+            target: UnitId(11),
+        },
+        &units(),
+    );
+    assert_eq!(miss, "S2 misses E11");
+}

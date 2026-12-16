@@ -191,3 +191,89 @@ fn a_landed_attack_reports_a_hit_not_a_miss() {
     }));
     assert!(!events.iter().any(|e| matches!(e, Event::Missed { .. })));
 }
+
+// ADR 0023 phase 3c: a shot reports like an attack. A miss is a Missed event; a hit is a Hit
+// with the weapon's damage; a killing shot is a Hit for the target's remaining hit points,
+// which is the weapon's damage when the target had more than that.
+
+fn shot_state(target_hp: u16, weapon: sim::ranged::Weapon) -> sim::replay::SimState {
+    use sim::battle::{Battle, Side, Unit};
+    use sim::grid::{GridPos, MapPart, Material, PartKind, TileGridBuilder};
+    use sim::turn::UnitId;
+    let mut b = TileGridBuilder::new(12, 12, 1);
+    for y in 0..12 {
+        for x in 0..12 {
+            b.place(
+                GridPos { x, y, z: 0 },
+                MapPart {
+                    kind: PartKind::Floor,
+                    material: Material::Concrete,
+                    owner: None,
+                    value: 0,
+                    hp: 1,
+                    embedded: None,
+                },
+            );
+        }
+    }
+    let battle = Battle::new(vec![
+        Unit::new(UnitId(1), Side::Squad, GridPos { x: 2, y: 2, z: 0 }, 10, 9).with_weapon(weapon),
+        Unit::new(
+            UnitId(2),
+            Side::Enemy,
+            GridPos { x: 6, y: 2, z: 0 },
+            target_hp,
+            5,
+        ),
+    ]);
+    sim::replay::SimState::mission(b.build(), 7, battle, 0)
+}
+
+fn shoot_cmd() -> sim::replay::Command {
+    use sim::turn::UnitId;
+    sim::replay::Command::Battle(sim::battle::Command::Shoot {
+        unit: UnitId(1),
+        target: UnitId(2),
+    })
+}
+
+#[test]
+fn a_missed_shot_reports_a_miss() {
+    use sim::ranged::CARBINE;
+    let mut s = shot_state(10, CARBINE);
+    let events = sim::events::apply_with_events_decided(&mut s, &shoot_cmd(), false).unwrap();
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, sim::events::Event::Missed { .. })),
+        "{events:?}"
+    );
+}
+
+#[test]
+fn a_hit_shot_reports_the_weapons_damage() {
+    use sim::ranged::CARBINE;
+    let mut s = shot_state(10, CARBINE);
+    let events = sim::events::apply_with_events_decided(&mut s, &shoot_cmd(), true).unwrap();
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, sim::events::Event::Hit { damage: 4, .. })),
+        "{events:?}"
+    );
+}
+
+#[test]
+fn a_killing_shot_reports_the_targets_remaining_hp_not_a_melee_constant() {
+    // A 2-hp enemy dies to the carbine's 4 damage. The Hit must report the 2 it had left, not
+    // the 4 a melee constant would give: the log should say what the target actually lost.
+    use sim::ranged::CARBINE;
+    let mut s = shot_state(2, CARBINE);
+    let events = sim::events::apply_with_events_decided(&mut s, &shoot_cmd(), true).unwrap();
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, sim::events::Event::Hit { damage: 2, .. })),
+        "{events:?}"
+    );
+}

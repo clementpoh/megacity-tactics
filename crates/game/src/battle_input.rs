@@ -22,10 +22,10 @@ pub fn command_for_click(grid: &TileGrid, battle: &Battle, cell: GridPos) -> Opt
     if me.side() != Side::Squad || !grid.in_bounds(cell) {
         return None;
     }
-    // The same reach the battle checks for attacks: a diagonal past a sealed corner is
-    // out, so a click never issues a command the battle would refuse for its corner.
+    // A click on an enemy the unit can shoot, but cannot reach in melee, fires its gun
+    // (ADR 0023). Melee is checked first: next to an enemy the sure option stays melee.
     if !in_melee_reach(grid, me.pos(), cell) {
-        return None;
+        return shot_at(grid, battle, me, cell);
     }
     let orthogonal = distance(me.pos(), cell) == 1;
     let occupant = battle
@@ -55,6 +55,30 @@ pub fn command_for_click(grid: &TileGrid, battle: &Battle, cell: GridPos) -> Opt
     Some(Command::Move {
         unit: me.id(),
         to: cell,
+    })
+}
+
+/// The shot a click on `cell` means for an armed unit: the enemy standing there, if the unit
+/// can see it and it is within the weapon's range. Anything else is not a shot.
+fn shot_at(
+    grid: &TileGrid,
+    battle: &Battle,
+    me: &sim::battle::Unit,
+    cell: GridPos,
+) -> Option<Command> {
+    let weapon = me.weapon()?;
+    let target = battle
+        .unit_ids()
+        .into_iter()
+        .filter_map(|id| battle.unit(id))
+        .find(|u| u.pos() == cell && u.side() != me.side())?;
+    let range = me.pos().x.abs_diff(cell.x).max(me.pos().y.abs_diff(cell.y));
+    if range > weapon.max_range || !sim::fog::sees_from_facing(grid, me.pos(), cell, me.facing()) {
+        return None;
+    }
+    Some(Command::Shoot {
+        unit: me.id(),
+        target: target.id(),
     })
 }
 
