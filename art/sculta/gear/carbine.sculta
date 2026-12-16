@@ -1,0 +1,16 @@
+# Presentation model. The origin lies in the firing hand, and -Y points forward.
+def shell_finish(mesh) = mesh | mat("off-white enamel",color=(0.86,0.82,0.69),metallic=0.16,roughness=0.51)
+def housing(mesh) = mesh | mat("blue-grey composite",color=(0.16,0.23,0.31),metallic=0.08,roughness=0.66)
+def dark_metal(mesh) = mesh | mat("dark hardware",color=(0.12,0.16,0.19),metallic=0.40,roughness=0.46)
+
+enamel_case = shell_finish(fit(0,-0.082,0.046,0.054,0.218,0.059,0.014))
+lower_housing = housing(fit(0,-0.096,0.024,0.047,0.182,0.033,0.010))
+shoulder_pad = boot(fit(0,0.096,0.040,0.037,0.021,0.068,0.008))
+stock = housing(fit(0,0.056,0.041,0.029,0.082,0.033,0.007))
+grip = boot(fit(0,0,0,0.024,0.036,0.048,0.007) | rot(12,0,0))
+forward_grip = boot(fit(0,-0.145,0.005,0.039,0.078,0.020,0.008))
+mag = housing(fit(0,-0.057,-0.005,0.030,0.050,0.054,0.008))
+sight = dark_metal(fit(0,-0.084,0.084,0.031,0.052,0.022,0.008))
+sight_glass = fit(0,-0.058,0.085,0.019,0.005,0.010,0.002)
+  | mat("blue sight glass",color=(0.31,0.64,0.78),metallic=0.23,roughness=0.22)
+tip = dark_metal(cyl(0.019,0.073,16,axis="y",at=(0,-0.207,0.047)))

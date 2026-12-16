@@ -1,0 +1,2 @@
+// The export step poses both arms and the prop socket on this rig's baked tracks.
+ranged = rig | animate(name="ranged", duration=0.78, fps=60, loop=false) | turntable(turns=0)

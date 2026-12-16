@@ -2,6 +2,7 @@
 /playtests/
 /mutants.out/
 /mutants.out.old/
+/scripts/__pycache__/
 **/*.rs.bk
 .DS_Store
 

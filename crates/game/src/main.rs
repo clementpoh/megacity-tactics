@@ -33,13 +33,22 @@ fn main() -> std::io::Result<()> {
     }
 
     let mut app = App::new();
-    app.add_plugins(DefaultPlugins.set(WindowPlugin {
-        primary_window: Some(Window {
-            title: "Megacity Tactics".into(),
-            ..default()
-        }),
-        ..default()
-    }))
+    app.add_plugins(
+        DefaultPlugins
+            .set(AssetPlugin {
+                file_path: megacity_tactics::asset_root()
+                    .to_string_lossy()
+                    .into_owned(),
+                ..default()
+            })
+            .set(WindowPlugin {
+                primary_window: Some(Window {
+                    title: "Megacity Tactics".into(),
+                    ..default()
+                }),
+                ..default()
+            }),
+    )
     .add_plugins(MapViewPlugin {
         grid: prototype_map(),
         focus: megacity_tactics::camera::start_focus(&sim::prototype_map::prototype_units()),

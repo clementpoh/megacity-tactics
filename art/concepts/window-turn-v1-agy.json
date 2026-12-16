@@ -1,0 +1,40 @@
+{
+  "created": "2026-12-15T07:47:00+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.5.31",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/window-turn.txt",
+  "prompt_sha256": "50c2072b7f85410039710ed4a76e492b796fc698e97c047e69c4cba968d59f84",
+  "prompt": "Use: concept art for a turn-based tactical game: a design sheet for one enemy shown in its two states, to guide its 3D model and its reveal animation.\nRequest: two panels side by side of the same adult person, full figure, three-quarter front view, on a plain light grey background.\nLeft panel: an ordinary commuter in a bright, green, hopeful city, standing at ease: simple modern civic clothes in light, cheerful colours, a light jacket with sleeves, trousers, a leather satchel on a strap, short dark hair, a calm, forgettable face.\nRight panel: the same person a moment after it has turned, in the same clothes, the same height and the same place in the frame, so it reads as the same body. Its posture is wrong: hunched forward, the head cocked at an angle no one would hold. Its jacket sleeves are torn away, and long, tapering, dark chitin feelers unfurl from its forearms and shoulders. A deep diagonal socket splits its face, a clouded pale eye set in the back of it, and rows of small extra clouded eyes have opened across its forehead and cheeks.\nFinish: game concept art, painted, clean readable silhouettes, organic forms with a slight wet sheen on the chitin; not a photograph and not a 3D render.\nLight and palette: even daylight, soft shadows. The commuter's clothes light and cheerful; the chitin a dark violet-grey; the skin pale and waxy; the eyes a clouded yellowish grey.\nExclude: blood, gore or open wounds; horns; glowing eyes; rotting skin; a third figure; letters, numbers or any writing; lettering or watermark.\nOutput: landscape, 16:9, two panels on a plain light grey background. No lettering, border or watermark.\n",
+  "inputs": [],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "6c3fcf8ffa41f9e72a4a3731327139aaa323a5c5",
+    "branch": "main",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/window-turn-v1-agy.jpg",
+    "sha256": "df622b3c843ffb2a3c5bf1217587c5ea9220f735dbd79c70f8377c4221c86ab6",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "fdbafa3a-c93c-44e1-91e9-a43217951f8b",
+    "denied_actions": null,
+    "reply": "Generating the image via the image-generator subagent. I will reply with the path once it completes.\n/Users/cpoh/.gemini/antigravity-cli/brain/fdbafa3a-c93c-44e1-91e9-a43217951f8b/enemy_design_sheet_1797320866425.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/fdbafa3a-c93c-44e1-91e9-a43217951f8b/enemy_design_sheet_1797320866425.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

@@ -1,0 +1,5 @@
+Use: the general architecture cutaway for the game's art bible.
+Request: edit Image 1 in one place. Retouch the dark branching hairline on the upper-left Canopy panels. Reconstruct the warm luminous surface and the existing straight panel seams behind it. The panels across the ceiling are intact.
+Composition and finish: preserve the rest of Image 1, including the four architectural layers, central shaft, planted terraces, crop beds and coloured transit cabins.
+Exclude: roof cracks, sky, skylights, transparent roof panels, creatures, tentacles, eyes, distinct faces, labels, arrows, letters, numbers, logos, borders and watermarks.
+Output: portrait, 9:16.

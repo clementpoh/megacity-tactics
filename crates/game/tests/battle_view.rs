@@ -323,10 +323,17 @@ fn turning_a_window_opens_its_eyes_and_unfurls_its_tendrils_once() {
     let jaw = wait_for_descendant(&mut app, window, "window_jaw_eyes");
     let neck = wait_for_descendant(&mut app, window, "window_neck_eyes");
     let tendrils = wait_for_descendant(&mut app, window, "window_tendrils");
+    let right_tendrils = wait_for_descendant(&mut app, window, "window_tendrils_right");
     let pose = |app: &App, part| *app.world().get::<Transform>(part).unwrap();
     let held = pose(&app, head).rotation;
     assert!(held.angle_between(Quat::IDENTITY) > 0.3);
     assert!(pose(&app, tendrils).rotation.angle_between(Quat::IDENTITY) > 0.4);
+    assert!(
+        pose(&app, right_tendrils)
+            .rotation
+            .angle_between(Quat::IDENTITY)
+            > 0.4
+    );
     for eyes in [forehead, jaw, neck] {
         assert!(pose(&app, eyes).scale.y < 0.06);
     }
@@ -341,9 +348,13 @@ fn turning_a_window_opens_its_eyes_and_unfurls_its_tendrils_once() {
     for _ in 0..35 {
         app.update();
     }
-    for part in [head, forehead, jaw, neck, tendrils] {
+    for part in [forehead, jaw, neck, tendrils, right_tendrils] {
         assert_eq!(pose(&app, part), Transform::IDENTITY);
     }
+    let rest = pose(&app, head);
+    assert!(rest.rotation.angle_between(Quat::IDENTITY) > 0.2);
+    app.update();
+    assert_eq!(pose(&app, head), rest);
 }
 
 #[test]
@@ -517,9 +528,9 @@ fn the_squad_splits_helmets_evenly_and_keeps_them_after_a_turn_change() {
     let patrol = "helmet-patrol.glb";
     let recon = "helmet-recon.glb";
     let first_socket = wait_for_helmet(&mut app, first, patrol, "left_receiver");
-    let second_socket = wait_for_helmet(&mut app, second, recon, "antenna");
+    let second_socket = wait_for_helmet(&mut app, second, recon, "brow");
     wait_for_helmet(&mut app, third, patrol, "left_receiver");
-    wait_for_helmet(&mut app, fourth, recon, "antenna");
+    wait_for_helmet(&mut app, fourth, recon, "brow");
     let global = |app: &App, entity| *app.world().get::<GlobalTransform>(entity).unwrap();
     let socket_at_rest = global(&app, first_socket);
     let body_at_rest = global(&app, first);
@@ -561,7 +572,7 @@ fn the_squad_splits_helmets_evenly_and_keeps_them_after_a_turn_change() {
     press(&mut app, KeyCode::Space);
     assert_eq!(battle(&app).active(), Some(UnitId(2)));
     let first_socket_after_turn = wait_for_helmet(&mut app, first, patrol, "left_receiver");
-    let second_socket_after_turn = wait_for_helmet(&mut app, second, recon, "antenna");
+    let second_socket_after_turn = wait_for_helmet(&mut app, second, recon, "brow");
     assert_eq!(first_socket_after_turn, first_socket);
     assert_eq!(second_socket_after_turn, second_socket);
     assert_eq!(
@@ -597,7 +608,7 @@ fn the_squad_splits_helmets_evenly_and_keeps_them_after_a_turn_change() {
 
     press(&mut app, KeyCode::KeyR);
     wait_for_helmet(&mut app, first, patrol, "left_receiver");
-    wait_for_helmet(&mut app, second, recon, "antenna");
+    wait_for_helmet(&mut app, second, recon, "brow");
 }
 
 #[test]

@@ -1,0 +1,40 @@
+{
+  "created": "2026-12-15T07:50:49+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.5.31",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/calyx-eve.txt",
+  "prompt_sha256": "ffe78a3cbac95daf9188e14f1da910299c267ba147456aa6464bcd826c2403cc",
+  "prompt": "Use: concept art for a game's title screen: a domed megacity on the eve of its two-hundredth founding day.\nScene: a wide view across the city from a high terrace on a residential ring: concentric rings of garden-city towers and planted terraces rising to a cluster of tall spires at the centre; flying vehicles weaving between the spires; festive bunting and banners in plain colours strung along the walkways; crowds on the terraces. Above everything, the inside of an enormous opaque dome, its whole surface glowing with made daylight, held warm gold-white at dusk. Far off at the rim, a ship gate open in the dome's wall on a sliver of the real sky outside, dark and stormy, a passenger liner lifting through it. One quiet wrong note: a hairline dark crack across a single panel of the glowing dome, small and easy to miss.\nComposition: the terrace railing in the near foreground at the lower left; the central spires right of centre; the dome's curve filling the top third.\nFinish: painterly concept art, luminous and detailed; not a photograph and not a 3D render.\nLight and palette: warm, hopeful, festive; gold-white light from the dome, the greens of gardens, clean pale towers; the sky through the gate the only dark.\nExclude: grime or dystopian decay; neon cyberpunk; rain; a sun, moon or stars inside the dome; monsters; letters, words, logos or numbers on banners or anywhere; lettering or watermark.\nOutput: landscape, 16:9. No lettering, border or watermark.\n",
+  "inputs": [],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "6c3fcf8ffa41f9e72a4a3731327139aaa323a5c5",
+    "branch": "main",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/calyx-eve-v1-agy.jpg",
+    "sha256": "3dfba621d067baf8d03f47a3647e8e1bb1dd4713fdb4924d6bbd7fb09c21e861",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "9092bda1-50c9-4eaa-b1a0-14e6385699de",
+    "denied_actions": null,
+    "reply": "Generating image...\n/Users/cpoh/.gemini/antigravity-cli/brain/9092bda1-50c9-4eaa-b1a0-14e6385699de/domed_megacity_title_screen_1797321079991.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/9092bda1-50c9-4eaa-b1a0-14e6385699de/domed_megacity_title_screen_1797321079991.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

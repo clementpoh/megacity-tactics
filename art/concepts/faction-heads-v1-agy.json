@@ -1,0 +1,40 @@
+{
+  "created": "2026-12-16T00:58:46+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.5.31",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/faction-heads.txt",
+  "prompt_sha256": "77bff621dea3edbdbccc20f655287f2890b472ff90cc8b2be471e6f977f24821",
+  "prompt": "Use: a first portrait sheet for the city layer, with three portraits that can be cropped into separate square thumbnails.\nScene: three separate head-and-shoulders portraits of adult civic leaders in a bright garden city, in equal square panels. Each face sits at the same height and scale, with clean space around the head and shoulders. The faces have distinct silhouettes, expressions and ages. Each has an uncluttered midtone background and a broad colour block in their clothes that still reads in a small city-panel thumbnail.\nLeft: Mara Vale, director of the civic power utility. A composed senior engineer in a slate structured jacket with a restrained amber inner collar. They listen carefully and give little away.\nCentre: Augustin Calder, heir to the founding family that controls the water supply and plays its ancestor in the city pageant. Formal pale blue civilian tailoring over a broad dark navy collar. They meet the viewer with public-facing assurance.\nRight: Lio Ferrant, the charming head of the city’s food and biotech house. A modern plum jacket with a soft ivory lapel and an attentive, open expression. They look curious and at ease.\nFinish: cohesive painterly game portraits, clear profiles, large shapes and warm even made daylight.\nExclude: props covering faces, military uniforms, weapons, menace, decay, letters, numbers, logos, labels, lettering, borders and watermarks.\nOutput: one landscape image with three equally sized portrait areas, cleanly separable by thirds.\n",
+  "inputs": [],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "3b35e94671e85109e078e642f82bffc5ff5ae38c",
+    "branch": "main",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/faction-heads-v1-agy.jpg",
+    "sha256": "7b46d843a69c0292f11ab19085057346b44b39385d60e5899fb61bb22468c4bd",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "c8d23ecd-d0c2-44eb-b88d-cfd94e3327f9",
+    "denied_actions": null,
+    "reply": "\n\n/Users/cpoh/.gemini/antigravity-cli/brain/c8d23ecd-d0c2-44eb-b88d-cfd94e3327f9/city_leader_portraits_sheet_1_1797382763478.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/c8d23ecd-d0c2-44eb-b88d-cfd94e3327f9/city_leader_portraits_sheet_1_1797382763478.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": false,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

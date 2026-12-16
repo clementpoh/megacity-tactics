@@ -1,0 +1,8 @@
+Use: concept art for a turn-based tactical game: a design sheet for one enemy shown in its two states, to guide its 3D model and its reveal animation.
+Request: two panels side by side of the same adult person, full figure, three-quarter front view, on a plain light grey background.
+Left panel: an ordinary commuter in a bright, green, hopeful city, standing at ease: simple modern civic clothes in light, cheerful colours, a light jacket with sleeves, trousers, a leather satchel on a strap, short dark hair, a calm, forgettable face.
+Right panel: the same person a moment after it has turned, in the same clothes, the same height and the same place in the frame, so it reads as the same body. Its posture is wrong: hunched forward, the head cocked at an angle no one would hold. Its jacket sleeves are torn away, and long, tapering, dark chitin feelers unfurl from its forearms and shoulders. A deep diagonal socket splits its face, a clouded pale eye set in the back of it, and rows of small extra clouded eyes have opened across its forehead and cheeks.
+Finish: game concept art, painted, clean readable silhouettes, organic forms with a slight wet sheen on the chitin; not a photograph and not a 3D render.
+Light and palette: even daylight, soft shadows. The commuter's clothes light and cheerful; the chitin a dark violet-grey; the skin pale and waxy; the eyes a clouded yellowish grey.
+Exclude: blood, gore or open wounds; horns; glowing eyes; rotting skin; a third figure; letters, numbers or any writing; lettering or watermark.
+Output: landscape, 16:9, two panels on a plain light grey background. No lettering, border or watermark.

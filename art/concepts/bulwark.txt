@@ -1,0 +1,6 @@
+Use: model and tactical silhouette study for a large armoured war-graft.
+Request: use Image 1 as the appearance reference for the mid-sized cultivated brute. Show a larger organism from the same line in front three-quarter and side views. Its front has broad overlapping grown plates, while the flank has clearly exposed flexible tissue where the plates end. Use Image 2 for the adjacent squad agent’s helmet and uniform.
+Composition: include a tactical view of the war-graft covering a square section of paving equal to two doorway widths on each side. Put the agent and a single-width doorway beside it so the scale and the exposed flank can be read at a glance. Keep the figure and reference objects fully visible.
+Finish: clean painted shape study in even light on pale civic paving.
+Exclude: gore, raw flesh, rot, exposed internal organs, weapons, arrows, interface, grid overlay, lettering, numbers, logos, borders and watermarks.
+Output: landscape, 16:9.

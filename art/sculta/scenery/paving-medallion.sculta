@@ -1,0 +1,4 @@
+# Stone inlay, flush with the surrounding pavement.
+def inlay(mesh) = mesh | mat("sandstone inlay",color=(0.59,0.54,0.43),roughness=0.9)
+outer_ring = inlay(torus(0.297,0.012) | scale(1,1,0.12) | move(0,0,0.201))
+inner_ring = inlay(torus(0.24,0.009) | scale(1,1,0.12) | move(0,0,0.201))

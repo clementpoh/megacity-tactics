@@ -1,0 +1,59 @@
+{
+  "created": "2026-12-15T08:46:39+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.5.31",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/squad-sheet-v2.txt",
+  "prompt_sha256": "0c77ab7bbb94d92429da5068baaa448de3c0f174d51ee966870c9f82606a0915",
+  "prompt": "Use: a character sheet for the player's squad, for 3D modelling and a tactical-camera readability check.\nRequest: edit Image 1. Keep the four large head-to-boots front views and their order. Redraw the same four directly beneath their corresponding figures. Use Image 2 only for the game-camera angle. Show them from above and to one side, with the helmet crowns and tops of their shoulders visible, the far shoulder partly hidden, and their bodies foreshortened. Match the two helmet silhouettes, armour blocks, small details and colours to Image 1.\nComposition: measure each lower figure from helmet to boot at about one quarter of the corresponding upper figure's height. Leave a clear gap between rows. Keep all eight figures fully visible, with relaxed, readable hands.\nFinish: match the painted finish and even light of Image 1 on plain light grey.\nExclude: scenery or game interface from Image 2, weapons, insignia, badges, camouflage, skulls, grime, damage, capes, tabards, letters, numbers, logos, lettering, borders and watermarks.\nOutput: landscape, 16:9.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/squad-sheet-v1-agy.jpg",
+      "role": "appearance reference",
+      "sha256": "df5349839980a13e93893387dba1f69371e8200f8f829502f53d3c8ebd4852a4",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    },
+    {
+      "image": 2,
+      "path": "/Users/cpoh/.codex/visualizations/2026/12/15/01a278d4-6fdd-7353-82ee-efa4cad670f7/squad-camera-reference.png",
+      "role": "game-camera angle reference",
+      "sha256": "7fdfa27d38b1fb33e19af9565f4e9778dcbc073dc5409ac1c90bef1c5f6c4398",
+      "width": 468,
+      "height": 357,
+      "format": "PNG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "3b35e94671e85109e078e642f82bffc5ff5ae38c",
+    "branch": "main",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/squad-sheet-v2-agy.jpg",
+    "sha256": "753180128bd2732fc3ef2899cd3341a18f484fe9b61f6cb47d634884ddbeb271",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "a49df4f1-ea74-452a-bbfc-101e77647e86",
+    "denied_actions": null,
+    "reply": "\n\n/Users/cpoh/.gemini/antigravity-cli/brain/a49df4f1-ea74-452a-bbfc-101e77647e86/squad_sheet_tactical_camera_1797324440902.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/a49df4f1-ea74-452a-bbfc-101e77647e86/squad_sheet_tactical_camera_1797324440902.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

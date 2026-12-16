@@ -1,8 +1,12 @@
 //! Scenery selection for each cell. Its mesh is authored in Sculta at the tile's pivot.
 
+use std::f32::consts::{FRAC_PI_2, PI};
+
 use bevy::prelude::*;
-use sim::grid::{EmbeddedSystem, GridPos, MapPart};
-use sim::prototype_map::{STATION_DOORS, STATION_X, STATION_Y, WATER_MONOPOLY};
+use sim::grid::{EmbeddedSystem, GridPos, TileGrid};
+use sim::prototype_map::{
+    DECK_X, DECK_Y, PROTOTYPE_SIZE, STAIRS_AT, STATION_DOORS, STATION_X, STATION_Y, WATER_MONOPOLY,
+};
 
 use crate::{Look, Shade, Shape};
 
@@ -26,8 +30,12 @@ impl From<EmbeddedSystem> for Utility {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Scenery {
     Paving,
+    PavingMedallion,
+    PavingPlanter,
     Deck,
     DeckStripe,
+    DeckEdge,
+    DeckPier,
     Boards,
     Stairs,
     Wall,
@@ -47,10 +55,14 @@ pub(crate) enum Scenery {
 }
 
 impl Scenery {
-    pub(crate) const ALL: [Self; 23] = [
+    pub(crate) const ALL: [Self; 27] = [
         Self::Paving,
+        Self::PavingMedallion,
+        Self::PavingPlanter,
         Self::Deck,
         Self::DeckStripe,
+        Self::DeckEdge,
+        Self::DeckPier,
         Self::Boards,
         Self::Stairs,
         Self::Wall,
@@ -73,10 +85,12 @@ impl Scenery {
         Self::BrokenUtility(Utility::Gas),
     ];
 
-    pub(crate) fn for_cell(look: Look, pos: GridPos, original: Option<&MapPart>) -> Option<Self> {
+    pub(crate) fn for_cell(look: Look, pos: GridPos, blueprint: &TileGrid) -> Option<Self> {
         let Look::Part(shape, shade) = look else {
             return None;
         };
+        let original = blueprint.get(pos);
+        let is_prototype = blueprint.dims() == PROTOTYPE_SIZE;
         Some(match shade {
             Shade::WaterMain => Self::Utility(Utility::Water),
             Shade::PowerConduit => Self::Utility(Utility::Power),
@@ -88,12 +102,36 @@ impl Scenery {
                 }),
             Shade::Stairs => Self::Stairs,
             Shade::WoodFloor => Self::Boards,
+            Shade::Floor
+                if is_prototype
+                    && pos.z == 1
+                    && DECK_X.contains(&pos.x)
+                    && DECK_Y.contains(&pos.y)
+                    && (pos.x, pos.y) != (STAIRS_AT.x, STAIRS_AT.y)
+                    && Self::deck_edge_yaw(pos).is_some()
+                    && original.is_some_and(|part| part.owner == Some(WATER_MONOPOLY)) =>
+            {
+                if (pos.y == DECK_Y.start || pos.y == DECK_Y.end - 1)
+                    && matches!(pos.x - DECK_X.start, 1 | 4 | 7)
+                {
+                    Self::DeckPier
+                } else {
+                    Self::DeckEdge
+                }
+            }
             Shade::Floor if pos.z != 0 => {
                 if (u32::from(pos.x) + u32::from(pos.z)).is_multiple_of(4) {
                     Self::DeckStripe
                 } else {
                     Self::Deck
                 }
+            }
+            Shade::Floor if is_prototype && Self::planter_yaw(pos).is_some() => Self::PavingPlanter,
+            Shade::Floor
+                if is_prototype
+                    && matches!((pos.x, pos.y), (9, 12) | (15, 14) | (10, 18) | (17, 10)) =>
+            {
+                Self::PavingMedallion
             }
             Shade::Floor => Self::Paving,
             Shade::Wood if shape == Shape::Low => {
@@ -119,6 +157,36 @@ impl Scenery {
         })
     }
 
+    fn deck_edge_yaw(pos: GridPos) -> Option<f32> {
+        match (pos.x, pos.y) {
+            (_, y) if y == DECK_Y.start => Some(PI),
+            (_, y) if y == DECK_Y.end - 1 => Some(0.),
+            (x, _) if x == DECK_X.start => Some(-FRAC_PI_2),
+            (x, _) if x == DECK_X.end - 1 => Some(FRAC_PI_2),
+            _ => None,
+        }
+    }
+
+    fn planter_yaw(pos: GridPos) -> Option<f32> {
+        let (width, depth, _) = PROTOTYPE_SIZE;
+        match (pos.x, pos.y) {
+            (0, 4 | 9 | 14 | 19) => Some(0.),
+            (x, 6 | 11 | 17) if x == width - 1 => Some(PI),
+            (5 | 11 | 17, 0) => Some(-FRAC_PI_2),
+            (6 | 14 | 20, y) if y == depth - 1 => Some(FRAC_PI_2),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn rotation_at(self, pos: GridPos) -> Quat {
+        let yaw = match self {
+            Self::PavingPlanter => Self::planter_yaw(pos),
+            Self::DeckEdge | Self::DeckPier => Self::deck_edge_yaw(pos),
+            _ => None,
+        };
+        yaw.map_or(Quat::IDENTITY, Quat::from_rotation_y)
+    }
+
     fn station_wall(pos: GridPos) -> Self {
         let (entrance_x, entrance_y) = STATION_DOORS[0];
         match (pos.x, pos.y) {
@@ -134,8 +202,12 @@ impl Scenery {
     pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Paving => "paving",
+            Self::PavingMedallion => "paving-medallion",
+            Self::PavingPlanter => "paving-planter",
             Self::Deck => "deck",
             Self::DeckStripe => "deck-stripe",
+            Self::DeckEdge => "deck-edge",
+            Self::DeckPier => "deck-pier",
             Self::Boards => "wood-floor",
             Self::Stairs => "stairs",
             Self::Wall => "wall",

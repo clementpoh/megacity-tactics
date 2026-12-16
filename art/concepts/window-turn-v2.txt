@@ -1,0 +1,7 @@
+Use: a two-state Window sheet for 3D modelling and animation.
+Request: edit Image 1. Keep both full figures in place. Leave the ordinary commuter on the left as shown. On the right, preserve their identity, clothes, satchel, hunched pose, tilted head and the silhouette of their shoulder and forearm feelers.
+Request for the turned face: put a single cloudy pale eye visibly deep inside the diagonal socket. Show the rim casting a soft shadow over part of the eye, and let the eye sit between the upper and lower edges of that same opening. Give the socket a smooth, continuous rim of intact waxy skin. Arrange the small extra eyes in short rows across the forehead and both cheeks, leaving a little space between them. Keep all eyes cloudy and unlit.
+Request for the turned hands: keep the tense curled pose and give each hand a clear thumb and four distinct fingers, with clean separations and natural joints.
+Finish: preserve the original painted finish, even light and plain light grey background.
+Exclude: blood, gore, raw flesh, open wounds, horns, glowing eyes, rot, a third figure, lettering, numbers, logos, borders and watermarks.
+Output: landscape, 16:9.
