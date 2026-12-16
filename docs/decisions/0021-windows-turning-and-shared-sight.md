@@ -15,7 +15,7 @@ For when a Window turns, the options were: when it first witnesses a horror, whe
 
 Prototype rules, in `crates/sim/src/windows.rs`, `civilians.rs` and `battle.rs`:
 
-- **Hidden in the crowd.** A civilian has a nature, `Human` or `Window`. A Window witnesses, flees and evacuates like anyone else, and the view must not show its nature. (ADR 0025 proposes one exception: an unturned Window does not flee violence, noise or panic.)
+- **Hidden in the crowd.** A civilian has a nature, `Human` or `Window`. A Window witnesses, flees and evacuates like anyone else, and the view must not show its nature. (ADR 0025, agreed 2026-12-16, adds one exception: an unturned Window does not flee violence, noise or panic.)
 - **Turning.** At the end of a round, before civilians move, every Window still on the map that has witnessed a horror leaves the crowd and becomes an enemy unit of kind `Window` on its cell (`WINDOW_HP` 8, `WINDOW_INITIATIVE` 5, unit id `WINDOW_UNIT_BASE` + its civilian id). It joins the next round. It no longer counts as a witness. A Window that left the map never turns.
 - **Shared sight (an exception to ADR 0013).** While a living Window sees a squad unit, every enemy counts that unit as seen when choosing whom to approach. Steam and walls that block the Window's view break the link. A turned Window sees all round (no facing, ADR 0019), so the link does not depend on which way it faces.
 - **Replay hash.** A Window's nature is written only for Windows, so existing hashes and golden snapshots do not change.

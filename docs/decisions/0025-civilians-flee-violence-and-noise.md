@@ -87,8 +87,12 @@ This amends ADR 0021's "a Window witnesses, flees and evacuates like anyone else
 - The press never flee noise. Fear never makes a witness (property: witness count is unchanged by any number of quiet or loud acts with no enemy in view).
 - `gunfire_alone_does_not_make_civilians_flee` is replaced by these tests.
 
-## Open questions for Clement
+## Review (2026-12-16)
 
-1. **Run away from the danger, or to the nearest exit?** Recommended: away (section 3). The other choice keeps today's nearest exit, which is simpler but sends crowds through the fight.
-2. **Panic spreads one ring per round?** Recommended: yes, within 3 tiles. The other choice is no spreading: only those who see or hear the act run.
-3. **Windows ignore violence and noise?** Recommended: yes (section 4), as a readable tell with a political cost to act on. The other choice keeps ADR 0021 as written: Windows run with everyone and stay perfectly hidden.
+Clement agreed with all three recommendations on 2026-12-16:
+
+1. **Run away from the danger:** a frightened civilian takes the nearest exit that is not closer to the danger, as in section 3.
+2. **Panic spreads** one ring per round, within `PANIC_RADIUS` (3) tiles, in sight.
+3. **Unturned Windows ignore violence, noise and panic** (section 4), which amends ADR 0021 for those cases.
+
+The rules are agreed; the record stays proposed until it is built and playtested.
