@@ -1,6 +1,6 @@
 # 0027: Unconscious, bleeding out and captives (provisional)
 
-- Status: proposed (awaiting Clement's picks; see "Open questions")
+- Status: proposed (stun model chosen by Clement on 2026-12-16; other picks open, see "Open questions")
 - Date: 2026-12-16
 
 Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
@@ -121,7 +121,7 @@ The prototype squad would keep the knife; one soldier carries a baton instead, s
 
 Clement's picks are needed on these; the recommended pick is first:
 
-1. **Stun model:** one HP pool with lethal or non-lethal hits, or X-COM's separate stun track, or a status only.
+1. **Stun model:** decided by Clement on 2026-12-16: one HP pool with lethal or non-lethal hits.
 2. **Squad at 0 from lethal damage:** bleeding out for 3 turns, or instant death, or always unconscious.
 3. **Who bleeds out:** squad units and civilians (human enemies die), or human enemies too.
 4. **Waking:** after 3 turns with 1 HP, or never during the mission.
@@ -139,3 +139,7 @@ Clement's picks are needed on these; the recommended pick is first:
 - **Civilians.** Civilians gain HP and a down state. This lands together with ADR 0023's civilian hits, and extends ADR 0008.
 - **Golden values.** Missions that end with every enemy dead are unchanged, except that a squad unit at 0 now bleeds out instead of vanishing. The golden replay moves if any squad unit reaches 0 in it.
 - **Tests.** Scenarios for: a baton taking an enemy down, not killing it; waking after 3 turns at 1 HP; lethal damage on a down unit killing it; stabilising before the third turn saving a soldier and missing it losing one; restraint stopping the wake; an unconscious civilian not witnessing; a down Window sharing no sight; the battle ending when every enemy is down; and a property test that a down unit never gets AP.
+
+## Review (2026-12-16)
+
+Clement chose the stun model on 2026-12-16: one HP pool, with every hit lethal or non-lethal (option 1 under "How stun works"). The other open questions are still open.
