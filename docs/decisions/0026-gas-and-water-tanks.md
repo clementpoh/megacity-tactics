@@ -1,6 +1,6 @@
-# 0026: Gas and water tanks (provisional)
+# 0026: Gas and water tanks, and how every explosion works (provisional)
 
-- Status: proposed
+- Status: proposed (Clement agreed all five picks and the shared blast on 2026-12-16; see "Review" at the end)
 - Date: 2026-12-16
 
 Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
@@ -27,17 +27,27 @@ Lines are pipes: they release what flows through them, in a small area. A tank i
 
 Tanks are fragile on purpose: `TANK_HP` 8, the same as a system wall, so two hits from a knife or a carbine (4 damage each) break one. A tank that is damaged but not destroyed does nothing yet (no leaks in the prototype).
 
-**A gas tank explodes when destroyed.**
+**One blast rule for every explosion.** Clement, 2026-12-16: the rules below apply to every explosion, not only gas tanks. An explosion is a source cell plus a profile of five numbers: radius, damage to the part at the source, damage to parts in the area, damage to units, and whether it lights fire. Everything else is shared: how the blast spreads, what it hits, chains, civilians, scrutiny and noise. A thrown grenade starts its blast at the open cell where it lands. A placed charge starts its blast at the wall or prop it is stuck to, and that part takes the source damage.
 
-- **Blast area:** every cell within `BLAST_RADIUS` (2) steps on its level, spreading through open cells the way a flood does. Walls and props stop the spread, and the blocking parts at its edge take the blast. So a wall shields what is behind it, and cracks doing so.
-- **Parts** in or at the edge of the blast take `BLAST_PART_DAMAGE` (10). That breaks system walls (8 HP) and wooden parts (10 HP) but not a plain wall (20 HP).
-- **Units** in the blast area take `BLAST_UNIT_DAMAGE` (6) out of 10 HP, whichever side they are on. Armour, when ADR 0024 lands, soaks it as it soaks any hit.
+| Source | Radius | Source part | Area parts | Units | Fire |
+| --- | --- | --- | --- | --- | --- |
+| Gas tank | 2 | (the tank itself) | 10 | 6 | yes |
+| Breaching charge (ADR 0024) | 1 | 20 | 0 | 4 | no |
+| Frag grenade (later gear) | numbers set when built | | | | no |
+
+The breaching charge's numbers are the ones ADR 0024 already proposes, so that item needs no new rule: it is this blast with a small profile.
+
+**A gas tank explodes when destroyed,** with the gas tank profile above.
+
+- **Blast area:** every cell within the radius (2 for a gas tank) steps on its level, spreading through open cells the way a flood does. Walls and props stop the spread, and the blocking parts at its edge take the blast. So a wall shields what is behind it, and cracks doing so.
+- **Parts** in or at the edge of the blast take the area part damage (10 for a gas tank). That breaks system walls (8 HP) and wooden parts (10 HP) but not a plain wall (20 HP).
+- **Units** in the blast area take the unit damage (6 for a gas tank) out of 10 HP, whichever side they are on. Armour, when ADR 0024 lands, soaks it as it soaks any hit.
 - **Civilians** in the blast area are wounded and flee, and count as harm on the results screen, the same minimum ADR 0023 proposes for a stray hitting a civilian.
-- **Fire** on every cell of the blast area, flammable or not, except that water there turns to steam, as a broken gas line does today. A gas tank is a much bigger gas line.
+- **Fire,** for profiles that light it, on every cell of the blast area, flammable or not, except that water there turns to steam, as a broken gas line does today. A gas tank is a much bigger gas line.
 
 **A water tank bursts when destroyed.** It floods within `TANK_FLOOD_RADIUS` (3) on its level, one step further than a main, using the existing flood. Everything the water table already does follows: it puts out fire and leaves steam, and a cut conduit next to it electrifies the whole pool. No blast and no damage to units.
 
-**Chains.** A part that the blast destroys releases its own system, in a fixed order (nearest first, then by position), within the same command. A gas tank in the blast of another explodes too, and a water main in the blast floods. Each part releases once, because a destroyed part is rubble. The whole chain reports every `DamageOutcome` so collateral and scrutiny count each part once.
+**Chains.** A part that any blast destroys releases its own system, in a fixed order (nearest first, then by position), within the same command. A gas tank in the blast of another explodes too, and so does one caught by a grenade or a charge, and a water main in the blast floods. Each part releases once, because a destroyed part is rubble. The whole chain reports every `DamageOutcome` so collateral and scrutiny count each part once.
 
 **Cook-off.** Fire damages a gas tank as if it were flammable: a gas tank in or next to a fire takes `FIRE_PART_DAMAGE` (5) per round in the environment phase, so it explodes on the second tick. The fire is a visible two-round fuse that the player can run from, put out with water, or use. Water tanks do not burn.
 
@@ -87,17 +97,23 @@ Tanks are fragile on purpose: `TANK_HP` 8, the same as a system wall, so two hit
 
 ## Reasons
 
+- One blast rule means grenades, charges and tanks can't disagree, and the preview draws every explosion the same way.
 - Tanks reuse the system machinery (owners, release, collateral, scrutiny), so the only new rules are the blast and the cook-off.
-- A gas tank's blast is the first explosion in the game, and it comes from the city, not from the squad's belt. Grenades and charges (ADR 0024) can reuse the same blast when built.
+- A gas tank's blast is the first explosion in the game, and it comes from the city, not from the squad's belt. Grenades and charges (ADR 0024) use the same blast.
 - A water tank is the first tool that helps: it can put out a fire or flood a street before a conduit is cut, at a cost to the Watershed.
 - Tanks next to cover turn ADR 0023's stray rule into the political choice the design wants: shoot past the gas tank, or move.
 
 ## Consequences
 
 - `EmbeddedSystem` gains `GasTank` and `WaterTank`; `TileGridBuilder` refuses them outside a `Prop`.
-- `TileGrid` gains a checked `explode` (blast parts, fire, chains), reachable only through `damage` releasing a gas tank, so ADR 0006's boundary property still rebuilds every change from `damage` and `tick_surfaces`. The flood takes a radius argument.
-- `DamageOutcome::Destroyed` already names the released system. `Battle` reads it and, for a gas tank, applies `BLAST_UNIT_DAMAGE` to its units and wounds civilians in the blast area the grid reports. The grid still never touches units.
+- `TileGrid` gains a checked `explode(source, profile)` (blast parts, fire, chains). It is reached by `damage` releasing a gas tank, and by `Battle` for a thrown or placed item. ADR 0006's boundary property adds `explode` to the checked methods it rebuilds each change from, next to `damage` and `tick_surfaces`.
+- `BlastProfile` (radius, source damage, area damage, unit damage, fire) holds named constants per source, and moves to item data with ADR 0024's data file. The flood takes a radius argument.
+- `DamageOutcome::Destroyed` already names the released system. `Battle` reads it and, for any blast, applies the profile's unit damage to its units and wounds civilians in the blast area the grid reports. The grid still never touches units.
 - `tick_surfaces` treats gas tanks as burnable.
 - The prototype map gains one of each (see `docs/design/tactical.md`). Golden replay values move when it does; review any snapshot change.
 - The game crate draws tanks as cylinders, with a blast or flood outline on hover (UX draft, PR 19).
 - Tests: a scenario for each tank, walls shielding a blast, a chain into a gas line, a two-round cook-off, a rooftop water tank staying on its level, and a property test that every part releases at most once in a chain.
+
+## Review (2026-12-16)
+
+Clement agreed all five recommended picks: blast spreads like a flood and walls shield, full chains within the command, a two-round cook-off, rooftop water stays on its level, tanks are half cover. He also asked that the same rules apply to every explosion, so the blast is now one shared rule with a profile per source. The record stays proposed until Clement merges it.
