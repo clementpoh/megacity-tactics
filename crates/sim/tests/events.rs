@@ -277,3 +277,26 @@ fn a_killing_shot_reports_the_targets_remaining_hp_not_a_melee_constant() {
         "{events:?}"
     );
 }
+
+#[test]
+fn a_killing_melee_hit_reports_the_targets_remaining_hp_not_the_melee_constant() {
+    // A 2 hp enemy dies to a melee hit of 4. The Hit reports the 2 it had left, as a killing
+    // shot does: the log says what the target actually lost.
+    let mut s = state(2);
+    let events = apply_with_events(
+        &mut s,
+        &Command::Battle(BattleCommand::Attack {
+            unit: UnitId(1),
+            target: UnitId(2),
+        }),
+    )
+    .expect("the attack is legal");
+    assert!(
+        events.contains(&Event::Hit {
+            attacker: UnitId(1),
+            target: UnitId(2),
+            damage: 2
+        }),
+        "{events:?}"
+    );
+}

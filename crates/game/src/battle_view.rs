@@ -143,8 +143,10 @@ impl BattleSim {
         if let Some(recorder) = &mut self.recorder {
             recorder.append(command);
         }
+        // The target's hit points before a hit, so a hit that lands makes it recoil. Shots
+        // count as well as swings (ADR 0023).
         let target_before = match command {
-            Command::Attack { target, .. } => self
+            Command::Attack { target, .. } | Command::Shoot { target, .. } => self
                 .battle()
                 .and_then(|battle| battle.unit(target))
                 .filter(|unit| unit.kind() == UnitKind::Standard)
@@ -187,7 +189,11 @@ impl BattleSim {
                             })
                             .map(|(target, _)| target);
                         if swing.is_some() || recoil.is_some() {
-                            self.combat_cues.push(CombatCue { swing, recoil });
+                            self.combat_cues.push(CombatCue {
+                                swing,
+                                recoil,
+                                shot: matches!(command, Command::Shoot { .. }),
+                            });
                         }
                     }
                 }
@@ -1142,6 +1148,10 @@ fn resolve_figure_assets(
                     .map(|(attack, hit)| {
                         [attack, hit].map(|clip| graph.add_clip(clip.clone(), 1., graph.root))
                     });
+                let fire = gltf
+                    .named_animations
+                    .get("ranged")
+                    .map(|clip| graph.add_clip(clip.clone(), 1., graph.root));
                 locomotion.insert(
                     model.id(),
                     Locomotion {
@@ -1149,6 +1159,7 @@ fn resolve_figure_assets(
                         idle,
                         walk,
                         combat,
+                        fire,
                     },
                 );
             }
