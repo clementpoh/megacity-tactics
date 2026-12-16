@@ -153,4 +153,10 @@ Clement also accepted these on 2026-12-15:
 - **Unturned Windows can be shot,** and it counts as deliberate civilian harm.
 - **No ammunition or reloading** in the prototype.
 
+## Deferred (2026-12-16): the roll source
+
+Phase 2 keeps ADR 0019's rule that `Battle` draws no number: the shot's roll is drawn in `replay` and passed in as a decided boolean, as melee's is. Strays (phase 3) need a second roll inside one command, which the ADR's "Rolls" consequence would let `Battle` draw from a narrow seeded source. That amends ADR 0019 and needs a boundary test that `Battle` cannot reach the RNG any other way.
+
+Decided for now: keep `Battle` RNG-free and roll strays in `replay` too, if that is enough. Come back to this before phase 3, and decide whether to widen `Battle`'s roll source or keep the single-roll boundary.
+
 The record stays proposed until Clement merges it.
