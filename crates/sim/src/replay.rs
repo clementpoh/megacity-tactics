@@ -196,8 +196,11 @@ pub fn apply_with_roll(
                 let fire_before = has_fire(&state.grid);
                 // A melee attack is rolled here, on the seeded RNG, against its hit chance
                 // (ADR 0019). The battle never draws a number itself.
+                // A command the battle would refuse draws no number: a refusal changes nothing, the
+                // RNG included, so the state hash only moves for commands that happened.
+                let would_succeed = battle.check(&state.grid, *battle_command).is_ok();
                 let hits = match *battle_command {
-                    BattleCommand::Attack { unit, target } => {
+                    BattleCommand::Attack { unit, target } if would_succeed => {
                         let landed = match roll {
                             Some(hit) => hit,
                             None => attack_hits(battle, &mut state.rng, unit, target),
@@ -205,7 +208,7 @@ pub fn apply_with_roll(
                         decided = Some(landed);
                         landed
                     }
-                    BattleCommand::Shoot { unit, target } => {
+                    BattleCommand::Shoot { unit, target } if would_succeed => {
                         let landed = match roll {
                             Some(hit) => hit,
                             None => shot_hits(battle, &state.grid, &mut state.rng, unit, target),
