@@ -56,6 +56,17 @@ This keeps the decision as written. Decision 1 holds: the map lives only in `Sim
 
 Clement chose this over moving the damage into `replay::step` (2026-12-11). With that alternative, direct `Battle::apply` callers would spend AP without breaking the wall, and every later environment effect would have to be passed back to `step` as a request.
 
+## Amended (2026-12-15): events are returned from `apply`, not stored
+
+The player-facing log and the event callouts need to know what each command caused: a hit, a miss, a kill, a breach, a witness, the press arriving. Decided 2026-12-15:
+
+- `Battle::apply` (and `replay::apply`) return the events the command caused, as a list. The list is a value, not state: it is not stored on `SimState` and is not part of the state hash. A replay that reaches the same state gives the same events, and replay tests check the list directly.
+- The sim decides what an event is and when it happens (the rules). The game decides how an event reads: the callout words, the log wording, the colour. Event wording is presentation and stays out of `sim`, by decision 4.
+- A miss is an event, so a missed attack can show "Miss". Its wording is fixed now, before hit chance is tuned below 100.
+- Storing events on `SimState` was rejected: it would put presentation history into the hash and the replay log, so every change to what the player sees would be a replay change.
+
+Built later. This amendment decides the shape only.
+
 ## Not decided
 
 - Whether `SimState` should become the only root for all of `sim` (campaign, battle, rng) or stay one struct per concern. The prototype only needs the battle and the map, so this waits.

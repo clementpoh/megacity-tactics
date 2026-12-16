@@ -12,6 +12,7 @@ pub mod battle_input;
 pub mod battle_view;
 pub mod camera;
 pub mod city;
+pub mod combat_log;
 pub mod fog;
 pub mod hover;
 mod models;

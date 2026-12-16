@@ -3,6 +3,7 @@ pub mod battle;
 pub mod city;
 pub mod civilians;
 pub mod enemy_ai;
+pub mod events;
 pub mod fog;
 pub mod grid;
 pub mod heat;
