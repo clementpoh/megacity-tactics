@@ -75,14 +75,17 @@ No randomness is added: whether a hit downs a target is decided by its damage, a
 
 Clement (2026-12-17): captives can be sold or traded to factions, for example for research, and not only Windows: every captured horror. A horror can be captured only if its kind allows a knockout (section 2), so which horrors can be sold is kind data.
 
-- **Every captive has the same three fates after the mission:** keep it (for research), return it to its owner, or sell or trade it to a faction. A horror has no owner, so it can only be kept or sold. A living Window is never returned to its family (ADR 0021).
+- **Every captive has the same fates after the mission:** keep it (for research), give or sell it back to its owner, or sell or trade it to another faction. A horror has no owner, so it can only be kept or sold. A living Window is never returned to its family (ADR 0021).
 - **A sale works like sharing a finished project** (ADR 0016): for funding, standing, or a trade such as a faction's gear or research. The faction knows what it is buying.
 - **Selling a horror** (agreed in principle; the costs below are proposed, following existing rules):
   - The buyer learns part of the truth, as with shared findings, which moves it toward an ending family.
   - The sleeper gets an eye inside the buyer: a sale raises spread, as selling horror-derived tech does (story.md), and the buyer may start its own unknown research on it.
   - A captive sold before its research (interrogation, autopsy) finishes takes those projects with it; selling afterwards costs nothing in research.
   - Buyers differ: Amarant and Panorama pay well, Skyward pays best and does the most harm, Pax would rather seize one than buy it. Prices are faction data.
-- **Selling a human captive** (proposed, awaiting Clement): a faction agent sells for what it knows, not for the horror, so it costs no spread and hands the buyer leverage over the agent's faction. If the owner learns of it, it costs more standing than returning the agent would have earned.
+- **Human captives** (Clement, 2026-12-17: yes, and they can also be given or sold back to their own faction):
+  - **Give back:** standing with its faction, as section 5 says.
+  - **Sell back (ransom):** funding from its faction, and less standing than giving it back (proposed).
+  - **Sell to someone else:** an agent sells for what it knows, not for the horror, so it costs no spread and hands the buyer leverage over the agent's faction. If the owner learns of it, it costs more standing than giving the agent back would have earned (proposed).
 
 ### 6. Knocking out a civilian
 
