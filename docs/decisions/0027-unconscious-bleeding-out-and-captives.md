@@ -75,6 +75,7 @@ No randomness is added: whether a hit downs a target is decided by its damage, a
 
 Clement (2026-12-17): captives can be sold or traded to factions, for example for research, and not only Windows: every captured horror. A horror can be captured only if its kind allows a knockout (section 2), so which horrors can be sold is kind data.
 
+- **Civilians are never captives** (Clement, 2026-12-17): they cannot be restrained, held or sold. A down civilian goes to the medics (section 4). That includes a Window that has not turned: to the agency it is still a civilian.
 - **Every captive has the same fates after the mission:** keep it (for research), give or sell it back to its owner, or sell or trade it to another faction. A horror has no owner, so it can only be kept or sold. A living Window is never returned to its family (ADR 0021).
 - **A sale works like sharing a finished project** (ADR 0016): for funding, standing, or a trade such as a faction's gear or research. The faction knows what it is buying.
 - **Selling a horror** (agreed in principle; the costs below are proposed, following existing rules):
