@@ -50,6 +50,7 @@ Maps use tile-based destruction on a 3D grid, as in the original X-COM and Apoca
 - **Material:** wood burns, metal conducts, glass shatters, concrete holds; this drives the environmental interactions.
 - **Owner:** the faction it belongs to, so collateral damage is counted automatically.
 - **Embedded city systems:** water mains, power conduits and gas lines inside walls and floors; breaking them floods, electrifies or ignites the area.
+- **Tanks** (ADR 0026, proposed): gas and water tanks are props holding a stored system, with two owners like lines (the building's and the utility's). A gas tank explodes when destroyed: a blast of 2 steps on its level that walls stop and absorb, damaging parts and units, wounding civilians and setting fire to the whole area. Parts it breaks release their own systems, so tanks chain. Fire next to a gas tank cooks it off in two rounds. A water tank floods 3 steps, which can put out a fire. Tanks are half cover like any prop, so a miss aimed at a unit behind a gas tank can set it off. Tanks affect only their own level. Every explosion follows the same blast rule, with its own radius and damage: grenades and breaching charges too.
 - **Support:** a floor with nothing holding it up collapses, taking anyone on it down a level. Collapse follows rules, not physics.
 - **Targetable:** any map part can be targeted directly, not only units, so the squad can shoot a water main or blow a hole in a wall.
 - **Rubble stays:** destroyed parts leave rubble that acts as rough terrain or low cover, so destruction reshapes the battlefield (unlike Phoenix Point, where debris vanishes).
@@ -66,7 +67,7 @@ Maps use tile-based destruction on a 3D grid, as in the original X-COM and Apoca
 - Visuals are modular 3D pieces snapped to the grid, swapped for damaged and destroyed versions rather than physically fractured.
 - Maps are assembled procedurally from hand-made rooms and blocks, with a different kit per city layer and era stratum.
 
-**Prototype scope:** one map, 2 levels, destructible walls and props, owner tags, and one embedded system (a water main). Collapse comes after.
+**Prototype scope:** one map, 2 levels, destructible walls and props, owner tags, and one embedded system (a water main). Collapse comes after. Proposed with ADR 0026: one gas tank in the market beside the kitchen wall's gas line (around (3,15), so its blast reaches the line), owned by the district with Wellspring gas, and one Watershed water tank in the street between the market and the pump station (around (9,16)), close enough to the market to douse its east end.
 
 ## Witnesses, collateral and civilians
 
