@@ -93,7 +93,7 @@ Until loadouts exist (ADR 0022), the prototype gives everyone a placeholder:
 | Carbine | Squad | 2 | 4 | 75 | 5 | 8 |
 | Pistol | Pump-station enemies | 2 | 3 | 70 | 3 | 6 |
 
-Silt and Windows stay melee only. No weapon has ammunition or reloading in the prototype.
+Silt and Windows stay melee only, except that a Window keeps a gun it carried before turning and shoots it badly (ADR 0021, amended 2026-12-17). No weapon has ammunition or reloading in the prototype.
 
 **Unturned Windows.** A Window that has not turned is a civilian on the map, and the squad may shoot it. To everyone watching it is the agency shooting a civilian, so it counts as deliberate harm (tactical.md, "Civilian harm"), even though it was a horror. Worked examples for the carbine (`RANGE_PENALTY` 5):
 
