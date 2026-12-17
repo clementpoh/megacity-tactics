@@ -1,0 +1,131 @@
+//! Secondary motion for calm civilians. Only public appearance and a
+//! shopper's ordinary routine affect the pose, including before a reveal.
+use bevy::prelude::*;
+use sim::civilians::Civilian;
+use sim::grid::{GridPos, TileGrid};
+
+use super::stance::{Pivot, around, pivot, rig};
+use crate::{Shade, Shape, part_look};
+
+#[derive(Default)]
+pub(crate) struct Idle {
+    pub(crate) yaw: Option<f32>,
+    glance: f32,
+    inspect: f32,
+    gesture: f32,
+    bend: f32,
+}
+
+#[derive(Component)]
+pub(crate) struct Bystander([Entity; 4]);
+
+impl Bystander {
+    pub(crate) fn bind(
+        commands: &mut Commands,
+        actor: Entity,
+        children: &Query<&Children>,
+        names: &Query<&Name>,
+    ) {
+        let Some((root, bones)) = rig(actor, children, names) else {
+            return;
+        };
+        let body = pivot(commands, root, "civilian lean");
+        let neck = pivot(commands, body, "civilian gaze");
+        let arm = pivot(commands, body, "civilian gesture");
+        let elbow = pivot(commands, arm, "civilian elbow");
+        for &bone in bones {
+            let Ok(name) = names.get(bone) else { continue };
+            let parent = match name.as_str() {
+                "head" => neck,
+                "spine" | "chest" | "upper_arm_L" | "forearm_L" | "elbow_fold_L" => body,
+                "upper_arm_R" | "elbow_fold_R" => arm,
+                "forearm_R" => elbow,
+                _ => continue,
+            };
+            commands.entity(bone).insert(ChildOf(parent));
+        }
+        commands
+            .entity(actor)
+            .insert(Self([body, neck, arm, elbow]));
+    }
+
+    pub(crate) fn idle(c: &Civilian, grid: &TileGrid, t: f32) -> Idle {
+        let id = f32::from(c.id().0);
+        let cycle = (t / (8.2 + id % 4. * 0.61) + id * 0.382).fract();
+        // Smoothly look down first, then lift a hand. Pause between glances.
+        let pulse =
+            |center: f32, width: f32| (1. - ((cycle - center) / width).powi(2)).max(0.).powi(2);
+        let yaw = c.home().and_then(|_| stall_yaw(grid, c.pos()));
+        let inspect = if yaw.is_some() { pulse(0.34, 0.27) } else { 0. };
+        let glance = 0.48 * pulse(0.75, 0.16) - 0.31 * pulse(0.16, 0.15);
+        Idle {
+            yaw,
+            inspect,
+            glance,
+            gesture: if yaw.is_some() {
+                0.63 * pulse(0.4, 0.16)
+            } else {
+                0.19 * pulse(0.64, 0.2)
+            },
+            bend: if yaw.is_some() {
+                0.54 * pulse(0.36, 0.17)
+            } else {
+                0.
+            },
+        }
+    }
+
+    pub(super) fn pose(&self, transforms: &mut Query<&mut Transform, With<Pivot>>, idle: &Idle) {
+        let Ok([mut body, mut neck, mut arm, mut elbow]) = transforms.get_many_mut(self.0) else {
+            return;
+        };
+        *body = around(
+            Vec3::Y * 0.071,
+            Quat::from_rotation_y(0.31 * idle.glance) * Quat::from_rotation_z(-0.18 * idle.inspect),
+        );
+        *neck = around(
+            Vec3::new(-0.012, 0.254, 0.),
+            Quat::from_rotation_y(idle.glance) * Quat::from_rotation_z(-0.17 * idle.inspect),
+        );
+        *arm = around(
+            Vec3::new(-0.011, 0.222, -0.093),
+            Quat::from_rotation_z(idle.gesture),
+        );
+        // The free arm bends first, then extends as the shopper gestures.
+        *elbow = around(
+            Vec3::new(-0.022, 0.063, -0.126),
+            Quat::from_rotation_z(idle.bend),
+        );
+    }
+}
+
+// Use the same classification as the drawn market. A demolished stall,
+// steam or a wall between the shopper and the counter ends the interaction.
+fn stall_yaw(grid: &TileGrid, from: GridPos) -> Option<f32> {
+    let mut nearest = None;
+    // Include counters two cells away and one cell to the side.
+    const MAX_DISTANCE_SQUARED: i16 = 5;
+    let mut best = MAX_DISTANCE_SQUARED + 1;
+    for dx in -2_i16..=2 {
+        for dy in -2_i16..=2 {
+            let distance = dx * dx + dy * dy;
+            if distance == 0 || distance >= best {
+                continue;
+            }
+            let (Some(x), Some(y)) = (from.x.checked_add_signed(dx), from.y.checked_add_signed(dy))
+            else {
+                continue;
+            };
+            let pos = GridPos { x, y, z: from.z };
+            if grid
+                .get(pos)
+                .is_some_and(|part| part_look(part) == (Shape::Low, Shade::Wood))
+                && sim::fog::sees(grid, from, pos)
+            {
+                best = distance;
+                nearest = Some(f32::from(dx).atan2(f32::from(dy)));
+            }
+        }
+    }
+    nearest
+}

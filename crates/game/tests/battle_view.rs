@@ -795,22 +795,61 @@ fn a_multi_cell_walk_animates_the_shipped_rig_and_returns_to_idle() {
     );
 }
 
-fn wait_for_helmet(app: &mut App, unit: Entity, path: &str, detail: &str) -> Entity {
-    let deadline = Instant::now() + Duration::from_secs(5);
-    loop {
+#[test]
+fn a_squad_turn_steps_one_boot_at_a_time_and_plants_both_at_the_new_heading() {
+    for id in 1..=4 {
+        check_turn(UnitId(id));
+    }
+}
+
+fn check_turn(id: UnitId) {
+    let mut app = app_with_models(state(vec![
+        Unit::with_facing(id, Side::Squad, at(1, 1), 10, 9, Facing::East),
+        Unit::new(UnitId(5), Side::Enemy, at(5, 5), 10, 1),
+    ]));
+    app.update();
+    let agent = marker(&mut app, id);
+    let feet = ["foot_L", "foot_R"].map(|n| wait_for_descendant(&mut app, agent, n));
+    let position = |app: &App, part| {
+        app.world()
+            .get::<GlobalTransform>(part)
+            .unwrap()
+            .translation()
+    };
+    for _ in 0..60 {
         app.update();
-        if let Some(socket) = named_descendant(app, unit, "helmet_socket")
-            && named_descendant(app, socket, detail).is_some()
-        {
-            return socket;
+    }
+    let mut prior = None;
+    for key in [KeyCode::KeyQ, KeyCode::KeyE] {
+        let start = feet.map(|foot| position(&app, foot));
+        press(&mut app, key);
+        for _ in 0..3 {
+            app.update();
         }
-        assert!(Instant::now() < deadline, "helmet {path} did not spawn");
-        std::thread::sleep(Duration::from_millis(1));
+        let lift = |app: &App, i: usize| position(app, feet[i]).y - start[i].y;
+        let first = usize::from(lift(&app, 1) > lift(&app, 0));
+        assert_ne!(prior, Some(first), "reversing the turn switches lead feet");
+        prior = Some(first);
+        assert!(lift(&app, first) > 0.012);
+        assert!(position(&app, feet[1 - first]).distance(start[1 - first]) < 0.001);
+        for _ in 0..7 {
+            app.update();
+        }
+        assert!(lift(&app, 1 - first) > 0.012);
+        assert!(lift(&app, first).abs() < 0.001);
+        for _ in 0..36 {
+            app.update();
+        }
+        for i in 0..2 {
+            assert!(lift(&app, i).abs() < 0.001);
+            assert!(position(&app, feet[i]).distance(start[i]) > 0.03);
+        }
+        assert_eq!(position(&app, agent), cell_centre(at(1, 1)));
     }
 }
 
 #[test]
-fn the_squad_splits_helmets_evenly_and_keeps_them_after_a_turn_change() {
+fn standard_issue_and_individual_movement_survive_turns_and_restarts() {
     let mut app = app_with_models(state(vec![
         Unit::new(UnitId(1), Side::Squad, at(1, 1), 10, 9),
         Unit::new(UnitId(2), Side::Squad, at(1, 2), 10, 8),
@@ -823,12 +862,40 @@ fn the_squad_splits_helmets_evenly_and_keeps_them_after_a_turn_change() {
     let second = marker(&mut app, UnitId(2));
     let third = marker(&mut app, UnitId(3));
     let fourth = marker(&mut app, UnitId(4));
-    let patrol = "helmet-patrol.glb";
-    let recon = "helmet-recon.glb";
-    let first_socket = wait_for_helmet(&mut app, first, patrol, "left_receiver");
-    let second_socket = wait_for_helmet(&mut app, second, recon, "brow");
-    wait_for_helmet(&mut app, third, patrol, "left_receiver");
-    wait_for_helmet(&mut app, fourth, recon, "brow");
+    let agents = [first, second, third, fourth];
+    let sockets = agents.map(|agent| {
+        let socket = wait_for_descendant(&mut app, agent, "helmet_socket");
+        wait_for_descendant(&mut app, socket, "stripe");
+        socket
+    });
+    let [first_socket, second_socket, ..] = sockets;
+    let attachments = agents.map(|agent| {
+        let backpack = wait_for_descendant(&mut app, agent, "backpack");
+        let pack = wait_for_descendant(&mut app, backpack, "patrol_spine");
+        let vest = wait_for_descendant(&mut app, agent, "vest");
+        let number = wait_for_descendant(&mut app, vest, "service_number");
+        assert_accent(&mut app, agent, "uniform", Color::srgb(0.21, 0.27, 0.34));
+        assert_accent(&mut app, agent, "trousers", Color::srgb(0.19, 0.25, 0.31));
+        assert_accent(
+            &mut app,
+            agent,
+            "patrol stripe",
+            Color::srgb(0.25, 0.37, 0.46),
+        );
+        (pack, number)
+    });
+    let tempos = agents.map(|agent| {
+        let player = named_descendant(&mut app, agent, "Facing").unwrap();
+        app.world()
+            .get::<AnimationPlayer>(player)
+            .unwrap()
+            .playing_animations()
+            .find(|(_, clip)| clip.speed() > 0.)
+            .unwrap()
+            .1
+            .speed()
+    });
+    assert_eq!(tempos, [1., 1.14, 0.82, 0.93]);
     let global = |app: &App, entity| *app.world().get::<GlobalTransform>(entity).unwrap();
     let first_player = named_descendant(&mut app, first, "Facing").unwrap();
     assert_accent(
@@ -879,10 +946,14 @@ fn the_squad_splits_helmets_evenly_and_keeps_them_after_a_turn_change() {
     );
     press(&mut app, KeyCode::Space);
     assert_eq!(battle(&app).active(), Some(UnitId(2)));
-    let first_socket_after_turn = wait_for_helmet(&mut app, first, patrol, "left_receiver");
-    let second_socket_after_turn = wait_for_helmet(&mut app, second, recon, "brow");
-    assert_eq!(first_socket_after_turn, first_socket);
-    assert_eq!(second_socket_after_turn, second_socket);
+    assert_eq!(
+        named_descendant(&mut app, first, "helmet_socket"),
+        Some(first_socket)
+    );
+    assert_eq!(
+        named_descendant(&mut app, second, "helmet_socket"),
+        Some(second_socket)
+    );
     assert_eq!(
         named_descendant(&mut app, first, "Facing"),
         Some(first_player)
@@ -909,14 +980,27 @@ fn the_squad_splits_helmets_evenly_and_keeps_them_after_a_turn_change() {
         "armor enamel",
         Color::srgb(0.95, 0.33, 0.16),
     );
-    for socket in [first_socket_after_turn, second_socket_after_turn] {
+    for socket in sockets {
         let head = app.world().get::<ChildOf>(socket).unwrap().parent();
         assert_eq!(app.world().get::<Name>(head).unwrap().as_str(), "head");
     }
 
     press(&mut app, KeyCode::KeyR);
-    wait_for_helmet(&mut app, first, patrol, "left_receiver");
-    wait_for_helmet(&mut app, second, recon, "brow");
+    for ((agent, (pack, number)), socket) in agents.into_iter().zip(attachments).zip(sockets) {
+        assert_eq!(
+            named_descendant(&mut app, agent, "helmet_socket"),
+            Some(socket)
+        );
+        assert_eq!(
+            named_descendant(&mut app, agent, "patrol_spine"),
+            Some(pack)
+        );
+        assert_eq!(
+            named_descendant(&mut app, agent, "service_number"),
+            Some(number)
+        );
+        assert_accent(&mut app, agent, "uniform", Color::srgb(0.21, 0.27, 0.34));
+    }
 }
 
 #[test]
@@ -1216,4 +1300,80 @@ fn a_full_squad_round_brings_the_enemies_closer_to_the_squad() {
         before,
         dist(&app)
     );
+}
+
+#[test]
+fn shoppers_inspect_the_counter_and_release_the_pose_on_evacuation() {
+    let from = at(2, 2);
+    let shopper = CivilianId(1);
+    let mut grid = TileGridBuilder::new(6, 6, 1);
+    for x in 0..6 {
+        for y in 0..6 {
+            grid.place(at(x, y), floor());
+        }
+    }
+    grid.place(
+        at(3, 2),
+        MapPart {
+            kind: PartKind::Prop,
+            material: Material::Wood,
+            ..floor()
+        },
+    );
+    let mut app = app_with_models(SimState::mission(
+        grid.build(),
+        1,
+        Battle::with_civilians(
+            vec![
+                Unit::new(UnitId(1), Side::Squad, at(1, 2), 10, 9),
+                Unit::new(UnitId(2), Side::Enemy, at(5, 5), 10, 1),
+            ],
+            vec![Civilian::with_home(
+                shopper,
+                from,
+                Affiliation::Public,
+                from,
+            )],
+        ),
+        0,
+    ));
+    // Asset loading may take an arbitrary number of updates. Start the gesture clock
+    // only after the joints have been bound.
+    app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO));
+    app.update();
+    let world = app.world_mut();
+    let marker = world
+        .query_filtered::<Entity, With<CivilianMarker>>()
+        .single(world)
+        .unwrap();
+    let pivots = [
+        "civilian lean",
+        "civilian gaze",
+        "civilian gesture",
+        "civilian elbow",
+    ]
+    .map(|name| wait_for_descendant(&mut app, marker, name));
+    let pose = |app: &App, e| *app.world().get::<Transform>(e).unwrap();
+    app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+        20,
+    )));
+    for _ in 0..15 {
+        app.update();
+    }
+    assert_eq!(pose(&app, marker).translation, cell_centre(from));
+    assert!((pose(&app, marker).rotation * Vec3::Z).dot(Vec3::X) > 0.99);
+    for e in pivots {
+        assert_ne!(pose(&app, e), Transform::IDENTITY);
+    }
+    app.world_mut()
+        .resource_mut::<BattleSim>()
+        .send(Command::Evacuate {
+            unit: UnitId(1),
+            civilian: shopper,
+        });
+    assert!(app.world().resource::<BattleSim>().refusal().is_none());
+    app.update();
+    for e in pivots {
+        assert_eq!(pose(&app, e), Transform::IDENTITY);
+    }
 }

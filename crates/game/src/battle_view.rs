@@ -32,10 +32,10 @@ use crate::battle_input::{command_for_click, commands_for_click, shot_for_cell};
 use crate::fog::{FogMemory, apply_fog, apply_fog_tint, apply_terrain_fog};
 use crate::models::actors::{Accent, Actor, ActorLook, apply_actor_accents, bind_actor_accents};
 use crate::models::fall::UnitFall;
-use crate::models::gear::{HELMET_SOCKET, Helmet, HelmetMount, mount_helmet};
+use crate::models::gear::{KitMount, SERVICE_NUMBERS, SQUAD_GEAR, mount_kit_part};
 use crate::models::motion::{
-    CarbineEquipped, CivilianMotion, CombatCue, CombatPlayback, FIRE_SECONDS, Locomotion,
-    SHOT_FLIGHT, ShotCue, ShotEnd, WalkMotion, play_locomotion,
+    Bystander, CarbineEquipped, CivilianMotion, CombatCue, CombatPlayback, FIRE_SECONDS,
+    Locomotion, SHOT_FLIGHT, ShotCue, ShotEnd, Stance, WalkMotion, play_locomotion,
 };
 use crate::models::silt::{bind_silt_body, pose_silt_bodies};
 use crate::models::window::{WindowReveal, bind_window_reveal, play_window_reveals, pose_windows};
@@ -534,7 +534,6 @@ pub fn sync_units(
         if let Some(mut walk) = walk {
             let accepted = steps.remove(&marker.0);
             if walk.generation != sim.generation {
-                equip_default_helmet(&mut commands.entity(entity), unit);
                 if let Some(fall) = fall.as_deref_mut() {
                     *fall = UnitFall::new(unit.kind(), unit.side() == Side::Squad);
                 }
@@ -585,7 +584,6 @@ pub fn sync_units(
                     CellLevel(unit.pos().z),
                     Visibility::Inherited,
                 ));
-                equip_default_helmet(&mut entity, unit);
                 if unit.side() == Side::Squad && unit.weapon().is_some() {
                     entity.insert(CarbineEquipped);
                 }
@@ -600,14 +598,6 @@ pub fn sync_units(
                 }
             }
         }
-    }
-}
-
-fn equip_default_helmet(entity: &mut EntityCommands, unit: &sim::battle::Unit) {
-    if unit.side() == Side::Squad && unit.kind() == UnitKind::Standard {
-        entity.insert(Helmet::for_unit(unit.id()));
-    } else {
-        entity.remove::<Helmet>();
     }
 }
 
@@ -714,6 +704,12 @@ fn sync_civilians(
             continue;
         }
         transform.translation = walk.translation();
+        motion.idle =
+            if look.state == CivilianState::Calm && !look.press && walk.segment().is_none() {
+                Bystander::idle(c, sim.state().grid(), time.elapsed_secs())
+            } else {
+                default()
+            };
         let yaw = if motion.faces_horror(walk.segment().is_some()) {
             let from = c.pos();
             let grid = sim.state().grid();
@@ -726,7 +722,7 @@ fn sync_civilians(
                 .min_by(|a, b| a.length_squared().total_cmp(&b.length_squared()))
                 .map(|direction| direction.x.atan2(direction.z))
         } else {
-            walk.yaw()
+            walk.yaw().or(motion.idle.yaw)
         };
         if let Some(yaw) = yaw {
             transform.rotation = crate::camera::ease_rotation(
@@ -1010,7 +1006,7 @@ impl Plugin for BattlePlugin {
                     resolve_figure_assets,
                     advance_combat_playback,
                     dress_markers,
-                    sync_helmets,
+                    sync_kits,
                     sync_civilians,
                     play_locomotion,
                     play_window_reveals,
@@ -1291,6 +1287,7 @@ type MarkerParts = (
     Option<&'static mut Transform>,
     &'static WalkMotion,
     &'static mut UnitFall,
+    Option<&'static mut Stance>,
 );
 
 /// Which colour a unit marker takes.
@@ -1334,7 +1331,7 @@ pub struct UnitAssets {
     loading: BTreeMap<Actor, Handle<Gltf>>,
     models: BTreeMap<Actor, Handle<WorldAsset>>,
     locomotion: HashMap<AssetId<WorldAsset>, Locomotion>,
-    helmets: BTreeMap<Helmet, Handle<WorldAsset>>,
+    kits: BTreeMap<&'static str, Handle<WorldAsset>>,
     carbine: Handle<WorldAsset>,
 }
 
@@ -1344,7 +1341,9 @@ impl UnitAssets {
             return;
         };
         if current.is_none_or(|current| current.0 != look.0) {
-            entity.insert(WorldAssetRoot(model.clone()));
+            entity
+                .remove::<Stance>()
+                .insert(WorldAssetRoot(model.clone()));
         }
         if current != Some(&look) {
             entity.insert(look);
@@ -1364,15 +1363,17 @@ fn unit_assets(
         .into_iter()
         .map(|actor| (actor, actor.load(&server)))
         .collect();
-    let helmets = Helmet::ALL
+    let kits = SQUAD_GEAR
         .into_iter()
-        .map(|helmet| (helmet, helmet.load(&server)))
+        .map(|slot| slot.standard)
+        .chain(SERVICE_NUMBERS)
+        .map(|name| (name, crate::models::scene(&server, name)))
         .collect();
     commands.insert_resource(UnitAssets {
         loading,
         models: BTreeMap::new(),
         locomotion: HashMap::new(),
-        helmets,
+        kits,
         carbine: crate::models::scene(&server, "carbine"),
     });
 }
@@ -1459,13 +1460,13 @@ fn resolve_figure_assets(
     });
 }
 
-/// Wire the figure's animation graph and helmet attachment once its scene is ready.
+/// Wire the figure's animation graph and kit attachments once its scene is ready.
 type FigureModels<'w, 's> = Query<
     'w,
     's,
     (
         &'static WorldAssetRoot,
-        Option<&'static Helmet>,
+        &'static ActorLook,
         Option<&'static UnitMarker>,
         Has<CarbineEquipped>,
     ),
@@ -1482,7 +1483,7 @@ fn start_figure_player(
     names: Query<&Name>,
 ) {
     let entity = event.entity;
-    let (Some(assets), Ok((model, helmet, marker, armed))) = (assets, models.get(entity)) else {
+    let (Some(assets), Ok((model, look, marker, armed))) = (assets, models.get(entity)) else {
         return;
     };
     if let Some(locomotion) = assets.locomotion.get(&model.id())
@@ -1492,14 +1493,31 @@ fn start_figure_player(
     {
         locomotion.attach(entity, player, &mut commands);
     }
-    if let Some(&helmet) = helmet
-        && let Some(socket) = children.iter_descendants(entity).find(|&child| {
-            names
-                .get(child)
-                .is_ok_and(|name| name.as_str() == HELMET_SOCKET)
-        })
+    if matches!(look.0, Actor::Public | Actor::Staff) {
+        Bystander::bind(&mut commands, entity, &children, &names);
+    }
+    if look.0 == Actor::Squad
+        && let Some(agent) = marker
     {
-        commands.entity(socket).insert(HelmetMount(helmet));
+        Stance::bind(&mut commands, entity, agent.0, &children, &names);
+        let mut mount = |socket: &str, model| {
+            if let Some(part) = children
+                .iter_descendants(entity)
+                .find(|&child| names.get(child).is_ok_and(|label| label.as_str() == socket))
+            {
+                commands.entity(part).insert(KitMount(model));
+            }
+        };
+        for slot in SQUAD_GEAR {
+            mount(slot.socket, slot.standard);
+        }
+        let UnitId(id) = agent.0;
+        if let Some(&number) = id
+            .checked_sub(1)
+            .and_then(|i| SERVICE_NUMBERS.get(usize::from(i)))
+        {
+            mount("vest", number);
+        }
     }
     if armed
         && let Some(marker) = marker
@@ -1518,19 +1536,19 @@ fn start_figure_player(
     }
 }
 
-fn sync_helmets(
+fn sync_kits(
     mut commands: Commands,
     assets: Option<Res<UnitAssets>>,
     worlds: Option<Res<Assets<WorldAsset>>>,
-    mounts: Query<(Entity, &HelmetMount)>,
+    mounts: Query<(Entity, &KitMount)>,
 ) {
     let (Some(assets), Some(worlds)) = (assets, worlds) else {
         return;
     };
-    for (socket, &HelmetMount(helmet)) in &mounts {
-        let model = assets.helmets[&helmet].id();
+    for (socket, &KitMount(part)) in &mounts {
+        let model = assets.kits[part].id();
         if worlds.contains(model) {
-            commands.queue(move |world: &mut World| mount_helmet(world, socket, helmet, model));
+            commands.queue(move |world: &mut World| mount_kit_part(world, socket, part, model));
         }
     }
 }
@@ -1612,7 +1630,7 @@ fn dress_markers(
     let active = battle.active();
     // Headless test apps load no camera, so fall back to the default rig's view.
     let rig = rig.map_or_else(crate::camera::CameraRig::default, |r| *r);
-    for (entity, marker, current, transform, walk, mut fall) in &mut markers {
+    for (entity, marker, current, transform, walk, mut fall, stance) in &mut markers {
         let Some(unit) = battle.unit(marker.0) else {
             knockdowns.remove(&marker.0);
             if let Some(mut transform) = transform
@@ -1670,16 +1688,20 @@ fn dress_markers(
                 let fell_this_frame = arrived && knockdowns.remove(&marker.0);
                 fall.advance(time.delta_secs(), look.lying && arrived, fell_this_frame);
             }
+            let target = walk.yaw().unwrap_or(yaw);
             let heading = if fall.is_occupied() {
                 current_yaw
             } else {
                 let turned = crate::camera::ease_rotation(
                     Quat::from_rotation_y(current_yaw),
-                    Quat::from_rotation_y(walk.yaw().unwrap_or(yaw)),
+                    Quat::from_rotation_y(target),
                     time.delta_secs(),
                 ) * Vec3::Z;
                 turned.x.atan2(turned.z)
             };
+            if let Some(mut stance) = stance {
+                stance.follow(walk, current_yaw, target, heading, time.delta_secs());
+            }
             let pose = fall.transform(walk.translation(), heading);
             if *t != pose {
                 *t = pose;

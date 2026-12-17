@@ -220,7 +220,7 @@ def iris(u, v, g):
 
 
 FINISHES = {
-    enamel: ("cream armor", "armor enamel", "patrol enamel", "recon enamel", "patrol stripe",
+    enamel: ("cream armor", "armor enamel", "patrol enamel", "recon enamel", "patrol stripe", "kit enamel",
              "salvaged shoulder plating", "worn ceramic respirator"),
     visor: ("pale face shield", "smoked visor", "lens"),
     trousers: ("trousers",),
