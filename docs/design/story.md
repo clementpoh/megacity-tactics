@@ -163,12 +163,12 @@ These are ordinary human tech, so they cost only time and money, and they can be
 | Hybrid | One finished conventional or starting project plus one finished unknown project | New verbs, not bigger numbers; the ending gates | The strongest and most dangerous tech; factions split on whether it should exist |
 | The archive | A linear spine of 3 or 4 cipher stages on the conventional track | The agency's own history and founding-era tech | Time; each stage tells the player more than they may want to know |
 
-**Faction gear families.** Each faction owns one family of conventional gear, so loadout is a choice of whom to depend on. Placeholders:
+**Faction gear families.** Each faction owns one family of conventional gear, so loadout is a choice of whom to depend on. Placeholders; the draft project list is in [research.md](research.md):
 
 | Owner | Gear family |
 | --- | --- |
 | Pax Mutual | Energy kit (on Wellspring cells) |
-| Arms manufacturer | Ballistics |
+| Greaves Ordnance (arms manufacturer) | Ballistics and standard armour |
 | Caisson Syndicate | Breaching and engineering tools |
 | House Amarant | Medicine and biotech |
 | Panorama | Drones and surveillance |

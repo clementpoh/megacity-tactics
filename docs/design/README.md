@@ -11,6 +11,7 @@ The design is split by topic:
 | [factions.md](factions.md) | Factions, key characters, relationships, agendas, the faction web, minor organizations |
 | [tactical.md](tactical.md) | Tactical layer, maps and destruction, witnesses, collateral and civilians |
 | [enemies.md](enemies.md) | Non-human enemies: the roster by act, creatures, large enemies |
+| [research.md](research.md) | The research web: projects, what each needs, gear owners (draft) |
 | [story.md](story.md) | The threat, research and technology, campaign structure, story arc, pacing |
 | [soldiers.md](soldiers.md) | Soldiers: stats, growth by use, knacks, recruits, wounds and death (draft) |
 | [open-questions.md](open-questions.md) | Open questions and risks |
