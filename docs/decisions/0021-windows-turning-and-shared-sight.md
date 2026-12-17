@@ -73,17 +73,12 @@ Consequences: the mission's starting parameters gain turned Windows with loadout
 - **Proposed: a missing count per district.** It rises as the sleeper spreads, and it is what opens Window incidents there. It does not add heat: heat is what the agency does in public (ADR 0012), and the player should not be punished for disappearances it could not stop.
 - **Proposed: what to do with a body.** A dead Window was someone's relative. Returning the body to the family earns standing in that district and closes the case; keeping it for autopsy gives research evidence but leaves the case open. This is the same kind of trade as returning a Vatborn body to Amarant (enemies.md).
 - **A living Window is never returned** (Clement, 2026-12-17). A captive Window (ADR 0027) stays with the agency: it is the best evidence act 1 gives (interrogation as well as autopsy), and the sleeper could still see through it. Its family's case stays open. Whether research can ever cure one, and so allow a return, is left open.
-- **Captives can be sold or traded to factions** (Clement, 2026-12-17), on the same terms as sharing a finished project (ADR 0016): for funding, standing, or a trade such as a faction's gear or research. Unlike a family, a faction knows what it is buying. Proposed costs, following the existing rules:
-  - **The buyer learns part of the truth,** as with shared findings, which moves it toward an ending family.
-  - **The sleeper gets an eye inside the buyer.** A sale raises spread, as selling horror-derived tech does (story.md), and the buyer may start its own unknown research on it.
-  - **The agency loses the evidence.** A captive sold before its research (interrogation, autopsy) finishes takes those projects with it; selling afterwards costs nothing in research.
-  - **Who will buy differs.** Amarant and Panorama pay well; Skyward pays best and does the most harm; Pax would rather take one than buy it. The prices are faction data, not rules.
+- **Captives can be sold or traded to factions** (Clement, 2026-12-17), like any captured horror: see ADR 0027, "Amendment (2026-12-17): selling captives".
 
 ## Open
 
 - The missing count's numbers. Standing for a returned body goes to the district's owner (my simplification, 2026-12-17).
 - Whether a cure for Windows exists as research.
-- Whether other captives (human faction agents, ADR 0027) can be sold the same way, or only Windows.
 - Whether shared sight should also let enemies attack at range or only steer their approach.
 - Whether the squad can take gear from a down or captive body during the mission (recommended: yes, as a pick-up, 1 AP), for Windows and human enemies alike. ADR 0024 covers only the dead.
 - Whether the squad can ask an armed civilian to hand over a weapon before anything happens. Natural, but a new interaction, and a faction's guard might refuse.

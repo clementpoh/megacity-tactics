@@ -71,6 +71,19 @@ No randomness is added: whether a hit downs a target is decided by its damage, a
 - **Evidence.** A captive is a recovered item for research (ADR 0016), worth more than a body: it opens an interrogation project as well as what the body would. A captured Window is the strongest evidence the first act can give.
 - **Politics.** A captive faction agent belongs to someone. Holding one is the agency detaining a faction's people; returning one earns standing with its faction, as returning a Vatborn body does with Amarant (enemies.md). The costs are for the faction design, not this record.
 
+#### Amendment (2026-12-17): selling captives (proposed)
+
+Clement (2026-12-17): captives can be sold or traded to factions, for example for research, and not only Windows: every captured horror. A horror can be captured only if its kind allows a knockout (section 2), so which horrors can be sold is kind data.
+
+- **Every captive has the same three fates after the mission:** keep it (for research), return it to its owner, or sell or trade it to a faction. A horror has no owner, so it can only be kept or sold. A living Window is never returned to its family (ADR 0021).
+- **A sale works like sharing a finished project** (ADR 0016): for funding, standing, or a trade such as a faction's gear or research. The faction knows what it is buying.
+- **Selling a horror** (agreed in principle; the costs below are proposed, following existing rules):
+  - The buyer learns part of the truth, as with shared findings, which moves it toward an ending family.
+  - The sleeper gets an eye inside the buyer: a sale raises spread, as selling horror-derived tech does (story.md), and the buyer may start its own unknown research on it.
+  - A captive sold before its research (interrogation, autopsy) finishes takes those projects with it; selling afterwards costs nothing in research.
+  - Buyers differ: Amarant and Panorama pay well, Skyward pays best and does the most harm, Pax would rather seize one than buy it. Prices are faction data.
+- **Selling a human captive** (proposed, awaiting Clement): a faction agent sells for what it knows, not for the horror, so it costs no spread and hands the buyer leverage over the agent's faction. If the owner learns of it, it costs more standing than returning the agent would have earned.
+
 ### 6. Knocking out a civilian
 
 A civilian who is unconscious when a horror happens does not witness it. Knocking one out on purpose is a takedown of a member of the public, so it counts as deliberate harm (tactical.md), as shooting an unturned Window does (ADR 0023). It trades a horror witness for an assault complaint, which is a smaller story but not free. Accidental knockouts (a non-lethal area weapon, later) count as accidental harm. A civilian who bleeds out and dies counts as a death, at the full cost.
