@@ -72,10 +72,12 @@ Consequences: the mission's starting parameters gain turned Windows with loadout
 - **The opening.** Act 1's first incidents are missing-person reports (story.md). Early missions are searches that find hidden Windows in crowds; later, the missing turn up among the pre-turned foot soldiers.
 - **Proposed: a missing count per district.** It rises as the sleeper spreads, and it is what opens Window incidents there. It does not add heat: heat is what the agency does in public (ADR 0012), and the player should not be punished for disappearances it could not stop.
 - **Proposed: what to do with a body.** A dead Window was someone's relative. Returning the body to the family earns standing in that district and closes the case; keeping it for autopsy gives research evidence but leaves the case open. This is the same kind of trade as returning a Vatborn body to Amarant (enemies.md).
+- **A living Window is never returned** (Clement, 2026-12-17). A captive Window (ADR 0027) stays with the agency: it is the best evidence act 1 gives (interrogation as well as autopsy), and the sleeper could still see through it. Its family's case stays open. Whether research can ever cure one, and so allow a return, is left open.
 
 ## Open
 
-- The missing count's numbers, and which faction the standing for a returned body goes to (the district's owner, or the person's employer, such as Pax for a guard).
+- The missing count's numbers. Standing for a returned body goes to the district's owner (my simplification, 2026-12-17).
+- Whether a cure for Windows exists as research.
 - Whether shared sight should also let enemies attack at range or only steer their approach.
 - Whether the squad can take gear from a down or captive body during the mission (recommended: yes, as a pick-up, 1 AP), for Windows and human enemies alike. ADR 0024 covers only the dead.
 - Whether the squad can ask an armed civilian to hand over a weapon before anything happens. Natural, but a new interaction, and a faction's guard might refuse.
