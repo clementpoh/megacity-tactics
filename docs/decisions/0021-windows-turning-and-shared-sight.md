@@ -56,7 +56,7 @@ Options considered for "badly":
 - **Taking gear from a down or captive body** is allowed: a pick-up (1 AP, ADR 0024) from the same or an adjacent cell, for Windows and human enemies alike. Disarming a down enemy is the natural first thing to do.
 - **No asking civilians to hand over weapons.** There is no such command. To take a gun from a civilian, the squad has to knock it out first, which counts as deliberate harm (ADR 0027), and the gun belongs to its faction (captured gear).
 
-**Armed civilians help or work against the squad** (Clement, 2026-12-17; the mechanics below are proposed). An armed civilian belongs to a faction: a guard to Pax, a gang member to its gang's patron. How it acts depends on that faction, fixed at the start of the mission and shown in the hover panel:
+**Armed civilians help or work against the squad** (Clement, 2026-12-17; he agreed the mechanics below the same day, thresholds are placeholders). An armed civilian belongs to a faction: a guard to Pax, a gang member to its gang's patron. How it acts depends on that faction, fixed at the start of the mission and shown in the hover panel:
 
 - **Friendly** when the faction requested the mission (ADR 0008) or the agency's standing with it is at least `ARMED_HELP_STANDING` (placeholder). In the civilian phase it shoots at enemies it can see instead of fleeing violence (it still flees fire, floods and horrors it witnesses). The player does not control it.
 - **Neutral** otherwise: it behaves like any civilian and flees.
