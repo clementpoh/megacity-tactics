@@ -1,6 +1,6 @@
 # Equipment
 
-Provisional (ADR 0024, proposed). How weapons, armour and items work in a fight and how they move between the city and the battle. Builds on ranged combat (ADR 0023, proposed), enemy gear and procurement (ADR 0022, proposed, see [Enemy gear](enemies.md#enemy-gear)) and the research web (ADR 0016). Every number here is a tunable placeholder.
+Provisional (ADR 0024, accepted by Clement 2026-12-17). How weapons, armour and items work in a fight and how they move between the city and the battle. Builds on ranged combat (ADR 0023, proposed), enemy gear and procurement (ADR 0022, proposed, see [Enemy gear](enemies.md#enemy-gear)) and the research web (ADR 0016). Every number here is a tunable placeholder.
 
 ## Principles
 
@@ -103,16 +103,16 @@ Enough to test the rules in the prototype mission; names are placeholders.
 | Knife | Secondary | Arms manufacturer | 2 AP, 4 damage: today's melee attack, unchanged |
 | (Unarmed) | None, always available | None | 2 AP, 2 damage |
 | Patrol vest | Armour | Arms manufacturer | 3 armour points, normal move |
-| Smoke canister | Belt | Agency (cordon kit) | Thrown, 2 AP, range 6: a smoke cloud in a radius of 1 for 3 rounds. Blocks sight and witnessing like steam. |
+| Steam canister | Belt | Agency (cordon kit) | Thrown, 2 AP, range 6: releases steam in a radius of 1, which lasts as steam does (2 rounds) and blocks sight and witnessing (ADR 0010). No new cloud type: the prototype stays within its surface limit (Clement, 2026-12-17). |
 | Breaching charge | Belt | Caisson Syndicate | Placed, 1 AP, on an adjacent wall or prop: 20 damage to it at the start of the placer's next turn (enough to break a prototype wall, which has 20 HP), 4 to units next to it |
 
-The squad carries a carbine, a knife, a vest, one smoke canister and one breaching charge. With no ammunition in the prototype, a pistol in the secondary slot would only be a worse carbine, so the knife is the useful choice there. The pump-station enemies carry a pistol and a knife, and no armour. Because the knife keeps today's melee numbers, melee-only tests and golden replays do not move.
+The squad carries a carbine, a knife, a vest, one steam canister and one breaching charge. With no ammunition in the prototype, a pistol in the secondary slot would only be a worse carbine, so the knife is the useful choice there. The pump-station enemies carry a pistol and a knife, and no armour. Because the knife keeps today's melee numbers, melee-only tests and golden replays do not move.
 
 ## Open
 
 - Which gear each faction fields in each act (also open in enemies.md).
 - Stun and restraint (batons, nets) for taking captives, which the investigation design will need.
 - How heavy weapons work beyond taking a belt slot.
-- Whether a sidearm's shot should cost less AP than a main weapon's (1 instead of 2), which would give it a role in the prototype too.
+- Whether a sidearm's shot should cost less AP than a main weapon's (1 instead of 2). Deferred until magazines exist (Clement, 2026-12-17).
 - Whether magazines stay as proposed for the main game once the prototype has been played (Clement left this open).
 - What a faction learns from gear the squad left behind.

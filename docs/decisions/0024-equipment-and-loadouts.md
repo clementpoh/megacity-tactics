@@ -1,6 +1,6 @@
 # 0024: Equipment: slots, wearing armour and recovery (provisional)
 
-- Status: proposed
+- Status: accepted (Clement, 2026-12-17; see "Review" at the end)
 - Date: 2026-12-15
 
 Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
@@ -20,7 +20,7 @@ Clement asked on 2026-12-15 how equipment should work. The full design is in `do
 5. **Dropped gear can be picked up.** A dead unit drops what it carries. Taking an item costs 1 AP from the same or an adjacent cell. Using captured faction gear in sight of that faction's people costs standing at the end of the mission.
 6. **An armoury with provenance, persistent loadouts that refill themselves.** The stockpile counts items tagged by how they were obtained (licensed or bought, traded, captured, made). Loadouts stay with soldiers and refill from stock before each mission; the prep screen shows only shortages.
 7. **Recovery depends on holding the field.** If no enemy is left standing, everything on the map comes home. If the squad withdraws, only what it carries does. The first captured item of each faction kind opens a conventional research project (ADR 0016).
-8. **Prototype set:** carbine, pistol, knife (today's melee numbers, so melee tests do not move), unarmed strike (2 damage), patrol vest (3 points), smoke canister (thrown cloud that blocks sight and witnessing like steam), breaching charge (placed, 20 damage to the part).
+8. **Prototype set:** carbine, pistol, knife (today's melee numbers, so melee tests do not move), unarmed strike (2 damage), patrol vest (3 points), steam canister (thrown; releases steam, which blocks sight and witnessing, so no new cloud type), breaching charge (placed, 20 damage to the part).
 
 ## Options considered
 
@@ -58,9 +58,25 @@ Clement asked on 2026-12-15 how equipment should work. The full design is in `do
 - **`Unit` gains a `Loadout`** (main weapon, secondary, armour with remaining points, two belt slots, backpack); `Shoot`, `Watch` and the melee attack name the slot they use, and `ATTACK_DAMAGE` becomes the knife's damage and the state hash covers it. Magazines, when built after the prototype, add shots left to the weapon, a `Reload` command and a refusal for shooting or watching on empty. Item kinds are a small enum for the prototype and move to a data file later (AGENTS.md: data over hard-coding).
 - **Battles start from loadouts.** The prototype map's units, and the replay's starting parameters, name each unit's loadout, so golden values move when this is built.
 - **New commands:** `Throw { unit, item, at }`, `Place { unit, item, at }`, `PickUp { unit, at }`. Each refuses with a reason the HUD can show. A placed charge is battle state that goes off at the start of its placer's turn.
-- **Smoke is a new cloud** alongside steam in the surfaces table (ADR 0010). That extends ADR 0010's prototype set of three surfaces plus steam, which the milestone limits to 2 or 3 surface types; smoke reuses steam's rules, so it adds a source, not an interaction.
+- **The steam canister is a new source of steam,** not a new cloud (ADR 0010). A smoke cloud was considered and dropped on 2026-12-17: it would have been a fourth cloud or surface type, past the milestone's limit, for no rule steam lacks.
 - **Dropped items are battle state:** items on cells, drawn by the game and covered by the hash.
 - **The mission report gains recovered gear** and, later, the standing cost of using captured gear in view of its owner.
 - **The city layer gains an armoury** (`BTreeMap` of item kind and provenance to count) and repair and recharge costs. Not needed for the prototype battle.
 - **UX:** an armour row on the health pips, throw and charge previews that list everything in the area, a pick-up action, and a "short" list on the prep screen. Location damage notes in the UX draft can be removed.
-- **Tests:** armour soaks before HP and never goes below zero (property), a charge goes off on the right turn and breaks a wall, smoke blocks sight and witnessing, a dead unit's items drop on its cell, and recovery differs between holding the field and withdrawing.
+- **Tests:** armour soaks before HP and never goes below zero (property), a charge goes off on the right turn and breaks a wall, a thrown steam canister blocks sight and witnessing, a dead unit's items drop on its cell, and recovery differs between holding the field and withdrawing.
+
+## Review (2026-12-17)
+
+Clement accepted every recommendation on 2026-12-17 ("yes to all"):
+
+- Armour wears down and is repaired after the mission.
+- No location damage.
+- Throws land exactly where aimed.
+- No swapping: each attack names its weapon.
+- Picking up costs 1 AP; using captured faction gear in sight of its owner costs standing.
+- Loadouts refill themselves from an armoury that records provenance.
+- Everything on the map comes home if the agency holds the field; only what the squad carries if it withdraws.
+- The prototype's canister releases steam instead of adding smoke as a new cloud.
+- A cheaper sidearm shot is deferred until magazines exist.
+
+Earlier rulings: no ammunition in the prototype and magazines proposed for the main game (2026-12-15, "not necessarily" for the main game, so revisit after playtesting); one secondary slot for a sidearm or a melee weapon (2026-12-15); a backpack slot for worn equipment (2026-12-17). Numbers stay placeholders.
