@@ -17,6 +17,7 @@
 - [ ] Endings: refine the four ending families and which factions back each.
 - [ ] How mental exposure works mechanically.
 - [ ] AP numbers: pool size, recovery per turn and the carryover cap.
+- [ ] Equipment (ADR 0024, accepted): stun and restraint gear for captives, heavy weapons, a cheaper sidearm shot once magazines exist, and what a faction learns from gear the squad left behind (see [equipment.md](equipment.md)).
 
 **Risks**
 

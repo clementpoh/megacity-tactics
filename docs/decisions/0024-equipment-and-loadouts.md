@@ -1,0 +1,82 @@
+# 0024: Equipment: slots, wearing armour and recovery (provisional)
+
+- Status: accepted (Clement, 2026-12-17; see "Review" at the end)
+- Date: 2026-12-15
+
+Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
+
+## Context
+
+ADR 0022 says people escalate by gear and the agency gets gear by license, trade or theft, but nothing says what gear is. Its consequences note that units need loadouts first: today every unit has the same melee attack. ADR 0023 (proposed, PR 20) gives units a placeholder weapon and settles shooting, with no ammunition in the prototype. ADR 0016 says acquired faction gear opens conventional research. The UX draft (PR 19) shows health as pips and leaves location damage undecided. story.md fixes the tech level: matter-poor, ballistics and charges are common, energy weapons run on metered Wellspring cells, and loadout is a political choice. "Fun to the end" warns against logistics busywork and damage-only upgrades.
+
+Clement asked on 2026-12-15 how equipment should work. The full design is in `docs/design/equipment.md`.
+
+## Decision (proposed)
+
+1. **Six slots, no weight, no swapping.** Main weapon, secondary, armour, two belt slots (each one use) and a backpack. The backpack holds one piece of equipment that gives a verb or a standing effect, such as a jetpack, medical pack, cell pack or jammer, not more items (Clement, 2026-12-17); each backpack item gets its own rule when built, and the prototype has none. The secondary slot holds a sidearm or a melee weapon, not both (Clement, 2026-12-15), so a backup gun competes with a quiet melee weapon: melee raises no gunfire scrutiny (ADR 0023). Each attack names the weapon it uses and costs that weapon's AP; there is no draw or holster action. A melee weapon sets the melee attack's damage and AP under ADR 0019's rules; without one, a soldier has an unarmed strike. Creatures have no slots: their attacks belong to their kind (ADR 0018). Bulk is paid only by heavy armour and heavy backpacks (each step costs more AP units) and heavy weapons (they also take a belt slot).
+2. **Ablative armour, no location damage.** Armour points soak damage before HP and do not return in the mission. Worn armour is repaired after the mission for funding and time. Health stays as pips, with an armour row; no body diagram. Effects such as slowed or disarmed come from specific weapons as statuses (ADR 0009 style), not from hit locations.
+3. **Belt items are used up.** Throws land exactly on a visible cell in range, with no roll; the area effect carries the risk. Placed charges go off at the start of the placer's next turn. Explosions count as gunfire for scrutiny and make no witnesses.
+4. **Magazines for every gun in the main game; no ammunition in the prototype.** Clement (2026-12-15): keep it simple for the prototype, not necessarily for the main game. Proposed for the main game: each gun has a magazine of fixed shots; reloading costs 1 AP and uses a spare; a belt slot holds 2 spares of one type, so spares compete with grenades and charges. Energy weapons follow the same rule with a scarcer magazine, the Wellspring cell: metered, recharged at headquarters, throttled by Wellspring standing, never recharged during the Dimming. The prototype keeps ADR 0023's no ammunition and tracks nothing.
+5. **Dropped gear can be picked up.** A dead unit drops what it carries. Taking an item costs 1 AP from the same or an adjacent cell. Using captured faction gear in sight of that faction's people costs standing at the end of the mission.
+6. **An armoury with provenance, persistent loadouts that refill themselves.** The stockpile counts items tagged by how they were obtained (licensed or bought, traded, captured, made). Loadouts stay with soldiers and refill from stock before each mission; the prep screen shows only shortages.
+7. **Recovery depends on holding the field.** If no enemy is left standing, everything on the map comes home. If the squad withdraws, only what it carries does. The first captured item of each faction kind opens a conventional research project (ADR 0016).
+8. **Prototype set:** carbine, pistol, knife (today's melee numbers, so melee tests do not move), unarmed strike (2 damage), patrol vest (3 points), steam canister (thrown; releases steam, which blocks sight and witnessing, so no new cloud type), breaching charge (placed, 20 damage to the part).
+
+## Options considered
+
+**Carrying**
+
+1. **Fixed slots, no weight** (recommended). Readable, quick to edit, and leaves AP as the only budget in the fight.
+2. **Weight against a strength stat,** with overload cutting AP, as in the 1990s X-COM games. Rich, but it is the inventory management "Fun to the end" warns about, and with 4 AP a turn every point of overload is a large penalty.
+3. **A free grid inventory** (item tetris). Most flexible, most busywork.
+4. **Separate sidearm and melee slots.** Considered on 2026-12-15 and dropped: nothing in them competes, so every soldier would carry both, and the slot choice would mean nothing.
+
+**Changing weapons**
+
+1. **No swapping; each attack names its weapon** (recommended). The choice was made when the slot was filled, and the preview can show every weapon's hit chance side by side.
+2. **Drawing costs 1 AP.** Adds a decision, but with 4 AP a turn it makes the sidearm a poor backup, and it is bookkeeping more than tactics.
+
+**Armour**
+
+1. **Ablative points that wear down and cost repair** (recommended). Each hit visibly changes something, armour matters against every weapon, and repair ties the fight to the matter-poor economy. With the placeholder numbers a vest turns a pistol's 4 hits to kill a soldier into 5: (10 HP + 3) / 3 damage = 4.33, so 5 hits, against 10 / 3 = 3.33, so 4.
+2. **Flat reduction per hit.** Stays useful all mission, but weak weapons become useless against heavy armour, and the gap grows with every tier: stat escalation.
+3. **Location damage** (head, torso, arms, legs, each with its own armour), as in Apocalypse. Rich and memorable, but each hit needs a second roll, previews must show four numbers, and the UI needs the body diagram. Specific effects can come from weapons instead.
+
+**Throwing**
+
+1. **Lands exactly, no roll** (recommended). The preview shows the exact area, and the risk is in what the area contains, which fits "the sim decides, the UI asks" and the political preview.
+2. **A percent roll with scatter,** like a shot's miss in ADR 0023. Consistent with shooting, but an explosion that scatters next to a gas line makes the preview a guess.
+
+**Ammunition**
+
+1. **Magazines for every gun, energy cells as the scarce kind, deferred past the prototype** (recommended, following Clement's steer). A reload decision on every gun, spares that compete for belt slots, and one rule that also carries the Wellspring dependency and the Dimming's rationing. The bookkeeping is per magazine, not per round, and the prototype skips it until the core is tested.
+2. **Energy cells only.** Rationing appears only where the story wants it, but ballistic guns never run dry, so there is no reload decision and ammunition is a special case.
+3. **None at all.** Simplest, but loses the Dimming's rationing and the Wellspring's lever.
+
+## Consequences
+
+- **`Unit` gains a `Loadout`** (main weapon, secondary, armour with remaining points, two belt slots, backpack); `Shoot`, `Watch` and the melee attack name the slot they use, and `ATTACK_DAMAGE` becomes the knife's damage and the state hash covers it. Magazines, when built after the prototype, add shots left to the weapon, a `Reload` command and a refusal for shooting or watching on empty. Item kinds are a small enum for the prototype and move to a data file later (AGENTS.md: data over hard-coding).
+- **Battles start from loadouts.** The prototype map's units, and the replay's starting parameters, name each unit's loadout, so golden values move when this is built.
+- **New commands:** `Throw { unit, item, at }`, `Place { unit, item, at }`, `PickUp { unit, at }`. Each refuses with a reason the HUD can show. A placed charge is battle state that goes off at the start of its placer's turn.
+- **The steam canister is a new source of steam,** not a new cloud (ADR 0010). A smoke cloud was considered and dropped on 2026-12-17: it would have been a fourth cloud or surface type, past the milestone's limit, for no rule steam lacks.
+- **Dropped items are battle state:** items on cells, drawn by the game and covered by the hash.
+- **The mission report gains recovered gear** and, later, the standing cost of using captured gear in view of its owner.
+- **The city layer gains an armoury** (`BTreeMap` of item kind and provenance to count) and repair and recharge costs. Not needed for the prototype battle.
+- **UX:** an armour row on the health pips, throw and charge previews that list everything in the area, a pick-up action, and a "short" list on the prep screen. Location damage notes in the UX draft can be removed.
+- **Tests:** armour soaks before HP and never goes below zero (property), a charge goes off on the right turn and breaks a wall, a thrown steam canister blocks sight and witnessing, a dead unit's items drop on its cell, and recovery differs between holding the field and withdrawing.
+
+## Review (2026-12-17)
+
+Clement accepted every recommendation on 2026-12-17 ("yes to all"):
+
+- Armour wears down and is repaired after the mission.
+- No location damage.
+- Throws land exactly where aimed.
+- No swapping: each attack names its weapon.
+- Picking up costs 1 AP; using captured faction gear in sight of its owner costs standing.
+- Loadouts refill themselves from an armoury that records provenance.
+- Everything on the map comes home if the agency holds the field; only what the squad carries if it withdraws.
+- The prototype's canister releases steam instead of adding smoke as a new cloud.
+- A cheaper sidearm shot is deferred until magazines exist.
+
+Earlier rulings: no ammunition in the prototype and magazines proposed for the main game (2026-12-15, "not necessarily" for the main game, so revisit after playtesting); one secondary slot for a sidearm or a melee weapon (2026-12-15); a backpack slot for worn equipment (2026-12-17). Numbers stay placeholders.
