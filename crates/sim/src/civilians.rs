@@ -11,8 +11,18 @@
 //! - A civilian within `FLEE_RADIUS` tiles of a hazard (fire, electrified water or
 //!   flood water) on its level flees on its own, with no order and no AP, and keeps
 //!   fleeing until it leaves the map. A civilian that becomes a witness flees the same
-//!   way (ADR 0008, review). Gunfire alone does not make anyone flee. Otherwise it stays
-//!   unless ordered to evacuate.
+//!   way (ADR 0008, review). Otherwise it stays unless ordered to evacuate.
+//! - Violence and noise frighten bystanders (ADR 0025): a staying bystander who sees an
+//!   act of violence (`Act::seen`), or is within its hearing radius (`Noise::radius`,
+//!   counting `LEVEL_NOISE` tiles per level), flees. Fear only changes how a civilian
+//!   moves; it never makes a witness. An unturned Window ignores violence, noise and
+//!   panic, but still flees hazards.
+//! - A frightened civilian remembers the cell it fled from (`Civilian::fear`) and heads
+//!   for the nearest exit that is not closer to that cell than it is, or the nearest exit
+//!   if every one is closer.
+//! - Panic spreads: a staying bystander who can see, within `PANIC_RADIUS`, a civilian
+//!   that started fleeing before this civilian phase becomes afraid of the same cell, and
+//!   starts fleeing in the next phase. So a scare spreads one ring per round.
 //! - A fleeing or evacuating civilian walks up to `CIVILIAN_STEPS` tiles per civilian
 //!   phase along a shortest route (`path::neighbours`) to the nearest reachable exit
 //!   (`TileGrid::is_exit`), and leaves the map from the exit tile. It never enters a
@@ -36,6 +46,55 @@ use std::collections::{BTreeSet, VecDeque};
 use crate::fog::sees;
 use crate::grid::{FactionId, GridPos, Surface, TileGrid};
 use crate::path::{corner_blocked, neighbours};
+
+/// How far a crash (a wall, prop or floor broken; a main or conduit bursting) is heard.
+pub const CRASH_RADIUS: u16 = 6;
+/// How far a shot is heard, hit or miss.
+pub const GUNFIRE_RADIUS: u16 = 8;
+/// How far an explosion (a gas line or tank, later grenades and charges) is heard.
+pub const EXPLOSION_RADIUS: u16 = 12;
+/// What one level of height difference counts as, in tiles, for hearing.
+pub const LEVEL_NOISE: u16 = 4;
+/// How far panic spreads from a civilian who starts fleeing, in tiles, in sight.
+pub const PANIC_RADIUS: u16 = 3;
+
+/// How loud an act is (ADR 0025).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Noise {
+    /// Melee, or a part damaged but not broken: only seen, never heard.
+    Quiet,
+    Crash,
+    Gunfire,
+    Explosion,
+}
+
+impl Noise {
+    /// How far the act is heard, or `None` if it is quiet.
+    pub fn radius(self) -> Option<u16> {
+        match self {
+            Noise::Quiet => None,
+            Noise::Crash => Some(CRASH_RADIUS),
+            Noise::Gunfire => Some(GUNFIRE_RADIUS),
+            Noise::Explosion => Some(EXPLOSION_RADIUS),
+        }
+    }
+}
+
+/// Something that happened that can frighten civilians (ADR 0025): where it happened, how
+/// loud it was, and, for an act of violence, the cells whose sight frightens an onlooker
+/// (the attacker and the target). An act with no `seen` cells is only heard, such as a
+/// fire bringing down a stall.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Act {
+    pub at: GridPos,
+    pub noise: Noise,
+    pub seen: Vec<GridPos>,
+}
+
+/// Distance for hearing and for fleeing away: steps in x and y, plus `LEVEL_NOISE` per level.
+pub fn noise_distance(a: GridPos, b: GridPos) -> u16 {
+    distance(a, b).saturating_add(LEVEL_NOISE.saturating_mul(u16::from(a.z.abs_diff(b.z))))
+}
 
 /// Tiles an evacuating civilian walks in one civilian phase.
 pub const CIVILIAN_STEPS: u8 = 2;
@@ -102,7 +161,8 @@ pub enum Movement {
     Staying,
     /// Ordered out by the squad.
     Evacuating,
-    /// Running from fire, flooding or a horror it saw, on its own (ADR 0008).
+    /// Running from fire, flooding, a horror it saw, or violence and noise, on its own
+    /// (ADR 0008, ADR 0025).
     Fleeing,
 }
 
@@ -119,6 +179,11 @@ pub struct Civilian {
     movement: Movement,
     /// The cell this civilian keeps to while idle (ADR 0014). `None` for passers-by.
     home: Option<GridPos>,
+    /// The cell a fleeing civilian ran from (ADR 0025): the act it noticed, the horror it
+    /// saw, the nearest hazard, or the cell another fleeing civilian ran from.
+    fear: Option<GridPos>,
+    /// Started fleeing since the last civilian phase, so its panic still spreads.
+    spreading: bool,
 }
 
 /// How far a shopper wanders from its home cell, in steps (ADR 0014, provisional).
@@ -135,6 +200,8 @@ impl Civilian {
             awareness: Awareness::Unaware,
             movement: Movement::Staying,
             home: None,
+            fear: None,
+            spreading: false,
         }
     }
 
@@ -207,6 +274,34 @@ impl Civilian {
 
     pub fn movement(&self) -> Movement {
         self.movement
+    }
+
+    /// The cell this civilian is fleeing from, if it is frightened (ADR 0025).
+    pub fn fear(&self) -> Option<GridPos> {
+        self.fear
+    }
+
+    /// Whether it started fleeing since the last civilian phase, so its panic will spread.
+    pub fn is_spreading_panic(&self) -> bool {
+        self.spreading
+    }
+
+    /// A staying bystander starts fleeing from `from`. The press never flee, and an
+    /// evacuating or already fleeing civilian keeps its course.
+    fn take_fright(&mut self, from: GridPos) {
+        if self.role == Role::Bystander && self.movement == Movement::Staying {
+            self.movement = Movement::Fleeing;
+            self.fear = Some(from);
+            self.spreading = true;
+        }
+    }
+
+    /// Whether violence and panic can frighten it: a staying human bystander. An unturned
+    /// Window keeps its routine (ADR 0025, section 4).
+    fn can_be_frightened(&self) -> bool {
+        self.role == Role::Bystander
+            && self.movement == Movement::Staying
+            && self.nature == Nature::Human
     }
 }
 
@@ -294,11 +389,36 @@ impl Crowd {
     /// to an exit (ADR 0008, review); the press stays to film.
     pub(crate) fn notice(&mut self, grid: &TileGrid, horrors: &[GridPos]) {
         for c in &mut self.present {
-            if c.awareness == Awareness::Unaware && horrors.iter().any(|h| sees(grid, c.pos, *h)) {
+            if c.awareness != Awareness::Unaware {
+                continue;
+            }
+            if let Some(h) = horrors.iter().find(|h| sees(grid, c.pos, **h)) {
                 c.awareness = Awareness::Witness;
-                if c.role == Role::Bystander && c.movement == Movement::Staying {
-                    c.movement = Movement::Fleeing;
-                }
+                // It runs away from the horror it saw (ADR 0025, section 3).
+                c.take_fright(*h);
+            }
+        }
+    }
+
+    /// Violence and noise frighten staying bystanders (ADR 0025): one who can see an act's
+    /// attacker or target, or is within its hearing radius, starts fleeing from it. The
+    /// first act that frightens a civilian is the one it flees. Fear makes no witnesses.
+    pub(crate) fn alarm(&mut self, grid: &TileGrid, acts: &[Act]) {
+        if acts.is_empty() {
+            return;
+        }
+        for c in &mut self.present {
+            if !c.can_be_frightened() {
+                continue;
+            }
+            let frightening = acts.iter().find(|act| {
+                act.noise
+                    .radius()
+                    .is_some_and(|r| noise_distance(c.pos, act.at) <= r)
+                    || act.seen.iter().any(|p| sees(grid, c.pos, *p))
+            });
+            if let Some(act) = frightening {
+                c.take_fright(act.at);
             }
         }
     }
@@ -363,9 +483,60 @@ impl Crowd {
     /// cells units stand on.
     pub(crate) fn civilian_phase(&mut self, grid: &TileGrid, units: &[GridPos]) {
         let unit_at = |p: GridPos| units.contains(&p);
+        self.flee_hazards(grid);
+        // Everyone who started fleeing before this phase spreads panic from where it was
+        // when it started, which is where it stands now, before anyone moves.
+        let panicking: Vec<(GridPos, GridPos)> = self
+            .present
+            .iter_mut()
+            .filter_map(|c| {
+                let spreading = std::mem::take(&mut c.spreading);
+                c.fear.filter(|_| spreading).map(|f| (c.pos, f))
+            })
+            .collect();
         self.run_fleeing_and_evacuation(grid, &unit_at);
         self.run_press(grid, units);
         self.run_routines(grid, &unit_at);
+        self.spread_panic(grid, &panicking);
+    }
+
+    /// Panic spreads one ring per round (ADR 0025): a staying bystander who can see, within
+    /// `PANIC_RADIUS` on its level, a cell where a civilian started fleeing becomes afraid
+    /// of the same cell. It starts fleeing in the next civilian phase, and spreads from there.
+    fn spread_panic(&mut self, grid: &TileGrid, panicking: &[(GridPos, GridPos)]) {
+        for c in &mut self.present {
+            if !c.can_be_frightened() {
+                continue;
+            }
+            let source = panicking.iter().find(|(at, _)| {
+                at.z == c.pos.z && distance(*at, c.pos) <= PANIC_RADIUS && sees(grid, c.pos, *at)
+            });
+            if let Some((_, fear)) = source {
+                c.take_fright(*fear);
+            }
+        }
+    }
+
+    /// A staying bystander within `FLEE_RADIUS` of a hazard on its level flees it, Windows
+    /// included (ADR 0008, amended): it is afraid of the nearest hazard cell.
+    fn flee_hazards(&mut self, grid: &TileGrid) {
+        let hazards: Vec<GridPos> = grid
+            .iter()
+            .map(|(p, _)| p)
+            .filter(|p| is_hazard(grid, *p))
+            .collect();
+        for c in &mut self.present {
+            if c.role != Role::Bystander || c.movement != Movement::Staying {
+                continue;
+            }
+            let nearest = hazards
+                .iter()
+                .filter(|h| h.z == c.pos.z && distance(**h, c.pos) <= FLEE_RADIUS)
+                .min_by_key(|h| (distance(**h, c.pos), h.z, h.y, h.x));
+            if let Some(h) = nearest {
+                c.take_fright(*h);
+            }
+        }
     }
 
     /// The press walks up to `CIVILIAN_STEPS` tiles toward the nearest chaos and stops
@@ -448,16 +619,6 @@ impl Crowd {
             .map(|(p, _)| p)
             .filter(|p| is_hazard(grid, *p))
             .collect();
-        for c in &mut self.present {
-            if c.role == Role::Bystander
-                && c.movement == Movement::Staying
-                && hazards
-                    .iter()
-                    .any(|h| h.z == c.pos.z && distance(*h, c.pos) <= FLEE_RADIUS)
-            {
-                c.movement = Movement::Fleeing;
-            }
-        }
         let ids: Vec<CivilianId> = self
             .present
             .iter()
@@ -476,8 +637,17 @@ impl Crowd {
                     break;
                 }
                 let open = |q: GridPos| !is_hazard(grid, q) && !unit_at(q) && !self.occupies(q);
-                let next = step_toward(grid, pos, &open, &|q| grid.is_exit(q))
-                    .or_else(|| step_from_hazards(grid, pos, &hazards, &open));
+                // A frightened civilian runs away from what it fled: the nearest exit that is
+                // not closer to that cell than it already is, else the nearest exit
+                // (ADR 0025). With no exit reachable, it steps away from that cell.
+                let fear = self.present[i].fear;
+                let away = |q: GridPos| {
+                    fear.is_none_or(|f| noise_distance(f, q) >= noise_distance(f, pos))
+                };
+                let dangers = fear.map_or(hazards.clone(), |f| vec![f]);
+                let next = step_toward(grid, pos, &open, &|q| grid.is_exit(q) && away(q))
+                    .or_else(|| step_toward(grid, pos, &open, &|q| grid.is_exit(q)))
+                    .or_else(|| step_from_hazards(grid, pos, &dangers, &open));
                 match next {
                     Some(next) => self.present[i].pos = next,
                     None => break,

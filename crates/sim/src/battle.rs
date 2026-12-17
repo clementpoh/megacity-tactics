@@ -8,7 +8,7 @@
 //! Replay decides the hit roll. A ranged miss can damage the part providing cover.
 
 use crate::ap::{Ap, UNITS_PER_AP};
-use crate::civilians::{Civilian, CivilianId, Crowd, EVACUATE_AP, EvacuateError};
+use crate::civilians::{Act, Civilian, CivilianId, Crowd, EVACUATE_AP, EvacuateError, Noise};
 use crate::grid::{DamageOutcome, EmbeddedSystem, GridPos, PartKind, Surface, TileGrid};
 use crate::turn::{Entry, Round, UnitId};
 
@@ -133,6 +133,36 @@ pub(crate) struct ActionEffects {
     /// Whether anything exploded during the command (ADR 0026): it counts as gunfire
     /// for scrutiny.
     pub(crate) exploded: bool,
+    /// Violence and noise not yet shown to the crowd (ADR 0025).
+    pub(crate) acts: Vec<Act>,
+}
+
+impl ActionEffects {
+    /// Record damage to the part at `at`. A part broken by an attack is violence seen at
+    /// `by` and `at`; one broken by fire is only heard (`by` is `None`). Either way it is as
+    /// loud as what it released (ADR 0025, section 2).
+    fn part_damage(&mut self, at: GridPos, by: Option<GridPos>, outcome: DamageOutcome) {
+        if matches!(outcome, DamageOutcome::Destroyed { .. }) {
+            self.acts.push(Act {
+                at,
+                noise: noise_of(&outcome),
+                seen: by.map_or(Vec::new(), |by| vec![by, at]),
+            });
+        }
+        self.damage.push(outcome);
+    }
+}
+
+/// How loud a damage outcome is (ADR 0025): a broken part crashes, and a released gas
+/// system explodes. Damage that breaks nothing is quiet.
+fn noise_of(outcome: &DamageOutcome) -> Noise {
+    match outcome {
+        DamageOutcome::Destroyed {
+            released: Some(e), ..
+        } if e.system == EmbeddedSystem::GasLine => Noise::Explosion,
+        DamageOutcome::Destroyed { .. } => Noise::Crash,
+        _ => Noise::Quiet,
+    }
 }
 
 /// One unit in a battle. Fields are private: position and hit points change only through
@@ -719,11 +749,24 @@ impl Battle {
             return Err(BattleError::BattleOver);
         }
         self.notice_horrors(grid);
+        let before: Vec<GridPos> = self.units.iter().map(|(u, _)| u.pos).collect();
+        let ids: Vec<UnitId> = self.units.iter().map(|(u, _)| u.id).collect();
         let mut effects = ActionEffects::default();
         let result = self.apply_command(grid, &mut effects, command, roll);
         if result.is_ok() {
             self.short_out_silt(grid, &mut effects);
+            // A unit dying is violence to anyone who sees where it fell (ADR 0025).
+            for (id, pos) in ids.into_iter().zip(before) {
+                if self.unit(id).is_none() {
+                    effects.acts.push(Act {
+                        at: pos,
+                        noise: Noise::Quiet,
+                        seen: vec![pos],
+                    });
+                }
+            }
         }
+        self.alarm(grid, &mut effects);
         self.notice_horrors(grid);
         result.map(|()| effects)
     }
@@ -744,14 +787,13 @@ impl Battle {
             }
             Command::Attack { unit, target } => self
                 .require_up(unit)
-                .and_then(|()| self.attack(grid, unit, target, roll == AttackRoll::Hit)),
+                .and_then(|()| self.attack(grid, effects, unit, target, roll == AttackRoll::Hit)),
             Command::Shoot { unit, target } => self
                 .require_up(unit)
                 .and_then(|()| self.shoot(grid, effects, unit, target, roll)),
             Command::AttackPart { unit, at } => {
                 self.require_up(unit)?;
-                effects.damage.push(self.attack_part(grid, unit, at)?);
-                Ok(())
+                self.attack_part_recording(grid, effects, unit, at)
             }
             Command::Delay { unit } => self.delay(grid, effects, unit),
             Command::Turn { unit, facing } => self.turn(unit, facing),
@@ -815,6 +857,26 @@ impl Battle {
         self.set_ap(id, ap);
         face_target(&mut self.units, id, from, at);
         Ok(grid.damage(at, ATTACK_DAMAGE))
+    }
+
+    /// `attack_part`, recording the damage and the noise it made.
+    fn attack_part_recording(
+        &mut self,
+        grid: &mut TileGrid,
+        effects: &mut ActionEffects,
+        id: UnitId,
+        at: GridPos,
+    ) -> Result<(), BattleError> {
+        let outcome = self.attack_part(grid, id, at)?;
+        let by = self.unit(id).map(Unit::pos);
+        effects.part_damage(at, by, outcome);
+        Ok(())
+    }
+
+    /// Show the crowd the violence and noise recorded so far (ADR 0025), once.
+    fn alarm(&mut self, grid: &TileGrid, effects: &mut ActionEffects) {
+        let acts = std::mem::take(&mut effects.acts);
+        self.crowd.alarm(grid, &acts);
     }
 
     /// In the prototype, the only horror event is an enemy in view.
@@ -958,6 +1020,7 @@ impl Battle {
     fn attack(
         &mut self,
         grid: &TileGrid,
+        effects: &mut ActionEffects,
         id: UnitId,
         target: UnitId,
         hits: bool,
@@ -977,6 +1040,12 @@ impl Battle {
             .ok_or(BattleError::NotEnoughAp)?;
         self.set_ap(id, ap);
         face_target(&mut self.units, id, attacker.pos, victim.pos);
+        // Melee is quiet, but seen, hit or miss (ADR 0025).
+        effects.acts.push(Act {
+            at: victim.pos,
+            noise: Noise::Quiet,
+            seen: vec![attacker.pos, victim.pos],
+        });
         // A miss spends the AP and deals nothing (ADR 0019): the roll is made by the caller.
         if !hits {
             return Ok(());
@@ -1025,6 +1094,12 @@ impl Battle {
             .ok_or(BattleError::NotEnoughAp)?;
         self.set_ap(id, ap);
         face_target(&mut self.units, id, attacker.pos, victim.pos);
+        // A shot is heard from where it was fired, hit or miss, and seen (ADR 0025).
+        effects.acts.push(Act {
+            at: attacker.pos,
+            noise: Noise::Gunfire,
+            seen: vec![attacker.pos, victim.pos],
+        });
         if let AttackRoll::Miss { cover } = roll {
             if let Some(at) = cover
                 && let Some(part) = grid.get(at)
@@ -1044,7 +1119,7 @@ impl Battle {
                     destroyed,
                     released,
                 });
-                effects.damage.push(outcome);
+                effects.part_damage(at, Some(attacker.pos), outcome);
             }
             return Ok(());
         }
@@ -1118,11 +1193,13 @@ impl Battle {
     /// starts. Every round ends here, including one that ends on a skipped turn.
     fn start_new_round(&mut self, grid: &mut TileGrid, effects: &mut ActionEffects) {
         self.turn_windows();
+        // Civilians react to this turn's violence before they move (ADR 0025).
+        self.alarm(grid, effects);
         let units: Vec<GridPos> = self.units.iter().map(|(u, _)| u.pos).collect();
         self.crowd.civilian_phase(grid, &units);
-        effects
-            .damage
-            .extend(grid.tick_surfaces().into_iter().map(|(_, outcome)| outcome));
+        for (at, outcome) in grid.tick_surfaces() {
+            effects.part_damage(at, None, outcome);
+        }
         self.round_number += 1;
         self.round = Round::new(self.units.iter().map(|(u, _)| Entry {
             unit: u.id,

@@ -37,7 +37,7 @@ Provisional (ADR 0023, proposed; the roll, strays and height confirmed by Clemen
 - **A miss goes somewhere.** Against a covered target the miss hits the cover, so cover wears down and its owner counts collateral. Against an uncovered target the shot strays toward a neighbouring cell and hits the first wall, prop, unit or civilian on the way, the squad's own units included. The preview lists what a miss could hit, so a shot past a water main or a crowd is a political choice made in advance.
 - **Shooting the map always hits.** Walls and props don't dodge, so the squad can burst a main from range.
 - **Watch.** A unit can pay for a shot now and end its turn on watch: the first enemy that steps into its front arc and range draws one shot at a penalty. The arc is the unit's full front arc. An unused watch is lost, so the player chooses between guarding and saving AP for a big turn.
-- **Gunfire raises scrutiny,** once per round with any shot, but makes no witnesses. Civilians who hear it flee (ADR 0025, not built yet).
+- **Gunfire raises scrutiny,** once per round with any shot, but makes no witnesses. Civilians who hear it flee (ADR 0025).
 - **Shooting a Window before it turns** is allowed, but to onlookers the agency shot a civilian, so it counts as deliberate harm.
 - **No ammunition or reloading** in the prototype.
 - **Melee stays sure.** Melee keeps its certain hit and the flank bonus; shooting is safer and uncertain.
@@ -92,7 +92,7 @@ Witnesses and collateral damage are what turn a mission into politics: every sig
 - Ordinary civilians reduce citywide secrecy. Faction personnel report to their faction, which learns part of the truth.
 - Witnesses also spread the horror: knowledge is the infection, so a district full of witnesses is where the "within" face grows. Balance needs playtesting, since this makes each sighting doubly costly.
 - During a mission: evacuate civilians (costs AP; they move in the civilian phase), block sightlines with smoke, doors or cordons, or finish fast.
-- Civilians flee fire, floods and any horror they witness on their own, heading for the map's exit points; evacuated civilians use the same exits (ADR 0008, amended). Agreed (ADR 0025, not built yet): they also flee violence they see and noise they hear (crashes, gunfire, explosions; melee is quiet), run for an exit away from the danger, and panic spreads one ring per round. Fear never makes a witness. Unturned Windows ignore violence and noise, which is their tell. Chaos can clear a street before the horror appears, at a cost in collateral and scrutiny, but a panicking crowd may run into view, and a blocked exit traps people where they can see.
+- Civilians flee fire, floods and any horror they witness on their own, heading for the map's exit points; evacuated civilians use the same exits (ADR 0008, amended). Built (ADR 0025): they also flee violence they see and noise they hear (crashes, gunfire, explosions; melee is quiet), run for an exit away from the danger, and panic spreads one ring per round. Fear never makes a witness. Unturned Windows ignore violence and noise, which is their tell. Chaos can clear a street before the horror appears, at a cost in collateral and scrutiny, but a panicking crowd may run into view, and a blocked exit traps people where they can see.
 - After a mission: each witness is a cover-up cost, paid in media or police favors, or let through. Scrutiny multiplies that cost.
 
 **Scrutiny**

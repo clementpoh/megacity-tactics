@@ -235,10 +235,19 @@ fn with_no_exit_reachable_a_civilian_backs_away_from_the_hazard() {
         &[at(6, 2)],
         &[(at(0, 1), EmbeddedSystem::GasLine)],
     );
-    let mut b = battle(5, 5, &[(1, at(2, 1))]);
+    // The units wait outside the room, out of sight, so the civilian flees only the fire
+    // (a witness would run from the enemy it saw instead, ADR 0025).
+    let mut b = Battle::with_civilians(
+        vec![
+            Unit::new(UnitId(1), Side::Squad, at(6, 4), 10, 9),
+            Unit::new(UnitId(2), Side::Enemy, at(6, 0), 10, 5),
+        ],
+        vec![Civilian::new(CivilianId(1), at(2, 1), Affiliation::Public)],
+    );
     round(&mut b, &mut g);
     let c = civilian(&b, 1).unwrap();
     assert_eq!(c.movement(), Movement::Fleeing);
+    assert_eq!(c.awareness(), Awareness::Unaware);
     let from_fire = |p: GridPos| p.x.abs_diff(1) + p.y.abs_diff(1);
     assert!(
         from_fire(c.pos()) > from_fire(at(2, 1)),

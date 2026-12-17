@@ -514,6 +514,14 @@ fn write_civilian(h: &mut Fnv1a, c: &Civilian) {
     if c.role() == Role::Press {
         h.write_u64(PRESS_TAG);
     }
+    // Fear (ADR 0025): only a frightened civilian writes it, so calm crowds hash as before.
+    if let Some(f) = c.fear() {
+        h.write_u64(FEAR_TAG);
+        h.write_u64(u64::from(f.x));
+        h.write_u64(u64::from(f.y));
+        h.write_u64(u64::from(f.z));
+        h.write_u64(u64::from(c.is_spreading_panic()));
+    }
 }
 
 /// One word per cell for its surface and cloud: the surface in the low 32 bits, the
@@ -577,6 +585,8 @@ const KIND_TAG: u64 = 0x5117;
 /// Marks a unit's weapon in the battle encoding (ADR 0023). Written only for an armed unit,
 /// so battles without weapons hash as they did before weapons existed.
 const WEAPON_TAG: u64 = 0x9EA0;
+/// Marks a frightened civilian in the crowd encoding (ADR 0025).
+const FEAR_TAG: u64 = 0xFEA2;
 /// Marks a hidden Window in the crowd encoding (ADR 0021).
 const WINDOW_TAG: u64 = 0x3171;
 
