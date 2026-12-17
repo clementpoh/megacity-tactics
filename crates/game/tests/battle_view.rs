@@ -91,6 +91,10 @@ fn battle(app: &App) -> &Battle {
 }
 
 fn app_with_models(state: SimState) -> App {
+    model_app(state, false)
+}
+
+fn model_app(state: SimState, draw_map: bool) -> App {
     let mut app = App::new();
     app.add_plugins((
         MinimalPlugins,
@@ -115,8 +119,14 @@ fn app_with_models(state: SimState) -> App {
     .insert_resource(CompressedImageFormatSupport(CompressedImageFormats::NONE))
     .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
         20,
-    )))
-    .add_plugins(BattlePlugin {
+    )));
+    if draw_map {
+        app.add_plugins(megacity_tactics::MapViewPlugin {
+            grid: state.grid().clone(),
+            focus: (4., 17.),
+        });
+    }
+    app.add_plugins(BattlePlugin {
         state,
         // Leave enough time for these tests to issue enemy commands by hand.
         enemy_delay: Duration::from_secs(10),
@@ -1300,6 +1310,94 @@ fn a_full_squad_round_brings_the_enemies_closer_to_the_squad() {
         before,
         dist(&app)
     );
+}
+
+#[test]
+fn pump_street_motion_follows_authored_parts_visibility_and_removal() {
+    use megacity_tactics::{CellPos, MapGrid, View};
+    use sim::prototype_map::prototype_map;
+    let deck = GridPos { x: 18, y: 2, z: 1 };
+    let units = vec![
+        Unit::with_facing(UnitId(1), Side::Squad, at(4, 16), 10, 9, Facing::West),
+        Unit::new(UnitId(2), Side::Squad, at(19, 13), 10, 8),
+        Unit::new(UnitId(3), Side::Squad, GridPos { y: 3, ..deck }, 10, 7),
+        Unit::new(UnitId(4), Side::Enemy, at(13, 8), 10, 1),
+    ];
+    let mut app = model_app(
+        SimState::mission(prototype_map(), 1, Battle::new(units), 0),
+        true,
+    );
+    app.update();
+    let cell = |app: &mut App, pos| {
+        let world = app.world_mut();
+        world
+            .query::<(Entity, &CellPos)>()
+            .iter(world)
+            .find(|(_, p)| p.0 == pos)
+            .unwrap()
+            .0
+    };
+    let market = at(2, 16);
+    let stall = cell(&mut app, market);
+    let tree = cell(&mut app, at(0, 19));
+    let sign = cell(&mut app, at(19, 16));
+    let trough = cell(&mut app, at(17, 16));
+    let planter = cell(&mut app, deck);
+    let [hem, roof, dust, crown, leaf, pollen, lamp, bloom, vine] = [
+        (stall, "skirt_c"),
+        (stall, "cover_a"),
+        (stall, "sunlit dust"),
+        (tree, "high"),
+        (tree, "falling leaf"),
+        (tree, "pollen"),
+        (sign, "platform light"),
+        (trough, "poppy"),
+        (planter, "vine"),
+    ]
+    .map(|(root, name)| wait_for_descendant(&mut app, root, name));
+    let fixed = wait_for_descendant(&mut app, stall, "post_a");
+    let pose = |app: &App, e| *app.world().get::<Transform>(e).unwrap();
+    let visible = |app: &App, e| *app.world().get::<Visibility>(e).unwrap();
+    app.update();
+    let parts = [hem, roof, dust, crown, leaf, pollen, lamp, bloom, vine];
+    let before = parts.map(|e| pose(&app, e));
+    let post = pose(&app, fixed);
+    for _ in 0..8 {
+        app.update();
+    }
+    for (e, old) in parts.into_iter().zip(before) {
+        assert_ne!(
+            pose(&app, e),
+            old,
+            "stationary {}",
+            app.world().get::<Name>(e).unwrap()
+        );
+    }
+    assert_eq!(pose(&app, fixed), post);
+    assert!((pose(&app, hem).translation.x - 0.372).abs() < 0.001);
+    assert_eq!(visible(&app, dust), Visibility::Inherited);
+    let remembered = pose(&app, hem);
+    app.world_mut()
+        .resource_mut::<BattleSim>()
+        .send(Command::Turn {
+            unit: UnitId(1),
+            facing: Facing::East,
+        });
+    let mut view = app.world_mut().resource_mut::<View>();
+    view.0 = view.0.down();
+    app.update();
+    assert_eq!(visible(&app, planter), Visibility::Hidden);
+    assert_eq!(visible(&app, stall), Visibility::Inherited);
+    assert_eq!(visible(&app, dust), Visibility::Hidden);
+    assert_eq!(pose(&app, hem), remembered);
+    app.world_mut()
+        .resource_mut::<MapGrid>()
+        .0
+        .damage(market, 100);
+    app.update();
+    for e in [stall, hem, roof, dust] {
+        assert!(app.world().get_entity(e).is_err());
+    }
 }
 
 #[test]

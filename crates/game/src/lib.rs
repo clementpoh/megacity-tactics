@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 
 use sim::grid::{EmbeddedSystem, GridPos, MapPart, Material, PartKind, Surface, TileGrid};
 
+mod atmosphere;
 pub mod battle_input;
 pub mod battle_view;
 pub mod camera;
@@ -70,6 +71,13 @@ impl Plugin for MapViewPlugin {
     fn build(&self, app: &mut App) {
         let levels = self.grid.dims().2;
         app.insert_resource(MapGrid(self.grid.clone()))
+            .add_observer(atmosphere::bind)
+            .add_systems(
+                Update,
+                atmosphere::animate
+                    .after(MapViewSet::Levels)
+                    .after(fog::apply_terrain_fog),
+            )
             .insert_resource(MapBlueprint(self.grid.clone()))
             .insert_resource(View(LevelView::new(levels)))
             .init_resource::<DrawnCells>()
@@ -247,6 +255,7 @@ struct MapAssets {
     cloud: Handle<Mesh>,
     effects: BTreeMap<Look, Handle<StandardMaterial>>,
     utilities: UtilityAssets,
+    atmosphere: atmosphere::Details,
 }
 
 fn map_assets(
@@ -294,6 +303,7 @@ fn map_assets(
         ),
         cloud: meshes.add(Cuboid::new(TILE * 0.95, TILE * 0.9, TILE * 0.95)),
         effects,
+        atmosphere: atmosphere::Details::new(&mut meshes, &mut materials),
         utilities: UtilityAssets::new(&mut meshes, &mut materials),
     });
 }
@@ -384,6 +394,7 @@ fn sync_map(
         if let Some(model) = model {
             if let Some(scene) = assets.scenery.get(&model) {
                 entity.insert(WorldAssetRoot(scene.clone()));
+                assets.atmosphere.dress(&mut entity, model, transform);
             }
         } else {
             let mesh = match look {

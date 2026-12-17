@@ -71,6 +71,13 @@ the agent shift weight and step into a turn.
 Edit the attachments in `art/sculta/gear/`. Run `scripts/build-models.sh --kits`
 to rebuild the helmets, packs and service numbers using Sculta and Python 3.
 
+Pump Street's wind moves named GLB parts in `crates/game/src/atmosphere.rs`.
+When editing a planter or stall, keep its node names and attachment points
+in sync with that file. Pollen, falling leaves, dust and station lights
+belong to their map cells. Remembered cells keep their last pose and hide
+those effects. Calm shoppers look toward nearby stalls and gesture using
+the shared rig in `crates/game/src/models/motion/idle.rs`.
+
 ## Status
 
 Pre-prototype. Current milestone: one playable mission, end to end (see AGENTS.md).
