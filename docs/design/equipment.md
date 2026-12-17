@@ -42,7 +42,7 @@ Backpacks can be picked up from the dead like any item. The prototype has no bac
 
 **Melee is quiet.** Only shots and explosions raise gunfire scrutiny (ADR 0023), so a fight settled in melee adds none. That is the trade for the secondary slot: a sidearm keeps a soldier shooting when the main weapon is empty, a melee weapon keeps a fight out of the news. Melee is not a horror event, so it makes no witnesses either way; what is seen being killed still might.
 
-**Creatures have no slots.** Creatures escalate by kind, not gear (ADR 0018, 0022), so a Silt's or a turned Window's attack belongs to its kind and is unchanged. Gear for half-human enemies such as turned Windows comes later, as ADR 0022 says.
+**Creatures have no slots.** Creatures escalate by kind, not gear (ADR 0018, 0022), so a Silt's or a turned Window's own attack belongs to its kind and is unchanged. The one exception is a Window that carried gear as a person: civilians can carry a loadout, and a Window keeps it when it turns, uses it badly (an aim penalty, no cover, no watch, no reloading, reckless with explosives) and never picks anything up (ADR 0021, amended 2026-12-17). What a civilian carries is visible; whether it is a Window is not.
 
 **Armour wears down**
 

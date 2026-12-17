@@ -30,6 +30,31 @@ Prototype rules, in `crates/sim/src/windows.rs`, `civilians.rs` and `battle.rs`:
 - The prototype mission hides a Window among the public civilians south of the utility spine. It uses the public civilian model until it turns and then takes the Window silhouette.
 - Not built: shooting a Window before it turns (civilians cannot be attacked yet, ADR 0008), which the design wants to read as harming a civilian to onlookers.
 
+## Amendment (2026-12-17): a Window keeps what it carried (proposed)
+
+Clement asked whether Windows can carry gear, and agreed on 2026-12-17 that a turned Window keeps whatever it was holding as a person, such as a guard's pistol, and uses it badly or strangely. This is an exception to ADR 0022, under which only people escalate by gear. It needs loadouts (ADR 0024) and changes nothing in the sim until they are built.
+
+- **Civilians can carry gear.** A civilian may have a loadout in the same slots as a unit (ADR 0024). The map sets it: an off-duty guard has a pistol and a vest, a gang member a knife, most people nothing. A civilian never uses it; it flees and witnesses as before.
+- **Turning keeps the loadout.** The Window unit takes the civilian's loadout as it is. Its own attack (its kind's, ADR 0018) stays, so it chooses each turn between that and what it carries.
+- **Badly: it cannot aim.** The sleeper drives a body it does not understand. A Window's shots take `WINDOW_AIM_PENALTY` (30) off the weapon's accuracy, before the 5 to 95 clamp (ADR 0023). With the pistol (accuracy 70, optimal range 3): 70 − 30 = 40 at 3 cells in the open, where a guard has 70; at 5 cells against half cover, 70 − 30 − 2 × 5 − 20 = 10, where a guard has 40. Worn armour works as usual, because armour needs no skill.
+- **Strangely: it does not care about the body.** A turned Window never takes cover, never goes on watch (watch is a trained habit) and never reloads (main game, ADR 0024: an empty gun stays in hand and it falls back on its own attack). It throws or places what is on its belt without regard for itself, other Windows or civilians in the area, so an armed Window may blow itself up. It still needs its own sight to shoot (ADR 0023): shared sight steers enemies, it does not aim for them.
+- **It never picks anything up.** It keeps the habits of the hand, not new choices, so it does not take gear from the dead or the floor, and an unturned civilian never does either. This also keeps a Window from growing more dangerous during the fight.
+- **Its gear is ordinary gear when it falls.** A dead Window, or a civilian (Window or not) killed before turning, drops what it carried on its cell, as any dead unit does (ADR 0024). The item keeps its owner: a guard's pistol is Pax gear, so it comes home as captured faction gear (provenance "captured", ADR 0024), and carrying it in view of Pax costs standing. A down or captive Window (ADR 0027) keeps its gear on the body and cannot use it; it comes home with the body if the agency holds the field. The gear is not horror evidence; the body is.
+- **Gear is visible, nature is not.** Whatever a civilian carries shows on its model and in the hover panel whenever the squad can see it, whether or not it is a Window. So the player can spot that someone is armed, never that someone is a Window. Being armed is not a tell; the only tell stays ADR 0025's (an unturned Window ignores violence and noise). Armed civilians become a known risk to manage: keep them from seeing a horror, or evacuate them first.
+- **Gunfire is gunfire.** A Window's shot raises gunfire scrutiny and makes civilians flee like any shot (ADR 0023, 0025). Its strays harm civilians as an enemy's do, not as the agency's.
+
+Reasons: it is what a reader expects (a person who turns is still holding what they held) and it ties Windows to the district. Where faction issue and the black market (ADR 0022) put guns in people's hands, Windows are more dangerous, with no new escalation track for the horror. The aim penalty and the strange habits keep a turned guard less effective than a real one, but reckless with explosives, which is where the danger and the collateral come from.
+
+Options considered for "badly":
+
+1. **An aim penalty plus strange habits** (recommended): one number in the existing hit formula and a few things it never does, all readable from the preview.
+2. **Random targets** (it shoots at whatever it sees, friend or foe): strange, but unpredictable in a way the preview cannot show, and it needs another roll.
+3. **Full skill** (it uses the gear like the person did): simplest, but a turned guard would be a guard, and nothing would feel wrong.
+
+Consequences, when loadouts are built: `Civilian` gains an optional `Loadout`, written into the replay hash only when present so existing hashes do not move; turning copies it to the Window unit; the enemy AI gains the Window's habits; tests for a Window shooting with the penalty, never going on watch, never picking up, dropping its gear with the right owner on death, and a civilian's gear showing without its nature. The prototype's Window stays unarmed until a map places an armed civilian.
+
 ## Open
 
 - Whether shared sight should also let enemies attack at range or only steer their approach.
+- Whether the squad can take gear from a down or captive body during the mission (recommended: yes, as a pick-up, 1 AP), for Windows and human enemies alike. ADR 0024 covers only the dead.
+- Whether the squad can ask an armed civilian to hand over a weapon before anything happens. Natural, but a new interaction, and a faction's guard might refuse.

@@ -25,6 +25,7 @@ The sleeper is indifferent, not invading, so there is no alien army. Every non-h
 - While a Window has line of sight to a squad unit, every enemy knows where that unit is: the sleeper's eyes, made literal. Steam or a closed door blinds the whole group.
 - Shooting one before it turns looks, to onlookers, like the agency killing a civilian (deliberate harm).
 - Witnesses: only after it turns. Evidence: the body, for an autopsy.
+- It keeps what it carried. A guard who turns still has the pistol and the vest, and uses them badly: poor aim, no cover, no watch, reckless with grenades. It never picks anything up. The squad can see who is armed, never who is a Window, so armed people near a horror are a risk to manage (ADR 0021, amended 2026-12-17).
 
 **Afterimages.** Figures that form where witnesses saw a horror event.
 - Only soldiers with some mental exposure can see or target them (the "enemies only some soldiers can see" rule).
@@ -76,7 +77,7 @@ The sleeper is indifferent, not invading, so there is no alien army. Every non-h
 
 ## Enemy gear
 
-Provisional, agreed in principle 2026-12-13 (ADR 0022, proposed). Creatures escalate by kind; people escalate by gear. Human and half-human enemies (faction security, gangs, Skyward, Vatborn grafts, turned Windows) carry gear that changes over the campaign, as in X-COM, but tied to the city's politics.
+Provisional, agreed in principle 2026-12-13 (ADR 0022, proposed). Creatures escalate by kind; people escalate by gear. Human and half-human enemies (faction security, gangs, Skyward, Vatborn grafts) carry gear that changes over the campaign, as in X-COM, but tied to the city's politics.
 
 **Where enemy gear comes from**
 
@@ -85,6 +86,8 @@ Provisional, agreed in principle 2026-12-13 (ADR 0022, proposed). Creatures esca
 - **Horror-derived kit.** In acts 2 and 3, Skyward and House Amarant field hybrid gear: grafts and relics. Each piece is evidence for the research web.
 
 **Every step adds a verb.** A ladder that only adds damage is stat escalation, which [Fun to the end](story.md#fun-to-the-end) rules out. Each new piece of enemy gear brings something to play around, for example smoke that blocks the squad's sight lines, breaching charges that open walls (and cause collateral), cell weapons that electrify water, or a jammer that hides enemies from the squad's view. Better numbers may come with a new verb, never alone.
+
+**Turned Windows** carry only what the person carried before turning, so they get more dangerous where faction issue and the black market have armed the district, not on a track of their own (ADR 0021, amended 2026-12-17).
 
 **How the agency gets gear.** The same three routes as all faction tech:
 
