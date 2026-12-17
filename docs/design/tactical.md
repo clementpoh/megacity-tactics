@@ -41,6 +41,17 @@ Provisional (ADR 0023, proposed; the roll, strays and height confirmed by Clemen
 - **No ammunition or reloading** in the prototype.
 - **Melee stays sure.** Melee keeps its certain hit and the flank bonus; shooting is safer and uncertain.
 
+**Unconscious, bleeding out and captives**
+
+Provisional (ADR 0027; every pick confirmed by Clement on 2026-12-17, numbers are placeholders). A unit at 0 HP is down, not gone, so a fight can end with someone to save or someone to take home.
+
+- **Lethal or non-lethal.** Every hit is one or the other, from the same HP pool. A non-lethal last hit (stun baton, unarmed strike) knocks a human out; a lethal one leaves a soldier or civilian bleeding out and kills a human enemy outright. Creatures and horrors can't be knocked out unless their kind allows it.
+- **Unconscious** units wake after 3 of their turns with 1 HP: their HP was used up, and waking doesn't heal. **Bleeding-out** units die after 3 of their turns unless a squad unit next to them stabilises them (2 AP), which leaves them unconscious.
+- **Down means blind.** A down unit sees nothing: no fog, no watch, no witnessing, and a down Window shares no sight. Any lethal hit on a down unit kills it.
+- **Captives.** A squad unit next to an unconscious enemy can restrain it (1 AP) so it stays down. If the agency holds the field, everyone down comes home: soldiers saved, enemies as captives, which are evidence worth more than a body and political leverage over their faction.
+- **Knocking out a civilian** stops them witnessing, but it is a takedown of a member of the public, so it counts as deliberate harm: a horror sighting traded for an assault complaint.
+- **Taking someone alive costs more.** With placeholder numbers a baton needs 3 hits and a restraint (7 AP) where a knife kills in 2 hits (4 AP).
+
 ## Maps and destruction
 
 Maps use tile-based destruction on a 3D grid, as in the original X-COM and Apocalypse: floors, wall segments and props are modular parts with hit points that turn to rubble. Full voxel or physics destruction is out of scope.
