@@ -82,7 +82,7 @@ The AP is spent up front because of carryover. If an unused watch gave its AP ba
 
 ### 6. Gunfire raises scrutiny, not witnesses
 
-A round in which any shot is fired adds `GUNFIRE_ROUND` (1) to mission scrutiny, once per round, the way burning fire already does (ADR 0012). Gunfire never makes a witness and does not make civilians flee on its own (ADR 0008); what a stray hits may (a burst main, a hurt civilian).
+A round in which any shot is fired adds `GUNFIRE_ROUND` (1) to mission scrutiny, once per round, the way burning fire already does (ADR 0012). Gunfire never makes a witness and does not make civilians flee on its own (ADR 0008); what a stray hits may (a burst main, a hurt civilian). (Superseded for fleeing by ADR 0025, agreed 2026-12-16: civilians who hear a shot within `GUNFIRE_RADIUS` flee.)
 
 ### 7. Prototype weapons
 
