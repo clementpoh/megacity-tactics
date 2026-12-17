@@ -1,6 +1,6 @@
 # 0027: Unconscious, bleeding out and captives (provisional)
 
-- Status: proposed (stun model chosen by Clement on 2026-12-16; other picks open, see "Open questions")
+- Status: proposed (every open question answered by Clement on 2026-12-16 and 2026-12-17; see "Review" at the end)
 - Date: 2026-12-16
 
 Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
@@ -18,7 +18,7 @@ Several parts of the design already lean on it:
 
 What it must fit: one HP pool shown as pips, no floating numbers (PR 19); no randomness beyond the shot roll (ADR 0023); statuses with fixed durations (ADR 0009); one unit per cell.
 
-## Decision (proposed)
+## Decision
 
 ### 1. Two states below standing: unconscious and bleeding out
 
@@ -117,18 +117,20 @@ The prototype squad would keep the knife; one soldier carries a baton instead, s
 1. **No carrying in the prototype** (recommended). Holding the field brings everyone home, which is all the prototype needs.
 2. **Carry now:** pick up a down body (1 AP), both hands full (no main weapon), moves at double cost. Needed later for withdrawal and civilian rescue, not for one mission that is won or lost.
 
-## Open questions
+## Decided picks
 
-Clement's picks are needed on these; the recommended pick is first:
+Clement's answers, all taking the recommended pick:
 
-1. **Stun model:** decided by Clement on 2026-12-16: one HP pool with lethal or non-lethal hits.
-2. **Squad at 0 from lethal damage:** bleeding out for 3 turns, or instant death, or always unconscious.
-3. **Who bleeds out:** squad units and civilians (human enemies die), or human enemies too.
-4. **Waking:** after 3 turns with 1 HP, or never during the mission.
-5. **Restraint:** a 1 AP command with no item in the prototype, or none (any unconscious enemy is a captive if the field is held).
-6. **Carrying:** not in the prototype, or now.
-7. **Knocking out civilians:** stops them witnessing but counts as deliberate harm, or isn't allowed.
-8. **Creatures and horrors:** immune unless their kind allows it, with turned Windows stunnable; or everything stunnable.
+1. **Stun model:** one HP pool, every hit lethal or non-lethal (2026-12-16).
+2. **Squad at 0 from lethal damage:** bleeding out for 3 turns, saved by stabilising (2026-12-17).
+3. **Who bleeds out:** squad units and civilians; human enemies hit lethally die (2026-12-17).
+4. **Waking:** after 3 turns with 1 HP (2026-12-17).
+5. **Restraint:** a 1 AP command, no item needed in the prototype (2026-12-17).
+6. **Carrying:** not in the prototype (2026-12-17).
+7. **Knocking out civilians:** allowed; it stops them witnessing and counts as deliberate harm (2026-12-17).
+8. **Creatures and horrors:** immune unless their kind allows it; turned Windows can be knocked out (2026-12-17).
+
+**Why 1 HP on waking.** With one HP pool, an unconscious unit is at 0 HP: the hits that put it down used up all its HP. Waking does not heal it, so it gets back only `WAKE_HP` (1) to be standing at all. That keeps the rule simple and means a captive left unrestrained wakes one hit from going down again. A soldier who was knocked out comes back fragile too; healing is for medkits (later) or the city layer between missions.
 
 ## Consequences
 
@@ -140,6 +142,6 @@ Clement's picks are needed on these; the recommended pick is first:
 - **Golden values.** Missions that end with every enemy dead are unchanged, except that a squad unit at 0 now bleeds out instead of vanishing. The golden replay moves if any squad unit reaches 0 in it.
 - **Tests.** Scenarios for: a baton taking an enemy down, not killing it; waking after 3 turns at 1 HP; lethal damage on a down unit killing it; stabilising before the third turn saving a soldier and missing it losing one; restraint stopping the wake; an unconscious civilian not witnessing; a down Window sharing no sight; the battle ending when every enemy is down; and a property test that a down unit never gets AP.
 
-## Review (2026-12-16)
+## Review (2026-12-16 and 2026-12-17)
 
-Clement chose the stun model on 2026-12-16: one HP pool, with every hit lethal or non-lethal (option 1 under "How stun works"). The other open questions are still open.
+Clement chose the stun model on 2026-12-16: one HP pool, with every hit lethal or non-lethal (option 1 under "How stun works"). On 2026-12-17 he said yes to the recommended pick for every other open question (see "Decided picks"). The numbers stay placeholders.
