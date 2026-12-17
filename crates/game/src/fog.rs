@@ -88,12 +88,17 @@ pub fn apply_fog(
     sim: Res<BattleSim>,
     view: Option<Res<crate::View>>,
     mut memory: ResMut<FogMemory>,
+    mut generation: Local<u64>,
     mut units: FogUnits,
     mut civilians: Query<
         (&CivilianMarker, &mut Visibility, Option<&WalkMotion>),
         Without<UnitMarker>,
     >,
 ) {
+    if *generation != sim.generation() {
+        *generation = sim.generation();
+        *memory = FogMemory::default();
+    }
     let Some(battle) = sim.battle() else { return };
     let grid = sim.state().grid();
     let squad = squad_view(grid, battle);

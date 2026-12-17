@@ -27,6 +27,18 @@ headlessly with the same build to print its final simulation hash.
 cargo run -- --replay playtests/<recording>.jsonl
 ```
 
+## Tactical view
+
+Press **Tab** to center the view on the active agent while keeping the current
+zoom and rotation. The mint ring follows the agent as they move. The lower
+left panel shows remaining AP, including partial points.
+
+Press **H** for controls and the map key. **L** opens the combat log. Browse
+older and newer entries with **[** and **]**, and close either panel with
+**Esc**. **R** restarts the mission and restores the opening view.
+
+The HUD uses Fira Sans under the [SIL Open Font License](crates/game/assets/fonts/FiraSans-License.txt).
+
 ## 3D models
 
 The editable Sculta scenes are in `art/sculta/`, and the humanoid rig and walk

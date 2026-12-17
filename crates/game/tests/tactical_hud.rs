@@ -1,0 +1,152 @@
+//! Exercise the actual panel tree and camera resources without a renderer.
+use bevy::prelude::*;
+use megacity_tactics::battle_view::{BattlePaused, BattlePlugin, BattleSim, CombatLogExpanded};
+use megacity_tactics::camera::{CameraFocus, CameraRig, CameraTarget, start_focus};
+use megacity_tactics::fog::FogMemory;
+use megacity_tactics::{MapViewPlugin, View};
+use sim::battle::Command;
+use sim::grid::GridPos;
+use sim::prototype_map::{prototype_map, prototype_state, prototype_units};
+
+fn battle() -> App {
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins)
+        .init_resource::<ButtonInput<KeyCode>>()
+        .init_resource::<ButtonInput<MouseButton>>()
+        .init_resource::<Assets<Mesh>>()
+        .init_resource::<Assets<StandardMaterial>>()
+        .add_plugins(MapViewPlugin {
+            grid: prototype_map(),
+            focus: start_focus(&prototype_units()),
+        })
+        .add_plugins(BattlePlugin {
+            state: prototype_state(),
+            enemy_delay: std::time::Duration::ZERO,
+        });
+    app.world_mut().spawn(Window::default());
+    app.update();
+    app
+}
+
+fn press(app: &mut App, key: KeyCode) {
+    app.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .press(key);
+    app.update();
+    let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
+    keys.release(key);
+    keys.clear();
+}
+
+fn shows(app: &mut App, text: &str) -> bool {
+    app.world_mut()
+        .query::<&Text>()
+        .iter(app.world())
+        .any(|t| t.contains(text))
+}
+
+#[test]
+fn turn_spending_updates_the_agent_panel_and_help_replaces_the_log() {
+    let mut app = battle();
+    assert!(shows(&mut app, "4 / 6 AP"));
+    assert!(!shows(&mut app, "MAP KEY"));
+    press(&mut app, KeyCode::KeyQ);
+    assert!(shows(&mut app, "3.5 / 6 AP"));
+    press(&mut app, KeyCode::KeyH);
+    assert!(shows(&mut app, "MAP KEY"));
+    press(&mut app, KeyCode::KeyL);
+    assert!(shows(&mut app, "COMBAT LOG"));
+    assert!(!shows(&mut app, "MAP KEY"));
+    press(&mut app, KeyCode::Escape);
+    assert!(!app.world().resource::<CombatLogExpanded>().0);
+    app.insert_resource(BattlePaused);
+    app.update();
+    assert!(!shows(&mut app, "End turn"));
+}
+
+#[test]
+fn focus_preserves_zoom_and_restart_resets_the_view_and_history() {
+    let mut app = battle();
+    let opening = app.world().resource::<FogMemory>().clone();
+    let destination = GridPos { x: 2, y: 1, z: 0 };
+    {
+        let mut sim = app.world_mut().resource_mut::<BattleSim>();
+        let unit = sim.battle().unwrap().active().unwrap();
+        sim.send(Command::Move {
+            unit,
+            to: destination,
+        });
+        assert!(!sim.combat_log().all().is_empty());
+    }
+    {
+        let mut target = app.world_mut().resource_mut::<CameraTarget>();
+        target.rig.zoom(4.);
+        target.rig.rotate(1.);
+        target.focus = (21., 21.);
+    }
+    let offset = app.world().resource::<CameraTarget>().rig.offset();
+    press(&mut app, KeyCode::Tab);
+    let target = app.world().resource::<CameraTarget>();
+    assert_eq!(target.focus, (2.5, 1.5));
+    assert_eq!(target.rig.offset(), offset);
+    press(&mut app, KeyCode::KeyQ);
+    assert_ne!(*app.world().resource::<FogMemory>(), opening);
+    press(&mut app, KeyCode::PageDown);
+    press(&mut app, KeyCode::KeyL);
+    press(&mut app, KeyCode::KeyR);
+    let target = app.world().resource::<CameraTarget>();
+    assert_eq!(target.focus, start_focus(&prototype_units()));
+    assert_eq!(target.focus, app.world().resource::<CameraFocus>().0);
+    assert_eq!(target.rig.offset(), CameraRig::default().offset());
+    assert_eq!(
+        app.world().resource::<CameraRig>().offset(),
+        target.rig.offset()
+    );
+    assert_eq!(app.world().resource::<View>().0.level(), 1);
+    assert_eq!(*app.world().resource::<FogMemory>(), opening);
+    assert!(
+        app.world()
+            .resource::<BattleSim>()
+            .combat_log()
+            .all()
+            .is_empty()
+    );
+    assert!(!app.world().resource::<CombatLogExpanded>().0);
+}
+
+#[test]
+fn clicking_end_turn_sends_one_command_even_when_held() {
+    let mut app = battle();
+    let world = app.world_mut();
+    // Supply the physical rectangles normally computed by the UI layout pass.
+    let button = world
+        .query::<(&Text, &ChildOf)>()
+        .iter(world)
+        .find(|(text, _)| text.0 == "End turn")
+        .unwrap()
+        .1
+        .parent();
+    let panel = world.get::<ChildOf>(button).unwrap().parent();
+    let point = Vec2::new(430., 340.);
+    for entity in [button, panel] {
+        world.get_mut::<ComputedNode>(entity).unwrap().size = Vec2::new(118., 40.);
+        world
+            .entity_mut(entity)
+            .insert(UiGlobalTransform::from_translation(point));
+    }
+    world
+        .query::<&mut Window>()
+        .single_mut(world)
+        .unwrap()
+        .set_cursor_position(Some(point));
+    world
+        .resource_mut::<ButtonInput<MouseButton>>()
+        .press(MouseButton::Left);
+    app.update();
+    app.world_mut()
+        .resource_mut::<ButtonInput<MouseButton>>()
+        .clear();
+    app.update();
+    let sim = app.world().resource::<BattleSim>();
+    assert_eq!(sim.log(), &[sim::replay::Command::Battle(Command::EndTurn)]);
+}

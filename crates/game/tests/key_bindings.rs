@@ -16,6 +16,7 @@ fn bindings_in(src: &str, file: &str) -> Vec<(String, String)> {
             .trim_start()
             .strip_prefix("fn ")
             .or_else(|| line.trim_start().strip_prefix("pub fn "))
+            .or_else(|| line.trim_start().strip_prefix("pub(super) fn "))
             && let Some(name) = rest.split('(').next()
         {
             current_fn = format!("{file}::{name}");
@@ -38,17 +39,18 @@ fn bindings_in(src: &str, file: &str) -> Vec<(String, String)> {
 fn no_key_is_bound_by_two_different_handlers() {
     let src_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut by_key: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for entry in std::fs::read_dir(&src_dir).expect("game src") {
-        let path = entry.expect("entry").path();
-        if path.extension().is_some_and(|e| e == "rs") {
-            let file = path
-                .file_name()
-                .expect("name")
-                .to_string_lossy()
-                .to_string();
-            let src = std::fs::read_to_string(&path).expect("read");
-            for (key, handler) in bindings_in(&src, &file) {
-                by_key.entry(key).or_default().push(handler);
+    let mut dirs = vec![src_dir.clone()];
+    while let Some(dir) = dirs.pop() {
+        for entry in std::fs::read_dir(dir).expect("game src") {
+            let path = entry.expect("entry").path();
+            if path.is_dir() {
+                dirs.push(path);
+            } else if path.extension().is_some_and(|e| e == "rs") {
+                let file = path.strip_prefix(&src_dir).unwrap().to_string_lossy();
+                let src = std::fs::read_to_string(&path).expect("read");
+                for (key, handler) in bindings_in(&src, &file) {
+                    by_key.entry(key).or_default().push(handler);
+                }
             }
         }
     }

@@ -8,6 +8,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::time::Duration;
 
+mod hud;
 use crate::combat_log::{CombatLog, line_for, part_name, utility_name};
 use bevy::gltf::Gltf;
 use bevy::prelude::*;
@@ -94,6 +95,11 @@ impl BattleSim {
         self.version
     }
 
+    /// Identifies a fresh mission even when other commands land on its first frame.
+    pub(crate) fn generation(&self) -> u64 {
+        self.generation
+    }
+
     /// The state the session started from. `replay(start, log)` gives `state`.
     pub fn start(&self) -> &SimState {
         &self.start
@@ -129,6 +135,7 @@ impl BattleSim {
         }
         self.state = self.start.clone();
         self.log.clear();
+        self.combat_log = CombatLog::default();
         self.steps.clear();
         self.combat_cues.clear();
         self.knockdowns.clear();
@@ -298,7 +305,7 @@ fn advance_combat_playback(
 #[derive(Component, Clone, Copy, Debug)]
 pub struct UnitMarker(pub UnitId, pub GridPos);
 
-/// The HUD text node.
+/// Plain-text summary for headless clients and accessibility tools.
 #[derive(Component)]
 pub struct Hud;
 
@@ -309,7 +316,12 @@ pub struct BattlePaused;
 
 /// Space ends the active squad unit's turn; F delays it; Q and E turn it left and right
 /// (ADR 0019); R restarts the mission.
-pub fn end_turn_and_delay_keys(keys: Res<ButtonInput<KeyCode>>, mut sim: ResMut<BattleSim>) {
+pub fn end_turn_and_delay_keys(
+    keys: Res<ButtonInput<KeyCode>>,
+    mut sim: ResMut<BattleSim>,
+    input: Option<Res<hud::HudInput>>,
+) {
+    let pressed = input.as_deref().and_then(|i| i.pressed);
     if keys.just_pressed(KeyCode::KeyR) {
         sim.restart();
         return;
@@ -317,9 +329,9 @@ pub fn end_turn_and_delay_keys(keys: Res<ButtonInput<KeyCode>>, mut sim: ResMut<
     let Some(active) = squad_active(&sim) else {
         return;
     };
-    if keys.just_pressed(KeyCode::Space) {
+    if keys.just_pressed(KeyCode::Space) || pressed == Some(hud::Action::End) {
         sim.send(Command::EndTurn);
-    } else if keys.just_pressed(KeyCode::KeyF) {
+    } else if keys.just_pressed(KeyCode::KeyF) || pressed == Some(hud::Action::Delay) {
         // F, not D: D pans the camera right (camera.rs). See tests/key_bindings.rs.
         sim.send(Command::Delay { unit: active });
     } else if keys.just_pressed(KeyCode::KeyQ) || keys.just_pressed(KeyCode::KeyE) {
@@ -808,12 +820,19 @@ pub fn hud_text(
     }
 }
 
-/// The HUD's text: outcome or whose turn it is, turn order, controls, and why the last
-/// command was refused.
 /// A unit's HP and any statuses (ADR 0009), for the turn order: "10 HP" with no status,
 /// "10 HP, burning 3" or "10 HP, down" with one, both when it has both.
 fn unit_condition(battle: &Battle, u: &sim::battle::Unit) -> String {
-    let mut parts = vec![format!("{} HP", u.hp())];
+    let status = unit_status(battle, u);
+    if status.is_empty() {
+        format!("{} HP", u.hp())
+    } else {
+        format!("{} HP, {status}", u.hp())
+    }
+}
+
+fn unit_status(battle: &Battle, u: &sim::battle::Unit) -> String {
+    let mut parts = Vec::new();
     if let Some(turns) = battle.status_turns(u.id(), Status::Burning) {
         parts.push(format!("burning {turns}"));
     }
@@ -854,10 +873,7 @@ pub fn hud_lines(battle: &Battle, refusal: Option<StepError>) -> String {
             None => lines.push(format!("Round {}", battle.round_number())),
         },
     }
-    lines.push(
-        "Click: move, melee, shoot at range, break or evacuate | Shift-click: shoot | Space: end turn | F: delay | Q/E: turn (half an AP) | PageUp/PageDown: level | Arrows or WASD: pan | Z/C: rotate | wheel or -/=: zoom | R: restart"
-            .to_string(),
-    );
+    lines.push("H   Controls and map key     L   Combat log".to_string());
     if let Some(r) = refusal {
         lines.push(explain(r).to_string());
     }
@@ -865,9 +881,20 @@ pub fn hud_lines(battle: &Battle, refusal: Option<StepError>) -> String {
 }
 
 /// The mission's politics so far: scrutiny with its band (ADR 0012), witnesses and
-/// civilians gone, and a key to what the map's colours mean.
+/// civilians evacuated.
 pub fn mission_line(state: &SimState) -> String {
-    let report = mission_report(state, Mission::default().0);
+    let (report, band, witnesses, press) = civic_status(state, &Mission::default());
+    format!(
+        "Scrutiny {} ({band})  |  {press}  |  Witnesses {witnesses}  |  Evacuated {}",
+        report.scrutiny, report.evacuated,
+    )
+}
+
+fn civic_status(
+    state: &SimState,
+    mission: &Mission,
+) -> (sim::results::MissionReport, &'static str, u32, String) {
+    let report = mission_report(state, mission.0);
     let band = match report.scrutiny_band {
         Band::Low => "low",
         Band::Medium => "medium",
@@ -884,12 +911,7 @@ pub fn mission_line(state: &SimState) -> String {
     } else {
         format!("Press called at {}", sim::scrutiny::PRESS_ARRIVES)
     };
-    format!(
-        "Scrutiny {} ({band})  |  {press}  |  Witnesses {witnesses}  |  Evacuated {}\n\
-         Utilities: blue water, orange power, yellow gas  |  \
-         Civilians: white calm, green leaving, purple witness",
-        report.scrutiny, report.evacuated,
-    )
+    (report, band, witnesses, press)
 }
 
 /// A short reason for a refused command, in the player's terms.
@@ -959,7 +981,8 @@ impl Plugin for BattlePlugin {
             .init_resource::<ShotHover>()
             .init_resource::<FactionNames>()
             .init_resource::<CombatLogExpanded>()
-            .add_systems(Startup, (spawn_hud, spawn_combat_log, unit_assets))
+            .init_resource::<hud::HudInput>()
+            .add_systems(Startup, (hud::load_fonts, unit_assets))
             .add_observer(start_figure_player)
             .add_observer(bind_actor_accents)
             .add_observer(bind_silt_body)
@@ -975,6 +998,7 @@ impl Plugin for BattlePlugin {
                 Update,
                 (
                     (
+                        hud::input,
                         mouse_click,
                         (end_turn_and_delay_keys, run_enemy_turns)
                             .chain()
@@ -996,20 +1020,23 @@ impl Plugin for BattlePlugin {
                     (apply_fog, apply_terrain_fog, apply_fog_tint)
                         .chain()
                         .after(crate::MapViewSet::Levels),
-                    hud_text,
-                    combat_log_text,
+                    combat_log_text.run_if(not(resource_exists::<BattlePaused>)),
+                    hud::render,
                 )
                     .chain(),
             )
             .add_systems(
                 Update,
-                publish_grid
+                (
+                    publish_grid,
+                    hud::frame_squad.run_if(not(resource_exists::<BattlePaused>)),
+                )
                     .after(advance_combat_playback)
                     .before(crate::MapViewSet::Levels),
             );
         // Tile outlines need gizmos, which headless test apps do not load.
         if app.is_plugin_added::<bevy::gizmos::GizmoPlugin>() {
-            app.add_systems(Update, draw_highlights.after(sync_units));
+            app.add_systems(Update, draw_highlights.after(apply_fog));
             app.add_systems(PostUpdate, draw_shot.after(TransformSystems::Propagate));
         }
     }
@@ -1085,6 +1112,7 @@ fn draw_highlights(
     sim: Res<BattleSim>,
     view: Option<Res<View>>,
     aim: Res<ShotHover>,
+    markers: Query<(&UnitMarker, &WalkMotion, &Visibility)>,
     mut gizmos: Gizmos,
 ) {
     let Some(battle) = sim.battle() else { return };
@@ -1099,6 +1127,22 @@ fn draw_highlights(
             Transform::from_translation(centre),
             Color::srgb(1., 0.73, 0.31),
         );
+    }
+    // The ring travels with the model. Reach and facing still use the accepted cell.
+    if let Some((_, walk, _)) = markers
+        .iter()
+        .find(|(marker, _, visibility)| marker.0 == me.id() && **visibility != Visibility::Hidden)
+    {
+        let lift = floor_height(me.pos().z) + 0.06 - cell_centre(me.pos()).y;
+        let centre = walk.translation() + Vec3::Y * lift;
+        let ring = Isometry3d::new(centre, Quat::from_rotation_x(std::f32::consts::FRAC_PI_2));
+        for (radius, tint) in [
+            (0.355, Color::srgb(0.03, 0.19, 0.21)),
+            (0.33, hud::MINT),
+            (0.31, hud::MINT),
+        ] {
+            gizmos.circle(ring, radius, tint);
+        }
     }
     draw_facing(&mut gizmos, me.pos(), me.facing(), view.as_deref());
     for (cell, ap_left) in battle.reach(grid) {
@@ -1172,12 +1216,13 @@ fn draw_facing(gizmos: &mut Gizmos, from: GridPos, facing: Facing, view: Option<
         return;
     }
     let y = floor_height(from.z) + 0.06;
+    let centre = Vec3::new(f32::from(from.x) + 0.5, y, f32::from(from.y) + 0.5);
     let colour = Color::srgb(1.0, 0.9, 0.1);
     for ((x0, z0), (x1, z1)) in arc_outline(from, facing, sim::fog::SIGHT_RADIUS) {
         gizmos.line(Vec3::new(x0, y, z0), Vec3::new(x1, y, z1), colour);
     }
     if let Some((dx, dy)) = facing.step() {
-        let start = Vec3::new(f32::from(from.x) + 0.5, y + 0.3, f32::from(from.y) + 0.5);
+        let start = centre + 0.3 * Vec3::Y;
         let len = if dx != 0 && dy != 0 { 1.6 } else { 2.2 };
         let end = start + Vec3::new(dx as f32, 0.0, dy as f32).normalize() * len;
         gizmos.arrow(start, end, colour);
@@ -1647,37 +1692,9 @@ fn dress_markers(
     }
 }
 
-fn spawn_hud(mut commands: Commands) {
-    commands.spawn((
-        Text::new(""),
-        bevy::text::TextBackgroundColor(Color::srgba(0.03, 0.05, 0.08, 0.72)),
-        Node {
-            position_type: PositionType::Absolute,
-            top: px(12),
-            left: px(12),
-            ..default()
-        },
-        Hud,
-    ));
-}
-
-/// The combat log panel, bottom left (ux.md): the last few lines, or all of them with L.
+/// Optional plain-text combat log.
 #[derive(Component)]
 pub struct CombatLogPanel;
-
-fn spawn_combat_log(mut commands: Commands) {
-    commands.spawn((
-        Text::new(""),
-        bevy::text::TextBackgroundColor(Color::srgba(0.03, 0.05, 0.08, 0.72)),
-        Node {
-            position_type: PositionType::Absolute,
-            bottom: px(12),
-            left: px(12),
-            ..default()
-        },
-        CombatLogPanel,
-    ));
-}
 
 /// Expanded log: L toggles between the last lines and the whole mission. Presentation only.
 #[derive(Resource, Default)]
@@ -1689,11 +1706,22 @@ pub fn combat_log_text(
     keys: Res<ButtonInput<KeyCode>>,
     mut expanded: ResMut<CombatLogExpanded>,
     mut panel: Query<&mut Text, With<CombatLogPanel>>,
+    input: Option<Res<hud::HudInput>>,
+    mut generation: Local<u64>,
 ) {
-    // One mutable access to the expanded flag: reading and writing it through two parameters
-    // is a Bevy conflict (B0002) that stops the whole plugin from running.
-    if keys.just_pressed(KeyCode::KeyL) {
+    let pressed = input
+        .as_deref()
+        .map_or_else(|| hud::shortcut(&keys), |i| i.pressed);
+    if *generation != sim.generation
+        || matches!(pressed, Some(hud::Action::Close | hud::Action::Help))
+    {
+        expanded.0 = false;
+        *generation = sim.generation;
+    } else if pressed == Some(hud::Action::Log) {
         expanded.0 = !expanded.0;
+    }
+    if panel.is_empty() {
+        return;
     }
     let log = sim.combat_log();
     let lines: Vec<String> = if expanded.0 {
@@ -1711,7 +1739,11 @@ pub fn combat_log_text(
 /// maths is `pick_cell`, and `command_for_click` decides the command; both are tested
 /// headless.
 fn mouse_click(
-    (buttons, keys): (Res<ButtonInput<MouseButton>>, Res<ButtonInput<KeyCode>>),
+    (buttons, keys, input): (
+        Res<ButtonInput<MouseButton>>,
+        Res<ButtonInput<KeyCode>>,
+        Res<hud::HudInput>,
+    ),
     windows: Query<&Window>,
     cameras: Query<(&Camera, &GlobalTransform)>,
     view: Option<Res<View>>,
@@ -1720,7 +1752,7 @@ fn mouse_click(
     mut sim: ResMut<BattleSim>,
 ) {
     *aim = ShotHover::default();
-    if sim.shot_in_progress(Some(&playback)) {
+    if input.blocked || sim.shot_in_progress(Some(&playback)) {
         return;
     }
     let (Ok(window), Ok((camera, camera_transform))) = (windows.single(), cameras.single()) else {

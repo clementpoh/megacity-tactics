@@ -25,23 +25,25 @@ pub struct CameraTarget {
 /// opens framed on the units rather than the empty middle of the map. Falls back to the map
 /// centre when there is no squad.
 pub fn start_focus(units: &[sim::battle::Unit]) -> (f32, f32) {
-    let squad: Vec<(f32, f32)> = units
-        .iter()
-        .filter(|u| u.side() == sim::battle::Side::Squad)
-        .map(|u| (f32::from(u.pos().x) + 0.5, f32::from(u.pos().y) + 0.5))
-        .collect();
-    if squad.is_empty() {
-        return (13.0, 13.0);
+    squad_centre(units.iter())
+}
+
+pub(crate) fn squad_centre<'a>(units: impl Iterator<Item = &'a sim::battle::Unit>) -> (f32, f32) {
+    let mut centre = Vec2::ZERO;
+    let mut count = 0;
+    for unit in units.filter(|unit| unit.side() == sim::battle::Side::Squad) {
+        centre += Vec2::new(f32::from(unit.pos().x), f32::from(unit.pos().y)) + Vec2::splat(0.5);
+        count += 1;
     }
-    let n = squad.len() as f32;
-    (
-        squad.iter().map(|p| p.0).sum::<f32>() / n,
-        squad.iter().map(|p| p.1).sum::<f32>() / n,
-    )
+    if count == 0 {
+        (13., 13.)
+    } else {
+        (centre / count as f32).into()
+    }
 }
 
 /// How the camera orbits its focus: a yaw about the vertical, a fixed downward pitch, and a
-/// distance. The default is the view the game has always had, behind and above the focus.
+/// distance. The opening view looks across the squad toward the street.
 #[derive(Resource, Clone, Copy, Debug)]
 pub struct CameraRig {
     yaw: f32,
@@ -51,17 +53,15 @@ pub struct CameraRig {
 
 impl CameraRig {
     /// Closest and furthest the camera may sit from its focus, in map cells.
-    pub const MIN_DISTANCE: f32 = 8.0;
+    pub const MIN_DISTANCE: f32 = 5.5;
     pub const MAX_DISTANCE: f32 = 45.0;
     /// How far one zoom step moves the camera.
-    pub const ZOOM_STEP: f32 = 3.0;
+    pub const ZOOM_STEP: f32 = 2.0;
     /// How far one rotation key press turns the camera, in radians (45 degrees).
     pub const ROTATE_STEP: f32 = std::f32::consts::FRAC_PI_4;
 
-    /// The distance to the focus of the original fixed view, (-18, 17, -18).
-    fn original_distance() -> f32 {
-        (18.0f32 * 18.0 + 17.0 * 17.0 + 18.0 * 18.0).sqrt()
-    }
+    /// Leave room to inspect the nearby tiles before pulling out to the district.
+    pub const OPENING_DISTANCE: f32 = 9.0;
 
     pub fn distance(&self) -> f32 {
         self.distance
@@ -146,9 +146,9 @@ impl CameraRig {
         x.atan2(z)
     }
 
-    /// The camera's transform when it looks at `focus` (x, z) on the ground.
+    /// Aim just above the floor so the agents occupy the centre of the frame.
     pub fn transform(&self, focus: (f32, f32)) -> Transform {
-        let target = Vec3::new(focus.0, 0.0, focus.1);
+        let target = Vec3::new(focus.0, 0.45, focus.1);
         let (ox, oy, oz) = self.offset();
         Transform::from_translation(target + Vec3::new(ox, oy, oz)).looking_at(target, Vec3::Y)
     }
@@ -156,12 +156,10 @@ impl CameraRig {
 
 impl Default for CameraRig {
     fn default() -> Self {
-        // Pitch is the original view's elevation: atan(17 / sqrt(18^2 + 18^2)).
-        let flat = (18.0f32 * 18.0 + 18.0 * 18.0).sqrt();
         Self {
-            yaw: 0.0,
-            pitch: (17.0f32 / flat).atan(),
-            distance: Self::original_distance(),
+            yaw: 0.,
+            pitch: 39_f32.to_radians(),
+            distance: Self::OPENING_DISTANCE,
         }
     }
 }
@@ -276,7 +274,7 @@ pub fn ease_camera(
     mut cameras: Query<&mut Transform, With<Camera3d>>,
 ) {
     let dt = time.delta_secs();
-    let moving = rig.ease_toward(&target.rig, dt);
+    rig.ease_toward(&target.rig, dt);
     let fx = ease(focus.0.0, target.focus.0, dt);
     let fz = ease(focus.0.1, target.focus.1, dt);
     let still_panning = (fx - target.focus.0).abs() > 1e-3 || (fz - target.focus.1).abs() > 1e-3;
@@ -285,10 +283,10 @@ pub fn ease_camera(
     } else {
         target.focus
     };
-    if moving || still_panning {
-        for mut t in &mut cameras {
-            *t = rig.transform(focus.0);
-        }
+    // Also apply the final, snapped position and mission resets.
+    let transform = rig.transform(focus.0);
+    for mut t in &mut cameras {
+        t.set_if_neq(transform);
     }
 }
 
