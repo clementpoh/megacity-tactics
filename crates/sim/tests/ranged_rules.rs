@@ -240,3 +240,51 @@ fn a_miss_hits_the_best_cover_and_breaks_ties_in_ring_order() {
     assert_eq!(grid.get(g(11, 10)).unwrap().hp, 10);
     assert_eq!(grid.get(g(11, 9)).unwrap().hp, 10);
 }
+
+#[test]
+fn height_does_not_cancel_cover() {
+    // ADR 0023, review: a shooter on a higher level gets the height bonus, and the target
+    // keeps its cover. The side is read from x and y, so the same wall counts from above.
+    let above = GridPos { x: 16, y: 10, z: 1 };
+    let grid = grid_with(&[(g(11, 10), prop(Material::Wood))]);
+    assert_eq!(cover_against(&grid, g(10, 10), above), Cover::Half);
+    let wall_grid = grid_with(&[(g(11, 10), wall(Material::Concrete))]);
+    assert_eq!(cover_against(&wall_grid, g(10, 10), above), Cover::Full);
+    // From below too: a shooter on the street meets the same wall beside a target on the deck.
+    let deck = GridPos { x: 10, y: 10, z: 1 };
+    let deck_wall = grid_with(&[(GridPos { x: 11, y: 10, z: 1 }, wall(Material::Concrete))]);
+    assert_eq!(cover_against(&deck_wall, deck, g(16, 10)), Cover::Full);
+}
+
+#[test]
+fn a_shooter_within_one_cell_on_another_level_gets_no_cover() {
+    // Nothing stands between them in x and y, whichever level the shooter is on.
+    let grid = grid_with(&[(g(11, 10), wall(Material::Concrete))]);
+    assert_eq!(
+        cover_against(&grid, g(10, 10), GridPos { x: 11, y: 10, z: 1 }),
+        Cover::None
+    );
+}
+
+#[test]
+fn the_office_deck_worked_example_matches_the_preview() {
+    // ADR 0023: 6 cells, half cover, shooting down from the office deck:
+    // 75 - 1 x 5 - 20 + 10 = 60. Cover used to be dropped between levels, giving 80.
+    use sim::battle::{Side, Unit};
+    use sim::ranged::shot_preview;
+    use sim::turn::UnitId;
+
+    let shooter = Unit::new(
+        UnitId(1),
+        Side::Squad,
+        GridPos { x: 16, y: 10, z: 1 },
+        10,
+        9,
+    )
+    .with_weapon(CARBINE);
+    let target = Unit::new(UnitId(2), Side::Enemy, g(10, 10), 8, 1);
+    let grid = grid_with(&[(g(11, 10), prop(Material::Wood))]);
+    let preview = shot_preview(&grid, &shooter, &target).unwrap();
+    assert_eq!(preview.chance, 60);
+    assert_eq!(preview.cover, Some(g(11, 10)));
+}
