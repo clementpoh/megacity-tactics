@@ -1,0 +1,8 @@
+# The walkway ends at x=-0.5. The outer rail carries the garden and seats.
+plinth = jade(fit(-0.899,0,0.094,0.798,0.998,0.188,0.032))
+coping = ivory(fit(-0.897,0,0.204,0.792,0.994,0.079,0.027))
+fascia = brass(block(-1.297,0,0.144,0.008,0.904,0.018))
+sill = teal(fit(-1.207,0,0.301,0.14,0.992,0.147,0.023))
+rail_cap = ivory(fit(-1.208,0,0.386,0.16,0.996,0.036,0.015))
+guidance = jade(block(-0.39,0,0.201,0.113,0.982,0.003))
+pinstripe = brass(block(-0.296,0,0.201,0.016,0.982,0.003))

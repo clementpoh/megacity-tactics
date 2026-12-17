@@ -1,0 +1,6 @@
+Use: a character sheet for the player's squad, for 3D modelling and a tactical-camera readability check.
+Request: edit Image 1. Keep the four large head-to-boots front views and their order. Redraw the same four directly beneath their corresponding figures. Use Image 2 only for the game-camera angle. Show them from above and to one side, with the helmet crowns and tops of their shoulders visible, the far shoulder partly hidden, and their bodies foreshortened. Match the two helmet silhouettes, armour blocks, small details and colours to Image 1.
+Composition: measure each lower figure from helmet to boot at about one quarter of the corresponding upper figure's height. Leave a clear gap between rows. Keep all eight figures fully visible, with relaxed, readable hands.
+Finish: match the painted finish and even light of Image 1 on plain light grey.
+Exclude: scenery or game interface from Image 2, weapons, insignia, badges, camouflage, skulls, grime, damage, capes, tabards, letters, numbers, logos, lettering, borders and watermarks.
+Output: landscape, 16:9.

@@ -17,7 +17,7 @@ use megacity_tactics::battle_view::{
     BattlePlugin, BattleSim, CivilianMarker, Hud, UnitMarker, cell_centre, click_cell,
     end_turn_and_delay_keys, hud_text, run_enemy_turns, sync_units,
 };
-use sim::battle::{Battle, Command, Side, Unit};
+use sim::battle::{Battle, Command, Side, Unit, UnitKind};
 use sim::civilians::{Affiliation, Civilian, CivilianId};
 use sim::fog::Facing;
 use sim::grid::{GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder};
@@ -177,7 +177,16 @@ fn assert_accent(app: &mut App, root: Entity, name: &str, expected: Color) {
     let assets = world.resource::<Assets<StandardMaterial>>();
     for part in parts {
         let handle = world.get::<MeshMaterial3d<StandardMaterial>>(part).unwrap();
-        let actual = assets.get(&handle.0).unwrap().base_color.to_linear();
+        let material = assets.get(&handle.0).unwrap();
+        assert!(
+            material.base_color_texture.is_some(),
+            "{name} lost its color map"
+        );
+        assert!(
+            material.metallic_roughness_texture.is_some(),
+            "{name} lost its roughness map"
+        );
+        let actual = material.base_color.to_linear();
         let expected = expected.to_linear();
         let delta = Vec3::new(
             actual.red - expected.red,
@@ -235,6 +244,8 @@ fn a_silt_darts_between_accepted_water_cells() {
     let entity = marker(&mut app, id);
     let midbody = wait_for_descendant(&mut app, entity, "silt_midbody");
     let tail = wait_for_descendant(&mut app, entity, "silt_tail");
+    let tip = wait_for_descendant(&mut app, entity, "silt_tip");
+    let throat = wait_for_descendant(&mut app, entity, "silt_gullet");
     let drawn = |app: &App| app.world().get::<Transform>(entity).unwrap().translation;
     let pose = |app: &App, joint| *app.world().get::<Transform>(joint).unwrap();
     assert_eq!(pose(&app, midbody), Transform::IDENTITY);
@@ -262,6 +273,13 @@ fn a_silt_darts_between_accepted_water_cells() {
     assert_eq!(drawn(&app), cell_centre(destination));
     assert_eq!(pose(&app, midbody), Transform::IDENTITY);
     assert_eq!(pose(&app, tail), Transform::IDENTITY);
+    let (flick, gape) = (pose(&app, tip), pose(&app, throat));
+    for _ in 0..12 {
+        app.update();
+    }
+    assert_ne!(pose(&app, tip).rotation, flick.rotation);
+    assert_ne!(pose(&app, throat).scale, gape.scale);
+    assert_eq!(drawn(&app), cell_centre(destination));
 }
 
 #[test]
@@ -323,10 +341,17 @@ fn turning_a_window_opens_its_eyes_and_unfurls_its_tendrils_once() {
     let jaw = wait_for_descendant(&mut app, window, "window_jaw_eyes");
     let neck = wait_for_descendant(&mut app, window, "window_neck_eyes");
     let tendrils = wait_for_descendant(&mut app, window, "window_tendrils");
+    let right_tendrils = wait_for_descendant(&mut app, window, "window_tendrils_right");
     let pose = |app: &App, part| *app.world().get::<Transform>(part).unwrap();
     let held = pose(&app, head).rotation;
     assert!(held.angle_between(Quat::IDENTITY) > 0.3);
     assert!(pose(&app, tendrils).rotation.angle_between(Quat::IDENTITY) > 0.4);
+    assert!(
+        pose(&app, right_tendrils)
+            .rotation
+            .angle_between(Quat::IDENTITY)
+            > 0.4
+    );
     for eyes in [forehead, jaw, neck] {
         assert!(pose(&app, eyes).scale.y < 0.06);
     }
@@ -341,8 +366,18 @@ fn turning_a_window_opens_its_eyes_and_unfurls_its_tendrils_once() {
     for _ in 0..35 {
         app.update();
     }
-    for part in [head, forehead, jaw, neck, tendrils] {
+    for part in [forehead, jaw, neck, tendrils, right_tendrils] {
         assert_eq!(pose(&app, part), Transform::IDENTITY);
+    }
+    let rest = pose(&app, head);
+    assert!(rest.rotation.angle_between(Quat::IDENTITY) > 0.2);
+    let fans = ["window_left_fan", "window_right_fan"]
+        .map(|name| wait_for_descendant(&mut app, window, name));
+    let before = fans.map(|fan| pose(&app, fan));
+    app.update();
+    assert_eq!(pose(&app, head), rest);
+    for (fan, previous) in fans.into_iter().zip(before) {
+        assert_ne!(pose(&app, fan).rotation, previous.rotation);
     }
 }
 
@@ -425,6 +460,280 @@ fn melee_waits_for_the_walk_and_the_target_reacts_at_contact() {
     }
     assert!(combat_clip(&mut app, attacker_model, attack_clip).is_none());
     assert!(combat_clip(&mut app, target_model, hit_clip).is_none());
+}
+
+#[test]
+fn ranged_clicks_play_the_carbine_and_recoil_only_on_a_hit() {
+    use sim::events::{Event, apply_with_events};
+    use sim::ranged::CARBINE;
+    use sim::replay::Command as ReplayCommand;
+
+    let shooter = UnitId(1);
+    let target = UnitId(2);
+    let units = || {
+        vec![
+            Unit::with_facing(shooter, Side::Squad, at(1, 1), 10, 9, Facing::East)
+                .with_weapon(CARBINE),
+            Unit::new(target, Side::Enemy, at(4, 1), 3, 5),
+        ]
+    };
+    let shot = Command::Shoot {
+        unit: shooter,
+        target,
+    };
+    for hit in [true, false] {
+        let start = (1..256)
+            .find_map(|seed| {
+                let start = SimState::mission(arena(), seed, Battle::new(units()), 0);
+                let events =
+                    apply_with_events(&mut start.clone(), &ReplayCommand::Battle(shot)).ok()?;
+                let did_hit = events.iter().any(|event| {
+                    matches!(
+                        event, Event::Hit { attacker, target: victim, damage: 3 }
+                        if *attacker == shooter && *victim == target
+                    )
+                });
+                (did_hit == hit).then_some(start)
+            })
+            .expect("a seed for this outcome");
+        let mut app = app_with_models(start);
+        app.update();
+        let shooter_model = marker(&mut app, shooter);
+        let target_model = marker(&mut app, target);
+        wait_for_descendant(&mut app, shooter_model, "carbine_socket");
+        wait_for_descendant(&mut app, target_model, "shin_L");
+        app.update();
+        assert!(combat_clip(&mut app, shooter_model, "Animation5").is_some());
+
+        {
+            let mut sim = app.world_mut().resource_mut::<BattleSim>();
+            click_cell(&mut sim, at(4, 1));
+            assert_eq!(sim.log().last(), Some(&ReplayCommand::Battle(shot)));
+            assert!(sim.refusal().is_none());
+            assert_eq!(sim.battle().unwrap().unit(target).is_none(), hit);
+            assert_eq!(
+                sim.combat_log()
+                    .all()
+                    .iter()
+                    .any(|line| line.contains("hits")),
+                hit
+            );
+            assert_eq!(
+                sim.combat_log()
+                    .all()
+                    .iter()
+                    .any(|line| line.contains("misses")),
+                !hit
+            );
+        }
+        let mut fired = false;
+        let mut recoiled = false;
+        for _ in 0..38 {
+            app.update();
+            assert!(combat_clip(&mut app, shooter_model, "Animation2").is_none());
+            fired |= combat_clip(&mut app, shooter_model, "Animation4").is_some();
+            if app.world().get_entity(target_model).is_ok() {
+                recoiled |= combat_clip(&mut app, target_model, "Animation3").is_some();
+            }
+        }
+        assert!(fired, "an accepted shot plays the ranged clip");
+        assert_eq!(recoiled, hit);
+        let mut collapsed = false;
+        for _ in 0..30 {
+            app.update();
+            if app.world().get_entity(target_model).is_ok() {
+                collapsed |= combat_clip(&mut app, target_model, "Animation5").is_some();
+            }
+        }
+        assert_eq!(collapsed, hit);
+        assert_eq!(app.world().get_entity(target_model).is_err(), hit);
+        assert!(combat_clip(&mut app, shooter_model, "Animation5").is_some());
+    }
+}
+
+#[test]
+fn a_live_tile_animates_the_fall_even_when_the_skipped_turn_clears_the_status() {
+    use sim::battle::Status;
+    use sim::grid::{Embedded, EmbeddedSystem};
+    use sim::replay::{Command as ReplayCommand, replay};
+
+    let agent = UnitId(1);
+    let wet = at(2, 1);
+    let conduit = at(2, 2);
+    let mut grid = TileGridBuilder::new(6, 6, 1);
+    for y in 0..6 {
+        for x in 0..6 {
+            grid.place(at(x, y), floor());
+        }
+    }
+    grid.water(wet);
+    grid.place(
+        conduit,
+        MapPart {
+            kind: PartKind::Wall,
+            embedded: Some(Embedded {
+                system: EmbeddedSystem::PowerConduit,
+                owner: None,
+                value: 0,
+            }),
+            ..floor()
+        },
+    );
+    let start = SimState::mission(
+        grid.build(),
+        1,
+        Battle::new(vec![
+            Unit::new(agent, Side::Squad, at(1, 1), 10, 9),
+            Unit::new(UnitId(2), Side::Squad, at(2, 4), 10, 8),
+            Unit::new(UnitId(3), Side::Enemy, at(5, 5), 10, 1),
+        ]),
+        0,
+    );
+    let start = replay(
+        start,
+        &[ReplayCommand::Damage {
+            at: conduit,
+            amount: 1,
+        }],
+    );
+    let mut app = app_with_models(start);
+    app.update();
+    let model = marker(&mut app, agent);
+    wait_for_descendant(&mut app, model, "shin_L");
+    {
+        let mut sim = app.world_mut().resource_mut::<BattleSim>();
+        sim.send(Command::Move {
+            unit: agent,
+            to: wet,
+        });
+        assert!(sim.refusal().is_none());
+        assert_ne!(sim.battle().unwrap().active(), Some(agent));
+        assert!(!sim.battle().unwrap().has_status(agent, Status::KnockedDown));
+    }
+    let read = |app: &App| *app.world().get::<Transform>(model).unwrap();
+    app.update();
+    assert!(read(&app).translation.x < cell_centre(wet).x);
+    let mut grounded = false;
+    let mut rose = false;
+    for _ in 0..95 {
+        app.update();
+        let pose = read(&app);
+        let up = (pose.rotation * Vec3::Y).y;
+        if up < 0.32 {
+            assert!((pose.translation.y - 0.34).abs() < 0.13);
+            grounded = true;
+        } else if grounded && up > 0.98 {
+            rose = true;
+        }
+    }
+    assert!(grounded && rose);
+    assert_eq!(read(&app).translation, cell_centre(wet));
+}
+
+#[test]
+fn a_window_finishes_its_displayed_step_before_lunging() {
+    let target = UnitId(1);
+    let window = UnitId(2);
+    let origin = at(3, 2);
+    let destination = at(2, 2);
+    let mut app = app_with_models(state(vec![
+        Unit::new(target, Side::Squad, at(1, 2), 10, 1),
+        Unit::new(window, Side::Enemy, origin, 10, 9).with_kind(UnitKind::Window),
+    ]));
+    app.update();
+    let model = marker(&mut app, window);
+    let torso = wait_for_descendant(&mut app, model, "window_body");
+    {
+        let mut sim = app.world_mut().resource_mut::<BattleSim>();
+        sim.send(Command::Move {
+            unit: window,
+            to: destination,
+        });
+        assert!(sim.refusal().is_none());
+        sim.send(Command::Attack {
+            unit: window,
+            target,
+        });
+        assert!(sim.refusal().is_none());
+    }
+    let mut saw_stride = false;
+    let mut saw_lunge = false;
+    for _ in 0..43 {
+        app.update();
+        let x = app.world().get::<Transform>(model).unwrap().translation.x;
+        let lunge = (app.world().get::<Transform>(torso).unwrap().rotation * Vec3::Y).z > 0.5;
+        saw_stride |= x < cell_centre(origin).x && x > cell_centre(destination).x;
+        if lunge {
+            assert_eq!(x, cell_centre(destination).x);
+            saw_lunge = true;
+        }
+    }
+    assert!(saw_stride && saw_lunge);
+}
+
+#[test]
+fn a_witness_recoils_before_fleeing_and_the_press_raises_its_camera() {
+    let bystander = CivilianId(1);
+    let press = CivilianId(2);
+    let from = at(3, 2);
+    let mut grid = TileGridBuilder::new(6, 6, 1);
+    for y in 0..6 {
+        for x in 0..6 {
+            grid.place(at(x, y), floor());
+        }
+    }
+    grid.exit(at(3, 5));
+    let mut app = app_with_models(SimState::mission(
+        grid.build(),
+        1,
+        Battle::with_civilians(
+            vec![
+                Unit::new(UnitId(1), Side::Squad, at(1, 2), 10, 9),
+                Unit::new(UnitId(2), Side::Enemy, at(4, 2), 10, 1),
+            ],
+            vec![
+                Civilian::new(bystander, from, Affiliation::Public),
+                Civilian::press(press, at(2, 3)),
+            ],
+        ),
+        0,
+    ));
+    app.update();
+    let civilian = |app: &mut App, id| {
+        let world = app.world_mut();
+        world
+            .query::<(Entity, &CivilianMarker)>()
+            .iter(world)
+            .find(|(_, marker)| marker.0 == id)
+            .unwrap()
+            .0
+    };
+    let bystander = civilian(&mut app, bystander);
+    let press = civilian(&mut app, press);
+    let camera = wait_for_descendant(&mut app, press, "camera_socket");
+    wait_for_descendant(&mut app, bystander, "shin_L");
+    {
+        let mut sim = app.world_mut().resource_mut::<BattleSim>();
+        sim.send(Command::EndTurn);
+        sim.send(Command::EndTurn);
+    }
+    let location = |app: &App| app.world().get::<Transform>(bystander).unwrap().translation;
+    for _ in 0..10 {
+        app.update();
+        assert_eq!(location(&app), cell_centre(from));
+    }
+    assert!(combat_clip(&mut app, bystander, "Animation3").unwrap() > 0.);
+    for _ in 0..20 {
+        app.update();
+    }
+    let raised = app.world().get::<Transform>(camera).unwrap().translation.y;
+    let press_clip = combat_clip(&mut app, press, "Animation2");
+    assert!(
+        raised > 0.29,
+        "camera height {raised}, press clip time {press_clip:?}"
+    );
+    assert!(location(&app).distance(cell_centre(from)) > 0.);
+    assert!(combat_clip(&mut app, bystander, "Animation2").is_some());
 }
 
 #[test]
@@ -517,12 +826,10 @@ fn the_squad_splits_helmets_evenly_and_keeps_them_after_a_turn_change() {
     let patrol = "helmet-patrol.glb";
     let recon = "helmet-recon.glb";
     let first_socket = wait_for_helmet(&mut app, first, patrol, "left_receiver");
-    let second_socket = wait_for_helmet(&mut app, second, recon, "antenna");
+    let second_socket = wait_for_helmet(&mut app, second, recon, "brow");
     wait_for_helmet(&mut app, third, patrol, "left_receiver");
-    wait_for_helmet(&mut app, fourth, recon, "antenna");
+    wait_for_helmet(&mut app, fourth, recon, "brow");
     let global = |app: &App, entity| *app.world().get::<GlobalTransform>(entity).unwrap();
-    let socket_at_rest = global(&app, first_socket);
-    let body_at_rest = global(&app, first);
     let first_player = named_descendant(&mut app, first, "Facing").unwrap();
     assert_accent(
         &mut app,
@@ -536,16 +843,28 @@ fn the_squad_splits_helmets_evenly_and_keeps_them_after_a_turn_change() {
         "armor enamel",
         Color::srgb(0.29, 0.57, 0.72),
     );
-    // Helmet GLBs use the figure's Sculta coordinates. The bind-space socket should
-    // preserve that origin and orientation when the figure is idle.
-    for point in [Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::Z] {
-        assert!(
-            socket_at_rest
-                .transform_point(point)
-                .distance(body_at_rest.transform_point(point))
-                < 0.001
-        );
+    // The four-second idle glances around and returns to the exact bind
+    // frame. The helmet must move with the head while both boots stay put.
+    let feet = ["foot_L", "foot_R"].map(|name| wait_for_descendant(&mut app, first, name));
+    // The marker itself eases toward the camera as the scene loads.
+    let relative = |app: &App, part| global(app, part).reparented_to(&global(app, first));
+    let planted = feet.map(|foot| relative(&app, foot).translation);
+    let mut returned = false;
+    let mut glanced = false;
+    for _ in 0..200 {
+        app.update();
+        let socket = relative(&app, first_socket);
+        returned |= [Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::Z]
+            .into_iter()
+            .all(|point| socket.transform_point(point).distance(point) < 0.001);
+        glanced |= socket.rotation.angle_between(Quat::IDENTITY) > 0.2;
+        for (foot, anchor) in feet.into_iter().zip(planted) {
+            assert!(relative(&app, foot).translation.distance(anchor) < 0.001);
+        }
     }
+    assert!(returned && glanced);
+    let body_at_rest = global(&app, first);
+    let socket_at_rest = global(&app, first_socket);
     click_cell(&mut app.world_mut().resource_mut::<BattleSim>(), at(3, 1));
     app.update();
     app.update();
@@ -561,7 +880,7 @@ fn the_squad_splits_helmets_evenly_and_keeps_them_after_a_turn_change() {
     press(&mut app, KeyCode::Space);
     assert_eq!(battle(&app).active(), Some(UnitId(2)));
     let first_socket_after_turn = wait_for_helmet(&mut app, first, patrol, "left_receiver");
-    let second_socket_after_turn = wait_for_helmet(&mut app, second, recon, "antenna");
+    let second_socket_after_turn = wait_for_helmet(&mut app, second, recon, "brow");
     assert_eq!(first_socket_after_turn, first_socket);
     assert_eq!(second_socket_after_turn, second_socket);
     assert_eq!(
@@ -597,7 +916,7 @@ fn the_squad_splits_helmets_evenly_and_keeps_them_after_a_turn_change() {
 
     press(&mut app, KeyCode::KeyR);
     wait_for_helmet(&mut app, first, patrol, "left_receiver");
-    wait_for_helmet(&mut app, second, recon, "antenna");
+    wait_for_helmet(&mut app, second, recon, "brow");
 }
 
 #[test]

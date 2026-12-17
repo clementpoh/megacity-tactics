@@ -1,0 +1,12 @@
+# The balustrade attaches to the south edge before rotation in the map view.
+def rail(mesh) = mesh | mat("terrace rail",color=(0.24,0.37,0.34),metallic=0.12,roughness=0.61)
+def rail_post(x) = rail(block(x,-0.454,0.334,0.041,0.048,0.281))
+rail_a = rail_post(-0.467)
+rail_b = rail_post(0.467)
+handrail = rail(block(0,-0.454,0.474,0.99,0.048,0.037))
+rail_foot = rail(block(0,-0.454,0.244,0.99,0.039,0.029))
+infill = block(0,-0.455,0.354,0.913,0.012,0.197)
+  | mat("terrace frosted glass",color=(0.48,0.70,0.64),alpha=0.42,roughness=0.39,double_sided=true)
+top_trim = brass(block(0,-0.454,0.493,0.996,0.045,0.012))
+fascia = jade(block(0,-0.497,0.069,0.998,0.015,0.106))
+strip_light = glow(block(0,-0.507,0.079,0.74,0.009,0.018))

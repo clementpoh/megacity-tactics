@@ -1,0 +1,40 @@
+{
+  "created": "2026-12-15T07:48:05+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.5.31",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/silt.txt",
+  "prompt_sha256": "36d83cd4c21bcd41f9ef0caa57c6fe396d3dbd5b4455d7b5e1e8522ea623a2c3",
+  "prompt": "Use: concept art for a turn-based tactical game: a design sheet for a small swarming creature that moves only through water, to guide its 3D model.\nRequest: three of the same creature crawling through ankle-deep standing water on a clean paved city street, seen from high above at a three-quarter angle, as the game's camera would see them; and at the right, on a plain light grey ground, one of them alone in side view.\nSubject: a low, flat, segmented crawler about as long as a large dog, its belly flat on the water, a ridged carapace of overlapping segments wrapping across its back, its body bending in an S as it swims. Silt-stained olive hide, sand-coloured folds between the segments, a dark open throat at its front end, a few dark vents along its back. On its crown, uneven clusters of cloudy amber eyes with slit pupils, visible from above. Ripples and a wake behind each one.\nComposition: the three in the water filling the left two-thirds, each large enough to read as a silhouette; the side view at the right.\nFinish: game concept art, painted, clear silhouettes, wet sheen on the hide; not a photograph and not a 3D render.\nLight and palette: even, bright daylight from above, short soft shadows; the street pale stone, the water clear grey-green.\nExclude: legs, claws, pincers, tentacles or wings; glowing parts; blood; a fish or eel likeness; letters, numbers or any writing; lettering or watermark.\nOutput: landscape, 16:9. No lettering, border or watermark.\n",
+  "inputs": [],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "6c3fcf8ffa41f9e72a4a3731327139aaa323a5c5",
+    "branch": "main",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/silt-v1-agy.jpg",
+    "sha256": "7f4aca43c6bbc2f9912155e58f402874182b44828400ad6cd3d7e92784ebf554",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "3df9e8c6-0fc1-4dae-8399-37b738feebb9",
+    "denied_actions": null,
+    "reply": "\n\n/Users/cpoh/.gemini/antigravity-cli/brain/3df9e8c6-0fc1-4dae-8399-37b738feebb9/aquatic_crawler_concept_1797320923263.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/3df9e8c6-0fc1-4dae-8399-37b738feebb9/aquatic_crawler_concept_1797320923263.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

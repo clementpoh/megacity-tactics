@@ -10,8 +10,7 @@ use sim::grid::{GridPos, TileGrid};
 /// click is not a one-command action. Only squad units take clicks; enemies act through
 /// the AI.
 ///
-/// - An enemy within melee reach (an orthogonal neighbour, or a diagonal one past an open
-///   corner, ADR 0011): attack it.
+/// - An enemy within melee reach: attack it. A legal shot is the default at range.
 /// - A wall or prop within melee reach: attack it (it may carry a city system).
 /// - An orthogonal neighbour with a civilian: tell them to evacuate.
 /// - An adjacent empty cell on the map: move there.
@@ -25,7 +24,8 @@ pub fn command_for_click(grid: &TileGrid, battle: &Battle, cell: GridPos) -> Opt
     // The same reach the battle checks for attacks: a diagonal past a sealed corner is
     // out, so a click never issues a command the battle would refuse for its corner.
     if !in_melee_reach(grid, me.pos(), cell) {
-        return None;
+        return shot_for_cell(grid, battle, cell)
+            .filter(|command| battle.check(grid, *command).is_ok());
     }
     let orthogonal = distance(me.pos(), cell) == 1;
     let occupant = battle
@@ -55,6 +55,32 @@ pub fn command_for_click(grid: &TileGrid, battle: &Battle, cell: GridPos) -> Opt
     Some(Command::Move {
         unit: me.id(),
         to: cell,
+    })
+}
+
+/// An armed agent can select a visible enemy. The sim decides whether that agent
+/// has the line of sight, range and AP to shoot from its own cell.
+pub(crate) fn shot_for_cell(grid: &TileGrid, battle: &Battle, cell: GridPos) -> Option<Command> {
+    let me = battle.unit(battle.active()?)?;
+    if me.side() != Side::Squad || me.weapon().is_none() || battle.outcome().is_some() {
+        return None;
+    }
+    let target = battle
+        .unit_ids()
+        .into_iter()
+        .filter_map(|id| battle.unit(id))
+        .find(|unit| unit.side() == Side::Enemy && unit.pos() == cell)?;
+    let squad_sees = battle
+        .unit_ids()
+        .into_iter()
+        .filter_map(|id| battle.unit(id))
+        .any(|unit| {
+            unit.side() == Side::Squad
+                && sim::fog::sees_from_facing(grid, unit.pos(), cell, unit.facing())
+        });
+    squad_sees.then_some(Command::Shoot {
+        unit: me.id(),
+        target: target.id(),
     })
 }
 

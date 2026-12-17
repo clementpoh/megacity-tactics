@@ -12,14 +12,19 @@ pub mod battle_input;
 pub mod battle_view;
 pub mod camera;
 pub mod city;
+pub mod combat_log;
 pub mod fog;
 pub mod hover;
+mod lighting;
 mod models;
 pub mod playtest;
 pub use models::required_models;
 pub mod results;
+mod utilities;
 pub mod view;
+mod water;
 use models::scenery::Scenery;
+use utilities::{UtilityAssets, animate_utilities, charge_distances};
 use view::LevelView;
 
 /// Bevy resource wrapping the authoritative map. The newtype lives here, not in
@@ -78,7 +83,10 @@ impl Plugin for MapViewPlugin {
                 width: f32::from(self.grid.dims().0),
                 depth: f32::from(self.grid.dims().1),
             })
-            .add_systems(Startup, (setup_camera_and_light, map_assets).chain())
+            .add_systems(
+                Startup,
+                (lighting::setup_camera_and_light, map_assets).chain(),
+            )
             .add_systems(
                 Update,
                 (
@@ -86,6 +94,8 @@ impl Plugin for MapViewPlugin {
                     camera::move_camera,
                     camera::ease_camera,
                     sync_map,
+                    animate_utilities,
+                    water::drift,
                     apply_level_visibility,
                 )
                     .chain()
@@ -97,18 +107,6 @@ impl Plugin for MapViewPlugin {
 /// The starting layout supplies the original hardware when a cell has become rubble.
 #[derive(Resource)]
 struct MapBlueprint(TileGrid);
-
-fn setup_camera_and_light(
-    mut commands: Commands,
-    focus: Res<camera::CameraFocus>,
-    rig: Res<camera::CameraRig>,
-) {
-    commands.spawn((Camera3d::default(), rig.transform(focus.0)));
-    commands.spawn((
-        DirectionalLight::default(),
-        Transform::from_xyz(-9.0, 27.0, -13.0).looking_at(Vec3::ZERO, Vec3::Y),
-    ));
-}
 
 /// Where the game's shipped assets live: the crate's `assets` folder, fixed at compile time.
 /// Bevy otherwise looks next to the binary, which hides every model when the game is run from
@@ -248,12 +246,14 @@ struct MapAssets {
     surface: Handle<Mesh>,
     cloud: Handle<Mesh>,
     effects: BTreeMap<Look, Handle<StandardMaterial>>,
+    utilities: UtilityAssets,
 }
 
 fn map_assets(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    images: Option<ResMut<Assets<Image>>>,
     server: Option<Res<AssetServer>>,
     worlds: Option<Res<Assets<WorldAsset>>>,
 ) {
@@ -271,13 +271,10 @@ fn map_assets(
         ..default()
     };
     let effects = [
-        (
-            Look::Surface(SurfaceShade::Water),
-            flat(Color::srgb(0.1, 0.3, 0.85), 0.85),
-        ),
+        (Look::Surface(SurfaceShade::Water), water::material(images)),
         (
             Look::Surface(SurfaceShade::Electrified),
-            flat(Color::srgb(0.55, 1.0, 1.0), 0.95),
+            flat(Color::srgb(0.28, 0.79, 0.93), 0.76),
         ),
         (
             Look::Surface(SurfaceShade::Fire),
@@ -290,9 +287,14 @@ fn map_assets(
     .collect();
     commands.insert_resource(MapAssets {
         scenery,
-        surface: meshes.add(Cuboid::new(TILE * 0.96, TILE * 0.04, TILE * 0.96)),
+        surface: meshes.add(
+            Mesh::from(Cuboid::new(TILE * 0.96, TILE * 0.04, TILE * 0.96))
+                .with_generated_tangents()
+                .expect("surface boxes have indexed triangles, normals and UVs"),
+        ),
         cloud: meshes.add(Cuboid::new(TILE * 0.95, TILE * 0.9, TILE * 0.95)),
         effects,
+        utilities: UtilityAssets::new(&mut meshes, &mut materials),
     });
 }
 
@@ -319,12 +321,34 @@ fn sync_map(
     let mut wanted = BTreeMap::new();
     for (pos, _) in grid.0.iter() {
         for (layer, look) in cell_looks(&grid.0, pos) {
-            wanted.insert(
-                (pos, layer),
-                (look, Scenery::for_cell(look, pos, original.get(pos))),
-            );
+            wanted.insert((pos, layer), (look, Scenery::for_cell(look, pos, original)));
         }
     }
+    let broken: BTreeMap<_, _> = wanted
+        .iter()
+        .filter_map(|(&(pos, layer), &(look, _))| {
+            if layer != Layer::Part || look != Look::Part(Shape::Heap, Shade::Rubble) {
+                return None;
+            }
+            match drawn.look(pos, Layer::Part) {
+                Some(Look::Part(_, shade @ (Shade::WaterMain | Shade::PowerConduit))) => {
+                    Some((pos, shade))
+                }
+                _ => None,
+            }
+        })
+        .collect();
+    let flooding = broken.values().any(|&shade| shade == Shade::WaterMain);
+    let already_live = drawn.0.iter().filter_map(|(&(pos, _), &(look, _, _))| {
+        (flooding && look == Look::Surface(SurfaceShade::Electrified)).then_some(pos)
+    });
+    let wave = charge_distances(
+        &grid.0,
+        broken
+            .iter()
+            .filter_map(|(&pos, &shade)| (shade == Shade::PowerConduit).then_some(pos))
+            .chain(already_live),
+    );
     drawn.0.retain(|key, (look, model, entity)| {
         let keep = wanted.get(key) == Some(&(*look, *model));
         if !keep {
@@ -343,12 +367,16 @@ fn sync_map(
                 Look::Surface(_) => TILE * 0.22,
                 Look::Steam => TILE * 0.7,
             };
+        let position = Transform::from_xyz(
+            f32::from(pos.x) * TILE + TILE / 2.0,
+            height,
+            f32::from(pos.y) * TILE + TILE / 2.0,
+        );
+        let transform = model.map_or(position, |model| {
+            position.with_rotation(model.rotation_at(pos, grid.0.dims()))
+        });
         let mut entity = commands.spawn((
-            Transform::from_xyz(
-                f32::from(pos.x) * TILE + TILE / 2.0,
-                height,
-                f32::from(pos.y) * TILE + TILE / 2.0,
-            ),
+            transform,
             Visibility::Inherited,
             CellLevel(pos.z),
             CellPos(pos),
@@ -367,7 +395,23 @@ fn sync_map(
                 MeshMaterial3d(assets.effects[&look].clone()),
             ));
         }
-        drawn.0.insert((pos, layer), (look, model, entity.id()));
+        let entity = entity.id();
+        match (layer, broken.get(&pos), look) {
+            (Layer::Part, Some(Shade::WaterMain), _) => {
+                assets.utilities.burst(&mut commands, entity, pos)
+            }
+            (Layer::Part, Some(Shade::PowerConduit), _) => {
+                assets.utilities.spark(&mut commands, entity, pos)
+            }
+            (_, _, Look::Surface(SurfaceShade::Electrified)) => assets.utilities.live_water(
+                &mut commands,
+                entity,
+                pos,
+                wave.get(&pos).copied().unwrap_or(0),
+            ),
+            _ => {}
+        }
+        drawn.0.insert((pos, layer), (look, model, entity));
     }
 }
 

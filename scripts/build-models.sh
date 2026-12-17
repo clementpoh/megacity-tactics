@@ -42,16 +42,41 @@ scenery() {
     export_scene "$name"
 }
 
+# Keep the denser cast profiles independent of other props.
+profile() {
+    printf 'profile_steps=%s\nbevel_steps=%s\n' "$1" "$2"
+}
+
 figure() {
     local name="$1" coat="$2" pants="$3" accent="$4" source
     local socket=''
     local combat=''
+    local ranged=''
+    local civilian=''
     shift 4
     {
         printf 'units("m")\n'
+        profile 24 4
         palette coat "$coat"
         palette pants "$pants"
         palette accent "$accent"
+        case "$name" in
+            staff)
+                palette complexion '0.51 0.31 0.22'
+                palette hair '0.10 0.067 0.055'
+                echo 'jaw=0.90'
+                ;;
+            press)
+                palette complexion '0.76 0.54 0.40'
+                palette hair '0.28 0.24 0.21'
+                echo 'jaw=1.10'
+                ;;
+            *)
+                palette complexion '0.69 0.47 0.34'
+                palette hair '0.17 0.10 0.07'
+                echo 'jaw=1.0'
+                ;;
+        esac
         for source; do
             cat "art/sculta/figures/$source.sculta"
         done
@@ -59,13 +84,18 @@ figure() {
     export_scene "$name"
     if [[ "$name" == squad* ]]; then
         socket=--helmet-socket
+        ranged=--ranged
     fi
     if [[ "$name" == squad* || "$name" == enemy* ]]; then
         combat=--combat
     fi
     case "$name" in
+        public*|staff*) civilian=--civilian ;;
+        press*) civilian=--press ;;
+    esac
+    case "$name" in
         squad*|enemy*|public*|staff*|press*)
-            if ! python3 scripts/rig-figure.py "$staging/$name.glb" "$staging/$name.glb" ${socket:+"$socket"} ${combat:+"$combat"} >"$staging/rig.log" 2>&1; then
+            if ! python3 scripts/rig-figure.py "$staging/$name.glb" "$staging/$name.glb" ${socket:+"$socket"} ${combat:+"$combat"} ${ranged:+"$ranged"} ${civilian:+"$civilian"} >"$staging/rig.log" 2>&1; then
                 cat "$staging/rig.log" >&2
                 echo "BoneDry export failed for $name." >&2
                 exit 1
@@ -74,10 +104,15 @@ figure() {
     esac
 }
 
-helmet() {
+gear() {
     local name="$1"
     {
         printf 'units("m")\n'
+        if [[ "$name" == helmet-* ]]; then
+            profile 32 4
+        else
+            profile 16 2
+        fi
         cat art/sculta/figures/common.sculta "art/sculta/gear/$name.sculta"
     } >"$staging/$name.sculta"
     export_scene "$name"
@@ -89,40 +124,58 @@ blue='0.28 0.62 0.78'
 amber='0.89 0.71 0.28'
 orange='0.90 0.52 0.28'
 scenery paving "$gray" '' paving
+scenery paving-medallion "$gray" '' paving paving-medallion
+for motif in flower petal arc stripe junction; do
+    scenery "paving-$motif" "$gray" '' paving
+done
+scenery paving-drain "$gray" '' paving drain
+scenery paving-border "$gray" '' paving border
+scenery paving-bench "$gray" '' paving border bench
+scenery paving-planter "$gray" '' paving border planting paving-planter
+scenery station-floor "$gray" '' station-floor
+scenery paving-exit "$gray" '' paving paving-exit
 scenery deck "$gray" '' deck
 scenery deck-stripe "$teal" '' deck deck-stripe
+scenery deck-edge "$gray" '' deck deck-edge
+scenery deck-pier "$gray" '' deck deck-edge planting deck-pier
 scenery wood-floor "$gray" '' wood-floor
 scenery stairs "$amber" '' stairs
 scenery wall '0.61 0.63 0.57' '' wall
 scenery wood-wall '0.56 0.36 0.24' '' wall
 scenery station-wall "$teal" '' station-wall
 scenery station-sign "$teal" '' station-wall station-sign
-scenery station-planter "$teal" '' station-planter
+scenery station-planter "$teal" '' planting station-planter
 scenery glass-wall "$gray" 'glass_height=0.91' glass
 scenery glass-prop "$gray" 'glass_height=0.48' glass
 scenery crate "$gray" '' crate
-scenery stall '0.80 0.35 0.26' '' stall
-scenery stall-teal "$teal" '' stall
+scenery stall '0.91 0.32 0.18' '' planting stall
+scenery stall-teal '0.11 0.61 0.57' '' planting stall
 scenery pump "$teal" '' pump
 scenery rubble "$gray" '' rubble
 scenery water-main "$blue" '' utility water
-scenery power-conduit "$amber" '' utility power
-scenery gas-line "$orange" '' utility gas
+scenery power-conduit "$orange" '' utility power
+scenery gas-line "$amber" '' utility gas
 scenery broken-water-main "$blue" $'pipe_radius=0.106\npipe_y=0.026' rubble broken-pipe
-scenery broken-power-conduit "$amber" '' rubble broken-power
-scenery broken-gas-line "$orange" $'pipe_radius=0.053\npipe_y=-0.075' rubble broken-pipe broken-gas-extra
+scenery broken-power-conduit "$orange" '' rubble broken-power
+scenery broken-gas-line "$amber" $'pipe_radius=0.053\npipe_y=-0.075' rubble broken-pipe broken-gas-extra
 
-figure squad '0.17 0.23 0.27' '0.15 0.21 0.25' '0.29 0.57 0.72' common body squad
-figure enemy '0.38 0.18 0.19' '0.20 0.22 0.26' '0.66 0.30 0.29' common body enemy
-public_coat='0.61 0.36 0.28'
-public_pants='0.25 0.30 0.34'
-figure window "$public_coat" "$public_pants" '0.46 0.32 0.45' common body public window
+python3 scripts/texture_scenery.py "$staging"/*.glb
+
+figure squad '0.21 0.27 0.34' '0.19 0.25 0.31' '0.29 0.57 0.72' common body squad hands
+figure enemy '0.38 0.18 0.19' '0.20 0.22 0.26' '0.66 0.30 0.29' common body enemy hands
+public_coat='0.49 0.59 0.48'
+public_pants='0.65 0.59 0.46'
+figure window "$public_coat" "$public_pants" '0.46 0.32 0.45' common body jacket public window
 figure silt "$gray" "$gray" '0.36 0.43 0.31' silt
-figure public "$public_coat" "$public_pants" '0.92 0.87 0.74' common body civilian public
-figure staff '0.26 0.49 0.43' '0.26 0.33 0.33' '0.92 0.87 0.74' common body civilian staff
-figure press '0.28 0.43 0.55' '0.21 0.27 0.33' '0.92 0.87 0.74' common body civilian press
-helmet helmet-patrol
-helmet helmet-recon
+figure public "$public_coat" "$public_pants" '0.92 0.87 0.74' common body civilian jacket public hands
+figure staff '0.26 0.49 0.43' '0.26 0.33 0.33' '0.92 0.87 0.74' common body civilian jacket staff hands
+figure press '0.28 0.43 0.55' '0.21 0.27 0.33' '0.92 0.87 0.74' common body civilian jacket press hands
+gear helmet-patrol
+gear helmet-recon
+gear carbine
+
+# UVs use the exported bind-pose positions. Keep the maps inside each figure.
+python3 scripts/texture_figures.py "$staging"/{squad,enemy,window,silt,public,staff,press,helmet-patrol,helmet-recon}.glb
 
 mkdir -p crates/game/assets/models
 mv "$staging"/*.glb crates/game/assets/models/

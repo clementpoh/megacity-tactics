@@ -27,6 +27,18 @@ headlessly with the same build to print its final simulation hash.
 cargo run -- --replay playtests/<recording>.jsonl
 ```
 
+## Tactical view
+
+Press **Tab** to center the view on the active agent while keeping the current
+zoom and rotation. The mint ring follows the agent as they move. The lower
+left panel shows remaining AP, including partial points.
+
+Press **H** for controls and the map key. **L** opens the combat log. Browse
+older and newer entries with **[** and **]**, and close either panel with
+**Esc**. **R** restarts the mission and restores the opening view.
+
+The HUD uses Fira Sans under the [SIL Open Font License](crates/game/assets/fonts/FiraSans-License.txt).
+
 ## 3D models
 
 The editable Sculta scenes are in `art/sculta/`, and the humanoid rig and walk
@@ -39,6 +51,12 @@ Ship a single GLB per figure. Bevy applies status colors to the named accent
 material while reusing the mesh and rig. The asset tests check that the shipped
 GLBs match the runtime list and catch new files with duplicate binary payloads.
 Keep rendered playtest previews out of Git.
+
+After rigging, `scripts/texture_figures.py` bakes color and roughness maps into
+the seven figures and both helmets. It uses the Python standard library.
+Edit the surface patterns and material mapping there, and the base paint in
+Sculta. Texture coordinates follow the mesh through animation. Status colors
+multiply the surface pattern.
 
 Two squad members wear Patrol helmets and two wear Recon helmets. Both are
 authored in `art/sculta/gear/` and attach to the head rig.

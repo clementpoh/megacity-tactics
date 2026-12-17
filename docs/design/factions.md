@@ -10,7 +10,7 @@ Names follow the era they come from: founding-era and undercity groups have heav
 | --- | --- | --- | --- |
 | Senate (legitimate, bankrupt) | The Senate of Calyx | Government, agency funding | Torn over whether to tell the city |
 | Privatized police corporation | Pax Mutual (tiers such as "Pax Silver") | Policing, sold by tier | Contain it quietly |
-| Power utility | Wellspring Authority; the tap site is Station Zero | Energy, including the city's founding energy source | Knew more than it admits |
+| Power utility | Wellspring Authority; the tap site is Station Zero | Energy and gas, including the city's founding energy source | Knew more than it admits |
 | Water monopoly | Watershed Conservancy, run by the Calder family | Water, rationed to keep control | Protects its supply at any cost |
 | Undercity labor syndicate | Caisson Syndicate; members call themselves Load-Bearers | Labor and maintenance | First to see the signs below |
 | Biotech house | House Amarant | Food and biotech | Wants to harvest it |
@@ -50,7 +50,7 @@ Relations are tracked between every pair of factions, not only with the agency, 
 - **Knowledge.** Each faction knows a certain amount of the truth, raised by its own witnesses and by research the agency shares. What it knows changes how it behaves (see its response in the roster).
 - **Corruption.** The horror can secretly compromise a faction. Its relations drift in ways that don't fit its agenda, and investigation can reveal why.
 
-**Gaps in the roster.** Finance and transit are essential systems with no faction. A finance house that holds the senate's debt would make the senate's bankruptcy political, so it is proposed below. Transit could get its own consortium or be run by the senate; that is still open.
+**Gaps in the roster.** Finance and transit are essential systems with no faction. A finance house that holds the senate's debt would make the senate's bankruptcy political, so it is proposed below. Proposed 2026-12-17: transit stays a minor organization (the Span Consortium), not a major faction, because every major faction adds a relationship with each of the others (9 majors make 36 pairs; 11 would make 55). Gas has no faction of its own: the Wellspring Authority runs gas with power, as ADR 0026's tanks already assume.
 
 ### Agendas and leverage
 
@@ -102,7 +102,7 @@ Factions come in two tiers. The 8 to 10 major factions above have full agendas a
 
 | Organization | Patron | Role for the player | Horror angle |
 | --- | --- | --- | --- |
-| Arms manufacturer | Police corporation or finance house | Sells gear; buys what the agency manufactures | Wants horror-derived tech to sell |
+| Greaves Ordnance (arms manufacturer; proposed name) | Founders' Reserve, which underwrote the founding garrison's arms | Sells ballistics and standard armour; buys what the agency manufactures; supplies the black market | Wants horror-derived tech to sell |
 | Clinic | Biotech house | Treats soldiers' mental exposure | Sees strange patients early |
 | University | Senate | Research partner that speeds up projects | Shared findings can leak |
 | Undercity gangs | Rivals of the police; hired by any faction for proxy work | Human enemies on missions; sometimes informants | Hear about the signs below first |

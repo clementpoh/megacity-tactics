@@ -1,2 +1,2 @@
 bed = part_paint(block(0,0,0.071,1,1,0.142))
-slab = ivory(fit(0,0,0.145,0.974,0.974,0.108,0.02))
+slab = fit(0,0,0.145,0.974,0.974,0.108,0.02) | mat("deck porcelain",color=(0.83,0.87,0.84),roughness=0.49)

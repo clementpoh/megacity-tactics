@@ -1,0 +1,6 @@
+# Bronze studs and a glazed sun at the centre of each wayfinding disc.
+outer_ring = jade(pipe(0.333,0.272,0.004,at=(0,0,0.202)))
+inner_ring = brass(pipe(0.249,0.227,0.004,at=(0,0,0.202)))
+studs = brass(cyl(0.016,0.004,10) | radial(12,r=0.303) | move(0,0,0.205))
+rays = teal(fit(0,0,0.202,0.102,0.044,0.004,0.018) | radial(8,r=0.144))
+heart = brass(cyl(0.068,0.004,24,at=(0,0,0.202)))

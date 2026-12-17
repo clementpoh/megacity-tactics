@@ -1,0 +1,6 @@
+Use: a creature sheet for a turned flock that moves across multiple levels of a tactical map.
+Request: show one ordinary ornamental bird and its turned form side by side at the same scale, then show the turned flock crossing two planted terrace levels from high above at a tactical camera angle. Use Image 1 as the appearance reference for the pale civic architecture, plants and daylight.
+Subject: the ordinary bird belongs on a civic garden terrace. The turned bird keeps the same size, plumage colours and overall identity, with a sharper wing shape and an unsettling repeated head angle across the flock. Keep individual birds distinct near the edge of the flock and the whole flock legible as a single moving mass.
+Finish: clean painted concept art with clear wing silhouettes and even daylight.
+Exclude: birds merging into one body, giant birds, gore, rot, glowing eyes, letters, numbers, logos, borders and watermarks.
+Output: landscape, 16:9.

@@ -1,0 +1,50 @@
+{
+  "created": "2026-12-16T00:58:45+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.5.31",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/window-details.txt",
+  "prompt_sha256": "d8d930cb120697bc36c840864836b630d5f3fa7c542a6dfefb42139c5a0a452a",
+  "prompt": "Use: a detail study of a turned Window for 3D modelling.\nRequest: use Image 1 as the appearance reference. Draw three separate studies on a plain light grey sheet. Fill the left half with a close three-quarter view of the tilted turned head. On the right show their left and right hands from the back in the tense curled pose, each attached to enough forearm to show the wrist and the base of the dark chitin feelers.\nSubject: keep the commuter's hair, waxy skin, and dark violet-grey chitin from Image 1. The face has one deep diagonal socket, with a smooth continuous lip of skin. Put the largest cloudy pale eye between the two edges of that same socket, partly in the shadow of its upper lip. Arrange smaller cloudy eyes in short spaced rows across the forehead and both cheeks. Leave skin between the rows and the socket. Give each hand one thumb and four distinct fingers with enough separation to follow each finger to its own knuckle.\nFinish: painted model reference with clear edges and soft, even light.\nExclude: blood, gore, raw flesh, open wounds, horns, glowing eyes, rot, letters, numbers, logos, borders and watermarks.\nOutput: landscape, 16:9.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/window-turn-v1-agy.jpg",
+      "role": "appearance reference",
+      "sha256": "df622b3c843ffb2a3c5bf1217587c5ea9220f735dbd79c70f8377c4221c86ab6",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "3b35e94671e85109e078e642f82bffc5ff5ae38c",
+    "branch": "main",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/window-details-v1-agy.jpg",
+    "sha256": "ac38a77fd22b8d4273d242e597a8f63f4345977d87699a36153bc46dbc373ac0",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "7ea6dcf5-bbcf-4815-8f79-c5bb5b5aa0d7",
+    "denied_actions": null,
+    "reply": "\n\n/Users/cpoh/.gemini/antigravity-cli/brain/7ea6dcf5-bbcf-4815-8f79-c5bb5b5aa0d7/window_turn_detail_study_1797382783443.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/7ea6dcf5-bbcf-4815-8f79-c5bb5b5aa0d7/window_turn_detail_study_1797382783443.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

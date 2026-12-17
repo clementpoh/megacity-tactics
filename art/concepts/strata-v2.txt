@@ -1,0 +1,7 @@
+Use: a painted architecture cutaway for the game's art bible.
+Request: edit Image 1. Keep the four architectural layers in their existing order and the single central shaft connecting them. Redo the Canopy above and behind the garden city using Image 2 as the appearance reference for its solid luminous panels. Let closely joined opaque panels span the entire dome and close the bright apex and pale openings at the rim. Warm made daylight comes from the whole ceiling.
+Request for the garden city: preserve the planted spires and air traffic. Make a few terrace farms legible as parallel crop beds. Show a pair of brightly coloured transit lift cabins on short vertical tracks between the upper terraces.
+Request for the lower layers: erase the label-like marks on the founding city's right-side machine and any panels elsewhere. Keep the sodium-lit concrete, tiny worker silhouettes and cold white clinical facility. Leave the deep's vast curves half in shadow, with a faint glow at their heart.
+Finish: match Image 1's painted cutaway, keeping its four bands distinct.
+Exclude: sky, skylights, transparent roof panels, creatures, tentacles, eyes and distinct faces, labels, arrows, letters, numbers, logos, borders and watermarks.
+Output: portrait, 9:16.

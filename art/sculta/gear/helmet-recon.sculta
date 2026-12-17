@@ -1,10 +1,60 @@
-def recon_paint(mesh) = mesh | mat("recon enamel",color=(0.32,0.67,0.49),metallic=0.15,roughness=0.52)
-helmet = recon_paint(ell(0,0.005,0.369-head_drop,0.047,0.050,0.054))
-helmet_chin = boot(ell(0,-0.015,0.335-head_drop,0.042,0.037,0.026))
-brow = recon_paint(fit(0,-0.040,0.387-head_drop,0.101,0.059,0.023,0.008))
-visor = fit(0,-0.043,0.365-head_drop,0.083,0.032,0.029,0.008)
-  | mat("smoked visor",color=(0.075,0.17,0.19),metallic=0.32,roughness=0.21)
-visor_strip = fit(0,-0.059,0.371-head_drop,0.063,0.005,0.005,0.001)
-  | mat("visor reflection",color=(0.54,0.81,0.74),roughness=0.24)
-receiver = hardware(fit(0.047,0.006,0.365-head_drop,0.026,0.043,0.034,0.004))
-antenna = boot(cyl(0.004,0.064,12,axis="z",at=(0.048,0.014,0.399-head_drop)))
+def recon_fit(mesh) = mesh | move(0,0,head_drop-0.35) | scale(1.10,1.04,1.23) | move(0,0,0.347-head_drop)
+def recon_paint(mesh) = recon_fit(mesh) | mat("recon enamel",color=(0.27,0.53,0.36),metallic=0.13,roughness=0.51)
+helmet = recon_paint(loft([
+    (0.312-head_drop,oval(0,-0.002,0.028,0.032)),
+    (0.329-head_drop,oval(0,0.001,0.044,0.043)),
+    (0.348-head_drop,oval(0,0.004,0.053,0.049)),
+    (0.380-head_drop,oval(0,0.005,0.058,0.054)),
+    (0.398-head_drop,oval(0,0.006,0.053,0.050)),
+    (0.414-head_drop,oval(0,0.008,0.044,0.044)),
+    (0.423-head_drop,oval(0,0.009,0.029,0.032)),
+    (0.426-head_drop,oval(0,0.010,0.015,0.019))
+],segs=32) | smooth(62))
+helmet_chin = boot(recon_fit(sphere(1,segs=16) | scale(0.040,0.036,0.025) | move(0,-0.027,0.330-head_drop) | smooth(62)))
+brow = recon_paint(loft([
+    (0.378-head_drop,arc(0,-0.054,0.054,0.010,0.032)),
+    (0.384-head_drop,arc(0,-0.052,0.056,0.014,0.031)),
+    (0.393-head_drop,arc(0,-0.042,0.052,0.016,0.024)),
+    (0.408-head_drop,arc(0,-0.029,0.042,0.012,0.015)),
+    (0.414-head_drop,arc(0,-0.021,0.032,0.009,0.011))
+],segs=32) | smooth(58))
+visor = recon_fit(loft([
+    (0.343-head_drop,arc(0,-0.052,0.024,0.009,0.008)),
+    (0.350-head_drop,arc(0,-0.052,0.042,0.013,0.018)),
+    (0.359-head_drop,arc(0,-0.052,0.054,0.015,0.027)),
+    (0.372-head_drop,arc(0,-0.051,0.057,0.015,0.030)),
+    (0.382-head_drop,arc(0,-0.050,0.055,0.012,0.028))
+],segs=36) | smooth(60))
+  | mat("smoked visor",color=(0.08,0.13,0.14),metallic=0.26,roughness=0.24)
+def cheek(s) = recon_paint(loft([
+    (0.305-head_drop,oval(s*0.017,-0.041,0.011,0.016)),
+    (0.312-head_drop,oval(s*0.023,-0.042,0.014,0.019)),
+    (0.331-head_drop,oval(s*0.036,-0.037,0.015,0.023)),
+    (0.343-head_drop,oval(s*0.042,-0.029,0.014,0.024)),
+    (0.356-head_drop,oval(s*0.047,-0.014,0.011,0.017))
+],segs=20) | smooth(56))
+left_jaw = cheek(-1)
+right_jaw = cheek(1)
+chin_panel = recon_paint(loft([
+    (0.300-head_drop,arc(0,-0.042,0.015,0.012,0.003)),
+    (0.305-head_drop,arc(0,-0.046,0.026,0.015,0.006)),
+    (0.320-head_drop,arc(0,-0.053,0.031,0.016,0.010)),
+    (0.324-head_drop,arc(0,-0.052,0.025,0.012,0.006))
+],segs=24) | smooth(52))
+crown = recon_paint(loft([
+    (0.387-head_drop,arc(0,-0.059,0.012,0.005,0.003)),
+    (0.395-head_drop,arc(0,-0.054,0.016,0.008,0.004)),
+    (0.411-head_drop,arc(0,-0.040,0.021,0.010,0.004)),
+    (0.424-head_drop,arc(0,-0.019,0.022,0.014,0.006)),
+    (0.429-head_drop,oval(0,0.001,0.018,0.025)),
+    (0.431-head_drop,oval(0,0.003,0.010,0.016))
+],segs=24) | smooth(54))
+rim = boot(recon_fit(loft([
+    (0.373-head_drop,arc(0,-0.055,0.054,0.010,0.028)),
+    (0.377-head_drop,arc(0,-0.056,0.056,0.012,0.032)),
+    (0.381-head_drop,arc(0,-0.054,0.054,0.011,0.030))
+],segs=32) | smooth(56)))
+left_receiver = recon_paint(pad(-0.052,0.002,0.358-head_drop,0.021,0.040,0.036,0.007))
+right_receiver = recon_paint(pad(0.052,0.002,0.358-head_drop,0.021,0.040,0.036,0.007))
+left_pad = boot(recon_fit(pad(-0.048,0.004,0.359-head_drop,0.022,0.051,0.046,0.009)))
+right_pad = boot(recon_fit(pad(0.048,0.004,0.359-head_drop,0.022,0.051,0.046,0.009)))

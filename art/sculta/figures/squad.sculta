@@ -1,26 +1,179 @@
-del("head")
-def plating(mesh) = mesh | mat("armor enamel",color=(accent_r,accent_g,accent_b),metallic=0.17,roughness=0.52)
+del("neck")
+def plating(mesh) = mesh | mat("cream armor",color=(0.91,0.87,0.76),metallic=0.08,roughness=0.52)
+def trim(mesh) = mesh | mat("armor enamel",color=(accent_r,accent_g,accent_b),metallic=0.17,roughness=0.52)
 def hardpoint(mesh) = mesh | mat("dark composite",color=(0.16,0.22,0.25),metallic=0.08,roughness=0.68)
+def webbing(mesh) = mesh | mat("field webbing",color=(0.30,0.28,0.24),roughness=0.88)
+wrist_x = 0.149
+def hand_finish(mesh) = boot(mesh)
 
-vest = hardpoint(loft([(0.074,oval(0,0.005,0.079,0.051)),(0.126,oval(0,0.007,0.084,0.055)),(0.195,oval(0,0.005,0.097,0.059)),(0.227,oval(0,0.006,0.087,0.047)),(0.245,oval(0,0.006,0.060,0.032))],segs=20) | smooth(47))
-chest = plating(ell(0,-0.046,0.18,0.082,0.024,0.048))
-collar = hardpoint(ell(0,-0.001,0.248,0.048,0.037,0.015))
-left_plate = plating(ell(-0.102,-0.009,0.211,0.041,0.039,0.022))
-right_plate = plating(ell(0.102,-0.009,0.211,0.041,0.039,0.022))
-left_waist_plate = plating(fit(-0.037,-0.046,0.094,0.069,0.026,0.040,0.005))
-right_waist_plate = plating(fit(0.037,-0.046,0.094,0.069,0.026,0.040,0.005))
-belt = boot(ell(0,0.002,0.055,0.08,0.051,0.021))
-buckle = hardware(fit(0,-0.05,0.055,0.049,0.015,0.025,0.005))
-left_pack = boot(fit(-0.065,-0.048,0.071,0.031,0.032,0.043,0.005))
-right_pack = boot(fit(0.065,-0.048,0.071,0.031,0.032,0.043,0.005))
-backpack = hardpoint(fit(0,0.061,0.169,0.105,0.055,0.138,0.012))
-pack_lid = fit(0,0.087,0.201,0.091,0.029,0.062,0.008)
-  | mat("Bureau identification panel",color=(0.88,0.83,0.67),metallic=0.08,roughness=0.62)
-left_knee = plating(ell(-0.048,-0.027,-0.201,0.030,0.016,0.032))
-right_knee = plating(ell(0.048,-0.027,-0.201,0.030,0.016,0.032))
-left_shin = hardpoint(ell(-0.05,-0.019,-0.275,0.024,0.018,0.050))
-right_shin = hardpoint(ell(0.05,-0.019,-0.275,0.024,0.018,0.050))
-left_glove = boot(fingers(-1))
-right_glove = boot(fingers(1))
-left_bracer = plating(ell(-0.111,-0.025,0.003,0.025,0.026,0.043))
-right_bracer = plating(ell(0.111,-0.025,0.003,0.025,0.026,0.043))
+# The undersuit tucks inside the belt.
+jacket = cloth(torso() | scale(0.84,0.85,0.79) | move(0,0,0.052))
+vest = hardpoint(loft([
+    (0.061,oval(0,0.008,0.076,0.055)),
+    (0.082,oval(0,0.008,0.079,0.055)),
+    (0.118,oval(0,0.008,0.082,0.056)),
+    (0.151,oval(0,0.007,0.094,0.061)),
+    (0.196,oval(0,0.005,0.104,0.068)),
+    (0.226,oval(0,0.006,0.102,0.056)),
+    (0.247,oval(0,0.007,0.079,0.044)),
+    (0.257,oval(0,0.007,0.051,0.036))
+],segs=32) | smooth(60))
+# A deep return under the arms leaves the centre of the breastplate proud.
+chest = plating(loft([
+    (0.119,arc(0,-0.056,0.044,0.008,0.009)),
+    (0.123,arc(0,-0.057,0.063,0.012,0.020)),
+    (0.133,arc(0,-0.058,0.079,0.015,0.031)),
+    (0.155,arc(0,-0.060,0.093,0.019,0.042)),
+    (0.181,arc(0,-0.061,0.100,0.023,0.049)),
+    (0.197,arc(0,-0.061,0.098,0.022,0.046)),
+    (0.208,arc(0,-0.058,0.091,0.021,0.038)),
+    (0.226,arc(0,-0.049,0.082,0.018,0.029)),
+    (0.237,arc(0,-0.039,0.068,0.014,0.020)),
+    (0.242,arc(0,-0.034,0.054,0.009,0.014))
+],segs=32) | subsurf(levels=1) | smooth(64))
+# The upper lip tucks under the collar. A dark return separates its edge
+# from the white ceramic below, following the pitch of the breastplate.
+yoke_seal = hardpoint(loft([
+    (0.207,arc(0,-0.074,0.025,0.007,0.004)),
+    (0.211,arc(0,-0.072,0.037,0.008,0.007)),
+    (0.231,arc(0,-0.056,0.042,0.009,0.010)),
+    (0.241,arc(0,-0.043,0.040,0.008,0.009))
+],segs=24) | smooth(55))
+yoke = plating(loft([
+    (0.211,arc(0,-0.076,0.025,0.007,0.004)),
+    (0.214,arc(0,-0.074,0.035,0.008,0.007)),
+    (0.230,arc(0,-0.060,0.045,0.009,0.010)),
+    (0.240,arc(0,-0.049,0.043,0.009,0.009))
+],segs=24) | smooth(53))
+def harness(s) = webbing(loft([
+    (0.192,oval(s*0.067,-0.056,0.011,0.007)),
+    (0.205,oval(s*0.066,-0.055,0.014,0.011)),
+    (0.226,oval(s*0.063,-0.044,0.012,0.010)),
+    (0.245,oval(s*0.059,-0.025,0.012,0.012)),
+    (0.256,oval(s*0.057,0.000,0.012,0.022)),
+    (0.259,oval(s*0.056,0.007,0.009,0.016))
+],segs=16) | smooth(60))
+strap_left = harness(-1)
+strap_right = harness(1)
+def clasp(s) = hardware(pad(0,0,0,0.028,0.012,0.020,0.003) | rot(-20,0,s*30) | move(s*0.067,-0.062,0.202))
+left_clasp = clasp(-1)
+right_clasp = clasp(1)
+collar = hardpoint(loft([
+    (0.242,oval(0,0.005,0.060,0.043)),
+    (0.253,oval(0,0.005,0.058,0.045)),
+    (0.265,oval(0,0.005,0.049,0.039)),
+    (0.268,oval(0,0.005,0.044,0.036))
+],segs=28) | smooth(55))
+neck = boot(loft([
+    (0.246,oval(0,0.006,0.050,0.035)),
+    (0.262,oval(0,0.007,0.043,0.034)),
+    (0.281,oval(0,0.007,0.033,0.028)),
+    (0.299,oval(0,0.008,0.029,0.025)),
+    (0.311,oval(0,0.008,0.023,0.020))
+],segs=24) | smooth(60))
+
+# Tilt the edge of each shell out over the deltoid, leaving a flexible lip.
+def shoulder(s) = loft([
+    (-0.043,oval(0,0,0.038,0.045)),
+    (-0.041,oval(0,0,0.043,0.052)),
+    (-0.032,oval(0,0,0.045,0.054)),
+    (-0.019,oval(-s*0.001,0,0.046,0.056)),
+    (0.002,oval(-s*0.002,0,0.044,0.054)),
+    (0.020,oval(-s*0.005,0,0.040,0.050)),
+    (0.033,oval(-s*0.009,0,0.035,0.042)),
+    (0.043,oval(-s*0.013,0,0.028,0.034)),
+    (0.048,oval(-s*0.016,0,0.020,0.024)),
+    (0.050,oval(-s*0.018,0,0.008,0.013))
+],segs=24) | smooth(62) | rot(0,-s*20,0) | move(s*0.119,0.004,0.210)
+def arm_band(s,z,w,d,h) = loft([
+    (-h,oval(0,0,w-0.003,d-0.003)),
+    (-h+0.004,oval(0,0,w,d)),
+    (h-0.003,oval(0,0,w+0.002,d+0.002)),
+    (h,oval(0,0,w,d))
+],segs=22) | smooth(50) | rot(0,-s*20,0) | move(s*(0.119+(0.210-z)*0.33),0.004,z)
+left_plate = plating(shoulder(-1))
+right_plate = plating(shoulder(1))
+left_shoulder_seal = hardpoint(arm_band(-1,0.166,0.038,0.046,0.008))
+right_shoulder_seal = hardpoint(arm_band(1,0.166,0.038,0.046,0.008))
+left_status_plate = trim(arm_band(-1,0.144,0.031,0.039,0.019))
+right_status_plate = trim(arm_band(1,0.144,0.031,0.039,0.019))
+left_plate_rivet = hardware(detail(-0.136,-0.049,0.193,0.005,0.003,0.005))
+right_plate_rivet = hardware(detail(0.136,-0.049,0.193,0.005,0.003,0.005))
+def gauntlet(s) = plating(loft([
+    (-0.049,oval(s*0.151,-0.032,0.021,0.024)),
+    (-0.041,oval(s*0.152,-0.032,0.024,0.028)),
+    (-0.019,oval(s*0.149,-0.025,0.028,0.033)),
+    (0.006,oval(s*0.145,-0.018,0.031,0.038)),
+    (0.022,oval(s*0.143,-0.013,0.031,0.039)),
+    (0.033,oval(s*0.142,-0.012,0.028,0.036)),
+    (0.041,oval(s*0.140,-0.011,0.021,0.028))
+],segs=22) | smooth(60))
+def wrist(s) = hardpoint(loft([
+    (-0.063,oval(s*0.149,-0.034,0.019,0.022)),
+    (-0.059,oval(s*0.149,-0.033,0.022,0.024)),
+    (-0.046,oval(s*0.148,-0.030,0.024,0.027)),
+    (-0.043,oval(s*0.148,-0.029,0.021,0.024))
+],segs=20) | smooth(55))
+def knuckle(s) = hardpoint(detail(s*0.164,-0.038,-0.082,0.006,0.020,0.012))
+left_bracer = gauntlet(-1)
+right_bracer = gauntlet(1)
+left_wrist = wrist(-1)
+right_wrist = wrist(1)
+left_knuckle = knuckle(-1)
+right_knuckle = knuckle(1)
+
+abdomen_seal = hardpoint(loft([
+    (0.071,arc(0,-0.043,0.052,0.013,0.013)),
+    (0.106,arc(0,-0.049,0.076,0.017,0.028)),
+    (0.139,arc(0,-0.048,0.080,0.016,0.030))
+],segs=28) | smooth(58))
+abdomen = plating(loft([
+    (0.077,arc(0,-0.054,0.029,0.010,0.005)),
+    (0.082,arc(0,-0.056,0.043,0.013,0.010)),
+    (0.097,arc(0,-0.057,0.055,0.015,0.015)),
+    (0.111,arc(0,-0.056,0.064,0.016,0.021)),
+    (0.116,arc(0,-0.054,0.061,0.014,0.019))
+],segs=32) | smooth(56))
+belt = webbing(loft([
+    (0.034,oval(0,0.004,0.090,0.059)),
+    (0.038,oval(0,0.004,0.093,0.062)),
+    (0.069,oval(0,0.004,0.088,0.058)),
+    (0.073,oval(0,0.004,0.084,0.055))
+],segs=28) | smooth(48))
+buckle = hardware(pad(0,-0.057,0.054,0.042,0.015,0.029,0.004))
+def pouch(s) = webbing(pad(0,0,0,0.044,0.034,0.054,0.009) | rot(0,0,s*36) | move(s*0.063,-0.043,0.048))
+left_pack = pouch(-1)
+right_pack = pouch(1)
+left_thigh_band = webbing(detail(-0.045,0.004,-0.065,0.049,0.058,0.013))
+left_thigh_kit = hardpoint(pad(0,0,0,0.035,0.049,0.087,0.010) | rot(0,0,-24) | move(-0.088,-0.019,-0.068))
+backpack = hardpoint(pad(0,0.061,0.167,0.106,0.053,0.129,0.016))
+pack_lid = plating(pad(0,0.086,0.198,0.080,0.017,0.044,0.007))
+pack_inset = trim(pad(0,0.095,0.195,0.051,0.008,0.012,0.003))
+
+# Wrap the ceramic around the tibia and taper it into the ankle.
+def greave(s) = loft([
+    (-0.336,arc(s*0.052,-0.027,0.020,0.011,0.009)),
+    (-0.325,arc(s*0.052,-0.030,0.026,0.013,0.014)),
+    (-0.296,arc(s*0.051,-0.031,0.029,0.015,0.017)),
+    (-0.263,arc(s*0.051,-0.033,0.034,0.017,0.022)),
+    (-0.242,arc(s*0.050,-0.035,0.035,0.016,0.022)),
+    (-0.230,arc(s*0.048,-0.033,0.031,0.013,0.018))
+],segs=24) | smooth(58)
+def kneepad(s) = loft([
+    (-0.225,arc(s*0.047,-0.040,0.021,0.010,0.010)),
+    (-0.219,arc(s*0.047,-0.043,0.029,0.012,0.016)),
+    (-0.200,arc(s*0.047,-0.046,0.036,0.017,0.024)),
+    (-0.188,arc(s*0.047,-0.044,0.036,0.017,0.022)),
+    (-0.177,arc(s*0.046,-0.039,0.033,0.014,0.019)),
+    (-0.171,arc(s*0.046,-0.037,0.027,0.010,0.015))
+],segs=24) | smooth(60)
+def shin_seal(s) = hardpoint(greave(s) | scale(1.08,1,1.10) | move(-s*0.004,0.007,0.028))
+def knee_seal(s) = hardpoint(kneepad(s) | scale(1.10,1,1.20) | move(-s*0.005,0.009,0.040))
+left_knee = plating(kneepad(-1))
+right_knee = plating(kneepad(1))
+left_shin = plating(greave(-1))
+right_shin = plating(greave(1))
+left_knee_seal = knee_seal(-1)
+right_knee_seal = knee_seal(1)
+left_shin_seal = shin_seal(-1)
+right_shin_seal = shin_seal(1)

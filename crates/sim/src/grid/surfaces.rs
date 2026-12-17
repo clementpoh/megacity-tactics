@@ -1,14 +1,15 @@
 //! Surfaces and clouds: how elements act on the grid (ADR 0010, provisional).
 //!
-//! Every change goes through `TileGrid::hit`, one fixed table of what an element does
-//! to a cell, so a replay always gives the same result. Sources are the embedded city
-//! systems (`release`), and the environment phase ticks everything once per round
-//! (`tick_surfaces`). Numbers are named constants, to be tuned by playtesting.
+//! `TileGrid::hit` sets out what an element does to a cell. A flood then shares any
+//! remaining charge across the water it connects. Sources are embedded city systems
+//! (`release`), and the environment phase ticks everything once per round
+//! (`tick_surfaces`).
 
 use std::collections::VecDeque;
 
 use super::{
-    Cloud, DamageOutcome, EmbeddedSystem, GridPos, PartKind, Surface, TileGrid, neighbours_on_level,
+    Cloud, DamageOutcome, EmbeddedSystem, FLOOD_RADIUS, GridPos, PartKind, Surface, TileGrid,
+    neighbours_on_level,
 };
 
 /// Rounds electrified water stays live before it goes back to water.
@@ -173,9 +174,60 @@ impl TileGrid {
         }
     }
 
-    /// Electrify every cell of the body of water connected to `origin` on its level.
+    /// Flood through floor, stairs and rubble within the same-level flood radius.
+    fn flood(&mut self, origin: GridPos) {
+        let mut seen = vec![false; self.cells.len()];
+        let mut frontier = VecDeque::from([(origin, 0u16)]);
+        let mut added = Vec::new();
+        while let Some((p, distance)) = frontier.pop_front() {
+            let Some(i) = self.index(p) else { continue };
+            if seen[i] || !self.holds_surface(i) {
+                continue;
+            }
+            seen[i] = true;
+            if self.surfaces[i].is_none() {
+                added.push(p);
+            }
+            self.hit(p, Element::Water);
+            if distance < FLOOD_RADIUS {
+                frontier.extend(neighbours_on_level(p).map(|next| (next, distance + 1)));
+            }
+        }
+
+        // Check the completed flood. A newly wet tile can bridge two pools and carry
+        // a remaining charge beyond the flood's radius into pre-existing water.
+        seen.fill(false);
+        for p in added {
+            let body = self.water_body(p, &mut seen);
+            let rounds = body
+                .iter()
+                .filter_map(|&i| match self.surfaces[i] {
+                    Some(Surface::ElectrifiedWater { rounds }) => Some(rounds),
+                    _ => None,
+                })
+                .max()
+                .unwrap_or(0);
+            if rounds > 0 {
+                self.set_charge(body, rounds);
+            }
+        }
+    }
+
+    /// A fresh electricity hit gives the whole connected body a full charge.
     fn electrify_body(&mut self, origin: GridPos) {
         let mut seen = vec![false; self.cells.len()];
+        let body = self.water_body(origin, &mut seen);
+        self.set_charge(body, ELECTRIFIED_ROUNDS);
+    }
+
+    fn set_charge(&mut self, body: Vec<usize>, rounds: u8) {
+        for i in body {
+            self.surfaces[i] = Some(Surface::ElectrifiedWater { rounds });
+        }
+    }
+
+    fn water_body(&self, origin: GridPos, seen: &mut [bool]) -> Vec<usize> {
+        let mut body = Vec::new();
         let mut frontier = VecDeque::from([origin]);
         while let Some(p) = frontier.pop_front() {
             let Some(i) = self.index(p) else { continue };
@@ -189,11 +241,10 @@ impl TileGrid {
             ) {
                 continue;
             }
-            self.surfaces[i] = Some(Surface::ElectrifiedWater {
-                rounds: ELECTRIFIED_ROUNDS,
-            });
+            body.push(i);
             frontier.extend(neighbours_on_level(p));
         }
+        body
     }
 
     fn holds_surface(&self, i: usize) -> bool {
@@ -298,6 +349,29 @@ mod tests {
                 g.hit(p, e);
             }
             assert_eq!((g.surface(p), g.cloud(p)), (None, None));
+        }
+    }
+
+    #[test]
+    fn a_flood_joining_live_pools_inherits_the_longest_remaining_charge() {
+        let mut grid = cell(Material::Concrete, None);
+        let left = grid.index(GridPos { x: 0, ..P }).unwrap();
+        let right = grid.index(GridPos { x: 2, ..P }).unwrap();
+        grid.surfaces[left] = Some(Surface::ElectrifiedWater { rounds: 1 });
+        grid.surfaces[right] = Some(Surface::ElectrifiedWater { rounds: 3 });
+
+        grid.flood(P);
+        for x in 0..3 {
+            assert_eq!(
+                grid.surface(GridPos { x, ..P }),
+                Some(Surface::ElectrifiedWater { rounds: 3 })
+            );
+        }
+        for _ in 0..3 {
+            grid.tick_surfaces();
+        }
+        for x in 0..3 {
+            assert_eq!(grid.surface(GridPos { x, ..P }), Some(Surface::Water));
         }
     }
 }

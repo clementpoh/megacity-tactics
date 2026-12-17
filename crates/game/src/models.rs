@@ -4,6 +4,7 @@ use bevy::gltf::GltfAssetLabel;
 use bevy::prelude::*;
 
 pub(crate) mod actors;
+pub(crate) mod fall;
 pub(crate) mod gear;
 pub(crate) mod motion;
 pub(crate) mod scenery;
@@ -17,11 +18,12 @@ pub fn required_models() -> Vec<String> {
     let mut names = Actor::ALL.map(|actor| actor.name().to_string()).to_vec();
     names.extend(Scenery::ALL.iter().map(|s| s.name().to_string()));
     names.extend(gear::Helmet::ALL.map(|helmet| helmet.name().to_string()));
+    names.push("carbine".to_string());
     names.sort();
     names.dedup();
     names
 }
 
-fn scene(server: &AssetServer, name: &str) -> Handle<WorldAsset> {
+pub(crate) fn scene(server: &AssetServer, name: &str) -> Handle<WorldAsset> {
     server.load(GltfAssetLabel::Scene(0).from_asset(format!("models/{name}.glb")))
 }

@@ -1,0 +1,40 @@
+{
+  "created": "2026-12-15T07:49:50+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.5.31",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/strata.txt",
+  "prompt_sha256": "43b3351ce7f998c50e023057c35b7466eab5d7e1d5d5fcc55b3b170fe3463110",
+  "prompt": "Use: concept art for a game's art bible: a cutaway of one domed megacity showing four layers of architecture, older and stranger the deeper they go.\nScene: a vertical slice through the city from the spires down to bedrock, painted as a picture, not a diagram. Top band, under the glowing ceiling of an opaque dome: the garden city, slender spires and mid-level terraces planted with gardens and small farms, broad clean forms, flying vehicles between the towers, colourful transit lifts. Second band, buried beneath the garden city's foundations: the founding city, heavy raw-concrete brutalist megastructures, massive piers and vaulted halls, worn lamps, a few maintenance workers. Third band: a clinical facility, smooth white panels, sealed bulkheads and strip lights, clean, empty and plainly older than the concrete above it. Bottom band: architecture no human built, vast dark curved forms at a scale that dwarfs the facility, only half seen, with a faint glow at their heart beneath the centre of the city. One lift shaft runs down through every band.\nComposition: tall; the garden city about a third of the height, the founding city a third, the facility a sixth, the deep a sixth; each band clearly distinct.\nFinish: painterly concept art with clear, readable layering; not a photograph and not a 3D render.\nLight and palette: the top band in bright, warm made daylight; the founding city in dim sodium lamplight; the facility in cold white light; the deep dark, lit only by its faint glow.\nExclude: creatures, tentacles, eyes or faces anywhere, the deep included; labels, arrows, letters or numbers; lettering or watermark.\nOutput: portrait, 9:16. No lettering, border or watermark.\n",
+  "inputs": [],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "6c3fcf8ffa41f9e72a4a3731327139aaa323a5c5",
+    "branch": "main",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/strata-v1-agy.jpg",
+    "sha256": "e4d7c9a236365d5ea65742ba480e4f79710cf6e189bdfb333ccf9d289b50ea4e",
+    "width": 756,
+    "height": 1344,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "1f21d90d-0218-49d0-9c6a-0e2a14b2d52d",
+    "denied_actions": null,
+    "reply": "Generating the image.\n/Users/cpoh/.gemini/antigravity-cli/brain/1f21d90d-0218-49d0-9c6a-0e2a14b2d52d/domed_megacity_cutaway_1797321037368.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/1f21d90d-0218-49d0-9c6a-0e2a14b2d52d/domed_megacity_cutaway_1797321037368.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

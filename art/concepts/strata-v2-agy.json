@@ -1,0 +1,59 @@
+{
+  "created": "2026-12-15T08:48:32+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.5.31",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/strata-v2.txt",
+  "prompt_sha256": "d208b19f31584e2aae2e458653f5d755ccd14247eb74fc6842f845af0a42606e",
+  "prompt": "Use: a painted architecture cutaway for the game's art bible.\nRequest: edit Image 1. Keep the four architectural layers in their existing order and the single central shaft connecting them. Redo the Canopy above and behind the garden city using Image 2 as the appearance reference for its solid luminous panels. Let closely joined opaque panels span the entire dome and close the bright apex and pale openings at the rim. Warm made daylight comes from the whole ceiling.\nRequest for the garden city: preserve the planted spires and air traffic. Make a few terrace farms legible as parallel crop beds. Show a pair of brightly coloured transit lift cabins on short vertical tracks between the upper terraces.\nRequest for the lower layers: erase the label-like marks on the founding city's right-side machine and any panels elsewhere. Keep the sodium-lit concrete, tiny worker silhouettes and cold white clinical facility. Leave the deep's vast curves half in shadow, with a faint glow at their heart.\nFinish: match Image 1's painted cutaway, keeping its four bands distinct.\nExclude: sky, skylights, transparent roof panels, creatures, tentacles, eyes and distinct faces, labels, arrows, letters, numbers, logos, borders and watermarks.\nOutput: portrait, 9:16.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/strata-v1-agy.jpg",
+      "role": "appearance reference",
+      "sha256": "e4d7c9a236365d5ea65742ba480e4f79710cf6e189bdfb333ccf9d289b50ea4e",
+      "width": 756,
+      "height": 1344,
+      "format": "JPEG"
+    },
+    {
+      "image": 2,
+      "path": "art/concepts/calyx-eve-v1-agy.jpg",
+      "role": "appearance reference",
+      "sha256": "3dfba621d067baf8d03f47a3647e8e1bb1dd4713fdb4924d6bbd7fb09c21e861",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "3b35e94671e85109e078e642f82bffc5ff5ae38c",
+    "branch": "main",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/strata-v2-agy.jpg",
+    "sha256": "be3534e7cbfc7e41dabf8e13cc2c43f9a2233d4731a35549efc897826033fe46",
+    "width": 756,
+    "height": 1344,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "109b3aca-fcc9-467b-ba20-8a3c54b2a4a1",
+    "denied_actions": null,
+    "reply": "Generating the image.\n/Users/cpoh/.gemini/antigravity-cli/brain/109b3aca-fcc9-467b-ba20-8a3c54b2a4a1/strata_cutaway_edit_1797324563752.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/109b3aca-fcc9-467b-ba20-8a3c54b2a4a1/strata_cutaway_edit_1797324563752.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

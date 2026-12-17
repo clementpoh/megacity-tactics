@@ -1,13 +1,20 @@
 # The game uses a one-unit tile. Feet are at -0.40 and the front faces -Y.
 head_drop = 0.017
 
-def oval(x,y,rx,ry) = [(x+rx*cos(2*pi*i/16),y+ry*sin(2*pi*i/16)) for i in range(16)]
+def oval(x,y,rx,ry) = [(x+rx*cos(2*pi*i/profile_steps),y+ry*sin(2*pi*i/profile_steps)) for i in range(profile_steps)]
 def ell(x,y,z,rx,ry,rz) = sphere(1) | scale(rx,ry,rz) | move(x,y,z) | smooth(55)
-def fit(x,y,z,w,d,h,r) = box(w,d,h) | bevel(vertical,r,segs=2) | move(x,y,z)
+def fit(x,y,z,w,d,h,r) = box(w,d,h) | bevel(vertical,r,segs=bevel_steps) | move(x,y,z)
 def cloth(mesh) = mesh | mat("uniform",color=(coat_r,coat_g,coat_b),roughness=0.91)
 def pants(mesh) = mesh | mat("trousers",color=(pants_r,pants_g,pants_b),roughness=0.88)
 def mark(mesh) = mesh | mat("role and status",color=(accent_r,accent_g,accent_b),roughness=0.57)
-def skin(mesh) = mesh | mat("skin",color=(0.69,0.47,0.34),roughness=0.71)
+def skin(mesh) = mesh | mat("skin",color=(complexion_r,complexion_g,complexion_b),roughness=0.71)
 def boot(mesh) = mesh | mat("boot leather",color=(0.14,0.18,0.20),roughness=0.80)
 def sole(mesh) = mesh | mat("rubber sole",color=(0.075,0.093,0.104),roughness=0.95)
 def hardware(mesh) = mesh | mat("fasteners",color=(0.42,0.48,0.48),metallic=0.34,roughness=0.48)
+
+# Spend the radial samples on the silhouette, keeping tiny fittings light.
+def detail(x,y,z,rx,ry,rz) = sphere(1,segs=10) | scale(rx,ry,rz) | move(x,y,z) | smooth(75)
+def pad(x,y,z,w,d,h,r) = box(w,d,h) | bevel(all,r) | subsurf(levels=1) | smooth(65) | move(x,y,z)
+def ring_profile(x,y,rx,ry,n) = [(x+rx*cos(2*pi*i/n),y+ry*sin(2*pi*i/n)) for i in range(n)]
+# Thin shells wrap back around the sides. The two faces share the same curve.
+def arc(x,y,w,d,bend) = [(x+w*cos(2*pi*i/profile_steps),y+d*sin(2*pi*i/profile_steps)+bend*cos(2*pi*i/profile_steps)*cos(2*pi*i/profile_steps)) for i in range(profile_steps)]

@@ -1,0 +1,6 @@
+Use: title-screen concept art for Calyx on the eve of the bicentennial.
+Request: edit Image 1 with two local changes. Replace the existing branching crack in the upper left with a single fine dark hairline contained well inside one of the luminous panels. Leave visible unbroken panel surface between both ends of the crack and the nearest seam.
+Request for the ship gate: keep the gate at the same place on the distant rim with dark storm clouds beyond it. Set the passenger liner against the dark opening with a strip of sky visibly separating its entire silhouette from the gate jambs. Tip its bow slightly upward and outward as it departs. Give its hull a subtle row of warm passenger windows as small points of light.
+Composition and finish: preserve the painted view, opaque glowing dome, dusk palette, upper residential terrace, planted city rings, spires, crowds and plain-colour festivity of Image 1.
+Exclude: grime, decay, neon, rain, sun, moon or stars inside the dome, monsters, letters, words, numbers, logos, lettering, borders and watermarks.
+Output: landscape, 16:9.

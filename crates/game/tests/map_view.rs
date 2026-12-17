@@ -9,7 +9,8 @@ use megacity_tactics::{
 };
 use sim::grid::{FactionId, GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder};
 use sim::prototype_map::{
-    CONDUIT_AT, PART_HP, SPINE_GAS_AT, STATION_DOORS, SYSTEM_HP, WATER_MAIN_AT, prototype_map,
+    CONDUIT_AT, EXITS, PART_HP, SPINE_GAS_AT, STATION_DOORS, SYSTEM_HP, WATER_MAIN_AT,
+    prototype_map,
 };
 
 fn part(kind: PartKind) -> MapPart {
@@ -181,6 +182,40 @@ fn destroyed_utilities_select_their_matching_glb_scene() {
 }
 
 #[test]
+fn plaza_and_station_finishes_follow_floor_destruction() {
+    let mut app = map_app(prototype_map());
+    app.update();
+    let tiles = [
+        (3, 3, "paving-flower"),
+        (3, 4, "paving-petal"),
+        (2, 2, "paving-arc"),
+        (5, 3, "paving-stripe"),
+        (12, 12, "paving-junction"),
+        (6, 5, "paving-drain"),
+        (5, 0, "paving-planter"),
+        (3, 0, "paving-bench"),
+        (0, 6, "paving-border"),
+        (18, 16, "station-floor"),
+    ];
+    for (x, y, name) in tiles {
+        let pos = GridPos { x, y, z: 0 };
+        assert_eq!(app.world().resource::<DrawnCells>().model(pos), Some(name));
+        app.world_mut()
+            .resource_mut::<MapGrid>()
+            .0
+            .damage(pos, PART_HP);
+    }
+    app.update();
+    for (x, y, _) in tiles {
+        let pos = GridPos { x, y, z: 0 };
+        assert_eq!(
+            app.world().resource::<DrawnCells>().model(pos),
+            Some("rubble")
+        );
+    }
+}
+
+#[test]
 fn station_entrance_dressing_uses_the_existing_destructible_walls() {
     let (x, y) = STATION_DOORS[0];
     let sign = GridPos { x: x + 1, y, z: 0 };
@@ -201,4 +236,99 @@ fn station_entrance_dressing_uses_the_existing_destructible_walls() {
     let terrain = app.world().resource::<DrawnCells>();
     assert_eq!(terrain.model(sign), Some("rubble"));
     assert_eq!(terrain.model(planter), Some("rubble"));
+}
+
+#[test]
+fn pump_street_marks_all_four_simulation_exits() {
+    let mut app = map_app(prototype_map());
+    app.update();
+    let terrain = app.world().resource::<DrawnCells>();
+    for exit in EXITS {
+        assert_eq!(terrain.model(exit), Some("paving-exit"));
+    }
+}
+
+#[test]
+fn breaking_utilities_emits_effects_and_reset_clears_them() {
+    use megacity_tactics::{Layer, Look, SurfaceShade};
+
+    let mut app = map_app(prototype_map());
+    let count = |app: &mut App, label| {
+        let world = app.world_mut();
+        world
+            .query::<&Name>()
+            .iter(world)
+            .filter(|name| name.as_str() == label)
+            .count()
+    };
+    app.update();
+    assert_eq!(count(&mut app, "Water-main spray"), 0);
+    app.world_mut()
+        .resource_mut::<MapGrid>()
+        .0
+        .damage(WATER_MAIN_AT, SYSTEM_HP);
+    app.update();
+    assert_eq!(count(&mut app, "Water-main spray"), 1);
+    app.world_mut()
+        .resource_mut::<MapGrid>()
+        .0
+        .damage(CONDUIT_AT, SYSTEM_HP);
+    app.update();
+    assert_eq!(count(&mut app, "Conduit spark"), 1);
+    let expected = {
+        let world = app.world();
+        let grid = &world.resource::<MapGrid>().0;
+        let drawn = world.resource::<DrawnCells>();
+        grid.iter()
+            .filter(|(p, _)| {
+                drawn.look(*p, Layer::Surface) == Some(Look::Surface(SurfaceShade::Electrified))
+            })
+            .count()
+    };
+    assert!(expected > 1);
+    assert_eq!(count(&mut app, "Live-water arc"), expected);
+
+    app.world_mut().resource_mut::<MapGrid>().0 = prototype_map();
+    app.update();
+    for label in ["Water-main spray", "Conduit spark", "Live-water arc"] {
+        assert_eq!(count(&mut app, label), 0);
+    }
+}
+
+#[test]
+fn pump_street_draws_live_water_where_a_burst_extends_the_charged_pool() {
+    use megacity_tactics::{CellPos, Layer, Look, SurfaceShade};
+
+    let wet_before = GridPos { x: 12, y: 10, z: 0 };
+    let new_water = GridPos { x: 11, y: 12, z: 0 };
+    let electrified = Some(Look::Surface(SurfaceShade::Electrified));
+    let mut app = map_app(prototype_map());
+    app.update();
+    app.world_mut()
+        .resource_mut::<MapGrid>()
+        .0
+        .damage(CONDUIT_AT, SYSTEM_HP);
+    app.update();
+    let drawn = app.world().resource::<DrawnCells>();
+    assert_eq!(drawn.look(wet_before, Layer::Surface), electrified);
+    assert_eq!(drawn.look(new_water, Layer::Surface), None);
+
+    app.world_mut()
+        .resource_mut::<MapGrid>()
+        .0
+        .damage(WATER_MAIN_AT, SYSTEM_HP);
+    app.update();
+    let world = app.world_mut();
+    assert_eq!(
+        world
+            .resource::<DrawnCells>()
+            .look(new_water, Layer::Surface),
+        electrified
+    );
+    assert!(
+        world
+            .query::<(&Name, &CellPos)>()
+            .iter(world)
+            .any(|(name, cell)| { cell.0 == new_water && name.as_str() == "Live-water arc" })
+    );
 }
