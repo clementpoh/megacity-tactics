@@ -51,6 +51,21 @@ Options considered for "badly":
 2. **Random targets** (it shoots at whatever it sees, friend or foe): strange, but unpredictable in a way the preview cannot show, and it needs another roll.
 3. **Full skill** (it uses the gear like the person did): simplest, but a turned guard would be a guard, and nothing would feel wrong.
 
+**Settled 2026-12-17 (Clement):**
+
+- **Taking gear from a down or captive body** is allowed: a pick-up (1 AP, ADR 0024) from the same or an adjacent cell, for Windows and human enemies alike. Disarming a down enemy is the natural first thing to do.
+- **No asking civilians to hand over weapons.** There is no such command. To take a gun from a civilian, the squad has to knock it out first, which counts as deliberate harm (ADR 0027), and the gun belongs to its faction (captured gear).
+
+**Armed civilians help or work against the squad** (Clement, 2026-12-17; the mechanics below are proposed). An armed civilian belongs to a faction: a guard to Pax, a gang member to its gang's patron. How it acts depends on that faction, fixed at the start of the mission and shown in the hover panel:
+
+- **Friendly** when the faction requested the mission (ADR 0008) or the agency's standing with it is at least `ARMED_HELP_STANDING` (placeholder). In the civilian phase it shoots at enemies it can see instead of fleeing violence (it still flees fire, floods and horrors it witnesses). The player does not control it.
+- **Neutral** otherwise: it behaves like any civilian and flees.
+- **Hostile** when the agency's standing with its faction is at or below `ARMED_HOSTILE_STANDING` (placeholder). It treats the squad as the threat: the first time it sees the squad fire or break something, it leaves the crowd and becomes an enemy unit of its faction, like a turning Window but for a human reason. Killing it after that is fighting, not civilian harm, but it is still one of that faction's people lost.
+- **Its shots are gunfire** (scrutiny, fleeing, strays), whoever it shoots at. Its strays count against its own faction, not the agency.
+- **A Window can hide in any of these.** A friendly guard who witnesses a horror can still turn, with the gun, at the end of the round. Being friendly is not a tell.
+
+Reasons: it reuses standing, the number the player already watches, so how a district's armed people behave is a readable result of past politics, and it uses only two behaviours that already exist (civilian, enemy unit) plus one new one (shooting enemies from the civilian phase).
+
 Consequences, when loadouts are built: `Civilian` gains an optional `Loadout`, written into the replay hash only when present so existing hashes do not move; turning copies it to the Window unit; the enemy AI gains the Window's habits; tests for a Window shooting with the penalty, never going on watch, never picking up, dropping its gear with the right owner on death, and a civilian's gear showing without its nature. The prototype's Window stays unarmed until a map places an armed civilian.
 
 ## Amendment (2026-12-17): Windows already turned at deployment (proposed)
@@ -80,5 +95,3 @@ Consequences: the mission's starting parameters gain turned Windows with loadout
 - The missing count's numbers. Standing for a returned body goes to the district's owner (my simplification, 2026-12-17).
 - Whether a cure for Windows exists as research.
 - Whether shared sight should also let enemies attack at range or only steer their approach.
-- Whether the squad can take gear from a down or captive body during the mission (recommended: yes, as a pick-up, 1 AP), for Windows and human enemies alike. ADR 0024 covers only the dead.
-- Whether the squad can ask an armed civilian to hand over a weapon before anything happens. Natural, but a new interaction, and a faction's guard might refuse.
