@@ -5,7 +5,8 @@ Provisional (ADR 0029, proposed; the model awaits Clement's pick). How the agenc
 ## Principles
 
 - **You get better at what you do,** as in X-COM: Apocalypse. No menus and no class picker: a soldier's role comes from how the player used them.
-- **Numbers stay small; growth becomes verbs.** A capped veteran is about one gear step better than a recruit. Past that, soldiers grow by earning knacks, new things they can do, in keeping with [Fun to the end](story.md#fun-to-the-end).
+- **Veterans clearly outgrow the enemies they started against.** Clement, 2026-12-17: enemies feeling weaker over time is fine, because it feels earned. New threats stay hard because they come as new kinds with new rules, not as bigger numbers (see [Fun to the end](story.md#fun-to-the-end)).
+- **Growth also comes as verbs.** Besides stats, soldiers earn knacks: new things they can do.
 - **Soldiers are people; staff are pools.** Scientists and engineers stay salaried pools (ADR 0017). Soldiers are the individuals whose stories the player follows.
 - **The veteran is the most capable and the most fragile.** Contact with the horror teaches fastest and wears soldiers down (mental exposure, its own ADR later).
 
@@ -15,16 +16,16 @@ Three, each shown on the soldier's card:
 
 | Stat | Does | Grows from | Cap |
 | --- | --- | --- | --- |
-| Aim | Adds to every shot's hit chance, shown as its own line in the preview | Shots that hit a standing enemy (+1 per 2 hits, at most +3 a mission) | +15 |
-| Reflex | Adds to initiative | Watch shots that hit an enemy (+1 per 2, at most +1 a mission) | +3 |
-| Toughness | Adds to max HP | Missions survived (+1 per 2) | +3 |
+| Aim | Adds to every shot's hit chance, shown as its own line in the preview | Shots that hit a standing enemy (+1 per 2 hits, at most +4 a mission) | +30 |
+| Reflex | Adds to initiative | Watch shots that hit an enemy (+1 per 2, at most +2 a mission) | +6 |
+| Toughness | Adds to max HP | Missions survived (+1 each) | +10 |
 
 - Hits on civilians, the squad, down units or the map teach nothing.
 - AP never grows: every soldier keeps the same pool, so turns stay short and comparable.
 - Gains appear at the debrief, never mid-mission.
 - Recruits start at 0 in every stat. No hidden rolls.
 
-A capped veteran hits 90% where a recruit hits 75% with the same carbine in the open, and takes one more pistol hit before going down (13 HP against 10). Working in ADR 0029.
+With the same carbine, a capped veteran hits a target in half cover 85% of the time where a recruit hits 55%, takes 7 pistol hits to go down instead of 4 (20 HP against 10), and acts before every prototype enemy. In the open both are near the 95% clamp (95% against 75%), so no shot is ever certain. Working in ADR 0029.
 
 ## Knacks
 
@@ -49,6 +50,8 @@ The list is a placeholder to show the shape: each knack is a verb, and several o
 
 ## Open
 
+- Catch-up for recruits hired late, who start far behind veterans: green soldiers learning faster is the leading idea.
+- Whether AP grows too (proposed no: longer turns).
 - Unlearning a knack to make room for another (perhaps at the Amarant clinic).
 - Whether backgrounds carry politics, such as an ex-Pax officer who still reports to Pax Mutual.
 - Ranks or titles for flavour only.
