@@ -96,3 +96,15 @@ Clement agreed with all three recommendations on 2026-12-16:
 3. **Unturned Windows ignore violence, noise and panic** (section 4), which amends ADR 0021 for those cases.
 
 The rules are agreed; the record stays proposed until it is built and playtested.
+
+## Built (2026-12-17)
+
+Built in `sim::civilians` (`Act`, `Noise`, `Crowd::alarm`, panic in the civilian phase) and `sim::battle`, with tests in `crates/sim/tests/fear.rs`. Where the text above left a choice, the code takes the reading below, picked as the most natural; each can be changed without touching the rest.
+
+- **A part damaged but not broken frightens no one.** Section 1 lists a part *broken* by an attack as violence, and section 2 lists a part damaged but not broken as quiet, so a knife scraping a wall is neither seen as violence nor heard. Breaking it is seen (from the attacker and the part) and heard as a crash, or as an explosion for a gas line.
+- **A part broken by fire is heard but not seen as violence.** No one attacked it.
+- **A dying unit** is violence seen at the cell where it stood, whatever killed it.
+- **Witnesses run away from the horror they saw,** with the same exit rule as fear: the horror's cell is the cell they fled from. Before, they ran for the nearest exit, which could be past the horror.
+- **"Not closer to that cell"** uses the hearing distance (x and y steps, plus `LEVEL_NOISE` per level), checked at each step from where the civilian stands. If no such exit is reachable, it takes the nearest exit; with none, it steps away from that cell.
+- **When fear lands.** Acts in a unit's turn reach the crowd when the command ends. Acts in the environment phase (a fire bringing a stall down) reach it after civilians have moved, so those civilians start running in the next phase.
+- **Panic spreads from the cell where the civilian started fleeing,** which is where it stands when the next civilian phase begins, before anyone moves. Staying bystanders within `PANIC_RADIUS` on that level who can see that cell become afraid of the same cell at the end of that phase, and run from the next one.

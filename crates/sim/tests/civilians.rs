@@ -157,9 +157,10 @@ fn a_civilian_who_sees_a_horror_flees_to_an_exit() {
 }
 
 #[test]
-fn gunfire_alone_does_not_make_civilians_flee() {
-    // The squad shoots a wall in full view of the civilian, but the enemy is hidden
-    // behind another wall: no horror seen, so the civilian stays where it is.
+fn a_hit_that_breaks_nothing_frightens_no_one() {
+    // The squad hits a wall in full view of the civilian without breaking it, and the
+    // enemy is hidden behind another wall: no horror seen, and a part damaged but not
+    // broken is quiet (ADR 0025), so the civilian stays where it is.
     let mut g = map(7, 1, &[at(3, 0), at(5, 0)]);
     let mut b = Battle::with_civilians(
         vec![squad(1, at(2, 0), 9), enemy(2, at(6, 0), 5)],
