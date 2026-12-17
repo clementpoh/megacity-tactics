@@ -7,7 +7,7 @@ Numbers in this record are tunable placeholders in named constants. Changing a n
 
 ## Context
 
-A consistency audit on 2026-12-17 read every ADR, the design docs, the unmerged ADR 0024 (equipment, PR 21) and ADR 0027 (downed units, PR 24), and the sim code. It found rules that disagree, and rules that combine badly. The one code bug it found (cover dropped between levels) is fixed separately, in PR 26.
+A consistency audit on 2026-12-17 read every ADR, the design docs, ADR 0024 (equipment) and ADR 0027 (downed units), then still unmerged, and the sim code. It found rules that disagree, and rules that combine badly. The one code bug it found (cover dropped between levels) is fixed separately, in PR 26.
 
 Clement set the guiding principle for resolving them on 2026-12-17: **things should be intuitive and natural.** Each fix below picks the rule a player would expect without reading it, and keeps the number of special cases low. Each one names the records it amends. None changes a number someone already chose.
 
@@ -38,7 +38,7 @@ ADR 0023, 0026 and 0027 call acts "deliberate harm" or "accidental harm", and no
 | Harm | Scrutiny | Cover-up cost |
 | --- | --- | --- |
 | Accidental injury (down or hurt) | +1 | 10 |
-| Deliberate harm (attack, knock-out, restraint) | +2 | 20 |
+| Deliberate harm (attack or knock-out) | +2 | 20 |
 | Death | +3 | 40 |
 
 - The cover-up cost is multiplied by the scrutiny band, as witness costs are (ADR 0012). A press member's harm counts double, as press witnesses do.
@@ -63,7 +63,7 @@ ADR 0027 says any lethal damage kills a down unit, and fire, burning and blasts 
 - **An attack on a down unit kills it:** melee, a shot, a stray or a blast. Finishing someone off is deliberate.
 - **Fire and burning hurt a down unit without killing it outright.** Each tick makes an unconscious unit bleed out, or takes one turn off a bleeding-out unit's count. A rescue stays possible for at least a turn.
 - **Stabilise also puts out Burning.**
-- Amends ADR 0027 when it merges.
+- Amends ADR 0027.
 
 ### 6. Enemies hear noise
 
@@ -89,11 +89,13 @@ A fleeing civilian never enters a hazard cell (ADR 0008, amended), so one standi
 - Fire burns civilians as it burns units (Burning, ADR 0009), once civilians have HP (ADR 0027). Electrified water knocks them down. Until then, surfaces still do not affect civilians.
 - Amends ADR 0008 and ADR 0010 ("surfaces do not affect civilians yet").
 
-### 9. Windows that are knocked out or restrained
+### 9. Windows that are knocked out
 
-- An unconscious Window does not turn; it turns at the end of the round in which it wakes, if it has witnessed a horror.
-- Any unconscious civilian can be restrained (1 AP, ADR 0027). Restraining a civilian is deliberate harm (section 3). A restrained Window never turns, and it is the captured Window that ADR 0027 calls the strongest evidence of act 1.
-- Amends ADR 0021 and ADR 0027.
+ADR 0021 turns a Window at the end of a round once it has witnessed a horror. ADR 0027 stops an unconscious civilian from witnessing, but says nothing about one that witnessed before it went down.
+
+- An unconscious Window does not turn. It turns at the end of the round in which it wakes, if it has witnessed a horror. A body does not change while it lies still.
+- A restrained civilian never wakes in the mission (ADR 0027), so a restrained unturned Window never turns there. As ADR 0027 already rules, it is still a civilian to the agency: it adds no harm beyond the knockout, it is never a captive, and it goes back to the city still hidden.
+- Amends ADR 0021.
 
 ### 10. One order for the end of a round
 
@@ -114,9 +116,8 @@ Attacks reach diagonal neighbours under the corner rule (ADR 0011, review); evac
 - Every action on a neighbouring cell or unit uses the eight neighbours, refused when both cells beside a diagonal are walls. That includes evacuation, which needs a code change.
 - Amends ADR 0008 (evacuation) and ADR 0011.
 
-### 12. Smaller gaps in the proposed equipment rules (ADR 0024)
+### 12. Smaller gaps in the equipment rules (ADR 0024)
 
-- **Smoke and steam share one cloud slot** (ADR 0010). A new cloud replaces the old one, and the cell keeps the longer of the two timers.
 - **A throw needs the thrower to see the cell,** as a shot does (ADR 0023).
 - **A placed charge has a fuse of one round:** it goes off at its placer's place in the initiative order in the next round, even if the placer is down or dead.
 - **Armour soaks attacks and blasts,** not burning or electricity. A vest stops shrapnel, not fire.
@@ -137,4 +138,4 @@ The main alternatives, by section:
 
 - **Code to build:** a horror flag per kind (section 1), the harm tally and its report line (3), armour bypass on flank (4, with ADR 0024), down-unit damage (5, with ADR 0027), enemy hearing (6, with ADR 0025's noise), fleeing scrutiny (7), hazard escape (8), diagonal evacuation (11). Each lands with scenario tests in the same change, per AGENTS.md.
 - **Golden values:** section 1 changes witness counts wherever a human enemy is in view. Section 11 changes evacuation reach. Review any snapshot that moves.
-- **Records to update when each is built:** ADR 0008, 0010, 0011, 0013, 0019, 0021, 0023, 0025 and 0026 carry a pointer here. ADR 0024 and 0027 take sections 4, 5, 9 and 12 when they merge.
+- **Records to update when each is built:** ADR 0008, 0010, 0011, 0013, 0019, 0021, 0023, 0024, 0025, 0026 and 0027 carry a pointer here.

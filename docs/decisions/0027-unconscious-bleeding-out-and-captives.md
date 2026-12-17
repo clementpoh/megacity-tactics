@@ -162,3 +162,7 @@ Clement's answers, all taking the recommended pick:
 ## Review (2026-12-16 and 2026-12-17)
 
 Clement chose the stun model on 2026-12-16: one HP pool, with every hit lethal or non-lethal (option 1 under "How stun works"). On 2026-12-17 he said yes to the recommended pick for every other open question (see "Decided picks"). The numbers stay placeholders.
+
+## Proposed amendment (2026-12-17)
+
+ADR 0028 (proposed) amends this record: section 2 (civilians who are hit go down), section 3 (what civilian harm costs) and section 5 (fire and burning worsen a down unit instead of killing it outright; Stabilise puts out Burning). Until it is accepted, the text above stands.
