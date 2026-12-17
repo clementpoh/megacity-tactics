@@ -67,9 +67,15 @@ Reasons: Windows become the cheap, numerous enemy every tactics game needs, with
 
 Consequences: the mission's starting parameters gain turned Windows with loadouts, as for any enemy unit, so nothing new is needed in `Battle` beyond loadouts. The city layer needs a district's typical loadouts (data) to draw from.
 
+**Missing people (Clement, 2026-12-17: the game opens with "looking for missing people").** Every pre-turned Window was someone, and the city notices.
+
+- **The opening.** Act 1's first incidents are missing-person reports (story.md). Early missions are searches that find hidden Windows in crowds; later, the missing turn up among the pre-turned foot soldiers.
+- **Proposed: a missing count per district.** It rises as the sleeper spreads, and it is what opens Window incidents there. It does not add heat: heat is what the agency does in public (ADR 0012), and the player should not be punished for disappearances it could not stop.
+- **Proposed: what to do with a body.** A dead Window was someone's relative. Returning the body to the family earns standing in that district and closes the case; keeping it for autopsy gives research evidence but leaves the case open. This is the same kind of trade as returning a Vatborn body to Amarant (enemies.md).
+
 ## Open
 
-- Whether a district's missing people should be noticed: each pre-turned Window was someone, which could raise heat or give a faction a reason to ask questions.
+- The missing count's numbers, and which faction the standing for a returned body goes to (the district's owner, or the person's employer, such as Pax for a guard).
 - Whether shared sight should also let enemies attack at range or only steer their approach.
 - Whether the squad can take gear from a down or captive body during the mission (recommended: yes, as a pick-up, 1 AP), for Windows and human enemies alike. ADR 0024 covers only the dead.
 - Whether the squad can ask an armed civilian to hand over a weapon before anything happens. Natural, but a new interaction, and a faction's guard might refuse.
