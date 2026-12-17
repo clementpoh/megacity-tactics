@@ -5,7 +5,7 @@ def faceplate(depth, width) = loft([
     (0.348-head_drop,oval(0,depth,width*0.82,0.012)),
     (0.376-head_drop,oval(0,depth+0.005,width,0.014)),
     (0.391-head_drop,oval(0,depth+0.010,width*0.88,0.011))
-],segs=16) | smooth(56)
+],segs=32) | smooth(56)
 
 helmet = patrol_paint(ell(0,0.006,0.372-head_drop,0.055,0.059,0.064))
 # The inset stripe follows the shell on the brow, crown and nape.
@@ -14,8 +14,13 @@ _stripe = ell(0,0.006,0.372-head_drop,0.056,0.061,0.066)
   | smooth(60)
 stripe = patrol_fit(_stripe) | mat("patrol stripe",color=(0.92,0.86,0.70),roughness=0.57)
 helmet_chin = patrol_paint(ell(0,-0.026,0.328-head_drop,0.041,0.039,0.028))
-visor_seal = boot(patrol_fit(faceplate(-0.049,0.052)))
-visor = patrol_fit(faceplate(-0.059,0.044))
-  | mat("pale face shield",color=(0.44,0.66,0.74),metallic=0.14,roughness=0.25)
+visor_seal = boot(patrol_fit(faceplate(-0.053,0.054)))
+visor = patrol_fit(faceplate(-0.058,0.043))
+  | mat("pale face shield",color=(0.30,0.62,0.77),metallic=0.14,roughness=0.25)
 left_receiver = patrol_paint(ell(-0.052,0.003,0.360-head_drop,0.012,0.025,0.028))
 right_receiver = patrol_paint(ell(0.052,0.003,0.360-head_drop,0.012,0.025,0.028))
+brow_gasket = boot(patrol_fit(ell(0,-0.043,0.392-head_drop,0.050,0.021,0.007)))
+visor_reflection = patrol_fit(ell(-0.017,-0.066,0.373-head_drop,0.004,0.002,0.012) | rot(0,0,-3))
+  | mat("sky reflection",color=(0.67,0.87,0.92),metallic=0.12,roughness=0.21)
+left_pad = boot(patrol_fit(ell(-0.049,0.003,0.359-head_drop,0.013,0.029,0.033)))
+right_pad = boot(patrol_fit(ell(0.049,0.003,0.359-head_drop,0.013,0.029,0.033)))

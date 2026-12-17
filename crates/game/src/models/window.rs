@@ -6,6 +6,7 @@ use bevy::world_serialization::WorldInstanceReady;
 use crate::battle_view::UnitMarker;
 
 use super::actors::{Actor, ActorLook};
+use super::fall::UnitFall;
 use super::motion::{CombatPlayback, WalkMotion};
 
 // The base of the head in window.sculta, converted from Sculta's Z-up coordinates.
@@ -15,12 +16,14 @@ const RIGHT_SHOULDER: Vec3 = Vec3::new(0.078, 0.265, -0.039);
 const HOLD_END: f32 = 0.10;
 const SNAP_END: f32 = 0.20;
 const REVEAL_END: f32 = 0.60;
-const BODY_PARTS: [&str; 5] = [
+const BODY_PARTS: [&str; 7] = [
     "window_body",
     "window_arm_left",
     "window_arm_right",
     "window_leg_left",
     "window_leg_right",
+    "window_left_fan",
+    "window_right_fan",
 ];
 const LEFT_HIP: Vec3 = Vec3::new(-0.041, 0.014, 0.);
 const RIGHT_HIP: Vec3 = Vec3::new(0.041, 0.014, 0.);
@@ -92,10 +95,12 @@ pub(crate) fn bind_window_reveal(
         Some(right_arm),
         Some(left_leg),
         Some(right_leg),
+        Some(left_fan),
+        Some(right_fan),
     ] = body
     {
         commands.entity(event.entity).insert(WindowBody([
-            torso, left_arm, right_arm, left_leg, right_leg,
+            torso, left_arm, right_arm, left_leg, right_leg, left_fan, right_fan,
         ]));
     }
 }
@@ -131,11 +136,18 @@ pub(crate) fn play_window_reveals(
 }
 
 pub(crate) fn pose_windows(
-    bodies: Query<(&UnitMarker, &WindowBody, &WalkMotion, Option<&WindowReveal>)>,
+    time: Res<Time>,
+    bodies: Query<(
+        &UnitMarker,
+        &WindowBody,
+        &WalkMotion,
+        Option<&WindowReveal>,
+        &UnitFall,
+    )>,
     playback: Res<CombatPlayback>,
     mut transforms: Query<&mut Transform>,
 ) {
-    for (marker, body, motion, reveal) in &bodies {
+    for (marker, body, motion, reveal, fall) in &bodies {
         let hunch = reveal.map_or(1., |reveal| ease((reveal.elapsed - HOLD_END) / 0.35));
         // It loads one shoulder before the step, drives through it, then holds the
         // landing. Alternating the leading side keeps the gait from looking like a hop.
@@ -155,6 +167,19 @@ pub(crate) fn pose_windows(
             (windup, contact)
         });
 
+        // The upper feelers trail the shoulder, then keep searching independently.
+        // Leave the parent groups to the one-shot reveal.
+        let phase = time.elapsed_secs() * 3.1 + f32::from(marker.0.0);
+        let free = hunch * (1. - fall.weights().into_iter().sum::<f32>()) * (1. - lunge);
+        let fan = |pivot, side: f32| {
+            let wave = (phase + side * 0.9).sin() + 0.35 * (phase * 2.3 - side).sin();
+            let spread = 0.19 * wave * free + 0.35 * windup - 0.42 * lunge;
+            let drag = 0.13 * free * (phase * 0.61 + side).cos() - 0.32 * stride;
+            pivot_pose(
+                pivot,
+                Quat::from_rotation_y(side * drag) * Quat::from_rotation_z(side * spread),
+            )
+        };
         let torso = Quat::from_euler(
             EulerRot::XYZ,
             0.25 * hunch + 0.14 * stride - 0.22 * windup + 0.53 * lunge,
@@ -174,6 +199,8 @@ pub(crate) fn pose_windows(
             ),
             pivot_pose(LEFT_HIP, Quat::from_rotation_x(-0.59 * sway + 0.12 * lunge)),
             pivot_pose(RIGHT_HIP, Quat::from_rotation_x(0.49 * sway - 0.19 * lunge)),
+            fan(LEFT_SHOULDER, 1.),
+            fan(RIGHT_SHOULDER, -1.),
         ];
         for (part, pose) in body.0.into_iter().zip(poses) {
             if let Ok(mut transform) = transforms.get_mut(part)
@@ -200,7 +227,11 @@ fn eye_pose(elapsed: f32, height: f32, opens_at: f32) -> Transform {
 }
 
 fn tendril_pose(elapsed: f32, shoulder: Vec3, side: f32) -> Transform {
-    let unfurl = 1. - ease((elapsed - HOLD_END) / (REVEAL_END - HOLD_END));
+    let start = if side > 0. { HOLD_END } else { SNAP_END };
+    let t = ((elapsed - start) / (REVEAL_END - start)).clamp(0., 1.);
+    // Overshoot before settling. Both sides finish on the same frame.
+    let unfurl =
+        1. - ease(t / 0.72) - 0.16 * ease((t - 0.42) / 0.30) * (1. - ease((t - 0.72) / 0.28));
     let bend =
         Quat::from_rotation_y(0.65 * side * unfurl) * Quat::from_rotation_z(-0.75 * side * unfurl);
     Transform::from_translation(shoulder - bend * shoulder).with_rotation(bend)

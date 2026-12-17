@@ -18,8 +18,8 @@ rig = skeleton("figure")
   | bone("forearm_R", parent="upper_arm_R", head=(-0.003,0.126,0.063), tail=(0.042,0.104,-0.08), tag="arm_R")
   | bind_skin(mesh="figure", res=24, mode="lbs", cor=false)
 
-// A zero-turn clip holds the bind pose when the unit is standing.
-idle = rig | animate(name="idle", duration=0.2, fps=15, loop=true) | turntable(turns=0)
+// rig-figure.py adds breathing and a glance over this stationary loop.
+idle = rig | animate(name="idle", duration=4.0, fps=15, loop=true) | turntable(turns=0)
 walk = rig
   | animate(name="walk", duration=0.36, fps=60, loop=true)
   | walk_cycle(speed=2.0, stride=0.72, step_height=0.050, bounce=0.008, lean=0.028)

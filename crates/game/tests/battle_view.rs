@@ -235,6 +235,8 @@ fn a_silt_darts_between_accepted_water_cells() {
     let entity = marker(&mut app, id);
     let midbody = wait_for_descendant(&mut app, entity, "silt_midbody");
     let tail = wait_for_descendant(&mut app, entity, "silt_tail");
+    let tip = wait_for_descendant(&mut app, entity, "silt_tip");
+    let throat = wait_for_descendant(&mut app, entity, "silt_gullet");
     let drawn = |app: &App| app.world().get::<Transform>(entity).unwrap().translation;
     let pose = |app: &App, joint| *app.world().get::<Transform>(joint).unwrap();
     assert_eq!(pose(&app, midbody), Transform::IDENTITY);
@@ -262,6 +264,13 @@ fn a_silt_darts_between_accepted_water_cells() {
     assert_eq!(drawn(&app), cell_centre(destination));
     assert_eq!(pose(&app, midbody), Transform::IDENTITY);
     assert_eq!(pose(&app, tail), Transform::IDENTITY);
+    let (flick, gape) = (pose(&app, tip), pose(&app, throat));
+    for _ in 0..12 {
+        app.update();
+    }
+    assert_ne!(pose(&app, tip).rotation, flick.rotation);
+    assert_ne!(pose(&app, throat).scale, gape.scale);
+    assert_eq!(drawn(&app), cell_centre(destination));
 }
 
 #[test]
@@ -353,8 +362,14 @@ fn turning_a_window_opens_its_eyes_and_unfurls_its_tendrils_once() {
     }
     let rest = pose(&app, head);
     assert!(rest.rotation.angle_between(Quat::IDENTITY) > 0.2);
+    let fans = ["window_left_fan", "window_right_fan"]
+        .map(|name| wait_for_descendant(&mut app, window, name));
+    let before = fans.map(|fan| pose(&app, fan));
     app.update();
     assert_eq!(pose(&app, head), rest);
+    for (fan, previous) in fans.into_iter().zip(before) {
+        assert_ne!(pose(&app, fan).rotation, previous.rotation);
+    }
 }
 
 #[test]
@@ -806,8 +821,6 @@ fn the_squad_splits_helmets_evenly_and_keeps_them_after_a_turn_change() {
     wait_for_helmet(&mut app, third, patrol, "left_receiver");
     wait_for_helmet(&mut app, fourth, recon, "brow");
     let global = |app: &App, entity| *app.world().get::<GlobalTransform>(entity).unwrap();
-    let socket_at_rest = global(&app, first_socket);
-    let body_at_rest = global(&app, first);
     let first_player = named_descendant(&mut app, first, "Facing").unwrap();
     assert_accent(
         &mut app,
@@ -821,16 +834,28 @@ fn the_squad_splits_helmets_evenly_and_keeps_them_after_a_turn_change() {
         "armor enamel",
         Color::srgb(0.29, 0.57, 0.72),
     );
-    // Helmet GLBs use the figure's Sculta coordinates. The bind-space socket should
-    // preserve that origin and orientation when the figure is idle.
-    for point in [Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::Z] {
-        assert!(
-            socket_at_rest
-                .transform_point(point)
-                .distance(body_at_rest.transform_point(point))
-                < 0.001
-        );
+    // The four-second idle glances around and returns to the exact bind
+    // frame. The helmet must move with the head while both boots stay put.
+    let feet = ["foot_L", "foot_R"].map(|name| wait_for_descendant(&mut app, first, name));
+    // The marker itself eases toward the camera as the scene loads.
+    let relative = |app: &App, part| global(app, part).reparented_to(&global(app, first));
+    let planted = feet.map(|foot| relative(&app, foot).translation);
+    let mut returned = false;
+    let mut glanced = false;
+    for _ in 0..200 {
+        app.update();
+        let socket = relative(&app, first_socket);
+        returned |= [Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::Z]
+            .into_iter()
+            .all(|point| socket.transform_point(point).distance(point) < 0.001);
+        glanced |= socket.rotation.angle_between(Quat::IDENTITY) > 0.2;
+        for (foot, anchor) in feet.into_iter().zip(planted) {
+            assert!(relative(&app, foot).translation.distance(anchor) < 0.001);
+        }
     }
+    assert!(returned && glanced);
+    let body_at_rest = global(&app, first);
+    let socket_at_rest = global(&app, first_socket);
     click_cell(&mut app.world_mut().resource_mut::<BattleSim>(), at(3, 1));
     app.update();
     app.update();

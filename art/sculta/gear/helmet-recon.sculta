@@ -6,21 +6,29 @@ helmet = recon_paint(loft([
     (0.385-head_drop,oval(0,0.005,0.057,0.052)),
     (0.416-head_drop,oval(0,0.009,0.042,0.041)),
     (0.423-head_drop,oval(0,0.011,0.031,0.033))
-],segs=12) | smooth(31))
+],segs=24) | smooth(31))
 helmet_chin = boot(recon_fit(ell(0,-0.028,0.329-head_drop,0.036,0.031,0.024)))
 brow = recon_paint(loft([
     (0.376-head_drop,oval(0,-0.037,0.052,0.026)),
     (0.394-head_drop,oval(0,-0.032,0.054,0.025)),
     (0.411-head_drop,oval(0,-0.016,0.044,0.022))
-],segs=12) | smooth(42))
+],segs=24) | smooth(42))
 visor = recon_fit(loft([
     (0.350-head_drop,oval(0,-0.038,0.043,0.020)),
     (0.361-head_drop,oval(0,-0.038,0.054,0.025)),
     (0.381-head_drop,oval(0,-0.034,0.056,0.027))
-],segs=12) | smooth(44))
+],segs=24) | smooth(44))
   | mat("smoked visor",color=(0.08,0.13,0.14),metallic=0.26,roughness=0.24)
 left_receiver = recon_paint(fit(-0.052,0.002,0.358-head_drop,0.020,0.039,0.035,0.005))
 right_receiver = recon_paint(fit(0.052,0.002,0.358-head_drop,0.020,0.039,0.035,0.005))
 left_jaw = recon_paint(fit(0,0,0,0.026,0.041,0.049,0.008) | rot(0,-23,0) | move(-0.034,-0.038,0.334-head_drop))
 right_jaw = recon_paint(fit(0,0,0,0.026,0.041,0.049,0.008) | rot(0,23,0) | move(0.034,-0.038,0.334-head_drop))
 chin_panel = recon_paint(ell(0,-0.048,0.316-head_drop,0.025,0.019,0.014))
+crown = recon_paint(loft([
+    (0.390-head_drop,oval(0,-0.025,0.027,0.027)),
+    (0.414-head_drop,oval(0,-0.009,0.023,0.044)),
+    (0.429-head_drop,oval(0,0.002,0.017,0.031))
+],segs=8) | smooth(34))
+rim = boot(recon_fit(fit(0,-0.054,0.379-head_drop,0.091,0.020,0.010,0.009)))
+left_pad = boot(recon_fit(fit(-0.048,0.004,0.359-head_drop,0.022,0.051,0.046,0.008)))
+right_pad = boot(recon_fit(fit(0.048,0.004,0.359-head_drop,0.022,0.051,0.046,0.008)))

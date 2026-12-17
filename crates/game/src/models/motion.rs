@@ -394,6 +394,12 @@ pub(crate) fn play_locomotion(
         } else if let Some(hurry) = clips.hurry {
             player.stop(hurry);
         }
+        // Start the four-second breathing loop at a different point for each
+        // spawn cell. Turns, status changes and subsequent steps keep its time.
+        if !player.is_playing_animation(idle) {
+            let offset = (f32::from(walk.origin.x) * 1.53 + f32::from(walk.origin.y) * 0.87) % 4.;
+            player.play(idle).set_seek_time(offset);
+        }
         player
             .play(idle)
             .repeat()

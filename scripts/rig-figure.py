@@ -51,12 +51,13 @@ def attachment(part):
     if part in {
         "head", "helmet", "helmet_chin", "visor", "visor_seal", "visor_reflection",
         "left_receiver", "right_receiver", "hair", "nose", "left_ear", "right_ear",
-        "left_brow", "right_brow", "cap", "cap_peak", "hood", "mask", "lenses", "intake",
+        "left_brow", "right_brow", "left_eye", "right_eye", "mouth", "left_temple", "right_temple",
+        "cap", "cap_peak", "hood", "mask", "lenses", "intake", "left_filter", "right_filter",
     }:
         return "head"
     if part in {
-        "hip", "belt", "buckle", "left_pack", "right_pack", "left_waist_plate",
-        "right_waist_plate", "satchel", "satchel_flap", "belt_kit",
+        "hip", "belt", "buckle", "left_pack", "right_pack",
+        "satchel", "satchel_flap", "satchel_clasp", "hem", "belt_kit",
     }:
         return "pelvis"
     for prefix, side in (("left_", "L"), ("right_", "R")):
@@ -66,11 +67,11 @@ def attachment(part):
                 return f"foot_{side}"
             if suffix in {"thigh_band", "thigh_kit"}:
                 return f"thigh_{side}"
-            if suffix in {"knee", "shin"}:
+            if suffix in {"knee", "shin", "knee_seal", "shin_seal"}:
                 return f"shin_{side}"
-            if suffix in {"hand", "glove", "thumb", "bracer"}:
+            if suffix in {"hand", "glove", "thumb", "bracer", "wrist", "knuckle"}:
                 return f"forearm_{side}"
-            if suffix in {"plate", "status_plate"}:
+            if suffix in {"plate", "status_plate", "shoulder_seal", "armband"}:
                 return f"upper_arm_{side}"
     return "chest"
 
@@ -83,6 +84,54 @@ def inverse_bind(document, binary, skin, bone):
     return struct.unpack_from("<16f", binary, offset)
 
 
+def smoothstep(t):
+    t = min(1., max(0., t))
+    return t * t * (3. - 2. * t)
+
+
+def fit_cloth(document, binary, node):
+    """Blend across the seams of this garment only, even when limbs touch."""
+    skin = document["skins"][node["skin"]]
+    joints = {document["nodes"][joint]["name"]: i for i, joint in enumerate(skin["joints"])}
+    part = node["name"]
+    side = "L" if part.startswith("left_") else "R"
+    # Each band gives its lower and upper joint, centre and half-width in
+    # Sculta's rest pose. BoneDry exports these vertices in glTF's Y-up space.
+    if part.endswith("_leg"):
+        bands = [(f"shin_{side}", f"thigh_{side}", -0.200, 0.045),
+                 (f"thigh_{side}", "pelvis", -0.012, 0.034)]
+    elif part.endswith("_sleeve"):
+        bands = [(f"forearm_{side}", f"upper_arm_{side}", 0.063, 0.039),
+                 (f"upper_arm_{side}", "chest", 0.231, 0.023)]
+    elif part == "neck":
+        bands = [("chest", "head", 0.267, 0.020)]
+    else:
+        bands = [("pelvis", "spine", 0.081, 0.050), ("spine", "chest", 0.161, 0.029)]
+
+    for primitive in document["meshes"][node["mesh"]]["primitives"]:
+        attributes = primitive["attributes"]
+
+        def stream(key, component, fmt):
+            accessor = document["accessors"][attributes[key]]
+            if (accessor["componentType"], accessor["type"]) != (component, "VEC" + fmt[0]):
+                raise ValueError(f"Unexpected {key} format on {part}")
+            view = document["bufferViews"][accessor["bufferView"]]
+            start = view.get("byteOffset", 0) + accessor.get("byteOffset", 0)
+            stride = view.get("byteStride", struct.calcsize("<" + fmt))
+            return range(start, start + stride * accessor["count"], stride)
+
+        for pos, ids, weights in zip(stream("POSITION", 5126, "3f"),
+                                     stream("JOINTS_0", 5123, "4H"),
+                                     stream("WEIGHTS_0", 5126, "4f"), strict=True):
+            height = struct.unpack_from("<f", binary, pos + 4)[0]
+            for lower, upper, centre, width in bands:
+                if height <= centre + width:
+                    break
+            blend = smoothstep(0.5 + (height - centre) / (2 * width))
+            struct.pack_into("<4H", binary, ids, joints[lower], joints[upper], 0, 0)
+            struct.pack_into("<4f", binary, weights, 1 - blend, blend, 0, 0)
+
+
 def attach_rigid_parts(document, binary):
     # Cloth deforms. Solid equipment follows one joint using the same inverse bind
     # transform as the exported skin, which also keeps it in place in the rest pose.
@@ -91,7 +140,10 @@ def attach_rigid_parts(document, binary):
     bones = {node["name"]: i for i, node in enumerate(nodes) if "mesh" not in node}
     parents = {child: i for i, node in enumerate(nodes) for child in node.get("children", ())}
     for i, node in enumerate(nodes):
-        if "skin" not in node or node["name"] in flexible:
+        if "skin" not in node:
+            continue
+        if node["name"] in flexible:
+            fit_cloth(document, binary, node)
             continue
         bone = bones[attachment(node["name"])]
         skin = document["skins"][node.pop("skin")]
@@ -197,6 +249,27 @@ def solve_joint(origin, endpoint, upper_length, lower_length, pole):
     along = (upper_length**2 + distance**2 - lower_length**2) / (2.0 * distance)
     height = math.sqrt(max(0.0, upper_length**2 - along**2))
     return offset_along(offset_along(origin, direction, along), bend, height)
+
+
+def breathe(document, binary, clip, alert):
+    """Two breaths and a quick look to one side. Legs stay planted throughout."""
+    tracks = joint_tracks(document, binary, clip)
+    rotations = tracks["head", "rotation"][2]
+    for i, rest in enumerate(rotations):
+        t = i / (len(rotations) - 1)
+        # A quicker intake, slower release, and a pause between breaths.
+        cycle = (2 * t) % 1.
+        lift = smoothstep(cycle / 0.35) * smoothstep((0.93 - cycle) / 0.58)
+        glance = smoothstep((t - 0.28) / 0.09) * smoothstep((0.68 - t) / 0.18)
+        yaw = glance * (0.29 if alert else -0.21)
+        rotations[i] = aim_bone(rest, (1., 0., 0.), (math.cos(yaw), -0.035 * lift, math.sin(yaw)))
+        # The baked joints are siblings, so propagate the ribcage movement
+        # to the arms and neck before solving any hand targets.
+        for name in ("spine", "chest", "head", "upper_arm_L", "upper_arm_R", "forearm_L", "forearm_R"):
+            positions = tracks[name, "translation"][2]
+            amplitude = lift * (0.4 if name == "spine" else 1.)
+            positions[i] = offset_along(positions[i], (0.003, 0.005, 0.0), amplitude)
+    write_tracks(binary, tracks)
 
 
 def flex_walk_knees(document, binary, clip="walk"):
@@ -384,13 +457,13 @@ def pose_press_camera(document, binary):
     nodes = document["nodes"]
     bones = {node["name"]: node for node in nodes if "mesh" not in node}
     rest = (0.073, 0.144, 0.042)
-    raised = (0.133, 0.331, 0.012)
+    raised = (0.089, 0.325, 0.012)
     witness = next(clip for clip in document["animations"] if clip["name"] == "witness")
     socket = pose_socket(document, witness["channels"][0]["target"]["node"], "camera_socket",
                          translation=rest)
     parents = {child: node for node in nodes for child in node.get("children", ())}
     for index, node in enumerate(nodes):
-        if node["name"] in {"camera", "hood", "lens", "viewfinder"}:
+        if node["name"] in {"camera", "hood", "lens", "viewfinder", "camera_strap"}:
             parents[index]["children"].remove(index)
             nodes[socket].setdefault("children", []).append(index)
             # Restore the source model's orientation in the baked frame and move
@@ -403,8 +476,10 @@ def pose_press_camera(document, binary):
         chests = tracks["chest", "translation"][2]
         if clip is witness:
             blend = [min(1.0, i / (0.8 * (len(chests) - 1))) for i in range(len(chests))]
+            # Clear the chin on a short arc before drawing the camera to the eye.
             positions = [
-                offset_along(rest, offset_along(raised, rest, -1.0), t * t * (3.0 - 2.0 * t))
+                offset_along(offset_along(rest, offset_along(raised, rest, -1.), smoothstep(t)),
+                             (0.051, 0., 0.), math.sin(math.pi * t)**2)
                 for t in blend
             ]
             # Reach for the sides of the camera as it comes up to the eye.
@@ -521,10 +596,12 @@ def main(source, destination, helmet_socket, combat, ranged, civilian, press):
         if [clip["name"] for clip in document.get("animations", ())] != clips:
             raise ValueError(f"{source} did not export the expected clips: {', '.join(clips)}")
         binary = bytearray(binary)
+        breathe(document, binary, "idle", combat)
         flex_walk_knees(document, binary)
         if combat:
             aim_melee_strike(document, binary)
         if ranged:
+            breathe(document, binary, "carry_idle", combat)
             flex_walk_knees(document, binary, "carry_walk")
             aim_melee_strike(document, binary, "carry_attack")
             pose_carbine(document, binary)

@@ -1,15 +1,50 @@
+def hair_tone(mesh) = mesh | mat("hair",color=(0.16,0.10,0.08),roughness=0.86)
+def sideburn(s) = hair_tone(ell(s*0.036,0.008,0.379-head_drop,0.006,0.025,0.025))
+def brow(s) = hair_tone(ell(0,0,0,0.012,0.003,0.0023) | rot(0,0,s*22) | move(s*0.015,-0.031,0.376-head_drop))
+def eyelid(s) = hair_tone(ell(0,0,0,0.0095,0.0038,0.0038) | rot(0,0,s*22) | move(s*0.015,-0.0305,0.364-head_drop))
+def lapel(s) = mark(loft([
+    (0.203,oval(s*0.041,-0.041,0.002,0.002)),
+    (0.231,oval(s*0.034,-0.031,0.021,0.009)),
+    (0.254,oval(s*0.026,-0.010,0.016,0.020)),
+    (0.264,oval(s*0.023,0.006,0.009,0.015))
+],segs=20) | smooth(42))
+def relaxed_thumb(s) = skin(ell(0,0,0,0.006,0.007,0.016) | rot(0,s*21,0) | move(s*0.095,-0.051,-0.075))
 left_hand = skin(fingers(-1))
 right_hand = skin(fingers(1))
-nose = skin(ell(0,-0.035,0.355-head_drop,0.008,0.011,0.014))
-left_ear = skin(ell(-0.034,0.005,0.351-head_drop,0.007,0.009,0.012))
-right_ear = skin(ell(0.034,0.005,0.351-head_drop,0.007,0.009,0.012))
-hair = ell(0,0.017,0.399-head_drop,0.036,0.035,0.027)
-  | mat("hair",color=(0.18,0.125,0.091),roughness=0.87)
-left_brow = ell(-0.016,-0.031,0.376-head_drop,0.011,0.0035,0.0028)
-  | mat("hair",color=(0.18,0.125,0.091),roughness=0.87)
-right_brow = ell(0.016,-0.031,0.376-head_drop,0.011,0.0035,0.0028)
-  | mat("hair",color=(0.18,0.125,0.091),roughness=0.87)
-left_collar = mark(ell(-0.035,-0.018,0.244,0.035,0.024,0.009))
-right_collar = mark(ell(0.035,-0.018,0.244,0.035,0.024,0.009))
-zipper = hardware(fit(0,-0.037,0.125,0.008,0.008,0.224,0.002))
-pocket = cloth(fit(0.042,-0.038,0.159,0.051,0.016,0.044,0.005))
+left_thumb = relaxed_thumb(-1)
+right_thumb = relaxed_thumb(1)
+nose = skin(loft([
+    (0.341-head_drop,oval(0,-0.037,0.007,0.004)),
+    (0.347-head_drop,oval(0,-0.040,0.008,0.008)),
+    (0.355-head_drop,oval(0,-0.038,0.005,0.008)),
+    (0.374-head_drop,oval(0,-0.032,0.004,0.004))
+],segs=20) | smooth(52))
+left_ear = skin(ell(-0.038,0.005,0.351-head_drop,0.007,0.009,0.012))
+right_ear = skin(ell(0.038,0.005,0.351-head_drop,0.007,0.009,0.012))
+mouth = ell(0,-0.037,0.328-head_drop,0.012,0.0025,0.002)
+  | mat("lips",color=(0.39,0.19,0.14),roughness=0.72)
+hair = hair_tone(loft([
+    (0.332-head_drop,oval(0,0.034,0.025,0.014)),
+    (0.366-head_drop,oval(0,0.028,0.038,0.026)),
+    (0.386-head_drop,oval(0,0.007,0.043,0.044)),
+    (0.404-head_drop,oval(-0.003,0.006,0.041,0.045)),
+    (0.419-head_drop,oval(-0.008,0.001,0.031,0.036)),
+    (0.426-head_drop,oval(-0.012,-0.009,0.013,0.016))
+],segs=32) | smooth(54))
+left_temple = sideburn(-1)
+right_temple = sideburn(1)
+left_brow = brow(-1)
+right_brow = brow(1)
+left_eye = eyelid(-1)
+right_eye = eyelid(1)
+left_collar = lapel(-1)
+right_collar = lapel(1)
+zipper = hardware(fit(0,-0.036,0.120,0.006,0.008,0.203,0.002))
+pocket = cloth(fit(0.042,-0.034,0.153,0.045,0.016,0.043,0.005))
+hem = cloth(loft([
+    (-0.015,oval(0,0.007,0.093,0.067)),
+    (-0.009,oval(0,0.007,0.094,0.068)),
+    (0.008,oval(0,0.007,0.093,0.067)),
+    (0.060,oval(0,0.010,0.081,0.052)),
+    (0.086,oval(0,0.010,0.071,0.045))
+],segs=32) | smooth(48))
