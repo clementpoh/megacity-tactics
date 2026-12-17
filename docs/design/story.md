@@ -149,6 +149,7 @@ Provisional, agreed 2026-12-12 (ADR 0016). Day-to-day research is an evidence-dr
 - **Lean composites:** armour and gear that use less mine metal, the agency's answer to a matter-poor city.
 - **Signals:** listening to Pax and Panorama traffic for earlier incident warnings.
 - **Home-built charges:** breaching kit that doesn't depend on Caisson supply.
+- **Training doctrine:** green soldiers learn faster, so recruits catch up with veterans (ADR 0029, proposed; see [Soldiers](soldiers.md)).
 - **The archive's first cipher stage.**
 
 These are ordinary human tech, so they cost only time and money, and they can be parents of hybrid projects later.
@@ -235,7 +236,7 @@ Provisional proposal. A few fixed events on the city clock pace the campaign wha
 
 Provisional. The campaign must stay fun to the last mission. The warning case is Phoenix Point, whose late game felt like a chore despite better gear: enemies scaled with the player, missions were many and similar, late missions were longer rather than deeper, and logistics added busywork.
 
-- **Escalate by kind, not stats.** Each act brings new enemies and new mission types; old threats stay beatable, so the player feels their growth. Enemies do not adapt to the player's tactics.
+- **Escalate by kind, not stats.** Each act brings new enemies and new mission types; old threats stay beatable, so the player feels their growth. Enemies do not adapt to the player's tactics. Old enemies feeling weaker as soldiers grow is fine: it feels earned (Clement, 2026-12-17).
 - **Fewer, distinct missions.** Small incidents can be handed to Pax Mutual or resolved without a battle, at a political cost, so the player fights only what is worth fighting. Calendar anchors are the set pieces.
 - **Budget mission length, not headcount.** Late missions may field more enemies if better gear makes them quick to kill; a horde of weak foes can feel powerful. What must stay short is total mission time, so enemy turns resolve fast (grouped or quick moves) even when many enemies act.
 - **Late difficulty from constraints.** Witnesses, collateral, civilians and fragile infrastructure make missions harder without making turns slower.
