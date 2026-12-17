@@ -183,3 +183,48 @@ fn a_unit_with_a_weapon_hashes_differently_from_the_same_unit_without() {
     };
     assert_ne!(state_hash(&armed), state_hash(&unarmed));
 }
+
+#[test]
+fn a_refused_shot_draws_no_random_number() {
+    // A refused command must change nothing, the RNG included: the seeded position is part of
+    // the state hash, so a refusal that advances it would change the hash for nothing.
+    let mut s = duel(at(2, 2), at(6, 2));
+    // Too far to shoot: the battle refuses it before any roll should be drawn.
+    let far = duel(at(0, 0), at(19, 19));
+    let mut far = far;
+    let before = far.rng_position();
+    let _ = apply_with_roll(
+        &mut far,
+        &ReplayCommand::Battle(Command::Shoot {
+            unit: UnitId(1),
+            target: UnitId(2),
+        }),
+        None,
+    );
+    assert_eq!(
+        far.rng_position(),
+        before,
+        "a refused shot must not draw from the RNG"
+    );
+    let _ = &mut s;
+}
+
+#[test]
+fn a_refused_attack_draws_no_random_number() {
+    // The same for melee: an attack on a unit it is not next to is refused, so no roll.
+    let mut s = duel(at(2, 2), at(9, 9));
+    let before = s.rng_position();
+    let _ = apply_with_roll(
+        &mut s,
+        &ReplayCommand::Battle(Command::Attack {
+            unit: UnitId(1),
+            target: UnitId(2),
+        }),
+        None,
+    );
+    assert_eq!(
+        s.rng_position(),
+        before,
+        "a refused attack must not draw from the RNG"
+    );
+}

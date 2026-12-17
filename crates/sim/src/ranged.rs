@@ -1,7 +1,7 @@
-//! Ranged combat rules (ADR 0023, phase 1): the hit chance for one shot and the cover a
-//! target has from a shooter. Pure functions of the grid and integers, with no roll and no
-//! change to play yet. Numbers are tunable placeholders in named constants.
+//! Ranged combat rules (ADR 0023): the hit chance for one shot and the cover a
+//! target has from a shooter. The preview reads the grid without consuming a roll.
 
+use crate::battle::Unit;
 use crate::grid::{GridPos, PartKind, TileGrid};
 
 /// The lowest and highest chance a shot can have, in percent (ADR 0023: no shot is certain).
@@ -75,19 +75,44 @@ pub fn hit_chance(weapon: &Weapon, range: u16, cover: Cover, watch: bool, higher
     chance.clamp(i32::from(MIN_HIT), i32::from(MAX_HIT)) as u8
 }
 
+/// The hit roll and the destination of a covered miss come from the same part.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ShotPreview {
+    pub chance: u8,
+    pub ap: u8,
+    pub cover: Option<GridPos>,
+}
+
+pub fn shot_preview(grid: &TileGrid, attacker: &Unit, target: &Unit) -> Option<ShotPreview> {
+    let weapon = attacker.weapon()?;
+    let from = attacker.pos();
+    let to = target.pos();
+    let range = from.x.abs_diff(to.x).max(from.y.abs_diff(to.y));
+    let (cover, at) = cover_source(grid, to, from);
+    Some(ShotPreview {
+        chance: hit_chance(&weapon, range, cover, false, from.z > to.z),
+        ap: weapon.ap,
+        cover: at,
+    })
+}
+
 /// The cover `target` has from `shooter`: the best part on the shooter's side of the target
 /// (the neighbour toward the shooter and the two beside it). Walls of any material are full
 /// cover, except glass, which is half. Props and rubble are half. A shooter standing next to
 /// the target has no cover. Nothing is stored: this reads the grid each time.
 pub fn cover_against(grid: &TileGrid, target: GridPos, shooter: GridPos) -> Cover {
+    cover_source(grid, target, shooter).0
+}
+
+fn cover_source(grid: &TileGrid, target: GridPos, shooter: GridPos) -> (Cover, Option<GridPos>) {
     if target.z != shooter.z {
         // Between levels the cover question is height, not a part beside the target.
-        return Cover::None;
+        return (Cover::None, None);
     }
     let dx = i32::from(shooter.x) - i32::from(target.x);
     let dy = i32::from(shooter.y) - i32::from(target.y);
     if dx.abs().max(dy.abs()) <= 1 {
-        return Cover::None;
+        return (Cover::None, None);
     }
     // The shooter's side: the neighbour in the direction nearest the shooter, and the two
     // beside it on the ring. "Nearest" is an exact integer test: a direction is closer the
@@ -118,7 +143,8 @@ pub fn cover_against(grid: &TileGrid, target: GridPos, shooter: GridPos) -> Cove
         .max_by_key(|&i| (score(RING[i]), std::cmp::Reverse(i)))
         .unwrap_or(0);
     let side = [nearest, (nearest + 1) % 8, (nearest + 7) % 8];
-    let mut best = Cover::None;
+    // Keep the first equal candidate in the existing ring order, including rubble.
+    let mut best = (Cover::None, None);
     for i in side {
         let (ox, oy) = RING[i];
         let (nx, ny) = (i32::from(target.x) + ox, i32::from(target.y) + oy);
@@ -137,8 +163,8 @@ pub fn cover_against(grid: &TileGrid, target: GridPos, shooter: GridPos) -> Cove
             PartKind::Prop | PartKind::Rubble => Cover::Half,
             PartKind::Floor | PartKind::Stairs => Cover::None,
         };
-        if rank(c) > rank(best) {
-            best = c;
+        if rank(c) > rank(best.0) {
+            best = (c, Some(p));
         }
     }
     best

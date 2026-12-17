@@ -6,12 +6,16 @@ use bevy::prelude::*;
 use bevy::world_serialization::WorldInstanceReady;
 
 use super::actors::{Actor, ActorLook};
+use super::fall::UnitFall;
 use super::motion::WalkMotion;
+use crate::battle_view::UnitMarker;
 
 // Pivots sit inside overlapping rings, in glTF coordinates.
-const JOINTS: [(&str, Vec3); 2] = [
+const JOINTS: [(&str, Vec3); 4] = [
     ("silt_midbody", Vec3::new(-0.009, -0.293, 0.113)),
     ("silt_tail", Vec3::new(0.019, -0.311, -0.146)),
+    ("silt_tip", Vec3::new(0.048, -0.335, -0.271)),
+    ("silt_gullet", Vec3::new(-0.017, -0.315, 0.325)),
 ];
 
 #[derive(Component)]
@@ -38,35 +42,41 @@ pub(crate) fn bind_silt_body(
             body[joint] = Some(child);
         }
     }
-    if let [Some(midbody), Some(tail)] = body {
+    if let [Some(midbody), Some(tail), Some(tip), Some(gullet)] = body {
         commands
             .entity(event.entity)
-            .insert(SiltBody([midbody, tail]));
+            .insert(SiltBody([midbody, tail, tip, gullet]));
     }
 }
 
 pub(crate) fn pose_silt_bodies(
-    bodies: Query<(&WalkMotion, &SiltBody)>,
+    time: Res<Time>,
+    bodies: Query<(&WalkMotion, &SiltBody, &UnitMarker, &UnitFall)>,
     mut transforms: Query<&mut Transform>,
 ) {
-    for (motion, body) in &bodies {
-        let angles = motion.skitter_phase().map_or([0.; JOINTS.len()], |phase| {
-            let envelope = (PI * phase).sin();
-            let wave = TAU * phase;
-            let midbody_yaw = 0.42 * envelope * (wave + 0.9).sin();
-            let tail_yaw = 0.38 * envelope * (wave - 0.9).sin();
-            // The tail inherits the midbody's yaw. Counter it so the second bend
-            // is visible against the direction of travel.
-            [midbody_yaw, tail_yaw - midbody_yaw]
-        });
-        for ((entity, (_, pivot)), yaw) in body.0.into_iter().zip(JOINTS).zip(angles) {
-            let Ok(mut transform) = transforms.get_mut(entity) else {
-                continue;
-            };
-            let rotation = Quat::from_rotation_y(yaw);
-            let pose =
-                Transform::from_translation(pivot - rotation * pivot).with_rotation(rotation);
-            if *transform != pose {
+    for (motion, body, marker, fall) in &bodies {
+        let phase = motion.skitter_phase().unwrap_or(0.);
+        let envelope = (PI * phase).sin();
+        let wave = TAU * phase;
+        let midbody = 0.42 * envelope * (wave + 0.9).sin();
+        let tail = 0.38 * envelope * (wave - 0.9).sin();
+        let alive = 1. - fall.weights().into_iter().sum::<f32>();
+        let pulse = 4.2 * time.elapsed_secs() + f32::from(marker.0.0);
+        let tip = 0.51 * envelope * (wave - 2.3).sin() + 0.18 * alive * pulse.sin();
+        let gape = 1. + 0.14 * alive * (pulse - 0.9).sin() + 0.19 * envelope;
+        // Each link inherits its parent's yaw. Specify the visible heading
+        // of each segment, then subtract its parent's heading.
+        let poses = [
+            Transform::from_rotation(Quat::from_rotation_y(midbody)),
+            Transform::from_rotation(Quat::from_rotation_y(tail - midbody)),
+            Transform::from_rotation(Quat::from_rotation_y(tip - tail)),
+            Transform::from_scale(Vec3::new(1. + (gape - 1.) * 0.4, gape, 1.)),
+        ];
+        for ((entity, (_, pivot)), mut pose) in body.0.into_iter().zip(JOINTS).zip(poses) {
+            pose.translation = pivot - pose.transform_point(pivot);
+            if let Ok(mut transform) = transforms.get_mut(entity)
+                && *transform != pose
+            {
                 *transform = pose;
             }
         }

@@ -40,6 +40,12 @@ material while reusing the mesh and rig. The asset tests check that the shipped
 GLBs match the runtime list and catch new files with duplicate binary payloads.
 Keep rendered playtest previews out of Git.
 
+After rigging, `scripts/texture_figures.py` bakes color and roughness maps into
+the seven figures and both helmets. It uses the Python standard library.
+Edit the surface patterns and material mapping there, and the base paint in
+Sculta. Texture coordinates follow the mesh through animation. Status colors
+multiply the surface pattern.
+
 Two squad members wear Patrol helmets and two wear Recon helmets. Both are
 authored in `art/sculta/gear/` and attach to the head rig.
 

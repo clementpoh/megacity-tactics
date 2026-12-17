@@ -1,21 +1,35 @@
 # A flooded-conduit crawler. It shares the figures' pivot and faces -Y.
 def silt_ell(x,y,z,rx,ry,rz) = sphere(1) | scale(rx,ry,rz) | move(x,y,z) | smooth(55)
-def wet_hide(mesh) = mesh | mat("silt-stained hide",color=(0.30,0.32,0.22),roughness=0.49)
-def fold_material(mesh) = mesh | mat("sand-colored folds",color=(0.46,0.46,0.32),roughness=0.46)
-def throat_material(mesh) = mesh | mat("dark throat",color=(0.16,0.13,0.115),roughness=0.55)
+def wet_hide(mesh) = mesh | mat("silt-stained hide",color=(0.25,0.26,0.16),roughness=0.49)
+def fold_material(mesh) = mesh | mat("sand-colored folds",color=(0.56,0.49,0.32),roughness=0.46)
+def throat_material(mesh) = mesh | mat("dark throat",color=(0.095,0.059,0.063),roughness=0.55)
 def vent_mark(mesh) = mesh | mat("carapace vents",color=(accent_r,accent_g,accent_b),roughness=0.52)
 def eye_wall(mesh) = mesh | mat("sunk sockets",color=(0.16,0.125,0.085),roughness=0.65)
-def eye_glint(mesh) = mesh | mat("cloudy amber eyes",color=(0.60,0.49,0.27),roughness=0.32)
+def eye_glint(mesh) = mesh | mat("cloudy amber eyes",color=(0.88,0.58,0.20),roughness=0.32)
 def eye_core(mesh) = mesh | mat("slit pupils",color=(0.082,0.075,0.059),roughness=0.42)
-def carapace(mesh) = mesh | mat("overlapping olive shell",color=(0.42,0.43,0.29),roughness=0.56)
+def carapace(mesh) = mesh | mat("overlapping olive shell",color=(0.38,0.39,0.24),roughness=0.56)
 
 # Flatten the belly on the water and wrap the ridges across the back.
 def skin_segment(x,y,z,w,l,h) = wet_hide(silt_ell(x,y,z,w,l,h))
+# Roll each plate down over the flanks. The rim kicks out toward the tail.
+def ring(x,y,w,l) = [(x+w*cos(2*pi*i/32),y+l*sin(2*pi*i/32)) for i in range(32)]
 def saddle(x,y,z,w,l,h) = carapace(loft([
-    (z-h,[(x+w*cos(2*pi*i/16),y+l*sin(2*pi*i/16)) for i in range(16)]),
-    (z,[(x+w*0.91*cos(2*pi*i/16),y+l*0.94*sin(2*pi*i/16)) for i in range(16)]),
-    (z+h*0.29,[(x+w*0.60*cos(2*pi*i/16),y+l*0.80*sin(2*pi*i/16)) for i in range(16)])
-],segs=16) | smooth(51))
+    (z-1.96*h,ring(x,y+0.30*l,0.92*w,0.72*l)),
+    (z-1.78*h,ring(x,y+0.33*l,1.04*w,0.97*l)),
+    (z-1.52*h,ring(x,y+0.30*l,1.07*w,1.02*l)),
+    (z-1.35*h,ring(x,y+0.23*l,1.04*w,0.97*l)),
+    (z-0.73*h,ring(x,y+0.12*l,0.97*w,1.02*l)),
+    (z-0.22*h,ring(x,y,0.84*w,1.02*l)),
+    (z+0.13*h,ring(x,y,0.68*w,0.94*l)),
+    (z+0.28*h,ring(x,y,0.50*w,0.81*l)),
+    (z+0.32*h,ring(x,y,0.24*w,0.53*l))
+],segs=32) | smooth(52))
+def fold(x,y,z,w,l,h) = fold_material(loft([
+    (z-h,ring(x,y,0.71*w,0.67*l)),
+    (z-0.68*h,ring(x,y,0.93*w,0.88*l)),
+    (z,ring(x,y,w,l)),
+    (z+h,ring(x,y,0.76*w,0.78*l))
+],segs=32) | smooth(48))
 def seam(x,y,z,w,l,h) = vent_mark(silt_ell(x,y,z,w,l,h))
 
 _mouth_cut = silt_ell(-0.017,-0.391,-0.315,0.066,0.076,0.044)
@@ -23,13 +37,14 @@ crown = wet_hide(silt_ell(-0.012,-0.255,-0.285,0.151,0.159,0.090) | cut(_mouth_c
 lip = fold_material(silt_ell(-0.017,-0.376,-0.315,0.086,0.070,0.059) | cut(_mouth_cut))
 throat = throat_material(silt_ell(-0.016,-0.324,-0.315,0.067,0.024,0.041))
 forebody = skin_segment(-0.016,-0.167,-0.287,0.166,0.143,0.092)
+front_fold = fold(-0.012,-0.159,-0.318,0.165,0.068,0.061)
 front_plate = saddle(-0.014,-0.179,-0.204,0.164,0.049,0.055)
 front_vent = throat_material(silt_ell(-0.023,-0.167,-0.188,0.019,0.012,0.007))
 
 # Eyes sit in uneven clusters on the crown, visible from above.
-def socket_at(x,y,z,r) = eye_wall(silt_ell(x,y,z,r*1.24,r*1.04,r*0.48))
-def lens_at(x,y,z,r) = eye_glint(silt_ell(x,y-0.002,z+0.003,r*0.83,r*0.70,r*0.40))
-def pupil_at(x,y,z,r) = eye_core(silt_ell(x+0.002,y-0.003,z+r*0.36+0.004,r*0.17,r*0.49,r*0.09))
+def socket_at(x,y,z,r) = eye_wall(silt_ell(x,y,z,r*1.36,r*1.16,r*0.74))
+def lens_at(x,y,z,r) = eye_glint(silt_ell(x,y-0.002,z+0.003,r*1.09,r*0.94,r*0.59))
+def pupil_at(x,y,z,r) = eye_core(silt_ell(x+0.002,y-0.003,z+r*0.50+0.004,r*0.20,r*0.64,r*0.16))
 eye_largest_socket = socket_at(-0.057,-0.302,-0.202,0.020)
 eye_largest_lens = lens_at(-0.057,-0.302,-0.202,0.020)
 eye_largest_pupil = pupil_at(-0.057,-0.302,-0.202,0.020)
@@ -46,6 +61,9 @@ eye_outer_pupil = pupil_at(0.075,-0.287,-0.213,0.016)
 eye_right_rear = lens_at(0.037,-0.237,-0.199,0.013)
 eye_tip = lens_at(-0.017,-0.361,-0.224,0.012)
 
+fold_a = fold(-0.005,-0.058,-0.322,0.151,0.064,0.059)
+fold_b = fold(0.003,0.026,-0.326,0.143,0.063,0.056)
+fold_c = fold(0.015,0.110,-0.331,0.123,0.059,0.050)
 midbody = skin_segment(0.000,-0.020,-0.293,0.147,0.150,0.084)
 mid_plate_a = saddle(-0.005,-0.076,-0.213,0.149,0.049,0.054)
 mid_plate_b = saddle(0.003,0.012,-0.217,0.143,0.046,0.052)
@@ -53,12 +71,16 @@ mid_plate_c = saddle(0.015,0.097,-0.235,0.125,0.045,0.046)
 mid_vent_a = throat_material(silt_ell(-0.012,-0.067,-0.197,0.017,0.012,0.006))
 mid_vent_b = throat_material(silt_ell(0.005,0.021,-0.200,0.017,0.011,0.006))
 mid_vent_c = seam(0.015,0.105,-0.221,0.015,0.009,0.006)
-group("silt_midbody", ["midbody", "mid_plate_a", "mid_plate_b", "mid_plate_c", "mid_vent_a", "mid_vent_b", "mid_vent_c"])
+group("silt_midbody", ["midbody", "fold_a", "fold_b", "fold_c", "mid_plate_a", "mid_plate_b", "mid_plate_c", "mid_vent_a", "mid_vent_b", "mid_vent_c"])
 
+fold_d = fold(0.027,0.191,-0.335,0.111,0.054,0.045)
+fold_e = fold(0.047,0.262,-0.343,0.092,0.049,0.036)
 rearbody = skin_segment(0.028,0.197,-0.311,0.108,0.123,0.071)
 rear_plate_a = saddle(0.027,0.178,-0.247,0.113,0.047,0.044)
 rear_plate_b = saddle(0.047,0.246,-0.268,0.091,0.042,0.037)
-tail_tip = skin_segment(0.064,0.320,-0.337,0.067,0.112,0.040)
+tail_tip = skin_segment(0.064,0.331,-0.341,0.061,0.108,0.038)
 tail_plate_a = saddle(0.064,0.315,-0.293,0.073,0.042,0.027)
 tail_plate_b = saddle(0.075,0.370,-0.310,0.049,0.037,0.019)
-group("silt_midbody/silt_tail", ["rearbody", "rear_plate_a", "rear_plate_b", "tail_tip", "tail_plate_a", "tail_plate_b"])
+group("silt_midbody/silt_tail/silt_tip", ["tail_tip", "tail_plate_a", "tail_plate_b"])
+group("silt_midbody/silt_tail", ["rearbody", "fold_d", "fold_e", "rear_plate_a", "rear_plate_b"])
+group("silt_gullet", ["lip", "throat"])

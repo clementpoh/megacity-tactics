@@ -14,6 +14,7 @@ Squad missions are the core of the game, and they take place in civilian spaces 
 
 - **Action points with carryover**, in the style of Divinity: Original Sin 1. Each soldier has an AP pool (around 4 per turn as a starting point); unspent AP carries over up to a maximum, so a soldier can save up for a big turn.
 - Movement costs AP by distance; shooting, throwing and interacting with objects have varied costs.
+- In the armed prototype, click a visible enemy at range to shoot. Click an adjacent enemy to use melee, or Shift-click to shoot from close range. The shot preview uses the active agent's line of sight and shows the AP cost and the same hit chance used by the seeded roll.
 - **Turn order by initiative**, as in Divinity: each unit acts individually, interleaved with enemies and faction units.
 - **Delay turn:** any unit can move itself later in the round, so the squad can still set up coordinated plays.
 - **Civilians and the environment** act together in one quick phase each round, so long queues don't drag.
@@ -23,7 +24,7 @@ Squad missions are the core of the game, and they take place in civilian spaces 
 - Surfaces and elements interact, as in Divinity: water conducts electricity, fire spreads, smoke and steam block sight.
 - The city's essential systems are battlefield hazards: burst a water main, cut a power line, and the street is electrified, while two factions' property is damaged.
 - Environmental chaos is political chaos: spreading fire raises collateral damage and scrutiny (see below). It does not create witnesses; only horror events do.
-- The prototype starts with water, electricity and fire, plus steam as a byproduct, because every added element multiplies the combinations to test (ADR 0010, proposed). Each cell has one ground surface and one cloud. Burst water mains flood, cut power conduits electrify connected water, and gas lines ignite. Fire burns units, electrified water knocks them down, and steam acts like smoke: it blocks sight lines through it, so it can keep civilians from becoming witnesses.
+- The prototype starts with water, electricity and fire, plus steam as a byproduct, because every added element multiplies the combinations to test (ADR 0010, proposed). Each cell has one ground surface and one cloud. Burst water mains flood, cut power conduits electrify connected water, and gas lines ignite. Floodwater that joins a live pool inherits its remaining charge. Fire burns units, electrified water knocks them down, and steam acts like smoke: it blocks sight lines through it, so it can keep civilians from becoming witnesses.
 
 **Ranged combat**
 
@@ -35,7 +36,7 @@ Provisional (ADR 0023, proposed; the roll, strays and height confirmed by Clemen
 - **A miss goes somewhere.** Against a covered target the miss hits the cover, so cover wears down and its owner counts collateral. Against an uncovered target the shot strays toward a neighbouring cell and hits the first wall, prop, unit or civilian on the way, the squad's own units included. The preview lists what a miss could hit, so a shot past a water main or a crowd is a political choice made in advance.
 - **Shooting the map always hits.** Walls and props don't dodge, so the squad can burst a main from range.
 - **Watch.** A unit can pay for a shot now and end its turn on watch: the first enemy that steps into its front arc and range draws one shot at a penalty. The arc is the unit's full front arc. An unused watch is lost, so the player chooses between guarding and saving AP for a big turn.
-- **Gunfire raises scrutiny,** once per round with any shot, but makes no witnesses and does not make civilians flee on its own.
+- **Gunfire raises scrutiny,** once per round with any shot, but makes no witnesses. Civilians who hear it flee (ADR 0025, not built yet).
 - **Shooting a Window before it turns** is allowed, but to onlookers the agency shot a civilian, so it counts as deliberate harm.
 - **No ammunition or reloading** in the prototype.
 - **Melee stays sure.** Melee keeps its certain hit and the flank bonus; shooting is safer and uncertain.
@@ -60,6 +61,7 @@ Maps use tile-based destruction on a 3D grid, as in the original X-COM and Apoca
 - **Material:** wood burns, metal conducts, glass shatters, concrete holds; this drives the environmental interactions.
 - **Owner:** the faction it belongs to, so collateral damage is counted automatically.
 - **Embedded city systems:** water mains, power conduits and gas lines inside walls and floors; breaking them floods, electrifies or ignites the area.
+- **Tanks** (ADR 0026, proposed): gas and water tanks are props holding a stored system, with two owners like lines (the building's and the utility's). A gas tank explodes when destroyed: a blast of 2 steps on its level that walls stop and absorb, damaging parts and units, wounding civilians and setting fire to the whole area. Parts it breaks release their own systems, so tanks chain. Fire next to a gas tank cooks it off in two rounds. A water tank floods 3 steps, which can put out a fire. Tanks are half cover like any prop, so a miss aimed at a unit behind a gas tank can set it off. Tanks affect only their own level. Every explosion follows the same blast rule, with its own radius and damage: grenades and breaching charges too.
 - **Support:** a floor with nothing holding it up collapses, taking anyone on it down a level. Collapse follows rules, not physics.
 - **Targetable:** any map part can be targeted directly, not only units, so the squad can shoot a water main or blow a hole in a wall.
 - **Rubble stays:** destroyed parts leave rubble that acts as rough terrain or low cover, so destruction reshapes the battlefield (unlike Phoenix Point, where debris vanishes).
@@ -76,7 +78,7 @@ Maps use tile-based destruction on a 3D grid, as in the original X-COM and Apoca
 - Visuals are modular 3D pieces snapped to the grid, swapped for damaged and destroyed versions rather than physically fractured.
 - Maps are assembled procedurally from hand-made rooms and blocks, with a different kit per city layer and era stratum.
 
-**Prototype scope:** one map, 2 levels, destructible walls and props, owner tags, and one embedded system (a water main). Collapse comes after.
+**Prototype scope:** one map, 2 levels, destructible walls and props, owner tags, and one embedded system (a water main). Collapse comes after. Proposed with ADR 0026: one gas tank in the market beside the kitchen wall's gas line (around (3,15), so its blast reaches the line), owned by the district with Wellspring gas, and one Watershed water tank in the street between the market and the pump station (around (9,16)), close enough to the market to douse its east end.
 
 ## Witnesses, collateral and civilians
 
@@ -88,7 +90,7 @@ Witnesses and collateral damage are what turn a mission into politics: every sig
 - Ordinary civilians reduce citywide secrecy. Faction personnel report to their faction, which learns part of the truth.
 - Witnesses also spread the horror: knowledge is the infection, so a district full of witnesses is where the "within" face grows. Balance needs playtesting, since this makes each sighting doubly costly.
 - During a mission: evacuate civilians (costs AP; they move in the civilian phase), block sightlines with smoke, doors or cordons, or finish fast.
-- Civilians flee fire, floods and any horror they witness on their own, heading for the map's exit points (gunfire alone doesn't make them flee); evacuated civilians use the same exits (ADR 0008, amended). Chaos can clear a street before the horror appears, at a cost in collateral and scrutiny, but a panicking crowd may run into view, and a blocked exit traps people where they can see.
+- Civilians flee fire, floods and any horror they witness on their own, heading for the map's exit points; evacuated civilians use the same exits (ADR 0008, amended). Agreed (ADR 0025, not built yet): they also flee violence they see and noise they hear (crashes, gunfire, explosions; melee is quiet), run for an exit away from the danger, and panic spreads one ring per round. Fear never makes a witness. Unturned Windows ignore violence and noise, which is their tell. Chaos can clear a street before the horror appears, at a cost in collateral and scrutiny, but a panicking crowd may run into view, and a blocked exit traps people where they can see.
 - After a mission: each witness is a cover-up cost, paid in media or police favors, or let through. Scrutiny multiplies that cost.
 
 **Scrutiny**

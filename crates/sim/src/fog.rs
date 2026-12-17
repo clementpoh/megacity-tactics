@@ -110,8 +110,7 @@ pub fn sees_from_facing(grid: &TileGrid, from: GridPos, to: GridPos, facing: Fac
 
 /// Whether a unit standing at `from` sees the cell `to`.
 pub fn sees(grid: &TileGrid, from: GridPos, to: GridPos) -> bool {
-    from.z == to.z
-        && from.x.abs_diff(to.x).max(from.y.abs_diff(to.y)) <= SIGHT_RADIUS
+    from.x.abs_diff(to.x).max(from.y.abs_diff(to.y)) <= SIGHT_RADIUS
         && has_line_of_sight(grid, from, to)
 }
 

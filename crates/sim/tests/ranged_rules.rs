@@ -5,8 +5,8 @@
 use sim::fog::Facing;
 use sim::grid::{FactionId, GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder};
 use sim::ranged::{
-    CARBINE, Cover, GUNFIRE_ROUND, HEIGHT_BONUS, MAX_HIT, MIN_HIT, RANGE_PENALTY, REACTION_PENALTY,
-    Weapon, cover_against, hit_chance,
+    CARBINE, Cover, FULL_COVER, GUNFIRE_ROUND, HEIGHT_BONUS, MAX_HIT, MIN_HIT, RANGE_PENALTY,
+    REACTION_PENALTY, Weapon, cover_against, hit_chance,
 };
 
 fn wall(m: Material) -> MapPart {
@@ -212,4 +212,31 @@ fn an_off_axis_shooter_uses_the_side_nearest_it() {
         cover_against(&north_east, g(10, 10), g(12, 11)),
         Cover::None
     );
+}
+
+#[test]
+fn a_miss_hits_the_best_cover_and_breaks_ties_in_ring_order() {
+    use sim::battle::{Battle, Command, Side, Unit};
+    use sim::ranged::shot_preview;
+    use sim::turn::UnitId;
+
+    let shooter = Unit::new(UnitId(1), Side::Squad, g(15, 10), 10, 9).with_weapon(CARBINE);
+    let target = Unit::new(UnitId(2), Side::Enemy, g(10, 10), 8, 1);
+    let mut grid = grid_with(&[
+        (g(11, 10), prop(Material::Wood)),
+        (g(11, 9), wall(Material::Metal)),
+        (g(11, 11), wall(Material::Concrete)),
+    ]);
+    let preview = shot_preview(&grid, &shooter, &target).unwrap();
+    assert_eq!(preview.cover, Some(g(11, 11)));
+    assert_eq!(preview.chance, CARBINE.accuracy - FULL_COVER);
+    let shot = Command::Shoot {
+        unit: shooter.id(),
+        target: target.id(),
+    };
+    let mut battle = Battle::new(vec![shooter, target]);
+    battle.apply_with_hit(&mut grid, shot, false).unwrap();
+    assert_eq!(grid.get(g(11, 11)).unwrap().hp, 10 - CARBINE.damage);
+    assert_eq!(grid.get(g(11, 10)).unwrap().hp, 10);
+    assert_eq!(grid.get(g(11, 9)).unwrap().hp, 10);
 }

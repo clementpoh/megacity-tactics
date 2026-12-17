@@ -5,12 +5,11 @@
 //! Units can target map parts as well as units: walls and props, not floors, since
 //! collapse is out of the prototype's scope. Part attacks use the same reach, AP and
 //! damage as unit attacks for now, so a unit must stand next to a wall to break it.
-//! Hits always land. The design does not yet decide hit chance, and a fixed outcome
-//! keeps replays exact; that is the first thing to revisit with playtesting.
+//! Replay decides the hit roll. A ranged miss can damage the part providing cover.
 
 use crate::ap::{Ap, UNITS_PER_AP};
 use crate::civilians::{Civilian, CivilianId, Crowd, EVACUATE_AP, EvacuateError};
-use crate::grid::{DamageOutcome, GridPos, Surface, TileGrid};
+use crate::grid::{DamageOutcome, EmbeddedSystem, GridPos, PartKind, Surface, TileGrid};
 use crate::turn::{Entry, Round, UnitId};
 
 /// Damage per attack.
@@ -106,6 +105,31 @@ pub enum Status {
 pub struct Condition {
     pub status: Status,
     pub turns: u8,
+}
+
+/// Replay decides the roll and carries the selected cover into resolution (ADR 0023).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum AttackRoll {
+    Hit,
+    Miss { cover: Option<GridPos> },
+}
+
+/// A miss that struck cover. Keep the part's original kind for playback after destruction.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CoverImpact {
+    pub at: GridPos,
+    pub kind: PartKind,
+    pub damage: u16,
+    pub destroyed: bool,
+    pub released: Option<EmbeddedSystem>,
+}
+
+/// Transient results of a command, kept outside the battle and replay hash.
+#[derive(Default)]
+pub(crate) struct ActionEffects {
+    pub(crate) damage: Vec<DamageOutcome>,
+    pub(crate) cover: Option<CoverImpact>,
+    pub(crate) knockdowns: Vec<UnitId>,
 }
 
 /// One unit in a battle. Fields are private: position and hit points change only through
@@ -638,7 +662,7 @@ impl Battle {
         self.apply_with_hit(grid, command, true)
     }
 
-    /// `apply`, with a melee attack's hit or miss already decided by the caller (ADR 0019).
+    /// `apply`, with the attack's hit or miss already decided by the caller (ADR 0019).
     /// Every command goes through the same horror checks and game-over check; `hits` only
     /// matters to an attack, and `apply` passes `true`.
     pub fn apply_with_hit(
@@ -647,60 +671,92 @@ impl Battle {
         command: Command,
         hits: bool,
     ) -> Result<Vec<DamageOutcome>, BattleError> {
+        let roll = if hits {
+            AttackRoll::Hit
+        } else {
+            let cover = self
+                .attack_preview(grid, command)
+                .and_then(|(_, cover)| cover);
+            AttackRoll::Miss { cover }
+        };
+        self.apply_recording_effects(grid, command, roll)
+            .map(|effects| effects.damage)
+    }
+
+    /// Chance and possible cover impact for a legal attack. Melee never hits cover.
+    pub(crate) fn attack_preview(
+        &self,
+        grid: &TileGrid,
+        command: Command,
+    ) -> Option<(u8, Option<GridPos>)> {
+        match command {
+            Command::Attack { unit, target } => {
+                let victim = self.unit(target)?;
+                Some((
+                    hit_chance(self.unit(unit)?.pos, victim.pos, victim.facing),
+                    None,
+                ))
+            }
+            Command::Shoot { unit, target } => {
+                let preview =
+                    crate::ranged::shot_preview(grid, self.unit(unit)?, self.unit(target)?)?;
+                Some((preview.chance, preview.cover))
+            }
+            _ => None,
+        }
+    }
+
+    pub(crate) fn apply_recording_effects(
+        &mut self,
+        grid: &mut TileGrid,
+        command: Command,
+        roll: AttackRoll,
+    ) -> Result<ActionEffects, BattleError> {
         if self.outcome().is_some() {
             return Err(BattleError::BattleOver);
         }
         self.notice_horrors(grid);
-        let mut damage = Vec::new();
-        let result = match command {
-            Command::Attack { unit, target } => self
-                .require_up(unit)
-                .and_then(|()| self.attack(grid, unit, target, hits)),
-            Command::Shoot { unit, target } => self
-                .require_up(unit)
-                .and_then(|()| self.shoot(grid, unit, target, hits)),
-            other => self.apply_command(grid, &mut damage, other),
-        };
+        let mut effects = ActionEffects::default();
+        let result = self.apply_command(grid, &mut effects, command, roll);
         if result.is_ok() {
-            self.short_out_silt(grid, &mut damage);
+            self.short_out_silt(grid, &mut effects);
         }
         self.notice_horrors(grid);
-        result.map(|()| damage)
+        result.map(|()| effects)
     }
 
     fn apply_command(
         &mut self,
         grid: &mut TileGrid,
-        damage: &mut Vec<DamageOutcome>,
+        effects: &mut ActionEffects,
         command: Command,
+        roll: AttackRoll,
     ) -> Result<(), BattleError> {
         match command {
             Command::Move { unit, to } => {
                 self.require_up(unit)?;
                 self.move_unit(grid, unit, to)?;
-                self.step_onto_surface(grid, damage, unit);
+                self.step_onto_surface(grid, effects, unit);
                 Ok(())
             }
             Command::Attack { unit, target } => self
                 .require_up(unit)
-                .and_then(|()| self.attack(grid, unit, target, true)),
-            // Shots are decided in `apply_with_hit`, above, and never reach here. This arm
-            // keeps the match exhaustive, and mirrors the Attack arm.
+                .and_then(|()| self.attack(grid, unit, target, roll == AttackRoll::Hit)),
             Command::Shoot { unit, target } => self
                 .require_up(unit)
-                .and_then(|()| self.shoot(grid, unit, target, true)),
+                .and_then(|()| self.shoot(grid, effects, unit, target, roll)),
             Command::AttackPart { unit, at } => {
                 self.require_up(unit)?;
-                damage.push(self.attack_part(grid, unit, at)?);
+                effects.damage.push(self.attack_part(grid, unit, at)?);
                 Ok(())
             }
-            Command::Delay { unit } => self.delay(grid, damage, unit),
+            Command::Delay { unit } => self.delay(grid, effects, unit),
             Command::Turn { unit, facing } => self.turn(unit, facing),
             Command::Evacuate { unit, civilian } => self.evacuate(unit, civilian),
             Command::Ignite { unit } => self.add_condition(unit, Status::Burning, BURN_TURNS),
-            Command::KnockDown { unit } => self.knock_down(grid, damage, unit),
+            Command::KnockDown { unit } => self.knock_down(grid, effects, unit),
             Command::EndTurn => {
-                self.end_turn(grid, damage);
+                self.end_turn(grid, effects);
                 Ok(())
             }
         }
@@ -717,12 +773,7 @@ impl Battle {
         }
     }
 
-    fn step_onto_surface(
-        &mut self,
-        grid: &mut TileGrid,
-        damage: &mut Vec<DamageOutcome>,
-        id: UnitId,
-    ) {
+    fn step_onto_surface(&mut self, grid: &mut TileGrid, effects: &mut ActionEffects, id: UnitId) {
         let Some(pos) = self.unit(id).map(Unit::pos) else {
             return;
         };
@@ -731,7 +782,7 @@ impl Battle {
                 let _ = self.add_condition(id, Status::Burning, BURN_TURNS);
             }
             Some(Status::KnockedDown) => {
-                let _ = self.knock_down(grid, damage, id);
+                let _ = self.knock_down(grid, effects, id);
             }
             None => {}
         }
@@ -807,7 +858,7 @@ impl Battle {
     /// so it does not matter whether the Silt stepped in, a conduit was cut, or the
     /// environment phase spread the charge. If the active unit dies, the next unit's turn
     /// starts, as after any other ended turn.
-    fn short_out_silt(&mut self, grid: &mut TileGrid, damage: &mut Vec<DamageOutcome>) {
+    fn short_out_silt(&mut self, grid: &mut TileGrid, effects: &mut ActionEffects) {
         let active = self.active();
         let dead: Vec<UnitId> = self
             .units
@@ -825,11 +876,11 @@ impl Battle {
             return;
         }
         if self.round.is_over() {
-            self.start_new_round(grid, damage);
+            self.start_new_round(grid, effects);
         }
-        self.start_turn_of_active(grid, damage);
+        self.start_turn_of_active(grid, effects);
         // A new round's environment phase can electrify more water.
-        self.short_out_silt(grid, damage);
+        self.short_out_silt(grid, effects);
     }
 
     fn require_active(&self, unit: UnitId) -> Result<(), BattleError> {
@@ -937,10 +988,11 @@ impl Battle {
     /// and fire cannot disagree.
     fn shoot(
         &mut self,
-        grid: &TileGrid,
+        grid: &mut TileGrid,
+        effects: &mut ActionEffects,
         id: UnitId,
         target: UnitId,
-        hits: bool,
+        roll: AttackRoll,
     ) -> Result<(), BattleError> {
         self.require_active(id)?;
         let attacker = self.unit(id).ok_or(BattleError::UnknownUnit)?.clone();
@@ -965,8 +1017,27 @@ impl Battle {
             .ok_or(BattleError::NotEnoughAp)?;
         self.set_ap(id, ap);
         face_target(&mut self.units, id, attacker.pos, victim.pos);
-        // A miss spends the AP and deals nothing; the roll is made by the caller.
-        if !hits {
+        if let AttackRoll::Miss { cover } = roll {
+            if let Some(at) = cover
+                && let Some(part) = grid.get(at)
+            {
+                let kind = part.kind;
+                let damage = part.hp.min(weapon.damage);
+                let outcome = grid.damage(at, weapon.damage);
+                let destroyed = matches!(outcome, DamageOutcome::Destroyed { .. });
+                let released = match &outcome {
+                    DamageOutcome::Destroyed { released, .. } => released.map(|e| e.system),
+                    _ => None,
+                };
+                effects.cover = Some(CoverImpact {
+                    at,
+                    kind,
+                    damage,
+                    destroyed,
+                    released,
+                });
+                effects.damage.push(outcome);
+            }
             return Ok(());
         }
         let remaining = victim.hp.saturating_sub(weapon.damage);
@@ -981,36 +1052,39 @@ impl Battle {
     fn delay(
         &mut self,
         grid: &mut TileGrid,
-        damage: &mut Vec<DamageOutcome>,
+        effects: &mut ActionEffects,
         id: UnitId,
     ) -> Result<(), BattleError> {
         self.round.delay(id).map_err(|_| BattleError::CannotDelay)?;
         // The next unit in the queue now has its turn, so it receives its AP.
-        self.start_turn_of_active(grid, damage);
+        self.start_turn_of_active(grid, effects);
         Ok(())
     }
 
-    fn end_turn(&mut self, grid: &mut TileGrid, damage: &mut Vec<DamageOutcome>) {
+    fn end_turn(&mut self, grid: &mut TileGrid, effects: &mut ActionEffects) {
         self.round.finish_turn();
         if self.round.is_over() {
-            self.start_new_round(grid, damage);
+            self.start_new_round(grid, effects);
         }
-        self.start_turn_of_active(grid, damage);
+        self.start_turn_of_active(grid, effects);
     }
 
     /// When a unit's turn begins, the surface it stands on acts on it, and it receives
     /// its turn's AP, carried over from before.
-    fn start_turn_of_active(&mut self, grid: &mut TileGrid, damage: &mut Vec<DamageOutcome>) {
+    fn start_turn_of_active(&mut self, grid: &mut TileGrid, effects: &mut ActionEffects) {
         let Some(id) = self.active() else { return };
         if let Some(status) = self
             .unit(id)
             .and_then(|u| Self::surface_status(grid, u.pos))
         {
-            let turns = match status {
-                Status::Burning => BURN_TURNS,
-                Status::KnockedDown => KNOCKDOWN_TURNS,
-            };
-            let _ = self.add_condition(id, status, turns);
+            match status {
+                Status::Burning => {
+                    let _ = self.add_condition(id, status, BURN_TURNS);
+                }
+                Status::KnockedDown => {
+                    let _ = self.record_knockdown(effects, id);
+                }
+            }
         }
         self.tick_burn(id);
         if self.outcome().is_some() {
@@ -1022,9 +1096,9 @@ impl Battle {
             self.tick_knockdown(id);
             self.round.finish_turn();
             if self.round.is_over() {
-                self.start_new_round(grid, damage);
+                self.start_new_round(grid, effects);
             }
-            self.start_turn_of_active(grid, damage);
+            self.start_turn_of_active(grid, effects);
             return;
         }
         let ap = self.ap_of(id).begin_turn();
@@ -1034,11 +1108,13 @@ impl Battle {
     /// The end of a round. Civilians and the environment act together once per round
     /// (ADR 0003): civilians move, then surfaces tick (ADR 0010). Then the next round
     /// starts. Every round ends here, including one that ends on a skipped turn.
-    fn start_new_round(&mut self, grid: &mut TileGrid, damage: &mut Vec<DamageOutcome>) {
+    fn start_new_round(&mut self, grid: &mut TileGrid, effects: &mut ActionEffects) {
         self.turn_windows();
         let units: Vec<GridPos> = self.units.iter().map(|(u, _)| u.pos).collect();
         self.crowd.civilian_phase(grid, &units);
-        damage.extend(grid.tick_surfaces().into_iter().map(|(_, outcome)| outcome));
+        effects
+            .damage
+            .extend(grid.tick_surfaces().into_iter().map(|(_, outcome)| outcome));
         self.round_number += 1;
         self.round = Round::new(self.units.iter().map(|(u, _)| Entry {
             unit: u.id,
@@ -1079,20 +1155,33 @@ impl Battle {
     fn knock_down(
         &mut self,
         grid: &mut TileGrid,
-        damage: &mut Vec<DamageOutcome>,
+        effects: &mut ActionEffects,
         id: UnitId,
     ) -> Result<(), BattleError> {
         let was_active = self.active() == Some(id);
-        self.add_condition(id, Status::KnockedDown, KNOCKDOWN_TURNS)?;
+        self.record_knockdown(effects, id)?;
         if was_active {
-            self.skip_active_turn(grid, damage);
+            self.skip_active_turn(grid, effects);
+        }
+        Ok(())
+    }
+
+    fn record_knockdown(
+        &mut self,
+        effects: &mut ActionEffects,
+        id: UnitId,
+    ) -> Result<(), BattleError> {
+        let was_down = self.is_knocked_down(id);
+        self.add_condition(id, Status::KnockedDown, KNOCKDOWN_TURNS)?;
+        if !was_down {
+            effects.knockdowns.push(id);
         }
         Ok(())
     }
 
     /// The active unit's turn ends without it acting: the round moves on, and the next
     /// unit's turn starts (which may itself be skipped).
-    fn skip_active_turn(&mut self, grid: &mut TileGrid, damage: &mut Vec<DamageOutcome>) {
+    fn skip_active_turn(&mut self, grid: &mut TileGrid, effects: &mut ActionEffects) {
         // The skipped turn is spent: count the knockdown off now, so the unit stands up
         // at the end of the turn it lost (ADR 0009) and acts on its next turn.
         if let Some(id) = self.active() {
@@ -1100,9 +1189,9 @@ impl Battle {
         }
         self.round.finish_turn();
         if self.round.is_over() {
-            self.start_new_round(grid, damage);
+            self.start_new_round(grid, effects);
         }
-        self.start_turn_of_active(grid, damage);
+        self.start_turn_of_active(grid, effects);
     }
 
     fn is_knocked_down(&self, id: UnitId) -> bool {

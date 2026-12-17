@@ -42,14 +42,21 @@ scenery() {
     export_scene "$name"
 }
 
+# Keep the denser cast profiles independent of other props.
+profile() {
+    printf 'profile_steps=%s\nbevel_steps=%s\n' "$1" "$2"
+}
+
 figure() {
     local name="$1" coat="$2" pants="$3" accent="$4" source
     local socket=''
     local combat=''
     local ranged=''
+    local civilian=''
     shift 4
     {
         printf 'units("m")\n'
+        profile 32 4
         palette coat "$coat"
         palette pants "$pants"
         palette accent "$accent"
@@ -66,8 +73,12 @@ figure() {
         combat=--combat
     fi
     case "$name" in
+        public*|staff*) civilian=--civilian ;;
+        press*) civilian=--press ;;
+    esac
+    case "$name" in
         squad*|enemy*|public*|staff*|press*)
-            if ! python3 scripts/rig-figure.py "$staging/$name.glb" "$staging/$name.glb" ${socket:+"$socket"} ${combat:+"$combat"} ${ranged:+"$ranged"} >"$staging/rig.log" 2>&1; then
+            if ! python3 scripts/rig-figure.py "$staging/$name.glb" "$staging/$name.glb" ${socket:+"$socket"} ${combat:+"$combat"} ${ranged:+"$ranged"} ${civilian:+"$civilian"} >"$staging/rig.log" 2>&1; then
                 cat "$staging/rig.log" >&2
                 echo "BoneDry export failed for $name." >&2
                 exit 1
@@ -80,6 +91,11 @@ gear() {
     local name="$1"
     {
         printf 'units("m")\n'
+        if [[ "$name" == helmet-* ]]; then
+            profile 32 4
+        else
+            profile 16 2
+        fi
         cat art/sculta/figures/common.sculta "art/sculta/gear/$name.sculta"
     } >"$staging/$name.sculta"
     export_scene "$name"
@@ -93,6 +109,7 @@ orange='0.90 0.52 0.28'
 scenery paving "$gray" '' paving
 scenery paving-medallion "$gray" '' paving paving-medallion
 scenery paving-planter "$gray" '' paving paving-planter
+scenery paving-exit "$gray" '' paving paving-exit
 scenery deck "$gray" '' deck
 scenery deck-stripe "$teal" '' deck deck-stripe
 scenery deck-edge "$gray" '' deck deck-edge
@@ -131,6 +148,8 @@ gear helmet-patrol
 gear helmet-recon
 gear carbine
 
-mkdir -p crates/game/assets/models crates/game/assets/studies
-mv "$staging/carbine.glb" crates/game/assets/studies/
+# UVs use the exported bind-pose positions. Keep the maps inside each figure.
+python3 scripts/texture_figures.py "$staging"/{squad,enemy,window,silt,public,staff,press,helmet-patrol,helmet-recon}.glb
+
+mkdir -p crates/game/assets/models
 mv "$staging"/*.glb crates/game/assets/models/
