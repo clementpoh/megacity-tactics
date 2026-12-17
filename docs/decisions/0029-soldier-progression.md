@@ -32,7 +32,7 @@ What it has to fit:
 
 **Why the caps can be high.** "Escalate by kind" is about enemies: they never scale with the squad, and each act brings new kinds with new rules (Afterimages only exposed soldiers can see, the Regard that cannot be killed). Stats do not answer those rules, so a strong squad still meets new problems. Old threats getting easy is the reward, as Clement put it.
 
-**What I'm less sure of.** Whether three stats are enough to tell soldiers apart; whether knacks unlocked by thresholds feel earned or arbitrary; and whether late recruits fall so far behind veterans that losing one is crippling (see Open). All need a playtest. The knack list below is a placeholder to show the shape.
+**What I'm less sure of.** Whether three stats are enough to tell soldiers apart; whether knacks unlocked by thresholds feel earned or arbitrary; and whether the catch-up research (section 4) is enough for late recruits not to feel hopeless. All need a playtest. The knack list below is a placeholder to show the shape.
 
 ## Decision (proposed)
 
@@ -95,6 +95,13 @@ Every knack's AP cost and any exact numbers are for its own build step.
 - Recruits are hired from a small rotating list at headquarters for funding. Each has a **background** that gives a head start on one knack's count, not a stat: placeholders are an ex-Pax Mutual officer (watch hits), a Caisson diver (charges), an Amarant orderly (stabilisations) and a garden-district marshal (evacuations).
 - No training room. Growth comes only from the field, so there is nothing to manage between missions.
 
+**Catch-up comes from research** (Clement, 2026-12-17). With high caps, a recruit hired in act 3 starts far behind: 55% against 85% into half cover, 10 HP against 20. Rather than a rule that is always on, the agency earns the fix in the lab:
+
+- **Training doctrine,** a starting project (human tech: time and money only, open on day one, ADR 0016). The agency writes its veterans' lessons into drills. Once it is finished, **green soldiers learn faster:** while a stat is below half its cap, each qualifying deed counts double (`GREEN_MULTIPLIER` 2). So 2 hits on a standing enemy give a recruit +2 aim instead of +1, until aim reaches +15; the per-mission limits still hold.
+- **Working:** without the doctrine, +15 aim takes 15 × 2 = 30 hits on standing enemies; with it, 15 × 1 = 15 hits. At a guessed 4 hits a mission (not validated), that is 30 / 4 = 7.5, so 8 missions, against 15 / 4 = 3.75, so 4 missions. The per-mission limit (+4) is unchanged, so the doctrine helps most when a recruit gets fewer than 8 hits a mission, which is the usual case. Into half cover +15 aim gives 55 + 15 = 70%, closing half the gap to a veteran's 85% in half the missions.
+- **Why research and not a default:** it makes catch-up a choice that competes for lab time with Forensics or the Cordon kit, so a player who keeps veterans alive can skip it. Apocalypse's accuracy gains also shrank as accuracy rose, so the effect itself is familiar.
+- It links to the research web draft (PR 25, docs/design/research.md), where it would be a sixth starting project (S6), making 6 starting projects and 41 in all. That file is not on main yet, so this record does not edit it.
+
 ### 5. What does not change
 
 - One roll, shown exactly (ADR 0023): aim is one more named part of the hit chance.
@@ -111,7 +118,7 @@ Every knack's AP cost and any exact numbers are for its own build step.
 
 ## Open
 
-- **Catch-up for late recruits.** With high caps, a recruit hired in act 3 is far behind (55% against 85% into half cover, 10 HP against 20). Options: green soldiers learn faster (Apocalypse's accuracy gain shrank as accuracy rose), recruits hired later start with some stats (the city's forces have been fighting too), or accept it, so veterans are precious. Leaning toward "green soldiers learn faster" as the most natural; needs Clement's view.
+- Whether a later project (for example a licensed Pax Mutual academy secondment, conventional track) should go further and let recruits start with some stats.
 - Whether AP should grow too (Apocalypse's time units did). Proposed no, because more AP means longer turns.
 - Whether a soldier can unlearn a knack to make room (for example at the Amarant clinic, factions.md).
 - Whether backgrounds also carry politics (an ex-Pax officer still talks to Pax Mutual).

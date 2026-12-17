@@ -16,7 +16,7 @@
 - [ ] What losing looks like: the agency defunded, the cover-up collapsing, or the city falling.
 - [ ] Endings: refine the four ending families and which factions back each.
 - [ ] How mental exposure works mechanically.
-- [ ] Soldier progression (ADR 0029, proposed): whether three stats and threshold knacks feel earned in play, unlearning knacks, and whether recruit backgrounds carry politics (see [soldiers.md](soldiers.md)).
+- [ ] Soldier progression (ADR 0029, proposed): whether three stats and threshold knacks feel earned in play, whether researched catch-up is enough for late recruits, unlearning knacks, and whether recruit backgrounds carry politics (see [soldiers.md](soldiers.md)).
 - [ ] AP numbers: pool size, recovery per turn and the carryover cap.
 
 **Risks**

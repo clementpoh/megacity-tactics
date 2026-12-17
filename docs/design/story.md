@@ -149,6 +149,7 @@ Provisional, agreed 2026-12-12 (ADR 0016). Day-to-day research is an evidence-dr
 - **Lean composites:** armour and gear that use less mine metal, the agency's answer to a matter-poor city.
 - **Signals:** listening to Pax and Panorama traffic for earlier incident warnings.
 - **Home-built charges:** breaching kit that doesn't depend on Caisson supply.
+- **Training doctrine:** green soldiers learn faster, so recruits catch up with veterans (ADR 0029, proposed; see [Soldiers](soldiers.md)).
 - **The archive's first cipher stage.**
 
 These are ordinary human tech, so they cost only time and money, and they can be parents of hybrid projects later.
