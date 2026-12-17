@@ -4,6 +4,7 @@
 
 use sim::battle::{Side, Unit};
 use sim::events::Event;
+use sim::grid::{EmbeddedSystem, PartKind};
 use sim::turn::UnitId;
 
 /// How many lines the HUD shows at once. The full mission is kept for the expanded view.
@@ -17,6 +18,24 @@ fn tag(units: &[Unit], id: UnitId) -> String {
         Some(Side::Enemy) | None => "E",
     };
     format!("{letter}{}", id.0)
+}
+
+pub(crate) fn part_name(kind: PartKind) -> &'static str {
+    match kind {
+        PartKind::Wall => "wall",
+        PartKind::Prop => "prop",
+        PartKind::Rubble => "rubble",
+        PartKind::Floor => "floor",
+        PartKind::Stairs => "stairs",
+    }
+}
+
+pub(crate) fn utility_name(system: EmbeddedSystem) -> &'static str {
+    match system {
+        EmbeddedSystem::WaterMain => "water main",
+        EmbeddedSystem::PowerConduit => "power conduit",
+        EmbeddedSystem::GasLine => "gas line",
+    }
 }
 
 /// One line for an event, in the player's terms.
@@ -36,6 +55,23 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
         }
         Event::Missed { attacker, target } => {
             format!("{} misses {}", tag(units, *attacker), tag(units, *target))
+        }
+        Event::HitCover(impact) => {
+            if impact.kind == PartKind::Rubble {
+                return "Rubble absorbs the shot".to_string();
+            }
+            let mut line = format!(
+                "Hit cover | {} takes {} damage",
+                part_name(impact.kind),
+                impact.damage
+            );
+            if impact.destroyed {
+                line.push_str(" | destroyed");
+            }
+            if let Some(system) = impact.released {
+                line.push_str(&format!(" | {} ruptured", utility_name(system)));
+            }
+            line
         }
         Event::Killed { unit } => format!("{} is down", tag(units, *unit)),
         Event::KnockedDown { unit } => format!("{} is knocked down", tag(units, *unit)),

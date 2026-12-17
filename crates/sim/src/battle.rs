@@ -5,12 +5,11 @@
 //! Units can target map parts as well as units: walls and props, not floors, since
 //! collapse is out of the prototype's scope. Part attacks use the same reach, AP and
 //! damage as unit attacks for now, so a unit must stand next to a wall to break it.
-//! Hits always land. The design does not yet decide hit chance, and a fixed outcome
-//! keeps replays exact; that is the first thing to revisit with playtesting.
+//! Replay decides the hit roll. A ranged miss can damage the part providing cover.
 
 use crate::ap::{Ap, UNITS_PER_AP};
 use crate::civilians::{Civilian, CivilianId, Crowd, EVACUATE_AP, EvacuateError};
-use crate::grid::{DamageOutcome, GridPos, Surface, TileGrid};
+use crate::grid::{DamageOutcome, EmbeddedSystem, GridPos, PartKind, Surface, TileGrid};
 use crate::turn::{Entry, Round, UnitId};
 
 /// Damage per attack.
@@ -108,10 +107,28 @@ pub struct Condition {
     pub turns: u8,
 }
 
+/// Replay decides the roll and carries the selected cover into resolution (ADR 0023).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum AttackRoll {
+    Hit,
+    Miss { cover: Option<GridPos> },
+}
+
+/// A miss that struck cover. Keep the part's original kind for playback after destruction.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CoverImpact {
+    pub at: GridPos,
+    pub kind: PartKind,
+    pub damage: u16,
+    pub destroyed: bool,
+    pub released: Option<EmbeddedSystem>,
+}
+
 /// Transient results of a command, kept outside the battle and replay hash.
 #[derive(Default)]
 pub(crate) struct ActionEffects {
     pub(crate) damage: Vec<DamageOutcome>,
+    pub(crate) cover: Option<CoverImpact>,
     pub(crate) knockdowns: Vec<UnitId>,
 }
 
@@ -645,7 +662,7 @@ impl Battle {
         self.apply_with_hit(grid, command, true)
     }
 
-    /// `apply`, with a melee attack's hit or miss already decided by the caller (ADR 0019).
+    /// `apply`, with the attack's hit or miss already decided by the caller (ADR 0019).
     /// Every command goes through the same horror checks and game-over check; `hits` only
     /// matters to an attack, and `apply` passes `true`.
     pub fn apply_with_hit(
@@ -654,30 +671,53 @@ impl Battle {
         command: Command,
         hits: bool,
     ) -> Result<Vec<DamageOutcome>, BattleError> {
-        self.apply_recording_effects(grid, command, hits)
+        let roll = if hits {
+            AttackRoll::Hit
+        } else {
+            let cover = self
+                .attack_preview(grid, command)
+                .and_then(|(_, cover)| cover);
+            AttackRoll::Miss { cover }
+        };
+        self.apply_recording_effects(grid, command, roll)
             .map(|effects| effects.damage)
+    }
+
+    /// Chance and possible cover impact for a legal attack. Melee never hits cover.
+    pub(crate) fn attack_preview(
+        &self,
+        grid: &TileGrid,
+        command: Command,
+    ) -> Option<(u8, Option<GridPos>)> {
+        match command {
+            Command::Attack { unit, target } => {
+                let victim = self.unit(target)?;
+                Some((
+                    hit_chance(self.unit(unit)?.pos, victim.pos, victim.facing),
+                    None,
+                ))
+            }
+            Command::Shoot { unit, target } => {
+                let preview =
+                    crate::ranged::shot_preview(grid, self.unit(unit)?, self.unit(target)?)?;
+                Some((preview.chance, preview.cover))
+            }
+            _ => None,
+        }
     }
 
     pub(crate) fn apply_recording_effects(
         &mut self,
         grid: &mut TileGrid,
         command: Command,
-        hits: bool,
+        roll: AttackRoll,
     ) -> Result<ActionEffects, BattleError> {
         if self.outcome().is_some() {
             return Err(BattleError::BattleOver);
         }
         self.notice_horrors(grid);
         let mut effects = ActionEffects::default();
-        let result = match command {
-            Command::Attack { unit, target } => self
-                .require_up(unit)
-                .and_then(|()| self.attack(grid, unit, target, hits)),
-            Command::Shoot { unit, target } => self
-                .require_up(unit)
-                .and_then(|()| self.shoot(grid, unit, target, hits)),
-            other => self.apply_command(grid, &mut effects, other),
-        };
+        let result = self.apply_command(grid, &mut effects, command, roll);
         if result.is_ok() {
             self.short_out_silt(grid, &mut effects);
         }
@@ -690,6 +730,7 @@ impl Battle {
         grid: &mut TileGrid,
         effects: &mut ActionEffects,
         command: Command,
+        roll: AttackRoll,
     ) -> Result<(), BattleError> {
         match command {
             Command::Move { unit, to } => {
@@ -700,12 +741,10 @@ impl Battle {
             }
             Command::Attack { unit, target } => self
                 .require_up(unit)
-                .and_then(|()| self.attack(grid, unit, target, true)),
-            // Shots are decided in `apply_with_hit`, above, and never reach here. This arm
-            // keeps the match exhaustive, and mirrors the Attack arm.
+                .and_then(|()| self.attack(grid, unit, target, roll == AttackRoll::Hit)),
             Command::Shoot { unit, target } => self
                 .require_up(unit)
-                .and_then(|()| self.shoot(grid, unit, target, true)),
+                .and_then(|()| self.shoot(grid, effects, unit, target, roll)),
             Command::AttackPart { unit, at } => {
                 self.require_up(unit)?;
                 effects.damage.push(self.attack_part(grid, unit, at)?);
@@ -949,10 +988,11 @@ impl Battle {
     /// and fire cannot disagree.
     fn shoot(
         &mut self,
-        grid: &TileGrid,
+        grid: &mut TileGrid,
+        effects: &mut ActionEffects,
         id: UnitId,
         target: UnitId,
-        hits: bool,
+        roll: AttackRoll,
     ) -> Result<(), BattleError> {
         self.require_active(id)?;
         let attacker = self.unit(id).ok_or(BattleError::UnknownUnit)?.clone();
@@ -977,8 +1017,27 @@ impl Battle {
             .ok_or(BattleError::NotEnoughAp)?;
         self.set_ap(id, ap);
         face_target(&mut self.units, id, attacker.pos, victim.pos);
-        // A miss spends the AP and deals nothing; the roll is made by the caller.
-        if !hits {
+        if let AttackRoll::Miss { cover } = roll {
+            if let Some(at) = cover
+                && let Some(part) = grid.get(at)
+            {
+                let kind = part.kind;
+                let damage = part.hp.min(weapon.damage);
+                let outcome = grid.damage(at, weapon.damage);
+                let destroyed = matches!(outcome, DamageOutcome::Destroyed { .. });
+                let released = match &outcome {
+                    DamageOutcome::Destroyed { released, .. } => released.map(|e| e.system),
+                    _ => None,
+                };
+                effects.cover = Some(CoverImpact {
+                    at,
+                    kind,
+                    damage,
+                    destroyed,
+                    released,
+                });
+                effects.damage.push(outcome);
+            }
             return Ok(());
         }
         let remaining = victim.hp.saturating_sub(weapon.damage);

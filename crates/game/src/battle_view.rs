@@ -8,7 +8,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::time::Duration;
 
-use crate::combat_log::{CombatLog, line_for};
+use crate::combat_log::{CombatLog, line_for, part_name, utility_name};
 use bevy::gltf::Gltf;
 use bevy::prelude::*;
 use bevy::transform::TransformSystems;
@@ -20,7 +20,7 @@ use sim::civilians::{Affiliation, Awareness, Civilian, CivilianId, Movement, Rol
 use sim::enemy_ai::plan_turn;
 use sim::events::{Event, apply_with_events};
 use sim::fog::{Facing, in_front_arc};
-use sim::grid::{GridPos, TileGrid};
+use sim::grid::{GridPos, PartKind, TileGrid};
 use sim::prototype_map::prototype_mission;
 use sim::replay::{Command as SimCommand, SimState, StepError};
 use sim::results::mission_report;
@@ -34,12 +34,12 @@ use crate::models::fall::UnitFall;
 use crate::models::gear::{HELMET_SOCKET, Helmet, HelmetMount, mount_helmet};
 use crate::models::motion::{
     CarbineEquipped, CivilianMotion, CombatCue, CombatPlayback, FIRE_SECONDS, Locomotion,
-    SHOT_FLIGHT, ShotCue, WalkMotion, play_locomotion,
+    SHOT_FLIGHT, ShotCue, ShotEnd, WalkMotion, play_locomotion,
 };
 use crate::models::silt::{bind_silt_body, pose_silt_bodies};
 use crate::models::window::{WindowReveal, bind_window_reveal, play_window_reveals, pose_windows};
 use crate::playtest::Recorder;
-use crate::results::Mission;
+use crate::results::{FactionNames, Mission};
 use crate::{CellLevel, MapGrid, View};
 
 /// The running battle. Read with `state`; change only with `send`.
@@ -204,10 +204,12 @@ impl BattleSim {
                     .unwrap_or_default();
                 let mut defeated = Vec::new();
                 let mut hit = false;
+                let mut cover = None;
                 for event in &events {
                     self.combat_log.push(line_for(event, &units));
                     match event {
                         Event::Killed { unit } => defeated.push(*unit),
+                        Event::HitCover(impact) => cover = Some(*impact),
                         Event::KnockedDown { unit } => {
                             self.knockdowns.insert(*unit);
                         }
@@ -215,14 +217,14 @@ impl BattleSim {
                         _ => {}
                     }
                 }
-                let shot = shot_from
-                    .zip(target_before)
-                    .map(|(from, (to, target_kind))| ShotCue {
-                        from,
-                        to,
-                        hit,
-                        target_kind,
-                    });
+                let shot = shot_from.zip(target_before).map(|(from, (target, kind))| {
+                    let (to, end) = match cover {
+                        Some(impact) => (impact.at, ShotEnd::Cover(impact.kind)),
+                        None if hit => (target, ShotEnd::Unit(kind)),
+                        None => (target, ShotEnd::Miss(kind)),
+                    };
+                    ShotCue { from, to, end }
+                });
                 let swing = match command {
                     Command::Shoot { unit, .. } => Some(unit),
                     Command::Attack { unit, .. } | Command::AttackPart { unit, .. } => self
@@ -445,10 +447,13 @@ pub fn click_cell(sim: &mut BattleSim, cell: GridPos) {
 pub fn publish_grid(
     sim: Res<BattleSim>,
     grid: Option<ResMut<MapGrid>>,
+    playback: Option<Res<CombatPlayback>>,
     mut seen: Local<Option<u64>>,
 ) {
     let Some(mut grid) = grid else { return };
-    if *seen == Some(sim.version()) {
+    if *seen == Some(sim.version())
+        || playback.is_some_and(|p| p.generation == sim.generation && p.awaiting_cover_impact())
+    {
         return;
     }
     *seen = Some(sim.version());
@@ -752,9 +757,36 @@ type CivilianMarkerParts = (
     Option<&'static ActorLook>,
 );
 
-/// Round, active unit and its AP, or the outcome once the battle is decided.
 #[derive(Default, Resource)]
-pub struct ShotHover(Option<String>);
+pub struct ShotHover {
+    text: Option<String>,
+    cover: Option<GridPos>,
+}
+
+fn shot_hint(preview: sim::ranged::ShotPreview, grid: &TileGrid, names: &FactionNames) -> String {
+    let mut hint = format!("Shoot | {}% hit | {} AP", preview.chance, preview.ap);
+    if let Some(part) = preview.cover.and_then(|at| grid.get(at)) {
+        if part.kind == PartKind::Rubble {
+            hint.push_str("\nRubble absorbs a miss");
+        } else {
+            hint.push_str(&format!(
+                "\nMiss hits {} | {} HP",
+                part_name(part.kind),
+                part.hp
+            ));
+            if let Some(owner) = part.owner {
+                hint.push_str(&format!(" | {}", names.name(owner)));
+            }
+            if let Some(utility) = part.embedded {
+                hint.push_str(&format!("\nAt risk | {}", utility_name(utility.system)));
+                if let Some(owner) = utility.owner {
+                    hint.push_str(&format!(" | {}", names.name(owner)));
+                }
+            }
+        }
+    }
+    hint
+}
 
 pub fn hud_text(
     sim: Res<BattleSim>,
@@ -765,7 +797,7 @@ pub fn hud_text(
     let mut line = hud_lines(battle, sim.refusal());
     line.push('\n');
     line.push_str(&mission_line(sim.state()));
-    if let Some(hint) = aim.as_deref().and_then(|aim| aim.0.as_deref()) {
+    if let Some(hint) = aim.as_deref().and_then(|aim| aim.text.as_deref()) {
         line.push('\n');
         line.push_str(hint);
     }
@@ -925,6 +957,7 @@ impl Plugin for BattlePlugin {
             .init_resource::<FogMemory>()
             .init_resource::<CombatPlayback>()
             .init_resource::<ShotHover>()
+            .init_resource::<FactionNames>()
             .init_resource::<CombatLogExpanded>()
             .add_systems(Startup, (spawn_hud, spawn_combat_log, unit_assets))
             .add_observer(start_figure_player)
@@ -971,7 +1004,7 @@ impl Plugin for BattlePlugin {
             .add_systems(
                 Update,
                 publish_grid
-                    .after(run_enemy_turns)
+                    .after(advance_combat_playback)
                     .before(crate::MapViewSet::Levels),
             );
         // Tile outlines need gizmos, which headless test apps do not load.
@@ -1048,12 +1081,25 @@ fn tier_colour(tier: ReachTier) -> Color {
 /// the enemies it can attack from where it stands (red), the walls and props it can
 /// break (orange) and the civilians it can send away (white). The cells come from
 /// `Battle::reach`, so the display never shows a move the game would refuse.
-fn draw_highlights(sim: Res<BattleSim>, view: Option<Res<View>>, mut gizmos: Gizmos) {
+fn draw_highlights(
+    sim: Res<BattleSim>,
+    view: Option<Res<View>>,
+    aim: Res<ShotHover>,
+    mut gizmos: Gizmos,
+) {
     let Some(battle) = sim.battle() else { return };
     let Some(me) = squad_active(&sim).and_then(|id| battle.unit(id)) else {
         return;
     };
     let grid = sim.state().grid();
+    if let Some(at) = aim.cover {
+        let mut centre = cell_centre(at);
+        centre.y = floor_height(at.z) + 0.5;
+        gizmos.cube(
+            Transform::from_translation(centre),
+            Color::srgb(1., 0.73, 0.31),
+        );
+    }
     draw_facing(&mut gizmos, me.pos(), me.facing(), view.as_deref());
     for (cell, ap_left) in battle.reach(grid) {
         if view.as_ref().is_some_and(|v| !v.0.shows(cell.z)) {
@@ -1475,12 +1521,13 @@ fn draw_shot(
     let muzzle = gun.transform_point(Vec3::new(0., 0.047, 0.245));
     let start = *origin.get_or_insert(muzzle);
     let mut target = cell_centre(shot.to);
-    target.y += if shot.target_kind == UnitKind::Silt {
-        -0.26
-    } else {
-        0.14
+    target.y += match shot.end {
+        ShotEnd::Cover(PartKind::Rubble) => -0.29,
+        ShotEnd::Cover(PartKind::Prop) => -0.10,
+        ShotEnd::Unit(UnitKind::Silt) | ShotEnd::Miss(UnitKind::Silt) => -0.26,
+        _ => 0.14,
     };
-    if !shot.hit {
+    if matches!(shot.end, ShotEnd::Miss(_)) {
         let side = Vec3::Y.cross(target - start).normalize_or_zero();
         target += side * 0.34;
     }
@@ -1496,7 +1543,7 @@ fn draw_shot(
         let head = start.lerp(target, t / SHOT_FLIGHT);
         let tail = head - (target - start).normalize_or_zero() * head.distance(start).min(0.55);
         gizmos.line(tail, head, amber);
-    } else if shot.hit && t < SHOT_FLIGHT + 0.10 {
+    } else if !matches!(shot.end, ShotEnd::Miss(_)) && t < SHOT_FLIGHT + 0.10 {
         gizmos.sphere(
             Isometry3d::from_translation(target),
             0.093 * (1. - (t - SHOT_FLIGHT) / 0.10),
@@ -1603,6 +1650,7 @@ fn dress_markers(
 fn spawn_hud(mut commands: Commands) {
     commands.spawn((
         Text::new(""),
+        bevy::text::TextBackgroundColor(Color::srgba(0.03, 0.05, 0.08, 0.72)),
         Node {
             position_type: PositionType::Absolute,
             top: px(12),
@@ -1620,6 +1668,7 @@ pub struct CombatLogPanel;
 fn spawn_combat_log(mut commands: Commands) {
     commands.spawn((
         Text::new(""),
+        bevy::text::TextBackgroundColor(Color::srgba(0.03, 0.05, 0.08, 0.72)),
         Node {
             position_type: PositionType::Absolute,
             bottom: px(12),
@@ -1666,11 +1715,11 @@ fn mouse_click(
     windows: Query<&Window>,
     cameras: Query<(&Camera, &GlobalTransform)>,
     view: Option<Res<View>>,
-    playback: Res<CombatPlayback>,
+    (playback, names): (Res<CombatPlayback>, Res<FactionNames>),
     mut aim: ResMut<ShotHover>,
     mut sim: ResMut<BattleSim>,
 ) {
-    aim.0 = None;
+    *aim = ShotHover::default();
     if sim.shot_in_progress(Some(&playback)) {
         return;
     }
@@ -1695,20 +1744,95 @@ fn mouse_click(
         && let Some(command @ Command::Shoot { target, .. }) = shot_for_cell(grid, battle, cell)
     {
         if let Err(error) = battle.check(grid, command) {
-            aim.0 = Some(explain(StepError::Battle(error)).to_string());
+            aim.text = Some(explain(StepError::Battle(error)).to_string());
             return;
-        }
-        if let Some((weapon, target)) = agent.weapon().zip(battle.unit(target))
-            && let Some(chance) = sim::ranged::shot_chance(grid, agent, target)
-        {
-            aim.0 = Some(format!("Shoot · {chance}% hit · {} AP", weapon.ap));
         }
         if buttons.just_pressed(MouseButton::Left) {
             sim.send(command);
+        } else if let Some(target) = battle.unit(target)
+            && let Some(preview) = sim::ranged::shot_preview(grid, agent, target)
+        {
+            aim.text = Some(shot_hint(preview, grid, &names));
+            aim.cover = preview.cover;
         }
         return;
     }
     if !force_shot && buttons.just_pressed(MouseButton::Left) {
         click_cell(&mut sim, cell);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::results::prototype_faction_names;
+    use sim::battle::Unit;
+    use sim::prototype_map::{WATER_MAIN_AT, prototype_map};
+    use sim::ranged::{CARBINE, shot_preview};
+
+    #[test]
+    fn the_preview_tracer_and_delayed_flood_agree_on_the_wall() {
+        let unit = UnitId(1);
+        let target = UnitId(13);
+        let street = |x| GridPos { x, y: 10, z: 0 };
+        let battle = Battle::new(vec![
+            Unit::new(unit, Side::Squad, street(7), 10, 9).with_weapon(CARBINE),
+            sim::silt::silt(target, street(12), 1),
+        ]);
+        let shot = Command::Shoot { unit, target };
+        let start = SimState::mission(prototype_map(), 3, battle, 0);
+        let state = sim::replay::step(start, &SimCommand::Battle(shot));
+        let battle = state.battle().unwrap();
+        let preview = shot_preview(
+            state.grid(),
+            battle.unit(unit).unwrap(),
+            battle.unit(target).unwrap(),
+        )
+        .unwrap();
+        let names = prototype_faction_names();
+        let hint = shot_hint(preview, state.grid(), &names);
+        assert!(hint.contains("35% hit | 2 AP"));
+        assert!(hint.contains("wall | 4 HP | Market owner"));
+        assert!(hint.contains("water main | Watershed Conservancy"));
+
+        let mut app = App::new();
+        app.init_resource::<Time>()
+            .init_resource::<CombatPlayback>()
+            .insert_resource(MapGrid(state.grid().clone()))
+            .insert_resource(BattleSim::new(state))
+            .add_systems(Update, (advance_combat_playback, publish_grid).chain());
+        app.update();
+        app.world_mut().resource_mut::<BattleSim>().send(shot);
+        app.update();
+        let sim = app.world().resource::<BattleSim>();
+        assert_eq!(
+            sim.state().grid().get(WATER_MAIN_AT).unwrap().kind,
+            PartKind::Rubble
+        );
+        assert!(
+            sim.combat_log()
+                .all()
+                .last()
+                .unwrap()
+                .contains("water main ruptured")
+        );
+        let playback = app.world().resource::<CombatPlayback>();
+        let (_, cue, _) = playback.shot().unwrap();
+        assert_eq!(Some(cue.to), preview.cover);
+        assert_eq!(cue.end, ShotEnd::Cover(PartKind::Wall));
+        let advance = |app: &mut App, seconds| {
+            app.world_mut()
+                .resource_mut::<Time>()
+                .advance_by(Duration::from_secs_f32(seconds));
+            app.update();
+        };
+        advance(&mut app, FIRE_SECONDS + SHOT_FLIGHT - 0.01);
+        let grid = &app.world().resource::<MapGrid>().0;
+        assert_eq!(grid.get(WATER_MAIN_AT).unwrap().kind, PartKind::Wall);
+        assert_eq!(grid.surface(WATER_MAIN_AT), None);
+        advance(&mut app, 0.02);
+        let grid = &app.world().resource::<MapGrid>().0;
+        assert_eq!(grid.get(WATER_MAIN_AT).unwrap().kind, PartKind::Rubble);
+        assert_eq!(grid.surface(WATER_MAIN_AT), Some(sim::grid::Surface::Water));
     }
 }

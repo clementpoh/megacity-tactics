@@ -4,7 +4,8 @@ use std::collections::VecDeque;
 
 use bevy::animation::graph::{AnimationGraphHandle, AnimationNodeIndex};
 use bevy::prelude::*;
-use sim::grid::GridPos;
+use sim::battle::UnitKind;
+use sim::grid::{GridPos, PartKind};
 use sim::turn::UnitId;
 
 use super::fall::{DEFEAT_SECONDS, UnitFall};
@@ -37,12 +38,18 @@ const SHOT_SECONDS: f32 = 0.78;
 pub(crate) const FIRE_SECONDS: f32 = 0.44 * SHOT_SECONDS;
 pub(crate) const SHOT_FLIGHT: f32 = 0.09;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ShotEnd {
+    Unit(UnitKind),
+    Cover(PartKind),
+    Miss(UnitKind),
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct ShotCue {
     pub(crate) from: GridPos,
     pub(crate) to: GridPos,
-    pub(crate) hit: bool,
-    pub(crate) target_kind: sim::battle::UnitKind,
+    pub(crate) end: ShotEnd,
 }
 
 pub(crate) struct CombatCue {
@@ -159,6 +166,17 @@ impl CombatPlayback {
 
     pub(crate) fn has_shot(&self) -> bool {
         self.shot().is_some() || self.pending.iter().any(|cue| cue.shot.is_some())
+    }
+
+    /// Keep the old scenery visible until the tracer reaches the cover.
+    pub(crate) fn awaiting_cover_impact(&self) -> bool {
+        let strikes_cover =
+            |cue: &CombatCue| matches!(cue.shot.map(|shot| shot.end), Some(ShotEnd::Cover(_)));
+        self.pending.iter().any(strikes_cover)
+            || self
+                .current
+                .as_ref()
+                .is_some_and(|(cue, elapsed)| strikes_cover(cue) && *elapsed < cue.contact())
     }
 
     pub(crate) fn holds_target(&self, unit: UnitId) -> bool {
@@ -560,8 +578,7 @@ mod tests {
             shot: Some(ShotCue {
                 from: at(1, 1),
                 to: at(4, 1),
-                hit: true,
-                target_kind: sim::battle::UnitKind::Standard,
+                end: ShotEnd::Unit(UnitKind::Standard),
             }),
             defeated: Vec::new(),
         }
