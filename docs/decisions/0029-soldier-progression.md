@@ -1,6 +1,6 @@
 # 0029: Soldier progression: small stats by use, and knacks earned by deeds (provisional)
 
-- Status: proposed (model awaiting Clement's pick; see "Options considered")
+- Status: proposed (model chosen by Clement "for now" on 2026-12-17; see "Review" at the end)
 - Date: 2026-12-17
 
 Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
@@ -125,3 +125,7 @@ Every knack's AP cost and any exact numbers are for its own build step.
 - Ranks or titles purely for flavour.
 - Whether idle soldiers gain anything while the city clock runs (proposed: no).
 - Mental exposure's own rules (separate ADR).
+
+## Review (2026-12-17)
+
+Clement chose option 4 as proposed, "for now": stats grow by use with the raised caps (+30 aim, +6 reflex, +10 toughness), knacks are earned automatically (at most 3), and late recruits catch up through the Training doctrine starting project. His rulings that shaped it: enemies feeling weaker over time is fine because it feels earned, and catch-up should come from research. The numbers stay placeholders, and the open items above stay open.

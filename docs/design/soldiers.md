@@ -1,6 +1,6 @@
 # Soldiers
 
-Provisional (ADR 0029, proposed; the model awaits Clement's pick). How the agency's soldiers differ, how they grow, and what is lost when they fall. Every number here is a tunable placeholder.
+Provisional (ADR 0029, proposed; model chosen by Clement "for now" on 2026-12-17). How the agency's soldiers differ, how they grow, and what is lost when they fall. Every number here is a tunable placeholder.
 
 ## Principles
 
