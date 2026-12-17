@@ -1,6 +1,6 @@
 # 0026: Gas and water tanks, and how every explosion works (provisional)
 
-- Status: proposed (Clement agreed all five picks and the shared blast on 2026-12-16; see "Review" at the end)
+- Status: proposed (Clement agreed all five picks and the shared blast on 2026-12-16; see "Review" at the end). Amended 2026-12-17 with oil tanks, barrels for every fluid, and gas leaks, for after the prototype (proposed; see "Amendment" at the end).
 - Date: 2026-12-16
 
 Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
@@ -117,3 +117,38 @@ The breaching charge's numbers are the ones ADR 0024 already proposes, so that i
 ## Review (2026-12-16)
 
 Clement agreed all five recommended picks: blast spreads like a flood and walls shield, full chains within the command, a two-round cook-off, rooftop water stays on its level, tanks are half cover. He also asked that the same rules apply to every explosion, so the blast is now one shared rule with a profile per source. The record stays proposed until Clement merges it.
+
+## Amendment (2026-12-17): oil tanks, barrels and leaks (proposed, after the prototype)
+
+Clement asked on 2026-12-17 for tanks and barrels of oil, and the same for water and gas. This adds to the rules above and changes none of them: gas and water tanks keep their profile, chains, cook-off, cover and levels exactly as decided. The surfaces it uses (oil, burning oil, gas) are in ADR 0010's 2026-12-17 amendment. Nothing here is in the prototype.
+
+**Contents and sizes.** A stored fluid is gas, water or oil, and each comes in two sizes: a tank (the rules above) and a barrel. Both are props holding an `EmbeddedSystem`, with the part's owner and the contents' owner, as above. Oil's contents belong to the Caisson Syndicate (machine oil) or House Amarant (cooking oil), set on the map.
+
+| Container | HP | When destroyed |
+| --- | --- | --- |
+| Gas tank | `TANK_HP` 8 | Blast, radius 2 (above) |
+| Gas barrel | `BARREL_HP` 4 | Blast, radius 1: area parts 6, units 4, fire |
+| Water tank | 8 | Flood, radius 3 (above) |
+| Water barrel | 4 | Flood, radius 2 |
+| Oil tank | 8 | Spill, radius 2 |
+| Oil barrel | 4 | Spill, radius 1 |
+
+A barrel is one step smaller than its tank and breaks in one hit from a knife or carbine. It is a prop, so it fills its cell, blocks movement and is half cover, with no special case.
+
+**Oil containers spill, they don't explode.** A destroyed oil tank or barrel spreads an oil slick through floor and rubble like a flood. If fire or a blast with fire destroyed it, the slick lands burning: the whole slick becomes burning oil (ADR 0010). So an oil barrel next to a gas tank turns the gas blast into a long fire.
+
+**Cook-off** works for oil as for gas: fire in or next to an oil container damages it by `FIRE_PART_DAMAGE` (5) per round. A tank goes on the second tick, a barrel on the first, since a barrel has 4 HP. Water containers still don't burn. Gas barrels cook off on the first tick too.
+
+**Leaks.** Gas tanks and gas barrels that are damaged but not destroyed now leak gas, under ADR 0010's amendment: a cloud around them for `GAS_LEAK_ROUNDS` (3), after which the container is empty and becomes a plain prop. A leaking container is the fuse; a spark finishes the job. Oil and water containers don't leak; damaged ones do nothing until destroyed.
+
+**Chains** are unchanged: a barrel in a blast releases like any part, once, in the fixed order.
+
+**Politics.**
+
+- Collateral: the container part to its owner, the contents to theirs, as above.
+- Scrutiny: every container is a system, so +2 when it goes. A gas barrel is an explosion (+1 gunfire that round), an oil or water container is not.
+- Noise (ADR 0025): a gas barrel is an `Explosion`, oil and water containers a `Crash`.
+
+**Open.** Whether barrels can be pushed, carried or thrown. That would be the first movable prop, so it is a later rule of its own.
+
+**Consequences (when built).** `EmbeddedSystem` gains `GasBarrel`, `WaterBarrel`, `OilTank` and `OilBarrel` (or a container kind plus a size; the code decides), all refused outside a `Prop`. `BlastProfile` gains the gas barrel row. The spill reuses the flood's walk with oil. Tests: a scenario per container, an oil barrel cooking off into a burning slick, and a leaking gas tank flashing when fire reaches the cloud.
