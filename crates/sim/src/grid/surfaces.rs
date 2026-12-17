@@ -8,8 +8,8 @@
 use std::collections::VecDeque;
 
 use super::{
-    Cloud, DamageOutcome, EmbeddedSystem, FLOOD_RADIUS, GridPos, PartKind, Surface, TileGrid,
-    neighbours_on_level,
+    Cloud, Damage, EmbeddedSystem, FLOOD_RADIUS, GAS_TANK_BLAST, GridPos, PartKind, Surface,
+    TANK_FLOOD_RADIUS, TileGrid, neighbours_on_level,
 };
 
 /// Rounds electrified water stays live before it goes back to water.
@@ -71,10 +71,13 @@ impl TileGrid {
         }
     }
 
-    /// What a released city system does to the area around `p`.
-    pub(crate) fn release(&mut self, p: GridPos, system: EmbeddedSystem) {
+    /// What a released city system does to the area around `p`. A gas tank's blast is
+    /// reported in `out`, with everything it breaks.
+    pub(crate) fn release(&mut self, p: GridPos, system: EmbeddedSystem, out: &mut Damage) {
         match system {
-            EmbeddedSystem::WaterMain => self.flood(p),
+            EmbeddedSystem::WaterMain => self.flood(p, FLOOD_RADIUS),
+            EmbeddedSystem::WaterTank => self.flood(p, TANK_FLOOD_RADIUS),
+            EmbeddedSystem::GasTank => self.explode_into(p, GAS_TANK_BLAST, out),
             // A cut conduit electrifies any water it touches. With none, it sparks in
             // its own cell, which only catches if that cell is flammable.
             EmbeddedSystem::PowerConduit => {
@@ -104,23 +107,32 @@ impl TileGrid {
         }
     }
 
-    /// The environment phase (ADR 0010): fires damage flammable parts, timed surfaces
-    /// and clouds count down, then fires spread one step to flammable neighbours.
-    /// Returns every damage dealt, so the caller can tally what was destroyed.
-    pub fn tick_surfaces(&mut self) -> Vec<(GridPos, DamageOutcome)> {
+    /// The environment phase (ADR 0010): fires damage flammable parts and cook gas tanks
+    /// (ADR 0026), timed surfaces and clouds count down, then fires spread one step to
+    /// flammable neighbours. Returns every damage dealt and every explosion, so the caller
+    /// can tally what was destroyed and who was caught.
+    pub fn tick_surfaces(&mut self) -> Damage {
         let fires: Vec<GridPos> = self
             .iter()
             .map(|(p, _)| p)
             .filter(|p| matches!(self.surface(*p), Some(Surface::Fire { .. })))
             .collect();
-        let mut outcomes = Vec::new();
+        let mut out = Damage::default();
+        // A gas tank cooks once a round however many fires touch it, so it always takes
+        // two rounds (ADR 0026). Flammable parts burn once per fire beside them, as before.
+        let mut cooked: Vec<GridPos> = Vec::new();
         for &f in &fires {
             for q in std::iter::once(f).chain(neighbours_on_level(f)) {
-                let burns = self
-                    .get(q)
-                    .is_some_and(|part| part.material.flammable() && part.kind != PartKind::Rubble);
-                if burns {
-                    outcomes.push((q, self.damage(q, FIRE_PART_DAMAGE)));
+                let Some(part) = self.get(q) else { continue };
+                let tank = part
+                    .embedded
+                    .is_some_and(|e| e.system == EmbeddedSystem::GasTank);
+                let burns = part.material.flammable() && part.kind != PartKind::Rubble;
+                if tank && !cooked.contains(&q) {
+                    cooked.push(q);
+                    self.damage_into(q, FIRE_PART_DAMAGE, &mut out);
+                } else if burns && !tank {
+                    self.damage_into(q, FIRE_PART_DAMAGE, &mut out);
                 }
             }
         }
@@ -132,7 +144,7 @@ impl TileGrid {
                 }
             }
         }
-        outcomes
+        out
     }
 
     fn count_down(&mut self) {
@@ -159,7 +171,7 @@ impl TileGrid {
         }
     }
 
-    fn ignite_gas(&mut self, p: GridPos) {
+    pub(super) fn ignite_gas(&mut self, p: GridPos) {
         let Some(i) = self.index(p) else { return };
         if !self.holds_surface(i) {
             return;
@@ -174,8 +186,8 @@ impl TileGrid {
         }
     }
 
-    /// Flood through floor, stairs and rubble within the same-level flood radius.
-    fn flood(&mut self, origin: GridPos) {
+    /// Flood through floor, stairs and rubble within `radius` steps on the same level.
+    fn flood(&mut self, origin: GridPos, radius: u16) {
         let mut seen = vec![false; self.cells.len()];
         let mut frontier = VecDeque::from([(origin, 0u16)]);
         let mut added = Vec::new();
@@ -189,7 +201,7 @@ impl TileGrid {
                 added.push(p);
             }
             self.hit(p, Element::Water);
-            if distance < FLOOD_RADIUS {
+            if distance < radius {
                 frontier.extend(neighbours_on_level(p).map(|next| (next, distance + 1)));
             }
         }
@@ -247,7 +259,7 @@ impl TileGrid {
         body
     }
 
-    fn holds_surface(&self, i: usize) -> bool {
+    pub(super) fn holds_surface(&self, i: usize) -> bool {
         self.cells[i].as_ref().is_some_and(|part| !part.blocks())
     }
 }
@@ -360,7 +372,7 @@ mod tests {
         grid.surfaces[left] = Some(Surface::ElectrifiedWater { rounds: 1 });
         grid.surfaces[right] = Some(Surface::ElectrifiedWater { rounds: 3 });
 
-        grid.flood(P);
+        grid.flood(P, FLOOD_RADIUS);
         for x in 0..3 {
             assert_eq!(
                 grid.surface(GridPos { x, ..P }),

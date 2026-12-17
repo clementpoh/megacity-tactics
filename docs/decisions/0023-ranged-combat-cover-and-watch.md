@@ -164,3 +164,7 @@ The record stays proposed until Clement merges it.
 ## Proposed amendment (2026-12-17)
 
 ADR 0028 (proposed) amends this record: section 2 (a civilian who is hit goes down) and 3 (what civilian harm costs). Until it is accepted, the text above stands.
+
+## Built (2026-12-17): gunfire scrutiny
+
+Section 6 is built: `scrutiny::GUNFIRE_ROUND` (moved from `ranged`) is added when the first shot of a round is fired, by either side, so the HUD shows it at once; later shots that round add nothing. Explosions count as that round's gunfire too (ADR 0026). A refused shot was never fired and adds nothing; melee is quiet. Tests in `crates/sim/tests/gunfire.rs`.

@@ -36,7 +36,8 @@ fn wall_with(system: EmbeddedSystem) -> MapPart {
     let owner = match system {
         EmbeddedSystem::WaterMain => WATER,
         EmbeddedSystem::PowerConduit => POWER,
-        EmbeddedSystem::GasLine => GAS,
+        EmbeddedSystem::GasLine | EmbeddedSystem::GasTank => GAS,
+        EmbeddedSystem::WaterTank => WATER,
     };
     MapPart {
         kind: PartKind::Wall,

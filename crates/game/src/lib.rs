@@ -214,9 +214,10 @@ pub fn cell_looks(grid: &TileGrid, pos: GridPos) -> Vec<(Layer, Look)> {
 /// Shape and shade for a part.
 pub fn part_look(part: &MapPart) -> (Shape, Shade) {
     let system = part.embedded.map(|e| match e.system {
-        EmbeddedSystem::WaterMain => Shade::WaterMain,
+        // Tanks share their utility's shade until they have a model of their own.
+        EmbeddedSystem::WaterMain | EmbeddedSystem::WaterTank => Shade::WaterMain,
         EmbeddedSystem::PowerConduit => Shade::PowerConduit,
-        EmbeddedSystem::GasLine => Shade::GasLine,
+        EmbeddedSystem::GasLine | EmbeddedSystem::GasTank => Shade::GasLine,
     });
     match part.kind {
         PartKind::Floor if part.material == Material::Wood => (Shape::Slab, Shade::WoodFloor),

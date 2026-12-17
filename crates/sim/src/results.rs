@@ -99,6 +99,9 @@ pub struct MissionReport {
     pub faction_witnesses: BTreeMap<FactionId, u32>,
     /// Civilians who left the map before the end.
     pub evacuated: u32,
+    /// Civilians hurt in a blast (ADR 0026): accidental civilian harm (`tactical.md`,
+    /// "Civilian harm"). What it costs is not decided yet.
+    pub civilians_hurt: u32,
     pub standing: StandingChange,
     /// The mission's scrutiny (ADR 0012): the district's heat at the start, plus events
     /// and rounds past the grace period.
@@ -120,6 +123,7 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
     let mut press_witnesses = 0u32;
     let mut faction_witnesses: BTreeMap<FactionId, u32> = BTreeMap::new();
     let mut evacuated = 0u32;
+    let mut civilians_hurt = 0u32;
     let mut weighted = 0u32;
     if let Some(battle) = state.battle() {
         for w in battle.crowd().witnesses() {
@@ -136,6 +140,7 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
             }
         }
         evacuated = u32::try_from(battle.crowd().evacuated().len()).unwrap_or(u32::MAX);
+        civilians_hurt = u32::try_from(battle.crowd().hurt()).unwrap_or(u32::MAX);
     }
     let scrutiny = scrutiny::total(state);
     let scrutiny_band = Band::of(scrutiny);
@@ -151,6 +156,7 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
         press_witnesses,
         faction_witnesses,
         evacuated,
+        civilians_hurt,
         standing: standing_change(mission, outcome, damage),
         scrutiny,
         heat_added: scrutiny::drawn(state),

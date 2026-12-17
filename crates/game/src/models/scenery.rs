@@ -21,9 +21,9 @@ pub(crate) enum Utility {
 impl From<EmbeddedSystem> for Utility {
     fn from(system: EmbeddedSystem) -> Self {
         match system {
-            EmbeddedSystem::WaterMain => Self::Water,
+            EmbeddedSystem::WaterMain | EmbeddedSystem::WaterTank => Self::Water,
             EmbeddedSystem::PowerConduit => Self::Power,
-            EmbeddedSystem::GasLine => Self::Gas,
+            EmbeddedSystem::GasLine | EmbeddedSystem::GasTank => Self::Gas,
         }
     }
 }
