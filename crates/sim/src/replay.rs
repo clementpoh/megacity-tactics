@@ -74,6 +74,9 @@ pub struct SimState {
     /// The round on which the dispatched news crew reaches the map (ADR 0012). `None`
     /// until scrutiny reaches `scrutiny::PRESS_ARRIVES`. Set by `apply`, never cleared.
     press_due: Option<u32>,
+    /// The last round in which gunfire drew scrutiny (ADR 0023, section 6), so a round
+    /// with many shots counts once. `None` until the first shot or explosion.
+    gunfire_round: Option<u32>,
 }
 
 impl SimState {
@@ -120,6 +123,7 @@ impl SimState {
             scrutiny: 0,
             district_heat: 0,
             press_due: None,
+            gunfire_round: None,
         }
     }
 
@@ -231,6 +235,15 @@ pub(crate) fn apply_recording_effects(
                     state.scrutiny = state
                         .scrutiny
                         .saturating_add(rounds_ended.saturating_mul(scrutiny::FIRE_ROUND));
+                }
+                // A round with a shot fired or an explosion draws scrutiny once (ADR 0023,
+                // section 6; ADR 0026). Counted against the round the command started in.
+                let loud = result.as_ref().is_ok_and(|effects| {
+                    matches!(battle_command, BattleCommand::Shoot { .. }) || effects.exploded
+                });
+                if loud && state.gunfire_round != Some(round_before) {
+                    state.gunfire_round = Some(round_before);
+                    state.scrutiny = state.scrutiny.saturating_add(scrutiny::GUNFIRE_ROUND);
                 }
                 result
                     .map(|effects| {
@@ -370,6 +383,11 @@ pub fn state_hash(state: &SimState) -> u64 {
     if let Some(due) = state.press_due {
         h.write_u64(PRESS_DUE_TAG);
         h.write_u64(u64::from(due));
+    }
+    // And for the last round gunfire was counted.
+    if let Some(round) = state.gunfire_round {
+        h.write_u64(GUNFIRE_TAG);
+        h.write_u64(u64::from(round));
     }
     match &state.battle {
         None => h.write_u64(0),
@@ -552,6 +570,8 @@ const HEAT_TAG: u64 = 0x4EA7;
 const PRESS_TAG: u64 = 0x9E55;
 /// Marks the press's arrival round in the hash.
 const PRESS_DUE_TAG: u64 = 0xD0E;
+/// Marks the last round gunfire drew scrutiny in the hash.
+const GUNFIRE_TAG: u64 = 0x6F1E;
 /// Marks a unit kind other than standard in the battle encoding (ADR 0020).
 const KIND_TAG: u64 = 0x5117;
 /// Marks a unit's weapon in the battle encoding (ADR 0023). Written only for an armed unit,
