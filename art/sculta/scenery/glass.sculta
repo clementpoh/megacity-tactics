@@ -1,3 +1,6 @@
 glass = fit(0,0,glass_height/2,0.89,0.74,glass_height,0.037)
   | mat("translucent glazing",color=(0.57,0.73,0.78),alpha=0.45,roughness=0.24,double_sided=true)
 frame = metal(fit(0,0,0.07,0.98,0.84,0.14,0.02))
+mullions = jade(fit(-0.432,0,glass_height/2,0.069,0.796,glass_height,0.022) | array(2,(0.864,0,0)))
+trim = brass(block(0,0,glass_height*0.69,0.891,0.755,0.024))
+crown = ivory(fit(0,0,glass_height,0.965,0.824,0.049,0.038))

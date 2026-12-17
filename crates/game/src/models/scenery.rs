@@ -30,6 +30,15 @@ impl From<EmbeddedSystem> for Utility {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Scenery {
     Paving,
+    PavingFlower,
+    PavingPetal,
+    PavingArc,
+    PavingStripe,
+    PavingJunction,
+    PavingDrain,
+    PavingBorder,
+    PavingBench,
+    StationFloor,
     PavingMedallion,
     PavingPlanter,
     PavingExit,
@@ -56,8 +65,17 @@ pub(crate) enum Scenery {
 }
 
 impl Scenery {
-    pub(crate) const ALL: [Self; 28] = [
+    pub(crate) const ALL: [Self; 37] = [
         Self::Paving,
+        Self::PavingFlower,
+        Self::PavingPetal,
+        Self::PavingArc,
+        Self::PavingStripe,
+        Self::PavingJunction,
+        Self::PavingDrain,
+        Self::PavingBorder,
+        Self::PavingBench,
+        Self::StationFloor,
         Self::PavingMedallion,
         Self::PavingPlanter,
         Self::PavingExit,
@@ -129,13 +147,7 @@ impl Scenery {
                     Self::Deck
                 }
             }
-            Shade::Floor if is_prototype && Self::planter_yaw(pos).is_some() => Self::PavingPlanter,
-            Shade::Floor
-                if is_prototype
-                    && matches!((pos.x, pos.y), (9, 12) | (15, 14) | (10, 18) | (17, 10)) =>
-            {
-                Self::PavingMedallion
-            }
+            Shade::Floor if is_prototype => Self::street(pos),
             Shade::Floor => Self::Paving,
             Shade::Wood if shape == Shape::Low => {
                 if (u32::from(pos.x) + u32::from(pos.y)).is_multiple_of(2) {
@@ -170,21 +182,61 @@ impl Scenery {
         }
     }
 
-    fn planter_yaw(pos: GridPos) -> Option<f32> {
+    // Dress the original floor cell so that the whole module follows fog and destruction.
+    fn street(pos: GridPos) -> Self {
+        if STATION_X.contains(&pos.x) && STATION_Y.contains(&pos.y) {
+            return Self::StationFloor;
+        }
+        if let Some((_, along)) = Self::border(pos) {
+            return match along {
+                1 | 5 | 10 | 15 | 19 | 22 => Self::PavingPlanter,
+                3 | 7 | 8 | 14 | 17 | 21 => Self::PavingBench,
+                _ => Self::PavingBorder,
+            };
+        }
+        match (pos.x, pos.y) {
+            (3, 3) => Self::PavingFlower,
+            (3, 2 | 4) | (2 | 4, 3) => Self::PavingPetal,
+            (2 | 4, 2 | 4) => Self::PavingArc,
+            (12, 12) => Self::PavingJunction,
+            (12, 3) | (18, 12) | (9, 12) | (15, 14) | (10, 18) | (17, 10) => Self::PavingMedallion,
+            (12, _) | (_, 12) | (5..=11, 3) | (18, 13..=15) => Self::PavingStripe,
+            (6, 1..=11) | (16, 11..=22) | (7..=15, 10) => Self::PavingDrain,
+            _ => Self::Paving,
+        }
+    }
+
+    // Outdoor furniture is authored beyond the west edge. Return yaw and distance along the kerb.
+    fn border(pos: GridPos) -> Option<(f32, u16)> {
         let (width, depth, _) = PROTOTYPE_SIZE;
         match (pos.x, pos.y) {
-            (0, 4 | 9 | 14 | 19) => Some(0.),
-            (x, 6 | 10 | 17) if x == width - 1 => Some(PI),
-            (5 | 10 | 17, 0) => Some(-FRAC_PI_2),
-            (6 | 14 | 20, y) if y == depth - 1 => Some(FRAC_PI_2),
+            (0, y) => Some((0., y)),
+            (x, y) if x == width - 1 => Some((PI, y)),
+            (x, 0) => Some((-FRAC_PI_2, x)),
+            (x, y) if y == depth - 1 => Some((FRAC_PI_2, x)),
             _ => None,
         }
     }
 
     pub(crate) fn rotation_at(self, pos: GridPos, (width, depth, _): (u16, u16, u8)) -> Quat {
         let yaw = match self {
-            Self::PavingPlanter => Self::planter_yaw(pos),
+            Self::PavingPlanter | Self::PavingBench | Self::PavingBorder => {
+                Self::border(pos).map(|(yaw, _)| yaw)
+            }
+            Self::PavingArc | Self::PavingPetal => {
+                let angle = (3. - f32::from(pos.y)).atan2(f32::from(pos.x) - 3.);
+                Some(if self == Self::PavingArc {
+                    angle + FRAC_PI_2 / 2.
+                } else {
+                    angle
+                })
+            }
+            Self::PavingStripe if pos.y == 12 || (pos.y == 3 && pos.x < 12) => Some(FRAC_PI_2),
+            Self::PavingDrain if pos.y == 10 && pos.x != 6 => Some(FRAC_PI_2),
+            Self::StationWall | Self::Pump if pos.x == STATION_X.start => Some(FRAC_PI_2),
+            Self::StationWall | Self::Pump if pos.x == STATION_X.end - 1 => Some(-FRAC_PI_2),
             Self::DeckEdge | Self::DeckPier => Self::deck_edge_yaw(pos),
+            Self::Stall | Self::StallTeal => Some(PI),
             Self::PavingExit if pos.y == 0 => Some(0.),
             Self::PavingExit if pos.y == depth - 1 => Some(PI),
             Self::PavingExit if pos.x == 0 => Some(FRAC_PI_2),
@@ -209,6 +261,15 @@ impl Scenery {
     pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Paving => "paving",
+            Self::PavingFlower => "paving-flower",
+            Self::PavingPetal => "paving-petal",
+            Self::PavingArc => "paving-arc",
+            Self::PavingStripe => "paving-stripe",
+            Self::PavingJunction => "paving-junction",
+            Self::PavingDrain => "paving-drain",
+            Self::PavingBorder => "paving-border",
+            Self::PavingBench => "paving-bench",
+            Self::StationFloor => "station-floor",
             Self::PavingMedallion => "paving-medallion",
             Self::PavingPlanter => "paving-planter",
             Self::PavingExit => "paving-exit",

@@ -1,0 +1,4 @@
+# Recessed slot grate, left of the walking line.
+channel = graphite(block(-0.34,0,0.200,0.19,0.981,0.004))
+grille = metal(box(0.138,0.030,0.004,at=(-0.34,-0.45,0.203)) | array(16,(0,0.06,0)))
+lips = steel(box(0.016,0.981,0.005,at=(-0.421,0,0.203)) | array(2,(0.162,0,0)))

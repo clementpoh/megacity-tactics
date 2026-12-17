@@ -1,0 +1,5 @@
+def leaf(mesh) = mesh | mat("fern",color=(0.10,0.40,0.24),roughness=0.74)
+def shoot(mesh) = mesh | mat("lemon leaf",color=(0.54,0.74,0.22),roughness=0.71)
+def bloom(mesh) = mesh | mat("coral blossom",color=(0.99,0.34,0.19),roughness=0.64)
+def rosette(x,y,z,s) = sphere(1,segs=8) | scale(0.043,0.019,0.133) | rot(0,48,0) | radial(7,r=0.092) | scale(s,s,s) | move(x,y,z) | smooth(65)
+def flowers(x,y,z) = sphere(1,segs=8) | scale(0.037,0.032,0.061) | rot(0,27,0) | radial(5,r=0.058) | move(x,y,z) | smooth(58)

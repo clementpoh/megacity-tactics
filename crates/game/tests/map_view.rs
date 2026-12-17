@@ -182,6 +182,40 @@ fn destroyed_utilities_select_their_matching_glb_scene() {
 }
 
 #[test]
+fn plaza_and_station_finishes_follow_floor_destruction() {
+    let mut app = map_app(prototype_map());
+    app.update();
+    let tiles = [
+        (3, 3, "paving-flower"),
+        (3, 4, "paving-petal"),
+        (2, 2, "paving-arc"),
+        (5, 3, "paving-stripe"),
+        (12, 12, "paving-junction"),
+        (6, 5, "paving-drain"),
+        (5, 0, "paving-planter"),
+        (3, 0, "paving-bench"),
+        (0, 6, "paving-border"),
+        (18, 16, "station-floor"),
+    ];
+    for (x, y, name) in tiles {
+        let pos = GridPos { x, y, z: 0 };
+        assert_eq!(app.world().resource::<DrawnCells>().model(pos), Some(name));
+        app.world_mut()
+            .resource_mut::<MapGrid>()
+            .0
+            .damage(pos, PART_HP);
+    }
+    app.update();
+    for (x, y, _) in tiles {
+        let pos = GridPos { x, y, z: 0 };
+        assert_eq!(
+            app.world().resource::<DrawnCells>().model(pos),
+            Some("rubble")
+        );
+    }
+}
+
+#[test]
 fn station_entrance_dressing_uses_the_existing_destructible_walls() {
     let (x, y) = STATION_DOORS[0];
     let sign = GridPos { x: x + 1, y, z: 0 };

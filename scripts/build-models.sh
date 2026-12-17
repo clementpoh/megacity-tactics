@@ -125,24 +125,31 @@ amber='0.89 0.71 0.28'
 orange='0.90 0.52 0.28'
 scenery paving "$gray" '' paving
 scenery paving-medallion "$gray" '' paving paving-medallion
-scenery paving-planter "$gray" '' paving paving-planter
+for motif in flower petal arc stripe junction; do
+    scenery "paving-$motif" "$gray" '' paving
+done
+scenery paving-drain "$gray" '' paving drain
+scenery paving-border "$gray" '' paving border
+scenery paving-bench "$gray" '' paving border bench
+scenery paving-planter "$gray" '' paving border planting paving-planter
+scenery station-floor "$gray" '' station-floor
 scenery paving-exit "$gray" '' paving paving-exit
 scenery deck "$gray" '' deck
 scenery deck-stripe "$teal" '' deck deck-stripe
 scenery deck-edge "$gray" '' deck deck-edge
-scenery deck-pier "$gray" '' deck deck-edge deck-pier
+scenery deck-pier "$gray" '' deck deck-edge planting deck-pier
 scenery wood-floor "$gray" '' wood-floor
 scenery stairs "$amber" '' stairs
 scenery wall '0.61 0.63 0.57' '' wall
 scenery wood-wall '0.56 0.36 0.24' '' wall
 scenery station-wall "$teal" '' station-wall
 scenery station-sign "$teal" '' station-wall station-sign
-scenery station-planter "$teal" '' station-planter
+scenery station-planter "$teal" '' planting station-planter
 scenery glass-wall "$gray" 'glass_height=0.91' glass
 scenery glass-prop "$gray" 'glass_height=0.48' glass
 scenery crate "$gray" '' crate
-scenery stall '0.69 0.51 0.30' '' stall
-scenery stall-teal '0.35 0.53 0.44' '' stall
+scenery stall '0.91 0.32 0.18' '' planting stall
+scenery stall-teal '0.11 0.61 0.57' '' planting stall
 scenery pump "$teal" '' pump
 scenery rubble "$gray" '' rubble
 scenery water-main "$blue" '' utility water
@@ -151,6 +158,8 @@ scenery gas-line "$amber" '' utility gas
 scenery broken-water-main "$blue" $'pipe_radius=0.106\npipe_y=0.026' rubble broken-pipe
 scenery broken-power-conduit "$orange" '' rubble broken-power
 scenery broken-gas-line "$amber" $'pipe_radius=0.053\npipe_y=-0.075' rubble broken-pipe broken-gas-extra
+
+python3 scripts/texture_scenery.py "$staging"/*.glb
 
 figure squad '0.21 0.27 0.34' '0.19 0.25 0.31' '0.29 0.57 0.72' common body squad hands
 figure enemy '0.38 0.18 0.19' '0.20 0.22 0.26' '0.66 0.30 0.29' common body enemy hands

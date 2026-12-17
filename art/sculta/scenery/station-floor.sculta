@@ -1,0 +1,2 @@
+bed = graphite(block(0,0,0.089,1,1,0.178))
+plate = fit(0,0,0.172,0.983,0.983,0.056,0.018) | mat("service tile",color=(0.46,0.62,0.63),metallic=0.19,roughness=0.55)

@@ -15,12 +15,14 @@ pub mod city;
 pub mod combat_log;
 pub mod fog;
 pub mod hover;
+mod lighting;
 mod models;
 pub mod playtest;
 pub use models::required_models;
 pub mod results;
 mod utilities;
 pub mod view;
+mod water;
 use models::scenery::Scenery;
 use utilities::{UtilityAssets, animate_utilities, charge_distances};
 use view::LevelView;
@@ -81,7 +83,10 @@ impl Plugin for MapViewPlugin {
                 width: f32::from(self.grid.dims().0),
                 depth: f32::from(self.grid.dims().1),
             })
-            .add_systems(Startup, (setup_camera_and_light, map_assets).chain())
+            .add_systems(
+                Startup,
+                (lighting::setup_camera_and_light, map_assets).chain(),
+            )
             .add_systems(
                 Update,
                 (
@@ -90,6 +95,7 @@ impl Plugin for MapViewPlugin {
                     camera::ease_camera,
                     sync_map,
                     animate_utilities,
+                    water::drift,
                     apply_level_visibility,
                 )
                     .chain()
@@ -101,27 +107,6 @@ impl Plugin for MapViewPlugin {
 /// The starting layout supplies the original hardware when a cell has become rubble.
 #[derive(Resource)]
 struct MapBlueprint(TileGrid);
-
-fn setup_camera_and_light(
-    mut commands: Commands,
-    focus: Res<camera::CameraFocus>,
-    rig: Res<camera::CameraRig>,
-) {
-    commands.spawn((Camera3d::default(), rig.transform(focus.0)));
-    commands.insert_resource(GlobalAmbientLight {
-        color: Color::srgb(1.0, 0.96, 0.89),
-        brightness: 240.0,
-        ..default()
-    });
-    commands.spawn((
-        DirectionalLight {
-            color: Color::srgb(1.0, 0.94, 0.84),
-            shadow_maps_enabled: true,
-            ..default()
-        },
-        Transform::from_xyz(-9.0, 31.0, -13.0).looking_at(Vec3::ZERO, Vec3::Y),
-    ));
-}
 
 /// Where the game's shipped assets live: the crate's `assets` folder, fixed at compile time.
 /// Bevy otherwise looks next to the binary, which hides every model when the game is run from
@@ -268,6 +253,7 @@ fn map_assets(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    images: Option<ResMut<Assets<Image>>>,
     server: Option<Res<AssetServer>>,
     worlds: Option<Res<Assets<WorldAsset>>>,
 ) {
@@ -285,10 +271,7 @@ fn map_assets(
         ..default()
     };
     let effects = [
-        (
-            Look::Surface(SurfaceShade::Water),
-            flat(Color::srgb(0.30, 0.55, 0.60), 0.53),
-        ),
+        (Look::Surface(SurfaceShade::Water), water::material(images)),
         (
             Look::Surface(SurfaceShade::Electrified),
             flat(Color::srgb(0.28, 0.79, 0.93), 0.76),
@@ -304,7 +287,11 @@ fn map_assets(
     .collect();
     commands.insert_resource(MapAssets {
         scenery,
-        surface: meshes.add(Cuboid::new(TILE * 0.96, TILE * 0.04, TILE * 0.96)),
+        surface: meshes.add(
+            Mesh::from(Cuboid::new(TILE * 0.96, TILE * 0.04, TILE * 0.96))
+                .with_generated_tangents()
+                .expect("surface boxes have indexed triangles, normals and UVs"),
+        ),
         cloud: meshes.add(Cuboid::new(TILE * 0.95, TILE * 0.9, TILE * 0.95)),
         effects,
         utilities: UtilityAssets::new(&mut meshes, &mut materials),
