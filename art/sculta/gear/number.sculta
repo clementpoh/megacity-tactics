@@ -1,0 +1,3 @@
+# Dark two-digit stencil on the ceramic chest panel. The vest follows
+# the chest joint and uses the same inverse bind as the plate.
+service_number = text3d(serial,height=0.024,depth=0.002) | rot(90,0,0) | align(x,center,0) | align(z,center,0.174) | align(y,min,-0.085) | mat("service ink",color=(0.14,0.22,0.28),roughness=0.72)

@@ -1,6 +1,6 @@
 # Megacity Tactics — design
 
-_Last updated 2026-12-15. These files are the source of truth for game design; edit them here._
+_Last updated 2026-12-16. These files are the source of truth for game design; edit them here._
 
 The design is split by topic:
 
@@ -11,6 +11,7 @@ The design is split by topic:
 | [factions.md](factions.md) | Factions, key characters, relationships, agendas, the faction web, minor organizations |
 | [tactical.md](tactical.md) | Tactical layer, maps and destruction, witnesses, collateral and civilians |
 | [enemies.md](enemies.md) | Non-human enemies: the roster by act, creatures, large enemies |
+| [equipment.md](equipment.md) | Weapons, armour and items: slots, wear, throwing, ammunition, the armoury and recovery |
 | [research.md](research.md) | The research web: projects, what each needs, gear owners (draft) |
 | [story.md](story.md) | The threat, research and technology, campaign structure, story arc, pacing |
 | [soldiers.md](soldiers.md) | Soldiers: stats, growth by use, knacks, recruits, wounds and death (draft) |

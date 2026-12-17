@@ -1,5 +1,10 @@
 //! Presentation-only playback of grid steps. Logical positions still come from the battle.
 
+mod idle;
+pub(crate) use idle::Bystander;
+mod stance;
+pub(crate) use stance::Stance;
+
 use std::collections::VecDeque;
 
 use bevy::animation::graph::{AnimationGraphHandle, AnimationNodeIndex};
@@ -221,6 +226,7 @@ pub(crate) struct CarbineEquipped;
 pub(crate) struct CivilianMotion {
     pub(crate) fleeing: bool,
     reaction: Option<CivilianReaction>,
+    pub(crate) idle: idle::Idle,
 }
 
 enum CivilianReaction {
@@ -312,15 +318,16 @@ impl Locomotion {
 }
 
 pub(crate) fn play_locomotion(
-    motions: Query<&WalkMotion>,
+    motions: Query<(&WalkMotion, Option<&Stance>)>,
+    mut transforms: Query<&mut Transform, With<stance::Pivot>>,
     units: Query<(&UnitMarker, Has<CarbineEquipped>)>,
-    civilians: Query<&CivilianMotion>,
+    civilians: Query<(&CivilianMotion, Option<&Bystander>)>,
     falls: Query<&UnitFall>,
     combat: Res<CombatPlayback>,
     mut players: Query<(&mut AnimationPlayer, &FigurePlayer)>,
 ) {
     for (mut player, figure) in &mut players {
-        let Ok(walk) = motions.get(figure.figure) else {
+        let Ok((walk, stance)) = motions.get(figure.figure) else {
             continue;
         };
         let mut locomotion_weight = 1.;
@@ -336,7 +343,15 @@ pub(crate) fn play_locomotion(
                     (pose, elapsed)
                 }
             });
-        let civilian = civilians.get(figure.figure).ok();
+        let civilian = civilians
+            .get(figure.figure)
+            .ok()
+            .map(|(motion, bystander)| {
+                if let Some(bystander) = bystander {
+                    bystander.pose(&mut transforms, &motion.idle);
+                }
+                motion
+            });
         let fallen_weights = falls.get(figure.figure).map_or([0., 0.], UnitFall::weights);
         let standing_weight = 1. - fallen_weights.into_iter().sum::<f32>();
         let mut idle = clips.idle;
@@ -418,10 +433,19 @@ pub(crate) fn play_locomotion(
             let offset = (f32::from(walk.origin.x) * 1.53 + f32::from(walk.origin.y) * 0.87) % 4.;
             player.play(idle).set_seek_time(offset);
         }
-        player
+        let breathing = player
             .play(idle)
             .repeat()
+            .set_speed(stance.map_or(1., Stance::tempo))
             .set_weight((1. - weight) * locomotion_weight);
+        if let Some(stance) = stance {
+            stance.pose(
+                &mut transforms,
+                breathing.weight(),
+                weight * locomotion_weight,
+                breathing.seek_time() / 4.,
+            );
+        }
         // The baked gait moves at RIG_WALK_SPEED. Advancing it by distance keeps
         // the foot motion in step with the body during acceleration and braking.
         player

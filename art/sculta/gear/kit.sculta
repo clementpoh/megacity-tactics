@@ -1,0 +1,25 @@
+# The field kits use the squad's bind space. Paint stays independent of
+# the status bands, which must still read when the agent is selected.
+def ivory(mesh) = mesh | mat("cream armor",color=(0.94,0.90,0.78),metallic=0.08,roughness=0.49)
+def graphite(mesh) = mesh | mat("dark composite",color=(0.14,0.19,0.24),roughness=0.65)
+def paint(mesh) = mesh | mat("kit enamel",color=(kit_r,kit_g,kit_b),metallic=0.14,roughness=0.46)
+def fabric(mesh) = mesh | mat("canvas webbing",color=(kit_r,kit_g,kit_b),roughness=0.92)
+def glazing(mesh) = mesh | mat("smoked visor",color=(0.08,0.15,0.20),metallic=0.26,roughness=0.22)
+def cord(mesh) = mesh | mat("field webbing",color=(0.25,0.24,0.22),roughness=0.95)
+
+# Rounded, tapered, with a folded cloth edge. Front is negative Y.
+def cowl(w,d,h) = loft([
+    (0.221,oval(0,0.006,w*0.79,d*0.86)),
+    (0.232,oval(0,0.007,w,d)),
+    (0.248,oval(0,0.006,w*0.98,d)),
+    (h-0.009,oval(0,0.004,w*0.81,d*0.92)),
+    (h,oval(0,0.004,w*0.74,d*0.85))
+],segs=28) | smooth(62)
+def pod(x,y,z,w,d,h) = loft([
+    (-h,oval(0,0,w*0.53,d*0.58)),
+    (-h*0.89,oval(0,0,w*0.87,d*0.95)),
+    (-h*0.67,oval(0,0,w,d)),
+    (h*0.78,oval(0,0,w,d)),
+    (h*0.94,oval(0,0,w*0.86,d*0.90)),
+    (h,oval(0,0,w*0.61,d*0.67))
+],segs=24) | smooth(54) | move(x,y,z)

@@ -1,0 +1,11 @@
+# Twin high panniers with a negative space between their rounded tops.
+ember_frame = graphite(pad(0,0.084,0.174,0.169,0.046,0.155,0.018))
+def pannier(s) = paint(pod(s*0.050,0.108,0.186,0.047,0.044,0.107))
+left_pannier = pannier(-1)
+right_pannier = pannier(1)
+def reflective(s) = ivory(pod(s*0.050,0.108,0.235,0.049,0.046,0.016))
+left_flash = reflective(-1)
+right_flash = reflective(1)
+ember_belt = cord(pad(0,0.146,0.146,0.151,0.019,0.025,0.008))
+ember_buckle = hardware(pad(0,0.156,0.146,0.039,0.010,0.032,0.004))
+ember_mantle = graphite(cowl(0.099,0.071,0.273))

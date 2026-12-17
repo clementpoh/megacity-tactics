@@ -11,7 +11,7 @@ ADR 0018 set the non-human roster: creatures escalate by kind, not stats. Clemen
 
 Agreed in principle by Clement on 2026-12-13. The details are in `docs/design/enemies.md`, "Enemy gear".
 
-- **People escalate by gear, creatures by kind.** Gear changes for human and half-human enemies only.
+- **People escalate by gear, creatures by kind.** Gear changes for human and half-human enemies only. One exception (ADR 0021, amended 2026-12-17): a turned Window keeps what the person was carrying and uses it badly. The horror never issues gear; Windows carry whatever the district's people carry.
 - **Three sources of enemy gear:** faction issue (grows with that faction's power), the black market (what the agency sells comes back in enemy hands), and horror-derived kit in acts 2 and 3.
 - **Every gear step adds a verb.** No damage-only tiers, in keeping with "Fun to the end".
 - **The agency procures gear by license or purchase, by trade, or by theft or capture,** each with its own cost: funding and standing with supply that can be cut, findings that leak the truth, or no resupply and evidence against the agency.
