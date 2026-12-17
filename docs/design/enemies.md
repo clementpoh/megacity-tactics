@@ -103,11 +103,11 @@ Each needs its own ADR before it is built:
 - **Windows share sight,** an exception to ADR 0013's "enemies share no information". Built in ADR 0021 (proposed).
 - **Afterimages need per-soldier visibility,** where ADR 0013 has one squad-wide visible set.
 - **Folds make remembered cells lie,** against ADR 0013's terrain memory.
-- **Flying** (Murmurations) is not covered by ADR 0007's movement.
+- **Flying** (Murmurations) is not covered by ADR 0007's movement. A jetpack in the agency's backpack slot (ADR 0024) would need the same rule.
 - **Multi-tile bodies** (large enemies).
 - **Water-only movement** (Silt): a creature that moves only through flooded cells. Built in ADR 0020 (proposed): Silt step only into water and die in electrified water. Spawning is not built yet.
 - **Civilians turning into enemies** (Windows): built in ADR 0021 (proposed). A hidden Window turns at the end of the round after it first witnesses a horror.
-- **Unit loadouts** (ADR 0022): units carry a gear loadout. Nothing in the sim has one yet: every unit has the same melee attack and no gear. Needed before any enemy gear, or any agency gear, can be built. Proposed in ADR 0024: five slots (main weapon, a secondary sidearm or melee weapon, armour, two belt), wearing armour, see [equipment.md](equipment.md).
+- **Unit loadouts** (ADR 0022): units carry a gear loadout. Nothing in the sim has one yet: every unit has the same melee attack and no gear. Needed before any enemy gear, or any agency gear, can be built. Proposed in ADR 0024: six slots (main weapon, a secondary sidearm or melee weapon, armour, two belt, backpack), wearing armour, see [equipment.md](equipment.md).
 - **Gear verbs** (ADR 0022): each gear item that changes play (smoke, breaching, electrifying, jamming) is a rule change with its own ADR when built, not a number in a table.
 - **Faction gear issue and black-market pass-on** (ADR 0022): the city layer must record what the agency has sold, so the black market can return it to enemy hands. Nothing records a sale yet.
 

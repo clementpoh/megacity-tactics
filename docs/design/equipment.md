@@ -11,9 +11,9 @@ Provisional (ADR 0024, proposed). How weapons, armour and items work in a fight 
 
 ## In the fight
 
-**Five slots per soldier**
+**Six slots per soldier**
 
-Clement chose on 2026-12-15 one secondary slot that holds either a sidearm or a melee weapon, so the two compete.
+Clement chose on 2026-12-15 one secondary slot that holds either a sidearm or a melee weapon, so the two compete. On 2026-12-17 he added a backpack slot for equipment.
 
 | Slot | Holds | Notes |
 | --- | --- | --- |
@@ -21,8 +21,20 @@ Clement chose on 2026-12-15 one secondary slot that holds either a sidearm or a 
 | Secondary | A sidearm (pistol class) or a melee weapon (knife, baton, tool) | A sidearm is the backup when the main weapon is empty (main game). A melee weapon sets the melee attack's AP, damage and any verb. |
 | Armour | One armour | Ablative points and a move cost (below) |
 | Belt 1, Belt 2 | One use each, or 2 spare magazines | Grenades, charges, kits, spare magazines (main game). A heavy weapon also takes Belt 2. |
+| Backpack | One piece of equipment | Something a soldier wears rather than throws: a jetpack, a field medical pack, a cell pack, a jammer, a cordon kit. Not a bag of extra items. |
 
-There is no weight. Bulk is paid in two ways only: heavy armour makes each step cost more AP, and a heavy weapon takes a belt slot.
+There is no weight. Bulk is paid in three ways only: heavy armour makes each step cost more AP, a heavy weapon takes a belt slot, and a heavy backpack makes each step cost more AP, the same way heavy armour does.
+
+**The backpack is equipment, not storage.** It holds one piece of gear that gives the soldier a verb or a standing effect, never more items to carry. Examples, all later than the prototype and each needing its own rule when built:
+
+- **Jetpack:** jump up or down a level, or across a gap, for AP. Flying is not covered by movement today (ADR 0007), and Murmurations need flying too (enemies.md), so the two could share one rule for leaving the ground (Murmurations also pass walls; a jetpack would not). Burns Wellspring charge, so it is rationed in the Dimming.
+- **Field medical pack** (Amarant): heal an adjacent unit, a few uses per mission.
+- **Cell pack** (Pax energy kit): recharge one energy magazine in the field.
+- **Jammer** (Panorama): hide the squad from drones and the press crew's cameras within a radius.
+- **Cordon kit** (the agency's own research): place barriers that block civilians' sight lines.
+- **Ammo pack:** holds 4 spare magazines, for a soldier who has to keep shooting. This is the one storage item, and it costs the backpack slot.
+
+Backpacks can be picked up from the dead like any item. The prototype has no backpack items, so the slot stays empty there.
 
 **No swapping.** Every attack names the weapon it uses, and costs that weapon's AP. There is no draw or holster action. Going on watch names the gun that will fire. Swapping would be a tax on a choice the player has already made by filling the slot.
 
@@ -53,7 +65,7 @@ Clement, 2026-12-15: keep it simple for the prototype, not necessarily for the m
 
 - **Every gun has a magazine** of a fixed number of shots and starts the mission loaded. Each shot, watch shots included, uses one. A gun with an empty magazine cannot shoot or go on watch; melee is still available.
 - **Reloading costs 1 AP** and uses a spare magazine.
-- **Spare magazines take a belt slot.** One belt slot holds 2 spares of one gun's type. So the trade is real: a second spare slot means one fewer grenade or charge. There is no backpack.
+- **Spare magazines take a belt slot.** One belt slot holds 2 spares of one gun's type. So the trade is real: a second spare slot means one fewer grenade or charge. An ammo pack in the backpack slot holds more, at the cost of every other backpack.
 - **Energy weapons use the same rule with a scarcer magazine:** a Wellspring cell. Cells are licensed, metered and recharged at headquarters between missions, the Wellspring can throttle recharges when standing drops, and none recharge during the Dimming, so an expedition rations them. Ballistic magazines are cheap and bought from the arms manufacturer or Caisson supply.
 - **Magazines can be picked up** from the dead like any item, if they fit a gun the unit carries.
 - Placeholder sizes: carbine 6 shots (3 turns of firing at 2 AP a shot), pistol 8, energy weapons 4 per cell.
