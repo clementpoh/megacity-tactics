@@ -1,9 +1,12 @@
-//! The Window turns its head, opens its eyes in waves, and unfurls its tendrils.
+//! The Window's reveal, staggered walk, and melee lunge.
 
 use bevy::prelude::*;
 use bevy::world_serialization::WorldInstanceReady;
 
+use crate::battle_view::UnitMarker;
+
 use super::actors::{Actor, ActorLook};
+use super::motion::{CombatPlayback, WalkMotion};
 
 // The base of the head in window.sculta, converted from Sculta's Z-up coordinates.
 const NECK: Vec3 = Vec3::new(-0.012, 0.288, 0.005);
@@ -12,6 +15,18 @@ const RIGHT_SHOULDER: Vec3 = Vec3::new(0.078, 0.265, -0.039);
 const HOLD_END: f32 = 0.10;
 const SNAP_END: f32 = 0.20;
 const REVEAL_END: f32 = 0.60;
+const BODY_PARTS: [&str; 5] = [
+    "window_body",
+    "window_arm_left",
+    "window_arm_right",
+    "window_leg_left",
+    "window_leg_right",
+];
+const LEFT_HIP: Vec3 = Vec3::new(-0.041, 0.014, 0.);
+const RIGHT_HIP: Vec3 = Vec3::new(0.041, 0.014, 0.);
+
+#[derive(Component)]
+pub(crate) struct WindowBody([Entity; BODY_PARTS.len()]);
 
 type RevealPose = fn(f32) -> Transform;
 const SCENE_PARTS: [(&str, RevealPose); 6] = [
@@ -29,13 +44,14 @@ const SCENE_PARTS: [(&str, RevealPose); 6] = [
 
 /// Lives on the marker so the reveal clock survives a scene reload.
 #[derive(Component, Default)]
-pub(crate) struct WindowReveal {
+pub struct WindowReveal {
     elapsed: f32,
     parts: [Option<Entity>; SCENE_PARTS.len()],
 }
 
 pub(crate) fn bind_window_reveal(
     event: On<WorldInstanceReady>,
+    mut commands: Commands,
     actors: Query<&ActorLook>,
     mut reveals: Query<&mut WindowReveal>,
     children: Query<&Children>,
@@ -52,17 +68,35 @@ pub(crate) fn bind_window_reveal(
         reveal.parts = [None; SCENE_PARTS.len()];
     }
     let elapsed = reveal.as_ref().map_or(REVEAL_END, |reveal| reveal.elapsed);
+    let mut body = [None; BODY_PARTS.len()];
     for child in children.iter_descendants(event.entity) {
-        if let Ok((name, mut transform)) = parts.get_mut(child)
-            && let Some(part) = SCENE_PARTS
-                .iter()
-                .position(|(label, _)| *label == name.as_str())
+        let Ok((name, mut transform)) = parts.get_mut(child) else {
+            continue;
+        };
+        if let Some(index) = BODY_PARTS.iter().position(|part| *part == name.as_str()) {
+            body[index] = Some(child);
+        }
+        if let Some(part) = SCENE_PARTS
+            .iter()
+            .position(|(label, _)| *label == name.as_str())
         {
             *transform = SCENE_PARTS[part].1(elapsed);
             if let Some(reveal) = reveal.as_deref_mut() {
                 reveal.parts[part] = Some(child);
             }
         }
+    }
+    if let [
+        Some(torso),
+        Some(left_arm),
+        Some(right_arm),
+        Some(left_leg),
+        Some(right_leg),
+    ] = body
+    {
+        commands.entity(event.entity).insert(WindowBody([
+            torso, left_arm, right_arm, left_leg, right_leg,
+        ]));
     }
 }
 
@@ -94,6 +128,65 @@ pub(crate) fn play_window_reveals(
             commands.entity(marker).remove::<WindowReveal>();
         }
     }
+}
+
+pub(crate) fn pose_windows(
+    bodies: Query<(&UnitMarker, &WindowBody, &WalkMotion, Option<&WindowReveal>)>,
+    playback: Res<CombatPlayback>,
+    mut transforms: Query<&mut Transform>,
+) {
+    for (marker, body, motion, reveal) in &bodies {
+        let hunch = reveal.map_or(1., |reveal| ease((reveal.elapsed - HOLD_END) / 0.35));
+        // It loads one shoulder before the step, drives through it, then holds the
+        // landing. Alternating the leading side keeps the gait from looking like a hop.
+        let (stride, sway) = if reveal.is_none()
+            && let Some((phase, left)) = motion.window_step()
+        {
+            let side = if left { 1. } else { -1. };
+            let stride = (std::f32::consts::PI * phase).sin();
+            (stride, side * stride)
+        } else {
+            (0., 0.)
+        };
+        let attack = playback.melee_phase(marker.0);
+        let (windup, lunge) = attack.map_or((0., 0.), |phase| {
+            let windup = ease(phase / 0.20) * (1. - ease((phase - 0.20) / 0.26));
+            let contact = ease((phase - 0.20) / 0.26) * (1. - ease((phase - 0.49) / 0.51));
+            (windup, contact)
+        });
+
+        let torso = Quat::from_euler(
+            EulerRot::XYZ,
+            0.25 * hunch + 0.14 * stride - 0.22 * windup + 0.53 * lunge,
+            0.18 * windup - 0.18 * lunge,
+            0.10 * hunch + 0.20 * sway,
+        );
+        let torso_offset = Vec3::new(-0.016 * sway, -0.012 * lunge, 0.);
+        let poses = [
+            Transform::from_translation(torso_offset).with_rotation(torso),
+            pivot_pose(
+                LEFT_SHOULDER,
+                Quat::from_rotation_x(-0.24 * sway - 0.54 * lunge),
+            ),
+            pivot_pose(
+                RIGHT_SHOULDER,
+                Quat::from_rotation_x(0.34 * sway + 0.42 * windup - 1.27 * lunge),
+            ),
+            pivot_pose(LEFT_HIP, Quat::from_rotation_x(-0.59 * sway + 0.12 * lunge)),
+            pivot_pose(RIGHT_HIP, Quat::from_rotation_x(0.49 * sway - 0.19 * lunge)),
+        ];
+        for (part, pose) in body.0.into_iter().zip(poses) {
+            if let Ok(mut transform) = transforms.get_mut(part)
+                && *transform != pose
+            {
+                *transform = pose;
+            }
+        }
+    }
+}
+
+fn pivot_pose(pivot: Vec3, rotation: Quat) -> Transform {
+    Transform::from_translation(pivot - rotation * pivot).with_rotation(rotation)
 }
 
 fn ease(t: f32) -> f32 {

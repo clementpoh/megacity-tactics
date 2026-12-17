@@ -2,6 +2,7 @@
 //! target has from a shooter. Pure functions of the grid and integers, with no roll and no
 //! change to play yet. Numbers are tunable placeholders in named constants.
 
+use crate::battle::Unit;
 use crate::grid::{GridPos, PartKind, TileGrid};
 
 /// The lowest and highest chance a shot can have, in percent (ADR 0023: no shot is certain).
@@ -75,6 +76,21 @@ pub fn hit_chance(weapon: &Weapon, range: u16, cover: Cover, watch: bool, higher
     chance.clamp(i32::from(MIN_HIT), i32::from(MAX_HIT)) as u8
 }
 
+/// The chance for a direct shot, shared by the targeting preview and the seeded roll.
+pub fn shot_chance(grid: &TileGrid, attacker: &Unit, target: &Unit) -> Option<u8> {
+    let weapon = attacker.weapon()?;
+    let from = attacker.pos();
+    let to = target.pos();
+    let range = from.x.abs_diff(to.x).max(from.y.abs_diff(to.y));
+    Some(hit_chance(
+        &weapon,
+        range,
+        cover_against(grid, to, from),
+        false,
+        from.z > to.z,
+    ))
+}
+
 /// The cover `target` has from `shooter`: the best part on the shooter's side of the target
 /// (the neighbour toward the shooter and the two beside it). Walls of any material are full
 /// cover, except glass, which is half. Props and rubble are half. A shooter standing next to
@@ -89,9 +105,12 @@ pub fn cover_against(grid: &TileGrid, target: GridPos, shooter: GridPos) -> Cove
     if dx.abs().max(dy.abs()) <= 1 {
         return Cover::None;
     }
-    // The shooter's side is the three neighbours that point most toward the shooter. Ranking
-    // by the dot product with the shooter's offset is exact in integers, so no floats.
-    const NEIGHBOURS: [(i32, i32); 8] = [
+    // The shooter's side: the neighbour in the direction nearest the shooter, and the two
+    // beside it on the ring. "Nearest" is an exact integer test: a direction is closer the
+    // larger its dot product with the shooter's offset, after scaling each direction by its
+    // length, so a diagonal is not favoured just for being longer. Mirror shooters get
+    // mirror sides, which a plain dot-product sort does not give at knight's-move offsets.
+    const RING: [(i32, i32); 8] = [
         (1, 0),
         (1, 1),
         (0, 1),
@@ -101,10 +120,23 @@ pub fn cover_against(grid: &TileGrid, target: GridPos, shooter: GridPos) -> Cove
         (0, -1),
         (1, -1),
     ];
-    let mut ranked = NEIGHBOURS;
-    ranked.sort_by_key(|&(ox, oy)| std::cmp::Reverse(ox * dx + oy * dy));
+    let score = |(ox, oy): (i32, i32)| -> i64 {
+        let len2 = i64::from(ox * ox + oy * oy);
+        let dot = i64::from(ox * dx + oy * dy);
+        // dot / |dir| compared exactly: the square keeps the sign only when dot is positive.
+        if dot <= 0 {
+            i64::MIN
+        } else {
+            dot * dot * 1_000_000 / len2
+        }
+    };
+    let nearest = (0..8)
+        .max_by_key(|&i| (score(RING[i]), std::cmp::Reverse(i)))
+        .unwrap_or(0);
+    let side = [nearest, (nearest + 1) % 8, (nearest + 7) % 8];
     let mut best = Cover::None;
-    for (ox, oy) in ranked.into_iter().take(3) {
+    for i in side {
+        let (ox, oy) = RING[i];
         let (nx, ny) = (i32::from(target.x) + ox, i32::from(target.y) + oy);
         let (Ok(nx), Ok(ny)) = (u16::try_from(nx), u16::try_from(ny)) else {
             continue;

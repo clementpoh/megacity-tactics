@@ -199,9 +199,9 @@ def solve_joint(origin, endpoint, upper_length, lower_length, pole):
     return offset_along(offset_along(origin, direction, along), bend, height)
 
 
-def flex_walk_knees(document, binary):
+def flex_walk_knees(document, binary, clip="walk"):
     """Lower the moving body slightly and re-solve the legs with fixed ankles."""
-    tracks = joint_tracks(document, binary, "walk")
+    tracks = joint_tracks(document, binary, clip)
 
     for side in ("L", "R"):
         thigh, shin, foot = (f"{name}_{side}" for name in ("thigh", "shin", "foot"))
@@ -224,9 +224,9 @@ def flex_walk_knees(document, binary):
     write_tracks(binary, tracks)
 
 
-def aim_melee_strike(document, binary):
+def aim_melee_strike(document, binary, clip="attack"):
     """Keep BoneDry's torso motion and give the fist a forward path at contact."""
-    tracks = joint_tracks(document, binary, "attack")
+    tracks = joint_tracks(document, binary, clip)
     upper = "upper_arm_R"
     lower = "forearm_R"
     bones = {node["name"]: node for node in document["nodes"] if "mesh" not in node}
@@ -297,27 +297,14 @@ def append_animation_track(document, binary, clip, node, path, values):
     clip["channels"].append({"sampler": sampler, "target": {"node": node, "path": path}})
 
 
-def pose_ranged(document, binary):
-    """Keep both gloves on points of the same prop as it raises and recoils."""
-    tracks = joint_tracks(document, binary, "ranged")
-    nodes = document["nodes"]
-    bones = {node["name"]: node for node in nodes if "mesh" not in node}
-    frames = len(tracks["chest", "translation"][2])
-    poses = [ranged_grip(i / (frames - 1)) for i in range(frames)]
-    grips = [pose[:3] for pose in poses]
-    angles = [math.radians(pose[3]) for pose in poses]
-    supports = [
-        # The support grip is forward of, below and to the left of the firing glove.
-        (x + 0.111 * math.cos(p) + 0.01 * math.sin(p),
-         y + 0.111 * math.sin(p) - 0.01 * math.cos(p), z + 0.024)
-        for (x, y, z), p in zip(grips, angles, strict=True)
-    ]
-    for side, hands, lateral in (("R", grips, -1.0), ("L", supports, 1.0)):
+def pose_arms(binary, bones, tracks, targets, clip, hand_forward=0.038, hand_width=0.153):
+    for side, hands in targets.items():
+        lateral = -1.0 if side == "R" else 1.0
         upper, lower = f"upper_arm_{side}", f"forearm_{side}"
         rest_shoulder = bones[upper]["translation"]
         rest_elbow = bones[lower]["translation"]
         # Centre of the authored glove, in BoneDry's +X-forward, Y-up figure frame.
-        rest_hand = (0.038, -0.085, lateral * 0.153)
+        rest_hand = (hand_forward, -0.085, lateral * hand_width)
         rest_upper = offset_along(rest_elbow, rest_shoulder, -1.0)
         rest_lower = offset_along(rest_hand, rest_elbow, -1.0)
         upper_length, lower_length = math.hypot(*rest_upper), math.hypot(*rest_lower)
@@ -327,31 +314,178 @@ def pose_ranged(document, binary):
         for i, (shoulder, hand) in enumerate(zip(shoulders, hands, strict=True)):
             distance = math.dist(shoulder, hand)
             if not abs(upper_length - lower_length) < distance < upper_length + lower_length:
-                raise ValueError(f"ranged grip is out of {side} arm reach at frame {i}")
+                raise ValueError(f"{clip}: prop grip is out of {side} arm reach at frame {i} ({distance:.3f} vs {upper_length + lower_length:.3f})")
             elbow = solve_joint(shoulder, hand, upper_length, lower_length, (0.0, -1.0, lateral * 0.55))
             elbows[i] = elbow
             upper_rotations[i] = aim_bone(bones[upper]["rotation"], rest_upper, offset_along(elbow, shoulder, -1.0))
             lower_rotations[i] = aim_bone(bones[lower]["rotation"], rest_lower, offset_along(hand, elbow, -1.0))
     write_tracks(binary, tracks)
 
-    # The weapon is authored +Z-forward in glTF. Turn it into the frame's +X
-    # before applying the pitch about Z. The socket is a sibling of the bones.
+def pose_socket(document, joint, name, **transform):
+    nodes = document["nodes"]
     socket = len(nodes)
-    rotations = []
-    q = math.sqrt(0.5)
-    for pitch in angles:
-        tilt, level = q * math.sin(pitch / 2), q * math.cos(pitch / 2)
-        rotations.append((-tilt, level, tilt, level))
-    clip = next(clip for clip in document["animations"] if clip["name"] == "ranged")
-    joint = clip["channels"][0]["target"]["node"]
     parent = next(node for node in nodes if joint in node.get("children", ()))
     parent["children"].append(socket)
-    nodes.append({"name": "carbine_socket", "translation": grips[0], "rotation": rotations[0]})
-    append_animation_track(document, binary, clip, socket, "translation", grips)
-    append_animation_track(document, binary, clip, socket, "rotation", rotations)
+    nodes.append({"name": name, **transform})
+    return socket
 
 
-def main(source, destination, helmet_socket, combat, ranged):
+CARRY_CLIPS = ("carry_idle", "carry_walk", "carry_attack", "carry_hit")
+
+
+def pose_carbine(document, binary):
+    """Keep the support glove on the weapon through carry, fire, and melee."""
+    bones = {node["name"]: node for node in document["nodes"] if "mesh" not in node}
+    socket = None
+    for clip in document["animations"]:
+        name = clip["name"]
+        if name != "ranged" and name not in CARRY_CLIPS:
+            continue
+        tracks = joint_tracks(document, binary, name)
+        anchor = "upper_arm_L" if name == "carry_attack" else "chest"
+        rest_anchor = bones[anchor]["translation"]
+        anchors = tracks[anchor, "translation"][2]
+        poses = [
+            ranged_grip(i / (len(anchors) - 1) if name == "ranged" else 0.)
+            for i in range(len(anchors))
+        ]
+        grips = [
+            offset_along(pose[:3], offset_along(position, rest_anchor, -1.), 1.)
+            for pose, position in zip(poses, anchors, strict=True)
+        ]
+        angles = [math.radians(pose[3]) for pose in poses]
+        supports = [
+            (x + 0.111 * math.cos(p) + 0.01 * math.sin(p),
+             y + 0.111 * math.sin(p) - 0.01 * math.cos(p), z + 0.024)
+            for (x, y, z), p in zip(grips, angles, strict=True)
+        ]
+        hands = {"L": supports}
+        if name != "carry_attack":
+            hands["R"] = grips
+        pose_arms(binary, bones, tracks, hands, name)
+
+        # Turn the weapon from +Z to +X before pitching it about Z.
+        q = math.sqrt(0.5)
+        rotations = [
+            (-q * math.sin(p / 2), q * math.cos(p / 2),
+             q * math.sin(p / 2), q * math.cos(p / 2))
+            for p in angles
+        ]
+        if socket is None:
+            socket = pose_socket(
+                document, clip["channels"][0]["target"]["node"], "carbine_socket",
+                translation=grips[0], rotation=rotations[0],
+            )
+        append_animation_track(document, binary, clip, socket, "translation", grips)
+        append_animation_track(document, binary, clip, socket, "rotation", rotations)
+
+
+def pose_press_camera(document, binary):
+    nodes = document["nodes"]
+    bones = {node["name"]: node for node in nodes if "mesh" not in node}
+    rest = (0.073, 0.144, 0.042)
+    raised = (0.133, 0.331, 0.012)
+    witness = next(clip for clip in document["animations"] if clip["name"] == "witness")
+    socket = pose_socket(document, witness["channels"][0]["target"]["node"], "camera_socket",
+                         translation=rest)
+    parents = {child: node for node in nodes for child in node.get("children", ())}
+    for index, node in enumerate(nodes):
+        if node["name"] in {"camera", "hood", "lens", "viewfinder"}:
+            parents[index]["children"].remove(index)
+            nodes[socket].setdefault("children", []).append(index)
+            # Restore the source model's orientation in the baked frame and move
+            # its geometry into the socket's local space.
+            node["matrix"] = [0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0,
+                              *(-value for value in rest), 1]
+
+    for clip in document["animations"]:
+        tracks = joint_tracks(document, binary, clip["name"])
+        chests = tracks["chest", "translation"][2]
+        if clip is witness:
+            blend = [min(1.0, i / (0.8 * (len(chests) - 1))) for i in range(len(chests))]
+            positions = [
+                offset_along(rest, offset_along(raised, rest, -1.0), t * t * (3.0 - 2.0 * t))
+                for t in blend
+            ]
+            # Reach for the sides of the camera as it comes up to the eye.
+            pose_arms(binary, bones, tracks, {
+                "R": [(x - 0.006, y - 0.020, z - 0.046) for x, y, z in positions],
+                "L": [(x + 0.021, y - 0.024, z + 0.042) for x, y, z in positions],
+            }, "witness", hand_forward=0.037, hand_width=0.103)
+        else:
+            positions = [
+                offset_along(rest, offset_along(chest, bones["chest"]["translation"], -1.), 1.)
+                for chest in chests
+            ]
+        append_animation_track(document, binary, clip, socket, "translation", positions)
+
+
+def pose_witness(document, binary):
+    bones = {node["name"]: node for node in document["nodes"] if "mesh" not in node}
+    tracks = joint_tracks(document, binary, "witness")
+    hands = {}
+    for side, lateral in (("L", 1.), ("R", -1.)):
+        shoulder = f"upper_arm_{side}"
+        relative_rest = offset_along((0.037, -0.085, lateral * 0.103),
+                                     bones[shoulder]["translation"], -1.)
+        raised = (0.19, -0.025 if side == "R" else -0.065, lateral * 0.10)
+        shoulders = tracks[shoulder, "translation"][2]
+        positions = []
+        for i, position in enumerate(shoulders):
+            phase = i / (len(shoulders) - 1)
+            flinch = math.sin(math.pi * phase**0.65) ** 1.5
+            reach = offset_along(relative_rest, offset_along(raised, relative_rest, -1.), flinch)
+            positions.append(offset_along(position, reach, 1.))
+        hands[side] = positions
+    pose_arms(binary, bones, tracks, hands, "witness", hand_forward=0.037, hand_width=0.103)
+
+
+def pose_falls(document, binary, armed):
+    bones = {node["name"]: node for node in document["nodes"] if "mesh" not in node}
+    for name, hip_drop, feet, hands in (
+        ("brace_pose", 0.071, ((0.055, 0.030, 0.035), (-0.086, 0.035, -0.017)),
+         {"L": (0.098, 0.054, 0.109), "R": (0.219, 0.055, -0.127)}),
+        ("defeat_pose", 0.045, ((0.016, 0.006, 0.062), (0.030, 0.027, -0.042)),
+         {"L": (0.042, -0.026, 0.268), "R": (0.052, -0.013, -0.278)}),
+    ):
+        tracks = joint_tracks(document, binary, name)
+        frames = len(tracks["chest", "translation"][2])
+        for (bone, channel), (_, _, values) in tracks.items():
+            if channel == "translation" and not bone.startswith(("shin_", "foot_")):
+                values[:] = [(x, y - hip_drop, z) for x, y, z in values]
+        for side, offset in zip(("L", "R"), feet, strict=True):
+            thigh, shin, foot = (f"{part}_{side}" for part in ("thigh", "shin", "foot"))
+            rest_hip, rest_knee, rest_foot = (bones[part]["translation"] for part in (thigh, shin, foot))
+            upper = offset_along(rest_knee, rest_hip, -1.)
+            lower = offset_along(rest_foot, rest_knee, -1.)
+            hip = tracks[thigh, "translation"][2][0]
+            ankle = offset_along(rest_foot, offset, 1.)
+            knee = solve_joint(hip, ankle, math.hypot(*upper), math.hypot(*lower), (1., 0., 0.))
+            tracks[shin, "translation"][2][:] = [knee] * frames
+            tracks[foot, "translation"][2][:] = [ankle] * frames
+            tracks[thigh, "rotation"][2][:] = [
+                aim_bone(bones[thigh]["rotation"], upper, offset_along(knee, hip, -1.))
+            ] * frames
+            tracks[shin, "rotation"][2][:] = [
+                aim_bone(bones[shin]["rotation"], lower, offset_along(ankle, knee, -1.))
+            ] * frames
+
+        if armed:
+            # The left hand keeps hold of the foregrip. The right arm is free to brace.
+            socket = next(i for i, node in enumerate(document["nodes"]) if node["name"] == "carbine_socket")
+            clip = next(clip for clip in document["animations"] if clip["name"] == name)
+            hand = hands["L"]
+            pitch = math.radians(-48.)
+            grip = (hand[0] - 0.111 * math.cos(pitch) - 0.01 * math.sin(pitch),
+                    hand[1] - 0.111 * math.sin(pitch) + 0.01 * math.cos(pitch), hand[2] - 0.024)
+            tilt, level = math.sin(pitch / 2) / math.sqrt(2), math.cos(pitch / 2) / math.sqrt(2)
+            append_animation_track(document, binary, clip, socket, "translation", [grip] * frames)
+            append_animation_track(document, binary, clip, socket, "rotation", [(-tilt, level, tilt, level)] * frames)
+        pose_arms(binary, bones, tracks, {side: [hand] * frames for side, hand in hands.items()},
+                  name, hand_width=0.153 if armed else 0.103)
+
+
+def main(source, destination, helmet_socket, combat, ranged, civilian, press):
     recipes = Path(__file__).resolve().parents[1] / "art/bonedry"
     clips = ["idle", "walk"]
     recipe = (recipes / "walk.bd").read_text()
@@ -360,7 +494,15 @@ def main(source, destination, helmet_socket, combat, ranged):
         clips.extend(("attack", "hit"))
     if ranged:
         recipe += (recipes / "ranged.bd").read_text()
-        clips.append("ranged")
+        clips.extend(("ranged", *CARRY_CLIPS))
+    if combat:
+        clips.extend(("brace_pose", "defeat_pose"))
+    if civilian:
+        recipe += (recipes / "civilian.bd").read_text()
+        clips.extend(("hurry", "witness"))
+    if press:
+        recipe += (recipes / "press.bd").read_text()
+        clips.append("witness")
     recipe += f"\npack = pack_clips([{', '.join(clips)}])\n"
     with tempfile.TemporaryDirectory() as directory:
         prepared = Path(directory) / "input.glb"
@@ -383,8 +525,17 @@ def main(source, destination, helmet_socket, combat, ranged):
         if combat:
             aim_melee_strike(document, binary)
         if ranged:
-            pose_ranged(document, binary)
+            flex_walk_knees(document, binary, "carry_walk")
+            aim_melee_strike(document, binary, "carry_attack")
+            pose_carbine(document, binary)
+        if combat:
+            pose_falls(document, binary, ranged)
+        if civilian:
+            flex_walk_knees(document, binary, "hurry")
+            pose_witness(document, binary)
         attach_rigid_parts(document, binary)
+        if press:
+            pose_press_camera(document, binary)
         if helmet_socket:
             add_helmet_socket(document, binary)
         turn_model(document, -1)
@@ -398,4 +549,6 @@ if __name__ == "__main__":
     parser.add_argument("--helmet-socket", action="store_true")
     parser.add_argument("--combat", action="store_true")
     parser.add_argument("--ranged", action="store_true")
+    parser.add_argument("--civilian", action="store_true")
+    parser.add_argument("--press", action="store_true")
     main(**vars(parser.parse_args()))

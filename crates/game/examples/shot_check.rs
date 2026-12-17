@@ -7,7 +7,8 @@ use bevy::render::view::screenshot::{Screenshot, save_to_disk};
 use megacity_tactics::MapViewPlugin;
 use megacity_tactics::battle_view::{BattlePlugin, BattleSim};
 use sim::battle::Command;
-use sim::prototype_map::{prototype_map, prototype_state, prototype_units};
+use sim::grid::FactionId;
+use sim::prototype_map::{prototype_map, prototype_mission, prototype_units};
 use sim::turn::UnitId;
 
 #[derive(Resource)]
@@ -22,7 +23,8 @@ fn main() {
             focus: megacity_tactics::camera::start_focus(&prototype_units()),
         })
         .add_plugins(BattlePlugin {
-            state: prototype_state(),
+            // Seed 0: unit 2's shot on enemy 13 lands, so the frame shows a hit, not a miss.
+            state: prototype_mission(FactionId(1), 0, 0),
             enemy_delay: std::time::Duration::ZERO,
         })
         .insert_resource(Out(out))
@@ -44,12 +46,18 @@ fn drive(mut frame: Local<u32>, mut commands: Commands, out: Res<Out>, mut sim: 
             target: UnitId(13),
         });
     }
-    if *frame == 70 {
+    // Two frames: mid-shot (the firing pose) and after (the log line and the HP).
+    if *frame == 75 {
+        commands
+            .spawn(Screenshot::primary_window())
+            .observe(save_to_disk(format!("{}/shot_mid.png", out.0)));
+    }
+    if *frame == 100 {
         commands
             .spawn(Screenshot::primary_window())
             .observe(save_to_disk(format!("{}/shot.png", out.0)));
     }
-    if *frame == 110 {
+    if *frame == 140 {
         std::process::exit(0);
     }
 }

@@ -1,0 +1,174 @@
+//! Presentation timing for a unit falling, recovering, or being defeated.
+
+use bevy::prelude::*;
+use sim::battle::UnitKind;
+
+const FALL_SECONDS: f32 = 0.39;
+const PRONE_HOLD: f32 = 0.16;
+const RISE_SECONDS: f32 = 0.61;
+const COLLAPSE_SECONDS: f32 = 0.46;
+pub(crate) const DEFEAT_SECONDS: f32 = COLLAPSE_SECONDS + 0.27;
+
+#[derive(Default)]
+enum Phase {
+    #[default]
+    Standing,
+    Falling(f32),
+    Prone(f32),
+    Rising(f32),
+}
+
+#[derive(Clone, Copy, Default)]
+struct Pose {
+    roll: f32,
+    pitch: f32,
+    drop: f32,
+    brace: f32,
+    limp: f32,
+}
+
+#[derive(Component, Default)]
+pub struct UnitFall {
+    pub(crate) squad: bool,
+    pub(crate) kind: UnitKind,
+    phase: Phase,
+    pose: Pose,
+    defeat_start: Option<Pose>,
+}
+
+impl UnitFall {
+    pub(crate) fn new(kind: UnitKind, squad: bool) -> Self {
+        Self {
+            kind,
+            squad,
+            ..default()
+        }
+    }
+
+    pub(crate) fn is_occupied(&self) -> bool {
+        !matches!(self.phase, Phase::Standing)
+    }
+
+    pub(crate) fn advance(&mut self, delta: f32, knocked_down: bool, new_fall: bool) {
+        if (knocked_down || new_fall) && matches!(self.phase, Phase::Standing | Phase::Rising(_)) {
+            // Keep a unit that falls again during recovery partway to the ground.
+            self.phase = Phase::Falling(self.pose.brace * FALL_SECONDS);
+        }
+        self.phase = match self.phase {
+            Phase::Falling(elapsed) if elapsed + delta >= FALL_SECONDS => Phase::Prone(0.),
+            Phase::Falling(elapsed) => Phase::Falling(elapsed + delta),
+            Phase::Prone(elapsed) if !knocked_down && elapsed >= PRONE_HOLD => Phase::Rising(0.),
+            Phase::Prone(elapsed) => Phase::Prone(elapsed + delta),
+            Phase::Rising(elapsed) if elapsed + delta >= RISE_SECONDS => Phase::Standing,
+            Phase::Rising(elapsed) => Phase::Rising(elapsed + delta),
+            Phase::Standing => Phase::Standing,
+        };
+
+        let (lean, brace, push) = match self.phase {
+            Phase::Standing => (0., 0., 0.),
+            Phase::Falling(elapsed) => {
+                let progress = elapsed / FALL_SECONDS;
+                (
+                    smooth((progress - 0.13) / 0.87),
+                    smooth(progress * 1.65),
+                    0.,
+                )
+            }
+            Phase::Prone(_) => (1., 1., 0.),
+            Phase::Rising(elapsed) => {
+                let progress = elapsed / RISE_SECONDS;
+                let weight_on_hand =
+                    smooth(progress / 0.32) * (1. - smooth((progress - 0.32) / 0.68));
+                (
+                    1. - smooth(progress / 0.78),
+                    1. - smooth((progress - 0.40) / 0.60),
+                    weight_on_hand,
+                )
+            }
+        };
+        self.pose = Pose {
+            roll: 1.38 * lean,
+            pitch: 0.09 * lean + 0.60 * push,
+            drop: 0.19 * lean + 0.067 * brace + 0.044 * push,
+            brace,
+            limp: 0.,
+        };
+    }
+
+    pub(crate) fn collapse(&mut self, elapsed: f32) {
+        let start = *self.defeat_start.get_or_insert(self.pose);
+        let progress = smooth(elapsed / COLLAPSE_SECONDS);
+        let end_roll = if start.roll > 0.2 { 1.48 } else { -1.48 };
+        self.pose = Pose {
+            roll: start.roll + (end_roll - start.roll) * progress,
+            pitch: start.pitch * (1. - progress) - 0.14 * progress,
+            drop: start.drop + (0.275 - start.drop) * progress,
+            brace: start.brace * (1. - progress),
+            limp: progress,
+        };
+    }
+
+    pub(crate) fn weights(&self) -> [f32; 2] {
+        [self.pose.brace, self.pose.limp]
+    }
+
+    pub(crate) fn heading(&self, rotation: Quat) -> f32 {
+        let upright = if self.kind == UnitKind::Silt {
+            rotation
+        } else {
+            rotation * self.tilt().inverse()
+        };
+        let facing = upright * Vec3::Z;
+        facing.x.atan2(facing.z)
+    }
+
+    fn tilt(&self) -> Quat {
+        Quat::from_euler(EulerRot::ZXY, self.pose.roll, self.pose.pitch, 0.)
+    }
+
+    pub(crate) fn transform(&self, centre: Vec3, yaw: f32) -> Transform {
+        let pose = self.pose;
+        let heading = Quat::from_rotation_y(yaw);
+        if self.kind == UnitKind::Silt {
+            // Its low body is authored around a pivot below the unit centre.
+            let amount = (pose.brace + pose.limp).min(1.);
+            let pivot = Vec3::new(0., -0.35, 0.);
+            let scale = Vec3::new(1. + 0.20 * amount, 1. - 0.65 * amount, 1. - 0.20 * amount);
+            return Transform::from_translation(centre + pivot - scale * pivot)
+                .with_rotation(heading)
+                .with_scale(scale);
+        }
+        let tilt = self.tilt();
+        let drop = if self.kind == UnitKind::Standard && pose.brace + pose.limp > 0. {
+            // The soles and shoulder pads provide support as the rig rolls. Use
+            // their locations in the authored poses to keep the rise grounded.
+            let left = Vec3::new(-0.052, -0.394, 0.030)
+                + Vec3::new(-0.035, 0.030, 0.055) * pose.brace
+                + Vec3::new(-0.062, 0.006, 0.016) * pose.limp;
+            let right = Vec3::new(0.052, -0.394, 0.030)
+                + Vec3::new(0.017, 0.035, -0.086) * pose.brace
+                + Vec3::new(0.042, 0.027, 0.030) * pose.limp;
+            let shoulder_height = 0.23 - 0.071 * pose.brace - 0.045 * pose.limp;
+            let lowest = [
+                left,
+                right,
+                Vec3::new(-0.146, shoulder_height, 0.),
+                Vec3::new(0.146, shoulder_height, 0.),
+            ]
+            .into_iter()
+            .map(|point| (tilt * point).y)
+            .fold(0., f32::min);
+            0.394 + lowest
+        } else {
+            pose.drop
+        };
+        let sideways = Vec3::X * (0.11 * pose.roll.sin());
+        Transform::from_translation(centre + heading * sideways - Vec3::Y * drop)
+            .with_rotation(heading * tilt)
+    }
+}
+
+pub(crate) fn smooth(progress: f32) -> f32 {
+    let t = progress.clamp(0., 1.);
+    t * t * (3. - 2. * t)
+}

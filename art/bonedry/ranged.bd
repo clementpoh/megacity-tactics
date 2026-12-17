@@ -1,2 +1,13 @@
 // The export step poses both arms and the prop socket on this rig's baked tracks.
 ranged = rig | animate(name="ranged", duration=0.78, fps=60, loop=false) | turntable(turns=0)
+carry_idle = rig | animate(name="carry_idle", duration=0.2, fps=15, loop=true) | turntable(turns=0)
+carry_walk = rig
+  | animate(name="carry_walk", duration=0.36, fps=60, loop=true)
+  | walk_cycle(speed=2.0, stride=0.72, step_height=0.050, bounce=0.008, lean=0.028)
+  | root_motion("in_place")
+carry_attack = rig
+  | animate(name="carry_attack", duration=0.38, fps=60, loop=false)
+  | swing_attack(arm="right")
+carry_hit = rig
+  | animate(name="carry_hit", duration=0.30, fps=60, loop=false)
+  | hit_react(dir=(-1,0,0), strength=0.45)

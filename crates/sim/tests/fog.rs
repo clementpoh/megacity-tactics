@@ -139,3 +139,54 @@ fn an_enemy_that_can_see_the_squad_still_approaches_it() {
         "a visible squad unit draws the enemy in: {plan:?}"
     );
 }
+
+// Sight crosses a level only through a gap: a floor, wall or prop over the drop blocks it, and an
+// open or stair cell does not. Pinned because the suite otherwise passes whether or not the rule
+// holds (the prototype has no cross-level pairs at the start).
+#[test]
+fn sight_crosses_a_level_only_through_a_gap() {
+    use sim::fog::sees;
+    use sim::grid::{GridPos, MapPart, Material, PartKind, TileGridBuilder};
+    let p = |x, y, z| GridPos { x, y, z };
+    let part = |k| MapPart {
+        kind: k,
+        material: Material::Concrete,
+        owner: None,
+        value: 0,
+        hp: 10,
+        embedded: None,
+    };
+    let world = |slab: bool| {
+        let mut b = TileGridBuilder::new(12, 12, 2);
+        for y in 0..12 {
+            for x in 0..12 {
+                b.place(p(x, y, 0), part(PartKind::Floor));
+                let k = if slab {
+                    PartKind::Floor
+                } else {
+                    PartKind::Rubble
+                };
+                b.place(
+                    p(x, y, 1),
+                    part(if x == 3 && y == 2 {
+                        PartKind::Stairs
+                    } else {
+                        k
+                    }),
+                );
+            }
+        }
+        b.build()
+    };
+    // A solid slab over the drop blocks sight, even with stairs beside the line.
+    assert!(
+        !sees(&world(true), p(2, 2, 1), p(4, 2, 0)),
+        "a slab over the drop blocks sight"
+    );
+    // The same world with the slab open lets sight through, in both directions.
+    assert!(
+        sees(&world(false), p(2, 2, 1), p(4, 2, 0)),
+        "an open upper cell lets sight down"
+    );
+    assert!(sees(&world(false), p(4, 2, 0), p(2, 2, 1)), "and up");
+}

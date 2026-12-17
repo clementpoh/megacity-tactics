@@ -163,6 +163,57 @@ fn a_cut_power_conduit_electrifies_the_connected_water_only() {
     assert_eq!(s.collateral().get(&POWER), Some(&100));
 }
 
+fn street_with_puddles() -> TileGrid {
+    let mut grid = TileGridBuilder::new(9, 1, 1);
+    for x in 0..9 {
+        grid.place(at(x, 0), floor(Material::Concrete));
+    }
+    grid.place(at(0, 0), wall_with(EmbeddedSystem::PowerConduit));
+    grid.place(at(3, 0), wall_with(EmbeddedSystem::WaterMain));
+    for x in [1, 5, 6, 8] {
+        grid.water(at(x, 0));
+    }
+    grid.build()
+}
+
+#[test]
+fn bursting_a_main_extends_a_live_pool_and_charges_the_puddle_it_connects() {
+    let start = SimState::new(street_with_puddles(), 1);
+    let cut_first = replay(start.clone(), &[burst(at(0, 0)), burst(at(3, 0))]);
+    let flood_first = replay(start, &[burst(at(3, 0)), burst(at(0, 0))]);
+    for state in [cut_first, flood_first] {
+        // The flood fills the gap at x = 2..=4. The pre-existing puddle
+        // at x = 5..=6 becomes live, including x = 6 beyond the flood radius.
+        for x in 1..=6 {
+            assert_eq!(
+                state.grid().surface(at(x, 0)),
+                Some(Surface::ElectrifiedWater {
+                    rounds: ELECTRIFIED_ROUNDS
+                })
+            );
+        }
+        assert_eq!(state.grid().surface(at(7, 0)), None);
+        assert!(
+            wet(state.grid(), at(8, 0)),
+            "a dry gap isolates the last puddle"
+        );
+    }
+}
+
+#[test]
+fn flooding_after_a_pools_charge_expires_leaves_the_water_plain() {
+    let mut grid = street_with_puddles();
+    grid.damage(at(0, 0), 99);
+    assert!(live(&grid, at(1, 0)));
+    for _ in 0..ELECTRIFIED_ROUNDS {
+        grid.tick_surfaces();
+    }
+    grid.damage(at(3, 0), 99);
+    for x in 1..=6 {
+        assert!(wet(&grid, at(x, 0)));
+    }
+}
+
 #[test]
 fn a_spark_on_dry_ground_only_catches_on_wood() {
     let conduit = |material| {

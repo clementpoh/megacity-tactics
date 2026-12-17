@@ -14,6 +14,7 @@ use crate::battle::{Battle, BattleError, Command as BattleCommand, Side, UnitKin
 use crate::civilians::{Affiliation, Awareness, Civilian, Movement, Nature, Role};
 use crate::grid::{Cloud, DamageOutcome, FactionId, GridPos, MapPart, Surface, TileGrid};
 use crate::scrutiny;
+use crate::turn::UnitId;
 
 /// SplitMix64: a small seeded generator. Same seed, same sequence, on every platform.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -162,7 +163,7 @@ pub fn apply(state: &mut SimState, command: &Command) -> Result<(), StepError> {
     apply_reporting_roll(state, command).map(|_| ())
 }
 
-/// `apply`, also returning the decided hit for a melee attack (`Some(true)` landed,
+/// `apply`, also returning the decided hit for an attack (`Some(true)` landed,
 /// `Some(false)` missed), or `None` for any other command. The roll is made once, here; the
 /// event list reads it rather than inferring a miss from hit points (ADR 0006, 0019).
 pub fn apply_reporting_roll(
@@ -180,7 +181,16 @@ pub fn apply_with_roll(
     command: &Command,
     roll: Option<bool>,
 ) -> Result<Option<bool>, StepError> {
+    apply_recording_effects(state, command, roll).map(|(decided, _)| decided)
+}
+
+pub(crate) fn apply_recording_effects(
+    state: &mut SimState,
+    command: &Command,
+    roll: Option<bool>,
+) -> Result<(Option<bool>, Vec<UnitId>), StepError> {
     let mut decided = None;
+    let mut knockdowns = Vec::new();
     let result = match command {
         Command::Damage { at, amount } => {
             let outcome = state.grid.damage(*at, *amount);
@@ -196,8 +206,11 @@ pub fn apply_with_roll(
                 let fire_before = has_fire(&state.grid);
                 // A melee attack is rolled here, on the seeded RNG, against its hit chance
                 // (ADR 0019). The battle never draws a number itself.
+                // A command the battle would refuse draws no number: a refusal changes nothing, the
+                // RNG included, so the state hash only moves for commands that happened.
+                let would_succeed = battle.check(&state.grid, *battle_command).is_ok();
                 let hits = match *battle_command {
-                    BattleCommand::Attack { unit, target } => {
+                    BattleCommand::Attack { unit, target } if would_succeed => {
                         let landed = match roll {
                             Some(hit) => hit,
                             None => attack_hits(battle, &mut state.rng, unit, target),
@@ -205,7 +218,7 @@ pub fn apply_with_roll(
                         decided = Some(landed);
                         landed
                     }
-                    BattleCommand::Shoot { unit, target } => {
+                    BattleCommand::Shoot { unit, target } if would_succeed => {
                         let landed = match roll {
                             Some(hit) => hit,
                             None => shot_hits(battle, &state.grid, &mut state.rng, unit, target),
@@ -215,7 +228,7 @@ pub fn apply_with_roll(
                     }
                     _ => true,
                 };
-                let result = battle.apply_with_hit(&mut state.grid, *battle_command, hits);
+                let result = battle.apply_recording_effects(&mut state.grid, *battle_command, hits);
                 // Each round that ended during this command, with fire burning through
                 // it, draws scrutiny once (ADR 0012).
                 let rounds_ended = battle.round_number().saturating_sub(round_before);
@@ -225,8 +238,9 @@ pub fn apply_with_roll(
                         .saturating_add(rounds_ended.saturating_mul(scrutiny::FIRE_ROUND));
                 }
                 result
-                    .map(|outcomes| {
-                        for outcome in &outcomes {
+                    .map(|effects| {
+                        knockdowns = effects.knockdowns;
+                        for outcome in &effects.damage {
                             tally(&mut state.collateral, outcome);
                             state.scrutiny = state
                                 .scrutiny
@@ -251,12 +265,9 @@ pub fn apply_with_roll(
             "only a battle past the scrutiny threshold can have a press arrival scheduled"
         );
     }
-    result.map(|()| decided)
+    result.map(|()| (decided, knockdowns))
 }
 
-/// Whether a melee attack by `unit` on `target` lands (ADR 0019). The chance comes from the
-/// attacker's position and the target's facing; the seeded RNG decides within it. A chance
-/// of 100 always lands, and the RNG still advances, so the replay stays the same.
 /// Whether a shot lands (ADR 0023): one roll on the seeded RNG against the shot's chance,
 /// which is the weapon's accuracy less range and cover, and the watch and height terms.
 /// Draws exactly one value, as melee does, so the RNG order is the same either way.
@@ -270,21 +281,16 @@ fn shot_hits(
     let (Some(attacker), Some(victim)) = (battle.unit(unit), battle.unit(target)) else {
         return false;
     };
-    let Some(weapon) = attacker.weapon() else {
+    let Some(chance) = crate::ranged::shot_chance(grid, attacker, victim) else {
         return false;
     };
-    let range = attacker
-        .pos()
-        .x
-        .abs_diff(victim.pos().x)
-        .max(attacker.pos().y.abs_diff(victim.pos().y));
-    let cover = crate::ranged::cover_against(grid, victim.pos(), attacker.pos());
-    let higher = attacker.pos().z > victim.pos().z;
-    let chance = crate::ranged::hit_chance(&weapon, range, cover, false, higher);
     let roll = rng.next_u64() % 100;
     roll < u64::from(chance)
 }
 
+/// Whether a melee attack by `unit` on `target` lands (ADR 0019). The chance comes from the
+/// attacker's position and the target's facing; the seeded RNG decides within it. A chance
+/// of 100 always lands, and the RNG still advances, so the replay stays the same.
 fn attack_hits(
     battle: &Battle,
     rng: &mut Rng,

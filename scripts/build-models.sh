@@ -47,6 +47,7 @@ figure() {
     local socket=''
     local combat=''
     local ranged=''
+    local civilian=''
     shift 4
     {
         printf 'units("m")\n'
@@ -66,8 +67,12 @@ figure() {
         combat=--combat
     fi
     case "$name" in
+        public*|staff*) civilian=--civilian ;;
+        press*) civilian=--press ;;
+    esac
+    case "$name" in
         squad*|enemy*|public*|staff*|press*)
-            if ! python3 scripts/rig-figure.py "$staging/$name.glb" "$staging/$name.glb" ${socket:+"$socket"} ${combat:+"$combat"} ${ranged:+"$ranged"} >"$staging/rig.log" 2>&1; then
+            if ! python3 scripts/rig-figure.py "$staging/$name.glb" "$staging/$name.glb" ${socket:+"$socket"} ${combat:+"$combat"} ${ranged:+"$ranged"} ${civilian:+"$civilian"} >"$staging/rig.log" 2>&1; then
                 cat "$staging/rig.log" >&2
                 echo "BoneDry export failed for $name." >&2
                 exit 1
@@ -93,6 +98,7 @@ orange='0.90 0.52 0.28'
 scenery paving "$gray" '' paving
 scenery paving-medallion "$gray" '' paving paving-medallion
 scenery paving-planter "$gray" '' paving paving-planter
+scenery paving-exit "$gray" '' paving paving-exit
 scenery deck "$gray" '' deck
 scenery deck-stripe "$teal" '' deck deck-stripe
 scenery deck-edge "$gray" '' deck deck-edge
@@ -131,6 +137,5 @@ gear helmet-patrol
 gear helmet-recon
 gear carbine
 
-mkdir -p crates/game/assets/models crates/game/assets/studies
-mv "$staging/carbine.glb" crates/game/assets/studies/
+mkdir -p crates/game/assets/models
 mv "$staging"/*.glb crates/game/assets/models/

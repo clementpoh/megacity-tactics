@@ -7,6 +7,7 @@ use bevy::prelude::*;
 use sim::grid::GridPos;
 use sim::turn::UnitId;
 
+use super::fall::{DEFEAT_SECONDS, UnitFall};
 use crate::battle_view::{UnitMarker, cell_centre};
 
 const CRUISE_SPEED: f32 = 1. / 0.34;
@@ -19,20 +20,70 @@ const RIG_WALK_SPEED: f32 = 2.0;
 const SKITTER_STEP: f32 = 0.22;
 const SKITTER_HOLD: f32 = 0.035;
 const SKITTER_DART: f32 = 0.13;
+const WINDOW_STEP: f32 = 0.39;
+const WINDOW_HOLD: f32 = 0.09;
+const WINDOW_SURGE: f32 = 0.21;
+const WITNESS_HOLD: f32 = 0.11;
+const WITNESS_RECOIL: f32 = 0.42;
+// Hold after the camera reaches the eye but before Bevy wraps the clip.
+const CAMERA_HOLD_TIME: f32 = 0.32;
 
 // Matches the clips in art/bonedry/combat.bd and BoneDry's swing contact marker.
 const ATTACK_SECONDS: f32 = 0.38;
 const CONTACT_SECONDS: f32 = 0.46 * ATTACK_SECONDS;
 const HIT_SECONDS: f32 = 0.30;
+// The raise, trigger and recovery keys in art/bonedry/ranged.bd and rig-figure.py.
+const SHOT_SECONDS: f32 = 0.78;
+pub(crate) const FIRE_SECONDS: f32 = 0.44 * SHOT_SECONDS;
+pub(crate) const SHOT_FLIGHT: f32 = 0.09;
 
 #[derive(Clone, Copy)]
+pub(crate) struct ShotCue {
+    pub(crate) from: GridPos,
+    pub(crate) to: GridPos,
+    pub(crate) hit: bool,
+    pub(crate) target_kind: sim::battle::UnitKind,
+}
+
 pub(crate) struct CombatCue {
     pub(crate) swing: Option<UnitId>,
     pub(crate) recoil: Option<UnitId>,
+    pub(crate) shot: Option<ShotCue>,
+    pub(crate) defeated: Vec<UnitId>,
+}
+
+impl CombatCue {
+    fn contact(&self) -> f32 {
+        if self.shot.is_some() {
+            FIRE_SECONDS + SHOT_FLIGHT
+        } else if self.swing.is_some() {
+            CONTACT_SECONDS
+        } else {
+            0.
+        }
+    }
+
+    fn duration(&self) -> f32 {
+        let strike = if self.shot.is_some() {
+            SHOT_SECONDS
+        } else if self.swing.is_some() {
+            ATTACK_SECONDS
+        } else {
+            0.
+        };
+        let aftermath = if !self.defeated.is_empty() {
+            DEFEAT_SECONDS
+        } else if self.recoil.is_some() {
+            HIT_SECONDS
+        } else {
+            0.
+        };
+        strike.max(self.contact() + aftermath)
+    }
 }
 
 #[derive(Resource, Default)]
-pub(crate) struct CombatPlayback {
+pub struct CombatPlayback {
     pub(crate) generation: u64,
     pub(crate) pending: VecDeque<CombatCue>,
     current: Option<(CombatCue, f32)>,
@@ -41,6 +92,7 @@ pub(crate) struct CombatPlayback {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum CombatPose {
     Attack,
+    Shot,
     Hit,
 }
 
@@ -48,6 +100,7 @@ impl CombatPose {
     fn duration(self) -> f32 {
         match self {
             Self::Attack => ATTACK_SECONDS,
+            Self::Shot => SHOT_SECONDS,
             Self::Hit => HIT_SECONDS,
         }
     }
@@ -61,12 +114,7 @@ impl CombatPlayback {
     pub(crate) fn advance(&mut self, delta: f32, walking: impl Fn(UnitId) -> bool) {
         if let Some((cue, elapsed)) = &mut self.current {
             *elapsed += delta;
-            let duration = match (cue.swing, cue.recoil) {
-                (Some(_), Some(_)) => CONTACT_SECONDS + HIT_SECONDS,
-                (Some(_), None) => ATTACK_SECONDS,
-                (None, _) => HIT_SECONDS,
-            };
-            if *elapsed < duration {
+            if *elapsed < cue.duration() {
                 return;
             }
             self.current = None;
@@ -82,18 +130,56 @@ impl CombatPlayback {
     }
 
     fn pose(&self, unit: UnitId) -> Option<(CombatPose, f32)> {
-        let (cue, elapsed) = self.current?;
-        if cue.swing == Some(unit) && elapsed < ATTACK_SECONDS {
-            return Some((CombatPose::Attack, elapsed));
+        let (cue, elapsed) = self.current.as_ref()?;
+        let elapsed = *elapsed;
+        let strike = if cue.shot.is_some() {
+            CombatPose::Shot
+        } else {
+            CombatPose::Attack
+        };
+        if cue.swing == Some(unit) && elapsed < strike.duration() {
+            return Some((strike, elapsed));
         }
-        let hit_time = elapsed
-            - if cue.swing.is_some() {
-                CONTACT_SECONDS
-            } else {
-                0.
-            };
+        let hit_time = elapsed - cue.contact();
         (cue.recoil == Some(unit) && (0. ..HIT_SECONDS).contains(&hit_time))
             .then_some((CombatPose::Hit, hit_time))
+    }
+
+    pub(crate) fn melee_phase(&self, unit: UnitId) -> Option<f32> {
+        let (CombatPose::Attack, elapsed) = self.pose(unit)? else {
+            return None;
+        };
+        Some(elapsed / ATTACK_SECONDS)
+    }
+
+    pub(crate) fn shot(&self) -> Option<(UnitId, ShotCue, f32)> {
+        let (cue, elapsed) = self.current.as_ref()?;
+        (*elapsed < SHOT_SECONDS).then_some((cue.swing?, cue.shot?, *elapsed))
+    }
+
+    pub(crate) fn has_shot(&self) -> bool {
+        self.shot().is_some() || self.pending.iter().any(|cue| cue.shot.is_some())
+    }
+
+    pub(crate) fn holds_target(&self, unit: UnitId) -> bool {
+        self.pending.iter().any(|cue| cue.defeated.contains(&unit))
+            || self.current.as_ref().is_some_and(|(cue, elapsed)| {
+                cue.defeated.contains(&unit) && *elapsed < cue.contact() + DEFEAT_SECONDS
+            })
+    }
+
+    pub(crate) fn defeat_time(&self, unit: UnitId) -> Option<f32> {
+        let (cue, elapsed) = self.current.as_ref()?;
+        let since_contact = *elapsed - cue.contact();
+        (cue.defeated.contains(&unit) && since_contact >= 0.).then_some(since_contact)
+    }
+
+    pub(crate) fn has_defeat(&self) -> bool {
+        self.pending.iter().any(|cue| !cue.defeated.is_empty())
+            || self
+                .current
+                .as_ref()
+                .is_some_and(|(cue, _)| !cue.defeated.is_empty())
     }
 }
 
@@ -105,23 +191,94 @@ pub struct WalkMotion {
     segment_distance: f32,
     distance_walked: f32,
     speed: f32,
-    skitter_elapsed: f32,
-    skitter_heading: Option<f32>,
+    burst_elapsed: f32,
+    burst_heading: Option<f32>,
+    lead_left: bool,
 }
 
+#[derive(Component)]
+pub(crate) struct CarbineEquipped;
+
+#[derive(Component, Default)]
+pub(crate) struct CivilianMotion {
+    pub(crate) fleeing: bool,
+    reaction: Option<CivilianReaction>,
+}
+
+enum CivilianReaction {
+    Recoil(f32),
+    Camera(f32),
+}
+
+impl CivilianMotion {
+    pub(crate) fn witness(&mut self, press: bool) {
+        self.reaction = Some(if press {
+            CivilianReaction::Camera(0.)
+        } else {
+            CivilianReaction::Recoil(0.)
+        });
+    }
+
+    /// A bystander recoils before moving along the escape route.
+    pub(crate) fn advance(&mut self, delta: f32) -> f32 {
+        let moving_time = match &mut self.reaction {
+            Some(CivilianReaction::Recoil(elapsed)) => {
+                let duration = WITNESS_HOLD + WITNESS_RECOIL;
+                let holding = delta.min(duration - *elapsed);
+                *elapsed += holding;
+                if *elapsed >= duration {
+                    self.reaction = None;
+                }
+                delta - holding
+            }
+            Some(CivilianReaction::Camera(elapsed)) => {
+                *elapsed = (*elapsed + delta).min(CAMERA_HOLD_TIME);
+                delta
+            }
+            None => delta,
+        };
+        moving_time * if self.fleeing { 1.55 } else { 1. }
+    }
+
+    fn pose(&self, walk_weight: f32) -> Option<(f32, f32)> {
+        match self.reaction.as_ref()? {
+            CivilianReaction::Recoil(elapsed) => {
+                let clip_time = (*elapsed - WITNESS_HOLD).max(0.);
+                Some((clip_time, 1.))
+            }
+            CivilianReaction::Camera(elapsed) => {
+                let weight = (*elapsed / 0.13).min(1.) * (1. - walk_weight);
+                Some((*elapsed, weight))
+            }
+        }
+    }
+
+    pub(crate) fn faces_horror(&self, moving: bool) -> bool {
+        match self.reaction {
+            Some(CivilianReaction::Recoil(_)) => true,
+            Some(CivilianReaction::Camera(_)) => !moving,
+            None => false,
+        }
+    }
+}
+
+#[derive(Clone)]
 pub(crate) struct Locomotion {
     pub(crate) graph: Handle<AnimationGraph>,
     pub(crate) idle: AnimationNodeIndex,
     pub(crate) walk: AnimationNodeIndex,
     pub(crate) combat: Option<[AnimationNodeIndex; 2]>,
+    pub(crate) ranged: Option<AnimationNodeIndex>,
+    pub(crate) carry: Option<[AnimationNodeIndex; 4]>,
+    pub(crate) hurry: Option<AnimationNodeIndex>,
+    pub(crate) witness: Option<AnimationNodeIndex>,
+    pub(crate) fallen: Option<[AnimationNodeIndex; 2]>,
 }
 
 #[derive(Component)]
 pub(crate) struct FigurePlayer {
     figure: Entity,
-    idle: AnimationNodeIndex,
-    walk: AnimationNodeIndex,
-    combat: Option<[AnimationNodeIndex; 2]>,
+    clips: Locomotion,
 }
 
 impl Locomotion {
@@ -130,9 +287,7 @@ impl Locomotion {
             AnimationGraphHandle(self.graph.clone()),
             FigurePlayer {
                 figure,
-                idle: self.idle,
-                walk: self.walk,
-                combat: self.combat,
+                clips: self.clone(),
             },
         ));
     }
@@ -140,7 +295,9 @@ impl Locomotion {
 
 pub(crate) fn play_locomotion(
     motions: Query<&WalkMotion>,
-    units: Query<&UnitMarker>,
+    units: Query<(&UnitMarker, Has<CarbineEquipped>)>,
+    civilians: Query<&CivilianMotion>,
+    falls: Query<&UnitFall>,
     combat: Res<CombatPlayback>,
     mut players: Query<(&mut AnimationPlayer, &FigurePlayer)>,
 ) {
@@ -149,37 +306,102 @@ pub(crate) fn play_locomotion(
             continue;
         };
         let mut locomotion_weight = 1.;
-        if let Some([attack, hit]) = figure.combat {
-            let action = units
-                .get(figure.figure)
-                .ok()
-                .and_then(|unit| combat.pose(unit.0));
-            for (pose, index) in [(CombatPose::Attack, attack), (CombatPose::Hit, hit)] {
-                if let Some((kind, elapsed)) = action
-                    && kind == pose
-                {
-                    let weight = kind.weight(elapsed);
-                    player
-                        .play(index)
-                        .set_speed(0.)
-                        .set_seek_time(elapsed)
-                        .set_weight(weight);
-                    locomotion_weight = 1. - weight;
+        let clips = &figure.clips;
+        let unit = units.get(figure.figure).ok();
+        let action = unit
+            .and_then(|(unit, _)| combat.pose(unit.0))
+            .map(|(pose, elapsed)| {
+                // Older figures may have a melee clip and no dedicated ranged clip.
+                if pose == CombatPose::Shot && clips.ranged.is_none() {
+                    (CombatPose::Attack, elapsed)
                 } else {
-                    player.stop(index);
+                    (pose, elapsed)
                 }
+            });
+        let civilian = civilians.get(figure.figure).ok();
+        let fallen_weights = falls.get(figure.figure).map_or([0., 0.], UnitFall::weights);
+        let standing_weight = 1. - fallen_weights.into_iter().sum::<f32>();
+        let mut idle = clips.idle;
+        let mut gait = clips.walk;
+        let mut melee = clips.combat;
+        if unit.is_some_and(|(_, armed)| armed)
+            && let Some([carry_idle, carry_walk, attack, hit]) = clips.carry
+        {
+            idle = carry_idle;
+            gait = carry_walk;
+            melee = Some([attack, hit]);
+        }
+        if civilian.is_some_and(|motion| motion.fleeing)
+            && let Some(hurry) = clips.hurry
+        {
+            gait = hurry;
+        }
+        let actions = melee
+            .into_iter()
+            .flat_map(|[attack, hit]| [(CombatPose::Attack, attack), (CombatPose::Hit, hit)])
+            .chain(clips.ranged.map(|ranged| (CombatPose::Shot, ranged)));
+        for (pose, index) in actions {
+            if let Some((kind, elapsed)) = action
+                && kind == pose
+            {
+                let weight = if kind == CombatPose::Shot {
+                    1.
+                } else {
+                    kind.weight(elapsed)
+                };
+                player
+                    .play(index)
+                    .set_speed(0.)
+                    .set_seek_time(elapsed)
+                    .set_weight(weight * standing_weight);
+                locomotion_weight = 1. - weight;
+            } else {
+                player.stop(index);
             }
         }
         let blend = (walk.speed / (0.75 * CRUISE_SPEED)).min(1.);
         let weight = blend * blend * (3. - 2. * blend);
+        if let Some(witness) = clips.witness {
+            if let Some((elapsed, reaction_weight)) =
+                civilian.and_then(|motion| motion.pose(weight))
+            {
+                player
+                    .play(witness)
+                    .set_speed(0.)
+                    .set_seek_time(elapsed)
+                    .set_weight(reaction_weight);
+                locomotion_weight = 1. - reaction_weight;
+            } else {
+                player.stop(witness);
+            }
+        }
+        if let Some(fallen) = clips.fallen {
+            for (clip, weight) in fallen.into_iter().zip(fallen_weights) {
+                if weight > 0. {
+                    player
+                        .play(clip)
+                        .set_speed(0.)
+                        .set_seek_time(0.)
+                        .set_weight(weight);
+                } else {
+                    player.stop(clip);
+                }
+            }
+            locomotion_weight *= standing_weight;
+        }
+        if gait != clips.walk {
+            player.stop(clips.walk);
+        } else if let Some(hurry) = clips.hurry {
+            player.stop(hurry);
+        }
         player
-            .play(figure.idle)
+            .play(idle)
             .repeat()
             .set_weight((1. - weight) * locomotion_weight);
         // The baked gait moves at RIG_WALK_SPEED. Advancing it by distance keeps
         // the foot motion in step with the body during acceleration and braking.
         player
-            .play(figure.walk)
+            .play(gait)
             .repeat()
             .set_speed(0.)
             .set_seek_time(walk.distance_walked / RIG_WALK_SPEED)
@@ -196,8 +418,9 @@ impl WalkMotion {
             segment_distance: 0.,
             distance_walked: 0.,
             speed: 0.,
-            skitter_elapsed: 0.,
-            skitter_heading: None,
+            burst_elapsed: 0.,
+            burst_heading: None,
+            lead_left: true,
         }
     }
 
@@ -261,27 +484,41 @@ impl WalkMotion {
 
     /// Silt move in isolated bursts, with a short hold on either side of each dart.
     pub(crate) fn advance_skitter(&mut self, delta: f32) {
-        self.skitter_elapsed += delta;
+        self.advance_burst(delta, SKITTER_STEP, SKITTER_HOLD, SKITTER_DART);
+    }
+
+    pub(crate) fn advance_window(&mut self, delta: f32) {
+        self.advance_burst(delta, WINDOW_STEP, WINDOW_HOLD, WINDOW_SURGE);
+    }
+
+    fn advance_burst(&mut self, delta: f32, duration: f32, hold: f32, surge: f32) {
+        self.burst_elapsed += delta;
         while let Some(&next) = self.steps.front() {
-            self.skitter_heading = self.yaw();
-            if self.skitter_elapsed < SKITTER_STEP {
-                let t = ((self.skitter_elapsed - SKITTER_HOLD) / SKITTER_DART).clamp(0., 1.);
+            self.burst_heading = self.yaw();
+            if self.burst_elapsed < duration {
+                let t = ((self.burst_elapsed - hold) / surge).clamp(0., 1.);
                 let distance = cell_centre(self.origin).distance(cell_centre(next));
                 self.segment_distance = distance * t * t * (3. - 2. * t);
                 return;
             }
-            self.skitter_elapsed -= SKITTER_STEP;
+            self.burst_elapsed -= duration;
             self.origin = next;
             self.steps.pop_front();
+            self.lead_left = !self.lead_left;
         }
         self.segment_distance = 0.;
-        self.skitter_elapsed = 0.;
+        self.burst_elapsed = 0.;
     }
 
     pub(crate) fn skitter_phase(&self) -> Option<f32> {
         self.steps
             .front()
-            .map(|_| self.skitter_elapsed / SKITTER_STEP)
+            .map(|_| self.burst_elapsed / SKITTER_STEP)
+    }
+
+    pub(crate) fn window_step(&self) -> Option<(f32, bool)> {
+        self.steps.front()?;
+        Some((self.burst_elapsed / WINDOW_STEP, self.lead_left))
     }
 
     pub(crate) fn yaw(&self) -> Option<f32> {
@@ -291,7 +528,7 @@ impl WalkMotion {
                 let direction = cell_centre(next) - cell_centre(self.origin);
                 (direction.x != 0. || direction.z != 0.).then(|| direction.x.atan2(direction.z))
             })
-            .or(self.skitter_heading)
+            .or(self.burst_heading)
     }
 }
 
@@ -301,6 +538,65 @@ mod tests {
 
     fn at(x: u16, y: u16) -> GridPos {
         GridPos { x, y, z: 0 }
+    }
+
+    fn playing(cue: CombatCue) -> CombatPlayback {
+        let mut playback = CombatPlayback::default();
+        playback.pending.push_back(cue);
+        playback.advance(0., |_| false);
+        playback
+    }
+
+    fn shot_cue(shooter: UnitId, target: UnitId) -> CombatCue {
+        CombatCue {
+            swing: Some(shooter),
+            recoil: Some(target),
+            shot: Some(ShotCue {
+                from: at(1, 1),
+                to: at(4, 1),
+                hit: true,
+                target_kind: sim::battle::UnitKind::Standard,
+            }),
+            defeated: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_shot_plays_the_ranged_pose_and_the_target_recoils_on_impact() {
+        let (shooter, target) = (UnitId(1), UnitId(2));
+        let mut playback = playing(shot_cue(shooter, target));
+        assert!(matches!(
+            playback.pose(shooter),
+            Some((CombatPose::Shot, _))
+        ));
+        playback.advance(FIRE_SECONDS + SHOT_FLIGHT - 0.01, |_| false);
+        assert!(playback.pose(target).is_none(), "no recoil before impact");
+        playback.advance(0.02, |_| false);
+        assert!(matches!(playback.pose(target), Some((CombatPose::Hit, _))));
+    }
+
+    #[test]
+    fn a_melee_cue_still_plays_the_swing() {
+        let playback = playing(CombatCue {
+            swing: Some(UnitId(1)),
+            recoil: Some(UnitId(2)),
+            shot: None,
+            defeated: Vec::new(),
+        });
+        assert!(matches!(
+            playback.pose(UnitId(1)),
+            Some((CombatPose::Attack, _))
+        ));
+    }
+
+    #[test]
+    fn a_shot_cue_lasts_until_recoil_and_follow_through_have_finished() {
+        let end = (FIRE_SECONDS + SHOT_FLIGHT + HIT_SECONDS).max(SHOT_SECONDS);
+        let mut playback = playing(shot_cue(UnitId(1), UnitId(2)));
+        playback.advance(end - 0.01, |_| false);
+        assert!(playback.current.is_some());
+        playback.advance(0.02, |_| false);
+        assert!(playback.current.is_none());
     }
 
     #[test]

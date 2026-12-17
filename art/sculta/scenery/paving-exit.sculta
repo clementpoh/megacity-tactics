@@ -1,0 +1,16 @@
+# Model faces out of the map, with the post offset from the walking lane.
+def enamel(mesh) = mesh | mat("exit enamel",color=(0.06,0.39,0.32),roughness=0.48)
+def porcelain(mesh) = mesh | mat("exit porcelain",color=(0.92,0.96,0.78),roughness=0.48)
+
+base = concrete(fit(0.31,0.36,0.206,0.29,0.23,0.084,0.016))
+post = enamel(fit(0.31,0.36,0.39,0.13,0.096,0.41,0.012))
+cap = porcelain(fit(0.31,0.36,0.59,0.31,0.116,0.28,0.025))
+panel = enamel(fit(0.31,0.296,0.59,0.264,0.036,0.234,0.018))
+arrow_a = porcelain(tube([(0.238,0.276,0.565),(0.310,0.276,0.637),(0.382,0.276,0.565)],r=0.016))
+arrow_b = porcelain(tube([(0.31,0.276,0.637),(0.31,0.276,0.523)],r=0.015))
+panel_back = enamel(fit(0.31,0.424,0.59,0.264,0.036,0.234,0.018))
+arrow_back_a = porcelain(tube([(0.238,0.444,0.565),(0.310,0.444,0.637),(0.382,0.444,0.565)],r=0.016))
+arrow_back_b = porcelain(tube([(0.31,0.444,0.637),(0.31,0.444,0.523)],r=0.015))
+tile_marker = enamel(fit(0,0.27,0.204,0.57,0.32,0.025,0.013))
+tile_arrow_a = porcelain(tube([(-0.168,0.21,0.219),(0,0.369,0.219),(0.168,0.21,0.219)],r=0.028))
+tile_arrow_b = porcelain(tube([(0,0.357,0.219),(0,0.152,0.219)],r=0.024))
