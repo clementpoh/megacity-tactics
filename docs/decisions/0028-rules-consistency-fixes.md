@@ -20,7 +20,7 @@ Today every enemy unit in view makes a witness (ADR 0008; `Battle::notice_horror
 - Each unit kind says whether it is a horror. Silt and turned Windows are; human enemies are not. Later roster kinds say so in their data.
 - Seeing a human enemy makes no witness. Their violence still frightens civilians (ADR 0025) and their gunfire still raises scrutiny (ADR 0023), like anyone's.
 - Amends ADR 0008 ("the only horror event in the prototype is an enemy unit in view").
-- What the prototype's pump-station enemies are is Clement's call (asked 2026-12-17).
+- **The pump-station enemies are people** (Clement, 2026-12-17). Seeing them makes no witness, so on the prototype map only the Silt and the turned Window make witnesses. They keep their pistols and can be taken captive under ADR 0027.
 
 ### 2. A civilian who is hit goes down, like anyone
 
