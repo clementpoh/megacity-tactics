@@ -45,7 +45,7 @@ The list is a placeholder to show the shape: each knack is a verb, and several o
 
 - **Recruits** come from a small rotating list at headquarters and cost funding. Each has a background that gives a head start toward one knack: an ex-Pax Mutual officer, a Caisson diver, an Amarant orderly, a garden-district marshal (placeholders).
 - **No training room.** Soldiers grow only in the field.
-- **Catch-up is researched** (Clement, 2026-12-17). The starting project **Training doctrine** makes green soldiers learn faster: while a stat is below half its cap, each qualifying deed counts double. A recruit then needs 15 hits instead of 30 to reach +15 aim: about 4 missions instead of 8, at a guessed 4 hits a mission. It is a sixth starting project in the research web draft (PR 25).
+- **Catch-up is researched** (Clement, 2026-12-17). The starting project **Training doctrine** makes green soldiers learn faster: while a stat is below half its cap, each qualifying deed counts double. A recruit then needs 15 hits instead of 30 to reach +15 aim: about 4 missions instead of 8, at a guessed 4 hits a mission. It is starting project S6 in the [research web](research.md).
 - **Wounds cost days, not growth.** A soldier saved from bleeding out (ADR 0027) sits out some days and keeps every stat and knack.
 - **Death is permanent,** with everything the soldier had earned.
 

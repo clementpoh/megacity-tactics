@@ -100,7 +100,7 @@ Every knack's AP cost and any exact numbers are for its own build step.
 - **Training doctrine,** a starting project (human tech: time and money only, open on day one, ADR 0016). The agency writes its veterans' lessons into drills. Once it is finished, **green soldiers learn faster:** while a stat is below half its cap, each qualifying deed counts double (`GREEN_MULTIPLIER` 2). So 2 hits on a standing enemy give a recruit +2 aim instead of +1, until aim reaches +15; the per-mission limits still hold.
 - **Working:** without the doctrine, +15 aim takes 15 × 2 = 30 hits on standing enemies; with it, 15 × 1 = 15 hits. At a guessed 4 hits a mission (not validated), that is 30 / 4 = 7.5, so 8 missions, against 15 / 4 = 3.75, so 4 missions. The per-mission limit (+4) is unchanged, so the doctrine helps most when a recruit gets fewer than 8 hits a mission, which is the usual case. Into half cover +15 aim gives 55 + 15 = 70%, closing half the gap to a veteran's 85% in half the missions.
 - **Why research and not a default:** it makes catch-up a choice that competes for lab time with Forensics or the Cordon kit, so a player who keeps veterans alive can skip it. Apocalypse's accuracy gains also shrank as accuracy rose, so the effect itself is familiar.
-- It links to the research web draft (PR 25, docs/design/research.md), where it would be a sixth starting project (S6), making 6 starting projects and 41 in all. That file is not on main yet, so this record does not edit it.
+- It is the sixth starting project, S6, in the research web (docs/design/research.md, from PR 25), making 6 starting projects and 41 in all.
 
 ### 5. What does not change
 
