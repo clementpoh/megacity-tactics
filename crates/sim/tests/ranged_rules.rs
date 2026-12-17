@@ -5,8 +5,8 @@
 use sim::fog::Facing;
 use sim::grid::{FactionId, GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder};
 use sim::ranged::{
-    CARBINE, Cover, FULL_COVER, GUNFIRE_ROUND, HEIGHT_BONUS, MAX_HIT, MIN_HIT, RANGE_PENALTY,
-    REACTION_PENALTY, Weapon, cover_against, hit_chance,
+    CARBINE, Cover, FULL_COVER, HEIGHT_BONUS, MAX_HIT, MIN_HIT, RANGE_PENALTY, REACTION_PENALTY,
+    Weapon, cover_against, hit_chance,
 };
 
 fn wall(m: Material) -> MapPart {
@@ -94,7 +94,7 @@ fn the_named_constants_are_the_adr_values() {
     assert_eq!((MIN_HIT, MAX_HIT), (5, 95));
     assert_eq!(REACTION_PENALTY, 15);
     assert_eq!(HEIGHT_BONUS, 10);
-    assert_eq!(GUNFIRE_ROUND, 1);
+    assert_eq!(sim::scrutiny::GUNFIRE_ROUND, 1);
 }
 
 #[test]

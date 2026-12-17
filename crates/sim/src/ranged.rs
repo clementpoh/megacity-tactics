@@ -17,8 +17,6 @@ pub const HEIGHT_BONUS: u8 = 10;
 pub const HALF_COVER: u8 = 20;
 /// Lost accuracy from full cover (a concrete, metal or wood wall).
 pub const FULL_COVER: u8 = 40;
-/// Scrutiny added once per round in which any shot is fired (ADR 0012).
-pub const GUNFIRE_ROUND: u8 = 1;
 
 /// A weapon's fixed numbers. Damage is fixed per weapon (ADR 0023).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -130,6 +130,9 @@ pub(crate) struct ActionEffects {
     pub(crate) damage: Vec<DamageOutcome>,
     pub(crate) cover: Option<CoverImpact>,
     pub(crate) knockdowns: Vec<UnitId>,
+    /// Whether anything exploded during the command (ADR 0026): it counts as gunfire
+    /// for scrutiny.
+    pub(crate) exploded: bool,
 }
 
 /// One unit in a battle. Fields are private: position and hit points change only through
