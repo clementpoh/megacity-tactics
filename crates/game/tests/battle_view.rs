@@ -177,7 +177,16 @@ fn assert_accent(app: &mut App, root: Entity, name: &str, expected: Color) {
     let assets = world.resource::<Assets<StandardMaterial>>();
     for part in parts {
         let handle = world.get::<MeshMaterial3d<StandardMaterial>>(part).unwrap();
-        let actual = assets.get(&handle.0).unwrap().base_color.to_linear();
+        let material = assets.get(&handle.0).unwrap();
+        assert!(
+            material.base_color_texture.is_some(),
+            "{name} lost its color map"
+        );
+        assert!(
+            material.metallic_roughness_texture.is_some(),
+            "{name} lost its roughness map"
+        );
+        let actual = material.base_color.to_linear();
         let expected = expected.to_linear();
         let delta = Vec3::new(
             actual.red - expected.red,

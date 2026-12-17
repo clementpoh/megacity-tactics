@@ -42,6 +42,11 @@ scenery() {
     export_scene "$name"
 }
 
+# Keep the denser cast profiles independent of other props.
+profile() {
+    printf 'profile_steps=%s\nbevel_steps=%s\n' "$1" "$2"
+}
+
 figure() {
     local name="$1" coat="$2" pants="$3" accent="$4" source
     local socket=''
@@ -51,6 +56,7 @@ figure() {
     shift 4
     {
         printf 'units("m")\n'
+        profile 32 4
         palette coat "$coat"
         palette pants "$pants"
         palette accent "$accent"
@@ -85,6 +91,11 @@ gear() {
     local name="$1"
     {
         printf 'units("m")\n'
+        if [[ "$name" == helmet-* ]]; then
+            profile 32 4
+        else
+            profile 16 2
+        fi
         cat art/sculta/figures/common.sculta "art/sculta/gear/$name.sculta"
     } >"$staging/$name.sculta"
     export_scene "$name"
@@ -136,6 +147,9 @@ figure press '0.28 0.43 0.55' '0.21 0.27 0.33' '0.92 0.87 0.74' common body civi
 gear helmet-patrol
 gear helmet-recon
 gear carbine
+
+# UVs use the exported bind-pose positions. Keep the maps inside each figure.
+python3 scripts/texture_figures.py "$staging"/{squad,enemy,window,silt,public,staff,press,helmet-patrol,helmet-recon}.glb
 
 mkdir -p crates/game/assets/models
 mv "$staging"/*.glb crates/game/assets/models/
