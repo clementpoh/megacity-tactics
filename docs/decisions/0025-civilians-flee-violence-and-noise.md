@@ -96,3 +96,7 @@ Clement agreed with all three recommendations on 2026-12-16:
 3. **Unturned Windows ignore violence, noise and panic** (section 4), which amends ADR 0021 for those cases.
 
 The rules are agreed; the record stays proposed until it is built and playtested.
+
+## Proposed amendment (2026-12-17)
+
+ADR 0028 (proposed) amends this record: section 6 (enemies hear the same noise) and 7 (civilians who flee off the map add scrutiny). Until it is accepted, the text above stands.

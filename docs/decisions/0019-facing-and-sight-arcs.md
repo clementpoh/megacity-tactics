@@ -44,3 +44,7 @@ ADR 0013 gives every unit the same all-round sight, and the design asks for flan
 - The base hit chance, and the flank bonus once the base is below 100.
 - Decided 2026-12-15, to build later as presentation: a missed attack shows a "Miss" callout (wording fixed now). Each unit's health is drawn as pips, one per fifth of its maximum HP rounded up, so the squad (10 HP) and enemies (8 HP) show 2 pips and Silt (4 HP) shows 1. A rule for pips is a number, not a rule, so it can change without a new record.
 - Whether steam, smoke or a closed door blinds an arc, as the roster suggests for Windows.
+
+## Proposed amendment (2026-12-17)
+
+ADR 0028 (proposed) amends this record: section 4 (a flank ignores armour) and 6 (a blind enemy turns toward noise). Until it is accepted, the text above stands.

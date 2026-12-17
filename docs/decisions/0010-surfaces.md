@@ -189,3 +189,7 @@ The earlier idea of Wellspring power that behaves wrong (current through dry gro
 - `TileGrid::hit` gains the rows and columns above. Gas leaks and flashes run in `tick_surfaces` and in the checked blast method from ADR 0026.
 - Movement cost reads the ground surface for oil.
 - Tests: a scenario per new interaction, a property test that one spark lights a whole connected slick, and one that a flash ignites each gas cell exactly once.
+
+## Proposed amendment (2026-12-17)
+
+ADR 0028 (proposed) amends this record: section 8 (surfaces affect civilians once they have HP). Until it is accepted, the text above stands.

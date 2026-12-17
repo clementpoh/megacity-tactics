@@ -47,3 +47,7 @@ Playtesting felt wrong with four-way movement. Phoenix Point (from memory, and a
 ## Review (2026-12-12)
 
 Accepted by Clement on 2026-12-12, with one rule change: **attacks may be diagonal** too, under the same corner rule as movement (refused when both cells beside the diagonal are walls). Moving diagonally but attacking only orthogonally would read as a bug. The 1.5 AP diagonal stays a placeholder. Built 2026-12-12: `battle::in_melee_reach` decides reach for unit and part attacks, the enemy AI attacks a diagonal neighbour rather than stepping round it, and a click on a diagonal enemy or wall attacks it. Evacuation orders still need an orthogonal neighbour, since the review ruled on attacks only.
+
+## Proposed amendment (2026-12-17)
+
+ADR 0028 (proposed) amends this record: section 11 (every neighbour action uses the eight neighbours). Until it is accepted, the text above stands.
