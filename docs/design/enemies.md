@@ -26,6 +26,7 @@ The sleeper is indifferent, not invading, so there is no alien army. Every non-h
 - Shooting one before it turns looks, to onlookers, like the agency killing a civilian (deliberate harm).
 - Witnesses: only after it turns. Evidence: the body, for an autopsy.
 - It keeps what it carried. A guard who turns still has the pistol and the vest, and uses them badly: poor aim, no cover, no watch, reckless with grenades. It never picks anything up. The squad can see who is armed, never who is a Window, so armed people near a horror are a risk to manage (ADR 0021, amended 2026-12-17).
+- Some have already turned before the squad deploys. These are the enemy's foot soldiers: openly hostile from round 1, armed with whatever the district's people carry (guards' pistols where Pax patrols, black-market guns in gang blocks). They get more dangerous as the city arms itself, never tougher, so they stay easy to kill. None in the first missions, more as the sleeper wakes.
 
 **Afterimages.** Figures that form where witnesses saw a horror event.
 - Only soldiers with some mental exposure can see or target them (the "enemies only some soldiers can see" rule).

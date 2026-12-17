@@ -53,8 +53,23 @@ Options considered for "badly":
 
 Consequences, when loadouts are built: `Civilian` gains an optional `Loadout`, written into the replay hash only when present so existing hashes do not move; turning copies it to the Window unit; the enemy AI gains the Window's habits; tests for a Window shooting with the penalty, never going on watch, never picking up, dropping its gear with the right owner on death, and a civilian's gear showing without its nature. The prototype's Window stays unarmed until a map places an armed civilian.
 
+## Amendment (2026-12-17): Windows already turned at deployment (proposed)
+
+Clement (2026-12-17): Windows can already have turned before the squad deploys, and serve as the enemy side's foot soldiers. Carried gear makes basic enemies more dangerous later in the game while they stay just as easy to beat.
+
+- **A mission may start with turned Windows.** The incident sets how many, alongside any hidden ones in the crowd. They are enemy units of kind `Window` from round 1, with the Window silhouette, `WINDOW_HP` and every rule above: shared sight, the aim penalty and the strange habits.
+- **They carry what the district's people carry.** A pre-turned Window's loadout is drawn from who was taken: in a Pax-patrolled district, guards with pistols and vests; in a gang block, knives and black-market guns; in a quiet residential district, nothing. So foot soldiers grow more dangerous as faction issue and the black market arm the city (ADR 0022), with no stat growth. Their HP and their habits never change, so they stay as easy to kill as on day one, and stay weaker than the people they used to be.
+- **They are horrors in plain sight.** A civilian who sees a turned Window witnesses a horror, as with any Window that turns during the mission. Killing one is fighting an enemy, not harming a civilian.
+- **Their gear falls like any Window's**: it keeps its owner, so a deployed Window with a Pax pistol drops captured Pax gear.
+- **How many grows with the sleeper.** Placeholder: none in the first missions, then more as the act goes on, so the first Windows the player meets are hidden ones in a crowd. The count is campaign data, not a rule.
+
+Reasons: Windows become the cheap, numerous enemy every tactics game needs, without inventing a grunt faction, and the city's own politics decides how well armed they are. Keeping their stats fixed fits "Fun to the end" and Clement's note that enemies feeling weaker over time is earned (ADR 0029).
+
+Consequences: the mission's starting parameters gain turned Windows with loadouts, as for any enemy unit, so nothing new is needed in `Battle` beyond loadouts. The city layer needs a district's typical loadouts (data) to draw from.
+
 ## Open
 
+- Whether a district's missing people should be noticed: each pre-turned Window was someone, which could raise heat or give a faction a reason to ask questions.
 - Whether shared sight should also let enemies attack at range or only steer their approach.
 - Whether the squad can take gear from a down or captive body during the mission (recommended: yes, as a pick-up, 1 AP), for Windows and human enemies alike. ADR 0024 covers only the dead.
 - Whether the squad can ask an armed civilian to hand over a weapon before anything happens. Natural, but a new interaction, and a faction's guard might refuse.
