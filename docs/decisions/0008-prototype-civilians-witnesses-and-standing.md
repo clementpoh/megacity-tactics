@@ -87,3 +87,7 @@ Accepted by Clement on 2026-12-12, with these rulings on the open points:
 - **Civilians who see a horror flee.** A civilian who becomes a witness flees to the nearest exit, by the same rules as fleeing a hazard. Gunfire alone does not make civilians flee for now. Built 2026-12-12: a staying bystander who becomes a witness switches to `Movement::Fleeing`; one already evacuating keeps evacuating, and the press stays to film. Tests: `a_civilian_who_sees_a_horror_flees_to_an_exit`, `gunfire_alone_does_not_make_civilians_flee`, `an_enemy_beyond_sight_range_makes_no_witness`.
 - **Scrutiny from fleeing civilians stays open** until playtesting; fire keeps its +1 a round (ADR 0012).
 - **The standing formula stays**, with its numbers as placeholders.
+
+## Proposed amendment (2026-12-17)
+
+ADR 0028 (proposed) amends this record: section 1 (horrors by kind), 8 (civilians in hazards) and 11 (diagonal evacuation). Until it is accepted, the text above stands.

@@ -50,3 +50,7 @@ Accepted by Clement on 2026-12-12. On how far anyone sees, the options were one 
 
 - **One shared radius for now.** Squad, enemies and civilians (ADR 0008 review) all use `SIGHT_RADIUS`, raised from 6 to 8 for the first playtest. On the 24 x 24 prototype map, 6 covers a 13 x 13 box (169 of 576 cells, about 29%) and 8 a 17 x 17 box (289 cells, about 50%). Built 2026-12-12: `fog::SIGHT_RADIUS` is 8, and civilians witness through `fog::sees` (ADR 0008).
 - **Light-based range is the later direction**: shorter in dark or steam-filled areas, longer under the dome's daylight, once maps carry lighting data.
+
+## Proposed amendment (2026-12-17)
+
+ADR 0028 (proposed) amends this record: section 6 (enemies hear noise and turn toward it). Until it is accepted, the text above stands.

@@ -95,3 +95,7 @@ Consequences: the mission's starting parameters gain turned Windows with loadout
 - The missing count's numbers. Standing for a returned body goes to the district's owner (my simplification, 2026-12-17).
 - Whether a cure for Windows exists as research.
 - Whether shared sight should also let enemies attack at range or only steer their approach.
+
+## Proposed amendment (2026-12-17)
+
+ADR 0028 (proposed) amends this record: section 9 (knocked-out and restrained Windows). Until it is accepted, the text above stands.

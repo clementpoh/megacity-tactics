@@ -160,3 +160,7 @@ Phase 2 keeps ADR 0019's rule that `Battle` draws no number: the shot's roll is 
 Decided for now: keep `Battle` RNG-free and roll strays in `replay` too, if that is enough. Come back to this before phase 3, and decide whether to widen `Battle`'s roll source or keep the single-roll boundary.
 
 The record stays proposed until Clement merges it.
+
+## Proposed amendment (2026-12-17)
+
+ADR 0028 (proposed) amends this record: section 2 (a civilian who is hit goes down) and 3 (what civilian harm costs). Until it is accepted, the text above stands.

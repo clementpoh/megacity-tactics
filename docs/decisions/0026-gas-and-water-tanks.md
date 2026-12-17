@@ -157,3 +157,7 @@ A barrel is one step smaller than its tank and breaks in one hit from a knife or
 **Open.** Whether barrels can be pushed, carried or thrown. That would be the first movable prop, so it is a later rule of its own.
 
 **Consequences (when built).** `EmbeddedSystem` gains `GasBarrel`, `WaterBarrel`, `OilTank` and `OilBarrel` (or a container kind plus a size; the code decides), all refused outside a `Prop`. `BlastProfile` gains the gas barrel and the two oil fireball rows. Whether an oil container was destroyed by fire is read from the `DamageOutcome` cause, so the grid needs to know the cause of the final damage: fire, a fiery blast, or a fiery attack. The spill reuses the flood's walk with oil. Tests: a scenario per container, a shot oil barrel spilling without fire, an incendiary round bursting one, an oil barrel cooking off into a fireball and a burning slick, and a leaking gas tank flashing when fire reaches the cloud.
+
+## Proposed amendment (2026-12-17)
+
+ADR 0028 (proposed) amends this record: section 2 (civilians in a blast go down under ADR 0027) and 3 (harm). Until it is accepted, the text above stands.

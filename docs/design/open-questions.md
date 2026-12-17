@@ -19,6 +19,7 @@
 - [ ] Soldier progression (ADR 0029, proposed): whether three stats and threshold knacks feel earned in play, whether researched catch-up is enough for late recruits, unlearning knacks, and whether recruit backgrounds carry politics (see [soldiers.md](soldiers.md)).
 - [ ] AP numbers: pool size, recovery per turn and the carryover cap.
 - [ ] Equipment (ADR 0024, accepted): stun and restraint gear for captives, heavy weapons, a cheaper sidearm shot once magazines exist, and what a faction learns from gear the squad left behind (see [equipment.md](equipment.md)).
+- [ ] How the squad withdraws from a mission (ADR 0024 recovery and ADR 0027 downed units depend on it).
 
 **Risks**
 
