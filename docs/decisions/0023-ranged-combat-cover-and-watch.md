@@ -164,3 +164,5 @@ The record stays proposed until Clement merges it.
 ## Proposed amendment (2026-12-17)
 
 ADR 0028 (proposed) amends this record: section 2 (a civilian who is hit goes down) and 3 (what civilian harm costs). Until it is accepted, the text above stands.
+
+ADR 0024's proposed amendment of 2026-12-17 (bulk, loudness and heavy weapons) amends this record too: heavy weapons cannot shoot an adjacent target (section 1), and gunfire scrutiny per round follows the loudest shot or blast (section 6). Until it is accepted, the text above stands.

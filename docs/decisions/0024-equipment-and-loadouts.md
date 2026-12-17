@@ -13,7 +13,7 @@ Clement asked on 2026-12-15 how equipment should work. The full design is in `do
 
 ## Decision (proposed)
 
-1. **Six slots, no weight, no swapping.** Main weapon, secondary, armour, two belt slots (each one use) and a backpack. The backpack holds one piece of equipment that gives a verb or a standing effect, such as a jetpack, medical pack, cell pack or jammer, not more items (Clement, 2026-12-17); each backpack item gets its own rule when built, and the prototype has none. The secondary slot holds a sidearm or a melee weapon, not both (Clement, 2026-12-15), so a backup gun competes with a quiet melee weapon: melee raises no gunfire scrutiny (ADR 0023). Each attack names the weapon it uses and costs that weapon's AP; there is no draw or holster action. A melee weapon sets the melee attack's damage and AP under ADR 0019's rules; without one, a soldier has an unarmed strike. Creatures have no slots: their attacks belong to their kind (ADR 0018). Bulk is paid only by heavy armour and heavy backpacks (each step costs more AP units) and heavy weapons (they also take a belt slot).
+1. **Six slots, no weight, no swapping.** Main weapon, secondary, armour, two belt slots (each one use) and a backpack. The backpack holds one piece of equipment that gives a verb or a standing effect, such as a jetpack, medical pack, cell pack or jammer, not more items (Clement, 2026-12-17); each backpack item gets its own rule when built, and the prototype has none. The secondary slot holds a sidearm or a melee weapon, not both (Clement, 2026-12-15), so a backup gun competes with a quiet melee weapon: melee raises no gunfire scrutiny (ADR 0023). Each attack names the weapon it uses and costs that weapon's AP; there is no draw or holster action. A melee weapon sets the melee attack's damage and AP under ADR 0019's rules; without one, a soldier has an unarmed strike. Creatures have no slots: their attacks belong to their kind (ADR 0018). Bulk is paid only by heavy armour and heavy backpacks (each step costs more AP units) and heavy weapons (they also take a belt slot). (The proposed amendment of 2026-12-17 below adds heavy weapons to the step cost and gives them more rules.)
 2. **Ablative armour, no location damage.** Armour points soak damage before HP and do not return in the mission. Worn armour is repaired after the mission for funding and time. Health stays as pips, with an armour row; no body diagram. Effects such as slowed or disarmed come from specific weapons as statuses (ADR 0009 style), not from hit locations.
 3. **Belt items are used up.** Throws land exactly on a visible cell in range, with no roll; the area effect carries the risk. Placed charges go off at the start of the placer's next turn. Explosions count as gunfire for scrutiny and make no witnesses.
 4. **Magazines for every gun in the main game; no ammunition in the prototype.** Clement (2026-12-15): keep it simple for the prototype, not necessarily for the main game. Proposed for the main game: each gun has a magazine of fixed shots; reloading costs 1 AP and uses a spare; a belt slot holds 2 spares of one type, so spares compete with grenades and charges. Energy weapons follow the same rule with a scarcer magazine, the Wellspring cell: metered, recharged at headquarters, throttled by Wellspring standing, never recharged during the Dimming. The prototype keeps ADR 0023's no ammunition and tracks nothing.
@@ -84,3 +84,52 @@ Earlier rulings: no ammunition in the prototype and magazines proposed for the m
 ## Proposed amendment (2026-12-17)
 
 ADR 0028 (proposed) amends this record: section 4 (a melee flank ignores armour) and section 12 (throws need the thrower's sight, a charge's one-round fuse, armour soaks attacks and blasts only). Until it is accepted, the text above stands.
+
+## Proposed amendment (2026-12-17): bulk, loudness and heavy weapons
+
+- Status: proposed
+- Amends: this record (section 1, bulk; section 3, explosions and scrutiny), ADR 0023 (section 1, shooting an adjacent target; section 6, gunfire scrutiny) and ADR 0025 (section 2, the noise table).
+
+### Context
+
+Clement asked on 2026-12-17: "Apart from ammo, why would anyone not just use the biggest baddest gun?" The rules so far push back only politically: gunfire scrutiny (ADR 0023), noise that frightens civilians and alerts enemies (ADR 0025, 0028), strays and collateral (ADR 0023, 0026), and the standing cost of faction gear (ADR 0022). A player who does not care who sees pays none of that, and a heavy weapon cost only a belt slot. Clement agreed with the coordinator's suggestion that big guns should also cost something physical: heavier weapons slow movement, as heavy armour and backpacks already do, and the biggest cost more AP to fire. He prefers this as an update to this record rather than a new ADR. The guiding principle is that rules should be intuitive and natural (2026-12-17).
+
+### Decision (proposed)
+
+1. **Bulk is paid in steps, and it adds up.** Plate armour, a heavy weapon and a heavy backpack each add `BULK_STEP` (1 unit) to every step, straight or diagonal, before the rubble factor doubles it. Plate alone is unchanged (5 straight, 7 diagonal). A heavy weapon now costs a step as well as Belt 2. Plate and a heavy weapon make a step 6 units, so 2 cells a turn instead of 4.
+2. **Heavy weapons cannot shoot an adjacent target** (shots, watch shots, and targeting a part on an adjacent cell). The soldier uses the secondary weapon at arm's length. A launcher would hit its own user under the shared blast rule anyway (ADR 0026); this makes the same true of a heavy gun, for a simpler reason: it is too long to bring to bear.
+3. **Every weapon has a loudness,** one row of ADR 0025's noise table, and loudness sets both the hearing radius and the gunfire scrutiny:
+    - A new row, **Muffled**, `MUFFLED_RADIUS` 3, for suppressed weapons. It adds no gunfire scrutiny, like melee.
+    - Pistols, carbines and rifles stay **Gunfire** (radius 8, scrutiny 1).
+    - Heavy weapons' shots are **Explosion** loud (radius 12), as grenades, charges and blasts already are.
+    - **Scrutiny per round is that of the loudest shot or blast in the round:** Muffled 0, Gunfire 1, Explosion 2. Still once per round, never per shot. Only blasts that weapons cause count here (grenades, charges, launchers); a city system bursting or exploding keeps its own scrutiny (ADR 0012, 0026) and is not counted twice. This replaces ADR 0023's flat `GUNFIRE_ROUND` (1) and this record's "explosions count as gunfire".
+4. **Heavier weapons cost more AP to fire.** No new rule: each weapon already sets its shot AP (section 1). The sample heavy gun and marksman rifle cost 3.
+5. **No other new rule.** What a heavy weapon breaks comes from ADR 0023 as it stands: a miss against cover hits the cover for the weapon's damage, so a 12-damage gun tears cover away. Each weapon's verb is in `docs/design/equipment.md` (Choosing a gun), with a sample table and worked numbers.
+
+Everything else in ADR 0023, 0025, 0026 and 0028 applies to every weapon unchanged. Seeing violence still frightens civilians whatever the loudness; strays still go somewhere; a launcher's blast uses the shared blast rule and, like a throw, needs the user's sight of the cell (ADR 0028 section 12) and counts as deliberate harm when the preview listed civilians in the area (ADR 0028 section 3); enemies hear each shot by its own radius (ADR 0028 section 6); a loud weapon frightens more civilians, and those who flee the map add scrutiny (ADR 0028 section 7). Enemies and Windows carrying heavy weapons pay the same bulk.
+
+### Options considered
+
+**Making the big gun cost something**
+
+1. **Bulk per step, more shot AP, no adjacent shots, loudness by weapon** (recommended). Each cost is something a player would expect without reading it: big guns are heavy, slow to fire, awkward up close and loud. Only two new things to learn: the adjacency limit and the Muffled row.
+2. **Weight against a strength stat.** Already rejected in this record (busywork, and overload is harsh with 4 AP).
+3. **An accuracy penalty after moving, or a "set up" action before firing.** Natural in the real world, but it needs a "moved this turn" flag or a new action. Bulk plus a 3 AP shot already prevents step-and-fire on a normal turn, using AP alone (one step 5 + shot 12 = 17 units, more than 16).
+4. **A minimum range band for long guns** (a penalty per cell inside optimal range). One rule could cover rifles and heavy guns, but it is less obvious than "can't fire at arm's length", and the rifle already loses close up because it costs 3 AP for little more damage.
+5. **Damage tiers only** (pistol, rifle, heavy). Rejected in ADR 0022 as stat escalation.
+
+**Scrutiny for loud weapons**
+
+1. **The loudest act in a round sets the round's scrutiny** (recommended). Louder is bigger news, and it stays once per round, so a long firefight is not punished more than a short loud one (ADR 0028 section 7).
+2. **Keep +1 for any shot or blast.** Simpler, but a heavy gun then costs the same scrutiny as a pistol, and a suppressed weapon has nothing to offer.
+3. **Scrutiny per shot.** Rejected in ADR 0028.
+
+### Consequences
+
+- **Data:** each weapon kind gains a bulk (`Light`, `Standard`, `Heavy`) and a loudness (`Quiet`, `Muffled`, `Gunfire`, `Explosion`). Armour and backpack kinds gain a bulky flag. These are item data, so they move to the data file with the rest (AGENTS.md).
+- **Movement:** step cost takes the mover's bulk count. `path::step_cost` gains a bulk argument (or `Battle` adds it per step), so the preview and the command price a route the same way. The enemy AI's pathing reads the same cost.
+- **Shots:** `Shoot`, `ShootPart` and watch triggers refuse or skip an adjacent target for a heavy weapon, with a HUD reason ("Too close for the heavy gun").
+- **Scrutiny and noise:** the gunfire-round flag becomes the loudest loudness seen this round. ADR 0025's `Noise` enum gains `Muffled`.
+- **Prototype:** nothing changes until loadouts are built. The prototype set has no heavy or suppressed weapon; whether to add a heavy gun for a playtest is open in equipment.md.
+- **Golden values:** none move from this record alone. They move when loadouts are built.
+- **Tests:** a heavy gunner in plate steps for 6 units and 12 on rubble; a heavy gun refuses an adjacent target and its watch does not trigger on an adjacent step; a round with a pistol shot and a heavy gun shot adds 2 scrutiny, not 3; a round with only muffled shots adds none; a muffled shot is heard 3 cells away and not 4, and is still seen as violence.

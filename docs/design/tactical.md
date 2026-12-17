@@ -37,7 +37,7 @@ Provisional (ADR 0023, proposed; the roll, strays and height confirmed by Clemen
 - **A miss goes somewhere.** Against a covered target the miss hits the cover, so cover wears down and its owner counts collateral. Against an uncovered target the shot strays toward a neighbouring cell and hits the first wall, prop, unit or civilian on the way, the squad's own units included. The preview lists what a miss could hit, so a shot past a water main or a crowd is a political choice made in advance.
 - **Shooting the map always hits.** Walls and props don't dodge, so the squad can burst a main from range.
 - **Watch.** A unit can pay for a shot now and end its turn on watch: the first enemy that steps into its front arc and range draws one shot at a penalty. The arc is the unit's full front arc. An unused watch is lost, so the player chooses between guarding and saving AP for a big turn.
-- **Gunfire raises scrutiny,** once per round with any shot, but makes no witnesses. Civilians who hear it flee (ADR 0025, not built yet).
+- **Gunfire raises scrutiny,** once per round with any shot, but makes no witnesses. Proposed (ADR 0024 amendment, 2026-12-17): the loudest shot or blast in the round sets the amount (suppressed 0, guns 1, heavy weapons and explosions 2). Civilians who hear it flee (ADR 0025, not built yet).
 - **Shooting a Window before it turns** is allowed, but to onlookers the agency shot a civilian, so it counts as deliberate harm.
 - **No ammunition or reloading** in the prototype.
 - **Melee stays sure.** Melee keeps its certain hit and the flank bonus; shooting is safer and uncertain.
