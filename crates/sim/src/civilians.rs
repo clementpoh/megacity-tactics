@@ -184,6 +184,8 @@ pub struct Civilian {
     fear: Option<GridPos>,
     /// Started fleeing since the last civilian phase, so its panic still spreads.
     spreading: bool,
+    /// Caught in a blast (ADR 0026): civilian harm, counted on the results screen.
+    hurt: bool,
 }
 
 /// How far a shopper wanders from its home cell, in steps (ADR 0014, provisional).
@@ -202,6 +204,7 @@ impl Civilian {
             home: None,
             fear: None,
             spreading: false,
+            hurt: false,
         }
     }
 
@@ -279,6 +282,11 @@ impl Civilian {
     /// The cell this civilian is fleeing from, if it is frightened (ADR 0025).
     pub fn fear(&self) -> Option<GridPos> {
         self.fear
+    }
+
+    /// Whether it was hurt by a blast (ADR 0026).
+    pub fn is_hurt(&self) -> bool {
+        self.hurt
     }
 
     /// Whether it started fleeing since the last civilian phase, so its panic will spread.
@@ -398,6 +406,27 @@ impl Crowd {
                 c.take_fright(*h);
             }
         }
+    }
+
+    /// Every civilian on the map within a blast's `area` is hurt, and flees from its
+    /// `source` (ADR 0026), Windows included: a wound is not fear of human violence. The
+    /// press are hurt but keep filming.
+    pub(crate) fn caught_in_blast(&mut self, area: &[GridPos], source: GridPos) {
+        for c in &mut self.present {
+            if area.contains(&c.pos) {
+                c.hurt = true;
+                c.take_fright(source);
+            }
+        }
+    }
+
+    /// How many civilians, on the map or gone, were hurt (ADR 0026).
+    pub fn hurt(&self) -> usize {
+        self.present
+            .iter()
+            .chain(&self.evacuated)
+            .filter(|c| c.hurt)
+            .count()
     }
 
     /// Violence and noise frighten staying bystanders (ADR 0025): one who can see an act's

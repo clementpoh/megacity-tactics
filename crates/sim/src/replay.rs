@@ -198,11 +198,13 @@ pub(crate) fn apply_recording_effects(
     let mut recorded = ActionEffects::default();
     let result = match command {
         Command::Damage { at, amount } => {
-            let outcome = state.grid.damage(*at, *amount);
-            tally(&mut state.collateral, &outcome);
-            state.scrutiny = state
-                .scrutiny
-                .saturating_add(scrutiny::from_damage(&outcome));
+            // A raw map command: it reports every part a chain broke, but touches no units.
+            for (_, outcome) in state.grid.damage_chain(*at, *amount).outcomes {
+                tally(&mut state.collateral, &outcome);
+                state.scrutiny = state
+                    .scrutiny
+                    .saturating_add(scrutiny::from_damage(&outcome));
+            }
             Ok(())
         }
         Command::Battle(battle_command) => match state.battle.as_mut() {
@@ -514,6 +516,10 @@ fn write_civilian(h: &mut Fnv1a, c: &Civilian) {
     if c.role() == Role::Press {
         h.write_u64(PRESS_TAG);
     }
+    // Harm (ADR 0026): only a hurt civilian writes it.
+    if c.is_hurt() {
+        h.write_u64(HURT_TAG);
+    }
     // Fear (ADR 0025): only a frightened civilian writes it, so calm crowds hash as before.
     if let Some(f) = c.fear() {
         h.write_u64(FEAR_TAG);
@@ -585,6 +591,8 @@ const KIND_TAG: u64 = 0x5117;
 /// Marks a unit's weapon in the battle encoding (ADR 0023). Written only for an armed unit,
 /// so battles without weapons hash as they did before weapons existed.
 const WEAPON_TAG: u64 = 0x9EA0;
+/// Marks a civilian hurt in a blast (ADR 0026).
+const HURT_TAG: u64 = 0x4A27;
 /// Marks a frightened civilian in the crowd encoding (ADR 0025).
 const FEAR_TAG: u64 = 0xFEA2;
 /// Marks a hidden Window in the crowd encoding (ADR 0021).

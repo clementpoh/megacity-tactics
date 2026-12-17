@@ -20,8 +20,8 @@
 //! 12 X......................X
 //! 13 ...........c.........c..
 //! 14 .#G##...................   kitchen wall with the market's gas line
-//! 15 .wwwwwww................   w wooden market floor, s wooden stalls
-//! 16 .wswwsww.........#d####.   # pump station walls (Watershed property), with
+//! 15 .wwgwwww................   w wooden market floor, s wooden stalls, g gas tank
+//! 16 .wswwsww.t.......#d####.   t water tank; # pump station walls (Watershed), with
 //! 17 .wwcwwww.........#dddd#.     doors at (18,16) and (22,19), under a roof
 //! 18 .wwwwwcw.........#ddEd#.
 //! 19 .wswwsww.........#dEddd.   E enemies inside the derelict pump station
@@ -38,6 +38,8 @@
 //! every civilian's sight, so who witnesses them depends on where the squad fights.
 //! The solid utility spine hides the Silt from the street south of it until a breach.
 //! System walls are weaker than plain walls so that two hits break one.
+//! The market's gas tank stands beside the kitchen wall, so its blast reaches the gas line,
+//! and a Watershed water tank in the street can douse the market's east end (ADR 0026).
 
 use crate::battle::{Battle, Side, Unit};
 use crate::civilians::{Affiliation, Civilian, CivilianId, Nature};
@@ -76,6 +78,10 @@ pub const MARKET_GAS_AT: GridPos = GridPos { x: 2, y: 14, z: 0 };
 /// The wooden market floor: x 1..8, y 15..22.
 pub const MARKET_X: std::ops::Range<u16> = 1..8;
 pub const MARKET_Y: std::ops::Range<u16> = 15..22;
+/// The market's gas tank (ADR 0026), two steps from the kitchen's gas line.
+pub const GAS_TANK_AT: GridPos = GridPos { x: 3, y: 15, z: 0 };
+/// A Watershed water tank in the street east of the market (ADR 0026).
+pub const WATER_TANK_AT: GridPos = GridPos { x: 9, y: 16, z: 0 };
 /// Wooden stalls (props) on the market floor.
 pub const STALLS: [(u16, u16); 4] = [(2, 16), (5, 16), (2, 19), (5, 19)];
 /// The pump station's outer cells, x 17..23, y 16..23; its walls are the border.
@@ -161,6 +167,28 @@ pub fn prototype_map_owned_by(owner: FactionId) -> TileGrid {
             MapPart {
                 hp: WOOD_HP,
                 ..part(PartKind::Prop, Material::Wood, Some(owner), 40)
+            },
+        );
+    }
+    for (at, system, utility, value) in [
+        (GAS_TANK_AT, EmbeddedSystem::GasTank, POWER_UTILITY, 120),
+        (
+            WATER_TANK_AT,
+            EmbeddedSystem::WaterTank,
+            WATER_MONOPOLY,
+            150,
+        ),
+    ] {
+        grid.place(
+            at,
+            MapPart {
+                hp: crate::grid::TANK_HP,
+                embedded: Some(Embedded {
+                    system,
+                    owner: Some(utility),
+                    value,
+                }),
+                ..part(PartKind::Prop, Material::Metal, Some(owner), 30)
             },
         );
     }
@@ -453,8 +481,36 @@ mod tests {
                     Some(POWER_UTILITY)
                 ),
                 (MARKET_GAS_AT, EmbeddedSystem::GasLine, Some(POWER_UTILITY)),
+                (GAS_TANK_AT, EmbeddedSystem::GasTank, Some(POWER_UTILITY)),
+                (
+                    WATER_TANK_AT,
+                    EmbeddedSystem::WaterTank,
+                    Some(WATER_MONOPOLY)
+                ),
             ]
         );
+    }
+
+    /// The market's gas tank takes the kitchen's gas line with it (ADR 0026).
+    #[test]
+    fn the_market_gas_tank_chains_into_the_kitchen_gas_line() {
+        let mut g = prototype_map();
+        let chain = g.damage_chain(GAS_TANK_AT, crate::grid::TANK_HP);
+        let released: Vec<GridPos> = chain
+            .outcomes
+            .iter()
+            .filter(|(_, o)| {
+                matches!(
+                    o,
+                    crate::grid::DamageOutcome::Destroyed {
+                        released: Some(_),
+                        ..
+                    }
+                )
+            })
+            .map(|(p, _)| *p)
+            .collect();
+        assert_eq!(released, vec![GAS_TANK_AT, MARKET_GAS_AT]);
     }
 
     #[test]
@@ -462,6 +518,9 @@ mod tests {
         let g = prototype_map();
         for y in MARKET_Y {
             for x in MARKET_X {
+                if (GridPos { x, y, z: 0 }) == GAS_TANK_AT {
+                    continue;
+                }
                 let part = g.get(GridPos { x, y, z: 0 });
                 assert_eq!(part.map(|p| p.material), Some(Material::Wood), "({x},{y})");
             }

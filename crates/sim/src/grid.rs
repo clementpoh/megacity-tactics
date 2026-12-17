@@ -37,6 +37,65 @@ pub enum EmbeddedSystem {
     WaterMain,
     PowerConduit,
     GasLine,
+    /// A store of gas in a prop (ADR 0026). Explodes when destroyed (`GAS_TANK_BLAST`), and
+    /// fire next to it cooks it off.
+    GasTank,
+    /// A store of water in a prop (ADR 0026). Floods `TANK_FLOOD_RADIUS` when destroyed.
+    WaterTank,
+}
+
+impl EmbeddedSystem {
+    /// Whether this is a stored system that only a prop can hold (ADR 0026).
+    pub fn is_tank(self) -> bool {
+        matches!(self, EmbeddedSystem::GasTank | EmbeddedSystem::WaterTank)
+    }
+}
+
+/// A tank's hit points: the same as a system wall, so two hits break one (ADR 0026).
+pub const TANK_HP: u16 = 8;
+/// How far a burst water tank floods, one step further than a main (ADR 0026).
+pub const TANK_FLOOD_RADIUS: u16 = 3;
+
+/// What an explosion does (ADR 0026): one shared blast rule, with numbers per source.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BlastProfile {
+    /// Steps the blast spreads across its level through open cells.
+    pub radius: u16,
+    /// Damage to a wall or prop at the source (a placed charge's target).
+    pub source_damage: u16,
+    /// Damage to every wall or prop the blast reaches.
+    pub area_damage: u16,
+    /// Damage to every unit in the blast area. The grid never touches units: `Battle` deals it.
+    pub unit_damage: u16,
+    /// Whether the blast sets fire to its whole area.
+    pub fire: bool,
+}
+
+/// A gas tank's explosion (ADR 0026).
+pub const GAS_TANK_BLAST: BlastProfile = BlastProfile {
+    radius: 2,
+    source_damage: 0,
+    area_damage: 10,
+    unit_damage: 6,
+    fire: true,
+};
+
+/// One explosion that happened: where, with which profile, and the open cells it filled.
+/// Units and civilians standing in `area` are caught in it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Blast {
+    pub source: GridPos,
+    pub profile: BlastProfile,
+    pub area: Vec<GridPos>,
+}
+
+/// Everything one hit on the map did: every part damaged, in order (the part hit first,
+/// then whatever its release broke), and every explosion. Chains are reported in full, so
+/// collateral and scrutiny can count each part once.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Damage {
+    pub outcomes: Vec<(GridPos, DamageOutcome)>,
+    pub blasts: Vec<Blast>,
 }
 
 /// A city system embedded in a part, with its own owner and value. The system's owner
@@ -53,6 +112,8 @@ pub struct Embedded {
 mod surfaces;
 
 pub use surfaces::{ELECTRIFIED_ROUNDS, Element, FIRE_PART_DAMAGE, FIRE_ROUNDS, STEAM_ROUNDS};
+
+mod blast;
 
 /// What covers a cell's floor (ADR 0010). Timed surfaces carry the rounds they have left.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -139,9 +200,11 @@ impl TileGridBuilder {
     }
 
     /// Place a part at `p`. Off-map positions and parts `damage` could never produce are
-    /// ignored.
+    /// ignored, and so is a tank in anything but a prop (ADR 0026).
     pub fn place(&mut self, p: GridPos, part: MapPart) -> &mut Self {
-        let reachable = part.kind != PartKind::Rubble && part.hp > 0;
+        let tank_misplaced =
+            part.kind != PartKind::Prop && part.embedded.is_some_and(|e| e.system.is_tank());
+        let reachable = part.kind != PartKind::Rubble && part.hp > 0 && !tank_misplaced;
         if let Some(i) = self.grid.index(p).filter(|_| reachable) {
             if part.blocks() {
                 self.grid.surfaces[i] = None;
@@ -259,11 +322,44 @@ impl TileGrid {
         self.index(p).and_then(|i| self.clouds[i])
     }
 
+    /// Apply damage to the part at `p` and return what happened to that part. Whatever its
+    /// release broke in turn (a tank's blast, ADR 0026) happens too, but only `damage_chain`
+    /// reports it: use that wherever collateral is counted.
+    pub fn damage(&mut self, p: GridPos, amount: u16) -> DamageOutcome {
+        self.damage_chain(p, amount)
+            .outcomes
+            .into_iter()
+            .next()
+            .map_or(DamageOutcome::NoPart, |(_, outcome)| outcome)
+    }
+
     /// Apply damage to the part at `p`. A destroyed part turns into rubble that stays
     /// on the map, and reports who owned it, its value and any released city system.
-    /// A released city system acts on the area around `p` (ADR 0010): a water main
-    /// floods, a power conduit electrifies water, a gas line lights fire.
-    pub fn damage(&mut self, p: GridPos, amount: u16) -> DamageOutcome {
+    /// A released city system acts on the area around `p` (ADR 0010, ADR 0026): a water
+    /// main or tank floods, a power conduit electrifies water, a gas line lights fire, and a
+    /// gas tank explodes. Every part damaged on the way is reported, the part at `p` first.
+    pub fn damage_chain(&mut self, p: GridPos, amount: u16) -> Damage {
+        let mut out = Damage::default();
+        self.damage_into(p, amount, &mut out);
+        out
+    }
+
+    fn damage_into(&mut self, p: GridPos, amount: u16, out: &mut Damage) {
+        let outcome = self.damage_part(p, amount);
+        let released = match &outcome {
+            DamageOutcome::Destroyed {
+                released: Some(e), ..
+            } => Some(e.system),
+            _ => None,
+        };
+        out.outcomes.push((p, outcome));
+        if let Some(system) = released {
+            self.release(p, system, out);
+        }
+    }
+
+    /// Damage one part, turning it to rubble if destroyed. Releases nothing.
+    fn damage_part(&mut self, p: GridPos, amount: u16) -> DamageOutcome {
         let Some(i) = self.index(p) else {
             return DamageOutcome::NoPart;
         };
@@ -292,12 +388,6 @@ impl TileGrid {
             hp: 0,
             embedded: None,
         };
-        if let DamageOutcome::Destroyed {
-            released: Some(e), ..
-        } = &outcome
-        {
-            self.release(p, e.system);
-        }
         debug_assert!(
             self.cells[i].as_ref().is_some_and(|part| {
                 part.kind == PartKind::Rubble

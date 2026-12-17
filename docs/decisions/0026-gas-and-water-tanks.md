@@ -117,3 +117,15 @@ The breaching charge's numbers are the ones ADR 0024 already proposes, so that i
 ## Review (2026-12-16)
 
 Clement agreed all five recommended picks: blast spreads like a flood and walls shield, full chains within the command, a two-round cook-off, rooftop water stays on its level, tanks are half cover. He also asked that the same rules apply to every explosion, so the blast is now one shared rule with a profile per source. The record stays proposed until Clement merges it.
+
+## Built (2026-12-17)
+
+Built in `sim::grid` (`GasTank`, `WaterTank`, `TANK_HP`, `TANK_FLOOD_RADIUS`, `BlastProfile`, `GAS_TANK_BLAST`, `TileGrid::explode` and `damage_chain` in `grid/blast.rs`) and `sim::battle` (units and civilians caught in a blast), with tests in `crates/sim/tests/tanks.rs`. The prototype map has both tanks at the cells `tactical.md` names. Where the text left a choice, the code takes the reading below:
+
+- **Parts "in" the blast.** A blast walks through open cells, so the only parts it reaches are the walls and props at its edge. Floors and rubble under it take no damage: floors are not targetable while collapse is out of scope.
+- **Chains are reported through `TileGrid::damage_chain`,** which lists every part damaged (the part hit first) and every blast. `TileGrid::damage` still applies the whole chain to the map but returns only the first part's outcome, for tests and map setup; every path that counts collateral uses `damage_chain`.
+- **Cook-off counts once a round per tank,** however many burning cells touch it, so it always takes two rounds. Flammable parts still take damage once per fire beside them, as before.
+- **Units in the blast take the unit damage after the command,** with the same follow-up as a Silt shorting out: a unit at 0 HP dies, and if it was the active unit the next turn starts. A unit that breaks a tank next to it is in its own blast.
+- **Civilians in the blast are hurt and flee from it,** Windows included (a wound is not fear of human violence). The press are hurt but keep filming. The results screen counts civilians hurt; what harm costs is still open (proposed in ADR 0028).
+- **Scrutiny.** A tank is a burst system (+2), and any explosion counts as that round's gunfire (+1, once a round), with shots.
+- **Drawing.** Until tanks have their own model, the view draws them with their utility's shade (gas or water).

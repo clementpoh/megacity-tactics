@@ -114,6 +114,12 @@ pub fn report_lines(report: &MissionReport, names: &FactionNames) -> Vec<String>
         report.press_witnesses
     ));
     lines.push(format!("  Civilians evacuated: {}", report.evacuated));
+    if report.civilians_hurt > 0 {
+        lines.push(format!(
+            "  Civilians hurt in explosions: {}",
+            report.civilians_hurt
+        ));
+    }
     lines.push(String::new());
     lines.push(format!(
         "Scrutiny: {} ({})",
@@ -236,6 +242,7 @@ mod tests {
             press_witnesses: 1,
             faction_witnesses: BTreeMap::from([(FactionId(2), 1)]),
             evacuated: 2,
+            civilians_hurt: 0,
             standing: StandingChange {
                 faction: FactionId(1),
                 stance: Stance::Uninvited,

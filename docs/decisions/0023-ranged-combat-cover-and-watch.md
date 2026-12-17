@@ -160,3 +160,7 @@ Phase 2 keeps ADR 0019's rule that `Battle` draws no number: the shot's roll is 
 Decided for now: keep `Battle` RNG-free and roll strays in `replay` too, if that is enough. Come back to this before phase 3, and decide whether to widen `Battle`'s roll source or keep the single-roll boundary.
 
 The record stays proposed until Clement merges it.
+
+## Built (2026-12-17): gunfire scrutiny
+
+Section 6 is built: `scrutiny::GUNFIRE_ROUND` (moved from `ranged`) is added when the first shot of a round is fired, by either side, so the HUD shows it at once; later shots that round add nothing. Explosions count as that round's gunfire too (ADR 0026). A refused shot was never fired and adds nothing; melee is quiet. Tests in `crates/sim/tests/gunfire.rs`.

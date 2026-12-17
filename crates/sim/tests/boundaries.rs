@@ -206,7 +206,7 @@ proptest! {
                 outcomes.push(expected.damage(at, ATTACK_DAMAGE));
             }
             for _ in round..b.round_number() {
-                outcomes.extend(expected.tick_surfaces().into_iter().map(|(_, o)| o));
+                outcomes.extend(expected.tick_surfaces().outcomes.into_iter().map(|(_, o)| o));
             }
             if let Ok(reported) = &result {
                 prop_assert_eq!(reported, &outcomes);
