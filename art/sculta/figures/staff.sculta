@@ -1,4 +1,22 @@
-cap = cloth(ell(0,0.006,0.416-head_drop,0.048,0.054,0.031))
-cap_peak = mark(ell(0,-0.046,0.405-head_drop,0.033,0.035,0.005))
-badge = mark(fit(-0.045,-0.046,0.173,0.035,0.008,0.046,0.004))
-belt_kit = hardware(fit(0.084,0.006,0.073,0.037,0.062,0.070,0.009))
+del("forelock")
+# Peaked transit cap, piped band, swept hair gathered at the nape.
+cap = cloth(loft([
+    (0.387,oval(0,0.002,0.046,0.056)),
+    (0.396,oval(0,0.001,0.049,0.059)),
+    (0.414,oval(0,-0.003,0.054,0.064)),
+    (0.422,oval(0,-0.003,0.054,0.064)),
+    (0.429,oval(0,-0.001,0.047,0.056)),
+    (0.434,oval(0,0.001,0.030,0.034)),
+    (0.435,oval(0,0.001,0.012,0.014))
+],segs=30) | smooth(58) | move(0,0,-head_drop))
+cap_band = mark(loft([
+    (0.388,oval(0,0.001,0.049,0.061)),
+    (0.397,oval(0,0.001,0.053,0.064)),
+    (0.400,oval(0,0.001,0.052,0.063))
+],segs=32) | smooth(50) | move(0,0,-head_drop))
+cap_peak = boot(detail(0,0,0,0.042,0.031,0.004) | rot(9,0,0) | move(0,-0.050,0.388-head_drop))
+cap_pin = hardware(detail(0,-0.066,0.411-head_drop,0.007,0.003,0.008))
+bun = hair_tone(sphere(1,segs=16) | scale(0.030,0.028,0.029) | move(0,0.054,0.345-head_drop) | smooth(65))
+badge = mark(pad(0,0,0,0.036,0.010,0.024,0.004) | rot(10,0,-17) | move(-0.046,-0.042,0.171))
+badge_inset = hardware(pad(0,0,0,0.022,0.006,0.006,0.002) | rot(10,0,-17) | move(-0.047,-0.047,0.171))
+belt_kit = hardware(pad(0.084,0.006,0.073,0.037,0.062,0.070,0.009))

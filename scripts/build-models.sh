@@ -56,10 +56,27 @@ figure() {
     shift 4
     {
         printf 'units("m")\n'
-        profile 32 4
+        profile 24 4
         palette coat "$coat"
         palette pants "$pants"
         palette accent "$accent"
+        case "$name" in
+            staff)
+                palette complexion '0.51 0.31 0.22'
+                palette hair '0.10 0.067 0.055'
+                echo 'jaw=0.90'
+                ;;
+            press)
+                palette complexion '0.76 0.54 0.40'
+                palette hair '0.28 0.24 0.21'
+                echo 'jaw=1.10'
+                ;;
+            *)
+                palette complexion '0.69 0.47 0.34'
+                palette hair '0.17 0.10 0.07'
+                echo 'jaw=1.0'
+                ;;
+        esac
         for source; do
             cat "art/sculta/figures/$source.sculta"
         done
@@ -135,15 +152,15 @@ scenery broken-water-main "$blue" $'pipe_radius=0.106\npipe_y=0.026' rubble brok
 scenery broken-power-conduit "$orange" '' rubble broken-power
 scenery broken-gas-line "$amber" $'pipe_radius=0.053\npipe_y=-0.075' rubble broken-pipe broken-gas-extra
 
-figure squad '0.21 0.27 0.34' '0.19 0.25 0.31' '0.29 0.57 0.72' common body squad
-figure enemy '0.38 0.18 0.19' '0.20 0.22 0.26' '0.66 0.30 0.29' common body enemy
+figure squad '0.21 0.27 0.34' '0.19 0.25 0.31' '0.29 0.57 0.72' common body squad hands
+figure enemy '0.38 0.18 0.19' '0.20 0.22 0.26' '0.66 0.30 0.29' common body enemy hands
 public_coat='0.49 0.59 0.48'
 public_pants='0.65 0.59 0.46'
-figure window "$public_coat" "$public_pants" '0.46 0.32 0.45' common body public window
+figure window "$public_coat" "$public_pants" '0.46 0.32 0.45' common body jacket public window
 figure silt "$gray" "$gray" '0.36 0.43 0.31' silt
-figure public "$public_coat" "$public_pants" '0.92 0.87 0.74' common body civilian public
-figure staff '0.26 0.49 0.43' '0.26 0.33 0.33' '0.92 0.87 0.74' common body civilian staff
-figure press '0.28 0.43 0.55' '0.21 0.27 0.33' '0.92 0.87 0.74' common body civilian press
+figure public "$public_coat" "$public_pants" '0.92 0.87 0.74' common body civilian jacket public hands
+figure staff '0.26 0.49 0.43' '0.26 0.33 0.33' '0.92 0.87 0.74' common body civilian jacket staff hands
+figure press '0.28 0.43 0.55' '0.21 0.27 0.33' '0.92 0.87 0.74' common body civilian jacket press hands
 gear helmet-patrol
 gear helmet-recon
 gear carbine

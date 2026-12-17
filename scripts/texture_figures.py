@@ -1,75 +1,89 @@
 #!/usr/bin/env python3
 """Bake base color and roughness atlases for the Sculta cast, after rigging."""
 
-from functools import cache
-from math import cos, hypot, isqrt, sin, tau
+from math import cos, hypot, sin, tau
 from pathlib import Path
-import struct
 import sys
-import zlib
 
-from model_glb import read_glb, write_glb
-
-
-# Each material gets one patch per figure, shared by all matching parts.
-# Keep a gutter on all sides so linear sampling cannot pick up a neighbour.
-SIZE = 128
-GUTTER = 4
-PATCH = SIZE + 2 * GUTTER
-
-
-def line(x, center, width):
-    return max(0., 1. - abs(x - center) / width)
-
-
-def grain(x, y):
-    # Deterministic two-dimensional hash, independent of Python's random seed.
-    n = (x * 1597334677 + y * 3812015801) & 0xffffffff
-    n = ((n ^ (n >> 16)) * 2246822519) & 0xffffffff
-    return (n ^ (n >> 13)) / 4294967296. - 0.5
-
-
-def noise(x, y):
-    i, j = int(x), int(y)
-    u, v = x - i, y - j
-    a = grain(i, j) * (1 - u) + grain(i + 1, j) * u
-    b = grain(i, j + 1) * (1 - u) + grain(i + 1, j + 1) * u
-    return a * (1 - v) + b * v
+from model_glb import read_glb
+from texture_atlas import bake_atlas, line, noise
 
 
 # All recipes modulate the authored paint. The fourth channel multiplies
 # roughness in linear space. Metal content stays with the original material.
 def enamel(u, v, g):
-    # The bottom return follows the chamfer at each corner of the shell.
-    edge = min(u, 1-u, v, 1-v, (min(u, 1-u) + min(v, 1-v) - 0.088) * 0.72)
+    # Keep trim on the lower rim. Projecting it at every UV extreme draws
+    # false panel seams over the crown and sides of rounded shells.
+    edge = 1 - v - 0.075 * (2*u - 1)**4
     value = 0.98 - 0.135*v + 0.028*g
     value -= 0.50 * max(0., 1 - edge * 15) + 0.34 * line(edge, 0.082, 0.014)
     value += 0.13 * line(edge, 0.104, 0.020)
     return value, value, value + 0.025*v, 0.78 + 0.15*g
 
 
+def breastplate(u, v, g):
+    # Follow the ceramic's lower bevel and the underarm cutaways.
+    x = abs(2*u-1)
+    edge = min(0.90-v-0.38*max(0., x-0.32), 0.96-x-0.37*abs(v-0.50))
+    panel = 0.88 + 0.10*line(x, 0., 0.86) - 0.10*v + 0.024*g
+    panel -= 0.18*line(edge, 0., 0.14) + 0.44*line(edge, 0.025, 0.014)
+    panel += 0.14*line(edge, 0.052, 0.019)
+    # A pair of countersunk fasteners set in the wide part of the shell.
+    r = hypot((x-0.69)*0.82, v-0.59)
+    if r < 0.025:
+        panel = 0.36 + 0.35*line(r, 0.016, 0.006)
+    return panel, panel, panel+0.02, 0.83 + 0.09*g
+
+
+def leg_shell(u, v, g):
+    x = abs(2*u-1)
+    inset = x + 0.21*v
+    value = 0.98 - 0.18*v - 0.15*x*x + 0.026*g
+    value -= 0.46*line(inset, 0.82, 0.032) + 0.25*line(v, 0.08, 0.020)
+    value += 0.12*line(inset, 0.77, 0.036)
+    return value, value, value+0.02, 0.78 + 0.15*g
+
+
 def visor(u, v, g):
     # A cool sky band above a dark horizon and two narrow reflected windows.
-    horizon = v + 0.20*(u-0.5)**2
+    horizon = v + 0.33*(u-0.5)**2
     sky = min(1., max(0., (0.61-horizon)*10))
     streak = line(u+0.19*v, 0.38, 0.078) + 0.5*line(u+0.19*v, 0.49, 0.020)
     streak += 0.53 * line(u+0.19*v, 0.86, 0.061)
-    value = 0.33 + 0.52*sky + 0.51*streak + 0.23*line(horizon, 0.82, 0.22)
-    return value-0.12, value, value+0.16, 0.66
+    edge = min(1-v, u, 1-u, v)
+    value = 0.34 + 0.48*sky + 0.56*streak + 0.24*line(horizon, 0.82, 0.22)
+    value += 0.20*line(horizon, 0.585, 0.013) + 0.33*line(edge, 0.081, 0.012)
+    value *= 0.47 + 0.53*min(1., 10*edge)
+    return value-0.09, value, value+0.12, 0.61
 
 
 def eye(u, v, g):
-    # A dark upper lid, a chestnut iris and a catchlight on the cornea.
-    radius = hypot(2.6*(u-0.5), v-0.5)
-    if v < 0.19 or v > 0.91:
-        return 0.17, 0.105, 0.09, 1.
-    if hypot(2.6*(u-0.44), v-0.37) < 0.105:
+    # Recess the iris under the upper lid and fade the sclera at the corners.
+    radius = hypot(2.55*(u-0.5), v-0.45)
+    if hypot(2.55*(u-0.45), v-0.34) < 0.080:
         return 1., 1., 0.98, 0.5
-    if radius < 0.25:
-        return 0.09, 0.06, 0.06, 0.65
-    if radius < 0.49:
-        return 0.34, 0.22, 0.12, 0.63
-    return 0.76, 0.69, 0.62, 0.81
+    if radius < 0.24 or v < 0.15:
+        return 0.075, 0.051, 0.042, 0.67
+    if radius < 0.48:
+        value = 0.52*v
+        return value, value*0.65, value*0.40, 0.70
+    light = 0.72 - 0.42*abs(u-0.5) - 0.32*abs(v-0.62)
+    return light, light*0.94, light*0.88, 0.81
+
+
+def lips(u, v, g):
+    crease = 0.53 + 0.035*cos(4*tau*u) - 0.15*abs(2*u-1)
+    value = 0.94 - 0.41*line(v, crease, 0.13) - 0.14*line(v, 0.2, 0.23)
+    return value, value, value, 0.91
+
+
+def face(u, v, g):
+    # Bind-space landmarks, measured up from the chin to the hairline.
+    cheek = line(abs(u-0.50), 0.29, 0.20)*line(v, 0.60, 0.16)
+    orbit = line(abs(u-0.50), 0.21, 0.17)*line(v, 0.47, 0.095)
+    under_nose = line(u, 0.50, 0.105)*line(v, 0.65, 0.041)
+    value = 0.98 - 0.18*v**3 - 0.16*orbit - 0.10*under_nose + 0.04*g
+    return value+0.03*cheek, value-0.105*cheek, value-0.09*cheek, 0.99
 
 
 def canvas(u, v, g):
@@ -84,10 +98,58 @@ def canvas(u, v, g):
 def twill(u, v, g):
     # Diagonal twill over wider, soft dye variations and a doubled hem.
     thread = 0.026*sin(tau*(31*u+22*v)) + 0.016*cos(tau*(43*v-15*u))
-    edge = min(v, 1-v)
+    edge = 1-v
     seam = 0.25*line(edge, 0.067, 0.017) - 0.14*line(edge, 0.087, 0.012)
     value = 0.93 + thread + 0.059*g + 0.10*noise(u*6, v*10) - seam - 0.10*v
     return value, value, value+0.018, 0.98 + 0.15*g
+
+
+def crease(v, centre, width):
+    # A shallow trough and a highlight on the lip facing the sky.
+    return 0.09*line(v, centre-width, width) - 0.16*line(v, centre, width)
+
+
+def trousers(u, v, g):
+    r, green, b, rough = twill(u, v, g)
+    x = u-0.5
+    folds = crease(v, 0.45-0.08*x, 0.018) + crease(v, 0.51+0.12*x, 0.015)
+    folds += crease(v, 0.62-0.045*cos(tau*x), 0.018) + crease(v, 0.83+0.05*x, 0.022)
+    seam = line(abs(x), 0.272 - 0.08*v, 0.011)
+    tint = folds - 0.17*seam - 0.17*max(0., 1-5*v)
+    return r+tint, green+tint, b+tint, rough
+
+
+def sleeve(u, v, g):
+    r, green, b, rough = twill(u, v, g)
+    x = u-0.5
+    folds = crease(v, 0.49+0.10*x, 0.024) + crease(v, 0.56-0.15*x, 0.018)
+    folds += crease(v, 0.66+0.08*x, 0.024) + crease(v, 0.82-0.08*x, 0.025)
+    cuff = 0.37*line(v, 0.932, 0.012) + 0.18*line(v, 0.901, 0.008)
+    return r+folds-cuff, green+folds-cuff, b+folds-cuff, rough
+
+
+def field_coat(u, v, g):
+    r, green, b, rough = twill(u, v, g)
+    x = abs(u-0.50)
+    folds = crease(v, 0.48+0.18*x, 0.03) + crease(v, 0.55-0.10*x, 0.021)
+    placket = 0.36*line(x, 0.034, 0.012) + 0.10*line(x, 0.018, 0.008)
+    studs = line(x, 0., 0.022)*max(0., cos(tau*8*v))**8
+    tint = folds - placket - 0.15*line(x, 0.29, 0.012)
+    return r+tint, green+tint+0.32*studs, b+tint+0.28*studs, rough
+
+
+def respirator(u, v, g):
+    x = abs(u-0.5)
+    value = 0.89 + 0.07*g - 0.18*v - 0.35*line(x, 0.075+0.20*v, 0.017)
+    value -= 0.31*line(v, 0.49+0.4*x, 0.020)
+    return value, value, value+0.03, 0.87
+
+
+def cartridge(u, v, g):
+    radius = hypot(u-0.5, v-0.5)
+    rim = 0.96 - 0.54*line(radius, 0.37, 0.040)
+    value = rim if radius > 0.33 else 0.28 + 0.41*line((v*7)%1, 0.5, 0.29)
+    return value, value, value+0.025, 0.82
 
 
 def leather(u, v, g):
@@ -148,18 +210,25 @@ def shell(u, v, g):
 
 def iris(u, v, g):
     r = hypot(u-0.5, v-0.5)
-    value = 0.95 - 0.48*line(r, 0.30, 0.079) - 0.14*line(r, 0., 0.15)
-    return value-0.055, value, value+0.045, 0.52
+    if hypot(u-0.425, v-0.395) < 0.068:
+        return 1., 1., 0.96, 0.25
+    if hypot((u-0.5)*1.65, v-0.5) < 0.18:
+        return 0.055, 0.027, 0.062, 0.43
+    ring = line(r, 0.26, 0.12)
+    value = 0.96 - 0.58*line(r, 0.32, 0.056) - 0.22*ring
+    return value-0.13*ring, value, value+0.12*ring, 0.46
 
 
 FINISHES = {
     enamel: ("cream armor", "armor enamel", "patrol enamel", "recon enamel", "patrol stripe",
              "salvaged shoulder plating", "worn ceramic respirator"),
     visor: ("pale face shield", "smoked visor", "lens"),
-    twill: ("trousers", "uniform", "field webbing", "canvas webbing", "role and status"),
+    trousers: ("trousers",),
+    twill: ("uniform", "jacket lining", "field webbing", "canvas webbing", "role and status"),
     leather: ("boot leather", "satchel", "satchel flap"),
     gasket: ("dark composite", "rubber sole"),
     complexion: ("skin",),
+    lips: ("lips",),
     hair: ("hair",),
     marbled: ("pale skin",),
     chitin: ("chitin",),
@@ -170,75 +239,19 @@ FINISHES = {
 SURFACES = {name: recipe for recipe, names in FINISHES.items() for name in names}
 
 
-def png(rows):
-    """Encode RGB8 without an image-library dependency."""
-    def chunk(kind, data):
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind+data))
-
-    header = struct.pack(">IIBBBBB", len(rows[0])//3, len(rows), 8, 2, 0, 0, 0)
-    pixels = b"".join(b"\0" + row for row in rows)
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
-            + chunk(b"IDAT", zlib.compress(pixels, 9)) + chunk(b"IEND", b""))
-
-
-@cache
-def patch(recipe):
-    color, roughness = [], []
-    for y in range(SIZE):
-        rgb, linear = bytearray(), bytearray()
-        for x in range(SIZE):
-            sample = recipe(x/(SIZE-1), y/(SIZE-1), grain(x, y))
-            r, g, b, rough = (round(255*min(1., max(0., f))) for f in sample)
-            rgb.extend((r, g, b))
-            linear.extend((255, rough, 255))
-        for rows, row in ((color, rgb), (roughness, linear)):
-            rows.append(row[:3]*GUTTER + row + row[-3:]*GUTTER)
-    return [[rows[0]]*GUTTER + rows + [rows[-1]]*GUTTER for rows in (color, roughness)]
-
-
-def append_view(doc, binary, data):
-    index = len(doc["bufferViews"])
-    doc["bufferViews"].append({"buffer": 0, "byteOffset": len(binary), "byteLength": len(data)})
-    binary.extend(data)
-    binary.extend(b"\0" * (-len(binary) % 4))
-    return index
-
-
-def uv_stream(doc, binary, attrs, tile, columns, rows, recipe):
-    # Work in bind space, so a sleeve's weave stays on the cloth as the
-    # skeleton moves. Project through the part without splitting skin vertices.
-    pos = doc["accessors"][attrs["POSITION"]]
-    if (pos["type"], pos["componentType"]) != ("VEC3", 5126) or "TEXCOORD_0" in attrs:
-        raise ValueError("Expected untextured float positions")
-    view = doc["bufferViews"][pos["bufferView"]]
-    start = view.get("byteOffset", 0) + pos.get("byteOffset", 0)
-    extent = [max(1e-8, hi-lo) for lo, hi in zip(pos["min"], pos["max"])]
-    origin_x = (tile % columns)*PATCH + GUTTER + 0.5
-    origin_y = (tile // columns)*PATCH + GUTTER + 0.5
-    data = bytearray()
-    for i in range(pos["count"]):
-        point = struct.unpack_from("<3f", binary, start + i*view.get("byteStride", 12))
-        x, y, z = ((a-b)/length for a, b, length in zip(point, pos["min"], extent))
-        if recipe == shell:
-            u, v = x, 0.73*z + 0.27*(1-y)
-        elif recipe == hide:
-            u, v = 0.84*x + 0.16*y, 0.54*z + 0.46*(1-y)
-        elif recipe in (twill, leather, chitin, marbled):
-            u, v = 0.76*x + 0.24*z, 1-y
-        else:
-            u, v = x, 1-y
-        data.extend(struct.pack("<2f", (origin_x+u*(SIZE-1))/(PATCH*columns),
-                                (origin_y+v*(SIZE-1))/(PATCH*rows)))
-    attrs["TEXCOORD_0"] = len(doc["accessors"])
-    doc["accessors"].append({"bufferView": append_view(doc, binary, data), "componentType": 5126,
-                             "count": pos["count"], "type": "VEC2"})
+def project(recipe, x, y, z):
+    # Work in bind space so a sleeve's weave stays on the cloth as the skeleton moves.
+    if recipe == shell:
+        return x, 0.73*z + 0.27*(1-y)
+    if recipe == hide:
+        return 0.84*x + 0.16*y, 0.54*z + 0.46*(1-y)
+    if recipe in (twill, leather, chitin, marbled, trousers, sleeve):
+        return 0.76*x + 0.24*z, 1-y
+    return x, 1-y
 
 
 def bake(path):
     doc, data = read_glb(path)
-    binary = bytearray(data)
-    if doc.get("images") or doc.get("textures"):
-        raise ValueError(f"{path} already contains textures")
     recipes = [SURFACES.get(m["name"]) for m in doc["materials"]]
     # BoneDry gives the eyes the same pigment as the brows and the enemy
     # goggles the same pigment as the boots. Use their own glass finishes.
@@ -246,9 +259,23 @@ def bake(path):
         for part in mesh["primitives"]:
             index = part["material"]
             pbr = doc["materials"][index]["pbrMetallicRoughness"]
-            if mesh["name"] in ("left_eye", "right_eye"):
+            if mesh["name"] == "chest":
+                recipes[index] = breastplate
+            elif mesh["name"] in ("left_shin", "right_shin", "left_bracer", "right_bracer"):
+                recipes[index] = leg_shell
+            elif mesh["name"] in ("left_sleeve", "right_sleeve") and "skins" in doc:
+                recipes[index] = sleeve
+            elif mesh["name"] == "outer_coat":
+                recipes[index] = field_coat
+            elif mesh["name"] == "mask":
+                recipes[index] = respirator
+            elif mesh["name"] in ("left_filter", "right_filter"):
+                recipes[index] = cartridge
+            elif mesh["name"] in ("left_eye", "right_eye"):
                 recipes[index] = eye
                 pbr.update(baseColorFactor=[1., 1., 1., 1.], roughnessFactor=0.35)
+            elif mesh["name"] == "head" and recipes[index] == complexion:
+                recipes[index] = face
             elif mesh["name"] in ("left_pack", "right_pack", "pack"):
                 recipes[index] = canvas
             elif mesh["name"] == "lenses":
@@ -259,31 +286,7 @@ def bake(path):
             pbr = material["pbrMetallicRoughness"]
             gain = 3.4 if material["name"] == "smoked visor" else 1.42
             pbr["baseColorFactor"][:3] = [min(1., c*gain) for c in pbr["baseColorFactor"][:3]]
-    tiles = list(dict.fromkeys(r for r in recipes if r))
-    columns = isqrt(len(tiles)-1) + 1
-    rows = (len(tiles)+columns-1)//columns
-    doc["images"], doc["textures"] = [], []
-    for channel, key in enumerate(("baseColorTexture", "metallicRoughnessTexture")):
-        pixels = [bytearray(columns*PATCH*3) for _ in range(rows*PATCH)]
-        for i, recipe in enumerate(tiles):
-            column = i % columns * PATCH * 3
-            for y, line_data in enumerate(patch(recipe)[channel], i//columns*PATCH):
-                pixels[y][column:column+PATCH*3] = line_data
-        doc["images"].append({"name": key, "mimeType": "image/png",
-                              "bufferView": append_view(doc, binary, png(pixels))})
-        doc["textures"].append({"source": channel})
-        for material, recipe in zip(doc["materials"], recipes):
-            if recipe:
-                material["pbrMetallicRoughness"][key] = {"index": channel}
-
-    for mesh in doc["meshes"]:
-        for part in mesh["primitives"]:
-            recipe = recipes[part["material"]]
-            if recipe:
-                uv_stream(doc, binary, part["attributes"], tiles.index(recipe), columns,
-                          rows, recipe)
-    doc["buffers"][0]["byteLength"] = len(binary)
-    write_glb(path, doc, binary)
+    bake_atlas(path, doc, data, recipes, project)
 
 
 if __name__ == "__main__":

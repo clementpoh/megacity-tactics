@@ -1,0 +1,31 @@
+left_sleeve = cloth(sleeve(-1,wrist_x-0.104))
+right_sleeve = cloth(sleeve(1,wrist_x-0.104))
+
+def palm(s,x) = loft([
+    (-0.092,oval(s*(x+0.002),-0.038,0.009,0.018)),
+    (-0.086,oval(s*(x+0.003),-0.037,0.013,0.021)),
+    (-0.076,oval(s*(x+0.002),-0.036,0.014,0.020)),
+    (-0.064,oval(s*x,-0.034,0.013,0.016)),
+    (-0.052,oval(s*x,-0.031,0.015,0.017))
+],segs=16) | smooth(60)
+def finger(s,x,y,l) = sweep(ring_profile(0,0,0.0057,0.0053,8),bezier([
+    (s*(x+0.006),y,-0.083),(s*(x+0.010),y,-0.094),
+    (s*(x+0.003),y-0.002,-l),(s*(x-0.008),y-0.004,-l)
+],segs=7),scale_end=0.69) | smooth(65)
+def thumb(s,x) = sweep(ring_profile(0,0,0.008,0.007,10),bezier([
+    (s*x,-0.043,-0.067),(s*(x-0.009),-0.056,-0.076),
+    (s*(x-0.017),-0.056,-0.086),(s*(x-0.017),-0.051,-0.095)
+],segs=8),scale_end=0.65) | smooth(65)
+
+left_palm = hand_finish(palm(-1,wrist_x))
+left_thumb = hand_finish(thumb(-1,wrist_x))
+left_index = hand_finish(finger(-1,wrist_x,-0.052,0.114))
+left_middle = hand_finish(finger(-1,wrist_x,-0.042,0.119))
+left_ring = hand_finish(finger(-1,wrist_x,-0.032,0.115))
+left_pinky = hand_finish(finger(-1,wrist_x,-0.022,0.106))
+right_palm = hand_finish(palm(1,wrist_x))
+right_thumb = hand_finish(thumb(1,wrist_x))
+right_index = hand_finish(finger(1,wrist_x,-0.052,0.114))
+right_middle = hand_finish(finger(1,wrist_x,-0.042,0.119))
+right_ring = hand_finish(finger(1,wrist_x,-0.032,0.115))
+right_pinky = hand_finish(finger(1,wrist_x,-0.022,0.106))
