@@ -130,12 +130,16 @@ Clement asked on 2026-12-17 for tanks and barrels of oil, and the same for water
 | Gas barrel | `BARREL_HP` 4 | Blast, radius 1: area parts 6, units 4, fire |
 | Water tank | 8 | Flood, radius 3 (above) |
 | Water barrel | 4 | Flood, radius 2 |
-| Oil tank | 8 | Spill, radius 2 |
-| Oil barrel | 4 | Spill, radius 1 |
+| Oil tank | 8 | Spill, radius 2. By fire: fireball, radius 1: area parts 6, units 5, fire; the spill lands burning |
+| Oil barrel | 4 | Spill, radius 1. By fire: fireball, radius 1: area parts 4, units 3, fire; the spill lands burning |
 
 A barrel is one step smaller than its tank and breaks in one hit from a knife or carbine. It is a prop, so it fills its cell, blocks movement and is half cover, with no special case.
 
-**Oil containers spill, they don't explode.** A destroyed oil tank or barrel spreads an oil slick through floor and rubble like a flood. If fire or a blast with fire destroyed it, the slick lands burning: the whole slick becomes burning oil (ADR 0010). So an oil barrel next to a gas tank turns the gas blast into a long fire.
+**Shot oil spills; burning oil bursts** (Clement, 2026-12-17). Shot oil drums rarely explode, but players expect barrels to, so oil does both depending on what breaks it.
+
+- Destroyed by a hit (melee, a shot, a stray, a blast without fire): it spills. An oil slick spreads through floor and rubble like a flood, and nothing burns until fire reaches it.
+- Destroyed by fire (cook-off, or a blast that lights fire, such as a gas tank's): it bursts in a fireball, an explosion under the shared blast rule with the oil profile in the table above, and the spill lands burning: the whole slick becomes burning oil (ADR 0010).
+- So a shot oil barrel is a trap the player can set and then light, and an oil barrel next to a gas tank turns the gas blast into a second fireball and a long fire.
 
 **Cook-off** works for oil as for gas: fire in or next to an oil container damages it by `FIRE_PART_DAMAGE` (5) per round. A tank goes on the second tick, a barrel on the first, since a barrel has 4 HP. Water containers still don't burn. Gas barrels cook off on the first tick too.
 
@@ -146,9 +150,9 @@ A barrel is one step smaller than its tank and breaks in one hit from a knife or
 **Politics.**
 
 - Collateral: the container part to its owner, the contents to theirs, as above.
-- Scrutiny: every container is a system, so +2 when it goes. A gas barrel is an explosion (+1 gunfire that round), an oil or water container is not.
-- Noise (ADR 0025): a gas barrel is an `Explosion`, oil and water containers a `Crash`.
+- Scrutiny: every container is a system, so +2 when it goes. A gas barrel, or an oil container bursting in a fireball, is an explosion (+1 gunfire that round). A spill or a flood is not.
+- Noise (ADR 0025): a gas barrel or an oil fireball is an `Explosion`; a spill or a flood is a `Crash`.
 
 **Open.** Whether barrels can be pushed, carried or thrown. That would be the first movable prop, so it is a later rule of its own.
 
-**Consequences (when built).** `EmbeddedSystem` gains `GasBarrel`, `WaterBarrel`, `OilTank` and `OilBarrel` (or a container kind plus a size; the code decides), all refused outside a `Prop`. `BlastProfile` gains the gas barrel row. The spill reuses the flood's walk with oil. Tests: a scenario per container, an oil barrel cooking off into a burning slick, and a leaking gas tank flashing when fire reaches the cloud.
+**Consequences (when built).** `EmbeddedSystem` gains `GasBarrel`, `WaterBarrel`, `OilTank` and `OilBarrel` (or a container kind plus a size; the code decides), all refused outside a `Prop`. `BlastProfile` gains the gas barrel and the two oil fireball rows. Whether an oil container was destroyed by fire is read from the `DamageOutcome` cause, so the grid needs to know the cause of the final damage. The spill reuses the flood's walk with oil. Tests: a scenario per container, a shot oil barrel spilling without fire, an oil barrel cooking off into a fireball and a burning slick, and a leaking gas tank flashing when fire reaches the cloud.
