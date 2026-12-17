@@ -1,6 +1,6 @@
 # 0026: Gas and water tanks, and how every explosion works (provisional)
 
-- Status: proposed (Clement agreed all five picks and the shared blast on 2026-12-16; see "Review" at the end)
+- Status: proposed (Clement agreed all five picks and the shared blast on 2026-12-16; see "Review" at the end). Amended 2026-12-17 with oil tanks, barrels for every fluid, and gas leaks, for after the prototype (proposed; see "Amendment" at the end).
 - Date: 2026-12-16
 
 Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
@@ -117,3 +117,43 @@ The breaching charge's numbers are the ones ADR 0024 already proposes, so that i
 ## Review (2026-12-16)
 
 Clement agreed all five recommended picks: blast spreads like a flood and walls shield, full chains within the command, a two-round cook-off, rooftop water stays on its level, tanks are half cover. He also asked that the same rules apply to every explosion, so the blast is now one shared rule with a profile per source. The record stays proposed until Clement merges it.
+
+## Amendment (2026-12-17): oil tanks, barrels and leaks (proposed, after the prototype)
+
+Clement asked on 2026-12-17 for tanks and barrels of oil, and the same for water and gas. This adds to the rules above and changes none of them: gas and water tanks keep their profile, chains, cook-off, cover and levels exactly as decided. The surfaces it uses (oil, burning oil, gas) are in ADR 0010's 2026-12-17 amendment. Nothing here is in the prototype.
+
+**Contents and sizes.** A stored fluid is gas, water or oil, and each comes in two sizes: a tank (the rules above) and a barrel. Both are props holding an `EmbeddedSystem`, with the part's owner and the contents' owner, as above. Oil's contents belong to the Caisson Syndicate (machine oil) or House Amarant (cooking oil), set on the map.
+
+| Container | HP | When destroyed |
+| --- | --- | --- |
+| Gas tank | `TANK_HP` 8 | Blast, radius 2 (above) |
+| Gas barrel | `BARREL_HP` 4 | Blast, radius 1: area parts 6, units 4, fire |
+| Water tank | 8 | Flood, radius 3 (above) |
+| Water barrel | 4 | Flood, radius 2 |
+| Oil tank | 8 | Spill, radius 2. By fire: fireball, radius 1: area parts 6, units 5, fire; the spill lands burning |
+| Oil barrel | 4 | Spill, radius 1. By fire: fireball, radius 1: area parts 4, units 3, fire; the spill lands burning |
+
+A barrel is one step smaller than its tank and breaks in one hit from a knife or carbine. It is a prop, so it fills its cell, blocks movement and is half cover, with no special case.
+
+**Shot oil spills; burning oil bursts** (Clement, 2026-12-17). Shot oil drums rarely explode, but players expect barrels to, so oil does both depending on what breaks it.
+
+- Destroyed by an ordinary hit (melee, an ordinary round, a stray, a blast without fire): it spills. An oil slick spreads through floor and rubble like a flood, and nothing burns until fire reaches it.
+- Destroyed by fire (cook-off, a blast that lights fire such as a gas tank's, or a fiery attack, see below): it bursts in a fireball, an explosion under the shared blast rule with the oil profile in the table above, and the spill lands burning: the whole slick becomes burning oil (ADR 0010).
+- **Fiery attacks** (Clement, 2026-12-17): an attack can carry a `fiery` tag, set per weapon or ammunition in the item data (ADR 0024, proposed). Incendiary and explosive rounds are fiery; ordinary ballistic rounds and melee are not. A fiery hit that destroys an oil container counts as destroyed by fire. Which items are fiery (energy weapons, for example) is decided with the gear, not here. What else the tag does to the cell it hits is open.
+- So a shot oil barrel is a trap the player can set and then light, and an oil barrel next to a gas tank turns the gas blast into a second fireball and a long fire.
+
+**Cook-off** works for oil as for gas: fire in or next to an oil container damages it by `FIRE_PART_DAMAGE` (5) per round. A tank goes on the second tick, a barrel on the first, since a barrel has 4 HP. Water containers still don't burn. Gas barrels cook off on the first tick too.
+
+**Leaks.** Gas tanks and gas barrels that are damaged but not destroyed now leak gas, under ADR 0010's amendment: a cloud around them for `GAS_LEAK_ROUNDS` (3), after which the container is empty and becomes a plain prop. A leaking container is the fuse; a spark finishes the job. Oil and water containers don't leak; damaged ones do nothing until destroyed.
+
+**Chains** are unchanged: a barrel in a blast releases like any part, once, in the fixed order.
+
+**Politics.**
+
+- Collateral: the container part to its owner, the contents to theirs, as above.
+- Scrutiny: every container is a system, so +2 when it goes. A gas barrel, or an oil container bursting in a fireball, is an explosion (+1 gunfire that round). A spill or a flood is not.
+- Noise (ADR 0025): a gas barrel or an oil fireball is an `Explosion`; a spill or a flood is a `Crash`.
+
+**Open.** Whether barrels can be pushed, carried or thrown. That would be the first movable prop, so it is a later rule of its own.
+
+**Consequences (when built).** `EmbeddedSystem` gains `GasBarrel`, `WaterBarrel`, `OilTank` and `OilBarrel` (or a container kind plus a size; the code decides), all refused outside a `Prop`. `BlastProfile` gains the gas barrel and the two oil fireball rows. Whether an oil container was destroyed by fire is read from the `DamageOutcome` cause, so the grid needs to know the cause of the final damage: fire, a fiery blast, or a fiery attack. The spill reuses the flood's walk with oil. Tests: a scenario per container, a shot oil barrel spilling without fire, an incendiary round bursting one, an oil barrel cooking off into a fireball and a burning slick, and a leaking gas tank flashing when fire reaches the cloud.
