@@ -1,0 +1,27 @@
+# The blue central stripe continues from the crown onto the ivory lid.
+patrol_spine = paint(loft([
+    (0.087,oval(0,0.082,0.036,0.024)),
+    (0.098,oval(0,0.083,0.049,0.032)),
+    (0.206,oval(0,0.087,0.066,0.046)),
+    (0.233,oval(0,0.085,0.060,0.039)),
+    (0.251,oval(0,0.082,0.042,0.024)),
+    (0.255,oval(0,0.080,0.029,0.017))
+],segs=28) | smooth(56))
+def lid(k) = loft([
+    (0.191,oval(0,0.087,0.068*k,0.048*k)),
+    (0.196,oval(0,0.087,0.070*k,0.051*k)),
+    (0.215,oval(0,0.086,0.069*k,0.051*k)),
+    (0.233,oval(0,0.084,0.064*k,0.046*k)),
+    (0.247,oval(0,0.082,0.055*k,0.039*k)),
+    (0.256,oval(0,0.079,0.039*k,0.028*k)),
+    (0.259,oval(0,0.078,0.023*k,0.016*k))
+],segs=28) | smooth(62)
+patrol_lid = ivory(lid(1))
+lid_stripe = paint(lid(1.035) | move(0,0,0.0015) | intersect(box(0.018,0.18,0.08,at=(0,0.084,0.234))) | smooth(60))
+patrol_panel = graphite(pad(0,0,0,0.090,0.012,0.062,0.005) | rot(-10,0,0) | move(0,0.129,0.163))
+def chevron(s) = ivory(pad(0,0,0,0.029,0.004,0.009,0.001) | rot(0,s*29,0) | rot(-10,0,0) | move(s*0.012,0.138,0.161))
+left_chevron = chevron(-1)
+right_chevron = chevron(1)
+patrol_base = graphite(pad(0,0.093,0.112,0.108,0.058,0.039,0.014))
+left_loop = cord(pad(-0.054,0.082,0.183,0.025,0.046,0.086,0.011))
+right_loop = cord(pad(0.054,0.082,0.183,0.025,0.046,0.086,0.011))

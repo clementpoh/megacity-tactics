@@ -4,7 +4,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 command -v sculta >/dev/null || { echo 'Install the Sculta CLI to rebuild the models.' >&2; exit 1; }
-command -v "${BONEDRY:-bonedry}" >/dev/null || {
+[[ "${1:-}" == --kits ]] || command -v "${BONEDRY:-bonedry}" >/dev/null || {
     echo 'Set BONEDRY to the BoneDry executable, or put bonedry on your path.' >&2
     exit 1
 }
@@ -113,10 +113,38 @@ gear() {
         else
             profile 16 2
         fi
-        cat art/sculta/figures/common.sculta "art/sculta/gear/$name.sculta"
+        cat art/sculta/figures/common.sculta
+        if [[ -n "${2:-}" ]]; then
+            palette kit "$2"
+            cat art/sculta/gear/kit.sculta
+        fi
+        cat "art/sculta/gear/$name.sculta"
     } >"$staging/$name.sculta"
     export_scene "$name"
 }
+
+squad_kits() {
+    local slate='0.25 0.37 0.46' style number
+    for style in patrol recon ember iris; do
+        gear "helmet-$style" "$slate"
+        gear "pack-$style" "$slate"
+    done
+    # The wearer's insignia stays on the uniform when equipment changes.
+    for number in 01 02 03 04; do
+        {
+            printf 'units("m")\nserial="%s"\n' "$number"
+            cat art/sculta/gear/number.sculta
+        } >"$staging/number-$number.sculta"
+        export_scene "number-$number"
+    done
+    python3 scripts/texture_figures.py "$staging"/{helmet,pack}-*.glb
+}
+
+if [[ "${1:-}" == --kits ]]; then
+    squad_kits
+    mv "$staging"/*.glb crates/game/assets/models/
+    exit 0
+fi
 
 gray='0.35 0.43 0.45'
 teal='0.27 0.55 0.51'
@@ -170,12 +198,11 @@ figure silt "$gray" "$gray" '0.36 0.43 0.31' silt
 figure public "$public_coat" "$public_pants" '0.92 0.87 0.74' common body civilian jacket public hands
 figure staff '0.26 0.49 0.43' '0.26 0.33 0.33' '0.92 0.87 0.74' common body civilian jacket staff hands
 figure press '0.28 0.43 0.55' '0.21 0.27 0.33' '0.92 0.87 0.74' common body civilian jacket press hands
-gear helmet-patrol
-gear helmet-recon
+squad_kits
 gear carbine
 
 # UVs use the exported bind-pose positions. Keep the maps inside each figure.
-python3 scripts/texture_figures.py "$staging"/{squad,enemy,window,silt,public,staff,press,helmet-patrol,helmet-recon}.glb
+python3 scripts/texture_figures.py "$staging"/{squad,enemy,window,silt,public,staff,press}.glb
 
 mkdir -p crates/game/assets/models
 mv "$staging"/*.glb crates/game/assets/models/

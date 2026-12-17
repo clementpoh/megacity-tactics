@@ -11,13 +11,17 @@ pub(crate) mod scenery;
 pub(crate) mod silt;
 pub(crate) mod window;
 
-/// Every model file name the game can load. The asset test compares this list with the shipped GLBs.
+/// All shipped models, including equipment held for future loadouts.
 pub fn required_models() -> Vec<String> {
     use actors::Actor;
     use scenery::Scenery;
     let mut names = Actor::ALL.map(|actor| actor.name().to_string()).to_vec();
     names.extend(Scenery::ALL.iter().map(|s| s.name().to_string()));
-    names.extend(gear::Helmet::ALL.map(|helmet| helmet.name().to_string()));
+    for slot in gear::SQUAD_GEAR {
+        names.push(slot.standard.to_string());
+        names.extend(slot.alternatives.iter().copied().map(str::to_string));
+    }
+    names.extend(gear::SERVICE_NUMBERS.map(str::to_string));
     names.push("carbine".to_string());
     names.sort();
     names.dedup();

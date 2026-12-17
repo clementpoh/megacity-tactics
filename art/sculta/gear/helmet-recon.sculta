@@ -1,5 +1,5 @@
 def recon_fit(mesh) = mesh | move(0,0,head_drop-0.35) | scale(1.10,1.04,1.23) | move(0,0,0.347-head_drop)
-def recon_paint(mesh) = recon_fit(mesh) | mat("recon enamel",color=(0.27,0.53,0.36),metallic=0.13,roughness=0.51)
+def recon_paint(mesh) = recon_fit(mesh) | mat("recon enamel",color=(kit_r,kit_g,kit_b),metallic=0.13,roughness=0.51)
 helmet = recon_paint(loft([
     (0.312-head_drop,oval(0,-0.002,0.028,0.032)),
     (0.329-head_drop,oval(0,0.001,0.044,0.043)),

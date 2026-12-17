@@ -259,9 +259,13 @@ pub fn apply_terrain_fog(
     view: Option<Res<crate::View>>,
     memory: Res<FogMemory>,
     mut cells: Query<(&crate::CellPos, &mut Visibility, Has<UtilityEffect>)>,
+    mut atmosphere: Query<(&crate::CellPos, &mut crate::atmosphere::AmbientCell)>,
 ) {
     let Some(battle) = sim.battle() else { return };
     let squad = squad_view(sim.state().grid(), battle);
+    for (cell, mut ambient) in &mut atmosphere {
+        ambient.live = squad.contains(&cell.0);
+    }
     for (cell, mut visibility, utility) in &mut cells {
         let look = fog_look(&memory, &squad, cell.0);
         let visible = if utility {

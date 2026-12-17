@@ -1,0 +1,9 @@
+# A soft hood and a horizontal roll with two contrasting tie-downs.
+recon_hood = fabric(cowl(0.094,0.076,0.281))
+hood_fold = fabric(pod(0,0.069,0.216,0.085,0.048,0.052))
+hood_seam = cord(pod(0,0.078,0.207,0.081,0.042,0.012))
+recon_roll = fabric(pod(0,0,0,0.036,0.039,0.108) | rot(0,90,0) | move(0,0.100,0.146))
+def binding(s) = ivory(pod(0,0,0,0.039,0.042,0.011) | rot(0,90,0) | move(s*0.056,0.100,0.146))
+left_tie = binding(-1)
+right_tie = binding(1)
+roll_end = cord(detail(0.107,0.100,0.146,0.004,0.018,0.017))

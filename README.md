@@ -53,13 +53,30 @@ GLBs match the runtime list and catch new files with duplicate binary payloads.
 Keep rendered playtest previews out of Git.
 
 After rigging, `scripts/texture_figures.py` bakes color and roughness maps into
-the seven figures and both helmets. It uses the Python standard library.
+the seven figures, four helmets and four packs. It uses the Python standard library.
 Edit the surface patterns and material mapping there, and the base paint in
 Sculta. Texture coordinates follow the mesh through animation. Status colors
 multiply the surface pattern.
 
-Two squad members wear Patrol helmets and two wear Recon helmets. Both are
-authored in `art/sculta/gear/` and attach to the head rig.
+The squad shares a navy uniform, ivory armor, a Patrol helmet and a Patrol
+pack. Service numbers 01–04 attach to the vest. Only the status bands
+change color during play. The other helmet and pack designs stay in the
+asset catalog for future loadouts and are not loaded into missions.
+
+Each agent has a distinct build, breathing pace, glance and lean. The
+animation layer in `crates/game/src/models/motion/stance.rs` keeps those
+traits independent of equipment. Separate upper body and leg pivots let
+the agent shift weight and step into a turn.
+
+Edit the attachments in `art/sculta/gear/`. Run `scripts/build-models.sh --kits`
+to rebuild the helmets, packs and service numbers using Sculta and Python 3.
+
+Pump Street's wind moves named GLB parts in `crates/game/src/atmosphere.rs`.
+When editing a planter or stall, keep its node names and attachment points
+in sync with that file. Pollen, falling leaves, dust and station lights
+belong to their map cells. Remembered cells keep their last pose and hide
+those effects. Calm shoppers look toward nearby stalls and gesture using
+the shared rig in `crates/game/src/models/motion/idle.rs`.
 
 ## Status
 
