@@ -99,16 +99,17 @@ pub fn shot_preview(grid: &TileGrid, attacker: &Unit, target: &Unit) -> Option<S
 /// The cover `target` has from `shooter`: the best part on the shooter's side of the target
 /// (the neighbour toward the shooter and the two beside it). Walls of any material are full
 /// cover, except glass, which is half. Props and rubble are half. A shooter standing next to
-/// the target has no cover. Nothing is stored: this reads the grid each time.
+/// the target has no cover. The side ignores levels: a shooter above or below the target
+/// meets the same parts beside it. Nothing is stored: this reads the grid each time.
 pub fn cover_against(grid: &TileGrid, target: GridPos, shooter: GridPos) -> Cover {
     cover_source(grid, target, shooter).0
 }
 
 fn cover_source(grid: &TileGrid, target: GridPos, shooter: GridPos) -> (Cover, Option<GridPos>) {
-    if target.z != shooter.z {
-        // Between levels the cover question is height, not a part beside the target.
-        return (Cover::None, None);
-    }
+    // The shooter's side is read from the x and y offset alone, so a shooter on another
+    // level meets the same cover on the target's level: height adds its bonus but does
+    // not cancel cover (ADR 0023, review). A shooter within one cell in x and y, on any
+    // level, has nothing between it and the target.
     let dx = i32::from(shooter.x) - i32::from(target.x);
     let dy = i32::from(shooter.y) - i32::from(target.y);
     if dx.abs().max(dy.abs()) <= 1 {
