@@ -1,6 +1,6 @@
 # Megacity Tactics — design
 
-_Last updated 2026-12-16. These files are the source of truth for game design; edit them here._
+_Last updated 2026-12-17. These files are the source of truth for game design; edit them here._
 
 The design is split by topic:
 
@@ -10,6 +10,7 @@ The design is split by topic:
 | [world.md](world.md) | The city, world and history, the enclaves, Founding Day, off-world colonies |
 | [factions.md](factions.md) | Factions, key characters, relationships, agendas, the faction web, minor organizations |
 | [tactical.md](tactical.md) | Tactical layer, maps and destruction, witnesses, collateral and civilians |
+| [ux.md](ux.md) | Tactical UX: hover previews (hits, blasts, noise), health and callouts, watch, captives, undo, tooltips (draft) |
 | [enemies.md](enemies.md) | Non-human enemies: the roster by act, creatures, large enemies |
 | [equipment.md](equipment.md) | Weapons, armour and items: slots, wear, throwing, ammunition, the armoury and recovery |
 | [research.md](research.md) | The research web: projects, what each needs, gear owners (draft) |

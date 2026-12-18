@@ -1,0 +1,227 @@
+# Tactical UX
+
+_Draft, first written 2026-12-14, revised 2026-12-17 for the rules in ADRs 0023 to 0029 and the 0010 and 0026 amendments. How the battle screen should tell the player what will happen before they act, and what did happen after. Items marked **built** are on main; everything else is proposed._
+
+## Principles
+
+- **Preview before commit.** Every click should be readable before it is made: where the unit goes, what it costs, what it breaks, and who it frightens. Because every mission is a political act, the preview shows the political cost too: whose property, which city system, which civilians, how much noise.
+- **The sim decides, the UI asks.** Every preview comes from the same sim call the command uses (`Battle::check`, `Battle::reach`, `Battle::route`, `ranged::shot_preview`, and later the blast and noise helpers), never from a separate estimate, so a preview can't disagree with the result. ADR 0023 relies on this: the hit chance shown is the number the roll uses.
+- **The preview never leaks hidden information.** It shows only what the squad could know. An unturned Window looks and previews exactly like any civilian (ADR 0021), so a preview never says who *would* flee or turn, only who is in range. Enemies out of sight are not counted.
+- **What changed, not how much.** No floating damage numbers (Clement, 2026-12-14). Callouts name changes of state; exact numbers live in the combat log.
+- **Presentation state stays in the game crate** (ADR 0006): hover, selection, the log's page, the camera and settings never touch `sim`.
+- **Keys for everything, clicks for the common case.** Every action has a key and appears in the help panel (H).
+
+## Built so far
+
+- **Level controls:** PageUp and PageDown step the viewed level; levels above it are hidden.
+- **Reach overlay:** reachable cells outlined by AP left (green 3 or more, yellow 1 to 2, red 0), plus attack, break and evacuate outlines on neighbours.
+- **Move preview on hover** (`hover.rs`): the route and the AP left, checked step by step against the sim.
+- **Shot preview on hover** (ADR 0023): hit chance, AP, and the cover part a miss would hit, with its HP, owner and any city system at risk. Shift + click forces a shot at an adjacent target instead of melee.
+- **Combat log** from the sim's event list (`sim::events`, `combat_log.rs`): the last 6 lines, L to expand, [ and ] to page.
+- **Facing arc** of the active unit (ADR 0019); Q and E turn it for half an AP.
+- **Fog of war** (ADR 0013): enemies out of sight are hidden, seen terrain is remembered.
+- **HUD panels:** turn order, AP, refusal reasons, scrutiny, press clock and witnesses; Delay, End turn, Focus, Help and Log buttons; a legend.
+- **Camera:** pan, zoom, rotation, and Tab to focus the active agent.
+- **Paced enemy turns** (350 ms per command) and R to restart.
+
+## 1. The hover preview
+
+What the cursor's cell would do if clicked, drawn every frame from the current battle state. The panel sits beside the cursor; the route, ghost and areas are drawn in the world.
+
+### Move
+
+- **Built:** route and AP left.
+- **Steps past the unit's AP** are drawn red, and the cell shows "Not enough AP". A route through oil (when ADR 0010's amendment is built) shows its doubled cost on those steps, since the cost comes from the sim's route.
+- **Ghost.** A translucent copy of the unit stands on the hovered cell, facing the way it would arrive.
+- **Sight from there.** Hold Alt while hovering to outline what the unit would see from the ghost (`sees_from_facing` from that cell) and mark the known enemies and civilians in it. This is how the player checks for horror witnesses before moving. (Shift is taken by forced shots.)
+- **Cover from there.** Shield icons on the ghost's cell edges: full or half, per side, from the same cover rule a shot reads (ADR 0023). The icons for the active unit's own cell are drawn too.
+- **Watch danger.** Once enemies can watch, route steps that enter a known enemy watcher's area are marked, with "May draw a watch shot".
+
+### Shoot a unit
+
+The panel lists the hit chance as a sum of named parts, so the player sees why:
+
+```text
+Carbine   61%   2 AP
+  accuracy 75 | range -10 | half cover -20 | height +10 | aim +6
+  Miss hits: Caisson wall, 12 HP (water main)
+  Noise: gunfire, 8 tiles, 5 civilians in range | +1 scrutiny this round
+```
+
+- Parts come from the sim's shot preview, extended to return the breakdown, not just the total: accuracy, range, cover, the watch penalty, height (ADR 0023) and aim (ADR 0029). A clamped total says so ("clamped to 95").
+- **What a miss could hit.** Against a target in cover: the cover part (built). Against a target in the open: the contents of the eight cells around it, as ADR 0023 asks ("Miss may stray into: 1 civilian, a gas tank"). A civilian in that list means a stray could be accidental harm.
+- **Noise and scrutiny** (see section 6).
+- **Target status:** its health and armour pips, and "Down" if it is down (a shot on a down unit kills it, ADR 0028).
+- **Cannot shoot** reasons in the panel before the click: "Out of sight: turn first (0.5 AP)", "Out of range (8)", "Steam in the way".
+- **Next to an enemy**, the panel shows both options: "Click: knife, certain, 4 damage" and "Shift + click: carbine, 70%". A flank in melee says "Flank: ignores armour" (ADR 0028).
+
+### Break a wall or prop
+
+This is the political preview and matters most:
+
+- material, HP, and whether this attack destroys it;
+- its owner and value ("Caisson, value 3"), coloured by current standing with that faction;
+- any embedded system, and what breaking it releases ("water main: floods 2 cells around"; "gas tank: explodes, radius 2"), with the release area outlined in the world;
+- **chains:** if the release would break another system (a gas tank in a blast), the second area is outlined too, and the panel says "Chain: 2 tanks";
+- the noise it makes and the civilians in range (section 6);
+- shooting a part always hits (ADR 0023), so the panel shows no chance, only "Certain".
+
+### Throw or place
+
+For belt items (ADR 0024): pick the item (section 5), then the cursor previews the target cell.
+
+- **Throws** need a visible cell in range (ADR 0028), land exactly, and roll nothing. The blast or cloud area is outlined using the sim's blast spread, which walls stop (ADR 0026).
+- In the area, the panel lists units hit and the damage, parts that break, systems released and chains, fire cells, and **civilians in the area**.
+- **Civilians in an area make it deliberate.** ADR 0028 counts area harm as deliberate once the preview listed the civilians and the player confirmed. So an area that holds civilians needs a second click, and the panel says "2 civilians in the blast: deliberate harm. Click again to throw." Without civilians, one click.
+- **Placed charges** show their fuse: "Goes off next round at S2's turn" (ADR 0028), with the blast area kept outlined on the map until it goes.
+
+### Civilians and down units
+
+- **Evacuate:** the civilian's state and nearest exit, as drawn in the reach overlay today.
+- **Stabilise** (ADR 0027): a click on a bleeding-out neighbour, "Stabilise, 2 AP: becomes unconscious, puts out burning".
+- **Restrain:** a click on an unconscious human enemy or Window neighbour, "Restrain, 1 AP: captive". On an unconscious civilian it reads "Restrain, 1 AP: keeps them down, not a captive".
+- **Finishing** a down enemy is never the default click. Shift + click on a down unit attacks it with a lethal weapon and says "Kills (deliberate)" in the panel.
+- **Attacking a civilian** (including an unturned Window) is never a plain click either: Shift + click, with "Civilian: deliberate harm, +2 scrutiny" in the panel and a second click to confirm.
+- **Pick up** (ADR 0024): hovering a dropped item on the same or a neighbouring cell shows "Pick up, 1 AP". Captured faction gear adds "Using it in sight of Pax Mutual costs standing".
+
+### Nothing
+
+A click that would be refused shows its reason from `explain` before the click, not after.
+
+## 2. Health, down units and callouts
+
+### Health on the unit
+
+- Each unit shows health as pips on its marker, with a second row for armour points (ADR 0024). No body diagram: ADR 0024 settled on no location damage.
+- **Down units** (ADR 0027) lie down, and their pips are replaced by a countdown of their own turns: grey pips for an unconscious unit's wake count, red pips for a bleeding-out unit's count. Fire next to a down unit takes a pip off each tick (ADR 0028), so a burning body's pips flash.
+- **Captives** show a restraint icon instead of a countdown.
+- The turn order lists down units with their countdown ("S2 bleeding 2"), so the player sees who needs a medic without looking for the body.
+- **Statuses** (burning, knocked down, slowed later) are small icons under the pips, with turns left.
+
+### Callouts
+
+A short word or two over the cell where something changed, fading over about a second. Never a number.
+
+- Combat: "Miss", "Hit cover", "Stray: hit water main" (ADR 0023), "Armour holds" when armour soaks the whole hit, "Down", "Bleeding out", "Stabilised", "Restrained", "Woke", "Killed".
+- Map: "Breached", "Destroyed", "Main burst", "Electrified", "On fire", "Explodes", "Chain".
+- People: "Witness" in purple over a civilian who saw a horror, "Panic" over a civilian who starts fleeing from violence or noise, "Press arrives".
+- Statuses from weapons, when they exist: "Slowed", "Disarmed".
+
+### Combat log
+
+Built. It keeps the exact numbers: "S2 shoots E1: 61%, hit, 4 damage (E1 4 HP left)", "S1 misses: Caisson wall takes 4". Still to add, as the rules are built: blasts and chains, fear and fled counts, harm with its type, stabilise and restrain, watch triggers, and wake or bleed-out results.
+
+## 3. Camera follows the action
+
+- **Built:** Tab focuses the active agent.
+- **At the start of each squad turn**, the camera glides to the active unit and its level. The player can pan away; the next turn recentres.
+- **During enemy turns**, the camera follows each action the squad can see. Actions out of sight are not followed (that would leak fog); the log may say "Gunfire to the north" when an unseen act is loud enough for the squad to hear it, using the same hearing radius as civilians and enemies (ADR 0025, 0028).
+- **Watch shots** pause the follow briefly on the shooter and target so the player sees the interrupt.
+- **Enemy turn speed:** hold Space during enemy turns to skip to the end; a setting picks normal, fast or instant.
+
+## 4. Watch
+
+ADR 0023: Watch spends the shot's AP and ends the unit's turn.
+
+- **Button and key** (X): "Watch, 2 AP, ends turn". Hovering the button outlines the area the watch would cover: the unit's front arc within sight radius and weapon range. The player turns the unit first (Q, E) to aim it.
+- **On the map,** a watching unit has an eye icon, and its watched area stays faintly outlined until its next turn or until it fires.
+- **Enemy watchers,** once enemies watch, get the same icon and area when seen.
+- The log and callout show "Watch shot" when one fires.
+
+## 5. Equipment in the battle
+
+ADR 0024: six slots, each attack names the weapon it uses.
+
+- **Loadout strip** beside the active unit's pips: main weapon, secondary, armour points, two belt items with uses left, backpack item.
+- **Choosing a weapon:** the click uses the obvious weapon (main gun to shoot, secondary to strike); the hover panel names it. If both slots hold guns, the strip's selected weapon is used, toggled with G.
+- **Belt items:** T arms belt item 1, Y belt item 2. The cursor then previews the throw or placement (section 1). Esc or right click disarms.
+- **Ammunition** (main game only): a magazine counter on the weapon icon and a Reload button, 1 AP. Nothing in the prototype.
+
+## 6. Noise, fear and scrutiny
+
+ADR 0025 and 0028 make noise political: gunfire clears a street, fleeing crowds raise scrutiny, enemies turn toward noise.
+
+- **Noise ring on hover.** Any previewed act that makes noise draws its hearing radius on the map (with the level penalty shown as a smaller ring on the levels above and below), and the panel counts what the squad knows is inside: "Gunfire: 5 civilians, 1 enemy in range". It does not say who will flee: an unturned Window ignores noise (ADR 0025), so saying "4 will flee" would give it away.
+- **Scrutiny change on hover.** The panel shows what the act would add: "+1 gunfire (first shot this round)", or "+0 (already fired this round)", "+2 system burst", "+2 deliberate harm". Civilians who would flee and leave are not counted ahead, since that depends on the civilian phase.
+- **Civilian colours:** add orange for afraid and fleeing, next to white calm, green evacuating and purple witness. Fear spreading one ring per round (ADR 0025) then shows as a wave.
+- **HUD scrutiny line:** add "Fled 3 (+1)" for ADR 0028's fled count, and the next band's threshold ("4 to high").
+- **Harm on the HUD:** a count of civilians harmed, split into accidental, deliberate and deaths, as the results screen will show (ADR 0028).
+
+## 7. After the mission: the results screen
+
+The results screen (built: collateral, witnesses, scrutiny, one standing change) grows with the new rules:
+
+- **Harm lines** beside witnesses, with their cover-up cost (ADR 0028).
+- **Recovery:** gear coming home, by provenance (ADR 0024); what is lost if the squad did not hold the field.
+- **Wounded:** squad units saved from bleeding out, and their recovery time once the city layer has days for it (ADR 0027).
+- **Soldier gains** (ADR 0029): each soldier's aim, reflex and toughness gains, and knack progress ("Medic: stabilised 2 of 3"). No floating numbers in the battle for this.
+
+### The captive choice
+
+ADR 0027 gives every captive the same fates. A captive panel follows the results:
+
+- **One card per captive:** who they are (faction agent, turned Window, horror kind) and what holding them opens in research (interrogation, autopsy).
+- **Fates on each card:**
+    - **Keep:** the research projects it opens.
+    - **Give back** (human captives): the standing it earns with their faction.
+    - **Ransom** (human captives): the funding, and the smaller standing.
+    - **Sell or trade:** a list of buyers and their offers (funding, standing, gear or research). For a horror, the card warns of the costs: the buyer learns part of the truth, spread rises, and unfinished research on it goes with it. A living Window has no "give back".
+- **The default is Keep,** and the choice can be made later from the city layer, since offers may change while the captive is held. The debrief only asks for the choices the player wants to make now.
+- **Restrained civilians** are not on this screen: a line says "2 civilians released to medics", and an unturned Window among them is never singled out.
+
+## 8. Tooltips
+
+Hover for half a second over anything to get a tooltip; the same text appears in the hover panel when the cell is clickable.
+
+- **Units:** side, HP and armour, AP and carryover, statuses with turns left, facing, loadout, watch.
+- **Down units:** unconscious or bleeding out, turns left, "Stabilise" or "Restrain" if a squad unit can.
+- **Civilians:** state (calm, afraid, evacuating, witness, press), faction if any. Never anything that tells a Window apart.
+- **Map parts:** kind, material, HP, owner and value, embedded system, what it does when broken, cover it gives (full or half), whether it blocks sight or movement. Gas tanks in fire show their cook-off fuse ("Explodes next round").
+- **Surfaces and clouds:** water, electrified water, fire, steam, and later oil, burning oil and foam (ADR 0010 amendment), with what each does to a unit and to movement.
+- **HUD items:** scrutiny band and thresholds, press clock, turn order entries.
+
+## 9. Undo
+
+- **Backspace undoes the active unit's last move,** as long as nothing new was learned. A mission is a seed plus a command log, so undo is the replay without the last command.
+- A move can be undone only if it revealed no new cell, unit or civilian, drew no roll (a watch shot it triggered rolls), and the turn has not passed. Attacks, throws, breaks, evacuations, stabilise and restrain cannot be undone.
+- Undone commands stay in the playtest record, marked undone, so a bug report still replays what the player did.
+- With undo for moves, moves need no confirm click. The confirms that remain are the rule-driven ones: area harm to civilians and attacks on civilians (section 1).
+
+## 10. Overview and settings
+
+- **Overview** (M): the camera zooms to fit the whole map, top-down, with the viewed level drawn and squad, known enemies, civilians, exits and placed charges marked. Click a spot to move there and close it. A corner minimap waits for bigger maps.
+- **Settings** (Esc when no panel is open; Esc already closes panels): enemy turn speed, edge scrolling, camera speeds, and key rebinding. Rebinding needs the bindings moved from the handlers into one table; `tests/key_bindings.rs` already checks the current ones for clashes.
+
+## Key map
+
+Keys bound today: WASD and arrows (pan), Z and C (rotate), wheel, - and = (zoom), PageUp and PageDown (level), Q and E (turn), Space (end turn), F (delay), R (restart), Tab (focus), H (help), L (log), [ and ] (log pages), Esc (close), Shift + click (shot). The city map uses 1 to 4 and Enter, which `tests/key_bindings.rs` counts as taken.
+
+Proposed for the rest:
+
+| Key | Action |
+| --- | --- |
+| X | Watch |
+| T, Y | Arm belt item 1, 2 |
+| G | Switch the selected weapon |
+| Shift + click | Shot (built); also finish a down unit or attack a civilian, with the panel's warning |
+| Alt (hold) | Sight and cover from the hovered cell |
+| V | Show all known enemy threat |
+| Backspace | Undo last move |
+| M | Map overview |
+| Esc | Close a panel (built); settings when none is open |
+| Space (hold, enemy turn) | Skip the enemy turn |
+
+## Still waiting on rules
+
+- **Withdrawal:** no rule yet (ADR 0028 lists it). When it exists: a button, the exit cells outlined, and a warning listing who would be left (down units, gear).
+- **Backpack items** (ADR 0024): each gets its own verb and preview when built.
+- **Knacks** (ADR 0029): each knack is a new verb with its own button, key and preview, shown only on soldiers who have it.
+- **Squad sight and spotting** (ADR 0029, Spotter): a target seen only by another unit would need its own marker.
+- **Enemy watch AI:** the danger markers in section 1 wait for it.
+
+## Open questions
+
+- Should the political preview show exact standing changes ("-2 Caisson"), or only owner and value, keeping the exact price for the results screen?
+- Should undo exist on every difficulty?
+- Should the captive choice be forced at the debrief, or always deferrable to the city layer as proposed?
+- Is a second click enough for area harm to civilians, or should it be a held key so it can't be done by a double click?
