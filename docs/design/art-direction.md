@@ -1,6 +1,6 @@
 # Art direction
 
-_Draft, 2026-12-18, for Clement's review. Proposed in ADR 0030. Nothing here is built; the prototype stays grey-box. Names, colours and references are placeholders to react to._
+_Draft, 2026-12-18, for Clement's review. Proposed in ADR 0030. Names, colours and references are placeholders to react to. The concept studies already picked are in [art/concepts](../../art/concepts/README.md); this file sets the direction they follow, and [Picked art this changes](#picked-art-this-changes) lists where they differ._
 
 ## The idea in one line
 
@@ -40,26 +40,26 @@ The made daylight is warm and even, so the city is mostly light, warm stone and 
 - **Civic base:** ivory stone, warm white ceramic, garden green, verdigris bronze, brass. Daylight is a soft gold.
 - **Paper:** manila, off-white, and carbon-copy colours (white, canary, pink, pale blue). Ink is blue-black. **Stamp red** is the one loud colour of the bureaucracy, so it is reserved for official verdicts: approved, refused, closed, redacted.
 - **Founding concrete:** warm grey concrete, dark bronze, sodium amber.
-- **Horror:** never a colour of its own. It shows as wrong light: a shadow that falls toward the lamp, a patch of true night in made daylight, a colour that is too even (the paper white of a face, the blue of an unlit Canopy). Where it needs a hue for gameplay readability, a single cold ultramarine that appears nowhere in the city's palette.
+- **Horror:** creatures keep the colours of their picked studies (the Window's dark violet-grey chitin and clouded eyes, the Silt's olive hide and amber eyes). Beyond the creatures, the horror shows as wrong light rather than a colour: a shadow that falls toward the lamp, a patch of true night in made daylight, a colour that is too even (the paper white of a face, the blue of an unlit Canopy).
 
 **Readability comes first.** The tactical camera must show owner faction, cover, AP overlays and units at a glance (the tactical UX draft, PR 19). So:
 
 - Each major faction gets one identifying colour, used as a tint on its property (walls, props) and on its paperwork, so the collateral preview and the results report use the same colour.
-- Squad armour uses broad colour blocks that do not appear in the city's palette (see [Art direction](README.md#art-direction)).
+- Squad armour follows the picked squad sheet: ivory enamel plates, a dark navy undersuit, sky-blue or green helmets. Ivory and green are also city colours, so the squad reads by helmet colour, silhouette and the dark undersuit; check it against the garden city's pale stone from the game camera.
 - Overlays (reach, routes, blast areas) stay in the UX colours; paper styling never sits on top of the battlefield.
 
 ## Factions: whose paperwork
 
-Each faction has a building style, an emblem and a form colour, so its property and its paperwork read as the same owner. All placeholders.
+Each faction has a building style, an emblem and a form colour, so its property and its paperwork read as the same owner. All placeholders; the Wellspring, Conservancy and Amarant colours follow the [faction heads brief](../../art/concepts/faction-heads.txt).
 
 | Faction | Building style | Emblem idea | Form colour |
 | --- | --- | --- | --- |
 | Senate of Calyx | The grandest colonnades in the Hub; worn, unpainted, mended with plywood where money ran out | A laurel round the dome | Ivory, frayed edges |
 | Pax Mutual | Polished service fronts on old civic buildings: help desks, tier plaques, glass booths | A shield with a tier ribbon (bronze, silver, gold) | Navy, tier-coloured stripe |
-| Wellspring Authority | Temple-like substations, fluted cooling towers, meter halls with giant dials | A spring rising in a ring | Pale gold |
-| Watershed Conservancy | Fountains, reservoirs and baths in marble; ration offices with ledgers chained to desks | A drop inside a ledger | Teal |
+| Wellspring Authority | Temple-like substations, fluted cooling towers, meter halls with giant dials | A spring rising in a ring | Amber on slate |
+| Watershed Conservancy | Fountains, reservoirs and baths in marble; ration offices with ledgers chained to desks | A drop inside a ledger | Pale blue and navy |
 | Caisson Syndicate | Founding-era concrete, painted with shift numbers and union notices; tool cages and tally boards | A caisson and a load line | Hazard ochre |
-| House Amarant | Glasshouses on classical frames, terraced farms, sterile white labs behind | A flower that never fades | Crimson-violet |
+| House Amarant | Glasshouses on classical frames, terraced farms, sterile white labs behind | A flower that never fades | Plum and ivory |
 | Panorama | Screens everywhere; a broadcast hall like an opera house | An open eye in a frame | Bright cyan |
 | Skyward | No buildings of its own: chalked eyes and graffiti on others' walls, open-air gatherings at the Rim | An eye with no lid | Chalk white on any colour |
 | Founders' Reserve | A vault-bank with a columned front and no windows; bonds and seals | A keystone | Black and gold |
@@ -92,7 +92,7 @@ The city layer and the screens between missions are the agency's desk; the battl
 The horror is never chaos. It is order that is wrong, and the player should notice it first in the paperwork and the architecture.
 
 - **Act 1, Within: the order is quietly wrong.**
-    - Windows are commuters in a queue, holding a ticket. When one turns, it does so like a stamp coming down: posture and timing snap, nothing grows.
+    - Windows are commuters in a queue, holding a ticket. When one turns, the posture snaps first, like a stamp coming down, and then the body opens: the feelers and extra eyes of the picked Window study.
     - Afterimages look like carbon copies of the people who saw a horror: flat, slightly offset, in faded copy-blue.
     - Murmurations are the ornamental birds from the garden plazas, flying in shapes that are too regular.
     - Forms come back filled in, in a hand no clerk has. Missing-person reports (the act 1 opening) carry photos that are slightly blurred, always in the same way.
@@ -122,7 +122,7 @@ My picks, to discuss: these say what each reference is for, not that the game sh
 
 ## Concept art briefs
 
-Short briefs for a concept artist or an image model. Each names what the image must prove.
+Short briefs for new studies. Each names what the image must prove. Write each as a prompt in `art/concepts/` under its prompt rules: describe references instead of naming them, and no lettering, so inscriptions, forms and stamps are blank shapes in concept art and real text is added in the engine. Briefs 2, 3 and 4 overlap the existing Strata, Headquarters and Window studies, so they are additions to those prompts rather than new ones.
 
 1. **A garden-city plaza at midday.** White colonnades with planted terraces, a Conservancy fountain with a water meter, a queue at a ration counter, Panorama screens showing Founding Day notices, flyers between the spires. _Proves: the city is beautiful, bureaucratic and happy._
 2. **The founding city from a lift shaft.** Colossal concrete pillars without ornament, Roman-capital inscriptions half covered by garden-city pipes, sodium lamps all hung at one height, a Caisson crew's tally board. _Proves: the undercity is the same civilisation, older._
@@ -132,6 +132,12 @@ Short briefs for a concept artist or an image model. Each names what the image m
 6. **A tactical view of a mid-level street** at the game camera's angle, with owner tints on walls, a squad in colour blocks and civilians. _Proves: the style survives the camera and the overlays._
 7. **The Veil facility door.** A clean white corridor ending in a sealed door with a numbered procedure painted beside it in the older script. _Proves: the act 2 descent leaves the city's style behind._
 8. **The deep.** A stair whose steps are each a storey high, leading up to nothing, lit from below. _Proves: the last stratum is not human, without showing the sleeper._
+
+## Picked art this changes
+
+- **Strata v3.** Its founding band was prompted as raw-concrete brutalist. It needs a retake with stripped classical concrete: colossal plain pillars, coffered vaults, giant stairs and blank inscription bands. The other three bands stand.
+- **Headquarters** (next study) uses Strata v3 as its founding-city reference, so retake Strata first.
+- **Pump Street, Squad, Window, Silt and Calyx Eve** fit this direction as they are. The garden city can gain colonnades and counters in later studies without a retake.
 
 ## Open
 

@@ -18,6 +18,6 @@ Details, palette, faction looks and concept briefs are in `docs/design/art-direc
 
 ## Consequences
 
-- No rule or code changes. The prototype stays grey-box.
+- No rule or code changes. The picked Strata v3 study needs a retake for the founding band (see `docs/design/art-direction.md`).
 - Faction colours become a shared contract between the collateral preview, owner tints and the results screen, once art exists.
 - Colour choices need a colour-vision check before they are fixed.
