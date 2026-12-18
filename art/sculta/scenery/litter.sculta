@@ -1,0 +1,7 @@
+# A dropped fare ticket, a folded wrapper and a few leaves, clear of the cell centre.
+ticket = ivory(block(0,0,0,0.169,0.088,0.004) | rot(0,0,-28) | move(-0.298,0.275,0.204))
+stamp = teal(block(0,0,0,0.034,0.088,0.003) | rot(0,0,-28) | move(-0.25,0.249,0.207))
+print = timber(block(0,0,0,0.071,0.007,0.003) | array(3,(0,0.014,0)) | rot(0,0,-28) | move(-0.33,0.278,0.207))
+wrapper = ivory(sheet([[(-0.386+i*0.052,0.058+j*0.084+0.024*i,0.204+0.008*(1-cos(pi*i))) for i in range(4)] for j in range(2)],t=0.003))
+petal = bloom(ell(0,0,0,0.038,0.016,0.005) | rot(0,0,54) | move(-0.139,0.36,0.206))
+fallen = shoot(ell(0,0,0,0.058,0.022,0.005) | rot(0,0,-18) | move(0.068,0.31,0.206))

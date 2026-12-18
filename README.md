@@ -39,6 +39,13 @@ older and newer entries with **[** and **]**, and close either panel with
 
 The HUD uses Fira Sans under the [SIL Open Font License](crates/game/assets/fonts/FiraSans-License.txt).
 
+The tactical HUD matches each agent to their service number. The painted
+master sheet is [squad-v1-agy.jpg](art/portraits/squad-v1-agy.jpg), with
+the [portrait brief](art/portraits/squad.txt) alongside it. Read the four
+512 × 512 quadrants left to right, top to bottom. Trim two pixels from each
+edge of each quadrant and resize to 96 × 96 with Lanczos filtering. Save
+the results as `01.png` through `04.png` in `crates/game/assets/portraits/`.
+
 ## 3D models
 
 The editable Sculta scenes are in `art/sculta/`, and the humanoid rig and walk
@@ -68,8 +75,22 @@ animation layer in `crates/game/src/models/motion/stance.rs` keeps those
 traits independent of equipment. Separate upper body and leg pivots let
 the agent shift weight and step into a turn.
 
+Human combatants show fatigue, an uneven stride and wear as they lose HP
+relative to the mission start. Rebuild the worn texture maps with
+`python3 scripts/texture_figures.py --wear-only crates/game/assets/models/{squad,enemy}.glb`.
+The intact and worn finishes use the same atlas layout.
+
+Civilian builds, faces and accessories in `crates/game/src/models/people.rs`
+depend on public ID and occupation. They stay on the same rig during
+evacuation. Staff keep their transit uniform.
+
 Edit the attachments in `art/sculta/gear/`. Run `scripts/build-models.sh --kits`
 to rebuild the helmets, packs and service numbers using Sculta and Python 3.
+
+Run `scripts/build-models.sh --district` with Sculta and Python 3 to rebuild
+the market shopfronts, posters, recycling bins, pavement inlays and litter.
+The shops belong to existing kitchen walls. Street furniture sits beyond
+the walkable kerb.
 
 Pump Street's wind moves named GLB parts in `crates/game/src/atmosphere.rs`.
 When editing a planter or stall, keep its node names and attachment points
@@ -77,6 +98,12 @@ in sync with that file. Pollen, falling leaves, dust and station lights
 belong to their map cells. Remembered cells keep their last pose and hide
 those effects. Calm shoppers look toward nearby stalls and gesture using
 the shared rig in `crates/game/src/models/motion/idle.rs`.
+
+Scenery damage follows health changes in the displayed grid. The code in
+`crates/game/src/destruction/` copies mesh handles before a stall or wall
+becomes rubble, then animates those parts and adds material-specific debris.
+When changing scenery models, check the node names in `collapse.rs` and
+the crack positions in `wear.rs`. Debris has no effect on movement or cover.
 
 ## Status
 

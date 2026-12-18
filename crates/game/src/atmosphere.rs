@@ -23,6 +23,16 @@ pub(super) struct Detail {
     motion: Motion,
 }
 
+impl Detail {
+    pub(super) fn canvas(cell: Entity) -> Self {
+        Self {
+            cell,
+            rest: Transform::IDENTITY,
+            motion: Motion::Canvas,
+        }
+    }
+}
+
 enum Motion {
     Tree(f32),
     Stem(Vec3),

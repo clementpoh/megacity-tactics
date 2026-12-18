@@ -1,0 +1,7 @@
+# Flush inspection hatch with porcelain corner tiles. Leave the aiming area clear.
+lip = metal(fit(0,0.297,0.202,0.79,0.279,0.004,0.047))
+inset = jade(fit(0,0.297,0.205,0.76,0.251,0.003,0.04))
+lid = steel(fit(0,0.297,0.207,0.743,0.234,0.003,0.035))
+ribs = metal(block(-0.254,0.297,0.209,0.017,0.146,0.003) | array(12,(0.046,0,0)))
+screws = brass(cyl(0.018,0.005,12,at=(-0.319,0.235,0.21)) | array(2,(0.638,0,0)) | array(2,(0,0.124,0)))
+trim = teal(block(-0.397,-0.407,0.202,0.127,0.041,0.004) | array(2,(0.794,0,0)))

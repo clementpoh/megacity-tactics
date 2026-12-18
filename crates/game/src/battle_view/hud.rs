@@ -23,24 +23,31 @@ const GOLD: Color = Color::srgb(1., 0.79, 0.39);
 const CORAL: Color = Color::srgb(1., 0.57, 0.49);
 
 #[derive(Resource, Default)]
-pub(super) struct Fonts {
+pub(super) struct HudAssets {
     regular: Handle<Font>,
     bold: Handle<Font>,
+    portraits: Option<[Handle<Image>; super::SERVICE_NUMBERS.len()]>,
 }
 
-pub(super) fn load_fonts(
+pub(super) fn load_assets(
     mut commands: Commands,
     server: Option<Res<AssetServer>>,
     fonts: Option<Res<Assets<Font>>>,
+    images: Option<Res<Assets<Image>>>,
 ) {
-    let pair = match (server, fonts) {
-        (Some(server), Some(_)) => Fonts {
-            regular: server.load("fonts/FiraSans-Regular.ttf"),
-            bold: server.load("fonts/FiraSans-Bold.ttf"),
-        },
-        _ => Fonts::default(),
-    };
-    commands.insert_resource(pair);
+    let mut assets = HudAssets::default();
+    if let Some(server) = server {
+        if fonts.is_some() {
+            assets.regular = server.load("fonts/FiraSans-Regular.ttf");
+            assets.bold = server.load("fonts/FiraSans-Bold.ttf");
+        }
+        if images.is_some() {
+            assets.portraits = Some(std::array::from_fn(|i| {
+                server.load(format!("portraits/{:02}.png", i + 1))
+            }));
+        }
+    }
+    commands.insert_resource(assets);
 }
 
 #[derive(Component)]
@@ -213,7 +220,28 @@ fn button_color(action: Action, hovered: bool) -> Color {
     }
 }
 
-impl Fonts {
+impl HudAssets {
+    fn portrait(&self, parent: &mut ChildSpawnerCommands, unit: &sim::battle::Unit, size: f32) {
+        if unit.side() == Side::Squad
+            && let Some(id) = unit.id().0.checked_sub(1)
+            && let Some(image) = self
+                .portraits
+                .as_ref()
+                .and_then(|set| set.get(usize::from(id)))
+        {
+            parent.spawn((
+                ImageNode::new(image.clone()),
+                Node {
+                    width: px(size),
+                    height: px(size),
+                    flex_shrink: 0.,
+                    border_radius: BorderRadius::all(px(5)),
+                    ..default()
+                },
+            ));
+        }
+    }
+
     fn label(&self, text: impl Into<String>, size: f32, color: Color, bold: bool) -> impl Bundle {
         let font = if bold { &self.bold } else { &self.regular };
         (
@@ -283,7 +311,7 @@ pub(super) fn render(
     panels: Query<Entity, With<Panel>>,
     windows: Query<&Window>,
     sim: Res<BattleSim>,
-    fonts: Res<Fonts>,
+    assets: Res<HudAssets>,
     input: Res<HudInput>,
     expanded: Res<CombatLogExpanded>,
     aim: Res<ShotHover>,
@@ -320,7 +348,7 @@ pub(super) fn render(
     let margin = if tight { 8. } else { 18. };
     let context = mission.map_or_else(Mission::default, |m| *m);
     let ui = Layout {
-        fonts: &fonts,
+        assets: &assets,
         state,
         tight,
         margin,
@@ -334,7 +362,7 @@ pub(super) fn render(
 }
 
 struct Layout<'a> {
-    fonts: &'a Fonts,
+    assets: &'a HudAssets,
     state: &'a Snapshot,
     tight: bool,
     margin: f32,
@@ -342,7 +370,7 @@ struct Layout<'a> {
 
 impl Layout<'_> {
     fn header(&self, commands: &mut Commands, battle: &Battle) {
-        let f = self.fonts;
+        let f = self.assets;
         let m = self.margin;
         let level = if self.state.level == 0 {
             "Ground".into()
@@ -393,31 +421,46 @@ impl Layout<'_> {
                     p.spawn((
                         Node {
                             min_width: px(if self.tight { 43 } else { 57 }),
+                            justify_content: JustifyContent::Center,
                             align_items: AlignItems::Center,
                             padding: UiRect::axes(px(4), px(4)),
                             border_radius: BorderRadius::all(px(6)),
-                            ..column(0.)
+                            ..row(5.)
                         },
                         BackgroundColor(if active { tint } else { SLATE }),
                     ))
                     .with_children(|p| {
-                        p.spawn(f.label(
-                            format!("{tag}{}", unit.id().0),
-                            if self.tight { 14. } else { 17. },
-                            if active { INK } else { tint },
-                            true,
-                        ));
-                        p.spawn(f.label(hp, 12., if active { INK } else { WHITE }, false));
-                        if !status.is_empty() {
-                            p.spawn(f.label(status, 12., if active { INK } else { GOLD }, true));
+                        if !self.tight {
+                            f.portrait(p, unit, 38.);
                         }
+                        p.spawn(Node {
+                            align_items: AlignItems::Center,
+                            ..column(0.)
+                        })
+                        .with_children(|p| {
+                            p.spawn(f.label(
+                                format!("{tag}{}", unit.id().0),
+                                if self.tight { 14. } else { 17. },
+                                if active { INK } else { tint },
+                                true,
+                            ));
+                            p.spawn(f.label(hp, 12., if active { INK } else { WHITE }, false));
+                            if !status.is_empty() {
+                                p.spawn(f.label(
+                                    status,
+                                    12.,
+                                    if active { INK } else { GOLD },
+                                    true,
+                                ));
+                            }
+                        });
                     });
                 }
             });
     }
 
     fn civic(&self, commands: &mut Commands, sim: &BattleSim, mission: &Mission) {
-        let f = self.fonts;
+        let f = self.assets;
         let (report, band, witnesses, press) = civic_status(sim.state(), mission);
         let color = match report.scrutiny_band {
             Band::Low => MINT,
@@ -468,7 +511,7 @@ impl Layout<'_> {
     }
 
     fn footer(&self, commands: &mut Commands, battle: &Battle) {
-        let f = self.fonts;
+        let f = self.assets;
         let m = self.margin;
         let t = self.tight;
         let narrow = self.state.size.x < 720.;
@@ -492,6 +535,9 @@ impl Layout<'_> {
                     return;
                 }
                 let Some(unit) = active else { return };
+                if self.state.size.x >= 760. {
+                    f.portrait(p, unit, if t { 40. } else { 58. });
+                }
                 let who = if squad { "AGENT" } else { "ENEMY" };
                 let ap = battle.ap_units(unit.id());
                 p.spawn(column(0.)).with_children(|p| {
@@ -581,7 +627,7 @@ impl Layout<'_> {
         const LEGEND: &str = "Green  3+ AP left     Yellow  1–2     Red  0\n\
             Blue  water     Orange  power     Yellow  gas\n\
             White  calm     Green  leaving     Purple  witness";
-        let f = self.fonts;
+        let f = self.assets;
         commands
             .spawn(plate(Node {
                 right: px(self.margin),
@@ -610,7 +656,7 @@ impl Layout<'_> {
     }
 
     fn feedback(&self, commands: &mut Commands, sim: &BattleSim) {
-        let f = self.fonts;
+        let f = self.assets;
         let m = self.margin;
         let bottom = m + if self.tight { 70. } else { 80. };
         let lines = sim.combat_log().all();

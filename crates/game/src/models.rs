@@ -7,6 +7,7 @@ pub(crate) mod actors;
 pub(crate) mod fall;
 pub(crate) mod gear;
 pub(crate) mod motion;
+pub(crate) mod people;
 pub(crate) mod scenery;
 pub(crate) mod silt;
 pub(crate) mod window;

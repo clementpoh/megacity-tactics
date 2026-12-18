@@ -1,10 +1,10 @@
 //! Secondary motion for calm civilians. Only public appearance and a
 //! shopper's ordinary routine affect the pose, including before a reveal.
 use bevy::prelude::*;
-use sim::civilians::Civilian;
+use sim::civilians::{Civilian, CivilianId};
 use sim::grid::{GridPos, TileGrid};
 
-use super::stance::{Pivot, around, pivot, rig};
+use super::stance::{Pivot, around, pivot};
 use crate::{Shade, Shape, part_look};
 
 #[derive(Default)]
@@ -14,39 +14,86 @@ pub(crate) struct Idle {
     inspect: f32,
     gesture: f32,
     bend: f32,
+    duck: f32,
+}
+
+pub(crate) struct Flinch {
+    elapsed: f32,
+    strength: f32,
+}
+
+impl super::CivilianMotion {
+    pub(crate) fn startle(&mut self, id: CivilianId, distance: f32, broken: bool) {
+        let strength = (1. - 0.15 * distance) * if broken { 1. } else { 0.54 };
+        if self
+            .flinch
+            .as_ref()
+            .is_some_and(|f| f.elapsed < 0.18 && f.strength >= strength)
+        {
+            return;
+        }
+        self.flinch = Some(Flinch {
+            elapsed: -0.026 * distance - 0.013 * f32::from(id.0 % 4),
+            strength,
+        });
+    }
+
+    pub(crate) fn react(&mut self, dt: f32, calm: bool) {
+        let Some(f) = &mut self.flinch else { return };
+        f.elapsed += dt;
+        if !calm || f.elapsed >= 0.94 {
+            self.flinch = None;
+            return;
+        }
+        let ease = |v: f32| {
+            let t = v.clamp(0., 1.);
+            t * t * (3. - 2. * t)
+        };
+        let duck = f.strength * ease(f.elapsed / 0.14) * ease((0.94 - f.elapsed) / 0.65);
+        self.idle.duck = duck;
+        self.idle.glance *= 1. - duck;
+        self.idle.inspect *= 1. - duck;
+        self.idle.gesture *= 1. - duck;
+        self.idle.bend *= 1. - duck;
+    }
 }
 
 #[derive(Component)]
-pub(crate) struct Bystander([Entity; 4]);
+pub(crate) struct Bystander {
+    pivots: [Entity; 4],
+    free_arm: Option<Entity>,
+}
 
 impl Bystander {
     pub(crate) fn bind(
         commands: &mut Commands,
         actor: Entity,
-        children: &Query<&Children>,
+        root: Entity,
+        bones: &Children,
         names: &Query<&Name>,
+        free_hand: bool,
     ) {
-        let Some((root, bones)) = rig(actor, children, names) else {
-            return;
-        };
         let body = pivot(commands, root, "civilian lean");
         let neck = pivot(commands, body, "civilian gaze");
         let arm = pivot(commands, body, "civilian gesture");
         let elbow = pivot(commands, arm, "civilian elbow");
+        let free_arm = free_hand.then(|| pivot(commands, body, "relaxed forearm"));
         for &bone in bones {
             let Ok(name) = names.get(bone) else { continue };
             let parent = match name.as_str() {
                 "head" => neck,
-                "spine" | "chest" | "upper_arm_L" | "forearm_L" | "elbow_fold_L" => body,
+                "spine" | "chest" | "upper_arm_L" | "elbow_fold_L" => body,
+                "forearm_L" => free_arm.unwrap_or(body),
                 "upper_arm_R" | "elbow_fold_R" => arm,
                 "forearm_R" => elbow,
                 _ => continue,
             };
             commands.entity(bone).insert(ChildOf(parent));
         }
-        commands
-            .entity(actor)
-            .insert(Self([body, neck, arm, elbow]));
+        commands.entity(actor).insert(Self {
+            pivots: [body, neck, arm, elbow],
+            free_arm,
+        });
     }
 
     pub(crate) fn idle(c: &Civilian, grid: &TileGrid, t: f32) -> Idle {
@@ -60,6 +107,7 @@ impl Bystander {
         let glance = 0.48 * pulse(0.75, 0.16) - 0.31 * pulse(0.16, 0.15);
         Idle {
             yaw,
+            duck: 0.,
             inspect,
             glance,
             gesture: if yaw.is_some() {
@@ -75,26 +123,44 @@ impl Bystander {
         }
     }
 
-    pub(super) fn pose(&self, transforms: &mut Query<&mut Transform, With<Pivot>>, idle: &Idle) {
-        let Ok([mut body, mut neck, mut arm, mut elbow]) = transforms.get_many_mut(self.0) else {
+    pub(super) fn pose(
+        &self,
+        transforms: &mut Query<&mut Transform, With<Pivot>>,
+        idle: &Idle,
+        weight: f32,
+    ) {
+        if let Some(e) = self.free_arm
+            && let Ok(mut arm) = transforms.get_mut(e)
+        {
+            // Lower the hand from the missing bag strap during idle only.
+            let rest = Quat::from_rotation_z(-2.1) * Quat::from_rotation_y(-1.23);
+            *arm = around(
+                Vec3::new(0.0423, 0.0712, 0.1224),
+                Quat::IDENTITY.slerp(rest, weight * (1. - idle.duck)),
+            );
+        }
+        let Ok([mut body, mut neck, mut arm, mut elbow]) = transforms.get_many_mut(self.pivots)
+        else {
             return;
         };
         *body = around(
             Vec3::Y * 0.071,
-            Quat::from_rotation_y(0.31 * idle.glance) * Quat::from_rotation_z(-0.18 * idle.inspect),
+            Quat::from_rotation_y(0.31 * idle.glance)
+                * Quat::from_rotation_z(-0.18 * idle.inspect - 0.72 * idle.duck),
         );
         *neck = around(
             Vec3::new(-0.012, 0.254, 0.),
-            Quat::from_rotation_y(idle.glance) * Quat::from_rotation_z(-0.17 * idle.inspect),
+            Quat::from_rotation_y(idle.glance)
+                * Quat::from_rotation_z(-0.17 * idle.inspect - 0.34 * idle.duck),
         );
         *arm = around(
             Vec3::new(-0.011, 0.222, -0.093),
-            Quat::from_rotation_z(idle.gesture),
+            Quat::from_rotation_z(idle.gesture + 1.26 * idle.duck),
         );
         // The free arm bends first, then extends as the shopper gestures.
         *elbow = around(
             Vec3::new(-0.022, 0.063, -0.126),
-            Quat::from_rotation_z(idle.bend),
+            Quat::from_rotation_z(idle.bend + 2.05 * idle.duck),
         );
     }
 }

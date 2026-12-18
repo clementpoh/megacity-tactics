@@ -4,7 +4,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 command -v sculta >/dev/null || { echo 'Install the Sculta CLI to rebuild the models.' >&2; exit 1; }
-[[ "${1:-}" == --kits ]] || command -v "${BONEDRY:-bonedry}" >/dev/null || {
+[[ "${1:-}" == --kits || "${1:-}" == --district ]] || command -v "${BONEDRY:-bonedry}" >/dev/null || {
     echo 'Set BONEDRY to the BoneDry executable, or put bonedry on your path.' >&2
     exit 1
 }
@@ -151,6 +151,19 @@ teal='0.27 0.55 0.51'
 blue='0.28 0.62 0.78'
 amber='0.89 0.71 0.28'
 orange='0.90 0.52 0.28'
+scenery shop-tea '0.10 0.44 0.41' 'title="TEA"' planting shop tea
+scenery shop-bakery '0.75 0.29 0.17' 'title="BAKE"' planting shop bakery
+scenery shop-florist '0.29 0.46 0.29' 'title="BLOOM"' planting shop florist
+scenery paving-poster "$gray" '' paving border planting poster
+scenery paving-inlay "$gray" '' paving inlay
+scenery paving-bins "$gray" '' paving border bins
+scenery paving-litter "$gray" '' paving planting litter
+scenery market-litter "$gray" '' wood-floor planting litter
+if [[ "${1:-}" == --district ]]; then
+    python3 scripts/texture_scenery.py "$staging"/*.glb
+    mv "$staging"/*.glb crates/game/assets/models/
+    exit 0
+fi
 scenery paving "$gray" '' paving
 scenery paving-medallion "$gray" '' paving paving-medallion
 for motif in flower petal arc stripe junction; do
@@ -205,4 +218,5 @@ gear carbine
 python3 scripts/texture_figures.py "$staging"/{squad,enemy,window,silt,public,staff,press}.glb
 
 mkdir -p crates/game/assets/models
+mv "$staging"/*-worn.png crates/game/assets/models/
 mv "$staging"/*.glb crates/game/assets/models/

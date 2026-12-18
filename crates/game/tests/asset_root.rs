@@ -84,3 +84,18 @@ fn glb_binary(glb: &[u8]) -> &[u8] {
     let bin_len = u32::from_le_bytes(binary[..4].try_into().unwrap()) as usize;
     &binary[8..8 + bin_len]
 }
+
+#[test]
+fn portrait_and_wear_textures_are_shipped() {
+    for file in [
+        "portraits/01.png",
+        "portraits/02.png",
+        "portraits/03.png",
+        "portraits/04.png",
+        "models/squad-worn.png",
+        "models/enemy-worn.png",
+    ] {
+        let bytes = fs::read(asset_root().join(file)).unwrap();
+        assert!(bytes.starts_with(b"\x89PNG\r\n\x1a\n"), "{file}");
+    }
+}

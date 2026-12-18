@@ -5,7 +5,8 @@ use std::f32::consts::{FRAC_PI_2, PI};
 use bevy::prelude::*;
 use sim::grid::{EmbeddedSystem, GridPos, TileGrid};
 use sim::prototype_map::{
-    DECK_X, DECK_Y, PROTOTYPE_SIZE, STAIRS_AT, STATION_DOORS, STATION_X, STATION_Y, WATER_MONOPOLY,
+    DECK_X, DECK_Y, KITCHEN_X, KITCHEN_Y, MARKET_GAS_AT, PROTOTYPE_SIZE, STAIRS_AT, STATION_DOORS,
+    STATION_X, STATION_Y, WATER_MONOPOLY,
 };
 
 use crate::{Look, Shade, Shape};
@@ -38,6 +39,14 @@ pub(crate) enum Scenery {
     PavingDrain,
     PavingBorder,
     PavingBench,
+    PavingInlay,
+    PavingPoster,
+    PavingBins,
+    PavingLitter,
+    MarketLitter,
+    ShopTea,
+    ShopBakery,
+    ShopFlorist,
     StationFloor,
     PavingMedallion,
     PavingPlanter,
@@ -65,7 +74,7 @@ pub(crate) enum Scenery {
 }
 
 impl Scenery {
-    pub(crate) const ALL: [Self; 37] = [
+    pub(crate) const ALL: [Self; 45] = [
         Self::Paving,
         Self::PavingFlower,
         Self::PavingPetal,
@@ -75,6 +84,14 @@ impl Scenery {
         Self::PavingDrain,
         Self::PavingBorder,
         Self::PavingBench,
+        Self::PavingInlay,
+        Self::PavingPoster,
+        Self::PavingBins,
+        Self::PavingLitter,
+        Self::MarketLitter,
+        Self::ShopTea,
+        Self::ShopBakery,
+        Self::ShopFlorist,
         Self::StationFloor,
         Self::PavingMedallion,
         Self::PavingPlanter,
@@ -121,6 +138,16 @@ impl Scenery {
                     Self::BrokenUtility(embedded.system.into())
                 }),
             Shade::Stairs => Self::Stairs,
+            Shade::WoodFloor
+                if is_prototype
+                    && pos.z == 0
+                    && matches!(
+                        (pos.x, pos.y),
+                        (1, 16) | (3, 15) | (5, 17) | (3, 19) | (6, 20)
+                    ) =>
+            {
+                Self::MarketLitter
+            }
             Shade::WoodFloor => Self::Boards,
             Shade::Floor if pos.z == 0 && blueprint.exits().contains(&pos) => Self::PavingExit,
             Shade::Floor
@@ -168,6 +195,19 @@ impl Scenery {
             {
                 Self::station_wall(pos)
             }
+            Shade::Wall
+                if is_prototype
+                    && pos.z == 0
+                    && pos.y == KITCHEN_Y
+                    && KITCHEN_X.contains(&pos.x)
+                    && pos != MARKET_GAS_AT =>
+            {
+                match pos.x {
+                    x if x == KITCHEN_X.start => Self::ShopTea,
+                    x if x == KITCHEN_X.end - 1 => Self::ShopFlorist,
+                    _ => Self::ShopBakery,
+                }
+            }
             Shade::Wall => Self::Wall,
         })
     }
@@ -191,10 +231,26 @@ impl Scenery {
             return match along {
                 1 | 5 | 10 | 15 | 19 | 22 => Self::PavingPlanter,
                 3 | 7 | 8 | 14 | 17 | 21 => Self::PavingBench,
+                4 | 16 => Self::PavingPoster,
+                2 | 9 | 18 => Self::PavingBins,
                 _ => Self::PavingBorder,
             };
         }
         match (pos.x, pos.y) {
+            (1, 4)
+            | (4, 1)
+            | (9, 1)
+            | (1, 9)
+            | (10, 13)
+            | (8, 17)
+            | (19, 15)
+            | (21, 14)
+            | (5, 22)
+            | (22, 9)
+            | (13, 22) => Self::PavingLitter,
+            (8 | 11, 2 | 4) | (5 | 7, 7) | (5, 10) | (8 | 14, 13) | (15, 18) | (9 | 15, 21) => {
+                Self::PavingInlay
+            }
             (3, 3) => Self::PavingFlower,
             (3, 2 | 4) | (2 | 4, 3) => Self::PavingPetal,
             (2 | 4, 2 | 4) => Self::PavingArc,
@@ -220,9 +276,17 @@ impl Scenery {
 
     pub(crate) fn rotation_at(self, pos: GridPos, (width, depth, _): (u16, u16, u8)) -> Quat {
         let yaw = match self {
-            Self::PavingPlanter | Self::PavingBench | Self::PavingBorder => {
-                Self::border(pos).map(|(yaw, _)| yaw)
+            Self::PavingInlay if pos.y == 2 => Some(PI),
+            Self::PavingInlay if pos.x == 5 => Some(FRAC_PI_2),
+            Self::PavingInlay if pos.x == 7 => Some(-FRAC_PI_2),
+            Self::PavingLitter | Self::MarketLitter => {
+                Some(FRAC_PI_2 * f32::from((pos.x + 3 * pos.y) % 4))
             }
+            Self::PavingPlanter
+            | Self::PavingBench
+            | Self::PavingPoster
+            | Self::PavingBins
+            | Self::PavingBorder => Self::border(pos).map(|(yaw, _)| yaw),
             Self::PavingArc | Self::PavingPetal => {
                 let angle = (3. - f32::from(pos.y)).atan2(f32::from(pos.x) - 3.);
                 Some(if self == Self::PavingArc {
@@ -269,6 +333,14 @@ impl Scenery {
             Self::PavingDrain => "paving-drain",
             Self::PavingBorder => "paving-border",
             Self::PavingBench => "paving-bench",
+            Self::PavingInlay => "paving-inlay",
+            Self::PavingPoster => "paving-poster",
+            Self::PavingBins => "paving-bins",
+            Self::PavingLitter => "paving-litter",
+            Self::MarketLitter => "market-litter",
+            Self::ShopTea => "shop-tea",
+            Self::ShopBakery => "shop-bakery",
+            Self::ShopFlorist => "shop-florist",
             Self::StationFloor => "station-floor",
             Self::PavingMedallion => "paving-medallion",
             Self::PavingPlanter => "paving-planter",
