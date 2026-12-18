@@ -1014,6 +1014,49 @@ fn standard_issue_and_individual_movement_survive_turns_and_restarts() {
 }
 
 #[test]
+fn neighbours_share_a_rig_but_keep_their_own_wardrobe() {
+    let mut app = app_with_models(sim::prototype_map::prototype_state());
+    app.update();
+    let world = app.world_mut();
+    let mut markers: Vec<_> = world
+        .query::<(Entity, &CivilianMarker)>()
+        .iter(world)
+        .map(|(e, m)| (m.0.0, e))
+        .collect();
+    markers.sort();
+    assert_eq!(markers.len(), 8);
+    for &(id, marker) in &markers[6..] {
+        wait_for_descendant(&mut app, marker, "Face proportions");
+        wait_for_descendant(&mut app, marker, "cap");
+        assert_eq!(
+            named_descendant(&mut app, marker, "Spectacles").is_some(),
+            id == 21
+        );
+        assert_accent(&mut app, marker, "uniform", Color::srgb(0.26, 0.49, 0.43));
+    }
+    for ((id, marker), feature) in markers.into_iter().zip([
+        "forelock",
+        "Curls",
+        "Chignon",
+        "Short beard",
+        "Bob",
+        "Sun hat",
+    ]) {
+        wait_for_descendant(&mut app, marker, "Face proportions");
+        wait_for_descendant(&mut app, marker, feature);
+        let bag = wait_for_descendant(&mut app, marker, "satchel");
+        assert_eq!(
+            *app.world().get::<Visibility>(bag).unwrap() == Visibility::Hidden,
+            id % 2 == 0
+        );
+        assert_eq!(
+            named_descendant(&mut app, marker, "relaxed forearm").is_some(),
+            id % 2 == 0
+        );
+    }
+}
+
+#[test]
 fn an_evacuating_civilian_recolors_its_existing_figure() {
     let mut grid = TileGridBuilder::new(14, 1, 1);
     for x in 0..14 {

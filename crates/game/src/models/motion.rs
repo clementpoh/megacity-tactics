@@ -3,7 +3,7 @@
 mod idle;
 pub(crate) use idle::Bystander;
 mod stance;
-pub(crate) use stance::Stance;
+pub(crate) use stance::{Stance, rig};
 
 use std::collections::VecDeque;
 
@@ -344,15 +344,8 @@ pub(crate) fn play_locomotion(
                     (pose, elapsed)
                 }
             });
-        let civilian = civilians
-            .get(figure.figure)
-            .ok()
-            .map(|(motion, bystander)| {
-                if let Some(bystander) = bystander {
-                    bystander.pose(&mut transforms, &motion.idle);
-                }
-                motion
-            });
+        let bystander = civilians.get(figure.figure).ok();
+        let civilian = bystander.map(|(motion, _)| motion);
         let fallen_weights = falls.get(figure.figure).map_or([0., 0.], UnitFall::weights);
         let standing_weight = 1. - fallen_weights.into_iter().sum::<f32>();
         let mut idle = clips.idle;
@@ -439,6 +432,9 @@ pub(crate) fn play_locomotion(
             .repeat()
             .set_speed(stance.map_or(1., Stance::tempo))
             .set_weight((1. - weight) * locomotion_weight);
+        if let Some((motion, Some(person))) = bystander {
+            person.pose(&mut transforms, &motion.idle, breathing.weight());
+        }
         if let Some(stance) = stance {
             stance.pose(
                 &mut transforms,

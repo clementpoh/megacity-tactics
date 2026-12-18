@@ -4,7 +4,7 @@ use bevy::prelude::*;
 use sim::civilians::{Civilian, CivilianId};
 use sim::grid::{GridPos, TileGrid};
 
-use super::stance::{Pivot, around, pivot, rig};
+use super::stance::{Pivot, around, pivot};
 use crate::{Shade, Shape, part_look};
 
 #[derive(Default)]
@@ -59,36 +59,41 @@ impl super::CivilianMotion {
 }
 
 #[derive(Component)]
-pub(crate) struct Bystander([Entity; 4]);
+pub(crate) struct Bystander {
+    pivots: [Entity; 4],
+    free_arm: Option<Entity>,
+}
 
 impl Bystander {
     pub(crate) fn bind(
         commands: &mut Commands,
         actor: Entity,
-        children: &Query<&Children>,
+        root: Entity,
+        bones: &Children,
         names: &Query<&Name>,
+        free_hand: bool,
     ) {
-        let Some((root, bones)) = rig(actor, children, names) else {
-            return;
-        };
         let body = pivot(commands, root, "civilian lean");
         let neck = pivot(commands, body, "civilian gaze");
         let arm = pivot(commands, body, "civilian gesture");
         let elbow = pivot(commands, arm, "civilian elbow");
+        let free_arm = free_hand.then(|| pivot(commands, body, "relaxed forearm"));
         for &bone in bones {
             let Ok(name) = names.get(bone) else { continue };
             let parent = match name.as_str() {
                 "head" => neck,
-                "spine" | "chest" | "upper_arm_L" | "forearm_L" | "elbow_fold_L" => body,
+                "spine" | "chest" | "upper_arm_L" | "elbow_fold_L" => body,
+                "forearm_L" => free_arm.unwrap_or(body),
                 "upper_arm_R" | "elbow_fold_R" => arm,
                 "forearm_R" => elbow,
                 _ => continue,
             };
             commands.entity(bone).insert(ChildOf(parent));
         }
-        commands
-            .entity(actor)
-            .insert(Self([body, neck, arm, elbow]));
+        commands.entity(actor).insert(Self {
+            pivots: [body, neck, arm, elbow],
+            free_arm,
+        });
     }
 
     pub(crate) fn idle(c: &Civilian, grid: &TileGrid, t: f32) -> Idle {
@@ -118,8 +123,24 @@ impl Bystander {
         }
     }
 
-    pub(super) fn pose(&self, transforms: &mut Query<&mut Transform, With<Pivot>>, idle: &Idle) {
-        let Ok([mut body, mut neck, mut arm, mut elbow]) = transforms.get_many_mut(self.0) else {
+    pub(super) fn pose(
+        &self,
+        transforms: &mut Query<&mut Transform, With<Pivot>>,
+        idle: &Idle,
+        weight: f32,
+    ) {
+        if let Some(e) = self.free_arm
+            && let Ok(mut arm) = transforms.get_mut(e)
+        {
+            // Lower the hand from the missing bag strap during idle only.
+            let rest = Quat::from_rotation_z(-2.1) * Quat::from_rotation_y(-1.23);
+            *arm = around(
+                Vec3::new(0.0423, 0.0712, 0.1224),
+                Quat::IDENTITY.slerp(rest, weight * (1. - idle.duck)),
+            );
+        }
+        let Ok([mut body, mut neck, mut arm, mut elbow]) = transforms.get_many_mut(self.pivots)
+        else {
             return;
         };
         *body = around(

@@ -68,6 +68,10 @@ animation layer in `crates/game/src/models/motion/stance.rs` keeps those
 traits independent of equipment. Separate upper body and leg pivots let
 the agent shift weight and step into a turn.
 
+Civilian builds, faces and accessories in `crates/game/src/models/people.rs`
+depend on public ID and occupation. They stay on the same rig during
+evacuation. Staff keep their transit uniform.
+
 Edit the attachments in `art/sculta/gear/`. Run `scripts/build-models.sh --kits`
 to rebuild the helmets, packs and service numbers using Sculta and Python 3.
 

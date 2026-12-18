@@ -981,12 +981,14 @@ impl Plugin for BattlePlugin {
             .init_resource::<hud::HudInput>()
             .add_systems(Startup, (hud::load_fonts, unit_assets))
             .add_observer(start_figure_player)
+            .add_observer(crate::models::people::bind)
             .add_observer(bind_actor_accents)
             .add_observer(bind_silt_body)
             .add_observer(bind_window_reveal)
             .add_systems(
                 PostUpdate,
                 (
+                    crate::models::people::dye.run_if(resource_exists::<Assets<StandardMaterial>>),
                     apply_actor_accents.run_if(resource_exists::<Assets<StandardMaterial>>),
                     pose_silt_bodies.before(TransformSystems::Propagate),
                 ),
@@ -1493,9 +1495,6 @@ fn start_figure_player(
             .find(|&child| players.contains(child))
     {
         locomotion.attach(entity, player, &mut commands);
-    }
-    if matches!(look.0, Actor::Public | Actor::Staff) {
-        Bystander::bind(&mut commands, entity, &children, &names);
     }
     if look.0 == Actor::Squad
         && let Some(agent) = marker

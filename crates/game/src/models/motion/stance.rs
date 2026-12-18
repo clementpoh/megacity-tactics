@@ -89,7 +89,7 @@ pub(super) fn around(point: Vec3, rotation: Quat) -> Transform {
     Transform::from_translation(point - rotation * point).with_rotation(rotation)
 }
 
-pub(super) fn rig<'a>(
+pub(crate) fn rig<'a>(
     actor: Entity,
     children: &'a Query<&Children>,
     names: &Query<&Name>,
