@@ -1,0 +1,665 @@
+//! City controls share the street HUD's typography and hit-test the rendered controls.
+use super::{CityLayer, CityPanel, days_text, event_line, explain, signed, view};
+use crate::results::{FactionNames, MissionResults};
+use bevy::prelude::*;
+use sim::{
+    city::{Campaign, District},
+    heat::{DECAY_PER_DAY, EXPOSE_AT, INQUIRY_AT},
+    results::Stance,
+    scrutiny::PRESS_ARRIVES,
+};
+
+const INK: Color = Color::srgb(0.045, 0.115, 0.15);
+const PANEL: Color = Color::srgba(0.04, 0.105, 0.14, 0.96);
+const RIM: Color = Color::srgba(0.58, 0.83, 0.84, 0.48);
+const WHITE: Color = Color::srgb(0.98, 0.99, 0.95);
+const MUTED: Color = Color::srgb(0.69, 0.80, 0.82);
+const MINT: Color = Color::srgb(0.43, 0.94, 0.78);
+const GOLD: Color = Color::srgb(1., 0.79, 0.39);
+const CORAL: Color = Color::srgb(1., 0.57, 0.49);
+
+#[derive(Resource, Default)]
+pub(super) struct Selection {
+    pub index: Option<usize>,
+    pub news: usize,
+    pub heat: bool,
+}
+
+impl Selection {
+    fn selected(&self, c: &Campaign) -> usize {
+        self.index.unwrap_or_else(|| {
+            c.districts()
+                .iter()
+                .enumerate()
+                .filter_map(|(i, d)| c.incident(d.id).map(|a| (a.days_left, i)))
+                .min()
+                .map_or(0, |(_, i)| i)
+        })
+    }
+    pub fn reset_news(&mut self) {
+        self.news = 0;
+        self.heat = false;
+    }
+}
+
+#[derive(Component, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Action {
+    Select(usize),
+    Wait,
+    Launch(usize),
+    News,
+    Heat,
+    Debrief,
+}
+
+impl Action {
+    pub fn background(self, over: bool) -> Color {
+        match (self, over) {
+            (Self::Launch(_) | Self::Debrief, true) => WHITE,
+            (Self::Launch(_) | Self::Debrief, false) => MINT,
+            (Self::Select(_), false) => PANEL,
+            (_, true) => Color::srgb(0.16, 0.35, 0.39),
+            _ => Color::srgb(0.12, 0.23, 0.27),
+        }
+    }
+}
+
+fn row(gap: f32) -> Node {
+    Node {
+        align_items: AlignItems::Center,
+        column_gap: px(gap),
+        ..default()
+    }
+}
+fn column(gap: f32) -> Node {
+    Node {
+        flex_direction: FlexDirection::Column,
+        row_gap: px(gap),
+        ..default()
+    }
+}
+#[derive(Component)]
+pub(super) struct BlocksMap;
+
+fn plate(node: Node) -> impl Bundle {
+    (
+        CityPanel,
+        GlobalZIndex(10),
+        BlocksMap,
+        Node {
+            position_type: PositionType::Absolute,
+            border: UiRect::all(px(1)),
+            border_radius: BorderRadius::all(px(12)),
+            ..node
+        },
+        BackgroundColor(PANEL),
+        BorderColor::all(RIM),
+    )
+}
+
+struct Layout {
+    size: Vec2,
+    margin: f32,
+    small: bool,
+    regular: Handle<Font>,
+    bold: Handle<Font>,
+}
+
+impl Layout {
+    fn label(&self, text: impl Into<String>, size: f32, color: Color, bold: bool) -> impl Bundle {
+        let font = if bold { &self.bold } else { &self.regular };
+        (
+            Text::new(text),
+            TextFont::from_font_size(if self.small {
+                (size * 0.85).max(12.)
+            } else {
+                size
+            })
+            .with_font(font.clone()),
+            TextColor(color),
+        )
+    }
+    fn button(&self, parent: &mut ChildSpawnerCommands, action: Action, text: impl Into<String>) {
+        let primary = matches!(action, Action::Launch(_) | Action::Debrief);
+        let pad = if self.small { 7. } else { 13. };
+        parent.spawn((
+            action,
+            Node {
+                flex_shrink: 0.,
+                padding: UiRect::axes(px(pad), px(if primary { pad } else { pad * 0.65 })),
+                border_radius: BorderRadius::all(px(7)),
+                ..row(0.)
+            },
+            BackgroundColor(action.background(false)),
+            children![self.label(
+                text,
+                if primary { 17. } else { 15. },
+                if primary { INK } else { WHITE },
+                true
+            )],
+        ));
+    }
+
+    fn header(&self, commands: &mut Commands, c: &Campaign) {
+        let m = self.margin;
+        let count = c
+            .districts()
+            .iter()
+            .filter(|d| c.incident(d.id).is_some())
+            .count();
+        let pad = UiRect::axes(px(m), px(m * 0.55));
+        commands
+            .spawn(plate(Node {
+                top: px(m),
+                left: px(m),
+                padding: pad,
+                ..row(m)
+            }))
+            .with_children(|p| {
+                if self.size.x > 550. {
+                    // The three towers of the Hub.
+                    p.spawn(row(3.)).with_children(|p| {
+                        for h in [15., 27., 19.] {
+                            p.spawn((
+                                Node {
+                                    width: px(4),
+                                    height: px(h),
+                                    align_self: AlignSelf::FlexEnd,
+                                    border_radius: BorderRadius::all(px(2)),
+                                    ..default()
+                                },
+                                BackgroundColor(GOLD),
+                            ));
+                        }
+                    });
+                }
+                p.spawn(self.label("CALYX", 25., WHITE, true));
+                p.spawn(self.label(format!("Day {}", c.day()), 17., GOLD, true));
+                p.spawn(self.label(format!("Funding  {}", c.funding()), 16., MINT, true));
+            });
+        commands
+            .spawn(plate(Node {
+                top: px(m),
+                right: px(m),
+                padding: pad,
+                ..row(m)
+            }))
+            .with_children(|p| {
+                if self.size.x > 620. {
+                    p.spawn(self.label(
+                        format!("{count} open incident{}", if count == 1 { "" } else { "s" }),
+                        16.,
+                        GOLD,
+                        true,
+                    ));
+                }
+                self.button(
+                    p,
+                    Action::Wait,
+                    if self.size.x < 520. {
+                        "Wait a day"
+                    } else {
+                        "Wait a day    [Space]"
+                    },
+                );
+            });
+    }
+
+    fn marker(
+        &self,
+        commands: &mut Commands,
+        c: &Campaign,
+        d: &District,
+        i: usize,
+        selected: bool,
+    ) {
+        let incident = c.incident(d.id);
+        let closed = c.closed_for(d.id);
+        let (status, tint) = if let Some(days) = closed {
+            (format!("Closed  {days}d"), CORAL)
+        } else if let Some(a) = incident {
+            (format!("Incident  {}d", a.days_left), GOLD)
+        } else {
+            ("Quiet".to_owned(), MUTED)
+        };
+        let heat = c.heat(d.id);
+        let size = marker_size(self.small);
+        let pos = label_position(self.size, size, d);
+        let action = Action::Select(i);
+        let tip = projected(self.size, view::landmark(d.id));
+        let edge = tip.clamp(pos, pos + size);
+        let line = edge - tip;
+        let middle = (edge + tip) * 0.5;
+        let accent = if selected { MINT } else { tint };
+        commands.spawn((
+            CityPanel,
+            GlobalZIndex(7),
+            Node {
+                position_type: PositionType::Absolute,
+                left: px(middle.x - line.length() * 0.5),
+                top: px(middle.y - 1.),
+                width: px(line.length()),
+                height: px(2),
+                ..default()
+            },
+            UiTransform::from_rotation(Rot2::radians(line.to_angle())),
+            BackgroundColor(accent),
+        ));
+        commands.spawn((
+            CityPanel,
+            GlobalZIndex(8),
+            Node {
+                position_type: PositionType::Absolute,
+                left: px(tip.x - 6.),
+                top: px(tip.y - 6.),
+                width: px(12),
+                height: px(12),
+                border: UiRect::all(px(2)),
+                border_radius: BorderRadius::all(px(6)),
+                ..default()
+            },
+            BorderColor::all(INK),
+            BackgroundColor(accent),
+        ));
+        let border = if selected {
+            MINT
+        } else if incident.is_some() {
+            GOLD
+        } else {
+            RIM
+        };
+        commands
+            .spawn((
+                CityPanel,
+                GlobalZIndex(9),
+                action,
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: px(pos.x),
+                    top: px(pos.y),
+                    width: px(size.x),
+                    height: px(size.y),
+                    border_radius: BorderRadius::all(px(10)),
+                    border: UiRect::all(px(if selected { 2. } else { 1. })),
+                    padding: UiRect::horizontal(px(if self.small { 7. } else { 11. })),
+                    ..row(if self.small { 6. } else { 10. })
+                },
+                BackgroundColor(action.background(false)),
+                BorderColor::all(border),
+            ))
+            .with_children(|p| {
+                let n = if self.small { 22. } else { 28. };
+                p.spawn((
+                    Node {
+                        width: px(n),
+                        height: px(n),
+                        justify_content: JustifyContent::Center,
+                        border_radius: BorderRadius::all(px(n)),
+                        ..row(0.)
+                    },
+                    BackgroundColor(if selected { MINT } else { tint }),
+                    children![self.label((i + 1).to_string(), 17., INK, true)],
+                ));
+                p.spawn(column(2.)).with_children(|p| {
+                    p.spawn(self.label(d.name, 17., if selected { MINT } else { WHITE }, true));
+                    p.spawn(row(9.)).with_children(|p| {
+                        p.spawn(self.label(status, 13., tint, true));
+                        p.spawn(self.label(
+                            format!("Heat {heat}"),
+                            13.,
+                            if heat >= PRESS_ARRIVES { CORAL } else { MUTED },
+                            false,
+                        ));
+                    });
+                });
+            });
+    }
+
+    fn brief(
+        &self,
+        commands: &mut Commands,
+        city: &CityLayer,
+        selection: &Selection,
+        names: &FactionNames,
+    ) {
+        let c = &city.campaign;
+        let m = self.margin;
+        let i = selection.selected(c);
+        let panel = Node {
+            bottom: px(m),
+            left: px(m),
+            right: px(m),
+            padding: UiRect::axes(px(m), px(m * 0.69)),
+            ..column(if self.small { 5. } else { 10. })
+        };
+        commands.spawn(plate(panel)).with_children(|p| {
+            if let Some(d) = c.districts().get(i) {
+                p.spawn(row(m)).with_children(|p| {
+                    self.details(p, city, d, names);
+                    if c.incident(d.id).is_some() {
+                        self.button(p, Action::Launch(i), format!("Deploy    [{}]", i + 1));
+                    }
+                });
+            }
+            p.spawn((
+                Node {
+                    height: px(1),
+                    ..default()
+                },
+                BackgroundColor(RIM),
+            ));
+            p.spawn(row(m * 0.7))
+                .with_children(|p| self.news(p, city, selection, names));
+        });
+    }
+
+    fn details(
+        &self,
+        p: &mut ChildSpawnerCommands,
+        city: &CityLayer,
+        d: &District,
+        names: &FactionNames,
+    ) {
+        let c = &city.campaign;
+        let incident = c.incident(d.id);
+        let standing = c.standing(d.owner);
+        let owner = names.name(d.owner);
+        let name = owner.strip_suffix(" (unnamed)").unwrap_or(&owner);
+        let summary = if let Some(error) = city.refusal {
+            format!("Unavailable  /  {}", explain(error))
+        } else if let Some(a) = incident {
+            let stance = match a.stance {
+                Stance::Requested => "Owner requested assistance",
+                Stance::Uninvited => "Uninvited intervention",
+            };
+            format!("{stance}   /   {} left", days_text(a.days_left))
+        } else if let Some(days) = c.closed_for(d.id) {
+            format!("Pax Mutual inquiry   /   Closed for {}", days_text(days))
+        } else {
+            "No incident reported".into()
+        };
+        let narrow = self.size.x < 720.;
+        let layout = if narrow {
+            column(2.)
+        } else {
+            row(self.margin * 1.5)
+        };
+        p.spawn(Node {
+            flex_grow: 1.,
+            ..layout
+        })
+        .with_children(|p| {
+            p.spawn(column(2.)).with_children(|p| {
+                p.spawn(self.label(d.name, 21., WHITE, true));
+                let owner_line = format!("{name}    /    Standing {}", signed(standing));
+                p.spawn(self.label(
+                    owner_line,
+                    15.,
+                    if standing < 0 { CORAL } else { MUTED },
+                    false,
+                ));
+            });
+            p.spawn(column(2.)).with_children(|p| {
+                let tint = if city.refusal.is_some() { CORAL } else { GOLD };
+                p.spawn(self.label(summary, 16., tint, true));
+                if !narrow {
+                    let line = if let Some(a) = incident {
+                        format!(
+                            "Lose 1 standing per {} damage to the owner’s property.",
+                            a.stance.tolerance()
+                        )
+                    } else {
+                        "Select a district to review its incident.".into()
+                    };
+                    p.spawn(self.label(line, 14., MUTED, false));
+                }
+            });
+        });
+    }
+
+    fn news(
+        &self,
+        p: &mut ChildSpawnerCommands,
+        city: &CityLayer,
+        selection: &Selection,
+        names: &FactionNames,
+    ) {
+        let fill = Node {
+            flex_grow: 1.,
+            min_width: px(0),
+            ..default()
+        };
+        if selection.heat {
+            let guide = format!(
+                "Heat falls {DECAY_PER_DAY} daily. The press arrives sooner and starts on site at {PRESS_ARRIVES}. At {EXPOSE_AT}, an exposé costs funding. At {INQUIRY_AT}, Pax Mutual closes the district."
+            );
+            p.spawn((fill, self.label(guide, 14., WHITE, false)));
+        } else {
+            if self.size.x >= 720. {
+                p.spawn(self.label("CITY NEWS", 13., MINT, true));
+            }
+            let story = city.news.get(selection.news).map_or_else(
+                || "No new reports".to_owned(),
+                |e| event_line(e, &city.campaign, names),
+            );
+            p.spawn((fill, self.label(story, 15., WHITE, false)));
+            if city.news.len() > 1 {
+                self.button(
+                    p,
+                    Action::News,
+                    format!("Next  {}/{}", selection.news + 1, city.news.len()),
+                );
+            }
+        }
+        self.button(
+            p,
+            Action::Heat,
+            if selection.heat {
+                "Back to news"
+            } else {
+                "Heat guide"
+            },
+        );
+    }
+}
+
+/// Project the same overview as the main camera. Put the middle labels to
+/// the right of the spire and market dome, and the outer ones above the wards.
+fn projected(size: Vec2, target: Vec3) -> Vec2 {
+    let camera = view::overview(size);
+    let p = camera.rotation.inverse() * (target - camera.translation);
+    let focal = size.y * 0.5 / (PerspectiveProjection::default().fov * 0.5).tan();
+    size * 0.5 + Vec2::new(p.x, -p.y) * focal / (-p.z)
+}
+
+fn marker_size(small: bool) -> Vec2 {
+    if small {
+        Vec2::new(170., 51.)
+    } else {
+        Vec2::new(202., 63.)
+    }
+}
+
+fn label_position(size: Vec2, label: Vec2, d: &District) -> Vec2 {
+    let target = view::landmark(d.id);
+    let center = projected(size, target);
+    let min = Vec2::new(
+        7.,
+        if size.y < 625. || size.x < 985. {
+            52.
+        } else {
+            78.
+        },
+    );
+    let max = (size - label - Vec2::new(7., if size.x < 720. { 147. } else { 124. })).max(min);
+    let pos = if target.x == 0. {
+        let y = if target.z == 0. {
+            (center.y - size.y * 0.09 - label.y * 0.5).min(size.y * 0.33 - label.y - 10.)
+        } else {
+            center.y - label.y * 0.5
+        };
+        Vec2::new(center.x + size.y * 0.105, y)
+    } else {
+        Vec2::new(
+            center.x - label.x * 0.5,
+            (center.y - label.y - size.y * 0.08).max(size.y * 0.33),
+        )
+    };
+    pos.clamp(min, max)
+}
+
+pub(super) fn pointer(
+    city: Res<CityLayer>,
+    windows: Query<&Window>,
+    mouse: Option<Res<ButtonInput<MouseButton>>>,
+    mut buttons: Query<(
+        &ComputedNode,
+        &UiGlobalTransform,
+        &Action,
+        &mut BackgroundColor,
+    )>,
+    panels: Query<(&ComputedNode, &UiGlobalTransform), With<BlocksMap>>,
+) -> Option<Action> {
+    let cursor = windows
+        .single()
+        .ok()
+        .and_then(Window::physical_cursor_position);
+    let pressed = mouse.is_some_and(|m| m.just_pressed(MouseButton::Left));
+    let mut click = None;
+    for (node, transform, &action, mut color) in &mut buttons {
+        let hovered = cursor.is_some_and(|p| node.contains_point(*transform, p));
+        color.set_if_neq(BackgroundColor(action.background(hovered)));
+        if hovered && pressed {
+            click = Some(action);
+        }
+    }
+    if city.mission.is_none()
+        && pressed
+        && click.is_none()
+        && let Ok(window) = windows.single()
+        && let Some(p) = cursor
+        && !panels
+            .iter()
+            .any(|(node, transform)| node.contains_point(*transform, p))
+        && let Some(point) = window.cursor_position()
+    {
+        click = pick(window.size(), point, &city.campaign).map(Action::Select);
+    }
+    click
+}
+
+fn pick(size: Vec2, point: Vec2, c: &Campaign) -> Option<usize> {
+    c.districts().iter().position(|d| {
+        let top = view::landmark(d.id);
+        let base = projected(size, top.with_y(0.6));
+        let crown = projected(size, top);
+        let near = point.y.clamp(crown.y.min(base.y), base.y.max(crown.y));
+        point.distance(Vec2::new(base.x, near)) < size.y * 0.085
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn show_city(
+    mut commands: Commands,
+    windows: Query<&Window>,
+    city: Res<CityLayer>,
+    results: Res<MissionResults>,
+    names: Res<FactionNames>,
+    selection: Res<Selection>,
+    flight: Option<Res<view::Flight>>,
+    panels: Query<Entity, With<CityPanel>>,
+    server: Option<Res<AssetServer>>,
+    fonts: Option<Res<Assets<Font>>>,
+    mut last: Local<Option<(Vec2, bool)>>,
+) {
+    let size = windows
+        .single()
+        .map_or(Vec2::new(1280., 720.), Window::size);
+    let state = (size, flight.is_some());
+    if *last == Some(state)
+        && !city.is_changed()
+        && !results.is_changed()
+        && !names.is_changed()
+        && !selection.is_changed()
+    {
+        return;
+    }
+    *last = Some(state);
+    for panel in &panels {
+        commands.entity(panel).despawn();
+    }
+    if flight.is_some() || (city.mission.is_some() && results.0.is_none()) {
+        return;
+    }
+    let small = size.x < 985. || size.y < 625.;
+    let font = |path: &'static str| {
+        server
+            .as_ref()
+            .filter(|_| fonts.is_some())
+            .map(|s| s.load(path))
+            .unwrap_or_default()
+    };
+    let ui = Layout {
+        size,
+        small,
+        margin: if small { 8. } else { 16. },
+        regular: font("fonts/FiraSans-Regular.ttf"),
+        bold: font("fonts/FiraSans-Bold.ttf"),
+    };
+    if city.mission.is_some() {
+        commands
+            .spawn(plate(Node {
+                bottom: px(18),
+                right: px(18),
+                padding: UiRect::all(px(6)),
+                ..default()
+            }))
+            .with_children(|p| {
+                ui.button(p, Action::Debrief, "Debrief    [Enter]");
+            });
+        return;
+    }
+    let c = &city.campaign;
+    ui.header(&mut commands, c);
+    for (i, d) in c.districts().iter().enumerate() {
+        ui.marker(&mut commands, c, d, i, i == selection.selected(c));
+    }
+    ui.brief(&mut commands, &city, &selection, &names);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_four_landmarks_are_selectable_and_their_controls_do_not_overlap() {
+        let (campaign, _) = Campaign::prototype();
+        for (w, h) in [
+            (640., 480.),
+            (800., 500.),
+            (1024., 640.),
+            (1280., 720.),
+            (1440., 844.),
+            (1920., 1080.),
+            (800., 800.),
+        ] {
+            let size = Vec2::new(w, h);
+            let label = marker_size(w < 985. || h < 625.);
+            let mut labels = Vec::new();
+            for (i, d) in campaign.districts().iter().enumerate() {
+                let point = projected(size, view::landmark(d.id));
+                assert_eq!(pick(size, point, &campaign), Some(i));
+                let pos = label_position(size, label, d);
+                assert!(pos.x >= 0. && pos.x + label.x <= w && pos.y >= 0. && pos.y + label.y <= h);
+                for &other in &labels {
+                    let delta: Vec2 = pos - other;
+                    assert!(
+                        delta.x.abs() >= label.x || delta.y.abs() >= label.y,
+                        "{w} x {h}: {pos} and {other}"
+                    );
+                }
+                labels.push(pos);
+            }
+        }
+    }
+}

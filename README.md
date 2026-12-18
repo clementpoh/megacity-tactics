@@ -27,6 +27,24 @@ headlessly with the same build to print its final simulation hash.
 cargo run -- --replay playtests/<recording>.jsonl
 ```
 
+## City view
+
+Click a district or its label to inspect the owner, standing, heat and incident
+deadline. **Deploy** starts the selected incident. **1–4** launch directly in
+the Hub, Reservoir, Terrace or Market respectively. **Wait a day** or **Space**
+advances the campaign. **Next** cycles through the latest reports. **Heat guide**
+explains press coverage, funding cuts and inquiries.
+
+After the mission, click **Debrief** or press **Enter** to return to Calyx.
+The trains, airships, water and camera animate independently of the city clock.
+The miniature is built in [skyline.rs](crates/game/src/city/skyline.rs).
+Its landmark positions anchor both the map labels and the camera trips.
+[City materials](crates/game/src/city/texture.rs) generate repeating colour
+and normal maps at startup. The buildings share one material per finish.
+Each finish sets its texture scale in miniature coordinates, and smaller
+mip levels filter the detail as the camera pulls away. All four districts
+still use the prototype tactical map.
+
 ## Tactical view
 
 Press **Tab** to center the view on the active agent while keeping the current

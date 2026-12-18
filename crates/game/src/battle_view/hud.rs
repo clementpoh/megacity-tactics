@@ -142,10 +142,12 @@ pub(super) fn input(
 
 /// Restore the opening shot on launch/restart. During a turn the player
 /// owns the camera, including zoom and yaw when recentering with Tab.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn frame_squad(
     sim: Res<BattleSim>,
     input: Res<HudInput>,
     mut seen: Local<u64>,
+    paused: Option<Res<BattlePaused>>,
     target: Option<ResMut<CameraTarget>>,
     rig: Option<ResMut<CameraRig>>,
     focus: Option<ResMut<CameraFocus>>,
@@ -168,7 +170,8 @@ pub(super) fn frame_squad(
         if let Some(mut view) = view {
             view.0 = crate::view::LevelView::new(sim.state().grid().dims().2);
         }
-    } else if input.pressed == Some(Action::Focus)
+    } else if paused.is_none()
+        && input.pressed == Some(Action::Focus)
         && let Some(unit) = squad_active(&sim).and_then(|id| sim.battle()?.unit(id))
     {
         let pos = unit.pos();

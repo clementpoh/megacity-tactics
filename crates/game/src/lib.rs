@@ -105,8 +105,8 @@ impl Plugin for MapViewPlugin {
             .add_systems(
                 Update,
                 (
-                    handle_level_keys,
-                    camera::move_camera,
+                    handle_level_keys.run_if(not(resource_exists::<battle_view::BattlePaused>)),
+                    camera::move_camera.run_if(not(resource_exists::<battle_view::BattlePaused>)),
                     camera::ease_camera,
                     destruction::observe,
                     sync_map,

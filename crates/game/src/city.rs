@@ -1,14 +1,21 @@
 //! The city map between missions (ADR 0015).
 //!
-//! `sim::city::Campaign` holds the rules; this module shows the campaign as a full-screen
-//! panel and turns keys into campaign commands:
+//! `sim::city::Campaign` holds the rules; this module draws Calyx and turns map clicks
+//! and keys into campaign commands:
 //!
 //! - On the city map, 1 to 9 answer the incident in that district, and Space waits a day.
 //! - In a mission, once the results are up, Enter debriefs it and returns to the city.
 //!
 //! While the city map is up, `BattlePaused` keeps the battle from taking input.
 
+mod geometry;
+mod hud;
+mod motion;
+mod skyline;
+mod texture;
+mod view;
 use bevy::prelude::*;
+use hud::{Action, Selection};
 use sim::city::{Campaign, CityError, CityEvent, MissionPlan};
 use sim::heat::{EXPOSE_AT, INQUIRY_AT};
 use sim::results::Stance;
@@ -63,7 +70,28 @@ impl Plugin for CityPlugin {
             .init_resource::<Mission>()
             .init_resource::<MissionResults>()
             .insert_resource(BattlePaused)
-            .add_systems(Update, (city_keys, show_city).chain());
+            .init_resource::<Selection>()
+            .add_systems(
+                PreUpdate,
+                hud::pointer
+                    .pipe(city_keys)
+                    .after(bevy::input::InputSystems)
+                    .after(bevy::ui::UiSystems::Focus)
+                    .run_if(not(resource_exists::<view::Flight>)),
+            )
+            .add_systems(
+                Update,
+                hud::show_city.after(crate::results::publish_results),
+            )
+            .add_systems(Last, view::advance.run_if(resource_exists::<view::Flight>));
+        if app.is_plugin_added::<bevy::render::RenderPlugin>() {
+            app.add_systems(Startup, view::build)
+                .add_systems(
+                    Update,
+                    motion::animate.run_if(resource_exists::<BattlePaused>),
+                )
+                .add_systems(PostUpdate, view::frame.before(TransformSystems::Propagate));
+        }
     }
 }
 
@@ -80,39 +108,77 @@ const DISTRICT_KEYS: [KeyCode; 9] = [
     KeyCode::Digit9,
 ];
 
-/// Turn keys into campaign commands: launch, wait, or debrief.
+/// Key shortcuts and map buttons go through the same campaign commands.
+/// A rendered trip holds BattlePaused until after the final frame. A
+/// headless game can switch modes immediately.
 #[allow(clippy::too_many_arguments)]
-pub fn city_keys(
+fn city_keys(
+    In(click): In<Option<Action>>,
     mut commands: Commands,
     keys: Res<ButtonInput<KeyCode>>,
+    mut selection: ResMut<Selection>,
     mut city: ResMut<CityLayer>,
     sim: Option<ResMut<BattleSim>>,
     mut mission: ResMut<Mission>,
     mut results: ResMut<MissionResults>,
     fog: Option<ResMut<FogMemory>>,
+    roots: Query<(), With<view::CityRoot>>,
 ) {
-    if city.mission.is_some() {
-        if keys.just_pressed(KeyCode::Enter)
-            && let Some(report) = results.0.clone()
+    if let Some(plan) = city.mission {
+        if (keys.just_pressed(KeyCode::Enter) || click == Some(Action::Debrief))
+            && let Some(report) = &results.0
         {
-            let outcome = city.campaign.debrief(&report);
+            let outcome = city.campaign.debrief(report);
+            let success = outcome.is_ok();
             city.record(outcome);
-            city.mission = None;
-            results.0 = None;
-            commands.insert_resource(BattlePaused);
+            if success {
+                city.mission = None;
+                results.0 = None;
+                selection.reset_news();
+                commands.insert_resource(BattlePaused);
+                if !roots.is_empty() {
+                    commands.insert_resource(view::Flight::new(plan.district));
+                }
+            }
         }
         return;
     }
-    if keys.just_pressed(KeyCode::Space) {
-        let outcome = city.campaign.wait();
-        city.record(outcome);
-        return;
-    }
-    let pressed = DISTRICT_KEYS.iter().position(|k| keys.just_pressed(*k));
-    let Some(district) = pressed.and_then(|i| city.campaign.districts().get(i).map(|d| d.id))
-    else {
+    let action = if keys.just_pressed(KeyCode::Space) {
+        Some(Action::Wait)
+    } else {
+        DISTRICT_KEYS
+            .iter()
+            .position(|k| keys.just_pressed(*k))
+            .map(Action::Launch)
+            .or(click)
+    };
+    let index = match action {
+        Some(Action::Select(i)) => {
+            selection.index = Some(i);
+            city.refusal = None;
+            return;
+        }
+        Some(Action::Wait) => {
+            let outcome = city.campaign.wait();
+            city.record(outcome);
+            *selection = Selection::default();
+            return;
+        }
+        Some(Action::News) => {
+            selection.news = (selection.news + 1) % city.news.len().max(1);
+            return;
+        }
+        Some(Action::Heat) => {
+            selection.heat = !selection.heat;
+            return;
+        }
+        Some(Action::Launch(i)) => i,
+        _ => return,
+    };
+    let Some(district) = city.campaign.districts().get(index).map(|d| d.id) else {
         return;
     };
+    selection.index = Some(index);
     match city.campaign.launch(district) {
         Ok(plan) => {
             city.refusal = None;
@@ -126,7 +192,11 @@ pub fn city_keys(
             }
             mission.0 = plan.context;
             results.0 = None;
-            commands.remove_resource::<BattlePaused>();
+            if roots.is_empty() {
+                commands.remove_resource::<BattlePaused>();
+            } else {
+                commands.insert_resource(view::Flight::new(district));
+            }
         }
         Err(e) => city.refusal = Some(e),
     }
@@ -142,95 +212,6 @@ impl CityLayer {
             Err(e) => self.refusal = Some(e),
         }
     }
-}
-
-/// Rebuild the city panel (or, in a mission with results up, the debrief hint)
-/// whenever the city or the results change.
-pub fn show_city(
-    mut commands: Commands,
-    city: Res<CityLayer>,
-    results: Res<MissionResults>,
-    names: Res<FactionNames>,
-    panels: Query<Entity, With<CityPanel>>,
-    assets: Option<Res<AssetServer>>,
-) {
-    if !city.is_changed() && !results.is_changed() && !names.is_changed() {
-        return;
-    }
-    for panel in &panels {
-        commands.entity(panel).despawn();
-    }
-    let text = TextFont {
-        font_size: FontSize::Px(18.0),
-        ..default()
-    };
-    let colour = TextColor(Color::srgb(0.92, 0.94, 0.9));
-    if city.mission.is_some() {
-        if results.0.is_some() {
-            commands.spawn((
-                CityPanel,
-                Node {
-                    position_type: PositionType::Absolute,
-                    left: Val::Px(24.0),
-                    bottom: Val::Px(24.0),
-                    padding: UiRect::all(Val::Px(12.0)),
-                    ..default()
-                },
-                BackgroundColor(Color::srgba(0.05, 0.07, 0.1, 0.85)),
-                children![(
-                    Text::new("Enter: debrief and return to the city"),
-                    text,
-                    colour
-                )],
-            ));
-        }
-        return;
-    }
-    let mut panel = commands.spawn((
-        CityPanel,
-        Node {
-            position_type: PositionType::Absolute,
-            left: Val::Px(0.0),
-            top: Val::Px(0.0),
-            width: Val::Percent(100.0),
-            height: Val::Percent(100.0),
-            padding: UiRect::all(Val::Px(32.0)),
-            overflow: Overflow::clip(),
-            ..default()
-        },
-        GlobalZIndex(10),
-        BackgroundColor(Color::srgb(0.05, 0.07, 0.1)),
-    ));
-    if let Some(assets) = assets {
-        panel.with_child((
-            ImageNode::new(assets.load("city/calyx-eve.png")),
-            Node {
-                position_type: PositionType::Absolute,
-                right: Val::Px(0.0),
-                top: Val::Px(0.0),
-                width: Val::Vw(100.0),
-                height: Val::Vh(100.0),
-                min_width: Val::Vh(100.0 * 16.0 / 9.0),
-                min_height: Val::Vw(100.0 * 9.0 / 16.0),
-                ..default()
-            },
-        ));
-    }
-    panel.with_child((
-        Node {
-            width: Val::Percent(100.0),
-            max_width: Val::Px(770.0),
-            align_self: AlignSelf::FlexStart,
-            padding: UiRect::all(Val::Px(24.0)),
-            ..default()
-        },
-        BackgroundColor(Color::srgba(0.05, 0.07, 0.1, 0.91)),
-        children![(
-            Text::new(city_lines(&city, &names).join("\n")),
-            text,
-            colour
-        )],
-    ));
 }
 
 /// The lines of the city map, top to bottom.
@@ -415,5 +396,126 @@ mod tests {
         city.refusal = Some(CityError::DistrictClosed);
         let lines = city_lines(&city, &FactionNames::default());
         assert!(lines.contains(&"Refused: a Pax Mutual inquiry keeps us out".to_string()));
+    }
+
+    fn city_app() -> App {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins)
+            .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
+                std::time::Duration::from_millis(100),
+            ))
+            .init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<ButtonInput<MouseButton>>()
+            .insert_resource(BattleSim::new(sim::prototype_map::prototype_state()))
+            .add_plugins(CityPlugin);
+        let mut window = Window::default();
+        window.set_cursor_position(Some(Vec2::splat(30.)));
+        app.world_mut().spawn(window);
+        app.world_mut().spawn(view::CityRoot);
+        app.update();
+        app
+    }
+
+    // Stand in for layout only. Exercise the actual HUD buttons and hit tests.
+    fn click(app: &mut App, action: Action) {
+        let world = app.world_mut();
+        let mut buttons = world.query::<(&Action, &mut ComputedNode, &mut UiGlobalTransform)>();
+        let (_, mut node, mut transform) = buttons
+            .iter_mut(world)
+            .find(|(button, ..)| **button == action)
+            .expect("visible control");
+        node.size = Vec2::splat(20.);
+        *transform = UiGlobalTransform::from_xy(30., 30.);
+        world
+            .resource_mut::<ButtonInput<MouseButton>>()
+            .press(MouseButton::Left);
+        app.update();
+        app.world_mut()
+            .resource_mut::<ButtonInput<MouseButton>>()
+            .reset_all();
+    }
+
+    #[test]
+    fn inspecting_districts_and_paging_news_do_not_spend_a_day_or_launch() {
+        let mut app = city_app();
+        let city = app.world().resource::<CityLayer>();
+        let quiet = city
+            .campaign
+            .districts()
+            .iter()
+            .position(|d| city.campaign.incident(d.id).is_none())
+            .unwrap();
+        click(&mut app, Action::Select(quiet));
+        assert_eq!(app.world().resource::<Selection>().index, Some(quiet));
+        click(&mut app, Action::News);
+        assert_eq!(app.world().resource::<Selection>().news, 1);
+        click(&mut app, Action::Heat);
+        assert!(app.world().resource::<Selection>().heat);
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(DISTRICT_KEYS[quiet]);
+        app.update();
+        let city = app.world().resource::<CityLayer>();
+        assert_eq!(city.refusal, Some(CityError::NoIncident));
+        assert!(city.mission.is_none());
+        assert_eq!(city.campaign.day(), 1);
+        assert!(!app.world().contains_resource::<view::Flight>());
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .reset_all();
+        click(&mut app, Action::Wait);
+        assert_eq!(app.world().resource::<CityLayer>().campaign.day(), 2);
+        assert!(!app.world().resource::<Selection>().heat);
+    }
+
+    #[test]
+    fn deploy_and_debrief_hold_the_pause_until_the_camera_lands() {
+        let mut app = city_app();
+        let city = app.world().resource::<CityLayer>();
+        let index = city
+            .campaign
+            .districts()
+            .iter()
+            .rposition(|d| city.campaign.incident(d.id).is_some())
+            .unwrap();
+        let district = city.campaign.districts()[index].id;
+        let mut expected = city.campaign.clone();
+        let plan = expected.launch(district).unwrap();
+        click(&mut app, Action::Select(index));
+        click(&mut app, Action::Launch(index));
+        assert_eq!(app.world().resource::<CityLayer>().mission, Some(plan));
+        assert!(app.world().contains_resource::<view::Flight>());
+        assert!(app.world().contains_resource::<BattlePaused>());
+        for _ in 0..20 {
+            app.update();
+        }
+        assert!(!app.world().contains_resource::<BattlePaused>());
+        assert!(!app.world().contains_resource::<view::Flight>());
+        let sim = app.world().resource::<BattleSim>();
+        assert!(sim.log().is_empty());
+        let mut report = sim::results::mission_report(sim.state(), plan.context);
+        report.outcome = Some(sim::battle::Outcome::SquadWon);
+        report.heat_added = 7;
+        app.world_mut().resource_mut::<MissionResults>().0 = Some(report);
+        app.update();
+        click(&mut app, Action::Debrief);
+        assert!(app.world().contains_resource::<view::Flight>());
+        assert!(app.world().contains_resource::<BattlePaused>());
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(DISTRICT_KEYS[1]);
+        app.update();
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .reset_all();
+        for _ in 0..20 {
+            app.update();
+        }
+        let city = app.world().resource::<CityLayer>();
+        assert!(city.mission.is_none() && city.refusal.is_none());
+        assert_eq!(city.campaign.day(), 2);
+        assert_eq!(city.campaign.heat(district), 7 - sim::heat::DECAY_PER_DAY);
+        assert!(app.world().contains_resource::<BattlePaused>());
+        assert!(!app.world().contains_resource::<view::Flight>());
     }
 }

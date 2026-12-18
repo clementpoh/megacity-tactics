@@ -1,0 +1,288 @@
+//! Seamless miniature materials. Bake once at startup, including the mip
+//! levels used when a whole building occupies only a few pixels.
+use bevy::{
+    asset::RenderAssetUsages,
+    image::{ImageAddressMode, ImageSampler, ImageSamplerDescriptor},
+    prelude::*,
+    render::render_resource::{Extent3d, TextureDimension, TextureFormat},
+};
+use std::f32::consts::TAU;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Finish {
+    Limestone,
+    Paving,
+    Windows,
+    Copper,
+    Brass,
+    Leaves,
+    Canvas,
+    Canopy,
+    Pool,
+    Enamel,
+}
+
+const SIDE: usize = 128;
+
+// Periodic value noise. Sampling the same field at different frequencies
+// gives broad stains and fine grain without seams at the tile boundaries.
+fn hash(x: u32, y: u32) -> f32 {
+    let mut h = x.wrapping_mul(0x8da6b343) ^ y.wrapping_mul(0xd8163841);
+    h = (h ^ (h >> 16)).wrapping_mul(0x7feb352d);
+    (h ^ (h >> 15)) as f32 / u32::MAX as f32
+}
+
+fn noise(p: Vec2, n: u32) -> f32 {
+    let v = p * n as f32;
+    let cell = v.floor().as_uvec2();
+    let f = v.fract();
+    let t = f * f * (Vec2::splat(3.) - 2. * f);
+    let row = |y| hash(cell.x % n, y % n).lerp(hash((cell.x + 1) % n, y % n), t.x);
+    row(cell.y).lerp(row(cell.y + 1), t.y)
+}
+
+// Return the distance to the nearest joint in cell units and a per-panel tint.
+fn panels(p: Vec2, cols: u32, rows: u32, stagger: bool) -> (Vec2, f32) {
+    let v = p.y * rows as f32;
+    let row = v.floor() as u32;
+    let u = p.x * cols as f32 + if stagger && row % 2 == 1 { 0.5 } else { 0. };
+    let edge = Vec2::splat(0.5) - (Vec2::new(u.fract(), v.fract()) - 0.5).abs();
+    (edge, hash(u.floor() as u32 % cols, row % rows))
+}
+
+impl Finish {
+    /// Width of one repeat in miniature coordinates.
+    pub fn span(self) -> f32 {
+        match self {
+            Self::Limestone => 2.4,
+            Self::Paving => 2.45,
+            Self::Windows => 1.56,
+            Self::Copper => 1.6,
+            Self::Brass => 1.,
+            Self::Leaves => 1.15,
+            Self::Canvas => 0.64,
+            Self::Canopy => 15.,
+            Self::Pool => 2.8,
+            Self::Enamel => 1.25,
+        }
+    }
+
+    // Linear albedo multiplier and relief. The larger-scale colour comes
+    // from the architecture, so the same stone can serve trim and masonry.
+    fn sample(self, p: Vec2) -> (Vec3, f32) {
+        let broad = noise(p, 4) - 0.5;
+        let grain = noise(p, 32) - 0.5;
+        let fine = noise(p, 86) - 0.5;
+        let grey = Vec3::splat;
+        let warm = Vec3::new(1., 0.95, 0.84);
+        match self {
+            Self::Limestone | Self::Paving => {
+                let street = self == Self::Paving;
+                let (e, t) = if street {
+                    panels(p, 6, 6, false)
+                } else {
+                    panels(p, 3, 6, true)
+                };
+                let joint = if street {
+                    e.min_element()
+                } else {
+                    (e.x * 2.).min(e.y)
+                };
+                let bevel = (joint * 15.).min(1.);
+                let stone = 0.76 + 0.21 * t + 0.14 * broad + 0.1 * grain + 0.07 * fine;
+                let shade: f32 = if street { 0.65 } else { 0.68 };
+                let tint = warm.lerp(Vec3::ONE, t);
+                (
+                    tint * stone * shade.lerp(1., bevel),
+                    bevel * 0.47 + 0.036 * grain + 0.028 * fine,
+                )
+            }
+            Self::Windows => {
+                let (e, t) = panels(p, 6, 4, false);
+                let frame = (e.min_element() * 11.).min(1.);
+                let sky = (TAU * (p.x + 2. * p.y)).sin() * 0.12;
+                let pane = Vec3::new(0.78, 0.96, 1.) * (0.39 + t * 0.57 + sky);
+                let tint = if t > 0.85 {
+                    Vec3::new(1., 0.71, 0.33)
+                } else {
+                    pane
+                };
+                (
+                    grey(0.18).lerp(tint, frame),
+                    0.24 * (1. - frame) + 0.012 * broad,
+                )
+            }
+            Self::Copper => {
+                let (e, t) = panels(p, 4, 6, true);
+                let seam = (e.min_element() * 14.).min(1.);
+                let age = (0.44 - broad - 0.55 * grain).clamp(0., 1.);
+                let metal = Vec3::new(0.68, 0.62, 0.45).lerp(Vec3::new(0.82, 1., 0.92), age);
+                (
+                    metal * (0.71 + 0.25 * t + fine * 0.11) * (0.5 + 0.5 * seam),
+                    0.38 * seam + 0.06 * grain,
+                )
+            }
+            Self::Brass | Self::Enamel => {
+                let brushed = noise(Vec2::new(p.x, p.y * 8.), 12) - 0.5;
+                (grey(0.9 + brushed * 0.16 + broad * 0.12), brushed * 0.045)
+            }
+            Self::Leaves => {
+                let leaf = 0.5 + 0.34 * broad + 0.78 * grain + 0.45 * fine;
+                let green =
+                    Vec3::new(0.13, 0.25, 0.15).lerp(Vec3::new(1., 1., 0.66), leaf.clamp(0., 1.));
+                (green, leaf * 0.72)
+            }
+            Self::Canvas => {
+                let weave = ((p.x * TAU * 32.).cos() + (p.y * TAU * 32.).cos()) * 0.04;
+                (warm * (0.89 + weave + 0.16 * broad), weave + 0.04 * grain)
+            }
+            Self::Canopy => {
+                let cloud = broad * 0.42 + grain * 0.17 + fine * 0.05;
+                (warm * (0.82 + cloud), 0.)
+            }
+            Self::Pool => {
+                let a = (p.dot(Vec2::new(3., 5.)) * TAU + 2. * broad).sin();
+                let b = (p.dot(Vec2::new(-4., 7.)) * TAU + 3. * broad).sin();
+                let ripple = 0.5 * (a + b) + 0.18 * grain;
+                let glint = ripple.max(0.).powi(4);
+                (
+                    Vec3::new(0.6, 0.72, 0.76) + grey(0.18 * broad + glint * 0.32),
+                    ripple * 0.52,
+                )
+            }
+        }
+    }
+
+    pub fn material(self, images: &mut Assets<Image>) -> StandardMaterial {
+        let (roughness, metallic) = match self {
+            Self::Windows => (0.22, 0.29),
+            Self::Brass => (0.31, 0.68),
+            Self::Copper => (0.47, 0.37),
+            Self::Pool => (0.16, 0.12),
+            Self::Enamel => (0.39, 0.19),
+            Self::Leaves | Self::Canvas => (0.89, 0.),
+            _ => (0.72, 0.),
+        };
+        let samples: Vec<_> = (0..SIDE * SIDE)
+            .map(|i| self.sample(Vec2::new((i % SIDE) as f32, (i / SIDE) as f32) / SIDE as f32))
+            .collect();
+        let base = tile(samples.iter().map(|s| s.0).collect());
+        let mut material = StandardMaterial {
+            base_color_texture: Some(images.add(base)),
+            perceptual_roughness: roughness,
+            metallic,
+            ..default()
+        };
+        if self == Self::Canopy {
+            material.unlit = true;
+            material.fog_enabled = false;
+            material.cull_mode = None;
+        } else {
+            let height = |x: usize, y: usize| samples[(y % SIDE) * SIDE + (x % SIDE)].1;
+            let normals = (0..SIDE * SIDE).map(|i| {
+                let (x, y) = (i % SIDE, i / SIDE);
+                let dx = height(x + SIDE - 1, y) - height(x + 1, y);
+                let dy = height(x, y + SIDE - 1) - height(x, y + 1);
+                Vec3::new(dx, dy, 1.).normalize() * 0.5 + 0.5
+            });
+            material.normal_map_texture = Some(images.add(tile(normals.collect())));
+        }
+        material
+    }
+}
+
+// Average in linear space for both colours and encoded normal vectors.
+fn tile(mut level: Vec<Vec3>) -> Image {
+    let mut image = Image::new_uninit(
+        Extent3d {
+            width: SIDE as u32,
+            height: SIDE as u32,
+            depth_or_array_layers: 1,
+        },
+        TextureDimension::D2,
+        TextureFormat::Rgba8Unorm,
+        RenderAssetUsages::RENDER_WORLD,
+    );
+    let mut pixels = Vec::with_capacity(SIDE * SIDE * 6);
+    let mut width = SIDE;
+    loop {
+        for pixel in &level {
+            pixels.extend(pixel.to_array().map(|v| (v * 255.).round() as u8));
+            pixels.push(255);
+        }
+        if width == 1 {
+            break;
+        }
+        let mut next = Vec::with_capacity(width * width / 4);
+        for y in (0..width).step_by(2) {
+            for x in (0..width).step_by(2) {
+                let i = x + y * width;
+                next.push(
+                    (level[i] + level[i + 1] + level[i + width] + level[i + width + 1]) * 0.25,
+                );
+            }
+        }
+        level = next;
+        width /= 2;
+        image.texture_descriptor.mip_level_count += 1;
+    }
+    image.data = Some(pixels);
+    image.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
+        address_mode_u: ImageAddressMode::Repeat,
+        address_mode_v: ImageAddressMode::Repeat,
+        anisotropy_clamp: 4,
+        ..ImageSamplerDescriptor::linear()
+    });
+    image
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn all_finishes_repeat_and_filter_down_to_one_pixel() {
+        let mut images = Assets::default();
+        for finish in [
+            Finish::Limestone,
+            Finish::Paving,
+            Finish::Windows,
+            Finish::Copper,
+            Finish::Brass,
+            Finish::Leaves,
+            Finish::Canvas,
+            Finish::Canopy,
+            Finish::Pool,
+            Finish::Enamel,
+        ] {
+            for direction in [Vec2::X, Vec2::Y] {
+                for k in 0..SIDE {
+                    let p = Vec2::splat(k as f32 / SIDE as f32);
+                    let (c, h) = finish.sample(p);
+                    let (repeat, rh) = finish.sample(p + direction);
+                    assert!(
+                        c.distance(repeat) < 0.0001 && (h - rh).abs() < 0.0001,
+                        "{finish:?}"
+                    );
+                }
+            }
+            let material = finish.material(&mut images);
+            assert_eq!(
+                material.normal_map_texture.is_some(),
+                finish != Finish::Canopy
+            );
+            assert!(material.base_color_texture.is_some());
+            for handle in material
+                .base_color_texture
+                .into_iter()
+                .chain(material.normal_map_texture)
+            {
+                let image = images.get(&handle).unwrap();
+                let levels = image.texture_descriptor.mip_level_count;
+                assert_eq!(SIDE >> (levels - 1), 1);
+                let bytes: usize = (0..levels).map(|mip| 4 * (SIDE >> mip).pow(2)).sum();
+                assert_eq!(image.data.as_ref().unwrap().len(), bytes);
+            }
+        }
+    }
+}
