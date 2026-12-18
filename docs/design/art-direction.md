@@ -29,7 +29,7 @@ This keeps the four strata from [Tone](README.md#tone) and gives each one a vers
 | **The Veil facility** (pre-collapse) | Clinical and exact: white tile, rounded corners, sealed doors, instrument panels; symmetry without ornament | Protocols, not forms: checklists painted on walls, numbered procedures, signage in an older version of the city's script | Cold, shadowless white-green | A laboratory that was evacuated in an orderly way |
 | **The deep** (before the collapse) | Columns and stairs at a scale no one could use; proportions close to classical but not quite; surfaces that look carved, grown or both | None. The paperwork stops. Its absence is the warning | No source; things are lit from the wrong side | A temple built for something that never needed stairs |
 
-**The founding city is still concrete.** Tone used to call it brutalist. This draft keeps the concrete but makes it stripped classical (the colossal order without ornament, as in 1930s civic buildings), so the garden city reads as its descendant and the descent reads as one civilisation getting older. ADR 0030 records this change.
+**The founding city is still concrete.** Tone used to call it brutalist. This draft keeps the concrete but makes it stripped classical (the colossal order without ornament, as in 1930s civic buildings), so the garden city reads as its descendant and the descent reads as one civilisation getting older. Clement agreed this on 2026-12-18; ADR 0030 records it.
 
 **The Hub is the purest version.** The Senate, the Wellspring Authority and the Founders' Reserve sit over Station Zero, so the grandest classical halls in the city stand directly above the tap. The Rim is the loosest: ship gates, cheap housing, Skyward's chalk marks, where the order frays and the real sky shows.
 
@@ -135,7 +135,6 @@ Short briefs for a concept artist or an image model. Each names what the image m
 
 ## Open
 
-- Whether the founding city should be stripped classical (this draft) or stay brutalist, as Tone and world.md said before this draft.
 - The faction colours above are guesses; they need a check that all of them, plus the squad and the UX overlays, stay distinct for common colour-vision deficiencies.
 - How much paperwork the city map can take before it slows triage: a readable map comes first.
 - Whether the stamp callouts in battle feel right in motion, or read as a joke. Needs a test in the prototype.

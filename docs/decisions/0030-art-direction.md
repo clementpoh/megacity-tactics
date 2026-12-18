@@ -1,6 +1,6 @@
 # 0030: Art direction: civic neoclassical futurism and bureaucracy (draft)
 
-- Status: proposed
+- Status: proposed (Clement agreed the overall direction and stripped classical over brutalist on 2026-12-18)
 - Date: 2026-12-18
 
 ## Context
