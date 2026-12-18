@@ -20,6 +20,19 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0019.facing | Front arc of five directions drives sight | Built | `fog.rs` `sees_from_facing` | `a_facing_unit_sees_its_front_and_not_its_back` | 2026-12-18 |
 | 0019.turn | Turning costs half an AP | Built | `battle.rs` `TURN_UNITS` | `turning_costs_half_an_ap` in `tests/facing.rs` | 2026-12-18 |
 | 0025.1 | Violence and noise make civilians afraid | Partly | `civilians.rs` `Fleeing` | `gunfire_alone_does_not_make_civilians_flee` | 2026-12-18 |
+| 0022.escalate | Creatures escalate by kind (built); humans escalate by gear (not built) | Partly | `battle.rs` `UnitKind` covers the kind half; no human gear exists | `a_window_that_witnesses_turns_into_an_enemy_at_the_end_of_the_round` | 2026-12-18 |
+| 0022.sources | Enemy gear from issue, the black market and horror kit | Not built | none | none | 2026-12-18 |
+| 0022.verbs | Each gear step adds a verb, not a damage tier | Not built | none | none | 2026-12-18 |
+| 0022.procure | Agency gear by licence, trade or capture, each with its cost | Not built | none | none | 2026-12-18 |
+| 0024.1 | Six slots, no weight, no swapping: main weapon, secondary, armour, two belt, backpack | Partly | `battle.rs` `Unit::weapon` (main weapon only) | `weapon_is_a_plain_value` | 2026-12-18 |
+| 0024.1b | The secondary slot holds a sidearm or a melee weapon, not both | Not built | none | none | 2026-12-18 |
+| 0024.2 | Ablative armour: armour points soak damage before HP | Not built | none | none | 2026-12-18 |
+| 0024.3 | Belt items are used up; throws land exactly; charges go off next turn | Not built | none | none | 2026-12-18 |
+| 0024.4 | Magazines for every gun in the main game; none in the prototype | Not built | none (prototype has no ammunition, as intended) | none | 2026-12-18 |
+| 0024.5 | Dropped gear can be picked up for 1 AP | Not built | none | none | 2026-12-18 |
+| 0024.6 | Armoury with provenance; loadouts refill from stock | Not built | none | none | 2026-12-18 |
+| 0024.7 | Recovery depends on holding the field | Not built | none | none | 2026-12-18 |
+| 0024.8 | Prototype set: carbine, pistol, knife, unarmed strike, vest, canister, charge | Partly | `ranged.rs` `CARBINE`; melee constants in `battle.rs` | `weapon_is_a_plain_value`, `a_diagonal_attack_lands_and_keeps_its_whole_ap_cost` | 2026-12-18 |
 | 0025.3 | Being afraid makes civilians flee and panic spreads | Not built | none | none | 2026-12-18 |
 
 Note on 0025.1: the table marks it Partly because fleeing exists, but the test named proves only that gunfire alone does not make civilians flee, not that violence does. That is the part not yet built.
