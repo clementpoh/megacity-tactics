@@ -10,6 +10,7 @@ The design is split by topic:
 | [world.md](world.md) | The city, world and history, the enclaves, Founding Day, off-world colonies |
 | [factions.md](factions.md) | Factions, key characters, relationships, agendas, the faction web, minor organizations |
 | [tactical.md](tactical.md) | Tactical layer, maps and destruction, witnesses, collateral and civilians |
+| [art-direction.md](art-direction.md) | Art direction (draft): civic neoclassical futurism and bureaucracy, strata, palette, paperwork UI, how the horror breaks the order |
 | [enemies.md](enemies.md) | Non-human enemies: the roster by act, creatures, large enemies |
 | [equipment.md](equipment.md) | Weapons, armour and items: slots, wear, throwing, ammunition, the armoury and recovery |
 | [research.md](research.md) | The research web: projects, what each needs, gear owners (draft) |
@@ -35,13 +36,15 @@ The tone is an optimistic city under strain, and the clash between that optimism
 
 - **Look:** layered by era, in four strata. The deeper the player goes, the older and stranger the architecture, so the art direction carries part of the three-act reveal.
     1. **Garden city** (AF 120 to 200): spires and mid-levels; solarpunk, green and lit by the Canopy's made daylight.
-    2. **Founding city** (AF 0 to 120): the upper undercity; brutalist megastructures, buried when the garden city rose over them.
+    2. **Founding city** (AF 0 to 120): the upper undercity; monumental concrete megastructures in a stripped classical style, buried when the garden city rose over them.
     3. **The Veil facility** (pre-collapse): the programme site the founders built on; clean, clinical and older than the founding.
     4. **The deep** (before the collapse): what the earlier civilization left around Station Zero, at a scale that is not human.
 - **Why optimism:** it gives the player something to protect, and it sets the game apart from the many dystopian megacities.
 - **The turn:** the hopeful city slowly becomes a lie the player helps maintain (see the cover-up under The player).
 
 ## Art direction
+
+The overall style is futurist neoclassical civic grandeur filled with bureaucracy: a civic monument that turned into an office. Strata, palette, faction looks, the paperwork interface and how the horror breaks the order are in [art-direction.md](art-direction.md) (draft, ADR 0030).
 
 - **City.** Use *X-COM: Apocalypse* as the reference for a civic, inhabited future. Give the garden districts planted terraces, colorful transit signage, and broad, clean architectural forms. Let older concrete infrastructure emerge at the lower levels. Early horror can appear in full daylight, among places people still use every day.
 - **Squad.** Draw on *Phoenix Point* for practical, modular field gear. Use slightly stylized proportions, distinct helmet profiles, and broad armor color blocks that read from the tactical camera. Check these shapes and colors with movement, selection, and terrain overlays visible.
