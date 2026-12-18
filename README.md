@@ -35,6 +35,11 @@ the Hub, Reservoir, Terrace or Market respectively. **Wait a day** or **Space**
 advances the campaign. **Next** cycles through the latest reports. **Heat guide**
 explains press coverage, funding cuts and inquiries.
 
+Click **Landmarks** or press **L** to inspect the [nine faction headquarters](docs/design/factions.md#headquarters).
+Use **Previous** and **Next** or the left and right arrow keys to move between them.
+**Esc** or **L** returns to the same district selection. Browsing leaves the
+campaign clock and incidents unchanged.
+
 After the mission, click **Debrief** or press **Enter** to return to Calyx.
 The trains, airships, water and camera animate independently of the city clock.
 The miniature is built in [skyline.rs](crates/game/src/city/skyline.rs).

@@ -4,12 +4,15 @@
 //! and keys into campaign commands:
 //!
 //! - On the city map, 1 to 9 answer the incident in that district, and Space waits a day.
+//! - L opens the landmark tour. Left and right change views and Esc returns to the map.
 //! - In a mission, once the results are up, Enter debriefs it and returns to the city.
 //!
 //! While the city map is up, `BattlePaused` keeps the battle from taking input.
 
 mod geometry;
+mod hub;
 mod hud;
+mod landmarks;
 mod motion;
 mod skyline;
 mod texture;
@@ -141,6 +144,24 @@ fn city_keys(
                 }
             }
         }
+        return;
+    }
+    if let Some(index) = selection.landmark {
+        let count = landmarks::SITES.len();
+        if keys.just_pressed(KeyCode::Escape)
+            || keys.just_pressed(KeyCode::KeyL)
+            || click == Some(Action::Back)
+        {
+            selection.landmark = None;
+        } else if keys.just_pressed(KeyCode::ArrowRight) || click == Some(Action::Next) {
+            selection.landmark = Some((index + 1) % count);
+        } else if keys.just_pressed(KeyCode::ArrowLeft) || click == Some(Action::Previous) {
+            selection.landmark = Some((index + count - 1) % count);
+        }
+        return;
+    }
+    if keys.just_pressed(KeyCode::KeyL) || click == Some(Action::Landmarks) {
+        selection.landmark = Some(0);
         return;
     }
     let action = if keys.just_pressed(KeyCode::Space) {
@@ -466,6 +487,42 @@ mod tests {
         click(&mut app, Action::Wait);
         assert_eq!(app.world().resource::<CityLayer>().campaign.day(), 2);
         assert!(!app.world().resource::<Selection>().heat);
+    }
+
+    #[test]
+    fn landmark_tour_wraps_and_preserves_the_campaign_and_map_controls() {
+        let mut app = city_app();
+        let before = app.world().resource::<CityLayer>().clone();
+        let open = before
+            .campaign
+            .districts()
+            .iter()
+            .position(|d| before.campaign.incident(d.id).is_some())
+            .unwrap();
+        click(&mut app, Action::Select(open));
+        click(&mut app, Action::News);
+        click(&mut app, Action::Heat);
+        click(&mut app, Action::Landmarks);
+        let current = |app: &App| app.world().resource::<Selection>().landmark;
+        assert_eq!(current(&app), Some(0));
+        click(&mut app, Action::Previous);
+        assert_eq!(current(&app), Some(landmarks::SITES.len() - 1));
+        for i in 0..landmarks::SITES.len() {
+            click(&mut app, Action::Next);
+            assert_eq!(current(&app), Some(i));
+        }
+        click(&mut app, Action::Back);
+        let selection = app.world().resource::<Selection>();
+        assert_eq!(selection.landmark, None);
+        assert_eq!(selection.index, Some(open));
+        assert_eq!(selection.news, 1);
+        assert!(selection.heat);
+        let city = app.world().resource::<CityLayer>();
+        assert_eq!(city.campaign, before.campaign);
+        assert_eq!(city.news, before.news);
+        assert!(city.mission.is_none() && city.refusal.is_none());
+        assert!(!app.world().contains_resource::<view::Flight>());
+        assert!(app.world().contains_resource::<BattlePaused>());
     }
 
     #[test]

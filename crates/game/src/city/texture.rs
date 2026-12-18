@@ -20,6 +20,7 @@ pub(super) enum Finish {
     Canopy,
     Pool,
     Enamel,
+    Daylight,
 }
 
 const SIDE: usize = 128;
@@ -63,7 +64,7 @@ impl Finish {
             Self::Canvas => 0.64,
             Self::Canopy => 15.,
             Self::Pool => 2.8,
-            Self::Enamel => 1.25,
+            Self::Enamel | Self::Daylight => 1.25,
         }
     }
 
@@ -122,7 +123,7 @@ impl Finish {
                     0.38 * seam + 0.06 * grain,
                 )
             }
-            Self::Brass | Self::Enamel => {
+            Self::Brass | Self::Enamel | Self::Daylight => {
                 let brushed = noise(Vec2::new(p.x, p.y * 8.), 12) - 0.5;
                 (grey(0.9 + brushed * 0.16 + broad * 0.12), brushed * 0.045)
             }
@@ -169,6 +170,11 @@ impl Finish {
         let base = tile(samples.iter().map(|s| s.0).collect());
         let mut material = StandardMaterial {
             base_color_texture: Some(images.add(base)),
+            emissive: if self == Self::Daylight {
+                LinearRgba::rgb(5.5, 2.05, 0.16)
+            } else {
+                LinearRgba::BLACK
+            },
             perceptual_roughness: roughness,
             metallic,
             ..default()
@@ -254,6 +260,7 @@ mod tests {
             Finish::Canopy,
             Finish::Pool,
             Finish::Enamel,
+            Finish::Daylight,
         ] {
             for direction in [Vec2::X, Vec2::Y] {
                 for k in 0..SIDE {

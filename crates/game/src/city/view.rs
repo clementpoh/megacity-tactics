@@ -1,6 +1,6 @@
 //! Share a single camera with battle picking and UI. The miniature sits
 //! beyond the tactical far plane and has no entities in the battle grid.
-use super::{CityLayer, skyline, texture::Finish};
+use super::{CityLayer, landmarks, skyline, texture::Finish};
 use crate::battle_view::BattlePaused;
 use bevy::prelude::*;
 use sim::heat::DistrictId;
@@ -112,15 +112,17 @@ pub(super) fn build(
             .clone()
     };
     super::motion::populate(&mut commands, root, &mut meshes, material(Finish::Enamel));
-    for (label, batch) in [
-        ("Inner wards", skyline::district()),
-        ("Outer city", skyline::rim()),
-        ("Glass canopy", skyline::canopy()),
+    landmarks::hall_lights(&mut commands, root);
+    for (label, batch, rotation) in [
+        ("Inner wards", skyline::district(), Quat::IDENTITY),
+        ("Outer city", skyline::rim(), landmarks::rim_rotation()),
+        ("Glass canopy", skyline::canopy(), Quat::IDENTITY),
     ] {
         for (finish, mesh) in batch.surfaces() {
             let mut entity = commands.spawn((
                 ChildOf(root),
                 Name::new(format!("{label} {finish:?}")),
+                Transform::from_rotation(rotation),
                 Mesh3d(meshes.add(mesh)),
                 MeshMaterial3d(material(finish)),
             ));
@@ -146,6 +148,7 @@ pub(super) struct Street {
 #[allow(clippy::too_many_arguments)]
 pub(super) fn frame(
     flight: Option<Res<Flight>>,
+    selection: Res<super::Selection>,
     mut veil: Query<&mut BackgroundColor, With<Haze>>,
     time: Res<Time>,
     city: Res<CityLayer>,
@@ -191,11 +194,15 @@ pub(super) fn frame(
             *sun = Transform::from_xyz(-14., 11., -4.).looking_at(Vec3::ZERO, Vec3::Y);
         }
         light.illuminance = 14500. + 900. * (time.elapsed_secs() * 0.37).sin();
-        let mut pose = approach(
-            window.size(),
-            flight.as_ref().map_or(FOCUS, |f| f.target),
-            t,
-        );
+        let mut pose = if let Some(index) = selection.landmark {
+            landmarks::SITES[index].camera(window.size())
+        } else {
+            approach(
+                window.size(),
+                flight.as_ref().map_or(FOCUS, |f| f.target),
+                t,
+            )
+        };
         pose.translation += ORIGIN;
         *camera = pose;
     } else {

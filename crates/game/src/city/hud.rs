@@ -1,5 +1,9 @@
 //! City controls share the street HUD's typography and hit-test the rendered controls.
-use super::{CityLayer, CityPanel, days_text, event_line, explain, signed, view};
+use super::{
+    CityLayer, CityPanel, days_text, event_line, explain, hub,
+    landmarks::{HOUSE, PALACE, SITES},
+    signed, view,
+};
 use crate::results::{FactionNames, MissionResults};
 use bevy::prelude::*;
 use sim::{
@@ -23,6 +27,7 @@ pub(super) struct Selection {
     pub index: Option<usize>,
     pub news: usize,
     pub heat: bool,
+    pub landmark: Option<usize>,
 }
 
 impl Selection {
@@ -45,6 +50,10 @@ impl Selection {
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Action {
     Select(usize),
+    Landmarks,
+    Previous,
+    Next,
+    Back,
     Wait,
     Launch(usize),
     News,
@@ -157,12 +166,12 @@ impl Layout {
             }))
             .with_children(|p| {
                 if self.size.x > 550. {
-                    // The three towers of the Hub.
+                    // The three landmarks of the Hub.
                     p.spawn(row(3.)).with_children(|p| {
-                        for h in [15., 27., 19.] {
+                        for (w, h) in [(6., 12.), (4., 27.), (7., 15.)] {
                             p.spawn((
                                 Node {
-                                    width: px(4),
+                                    width: px(w),
                                     height: px(h),
                                     align_self: AlignSelf::FlexEnd,
                                     border_radius: BorderRadius::all(px(2)),
@@ -185,7 +194,7 @@ impl Layout {
                 ..row(m)
             }))
             .with_children(|p| {
-                if self.size.x > 620. {
+                if self.size.x > 800. {
                     p.spawn(self.label(
                         format!("{count} open incident{}", if count == 1 { "" } else { "s" }),
                         16.,
@@ -195,6 +204,15 @@ impl Layout {
                 }
                 self.button(
                     p,
+                    Action::Landmarks,
+                    if self.size.x < 670. {
+                        "Landmarks"
+                    } else {
+                        "Landmarks    [L]"
+                    },
+                );
+                self.button(
+                    p,
                     Action::Wait,
                     if self.size.x < 520. {
                         "Wait a day"
@@ -202,6 +220,47 @@ impl Layout {
                         "Wait a day    [Space]"
                     },
                 );
+            });
+    }
+
+    fn landmark(&self, commands: &mut Commands, index: usize) {
+        let m = self.margin;
+        commands
+            .spawn(plate(Node {
+                left: px(m),
+                right: px(m),
+                bottom: px(m),
+                padding: UiRect::all(px(m)),
+                justify_content: JustifyContent::SpaceBetween,
+                ..row(5.)
+            }))
+            .with_children(|p| {
+                p.spawn(column(2.)).with_children(|p| {
+                    p.spawn(self.label(
+                        format!(
+                            "CALYX    /    LANDMARKS    {} of {}",
+                            index + 1,
+                            SITES.len()
+                        ),
+                        14.,
+                        GOLD,
+                        true,
+                    ));
+                    p.spawn(self.label(SITES[index].name, 23., WHITE, true));
+                });
+                p.spawn(row(6.)).with_children(|p| {
+                    self.button(p, Action::Previous, "Previous");
+                    self.button(p, Action::Next, "Next");
+                    self.button(
+                        p,
+                        Action::Back,
+                        if self.small {
+                            "Map"
+                        } else {
+                            "City map    [Esc]"
+                        },
+                    );
+                });
             });
     }
 
@@ -492,18 +551,21 @@ fn label_position(size: Vec2, label: Vec2, d: &District) -> Vec2 {
         },
     );
     let max = (size - label - Vec2::new(7., if size.x < 720. { 147. } else { 124. })).max(min);
+    // Reserve two rows above the palace and glasshouse so the Hub
+    // card can share their horizontal space even in square windows.
+    let hub_y = (size.y * 0.14)
+        .min(size.y * 0.35 - 2. * label.y - 13.)
+        .max(min.y);
     let pos = if target.x == 0. {
         let y = if target.z == 0. {
-            (center.y - size.y * 0.09 - label.y * 0.5).min(size.y * 0.33 - label.y - 10.)
+            hub_y
         } else {
             center.y - label.y * 0.5
         };
         Vec2::new(center.x + size.y * 0.105, y)
     } else {
-        Vec2::new(
-            center.x - label.x * 0.5,
-            (center.y - label.y - size.y * 0.08).max(size.y * 0.33),
-        )
+        let row = (size.y * 0.34 - label.y).max(hub_y + label.y + 7.);
+        Vec2::new(center.x - label.x * 0.5, row)
     };
     pos.clamp(min, max)
 }
@@ -550,6 +612,30 @@ pub(super) fn pointer(
 
 fn pick(size: Vec2, point: Vec2, c: &Campaign) -> Option<usize> {
     c.districts().iter().position(|d| {
+        // Include the new rooflines and the sides of the plaza, outside
+        // the original vertical targets for the district markers.
+        let building = |p: Vec3, half_width: f32, height: f32| {
+            let roof = p + Vec3::Y * height;
+            let side = Vec3::X * half_width;
+            let bounds =
+                Rect::from_corners(projected(size, roof - side), projected(size, p + side)).union(
+                    Rect::from_corners(projected(size, roof + side), projected(size, p - side)),
+                );
+            bounds.contains(point)
+        };
+        let hit = match d.id.0 {
+            0 => {
+                building(hub::SENATE, 1.77, 2.7)
+                    || building(hub::RESERVE, 1.76, 3.27)
+                    || building(hub::WELLSPRING, 1.32, 8.)
+            }
+            1 => building(PALACE, 2.96, 6.1),
+            2 => building(HOUSE, 2.58, 5.42),
+            _ => false,
+        };
+        if hit {
+            return true;
+        }
         let top = view::landmark(d.id);
         let base = projected(size, top.with_y(0.6));
         let crown = projected(size, top);
@@ -619,6 +705,10 @@ pub(super) fn show_city(
             });
         return;
     }
+    if let Some(index) = selection.landmark {
+        ui.landmark(&mut commands, index);
+        return;
+    }
     let c = &city.campaign;
     ui.header(&mut commands, c);
     for (i, d) in c.districts().iter().enumerate() {
@@ -632,7 +722,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_four_landmarks_are_selectable_and_their_controls_do_not_overlap() {
+    fn the_four_districts_are_selectable_and_their_controls_do_not_overlap() {
         let (campaign, _) = Campaign::prototype();
         for (w, h) in [
             (640., 480.),
@@ -644,6 +734,21 @@ mod tests {
             (800., 800.),
         ] {
             let size = Vec2::new(w, h);
+            for (district, site, x, y) in [
+                (0, hub::SENATE, -1.4, 1.5),
+                (0, hub::RESERVE, 1.6, 2.8),
+                (0, hub::WELLSPRING, 0.6, 7.9),
+                (1, PALACE, -2.17, 4.1),
+                (1, PALACE, 0., 5.7),
+                (2, HOUSE, 2.26, 4.9),
+            ] {
+                let point = projected(size, site + Vec3::new(x, y, 0.));
+                assert_eq!(
+                    pick(size, point, &campaign),
+                    Some(district),
+                    "{w} x {h}: {site}"
+                );
+            }
             let label = marker_size(w < 985. || h < 625.);
             let mut labels = Vec::new();
             for (i, d) in campaign.districts().iter().enumerate() {

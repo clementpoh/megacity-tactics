@@ -1,6 +1,5 @@
-//! Every key the game binds must bind to one action only. A key used for two actions is a bug
-//! the player feels as "the wrong thing happened". This test reads the handler source, not a
-//! hand-written table, so it sees the real bindings and cannot go stale.
+//! A key must bind to only one action at a time. Check the real handlers for
+//! clashes, including new bindings for keys shared by the map and battle.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -46,7 +45,11 @@ fn no_key_is_bound_by_two_different_handlers() {
             if path.is_dir() {
                 dirs.push(path);
             } else if path.extension().is_some_and(|e| e == "rs") {
-                let file = path.strip_prefix(&src_dir).unwrap().to_string_lossy();
+                let file = path
+                    .strip_prefix(&src_dir)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/");
                 let src = std::fs::read_to_string(&path).expect("read");
                 for (key, handler) in bindings_in(&src, &file) {
                     by_key.entry(key).or_default().push(handler);
@@ -58,10 +61,15 @@ fn no_key_is_bound_by_two_different_handlers() {
         let mut distinct = handlers.clone();
         distinct.sort_unstable();
         distinct.dedup();
-        // Space is the one shared key on purpose: it ends the turn in the battle and continues
-        // from the city map, and the two never run together (the battle is paused while the
-        // city is up). Any other key bound in two handlers is a clash.
-        let allowed = key == "Space" && distinct.len() == 2;
+        // BattlePaused gates the tactical controls while city_keys handles
+        // the map. Permit only the exact pairs exercised in city_flow.
+        let battle = match key.as_str() {
+            "Space" => "battle_view.rs::end_turn_and_delay_keys",
+            "ArrowLeft" | "ArrowRight" => "camera.rs::move_camera",
+            "KeyL" | "Escape" => "battle_view/hud.rs::shortcut",
+            _ => "",
+        };
+        let allowed = distinct == [battle, "city.rs::city_keys"];
         assert!(
             distinct.len() <= 1 || allowed,
             "{key} is bound in more than one handler: {distinct:?}"

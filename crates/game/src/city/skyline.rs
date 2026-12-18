@@ -1,10 +1,10 @@
 //! Calyx, from the ring wall down to individual rooftop gardens.
-use super::{geometry::*, texture::Finish};
+use super::{geometry::*, landmarks, texture::Finish};
 use bevy::prelude::*;
 use std::f32::consts::{PI, TAU};
 
 pub(super) const BASIN: Vec3 = Vec3::new(-10.4, 0., 2.1);
-const FARM: Vec3 = Vec3::new(10.5, 0., 1.6);
+pub(super) const FARM: Vec3 = Vec3::new(10.5, 0., 1.6);
 const MARKET: Vec3 = Vec3::new(0., 0., 10.9);
 pub(super) const TRANSIT: f32 = 7.35;
 pub(super) const TRACK_Y: f32 = 1.54;
@@ -15,12 +15,12 @@ pub(super) const LANDMARKS: [Vec3; 4] = [
     Vec3::new(0., 1.62, MARKET.z),
 ];
 
-fn angles(n: usize) -> impl Iterator<Item = (usize, f32)> {
+pub(super) fn angles(n: usize) -> impl Iterator<Item = (usize, f32)> {
     (0..n).map(move |i| (i, TAU * i as f32 / n as f32))
 }
 
 // Repeated recessed arches on the face of a round terrace.
-fn arcade(m: &mut Batch, p: Vec3, r: f32, h: f32, n: usize) {
+pub(super) fn arcade(m: &mut Batch, p: Vec3, r: f32, h: f32, n: usize) {
     let step = TAU * r / n as f32;
     m.disk(p, r, h, STONE);
     for (_, a) in angles(n) {
@@ -53,7 +53,7 @@ fn arcade(m: &mut Batch, p: Vec3, r: f32, h: f32, n: usize) {
     m.disk(p + up(h + 0.095), r, 0.052, GRASS);
 }
 
-fn dome(m: &mut Batch, p: Vec3, r: f32) {
+pub(super) fn dome(m: &mut Batch, p: Vec3, r: f32) {
     m.disk(p, r, 0.13, BRASS);
     let mut y = 0.13;
     for j in 0..7 {
@@ -178,73 +178,6 @@ fn residence(m: &mut Batch, p: Vec3, a: f32, w: f32, h: f32, seed: usize) {
     }
 }
 
-fn hub(m: &mut Batch) {
-    arcade(m, up(0.1), 5.18, 0.96, 42);
-    arcade(m, up(1.22), 3.53, 0.96, 30);
-    m.disk(up(2.32), 2.65, 0.23, IVORY);
-    let seat = up(2.55);
-    tower(m, seat + Vec3::NEG_Z * 0.48, 0.98, 7.8);
-    for (i, a) in angles(9) {
-        let h = [2.45, 3.8, 4.95, 3.85, 5.7, 4.6, 5.65, 3.25, 2.7][i];
-        tower(m, seat + radial(a) * 1.78, 0.54, h);
-    }
-    for (i, a) in angles(44) {
-        let p = up(1.21) + radial(a) * 4.47;
-        if i % 11 == 0 {
-            arcade(m, p, 0.49, 0.81, 9);
-            dome(m, p + up(0.95), 0.48);
-        } else {
-            m.tree(p, 0.52 + 0.13 * (i % 4) as f32, i);
-        }
-    }
-    for (i, a) in angles(36) {
-        let p = up(2.33) + radial(a) * 3.03;
-        if i % 3 == 0 {
-            m.tree(p, 0.56 + 0.08 * (i % 5) as f32, 4 * i);
-        } else {
-            m.drum(p, 0.27, 0.21, 0.17, 8, JADE);
-            m.drum(
-                p + up(0.16),
-                0.2,
-                0.1,
-                0.1,
-                8,
-                if i % 2 == 0 { SUN } else { SUN.tint(0xf08967) },
-            );
-        }
-    }
-    for (i, a) in angles(42) {
-        if i % 3 != 0 {
-            continue;
-        }
-        let p = radial(a) * 5.24 + up(1.19);
-        let x = tangent(a) * 0.13;
-        let hem = p - up(0.48);
-        let color = Paint(Finish::Canvas, if i % 2 == 0 { 0x237a76 } else { 0xcb5136 });
-        m.quad([hem - x, hem + x, p + x, p - x], color);
-        m.quad([hem - up(0.15), hem + x, hem - x, hem - x], color);
-        m.block(p + up(0.014), Vec3::new(0.38, 0.035, 0.06), a, BRASS);
-        m.block(
-            hem + up(0.08) + radial(a) * 0.01,
-            Vec3::new(0.26, 0.046, 0.01),
-            a,
-            SUN,
-        );
-    }
-    m.ring(up(0.09), 5.92, 0.69, 0.08, WATER);
-    for r in [5.55, 6.29] {
-        m.ring(up(0.1), r, 0.08, 0.105, IVORY);
-    }
-    for (_, a) in angles(8) {
-        m.block(
-            radial(a) * 5.9 + up(0.22),
-            Vec3::new(0.7, 0.1, 1.56),
-            a,
-            STONE,
-        );
-    }
-}
-
 fn gardens(m: &mut Batch) {
     let v = Vec3::new;
     // Waterworks: stepped basins, spillways and paired intake towers.
@@ -269,13 +202,9 @@ fn gardens(m: &mut Batch) {
             );
         }
     }
-    for s in [-1., 1.] {
-        let p = BASIN + v(2.03 * s, 0., -3.0);
-        arcade(m, p, 0.77, 2.48, 12);
-        dome(m, p + up(2.62), 0.77);
-    }
+    landmarks::water_palace(m);
     // The terraces recede uphill, with glazed growing houses at the summit.
-    for tier in 0..5 {
+    for tier in 0..4 {
         let y = tier as f32;
         let p = FARM + v(0., 0., 2.55 - y * 1.36);
         let h = 0.52 + y * 0.54;
@@ -320,10 +249,7 @@ fn gardens(m: &mut Batch) {
             m.tree(p + v(s * (w / 2. - 0.2), h, 0.), 0.86, tier);
         }
     }
-    for i in [-1., 0., 1.] {
-        let p = FARM + v(i * 1.42, 2.9, -2.99);
-        dome(m, p, 0.67);
-    }
+    landmarks::glasshouse(m);
     // Open bazaar with radial rows of canvas and a covered market hall.
     m.disk(MARKET, 3.15, 0.2, STONE);
     for (i, a) in angles(22) {
@@ -378,7 +304,9 @@ pub(super) fn district() -> Batch {
         );
         for j in 0..5 {
             let p = radial(a) * (15.5 + j as f32 * 0.56) + tangent(a) * 0.46;
-            m.tree(p, 0.67, (i + j) * 3);
+            if !landmarks::reserved(p, 0.4) {
+                m.tree(p, 0.67, (i + j) * 3);
+            }
         }
     }
     for (ring, (r, n)) in [
@@ -394,9 +322,10 @@ pub(super) fn district() -> Batch {
         for (i, a) in angles(n) {
             let p = radial(a) * r;
             let seed = (i * 31 + ring * 421) % 79;
-            if [BASIN, FARM, MARKET]
-                .iter()
-                .any(|&land| p.distance(land) < 4.97)
+            if landmarks::reserved(p, 1.28)
+                || [BASIN, FARM, MARKET]
+                    .iter()
+                    .any(|&land| p.distance(land) < 4.97)
                 || i % 9 == 0
             {
                 continue;
@@ -405,7 +334,7 @@ pub(super) fn district() -> Batch {
             if seed.is_multiple_of(8) {
                 arcade(&mut m, p, 0.88, h, 12);
                 dome(&mut m, p + up(h + 0.14), 0.83);
-            } else if seed.is_multiple_of(13) {
+            } else if seed.is_multiple_of(13) && p.x.abs() > 2. {
                 tower(&mut m, p, 0.65, h * 1.9);
             } else {
                 residence(&mut m, p, a, 1.58, h, seed);
@@ -416,14 +345,18 @@ pub(super) fn district() -> Batch {
     for (j, r) in [8.5, 11.26, 14.14, 17.92].into_iter().enumerate() {
         for (i, a) in angles(96) {
             let p = radial(a) * r;
-            if i % 6 == 0 || [BASIN, FARM, MARKET].iter().any(|&l| l.distance(p) < 4.1) {
+            if i % 6 == 0
+                || landmarks::reserved(p, 0.4)
+                || [BASIN, FARM, MARKET].iter().any(|&l| l.distance(p) < 4.1)
+            {
                 continue;
             }
             m.tree(p, 0.52 + 0.16 * ((i * 7 + j) % 5) as f32, i + 13 * j);
         }
     }
-    hub(&mut m);
+    super::hub::build(&mut m);
     gardens(&mut m);
+    landmarks::corporate(&mut m);
     // Continuous elevated guideway on fluted piers.
     for (i, a) in angles(32) {
         let p = radial(a) * TRANSIT;
@@ -440,16 +373,17 @@ pub(super) fn district() -> Batch {
 
 pub(super) fn rim() -> Batch {
     let mut m = Batch::default();
-    m.disk(up(-0.85), 62., 0.84, Paint(Finish::Paving, 0x778b77));
+    landmarks::rim_section(&mut m);
     for (j, r) in [29., 34., 40., 47., 54.].into_iter().enumerate() {
         for (i, a) in angles(80 + j * 11) {
             let seed = (i * 53 + j * 141) % 73;
             let p = radial(a) * r;
-            if p.z > 10. {
+            if p.z > 10. || (p.z < -39. && p.x.abs() < 10.) {
                 continue;
             }
             let h = 1.2 + seed as f32 * 0.062;
-            if seed.is_multiple_of(6) {
+            // Leave a gap behind the Wellspring crown in the overview.
+            if seed.is_multiple_of(6) && (landmarks::rim_rotation() * p).x.abs() > 3. {
                 tower(&mut m, p, 0.93, h * 1.55);
             } else {
                 m.block(
@@ -484,7 +418,7 @@ pub(super) fn rim() -> Batch {
     m.ring(up(8.73), 59., 2.1, 1.42, GLASS);
     for (i, a) in angles(84) {
         let p = radial(a) * 57.7;
-        if i % 6 == 0 {
+        if i % 6 == 0 && i != 42 {
             m.drum(p, 1.2, 0.91, 11.3, 10, STONE);
             m.drum(p + up(11.3), 1.16, 0.75, 0.74, 10, BRASS);
         }
@@ -498,7 +432,10 @@ pub(super) fn rim() -> Batch {
             );
         }
     }
-    for (_, a) in angles(84) {
+    for (i, a) in angles(84) {
+        if (41..=43).contains(&i) {
+            continue;
+        }
         m.block(
             radial(a) * 57.7 + up(5.55),
             Vec3::new(0.9, 11.7, 1.2),

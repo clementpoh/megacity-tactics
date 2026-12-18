@@ -5,7 +5,8 @@ use std::io::Write;
 
 use bevy::prelude::*;
 use megacity_tactics::MapViewPlugin;
-use megacity_tactics::battle_view::{BattlePaused, BattlePlugin, BattleSim};
+use megacity_tactics::battle_view::{BattlePaused, BattlePlugin, BattleSim, CombatLogExpanded};
+use megacity_tactics::camera::CameraTarget;
 use megacity_tactics::city::{CityLayer, CityPlugin};
 use megacity_tactics::playtest::replay_file;
 use megacity_tactics::results::{MissionResults, ResultsPlugin};
@@ -99,6 +100,43 @@ fn space_on_the_city_map_waits_a_day_instead_of_ending_a_turn() {
     tap(&mut app, KeyCode::Space);
     assert_eq!(city(&app).campaign.day(), 2);
     assert_eq!(app.world().resource::<BattleSim>().log().len(), log_before);
+}
+
+#[test]
+fn landmark_keys_only_control_the_active_screen() {
+    let mut app = app();
+    let (launch, district) = open_district(&app);
+    let before = city(&app).campaign.clone();
+    let focus = app.world().resource::<CameraTarget>().focus;
+    let shows = |app: &mut App, name: &str| {
+        app.world_mut()
+            .query::<&Text>()
+            .iter(app.world())
+            .any(|t| t.as_str() == name)
+    };
+    tap(&mut app, KeyCode::KeyL);
+    assert!(shows(&mut app, "Senate of Calyx"));
+    assert!(!app.world().resource::<CombatLogExpanded>().0);
+    tap(&mut app, KeyCode::ArrowRight);
+    assert!(shows(&mut app, "Wellspring Authority"));
+    assert_eq!(app.world().resource::<CameraTarget>().focus, focus);
+    tap(&mut app, KeyCode::ArrowLeft);
+    assert!(shows(&mut app, "Senate of Calyx"));
+    assert_eq!(app.world().resource::<CameraTarget>().focus, focus);
+    tap(&mut app, KeyCode::Space);
+    tap(&mut app, launch);
+    assert_eq!(city(&app).campaign, before);
+    assert!(paused(&app) && city(&app).mission.is_none());
+    assert!(app.world().resource::<BattleSim>().log().is_empty());
+
+    tap(&mut app, KeyCode::Escape);
+    tap(&mut app, launch);
+    assert_eq!(city(&app).mission.map(|m| m.district), Some(district));
+    tap(&mut app, KeyCode::KeyL);
+    assert!(app.world().resource::<CombatLogExpanded>().0);
+    assert!(!shows(&mut app, "Senate of Calyx"));
+    tap(&mut app, KeyCode::Escape);
+    assert!(!app.world().resource::<CombatLogExpanded>().0);
 }
 
 #[test]

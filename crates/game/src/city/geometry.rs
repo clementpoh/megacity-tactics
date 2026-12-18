@@ -22,6 +22,7 @@ pub(super) const LIME: Paint = Paint(Finish::Leaves, 0xb4c958);
 pub(super) const GRASS: Paint = Paint(Finish::Leaves, 0x84a647);
 pub(super) const WATER: Paint = Paint(Finish::Pool, 0x3ad1cc);
 pub(super) const CLAY: Paint = Paint(Finish::Copper, 0xe27549);
+pub(super) const LIGHT: Paint = Paint(Finish::Daylight, 0xffbf46);
 pub(super) const SUN: Paint = Paint(Finish::Enamel, 0xffcf62);
 
 impl Paint {
@@ -166,6 +167,26 @@ impl Batch {
     }
     pub fn quad(&mut self, points: [Vec3; 4], paint: Paint) {
         self.face(points, paint, None);
+    }
+
+    // Square-section structural members. Choose the cross axis so upright
+    // members keep the same facing along a curved arch.
+    pub fn beam(&mut self, a: Vec3, b: Vec3, width: f32, c: Paint) {
+        let axis = (b - a).normalize();
+        let reference = if axis.x.abs() < 0.95 {
+            Vec3::X
+        } else {
+            Vec3::Z
+        };
+        let x = axis.cross(reference).normalize() * (width * 0.5);
+        let y = axis.cross(x);
+        let corners = [-x - y, x - y, x + y, y - x];
+        for i in 0..4 {
+            let (p, q) = (corners[i], corners[(i + 1) % 4]);
+            self.quad([a + p, a + q, b + q, b + p], c);
+        }
+        self.quad(corners.map(|v| b + v), c);
+        self.quad([a - x - y, a - x + y, a + x + y, a + x - y], c);
     }
 
     // A rotated rectangular solid centred on p.
