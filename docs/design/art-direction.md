@@ -1,0 +1,142 @@
+# Art direction
+
+_Draft, 2026-12-18, for Clement's review. Proposed in ADR 0030. Nothing here is built; the prototype stays grey-box. Names, colours and references are placeholders to react to._
+
+## The idea in one line
+
+**A civic monument that turned into an office.** The founders built Calyx as a temple to survival: columns, domes, colossal stairs and inscriptions, in a futurist neoclassical style. Two centuries of government, utilities and monopolies then filled it with counters, queues, forms, meters and stamps. The city's beauty is classical and its daily life is paperwork, and both are sincere: citizens are proud of the halls and patient in the queues.
+
+The horror breaks this order. Cosmic horror reads best against a world that is symmetrical, filed and stamped, because a column with one capital too many or a form filled in by no one is already wrong before anything moves.
+
+## Why it fits the canon
+
+Every part of this already exists in the design; the art direction names it.
+
+- **The founding was a civic act.** The dome was sold as a monument to survival, and Founding Day is a civic holiday of pageants and inscriptions ([Founding Day](world.md#founding-day)). Neoclassicism is how states build monuments.
+- **The Veil is a protocol.** Its traditions survive as rituals nobody understands (the Hush, the Lighting). Bureaucracy is the same thing: procedure that outlived its reason. The Office of Civic Continuity is literally a founding-era office whose forms still exist.
+- **Daily life is already paperwork.** Water meters, Pax tier plaques, rationing, licences and lifts as chokepoints ([Daily life](world.md#the-city)).
+- **The mechanics are bureaucratic.** Scrutiny, inquiries, licences for faction gear (ADR 0022), standing, funding votes, the sealed archive, the cover-up. The art can show the rules instead of decorating them.
+- **The agency is the cover-up.** A bureau whose job is to make things go away is a natural home for redaction, filing and stamps, and the act 2 turn (the player learns they are the cover-up) lands harder if the player has been stamping files all along.
+
+## Strata: the order gets older as you go down
+
+This keeps the four strata from [Tone](README.md#tone) and gives each one a version of the civic style. The deeper the player goes, the older the order, until it stops being human.
+
+| Stratum | Architecture | Bureaucracy | Light | Feels like |
+| --- | --- | --- | --- | --- |
+| **Garden city** (AF 120 to 200; spires and mid-levels) | Garden classicism: white ceramic and pale stone colonnades with planted terraces, glass domes, slim futurist columns, terraced plazas, Art Deco transit | Bright and friendly: service counters, ticket kiosks, queue ribbons, meter dials, Panorama screens with civic notices, pneumatic tubes in glass | Warm made daylight from the Canopy, gold and even | A civic pavilion at a world's fair |
+| **Founding city** (AF 0 to 120; upper undercity) | Monumental stripped classicism in poured concrete: colossal pillars without ornament, coffered vaults, giant stairs, inscriptions in Roman capitals, bronze doors | Heavy and paper: card catalogues, typewritten registers, rubber stamps, brass numbered tokens, hatches instead of counters, filing stacks that fill whole halls | Sodium amber lamps, deep shadow under vaults | A ministry built to outlast its staff |
+| **The Veil facility** (pre-collapse) | Clinical and exact: white tile, rounded corners, sealed doors, instrument panels; symmetry without ornament | Protocols, not forms: checklists painted on walls, numbered procedures, signage in an older version of the city's script | Cold, shadowless white-green | A laboratory that was evacuated in an orderly way |
+| **The deep** (before the collapse) | Columns and stairs at a scale no one could use; proportions close to classical but not quite; surfaces that look carved, grown or both | None. The paperwork stops. Its absence is the warning | No source; things are lit from the wrong side | A temple built for something that never needed stairs |
+
+**The founding city is still concrete.** Tone used to call it brutalist. This draft keeps the concrete but makes it stripped classical (the colossal order without ornament, as in 1930s civic buildings), so the garden city reads as its descendant and the descent reads as one civilisation getting older. ADR 0030 records this change.
+
+**The Hub is the purest version.** The Senate, the Wellspring Authority and the Founders' Reserve sit over Station Zero, so the grandest classical halls in the city stand directly above the tap. The Rim is the loosest: ship gates, cheap housing, Skyward's chalk marks, where the order frays and the real sky shows.
+
+## Palette
+
+The made daylight is warm and even, so the city is mostly light, warm stone and green. Strong colour is kept for things the player must read.
+
+- **Civic base:** ivory stone, warm white ceramic, garden green, verdigris bronze, brass. Daylight is a soft gold.
+- **Paper:** manila, off-white, and carbon-copy colours (white, canary, pink, pale blue). Ink is blue-black. **Stamp red** is the one loud colour of the bureaucracy, so it is reserved for official verdicts: approved, refused, closed, redacted.
+- **Founding concrete:** warm grey concrete, dark bronze, sodium amber.
+- **Horror:** never a colour of its own. It shows as wrong light: a shadow that falls toward the lamp, a patch of true night in made daylight, a colour that is too even (the paper white of a face, the blue of an unlit Canopy). Where it needs a hue for gameplay readability, a single cold ultramarine that appears nowhere in the city's palette.
+
+**Readability comes first.** The tactical camera must show owner faction, cover, AP overlays and units at a glance (the tactical UX draft, PR 19). So:
+
+- Each major faction gets one identifying colour, used as a tint on its property (walls, props) and on its paperwork, so the collateral preview and the results report use the same colour.
+- Squad armour uses broad colour blocks that do not appear in the city's palette (see [Art direction](README.md#art-direction)).
+- Overlays (reach, routes, blast areas) stay in the UX colours; paper styling never sits on top of the battlefield.
+
+## Factions: whose paperwork
+
+Each faction has a building style, an emblem and a form colour, so its property and its paperwork read as the same owner. All placeholders.
+
+| Faction | Building style | Emblem idea | Form colour |
+| --- | --- | --- | --- |
+| Senate of Calyx | The grandest colonnades in the Hub; worn, unpainted, mended with plywood where money ran out | A laurel round the dome | Ivory, frayed edges |
+| Pax Mutual | Polished service fronts on old civic buildings: help desks, tier plaques, glass booths | A shield with a tier ribbon (bronze, silver, gold) | Navy, tier-coloured stripe |
+| Wellspring Authority | Temple-like substations, fluted cooling towers, meter halls with giant dials | A spring rising in a ring | Pale gold |
+| Watershed Conservancy | Fountains, reservoirs and baths in marble; ration offices with ledgers chained to desks | A drop inside a ledger | Teal |
+| Caisson Syndicate | Founding-era concrete, painted with shift numbers and union notices; tool cages and tally boards | A caisson and a load line | Hazard ochre |
+| House Amarant | Glasshouses on classical frames, terraced farms, sterile white labs behind | A flower that never fades | Crimson-violet |
+| Panorama | Screens everywhere; a broadcast hall like an opera house | An open eye in a frame | Bright cyan |
+| Skyward | No buildings of its own: chalked eyes and graffiti on others' walls, open-air gatherings at the Rim | An eye with no lid | Chalk white on any colour |
+| Founders' Reserve | A vault-bank with a columned front and no windows; bonds and seals | A keystone | Black and gold |
+| The agency | The inherited founding-era office: brass, card catalogues, sealed doors; the new Bureau of Civic Assurance logo stuck over the old Office of Civic Continuity crest | Old crest: a lamp under a dome. New logo: a tick in a circle | Manila; redaction black |
+
+The agency's two crests are the cover-up in one image: the new logo is pasted over the old one, and in act 2 the player learns what the old one meant.
+
+## Interface as paperwork
+
+The city layer and the screens between missions are the agency's desk; the battle screen stays clean. Paper is a frame for information, never a reason to hide it.
+
+| Screen | Paperwork form | What it shows |
+| --- | --- | --- |
+| City map | A planning office table: the district plan under glass, pins and dockets on it | Districts, incidents as dockets clipped to their district, heat as press clippings piling up |
+| Incident | A docket: case number, district, reporting faction, a stamp for priority | What happened, who asked, how long it waits |
+| Squad prep | Personnel files and an equipment requisition slip | Soldiers' stats, knacks and wounds; the loadout as a signed slip |
+| Research | Case files in a cabinet; the archive as locked drawers with founding-era seals | Projects and their evidence; the archive's cipher stages as seals that break one by one |
+| Case boards (if adopted) | A corkboard with string | Evidence and links, as ADR 0016 proposes |
+| Results | An incident report with one carbon copy per faction | Per-faction collateral on each faction's coloured copy; witnesses; the standing change as a stamp |
+| Cover-up | A redaction pass on the report | Suppressing is literally striking lines out with black bars; disclosing is a press release |
+| Closed district (inquiry) | Red tape across the district on the map | A visible, readable closure with a date |
+| Funding and standing | A ledger and stamped letters from each faction | Changes as stamps: NOTED, COMMENDED, CENSURED, REFUSED |
+
+**In battle,** the paperwork is limited to typography and the state-change callouts the UX draft asks for: a short stamp-style word over a unit ("WITNESSED", "DOWN", "FLED") instead of floating numbers. The combat log can look like a typed incident log. Everything else follows the UX draft.
+
+**Typography.** Three voices, one per era: a civic serif with Roman capitals for founding-era inscriptions and the old crest; a clean geometric sans for the garden city, Panorama and the HUD; a typewriter face for agency documents and the combat log. The Veil facility uses an older version of the city's script, legible but strange, so the archive's documents look related to the city's and slightly off.
+
+## How the horror breaks the order
+
+The horror is never chaos. It is order that is wrong, and the player should notice it first in the paperwork and the architecture.
+
+- **Act 1, Within: the order is quietly wrong.**
+    - Windows are commuters in a queue, holding a ticket. When one turns, it does so like a stamp coming down: posture and timing snap, nothing grows.
+    - Afterimages look like carbon copies of the people who saw a horror: flat, slightly offset, in faded copy-blue.
+    - Murmurations are the ornamental birds from the garden plazas, flying in shapes that are too regular.
+    - Forms come back filled in, in a hand no clerk has. Missing-person reports (the act 1 opening) carry photos that are slightly blurred, always in the same way.
+- **Act 2, Below: the order gets older than it should be.**
+    - The founding city's ornament repeats in ways that make no sense: inscriptions in the old script, capitals carved on pillars too deep to have been seen.
+    - Seep shows in walls as damp in the shape of filing grids. Silt rises from flooded halls with the queue ribbons still standing.
+    - Foundation Night's lamps, the songs' "don't look up past the lamps", made visible: every undercity lamp hangs at the same height.
+- **Act 3, Outside: the order is not ours.**
+    - Folds are rooms that do not match the filed floor plan; the map panel itself shows the plan disagreeing with the room.
+    - The Regard reads as an audit: a cone of attention in which everything is suddenly lit evenly, like a document under a copying lamp.
+    - Husks and the Shepherd come from the wastes, where there is no paperwork at all.
+
+**What not to do:** no gore as decoration, no tentacles on every surface, no grime on the garden city. The city stays clean and bright to the end, so each wrong thing stands out.
+
+## References
+
+My picks, to discuss: these say what each reference is for, not that the game should copy it.
+
+- **Brazil** (1985): bureaucracy as daily life, ducts and forms, cheerful paperwork that hides violence.
+- **Metropolis** (1927) and **Hugh Ferriss's** drawings: the vertical city and monumental strata.
+- **The Moscow Metro and Soviet civic grandeur:** classical halls built underground for ordinary commuters, the closest real model for the founding city.
+- **Étienne-Louis Boullée's** unbuilt monuments (the Cenotaph for Newton): classical form at an impossible scale, for the deep.
+- **Gattaca** (1997): clean, quiet, monumental modernism where order itself is the threat.
+- **Control** (Remedy, 2019): a brutalist government bureau facing the paranormal. Closest in theme, so the game should differ visibly: Calyx is bright, green and public where Control's Oldest House is dark and closed.
+- **Papers, Please** and **Disco Elysium:** paperwork and case files as an interface that carries the story.
+- **X-COM: Apocalypse** and **Phoenix Point** stay the references for the city's civic future, the squad's gear and the creatures (see [Art direction](README.md#art-direction)).
+
+## Concept art briefs
+
+Short briefs for a concept artist or an image model. Each names what the image must prove.
+
+1. **A garden-city plaza at midday.** White colonnades with planted terraces, a Conservancy fountain with a water meter, a queue at a ration counter, Panorama screens showing Founding Day notices, flyers between the spires. _Proves: the city is beautiful, bureaucratic and happy._
+2. **The founding city from a lift shaft.** Colossal concrete pillars without ornament, Roman-capital inscriptions half covered by garden-city pipes, sodium lamps all hung at one height, a Caisson crew's tally board. _Proves: the undercity is the same civilisation, older._
+3. **The agency headquarters on day one.** A founding-era office hall: card catalogues, brass hatches, a sealed bronze archive door, the new Bureau logo taped over the old crest, the Caretaker at a desk. _Proves: the player inherits something they do not understand._
+4. **A Window in a queue.** A ticket queue at a transit counter, one commuter turned slightly too far toward the viewer, posture too still. _Proves: horror can stand in daylight among ordinary people._
+5. **The results screen as an object.** An incident report with coloured carbon copies fanned out, one per faction, a red stamp, black redaction bars on two lines. _Proves: the paperwork UI reads at a glance._
+6. **A tactical view of a mid-level street** at the game camera's angle, with owner tints on walls, a squad in colour blocks and civilians. _Proves: the style survives the camera and the overlays._
+7. **The Veil facility door.** A clean white corridor ending in a sealed door with a numbered procedure painted beside it in the older script. _Proves: the act 2 descent leaves the city's style behind._
+8. **The deep.** A stair whose steps are each a storey high, leading up to nothing, lit from below. _Proves: the last stratum is not human, without showing the sleeper._
+
+## Open
+
+- Whether the founding city should be stripped classical (this draft) or stay brutalist, as Tone and world.md said before this draft.
+- The faction colours above are guesses; they need a check that all of them, plus the squad and the UX overlays, stay distinct for common colour-vision deficiencies.
+- How much paperwork the city map can take before it slows triage: a readable map comes first.
+- Whether the stamp callouts in battle feel right in motion, or read as a joke. Needs a test in the prototype.
+- The working title. "Borrowed Daylight" (favoured so far) fits this style; a bureaucratic title is another direction.

@@ -8,7 +8,7 @@ The whole game takes place in one domed megacity, **Calyx** (a flower's protecti
 
 - **Spires:** wealth, government, corporate headquarters; garden-city towers.
 - **Mid-levels:** where most citizens live and work; dense, green and orderly, the city at its most hopeful.
-- **Undercity:** labor, maintenance, old infrastructure, and the city's foundations; older brutalist megastructures, with the Veil facility and the deep below them (see [Tone](README.md#tone)).
+- **Undercity:** labor, maintenance, old infrastructure, and the city's foundations; older monumental concrete megastructures in a stripped classical style, with the Veil facility and the deep below them (see [Tone](README.md#tone)).
 
 **Shape and districts**
 
