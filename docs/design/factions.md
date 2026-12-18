@@ -22,6 +22,26 @@ If transit is promoted to a faction, it is the Span Consortium.
 
 The responses are starting points to shape act structure.
 
+### Headquarters
+
+Players should be able to pick out who runs a part of Calyx from the shape of the building, even with the city labels hidden. The garden city shares pale stone, weathered copper, shaded arcades and planted terraces. Give each faction a different roofline and a different way of meeting the street.
+
+| Faction | Landmark | What to look for from the city camera |
+| --- | --- | --- |
+| Senate of Calyx | Circular assembly hall in the Hub | A wide, low drum. People can walk the full ring of monumental columns around the chamber. |
+| Wellspring Authority | The tallest spire in the Hub | A narrow shaft opens into a luminous gold crown. It catches the eye even as the city's made daylight fades. |
+| Founders' Reserve | Neoclassical bank in the Hub | Two heavy square wings flank a deep, recessed portico. The Senate owes money to a building bigger than its own. |
+| Watershed Conservancy | Water palace in the reservoir ward | Long aqueducts feed a staircase of broad cascades. The family that rations water puts it on lavish public display. |
+| House Amarant | Botanical conservatory above the terrace farms | A huge ribbed glasshouse rises out of the crop beds. Gardens hang over its stepped edges. |
+| Pax Mutual | Angular civic fortress | Low, sloping shoulders close around a single deep entrance. The public steps narrow as they climb. |
+| Panorama | Slender broadcast tower | Illuminated display bands project beyond the shaft, leaving gaps of sky between floors in profile. |
+| Caisson Syndicate | Assembly halls in the undercity | Repeated great spans under the founding city's load-bearing arches. A whole shift can gather on the floor below. |
+| Skyward | Cathedral against the Canopy wall at the Rim | A fan of rising ribs follows the wall up to the opaque panels. Worshippers face the ceiling that everyone else takes for granted. |
+
+The Hub should read as a group. Leave enough space on either side of the spire to see the Senate's curve and the bank's straight edges from the same viewpoint. The agency keeps its modest [undercity headquarters](README.md#the-player). The Reserve remains a proposed faction.
+
+See [ADR 0031](../decisions/0031-faction-landmarks.md) and the [concept studies](../../art/concepts/README.md#faction-headquarters).
+
 ### Key characters
 
 Each major faction has two named characters: a head, who appears at the big story beats, and a liaison, who offers missions and is the agency's day-to-day contact. Heads are drafted below, each with a secret tied to the truth; liaisons are still to write.

@@ -1,0 +1,59 @@
+{
+  "created": "2026-12-18T13:53:00+00:00",
+  "status": "selected architecture reference, reviewed at crop and thumbnail scales",
+  "generator": "Antigravity CLI 1.6.0",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/hq-gardens-v2.txt",
+  "prompt_sha256": "3627008998c16648344b0ab2ad0bd1a762020c0684c69a9323aefd91a4f5e19c",
+  "prompt": "Use: painted architecture concept for the inhabited garden wards of Calyx. Image 1 sets the city's appearance. Use the upper tier of Image 2 for planted arcades and terrace farms.\nRequest: show two different institutions across a narrow transit valley. Left, the Watershed Conservancy's water palace. Two slender stone aqueducts on tall arches carry open channels of turquoise water into a series of wide stepped pools. Glittering sheets of water cascade down three levels to a small public fountain. Right, House Amarant's botanical conservatory. One immense elongated barrel vault of translucent blue-green glass, its repeated copper ribs arching high above indoor trees. Hanging gardens spill over its edges onto tidy terraced crop beds. Make the arched glass roof unmistakable in silhouette.\nComposition: one uninterrupted landscape painting, wide establishing view from further back, slightly elevated across the valley, about 17 degrees down. Frame BOTH complete buildings in the middle two thirds of the painting with visible space on every side. Only small neighbourhood houses and trees at either edge. Leave a deep band of empty glowing Canopy above both complete rooflines. Show the water stairs, the whole vault and the space between them. A little ochre tram crossing the valley gives scale, small figures queue by a water meter. Keep neighbouring houses low.\nFinish: crisp painted masonry in warm artificial daylight, soft distant architecture, deep green shade, ivory limestone, patinated copper and clear water. The high opaque honeycomb ceiling glows softly.\nExclude: cropped buildings, inscriptions, glass roof over the city, open sky, sun disc, wild waterfalls, ornamental fountains on the right, modern office blocks, neon, decay, text, letters, numbers, logos, captions, borders and watermarks.\nOutput: landscape, 16:9.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/calyx-eve-v3-local.png",
+      "role": "garden city appearance",
+      "sha256": "c90839c7466236c7c82dcd6837698547804584fac6970cc3a6baf8beb77618a4",
+      "width": 1344,
+      "height": 756,
+      "format": "PNG"
+    },
+    {
+      "image": 2,
+      "path": "art/concepts/strata-v3-local.png",
+      "role": "architecture by layer",
+      "sha256": "cdaa56ec33e259103bd58c8e2808279ff8737b8019642e20f384783122ebad29",
+      "width": 756,
+      "height": 1344,
+      "format": "PNG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "3b788601ddb5649414d2392b8fa4ab73c0cfd731",
+    "branch": "codex/garden-district-hud",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/hq-gardens-v2-agy.jpg",
+    "sha256": "ba4de2a114ea17a3cd5013761c11b0e4ae47df06a83e5e159e824f38375eb95d",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "f06e6e9f-05ba-4063-bb38-56b08667a159",
+    "denied_actions": null,
+    "reply": "Generating the image now; I will reply with the path once it completes.\n/Users/cpoh/.gemini/antigravity-cli/brain/f06e6e9f-05ba-4063-bb38-56b08667a159/calyx_garden_wards_1797602029325.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/f06e6e9f-05ba-4063-bb38-56b08667a159/calyx_garden_wards_1797602029325.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "no visible watermark found"
+  }
+}

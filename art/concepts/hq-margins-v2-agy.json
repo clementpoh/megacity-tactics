@@ -1,0 +1,59 @@
+{
+  "created": "2026-12-18T13:52:55+00:00",
+  "status": "selected architecture reference, reviewed at crop and thumbnail scales",
+  "generator": "Antigravity CLI 1.6.0",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/hq-margins-v2.txt",
+  "prompt_sha256": "f9251f6689429aa7e2b47e42bdc9cdfaeccdda1e7ce6090885f494ce161e6a85",
+  "prompt": "Use: painted sectional architecture study at the outer wall of Calyx. Image 1 sets the city's appearance. Use Image 2 for the relationship between the bright upper city and the heavy concrete founding city immediately below it.\nRequest: one continuous cutaway of two occupied levels. Above, Skyward's cathedral nestles against the towering curved Canopy wall at the Rim. Its entire back is built flush against that wall on the right. A fan of long pale stone ribs rises directly up that wall from a terraced nave, spreading like an enormous open palm against the opaque ceiling. Give this house of worship an original organic civic form with a low open front. Tiny worshippers look upward. Below the street deck, the Caisson Syndicate's assembly halls fill an old load-bearing concrete structure. Repeated huge rectangular spans, warm work lamps, iron galleries and broad stairs down to a busy gathering of workers on the hall floor.\nComposition: landscape cross-section. Upper and lower scenes get equal space. Frame the entire fan inside the upper half, with plenty of space above its tips. Place the cathedral at the far right where the wall curves, leaving the left side for the approach from the garden city. Carry the same great piers down through the street deck into the assembly halls to join the two halves. Let light reveal the roof profile above and the depth of the halls below. People should look small beside the doorways.\nFinish: painterly architectural illustration. Warm ivory, green gardens and a golden opaque panelled ceiling above. Amber pools of light on well-maintained old concrete and steel below.\nExclude: a third level, secret facility, abyss, creatures, literal giant eyes, crosses, freestanding churches, gothic forms, towers, spires, steeples, transparent roof, outdoor sky, decay, text, letters, numbers, logos, captions, borders and watermarks.\nOutput: landscape, 16:9.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/calyx-eve-v3-local.png",
+      "role": "garden city appearance",
+      "sha256": "c90839c7466236c7c82dcd6837698547804584fac6970cc3a6baf8beb77618a4",
+      "width": 1344,
+      "height": 756,
+      "format": "PNG"
+    },
+    {
+      "image": 2,
+      "path": "art/concepts/strata-v3-local.png",
+      "role": "architecture by layer",
+      "sha256": "cdaa56ec33e259103bd58c8e2808279ff8737b8019642e20f384783122ebad29",
+      "width": 756,
+      "height": 1344,
+      "format": "PNG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "3b788601ddb5649414d2392b8fa4ab73c0cfd731",
+    "branch": "codex/garden-district-hud",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/hq-margins-v2-agy.jpg",
+    "sha256": "2c6e543f57373260ac9020147b947f3170eec718682a6d8a12f3e87baa6f8ec7",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "d81b3cc8-91b0-4e31-a676-9e37bfd8b753",
+    "denied_actions": null,
+    "reply": "\n\n/Users/cpoh/.gemini/antigravity-cli/brain/d81b3cc8-91b0-4e31-a676-9e37bfd8b753/calyx_rim_cutaway_1797602026474.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/d81b3cc8-91b0-4e31-a676-9e37bfd8b753/calyx_rim_cutaway_1797602026474.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "no visible watermark found"
+  }
+}

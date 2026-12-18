@@ -1,0 +1,59 @@
+{
+  "created": "2026-12-18T13:49:52+00:00",
+  "status": "selected architecture reference, reviewed at crop and thumbnail scales",
+  "generator": "Antigravity CLI 1.6.0",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/hq-corporate.txt",
+  "prompt_sha256": "61468fa5c15ae5b1051ed6bd58ccd5d42eefde7505d9c4d484b94589f84c6cbe",
+  "prompt": "Use: painted architecture concept for two corporate headquarters among the spires of Calyx. Use Image 1 for the garden city and Image 2 for the upper tier's stone construction.\nRequest: on the left Pax Mutual, a broad low civic fortress clad in pale limestone. Two enormous angular sloping shoulders, chamfered corners and a single deep entrance reached by public steps that narrow as they rise. On the right Panorama, a very slender broadcast mast with three widely spaced cantilevered circular media decks. An illuminated ribbon of abstract painted colour wraps each deck. Leave a long stretch of thin exposed shaft between decks. Finish with a delicate aerial.\nComposition: one continuous view looking down about 17 degrees. Give each landmark a clear silhouette and show their bases and tops. The fortress fills the lower left and the broadcast tower rises on the right. A sunlit public concourse runs between them, full of trees, miniature commuters and a passing elevated tram. Distant buildings lower, simpler and softer.\nFinish: optimistic painted architectural illustration. Both buildings belong to the same city of warm ivory stone, deep teal glass, patinated copper and planted terraces. The sealed honeycomb Canopy high above casts soft golden daylight. Restrained colour on the broadcast bands.\nExclude: glowing golden crown, gothic castle, battlements, weapons, combat, neon night, transparent ceiling, outdoor sky, sun disc, text, letters, numbers, logos, captions, borders and watermarks.\nOutput: landscape, 16:9.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/calyx-eve-v3-local.png",
+      "role": "garden city appearance",
+      "sha256": "c90839c7466236c7c82dcd6837698547804584fac6970cc3a6baf8beb77618a4",
+      "width": 1344,
+      "height": 756,
+      "format": "PNG"
+    },
+    {
+      "image": 2,
+      "path": "art/concepts/strata-v3-local.png",
+      "role": "architecture by layer",
+      "sha256": "cdaa56ec33e259103bd58c8e2808279ff8737b8019642e20f384783122ebad29",
+      "width": 756,
+      "height": 1344,
+      "format": "PNG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "3b788601ddb5649414d2392b8fa4ab73c0cfd731",
+    "branch": "codex/garden-district-hud",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/hq-corporate-v1-agy.jpg",
+    "sha256": "8ab5e8bf91f8d4c330dbfdde7a24804615e499e4c62b8c0e150866dbbaff35ac",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "bb4f0a62-aae4-4812-9006-b47e2de68f72",
+    "denied_actions": null,
+    "reply": "Checking for the generated image...\n/Users/cpoh/.gemini/antigravity-cli/brain/bb4f0a62-aae4-4812-9006-b47e2de68f72/pax_mutual_panorama_1797601855317.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/bb4f0a62-aae4-4812-9006-b47e2de68f72/pax_mutual_panorama_1797601855317.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "no visible watermark found"
+  }
+}

@@ -40,9 +40,28 @@ The prompts, the `.json` records and only the images that were picked. Takes tha
 | [Strata](strata.txt) | [v3 local retouch](strata-v3-local.png) | Four layers, intact opaque Canopy, clean plaques and terrace farms. |
 | [Calyx Eve](calyx-eve.txt) | [v3 local retouch](calyx-eve-v3-local.png) | Title-screen reference with the hairline inside one panel and the departing liner framed by storm sky. |
 
-## Next studies
+## Faction headquarters
+
+Start with the Hub. The three institutions share a plaza, so compare them in one view. The other groups are visual comparisons. Their pairings do not assign districts or imply that both buildings share a site. The [landmark designs](../../docs/design/factions.md#headquarters) and [ADR 0031](../../docs/decisions/0031-faction-landmarks.md) describe what each shape should communicate.
+
+| Study | Selected reference | Modelling notes |
+| --- | --- | --- |
+| [The Hub](hq-hub.txt) | [v1](hq-hub-v1-agy.jpg) | Keep the Senate drum on the left and the Reserve on the right. Give the bank more mass than the painting suggests. Leave clear space around Wellspring's gold petals. |
+| [The Gardens](hq-gardens-v2.txt) | [v2](hq-gardens-v2-agy.jpg) | Both roofs fit in frame. Keep Watershed's twin channels and stepped falls. The long, ribbed vault distinguishes Amarant even in greyscale. |
+| [Corporate power](hq-corporate.txt) | [v1](hq-corporate-v1-agy.jpg) | Pax's sloping shoulders frame one recessed door. Preserve the long gaps between Panorama's three decks as the display bands dim. |
+| [The margins](hq-margins-v2.txt) | [v2](hq-margins-v2-agy.jpg) | Skyward's ribs spring from the Rim wall. Keep Caisson's broad working floor and galleries below the street deck. The first study separated the cathedral from the wall. |
+
+The first Bevy study of the Hub widened the upper terrace to fit both public buildings. The crown was hard to see against the distant towers until we opened the petals, lit the centre and lowered the roofs behind it. Check this sightline again when placing the finished models.
+
+### Proposed workflow
+
+1. Paint each group using [Calyx Eve](calyx-eve-v3-local.png) for the garden city and [Strata](strata-v3-local.png) for the layers, in that order. Review the full image and a small greyscale copy. Record which shapes to keep.
+2. Build simple 3D volumes in Bevy, starting with the Hub on its existing terrace. Use the [overview camera](../../crates/game/src/city/view.rs) and check the approach to the district. Look for buildings hiding one another, then turn the labels back on and check the incident cards.
+3. Refine the approved shapes with the city's existing materials, planting and lighting. Add movement where it tells the player what the place does, such as water crossing an aqueduct. Check again at city scale.
+
+## Other studies
 
 1. [Faction heads](faction-heads.txt) for Mara Vale, Augustin Calder and Lio Ferrant. Crop each portrait and check it at thumbnail size.
-2. [Headquarters](headquarters.txt) with Strata v3 as the founding-city reference.
+2. [Agency headquarters](headquarters.txt) with Strata v3 as the founding-city reference.
 3. [Murmurations](murmurations.txt) with Pump Street v1 as the garden-city reference.
 4. [Vatborn](vatborn.txt), then [Bulwark](bulwark.txt) with the selected Vatborn and Squad v1 as appearance references.

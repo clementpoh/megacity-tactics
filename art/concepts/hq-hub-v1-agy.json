@@ -1,0 +1,59 @@
+{
+  "created": "2026-12-18T13:43:35+00:00",
+  "status": "selected architecture reference, reviewed at crop and thumbnail scales",
+  "generator": "Antigravity CLI 1.6.0",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/hq-hub.txt",
+  "prompt_sha256": "2f26d27e2b5c892b9faf709bd1ab9cef899d061d29f0023a56407b4b0fe2cdff",
+  "prompt": "Use: painted architecture concept for the centre of Calyx, a prosperous garden city under an immense opaque luminous Canopy. Use Image 1 for the city's appearance and Image 2 for the upper city's stonework and terraces.\nRequest: move much closer to the central spires. Show three distinct civic monuments together on one circular raised plaza. Left, the Senate is a broad low cylindrical assembly hall with a continuous ring of monumental white columns and a shallow patinated copper saucer roof. Centre rear, Wellspring is by far the tallest, a single tapering fluted spire whose tip opens like a flower of curved golden blades around a glowing amber heart. Right, the Founders' Reserve is a massive rectangular neoclassical bank, two square flat-topped wings and deeply shadowed steps up to a central portico. More imposing than the Senate. No dome on the bank.\nComposition: one uninterrupted panoramic view from a little above, looking down about 17 degrees. See every roof and the whole crown. The three buildings fill the frame, low round, tall narrow, heavy square, with clear air between their silhouettes. Lower the surrounding skyline. A looping tram viaduct skirts the base. Tiny people on the steps, trees and hanging gardens between the buildings.\nFinish: painterly architectural illustration with clean edges in the near stonework and loose distant forms. Warm ivory limestone, deep teal glazing, oxidised copper, sunlit leaves, honey light from the sealed hexagonal ceiling. Gold concentrated in the crown.\nExclude: a second tall spire, church steeples, crowds in foreground, transparent ceiling, cracks, outdoor sky, sun disc, fantasy castles, neon, grimy ruins, text, letters, numbers, logos, captions, borders and watermarks.\nOutput: landscape, 16:9.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/calyx-eve-v3-local.png",
+      "role": "garden city appearance",
+      "sha256": "c90839c7466236c7c82dcd6837698547804584fac6970cc3a6baf8beb77618a4",
+      "width": 1344,
+      "height": 756,
+      "format": "PNG"
+    },
+    {
+      "image": 2,
+      "path": "art/concepts/strata-v3-local.png",
+      "role": "architecture by layer",
+      "sha256": "cdaa56ec33e259103bd58c8e2808279ff8737b8019642e20f384783122ebad29",
+      "width": 756,
+      "height": 1344,
+      "format": "PNG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "3b788601ddb5649414d2392b8fa4ab73c0cfd731",
+    "branch": "codex/garden-district-hud",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/hq-hub-v1-agy.jpg",
+    "sha256": "76727e7b96963b636ae0efd72af6d3f68401bdb7c8f22ffc74631fc7a60d3fe6",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "57210e62-06c6-4632-907f-ba7ecb5a8971",
+    "denied_actions": null,
+    "reply": "Waiting for image generation.\n/Users/cpoh/.gemini/antigravity-cli/brain/57210e62-06c6-4632-907f-ba7ecb5a8971/calyx_central_plaza_1797601472181.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/57210e62-06c6-4632-907f-ba7ecb5a8971/calyx_central_plaza_1797601472181.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "no visible watermark found"
+  }
+}
