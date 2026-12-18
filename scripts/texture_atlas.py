@@ -89,21 +89,31 @@ def uv_stream(doc, binary, attrs, tile, columns, rows, recipe, project):
                              "count": pos["count"], "type": "VEC2"})
 
 
+def atlas_layout(recipes):
+    tiles = list(dict.fromkeys(r for r in recipes if r))
+    columns = isqrt(len(tiles)-1) + 1
+    rows = (len(tiles)+columns-1)//columns
+    return tiles, columns, rows
+
+
+def atlas_pixels(tiles, columns, rows, channel):
+    pixels = [bytearray(columns*PATCH*3) for _ in range(rows*PATCH)]
+    for i, recipe in enumerate(tiles):
+        column = i % columns * PATCH * 3
+        for y, line_data in enumerate(patch(recipe)[channel], i//columns*PATCH):
+            pixels[y][column:column+PATCH*3] = line_data
+    return pixels
+
+
 def bake_atlas(path, doc, data, recipes, project):
     """Apply one recipe per material, using the model's local UV projection."""
     binary = bytearray(data)
     if doc.get("images") or doc.get("textures"):
         raise ValueError(f"{path} already contains textures")
-    tiles = list(dict.fromkeys(r for r in recipes if r))
-    columns = isqrt(len(tiles)-1) + 1
-    rows = (len(tiles)+columns-1)//columns
+    tiles, columns, rows = atlas_layout(recipes)
     doc["images"], doc["textures"] = [], []
     for channel, key in enumerate(("baseColorTexture", "metallicRoughnessTexture")):
-        pixels = [bytearray(columns*PATCH*3) for _ in range(rows*PATCH)]
-        for i, recipe in enumerate(tiles):
-            column = i % columns * PATCH * 3
-            for y, line_data in enumerate(patch(recipe)[channel], i//columns*PATCH):
-                pixels[y][column:column+PATCH*3] = line_data
+        pixels = atlas_pixels(tiles, columns, rows, channel)
         doc["images"].append({"name": key, "mimeType": "image/png",
                               "bufferView": append_view(doc, binary, png(pixels))})
         doc["textures"].append({"source": channel})

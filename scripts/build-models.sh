@@ -218,4 +218,5 @@ gear carbine
 python3 scripts/texture_figures.py "$staging"/{squad,enemy,window,silt,public,staff,press}.glb
 
 mkdir -p crates/game/assets/models
+mv "$staging"/*-worn.png crates/game/assets/models/
 mv "$staging"/*.glb crates/game/assets/models/

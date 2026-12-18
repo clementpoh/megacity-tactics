@@ -1642,3 +1642,49 @@ fn a_damaged_stall_keeps_its_scars_then_folds_and_startles_only_nearby_civilians
     assert!(named_parts(&mut app, "Folding canvas").is_empty());
     assert!(named_parts(&mut app, "Loose fruit").is_empty());
 }
+
+#[test]
+fn a_hurt_agent_guards_their_side_until_restart_without_moving_the_marker() {
+    let (agent, enemy) = (UnitId(1), UnitId(2));
+    let from = at(2, 2);
+    let mut app = app_with_models(state(vec![
+        Unit::new(agent, Side::Squad, from, 5, 8),
+        Unit::new(enemy, Side::Enemy, at(2, 1), 10, 9),
+    ]));
+    app.update();
+    let model = marker(&mut app, agent);
+    let guard = wait_for_descendant(&mut app, model, "guard");
+    let plate = wait_for_descendant(&mut app, model, "left_plate");
+    let finish = |app: &App| {
+        let world = app.world();
+        world
+            .get::<Children>(plate)
+            .unwrap()
+            .iter()
+            .find_map(|e| world.get::<MeshMaterial3d<StandardMaterial>>(e))
+            .unwrap()
+            .0
+            .clone()
+    };
+    let clean = finish(&app);
+    app.world_mut()
+        .resource_mut::<BattleSim>()
+        .send(Command::Attack {
+            unit: enemy,
+            target: agent,
+        });
+    assert_eq!(battle(&app).unit(agent).unwrap().hp(), 1);
+    app.update();
+    assert_eq!(finish(&app), clean);
+    for _ in 0..35 {
+        app.update();
+    }
+    assert_ne!(finish(&app), clean);
+    let pose = |app: &App, e| *app.world().get::<Transform>(e).unwrap();
+    assert_ne!(pose(&app, guard), Transform::IDENTITY);
+    assert_eq!(pose(&app, model).translation, cell_centre(from));
+    app.world_mut().resource_mut::<BattleSim>().restart();
+    app.update();
+    assert_eq!(pose(&app, guard), Transform::IDENTITY);
+    assert_eq!(finish(&app), clean);
+}

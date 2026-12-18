@@ -68,6 +68,11 @@ animation layer in `crates/game/src/models/motion/stance.rs` keeps those
 traits independent of equipment. Separate upper body and leg pivots let
 the agent shift weight and step into a turn.
 
+Human combatants show fatigue, an uneven stride and wear as they lose HP
+relative to the mission start. Rebuild the worn texture maps with
+`python3 scripts/texture_figures.py --wear-only crates/game/assets/models/{squad,enemy}.glb`.
+The intact and worn finishes use the same atlas layout.
+
 Civilian builds, faces and accessories in `crates/game/src/models/people.rs`
 depend on public ID and occupation. They stay on the same rig during
 evacuation. Staff keep their transit uniform.

@@ -59,7 +59,8 @@ pub(crate) struct ShotCue {
 
 pub(crate) struct CombatCue {
     pub(crate) swing: Option<UnitId>,
-    pub(crate) recoil: Option<UnitId>,
+    /// Victim and HP immediately before this impact.
+    pub(crate) recoil: Option<(UnitId, u16)>,
     pub(crate) shot: Option<ShotCue>,
     pub(crate) defeated: Vec<UnitId>,
 }
@@ -153,8 +154,23 @@ impl CombatPlayback {
             return Some((strike, elapsed));
         }
         let hit_time = elapsed - cue.contact();
-        (cue.recoil == Some(unit) && (0. ..HIT_SECONDS).contains(&hit_time))
+        (cue.recoil.is_some_and(|(id, _)| id == unit) && (0. ..HIT_SECONDS).contains(&hit_time))
             .then_some((CombatPose::Hit, hit_time))
+    }
+
+    // Several commands may already have resolved. Show the state immediately
+    // before the earliest impact still waiting to be drawn for this person.
+    pub(crate) fn displayed_hp(&self, unit: UnitId, hp: u16) -> u16 {
+        self.current
+            .iter()
+            .filter(|(cue, t)| *t < cue.contact())
+            .map(|(cue, _)| cue)
+            .chain(&self.pending)
+            .find_map(|cue| {
+                let (target, before) = cue.recoil?;
+                (target == unit).then_some(before)
+            })
+            .unwrap_or(hp)
     }
 
     pub(crate) fn melee_phase(&self, unit: UnitId) -> Option<f32> {
@@ -441,6 +457,8 @@ pub(crate) fn play_locomotion(
                 breathing.weight(),
                 weight * locomotion_weight,
                 breathing.seek_time() / 4.,
+                walk.distance_walked,
+                unit.is_some_and(|(_, equipped)| !equipped),
             );
         }
         // The baked gait moves at RIG_WALK_SPEED. Advancing it by distance keeps
@@ -595,7 +613,7 @@ mod tests {
     fn shot_cue(shooter: UnitId, target: UnitId) -> CombatCue {
         CombatCue {
             swing: Some(shooter),
-            recoil: Some(target),
+            recoil: Some((target, 10)),
             shot: Some(ShotCue {
                 from: at(1, 1),
                 to: at(4, 1),
@@ -620,10 +638,27 @@ mod tests {
     }
 
     #[test]
+    fn queued_impacts_reveal_injuries_one_at_a_time() {
+        let target = UnitId(2);
+        let mut playback = playing(shot_cue(UnitId(1), target));
+        playback.pending.push_back(CombatCue {
+            recoil: Some((target, 7)),
+            ..shot_cue(UnitId(3), target)
+        });
+        assert_eq!(playback.displayed_hp(target, 4), 10);
+        playback.advance(FIRE_SECONDS + SHOT_FLIGHT, |_| false);
+        assert_eq!(playback.displayed_hp(target, 4), 7);
+        playback.advance(1., |_| false);
+        assert_eq!(playback.displayed_hp(target, 4), 7);
+        playback.advance(FIRE_SECONDS + SHOT_FLIGHT, |_| false);
+        assert_eq!(playback.displayed_hp(target, 4), 4);
+    }
+
+    #[test]
     fn a_melee_cue_still_plays_the_swing() {
         let playback = playing(CombatCue {
             swing: Some(UnitId(1)),
-            recoil: Some(UnitId(2)),
+            recoil: Some((UnitId(2), 10)),
             shot: None,
             defeated: Vec::new(),
         });

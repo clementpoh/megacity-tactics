@@ -30,7 +30,7 @@ use sim::turn::UnitId;
 
 use crate::battle_input::{command_for_click, commands_for_click, shot_for_cell};
 use crate::fog::{FogMemory, apply_fog, apply_fog_tint, apply_terrain_fog};
-use crate::models::actors::{Accent, Actor, ActorLook, apply_actor_accents, bind_actor_accents};
+use crate::models::actors::{Accent, Actor, ActorLook, apply_actor_finishes, bind_actor_finishes};
 use crate::models::fall::UnitFall;
 use crate::models::gear::{KitMount, SERVICE_NUMBERS, SQUAD_GEAR, mount_kit_part};
 use crate::models::motion::{
@@ -182,7 +182,7 @@ impl BattleSim {
         };
         let target_before = target
             .and_then(|id| self.battle()?.unit(id))
-            .map(|unit| (unit.pos(), unit.kind()));
+            .map(|unit| (unit.pos(), unit.kind(), unit.hp()));
         let shot_from = match command {
             Command::Shoot { unit, .. } => {
                 self.battle().and_then(|b| b.unit(unit)).map(|u| u.pos())
@@ -224,14 +224,16 @@ impl BattleSim {
                         _ => {}
                     }
                 }
-                let shot = shot_from.zip(target_before).map(|(from, (target, kind))| {
-                    let (to, end) = match cover {
-                        Some(impact) => (impact.at, ShotEnd::Cover(impact.kind)),
-                        None if hit => (target, ShotEnd::Unit(kind)),
-                        None => (target, ShotEnd::Miss(kind)),
-                    };
-                    ShotCue { from, to, end }
-                });
+                let shot = shot_from
+                    .zip(target_before)
+                    .map(|(from, (target, kind, _))| {
+                        let (to, end) = match cover {
+                            Some(impact) => (impact.at, ShotEnd::Cover(impact.kind)),
+                            None if hit => (target, ShotEnd::Unit(kind)),
+                            None => (target, ShotEnd::Miss(kind)),
+                        };
+                        ShotCue { from, to, end }
+                    });
                 let swing = match command {
                     Command::Shoot { unit, .. } => Some(unit),
                     Command::Attack { unit, .. } | Command::AttackPart { unit, .. } => self
@@ -241,8 +243,8 @@ impl BattleSim {
                         .map(|_| unit),
                     _ => None,
                 };
-                let recoil = target.filter(|_| {
-                    hit && target_before.is_some_and(|(_, kind)| kind == UnitKind::Standard)
+                let recoil = target.zip(target_before).and_then(|(id, (_, kind, hp))| {
+                    (hit && kind == UnitKind::Standard).then_some((id, hp))
                 });
                 if swing.is_some() || recoil.is_some() || !defeated.is_empty() {
                     self.combat_cues.push(CombatCue {
@@ -982,14 +984,14 @@ impl Plugin for BattlePlugin {
             .add_systems(Startup, (hud::load_fonts, unit_assets))
             .add_observer(start_figure_player)
             .add_observer(crate::models::people::bind)
-            .add_observer(bind_actor_accents)
+            .add_observer(bind_actor_finishes)
             .add_observer(bind_silt_body)
             .add_observer(bind_window_reveal)
             .add_systems(
                 PostUpdate,
                 (
                     crate::models::people::dye.run_if(resource_exists::<Assets<StandardMaterial>>),
-                    apply_actor_accents.run_if(resource_exists::<Assets<StandardMaterial>>),
+                    apply_actor_finishes.run_if(resource_exists::<Assets<StandardMaterial>>),
                     pose_silt_bodies.before(TransformSystems::Propagate),
                 ),
             )
@@ -1496,10 +1498,20 @@ fn start_figure_player(
     {
         locomotion.attach(entity, player, &mut commands);
     }
+    if matches!(look.0, Actor::Squad | Actor::Enemy)
+        && let Some(agent) = marker
+    {
+        Stance::bind(
+            &mut commands,
+            entity,
+            (look.0 == Actor::Squad).then_some(agent.0),
+            &children,
+            &names,
+        );
+    }
     if look.0 == Actor::Squad
         && let Some(agent) = marker
     {
-        Stance::bind(&mut commands, entity, agent.0, &children, &names);
         let mut mount = |socket: &str, model| {
             if let Some(part) = children
                 .iter_descendants(entity)
@@ -1700,6 +1712,12 @@ fn dress_markers(
                 turned.x.atan2(turned.z)
             };
             if let Some(mut stance) = stance {
+                let baseline = sim
+                    .start()
+                    .battle()
+                    .and_then(|b| b.unit(marker.0))
+                    .map_or(unit.hp(), |u| u.hp());
+                stance.set_health(playback.displayed_hp(marker.0, unit.hp()), baseline);
                 stance.follow(walk, current_yaw, target, heading, time.delta_secs());
             }
             let pose = fall.transform(walk.translation(), heading);

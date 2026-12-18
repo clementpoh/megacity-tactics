@@ -68,7 +68,8 @@ pub(crate) struct Pivot;
 #[derive(Component)]
 pub(crate) struct Stance {
     profile: AgentProfile,
-    pivots: [Entity; 4],
+    injury: f32,
+    pivots: [Entity; 5],
     generation: Option<u64>,
     last_target: f32,
     turn_start: f32,
@@ -121,14 +122,25 @@ impl Stance {
     pub(crate) fn bind(
         commands: &mut Commands,
         actor: Entity,
-        agent: UnitId,
+        agent: Option<UnitId>,
         children: &Query<&Children>,
         names: &Query<&Name>,
     ) {
         let Some((root, bones)) = rig(actor, children, names) else {
             return;
         };
-        let profile = AgentProfile::for_agent(agent);
+        let profile = agent.map_or(
+            AgentProfile {
+                height: 1.,
+                breadth: 1.,
+                tempo: 1.,
+                sway: 0.,
+                pitch: 0.,
+                glance: 0.,
+                drive: 0.,
+            },
+            AgentProfile::for_agent,
+        );
         // Scale the render skeleton about the soles. The logical marker,
         // camera focus and floor position must stay on the original cell.
         let scale = Vec3::new(1., profile.height, 1.);
@@ -137,12 +149,14 @@ impl Stance {
         );
         let [body, neck, left, right] =
             ["balance", "look", "step_L", "step_R"].map(|name| pivot(commands, root, name));
+        let elbow = pivot(commands, body, "guard");
         commands.entity(neck).insert(ChildOf(body));
         for &bone in bones {
             let Ok(name) = names.get(bone) else { continue };
             let pivot = match name.as_str() {
-                "spine" | "chest" | "upper_arm_L" | "upper_arm_R" | "forearm_L" | "forearm_R"
+                "spine" | "chest" | "upper_arm_L" | "upper_arm_R" | "forearm_R"
                 | "elbow_fold_L" | "elbow_fold_R" | "carbine_socket" => body,
+                "forearm_L" => elbow,
                 "head" => neck,
                 "thigh_L" | "shin_L" | "knee_fold_L" | "foot_L" => left,
                 "thigh_R" | "shin_R" | "knee_fold_R" | "foot_R" => right,
@@ -152,7 +166,8 @@ impl Stance {
         }
         commands.entity(actor).insert(Self {
             profile,
-            pivots: [body, neck, left, right],
+            injury: 0.,
+            pivots: [body, neck, left, right, elbow],
             generation: None,
             last_target: 0.,
             turn_start: 0.,
@@ -164,8 +179,16 @@ impl Stance {
         });
     }
 
+    pub(crate) fn set_health(&mut self, hp: u16, start: u16) {
+        self.injury = f32::from(start.saturating_sub(hp)) / f32::from(start.max(1));
+    }
+
+    pub(crate) fn injury(&self) -> f32 {
+        self.injury
+    }
+
     pub(super) fn tempo(&self) -> f32 {
-        self.profile.tempo
+        self.profile.tempo * (1. + 0.66 * self.injury)
     }
 
     /// Read the displayed route and heading, including the easing at corners.
@@ -209,8 +232,11 @@ impl Stance {
         idle: f32,
         gait: f32,
         cycle: f32,
+        distance: f32,
+        hand_free: bool,
     ) {
-        let Ok([mut body, mut neck, mut left, mut right]) = transforms.get_many_mut(self.pivots)
+        let Ok([mut body, mut neck, mut left, mut right, mut elbow]) =
+            transforms.get_many_mut(self.pivots)
         else {
             return;
         };
@@ -227,24 +253,43 @@ impl Stance {
         let scan = (1. - ((cycle - 0.80) / 0.15).powi(2)).max(0.).powi(2) * idle;
         let turn = self.lead * strength;
         let lean = pitch * shift + drive * (gait * 0.52 + (self.speed - self.momentum) * strength);
-        let roll = sway * shift + 0.065 * turn;
+        // The left boot carries weight at phase zero in walk.bd. Pitch and
+        // unload that side once per stride, with no retiming of the feet.
+        let phase = (std::f32::consts::TAU * distance / 0.72).cos();
+        let limp = self.injury * gait * phase.max(0.).powi(2);
+        let guard = self.injury * strength;
+        let heave = self.injury * idle * (cycle * std::f32::consts::TAU).sin().powi(2);
+        let lean = lean + 0.27 * guard + 0.12 * limp - 0.09 * heave;
+        let roll = sway * shift + 0.065 * turn - 0.14 * guard - 0.16 * limp;
+
         *body = around(
             Vec3::Y * 0.071,
             Quat::from_euler(EulerRot::YZX, 0.22 * turn, -lean, roll),
         );
         // Vary shoulder breadth above the waist only. Scaling the horizontal
         // axes of the legs would change stride length and slide a planted boot.
+        body.translation.y -= 0.024 * limp + 0.009 * heave;
         body.scale.z = self.profile.breadth;
         *neck = around(
             Vec3::new(-0.012, 0.254, 0.),
             Quat::from_euler(
                 EulerRot::YZX,
-                0.44 * turn + glance * scan,
-                0.55 * lean,
+                0.44 * turn + glance * scan * (1. - self.injury),
+                0.55 * lean - 0.32 * guard + 0.10 * heave,
                 -0.65 * roll,
             ),
         );
 
+        // Draw an empty hand in against the ribs when catching breath.
+        let brace = if hand_free {
+            idle * (1.5 * self.injury).min(1.)
+        } else {
+            0.
+        };
+        *elbow = around(
+            Vec3::new(-0.003, 0.063, 0.126),
+            Quat::from_rotation_y(0.90 * brace) * Quat::from_rotation_z(1.42 * brace),
+        );
         // Step into a stationary turn, then bring the other boot around.
         // Counter-rotate the supporting leg against the marker's eased yaw.
         let step = |delay: f32| {
@@ -259,5 +304,7 @@ impl Stance {
         } else {
             (first, second)
         };
+        // Reduce clearance only during the middle of the free foot's swing.
+        left.translation.y -= 0.028 * self.injury * gait * (-phase).max(0.).powi(2);
     }
 }

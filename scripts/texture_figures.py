@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 
 from model_glb import read_glb
-from texture_atlas import bake_atlas, line, noise
+from texture_atlas import atlas_layout, atlas_pixels, bake_atlas, line, noise, png
 
 
 # All recipes modulate the authored paint. The fourth channel multiplies
@@ -250,7 +250,23 @@ def project(recipe, x, y, z):
     return x, 1-y
 
 
-def bake(path):
+def abraded(recipe):
+    # A broad patch of road dust interrupted by short, frayed creases.
+    def worn(u, v, g):
+        r, green, b, rough = recipe(u, v, g)
+        drift = noise(10*u, 11*v)
+        radius = hypot(u-0.43, v-0.52) + 0.25*drift + 0.10*g
+        dust = min(1., max(0., (0.46-radius)*4))
+        scratch = v+0.52*u+0.044*drift+0.012*g
+        cut = max(line(scratch, y, width) for y, width in
+                  ((0.65, 0.020), (0.72, 0.042), (0.82, 0.014)))
+        edge = line(scratch, 0.756, 0.015)
+        tone = 1. - dust*(0.38 + 0.42*drift + 0.22*g + 0.65*cut - 0.58*edge)
+        return r*tone+0.056*dust, green*tone, b*tone, rough
+    return worn
+
+
+def bake(path, wear_only=False):
     doc, data = read_glb(path)
     recipes = [SURFACES.get(m["name"]) for m in doc["materials"]]
     # BoneDry gives the eyes the same pigment as the brows and the enemy
@@ -286,9 +302,16 @@ def bake(path):
             pbr = material["pbrMetallicRoughness"]
             gain = 3.4 if material["name"] == "smoked visor" else 1.42
             pbr["baseColorFactor"][:3] = [min(1., c*gain) for c in pbr["baseColorFactor"][:3]]
-    bake_atlas(path, doc, data, recipes, project)
+    if path.stem in ("squad", "enemy"):
+        # Keep exactly the same material order and UV gutters as the clean GLB.
+        tiles, columns, rows = atlas_layout(recipes)
+        pixels = atlas_pixels([abraded(t) for t in tiles], columns, rows, 0)
+        path.with_name(path.stem+"-worn.png").write_bytes(png(pixels))
+    if not wear_only:
+        bake_atlas(path, doc, data, recipes, project)
 
 
 if __name__ == "__main__":
-    for filename in sys.argv[1:]:
-        bake(Path(filename))
+    wear_only = sys.argv[1:2] == ["--wear-only"]
+    for filename in sys.argv[2 if wear_only else 1:]:
+        bake(Path(filename), wear_only)

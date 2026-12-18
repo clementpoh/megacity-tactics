@@ -1,4 +1,5 @@
-//! One model per figure. Only its authored accent changes with battle status.
+//! Per-instance status accents and wear on shared figures.
+use super::motion::Stance;
 
 use std::collections::{HashMap, hash_map::Entry};
 
@@ -78,48 +79,83 @@ impl Accent {
 pub(crate) struct ActorLook(pub(crate) Actor, pub(crate) Accent);
 
 #[derive(Component)]
-pub(crate) struct AccentPart {
+pub(crate) struct FinishPart {
+    wear_at: Option<f32>,
     actor: Entity,
     original: Handle<StandardMaterial>,
 }
 
-type AccentMaterials = HashMap<(AssetId<StandardMaterial>, Accent), Handle<StandardMaterial>>;
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum Finish {
+    Tint(Accent),
+    Worn,
+}
+
+type Finishes = HashMap<(AssetId<StandardMaterial>, Finish), Handle<StandardMaterial>>;
 
 /// Match every mesh with this material name. Sculta can emit several materials of the same name.
-pub(crate) fn bind_actor_accents(
+pub(crate) fn bind_actor_finishes(
     event: On<WorldInstanceReady>,
     mut commands: Commands,
     actors: Query<&ActorLook>,
     children: Query<&Children>,
-    parts: Query<(&GltfMaterialName, &MeshMaterial3d<StandardMaterial>)>,
+    parts: Query<(
+        &GltfMaterialName,
+        &MeshMaterial3d<StandardMaterial>,
+        &ChildOf,
+    )>,
+    names: Query<&Name>,
 ) {
     let actor = event.entity;
     let Ok(look) = actors.get(actor) else { return };
     for entity in children.iter_descendants(actor) {
-        if let Ok((name, material)) = parts.get(entity)
-            && name.0 == look.0.accent_material()
-        {
-            commands.entity(entity).insert(AccentPart {
-                actor,
-                original: material.0.clone(),
-            });
-        }
+        let Ok((name, material, parent)) = parts.get(entity) else {
+            continue;
+        };
+        let wear_at = if name.0 == look.0.accent_material() {
+            None
+        } else if matches!(look.0, Actor::Squad | Actor::Enemy) {
+            // Start on one side. Avoid the role/status patches entirely.
+            let Ok(mesh) = names.get(parent.parent()) else {
+                continue;
+            };
+            Some(match mesh.as_str() {
+                "left_sleeve" | "left_plate" | "left_shin" => 0.01,
+                "chest" | "outer_coat" => 0.45,
+                "right_plate" if look.0 == Actor::Enemy => 0.45,
+                _ => continue,
+            })
+        } else {
+            continue;
+        };
+        commands.entity(entity).insert(FinishPart {
+            actor,
+            wear_at,
+            original: material.0.clone(),
+        });
     }
 }
 
 /// Reuse a colored material across instances while preserving each model's authored finish.
-pub(crate) fn apply_actor_accents(
-    actors: Query<&ActorLook>,
-    mut parts: Query<(&AccentPart, &mut MeshMaterial3d<StandardMaterial>)>,
+pub(crate) fn apply_actor_finishes(
+    server: Option<Res<AssetServer>>,
+    actors: Query<(&ActorLook, Option<&Stance>)>,
+    mut parts: Query<(&FinishPart, &mut MeshMaterial3d<StandardMaterial>)>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    mut variants: Local<AccentMaterials>,
+    mut variants: Local<Finishes>,
 ) {
     for (part, mut material) in &mut parts {
-        let Ok(look) = actors.get(part.actor) else {
+        let Ok((look, stance)) = actors.get(part.actor) else {
             continue;
         };
-        let want = if let Some(color) = look.1.color() {
-            let key = (part.original.id(), look.1);
+        let finish = match part.wear_at {
+            Some(threshold) => stance
+                .filter(|s| s.injury() >= threshold)
+                .map(|_| Finish::Worn),
+            None => look.1.color().map(|_| Finish::Tint(look.1)),
+        };
+        let want = if let Some(finish) = finish {
+            let key = (part.original.id(), finish);
             match variants.entry(key) {
                 Entry::Occupied(entry) => entry.into_mut(),
                 Entry::Vacant(entry) => {
@@ -128,7 +164,19 @@ pub(crate) fn apply_actor_accents(
                         continue;
                     };
                     let mut variant = base.clone();
-                    variant.base_color = color;
+                    match finish {
+                        Finish::Tint(accent) => {
+                            if let Some(color) = accent.color() {
+                                variant.base_color = color;
+                            }
+                        }
+                        Finish::Worn => {
+                            let Some(server) = &server else { continue };
+                            variant.base_color_texture =
+                                Some(server.load(format!("models/{}-worn.png", look.0.name())));
+                            variant.perceptual_roughness = 0.96;
+                        }
+                    }
                     entry.insert(materials.add(variant))
                 }
             }
