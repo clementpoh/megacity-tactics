@@ -1644,6 +1644,40 @@ fn a_damaged_stall_keeps_its_scars_then_folds_and_startles_only_nearby_civilians
 }
 
 #[test]
+fn portraits_follow_service_numbers_and_fit_the_compact_hud() {
+    let mut app = app_with_models(sim::prototype_map::prototype_state());
+    let window = app.world_mut().spawn(Window::default()).id();
+    let mut portraits = |width| {
+        app.world_mut()
+            .get_mut::<Window>(window)
+            .unwrap()
+            .resolution
+            .set(width, 720.);
+        app.update();
+        let world = app.world_mut();
+        let mut paths: Vec<_> = world
+            .query::<&ImageNode>()
+            .iter(world)
+            .filter_map(|node| node.image.path().map(|p| p.to_string()))
+            .collect();
+        paths.sort();
+        paths
+    };
+    assert_eq!(
+        portraits(1280.),
+        [
+            "portraits/01.png",
+            "portraits/01.png",
+            "portraits/02.png",
+            "portraits/03.png",
+            "portraits/04.png"
+        ]
+    );
+    assert_eq!(portraits(800.), ["portraits/01.png"]);
+    assert!(portraits(640.).is_empty());
+}
+
+#[test]
 fn a_hurt_agent_guards_their_side_until_restart_without_moving_the_marker() {
     let (agent, enemy) = (UnitId(1), UnitId(2));
     let from = at(2, 2);

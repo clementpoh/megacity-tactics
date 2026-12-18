@@ -39,6 +39,13 @@ older and newer entries with **[** and **]**, and close either panel with
 
 The HUD uses Fira Sans under the [SIL Open Font License](crates/game/assets/fonts/FiraSans-License.txt).
 
+The tactical HUD matches each agent to their service number. The painted
+master sheet is [squad-v1-agy.jpg](art/portraits/squad-v1-agy.jpg), with
+the [portrait brief](art/portraits/squad.txt) alongside it. Read the four
+512 × 512 quadrants left to right, top to bottom. Trim two pixels from each
+edge of each quadrant and resize to 96 × 96 with Lanczos filtering. Save
+the results as `01.png` through `04.png` in `crates/game/assets/portraits/`.
+
 ## 3D models
 
 The editable Sculta scenes are in `art/sculta/`, and the humanoid rig and walk

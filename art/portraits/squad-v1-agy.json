@@ -1,0 +1,40 @@
+{
+  "created": "2026-12-18T01:40:01+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.5.31",
+  "tool": "generate_image",
+  "prompt_file": "art/portraits/squad.txt",
+  "prompt_sha256": "8fe5aeeb7284234f847f13b438feb0c437d8f617d230946e2a97ed901b97d835",
+  "prompt": "Use: a master sheet for four separate square portrait icons in the tactical HUD of an original game.\nRequest: paint four different adult field agents, helmet off, as an exact 2 by 2 grid in one square image. Dress all four in the same practical dark navy ribbed high-neck undersuit, broad matte ivory ceramic shoulder plates and charcoal webbing with small brushed-steel buckles.\nComposition: each quadrant is one borderless square, flush to the next. A tight, consistent head-and-shoulders portrait in every square. Centre each face and align their eyes at the same height. From hair to chin should occupy about three quarters of each square. Keep every hair silhouette comfortably inside its own square. Show the collar and tops of both shoulders. Slightly different head angles, with a natural gaze toward the viewer.\nUpper left: a composed man in his early thirties with warm tan skin, thick straight black hair swept up and to one side above closely tapered temples, a strong straight brow, angular jaw and dark brown eyes. Clean shaven, a thoughtful frown, looking slightly right.\nUpper right: a woman in her mid thirties with deep brown skin, very short close-cropped textured black hair with a low fade, high cheekbones, a broad nose and a small break in one eyebrow. Level, direct gaze, quiet self-possession, the trace of a wry half-smile.\nLower left: a sturdy older man around fifty-eight, sun-weathered light olive skin, a broad face, swept-back silver hair and a full neatly cropped white beard. Light grey-green eyes, crow's feet, a patient, appraising expression.\nLower right: a woman about thirty with fair freckled skin, grey-green eyes and auburn hair swept from a side part into a low tie, with loose copper wisps at the temple. A long, fine-boned face, watchful and alert, turned slightly left.\nFinish: hand-painted digital gouache portraits, natural human proportions and cohesive painterly realism with visible brush marks, soft tonal transitions, natural asymmetry, subtle skin detail and readable shapes at thumbnail size. Warm diffuse sunlight from upper left with cool reflected shadows. Quiet, softly focused sunlit civic terraces with pale arcades and hazy green foliage in muted sage, sky and warm limestone behind all four. Clear tonal separation of hair and surroundings.\nExclude: helmets, props, hands, text, insignia, numbers, logos, banners, badges, watermarks, dividers, frames, vector graphics, hard ink outlines, cel shading, glamour retouching and photographic skin.\nOutput: one square image. Four equal square paintings in two rows of two, exactly separable at both midlines.\n",
+  "inputs": [],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "2365c38030ce8025aa04fdca09e996a23ac345d2",
+    "branch": "codex/garden-district-hud",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/portraits/squad-v1-agy.jpg",
+    "sha256": "482a81fcf2e28f659a003f93fc8ba1899195a0d1dbff9eb9486c48e55a17ffd6",
+    "width": 1024,
+    "height": 1024,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "e353ed47-ec06-4761-9fc8-4e9446f88269",
+    "denied_actions": null,
+    "reply": "Generating the image now.\n/Users/cpoh/.gemini/antigravity-cli/brain/e353ed47-ec06-4761-9fc8-4e9446f88269/agent_portraits_2x2_grid_1797558046246.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/e353ed47-ec06-4761-9fc8-4e9446f88269/agent_portraits_2x2_grid_1797558046246.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

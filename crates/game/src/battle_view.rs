@@ -981,7 +981,7 @@ impl Plugin for BattlePlugin {
             .init_resource::<FactionNames>()
             .init_resource::<CombatLogExpanded>()
             .init_resource::<hud::HudInput>()
-            .add_systems(Startup, (hud::load_fonts, unit_assets))
+            .add_systems(Startup, (hud::load_assets, unit_assets))
             .add_observer(start_figure_player)
             .add_observer(crate::models::people::bind)
             .add_observer(bind_actor_finishes)
