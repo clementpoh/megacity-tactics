@@ -752,7 +752,7 @@ impl Battle {
             }
             Command::Delay { unit } => self.delay(grid, effects, unit),
             Command::Turn { unit, facing } => self.turn(unit, facing),
-            Command::Evacuate { unit, civilian } => self.evacuate(unit, civilian),
+            Command::Evacuate { unit, civilian } => self.evacuate(grid, unit, civilian),
             Command::Ignite { unit } => self.add_condition(unit, Status::Burning, BURN_TURNS),
             Command::KnockDown { unit } => self.knock_down(grid, effects, unit),
             Command::EndTurn => {
@@ -825,7 +825,12 @@ impl Battle {
         self.crowd.notice(grid, &horrors);
     }
 
-    fn evacuate(&mut self, id: UnitId, civilian: CivilianId) -> Result<(), BattleError> {
+    fn evacuate(
+        &mut self,
+        grid: &TileGrid,
+        id: UnitId,
+        civilian: CivilianId,
+    ) -> Result<(), BattleError> {
         self.require_active(id)?;
         let unit = self.unit(id).ok_or(BattleError::UnknownUnit)?.clone();
         if unit.side != Side::Squad {
@@ -836,7 +841,7 @@ impl Battle {
             .get(civilian)
             .ok_or(BattleError::UnknownCivilian)?;
         let target_pos = target.pos();
-        if manhattan(unit.pos, target_pos) != 1 {
+        if !orthogonal_neighbour(grid, unit.pos, target_pos) {
             return Err(BattleError::OutOfRange);
         }
         let ap = self
@@ -1304,10 +1309,10 @@ fn is_step(from: GridPos, to: GridPos) -> bool {
 }
 
 /// Whether a unit at `from` can attack `to` (ADR 0011, review): an orthogonal neighbour
-/// (on its level, or straight above or below), or a diagonal neighbour on its level whose
+/// (on its level, or straight above or below across stairs), or a diagonal neighbour on its level whose
 /// corner is not sealed by two walls, the same corner rule as movement and sight.
 pub fn in_melee_reach(grid: &TileGrid, from: GridPos, to: GridPos) -> bool {
-    manhattan(from, to) == 1
+    orthogonal_neighbour(grid, from, to)
         || (from.z == to.z
             && from.x.abs_diff(to.x) == 1
             && from.y.abs_diff(to.y) == 1
@@ -1342,6 +1347,13 @@ fn step_cells(p: GridPos) -> Vec<GridPos> {
         .flatten(),
     );
     out
+}
+
+/// Whether `to` is a straight neighbour of `from`: one of the four on its level, or the
+/// cell above or below when stairs join them (ADR 0007). A floor between two levels is a
+/// ceiling to the one below, so nothing is done through it.
+fn orthogonal_neighbour(grid: &TileGrid, from: GridPos, to: GridPos) -> bool {
+    manhattan(from, to) == 1 && (from.z == to.z || crate::path::stairs_link(grid, from, to))
 }
 
 fn manhattan(a: GridPos, b: GridPos) -> u16 {

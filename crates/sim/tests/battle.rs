@@ -659,3 +659,28 @@ fn stairs_still_lead_up_and_down() {
     .unwrap();
     assert_eq!(b.unit(UnitId(1)).unwrap().pos(), stairs);
 }
+
+#[test]
+fn a_unit_cannot_attack_through_a_floor_without_stairs() {
+    // The same ceiling: no reaching through it, any more than walking through it.
+    let below = GridPos { x: 2, y: 0, z: 0 };
+    let above = GridPos { x: 2, y: 0, z: 1 };
+    let mut g = two_levels(true);
+    assert!(!sim::battle::in_melee_reach(&g, below, above));
+    let mut b = Battle::new(vec![
+        unit(1, Side::Squad, below, 9),
+        unit(2, Side::Enemy, above, 5),
+    ]);
+    let attack = Command::Attack {
+        unit: UnitId(1),
+        target: UnitId(2),
+    };
+    assert_eq!(b.apply(&mut g, attack), Err(BattleError::OutOfRange));
+    // Across stairs the two cells are neighbours, so the attack is in reach.
+    let stairs = GridPos { x: 0, y: 0, z: 0 };
+    assert!(sim::battle::in_melee_reach(
+        &g,
+        stairs,
+        GridPos { z: 1, ..stairs }
+    ));
+}
