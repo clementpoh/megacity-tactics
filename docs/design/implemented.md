@@ -19,6 +19,20 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0023.7 | Prototype weapons (carbine, pistol) | Built | `ranged.rs` `CARBINE` | `weapon_is_a_plain_value` | 2026-12-18 |
 | 0019.facing | Front arc of five directions drives sight | Built | `fog.rs` `sees_from_facing` | `a_facing_unit_sees_its_front_and_not_its_back` | 2026-12-18 |
 | 0019.turn | Turning costs half an AP | Built | `battle.rs` `TURN_UNITS` | `turning_costs_half_an_ap` in `tests/facing.rs` | 2026-12-18 |
+| 0008.evacuate | Evacuating costs 1 AP from an adjacent squad unit; enemies cannot order it | Built | `battle.rs` evacuate; `civilians.rs` | `evacuating_costs_ap_and_needs_an_adjacent_squad_unit`, `enemies_cannot_order_an_evacuation` | 2026-12-18 |
+| 0008.steps | An evacuee walks at most CIVILIAN_STEPS tiles a round toward an edge | Built | `civilians.rs` | `an_evacuee_walks_at_most_civilian_steps_tiles_a_round` | 2026-12-18 |
+| 0008.route | An evacuee routes around walls and leaves from an edge tile | Built | `civilians.rs` | `an_evacuee_routes_around_a_wall`, `evacuees_walk_only_in_the_civilian_phase_and_leave_from_the_edge` | 2026-12-18 |
+| 0008.witness | Only a horror makes a witness; ordinary gunfire never does | Built | `civilians.rs` | `ordinary_gunfire_makes_no_witness`, `a_civilian_who_can_see_an_enemy_becomes_a_witness` | 2026-12-18 |
+| 0008.range | Witnesses see only within SIGHT_RADIUS | Built | `civilians.rs` | `an_enemy_beyond_sight_range_makes_no_witness` | 2026-12-18 |
+| 0008.flee | A witness flees to the nearest exit | Built | `civilians.rs` | `a_civilian_who_sees_a_horror_flees_to_an_exit` | 2026-12-18 |
+| 0008.hazard | A civilian near fire, flood or electrified water flees to an exit | Built | `civilians.rs`, `fleeing.rs` | `a_civilian_near_fire_flees_to_an_exit_and_leaves`, `fleeing_civilians_route_around_hazards` | 2026-12-18 |
+| 0008.damage | Surfaces and fire do not hurt civilians yet | Built | `grid/surfaces.rs` never reads civilians | `a_civilian_near_fire_flees_to_an_exit_and_leaves` (asserts movement, not damage) | 2026-12-18 |
+| 0008.civhp | Civilians have HP and can be hurt by attacks and blasts | Not built | none: civilians have no HP | none | 2026-12-18 |
+| 0010.fire | Fire damages flammable parts in its cell and the four beside it, once per round | Built | `grid/surfaces.rs` | `a_gas_line_lights_its_cell_and_neighbours_and_boils_water_to_steam` | 2026-12-18 |
+| 0010.water | A cut power conduit electrifies only the connected water | Built | `grid/surfaces.rs` | `a_cut_power_conduit_electrifies_the_connected_water_only` | 2026-12-18 |
+| 0010.steam | Water boiled by fire becomes steam, which blocks sight | Built | `grid/surfaces.rs`, `los.rs` | `steam_blocks_sight_through_it_and_out_of_it_but_not_between_neighbours` | 2026-12-18 |
+| 0010.timed | Timed surfaces run out in the environment phase | Built | `grid/surfaces.rs` | `timed_surfaces_run_out_in_the_environment_phase` | 2026-12-18 |
+| 0010.oil | Oil, foam and gas leaks (the 2026-12-17 amendment) | Not built | none: proposed after the prototype | none | 2026-12-18 |
 | 0013.sight | A unit sees cells in line of sight within SIGHT_RADIUS on one level | Built | `fog.rs` `sees` | `a_unit_sees_an_open_cell_within_the_radius_and_not_beyond` | 2026-12-18 |
 | 0013.walls | A wall blocks sight to what is behind it | Built | `los.rs` `has_line_of_sight` | `a_wall_blocks_sight_to_what_is_behind_it` | 2026-12-18 |
 | 0013.squad | The squad's view is the union of its units' sight | Built | `fog.rs` `squad_view` | `an_enemy_out_of_sight_is_not_in_the_squad_view` | 2026-12-18 |
