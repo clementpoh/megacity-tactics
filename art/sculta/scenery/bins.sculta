@@ -1,0 +1,12 @@
+# Paired enamel recycling bins with different apertures.
+bin_feet = graphite(cyl(0.139,0.064,24,at=(-0.862,-0.218,0.274)) | array(2,(0,0.436,0)))
+glass_bin = teal(cyl(0.159,0.33,24,at=(-0.862,-0.218,0.456)))
+paper_bin = ivory(cyl(0.159,0.33,24,at=(-0.862,0.218,0.456)))
+bands = brass(cyl(0.164,0.019,24,at=(-0.862,-0.218,0.573)) | array(2,(0,0.436,0)))
+lids = jade(cyl(0.17,0.051,24,at=(-0.862,-0.218,0.633)) | array(2,(0,0.436,0)))
+bottle_slot = graphite(cyl(0.087,0.008,24,at=(-0.862,-0.218,0.661)))
+paper_slot = graphite(fit(-0.862,0.218,0.661,0.067,0.234,0.008,0.026))
+badges = jade(cyl(0.071,0.014,24,axis="x",at=(-0.706,-0.218,0.456)) | array(2,(0,0.436,0)))
+bottle = ivory(block(-0.695,-0.218,0.446,0.009,0.046,0.064))
+neck = ivory(block(-0.695,-0.218,0.489,0.009,0.022,0.029))
+paper = ivory(block(-0.695,0.218,0.435,0.009,0.081,0.012) | array(3,(0,0,0.021)))

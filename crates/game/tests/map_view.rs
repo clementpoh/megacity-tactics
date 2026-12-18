@@ -195,6 +195,11 @@ fn plaza_and_station_finishes_follow_floor_destruction() {
         (5, 0, "paving-planter"),
         (3, 0, "paving-bench"),
         (0, 6, "paving-border"),
+        (0, 4, "paving-poster"),
+        (0, 2, "paving-bins"),
+        (4, 1, "paving-litter"),
+        (8, 2, "paving-inlay"),
+        (3, 15, "market-litter"),
         (18, 16, "station-floor"),
     ];
     for (x, y, name) in tiles {
@@ -213,6 +218,43 @@ fn plaza_and_station_finishes_follow_floor_destruction() {
             Some("rubble")
         );
     }
+}
+
+#[test]
+fn market_fronts_leave_the_utility_visible_and_collapse_with_their_own_walls() {
+    use sim::prototype_map::{KITCHEN_X, KITCHEN_Y};
+    let mut app = map_app(prototype_map());
+    app.update();
+    let row = |app: &App| {
+        KITCHEN_X
+            .map(|x| {
+                app.world().resource::<DrawnCells>().model(GridPos {
+                    x,
+                    y: KITCHEN_Y,
+                    z: 0,
+                })
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        row(&app),
+        ["shop-tea", "gas-line", "shop-bakery", "shop-florist"].map(Some)
+    );
+    for x in [1, 3, 4] {
+        app.world_mut().resource_mut::<MapGrid>().0.damage(
+            GridPos {
+                x,
+                y: KITCHEN_Y,
+                z: 0,
+            },
+            PART_HP,
+        );
+    }
+    app.update();
+    assert_eq!(
+        row(&app),
+        ["rubble", "gas-line", "rubble", "rubble"].map(Some)
+    );
 }
 
 #[test]

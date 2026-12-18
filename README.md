@@ -71,6 +71,11 @@ the agent shift weight and step into a turn.
 Edit the attachments in `art/sculta/gear/`. Run `scripts/build-models.sh --kits`
 to rebuild the helmets, packs and service numbers using Sculta and Python 3.
 
+Run `scripts/build-models.sh --district` with Sculta and Python 3 to rebuild
+the market shopfronts, posters, recycling bins, pavement inlays and litter.
+The shops belong to existing kitchen walls. Street furniture sits beyond
+the walkable kerb.
+
 Pump Street's wind moves named GLB parts in `crates/game/src/atmosphere.rs`.
 When editing a planter or stall, keep its node names and attachment points
 in sync with that file. Pollen, falling leaves, dust and station lights
