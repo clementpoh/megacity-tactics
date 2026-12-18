@@ -1,6 +1,7 @@
 # 0025: Civilians flee violence and noise (provisional)
 
 - Status: proposed
+- Built so far: see the rows for 0025 in [implemented.md](../design/implemented.md). Fleeing exists; violence and noise do not yet make civilians afraid.
 - Date: 2026-12-15
 
 Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.

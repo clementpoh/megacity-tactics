@@ -20,6 +20,9 @@ esac
 
 step() { printf '\n==> %s\n' "$1"; }
 
+step "implemented rules table"
+python3 scripts/check_implemented.py
+
 step "fmt"
 cargo fmt --all --check
 
