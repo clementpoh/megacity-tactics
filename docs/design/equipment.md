@@ -49,7 +49,7 @@ Together these make "step and fire" impossible for a heavy gunner on a normal tu
 
 ### Loudness
 
-Every weapon has a loudness from the noise table (ADR 0025). Loudness sets both how far a shot is heard (by civilians and enemies) and how much gunfire scrutiny it adds:
+Every weapon has a loudness from the noise table (ADR 0025). Scaling scrutiny by loudness was agreed by Clement on 2026-12-18. Loudness sets both how far a shot is heard (by civilians and enemies) and how much gunfire scrutiny it adds:
 
 | Loudness | Hearing radius | Gunfire scrutiny per round | Weapons and acts |
 | --- | --- | --- | --- |

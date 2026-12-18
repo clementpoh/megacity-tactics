@@ -133,3 +133,7 @@ Everything else in ADR 0023, 0025, 0026 and 0028 applies to every weapon unchang
 - **Prototype:** nothing changes until loadouts are built. The prototype set has no heavy or suppressed weapon; whether to add a heavy gun for a playtest is open in equipment.md.
 - **Golden values:** none move from this record alone. They move when loadouts are built.
 - **Tests:** a heavy gunner in plate steps for 6 units and 12 on rubble; a heavy gun refuses an adjacent target and its watch does not trigger on an adjacent step; a round with a pistol shot and a heavy gun shot adds 2 scrutiny, not 3; a round with only muffled shots adds none; a muffled shot is heard 3 cells away and not 4, and is still seen as violence.
+
+### Review (2026-12-18)
+
+- **Scrutiny scales with loudness:** Clement agreed on 2026-12-18 that the loudest shot or blast in a round sets its gunfire scrutiny (Muffled 0, Gunfire 1, Explosion 2). The rest of this amendment awaits his review.
