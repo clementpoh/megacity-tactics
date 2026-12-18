@@ -74,9 +74,10 @@ pub struct SimState {
     /// The round on which the dispatched news crew reaches the map (ADR 0012). `None`
     /// until scrutiny reaches `scrutiny::PRESS_ARRIVES`. Set by `apply`, never cleared.
     press_due: Option<u32>,
-    /// The last round in which gunfire drew scrutiny (ADR 0023, section 6), so a round
-    /// with many shots counts once. `None` until the first shot or explosion.
-    gunfire_round: Option<u32>,
+    /// The last round in which gunfire drew scrutiny (ADR 0023, section 6) and the
+    /// loudest level already counted for it, so a round counts once, at its loudest.
+    /// `None` until the first shot or explosion.
+    gunfire: Option<(u32, u32)>,
 }
 
 impl SimState {
@@ -123,7 +124,7 @@ impl SimState {
             scrutiny: 0,
             district_heat: 0,
             press_due: None,
-            gunfire_round: None,
+            gunfire: None,
         }
     }
 
@@ -238,14 +239,25 @@ pub(crate) fn apply_recording_effects(
                         .scrutiny
                         .saturating_add(rounds_ended.saturating_mul(scrutiny::FIRE_ROUND));
                 }
-                // A round with a shot fired or an explosion draws scrutiny once (ADR 0023,
-                // section 6; ADR 0026). Counted against the round the command started in.
-                let loud = result.as_ref().is_ok_and(|effects| {
-                    matches!(battle_command, BattleCommand::Shoot { .. }) || effects.exploded
+                // A round with a shot fired or an explosion draws scrutiny once, at the
+                // loudest level heard in it (ADR 0023, section 6; ADR 0026). A louder act later
+                // in the round adds only the difference. Counted against the round the
+                // command started in.
+                let level = result.as_ref().map_or(0, |effects| {
+                    let shot = matches!(battle_command, BattleCommand::Shoot { .. });
+                    if shot || effects.exploded {
+                        scrutiny::GUNFIRE_ROUND
+                    } else {
+                        0
+                    }
                 });
-                if loud && state.gunfire_round != Some(round_before) {
-                    state.gunfire_round = Some(round_before);
-                    state.scrutiny = state.scrutiny.saturating_add(scrutiny::GUNFIRE_ROUND);
+                let counted = match state.gunfire {
+                    Some((round, counted)) if round == round_before => counted,
+                    _ => 0,
+                };
+                if level > counted {
+                    state.gunfire = Some((round_before, level));
+                    state.scrutiny = state.scrutiny.saturating_add(level - counted);
                 }
                 result
                     .map(|effects| {
@@ -387,9 +399,10 @@ pub fn state_hash(state: &SimState) -> u64 {
         h.write_u64(u64::from(due));
     }
     // And for the last round gunfire was counted.
-    if let Some(round) = state.gunfire_round {
+    if let Some((round, level)) = state.gunfire {
         h.write_u64(GUNFIRE_TAG);
         h.write_u64(u64::from(round));
+        h.write_u64(u64::from(level));
     }
     match &state.battle {
         None => h.write_u64(0),

@@ -14,6 +14,8 @@
 //! - Each round in which any shot is fired or anything explodes: `GUNFIRE_ROUND`, once per
 //!   round however many shots (ADR 0023, section 6; ADR 0026 counts explosions as gunfire).
 //!   It is counted when the first shot of the round is fired, so the HUD shows it at once.
+//!   The replay keeps the loudest level counted for the round and adds only the difference
+//!   for a louder act, so levels by loudness (proposed in PR 32) need only new values.
 
 use crate::battle::Battle;
 use crate::grid::DamageOutcome;
