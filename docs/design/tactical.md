@@ -17,20 +17,21 @@ Squad missions are the core of the game, and they take place in civilian spaces 
 - In the armed prototype, click a visible enemy at range to shoot. Click an adjacent enemy to use melee, or Shift-click to shoot from close range. The shot preview uses the active agent's line of sight and shows the AP cost and the same hit chance used by the seeded roll.
 - **Turn order by initiative**, as in Divinity: each unit acts individually, interleaved with enemies and faction units.
 - **Delay turn:** any unit can move itself later in the round, so the squad can still set up coordinated plays.
-- **Civilians and the environment** act together in one quick phase each round, so long queues don't drag.
+- **Civilians and the environment** act together in one quick phase each round, so long queues don't drag. Proposed order (ADR 0028): Windows that witnessed turn, panic spreads, civilians move, then surfaces tick (fire, cook-offs, blasts and chains). Fear from that tick moves civilians in the next round.
+- **"Next to" means the eight neighbours** for every action on a neighbouring cell, evacuation included, refused when both cells beside a diagonal are walls (ADR 0028, proposed).
 
 **Environment**
 
 - Surfaces and elements interact, as in Divinity: water conducts electricity, fire spreads, smoke and steam block sight.
 - The city's essential systems are battlefield hazards: burst a water main, cut a power line, and the street is electrified, while two factions' property is damaged.
 - Environmental chaos is political chaos: spreading fire raises collateral damage and scrutiny (see below). It does not create witnesses; only horror events do.
-- The prototype starts with water, electricity and fire, plus steam as a byproduct, because every added element multiplies the combinations to test (ADR 0010, proposed). Each cell has one ground surface and one cloud. Burst water mains flood, cut power conduits electrify connected water, and gas lines ignite. Floodwater that joins a live pool inherits its remaining charge. Fire burns units, electrified water knocks them down, and steam acts like smoke: it blocks sight lines through it, so it can keep civilians from becoming witnesses.
+- The prototype starts with water, electricity and fire, plus steam as a byproduct, because every added element multiplies the combinations to test (ADR 0010). Each cell has one ground surface and one cloud. Burst water mains flood, cut power conduits electrify connected water, and gas lines ignite. Floodwater that joins a live pool inherits its remaining charge. Fire burns units, electrified water knocks them down, and steam acts like smoke: it blocks sight lines through it, so it can keep civilians from becoming witnesses.
 
 **Ranged combat**
 
 Provisional (ADR 0023, proposed; the roll, strays and height confirmed by Clement on 2026-12-15). Guns are where a fight touches the city: a shot that misses lands on someone's property.
 
-- **One roll, shown exactly.** A shot rolls once against its hit chance: the weapon's accuracy, less a penalty for range beyond the weapon's optimal range, less the target's cover, less a penalty for a watch shot, plus a bonus for shooting down from a higher level, kept between 5% and 95% so no shot is certain. The preview shows that number and its parts, and the roll uses the same number. No hidden bonuses on any difficulty.
+- **One roll, shown exactly.** A shot rolls once against its hit chance: the weapon's accuracy plus the shooter's aim (ADR 0029, proposed; see [Soldiers](soldiers.md)), less a penalty for range beyond the weapon's optimal range, less the target's cover, less a penalty for a watch shot, plus a bonus for shooting down from a higher level, kept between 5% and 95% so no shot is certain. The preview shows that number and its parts, and the roll uses the same number. No hidden bonuses on any difficulty.
 - **The shooter must see the target itself:** its own sight line, front arc and radius. Steam blocks shots as it blocks sight. Damage is fixed per weapon.
 - **Cover is directional and comes from the map.** A wall beside the target, on the shooter's side, is full cover; a prop, rubble or glass is half cover. Nothing is stored: break the wall and the cover is gone, and a wall turned to rubble becomes half cover. Getting around a target's cover is ranged flanking; facing only matters for melee.
 - **A miss goes somewhere.** Against a covered target the miss hits the cover, so cover wears down and its owner counts collateral. Against an uncovered target the shot strays toward a neighbouring cell and hits the first wall, prop, unit or civilian on the way, the squad's own units included. The preview lists what a miss could hit, so a shot past a water main or a crowd is a political choice made in advance.
@@ -62,6 +63,7 @@ Maps use tile-based destruction on a 3D grid, as in the original X-COM and Apoca
 - **Owner:** the faction it belongs to, so collateral damage is counted automatically.
 - **Embedded city systems:** water mains, power conduits and gas lines inside walls and floors; breaking them floods, electrifies or ignites the area.
 - **Tanks** (ADR 0026, built): gas and water tanks are props holding a stored system, with two owners like lines (the building's and the utility's). A gas tank explodes when destroyed: a blast of 2 steps on its level that walls stop and absorb, damaging parts and units, wounding civilians and setting fire to the whole area. Parts it breaks release their own systems, so tanks chain. Fire next to a gas tank cooks it off in two rounds. A water tank floods 3 steps, which can put out a fire. Tanks are half cover like any prop, so a miss aimed at a unit behind a gas tank can set it off. Tanks affect only their own level. Every explosion follows the same blast rule, with its own radius and damage: grenades and breaching charges too.
+- **After the prototype** (ADR 0010 and ADR 0026 amendments, proposed 2026-12-17): oil, foam and gas leaks. Oil slows movement and is fuel: fire anywhere on a slick lights all of it, burning longer than fire, and only foam puts it out. Foam from Watershed sprinklers puts out fires and doesn't conduct, so it crosses live water. A damaged gas line, tank or barrel leaks a gas cloud that flashes as one blast when fire or a spark reaches it. Oil comes from Caisson machinery lines and from oil tanks and barrels (Caisson machine oil, Amarant cooking oil). Gas, water and oil all come in tanks and smaller barrels; a shot oil container spills a slick, but one destroyed by fire or by incendiary or explosive rounds bursts in a fireball and the slick lands burning. Ice, acid and ichor are listed as later candidates in ADR 0010.
 - **Support:** a floor with nothing holding it up collapses, taking anyone on it down a level. Collapse follows rules, not physics.
 - **Targetable:** any map part can be targeted directly, not only units, so the squad can shoot a water main or blow a hole in a wall.
 - **Rubble stays:** destroyed parts leave rubble that acts as rough terrain or low cover, so destruction reshapes the battlefield (unlike Phoenix Point, where debris vanishes).
@@ -86,7 +88,7 @@ Witnesses and collateral damage are what turn a mission into politics: every sig
 
 **Witnesses**
 
-- A civilian becomes a witness on line of sight to a horror event, within the same sight range as units: an enemy, a rule-breaking effect, or the squad using horror-derived tech. Ordinary gunfire doesn't count.
+- A civilian becomes a witness on line of sight to a horror event, within the same sight range as units: a horror enemy, a rule-breaking effect, or the squad using horror-derived tech. Ordinary gunfire doesn't count, and neither does a human enemy (proposed in ADR 0028: being a horror belongs to the unit's kind).
 - Ordinary civilians reduce citywide secrecy. Faction personnel report to their faction, which learns part of the truth.
 - Witnesses also spread the horror: knowledge is the infection, so a district full of witnesses is where the "within" face grows. Balance needs playtesting, since this makes each sighting doubly costly.
 - During a mission: evacuate civilians (costs AP; they move in the civilian phase), block sightlines with smoke, doors or cordons, or finish fast.
@@ -113,10 +115,12 @@ Provisional (ADR 0012). Scrutiny is how many eyes are on a district, not how muc
 
 Civilians can be harmed, because the environmental chaos needs it, but killing them is always a losing move:
 
-1. **It backfires on secrecy.** A death is a bigger story than a sighting: the body is evidence, bystanders witness a killing, and the media gets a story.
+1. **It backfires on the cover-up.** A death is a bigger story than a sighting: the body is evidence and the media gets a story. Harm never makes a witness; it adds scrutiny and its own cover-up cost (ADR 0028, proposed).
 2. **It feeds the horror.** Fear and violent death speed up the "within" face.
 3. **It is politically ruinous.** Large standing losses with the senate and the public, a police investigation into the agency, and charter suspension for repeat incidents.
 4. **It costs the squad.** Orders to harm civilians bring heavy mental exposure; soldiers may refuse or break.
 5. **Better tools exist.** Evacuation, cordons, smoke, and possibly memory-dampening tech from research (horror-derived, with side effects).
 
-Accidental harm costs less than deliberate harm. Directly targeting a civilian counts as deliberate; area damage counts as accidental. Civilians in an area of effect are shown in the targeting preview, and actions that will hit them ask for confirmation.
+Accidental harm costs less than deliberate harm. Directly targeting a civilian counts as deliberate. Area damage counts as accidental, unless the preview listed civilians in the area and the player confirmed, which makes it deliberate (ADR 0028, proposed). Civilians in an area of effect are shown in the targeting preview, and actions that will hit them ask for confirmation.
+
+Proposed costs (ADR 0028, placeholders): an accidental injury adds +1 scrutiny and a cover-up cost of 10, deliberate harm +2 and 20, a death +3 and 40, multiplied by the scrutiny band like witness costs. A death also costs standing with the district's owner. A civilian who is hit goes down at 0 HP like anyone (ADR 0027), and civilians who flee off the map add scrutiny, 1 for every 2.

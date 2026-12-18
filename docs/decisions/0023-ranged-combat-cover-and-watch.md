@@ -93,7 +93,7 @@ Until loadouts exist (ADR 0022), the prototype gives everyone a placeholder:
 | Carbine | Squad | 2 | 4 | 75 | 5 | 8 |
 | Pistol | Pump-station enemies | 2 | 3 | 70 | 3 | 6 |
 
-Silt and Windows stay melee only. No weapon has ammunition or reloading in the prototype.
+Silt and Windows stay melee only, except that a Window keeps a gun it carried before turning and shoots it badly (ADR 0021, amended 2026-12-17). No weapon has ammunition or reloading in the prototype.
 
 **Unturned Windows.** A Window that has not turned is a civilian on the map, and the squad may shoot it. To everyone watching it is the agency shooting a civilian, so it counts as deliberate harm (tactical.md, "Civilian harm"), even though it was a horror. Worked examples for the carbine (`RANGE_PENALTY` 5):
 
@@ -160,6 +160,10 @@ Phase 2 keeps ADR 0019's rule that `Battle` draws no number: the shot's roll is 
 Decided for now: keep `Battle` RNG-free and roll strays in `replay` too, if that is enough. Come back to this before phase 3, and decide whether to widen `Battle`'s roll source or keep the single-roll boundary.
 
 The record stays proposed until Clement merges it.
+
+## Proposed amendment (2026-12-17)
+
+ADR 0028 (proposed) amends this record: section 2 (a civilian who is hit goes down) and 3 (what civilian harm costs). Until it is accepted, the text above stands.
 
 ## Built (2026-12-17): gunfire scrutiny
 

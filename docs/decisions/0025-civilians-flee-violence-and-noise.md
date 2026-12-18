@@ -97,6 +97,10 @@ Clement agreed with all three recommendations on 2026-12-16:
 
 The rules are agreed; the record stays proposed until it is built and playtested.
 
+## Proposed amendment (2026-12-17)
+
+ADR 0028 (proposed) amends this record: section 6 (enemies hear the same noise) and 7 (civilians who flee off the map add scrutiny). Until it is accepted, the text above stands.
+
 ## Built (2026-12-17)
 
 Built in `sim::civilians` (`Act`, `Noise`, `Crowd::alarm`, panic in the civilian phase) and `sim::battle`, with tests in `crates/sim/tests/fear.rs`. Where the text above left a choice, the code takes the reading below, picked as the most natural; each can be changed without touching the rest.

@@ -1,6 +1,6 @@
 # 0010: Surfaces and their interactions (prototype)
 
-- Status: accepted (Clement, 2026-12-12; see "Review" at the end)
+- Status: accepted (Clement, 2026-12-12; see "Review" at the end). Amended 2026-12-17 with oil, foam and gas leaks for after the prototype (proposed; see "Amendment" at the end).
 - Date: 2026-12-11
 
 Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
@@ -57,7 +57,7 @@ Clement chose the prototype set on 2026-12-11: water, electricity, fire and stea
 ## Open
 
 - Whether water falls to lower levels, and whether water or steam changes movement cost.
-- Oil, ice and poison come after the prototype, if playtesting shows the combinations are fun.
+- Oil, foam and gas leaks are proposed for after the prototype in the 2026-12-17 amendment below. Ice, acid and ichor are listed there as later candidates.
 - Later idea: Wellspring power that behaves wrong (current flowing uphill, through dry ground) could be the first surface that counts as a horror event for witnesses.
 
 ## Reasons
@@ -89,3 +89,107 @@ Clement chose the prototype set on 2026-12-11: water, electricity, fire and stea
 ## Review (2026-12-12)
 
 Accepted by Clement on 2026-12-12. On the open points: water does not fall to lower levels in the prototype, and water and steam do not change movement cost. Both can be revisited after playtesting.
+
+## Amendment (2026-12-17): oil, foam and gas leaks (proposed, after the prototype)
+
+Clement asked on 2026-12-17 for oil as a surface, and which other surfaces make sense. He picked oil, foam and gas leaks, and asked that ice, acid and ichor be documented as proposed for later. None of this is in the prototype, which keeps its 3 elements plus steam. Containers for oil, and barrels for every fluid, are in ADR 0026's amendment.
+
+### The new set
+
+- Ground: `Oil`, `BurningOil`, `Foam`, added to water, electrified water and fire. A cell still holds at most one ground surface.
+- Cloud: `Gas`, added to steam. A cell still holds at most one cloud.
+
+**Oil** is synthetic machine fluid. The city is short on matter, so it is made and recycled, never pumped from the ground, and a spill is real collateral.
+
+- Sources: a new embedded system, the oil line, runs through the Caisson Syndicate's machinery (lifts, pumps, freight hoists), and its contents belong to the Caisson. A broken oil line spills a slick within `OIL_SPILL_RADIUS` (2) on its level, spreading through floor and rubble the way a flood does. Oil barrels and tanks (ADR 0026) hold machine oil (Caisson) or cooking oil (House Amarant, in markets and kitchens).
+- Effect on units: no status. It is slippery, so each oil cell costs double movement to enter.
+- Oil does not expire. It stays until it burns or is covered with foam.
+
+**Burning oil** is oil on fire.
+
+- Fire, a spark, or a blast that lights fire, reaching any oil cell sets the whole connected slick burning at once, the way current runs through a connected pool.
+- It gives Burning, like fire, and spreads to flammable cells and damages flammable parts like fire.
+- It burns for `OIL_FIRE_ROUNDS` (5), longer than plain fire (3), then clears: the fuel is spent.
+- Water does not put it out. Foam does.
+
+**Foam** is fire suppressant from Watershed sprinkler heads and from the Watershed's licensed foam gear (`docs/design/research.md`).
+
+- Sources: a new embedded system, the sprinkler, set in ceilings and walls of buildings the Watershed supplies. A broken sprinkler covers its cell and the cells next to it with foam. The squad's foam gear, once licensed, sprays the same.
+
+- It covers whatever ground surface is there: it puts out fire and burning oil without leaving steam, and it smothers oil, water and electrified water.
+- It does not conduct and does not burn, so it is a safe path through live water.
+- No status, no movement cost. It clears after `FOAM_ROUNDS` (3), and what it covered is gone.
+
+**Gas** is a leak, not a burst.
+
+- Sources: a gas line, gas tank or gas barrel that is damaged but not destroyed leaks. Each round, in the environment phase, it fills the open cells next to it with gas, and the gas already there spreads one more step, up to `GAS_CLOUD_RADIUS` (2) from the leak. After `GAS_LEAK_ROUNDS` (3) the source is empty or shut off, and the part loses its system (a tank becomes a plain prop). Gas in a cell clears 2 rounds after it stops being fed.
+- Gas does not block sight and gives no status. The view draws it as a haze, and civilians treat it as a hazard to flee (ADR 0025).
+- **Flash:** fire, burning oil, a spark or a blast touching any gas cell ignites the whole connected cloud in the same tick or command. It is an explosion under ADR 0026's shared blast rule, with the cloud as its area instead of a radius: units in it take `GAS_FLASH_UNIT_DAMAGE` (3), parts take none, and every cloud cell catches fire. It counts as an explosion for noise and gunfire scrutiny. The cloud is gone afterwards.
+- Gas does not enter a cell with steam. Steam is wet; it does not put gas out.
+
+### Interaction table, extended
+
+Rows are what arrives; columns are what is on the cell. The prototype table above still holds for its own cells; this adds the new rows and columns.
+
+| Element hits | Water / electrified | Fire | Oil | Burning oil | Foam | Nothing |
+| --- | --- | --- | --- | --- | --- | --- |
+| Electricity | As above | No change | Spark: whole slick burns | Refreshes it | No change | As above |
+| Fire | As above | Refreshes it | Whole slick burns | Refreshes it | No change | As above |
+| Water | No change | Puts it out, steam | No change (liquids don't mix) | No change | No change | Water |
+| Oil (spill) | No change (liquids don't mix) | Oil lands burning, joins the fire | No change | Joins the burning slick | No change | Oil |
+| Foam | Foam | Foam, no steam | Foam | Foam | Refreshes it | Foam |
+
+Any cloud of gas on a cell that fire, burning oil or a spark reaches flashes, as above, whatever the ground is.
+
+### Politics
+
+- Collateral: oil lines and their contents are tallied to the Caisson Syndicate, sprinklers to the Watershed, as for any system. Surfaces themselves still add no collateral.
+- Scrutiny: a broken oil line or sprinkler is a burst system (+2, ADR 0012). Burning oil counts as burning fire. A gas flash counts as an explosion.
+- Witnesses: none. All three are ordinary chaos.
+
+### Later candidates (proposed for later, not designed)
+
+Documented at Clement's request on 2026-12-17, to pick up if playtesting wants more.
+
+| Surface | Effect | Source in the setting |
+| --- | --- | --- |
+| Ice | Anyone entering an icy cell is knocked down. Fire melts it back to water. | Wellspring coolant lines: an energy-rich city runs cold loops through its plants; burst coolant freezes the water it touches. |
+| Acid | Eats parts and armour each round, which matters when metal is scarce. Water dilutes it. | House Amarant biotech vats, and spent Wellspring cells. |
+| Ichor | Residue from the Below family. Seeing it counts as a horror event, so it would be the first surface that makes witnesses. | Wounded or killed Below creatures, and their nests. |
+
+The earlier idea of Wellspring power that behaves wrong (current through dry ground) stays a candidate for a horror surface alongside ichor.
+
+### Options considered
+
+**Oil and movement**
+
+1. **Double movement cost** (recommended). Predictable and deterministic, and the path preview already shows costs.
+2. **Knocked down on entering** (Divinity-like, from memory). Reuses a status, but that's ice's role, and two surfaces that do the same thing blur.
+3. **No effect until lit.** Simplest, but then oil is only fuel.
+
+**Water on burning oil**
+
+1. **Does not put it out; foam does** (recommended). Matches the real-world rule most players know, and gives foam a job.
+2. **Puts it out like fire.** Simpler table, but makes foam redundant.
+
+**Gas flash**
+
+1. **Whole connected cloud ignites at once, as a blast with the cloud as its area** (recommended). One flash, one log entry, and it reuses ADR 0026.
+2. **Ignites one cell a round.** A slower fuse, but a burning cloud spreading over several rounds is hard to read.
+
+### Reasons
+
+- Each new surface adds one verb: oil slows and fuels, foam suppresses and insulates, gas is a fuse you can see.
+- Each comes from a faction's system (Caisson, Watershed, Wellspring), so the chaos stays political.
+- No new statuses: burning oil reuses Burning, and the flash reuses the shared blast.
+
+### Consequences (when built)
+
+- `Surface` gains `Oil`, `BurningOil { rounds }` and `Foam { rounds }`; `Cloud` gains `Gas { rounds }`. `EmbeddedSystem` gains `OilLine` and `Sprinkler`. The replay hash covers them.
+- `TileGrid::hit` gains the rows and columns above. Gas leaks and flashes run in `tick_surfaces` and in the checked blast method from ADR 0026.
+- Movement cost reads the ground surface for oil.
+- Tests: a scenario per new interaction, a property test that one spark lights a whole connected slick, and one that a flash ignites each gas cell exactly once.
+
+## Proposed amendment (2026-12-17)
+
+ADR 0028 (proposed) amends this record: section 8 (surfaces affect civilians once they have HP). Until it is accepted, the text above stands.

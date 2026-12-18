@@ -149,6 +149,7 @@ Provisional, agreed 2026-12-12 (ADR 0016). Day-to-day research is an evidence-dr
 - **Lean composites:** armour and gear that use less mine metal, the agency's answer to a matter-poor city.
 - **Signals:** listening to Pax and Panorama traffic for earlier incident warnings.
 - **Home-built charges:** breaching kit that doesn't depend on Caisson supply.
+- **Training doctrine:** green soldiers learn faster, so recruits catch up with veterans (ADR 0029, proposed; see [Soldiers](soldiers.md)).
 - **The archive's first cipher stage.**
 
 These are ordinary human tech, so they cost only time and money, and they can be parents of hybrid projects later.
@@ -212,7 +213,7 @@ Provisional: the beats below fill in the acts above and are agreed in principle,
 | 2 · Below | The Wellspring is tied to the horror; the tap runs both ways and understanding minds become its eyes | The Caisson crews' deep sounds and Foundation Night songs, Mara Vale and the passed sunset clause, Station Zero, and the opened archive |
 | 3 · Outside | The earlier civilization drew on the sleeper too, and what happened outside | The mine going dark, the Lamplighter's Dimming at Station Zero, and the colonies' reports starting to change |
 
-- **Act 1, a city at its brightest.** The new Bureau of Civic Assurance is eager; the Caretaker hints at a past they won't explain. Each mission teaches that hiding things keeps the peace. The climax is the bicentennial (see [Founding Day](world.md#founding-day)): an incident during the Hush or the Lighting creates the most witnesses of the campaign, and the silent enclave's delegation never lands.
+- **Act 1, a city at its brightest.** The new Bureau of Civic Assurance is eager; the Caretaker hints at a past they won't explain. **It opens with missing people** (agreed 2026-12-17): the agency's first incidents are missing-person reports, and the early missions are searches. The player first meets Windows hidden in crowds, and later finds the people they were looking for among the pre-turned Windows the enemy fields as foot soldiers (ADR 0021). The truth is learned by fighting the missing. Each mission teaches that hiding things keeps the peace. The climax is the bicentennial (see [Founding Day](world.md#founding-day)): an incident during the Hush or the Lighting creates the most witnesses of the campaign, and the silent enclave's delegation never lands.
 - **Act 2, the agency's own past.** The archive reveals the Office of Civic Continuity, the Veil and the sister sites. The turn: the player learns that they are the cover-up. Factions learn different amounts of the truth and begin sorting toward the endings.
 - **Act 3, what a failed Veil looks like.** A mission to the silent mine shows Calyx its own future, and changing colony reports show that distance protects no one.
 - **Endings.** Which ending families are open depends on faction standings, how much the city knows, and research: severing the tap needs the Caisson Syndicate and Panorama on side; blinding the city needs Pax Mutual and the Senate.
@@ -235,7 +236,7 @@ Provisional proposal. A few fixed events on the city clock pace the campaign wha
 
 Provisional. The campaign must stay fun to the last mission. The warning case is Phoenix Point, whose late game felt like a chore despite better gear: enemies scaled with the player, missions were many and similar, late missions were longer rather than deeper, and logistics added busywork.
 
-- **Escalate by kind, not stats.** Each act brings new enemies and new mission types; old threats stay beatable, so the player feels their growth. Enemies do not adapt to the player's tactics.
+- **Escalate by kind, not stats.** Each act brings new enemies and new mission types; old threats stay beatable, so the player feels their growth. Enemies do not adapt to the player's tactics. Old enemies feeling weaker as soldiers grow is fine: it feels earned (Clement, 2026-12-17).
 - **Fewer, distinct missions.** Small incidents can be handed to Pax Mutual or resolved without a battle, at a political cost, so the player fights only what is worth fighting. Calendar anchors are the set pieces.
 - **Budget mission length, not headcount.** Late missions may field more enemies if better gear makes them quick to kill; a horde of weak foes can feel powerful. What must stay short is total mission time, so enemy turns resolve fast (grouped or quick moves) even when many enemies act.
 - **Late difficulty from constraints.** Witnesses, collateral, civilians and fragile infrastructure make missions harder without making turns slower.

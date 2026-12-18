@@ -4,16 +4,16 @@ Draft, 2026-12-17, for Clement's review. This is the content for the structure i
 
 ## Count
 
-About 40 projects, as ADR 0016 estimated:
+About 40 projects, as ADR 0016 estimated (41 with Training doctrine, ADR 0029):
 
 | Track | Projects | How they appear |
 | --- | --- | --- |
-| Starting | 5 | Open on day one, needing time and money only |
+| Starting | 6 | Open on day one, needing time and money only |
 | Archive | 4 | A linear spine of cipher stages; the first is open on day one |
 | Conventional | 13 | The agency licenses, trades for or captures a faction's item |
 | The unknown | 10 | A recovered item arrives |
 | Hybrid | 8 | One finished conventional, starting or archive project plus one finished unknown project |
-| **Total** | **40** | 5 + 4 + 13 + 10 + 8 |
+| **Total** | **41** | 6 + 4 + 13 + 10 + 8 |
 
 At any time the queue shows only what is open. What a project needs is shown once it has appeared, not before.
 
@@ -32,7 +32,7 @@ Each gear family has one owner, so a loadout says whom the agency depends on. Si
 
 The Wellspring Authority owns no gear family. It holds a bigger lever: every energy weapon runs on its cells, and it controls the city's power and gas.
 
-## Starting projects (5)
+## Starting projects (6)
 
 Open on day one. Human tech, so they cost only time and money.
 
@@ -43,6 +43,7 @@ Open on day one. Human tech, so they cost only time and money.
 | S3 | Lean composites | The agency's own armour, using less mine metal: no Greaves supply needed, but weaker than plate |
 | S4 | Signals | Earlier incident warnings from Pax and Panorama traffic |
 | S5 | Home-built charges | Breaching charges without Caisson supply, with a bigger, less controlled blast |
+| S6 | Training doctrine | Green soldiers learn faster: below half a stat's cap, each qualifying deed counts double (ADR 0029, [soldiers.md](soldiers.md)) |
 
 ## The archive (4)
 
@@ -112,7 +113,7 @@ One finished conventional, starting or archive parent plus one finished unknown 
 ## What the draft shows
 
 - **The ending gates are reachable.** Blind it starts at H1. Sever has two routes, A4 and H8. Ending the Wellspring dependency is H4.
-- **Act 1 has enough work.** S1 to S5, A1 and A2, the conventional projects from early deals, and U1 to U4 give about 15 projects before act 2's enemies appear.
+- **Act 1 has enough work.** S1 to S6, A1 and A2, the conventional projects from early deals, and U1 to U4 give about 15 projects before act 2's enemies appear.
 - **Restraint and medicine both feed captives** (ADR 0027), so taking captives needs a Pax or Amarant deal, or a capture.
 
 ## Open
@@ -120,4 +121,4 @@ One finished conventional, starting or archive parent plus one finished unknown 
 - Whether A3 and A4 wait for an act as well as time.
 - Which conventional projects anger their owner if it finds out, and how it finds out.
 - Whether hybrids that need act 3 evidence (H7, H8) arrive too late to matter.
-- Whether 40 is too many for a short campaign; trimming conventional second projects (C2, C7, C9, C11, C13) would leave 35.
+- Whether 41 is too many for a short campaign; trimming conventional second projects (C2, C7, C9, C11, C13) would leave 36.

@@ -80,3 +80,7 @@ Clement accepted every recommendation on 2026-12-17 ("yes to all"):
 - A cheaper sidearm shot is deferred until magazines exist.
 
 Earlier rulings: no ammunition in the prototype and magazines proposed for the main game (2026-12-15, "not necessarily" for the main game, so revisit after playtesting); one secondary slot for a sidearm or a melee weapon (2026-12-15); a backpack slot for worn equipment (2026-12-17). Numbers stay placeholders.
+
+## Proposed amendment (2026-12-17)
+
+ADR 0028 (proposed) amends this record: section 4 (a melee flank ignores armour) and section 12 (throws need the thrower's sight, a charge's one-round fuse, armour soaks attacks and blasts only). Until it is accepted, the text above stands.
