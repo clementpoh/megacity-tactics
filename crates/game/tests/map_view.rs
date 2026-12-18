@@ -101,6 +101,18 @@ fn page_keys_also_switch_levels() {
 }
 
 #[test]
+fn comma_and_period_switch_levels_without_page_keys() {
+    // Laptop keyboards often have no PageUp or PageDown.
+    let mut app = app();
+    press(&mut app, KeyCode::Period);
+    press(&mut app, KeyCode::Period);
+    assert_eq!(app.world().resource::<View>().0.level(), 0);
+    press(&mut app, KeyCode::Comma);
+    assert_eq!(app.world().resource::<View>().0.level(), 1);
+    assert_eq!(visible_levels(&mut app), vec![0, 1]);
+}
+
+#[test]
 fn page_keys_cannot_move_the_view_past_either_end() {
     let mut app = app();
     for _ in 0..5 {

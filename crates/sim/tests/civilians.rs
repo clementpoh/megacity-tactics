@@ -244,6 +244,26 @@ fn evacuating_costs_ap_and_needs_an_adjacent_squad_unit() {
 }
 
 #[test]
+fn an_evacuation_order_does_not_go_through_a_floor() {
+    let mut b = TileGridBuilder::new(2, 1, 2);
+    for z in 0..2 {
+        for x in 0..2 {
+            b.place(GridPos { x, y: 0, z }, part(PartKind::Floor));
+        }
+    }
+    let mut g = b.build();
+    let mut b = Battle::with_civilians(
+        vec![squad(1, at(1, 0), 9), enemy(2, at(0, 0), 5)],
+        vec![citizen(10, GridPos { x: 1, y: 0, z: 1 })],
+    );
+    let order = Command::Evacuate {
+        unit: UnitId(1),
+        civilian: CivilianId(10),
+    };
+    assert_eq!(b.apply(&mut g, order), Err(BattleError::OutOfRange));
+}
+
+#[test]
 fn enemies_cannot_order_an_evacuation() {
     let mut g = map(5, 5, &[]);
     let mut b = Battle::with_civilians(

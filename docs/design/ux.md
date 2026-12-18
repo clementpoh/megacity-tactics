@@ -13,7 +13,7 @@ _Draft, first written 2026-12-14, revised 2026-12-17 for the rules in ADRs 0023 
 
 ## Built so far
 
-- **Level controls:** PageUp and PageDown step the viewed level; levels above it are hidden.
+- **Level controls:** PageUp and PageDown step the viewed level, and so do `,` (up) and `.` (down) for keyboards without them; levels above it are hidden.
 - **Reach overlay:** reachable cells outlined by AP left (green 3 or more, yellow 1 to 2, red 0), plus attack, break and evacuate outlines on neighbours.
 - **Move preview on hover** (`hover.rs`): the route and the AP left, checked step by step against the sim.
 - **Shot preview on hover** (ADR 0023): hit chance, AP, and the cover part a miss would hit, with its HP, owner and any city system at risk. Shift + click forces a shot at an adjacent target instead of melee.
@@ -194,7 +194,7 @@ Hover for half a second over anything to get a tooltip; the same text appears in
 
 ## Key map
 
-Keys bound today: WASD and arrows (pan), Z and C (rotate), wheel, - and = (zoom), PageUp and PageDown (level), Q and E (turn), Space (end turn), F (delay), R (restart), Tab (focus), H (help), L (log), [ and ] (log pages), Esc (close), Shift + click (shot). The city map uses 1 to 4 and Enter, which `tests/key_bindings.rs` counts as taken.
+Keys bound today: WASD and arrows (pan), Z and C (rotate), wheel, - and = (zoom), PageUp and PageDown or , and . (level), Q and E (turn), Space (end turn), F (delay), R (restart), Tab (focus), H (help), L (log), [ and ] (log pages), Esc (close), Shift + click (shot). The city map uses 1 to 4 and Enter, which `tests/key_bindings.rs` counts as taken.
 
 Proposed for the rest:
 

@@ -59,8 +59,8 @@ pub struct CellPos(pub GridPos);
 /// Size of one tile in world units.
 const TILE: f32 = 1.0;
 
-/// Draws a map and lets the player switch levels with the arrow keys or PageUp and
-/// PageDown. The drawing follows `MapGrid`: replace it and the view redraws the cells
+/// Draws a map and lets the player switch levels with PageUp and PageDown, or `,` and
+/// `.`. The drawing follows `MapGrid`: replace it and the view redraws the cells
 /// that changed. The battle keeps it in step with the simulation.
 pub struct MapViewPlugin {
     pub grid: TileGrid,
@@ -434,13 +434,15 @@ fn sync_map(
     }
 }
 
-/// Up and down arrows, or PageUp and PageDown, change the viewed level.
+/// PageUp and PageDown change the viewed level, and so do `,` and `.` for keyboards without
+/// them (laptops). `,` is the `<` key and `.` the `>` key, the old roguelike signs for up and
+/// down stairs.
 pub fn handle_level_keys(keys: Res<ButtonInput<KeyCode>>, mut view: ResMut<View>) {
-    // Levels are on PageUp and PageDown; the arrow keys and WASD pan the camera (camera.rs).
-    if keys.just_pressed(KeyCode::PageUp) {
+    // The arrow keys and WASD pan the camera (camera.rs), so levels have their own keys.
+    if keys.any_just_pressed([KeyCode::PageUp, KeyCode::Comma]) {
         view.0 = view.0.up();
     }
-    if keys.just_pressed(KeyCode::PageDown) {
+    if keys.any_just_pressed([KeyCode::PageDown, KeyCode::Period]) {
         view.0 = view.0.down();
     }
 }

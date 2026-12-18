@@ -54,11 +54,28 @@ pub fn entry_cost(grid: &TileGrid, p: GridPos) -> Option<u32> {
     }
 }
 
+/// Whether `a` and `b` are one above the other and joined by stairs in the lower cell
+/// (ADR 0007). Only stairs join levels: anything else between two stacked cells is a floor
+/// or ceiling, which a unit can neither walk nor reach through.
+pub fn stairs_link(grid: &TileGrid, a: GridPos, b: GridPos) -> bool {
+    if a.x != b.x || a.y != b.y || a.z.abs_diff(b.z) != 1 {
+        return false;
+    }
+    let lower = if a.z < b.z { a } else { b };
+    grid.get(lower)
+        .is_some_and(|part| part.kind == PartKind::Stairs)
+}
+
 /// The cost of stepping from `from` to the adjacent cell `to`, entering `to`, in
 /// quarter-points. A diagonal costs `DIAGONAL_COST`, and a step onto rubble costs
-/// `RUBBLE_FACTOR` times as much, straight or diagonal. `None` if the cells are not adjacent, or `to` cannot be entered.
+/// `RUBBLE_FACTOR` times as much, straight or diagonal. A step between levels needs stairs
+/// in the lower cell. `None` if the cells are not adjacent, the step changes level without
+/// stairs, or `to` cannot be entered.
 pub fn step_cost(grid: &TileGrid, from: GridPos, to: GridPos) -> Option<u32> {
     let base = if from.z != to.z {
+        if !stairs_link(grid, from, to) {
+            return None;
+        }
         STEP_COST
     } else {
         match (from.x.abs_diff(to.x), from.y.abs_diff(to.y)) {

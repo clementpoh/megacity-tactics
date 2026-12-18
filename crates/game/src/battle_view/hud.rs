@@ -624,7 +624,7 @@ impl Layout<'_> {
             ("WASD / arrows", "Pan camera"),
             ("Z / C", "Rotate camera"),
             ("Wheel / − / =", "Zoom"),
-            ("PgUp / PgDn", "Change level"),
+            ("PgUp / PgDn or , / .", "Change level"),
             ("L / R", "Combat log / restart mission"),
         ];
         const LEGEND: &str = "Green  3+ AP left     Yellow  1–2     Red  0\n\
