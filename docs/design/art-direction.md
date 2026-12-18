@@ -73,7 +73,7 @@ The city layer and the screens between missions are the agency's desk; the battl
 
 | Screen | Paperwork form | What it shows |
 | --- | --- | --- |
-| City map | A planning office table: the district plan under glass, pins and dockets on it | Districts, incidents as dockets clipped to their district, heat as press clippings piling up |
+| City map | The built 3D miniature of Calyx, read as an architect's model on the planning office table; the HUD panels beside it carry the paperwork | Districts on the model, incidents as dockets in the panel, heat as press clippings piling up |
 | Incident | A docket: case number, district, reporting faction, a stamp for priority | What happened, who asked, how long it waits |
 | Squad prep | Personnel files and an equipment requisition slip | Soldiers' stats, knacks and wounds; the loadout as a signed slip |
 | Research | Case files in a cabinet; the archive as locked drawers with founding-era seals | Projects and their evidence; the archive's cipher stages as seals that break one by one |
