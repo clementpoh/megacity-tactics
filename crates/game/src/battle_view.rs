@@ -704,12 +704,13 @@ fn sync_civilians(
             continue;
         }
         transform.translation = walk.translation();
-        motion.idle =
-            if look.state == CivilianState::Calm && !look.press && walk.segment().is_none() {
-                Bystander::idle(c, sim.state().grid(), time.elapsed_secs())
-            } else {
-                default()
-            };
+        let calm = look.state == CivilianState::Calm && !look.press && walk.segment().is_none();
+        motion.idle = if calm {
+            Bystander::idle(c, sim.state().grid(), time.elapsed_secs())
+        } else {
+            default()
+        };
+        motion.react(time.delta_secs(), calm);
         let yaw = if motion.faces_horror(walk.segment().is_some()) {
             let from = c.pos();
             let grid = sim.state().grid();

@@ -1395,6 +1395,7 @@ fn pump_street_motion_follows_authored_parts_visibility_and_removal() {
         .0
         .damage(market, 100);
     app.update();
+    assert!(named_parts(&mut app, "Scenery impact").is_empty());
     for e in [stall, hem, roof, dust] {
         assert!(app.world().get_entity(e).is_err());
     }
@@ -1474,4 +1475,127 @@ fn shoppers_inspect_the_counter_and_release_the_pose_on_evacuation() {
     for e in pivots {
         assert_eq!(pose(&app, e), Transform::IDENTITY);
     }
+}
+
+fn named_parts(app: &mut App, label: &str) -> Vec<Entity> {
+    let world = app.world_mut();
+    world
+        .query::<(Entity, &Name)>()
+        .iter(world)
+        .filter_map(|(e, name)| (name.as_str() == label).then_some(e))
+        .collect()
+}
+
+#[test]
+fn a_damaged_stall_keeps_its_scars_then_folds_and_startles_only_nearby_civilians() {
+    use sim::battle::ATTACK_DAMAGE;
+    let stall = at(2, 2);
+    let mut grid = TileGridBuilder::new(7, 7, 1);
+    for x in 0..7 {
+        for y in 0..7 {
+            grid.place(at(x, y), floor());
+        }
+    }
+    // Keep both shoppers unaware. Seeing an enemy on the same command
+    // would correctly take priority over a scenery reaction.
+    for y in 0..7 {
+        grid.place(
+            at(5, y),
+            MapPart {
+                kind: PartKind::Wall,
+                ..floor()
+            },
+        );
+    }
+    grid.place(
+        stall,
+        MapPart {
+            kind: PartKind::Prop,
+            material: Material::Wood,
+            hp: 2 * ATTACK_DAMAGE,
+            ..floor()
+        },
+    );
+    let mut app = model_app(
+        SimState::mission(
+            grid.build(),
+            1,
+            Battle::with_civilians(
+                vec![
+                    Unit::new(UnitId(1), Side::Squad, at(1, 2), 10, 9),
+                    Unit::new(UnitId(2), Side::Enemy, at(6, 6), 10, 1),
+                ],
+                vec![
+                    Civilian::new(CivilianId(1), at(2, 1), Affiliation::Public),
+                    Civilian::new(CivilianId(2), at(2, 5), Affiliation::Public),
+                ],
+            ),
+            0,
+        ),
+        true,
+    );
+    app.update();
+    let world = app.world_mut();
+    let root = world
+        .query::<(Entity, &megacity_tactics::CellPos)>()
+        .iter(world)
+        .find(|(_, p)| p.0 == stall)
+        .unwrap()
+        .0;
+    let [near, far] = [1, 2].map(|id| {
+        world
+            .query::<(Entity, &CivilianMarker)>()
+            .iter(world)
+            .find(|(_, m)| m.0 == CivilianId(id))
+            .unwrap()
+            .0
+    });
+    let [near_lean, far_lean] =
+        [near, far].map(|e| wait_for_descendant(&mut app, e, "civilian lean"));
+    let canopy = wait_for_descendant(&mut app, root, "cover_c");
+    let damage = |app: &mut App| {
+        let mut sim = app.world_mut().resource_mut::<BattleSim>();
+        sim.send(Command::AttackPart {
+            unit: UnitId(1),
+            at: stall,
+        });
+        assert!(sim.refusal().is_none());
+    };
+    let advance = |app: &mut App, n| {
+        for _ in 0..n {
+            app.update();
+        }
+    };
+    damage(&mut app);
+    advance(&mut app, 75);
+    assert_eq!(named_descendant(&mut app, root, "cover_c"), Some(canopy));
+    assert_eq!(named_parts(&mut app, "Surface wear").len(), 1);
+    assert!(named_parts(&mut app, "Settling dust").is_empty());
+
+    damage(&mut app);
+    advance(&mut app, 12);
+    assert!(app.world().get_entity(root).is_err());
+    assert!(named_parts(&mut app, "Surface wear").is_empty());
+    let canvas = named_parts(&mut app, "Folding canvas");
+    assert_eq!(canvas.len(), 10);
+    let pose = |app: &App, e| *app.world().get::<Transform>(e).unwrap();
+    let falling = pose(&app, canvas[0]);
+    assert!(!named_parts(&mut app, "Loose fruit").is_empty());
+    assert!(!named_parts(&mut app, "Settling dust").is_empty());
+    assert!((pose(&app, near_lean).rotation * Vec3::X).y < -0.4);
+    assert!((pose(&app, far_lean).rotation * Vec3::X).y.abs() < 0.01);
+    assert_eq!(pose(&app, near).translation, cell_centre(at(2, 1)));
+    advance(&mut app, 70);
+    let settled = pose(&app, canvas[0]);
+    assert_ne!(falling, settled);
+    assert!(named_parts(&mut app, "Buckling frame").is_empty());
+    assert!(named_parts(&mut app, "Settling dust").is_empty());
+    assert!((pose(&app, near_lean).rotation * Vec3::X).y.abs() < 0.01);
+    advance(&mut app, 10);
+    assert_eq!(pose(&app, canvas[0]), settled);
+    app.world_mut().resource_mut::<BattleSim>().restart();
+    app.update();
+    assert!(named_parts(&mut app, "Scenery impact").is_empty());
+    assert!(named_parts(&mut app, "Folding canvas").is_empty());
+    assert!(named_parts(&mut app, "Loose fruit").is_empty());
 }

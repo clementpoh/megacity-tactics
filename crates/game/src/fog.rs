@@ -31,6 +31,8 @@ pub enum FogLook {
 #[derive(Resource, Clone, Debug, Default, PartialEq, Eq)]
 pub struct FogMemory {
     seen: BTreeSet<GridPos>,
+    // Share this frame's sight with terrain, tint and transient effects.
+    pub(crate) visible: BTreeSet<GridPos>,
 }
 
 impl FogMemory {
@@ -128,6 +130,7 @@ pub fn apply_fog(
     for (marker, mut visibility, motion) in &mut civilians {
         set_visibility(&mut visibility, shown(marker.1, false, motion));
     }
+    memory.visible = squad;
 }
 
 fn set_visibility(visibility: &mut Visibility, shown: bool) {
@@ -194,8 +197,10 @@ pub fn apply_fog_tint(
     (mut meshes, mut materials): (ResMut<Assets<Mesh>>, ResMut<Assets<StandardMaterial>>),
     mut shared: Local<Option<(Handle<Mesh>, Handle<StandardMaterial>)>>,
 ) {
-    let Some(battle) = sim.battle() else { return };
-    let squad = squad_view(sim.state().grid(), battle);
+    if sim.battle().is_none() {
+        return;
+    }
+    let squad = &memory.visible;
     let (mesh, material) = shared
         .get_or_insert_with(|| {
             (
@@ -214,7 +219,7 @@ pub fn apply_fog_tint(
         })
         .clone();
     for (cell, pos, children) in &cells {
-        let tinted = fog_tint(fog_look(&memory, &squad, pos.0)) > 0.0;
+        let tinted = fog_tint(fog_look(&memory, squad, pos.0)) > 0.0;
         let existing = children
             .into_iter()
             .flatten()
@@ -261,13 +266,15 @@ pub fn apply_terrain_fog(
     mut cells: Query<(&crate::CellPos, &mut Visibility, Has<UtilityEffect>)>,
     mut atmosphere: Query<(&crate::CellPos, &mut crate::atmosphere::AmbientCell)>,
 ) {
-    let Some(battle) = sim.battle() else { return };
-    let squad = squad_view(sim.state().grid(), battle);
+    if sim.battle().is_none() {
+        return;
+    }
+    let squad = &memory.visible;
     for (cell, mut ambient) in &mut atmosphere {
         ambient.live = squad.contains(&cell.0);
     }
     for (cell, mut visibility, utility) in &mut cells {
-        let look = fog_look(&memory, &squad, cell.0);
+        let look = fog_look(&memory, squad, cell.0);
         let visible = if utility {
             look == FogLook::Visible
         } else {

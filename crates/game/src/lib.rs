@@ -14,6 +14,7 @@ pub mod battle_view;
 pub mod camera;
 pub mod city;
 pub mod combat_log;
+mod destruction;
 pub mod fog;
 pub mod hover;
 mod lighting;
@@ -71,10 +72,16 @@ impl Plugin for MapViewPlugin {
     fn build(&self, app: &mut App) {
         let levels = self.grid.dims().2;
         app.insert_resource(MapGrid(self.grid.clone()))
+            .init_resource::<destruction::Changes>()
+            .add_systems(Startup, destruction::materials)
             .add_observer(atmosphere::bind)
             .add_systems(
                 Update,
-                atmosphere::animate
+                (
+                    destruction::display,
+                    (destruction::animate, atmosphere::animate),
+                )
+                    .chain()
                     .after(MapViewSet::Levels)
                     .after(fog::apply_terrain_fog),
             )
@@ -101,6 +108,7 @@ impl Plugin for MapViewPlugin {
                     handle_level_keys,
                     camera::move_camera,
                     camera::ease_camera,
+                    destruction::observe,
                     sync_map,
                     animate_utilities,
                     water::drift,

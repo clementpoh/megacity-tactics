@@ -83,6 +83,12 @@ belong to their map cells. Remembered cells keep their last pose and hide
 those effects. Calm shoppers look toward nearby stalls and gesture using
 the shared rig in `crates/game/src/models/motion/idle.rs`.
 
+Scenery damage follows health changes in the displayed grid. The code in
+`crates/game/src/destruction/` copies mesh handles before a stall or wall
+becomes rubble, then animates those parts and adds material-specific debris.
+When changing scenery models, check the node names in `collapse.rs` and
+the crack positions in `wear.rs`. Debris has no effect on movement or cover.
+
 ## Status
 
 Pre-prototype. Current milestone: one playable mission, end to end (see AGENTS.md).

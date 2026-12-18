@@ -227,6 +227,7 @@ pub(crate) struct CivilianMotion {
     pub(crate) fleeing: bool,
     reaction: Option<CivilianReaction>,
     pub(crate) idle: idle::Idle,
+    pub(super) flinch: Option<idle::Flinch>,
 }
 
 enum CivilianReaction {

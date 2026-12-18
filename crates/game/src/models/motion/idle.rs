@@ -1,7 +1,7 @@
 //! Secondary motion for calm civilians. Only public appearance and a
 //! shopper's ordinary routine affect the pose, including before a reveal.
 use bevy::prelude::*;
-use sim::civilians::Civilian;
+use sim::civilians::{Civilian, CivilianId};
 use sim::grid::{GridPos, TileGrid};
 
 use super::stance::{Pivot, around, pivot, rig};
@@ -14,6 +14,48 @@ pub(crate) struct Idle {
     inspect: f32,
     gesture: f32,
     bend: f32,
+    duck: f32,
+}
+
+pub(crate) struct Flinch {
+    elapsed: f32,
+    strength: f32,
+}
+
+impl super::CivilianMotion {
+    pub(crate) fn startle(&mut self, id: CivilianId, distance: f32, broken: bool) {
+        let strength = (1. - 0.15 * distance) * if broken { 1. } else { 0.54 };
+        if self
+            .flinch
+            .as_ref()
+            .is_some_and(|f| f.elapsed < 0.18 && f.strength >= strength)
+        {
+            return;
+        }
+        self.flinch = Some(Flinch {
+            elapsed: -0.026 * distance - 0.013 * f32::from(id.0 % 4),
+            strength,
+        });
+    }
+
+    pub(crate) fn react(&mut self, dt: f32, calm: bool) {
+        let Some(f) = &mut self.flinch else { return };
+        f.elapsed += dt;
+        if !calm || f.elapsed >= 0.94 {
+            self.flinch = None;
+            return;
+        }
+        let ease = |v: f32| {
+            let t = v.clamp(0., 1.);
+            t * t * (3. - 2. * t)
+        };
+        let duck = f.strength * ease(f.elapsed / 0.14) * ease((0.94 - f.elapsed) / 0.65);
+        self.idle.duck = duck;
+        self.idle.glance *= 1. - duck;
+        self.idle.inspect *= 1. - duck;
+        self.idle.gesture *= 1. - duck;
+        self.idle.bend *= 1. - duck;
+    }
 }
 
 #[derive(Component)]
@@ -60,6 +102,7 @@ impl Bystander {
         let glance = 0.48 * pulse(0.75, 0.16) - 0.31 * pulse(0.16, 0.15);
         Idle {
             yaw,
+            duck: 0.,
             inspect,
             glance,
             gesture: if yaw.is_some() {
@@ -81,20 +124,22 @@ impl Bystander {
         };
         *body = around(
             Vec3::Y * 0.071,
-            Quat::from_rotation_y(0.31 * idle.glance) * Quat::from_rotation_z(-0.18 * idle.inspect),
+            Quat::from_rotation_y(0.31 * idle.glance)
+                * Quat::from_rotation_z(-0.18 * idle.inspect - 0.72 * idle.duck),
         );
         *neck = around(
             Vec3::new(-0.012, 0.254, 0.),
-            Quat::from_rotation_y(idle.glance) * Quat::from_rotation_z(-0.17 * idle.inspect),
+            Quat::from_rotation_y(idle.glance)
+                * Quat::from_rotation_z(-0.17 * idle.inspect - 0.34 * idle.duck),
         );
         *arm = around(
             Vec3::new(-0.011, 0.222, -0.093),
-            Quat::from_rotation_z(idle.gesture),
+            Quat::from_rotation_z(idle.gesture + 1.26 * idle.duck),
         );
         // The free arm bends first, then extends as the shopper gestures.
         *elbow = around(
             Vec3::new(-0.022, 0.063, -0.126),
-            Quat::from_rotation_z(idle.bend),
+            Quat::from_rotation_z(idle.bend + 2.05 * idle.duck),
         );
     }
 }
