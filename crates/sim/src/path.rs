@@ -56,9 +56,20 @@ pub fn entry_cost(grid: &TileGrid, p: GridPos) -> Option<u32> {
 
 /// The cost of stepping from `from` to the adjacent cell `to`, entering `to`, in
 /// quarter-points. A diagonal costs `DIAGONAL_COST`, and a step onto rubble costs
-/// `RUBBLE_FACTOR` times as much, straight or diagonal. `None` if the cells are not adjacent, or `to` cannot be entered.
+/// `RUBBLE_FACTOR` times as much, straight or diagonal. A step between levels needs stairs
+/// in the lower cell. `None` if the cells are not adjacent, the step changes level without
+/// stairs, or `to` cannot be entered.
 pub fn step_cost(grid: &TileGrid, from: GridPos, to: GridPos) -> Option<u32> {
     let base = if from.z != to.z {
+        // Only stairs join levels (ADR 0007): straight up from stairs, or straight down
+        // onto them. Anything else would walk through a floor or ceiling.
+        if from.x != to.x || from.y != to.y || from.z.abs_diff(to.z) != 1 {
+            return None;
+        }
+        let lower = if from.z < to.z { from } else { to };
+        if grid.get(lower)?.kind != PartKind::Stairs {
+            return None;
+        }
         STEP_COST
     } else {
         match (from.x.abs_diff(to.x), from.y.abs_diff(to.y)) {

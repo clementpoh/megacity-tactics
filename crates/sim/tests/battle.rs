@@ -584,3 +584,78 @@ fn a_unit_cannot_step_into_a_wall() {
     );
     assert_eq!(b.ap(UnitId(1)), 4, "a refused step costs nothing");
 }
+
+/// Two floored levels, 3 x 1, with stairs at (0, 0, 0) when `stairs` is set.
+fn two_levels(stairs: bool) -> TileGrid {
+    let mut g = TileGridBuilder::new(3, 1, 2);
+    for z in 0..2 {
+        for x in 0..3 {
+            g.place(GridPos { x, y: 0, z }, floor());
+        }
+    }
+    if stairs {
+        g.place(
+            GridPos { x: 0, y: 0, z: 0 },
+            MapPart {
+                kind: PartKind::Stairs,
+                ..floor()
+            },
+        );
+    }
+    g.build()
+}
+
+#[test]
+fn a_unit_cannot_walk_through_a_ceiling_or_floor_without_stairs() {
+    // Clement found units stepping straight up and down through solid floors.
+    let up = GridPos { x: 2, y: 0, z: 1 };
+    let down = GridPos { x: 2, y: 0, z: 0 };
+    for (from, to) in [(down, up), (up, down)] {
+        let mut b = Battle::new(vec![
+            unit(1, Side::Squad, from, 9),
+            unit(2, Side::Enemy, GridPos { x: 1, y: 0, z: 0 }, 5),
+        ]);
+        let mut g = two_levels(true);
+        assert!(
+            b.apply(
+                &mut g,
+                Command::Move {
+                    unit: UnitId(1),
+                    to
+                }
+            )
+            .is_err(),
+            "stepped from {from:?} to {to:?} without stairs"
+        );
+        assert!(!b.reach(&g).contains_key(&to));
+    }
+}
+
+#[test]
+fn stairs_still_lead_up_and_down() {
+    let stairs = GridPos { x: 0, y: 0, z: 0 };
+    let above = GridPos { x: 0, y: 0, z: 1 };
+    let mut b = Battle::new(vec![
+        unit(1, Side::Squad, stairs, 9),
+        unit(2, Side::Enemy, GridPos { x: 2, y: 0, z: 0 }, 5),
+    ]);
+    let mut g = two_levels(true);
+    assert!(b.reach(&g).contains_key(&above));
+    b.apply(
+        &mut g,
+        Command::Move {
+            unit: UnitId(1),
+            to: above,
+        },
+    )
+    .unwrap();
+    b.apply(
+        &mut g,
+        Command::Move {
+            unit: UnitId(1),
+            to: stairs,
+        },
+    )
+    .unwrap();
+    assert_eq!(b.unit(UnitId(1)).unwrap().pos(), stairs);
+}
