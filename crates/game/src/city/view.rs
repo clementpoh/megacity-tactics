@@ -1,0 +1,238 @@
+//! Share a single camera with battle picking and UI. The miniature sits
+//! beyond the tactical far plane and has no entities in the battle grid.
+use super::{CityLayer, skyline, texture::Finish};
+use crate::battle_view::BattlePaused;
+use bevy::prelude::*;
+use sim::heat::DistrictId;
+use std::collections::BTreeMap;
+
+const DURATION: f32 = 1.65;
+
+/// The same trajectory is traversed in reverse after debrief.
+#[derive(Resource)]
+pub(super) struct Flight {
+    target: Vec3,
+    elapsed: f32,
+}
+
+impl Flight {
+    pub fn new(district: DistrictId) -> Self {
+        Self {
+            target: landmark(district),
+            elapsed: 0.,
+        }
+    }
+    fn progress(&self, inbound: bool) -> f32 {
+        let t = (self.elapsed / DURATION).clamp(0., 1.);
+        if inbound { t } else { 1. - t }
+    }
+}
+
+pub(super) fn landmark(id: DistrictId) -> Vec3 {
+    skyline::LANDMARKS
+        .get(usize::from(id.0))
+        .copied()
+        .unwrap_or_default()
+}
+
+pub(super) fn advance(
+    mut commands: Commands,
+    time: Res<Time>,
+    mut flight: ResMut<Flight>,
+    city: Res<CityLayer>,
+) {
+    if flight.elapsed >= DURATION {
+        if city.mission.is_some() {
+            commands.remove_resource::<BattlePaused>();
+        }
+        commands.remove_resource::<Flight>();
+    } else {
+        flight.elapsed += time.delta_secs();
+    }
+}
+
+#[derive(Component)]
+pub(super) struct Haze;
+
+fn smooth(t: f32) -> f32 {
+    let k = t.clamp(0., 1.);
+    k * k * (3. - 2. * k)
+}
+
+fn haze(t: f32) -> f32 {
+    smooth((0.15 - (t - 0.56).abs()) / 0.105)
+}
+
+fn approach(size: Vec2, target: Vec3, progress: f32) -> Transform {
+    let start = overview(size);
+    let t = smooth(progress / 0.62);
+    let end = target + Vec3::new(0., 5., 5.6);
+    let from = start.translation.lerp(end, t);
+    let look = FOCUS.lerp(target, smooth(progress / 0.51));
+    Transform::from_translation(from).looking_at(look, Vec3::Y)
+}
+
+const FOCUS: Vec3 = Vec3::new(0., 2.6, 1.);
+
+pub(super) const ORIGIN: Vec3 = Vec3::new(2048., 0., 0.);
+#[derive(Component)]
+pub(super) struct CityRoot;
+
+pub(super) fn build(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut images: ResMut<Assets<Image>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    commands.spawn((
+        Haze,
+        GlobalZIndex(100),
+        Node {
+            position_type: PositionType::Absolute,
+            width: percent(100),
+            height: percent(100),
+            ..default()
+        },
+        bevy::ui::FocusPolicy::Pass,
+        BackgroundColor(Color::NONE),
+    ));
+    let root = commands
+        .spawn((
+            CityRoot,
+            Name::new("Calyx"),
+            Transform::from_translation(ORIGIN),
+            Visibility::Inherited,
+        ))
+        .id();
+    let mut finishes = BTreeMap::new();
+    let mut material = |finish: Finish| {
+        finishes
+            .entry(finish)
+            .or_insert_with(|| materials.add(finish.material(&mut images)))
+            .clone()
+    };
+    super::motion::populate(&mut commands, root, &mut meshes, material(Finish::Enamel));
+    for (label, batch) in [
+        ("Inner wards", skyline::district()),
+        ("Outer city", skyline::rim()),
+        ("Glass canopy", skyline::canopy()),
+    ] {
+        for (finish, mesh) in batch.surfaces() {
+            let mut entity = commands.spawn((
+                ChildOf(root),
+                Name::new(format!("{label} {finish:?}")),
+                Mesh3d(meshes.add(mesh)),
+                MeshMaterial3d(material(finish)),
+            ));
+            if finish == Finish::Canopy {
+                entity.insert(bevy::light::NotShadowCaster);
+            }
+        }
+    }
+    commands.insert_resource(super::motion::Pools(material(Finish::Pool)));
+}
+
+pub(super) fn overview(size: Vec2) -> Transform {
+    let distance = (1.28 * size.y / size.x.max(1.)).clamp(1., 1.55);
+    let focus = FOCUS;
+    Transform::from_translation(focus + Vec3::new(0., 9.4, 31.) * distance)
+        .looking_at(focus, Vec3::Y)
+}
+
+#[derive(Default)]
+pub(super) struct Street {
+    saved: Option<(DistanceFog, Transform, Color, f32)>,
+}
+#[allow(clippy::too_many_arguments)]
+pub(super) fn frame(
+    flight: Option<Res<Flight>>,
+    mut veil: Query<&mut BackgroundColor, With<Haze>>,
+    time: Res<Time>,
+    city: Res<CityLayer>,
+    windows: Query<&Window>,
+    mut roots: Query<&mut Visibility, With<CityRoot>>,
+    mut cameras: Query<(&mut Transform, &mut DistanceFog), With<Camera3d>>,
+    mut lights: Query<(&mut Transform, &mut DirectionalLight), Without<Camera3d>>,
+    mut street: Local<Street>,
+) {
+    let (Ok((mut camera, mut fog)), Ok((mut sun, mut light)), Ok(window)) =
+        (cameras.single_mut(), lights.single_mut(), windows.single())
+    else {
+        return;
+    };
+    let inbound = city.mission.is_some();
+    let t = flight
+        .as_ref()
+        .map_or(if inbound { 1. } else { 0. }, |f| f.progress(inbound));
+    let visible = t < 0.56;
+    if let Ok(mut color) = veil.single_mut() {
+        color.set_if_neq(BackgroundColor(Color::srgba(1., 0.94, 0.8, haze(t))));
+    }
+    for mut v in &mut roots {
+        v.set_if_neq(if visible {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        });
+    }
+    if visible {
+        if street.saved.is_none() {
+            street.saved = Some((fog.clone(), *sun, light.color, light.illuminance));
+            *fog = DistanceFog {
+                color: Color::srgb(1., 0.86, 0.66),
+                falloff: FogFalloff::Linear {
+                    start: 35.,
+                    end: 124.,
+                },
+                ..default()
+            };
+            light.color = Color::srgb(1., 0.899, 0.69);
+
+            *sun = Transform::from_xyz(-14., 11., -4.).looking_at(Vec3::ZERO, Vec3::Y);
+        }
+        light.illuminance = 14500. + 900. * (time.elapsed_secs() * 0.37).sin();
+        let mut pose = approach(
+            window.size(),
+            flight.as_ref().map_or(FOCUS, |f| f.target),
+            t,
+        );
+        pose.translation += ORIGIN;
+        *camera = pose;
+    } else {
+        // The normal street rig writes the base pose every Update.
+        if flight.is_some() {
+            let rise = 1. - smooth((t - 0.51) / 0.49);
+            let back = *camera.back();
+            camera.translation += (Vec3::Y * 4. + back * 2.) * rise;
+            camera.rotate_local_x(-0.2 * rise);
+        }
+        if let Some((f, t, c, i)) = street.saved.take() {
+            *fog = f;
+            *sun = t;
+            light.color = c;
+            light.illuminance = i;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn each_flight_reverses_to_the_same_overview_and_hides_the_camera_cut() {
+        let size = Vec2::new(1280., 720.);
+        let start = overview(size);
+        assert_eq!(haze(0.), 0.);
+        assert_eq!(haze(0.56), 1.);
+        assert_eq!(haze(1.), 0.);
+        for district in sim::city::prototype_districts() {
+            let mut flight = Flight::new(district.id);
+            assert_eq!(flight.progress(true), 0.);
+            let close = approach(size, flight.target, 0.56);
+            assert!(close.translation.distance(flight.target) < 9.);
+            flight.elapsed = DURATION;
+            let end = approach(size, flight.target, flight.progress(false));
+            assert_eq!(end, start);
+        }
+    }
+}

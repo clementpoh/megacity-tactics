@@ -1030,14 +1030,20 @@ impl Plugin for BattlePlugin {
                 Update,
                 (
                     publish_grid,
-                    hud::frame_squad.run_if(not(resource_exists::<BattlePaused>)),
+                    // Reset the street camera before the city dive reveals the squad.
+                    hud::frame_squad,
                 )
                     .after(advance_combat_playback)
                     .before(crate::MapViewSet::Levels),
             );
         // Tile outlines need gizmos, which headless test apps do not load.
         if app.is_plugin_added::<bevy::gizmos::GizmoPlugin>() {
-            app.add_systems(Update, draw_highlights.after(apply_fog));
+            app.add_systems(
+                Update,
+                draw_highlights
+                    .after(apply_fog)
+                    .run_if(not(resource_exists::<BattlePaused>)),
+            );
             app.add_systems(PostUpdate, draw_shot.after(TransformSystems::Propagate));
         }
     }
