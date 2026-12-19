@@ -87,6 +87,26 @@ Maps use tile-based destruction on a 3D grid, as in the original X-COM and Apoca
 
 **Interactive sections.** A shutter offers a short passage and changes sight when opened. Use it locally or operate the linked reception console. A lobby lift connects the first two floors where installed. Press X on stairs or a lift to change floors. Single-storey sections have neither. Vent machinery briefly fills the approach with steam. Each action costs 1 AP and is recorded for replay. Stairs remain usable without the lift. The worker in the Caisson tunnels has a sheltered duty booth and a fourth stair. Pump Street front keeps its original grid.
 
+**Interactive terrain, pushing and falling.** These rules are proposed in [ADR 0036](../decisions/0036-interactive-terrain-forced-movement-and-falling.md) and are not built. The numbers are placeholders.
+
+- **Interact.** Every feature is a grid part that one `Interact` (1 AP, on the unit's cell or any of the eight neighbours) changes:
+    - Doors open and close. A closed door blocks sight like a wall.
+    - Locked doors open from their console.
+    - Valves and breakers shut off a line, and a breaker also kills live water.
+    - Hydrants flood one cell around them.
+    - Hatches open into a hole.
+    - Chandeliers and cargo hooks drop their load.
+- **Forced movement.** One step table handles shoves, blast knockback and later creature pulls:
+    - Open cell: the unit moves in and any surface there applies.
+    - Air: the unit falls.
+    - A wall, prop, rail or unit: a slam, 2 lethal damage to both.
+- **Shove.** A shove (2 AP) rolls the melee hit chance and pushes a neighbour one cell straight away. It does no damage itself, so its value comes from the edge, fire, water or glass behind the target. Carts, crates and barrels can be shoved too.
+- **Blasts.** Blasts knock units back one cell.
+- **Falling.** Anything that ends up in air falls to the first floor below. A fall of 1 level deals 2 damage and knocks the unit down. A fall of 2 levels deals 6 and knocks it down. A fall of 3 or more deals 12. Fall damage is lethal and armour does not soak it.
+    - A deliberate drop, or a landing in a pool, counts one level less, so a one-storey drop is free. Dropping is a second way down besides stairs. Going up still needs stairs or a lift.
+    - A falling object takes the same damage and deals it to whatever it lands on.
+- **Rails.** Deck edges are railed by default. A rail stops a shove but breaks to one hit (4 HP), so a gallery shove takes two actions.
+
 ## Section objectives
 
 Squad elimination loses every contract, including simultaneous elimination in combat. The assigned objective controls the result. Combat requires clearing the section. Rescue follows one designated staff member all the way to safety. Evacuation counts three bystanders who have left. Investigation requires visiting both evidence sites, at the lowest and highest levels or at distinct points on a single floor. Containment requires holding a seal across two consecutive round ends. Infiltration requires the same agent to reach the terminal and return to the west exit. The press avoids that tile throughout infiltration. Look on the top floor in service sections and on the entry floor in public sections. An agent lost on the return trip fails the operation. All use the same command log and host standing rules. See [ADR 0034](../decisions/0034-section-operations.md).
