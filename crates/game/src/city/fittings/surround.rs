@@ -15,16 +15,29 @@ const LAMP: Paint = IVORY.tint(0xffdf83);
 #[derive(Component)]
 pub(crate) struct Edge(Option<Vec3>);
 
+#[derive(Component)]
+pub(crate) struct Tram(Vec3);
+
+pub(crate) fn pass_trams(time: Res<Time>, mut cars: Query<(&Tram, &mut Transform)>) {
+    let t = time.elapsed_secs();
+    for (line, mut transform) in &mut cars {
+        let along = (t * 2.8 + line.0.x * 9.).rem_euclid(52.) - 26.;
+        transform.translation = v(12., 0., 12.) + line.0 * along;
+    }
+}
+
 pub(crate) fn show_surround(
     sim: Option<Res<crate::battle_view::BattleSim>>,
     rig: Res<crate::camera::CameraRig>,
-    mut last: Local<Option<Location>>,
+    mut last: Local<Option<(Location, sim::objectives::Task)>>,
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut edges: Query<(Entity, &Edge, &mut Visibility)>,
 ) {
-    let site = sim.and_then(|s| s.location());
+    let dispatch = sim
+        .as_ref()
+        .and_then(|s| Some((s.location()?, s.start().battle()?.objective().task())));
     let (x, z) = rig.screen_forward();
     let visible = |normal: Option<Vec3>| {
         if normal.is_none_or(|n| n.dot(v(x, 0., z)) < 0.08) {
@@ -33,17 +46,26 @@ pub(crate) fn show_surround(
             Visibility::Hidden
         }
     };
-    if *last == site {
+    if *last == dispatch {
         for (_, edge, mut vis) in &mut edges {
             vis.set_if_neq(visible(edge.0));
         }
         return;
     }
-    *last = site;
+    *last = dispatch;
     for (e, _, _) in &edges {
         commands.entity(e).despawn();
     }
-    let Some(site) = site else { return };
+    let Some((site, task)) = dispatch else { return };
+    let owner = sim
+        .as_ref()
+        .and_then(|s| s.start().grid().get(traces::desk(site)))
+        .and_then(|p| p.owner)
+        .unwrap_or(sim::prototype_map::DISTRICT_OWNER);
+    let address = site
+        .key()
+        .bytes()
+        .fold(0_u32, |a, b| a.wrapping_mul(31).wrapping_add(u32::from(b)));
     let mat = materials.add(StandardMaterial {
         perceptual_roughness: 0.73,
         ..default()
@@ -60,6 +82,16 @@ pub(crate) fn show_surround(
             _ => (0xffe7bb, 34000.),
         }
     };
+    let (tint, power) = match site.area() {
+        Area::Hospital => (0xc9ebff, 66000.),
+        Area::Factory => (0xffad56, 82000.),
+        _ => (tint, power),
+    };
+    let brightness = match identity::finish(site) {
+        identity::Finish::Inlaid => 1.16,
+        identity::Finish::Patched => 0.83,
+        identity::Finish::Plain => 1.,
+    };
     for (x, z) in [
         (f32::from(site.entrance()) + 1., 2.),
         (12., 12.),
@@ -68,7 +100,7 @@ pub(crate) fn show_surround(
         commands.spawn((
             PointLight {
                 color: color(tint),
-                intensity: power,
+                intensity: power * brightness * (0.91 + (address % 19) as f32 * 0.01),
                 range: 7.,
                 radius: 0.34,
                 ..default()
@@ -86,9 +118,31 @@ pub(crate) fn show_surround(
         if i == 0 {
             // A neutral shadow plane conceals the void under unseen cells.
             base.block(up(-0.24), v(24., 0.32, 24.), 0., DARK);
-            threshold(&mut base, site);
+            threshold(&mut base, site, owner);
+            traces::incident(&mut base, site, task);
         }
-        edge(&mut base, &mut high, site, gate, i == 0);
+        edge(
+            &mut base,
+            &mut high,
+            site,
+            gate,
+            i == 0,
+            address.wrapping_add(i * 7),
+        );
+        if i == 0 || i == 2 {
+            // Across the light well, above the connecting bridge. The car cuts
+            // away with the far wall and never casts shadows onto hidden cells.
+            let n = Some(radial(yaw));
+            commands.spawn((
+                Mesh3d(meshes.add(tram(&mut high, site.floor() < 0, livery(owner)))),
+                MeshMaterial3d(mat.clone()),
+                transform,
+                Edge(n),
+                visible(n),
+                Tram(tangent(yaw)),
+                bevy::light::NotShadowCaster,
+            ));
+        }
         for (mesh, n) in [(base.mesh(), None), (high.mesh(), Some(radial(yaw)))] {
             commands.spawn((
                 Mesh3d(meshes.add(mesh)),
@@ -103,8 +157,8 @@ pub(crate) fn show_surround(
 }
 
 // Numerals on both sides of the lift lintel identify the actual city floor.
-fn threshold(m: &mut Batch, site: Location) {
-    let hue = tiles::accent(site.area().architecture());
+fn threshold(m: &mut Batch, site: Location, owner: sim::grid::FactionId) {
+    let hue = livery(owner);
     let p = v(f32::from(site.entrance()) - 11., 0., -12.);
     m.block(p + v(0., -0.12, -1.51), v(3.52, 0.47, 3.), 0., IRON);
     m.block(p + v(0., 0.13, -0.15), v(3.35, 0.045, 0.16), 0., LIGHT);
@@ -133,6 +187,7 @@ fn threshold(m: &mut Batch, site: Location) {
             BRASS,
         );
     }
+    identity::plaque(m, p + v(-0.86, 0.13, -2.22), owner);
     let label = site.floor_label(0);
     for (k, c) in label.chars().enumerate() {
         let bits = match c {
@@ -174,9 +229,8 @@ fn threshold(m: &mut Batch, site: Location) {
         }
     }
 }
-fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, north: bool) {
-    let style = site.area().architecture();
-    let hue = tiles::accent(style);
+fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, north: bool, address: u32) {
+    let hue = tiles::trim(site.area());
     let wall = if site.floor() < 0 {
         IRON
     } else {
@@ -215,7 +269,7 @@ fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, north: bo
         } else {
             base.block(p + v(0., -0.18, -2.32), v(3.45, 0.52, 4.55), 0., wall);
             base.block(p + v(0., 0.095, -0.31), v(3.4, 0.035, 0.16), 0., hue);
-            bay(base, high, p, style, j);
+            bay(base, high, p, site.area(), j);
         }
         let distance = if site.floor() < 0 {
             5.5
@@ -253,15 +307,23 @@ fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, north: bo
             high.block(q + up(0.75), v(3.46, 0.17, 0.38), 0., wall);
             for s in [-1., 1.] {
                 high.block(q + v(1.46 * s, 0., 0.1), v(0.11, 2.2, 0.23), 0., wall);
-                if (k + j) % 3 == 0 {
-                    high.block(q + v(s * 0.73, 0.23, 0.08), v(1.22, 0.51, 0.05), 0., LAMP);
+                let window = (address % 97) as i32 + k * 13 + j * 7 + k * j + s as i32;
+                if window.rem_euclid(7) < 3 {
+                    let lit = if window % 3 == 0 {
+                        GLASS.tint(0x9edbde)
+                    } else {
+                        LAMP
+                    };
+                    high.block(q + v(s * 0.73, 0.11, 0.08), v(1.22, 0.77, 0.05), 0., lit);
+                    high.block(q + v(s * 0.64, 0.11, 0.12), v(0.056, 0.81, 0.06), 0., NAVY);
                 }
             }
         }
     }
 }
-fn bay(m: &mut Batch, roof: &mut Batch, p: Vec3, style: Architecture, j: i32) {
-    let hue = tiles::accent(style);
+fn bay(m: &mut Batch, roof: &mut Batch, p: Vec3, area: Area, j: i32) {
+    let style = area.architecture();
+    let hue = tiles::trim(area);
     let wall = match style {
         Works => IRON,
         Garden => COPPER,
@@ -297,6 +359,10 @@ fn bay(m: &mut Batch, roof: &mut Batch, p: Vec3, style: Architecture, j: i32) {
             0.,
             wall,
         );
+    }
+    if matches!(area, Area::Hospital | Area::Factory) && j.abs() != 2 {
+        work_bay(m, roof, p, area, j);
+        return;
     }
     // Break the rhythm of the street frontage with a shared recess
     // for tea, a maintenance bench or a delivery alcove.
@@ -358,8 +424,8 @@ fn bay(m: &mut Batch, roof: &mut Batch, p: Vec3, style: Architecture, j: i32) {
             m.block(p + v(0.25, 0.115, -2.3), v(1.75, 0.06, 2.83), 0., hue);
             for x in [-0.3, 0.43, 1.16] {
                 m.block(p + v(x, 0.32, -2.53), v(0.68, 0.44, 0.76), 0., OAK);
-                m.block(p + v(x, 0.65, -2.81), v(0.65, 0.51, 0.17), 0., RED);
-                m.block(p + v(x, 0.53, -2.46), v(0.61, 0.09, 0.59), 0., RED);
+                m.block(p + v(x, 0.65, -2.81), v(0.65, 0.51, 0.17), 0., hue);
+                m.block(p + v(x, 0.53, -2.46), v(0.61, 0.09, 0.59), 0., hue);
             }
         }
         Garden => {
@@ -472,4 +538,85 @@ fn bay(m: &mut Batch, roof: &mut Batch, p: Vec3, style: Architecture, j: i32) {
             }
         }
     }
+}
+
+fn work_bay(m: &mut Batch, roof: &mut Batch, p: Vec3, area: Area, j: i32) {
+    if area == Area::Hospital {
+        let bed = p + v(-0.28, 0., -2.2);
+        m.block(bed + up(0.34), v(0.97, 0.49, 1.86), 0., IRON);
+        m.block(bed + up(0.64), v(1.06, 0.16, 2.04), 0., IVORY);
+        m.block(bed + v(0., 0.747, -0.69), v(0.84, 0.17, 0.5), 0., STONE);
+        m.block(
+            bed + v(0., 0.748, 0.24),
+            v(1.07, 0.085, 1.37),
+            0.,
+            work::PLUM,
+        );
+        m.block(bed + v(0., 0.797, 0.6), v(1.08, 0.03, 0.12), 0., IVORY);
+        let tray = bed + v(1., 0., -0.56);
+        m.block(tray + up(0.45), v(0.62, 0.74, 0.62), 0., IVORY);
+        m.disk(tray + up(0.83), 0.128, 0.231, COPPER);
+        roof.block(p + v(-1.26, 2.38, -2.11), v(0.066, 0.07, 2.83), 0., BRASS);
+        for i in 0..if j > 0 { 6 } else { 11 } {
+            roof.block(
+                p + v(
+                    -1.26 + (i % 2) as f32 * 0.055,
+                    1.4,
+                    -3.32 + i as f32 * 0.231,
+                ),
+                v(0.09, 1.93, 0.24),
+                0.,
+                if i % 2 == 0 { COPPER } else { GLASS },
+            );
+        }
+    } else {
+        m.block(p + v(0., 0.45, -1.85), v(3.4, 0.68, 1.13), 0., IRON);
+        for i in 0..12 {
+            m.block(
+                p + v(i as f32 * 0.28 - 1.54, 0.8, -1.85),
+                v(0.205, 0.1, 1.09),
+                0.,
+                SHADE,
+            );
+        }
+        let parcel = p + v(j as f32 * 0.24, 1.18, -1.85);
+        m.block(parcel, v(0.91, 0.65, 0.71), 0., CLAY);
+        m.block(parcel, v(0.12, 0.67, 0.72), 0., STONE);
+        for s in [-1., 1.] {
+            roof.block(p + v(s * 1.48, 1.62, -1.86), v(0.19, 3.15, 0.32), 0., IRON);
+        }
+        roof.block(p + v(0., 3.04, -1.86), v(3.46, 0.32, 0.42), 0., LIGHT);
+        roof.block(p + v(0., 2.76, -1.86), v(0.69, 0.32, 0.48), 0., IRON);
+        roof.disk(p + v(0., 2.17, -1.86), 0.058, 0.47, BRASS);
+        roof.disk(p + v(0., 2.09, -1.86), 0.32, 0.13, CLAY);
+    }
+}
+
+fn tram(rail: &mut Batch, underground: bool, stripe: Paint) -> Mesh {
+    let mut m = Batch::enamel();
+    let p = v(0., 3.36, -16.46);
+    rail.block(p, v(64., 0.36, 1.24), 0., IRON);
+    for x in [-11., -4., 4., 11.] {
+        rail.block(p + v(x, -6., 0.), v(0.28, 12., 0.43), 0., IRON);
+    }
+    for x in [-2.72, 0., 2.72] {
+        let a = p + v(x, 0.91, 0.);
+        m.block(
+            a,
+            v(2.59, 1.37, 1.21),
+            0.,
+            if underground { SHADE } else { IVORY },
+        );
+        m.block(a - up(0.39), v(2.62, 0.21, 1.24), 0., stripe);
+        m.block(a + up(0.7), v(2.38, 0.11, 1.06), 0., GLASS);
+        for i in -2..=2 {
+            m.block(
+                a + v(i as f32 * 0.49, 0.19, 0.),
+                v(0.39, 0.52, 1.23),
+                0.,
+                if i == 0 { NAVY } else { LAMP },
+            );
+        }
+    }
+    m.mesh()
 }

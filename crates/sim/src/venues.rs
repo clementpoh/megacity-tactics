@@ -95,6 +95,19 @@ fn plan(area: Area, x: i32, y: i32) -> char {
 }
 
 impl Location {
+    /// Coordinates in the authored plan, including the service wing rotation.
+    pub fn plan_position(self, p: GridPos) -> Option<(i32, i32)> {
+        let (x, y) = (i32::from(p.x) - 12, i32::from(p.y) - 12);
+        if p.z != 0 || x.abs().max(y.abs()) > 7 {
+            return None;
+        }
+        Some(if self.wing() == crate::sites::Wing::Service {
+            (y, -x)
+        } else {
+            (x, y)
+        })
+    }
+
     pub fn mission(self, owner: FactionId, heat: u32, seed: u64) -> SimState {
         self.operation(owner, heat, seed, crate::objectives::Task::Combat, None)
     }
@@ -153,8 +166,8 @@ impl Location {
         for y in 0..24 {
             for x in 0..24 {
                 let p = pos(x, y);
-                let (dx, dy) = (i32::from(x) - 12, i32::from(y) - 12);
-                let inside = dx.abs().max(dy.abs()) <= 7;
+                let dx = i32::from(x) - 12;
+                let local = self.plan_position(p);
                 // Reception furniture flanks the entrance without blocking the lift
                 // or the public aisle. Keep the ward service lines accessible.
                 let jamb = x == self.entrance() - 1 || x == self.entrance() + 2;
@@ -194,10 +207,8 @@ impl Location {
                         Residential => 'W',
                         Arcade => 'w',
                     }
-                } else if inside && service {
-                    interior(dy, -dx)
-                } else if inside {
-                    interior(dx, dy)
+                } else if let Some((a, b)) = local {
+                    interior(a, b)
                 } else {
                     '.'
                 };
@@ -215,7 +226,7 @@ impl Location {
                     'w' => (PartKind::Prop, Material::Wood, 30),
                     _ => (
                         PartKind::Floor,
-                        if inside
+                        if local.is_some()
                             && matches!(area, Archives | Nave | Residence | Shop | Beds | Studio)
                         {
                             Material::Wood

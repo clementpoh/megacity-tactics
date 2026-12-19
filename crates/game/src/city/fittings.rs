@@ -4,9 +4,11 @@ use super::geometry::*;
 use crate::{Look, Shade, Shape};
 use bevy::prelude::*;
 use sim::sites::{Architecture, Area, Location};
+mod identity;
 mod surround;
 mod tiles;
 pub(crate) mod traces;
+mod work;
 use std::collections::BTreeMap;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -29,8 +31,49 @@ enum Piece {
     Partition,
     Fern,
     Ledger,
+    Ward,
+    Theatre,
+    Dispensary,
+    LaboratoryBench,
+    Rollers,
+    Press,
+    Pallet,
+    Cable,
+    Baking,
+    Cloth,
+    Kitchen,
+    Dial,
+    Orrery,
+    Bonds,
+    StudioCamera,
+    Relay,
+    Candles,
+    Files,
+    Tea,
 }
 use Piece::*;
+fn livery(id: sim::grid::FactionId) -> Paint {
+    use sim::{
+        prototype_map::{BIOTECH_HOUSE, POWER_UTILITY, WATER_MONOPOLY},
+        sites::*,
+    };
+    match id {
+        SENATE => IVORY,
+        WATER_MONOPOLY => GLASS.tint(0x91cde5),
+        POWER_UTILITY => BRASS,
+        BIOTECH_HOUSE => work::PLUM,
+        RESERVE => NAVY.tint(0x241f22),
+        PAX => NAVY,
+        PANORAMA => GLASS.tint(0x28cdd9),
+        SKYWARD => STONE.tint(0xeeeeec),
+        CAISSON => CLAY.tint(0xd28a32),
+        _ => COPPER,
+    }
+}
+pub(crate) fn uniform(id: sim::grid::FactionId) -> Color {
+    color(livery(id).1)
+}
+
 const NAVY: Paint = GLASS.tint(0x193a48);
 const OAK: Paint = SHADE.tint(0x8c4a2c);
 const RED: Paint = CLAY.tint(0xb3432f);
@@ -39,6 +82,9 @@ fn mesh(kind: Piece) -> Mesh {
     let v = Vec3::new;
     m.block(up(0.075), v(1., 0.15, 1.), 0., STONE);
     match kind {
+        Ward | Theatre | Dispensary | LaboratoryBench | Rollers | Press | Pallet | Cable
+        | Baking | Cloth | Kitchen | Dial | Orrery | Bonds | StudioCamera | Relay | Candles
+        | Files | Tea => work::draw(&mut m, kind),
         Shutter => {
             for x in [-0.43, 0.43] {
                 m.block(v(x, 0.78, 0.), v(0.14, 1.3, 0.7), 0., NAVY);
@@ -316,8 +362,43 @@ impl Fittings {
             .collect(),
             floors: tiles::Floors::new(meshes),
             models: [
-                Window, Partition, Stall, Sofa, Fern, Ledger, Column, Pier, Seat, Counter, Planter,
-                Console, Stacks, Cot, Machine, Bars, Shutter, LiftPad,
+                Window,
+                Partition,
+                Stall,
+                Sofa,
+                Fern,
+                Ledger,
+                Column,
+                Pier,
+                Seat,
+                Counter,
+                Planter,
+                Console,
+                Stacks,
+                Cot,
+                Machine,
+                Bars,
+                Shutter,
+                LiftPad,
+                Ward,
+                Theatre,
+                Dispensary,
+                LaboratoryBench,
+                Rollers,
+                Press,
+                Pallet,
+                Cable,
+                Baking,
+                Cloth,
+                Kitchen,
+                Dial,
+                Orrery,
+                Bonds,
+                StudioCamera,
+                Relay,
+                Candles,
+                Files,
+                Tea,
             ]
             .into_iter()
             .map(|p| (p, meshes.add(mesh(p))))
@@ -339,7 +420,10 @@ impl Fittings {
         let area = site.area();
         if pos == traces::desk(site) && matches!(look, Look::Part(Shape::Low, _)) {
             return Some((
-                Mesh3d(self.desks[&area.architecture()].clone()),
+                Mesh3d(match traces::desk_model(area) {
+                    Some(piece) => self.models[&piece].clone(),
+                    None => self.desks[&area.architecture()].clone(),
+                }),
                 MeshMaterial3d(self.finish.clone()),
             ));
         }
@@ -372,7 +456,7 @@ impl Fittings {
                 MeshMaterial3d(self.finish.clone()),
             ));
         }
-        let threshold = pos.y == 2;
+
         let piece = match look {
             Look::Part(Shape::Block, Shade::Wood)
                 if matches!(area, Shop | Market) && site.wing() == sim::sites::Wing::Service =>
@@ -392,22 +476,9 @@ impl Fittings {
                 Security | Vault | Halls | Tunnels | Factory | Treatment => Pier,
                 _ => return None,
             },
-            Look::Part(Shape::Low, _) => match area {
-                Assembly if threshold => Ledger,
-                Assembly | Nave => Seat,
-                Halls | Tunnels => Machine,
-                Shop => Stall,
-                Market if site.wing() == sim::sites::Wing::Service => Stall,
-                Plaza | Aqueduct | Access => Fern,
-                Residence if threshold || pos.x.is_multiple_of(3) => Sofa,
-                Glasshouse | Beds if threshold || pos.y.is_multiple_of(3) => Fern,
-                Concourse | Banking | Offices | Archives | Vault => Counter,
-                Glasshouse | Beds => Planter,
-                Studio | Control | Security | Transmission | Laboratory | Observatory => Console,
-                Hospital | Residence => Cot,
-                Excavation | Factory | Substation | Treatment => Machine,
-                _ => return None,
-            },
+            Look::Part(Shape::Low, Shade::Wall | Shade::Wood | Shade::Glass) => {
+                work::prop(site, pos, grid)?
+            }
             _ => return None,
         };
         Some((
@@ -417,4 +488,94 @@ impl Fittings {
     }
 }
 
-pub(crate) use surround::show_surround;
+pub(crate) use surround::{pass_trams, show_surround};
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sim::{
+        grid::{PartKind, RoomKind},
+        sites::Building,
+    };
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn every_section_preserves_its_story_workplaces_and_utilities() {
+        let assets = Fittings::new(&mut Assets::default(), &mut Assets::default());
+        let mut calls = BTreeSet::new();
+        let mut details = BTreeSet::new();
+        let mut areas = BTreeSet::new();
+        let mut total = 0;
+        for site in Building::all().flat_map(Building::locations) {
+            total += 1;
+            calls.insert(traces::call(site));
+            details.insert(traces::detail(site));
+            areas.insert(site.area());
+            let state = site.mission(
+                site.building().owner(sim::prototype_map::DISTRICT_OWNER),
+                0,
+                17,
+            );
+            let grid = state.grid();
+            let desk = traces::desk(site);
+            assert_eq!(
+                grid.get(desk).map(|p| p.kind),
+                Some(PartKind::Prop),
+                "{site:?}"
+            );
+            assert!(grid.fixture(desk).is_none());
+            let mut kit = BTreeSet::new();
+            for (p, part) in grid.iter() {
+                let Some(part) = part else { continue };
+                let (shape, shade) = crate::part_look(part);
+                let fitting = || assets.for_cell(site, p, grid, Look::Part(shape, shade));
+                if grid.fixture(p).is_some() {
+                    assert!(fitting().is_some(), "{site:?} {p:?}");
+                    continue;
+                }
+                if part.embedded.is_some() {
+                    assert!(fitting().is_none(), "{site:?} {p:?}");
+                    continue;
+                }
+                if part.kind != PartKind::Prop {
+                    continue;
+                }
+                assert!(
+                    assets
+                        .for_cell(site, p, grid, Look::Part(Shape::Heap, Shade::Rubble))
+                        .is_none()
+                );
+                if p == desk {
+                    assert!(fitting().is_some());
+                    continue;
+                }
+                if let Some(model) = work::prop(site, p, grid) {
+                    assert_eq!(fitting().unwrap().0.0, assets.models[&model]);
+                    kit.insert(model);
+                    match grid.room_at(site, p) {
+                        Some(RoomKind::Bakery) => assert!(model == Baking),
+                        Some(RoomKind::Textiles) => assert!(model == Cloth),
+                        Some(RoomKind::Produce) => assert!(model == Stall),
+                        _ => {}
+                    }
+                }
+            }
+            let required: &[Piece] = match site.area() {
+                Area::Hospital => &[Ward, Theatre, Dispensary, LaboratoryBench, Seat],
+                Area::Factory => &[Press, Rollers, Cable, Pallet],
+                _ => &[],
+            };
+            assert!(required.iter().all(|piece| kit.contains(piece)), "{site:?}");
+        }
+        assert_eq!(total, 958);
+        assert_eq!(areas.len(), 30);
+        assert_eq!(calls.len(), areas.len());
+        assert_eq!(details.len(), areas.len());
+        assert_eq!(
+            crate::playtest::areas()
+                .map(|p| p.location.area())
+                .collect::<BTreeSet<_>>(),
+            areas
+        );
+    }
+}

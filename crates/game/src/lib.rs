@@ -112,6 +112,8 @@ impl Plugin for MapViewPlugin {
                     destruction::observe,
                     sync_map,
                     city::fittings::show_surround,
+                    city::fittings::pass_trams
+                        .run_if(not(resource_exists::<battle_view::BattlePaused>)),
                     lighting::section_light
                         .run_if(not(resource_exists::<battle_view::BattlePaused>)),
                     animate_utilities,
@@ -333,7 +335,7 @@ fn sync_map(
     sim: Option<Res<battle_view::BattleSim>>,
     assets: Option<Res<MapAssets>>,
     mut drawn: ResMut<DrawnCells>,
-    mut last_site: Local<Option<sim::sites::Location>>,
+    mut last_site: Local<Option<(sim::sites::Location, u64)>>,
 ) {
     let Some(assets) = assets else { return };
     if !drawn.0.is_empty() && !grid.is_changed() {
@@ -341,12 +343,13 @@ fn sync_map(
     }
     let site = sim.as_ref().and_then(|battle| battle.location());
     // Cells with identical collision properties can carry different furnishings.
-    if *last_site != site {
+    let dispatch = sim.as_ref().and_then(|s| site.map(|a| (a, s.generation())));
+    if *last_site != dispatch {
         for (_, _, entity) in drawn.0.values() {
             commands.entity(*entity).despawn();
         }
         drawn.0.clear();
-        *last_site = site;
+        *last_site = dispatch;
     }
     let original = sim
         .as_ref()
@@ -417,6 +420,12 @@ fn sync_map(
         if let Some(fitting) = site.and_then(|a| assets.fittings.for_cell(a, pos, original, look)) {
             let under_deck = pos.z == 0 && original.get(GridPos { z: 1, ..pos }).is_some();
             let mut fitted = position;
+            if site.is_some_and(|a| {
+                a.wing() == sim::sites::Wing::Service && a.plan_position(pos).is_some()
+            }) && matches!(look, Look::Part(Shape::Low, _))
+            {
+                fitted.rotate_y(-std::f32::consts::FRAC_PI_2);
+            }
             if under_deck && matches!(look, Look::Part(Shape::Block | Shape::Low, _)) {
                 // Full-height columns terminate at the underside of the balcony.
                 fitted.scale.y = 0.68;

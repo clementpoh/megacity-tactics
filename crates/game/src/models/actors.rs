@@ -21,6 +21,7 @@ pub(crate) enum Actor {
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum Accent {
     Normal,
+    Uniform(sim::grid::FactionId),
     Active,
     Burning,
     Leaving,
@@ -67,6 +68,7 @@ impl Accent {
     fn color(self) -> Option<Color> {
         Some(match self {
             Self::Normal => return None,
+            Self::Uniform(id) => crate::city::fittings::uniform(id),
             Self::Active => Color::srgb(0.98, 0.78, 0.28),
             Self::Burning => Color::srgb(0.95, 0.33, 0.16),
             Self::Leaving => Color::srgb(0.47, 0.90, 0.45),

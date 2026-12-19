@@ -712,7 +712,7 @@ fn sync_civilians(
         return;
     };
     let crowd = battle.crowd();
-    let actor_look = |look: CivilianLook| {
+    let actor_look = |look: CivilianLook, affiliation: Affiliation| {
         let actor = if look.press {
             Actor::Press
         } else if look.staff {
@@ -721,7 +721,10 @@ fn sync_civilians(
             Actor::Public
         };
         let accent = match look.state {
-            CivilianState::Calm => Accent::Normal,
+            CivilianState::Calm => match affiliation {
+                Affiliation::Faction(id) if !look.press => Accent::Uniform(id),
+                _ => Accent::Normal,
+            },
             CivilianState::Leaving => Accent::Leaving,
             CivilianState::Witness => Accent::Witness,
         };
@@ -753,7 +756,11 @@ fn sync_civilians(
             commands.entity(entity).insert(CellLevel(c.pos().z));
         }
         if let Some(assets) = &assets {
-            assets.dress(&mut commands.entity(entity), current, actor_look(look));
+            assets.dress(
+                &mut commands.entity(entity),
+                current,
+                actor_look(look, c.affiliation()),
+            );
         }
         if marker.1 != c.pos() || outfit_changed {
             *marker = CivilianMarker(c.id(), c.pos(), look);
@@ -813,7 +820,7 @@ fn sync_civilians(
             Visibility::Inherited,
         ));
         if let Some(assets) = &assets {
-            assets.dress(&mut e, None, actor_look(look));
+            assets.dress(&mut e, None, actor_look(look, c.affiliation()));
         }
     }
 }

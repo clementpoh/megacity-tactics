@@ -59,7 +59,6 @@ impl Layout {
 pub fn sections() -> impl Iterator<Item = (&'static str, MissionPlan)> {
     use sim::{
         objectives::Task,
-        results::{MissionContext, Stance},
         sites::{Area::*, Building, Wing},
     };
     [
@@ -75,28 +74,56 @@ pub fn sections() -> impl Iterator<Item = (&'static str, MissionPlan)> {
             .flat_map(Building::locations)
             .find(|s| s.area() == area && s.wing() == wing)
             .expect("playtest site");
-        let host = location.building();
-        let ward = sim::city::prototype_districts()
-            .into_iter()
-            .find(|d| d.id == host.district())
-            .expect("site district");
-        (
-            name,
-            MissionPlan {
-                city_seed: sim::city::PROTOTYPE_SEED,
-                location,
-                task,
-                team: None,
-                district: ward.id,
-                context: MissionContext {
-                    district_owner: host.owner(ward.owner),
-                    stance: Stance::Requested,
-                },
-                heat: 0,
-                seed: 17,
-            },
-        )
+        (name, preview(location, task))
     })
+}
+
+/// One dispatch per functional area, in registry order for the capture tour.
+pub fn areas() -> impl Iterator<Item = MissionPlan> {
+    use sim::{
+        objectives::Task::*,
+        sites::{Building, Wing},
+    };
+    let mut seen = std::collections::BTreeSet::new();
+    Building::all()
+        .flat_map(Building::locations)
+        .filter(move |s| s.wing() == Wing::Front && seen.insert(s.area()))
+        .enumerate()
+        .map(|(i, site)| {
+            preview(
+                site,
+                [
+                    Evacuation,
+                    Investigation,
+                    Rescue,
+                    Containment,
+                    Combat,
+                    Infiltration,
+                ][i % 6],
+            )
+        })
+}
+
+fn preview(location: sim::sites::Location, task: sim::objectives::Task) -> MissionPlan {
+    use sim::results::{MissionContext, Stance};
+    let host = location.building();
+    let ward = sim::city::prototype_districts()
+        .into_iter()
+        .find(|d| d.id == host.district())
+        .expect("site district");
+    MissionPlan {
+        city_seed: sim::city::PROTOTYPE_SEED,
+        location,
+        task,
+        team: None,
+        district: ward.id,
+        context: MissionContext {
+            district_owner: host.owner(ward.owner),
+            stance: Stance::Requested,
+        },
+        heat: 0,
+        seed: 17,
+    }
 }
 
 #[derive(Serialize, Deserialize)]

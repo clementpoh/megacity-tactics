@@ -17,11 +17,13 @@ Apartments, shop arcades and the Market hall delivery lane use [the first assemb
 
 ## Access and architecture
 
-Civic halls, gardens, industrial works, residences and arcades share five sets of furnishings and circulation plans. The entrance fixes the squad position and opening camera. One agent looks back towards the lift. Public and service approaches use opposite sides for the upper return. Two lobby stairs and a third stair at the far end connect the levels. The private box, suspended path, gantry, shared landings and bridge give these routes different footprints. Patrols follow side and rear aisles. A member of staff usually works above the far approach. In the Caisson tunnels the worker occupies a sheltered meter booth with its own fourth stair. The booth prevents an immediate sighting from solving the rescue. The stair shortens the route out. The ward determines utility runs and population.
+Civic halls, gardens, industrial works, residences and arcades share five circulation plans. The entrance fixes the squad position and opening camera. One agent looks back towards the lift. Public and service approaches use opposite sides for the upper return. Two lobby stairs and a third stair at the far end connect the levels. The private box, suspended path, gantry, shared landings and bridge give these routes different footprints. Patrols follow side and rear aisles. A member of staff usually works above the far approach. In the Caisson tunnels the worker occupies a sheltered meter booth with its own fourth stair. The booth prevents an immediate sighting from solving the rescue. The stair shortens the route out. The ward determines utility runs and population.
 
 The exception is the original Pump Street front section. Its single stair serves an office deck. The pump station roof blocks sight and has no access. The separate delivery lane uses the arcade plan. Preserve the front grid and its original starting actors for replay tests.
 
 Only the grid determines where the squad can travel. The brass edge separates it from adjoining rooms, shafts and building fronts. The near wall and ceiling above the cutaway disappear as the camera rotates. Rails and furnishings on the grid belong to the cell that carries them. Off-grid details have no effect on visibility or movement.
+
+The renderer selects furnishings from the area, the local coordinates and the recorded room template. A change of dispatch can change the objects on the lift apron. Staff colours follow individual affiliation until a witness or evacuation state takes priority. These visual details add no commands, replay fields, cover or persistent property damage. See [tactical interiors](../design/art-direction.md#tactical-interiors-and-streets).
 
 ## Local controls
 

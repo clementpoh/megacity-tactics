@@ -14,12 +14,28 @@ pub(super) fn accent(style: Architecture) -> Paint {
     }
 }
 
-fn paving(m: &mut Batch, style: Architecture, variant: u8) {
+// The continuous runner and the matching bays carry colour farther than
+// the small crest. Use a darker textile where the enamel is very bright.
+pub(super) fn trim(area: Area) -> Paint {
+    use Area::*;
+    match area {
+        Banking | Offices | Vault => livery(sim::sites::RESERVE),
+        Observatory | Control | Substation => livery(sim::prototype_map::POWER_UTILITY),
+        Reservoir | Treatment | Aqueduct => livery(sim::prototype_map::WATER_MONOPOLY),
+        Security | Detention => livery(sim::sites::PAX),
+        Studio | Transmission => GLASS.tint(0x228897),
+        Hospital | Laboratory => work::PLUM,
+        Nave | Access => GLASS.tint(0x637782),
+        Factory => livery(sim::sites::CAISSON),
+        _ => accent(area.architecture()),
+    }
+}
+
+fn paving(m: &mut Batch, style: Architecture, variant: u8, hue: Paint) {
     let v = Vec3::new;
-    let hue = accent(style);
     let path = variant == 2;
     let base = match style {
-        Civic if path => hue,
+        _ if path => hue,
         Civic => [STONE, IVORY, STONE, IVORY][variant as usize],
         Garden => [STONE.tint(0xa3c3a7), STONE.tint(0xb3d6bc), IVORY, COPPER][variant as usize],
         Works => [
@@ -46,7 +62,7 @@ fn paving(m: &mut Batch, style: Architecture, variant: u8) {
             up(0.164),
             v(0.11, 0.011, 0.11),
             std::f32::consts::FRAC_PI_4,
-            if style == Works { NAVY } else { hue },
+            if style == Works { NAVY } else { BRASS },
         );
     } else if variant == 3 {
         m.disk(up(0.161), 0.34, 0.007, hue);
@@ -116,22 +132,71 @@ fn balcony(m: &mut Batch, style: Architecture, edges: u8) {
         m.block(p + up(0.29), v(0.043, 0.28, 0.043), yaw, NAVY);
     }
 }
-pub(super) struct Floors(BTreeMap<(Architecture, u8), Handle<Mesh>>);
+pub(super) struct Floors {
+    tiles: BTreeMap<(Architecture, u8), Handle<Mesh>>,
+    crests: BTreeMap<sim::grid::FactionId, Handle<Mesh>>,
+    runners: BTreeMap<Area, Handle<Mesh>>,
+    repairs: BTreeMap<Architecture, Handle<Mesh>>,
+}
 impl Floors {
     pub(super) fn new(meshes: &mut Assets<Mesh>) -> Self {
         let mut models = BTreeMap::new();
         for style in [Civic, Garden, Works, Residential, Arcade] {
             for key in 0..20 {
                 let mut m = Batch::enamel();
+                if key == 2 {
+                    continue;
+                }
                 if key < 4 {
-                    paving(&mut m, style, key)
+                    paving(&mut m, style, key, accent(style))
                 } else {
                     balcony(&mut m, style, key - 4)
                 }
                 models.insert((style, key), meshes.add(m.mesh()));
             }
         }
-        Self(models)
+        let mut runners = BTreeMap::new();
+        for area in sim::sites::Building::all().flat_map(|b| b.areas().iter().copied()) {
+            runners.entry(area).or_insert_with(|| {
+                let mut m = Batch::enamel();
+                paving(&mut m, area.architecture(), 2, trim(area));
+                meshes.add(m.mesh())
+            });
+        }
+        let mut crests = BTreeMap::new();
+        for site in sim::sites::Building::LANDMARKS {
+            let id = site.owner(sim::prototype_map::DISTRICT_OWNER);
+            let mut m = Batch::enamel();
+            m.block(up(0.076), Vec3::new(1., 0.152, 1.), 0., SHADE);
+            identity::plaque(&mut m, up(0.152), id);
+            crests.insert(id, meshes.add(m.mesh()));
+        }
+        let repairs = [Civic, Garden, Works, Residential, Arcade]
+            .map(|style| {
+                let mut m = Batch::enamel();
+                paving(&mut m, style, 1, accent(style));
+                let v = Vec3::new;
+                m.block(
+                    up(0.168),
+                    v(0.64, 0.013, 0.74),
+                    0.,
+                    if style == Works { SHADE } else { OAK },
+                );
+                for x in [-0.26, 0.26] {
+                    for z in [-0.31, 0.31] {
+                        m.disk(v(x, 0.175, z), 0.032, 0.006, BRASS);
+                    }
+                }
+                (style, meshes.add(m.mesh()))
+            })
+            .into_iter()
+            .collect();
+        Self {
+            tiles: models,
+            runners,
+            crests,
+            repairs,
+        }
     }
     pub(super) fn tile(&self, site: Location, p: GridPos, grid: &TileGrid) -> Handle<Mesh> {
         let n = site.entrance();
@@ -148,13 +213,28 @@ impl Floors {
                 }
             }
             4 + edges
+        } else if (p.x == n && p.y == 1 || p.x.is_multiple_of(8) && p.y % 5 == 3)
+            && let Some(crest) = grid
+                .get(p)
+                .and_then(|part| part.owner)
+                .and_then(|id| self.crests.get(&id))
+        {
+            return crest.clone();
         } else if p.x == 12 || p.x == n && p.y < 6 {
-            2
-        } else if p.x.is_multiple_of(4) && p.y % 5 == 3 {
+            return self.runners[&site.area()].clone();
+        } else if identity::finish(site) == identity::Finish::Patched
+            && (p.x * 17 + p.y * 23 + site.floor().unsigned_abs()).is_multiple_of(37)
+        {
+            return self.repairs[&site.area().architecture()].clone();
+        } else if p.x.is_multiple_of(4) && p.y % 5 == 3
+            || identity::finish(site) == identity::Finish::Inlaid
+                && p.x.abs_diff(n) == 1
+                && p.y == 4
+        {
             3
         } else {
             ((p.x + p.y) % 2) as u8
         };
-        self.0[&(site.area().architecture(), key)].clone()
+        self.tiles[&(site.area().architecture(), key)].clone()
     }
 }

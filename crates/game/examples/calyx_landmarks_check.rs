@@ -1,6 +1,7 @@
 //! Capture Calyx, the tour, an incident file, mail, the headquarters and a Hub deployment.
 //! Run with `cargo run --example calyx_landmarks_check -- <directory> [width height]`.
 //! Append `sections` after the dimensions for five sets of tactical views.
+//! Use `areas` instead for one front section per area in registry order.
 //! Frame 0 of each set uses normal fog. Frames 1 and 2 are terrain studies.
 //! The offscreen target keeps the capture size independent of display scaling.
 
@@ -33,7 +34,7 @@ fn main() {
     let height = args
         .next()
         .map_or(810, |v| v.parse::<u32>().expect("height"));
-    let sections = args.next().as_deref() == Some("sections");
+    let mode = args.next();
     let mut app = App::new();
     app.insert_resource(Output(out));
     app.add_plugins(
@@ -64,7 +65,15 @@ fn main() {
         std::time::Duration::from_secs_f32(1. / 30.),
     ))
     .add_systems(PostStartup, setup);
-    if sections {
+    if matches!(mode.as_deref(), Some("sections" | "areas")) {
+        let plans = if mode.as_deref() == Some("areas") {
+            megacity_tactics::playtest::areas().collect()
+        } else {
+            megacity_tactics::playtest::sections()
+                .map(|(_, p)| p)
+                .collect()
+        };
+        app.insert_resource(Tour(plans));
         app.add_systems(PreUpdate, tour).add_systems(
             Update,
             study.after(megacity_tactics::fog::apply_terrain_fog),
@@ -79,6 +88,9 @@ fn main() {
     }
     app.run();
 }
+
+#[derive(Resource)]
+struct Tour(Vec<sim::city::MissionPlan>);
 
 #[derive(Resource, Default)]
 struct Study(bool);
@@ -99,6 +111,7 @@ fn study(
 
 #[allow(clippy::too_many_arguments)]
 fn tour(
+    plans: Res<Tour>,
     mut frame: Local<usize>,
     mut sim: ResMut<megacity_tactics::battle_view::BattleSim>,
     mut commands: Commands,
@@ -113,10 +126,15 @@ fn tour(
     let index = n / 106;
     match n % 106 {
         0 => {
-            let Some((_, plan)) = megacity_tactics::playtest::sections().nth(index) else {
+            let Some(&plan) = plans.0.get(index) else {
                 exit.write(AppExit::Success);
                 return;
             };
+            println!(
+                "Area {index} | {} | {}",
+                plan.location.area().name(),
+                plan.location.title()
+            );
             commands.insert_resource(Study(false));
             commands.insert_resource(megacity_tactics::results::Mission(plan.context));
             sim.launch(plan);

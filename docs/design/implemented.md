@@ -9,6 +9,8 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | ID | Rule | Status | Code | Test | Checked |
 | --- | --- | --- | --- | --- | --- |
 | 0034.layout | Reject incompatible journals before writing | Built | `saves.rs` | `incompatible_layout_stops_campaign_restore_before_autosave` | 2026-12-19 |
+| 0034.furnishings | Area stories, clinical and factory stations, intact controls and exposed utilities across both wings | Built | `fittings.rs` | `every_section_preserves_its_story_workplaces_and_utilities` | 2026-12-19 |
+| 0034.rooms | Read furniture templates from the recorded room slots in either wing | Built | `assembly.rs`, `grid.rs` | `room_lookup_matches_the_recorded_slots_in_both_wings` | 2026-12-19 |
 | 0034.clues | Entrance objects and objective details | Built | `traces.rs` | `each_study_has_a_desk_and_a_second_trace_at_the_dispatch_site` | 2026-12-19 |
 | 0034.work | Respond to available controls and property damage | Built | `factions.rs` | `engineers_use_a_working_console_and_auditors_redirect_to_rubble` | 2026-12-19 |
 | 0034.teams | Visitors react to evacuation orders | Built | `factions.rs` | `outside_crews_choose_work_and_respect_player_evacuation_orders` | 2026-12-19 |

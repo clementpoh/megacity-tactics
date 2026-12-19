@@ -67,7 +67,7 @@ Each faction has a building style, an emblem and a form colour, so its property 
 
 The agency's two crests are the cover-up in one image: the new logo is pasted over the old one, and in act 2 the player learns what the old one meant.
 
-## Five tactical interiors and streets
+## Tactical interiors and streets
 
 A section should identify itself from the squad entrance. Repeat its materials upstairs and in the adjoining rooms beyond the playable edge. Give each location something a resident would recognise on an ordinary day.
 
@@ -79,9 +79,13 @@ A section should identify itself from the squad entrance. Repeat its materials u
 | Residential tower | Timber boards, cushions and a shared landing | Beds, kitchen stools, laundry, framed walls and a tea table |
 | Market | Produce under striped awnings and a tiled lane | Storefronts, delivery crates and a pedestrian bridge |
 
-A ballot desk, seedling tray, time clock, breakfast tray or fruit scale marks the interruption at the entrance. The incident letter describes what stopped. The object and the original objective position offer short details on hover while in sight. Keep these details on their grid cells so cutaways, fog and destruction still work. Cyan crosses identify working controls. Gold marks the assignment.
+These five studies establish the circulation patterns. The work being done in a section gives it a more specific identity. In the hospital the visitor passes waiting seats and pharmacy bottles on the way to the theatre and curtained wards. In a factory the line runs from reels through presses and rollers to strapped freight. A bakery sells loaves, a cloth merchant has bolts and swatches, and a shared flat has a kitchen and a sofa. Keep the furniture on the sockets of the actual room, including when the service approach turns the plan.
 
-The lift carries the floor number. Cut away the near ceiling as the player rotates. Keep the brass perimeter visible so adjoining spaces read as continuations. Check once with normal fog and again with the full terrain visible in the [section studies](../../README.md#try-a-section-directly).
+Repeat the owner's emblem on the lift apron and in the paving. Calm staff wear the colours of their own institution, including when visiting a rival. Witness and evacuation colours take priority. Brass inlay, uneven repairs and brighter or dimmer work lamps suggest the upkeep of an address. Keep these differences stable across visits. Lighted windows, passing trams and work continuing beyond the brass edge suggest the scale of the city. Deep sections look across a braced shaft.
+
+Each of the 30 area types has an interrupted routine. In the five studies a ballot desk, seedling tray, time clock, breakfast tray or fruit scale marks the interruption. The incident letter describes what stopped. The object and the original objective position offer short details on hover while in sight. Keep these details on their grid cells so cutaways, fog and destruction still work. Cyan crosses identify working controls. Gold marks the assignment.
+
+The lift carries the floor number. The apron changes with the dispatch. Look for abandoned luggage during an evacuation, a medical case during a rescue, loose documents during an investigation, passes during infiltration, a cordon during containment or an overturned stool during combat. Cut away the near ceiling as the player rotates. Keep the brass perimeter visible so adjoining spaces read as continuations. Check once with normal fog and again with the full terrain visible in the [section studies](../../README.md#try-a-section-directly).
 
 ## Interface as paperwork
 

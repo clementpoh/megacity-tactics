@@ -21,38 +21,171 @@ pub(crate) fn desk(site: Location) -> GridPos {
 }
 
 pub(crate) fn call(site: Location) -> &'static str {
-    match site.area() {
-        Area::Assembly => "The roll call stopped halfway through the visitors’ gallery.",
-        Area::Glasshouse => "The school tour left before collecting its seedlings.",
-        Area::Tunnels => "The night shift clocked out twice.",
-        Area::Residence => "The breakfast service keeps sending trays to a vacant flat.",
-        Area::Market | Area::Shop => "The scales are still printing receipts.",
-        a => match a.architecture() {
-            Civic => "The queue has stopped moving. The ticket bell is still ringing.",
-            Garden => "Someone has switched the sample labels.",
-            Works => "The shift bell rang an hour early.",
-            Arcade => "The morning delivery is waiting for a signature.",
-            Residential => "Breakfast has been left outside.",
-        },
-    }
+    scene(site.area()).0
 }
 pub(crate) fn detail(site: Location) -> &'static str {
-    match site.area() {
-        Area::Assembly => "Ballot desk · Two visitor passes bear the same thumbprint.",
-        Area::Glasshouse => "Class tray · A child has given each seedling a name. One is yours.",
-        Area::Tunnels => "Time clock · Both cards are warm. The second shift ends tomorrow.",
-        Area::Residence => "Breakfast tray · Two cups, one key. The tea is still hot.",
-        Area::Market | Area::Shop => {
-            "Fruit scale · The last three slips give the weight of an empty street."
-        }
-        a => match a.architecture() {
-            Civic => "Ticket desk · Every slip since noon carries the number 38.",
-            Garden => "Sample tray · The new labels are in the same cramped handwriting.",
-            Works => "Time clock · Half the punch cards are still in their slots.",
-            Arcade => "Delivery cart · A single orange rolls back against the slope.",
-            Residential => "A cup of tea has gone cold.",
-        },
+    scene(site.area()).1
+}
+
+// Keep each dispatch with its physical clue and the object the player inspects.
+// None retains the purpose-built desk for that architectural family.
+fn scene(area: Area) -> (&'static str, &'static str, Option<Piece>) {
+    use Area::*;
+    match area {
+        Assembly => (
+            "The roll call stopped halfway through the visitors’ gallery.",
+            "Ballot desk · Two visitor passes bear the same thumbprint.",
+            None,
+        ),
+        Concourse => (
+            "The ticket bell keeps calling the same visitor.",
+            "Ticket desk · Every slip since noon carries the number 38.",
+            Some(Files),
+        ),
+        Archives => (
+            "A clerk found her own retirement file in the founding rolls.",
+            "Returns · The clerk signed this file eighty years before her birth.",
+            Some(Ledger),
+        ),
+        Observatory => (
+            "The noon instrument has started showing stars.",
+            "Sky model · One brass moon is still warm from the caster.",
+            Some(Orrery),
+        ),
+        Control => (
+            "The day crew can hear a second handover on the line.",
+            "Duty meter · A second needle has been drawn on the glass in pencil.",
+            Some(Dial),
+        ),
+        Substation => (
+            "The fitters sent back a full drum of cable.",
+            "Reel · Both ends still carry the factory seal.",
+            Some(Cable),
+        ),
+        Banking => (
+            "The tellers have closed every counter but one.",
+            "Bond desk · Someone has paid the whole queue’s debts in their own names.",
+            Some(Bonds),
+        ),
+        Offices => (
+            "A typist keeps getting copies of letters she hasn’t sent.",
+            "Out tray · Tomorrow’s post has a ring from this morning’s cup.",
+            Some(Files),
+        ),
+        Vault => (
+            "The custody book lists a deposit from an empty box.",
+            "Sealed packets · A child’s milk tooth rattles in each one.",
+            Some(Bonds),
+        ),
+        Reservoir => (
+            "The night reading is one household short.",
+            "Gauge · A family name has been scratched into the dial at zero.",
+            Some(Dial),
+        ),
+        Treatment => (
+            "The sample courier left her bicycle in the lift.",
+            "Sample rack · All four bottles have the same street address.",
+            Some(LaboratoryBench),
+        ),
+        Aqueduct => (
+            "The survey crew left their lunch on the parapet.",
+            "Lunch tray · The bread is dry. The tea tastes of salt.",
+            Some(Tea),
+        ),
+        Glasshouse => (
+            "The school tour left before collecting its seedlings.",
+            "Class tray · A child has given each seedling a name. One is yours.",
+            None,
+        ),
+        Laboratory => (
+            "The porter found a second set of slides in the lift.",
+            "Slide bench · Each label names the person looking through the lens.",
+            Some(LaboratoryBench),
+        ),
+        Beds => (
+            "The pickers are being paid for a harvest still on the vine.",
+            "Seed tray · Every envelope has been sewn shut with a single root.",
+            Some(Planter),
+        ),
+        Security => (
+            "The reception camera signed in a visitor without a face.",
+            "Reception monitor · The reflection in the glass has a visitor badge.",
+            Some(Console),
+        ),
+        Detention => (
+            "The kitchen is one tray short again.",
+            "Meal cart · A spoon has been polished into a tiny mirror.",
+            Some(Tea),
+        ),
+        Studio => (
+            "The presenter keeps hearing applause from an empty gallery.",
+            "Studio camera · A paper face is taped over the viewfinder.",
+            Some(StudioCamera),
+        ),
+        Transmission => (
+            "The relay picked up yesterday’s closing music.",
+            "Signal rack · The warm channel has no cable.",
+            Some(Relay),
+        ),
+        Nave => (
+            "The singers stopped. The last note is still here.",
+            "Votive stand · A wick has burned down into the marble.",
+            Some(Candles),
+        ),
+        Access => (
+            "A chalk circle appeared on the inside of the Canopy.",
+            "Sky chart · Someone has added a floor above the sky.",
+            Some(Orrery),
+        ),
+        Halls => (
+            "The line is stamping blanks during the tea break.",
+            "Press · A wedding date is set into the die.",
+            Some(Press),
+        ),
+        Tunnels => (
+            "The night shift clocked out twice.",
+            "Time clock · Both cards are warm. The second shift ends tomorrow.",
+            None,
+        ),
+        Excavation => (
+            "The crew unearthed a crate with this morning’s seal.",
+            "Freight label · The delivery address is another hundred floors down.",
+            Some(Pallet),
+        ),
+        Plaza => (
+            "The fountain crowd left their tables all at once.",
+            "Café table · Every cup has a neat crescent of lipstick on the inside.",
+            Some(Tea),
+        ),
+        Market => (
+            "The scales are still printing receipts.",
+            "Fruit scale · The last three slips give the weight of an empty street.",
+            None,
+        ),
+        Residence => (
+            "The breakfast service keeps sending trays to a vacant flat.",
+            "Breakfast tray · Two cups, one key. The tea is still hot.",
+            None,
+        ),
+        Factory => (
+            "The line has been packing the same parcel since dawn.",
+            "Roller table · The parcel is addressed to the worker who packed it.",
+            Some(Rollers),
+        ),
+        Hospital => (
+            "The pharmacy is filling prescriptions for a ward that closed years ago.",
+            "Dispensary · A patient has signed for every bottle in the same unsteady hand.",
+            Some(Dispensary),
+        ),
+        Shop => (
+            "A dressmaker called about a customer who never came out.",
+            "Swatches · The tailor has pinned a return ticket to a bolt of cloth.",
+            Some(Cloth),
+        ),
     }
+}
+pub(super) fn desk_model(area: Area) -> Option<Piece> {
+    scene(area).2
 }
 
 pub(crate) fn inspect(sim: &crate::battle_view::BattleSim, cell: GridPos) -> Option<&'static str> {
@@ -157,6 +290,78 @@ pub(super) fn model(style: Architecture) -> Mesh {
         }
     }
     m.mesh()
+}
+
+// The baggage left on the apron belongs to this dispatch. Keep it outside
+// the grid so it cannot mask a route, a marker or an unexplored room.
+pub(super) fn incident(m: &mut Batch, site: Location, task: Task) {
+    let v = Vec3::new;
+    let p = v(f32::from(site.entrance()) - 10.24, 0.12, -14.19);
+    match task {
+        Task::Evacuation | Task::Rescue => {
+            let medical = task == Task::Rescue;
+            for i in 0..if medical { 1 } else { 2 } {
+                let a = p + v(i as f32 * 0.44 - 0.18, 0., 0.);
+                m.block(
+                    a + up(0.23),
+                    v(0.39, 0.47, 0.58),
+                    0.,
+                    if medical {
+                        IVORY
+                    } else if i == 0 {
+                        OAK
+                    } else {
+                        COPPER
+                    },
+                );
+                m.block(a + up(0.5), v(0.08, 0.077, 0.24), 0., NAVY);
+                if medical {
+                    for size in [v(0.25, 0.068, 0.02), v(0.068, 0.25, 0.02)] {
+                        m.block(a + v(0., 0.23, 0.296), size, 0., work::PLUM);
+                    }
+                } else {
+                    for z in [-0.17, 0.17] {
+                        m.block(a + v(0., 0.23, z), v(0.401, 0.49, 0.055), 0., BRASS);
+                    }
+                }
+            }
+        }
+        Task::Investigation | Task::Infiltration => {
+            let slips = task == Task::Investigation;
+            for i in 0..3 {
+                let a = p + v(i as f32 * 0.27 - 0.3, i as f32 * 0.023, 0.);
+                let angle = i as f32 * 0.39;
+                m.block(
+                    a,
+                    v(0.36, 0.022, 0.51),
+                    angle,
+                    if slips { STONE } else { NAVY },
+                );
+                m.block(
+                    a + up(0.019),
+                    v(0.26, 0.02, if slips { 0.039 } else { 0.16 }),
+                    angle,
+                    if slips { RED } else { BRASS },
+                );
+            }
+        }
+        Task::Containment => {
+            for s in [-1., 1.] {
+                m.disk(p + Vec3::X * 0.41 * s, 0.131, 0.44, NAVY);
+                m.disk(p + Vec3::X * 0.41 * s + up(0.44), 0.135, 0.12, LIGHT);
+            }
+            m.block(p + up(0.34), v(0.86, 0.12, 0.042), 0., SUN);
+        }
+        Task::Combat => {
+            // Overturned stool with the legs pointing towards the lift.
+            m.block(p + v(0., 0.265, 0.18), v(0.54, 0.54, 0.096), 0., OAK);
+            for x in [-0.2, 0.2] {
+                for h in [0.06, 0.46] {
+                    m.block(p + v(x, h, -0.06), v(0.052, 0.052, 0.42), 0., BRASS);
+                }
+            }
+        }
+    }
 }
 
 #[cfg(test)]

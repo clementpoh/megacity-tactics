@@ -110,6 +110,10 @@ For a visual check, run
 Each set of three PNGs shows the opening with normal fog, a cutaway of
 both levels and a rotated lower-floor view. The last two reveal terrain
 for inspection. The standalone missions use normal visibility throughout.
+Replace the final `sections` with `areas` to capture a front section of each
+of the 30 area types. The log pairs the area index with its address. For
+index 7 the opening, cutaway and lower floor are `0070.png`, `0071.png` and
+`0072.png`.
 
 ## Tactical view
 

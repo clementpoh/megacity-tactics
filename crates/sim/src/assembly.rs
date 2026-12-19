@@ -1,7 +1,7 @@
 //! Four mirrored slots around a public spine. All templates face the spine
 //! on the left. The outer door at the right leads back to the service aisle.
 use crate::{
-    grid::{GridPos, PartKind},
+    grid::{GridPos, PartKind, RoomKind},
     replay::{Rng, SimState},
     sites::{Area, Location, Wing},
     turn::UnitId,
@@ -13,7 +13,7 @@ enum Port {
     Lane,
 }
 struct Piece {
-    name: &'static str,
+    kind: RoomKind,
     port: Port,
     rows: [&'static [u8; 6]; 7],
 }
@@ -21,42 +21,42 @@ struct Piece {
 // Only these double-fronted pieces allow the secondary entrance to swap ends.
 const KIT: [Piece; 6] = [
     Piece {
-        name: "studio",
+        kind: RoomKind::Studio,
         port: Port::Hall,
         rows: [
             b"WWWWWW", b"W..w.W", b"W....W", b"......", b"W.WW.W", b"W.+..W", b"WWWWWW",
         ],
     },
     Piece {
-        name: "maisonette",
+        kind: RoomKind::Maisonette,
         port: Port::Hall,
         rows: [
             b"WWWWWW", b"W..+.W", b"W.W..W", b"..W...", b"W...wW", b"W.w..W", b"WWWWWW",
         ],
     },
     Piece {
-        name: "shared",
+        kind: RoomKind::Shared,
         port: Port::Hall,
         rows: [
             b"WWWWWW", b"W+...W", b"WWW..W", b"......", b"W..WWW", b"W...wW", b"WWWWWW",
         ],
     },
     Piece {
-        name: "produce",
+        kind: RoomKind::Produce,
         port: Port::Lane,
         rows: [
             b"..ww..", b".w..+.", b"....w.", b"......", b".w....", b".www..", b"......",
         ],
     },
     Piece {
-        name: "bakery",
+        kind: RoomKind::Bakery,
         port: Port::Lane,
         rows: [
             b".WWWW.", b".W..+.", b".W....", b"...w..", b"....w.", b".ww...", b"......",
         ],
     },
     Piece {
-        name: "textiles",
+        kind: RoomKind::Textiles,
         port: Port::Lane,
         rows: [
             b"......", b"..ww..", b"...W..", b"......", b".W..+.", b".W..w.", b".W....",
@@ -94,12 +94,21 @@ impl Assembly {
             piece.port == port && piece.rows[3][0] == b'.' && piece.rows[3][5] == b'.'
         })
     }
-    pub(crate) fn mark(self, x: i32, y: i32) -> char {
+    fn slot(self, x: i32, y: i32) -> Option<Room> {
         if x.abs() < 2 || y == 0 {
-            return '.';
+            return None;
         }
-        let slot = usize::from(x > 0) + 2 * usize::from(y > 0);
-        let room = self.rooms[slot];
+        Some(self.rooms[usize::from(x > 0) + 2 * usize::from(y > 0)])
+    }
+
+    pub(crate) fn kind(self, x: i32, y: i32) -> Option<RoomKind> {
+        self.slot(x, y).map(|room| KIT[room.id].kind)
+    }
+
+    pub(crate) fn mark(self, x: i32, y: i32) -> char {
+        let Some(room) = self.slot(x, y) else {
+            return '.';
+        };
         let row = y.unsigned_abs() as usize - 1;
         let tile =
             KIT[room.id].rows[if room.flip { 6 - row } else { row }][x.unsigned_abs() as usize - 2];
@@ -109,7 +118,14 @@ impl Assembly {
         self.rooms.map(|room| {
             format!(
                 "{}-{}-{}",
-                KIT[room.id].name,
+                match KIT[room.id].kind {
+                    RoomKind::Studio => "studio",
+                    RoomKind::Maisonette => "maisonette",
+                    RoomKind::Shared => "shared",
+                    RoomKind::Produce => "produce",
+                    RoomKind::Bakery => "bakery",
+                    RoomKind::Textiles => "textiles",
+                },
                 if room.flip { "reverse" } else { "forward" },
                 char::from(room.socket)
             )
@@ -278,6 +294,30 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn room_lookup_matches_the_recorded_slots_in_both_wings() {
+        for site in generated() {
+            let state = site.mission(FactionId(1), 0, 4);
+            let grid = state.grid();
+            let names = grid.rooms().expect("generated");
+            let points = match site.wing() {
+                Wing::Front => [(7, 7), (17, 7), (7, 17), (17, 17)],
+                Wing::Service => [(17, 7), (17, 17), (7, 7), (7, 17)],
+            };
+            for ((x, y), name) in points.into_iter().zip(names) {
+                let kind = grid.room_at(site, GridPos { x, y, z: 0 }).expect("room");
+                assert_eq!(
+                    name.split('-').next(),
+                    Some(format!("{kind:?}").to_lowercase().as_str())
+                );
+                assert_eq!(grid.room_at(site, GridPos { x, y, z: 1 }), None);
+            }
+            for (x, y) in [(12, 12), (1, 1), (20, 7), (7, 20)] {
+                assert_eq!(grid.room_at(site, GridPos { x, y, z: 0 }), None);
+            }
+        }
+    }
+
     #[test]
     fn retries_are_bounded_and_then_use_the_original_plan() {
         let site = generated().next().expect("generated site");

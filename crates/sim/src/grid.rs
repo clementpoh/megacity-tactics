@@ -4,6 +4,17 @@
 //! Pathfinding, line of sight and destruction read and write it; rendering follows it.
 //! Nothing in this module depends on rendering, so it can be unit-tested headless.
 
+/// The recorded room template, independent of its orientation and socket.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RoomKind {
+    Studio,
+    Maisonette,
+    Shared,
+    Produce,
+    Bakery,
+    Textiles,
+}
+
 /// A cell position. `z` is the level (0 = ground level of the map).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct GridPos {
@@ -274,6 +285,11 @@ impl TileGrid {
 
     pub(crate) fn has_rooms(&self) -> bool {
         self.rooms.is_some()
+    }
+    /// Look up the original template even after a room's furniture is damaged.
+    pub fn room_at(&self, site: crate::sites::Location, p: GridPos) -> Option<RoomKind> {
+        let (x, y) = site.plan_position(p)?;
+        self.rooms?.kind(x, y)
     }
     pub fn rooms(&self) -> Option<[String; 4]> {
         self.rooms.map(|r| r.manifest())
