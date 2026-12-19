@@ -46,6 +46,101 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0021.turn2 | A Window that sees nothing stays a civilian; an ordinary witness never turns | Built | `windows.rs` | `a_window_that_sees_nothing_stays_a_civilian`, `an_ordinary_witness_never_turns` | 2026-12-18 |
 | 0021.shared | A living Window that sees a squad unit shares that sight with every enemy | Built | `windows.rs` `window_sees` | `what_a_window_sees_every_enemy_knows` | 2026-12-18 |
 | 0021.hash | A Window's nature is hashed only for Windows | Built | `replay.rs` | `a_hidden_window_hashes_differently_from_a_person` | 2026-12-18 |
+| 0026.tanks | Gas and water tanks are props that hold a stored system, placed only as props | Built | `grid.rs` `TANK_HP`, `GasTank`, `WaterTank` | `a_tank_can_only_be_a_prop` | 2026-12-19 |
+| 0026.blast | A gas tank's blast burns two steps out; walls shield and crack | Built | `grid/blast.rs` | `a_gas_tank_blast_burns_two_steps_and_walls_shield_and_crack` | 2026-12-19 |
+| 0026.chain | A blast sets off a gas line and another tank in one go | Built | `grid/blast.rs` | `a_blast_sets_off_a_gas_line_and_another_tank_in_one_go` | 2026-12-19 |
+| 0026.cookoff | Fire beside a gas tank cooks it off on the second round | Built | `grid/surfaces.rs` | `fire_beside_a_gas_tank_cooks_it_off_on_the_second_round` | 2026-12-19 |
+| 0026.flood | A water tank floods three steps without a blast | Built | `grid/blast.rs` | `a_water_tank_floods_three_steps_without_a_blast` | 2026-12-19 |
+| 0026.roof | A rooftop water tank floods only the roof | Built | `grid/blast.rs` | `a_rooftop_water_tank_floods_only_the_roof` | 2026-12-19 |
+| 0026.units | A blast hurts every unit and civilian in it, and counts as gunfire | Built | `battle.rs`, `grid/blast.rs` | `a_blast_hurts_every_unit_and_civilian_in_it_and_counts_as_gunfire` | 2026-12-19 |
+| 0026.leak | Damaged gas containers leak gas for a few rounds (the 2026-12-17 amendment) | Not built | none | none | 2026-12-19 |
+| 0026.oil | Oil tanks, barrels, spills and fiery attacks (the 2026-12-17 amendment) | Not built | none | none | 2026-12-19 |
+| 0027.unconscious | Unconscious: wakes after three of its turns at one HP | Not built | none | none | 2026-12-19 |
+| 0027.bleedout | Bleeding out: dies after three skipped turns unless stabilised | Not built | none | none | 2026-12-19 |
+| 0027.commands | Stabilise (2 AP) and restrain (1 AP) as commands | Not built | none | none | 2026-12-19 |
+| 0027.captives | A restrained captive stays down and no longer wakes | Not built | none | none | 2026-12-19 |
+| 0028.horror | Only a horror makes a witness; human enemies are not horrors | Not built | none: every enemy in view is a horror today | none | 2026-12-19 |
+| 0028.harm | Civilian harm is a story (scrutiny and cover-up cost), not a sighting | Not built | none | none | 2026-12-19 |
+| 0028.civhp | A civilian has HP and can be hurt, then go down | Not built | none: civilians have no HP | none | 2026-12-19 |
+| 0028.hunt | Enemies hear noise and turn to face it | Not built | none | none | 2026-12-19 |
+| 0028.fleeing | Every 2 civilians who flee off the map add one scrutiny | Not built | none | none | 2026-12-19 |
+| 0028.hazard | Civilians caught in a hazard leave by the shortest way out | Not built | none | none | 2026-12-19 |
+| 0028.order | One fixed order for the end of a round | Not built | `battle.rs` `start_new_round` runs some phases, but no test pins the order | none | 2026-12-19 |
+| 0029.use | Only real fighting teaches: hits on civilians, the squad and map parts earn nothing | Not built | none | none | 2026-12-19 |
+| 0029.aim | Aim grows by hits in real fights, capped by the soldier's knacks | Not built | none | none | 2026-12-19 |
+| 0029.toughness | Toughness grows by missions survived, to 20 HP | Not built | none | none | 2026-12-19 |
+| 0029.reflex | Reflex grows initiative, so veterans act before every prototype enemy | Not built | none | none | 2026-12-19 |
+| 0029.gains | Gains land at the debrief, never mid-mission | Not built | none | none | 2026-12-19 |
+| 0029.knacks | At most KNACK_CAP knacks per soldier, earned by deeds | Not built | none | none | 2026-12-19 |
+| 0003.ap | A unit spends AP on each action, and fresh AP each turn | Built | `battle.rs` | `attacking_an_adjacent_enemy_costs_ap_and_deals_damage`, `a_unit_cannot_move_once_its_ap_is_spent` | 2026-12-19 |
+| 0003.carry | Unspent AP carries over to the next turn, up to a cap | Not built | none: no test pins carryover | none | 2026-12-19 |
+| 0003.init | Units act in initiative order, the highest first | Built | `battle.rs` | `a_new_battle_starts_with_the_highest_initiative_unit_to_act` | 2026-12-19 |
+| 0003.delay | Any unit can delay its turn to act later in the round | Built | `battle.rs` | `a_kill_mid_round_keeps_the_delay_record_of_units_that_already_delayed` | 2026-12-19 |
+| 0003.phase | Civilians and the environment act together in one phase per round | Built | `battle.rs` `start_new_round` | `evacuees_walk_only_in_the_civilian_phase_and_leave_from_the_edge` | 2026-12-19 |
+| 0004.grid | The map is a 3D grid of parts: floors, walls, props, each with HP and material | Built | `grid.rs` | `a_destroyed_wall_becomes_rubble_and_opens_the_way` | 2026-12-19 |
+| 0004.rubble | A destroyed part becomes rubble, which is standable and cannot be targeted again | Built | `grid.rs` | `rubble_cannot_be_targeted_again` | 2026-12-19 |
+| 0004.collapse | Unsupported floors collapse by rule, not physics | Not built | none: no collapse rule in code | none | 2026-12-19 |
+| 0004.target | Any part can be targeted directly | Built | `battle.rs` `AttackPart` | `only_the_active_unit_can_attack_a_part` | 2026-12-19 |
+| 0004.authority | The grid is the authoritative state, read and written by the rules | Built | `replay.rs`, `grid.rs` | `a_battle_takes_its_map_from_the_state_that_owns_it` | 2026-12-19 |
+| 0007.los.walls | Walls block sight; the end cells are not checked | Built | `los.rs` | `a_wall_between_blocks_sight` | 2026-12-19 |
+| 0007.los.gap | A gap in a wall lets sight through | Built | `los.rs` | `a_gap_in_a_wall_lets_sight_through` | 2026-12-19 |
+| 0007.los.corner | Two walls meeting at a corner seal the diagonal | Built | `los.rs` | `two_walls_meeting_at_a_corner_seal_the_diagonal` | 2026-12-19 |
+| 0007.los.level | A floor blocks sight between levels; a destroyed floor opens it | Built | `los.rs` | `a_floor_blocks_sight_straight_down_and_a_destroyed_floor_opens_it` | 2026-12-19 |
+| 0007.los.props | Props and rubble do not block sight within a level | Built | `los.rs` | `props_and_rubble_do_not_block_sight_within_a_level` | 2026-12-19 |
+| 0007.los.symm | Sight is symmetric: a sees b exactly when b sees a | Built | `los.rs` | `open_floor_is_visible_in_every_direction` | 2026-12-19 |
+| 0020.kind | A unit has a kind, Standard or Silt; existing units are Standard | Built | `battle.rs` `UnitKind` | `a_silt_hashes_differently_from_an_ordinary_enemy` | 2026-12-19 |
+| 0020.water | A Silt steps only into flooded cells, and is refused elsewhere | Built | `silt.rs`, `battle.rs` | `a_silt_steps_into_water_but_not_onto_dry_floor` | 2026-12-19 |
+| 0020.dry | A Silt on dry ground cannot move at all | Built | `silt.rs` | `a_silt_on_dry_ground_cannot_move_at_all` | 2026-12-19 |
+| 0020.live | A Silt in electrified water dies after every accepted command | Built | `silt.rs` | `a_silt_that_steps_into_live_water_dies_and_the_next_turn_starts` | 2026-12-19 |
+| 0020.conduit | Cutting a conduit into the water kills every Silt in it | Built | `silt.rs` | `cutting_a_conduit_into_the_water_kills_every_silt_in_it` | 2026-12-19 |
+| 0020.fragile | Silt has SILT_HP, one ordinary attack's damage: one hit kills it | Built | `silt.rs` `SILT_HP` | `one_ordinary_hit_kills_a_silt` | 2026-12-19 |
+| 0020.ai | The enemy AI keeps a Silt in the water, waiting at its edge | Built | `enemy_ai.rs` | `the_enemy_ai_keeps_a_silt_in_the_water` | 2026-12-19 |
+| 0020.spawn | Silt rise from flooded cells (spawning) | Not built | none | none | 2026-12-19 |
+| 0020.swarm | Swarms resolve their turns as one group | Not built | none | none | 2026-12-19 |
+| 0018.kinds | Enemies have kinds, and creatures are the bulk of fights | Partly | `battle.rs` `UnitKind`: Standard, Silt, Window only | `a_silt_hashes_differently_from_an_ordinary_enemy` | 2026-12-19 |
+| 0018.roster | The creature roster: strange kinds with a verb weakness each | Not built | none | none | 2026-12-19 |
+| 0018.swarm | Swarms that die fast and act as one group | Not built | none (silt swarm pacing is ADR 0020's) | none | 2026-12-19 |
+| 0018.large | Large enemies, tough by mechanic, with weak points | Not built | none | none | 2026-12-19 |
+| 0018.evidence | Every kind drops evidence for the research web | Not built | none | none | 2026-12-19 |
+| 0018.sleeper | The sleeper is never fought | Not built | none | none | 2026-12-19 |
+| 0009.burn | Burning: BURN_DAMAGE a turn for BURN_TURNS turns; a new burn refreshes it | Built | `battle.rs` `Status::Burning` | `a_burn_can_kill_and_then_the_battle_is_decided` | 2026-12-19 |
+| 0009.knock | A knocked-down unit skips its turns and stands up after its fixed count | Built | `battle.rs` `KnockedDown` | `a_knocked_down_unit_skips_its_turn`, `a_knocked_down_unit_stands_up_after_its_fixed_skipped_turns` | 2026-12-19 |
+| 0009.stack | A burn ticks on a unit that is also knocked down | Built | `battle.rs` | `a_burn_ticks_on_a_unit_that_is_also_knocked_down` | 2026-12-19 |
+| 0011.ap | AP is stored in quarter-points, so every cost is exact | Built | `ap.rs` `UNITS_PER_AP` | `the_pool_is_kept_in_quarter_points` | 2026-12-19 |
+| 0011.diag | A diagonal step costs one and a half AP; a straight step one | Built | `path.rs`, `battle.rs` | `a_straight_step_costs_one_ap_and_a_diagonal_one_and_a_half` | 2026-12-19 |
+| 0011.corner | A diagonal step between two walls is refused | Built | `path.rs` | `a_diagonal_between_two_walls_is_refused` | 2026-12-19 |
+| 0011.one | A diagonal past only one wall is allowed | Built | `path.rs` | `a_diagonal_past_only_one_wall_is_allowed` | 2026-12-19 |
+| 0011.attack | Attacks may go diagonal, and cannot cut a sealed corner | Built | `battle.rs` | `a_diagonal_attack_lands_and_keeps_its_whole_ap_cost`, `a_diagonal_attack_cannot_cut_a_sealed_corner` | 2026-12-19 |
+| 0012.raise | Burning fire raises scrutiny once a round, however many cells burn | Built | `scrutiny.rs` | `each_round_ending_with_fire_adds_one_however_many_cells_burn` | 2026-12-19 |
+| 0012.heat | A mission's scrutiny adds to its district and decays a day at a time | Built | `heat.rs` | `a_mission_adds_its_scrutiny_to_its_district_only`, `heat_decays_one_a_day_and_stops_at_zero` | 2026-12-19 |
+| 0012.press | The press clock calls the press at a threshold during a mission | Built | `scrutiny.rs`, `civilians.rs` | `no_press_below_the_threshold`, `the_press_is_dispatched_at_the_threshold_and_arrives_after_its_travel` | 2026-12-19 |
+| 0014.wander | A shopper wanders near its home cell, never beyond its routine radius | Built | `civilians.rs`, `routines.rs` | `a_shopper_never_wanders_beyond_its_routine_radius`, `a_shopper_does_wander_at_all` | 2026-12-19 |
+| 0014.floor | A shopper steps only onto floor, never into a wall | Built | `civilians.rs` | `a_shopper_only_steps_onto_floor_and_never_into_a_wall` | 2026-12-19 |
+| 0014.patrol | A patrolling enemy walks its beat one step a turn, and reverses at the end | Built | `enemy_ai.rs` | `a_patrolling_enemy_walks_its_beat_one_step_a_turn`, `a_patrol_reverses_at_the_end_of_its_beat` | 2026-12-19 |
+| 0014.passers | Passers-by without a home cell keep their behaviour; route-walking is later | Not built | none | none | 2026-12-19 |
+| 0015.funding | A campaign starts with funding and incidents to choose from | Built | `city.rs` `Campaign` | `a_campaign_starts_with_funding_and_incidents_to_choose_from` | 2026-12-19 |
+| 0015.heat | Heat carries from one mission to the next in the same district | Built | `city.rs`, `heat.rs` | `heat_carries_from_one_mission_to_the_next_in_the_same_district` | 2026-12-19 |
+| 0015.clock | Waiting a day decays heat and pays the grant | Built | `city.rs` | `waiting_decays_heat_and_pays_the_grant` | 2026-12-19 |
+| 0015.debrief | A debrief pays the cover-up cost and applies the standing change | Built | `city.rs`, `results.rs` | `a_debrief_pays_the_cover_up_and_applies_the_standing_change` | 2026-12-19 |
+| 0015.expose | An exposé cuts funding | Built | `city.rs` | `an_expose_cuts_funding` | 2026-12-19 |
+| 0015.inquiry | An inquiry closes the district until it ends | Built | `city.rs` | `an_inquiry_closes_the_district_until_it_ends` | 2026-12-19 |
+| 0015.triage | An incident left too long goes to its owner, at a cost in standing | Built | `city.rs` | `an_incident_left_too_long_goes_to_its_owner_at_a_cost_in_standing` | 2026-12-19 |
+| 0016.web | Research is an evidence-driven web, open from day one | Not built | none: no research code in the sim | none | 2026-12-19 |
+| 0016.sharing | A finished project can be given to a faction for money or standing | Not built | none | none | 2026-12-19 |
+| 0016.revelation | Three revelations gate the acts as case boards | Not built | none (proposed, not decided) | none | 2026-12-19 |
+| 0017.hq | One dug-out headquarters that grows by digging down | Not built | none | none | 2026-12-19 |
+| 0017.outposts | Two or three leased outposts from factions | Not built | none | none | 2026-12-19 |
+| 0017.staff | Staff are pools capped by quarters, with salaries and exposure | Not built | none | none | 2026-12-19 |
+| 0005.split | The sim crate has no rendering dependency, checked by the gates | Built | `scripts/check.sh` `cargo tree` check | `golden_replay_of_a_fixed_mission` | 2026-12-19 |
+| 0005.lints | Determinism lints: no floats, wall-clock time, unseeded RNG or random hashing in sim | Built | `Cargo.toml`, `clippy.toml` | `golden_replay_of_a_fixed_mission` | 2026-12-19 |
+| 0005.golden | Golden replay: seed and command log reproduce the same state | Built | `replay.rs` | `golden_replay_of_a_fixed_mission` | 2026-12-19 |
+| 0005.property | Property tests for simulation invariants | Built | `tests/` | `civilians.rs` property tests (e.g. `an_evacuee_walks_at_most_civilian_steps_tiles_a_round`) | 2026-12-19 |
+| 0006.owner | One owner per piece of state: the grid lives in SimState only | Built | `replay.rs`, `battle.rs` | `rule_breaking_writes_do_not_compile` (runs the battle_has_no_own_grid case) | 2026-12-19 |
+| 0006.types | Rule-carrying fields are private; writes that bypass rules do not compile | Built | `grid.rs`, `replay.rs` | `rule_breaking_writes_do_not_compile` | 2026-12-19 |
+| 0006.write | TileGrid::set is restricted to construction | Built | `grid.rs` | `rule_breaking_writes_do_not_compile` (runs the map_set_is_not_public case) | 2026-12-19 |
+| 0006.present | Presentation state stays out of sim | Built | `game/src/view.rs` | `rule_breaking_writes_do_not_compile` (the sim has no render dependency) | 2026-12-19 |
+| 0002.realtime | The city layer runs in pausable real time with speeds, auto-pausing on decisions | Not built | none: the prototype moves in whole days on command (ADR 0015), not real time | none | 2026-12-19 |
+| 0002.ticks | The simulation advances on fixed ticks (hours), so real time can drive the same end_day | Partly | `city.rs` counts days in city ticks (`heat::HOURS_PER_DAY`) | `waiting_decays_heat_and_pays_the_grant` | 2026-12-19 |
 | 0032.scale | Section scale: 24 x 24 grid, two local levels for the prototype | Built | `prototype_map.rs` `PROTOTYPE_SIZE` = (24, 24, 2) | `golden_prototype_water_main_burst` | 2026-12-19 |
 | 0032.fixture | Pump Street kept as a regression fixture with its golden replay | Built | `prototype_map.rs`, `tests/snapshots/` | `golden_prototype_water_main_burst` | 2026-12-19 |
 | 0032.hierarchy | Campaign hierarchy: district, neighbourhood, property, floor range, section | Not built | none | none | 2026-12-19 |

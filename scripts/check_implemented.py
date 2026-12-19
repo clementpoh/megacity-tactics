@@ -13,6 +13,14 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 TABLE = ROOT / "docs" / "design" / "implemented.md"
 
 
+# ADRs that are records of a choice, not of rules in code, and so have no row. Each needs a reason.
+WAIVED: dict[str, str] = {
+    "0001": "a tooling choice (Rust and Bevy): its decision is the choice itself, with no rule for code to check",
+    "0030": "art direction: a visual record, with no rule in code",
+    "0031": "landmark art direction: a visual record; its individual designs are provisional and not rules in code",
+}
+
+
 def test_names() -> set[str]:
     names = set()
     for path in (ROOT / "crates").rglob("*.rs"):
@@ -38,9 +46,20 @@ def rows() -> list[list[str]]:
     return out
 
 
+def adr_ids() -> list[str]:
+    decisions = ROOT / "docs" / "decisions"
+    return sorted(p.name[:4] for p in decisions.glob("[0-9][0-9][0-9][0-9]-*.md"))
+
+
 def main() -> int:
     known = test_names()
     errors = []
+    # Every ADR must be tracked by at least one row, so the table cannot go stale when a new
+    # decision lands. An ADR may be explicitly waived in WAIVED below, with a reason.
+    tracked = {cells[0].split(".")[0] for cells in rows()}
+    for adr in adr_ids():
+        if adr not in tracked and adr not in WAIVED:
+            errors.append(f"ADR {adr} has no rows in implemented.md (add rows, or waive it with a reason)")
     for cells in rows():
         if len(cells) != 6:
             errors.append(f"row has {len(cells)} cells, expected 6: {cells[0]}")
