@@ -25,6 +25,7 @@ tracked there or waived, but not that this index is complete: add a row when a p
 | 0028 | Consistency fixes | Horror classification and accidental injury costs adopted in ADR 0035 | Review remaining proposals including hearing and civilian HP |
 | 0029 | Soldier progression | Whole record proposed; not built | Accept the model (chosen "for now") |
 | 0030 | Art direction | Proposed; palette and visual choices | Accept the direction, then the palette |
+| 0036 | Interactive terrain, forced movement, falling | Whole record proposed; not built | Answer the 14 open questions (shove roll, lethal falls, rails, fall table, drops, knockback) |
 
 Proposal status and implementation status are tracked separately. See [the rules ledger](implemented.md) for coverage.
 
