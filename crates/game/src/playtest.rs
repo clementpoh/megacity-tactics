@@ -15,11 +15,61 @@ use sim::prototype_map::prototype_mission;
 use sim::replay::{Command as SimCommand, SimState, apply, state_hash};
 use sim::turn::UnitId;
 
-const VERSION: u8 = 1;
+const VERSION: u8 = 3;
+
+/// The camera studies and standalone playtests use identical dispatches.
+/// These never spend a day or write a campaign journal.
+pub fn sections() -> impl Iterator<Item = (&'static str, MissionPlan)> {
+    use sim::{
+        objectives::Task,
+        results::{MissionContext, Stance},
+        sites::{Area::*, Building, Wing},
+    };
+    [
+        ("senate", Assembly, Wing::Front, Task::Evacuation),
+        ("amarant", Glasshouse, Wing::Front, Task::Investigation),
+        ("caisson", Tunnels, Wing::Front, Task::Rescue),
+        ("residence", Residence, Wing::Front, Task::Infiltration),
+        ("market", Market, Wing::Service, Task::Containment),
+    ]
+    .into_iter()
+    .map(|(name, area, wing, task)| {
+        let location = Building::all()
+            .flat_map(Building::locations)
+            .find(|s| s.area() == area && s.wing() == wing)
+            .expect("playtest site");
+        let host = location.building();
+        let ward = sim::city::prototype_districts()
+            .into_iter()
+            .find(|d| d.id == host.district())
+            .expect("site district");
+        (
+            name,
+            MissionPlan {
+                location,
+                task,
+                team: None,
+                district: ward.id,
+                context: MissionContext {
+                    district_owner: host.owner(ward.owner),
+                    stance: Stance::Requested,
+                },
+                heat: 0,
+                seed: 17,
+            },
+        )
+    })
+}
 
 #[derive(Serialize, Deserialize)]
 struct Header {
     version: u8,
+    #[serde(default)]
+    site: Option<String>,
+    #[serde(default)]
+    task: Option<String>,
+    #[serde(default)]
+    team: Option<u8>,
     owner: u8,
     heat: u32,
     seed: u64,
@@ -112,8 +162,8 @@ enum CommandDef {
     EndTurn,
 }
 
-#[derive(Serialize, Deserialize)]
-struct Entry(#[serde(with = "CommandDef")] Command);
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct Entry(#[serde(with = "CommandDef")] pub Command);
 
 pub(crate) struct Recorder {
     directory: PathBuf,
@@ -133,6 +183,9 @@ impl Recorder {
     pub(crate) fn set_mission(&mut self, mission: MissionPlan, start: &SimState) {
         self.header = Some(Header {
             version: VERSION,
+            site: Some(mission.location.key()),
+            task: Some(mission.task.name().into()),
+            team: mission.team.map(|f| f.0),
             owner: mission.context.district_owner.0,
             seed: mission.seed,
             heat: mission.heat,
@@ -190,7 +243,7 @@ fn write_line(file: &mut File, value: &impl Serialize) -> io::Result<()> {
     file.write_all(&line)
 }
 
-/// Replay a battle recording against the current prototype map and rules.
+/// Replay a battle recording using its site and the current rules.
 pub fn replay_file(path: &Path) -> io::Result<SimState> {
     let mut reader = BufReader::new(File::open(path)?);
     let mut line = Vec::new();
@@ -203,18 +256,52 @@ pub fn replay_file(path: &Path) -> io::Result<SimState> {
     }
     let Header {
         version,
+        site,
+        task,
+        team,
         owner,
         heat,
         seed,
         start_hash,
     } = serde_json::from_slice(&line)?;
-    if version != VERSION {
+    if !(1..=VERSION).contains(&version)
+        || (version < VERSION && (task.is_some() || team.is_some()))
+    {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             format!("unsupported replay version {version}"),
         ));
     }
-    let mut state = prototype_mission(FactionId(owner), heat, seed);
+    let mut state = if version == 1 && site.is_none() {
+        prototype_mission(FactionId(owner), heat, seed)
+    } else {
+        let location = site
+            .as_deref()
+            .filter(|_| version >= 2)
+            .and_then(sim::sites::Location::from_key)
+            .ok_or_else(|| {
+                io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "missing or unknown mission location",
+                )
+            })?;
+        let kind = if version == 2 {
+            sim::objectives::Task::Combat
+        } else {
+            sim::objectives::Task::ALL
+                .into_iter()
+                .find(|k| Some(k.name()) == task.as_deref())
+                .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "unknown objective"))?
+        };
+        let faction = team.map(FactionId);
+        if faction.is_some_and(|f| !sim::factions::TEAMS.contains(&f)) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "unknown responder",
+            ));
+        }
+        location.operation(FactionId(owner), heat, seed, kind, faction)
+    };
     if state_hash(&state) != start_hash {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,

@@ -1,0 +1,412 @@
+#![allow(clippy::expect_used)]
+use sim::{
+    battle::{Command as Order, Outcome},
+    city::Campaign,
+    grid::{FactionId, GridPos},
+    path::{is_standable, reachable},
+    replay::{Command, apply, state_hash},
+    results::mission_report,
+    sites::{Area, Building, Location, Wing},
+    turn::UnitId,
+};
+use std::collections::BTreeSet;
+
+#[test]
+fn every_address_round_trips_and_all_mission_occupants_can_reach_an_exit() {
+    let mut ids = BTreeSet::new();
+    let mut geography = Vec::new();
+    for site in Building::all().flat_map(Building::locations) {
+        assert!(ids.insert(site.key()));
+        assert_eq!(Location::from_key(&site.key()), Some(site));
+        let ward = site.building().district();
+        let owner = site.building().owner(FactionId(1));
+        let mut state = site.mission(owner, 0, 123);
+        assert!(ward.0 < 4);
+        let grid = state.grid();
+        let battle = state.battle().expect("battle");
+        let start = battle.unit(UnitId(1)).expect("squad leader").pos();
+        assert_eq!(start.x, site.entrance());
+        assert_eq!(grid.dims(), (24, 24, 2));
+        let paths = reachable(grid, start, 10000, |_| false);
+        let mut occupied = BTreeSet::new();
+        let check = |p| {
+            assert!(
+                is_standable(grid, p) && (p == start || paths.contains_key(&p)),
+                "{} blocked {p:?}",
+                site.title()
+            );
+        };
+        let pump = site.area() == Area::Market && site.wing() == Wing::Front;
+        let mut links = 0;
+        for (p, part) in grid.iter() {
+            if part.is_some_and(|a| a.kind == sim::grid::PartKind::Stairs) {
+                let upper = GridPos { z: 1, ..p };
+                assert!(sim::path::stairs_link(grid, p, upper));
+                links += 1;
+            }
+            // The original pump station has an inaccessible roof for sight
+            // occlusion. Its separate office deck is still fully traversable.
+            let roof = pump
+                && sim::prototype_map::STATION_X.contains(&p.x)
+                && sim::prototype_map::STATION_Y.contains(&p.y);
+            if p.z == 1 && part.is_some() && !roof {
+                check(p);
+            }
+        }
+        assert_eq!(links, if pump { 1 } else { 3 }, "{}", site.key());
+        for p in grid.exits() {
+            check(*p);
+        }
+        for p in battle
+            .unit_ids()
+            .into_iter()
+            .filter_map(|id| battle.unit(id))
+            .map(|u| u.pos())
+            .chain(battle.crowd().present().iter().map(|c| c.pos()))
+        {
+            check(p);
+            assert!(occupied.insert(p));
+        }
+        assert_eq!(battle.patrols().count(), 3);
+        for patrol in battle.patrols() {
+            for &p in patrol.beat() {
+                check(p);
+            }
+        }
+        assert!(
+            grid.iter()
+                .any(|(_, p)| p.is_some_and(|part| part.owner == Some(owner)))
+        );
+        {
+            // Ignore factions, actors, and RNG. The geometry itself must differ.
+            let plan: Vec<_> = grid
+                .iter()
+                .map(|(p, cell)| (cell.map(|c| c.kind), grid.surface(p)))
+                .collect();
+            assert!(
+                !geography.contains(&plan),
+                "duplicate layout {}",
+                site.title()
+            );
+            geography.push(plan);
+        }
+        let mut other = site.mission(owner, 0, 123);
+        for _ in 0..8 {
+            let order = Command::Battle(Order::EndTurn);
+            assert_eq!(apply(&mut state, &order), apply(&mut other, &order));
+        }
+        assert_eq!(state_hash(&state), state_hash(&other));
+    }
+    assert_eq!(geography.len(), ids.len());
+    assert_eq!(Building::all().count(), 464);
+    assert_eq!(ids.len(), 958);
+}
+#[test]
+fn cases_keep_their_address_and_charge_the_site_owner_while_heat_stays_local() {
+    let (mut c, _) = Campaign::prototype();
+    let mut seen = BTreeSet::new();
+    for _ in 0..240 {
+        let (d, a) = c
+            .districts()
+            .iter()
+            .find_map(|d| c.incident(d.id).map(|a| (*d, a)))
+            .expect("case");
+        let building = a.location.building();
+        seen.insert(building);
+        let plan = c.launch(d.id).expect("launch");
+        assert_eq!(plan.location, a.location);
+        assert_eq!(building.district(), d.id);
+        assert_eq!(plan.context.district_owner, building.owner(d.owner));
+        let state = plan
+            .location
+            .mission(plan.context.district_owner, plan.heat, plan.seed);
+        let mut report = mission_report(&state, plan.context);
+        report.outcome = Some(Outcome::SquadWon);
+        report.collateral.insert(d.owner, 17);
+        let day = c.day();
+        c.debrief(&report).expect("debrief");
+        let record = c.record(building).expect("filed");
+        assert_eq!(
+            (record.day, record.damage, record.location),
+            (day, 17, plan.location)
+        );
+    }
+    assert!(Building::LANDMARKS.iter().all(|b| seen.contains(b)));
+}
+
+#[test]
+fn restoration_is_paid_once_and_runs_during_waits_and_missions() {
+    use sim::{
+        city::{CityError, CityEvent, DAILY_GRANT},
+        headquarters::{Room::*, RoomStatus},
+    };
+    let (mut c, _) = Campaign::prototype();
+    let initial = c.clone();
+    assert_eq!(c.restore(Laboratory), Err(CityError::RoomUnavailable));
+    assert_eq!(c, initial);
+    c.restore(Workshop).expect("order");
+    let pending = c.clone();
+    assert_eq!(c.restore(Quarters), Err(CityError::CrewBusy));
+    assert_eq!(pending, c);
+    assert!(
+        c.wait()
+            .expect("day")
+            .contains(&CityEvent::RoomOpened(Workshop))
+    );
+    assert_eq!(
+        c.funding(),
+        initial.funding() - Workshop.price() + DAILY_GRANT
+    );
+    assert_eq!(c.restore(Workshop), Err(CityError::RoomUnavailable));
+    assert_eq!(c.headquarters().duration(Laboratory), 1);
+    c.restore(Quarters).expect("order");
+    let d = c
+        .districts()
+        .iter()
+        .find(|d| c.incident(d.id).is_some())
+        .expect("district")
+        .id;
+    let m = c.launch(d).expect("launch");
+    assert_eq!(c.restore(Laboratory), Err(CityError::MissionUnderway));
+    let mut report = mission_report(
+        &m.location.mission(m.context.district_owner, m.heat, m.seed),
+        m.context,
+    );
+    report.outcome = Some(Outcome::SquadWon);
+    assert!(
+        c.debrief(&report)
+            .expect("return")
+            .contains(&CityEvent::RoomOpened(Quarters))
+    );
+    c.restore(Laboratory).expect("order");
+    c.wait().expect("day");
+    assert_eq!(
+        c.headquarters().status(Laboratory, c.day()),
+        RoomStatus::Open
+    );
+    let before = c.clone();
+    assert_eq!(c.restore(Containment), Err(CityError::InsufficientFunds));
+    assert_eq!(c, before);
+    while c.funding() < Containment.price() {
+        c.wait().expect("grant");
+    }
+    c.restore(Containment).expect("order");
+    c.wait().expect("day");
+    assert_eq!(
+        c.headquarters().status(Containment, c.day()),
+        RoomStatus::Open
+    );
+}
+
+#[test]
+fn district_services_and_crowds_follow_the_address() {
+    use Building::*;
+    use sim::grid::{EmbeddedSystem::*, Surface};
+    let p = |x, y| GridPos { x, y, z: 0 };
+    for (site, systems, wet, locals, staff, routines) in [
+        (Senate, [PowerConduit, PowerConduit, WaterMain], 1, 3, 2, 0),
+        (Pax, [WaterMain, PowerConduit, WaterMain], 13, 2, 4, 0),
+        (Amarant, [WaterMain, GasLine, WaterMain], 0, 5, 2, 5),
+        (Skyward, [GasLine, GasLine, PowerConduit], 0, 7, 2, 7),
+    ] {
+        let location = site.locations().next().expect("public entrance");
+        let state = location.mission(site.owner(FactionId(1)), 0, 7);
+        let grid = state.grid();
+        for (x, system) in [7, 8, 16].into_iter().zip(systems) {
+            assert_eq!(
+                grid.get(p(x, 4)).and_then(|c| c.embedded).map(|e| e.system),
+                Some(system)
+            );
+        }
+        assert_eq!(
+            (0..24)
+                .filter(|&x| grid.surface(p(x, 3)) == Some(Surface::Water))
+                .count(),
+            wet
+        );
+        let people = state.battle().expect("incident").crowd().present();
+        assert_eq!(people.len(), locals + staff);
+        assert_eq!(people.iter().filter(|c| c.pos().z == 1).count(), staff);
+        assert_eq!(
+            people.iter().filter(|c| c.home().is_some()).count(),
+            routines
+        );
+    }
+}
+
+#[test]
+fn every_section_can_host_each_objective_and_a_visiting_team() {
+    use sim::{
+        civilians::CivilianId,
+        objectives::{STAFF, Task},
+        sites::CAISSON,
+    };
+    for building in Building::all() {
+        for location in building.locations() {
+            assert!(!location.section().is_empty());
+            assert!(!location.neighbourhood().is_empty());
+            let mut variants = BTreeSet::new();
+            let mut routes = None;
+            for task in Task::ALL {
+                let state =
+                    location.operation(building.owner(FactionId(1)), 0, 123, task, Some(CAISSON));
+                assert!(variants.insert(state_hash(&state)));
+                let battle = state.battle().expect("battle");
+                assert_eq!(battle.outcome(), None);
+                let start = battle.unit(UnitId(1)).expect("entry").pos();
+                let paths =
+                    routes.get_or_insert_with(|| reachable(state.grid(), start, 10000, |_| false));
+                let mut occupants = BTreeSet::new();
+                for p in battle
+                    .unit_ids()
+                    .into_iter()
+                    .filter_map(|id| battle.unit(id))
+                    .map(|u| u.pos())
+                    .chain(battle.crowd().present().iter().map(|c| c.pos()))
+                {
+                    assert!(
+                        occupants.insert(p) && (p == start || paths.contains_key(&p)),
+                        "occupant {p:?} at {}",
+                        location.key()
+                    );
+                }
+                let markers = battle.objective().markers(battle);
+                if task == Task::Investigation {
+                    assert_eq!(markers.iter().map(|p| p.z).collect::<Vec<_>>(), [0, 1]);
+                }
+                if task == Task::Infiltration {
+                    assert_eq!(markers[0].z, u8::from(location.wing() == Wing::Service));
+                    assert!(paths.contains_key(&sim::objectives::EXIT));
+                }
+                assert_eq!(
+                    markers.len(),
+                    match task {
+                        Task::Combat => 0,
+                        Task::Investigation => 2,
+                        Task::Evacuation => 4,
+                        _ => 1,
+                    }
+                );
+                let mut targets = BTreeSet::new();
+                for p in markers {
+                    assert!(
+                        targets.insert(p)
+                            && paths.contains_key(&p)
+                            && is_standable(state.grid(), p),
+                        "{} {task:?}",
+                        location.key()
+                    );
+                }
+                for id in [STAFF, CivilianId(90), CivilianId(91)] {
+                    let p = battle.crowd().get(id).expect("staff").pos();
+                    assert!(is_standable(state.grid(), p), "{} {p:?}", location.key());
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn outside_crews_follow_their_interests_and_act_without_dispatch() {
+    use sim::{
+        city::CityEvent,
+        civilians::{CivilianId, Movement},
+        factions::TEAMS,
+        prototype_map::BIOTECH_HOUSE,
+        sites::{CAISSON, PANORAMA},
+    };
+    let (mut c, _) = Campaign::prototype();
+    let mut deployments = BTreeSet::new();
+    let mut last = BTreeSet::new();
+    for _ in 0..200 {
+        let mut busy = BTreeSet::new();
+        for event in c.wait().expect("day") {
+            if let CityEvent::TeamSent(order) = event {
+                assert_ne!(order.host, order.faction);
+                assert!(busy.insert(order.faction));
+                assert!(!last.contains(&order.faction));
+                deployments.insert(order.faction);
+                assert_eq!(c.relation(order.host, order.faction), order.relation);
+                let mut fork = c.clone();
+                let plan = fork
+                    .launch(order.location.building().district())
+                    .expect("join");
+                assert_eq!(plan.team, Some(order.faction));
+                let state = plan.start();
+                let crowd = state.battle().expect("crew").crowd();
+                match order.faction {
+                    PANORAMA => assert!(crowd.has_press()),
+                    CAISSON | BIOTECH_HOUSE => assert_eq!(
+                        crowd.get(CivilianId(1)).expect("resident").movement(),
+                        Movement::Evacuating
+                    ),
+                    _ => assert_eq!(
+                        crowd.get(CivilianId(90)).expect("team").affiliation(),
+                        sim::civilians::Affiliation::Faction(order.faction)
+                    ),
+                }
+            }
+        }
+        last = busy;
+    }
+    assert_eq!(deployments, TEAMS.into_iter().collect());
+}
+
+#[test]
+fn five_sections_have_distinct_entrances_upper_routes_and_evidence_pairs() {
+    use sim::objectives::Task;
+    let mut entries = BTreeSet::new();
+    let mut decks = BTreeSet::new();
+    let mut evidence = BTreeSet::new();
+    let mut patrols = BTreeSet::new();
+    for area in [
+        Area::Assembly,
+        Area::Glasshouse,
+        Area::Tunnels,
+        Area::Residence,
+        Area::Market,
+    ] {
+        let wing = if area == Area::Market {
+            Wing::Service
+        } else {
+            Wing::Front
+        };
+        let site = Building::all()
+            .flat_map(Building::locations)
+            .find(|l| l.area() == area && l.wing() == wing)
+            .expect("example");
+        let owner = site.building().owner(FactionId(1));
+        let state = site.operation(owner, 0, 11, Task::Investigation, None);
+        let b = state.battle().expect("battle");
+        let revisited = site.operation(owner, 0, 99, Task::Evacuation, Some(sim::sites::PANORAMA));
+        assert!(state.grid().iter().eq(revisited.grid().iter()));
+        assert_eq!(state.grid().exits(), revisited.grid().exits());
+        for (p, _) in state.grid().iter() {
+            assert_eq!(state.grid().surface(p), revisited.grid().surface(p));
+        }
+        assert!(
+            entries.insert(b.unit(UnitId(1)).expect("agent").pos()),
+            "{}",
+            site.key()
+        );
+        assert!(
+            decks.insert(
+                state
+                    .grid()
+                    .iter()
+                    .filter(|(p, c)| p.z == 1 && c.is_some())
+                    .map(|(p, _)| p)
+                    .collect::<Vec<_>>()
+            )
+        );
+        assert!(evidence.insert(b.objective().markers(b)));
+        assert!(
+            patrols.insert(
+                b.patrols()
+                    .flat_map(|beat| beat.beat().iter().copied())
+                    .collect::<Vec<_>>()
+            )
+        );
+        assert!(site.address().contains(&site.floor_label(0)));
+    }
+}

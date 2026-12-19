@@ -22,6 +22,7 @@ mod models;
 pub mod playtest;
 pub use models::required_models;
 pub mod results;
+pub mod saves;
 mod utilities;
 pub mod view;
 mod water;
@@ -110,6 +111,9 @@ impl Plugin for MapViewPlugin {
                     camera::ease_camera,
                     destruction::observe,
                     sync_map,
+                    city::fittings::show_surround,
+                    lighting::section_light
+                        .run_if(not(resource_exists::<battle_view::BattlePaused>)),
                     animate_utilities,
                     water::drift,
                     apply_level_visibility,
@@ -259,6 +263,7 @@ impl DrawnCells {
 /// Shared authored scenery and the runtime water, fire and steam overlays.
 #[derive(Resource)]
 struct MapAssets {
+    fittings: city::fittings::Fittings,
     scenery: BTreeMap<Scenery, Handle<WorldAsset>>,
     surface: Handle<Mesh>,
     cloud: Handle<Mesh>,
@@ -304,6 +309,7 @@ fn map_assets(
     .map(|(look, material)| (look, materials.add(material)))
     .collect();
     commands.insert_resource(MapAssets {
+        fittings: city::fittings::Fittings::new(&mut meshes, &mut materials),
         scenery,
         surface: meshes.add(
             Mesh::from(Cuboid::new(TILE * 0.96, TILE * 0.04, TILE * 0.96))
@@ -327,13 +333,21 @@ fn sync_map(
     sim: Option<Res<battle_view::BattleSim>>,
     assets: Option<Res<MapAssets>>,
     mut drawn: ResMut<DrawnCells>,
-    mut drawn_once: Local<bool>,
+    mut last_site: Local<Option<sim::sites::Location>>,
 ) {
     let Some(assets) = assets else { return };
-    if *drawn_once && !grid.is_changed() {
+    if !drawn.0.is_empty() && !grid.is_changed() {
         return;
     }
-    *drawn_once = true;
+    let site = sim.as_ref().and_then(|battle| battle.location());
+    // Cells with identical collision properties can carry different furnishings.
+    if *last_site != site {
+        for (_, _, entity) in drawn.0.values() {
+            commands.entity(*entity).despawn();
+        }
+        drawn.0.clear();
+        *last_site = site;
+    }
     let original = sim
         .as_ref()
         .map_or(&blueprint.0, |battle| battle.start().grid());
@@ -400,7 +414,15 @@ fn sync_map(
             CellLevel(pos.z),
             CellPos(pos),
         ));
-        if let Some(model) = model {
+        if let Some(fitting) = site.and_then(|a| assets.fittings.for_cell(a, pos, original, look)) {
+            let under_deck = pos.z == 0 && original.get(GridPos { z: 1, ..pos }).is_some();
+            let mut fitted = position;
+            if under_deck && matches!(look, Look::Part(Shape::Block | Shape::Low, _)) {
+                // Full-height columns terminate at the underside of the balcony.
+                fitted.scale.y = 0.68;
+            }
+            entity.insert((fitting, fitted));
+        } else if let Some(model) = model {
             if let Some(scene) = assets.scenery.get(&model) {
                 entity.insert(WorldAssetRoot(scene.clone()));
                 assets.atmosphere.dress(&mut entity, model, transform);

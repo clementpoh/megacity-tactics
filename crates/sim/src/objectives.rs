@@ -1,0 +1,330 @@
+//! Objectives advance through accepted battle commands and civilian phases.
+use crate::{
+    battle::{Battle, Outcome, Side},
+    civilians::{CivilianId, Role},
+    grid::{GridPos, TileGrid},
+    turn::UnitId,
+};
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Task {
+    #[default]
+    Combat,
+    Rescue,
+    Investigation,
+    Containment,
+    Infiltration,
+    Evacuation,
+}
+impl Task {
+    pub const ALL: [Self; 6] = [
+        Self::Combat,
+        Self::Rescue,
+        Self::Investigation,
+        Self::Containment,
+        Self::Infiltration,
+        Self::Evacuation,
+    ];
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Combat => "Combat",
+            Self::Rescue => "Rescue",
+            Self::Investigation => "Investigation",
+            Self::Containment => "Containment",
+            Self::Infiltration => "Infiltration",
+            Self::Evacuation => "Evacuation",
+        }
+    }
+    pub fn brief(self) -> &'static str {
+        match self {
+            Self::Combat => "Clear the section of enemies.",
+            Self::Rescue => "Get the marked staff member out.",
+            Self::Investigation => "Visit both marked evidence sites.",
+            Self::Containment => "Hold the seal for two consecutive round ends.",
+            Self::Infiltration => "Reach the terminal. Bring that agent to the marked exit.",
+            Self::Evacuation => "Get three civilians to safety.",
+        }
+    }
+}
+
+pub const STAFF: CivilianId = CivilianId(20);
+pub const EXIT: GridPos = GridPos { x: 0, y: 12, z: 0 };
+#[derive(Default, Clone, Copy, Debug)]
+pub struct Objective {
+    pub(crate) task: Task,
+    pub(crate) points: [Option<GridPos>; 2],
+    pub(crate) progress: u8,
+    pub(crate) courier: Option<UnitId>,
+}
+impl Objective {
+    pub(crate) fn new(
+        task: Task,
+        grid: &TileGrid,
+        battle: &Battle,
+        site: Option<crate::sites::Location>,
+    ) -> Self {
+        let mut value = Self {
+            task,
+            ..Self::default()
+        };
+        if matches!(
+            task,
+            Task::Investigation | Task::Containment | Task::Infiltration
+        ) {
+            use crate::sites::{Architecture::*, Wing};
+            let start = battle
+                .unit(UnitId(1))
+                .map_or(GridPos { x: 2, y: 2, z: 0 }, |u| u.pos());
+            let paths = crate::path::reachable(grid, start, 10000, |_| false);
+            // Evidence in a public room leads to a second site on a balcony,
+            // bridge or walkway. The service route reverses the approach.
+            let nearest = |(x, y, z): (u16, u16, u8), except| {
+                paths
+                    .keys()
+                    .copied()
+                    .filter(|&p| {
+                        p.z == z
+                            && Some(p) != except
+                            && battle.grid_free(p)
+                            && grid.surface(p).is_none()
+                            && !grid.is_exit(p)
+                    })
+                    .min_by_key(|p| p.x.abs_diff(x) + p.y.abs_diff(y))
+            };
+            let mut evidence = (8, 8, 0);
+            let mut second = (16, 16, 0);
+            let mut seal = (11, 10, 0);
+            let mut terminal = (17, 14, 0);
+            if let Some(site) = site {
+                let (room, gallery, centre) = match site.area().architecture() {
+                    Civic => ((9, 14), (16, 11), (12, 12)),
+                    Garden => ((12, 8), (10, 10), (15, 15)),
+                    Works => ((8, 16), (14, 9), (13, 8)),
+                    Residential => ((7, 8), (16, 16), (12, 16)),
+                    Arcade => ((16, 9), (8, 13), (10, 14)),
+                };
+                let service = site.wing() == Wing::Service;
+                let point = |(x, y): (u16, u16), z| (if service { 23 - x } else { x }, y, z);
+                evidence = point(room, 0);
+                second = point(gallery, 1);
+                seal = point(centre, 0);
+                terminal = if service {
+                    second
+                } else {
+                    point((centre.0, 18), 0)
+                };
+            }
+            value.points[0] = match task {
+                Task::Investigation => nearest(evidence, None),
+                Task::Containment => nearest(seal, None),
+                _ => nearest(terminal, None),
+            };
+            if task == Task::Investigation {
+                value.points[1] = nearest(second, value.points[0]);
+            }
+        }
+        value
+    }
+    pub fn task(self) -> Task {
+        self.task
+    }
+    pub fn markers(self, battle: &Battle) -> Vec<GridPos> {
+        match self.task {
+            Task::Rescue => battle
+                .crowd()
+                .get(STAFF)
+                .map(|c| c.pos())
+                .into_iter()
+                .collect(),
+            Task::Infiltration if self.courier.is_some() => vec![EXIT],
+            Task::Evacuation => crate::prototype_map::EXITS.to_vec(),
+            _ => self.points.into_iter().flatten().collect(),
+        }
+    }
+    pub fn evacuated(b: &Battle) -> usize {
+        b.crowd()
+            .evacuated()
+            .iter()
+            .filter(|c| c.role() == Role::Bystander)
+            .count()
+    }
+    pub fn status(self, b: &Battle) -> String {
+        match self.task {
+            Task::Investigation => format!("Evidence  {}/2", self.progress),
+            Task::Containment => format!("Seal held  {}/2 rounds", self.progress),
+            Task::Evacuation => format!("Civilians safe  {}/3", Self::evacuated(b)),
+            Task::Rescue => b.crowd().get(STAFF).map_or_else(
+                || "Staff safe".into(),
+                |c| format!("Escort C20 · local level {}", c.pos().z),
+            ),
+            Task::Infiltration => self.courier.map_or_else(
+                || "Find the terminal".into(),
+                |id| format!("Take S{} to the west exit", id.0),
+            ),
+            Task::Combat => format!("Enemies left  {}", b.living(Side::Enemy)),
+        }
+    }
+    pub(crate) fn visit(&mut self, unit: UnitId, p: GridPos) {
+        match self.task {
+            Task::Investigation => {
+                for target in &mut self.points {
+                    if *target == Some(p) {
+                        *target = None;
+                        self.progress += 1;
+                    }
+                }
+            }
+            Task::Infiltration if self.points[0] == Some(p) && self.courier.is_none() => {
+                self.courier = Some(unit)
+            }
+            Task::Infiltration if self.courier == Some(unit) && p == EXIT => self.progress = 1,
+            _ => {}
+        }
+    }
+    pub(crate) fn result(self, b: &Battle) -> Option<Outcome> {
+        if b.living(Side::Squad) == 0 {
+            return Some(Outcome::EnemyWon);
+        }
+        let complete = match self.task {
+            Task::Combat => b.living(Side::Enemy) == 0,
+            Task::Investigation | Task::Containment => self.progress >= 2,
+            Task::Infiltration => {
+                if self.courier.is_some_and(|id| b.unit(id).is_none()) {
+                    return Some(Outcome::EnemyWon);
+                }
+                self.progress == 1
+            }
+            Task::Rescue => b.crowd().evacuated().iter().any(|c| c.id() == STAFF),
+            Task::Evacuation => Self::evacuated(b) >= 3,
+        };
+        complete.then_some(Outcome::SquadWon)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        battle::{Command, Unit},
+        civilians::{Affiliation, Civilian},
+        grid::{Material, PartKind, TileGridBuilder},
+    };
+    fn cell(x: u16, y: u16) -> GridPos {
+        GridPos { x, y, z: 0 }
+    }
+    fn scenario(task: Task, start: GridPos) -> (Battle, TileGrid) {
+        let mut grid = TileGridBuilder::new(24, 24, 1);
+        for x in 0..24 {
+            for y in 0..24 {
+                grid.place(
+                    cell(x, y),
+                    crate::prototype_map::part(PartKind::Floor, Material::Concrete, None, 0),
+                );
+            }
+        }
+        grid.exit(EXIT);
+        let grid = grid.build();
+        let mut b = Battle::with_civilians(
+            vec![
+                Unit::new(UnitId(1), Side::Squad, start, 10, 9),
+                Unit::new(UnitId(2), Side::Enemy, cell(23, 23), 8, 4),
+            ],
+            (0..3)
+                .map(|i| Civilian::new(CivilianId(20 + i), cell(1, 11 + i), Affiliation::Public))
+                .collect(),
+        );
+        b.set_objective(&grid, task, None);
+        (b, grid)
+    }
+    fn round(b: &mut Battle, g: &mut TileGrid) {
+        let before = b.round_number();
+        for _ in 0..2 {
+            if b.outcome().is_some() || b.round_number() != before {
+                return;
+            }
+            assert!(b.apply(g, Command::EndTurn).is_ok());
+        }
+    }
+    fn walk(b: &mut Battle, g: &mut TileGrid, to: GridPos) {
+        let order = Command::Move {
+            unit: UnitId(1),
+            to,
+        };
+        if b.check(g, order).is_err() {
+            round(b, g);
+        }
+        assert!(b.apply(g, order).is_ok(), "{to:?}");
+    }
+
+    #[test]
+    fn investigate_two_distinct_sites_without_clearing_the_battle() {
+        let (mut b, mut g) = scenario(Task::Investigation, cell(7, 8));
+        walk(&mut b, &mut g, cell(8, 8));
+        assert_eq!(b.objective().markers(&b), vec![cell(16, 16)]);
+        for n in 9..=16 {
+            walk(&mut b, &mut g, cell(n, n));
+        }
+        assert_eq!(b.outcome(), Some(Outcome::SquadWon));
+        assert_eq!(b.living(Side::Enemy), 1);
+    }
+    #[test]
+    fn hold_requires_consecutive_rounds() {
+        let (mut b, mut g) = scenario(Task::Containment, cell(10, 10));
+        for x in [11, 10, 11] {
+            walk(&mut b, &mut g, cell(x, 10));
+            round(&mut b, &mut g);
+            assert_eq!(b.outcome(), None);
+        }
+        round(&mut b, &mut g);
+        assert_eq!(b.outcome(), Some(Outcome::SquadWon));
+    }
+    #[test]
+    fn infiltration_requires_the_courier_to_return() {
+        let (mut b, mut g) = scenario(Task::Infiltration, cell(16, 14));
+        walk(&mut b, &mut g, cell(17, 14));
+        assert_eq!(b.objective().markers(&b), vec![EXIT]);
+        for x in (0..17).rev() {
+            walk(&mut b, &mut g, cell(x, 14));
+        }
+        walk(&mut b, &mut g, cell(0, 13));
+        assert_eq!(b.outcome(), None);
+        walk(&mut b, &mut g, EXIT);
+        assert_eq!(b.outcome(), Some(Outcome::SquadWon));
+    }
+    #[test]
+    fn rescuing_the_designated_person_and_evacuating_three_are_different() {
+        for task in [Task::Rescue, Task::Evacuation] {
+            let (mut b, mut g) = scenario(task, cell(2, 12));
+            for id in [21, 20, 22] {
+                if b.outcome().is_some() {
+                    break;
+                }
+                if id == 20 {
+                    walk(&mut b, &mut g, cell(2, 11));
+                }
+                if id == 22 {
+                    walk(&mut b, &mut g, cell(2, 12));
+                    walk(&mut b, &mut g, cell(2, 13));
+                }
+                assert!(
+                    b.apply(
+                        &mut g,
+                        Command::Evacuate {
+                            unit: UnitId(1),
+                            civilian: CivilianId(id)
+                        }
+                    )
+                    .is_ok()
+                );
+                round(&mut b, &mut g);
+                if id == 21 {
+                    assert_eq!(b.outcome(), None);
+                }
+            }
+            assert_eq!(b.outcome(), Some(Outcome::SquadWon));
+            assert_eq!(
+                Objective::evacuated(&b),
+                if task == Task::Rescue { 2 } else { 3 }
+            );
+        }
+    }
+}

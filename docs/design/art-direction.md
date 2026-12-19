@@ -67,7 +67,25 @@ Each faction has a building style, an emblem and a form colour, so its property 
 
 The agency's two crests are the cover-up in one image: the new logo is pasted over the old one, and in act 2 the player learns what the old one meant.
 
+## Five tactical interiors and streets
+
+A section should identify itself from the squad entrance. Repeat its materials upstairs and in the adjoining rooms beyond the playable edge. Give each location something a resident would recognise on an ordinary day.
+
+| Space | At the entrance | Beyond the aisle |
+| --- | --- | --- |
+| Senate | A clerk’s ledger, green desk lamp and crimson runner | Fluted columns, delegates’ benches, a private box and draped galleries |
+| Amarant | Trees in terracotta pots, pale green tiles and framed glass | Irrigated beds, suspended paths, nursery roofs and lily pools |
+| Caisson | Ribbed metal plates, amber work lamps and service machinery | A gantry, jacketed pumps, lines and shaft braces in cool shadow |
+| Residential tower | Timber boards, cushions and a shared landing | Beds, kitchen stools, laundry, framed walls and a tea table |
+| Market | Produce under striped awnings and a tiled lane | Storefronts, delivery crates and a pedestrian bridge |
+
+The lift carries the floor number. Cut away the near ceiling as the player rotates. Keep the brass perimeter visible so adjoining spaces read as continuations. Check once with normal fog and again with the full terrain visible in the [section studies](../../README.md#try-a-section-directly).
+
 ## Interface as paperwork
+
+The prototype keeps immediate dispatch on the miniature. A numbered cream dossier sits next to the building, and incoming letters carry a sender and a tilted stamp. The restoration ledger sits beside a cutaway of the Office of Civic Continuity. An open room shows its fittings where a shutter used to be. The sealed archive retains its red seal.
+
+Pedestrians circle the Hub promenade and taxis take the next ring. Water moves down the Conservancy steps and three bands turn around Panorama. These are visual cues that the city is occupied, independent of the campaign clock.
 
 The city layer and the screens between missions are the agency's desk; the battle screen stays clean. Paper is a frame for information, never a reason to hide it.
 

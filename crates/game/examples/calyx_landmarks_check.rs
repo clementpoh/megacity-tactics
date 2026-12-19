@@ -1,5 +1,7 @@
-//! Capture the Calyx overview, nine headquarters, return to the map and Hub deployment.
+//! Capture Calyx, the tour, an incident file, mail, the headquarters and a Hub deployment.
 //! Run with `cargo run --example calyx_landmarks_check -- <directory> [width height]`.
+//! Append `sections` after the dimensions for five sets of tactical views.
+//! Frame 0 of each set uses normal fog. Frames 1 and 2 are terrain studies.
 //! The offscreen target keeps the capture size independent of display scaling.
 
 use bevy::{
@@ -31,6 +33,7 @@ fn main() {
     let height = args
         .next()
         .map_or(810, |v| v.parse::<u32>().expect("height"));
+    let sections = args.next().as_deref() == Some("sections");
     let mut app = App::new();
     app.insert_resource(Output(out));
     app.add_plugins(
@@ -56,19 +59,83 @@ fn main() {
         enemy_delay: std::time::Duration::from_millis(350),
     })
     .add_plugins(ResultsPlugin)
-    .add_plugins(CityPlugin)
     .insert_resource(prototype_faction_names())
     .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
         std::time::Duration::from_secs_f32(1. / 30.),
     ))
-    .add_systems(PostStartup, setup)
-    .add_systems(
-        PreUpdate,
-        drive
-            .after(bevy::input::InputSystems)
-            .before(bevy::ui::UiSystems::Focus),
-    )
-    .run();
+    .add_systems(PostStartup, setup);
+    if sections {
+        app.add_systems(PreUpdate, tour).add_systems(
+            Update,
+            study.after(megacity_tactics::fog::apply_terrain_fog),
+        );
+    } else {
+        app.add_plugins(CityPlugin).add_systems(
+            PreUpdate,
+            drive
+                .after(bevy::input::InputSystems)
+                .before(bevy::ui::UiSystems::Focus),
+        );
+    }
+    app.run();
+}
+
+#[derive(Resource, Default)]
+struct Study(bool);
+
+fn study(
+    mode: Option<Res<Study>>,
+    mut cells: Query<(&megacity_tactics::CellPos, &mut Visibility)>,
+    view: Res<megacity_tactics::View>,
+) {
+    if mode.is_some_and(|m| m.0) {
+        for (p, mut vis) in &mut cells {
+            if view.0.shows(p.0.z) {
+                *vis = Visibility::Inherited;
+            }
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn tour(
+    mut frame: Local<usize>,
+    mut sim: ResMut<megacity_tactics::battle_view::BattleSim>,
+    mut commands: Commands,
+    mut target: ResMut<megacity_tactics::camera::CameraTarget>,
+    mut view: ResMut<megacity_tactics::View>,
+    camera: Single<&RenderTarget, With<Camera3d>>,
+    out: Res<Output>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    let n = *frame;
+    *frame += 1;
+    let index = n / 106;
+    match n % 106 {
+        0 => {
+            let Some((_, plan)) = megacity_tactics::playtest::sections().nth(index) else {
+                exit.write(AppExit::Success);
+                return;
+            };
+            commands.insert_resource(Study(false));
+            commands.insert_resource(megacity_tactics::results::Mission(plan.context));
+            sim.launch(plan);
+        }
+        39 => capture(&mut commands, &camera, &out, index * 10),
+        40 => {
+            commands.insert_resource(Study(true));
+            target.focus = (12., 12.);
+            target.rig.zoom(9.);
+        }
+        69 => capture(&mut commands, &camera, &out, index * 10 + 1),
+        70 => {
+            view.0 = view.0.down();
+            target.rig.rotate(std::f32::consts::FRAC_PI_2);
+            target.rig.zoom(-3.);
+        }
+        99 => capture(&mut commands, &camera, &out, index * 10 + 2),
+        _ => {}
+    }
 }
 
 fn setup(
@@ -94,7 +161,7 @@ fn setup(
 fn drive(
     mut frame: Local<usize>,
     mut keys: ResMut<ButtonInput<KeyCode>>,
-    city: Res<CityLayer>,
+    mut city: ResMut<CityLayer>,
     mut commands: Commands,
     camera: Single<&RenderTarget, With<Camera3d>>,
     out: Res<Output>,
@@ -110,7 +177,28 @@ fn drive(
         2 => keys.press(KeyCode::KeyL),
         10..=66 if n % 8 == 2 => keys.press(KeyCode::ArrowRight),
         74 => keys.press(KeyCode::Escape),
-        82..=106
+        82 => keys.press(KeyCode::KeyI),
+        // From Pax, page past the Conservancy to the last outer property.
+        89 | 91 => keys.press(KeyCode::ArrowLeft),
+        100 | 142 => keys.press(KeyCode::Escape),
+        95 => keys.press(KeyCode::KeyM),
+        102 => keys.press(KeyCode::KeyB),
+        // Advance the same restoration orders used by the ledger, without
+        // depending on display scale or where the buttons were laid out.
+        110 | 114 | 118 | 134 => {
+            use sim::headquarters::Room::*;
+            let room = match n {
+                110 => Workshop,
+                114 => Quarters,
+                118 => Laboratory,
+                _ => Containment,
+            };
+            city.campaign.restore(room).expect("funded restoration");
+        }
+        112 | 116 | 120 | 122 | 124 | 126 | 128 | 130 | 132 | 136 => {
+            city.news = city.campaign.wait().expect("construction day");
+        }
+        144..=168
             if n.is_multiple_of(2)
                 && city
                     .campaign
@@ -119,10 +207,18 @@ fn drive(
         {
             keys.press(KeyCode::Space)
         }
-        110 => keys.press(KeyCode::Digit1),
+        // Page through the latest dispatches after a day with outside teams.
+        155 => keys.press(KeyCode::KeyM),
+        157 | 159 => keys.press(KeyCode::ArrowRight),
+        163 => keys.press(KeyCode::Escape),
+        165 => keys.press(KeyCode::KeyI),
+        171 => keys.press(KeyCode::Escape),
+        172 => keys.press(KeyCode::Digit1),
         0..=80 if n.is_multiple_of(8) => capture(&mut commands, &camera, &out, n),
-        130 | 180 => capture(&mut commands, &camera, &out, n),
-        198 => {
+        88 | 93 | 98 | 108 | 139 | 161 | 169 | 192 | 242 => {
+            capture(&mut commands, &camera, &out, n)
+        }
+        260 => {
             assert_eq!(
                 city.mission.map(|plan| plan.district),
                 Some(city.campaign.districts()[0].id),

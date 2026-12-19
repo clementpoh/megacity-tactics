@@ -8,6 +8,19 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 
 | ID | Rule | Status | Code | Test | Checked |
 | --- | --- | --- | --- | --- | --- |
+| 0034.routes | Five circulation plans with distinct entries, decks, patrols and evidence, stable on revisit | Built | `venues.rs`, `objectives.rs` | `five_sections_have_distinct_entrances_upper_routes_and_evidence_pairs` | 2026-12-19 |
+| 0034.playtest | Launch and replay five standalone cases outside the campaign | Built | `playtest.rs` | `standalone_sections_launch_and_replay_without_a_campaign` | 2026-12-19 |
+| 0034.dispatch | Crews have agendas, limited availability and political effects | Built | `factions.rs` | `outside_crews_follow_their_interests_and_act_without_dispatch` | 2026-12-19 |
+| 0034.sections | Each objective has valid targets with visiting staff | Built | `venues.rs` | `every_section_can_host_each_objective_and_a_visiting_team` | 2026-12-19 |
+| 0034.evidence | Two evidence sites | Built | `objectives.rs` | `investigate_two_distinct_sites_without_clearing_the_battle` | 2026-12-19 |
+| 0034.seal | Two consecutive round ends | Built | `battle.rs` | `hold_requires_consecutive_rounds` | 2026-12-19 |
+| 0034.courier | Return to the exit after visiting the terminal | Built | `objectives.rs` | `infiltration_requires_the_courier_to_return` | 2026-12-19 |
+| 0034.people | Specific rescue and group evacuation | Built | `objectives.rs` | `rescuing_the_designated_person_and_evacuating_three_are_different` | 2026-12-19 |
+| 0034.save | Restore a live case, restart and debrief | Built | `saves.rs` | `reopening_restores_city_then_a_live_mission_and_a_debrief` | 2026-12-19 |
+| 0034.resume | Finish a partially completed objective after loading | Built | `saves.rs` | `containment_can_finish_after_reopening_halfway_through_the_hold` | 2026-12-19 |
+| 0033.sites | Addresses round-trip with distinct accessible layouts | Built | `sites.rs` `venues.rs` | `every_address_round_trips_and_all_mission_occupants_can_reach_an_exit` | 2026-12-19 |
+| 0033.wards | Service runs, water, staff and civilian routines vary across districts | Built | `venues.rs` | `district_services_and_crowds_follow_the_address` | 2026-12-19 |
+| 0033.office | One crew restores funded rooms during waits and missions | Built | `headquarters.rs` `city.rs` | `restoration_is_paid_once_and_runs_during_waits_and_missions` | 2026-12-19 |
 | 0023.1 | Hit chance from accuracy, range, cover, watch and height, kept 5..=95 | Built | `ranged.rs` `hit_chance` | `the_adr_worked_examples_match_exactly` | 2026-12-18 |
 | 0023.2 | Cover is the best part on the shooter's side, read from the grid | Built | `ranged.rs` `cover_against` | `cover_is_the_wall_on_the_shooters_side_not_the_far_side` | 2026-12-18 |
 | 0023.2b | Height does not cancel cover | Built | `ranged.rs` `cover_source` | `height_does_not_cancel_cover` | 2026-12-18 |
@@ -48,14 +61,14 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0021.hash | A Window's nature is hashed only for Windows | Built | `replay.rs` | `a_hidden_window_hashes_differently_from_a_person` | 2026-12-18 |
 | 0032.scale | Section scale: 24 x 24 grid, two local levels for the prototype | Built | `prototype_map.rs` `PROTOTYPE_SIZE` = (24, 24, 2) | `golden_prototype_water_main_burst` | 2026-12-19 |
 | 0032.fixture | Pump Street kept as a regression fixture with its golden replay | Built | `prototype_map.rs`, `tests/snapshots/` | `golden_prototype_water_main_burst` | 2026-12-19 |
-| 0032.hierarchy | Campaign hierarchy: district, neighbourhood, property, floor range, section | Not built | none | none | 2026-12-19 |
+| 0032.hierarchy | Campaign hierarchy: district, neighbourhood, property, floor range, section | Built | Fixed addresses in `sites.rs` | `every_address_round_trips_and_all_mission_occupants_can_reach_an_exit` | 2026-12-19 |
 | 0032.pieces | Three authored tiers: section plan, room or span, fixture | Not built | none | none | 2026-12-19 |
 | 0032.assembly | Assemble a section from compatible slots with typed connections | Not built | none | none | 2026-12-19 |
-| 0032.address | Structural selection from a site key and seed; independent incident stream | Not built | none | none | 2026-12-19 |
-| 0032.contracts | Objective contracts: rescue, investigation, containment, infiltration, evacuation, combat | Not built | none | none | 2026-12-19 |
-| 0032.politics | Host, tenant, public and utility roles bound separately | Not built | none | none | 2026-12-19 |
-| 0032.validate | Validation with battle pathfinding and sight, and a fixed fallback after eight retries | Not built | none | none | 2026-12-19 |
-| 0032.replay | Record the resolved address, section version and bindings with the replay | Not built | none | none | 2026-12-19 |
+| 0032.address | Structural selection from a site key and seed; independent incident stream | Partly | Fixed geometry stable across incident seeds. No seeded assembly yet | `five_sections_have_distinct_entrances_upper_routes_and_evidence_pairs` | 2026-12-19 |
+| 0032.contracts | Objective contracts: rescue, investigation, containment, infiltration, evacuation, combat | Built | Fixed contracts in `objectives.rs` | `every_section_can_host_each_objective_and_a_visiting_team` | 2026-12-19 |
+| 0032.politics | Host, tenant, public and utility roles bound separately | Partly | `venues.rs` assigns hosts and utilities. Independent tenant selection remains open | `district_services_and_crowds_follow_the_address` | 2026-12-19 |
+| 0032.validate | Validation with battle pathfinding and sight, and a fixed fallback after eight retries | Partly | Fixed routes and occupied cells checked. No assembly retries or fallback yet | `every_address_round_trips_and_all_mission_occupants_can_reach_an_exit` | 2026-12-19 |
+| 0032.replay | Record the resolved address, section version and bindings with the replay | Partly | `playtest.rs` records a section key, task and visiting faction. No room versions yet | `standalone_sections_launch_and_replay_without_a_campaign` | 2026-12-19 |
 | 0025.1 | Violence and noise make civilians afraid | Built | `civilians.rs` `Fleeing`, `battle.rs` `noise_of` | `a_hit_that_breaks_nothing_still_frightens_who_sees_it`, `a_shot_is_heard_eight_tiles_from_the_shooter` | 2026-12-18 |
 | 0022.escalate | Creatures escalate by kind (built); humans escalate by gear (not built) | Partly | `battle.rs` `UnitKind` covers the kind half; no human gear exists | `a_window_that_witnesses_turns_into_an_enemy_at_the_end_of_the_round` | 2026-12-18 |
 | 0022.sources | Enemy gear from issue, the black market and horror kit | Not built | none | none | 2026-12-18 |

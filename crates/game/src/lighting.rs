@@ -13,6 +13,36 @@ use bevy::{
 
 use crate::camera::{CameraFocus, CameraRig};
 
+/// Set the light for standalone sections and resumed games. During a city
+/// flight the same settings are applied as the camera enters the section.
+pub(super) fn section_light(
+    sim: Option<Res<crate::battle_view::BattleSim>>,
+    mut lights: Query<&mut DirectionalLight>,
+    mut last: Local<Option<sim::sites::Location>>,
+) {
+    let site = sim.and_then(|s| s.location());
+    if *last == site {
+        return;
+    }
+    *last = site;
+    let Some(site) = site else { return };
+    for mut sun in &mut lights {
+        let (tint, lux) = section_sun(site);
+        sun.color = tint;
+        sun.illuminance = lux;
+    }
+}
+pub(crate) fn section_sun(site: sim::sites::Location) -> (Color, f32) {
+    use sim::sites::Architecture::*;
+    if site.floor() < 0 {
+        return (Color::srgb(0.71, 0.79, 0.97), 2500.);
+    }
+    match site.area().architecture() {
+        Residential => (Color::srgb(1., 0.81, 0.64), 7810.),
+        Garden => (Color::srgb(0.92, 1., 0.85), 9480.),
+        _ => (Color::srgb(1., 0.93, 0.81), 10500.),
+    }
+}
 pub(super) fn setup_camera_and_light(
     mut commands: Commands,
     focus: Res<CameraFocus>,

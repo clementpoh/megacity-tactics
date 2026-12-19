@@ -127,7 +127,10 @@ impl Scenery {
             return None;
         };
         let original = blueprint.get(pos);
-        let is_prototype = blueprint.dims() == PROTOTYPE_SIZE;
+        let is_prototype = blueprint.dims() == PROTOTYPE_SIZE
+            && blueprint
+                .get(STAIRS_AT)
+                .is_some_and(|cell| cell.kind == sim::grid::PartKind::Stairs);
         Some(match shade {
             Shade::WaterMain => Self::Utility(Utility::Water),
             Shade::PowerConduit => Self::Utility(Utility::Power),
@@ -175,6 +178,23 @@ impl Scenery {
                 }
             }
             Shade::Floor if is_prototype => Self::street(pos),
+            Shade::Floor if blueprint.dims() == PROTOTYPE_SIZE => {
+                if Self::border(pos).is_some() || (pos.x <= 4 && pos.y <= 4) {
+                    Self::street(pos)
+                } else if pos.x == 12 && pos.y == 12 {
+                    Self::PavingJunction
+                } else if pos.x == 12 || pos.y == 12 {
+                    Self::PavingStripe
+                } else if pos.x == 4 && pos.y.is_multiple_of(3) {
+                    Self::PavingMedallion
+                } else if pos.y == 5 || pos.y == 19 {
+                    Self::PavingInlay
+                } else if pos.y == 3 {
+                    Self::PavingDrain
+                } else {
+                    Self::Paving
+                }
+            }
             Shade::Floor => Self::Paving,
             Shade::Wood if shape == Shape::Low => {
                 if (u32::from(pos.x) + u32::from(pos.y)).is_multiple_of(2) {
@@ -188,7 +208,8 @@ impl Scenery {
             Shade::Glass => Self::GlassWall,
             Shade::Wall if shape == Shape::Low => Self::Crate,
             Shade::Wall
-                if pos.z == 0
+                if is_prototype
+                    && pos.z == 0
                     && STATION_X.contains(&pos.x)
                     && STATION_Y.contains(&pos.y)
                     && original.is_some_and(|part| part.owner == Some(WATER_MONOPOLY)) =>

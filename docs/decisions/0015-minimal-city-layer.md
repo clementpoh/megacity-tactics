@@ -22,7 +22,7 @@ Build the smallest loop that makes heat matter: districts, incidents to choose b
 | 3 | Terrace ward | House Amarant |
 | 4 | Market ward | the prototype map's unnamed owner |
 
-Every district fights on the prototype map, with the streets, walls and market owned by that district's owner.
+The original prototype sent every district to Pump Street. [ADR 0033](0033-city-sites-and-restoration.md) supersedes that rule. The incident's address now selects the map and its host faction. District heat, deadlines and inquiries still apply.
 
 **Incidents and triage.** Two incidents are open at the start and one more opens at the end of every day, in a district that has none (seeded). An incident is either requested by the owner (more damage tolerated, ADR 0008) or uninvited. It waits 2 days; left that long, the owner deals with it its own way and the agency loses 3 standing with them.
 
@@ -60,7 +60,7 @@ All numbers are named constants in `crates/sim/src/city.rs`.
 - Whether the player should choose between covering up and disclosing at the debrief (the design's cover-up dilemma), which needs secrecy.
 - What negative funding does.
 - Campaign length and the calendar anchors (bicentennial day 30) are not wired in.
-- A campaign log for replays: missions are logged, city commands are not yet.
+- [ADR 0034](0034-section-operations.md) adds a campaign journal alongside tactical replays.
 
 ## Implemented (2026-12-12)
 

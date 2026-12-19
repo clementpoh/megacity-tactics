@@ -1,0 +1,267 @@
+//! One versioned journal per campaign. Replay through the same command boundaries
+//! as live play. No Bevy entities or mutable simulation internals on disk.
+use crate::{
+    battle_view::{BattlePaused, BattleSim},
+    city::CityLayer,
+    playtest::Entry,
+    results::Mission,
+};
+use bevy::prelude::*;
+use serde::{Deserialize, Serialize};
+use sim::{
+    city::MissionPlan,
+    headquarters::Room,
+    heat::DistrictId,
+    replay::{Command, apply, state_hash},
+    results::mission_report,
+};
+use std::{
+    fs,
+    io::{self, Write},
+    path::{Path, PathBuf},
+};
+
+const VERSION: u8 = 1;
+
+#[derive(Serialize, Deserialize)]
+struct Attempt {
+    district: u8,
+    site: String,
+    task: String,
+    team: Option<u8>,
+    commands: Vec<Entry>,
+    hash: u64,
+}
+impl Attempt {
+    fn capture(plan: MissionPlan, sim: &BattleSim) -> Self {
+        Self {
+            district: plan.district.0,
+            site: plan.location.key(),
+            task: plan.task.name().into(),
+            team: plan.team.map(|f| f.0),
+            commands: sim
+                .log()
+                .iter()
+                .map(|c| match c {
+                    Command::Battle(c) => Entry(*c),
+                    _ => unreachable!("only tactical orders are recorded"),
+                })
+                .collect(),
+            hash: state_hash(sim.state()),
+        }
+    }
+    fn replay(&self, city: &mut CityLayer) -> io::Result<(MissionPlan, sim::replay::SimState)> {
+        let plan = city
+            .campaign
+            .launch(DistrictId(self.district))
+            .map_err(|_| invalid("invalid dispatch"))?;
+        if plan.location.key() != self.site
+            || plan.task.name() != self.task
+            || plan.team.map(|f| f.0) != self.team
+        {
+            return Err(invalid("campaign assignment changed"));
+        }
+        let mut state = plan.start();
+        for entry in &self.commands {
+            let _ = apply(&mut state, &Command::Battle(entry.0));
+        }
+        if state_hash(&state) != self.hash {
+            return Err(invalid("campaign battle differs from this build"));
+        }
+        Ok((plan, state))
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+enum Decision {
+    Wait,
+    Restore(String),
+    Debrief(Attempt),
+}
+#[derive(Serialize, Deserialize)]
+struct Journal {
+    version: u8,
+    history: Vec<Decision>,
+    active: Option<Attempt>,
+    explored: Vec<(u16, u16, u8)>,
+}
+impl Journal {
+    fn restore(&self) -> io::Result<CityLayer> {
+        if self.version != VERSION {
+            return Err(invalid("unsupported campaign version"));
+        }
+        let mut city = CityLayer::prototype();
+        for action in &self.history {
+            match action {
+                Decision::Wait => {
+                    city.news = city.campaign.wait().map_err(|_| invalid("invalid wait"))?
+                }
+                Decision::Restore(name) => {
+                    let room = Room::ALL
+                        .into_iter()
+                        .find(|r| r.name() == name)
+                        .ok_or_else(|| invalid("unknown room"))?;
+                    city.campaign
+                        .restore(room)
+                        .map_err(|_| invalid("invalid work order"))?;
+                }
+                Decision::Debrief(attempt) => {
+                    let (plan, state) = attempt.replay(&mut city)?;
+                    city.news = city
+                        .campaign
+                        .debrief(&mission_report(&state, plan.context))
+                        .map_err(|_| invalid("unfinished debrief"))?;
+                }
+            }
+        }
+        if let Some(attempt) = &self.active {
+            let (plan, _) = attempt.replay(&mut city)?;
+            city.mission = Some(plan);
+            city.news.clear();
+        }
+        Ok(city)
+    }
+}
+
+fn invalid(reason: &str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, reason)
+}
+
+#[derive(Resource)]
+pub(crate) struct Slot {
+    path: PathBuf,
+    journal: Journal,
+    last: Option<(usize, Option<u64>)>,
+    error: Option<Entity>,
+}
+
+impl Slot {
+    pub fn wait(&mut self) {
+        self.journal.history.push(Decision::Wait);
+    }
+    pub fn order(&mut self, room: Room) {
+        self.journal
+            .history
+            .push(Decision::Restore(room.name().into()));
+    }
+    pub fn complete(&mut self, plan: MissionPlan, sim: &BattleSim) {
+        self.journal
+            .history
+            .push(Decision::Debrief(Attempt::capture(plan, sim)));
+    }
+}
+
+/// Called only by the game binary. Tests and previews opt in with a private path.
+/// Reject broken or incompatible files before starting any autosave system.
+pub fn install(app: &mut App, path: PathBuf) -> io::Result<()> {
+    let journal = match fs::read(&path) {
+        Ok(bytes) => serde_json::from_slice::<Journal>(&bytes)
+            .map_err(|e| invalid(&format!("{}: {e}", path.display())))?,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Journal {
+            version: VERSION,
+            history: vec![],
+            active: None,
+            explored: Vec::new(),
+        },
+        Err(e) => return Err(e),
+    };
+    let city = journal.restore()?;
+    if let (Some(plan), Some(attempt)) = (city.mission, &journal.active) {
+        let mut fog = crate::fog::FogMemory::default();
+        fog.update(
+            &journal
+                .explored
+                .iter()
+                .map(|&(x, y, z)| sim::grid::GridPos { x, y, z })
+                .collect(),
+        );
+        app.world_mut()
+            .resource_mut::<BattleSim>()
+            .resume(plan, &attempt.commands);
+        app.insert_resource(fog)
+            .insert_resource(Mission(plan.context));
+        app.world_mut().remove_resource::<BattlePaused>();
+    }
+    app.insert_resource(city)
+        .insert_resource(Slot {
+            path,
+            journal,
+            last: None,
+            error: None,
+        })
+        .add_systems(Last, autosave);
+    Ok(())
+}
+
+fn replace(path: &Path, data: &[u8]) -> io::Result<()> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let mut tmp = path.as_os_str().to_owned();
+    tmp.push(format!(".{}.tmp", std::process::id()));
+    let mut file = fs::File::create_new(&tmp)?;
+    let result = (|| {
+        file.write_all(data)?;
+        file.sync_all()?;
+        drop(file);
+        fs::rename(&tmp, path)
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(tmp);
+    }
+    result
+}
+fn autosave(
+    mut commands: Commands,
+    mut slot: ResMut<Slot>,
+    city: Res<CityLayer>,
+    sim: Res<BattleSim>,
+    fog: Option<Res<crate::fog::FogMemory>>,
+) {
+    let revision = (
+        slot.journal.history.len(),
+        city.mission.map(|_| sim.version()),
+    );
+    if slot.last == Some(revision) {
+        return;
+    }
+    slot.journal.explored = if city.mission.is_some() {
+        fog.iter()
+            .flat_map(|f| f.known())
+            .map(|p| (p.x, p.y, p.z))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    slot.journal.active = city.mission.map(|plan| Attempt::capture(plan, &sim));
+    let result = serde_json::to_vec(&slot.journal)
+        .map_err(io::Error::from)
+        .and_then(|data| replace(&slot.path, &data));
+    match result {
+        Ok(()) => {
+            slot.last = Some(revision);
+            if let Some(id) = slot.error.take() {
+                commands.entity(id).despawn();
+            }
+        }
+        Err(e) if slot.error.is_none() => {
+            error!("Cannot save {}: {e}", slot.path.display());
+            slot.error = Some(
+                commands
+                    .spawn((
+                        Text::new("Autosave failed · check save folder"),
+                        GlobalZIndex(200),
+                        BackgroundColor(Color::srgb(0.45, 0.04, 0.03)),
+                        Node {
+                            position_type: PositionType::Absolute,
+                            top: px(72),
+                            left: px(16),
+                            ..default()
+                        },
+                    ))
+                    .id(),
+            );
+        }
+        Err(_) => {}
+    }
+}

@@ -59,6 +59,12 @@ Each major faction has two named characters: a head, who appears at the big stor
 | Founders' Reserve | Honora Pell | Holds the senate's debt and underwrites the bicentennial |
 | The agency | The Caretaker | Last living member of the dormant office; came with the headquarters, holds the archive keys and won't open it yet |
 
+### Outside teams in the prototype
+
+At day end, the nine major factions consider cases still waiting for the Bureau. The host handles its own property when the deadline expires. Before then a different faction can send two people. The team with the strongest interest wins the assignment. Work in its home district, its relationship with the host and press attention affect the choice. A crew needs the following day to return.
+
+The Senate and Reserve favour investigations. Wellspring and Watershed favour containment. Amarant favours rescues, Pax favours combat, Panorama follows infiltrations, and Skyward and Caisson favour evacuations. A visiting worker can witness an event and report to their faction. Amarant and Caisson begin an evacuation. Panorama brings a reporter. Auditors, reporters and recruiters strain the host relationship. Other teams improve it. Mail reports the change. The dossier shows the current team. See [ADR 0034](../decisions/0034-section-operations.md).
+
 ### How relationships work
 
 Relations are tracked between every pair of factions, not only with the agency, so the city's politics move on their own. This section is a first draft to react to.

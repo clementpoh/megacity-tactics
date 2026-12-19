@@ -6,6 +6,8 @@ use super::{
 };
 use crate::results::{FactionNames, MissionResults};
 use bevy::prelude::*;
+use sim::sites::Building;
+mod files;
 use sim::{
     city::{Campaign, District},
     heat::{DECAY_PER_DAY, EXPOSE_AT, INQUIRY_AT},
@@ -22,16 +24,26 @@ const MINT: Color = Color::srgb(0.43, 0.94, 0.78);
 const GOLD: Color = Color::srgb(1., 0.79, 0.39);
 const CORAL: Color = Color::srgb(1., 0.57, 0.49);
 
+#[derive(Default, Copy, Clone, PartialEq, Eq, Debug)]
+pub(super) enum Screen {
+    #[default]
+    Map,
+    Office,
+    Mail(usize),
+    Tour(usize),
+    File(Building),
+}
+
 #[derive(Resource, Default)]
 pub(super) struct Selection {
     pub index: Option<usize>,
     pub news: usize,
     pub heat: bool,
-    pub landmark: Option<usize>,
+    pub screen: Screen,
 }
 
 impl Selection {
-    fn selected(&self, c: &Campaign) -> usize {
+    pub(super) fn selected(&self, c: &Campaign) -> usize {
         self.index.unwrap_or_else(|| {
             c.districts()
                 .iter()
@@ -51,6 +63,10 @@ impl Selection {
 pub(super) enum Action {
     Select(usize),
     Landmarks,
+    Office,
+    Mail,
+    Restore(sim::headquarters::Room),
+    File(Building),
     Previous,
     Next,
     Back,
@@ -194,7 +210,7 @@ impl Layout {
                 ..row(m)
             }))
             .with_children(|p| {
-                if self.size.x > 800. {
+                if self.size.x > 1090. {
                     p.spawn(self.label(
                         format!("{count} open incident{}", if count == 1 { "" } else { "s" }),
                         16.,
@@ -204,8 +220,22 @@ impl Layout {
                 }
                 self.button(
                     p,
+                    Action::Office,
+                    if self.size.x > 940. { "HQ  [B]" } else { "HQ" },
+                );
+                self.button(
+                    p,
+                    Action::Mail,
+                    if self.size.x > 940. {
+                        "Mail  [M]"
+                    } else {
+                        "Mail"
+                    },
+                );
+                self.button(
+                    p,
                     Action::Landmarks,
-                    if self.size.x < 670. {
+                    if self.size.x < 825. {
                         "Landmarks"
                     } else {
                         "Landmarks    [L]"
@@ -214,7 +244,7 @@ impl Layout {
                 self.button(
                     p,
                     Action::Wait,
-                    if self.size.x < 520. {
+                    if self.size.x < 740. {
                         "Wait a day"
                     } else {
                         "Wait a day    [Space]"
@@ -246,9 +276,10 @@ impl Layout {
                         GOLD,
                         true,
                     ));
-                    p.spawn(self.label(SITES[index].name, 23., WHITE, true));
+                    p.spawn(self.label(Building::LANDMARKS[index].name(), 23., WHITE, true));
                 });
                 p.spawn(row(6.)).with_children(|p| {
+                    self.button(p, Action::File(Building::LANDMARKS[index]), "File");
                     self.button(p, Action::Previous, "Previous");
                     self.button(p, Action::Next, "Next");
                     self.button(
@@ -395,6 +426,13 @@ impl Layout {
             if let Some(d) = c.districts().get(i) {
                 p.spawn(row(m)).with_children(|p| {
                     self.details(p, city, d, names);
+                    if let Some(site) = c
+                        .incident(d.id)
+                        .map(|a| a.location.building())
+                        .or_else(|| Building::all().find(|b| b.district() == d.id))
+                    {
+                        self.button(p, Action::File(site), "Dossier");
+                    }
                     if c.incident(d.id).is_some() {
                         self.button(p, Action::Launch(i), format!("Deploy    [{}]", i + 1));
                     }
@@ -421,8 +459,9 @@ impl Layout {
     ) {
         let c = &city.campaign;
         let incident = c.incident(d.id);
-        let standing = c.standing(d.owner);
-        let owner = names.name(d.owner);
+        let faction = incident.map_or(d.owner, |a| a.location.building().owner(d.owner));
+        let standing = c.standing(faction);
+        let owner = names.name(faction);
         let name = owner.strip_suffix(" (unnamed)").unwrap_or(&owner);
         let summary = if let Some(error) = city.refusal {
             format!("Unavailable  /  {}", explain(error))
@@ -431,7 +470,15 @@ impl Layout {
                 Stance::Requested => "Owner requested assistance",
                 Stance::Uninvited => "Uninvited intervention",
             };
-            format!("{stance}   /   {} left", days_text(a.days_left))
+            format!(
+                "{}   /   {} left",
+                if self.size.x < 720. {
+                    stance
+                } else {
+                    a.task.name()
+                },
+                days_text(a.days_left)
+            )
         } else if let Some(days) = c.closed_for(d.id) {
             format!("Pax Mutual inquiry   /   Closed for {}", days_text(days))
         } else {
@@ -449,8 +496,18 @@ impl Layout {
         })
         .with_children(|p| {
             p.spawn(column(2.)).with_children(|p| {
-                p.spawn(self.label(d.name, 21., WHITE, true));
-                let owner_line = format!("{name}    /    Standing {}", signed(standing));
+                p.spawn(self.label(
+                    incident.map_or_else(|| d.name.to_string(), |a| a.location.building().name()),
+                    21.,
+                    WHITE,
+                    true,
+                ));
+                let label = if incident.is_some_and(|a| a.location.building().name() == name) {
+                    d.name
+                } else {
+                    name
+                };
+                let owner_line = format!("{label}    /    Standing {}", signed(standing));
                 p.spawn(self.label(
                     owner_line,
                     15.,
@@ -464,7 +521,12 @@ impl Layout {
                 if !narrow {
                     let line = if let Some(a) = incident {
                         format!(
-                            "Lose 1 standing per {} damage to the owner’s property.",
+                            "{}   /   −1 standing per {} damage",
+                            if a.stance == Stance::Requested {
+                                "Requested"
+                            } else {
+                                "Uninvited"
+                            },
                             a.stance.tolerance()
                         )
                     } else {
@@ -571,6 +633,7 @@ fn label_position(size: Vec2, label: Vec2, d: &District) -> Vec2 {
 }
 
 pub(super) fn pointer(
+    selection: Res<Selection>,
     city: Res<CityLayer>,
     windows: Query<&Window>,
     mouse: Option<Res<ButtonInput<MouseButton>>>,
@@ -596,6 +659,7 @@ pub(super) fn pointer(
         }
     }
     if city.mission.is_none()
+        && selection.screen == Screen::Map
         && pressed
         && click.is_none()
         && let Ok(window) = windows.single()
@@ -605,37 +669,15 @@ pub(super) fn pointer(
             .any(|(node, transform)| node.contains_point(*transform, p))
         && let Some(point) = window.cursor_position()
     {
-        click = pick(window.size(), point, &city.campaign).map(Action::Select);
+        click = files::building_at(window.size(), point)
+            .map(Action::File)
+            .or_else(|| pick(window.size(), point, &city.campaign).map(Action::Select));
     }
     click
 }
 
 fn pick(size: Vec2, point: Vec2, c: &Campaign) -> Option<usize> {
     c.districts().iter().position(|d| {
-        // Include the new rooflines and the sides of the plaza, outside
-        // the original vertical targets for the district markers.
-        let building = |p: Vec3, half_width: f32, height: f32| {
-            let roof = p + Vec3::Y * height;
-            let side = Vec3::X * half_width;
-            let bounds =
-                Rect::from_corners(projected(size, roof - side), projected(size, p + side)).union(
-                    Rect::from_corners(projected(size, roof + side), projected(size, p - side)),
-                );
-            bounds.contains(point)
-        };
-        let hit = match d.id.0 {
-            0 => {
-                building(hub::SENATE, 1.77, 2.7)
-                    || building(hub::RESERVE, 1.76, 3.27)
-                    || building(hub::WELLSPRING, 1.32, 8.)
-            }
-            1 => building(PALACE, 2.96, 6.1),
-            2 => building(HOUSE, 2.58, 5.42),
-            _ => false,
-        };
-        if hit {
-            return true;
-        }
         let top = view::landmark(d.id);
         let base = projected(size, top.with_y(0.6));
         let crown = projected(size, top);
@@ -705,7 +747,19 @@ pub(super) fn show_city(
             });
         return;
     }
-    if let Some(index) = selection.landmark {
+    if selection.screen == Screen::Office {
+        ui.office(&mut commands, &city);
+        return;
+    }
+    if let Screen::Mail(index) = selection.screen {
+        ui.mail(&mut commands, &city, &names, index);
+        return;
+    }
+    if let Screen::File(site) = selection.screen {
+        ui.file(&mut commands, &city, &names, site);
+        return;
+    }
+    if let Screen::Tour(index) = selection.screen {
         ui.landmark(&mut commands, index);
         return;
     }
@@ -734,18 +788,19 @@ mod tests {
             (800., 800.),
         ] {
             let size = Vec2::new(w, h);
-            for (district, site, x, y) in [
-                (0, hub::SENATE, -1.4, 1.5),
-                (0, hub::RESERVE, 1.6, 2.8),
-                (0, hub::WELLSPRING, 0.6, 7.9),
-                (1, PALACE, -2.17, 4.1),
-                (1, PALACE, 0., 5.7),
-                (2, HOUSE, 2.26, 4.9),
+            use Building::*;
+            for (building, site, x, y) in [
+                (Senate, hub::SENATE, -1.4, 1.5),
+                (Reserve, hub::RESERVE, 1.6, 2.8),
+                (Wellspring, hub::WELLSPRING, 0.6, 7.9),
+                (Palace, PALACE, -2.17, 4.1),
+                (Palace, PALACE, 0., 5.7),
+                (Amarant, HOUSE, 2.26, 4.9),
             ] {
                 let point = projected(size, site + Vec3::new(x, y, 0.));
                 assert_eq!(
-                    pick(size, point, &campaign),
-                    Some(district),
+                    files::building_at(size, point),
+                    Some(building),
                     "{w} x {h}: {site}"
                 );
             }

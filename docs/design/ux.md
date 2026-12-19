@@ -192,9 +192,13 @@ Hover for half a second over anything to get a tooltip; the same text appears in
 - **Overview** (M): the camera zooms to fit the whole map, top-down, with the viewed level drawn and squad, known enemies, civilians, exits and placed charges marked. Click a spot to move there and close it. A corner minimap waits for bigger maps.
 - **Settings** (Esc when no panel is open; Esc already closes panels): enemy turn speed, edge scrolling, camera speeds, and key rebinding. Rebinding needs the bindings moved from the handlers into one table; `tests/key_bindings.rs` already checks the current ones for clashes.
 
+## Campaign and objective feedback
+
+The city brief names the objective. The dossier gives the building, neighbourhood, floors, exact section, invitation, deadline and any visiting faction. Mail links to the same property. In battle, use city floor numbers in the turn strip and put the objective, progress and section name above scrutiny. Gold arrows mark targets and exits. Show the remaining evidence floors, terminal or return floor, and the current floor of a rescue target. Match the lift labels, such as F67 above street level and B26 below it. The results identify the operation. The game resumes the selected campaign automatically. A write failure leaves a visible warning until a save succeeds.
+
 ## Key map
 
-Keys bound today: WASD and arrows (pan), Z and C (rotate), wheel, - and = (zoom), PageUp and PageDown or , and . (level), Q and E (turn), Space (end turn), F (delay), R (restart), Tab (focus), H (help), L (log), [ and ] (log pages), Esc (close), Shift + click (shot). The city map uses 1 to 4 and Enter, which `tests/key_bindings.rs` counts as taken.
+Keys bound today: WASD and arrows (pan), Z and C (rotate), wheel, - and = (zoom), PageUp and PageDown or , and . (level), Q and E (turn), Space (end turn), F (delay), R (restart), Tab (focus), H (help), L (log), [ and ] (log pages), Esc (close), Shift + click (shot). The city map uses 1 to 4 for immediate dispatch, I for the selected incident, L for landmarks, M for correspondence and B for headquarters. Left and right page through the active panel. Esc returns to the map. Space waits on the map and Enter debriefs a finished mission. Opening a file allows dispatch only when the active case belongs to that property.
 
 Proposed for the rest:
 

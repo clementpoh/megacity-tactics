@@ -1,6 +1,6 @@
 # 0032. Generating a section of Calyx
 
-- Status: Proposed generator. Section scale agreed for the prototype.
+- Status: Proposed generator. The fixed sections in [ADR 0034](0034-section-operations.md) exercise the scale, access routes and contracts.
 - Date: 2026-12-19
 
 ## Context
@@ -24,6 +24,22 @@ Keep three tiers of authored pieces. The hierarchy above chooses the site before
 | Fixture | Local furnishing or service point on an authored socket | Counter, inspection console, planter |
 
 A slot cannot swallow an entire building. Join matching doorways, stairs and service connections. Permit rotation or reflection only when the author marks it safe and it preserves connections and frontage. The presentation can extend the view past the boundary with another bank of windows, a lift lobby or a receding walkway. Off-grid scenery has no movement, sight, damage or ownership cells. Exits remain explicit grid cells.
+
+### Lessons from the five fixed sections
+
+Start from the way people use a space. A change of furniture alone leaves the same approach and the same route upstairs. Give each plan an entrance, a public route and a service route. Place staff landings and patrols with the circulation plan. Reserve the lift threshold, exit aisles and loading bays before placing decorative pieces. Verify that a second visit keeps the structure when the task or visiting faction changes.
+
+| Example | Feature to preserve when composing rooms | Check |
+| --- | --- | --- |
+| Senate | Aisle between curved seating banks and a private box above | Keep a public passage from the delegates’ seats to the exits |
+| Amarant | Planted beds, irrigation and a suspended path | A second evidence position can use the path |
+| Caisson | A narrow gantry above service tunnels | The marked worker can reach a stair and an exit |
+| Residential tower | Flats opening onto a shared corridor and landings | Doors connect the flats without forcing a route through furniture |
+| Market | Stalls on a delivery lane and a bridge across it | Both the lower lane and the upper crossing remain legible |
+
+The fixed plans revealed two validation needs. A new landing can strand a staff spawn when its footprint shrinks. Added furniture can also erase the only difference between two loading bays. Check every occupied cell and compare resolved layouts independently of their keys. Keep intentionally inaccessible roofs separate from usable upstairs space.
+
+Review the opening with ordinary fog and both floor cutaways from different angles. Rails follow deck edges. Near ceilings move out of the camera's way. The distant facade, lift sign and lighting should tell the player where they are even with the HUD hidden. None of these cues grants sight into unexplored cells.
 
 ### Address and incident
 
@@ -60,7 +76,7 @@ Record the resolved address, section version, contract, bindings, room choices, 
 
 ## Delivery and open questions
 
-1. Use fixed sections first. Retain Pump Street as a regression fixture, including its existing simulation and golden replay checks.
+1. Keep the five fixed sections as references for the generator. Preserve the original Pump Street front section and its golden replay separately from the delivery lane.
 2. Prototype one interior and one outdoor plan with compatible rooms, validation and fixed fallbacks.
 3. Compare traversal time, civilian routing and visual continuity before expanding the kit. Measure whether two local levels suffice for shafts and terraces.
 

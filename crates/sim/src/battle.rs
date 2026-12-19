@@ -419,6 +419,7 @@ impl Patrol {
 
 #[derive(Clone, Debug)]
 pub struct Battle {
+    objective: crate::objectives::Objective,
     units: Vec<(Unit, Ap)>,
     crowd: Crowd,
     round: Round,
@@ -460,6 +461,7 @@ impl Battle {
         }));
         let units = units.into_iter().map(|u| (u, Ap::empty())).collect();
         let mut battle = Self {
+            objective: Default::default(),
             units,
             crowd,
             round,
@@ -602,7 +604,40 @@ impl Battle {
         self.units.iter().filter(|(u, _)| u.side == side).count()
     }
 
+    pub(crate) fn welcome_team(&mut self, faction: crate::grid::FactionId) {
+        use crate::civilians::Affiliation;
+        let mut people = self.crowd.present().to_vec();
+        for (id, y) in [(90, 8), (91, 10)] {
+            let p = GridPos { x: 1, y, z: 0 };
+            people.push(if faction == crate::sites::PANORAMA && id == 90 {
+                Civilian::press(CivilianId(id), p)
+            } else {
+                Civilian::with_home(CivilianId(id), p, Affiliation::Faction(faction), p)
+            });
+        }
+        self.crowd = Crowd::new(people);
+        if matches!(
+            faction,
+            crate::sites::CAISSON | crate::prototype_map::BIOTECH_HOUSE
+        ) {
+            let _ = self.crowd.order_evacuation(CivilianId(1));
+        }
+    }
+    pub fn objective(&self) -> crate::objectives::Objective {
+        self.objective
+    }
+    pub(crate) fn set_objective(
+        &mut self,
+        grid: &TileGrid,
+        task: crate::objectives::Task,
+        site: Option<crate::sites::Location>,
+    ) {
+        self.objective = crate::objectives::Objective::new(task, grid, self, site);
+    }
     pub fn outcome(&self) -> Option<Outcome> {
+        if self.objective.task() != crate::objectives::Task::Combat {
+            return self.objective.result(self);
+        }
         match (self.living(Side::Squad), self.living(Side::Enemy)) {
             (_, 0) => Some(Outcome::SquadWon),
             (0, _) => Some(Outcome::EnemyWon),
@@ -780,6 +815,11 @@ impl Battle {
         let result = self.apply_command(grid, &mut effects, command, roll);
         if result.is_ok() {
             self.settle(grid, &mut effects);
+            if let Command::Move { unit, to } = command
+                && self.unit(unit).is_some_and(|u| u.side() == Side::Squad)
+            {
+                self.objective.visit(unit, to);
+            }
             // A unit dying is violence to anyone who sees where it fell (ADR 0025).
             for (id, pos) in ids.into_iter().zip(before) {
                 if self.unit(id).is_none() {
@@ -1250,6 +1290,17 @@ impl Battle {
         let units: Vec<GridPos> = self.units.iter().map(|(u, _)| u.pos).collect();
         self.crowd.civilian_phase(grid, &units);
         effects.record(None, grid.tick_surfaces());
+        if self.objective.task() == crate::objectives::Task::Containment {
+            let occupied = self
+                .units
+                .iter()
+                .any(|(u, _)| u.side == Side::Squad && Some(u.pos) == self.objective.points[0]);
+            self.objective.progress = if occupied {
+                self.objective.progress.saturating_add(1)
+            } else {
+                0
+            };
+        }
         self.round_number += 1;
         self.round = Round::new(self.units.iter().map(|(u, _)| Entry {
             unit: u.id,

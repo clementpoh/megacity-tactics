@@ -1,6 +1,6 @@
 # Megacity Tactics — design
 
-_Last updated 2026-12-17. These files are the source of truth for game design; edit them here._
+_Last updated 2026-12-19. These files are the source of truth for game design; edit them here._
 
 The design is split by topic:
 
@@ -17,6 +17,7 @@ The design is split by topic:
 | [research.md](research.md) | The research web: projects, what each needs, gear owners (draft) |
 | [story.md](story.md) | The threat, research and technology, campaign structure, story arc, pacing |
 | [soldiers.md](soldiers.md) | Soldiers: stats, growth by use, knacks, recruits, wounds and death (draft) |
+| [city-proposals.md](city-proposals.md) | Deferred proposals for damage, infrastructure and horror progression |
 | [open-questions.md](open-questions.md) | Open questions and risks |
 
 ## Vision and pillars
@@ -62,6 +63,7 @@ The player runs a small agency that is funded by the senate but needs cooperatio
 - **Funding.** Senate money plus whatever the agency earns by manufacturing and selling gear (see [Research and technology](story.md#research-and-technology)).
 - **Bases.** Provisional (ADR 0017). One headquarters plus a few leased outposts, with staff housing kept abstract:
     - **The headquarters** is the inherited founding-era office in the undercity. The agency expands it by digging down, unsealing or restoring rooms: labs, workshop, quarters, containment. Deeper rooms are older and larger but closer to the horror, so containment belongs deep, and digging down runs alongside the archive's reveal.
+    - **Playable today.** Commission one room at a time from the restoration ledger. Dispatch is open from the start. The archive stays sealed. Staff, research and outposts remain future work.
     - **Leased outposts** (2 or 3, placeholders such as a lab annex at the University, a Caisson workshop or an Amarant clinic ward) speed research, manufacturing or recovery. The landlord sees what the agency works on there, so findings leak to it, and it can evict the agency when standing drops.
     - **Staff are pools, not people.** Quarters cap headcount. Scientists and engineers cost salaries, which is how research and manufacturing draw on funding; scientists also take exposure from work on the unknown. No individual needs to manage.
 - **Raids.** Factions that turn hostile or become compromised can be raided, at a political cost.
@@ -84,6 +86,7 @@ flowchart TD
 
 Triage is the heart of the loop: there are more incidents than squads, and anything ignored plays out without the player, handled by a faction its own way or left to grow.
 
-- **Prototype city layer:** proposed in ADR 0015. Four placeholder districts, incidents that wait two days, days that pass on command rather than in real time, and heat's fallout acting on funding and on where the agency may work.
+- **Prototype city layer.** Four districts share a building registry. Each incident names a property and an area, stays open for two days and affects standing with the host. Heat and inquiries span the district. A wait or a debrief advances the day and any headquarters work. See [ADR 0033](../decisions/0033-city-sites-and-restoration.md).
+- **Playable operations.** Cases now specify a neighbourhood, property, floor pair, section and objective. Outside teams can join before the deadline. Save files preserve decisions and active missions across launches. [ADR 0034](../decisions/0034-section-operations.md) describes the current rules. [Persistent damage, connected infrastructure and horror progression](city-proposals.md) remain proposals.
 - **Time controls:** pause, several speeds, and auto-pause on new incidents, finished research and faction offers.
 - **Core resources:** funding (senate money plus sales), standing with each faction, secrecy (how much the city knows), and spread (how far the horror has reached, per district). Kept to four so the game doesn't become a spreadsheet. Scrutiny (how many eyes are on a district, see [Tactical](tactical.md#witnesses-collateral-and-civilians)) decays on its own and is never spent, so it is a condition rather than a fifth resource.

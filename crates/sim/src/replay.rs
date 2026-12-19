@@ -418,6 +418,18 @@ pub fn state_hash(state: &SimState) -> u64 {
 /// queue order. Units are written sorted by id so the encoding does not depend on the
 /// order they were added.
 fn write_battle(h: &mut Fnv1a, b: &Battle) {
+    let objective = b.objective();
+    if objective.task() != crate::objectives::Task::Combat {
+        h.write_u64(0x4f424a454354);
+        h.write_u64(objective.task() as u64);
+        h.write_u64(u64::from(objective.progress));
+        h.write_u64(objective.courier.map_or(u64::MAX, |id| u64::from(id.0)));
+        for p in objective.points {
+            h.write_u64(p.map_or(u64::MAX, |p| {
+                u64::from(p.x) | u64::from(p.y) << 16 | u64::from(p.z) << 32
+            }));
+        }
+    }
     h.write_u64(u64::from(b.round_number()));
     h.write_u64(b.active().map_or(u64::MAX, |u| u64::from(u.0)));
     let mut ids: Vec<_> = b.unit_ids();

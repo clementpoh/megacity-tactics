@@ -16,9 +16,9 @@ pub(super) struct Flight {
 }
 
 impl Flight {
-    pub fn new(district: DistrictId) -> Self {
+    pub fn new(building: sim::sites::Building) -> Self {
         Self {
-            target: landmark(district),
+            target: landmarks::address(building).target(),
             elapsed: 0.,
         }
     }
@@ -65,9 +65,11 @@ fn haze(t: f32) -> f32 {
 
 fn approach(size: Vec2, target: Vec3, progress: f32) -> Transform {
     let start = overview(size);
-    let t = smooth(progress / 0.62);
+    let t = smooth(progress / 0.56);
     let end = target + Vec3::new(0., 5., 5.6);
-    let from = start.translation.lerp(end, t);
+    // Clear intervening towers on the long flight to the Rim.
+    let from =
+        start.translation.lerp(end, t) + Vec3::Y * (target.length() * 0.18 * 4. * t * (1. - t));
     let look = FOCUS.lerp(target, smooth(progress / 0.51));
     Transform::from_translation(from).looking_at(look, Vec3::Y)
 }
@@ -113,6 +115,7 @@ pub(super) fn build(
     };
     super::motion::populate(&mut commands, root, &mut meshes, material(Finish::Enamel));
     landmarks::hall_lights(&mut commands, root);
+    super::office::build(&mut commands, root, &mut meshes, &mut material);
     for (label, batch, rotation) in [
         ("Inner wards", skyline::district(), Quat::IDENTITY),
         ("Outer city", skyline::rim(), landmarks::rim_rotation()),
@@ -194,7 +197,19 @@ pub(super) fn frame(
             *sun = Transform::from_xyz(-14., 11., -4.).looking_at(Vec3::ZERO, Vec3::Y);
         }
         light.illuminance = 14500. + 900. * (time.elapsed_secs() * 0.37).sin();
-        let mut pose = if let Some(index) = selection.landmark {
+        let mut pose = if selection.screen == super::hud::Screen::Office {
+            super::office::camera(window.size())
+        } else if let super::hud::Screen::File(site) = selection.screen {
+            let mut camera = landmarks::address(site).camera(window.size());
+            // Shift the subject into the open part of the frame beside the dossier.
+            let right = *camera.right();
+            camera.translation -= right
+                * camera
+                    .translation
+                    .distance(landmarks::address(site).target())
+                * 0.196;
+            camera
+        } else if let super::hud::Screen::Tour(index) = selection.screen {
             landmarks::SITES[index].camera(window.size())
         } else {
             approach(
@@ -216,8 +231,9 @@ pub(super) fn frame(
         if let Some((f, t, c, i)) = street.saved.take() {
             *fog = f;
             *sun = t;
-            light.color = c;
-            light.illuminance = i;
+            (light.color, light.illuminance) = city
+                .mission
+                .map_or((c, i), |plan| crate::lighting::section_sun(plan.location));
         }
     }
 }
@@ -232,8 +248,8 @@ mod tests {
         assert_eq!(haze(0.), 0.);
         assert_eq!(haze(0.56), 1.);
         assert_eq!(haze(1.), 0.);
-        for district in sim::city::prototype_districts() {
-            let mut flight = Flight::new(district.id);
+        for building in sim::sites::Building::all() {
+            let mut flight = Flight::new(building);
             assert_eq!(flight.progress(true), 0.);
             let close = approach(size, flight.target, 0.56);
             assert!(close.translation.distance(flight.target) < 9.);

@@ -29,28 +29,101 @@ cargo run -- --replay playtests/<recording>.jsonl
 
 ## City view
 
-Click a district or its label to inspect the owner, standing, heat and incident
-deadline. **Deploy** starts the selected incident. **1–4** launch directly in
-the Hub, Reservoir, Terrace or Market respectively. **Wait a day** or **Space**
-advances the campaign. **Next** cycles through the latest reports. **Heat guide**
-explains press coverage, funding cuts and inquiries.
+Click a district label to see its incident and deadline. **Deploy** or **1–4**
+sends the squad to the open case in the Hub, Reservoir, Terrace or Market.
+**Wait a day** or **Space** advances all deadlines. **Heat guide** explains press
+coverage, funding cuts and inquiries. **Debrief** or **Enter** closes a finished
+mission and returns to Calyx.
 
-Click **Landmarks** or press **L** to inspect the [nine faction headquarters](docs/design/factions.md#headquarters).
-Use **Previous** and **Next** or the left and right arrow keys to move between them.
-**Esc** or **L** returns to the same district selection. Browsing leaves the
-campaign clock and incidents unchanged.
+| City control | What it opens |
+| --- | --- |
+| Click a building | Its dossier, owner, accessible areas and latest case |
+| **Dossier** or **I** | The selected district's incident file. The button also opens the directory in quiet districts. |
+| **M** | Correspondence from the latest campaign update. **Open file** follows a case to its property. |
+| **L** | Tour of the [nine faction headquarters](docs/design/factions.md#headquarters), including Skyward on the Rim and Caisson underground. **File** opens the property. |
+| **B** | Headquarters. Hire the crew and pay for one restoration at a time. Waiting or completing a mission advances construction. |
+| **←** and **→** | Browse buildings in the same district, letters or landmarks |
+| **Esc** | Return to the map |
 
-After the mission, click **Debrief** or press **Enter** to return to Calyx.
-The trains, airships, water and camera animate independently of the city clock.
-The miniature is built in [skyline.rs](crates/game/src/city/skyline.rs).
-Its landmark positions anchor both the map labels and the camera trips.
+Use the **Ring** button in a dossier to jump to the next populated boulevard
+in that district. **Civic** wraps back to the landmarks. Browsing leaves the
+clock alone. Only an active incident permits deployment.
+The address stays fixed through a restart and is recorded in each new replay.
+After one day, an outside faction can send a team to an open case. Check
+**Mail** and the dossier for who arrived and how their relations with the host
+changed. Their personnel will be in the section if you deploy.
+
+### Saving and resuming
+
+The game automatically saves strategic decisions and the active mission to
+`saves/campaign.json` in the working directory. Run `cargo run` from the same
+directory to continue. Choose a different filename to start or resume another
+campaign without touching the default one.
+
+```sh
+cargo run -- --campaign saves/second.json
+```
+
+Use the same game build when resuming. A campaign contains its decision history
+and mission commands. A broken file, unsupported version or mission hash
+mismatch stops loading before the game writes to that slot. The tactical
+`--replay` command remains separate. Use one running game per save file.
+
+The [miniature](crates/game/src/city/skyline.rs) shares its address book with
+[the simulation](crates/sim/src/sites.rs). The district labels mark wards and
+camera trips target the actual property. Trains, pedestrians, taxis, airships,
+fountains and Panorama's displays move independently of the campaign clock.
 [City materials](crates/game/src/city/texture.rs) generate repeating colour
 and normal maps at startup. The buildings share one material per finish.
 Each finish sets its texture scale in miniature coordinates, and smaller
-mip levels filter the detail as the camera pulls away. All four districts
-still use the prototype tactical map.
+mip levels filter the detail as the camera pulls away.
+
+[Mission layouts](crates/sim/src/venues.rs) cover 24 faction headquarters areas,
+the shared Hub plaza, Pump Street in Market hall and 453 numbered properties.
+The numbered addresses use residential, factory, hospital and shop templates
+with individual entrances and service bays. Each area has two playable sections,
+so 479 areas give 958 small maps. A mission occupies just two local floors,
+such as the Senate's delegates’ aisle on floors 67–68. See [ADR 0033](docs/decisions/0033-city-sites-and-restoration.md).
+
+## Try a section directly
+
+Run `cargo run -- --section amarant` for a two-floor investigation. These
+standalone cases record tactical replays and leave campaign saves alone.
+Press **R** to retry. Close the window to leave a standalone session.
+
+| `--section` | Location | Assignment |
+| --- | --- | --- |
+| `senate` | Delegates’ aisle and private box | Evacuate three people |
+| `amarant` | Seedling walk and overhead path | Visit both evidence markers |
+| `caisson` | Underground lift junction and gantry | Escort the marked worker to safety |
+| `residence` | Apartments and shared landing | Visit the terminal and return to the west exit |
+| `market` | Pump Street delivery lane and pedestrian bridge | Hold the seal through two round ends |
+
+For a visual check, run
+`cargo run --example calyx_landmarks_check -- /tmp/calyx-sections 1440 810 sections`.
+Each set of three PNGs shows the opening with normal fog, a cutaway of
+both levels and a rotated lower-floor view. The last two reveal terrain
+for inspection. The standalone missions use normal visibility throughout.
 
 ## Tactical view
+
+The upper right panel gives the objective and current progress. Gold arrows mark
+the points you need. Use the level keys to see upstairs. The squad arrives near
+the north lift or platform. The brass edge marks the playable boundary.
+
+| Mission | Success condition |
+| --- | --- |
+| Combat | Clear the section of enemies |
+| Rescue | Get the designated staff member C20 to an exit |
+| Investigation | Move onto both evidence sites, in either order |
+| Containment | Keep a squad member on the seal at two consecutive round ends |
+| Infiltration | Reach the terminal and bring the same agent to the marked west exit |
+| Evacuation | Get three civilians out. Press do not count. |
+
+Click an adjacent civilian to order evacuation. They travel in the civilian
+phase. A person who gets out independently also counts. Losing the courier
+fails infiltration. Losing the squad fails any objective. See
+[ADR 0034](docs/decisions/0034-section-operations.md).
 
 Press **Tab** to center the view on the active agent while keeping the current
 zoom and rotation. The mint ring follows the agent as they move. The lower

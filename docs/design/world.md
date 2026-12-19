@@ -19,6 +19,10 @@ Provisional. The city is built in concentric rings around a central Hub, and div
 - **The Rim:** where the city meets the Canopy wall; ship gates, cheap housing and Skyward's strongest following.
 - **Below:** the undercity runs under every district, the Caisson Syndicate's ground.
 
+In the playable city, four districts handle incidents. The Hub contains the Senate, Wellspring, the Reserve and the shared plaza. Reservoir handles the Conservancy and Pax, Terrace handles Amarant and Panorama, and Market handles Market hall, Skyward and Caisson. These are dispatch jurisdictions. Skyward still stands on the Rim and Caisson occupies the halls below it. A building can belong to a different faction from its district. Numbered properties occupy ten rings. See [ADR 0033](../decisions/0033-city-sites-and-restoration.md).
+
+A dispatch address narrows the city down to a playable section. In Reservoir ward, North Intake contains the Conservancy, whose treatment works include the east filtration gallery on floors 47–48. Charter Steps is the neighbourhood around Pax. The same hierarchy applies outdoors, where an address might refer to the approach to an aqueduct or one stop on the Hub plaza. Floor numbers describe the city. The grid uses local levels zero and one, including in the undercity.
+
 The rings put the three acts on the map: act 1 happens everywhere, act 2 goes down from the centre, act 3 goes out through the Rim. The Veil is thinnest at the Rim, and the tap sits under the Hub.
 
 **Essential systems:** power, water, transit, policing, media, food and biotech, finance, labor.

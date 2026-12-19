@@ -28,13 +28,23 @@ pub enum FogLook {
 }
 
 /// Every cell the squad has ever seen.
-#[derive(Resource, Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Resource, Clone, Debug, Default, Eq)]
 pub struct FogMemory {
+    // Keep this with the explored cells. Installing a save replaces both,
+    // even if the city preview already had a different battle generation.
+    generation: Option<u64>,
     seen: BTreeSet<GridPos>,
     // Share this frame's sight with terrain, tint and transient effects.
     pub(crate) visible: BTreeSet<GridPos>,
 }
 
+// Restarting or loading creates a different session. The player's
+// knowledge is the same whenever both sets of cells agree.
+impl PartialEq for FogMemory {
+    fn eq(&self, other: &Self) -> bool {
+        self.seen == other.seen && self.visible == other.visible
+    }
+}
 impl FogMemory {
     /// Add the cells in view now to the memory. The memory only grows.
     pub fn update(&mut self, view: &BTreeSet<GridPos>) {
@@ -42,6 +52,9 @@ impl FogMemory {
     }
 
     /// Whether the squad has ever seen `p`.
+    pub(crate) fn known(&self) -> impl Iterator<Item = GridPos> + '_ {
+        self.seen.iter().copied()
+    }
     pub fn knows(&self, p: GridPos) -> bool {
         self.seen.contains(&p)
     }
@@ -90,16 +103,19 @@ pub fn apply_fog(
     sim: Res<BattleSim>,
     view: Option<Res<crate::View>>,
     mut memory: ResMut<FogMemory>,
-    mut generation: Local<u64>,
     mut units: FogUnits,
     mut civilians: Query<
         (&CivilianMarker, &mut Visibility, Option<&WalkMotion>),
         Without<UnitMarker>,
     >,
 ) {
-    if *generation != sim.generation() {
-        *generation = sim.generation();
-        *memory = FogMemory::default();
+    // On first update a saved mission may already have explored terrain.
+    if memory
+        .generation
+        .replace(sim.generation())
+        .is_some_and(|old| old != sim.generation())
+    {
+        memory.seen.clear();
     }
     let Some(battle) = sim.battle() else { return };
     let grid = sim.state().grid();

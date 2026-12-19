@@ -13,7 +13,7 @@ use sim::city::{
     INCIDENT_DAYS, INQUIRY_DAYS, START_FUNDING, prototype_districts,
 };
 use sim::heat::{DECAY_PER_DAY, DistrictId, EXPOSE_AT, INQUIRY_AT};
-use sim::prototype_map::prototype_mission;
+
 use sim::results::{MissionReport, StandingChange};
 use sim::scrutiny::{Band, PRESS_ARRIVES};
 
@@ -96,7 +96,9 @@ fn heat_carries_from_one_mission_to_the_next_in_the_same_district() {
     );
 
     // And the battle starts with it: past the press threshold the crew is already there.
-    let state = prototype_mission(next.context.district_owner, next.heat, next.seed);
+    let state = next
+        .location
+        .mission(next.context.district_owner, next.heat, next.seed);
     assert_eq!(state.district_heat(), next.heat);
     if next.heat >= PRESS_ARRIVES {
         let battle = state.battle().expect("a mission has a battle");
@@ -127,6 +129,7 @@ fn a_debrief_pays_the_cover_up_and_applies_the_standing_change() {
     assert_eq!(c.funding(), START_FUNDING - 45 + DAILY_GRANT);
     assert_eq!(c.standing(owner), 10 - 4);
     assert!(events.contains(&CityEvent::MissionDebriefed {
+        location: plan.location,
         district: d,
         heat_added: 2,
         cover_up_paid: 45,
@@ -188,7 +191,10 @@ fn an_inquiry_closes_the_district_until_it_ends() {
 fn an_incident_left_too_long_goes_to_its_owner_at_a_cost_in_standing() {
     let (mut c, _) = Campaign::prototype();
     let d = open(&c);
-    let owner = c.district(d).expect("listed").owner;
+    let location = c.incident(d).expect("open").location;
+    let owner = location
+        .building()
+        .owner(c.district(d).expect("listed").owner);
     let days = c.incident(d).expect("open").days_left;
     assert_eq!(days, INCIDENT_DAYS);
     let mut events = Vec::new();
@@ -196,6 +202,7 @@ fn an_incident_left_too_long_goes_to_its_owner_at_a_cost_in_standing() {
         events.extend(c.wait().expect("no mission"));
     }
     assert!(events.contains(&CityEvent::IncidentIgnored {
+        location,
         district: d,
         owner,
         standing: IGNORED_STANDING,

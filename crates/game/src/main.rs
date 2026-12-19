@@ -14,6 +14,8 @@ use sim::replay::state_hash;
 
 fn main() -> std::io::Result<()> {
     let mut args = std::env::args_os().skip(1);
+    let mut section = None;
+    let mut path = std::path::PathBuf::from("saves/campaign.json");
     if let Some(flag) = args.next() {
         if flag == "--replay"
             && let Some(path) = args.next()
@@ -27,9 +29,28 @@ fn main() -> std::io::Result<()> {
             );
             return Ok(());
         }
-        return Err(std::io::Error::other(
-            "usage: megacity-tactics [--replay <file>]",
-        ));
+        if flag == "--section"
+            && let Some(id) = args.next()
+            && args.next().is_none()
+        {
+            let (_, plan) = megacity_tactics::playtest::sections()
+                .find(|(name, _)| id == *name)
+                .ok_or_else(|| {
+                    std::io::Error::other(
+                        "choose a section with --section senate|amarant|caisson|residence|market",
+                    )
+                })?;
+            section = Some(plan);
+        } else if flag == "--campaign"
+            && let Some(file) = args.next()
+            && args.next().is_none()
+        {
+            path = file.into();
+        } else {
+            return Err(std::io::Error::other(
+                "usage: megacity-tactics [--replay <file> | --campaign <save-file> | --section <name>]",
+            ));
+        }
     }
 
     let mut app = App::new();
@@ -59,12 +80,17 @@ fn main() -> std::io::Result<()> {
     })
     // Shows the results panel once the battle sets `MissionResults`.
     .add_plugins(ResultsPlugin)
-    // Starts on the city map; choosing a district launches its mission (ADR 0015).
-    .add_plugins(CityPlugin)
     .insert_resource(prototype_faction_names());
     app.world_mut()
         .resource_mut::<BattleSim>()
         .record_to("playtests".into());
+    if let Some(plan) = section {
+        app.insert_resource(megacity_tactics::results::Mission(plan.context));
+        app.world_mut().resource_mut::<BattleSim>().launch(plan);
+    } else {
+        app.add_plugins(CityPlugin);
+        megacity_tactics::saves::install(&mut app, path)?;
+    }
     app.run();
     Ok(())
 }

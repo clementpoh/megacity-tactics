@@ -28,4 +28,4 @@ Details are in README.md, "The player". Outpost count and examples are placehold
 - Base building stays political through the outposts' landlords, without a building to manage in every district.
 - The dig-down HQ gives the art strata (README.md, Tone) and the archive reveal a place in the base screen.
 - Whether the HQ can be raided, and whether outposts affect response time in their districts, is left open.
-- Nothing here is built; bases are out of scope for the prototype milestone.
+- [ADR 0033](0033-city-sites-and-restoration.md) implements the headquarters restoration loop. Outposts and staffing are still proposals.

@@ -1,6 +1,7 @@
 //! Calyx, from the ring wall down to individual rooftop gardens.
 use super::{geometry::*, landmarks, texture::Finish};
 use bevy::prelude::*;
+use sim::sites::{Lot, RINGS, lots};
 use std::f32::consts::{PI, TAU};
 
 pub(super) const BASIN: Vec3 = Vec3::new(-10.4, 0., 2.1);
@@ -288,9 +289,21 @@ fn gardens(m: &mut Batch) {
     tower(m, MARKET + v(-1.64, 0.2, -0.58), 0.34, 2.8);
 }
 
+pub(super) fn address(lot: Lot) -> (Vec3, f32, f32) {
+    let r = [9.37, 12.92, 16.83, 20.7, 24.58, 29., 34., 40., 47., 54.][lot.ring()];
+    let a = TAU * lot.plot() as f32 / f32::from(RINGS[lot.ring()]);
+    let p = radial(a) * r;
+    if lot.outer() {
+        return (p, a, 1.2 + lot.style() as f32 * 0.062);
+    }
+    let h = (1.03 + 0.023 * lot.style() as f32) * if p.z > 6. { 0.62 } else { 1. };
+    (p, a, h)
+}
+
 pub(super) fn district() -> Batch {
     let mut m = Batch::default();
     m.disk(up(-0.35), 27., 0.41, Paint(Finish::Paving, 0xd8c79e));
+    m.ring(up(0.09), 5.39, 0.31, 0.055, IVORY);
     for r in [6.75, 8., 14.84, 18.52, 23.] {
         m.ring(up(0.064), r, 0.71, 0.023, Paint(Finish::Paving, 0x70888a));
         m.ring(up(0.09), r, 0.027, 0.008, IVORY);
@@ -309,37 +322,17 @@ pub(super) fn district() -> Batch {
             }
         }
     }
-    for (ring, (r, n)) in [
-        (9.37, 32),
-        (12.92, 43),
-        (16.83, 56),
-        (20.7, 61),
-        (24.58, 63),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        for (i, a) in angles(n) {
-            let p = radial(a) * r;
-            let seed = (i * 31 + ring * 421) % 79;
-            if landmarks::reserved(p, 1.28)
-                || [BASIN, FARM, MARKET]
-                    .iter()
-                    .any(|&land| p.distance(land) < 4.97)
-                || i % 9 == 0
-            {
-                continue;
-            }
-            let h = (1.03 + 0.023 * seed as f32) * if p.z > 6. { 0.62 } else { 1. };
-            if seed.is_multiple_of(8) {
-                arcade(&mut m, p, 0.88, h, 12);
-                dome(&mut m, p + up(h + 0.14), 0.83);
-            } else if seed.is_multiple_of(13) && p.x.abs() > 2. {
-                tower(&mut m, p, 0.65, h * 1.9);
-            } else {
-                residence(&mut m, p, a, 1.58, h, seed);
-                m.tree(p + radial(a) * 0.89, 0.65, seed);
-            }
+    for lot in lots().filter(|l| !l.outer()) {
+        let (p, a, h) = address(lot);
+        let seed = lot.style();
+        if seed.is_multiple_of(8) {
+            arcade(&mut m, p, 0.88, h, 12);
+            dome(&mut m, p + up(h + 0.14), 0.83);
+        } else if seed.is_multiple_of(13) && p.x.abs() > 2. {
+            tower(&mut m, p, 0.65, h * 1.9);
+        } else {
+            residence(&mut m, p, a, 1.58, h, seed);
+            m.tree(p + radial(a) * 0.89, 0.65, seed);
         }
     }
     for (j, r) in [8.5, 11.26, 14.14, 17.92].into_iter().enumerate() {
@@ -374,43 +367,38 @@ pub(super) fn district() -> Batch {
 pub(super) fn rim() -> Batch {
     let mut m = Batch::default();
     landmarks::rim_section(&mut m);
-    for (j, r) in [29., 34., 40., 47., 54.].into_iter().enumerate() {
-        for (i, a) in angles(80 + j * 11) {
-            let seed = (i * 53 + j * 141) % 73;
-            let p = radial(a) * r;
-            if p.z > 10. || (p.z < -39. && p.x.abs() < 10.) {
-                continue;
-            }
-            let h = 1.2 + seed as f32 * 0.062;
-            // Leave a gap behind the Wellspring crown in the overview.
-            if seed.is_multiple_of(6) && (landmarks::rim_rotation() * p).x.abs() > 3. {
-                tower(&mut m, p, 0.93, h * 1.55);
-            } else {
+    for lot in lots().filter(|l| l.outer()) {
+        let (p, a, h) = address(lot);
+        let seed = lot.style();
+        let i = lot.plot();
+        // Leave a gap behind the Wellspring crown in the overview.
+        if seed.is_multiple_of(6) && (landmarks::rim_rotation() * p).x.abs() > 3. {
+            tower(&mut m, p, 0.93, h * 1.55);
+        } else {
+            m.block(
+                p + up(h * 0.5),
+                Vec3::new(2.08, h, 2.34),
+                a,
+                if i % 2 == 0 { SHADE } else { STONE },
+            );
+            for k in 1..=3 {
                 m.block(
-                    p + up(h * 0.5),
-                    Vec3::new(2.08, h, 2.34),
+                    p + up(h * k as f32 / 4.),
+                    Vec3::new(2.1, 0.26, 2.36),
                     a,
-                    if i % 2 == 0 { SHADE } else { STONE },
+                    GLASS,
                 );
-                for k in 1..=3 {
-                    m.block(
-                        p + up(h * k as f32 / 4.),
-                        Vec3::new(2.1, 0.26, 2.36),
-                        a,
-                        GLASS,
-                    );
-                }
-                for k in [-0.84, 0., 0.84] {
-                    m.block(
-                        p + up(h * 0.5) + tangent(a) * k,
-                        Vec3::new(0.18, h, 2.41),
-                        a,
-                        STONE,
-                    );
-                }
-                m.block(p + up(h), Vec3::new(2.21, 0.15, 2.42), a, IVORY);
-                m.block(p + up(h + 0.12), Vec3::new(1.75, 0.24, 1.98), a, GRASS);
             }
+            for k in [-0.84, 0., 0.84] {
+                m.block(
+                    p + up(h * 0.5) + tangent(a) * k,
+                    Vec3::new(0.18, h, 2.41),
+                    a,
+                    STONE,
+                );
+            }
+            m.block(p + up(h), Vec3::new(2.21, 0.15, 2.42), a, IVORY);
+            m.block(p + up(h + 0.12), Vec3::new(1.75, 0.24, 1.98), a, GRASS);
         }
     }
     m.ring(Vec3::ZERO, 59., 2., 11., SHADE);

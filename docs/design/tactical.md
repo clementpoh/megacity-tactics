@@ -82,7 +82,13 @@ Maps use tile-based destruction on a 3D grid, as in the original X-COM and Apoca
 - Visuals are modular 3D pieces snapped to the grid, swapped for damaged and destroyed versions rather than physically fractured.
 - A tactical map covers a small section of a property or street. Its address includes the district, neighbourhood, building or outdoor site, floors and section. [ADR 0032](../decisions/0032-map-generation.md) proposes assembling a stable section plan from rooms, spans and fixtures. The incident selects compatible objectives and personnel. Corridors and facades can continue beyond the playable grid.
 
-**Prototype scope:** one map, 2 levels, destructible walls and props, owner tags, and one embedded system (a water main). Collapse comes after. Placed with ADR 0026: one gas tank in the market beside the kitchen wall's gas line (at (3,15), so its blast reaches the line), owned by the district with Wellspring gas, and one Watershed water tank in the street between the market and the pump station (at (9,16)), close enough to the market to douse its east end.
+**Playable sites.** Each incident selects one 24 × 24 section spanning two local levels. Every area has a front section and a service section. A building continues beyond the map, with a lift or platform by the squad and four routes out. The decoration beyond the brass boundary has no grid cells. A building can have several incident areas. The Senate chamber, its public concourse and its archives each have their own floor plan. Hub plaza has shared ownership. Ordinary properties reuse four plans with address-specific approaches. Market hall retains Pump Street. Every plan uses the same rules for cover, sight, destruction, evacuation and embedded systems. The district determines utilities and civilian routines ([ADR 0033](../decisions/0033-city-sites-and-restoration.md)). The architecture determines where the squad enters, which aisles have patrols and the shape of the upper route. Two lobby stairs and a far stair serve a private box, hanging path, gantry, shared landing or bridge. Pump Street’s original front section retains its office stair and inaccessible roof. Collapse comes later.
+
+**Pump Street.** Placed with ADR 0026: one gas tank in the market beside the kitchen wall's gas line (at (3,15), so its blast reaches the line), owned by the district with Wellspring gas, and one Watershed water tank in the street between the market and the pump station (at (9,16)), close enough to the market to douse its east end.
+
+## Section objectives
+
+The assigned objective controls the result. Combat requires clearing the section. Rescue follows one designated staff member all the way to safety. Evacuation counts three bystanders who have left. Investigation requires visiting both evidence sites, one on each floor. Containment requires holding a seal across two consecutive round ends. Infiltration requires the same agent to reach the terminal and return to the west exit. Look upstairs in service sections and downstairs in public sections. An agent lost on the return trip fails the operation. All use the same command log and host standing rules. See [ADR 0034](../decisions/0034-section-operations.md).
 
 ## Witnesses, collateral and civilians
 
@@ -110,7 +116,7 @@ Provisional (ADR 0012). Scrutiny is how many eyes are on a district, not how muc
 **Collateral**
 
 - Every map part has an owner and a value. The results screen tallies damage per faction and the resulting change in standing.
-- A faction that requested the mission tolerates more damage than one whose district the agency entered uninvited.
+- A faction that requested the mission tolerates more damage than one whose property the agency entered uninvited.
 - Damage to embedded systems persists after the mission (a burst water main leaves a district dry for days, raising unrest). The prototype only counts it.
 
 **Civilian harm**

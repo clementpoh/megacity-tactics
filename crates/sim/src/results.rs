@@ -57,9 +57,10 @@ impl Stance {
     }
 }
 
-/// What the mission was, politically: whose district, and whether they asked.
+/// The host of the mission and whether they asked for assistance.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MissionContext {
+    /// The site owner, which may differ from the dominant district faction.
     pub district_owner: FactionId,
     pub stance: Stance,
 }

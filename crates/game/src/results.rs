@@ -20,7 +20,7 @@ use crate::models::motion::CombatPlayback;
 #[derive(Resource, Clone, Debug, Default)]
 pub struct MissionResults(pub Option<MissionReport>);
 
-/// The mission's politics: whose district it is, and whether they asked for it.
+/// The mission's politics: who owns the site, and whether they asked for it.
 #[derive(Resource, Clone, Copy, Debug)]
 pub struct Mission(pub MissionContext);
 
@@ -53,7 +53,14 @@ impl FactionNames {
 /// in data files; the market ward's owner is not named yet.
 pub fn prototype_faction_names() -> FactionNames {
     use sim::prototype_map::{BIOTECH_HOUSE, DISTRICT_OWNER, POWER_UTILITY, WATER_MONOPOLY};
+    use sim::sites::*;
     FactionNames(BTreeMap::from([
+        (SENATE, "Senate of Calyx".into()),
+        (RESERVE, "Founders' Reserve".into()),
+        (PAX, "Pax Mutual".into()),
+        (PANORAMA, "Panorama".into()),
+        (SKYWARD, "Skyward".into()),
+        (CAISSON, "Caisson Syndicate".into()),
         (DISTRICT_OWNER, "Market owner (unnamed)".to_string()),
         (BIOTECH_HOUSE, "House Amarant".to_string()),
         (WATER_MONOPOLY, "Watershed Conservancy".to_string()),
@@ -194,6 +201,7 @@ pub fn publish_results(
 
 /// Rebuild the panel whenever the results or the names change.
 pub fn show_results(
+    sim: Option<Res<BattleSim>>,
     mut commands: Commands,
     results: Res<MissionResults>,
     names: Res<FactionNames>,
@@ -208,6 +216,15 @@ pub fn show_results(
     let Some(report) = &results.0 else {
         return;
     };
+    let mut lines = report_lines(report, &names);
+    if let Some(sim) = sim
+        && let Some(location) = sim.location()
+    {
+        if let Some(b) = sim.battle() {
+            lines[0] = format!("MISSION RESULTS  /  {}", b.objective().task().name());
+        }
+        lines[1] = format!("{} · {}", location.title(), location.address());
+    }
     commands.spawn((
         ResultsPanel,
         Node {
@@ -219,7 +236,7 @@ pub fn show_results(
         },
         BackgroundColor(Color::srgba(0.05, 0.07, 0.1, 0.85)),
         children![(
-            Text::new(report_lines(report, &names).join("\n")),
+            Text::new(lines.join("\n")),
             TextFont {
                 font_size: FontSize::Px(18.0),
                 ..default()

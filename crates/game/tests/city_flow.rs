@@ -207,7 +207,14 @@ fn a_playtest_recording_replays_after_a_restart() {
         .unwrap()
         .path();
 
+    let site = city(&app).mission.unwrap().location;
+    let data = std::fs::read_to_string(&first).unwrap();
+    let header: serde_json::Value = serde_json::from_str(data.lines().next().unwrap()).unwrap();
+    assert_eq!(header["version"], 3);
+    assert_eq!(header["task"], city(&app).mission.unwrap().task.name());
+    assert_eq!(header["site"], site.key());
     tap(&mut app, KeyCode::KeyR);
+    assert_eq!(app.world().resource::<BattleSim>().location(), Some(site));
     assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 2);
     // A process interrupted in the middle of a write leaves the complete prefix usable.
     std::fs::OpenOptions::new()
@@ -233,5 +240,231 @@ fn a_playtest_recording_replays_after_a_restart() {
     assert_eq!(
         String::from_utf8(output.stdout).unwrap().trim(),
         format!("Replayed {ticks} commands. State hash {hash:016x}")
+    );
+}
+
+#[test]
+fn only_legacy_recordings_default_to_pump_street() {
+    let mut file = tempfile::NamedTempFile::new().unwrap();
+    let expected = sim::prototype_map::prototype_mission(sim::grid::FactionId(1), 2, 3);
+    let mut header = serde_json::json!({
+        "version":1,"owner":1,"heat":2,"seed":3,"start_hash":state_hash(&expected)
+    });
+    writeln!(file, "{header}").unwrap();
+    assert_eq!(
+        state_hash(&replay_file(file.path()).unwrap()),
+        state_hash(&expected)
+    );
+    header["version"] = 2.into();
+    for site in [serde_json::Value::Null, "unknown".into()] {
+        header["site"] = site;
+        std::fs::write(file.path(), format!("{header}\n")).unwrap();
+        assert_eq!(
+            replay_file(file.path()).unwrap_err().kind(),
+            std::io::ErrorKind::InvalidData
+        );
+    }
+}
+
+#[test]
+fn reopening_restores_city_then_a_live_mission_and_a_debrief() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("campaign.json");
+    let reopen = || {
+        let mut fresh = app();
+        megacity_tactics::saves::install(&mut fresh, path.clone()).unwrap();
+        fresh
+    };
+    let mut running = reopen();
+    tap(&mut running, KeyCode::Space);
+    let mut restored = reopen();
+    assert_eq!(city(&running).campaign, city(&restored).campaign);
+    assert_eq!(city(&running).news, city(&restored).news);
+    let i = city(&restored)
+        .campaign
+        .districts()
+        .iter()
+        .position(|d| {
+            city(&restored)
+                .campaign
+                .incident(d.id)
+                .is_some_and(|a| a.team.is_some())
+        })
+        .unwrap();
+    tap(&mut restored, KEYS[i]);
+    let plan = city(&restored).mission.unwrap();
+    restored
+        .world_mut()
+        .resource_mut::<BattleSim>()
+        .send(Command::Turn {
+            unit: UnitId(1),
+            facing: sim::fog::Facing::North,
+        });
+    restored.update();
+    let state = restored.world().resource::<BattleSim>().state();
+    let visible = sim::fog::squad_view(state.grid(), state.battle().unwrap());
+    let memory = restored
+        .world()
+        .resource::<megacity_tactics::fog::FogMemory>();
+    assert!(
+        state
+            .grid()
+            .iter()
+            .any(|(p, _)| memory.knows(p) && !visible.contains(&p)),
+        "reload must preserve cells outside current sight"
+    );
+    let hash = state_hash(state);
+    let mut live = reopen();
+    assert!(!paused(&live));
+    assert_eq!(city(&live).mission, Some(plan));
+    assert_eq!(
+        state_hash(live.world().resource::<BattleSim>().state()),
+        hash
+    );
+    assert_eq!(
+        live.world().resource::<BattleSim>().log(),
+        restored.world().resource::<BattleSim>().log()
+    );
+    live.update();
+    assert_eq!(
+        live.world().resource::<megacity_tactics::fog::FogMemory>(),
+        restored
+            .world()
+            .resource::<megacity_tactics::fog::FogMemory>()
+    );
+    tap(&mut live, KeyCode::KeyR);
+    let mut restarted = reopen();
+    assert!(restarted.world().resource::<BattleSim>().log().is_empty());
+    // Drive a real outcome through logged commands so a reload can independently
+    // reconstruct the report and its funding, heat and standing changes.
+    let mut sim = restarted.world_mut().resource_mut::<BattleSim>();
+    for _ in 0..120 {
+        let b = sim.battle().unwrap();
+        if b.outcome().is_some() {
+            break;
+        }
+        let id = b.active().unwrap();
+        if b.unit(id).unwrap().side() == sim::battle::Side::Squad {
+            sim.send(Command::Ignite { unit: id });
+        }
+        sim.send(Command::EndTurn);
+    }
+    assert!(sim.battle().unwrap().outcome().is_some());
+    restarted.update();
+    let mut results = reopen();
+    results.update();
+    assert!(results.world().resource::<MissionResults>().0.is_some());
+    tap(&mut results, KeyCode::Enter);
+    assert!(city(&results).mission.is_none());
+    let debrief = reopen();
+    assert!(paused(&debrief));
+    assert!(
+        city(&debrief)
+            .campaign
+            .record(plan.location.building())
+            .is_some()
+    );
+    assert_eq!(city(&debrief).campaign, city(&results).campaign);
+    assert_eq!(city(&debrief).news, city(&results).news);
+}
+
+#[test]
+fn containment_can_finish_after_reopening_halfway_through_the_hold() {
+    fn finish_round(sim: &mut BattleSim) {
+        let battle = sim.battle().unwrap();
+        let round = battle.round_number();
+        for _ in 0..battle.unit_ids().len() {
+            sim.send(Command::EndTurn);
+            let b = sim.battle().unwrap();
+            if b.outcome().is_some() || b.round_number() != round {
+                return;
+            }
+        }
+        panic!("round did not advance");
+    }
+
+    let dir = tempfile::tempdir().unwrap();
+    let reopen = || {
+        let mut fresh = app();
+        megacity_tactics::saves::install(&mut fresh, dir.path().join("campaign.json")).unwrap();
+        fresh
+    };
+    let mut running = reopen();
+    tap(&mut running, KeyCode::Digit2);
+    let mut sim = running.world_mut().resource_mut::<BattleSim>();
+    let battle = sim.battle().unwrap();
+    assert_eq!(
+        battle.objective().task(),
+        sim::objectives::Task::Containment
+    );
+    let seal = battle.objective().markers(battle)[0];
+    let unit = UnitId(1);
+    let start = battle.unit(unit).unwrap().pos();
+    let path =
+        sim::path::find_path(sim.state().grid(), start, seal, |p| !battle.grid_free(p)).unwrap();
+    for to in path.steps {
+        let order = Command::Move { unit, to };
+        if sim
+            .battle()
+            .unwrap()
+            .check(sim.state().grid(), order)
+            .is_err()
+        {
+            finish_round(&mut sim);
+        }
+        sim.send(order);
+        assert_eq!(sim.refusal(), None);
+    }
+    finish_round(&mut sim);
+    running.update();
+    let mut resumed = reopen();
+    let mut sim = resumed.world_mut().resource_mut::<BattleSim>();
+    let b = sim.battle().unwrap();
+    assert_eq!(b.objective().status(b), "Seal held  1/2 rounds");
+    finish_round(&mut sim);
+    assert_eq!(sim.battle().unwrap().outcome(), Some(Outcome::SquadWon));
+}
+
+#[test]
+fn invalid_campaign_files_are_preserved() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("campaign.json");
+    for bytes in [
+        "{",
+        r#"{"version":99,"history":[],"active":null,"explored":[]}"#,
+        r#"{"version":1,"history":[{"Restore":"Containment"}],"active":null,"explored":[]}"#,
+    ] {
+        std::fs::write(&path, bytes).unwrap();
+        let mut fresh = app();
+        assert!(megacity_tactics::saves::install(&mut fresh, path.clone()).is_err());
+        fresh.update();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), bytes);
+    }
+}
+
+#[test]
+fn standalone_sections_launch_and_replay_without_a_campaign() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut sim = BattleSim::new(prototype_state());
+    let mut names = Vec::new();
+    for (name, plan) in megacity_tactics::playtest::sections() {
+        names.push(name);
+        let path = dir.path().join(name);
+        sim.record_to(path.clone());
+        sim.launch(plan);
+        assert_eq!(sim.location(), Some(plan.location));
+        sim.send(Command::EndTurn);
+        let file = std::fs::read_dir(path)
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        let replayed = replay_file(&file).unwrap();
+        assert_eq!(state_hash(&replayed), state_hash(sim.state()));
+    }
+    assert_eq!(
+        names,
+        ["senate", "amarant", "caisson", "residence", "market"]
     );
 }

@@ -236,13 +236,11 @@ pub fn prototype_map_owned_by(owner: FactionId) -> TileGrid {
     grid.build()
 }
 
-/// A squad of four, three enemies in the pump station and a Silt in standing water.
-pub fn prototype_units() -> Vec<Unit> {
-    let squad = [(2, 2, 9), (3, 2, 8), (2, 3, 7), (3, 3, 6)];
-    let enemies = [(20, 18, 8), (19, 19, 5), (20, 20, 4)];
+/// The four agents shared by all sites.
+pub(crate) fn squad_units(x: u16, y: u16, facing: [Facing; 4]) -> Vec<Unit> {
+    let squad = [(x, y, 9), (x + 1, y, 8), (x, y + 1, 7), (x + 1, y + 1, 6)];
+
     let mut units = Vec::new();
-    // Squad units start facing east (ADR 0019): toward the pump station, so the front arc is
-    // visible from the first frame and points at the way the squad needs to go.
     for (i, (x, y, init)) in squad.into_iter().enumerate() {
         units.push(
             Unit::with_facing(
@@ -251,11 +249,18 @@ pub fn prototype_units() -> Vec<Unit> {
                 GridPos { x, y, z: 0 },
                 10,
                 init,
-                Facing::East,
+                facing[i],
             )
             .with_weapon(crate::ranged::CARBINE),
         );
     }
+    units
+}
+
+/// A squad of four, three enemies in the pump station and a Silt in standing water.
+pub fn prototype_units() -> Vec<Unit> {
+    let mut units = squad_units(2, 2, [Facing::East; 4]);
+    let enemies = [(20, 18, 8), (19, 19, 5), (20, 20, 4)];
     // Each enemy's starting facing (ADR 0019, proposed): enemies never turn toward a unit they
     // cannot see, so these are fixed. Chosen to face the squad's side of the pump station,
     // on the open floor each enemy can see down; the squad starts out of every enemy's sight.
@@ -377,7 +382,12 @@ pub fn prototype_battle() -> Battle {
     battle
 }
 
-fn part(kind: PartKind, material: Material, owner: Option<FactionId>, value: u32) -> MapPart {
+pub(crate) fn part(
+    kind: PartKind,
+    material: Material,
+    owner: Option<FactionId>,
+    value: u32,
+) -> MapPart {
     MapPart {
         kind,
         material,
@@ -389,7 +399,7 @@ fn part(kind: PartKind, material: Material, owner: Option<FactionId>, value: u32
 }
 
 /// A concrete wall, optionally carrying a city system with its own owner and value.
-fn wall(
+pub(crate) fn wall(
     owner: Option<FactionId>,
     value: u32,
     system: Option<(EmbeddedSystem, FactionId, u32)>,

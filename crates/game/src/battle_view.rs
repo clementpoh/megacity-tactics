@@ -22,7 +22,7 @@ use sim::enemy_ai::plan_turn;
 use sim::events::{Event, apply_with_events};
 use sim::fog::{Facing, in_front_arc};
 use sim::grid::{GridPos, PartKind, TileGrid};
-use sim::prototype_map::prototype_mission;
+
 use sim::replay::{Command as SimCommand, SimState, StepError};
 use sim::results::mission_report;
 use sim::scrutiny::Band;
@@ -46,6 +46,7 @@ use crate::{CellLevel, MapGrid, View};
 /// The running battle. Read with `state`; change only with `send`.
 #[derive(Resource)]
 pub struct BattleSim {
+    location: Option<sim::sites::Location>,
     state: SimState,
     /// The state the session started from, for restarts and replays.
     start: SimState,
@@ -76,6 +77,7 @@ struct UnitSteps {
 impl BattleSim {
     pub fn new(state: SimState) -> Self {
         Self {
+            location: None,
             start: state.clone(),
             state,
             refusal: None,
@@ -120,12 +122,28 @@ impl BattleSim {
         self.recorder = Some(Recorder::new(directory));
     }
 
-    pub(crate) fn launch(&mut self, mission: MissionPlan) {
-        self.start = prototype_mission(mission.context.district_owner, mission.heat, mission.seed);
+    pub fn location(&self) -> Option<sim::sites::Location> {
+        self.location
+    }
+    /// Start a campaign dispatch or standalone section preview.
+    pub fn launch(&mut self, mission: MissionPlan) {
+        self.location = Some(mission.location);
+        self.start = mission.start();
         if let Some(recorder) = &mut self.recorder {
             recorder.set_mission(mission, &self.start);
         }
         self.restart();
+    }
+
+    // Restore the combat log without playing old animation cues on load.
+    pub(crate) fn resume(&mut self, plan: MissionPlan, entries: &[crate::playtest::Entry]) {
+        self.launch(plan);
+        for command in entries {
+            self.send(command.0);
+        }
+        self.steps.clear();
+        self.combat_cues.clear();
+        self.knockdowns.clear();
     }
 
     /// Back to the starting state, with an empty log.
@@ -1149,6 +1167,18 @@ fn draw_highlights(
             (0.31, hud::MINT),
         ] {
             gizmos.circle(ring, radius, tint);
+        }
+    }
+    for point in battle.objective().markers(battle) {
+        if view.as_ref().is_none_or(|v| v.0.shows(point.z)) {
+            let p = cell_centre(point).with_y(floor_height(point.z) + 0.14);
+            let colour = Color::srgb(1., 0.74, 0.12);
+            gizmos.circle(
+                Isometry3d::new(p, Quat::from_rotation_x(std::f32::consts::FRAC_PI_2)),
+                0.47,
+                colour,
+            );
+            gizmos.arrow(p + Vec3::Y * 1.65, p + Vec3::Y * 0.32, colour);
         }
     }
     draw_facing(&mut gizmos, me.pos(), me.facing(), view.as_deref());

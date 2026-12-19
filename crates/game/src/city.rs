@@ -4,25 +4,29 @@
 //! and keys into campaign commands:
 //!
 //! - On the city map, 1 to 9 answer the incident in that district, and Space waits a day.
+//! - I inspects the active case, M opens correspondence, and B opens the office.
 //! - L opens the landmark tour. Left and right change views and Esc returns to the map.
 //! - In a mission, once the results are up, Enter debriefs it and returns to the city.
 //!
 //! While the city map is up, `BattlePaused` keeps the battle from taking input.
 
+pub(crate) mod fittings;
 mod geometry;
 mod hub;
 mod hud;
 mod landmarks;
 mod motion;
+mod office;
 mod skyline;
 mod texture;
 mod view;
 use bevy::prelude::*;
-use hud::{Action, Selection};
+use hud::{Action, Screen, Selection};
 use sim::city::{Campaign, CityError, CityEvent, MissionPlan};
 use sim::heat::{EXPOSE_AT, INQUIRY_AT};
 use sim::results::Stance;
 use sim::scrutiny::PRESS_ARRIVES;
+use sim::sites::Building;
 
 use crate::battle_view::{BattlePaused, BattleSim};
 use crate::fog::FogMemory;
@@ -89,6 +93,7 @@ impl Plugin for CityPlugin {
             .add_systems(Last, view::advance.run_if(resource_exists::<view::Flight>));
         if app.is_plugin_added::<bevy::render::RenderPlugin>() {
             app.add_systems(Startup, view::build)
+                .add_systems(Update, office::update)
                 .add_systems(
                     Update,
                     motion::animate.run_if(resource_exists::<BattlePaused>),
@@ -126,6 +131,7 @@ fn city_keys(
     mut results: ResMut<MissionResults>,
     fog: Option<ResMut<FogMemory>>,
     roots: Query<(), With<view::CityRoot>>,
+    mut save: Option<ResMut<crate::saves::Slot>>,
 ) {
     if let Some(plan) = city.mission {
         if (keys.just_pressed(KeyCode::Enter) || click == Some(Action::Debrief))
@@ -135,36 +141,126 @@ fn city_keys(
             let success = outcome.is_ok();
             city.record(outcome);
             if success {
+                if let (Some(slot), Some(battle)) = (save.as_mut(), sim.as_ref()) {
+                    slot.complete(plan, battle);
+                }
                 city.mission = None;
                 results.0 = None;
                 selection.reset_news();
                 commands.insert_resource(BattlePaused);
                 if !roots.is_empty() {
-                    commands.insert_resource(view::Flight::new(plan.district));
+                    commands.insert_resource(view::Flight::new(plan.location.building()));
                 }
             }
         }
         return;
     }
-    if let Some(index) = selection.landmark {
-        let count = landmarks::SITES.len();
+    if let Some(Action::File(site)) = click {
+        selection.screen = Screen::File(site);
+        city.refusal = None;
+        return;
+    }
+    if keys.just_pressed(KeyCode::KeyB) || click == Some(Action::Office) {
+        selection.screen = if selection.screen == Screen::Office {
+            Screen::Map
+        } else {
+            Screen::Office
+        };
+        city.refusal = None;
+        return;
+    }
+    if keys.just_pressed(KeyCode::KeyM) || click == Some(Action::Mail) {
+        selection.screen = if matches!(selection.screen, Screen::Mail(_)) {
+            Screen::Map
+        } else {
+            Screen::Mail(0)
+        };
+        return;
+    }
+    if keys.just_pressed(KeyCode::KeyI) && selection.screen == Screen::Map {
+        if let Some(d) = city
+            .campaign
+            .districts()
+            .get(selection.selected(&city.campaign))
+            && let Some(a) = city.campaign.incident(d.id)
+        {
+            selection.screen = Screen::File(a.location.building());
+        }
+        return;
+    }
+    if selection.screen != Screen::Map {
         if keys.just_pressed(KeyCode::Escape)
             || keys.just_pressed(KeyCode::KeyL)
             || click == Some(Action::Back)
         {
-            selection.landmark = None;
-        } else if keys.just_pressed(KeyCode::ArrowRight) || click == Some(Action::Next) {
-            selection.landmark = Some((index + 1) % count);
-        } else if keys.just_pressed(KeyCode::ArrowLeft) || click == Some(Action::Previous) {
-            selection.landmark = Some((index + count - 1) % count);
+            selection.screen = Screen::Map;
+            return;
         }
-        return;
+        if selection.screen == Screen::Office {
+            match click {
+                Some(Action::Restore(room)) => {
+                    city.refusal = city.campaign.restore(room).err();
+                    if city.refusal.is_none()
+                        && let Some(slot) = save.as_mut()
+                    {
+                        slot.order(room);
+                    }
+                }
+                Some(Action::Wait) => {
+                    let events = city.campaign.wait();
+                    if events.is_ok()
+                        && let Some(slot) = save.as_mut()
+                    {
+                        slot.wait();
+                    }
+                    city.record(events);
+                    selection.reset_news();
+                }
+                _ => {}
+            }
+            return;
+        }
+        let next = keys.just_pressed(KeyCode::ArrowRight) || click == Some(Action::Next);
+        let previous = keys.just_pressed(KeyCode::ArrowLeft) || click == Some(Action::Previous);
+        if next || previous {
+            let shift = |i: usize, n: usize| if next { (i + 1) % n } else { (i + n - 1) % n };
+            selection.screen = match selection.screen {
+                Screen::Tour(i) => Screen::Tour(shift(i, Building::LANDMARKS.len())),
+                Screen::File(site) => {
+                    let sites: Vec<_> = Building::all()
+                        .filter(|b| b.district() == site.district())
+                        .collect();
+                    let index = sites
+                        .iter()
+                        .position(|b| *b == site)
+                        .expect("registered building");
+                    Screen::File(sites[shift(index, sites.len())])
+                }
+                Screen::Mail(i) => Screen::Mail(shift(i, city.news.len().max(1))),
+                Screen::Map | Screen::Office => Screen::Map,
+            };
+            return;
+        }
+        // Dossiers can only dispatch to the incident shown on the open file.
+        if let (Screen::File(site), Some(Action::Launch(index))) = (selection.screen, click)
+            && let Some(d) = city.campaign.districts().get(index)
+            && city
+                .campaign
+                .incident(d.id)
+                .is_some_and(|a| a.location.building() == site)
+        {
+            selection.screen = Screen::Map;
+        } else {
+            return;
+        }
     }
     if keys.just_pressed(KeyCode::KeyL) || click == Some(Action::Landmarks) {
-        selection.landmark = Some(0);
+        selection.screen = Screen::Tour(0);
         return;
     }
-    let action = if keys.just_pressed(KeyCode::Space) {
+    let action = if matches!(click, Some(Action::Launch(_))) {
+        click
+    } else if keys.just_pressed(KeyCode::Space) {
         Some(Action::Wait)
     } else {
         DISTRICT_KEYS
@@ -181,6 +277,11 @@ fn city_keys(
         }
         Some(Action::Wait) => {
             let outcome = city.campaign.wait();
+            if outcome.is_ok()
+                && let Some(slot) = save.as_mut()
+            {
+                slot.wait();
+            }
             city.record(outcome);
             *selection = Selection::default();
             return;
@@ -216,7 +317,7 @@ fn city_keys(
             if roots.is_empty() {
                 commands.remove_resource::<BattlePaused>();
             } else {
-                commands.insert_resource(view::Flight::new(district));
+                commands.insert_resource(view::Flight::new(plan.location.building()));
             }
         }
         Err(e) => city.refusal = Some(e),
@@ -307,36 +408,47 @@ pub fn city_lines(city: &CityLayer, names: &FactionNames) -> Vec<String> {
 pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
     let district = |id| c.district(id).map_or("Unknown district", |d| d.name);
     match *e {
+        CityEvent::TeamSent(order) => format!(
+            "{} sent {} to {}. Relations with {} {}.",
+            names.name(order.faction),
+            sim::factions::assignment(order.faction),
+            order.location.section(),
+            names.name(order.host),
+            signed(i32::from(order.relation))
+        ),
         CityEvent::IncidentOpened {
-            district: d,
+            location,
+            district: _,
             stance,
         } => format!(
             "New incident in {}{}",
-            district(d),
+            location.title(),
             match stance {
                 Stance::Requested => ", at the owner's request",
                 Stance::Uninvited => "",
             }
         ),
         CityEvent::IncidentIgnored {
-            district: d,
+            location,
+            district: _,
             owner,
             standing,
         } => format!(
             "{} dealt with the incident in {} without us: standing {}",
             names.name(owner),
-            district(d),
+            location.title(),
             signed(standing)
         ),
         CityEvent::MissionDebriefed {
-            district: d,
+            location,
+            district: _,
             heat_added,
             cover_up_paid,
             faction,
             standing,
         } => format!(
             "Mission in {}: heat +{}, cover-up cost {}, standing with {} {}",
-            district(d),
+            location.title(),
             heat_added,
             cover_up_paid,
             names.name(faction),
@@ -358,6 +470,9 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
         CityEvent::InquiryClosed { district: d } => {
             format!("The inquiry into {} is over", district(d))
         }
+        CityEvent::RoomOpened(r) => {
+            format!("Works complete. {} now open at headquarters.", r.name())
+        }
         CityEvent::GrantPaid { amount } => format!("Senate grant: +{amount}"),
     }
 }
@@ -365,6 +480,9 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
 /// Why the campaign refused a command, in a few words.
 pub fn explain(e: CityError) -> &'static str {
     match e {
+        CityError::RoomUnavailable => "room already open or still sealed",
+        CityError::InsufficientFunds => "insufficient funding",
+        CityError::CrewBusy => "the restoration crew is already assigned",
         CityError::UnknownDistrict => "no such district",
         CityError::NoIncident => "nothing to answer there",
         CityError::DistrictClosed => "a Pax Mutual inquiry keeps us out",
@@ -374,7 +492,8 @@ pub fn explain(e: CityError) -> &'static str {
     }
 }
 
-fn days_text(days: u32) -> String {
+fn days_text(days: impl Into<u64>) -> String {
+    let days = days.into();
     if days == 1 {
         "1 day".to_string()
     } else {
@@ -503,7 +622,10 @@ mod tests {
         click(&mut app, Action::News);
         click(&mut app, Action::Heat);
         click(&mut app, Action::Landmarks);
-        let current = |app: &App| app.world().resource::<Selection>().landmark;
+        let current = |app: &App| match app.world().resource::<Selection>().screen {
+            Screen::Tour(i) => Some(i),
+            _ => None,
+        };
         assert_eq!(current(&app), Some(0));
         click(&mut app, Action::Previous);
         assert_eq!(current(&app), Some(landmarks::SITES.len() - 1));
@@ -513,7 +635,7 @@ mod tests {
         }
         click(&mut app, Action::Back);
         let selection = app.world().resource::<Selection>();
-        assert_eq!(selection.landmark, None);
+        assert_eq!(selection.screen, Screen::Map);
         assert_eq!(selection.index, Some(open));
         assert_eq!(selection.news, 1);
         assert!(selection.heat);
@@ -523,6 +645,96 @@ mod tests {
         assert!(city.mission.is_none() && city.refusal.is_none());
         assert!(!app.world().contains_resource::<view::Flight>());
         assert!(app.world().contains_resource::<BattlePaused>());
+    }
+
+    #[test]
+    fn mail_and_dossiers_open_the_right_property_and_only_dispatch_its_case() {
+        let mut app = city_app();
+        let before = app.world().resource::<CityLayer>().clone();
+        let CityEvent::IncidentOpened {
+            location, district, ..
+        } = before.news[0]
+        else {
+            panic!("expected dispatch request");
+        };
+        let i = before
+            .campaign
+            .districts()
+            .iter()
+            .position(|d| d.id == district)
+            .unwrap();
+        let screen = |app: &App| app.world().resource::<Selection>().screen;
+        click(&mut app, Action::Mail);
+        click(&mut app, Action::Next);
+        assert_eq!(screen(&app), Screen::Mail(1));
+        click(&mut app, Action::Previous);
+        click(&mut app, Action::File(location.building()));
+        assert_eq!(screen(&app), Screen::File(location.building()));
+        click(&mut app, Action::Next);
+        assert_ne!(screen(&app), Screen::File(location.building()));
+        assert!(
+            !app.world_mut()
+                .query::<&Action>()
+                .iter(app.world())
+                .any(|a| matches!(a, Action::Launch(_)))
+        );
+        assert_eq!(
+            app.world().resource::<CityLayer>().campaign,
+            before.campaign
+        );
+        click(&mut app, Action::File(location.building()));
+        click(&mut app, Action::Launch(i));
+        let plan = app.world().resource::<CityLayer>().mission.unwrap();
+        assert_eq!(plan.location, location);
+        let mut battle = app.world_mut().resource_mut::<BattleSim>();
+        battle.restart();
+        assert_eq!(battle.location(), Some(location));
+        assert_eq!(
+            sim::replay::state_hash(battle.state()),
+            sim::replay::state_hash(&plan.start())
+        );
+    }
+
+    #[test]
+    fn the_ledger_hires_one_crew_and_reports_the_opening() {
+        use sim::headquarters::{Room::Workshop, RoomStatus};
+        let mut app = city_app();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("office.json");
+        crate::saves::install(&mut app, path.clone()).unwrap();
+        click(&mut app, Action::Office);
+        let funds = app.world().resource::<CityLayer>().campaign.funding();
+        click(&mut app, Action::Restore(Workshop));
+        let city = app.world().resource::<CityLayer>();
+        assert_eq!(city.campaign.funding(), funds - Workshop.price());
+        assert_eq!(city.campaign.headquarters().project(), Some(Workshop));
+        let mut restored = city_app();
+        crate::saves::install(&mut restored, path.clone()).unwrap();
+        assert_eq!(
+            restored.world().resource::<CityLayer>().campaign,
+            city.campaign
+        );
+        restored.update();
+        let mut app = restored;
+        click(&mut app, Action::Office);
+        click(&mut app, Action::Wait);
+        let city = app.world().resource::<CityLayer>();
+        assert_eq!(
+            city.campaign
+                .headquarters()
+                .status(Workshop, city.campaign.day()),
+            RoomStatus::Open
+        );
+        assert!(city.news.contains(&CityEvent::RoomOpened(Workshop)));
+        let mut restored = city_app();
+        crate::saves::install(&mut restored, path).unwrap();
+        assert_eq!(
+            restored.world().resource::<CityLayer>().campaign,
+            city.campaign
+        );
+        assert_eq!(app.world().resource::<Selection>().screen, Screen::Office);
+        click(&mut app, Action::Back);
+        assert_eq!(app.world().resource::<Selection>().screen, Screen::Map);
     }
 
     #[test]

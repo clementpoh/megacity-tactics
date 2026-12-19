@@ -163,6 +163,18 @@ pub(super) fn frame_squad(
         };
         focus.0 = squad_centre(start.unit_ids().into_iter().filter_map(|id| start.unit(id)));
         *rig = CameraRig::default();
+        if let Some(site) = sim.location() {
+            // Face into the section from the entrance, keeping the agents
+            // just below centre. The east side looks back across the hall.
+            if site.entrance() >= 14 {
+                rig.rotate(std::f32::consts::FRAC_PI_2);
+            } else if site.entrance() > 6 {
+                rig.rotate(std::f32::consts::FRAC_PI_4);
+            }
+            let (dx, dy) = rig.screen_forward();
+            focus.0 = (focus.0.0 + dx * 1.35, focus.0.1 + dy * 1.35);
+            rig.zoom(0.8);
+        }
         *target = CameraTarget {
             rig: *rig,
             focus: focus.0,
@@ -356,7 +368,7 @@ pub(super) fn render(
         tight,
         margin,
     };
-    ui.header(&mut commands, battle);
+    ui.header(&mut commands, battle, sim.location());
     if !state.help || (state.size.y >= 480. && state.size.x >= 740.) {
         ui.civic(&mut commands, &sim, &context);
     }
@@ -372,10 +384,17 @@ struct Layout<'a> {
 }
 
 impl Layout<'_> {
-    fn header(&self, commands: &mut Commands, battle: &Battle) {
+    fn header(
+        &self,
+        commands: &mut Commands,
+        battle: &Battle,
+        location: Option<sim::sites::Location>,
+    ) {
         let f = self.assets;
         let m = self.margin;
-        let level = if self.state.level == 0 {
+        let level = if let Some(site) = location {
+            site.floor_label(self.state.level)
+        } else if self.state.level == 0 {
             "Ground".into()
         } else {
             format!("Level {}", self.state.level)
@@ -483,6 +502,35 @@ impl Layout<'_> {
                 ..column(4.)
             }))
             .with_children(|p| {
+                if let Some(location) = sim.location() {
+                    p.spawn(f.label(location.title(), 14., GOLD, true));
+                    p.spawn(f.label(location.section(), 14., MUTED, false));
+                    if let Some(b) = sim.battle() {
+                        let obj = b.objective();
+                        p.spawn(f.label(obj.task().brief(), 14., WHITE, true));
+                        let status = if obj.task() == sim::objectives::Task::Rescue
+                            && let Some(person) = b.crowd().get(sim::objectives::STAFF)
+                        {
+                            format!("Escort C20 · {}", location.floor_label(person.pos().z))
+                        } else if matches!(
+                            obj.task(),
+                            sim::objectives::Task::Investigation
+                                | sim::objectives::Task::Infiltration
+                        ) {
+                            let floors: std::collections::BTreeSet<_> =
+                                obj.markers(b).iter().map(|p| p.z).collect();
+                            let floors = floors
+                                .into_iter()
+                                .map(|z| location.floor_label(z))
+                                .collect::<Vec<_>>()
+                                .join(" / ");
+                            format!("{} · {floors}", obj.status(b))
+                        } else {
+                            obj.status(b)
+                        };
+                        p.spawn(f.label(status, 14., GOLD, true));
+                    }
+                }
                 p.spawn(Node {
                     justify_content: JustifyContent::SpaceBetween,
                     ..row(4.)

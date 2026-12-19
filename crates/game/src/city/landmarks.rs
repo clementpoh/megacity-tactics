@@ -6,10 +6,12 @@ use super::{
     texture::Finish,
 };
 use bevy::prelude::*;
+use sim::sites::Building;
 use std::f32::consts::PI;
 
 const PAX: Vec3 = Vec3::new(-17.1, 0., -4.9);
-const PANORAMA: Vec3 = Vec3::new(19.82, 0., -5.36);
+pub(super) const BANDS: [f32; 3] = [2.47, 4.89, 7.31];
+pub(super) const PANORAMA: Vec3 = Vec3::new(19.82, 0., -5.36);
 pub(super) const PALACE: Vec3 = Vec3::new(BASIN.x, 0., BASIN.z - 4.12);
 pub(super) const HOUSE: Vec3 = Vec3::new(FARM.x, 0., FARM.z - 3.70);
 const BRONZE: Paint = BRASS.tint(0xae6d32);
@@ -254,16 +256,11 @@ fn panorama(m: &mut Batch) {
             BRASS,
         );
     }
-    for (level, h) in [2.47, 4.89, 7.31].into_iter().enumerate() {
+    for h in BANDS {
         let deck = p + up(h);
         m.drum(deck, 0.36, 1.19, 0.36, 24, COPPER);
         m.disk(deck + up(0.36), 1.29, 0.076, BRASS);
         m.disk(deck + up(0.436), 1.22, 0.31, GLASS.tint(0x153547));
-        for (i, a) in angles(48) {
-            let colour = [LIGHT, SUN.tint(0x53cdce), IVORY, CLAY][(i / 6 + level) % 4];
-            let panel = deck + up(0.59) + radial(a) * 1.224;
-            m.block(panel, Vec3::new(0.14, 0.18, 0.024), a, colour);
-        }
         m.disk(deck + up(0.746), 1.29, 0.062, BRONZE);
         m.drum(deck + up(0.808), 1.20, 0.46, 0.13, 24, COPPER);
         m.disk(deck + up(0.938), 0.48, 0.065, BRASS);
@@ -477,16 +474,55 @@ fn caisson(m: &mut Batch) {
     }
 }
 
-/// Fixed views of the actual city meshes. No campaign state or district
-/// ownership is associated with these camera positions.
+/// Resolve a simulation address to a view of its actual city mesh.
+pub(super) fn address(building: Building) -> Landmark {
+    match building {
+        Building::Street(lot) => {
+            let (p, a, h) = super::skyline::address(lot);
+            Landmark {
+                focus: p + up(h * 0.55),
+                offset: if lot.outer() {
+                    -radial(a) * 3.65 + up(3.8 + h * 0.65)
+                } else {
+                    radial(a) * 2.3 + up(2.4 + h * 0.6)
+                },
+                on_rim: lot.outer(),
+            }
+        }
+        Building::Plaza => Landmark {
+            focus: up(3.8),
+            offset: Vec3::new(0., 5.8, 13.),
+            on_rim: false,
+        },
+        Building::Market => Landmark {
+            focus: super::skyline::LANDMARKS[3],
+            offset: Vec3::new(2., 4.7, 8.3),
+            on_rim: false,
+        },
+        _ => {
+            SITES[Building::LANDMARKS
+                .iter()
+                .position(|b| *b == building)
+                .expect("landmark camera")]
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
 pub(super) struct Landmark {
-    pub name: &'static str,
     focus: Vec3,
     offset: Vec3,
     on_rim: bool,
 }
 
 impl Landmark {
+    pub fn target(&self) -> Vec3 {
+        if self.on_rim {
+            rim_rotation() * self.focus
+        } else {
+            self.focus
+        }
+    }
     pub fn camera(&self, size: Vec2) -> Transform {
         // Stay inside the undercity court even for narrow windows.
         let scale = if self.focus.y < 0. {
@@ -506,54 +542,28 @@ impl Landmark {
 
 pub(super) const SITES: [Landmark; 9] = {
     use super::hub::{RESERVE, SENATE, WELLSPRING};
-    const fn site(name: &'static str, base: Vec3, height: f32, offset: Vec3) -> Landmark {
+    const fn site(base: Vec3, height: f32, offset: Vec3) -> Landmark {
         Landmark {
-            name,
             focus: Vec3::new(base.x, base.y + height, base.z),
             offset,
             on_rim: false,
         }
     }
     [
-        site(
-            "Senate of Calyx",
-            SENATE,
-            1.03,
-            Vec3::new(-2.15, 2.41, 5.26),
-        ),
-        site(
-            "Wellspring Authority",
-            WELLSPRING,
-            4.22,
-            Vec3::new(0., 4.25, 11.99),
-        ),
-        site(
-            "Founders' Reserve",
-            RESERVE,
-            1.31,
-            Vec3::new(2.85, 2.63, 6.36),
-        ),
-        site(
-            "Watershed Conservancy",
-            PALACE,
-            2.07,
-            Vec3::new(-3.30, 5.47, 12.16),
-        ),
-        site("House Amarant", HOUSE, 2.13, Vec3::new(5.42, 4.47, 9.49)),
-        site("Pax Mutual", PAX, 1.48, Vec3::new(-4.44, 4.27, 9.55)),
-        site("Panorama", PANORAMA, 4.6, Vec3::new(3.61, 3.25, 15.65)),
+        site(SENATE, 1.03, Vec3::new(-2.15, 2.41, 5.26)),
+        site(WELLSPRING, 4.22, Vec3::new(0., 4.25, 11.99)),
+        site(RESERVE, 1.31, Vec3::new(2.85, 2.63, 6.36)),
+        site(PALACE, 2.07, Vec3::new(-3.30, 5.47, 12.16)),
+        site(HOUSE, 2.13, Vec3::new(5.42, 4.47, 9.49)),
+        site(PAX, 1.48, Vec3::new(-4.44, 4.27, 9.55)),
+        site(PANORAMA, 4.6, Vec3::new(3.61, 3.25, 15.65)),
         Landmark {
             on_rim: true,
-            ..site("Skyward", RIM, 5.1, Vec3::new(-6.1, 3.44, 16.32))
+            ..site(RIM, 5.1, Vec3::new(-6.1, 3.44, 16.32))
         },
         Landmark {
             on_rim: true,
-            ..site(
-                "Caisson Syndicate",
-                RIM,
-                -4.12,
-                Vec3::new(-0.74, 1.51, 8.49),
-            )
+            ..site(RIM, -4.12, Vec3::new(-0.74, 1.51, 8.49))
         },
     ]
 };

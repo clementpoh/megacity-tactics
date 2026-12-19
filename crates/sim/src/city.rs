@@ -1,15 +1,16 @@
-//! The city layer, minimal prototype (ADR 0015): the campaign between missions.
+//! The city layer (ADRs 0015 and 0033): the campaign between missions.
 //!
 //! A `Campaign` holds what outlasts a mission: each district's heat (`heat::DistrictHeat`,
 //! ADR 0012), the agency's funding, its standing with each faction, the incidents waiting
-//! for an answer, and the city clock. The player does one of two things:
+//! for an answer, and the city clock. The player can also order headquarters repairs.
+//! Two actions advance time:
 //!
 //! - `wait`: let a day pass.
 //! - `launch` a mission at a district with an incident, then `debrief` its report. The
 //!   mission takes a day.
 //!
 //! A day passing (`end_day`) decays heat, pays the senate grant, hands incidents left
-//! waiting too long to their district's owner (who handles them their own way, at a cost
+//! waiting too long to their site's owner (who handles them their own way, at a cost
 //! in standing), counts down inquiries, and opens a new incident somewhere.
 //!
 //! A debrief adds the mission's heat to its district, pays the cover-up, applies the
@@ -30,11 +31,15 @@
 
 use std::collections::BTreeMap;
 
+use crate::factions::{Deployment, Politics};
 use crate::grid::FactionId;
+use crate::headquarters::{Headquarters, Room, RoomStatus};
 use crate::heat::{DistrictHeat, DistrictId, Fallout, HOURS_PER_DAY};
+use crate::objectives::Task;
 use crate::prototype_map::{BIOTECH_HOUSE, DISTRICT_OWNER, POWER_UTILITY, WATER_MONOPOLY};
 use crate::replay::Rng;
 use crate::results::{MissionContext, MissionReport, Stance};
+use crate::sites::{Building, Location};
 
 /// Funding the agency starts with.
 pub const START_FUNDING: i32 = 200;
@@ -42,9 +47,9 @@ pub const START_FUNDING: i32 = 200;
 pub const DAILY_GRANT: i32 = 20;
 /// City ticks (hours) a mission takes, from launch to debrief.
 pub const MISSION_HOURS: u64 = HOURS_PER_DAY;
-/// Days an incident waits for the agency before its district's owner deals with it.
+/// Days an incident waits for the agency before its site's owner deals with it.
 pub const INCIDENT_DAYS: u32 = 2;
-/// Standing lost with a district's owner when the agency leaves its incident unanswered.
+/// Standing lost with a site's owner when the agency leaves its incident unanswered.
 pub const IGNORED_STANDING: i32 = -3;
 /// Funding the senate cuts after a Panorama exposé.
 pub const EXPOSE_FUNDING_CUT: i32 = 60;
@@ -93,7 +98,10 @@ pub fn prototype_districts() -> Vec<District> {
 /// Something that needs the agency in a district.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Incident {
-    /// Whether the district's owner asked for the agency, or the agency found it.
+    pub task: Task,
+    pub team: Option<FactionId>,
+    pub location: Location,
+    /// Whether the site's owner asked for the agency, or the agency found it.
     pub stance: Stance,
     /// Days left before the owner deals with it without the agency. At least 1.
     pub days_left: u32,
@@ -102,6 +110,9 @@ pub struct Incident {
 /// A mission the player has launched and not yet debriefed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MissionPlan {
+    pub task: Task,
+    pub team: Option<FactionId>,
+    pub location: Location,
     pub district: DistrictId,
     /// The mission's politics, for `results::mission_report`.
     pub context: MissionContext,
@@ -115,19 +126,24 @@ pub struct MissionPlan {
 /// What happened in the city, for the player to read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CityEvent {
+    TeamSent(Deployment),
+    RoomOpened(Room),
     /// A new incident needs the agency.
     IncidentOpened {
+        location: Location,
         district: DistrictId,
         stance: Stance,
     },
     /// The agency left an incident too long; the owner dealt with it.
     IncidentIgnored {
+        location: Location,
         district: DistrictId,
         owner: FactionId,
         standing: i32,
     },
     /// A mission was debriefed.
     MissionDebriefed {
+        location: Location,
         district: DistrictId,
         heat_added: u32,
         cover_up_paid: i32,
@@ -140,16 +156,26 @@ pub enum CityEvent {
         funding_cut: i32,
     },
     /// Pax Mutual opened an inquiry: the district is closed to the agency.
-    InquiryOpened { district: DistrictId, days: u32 },
+    InquiryOpened {
+        district: DistrictId,
+        days: u32,
+    },
     /// An inquiry ended; the agency may work in the district again.
-    InquiryClosed { district: DistrictId },
+    InquiryClosed {
+        district: DistrictId,
+    },
     /// The senate paid the daily grant.
-    GrantPaid { amount: i32 },
+    GrantPaid {
+        amount: i32,
+    },
 }
 
 /// Why the campaign refused a command. A refused command changes nothing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CityError {
+    InsufficientFunds,
+    RoomUnavailable,
+    CrewBusy,
     /// No district has that id.
     UnknownDistrict,
     /// The district has no incident to answer.
@@ -164,15 +190,38 @@ pub enum CityError {
     MissionUnfinished,
 }
 
-/// The campaign between missions. Fields are private: it changes only through `wait`,
-/// `launch` and `debrief`.
+/// Latest disposition at an address. The record survives the daily news cycle.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SiteRecord {
+    pub task: Task,
+    pub team: Option<FactionId>,
+    pub location: Location,
+    pub day: u64,
+    pub outcome: Option<crate::battle::Outcome>,
+    pub damage: u32,
+}
+
+impl MissionPlan {
+    pub fn start(self) -> crate::replay::SimState {
+        self.location.operation(
+            self.context.district_owner,
+            self.heat,
+            self.seed,
+            self.task,
+            self.team,
+        )
+    }
+}
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Campaign {
+    politics: Politics,
+    headquarters: Headquarters,
     districts: Vec<District>,
     heat: DistrictHeat,
     funding: i32,
     standing: BTreeMap<FactionId, i32>,
     incidents: BTreeMap<DistrictId, Incident>,
+    records: BTreeMap<Building, SiteRecord>,
     /// Districts under a Pax Mutual inquiry, with the days it has left.
     closed: BTreeMap<DistrictId, u32>,
     mission: Option<MissionPlan>,
@@ -183,11 +232,14 @@ impl Campaign {
     /// A new campaign over `districts`, with `OPENING_INCIDENTS` incidents open.
     pub fn new(districts: Vec<District>, seed: u64) -> (Self, Vec<CityEvent>) {
         let mut campaign = Self {
+            politics: Politics::default(),
+            headquarters: Headquarters::default(),
             districts,
             heat: DistrictHeat::new(),
             funding: START_FUNDING,
             standing: BTreeMap::new(),
             incidents: BTreeMap::new(),
+            records: BTreeMap::new(),
             closed: BTreeMap::new(),
             mission: None,
             rng: Rng::new(seed),
@@ -216,11 +268,36 @@ impl Campaign {
         self.heat.heat(district)
     }
 
+    pub fn headquarters(&self) -> &Headquarters {
+        &self.headquarters
+    }
+    /// Pay once on approval. Failed orders spend neither time nor funding.
+    pub fn restore(&mut self, room: Room) -> Result<(), CityError> {
+        if self.mission.is_some() {
+            return Err(CityError::MissionUnderway);
+        }
+        if self.headquarters.project().is_some() {
+            return Err(CityError::CrewBusy);
+        }
+        if self.headquarters.status(room, self.day()) != RoomStatus::Available {
+            return Err(CityError::RoomUnavailable);
+        }
+        if self.funding < room.price() {
+            return Err(CityError::InsufficientFunds);
+        }
+        self.headquarters.start(room, self.day());
+        self.funding -= room.price();
+        Ok(())
+    }
+
     pub fn funding(&self) -> i32 {
         self.funding
     }
 
     /// Standing with a faction; 0 for one the agency has not dealt with.
+    pub fn relation(&self, a: FactionId, b: FactionId) -> i8 {
+        self.politics.relation(a, b)
+    }
     pub fn standing(&self, faction: FactionId) -> i32 {
         self.standing.get(&faction).copied().unwrap_or(0)
     }
@@ -240,6 +317,10 @@ impl Campaign {
     /// Days left on a district's inquiry, if it has one.
     pub fn closed_for(&self, district: DistrictId) -> Option<u32> {
         self.closed.get(&district).copied()
+    }
+
+    pub fn record(&self, building: Building) -> Option<SiteRecord> {
+        self.records.get(&building).copied()
     }
 
     pub fn mission(&self) -> Option<MissionPlan> {
@@ -274,9 +355,12 @@ impl Campaign {
             .remove(&district)
             .ok_or(CityError::NoIncident)?;
         let plan = MissionPlan {
+            task: incident.task,
+            team: incident.team,
+            location: incident.location,
             district,
             context: MissionContext {
-                district_owner: d.owner,
+                district_owner: incident.location.building().owner(d.owner),
                 stance: incident.stance,
             },
             heat: self.heat.heat(district),
@@ -300,7 +384,23 @@ impl Campaign {
         self.funding = self.funding.saturating_sub(cover_up_paid);
         let change = report.standing;
         self.add_standing(change.faction, change.total());
+        self.records.insert(
+            plan.location.building(),
+            SiteRecord {
+                task: plan.task,
+                team: plan.team,
+                location: plan.location,
+                day: self.day(),
+                outcome: report.outcome,
+                damage: report
+                    .collateral
+                    .values()
+                    .copied()
+                    .fold(0, u32::saturating_add),
+            },
+        );
         events.push(CityEvent::MissionDebriefed {
+            location: plan.location,
             district: plan.district,
             heat_added: report.heat_added,
             cover_up_paid,
@@ -339,6 +439,9 @@ impl Campaign {
             amount: DAILY_GRANT,
         });
 
+        if let Some(room) = self.headquarters.advance(self.day()) {
+            events.push(CityEvent::RoomOpened(room));
+        }
         let mut reopened = Vec::new();
         for (district, days) in self.closed.iter_mut() {
             *days = days.saturating_sub(1);
@@ -355,21 +458,53 @@ impl Campaign {
         for (district, incident) in self.incidents.iter_mut() {
             incident.days_left = incident.days_left.saturating_sub(1);
             if incident.days_left == 0 {
-                ignored.push(*district);
+                ignored.push((*district, *incident));
             }
         }
-        for district in ignored {
+        for (district, incident) in ignored {
+            let location = incident.location;
             self.incidents.remove(&district);
             if let Some(d) = self.district(district) {
-                self.add_standing(d.owner, IGNORED_STANDING);
+                let owner = location.building().owner(d.owner);
+                self.records.insert(
+                    location.building(),
+                    SiteRecord {
+                        task: incident.task,
+                        team: incident.team,
+                        location,
+                        day: self.day().saturating_sub(1),
+                        outcome: None,
+                        damage: 0,
+                    },
+                );
+                self.add_standing(owner, IGNORED_STANDING);
                 events.push(CityEvent::IncidentIgnored {
                     district,
-                    owner: d.owner,
+                    location,
+                    owner,
                     standing: IGNORED_STANDING,
                 });
             }
         }
 
+        // Outside crews compete for cases still open after a day. Resolve in
+        // district order so simultaneous dispatches never double-book a crew.
+        let day = self.day();
+        for d in &self.districts {
+            if let Some(case) = self.incidents.get_mut(&d.id)
+                && case.team.is_none()
+                && let Some(order) = self.politics.respond(
+                    day,
+                    case.location,
+                    case.location.building().owner(d.owner),
+                    case.task,
+                    self.heat.heat(d.id),
+                )
+            {
+                case.team = Some(order.faction);
+                events.push(CityEvent::TeamSent(order));
+            }
+        }
         self.open_incident(&mut events);
         events
     }
@@ -381,6 +516,7 @@ impl Campaign {
             .districts
             .iter()
             .map(|d| d.id)
+            .filter(|id| Building::all().any(|b| b.district() == *id))
             .filter(|id| !self.incidents.contains_key(id) && !self.closed.contains_key(id))
             .collect();
         let Ok(count) = u64::try_from(free.len()) else {
@@ -399,14 +535,24 @@ impl Campaign {
         } else {
             Stance::Uninvited
         };
+        let Some(location) = Location::choose(district, roll >> 4) else {
+            return;
+        };
         self.incidents.insert(
             district,
             Incident {
+                task: Task::ALL[((roll >> 24) % 6) as usize],
+                team: None,
+                location,
                 stance,
                 days_left: INCIDENT_DAYS,
             },
         );
-        events.push(CityEvent::IncidentOpened { district, stance });
+        events.push(CityEvent::IncidentOpened {
+            location,
+            district,
+            stance,
+        });
     }
 
     fn add_standing(&mut self, faction: FactionId, change: i32) {

@@ -1,5 +1,6 @@
 /target
 /playtests/
+/saves/
 /mutants.out/
 /mutants.out.old/
 /scripts/__pycache__/

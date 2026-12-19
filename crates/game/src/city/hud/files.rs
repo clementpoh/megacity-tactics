@@ -1,0 +1,606 @@
+//! Paper records are views of the same addresses and cases used by dispatch.
+use super::*;
+use crate::city::{landmarks, skyline};
+use sim::{battle::Outcome, sites::Area};
+
+const STOCK: Color = Color::srgb(0.97, 0.93, 0.81);
+const SEAL: Color = Color::srgb(0.64, 0.21, 0.12);
+const GREEN: Color = Color::srgb(0.02, 0.35, 0.32);
+const RULE: Color = Color::srgb(0.67, 0.61, 0.49);
+
+pub(super) fn building_at(size: Vec2, point: Vec2) -> Option<Building> {
+    // Test silhouettes in front-to-back order. The directory also reaches lots
+    // hidden behind another building, the cards, or the edge of the viewport.
+    use Building::*;
+    let cover = |base: Vec3, width: f32, height: f32| {
+        let roof = base + Vec3::Y * height;
+        let side = Vec3::X * width;
+        Rect::from_corners(projected(size, roof - side), projected(size, base + side))
+            .union(Rect::from_corners(
+                projected(size, roof + side),
+                projected(size, base - side),
+            ))
+            .contains(point)
+    };
+    let monuments = [
+        (
+            Skyward,
+            landmarks::address(Skyward).target().with_y(0.),
+            5.,
+            16.,
+        ),
+        (Market, skyline::LANDMARKS[3].with_y(0.), 2.6, 3.),
+        (Senate, hub::SENATE, 1.77, 2.7),
+        (Reserve, hub::RESERVE, 1.76, 3.27),
+        (Wellspring, hub::WELLSPRING, 1.32, 8.),
+        (Plaza, Vec3::new(0., 0.3, 3.), 4.2, 2.25),
+        (Palace, PALACE, 2.96, 6.1),
+        (Amarant, HOUSE, 2.58, 5.42),
+        (Pax, landmarks::address(Pax).target().with_y(0.), 3.3, 3.8),
+        (
+            Panorama,
+            landmarks::address(Panorama).target().with_y(0.),
+            1.3,
+            9.65,
+        ),
+    ];
+    let lots = sim::sites::lots().map(|l| {
+        let (p, _, h) = skyline::address(l);
+        if l.outer() {
+            (Street(l), landmarks::rim_rotation() * p, 1.06, h + 0.24)
+        } else {
+            (Street(l), p, 0.84, h + 0.17)
+        }
+    });
+    monuments
+        .into_iter()
+        .chain(lots)
+        .filter(|(_, p, w, h)| cover(*p, *w, *h))
+        .max_by(|a, b| a.1.z.total_cmp(&b.1.z))
+        .map(|v| v.0)
+}
+
+// Jump between boulevard directories without paging through every property.
+fn next_ring(site: Building) -> Option<(Building, String)> {
+    let after = match site {
+        Building::Street(lot) => lot.ring() + 1,
+        _ => 0,
+    };
+    let mut district = Building::all().filter(|b| b.district() == site.district());
+    let first = district.next()?;
+    for b in district {
+        if let Building::Street(lot) = b
+            && lot.ring() >= after
+        {
+            return Some((b, format!("Ring {}", lot.ring() + 1)));
+        }
+    }
+    Some((first, "Civic".to_string()))
+}
+
+fn rule(p: &mut ChildSpawnerCommands) {
+    p.spawn((
+        Node {
+            height: px(1),
+            width: percent(100),
+            ..default()
+        },
+        BackgroundColor(RULE),
+    ));
+}
+fn dispatch_note(site: Building) -> &'static str {
+    if site == Building::Market {
+        return "Pump Street • Market stalls, a water main and staff on the upper deck.";
+    }
+    match site.district().0 {
+        0 => "Power lines cross a wet service court. Staff use the upper gallery.",
+        1 => "Flooded service walk. Watch the water for Silt. Four staff work upstairs.",
+        2 => "Gas beside timber floors. Residents move near their posts.",
+        _ => "Crowded approaches and gas lines. Keep the edge exits clear.",
+    }
+}
+fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> String {
+    use sim::city::CityEvent::*;
+    use sim::prototype_map::{BIOTECH_HOUSE, POWER_UTILITY, WATER_MONOPOLY};
+    use sim::sites::{CAISSON, PANORAMA, PAX, RESERVE, SENATE, SKYWARD};
+    match *event {
+        IncidentOpened {
+            location,
+            district,
+            stance,
+        } => {
+            let address = format!("{} · {}", location.title(), location.section());
+            let request = c.incident(district).map_or("", |a| a.task.brief());
+            if stance == Stance::Uninvited {
+                return format!(
+                    "{address} has gone quiet. No invitation has come through. {request} The owner will hold us to the full damage schedule."
+                );
+            }
+            let owner = c
+                .district(district)
+                .map(|d| location.building().owner(d.owner));
+            let note = match owner {
+                Some(SENATE) => "Keep the public galleries clear. The sitting resumes at noon.",
+                Some(POWER_UTILITY) => {
+                    "The lights must stay on. Our shift engineers are still inside."
+                }
+                Some(RESERVE) => {
+                    "Please account for every broken seal. Our clerks will be waiting."
+                }
+                Some(WATER_MONOPOLY) => "The gauges are falling. Keep the mains intact if you can.",
+                Some(BIOTECH_HOUSE) => "Our staff are still on duty. Please see them safely out.",
+                Some(PAX) => "Four of our staff are still upstairs.",
+                Some(PANORAMA) => {
+                    "The next bulletin goes out on time. Give our crew a clear way out."
+                }
+                Some(SKYWARD) => "The bells have been sounding since dawn. We have sent no one up.",
+                Some(CAISSON) => {
+                    "We counted the shift twice. Someone down there answered twice, too."
+                }
+                _ => "People are still inside. Please keep the exits clear.",
+            };
+            format!("We request your assistance at {address}. {request} {note}")
+        }
+        IncidentIgnored {
+            location, standing, ..
+        } => format!(
+            "We have taken charge of {} ourselves. Your absence has been entered in our register. Standing {}.",
+            location.title(),
+            signed(standing)
+        ),
+        MissionDebriefed {
+            location,
+            standing,
+            cover_up_paid,
+            heat_added,
+            ..
+        } => format!(
+            "We acknowledge receipt of your report for {}. Standing {}. Bureau accounts record {} in cover-up costs and +{} district heat.",
+            location.title(),
+            signed(standing),
+            cover_up_paid,
+            heat_added
+        ),
+        GrantPaid { amount } => format!(
+            "The Senate has released your daily appropriation of {amount}. The credit is available immediately."
+        ),
+        RoomOpened(room) => format!(
+            "{} is ready for use. We have returned the keys to Dispatch and await your next order.",
+            room.name()
+        ),
+        _ => event_line(event, c, names),
+    }
+}
+
+impl Layout {
+    pub(super) fn file(
+        &self,
+        commands: &mut Commands,
+        city: &CityLayer,
+        names: &FactionNames,
+        site: Building,
+    ) {
+        let c = &city.campaign;
+        let Some((i, d)) = c
+            .districts()
+            .iter()
+            .enumerate()
+            .find(|(_, d)| d.id == site.district())
+        else {
+            return;
+        };
+        let owner = site.owner(d.owner);
+        let active = c.incident(d.id).filter(|a| a.location.building() == site);
+        let m = self.margin;
+        let short = self.size.y < 620.;
+        let w = (self.size.x * 0.34).clamp(282., 389.);
+        commands
+            .spawn((
+                CityPanel,
+                BlocksMap,
+                GlobalZIndex(10),
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: px(m),
+                    top: px(m),
+                    width: px(w),
+                    padding: UiRect::all(px(if short { 10. } else { 19. })),
+                    border: UiRect::top(px(6)),
+                    ..column(if short { 4. } else { 9. })
+                },
+                BorderColor::all(GREEN),
+                BackgroundColor(STOCK),
+            ))
+            .with_children(|p| {
+                let number = Building::all()
+                    .position(|b| b == site)
+                    .expect("registered property")
+                    + 1;
+                p.spawn(self.label(
+                    format!("CIVIC ASSURANCE     /     FILE   {number:03}"),
+                    14.,
+                    GREEN,
+                    true,
+                ));
+                rule(p);
+                p.spawn(self.label(site.name(), 24., INK, true));
+                p.spawn(self.label(
+                    format!("{}   /   Heat {}", d.name, c.heat(d.id)),
+                    16.,
+                    INK,
+                    true,
+                ));
+                p.spawn(self.label(
+                    format!(
+                        "{}   ·   Standing {}",
+                        names.name(owner),
+                        signed(c.standing(owner))
+                    ),
+                    15.,
+                    INK,
+                    false,
+                ));
+                if !matches!(site, Building::Street(_)) {
+                    p.spawn(
+                        self.label(
+                            site.areas()
+                                .iter()
+                                .copied()
+                                .map(Area::name)
+                                .collect::<Vec<_>>()
+                                .join("   /   "),
+                            14.,
+                            GREEN,
+                            false,
+                        ),
+                    );
+                }
+                rule(p);
+                let (stamp, tint) = if active.is_some() {
+                    ("ATTEND", SEAL)
+                } else if c.closed_for(d.id).is_some() {
+                    ("INQUIRY", SEAL)
+                } else {
+                    ("ON FILE", GREEN)
+                };
+                p.spawn((
+                    Node {
+                        border: UiRect::all(px(2)),
+                        padding: UiRect::axes(px(7), px(2)),
+                        align_self: AlignSelf::Start,
+                        ..default()
+                    },
+                    BorderColor::all(tint),
+                    UiTransform::from_rotation(Rot2::radians(-0.035)),
+                    children![self.label(stamp, 15., tint, true)],
+                ));
+                if let Some(a) = active {
+                    p.spawn(self.label(
+                        format!(
+                            "{}   /   {} left",
+                            a.location.area().name(),
+                            days_text(a.days_left)
+                        ),
+                        16.,
+                        SEAL,
+                        true,
+                    ));
+                    p.spawn(self.label(a.location.address(), 14., GREEN, true));
+                    let request = if a.stance == Stance::Requested {
+                        "REQUESTED"
+                    } else {
+                        "UNINVITED"
+                    };
+                    p.spawn(self.label(
+                        format!(
+                            "{request}   ·   −1 standing per {} damage",
+                            a.stance.tolerance()
+                        ),
+                        14.,
+                        INK,
+                        true,
+                    ));
+                    p.spawn(self.label(
+                        format!("{} · {}", a.task.name(), a.task.brief()),
+                        15.,
+                        INK,
+                        true,
+                    ));
+                    if let Some(team) = a.team {
+                        p.spawn(self.label(
+                            format!(
+                                "{} · ties with host {}",
+                                names.name(team),
+                                signed(i32::from(c.relation(team, owner)))
+                            ),
+                            14.,
+                            SEAL,
+                            true,
+                        ));
+                    } else {
+                        p.spawn(self.label(dispatch_note(site), 15., INK, false));
+                    }
+                    self.button(p, Action::Launch(i), "Deploy squad");
+                } else if let Some(a) = c.incident(d.id) {
+                    self.button(
+                        p,
+                        Action::File(a.location.building()),
+                        "View active incident",
+                    );
+                } else {
+                    p.spawn(self.label("No open incident here.", 15., INK, false));
+                }
+                if let Some(record) = c.record(site) {
+                    let result = match record.outcome {
+                        Some(Outcome::SquadWon) => "Cleared",
+                        Some(Outcome::EnemyWon) => "Lost",
+                        None => "Handled locally",
+                    };
+                    p.spawn(self.label(
+                        format!(
+                            "Day {} · {} · {} · {} damage",
+                            record.day,
+                            record.task.name(),
+                            result,
+                            record.damage
+                        ),
+                        14.,
+                        GREEN,
+                        true,
+                    ));
+                }
+                rule(p);
+                p.spawn(row(6.)).with_children(|p| {
+                    self.button(p, Action::Previous, "Prev");
+                    self.button(p, Action::Next, "Next");
+                    if let Some((building, label)) = next_ring(site) {
+                        self.button(p, Action::File(building), label);
+                    }
+                    self.button(p, Action::Back, "Map");
+                });
+            });
+    }
+}
+
+impl Layout {
+    pub(super) fn office(&self, commands: &mut Commands, city: &CityLayer) {
+        use sim::headquarters::{Room, RoomStatus};
+        let c = &city.campaign;
+        let hq = c.headquarters();
+        let m = self.margin;
+        let short = self.size.y < 640.;
+        commands
+            .spawn((
+                CityPanel,
+                BlocksMap,
+                GlobalZIndex(10),
+                Node {
+                    position_type: PositionType::Absolute,
+                    top: px(m),
+                    left: px(m),
+                    width: px((self.size.x * 0.31).clamp(265., 372.)),
+                    padding: UiRect::all(px(if short { 10. } else { 18. })),
+                    border: UiRect::top(px(6)),
+                    ..column(if short { 5. } else { 11. })
+                },
+                BorderColor::all(SEAL),
+                BackgroundColor(STOCK),
+            ))
+            .with_children(|p| {
+                p.spawn(self.label("OFFICE OF CIVIC CONTINUITY", 14., SEAL, true));
+                p.spawn(self.label("Restoration ledger", 24., INK, true));
+                p.spawn(self.label(
+                    format!("Day {}    /    Funding {}", c.day(), c.funding()),
+                    17.,
+                    GREEN,
+                    true,
+                ));
+                rule(p);
+                p.spawn(self.label("01    Dispatch open    /    Archive sealed", 15., INK, true));
+                for (i, room) in Room::ALL.into_iter().enumerate() {
+                    let state = hq.status(room, c.day());
+                    p.spawn(Node {
+                        justify_content: JustifyContent::SpaceBetween,
+                        ..row(3.)
+                    })
+                    .with_children(|p| {
+                        p.spawn(self.label(
+                            format!("0{}    {}", i / 2 + 2, room.name()),
+                            16.,
+                            INK,
+                            true,
+                        ));
+                        match state {
+                            RoomStatus::Open => {
+                                p.spawn(self.label("OPEN", 15., GREEN, true));
+                            }
+                            RoomStatus::Restoring(days) => {
+                                p.spawn(self.label(
+                                    format!("{} left", days_text(days)),
+                                    15.,
+                                    SEAL,
+                                    true,
+                                ));
+                            }
+                            RoomStatus::Sealed(r) => {
+                                p.spawn(self.label(
+                                    format!("Needs {}", r.name()),
+                                    14.,
+                                    SEAL,
+                                    false,
+                                ));
+                            }
+                            RoomStatus::Available => {
+                                let quote = format!("{}  /  {}d", room.price(), hq.duration(room));
+                                if hq.project().is_none() && c.funding() >= room.price() {
+                                    self.button(
+                                        p,
+                                        Action::Restore(room),
+                                        format!("Restore  {quote}"),
+                                    );
+                                } else {
+                                    p.spawn(self.label(quote, 14., SEAL, true));
+                                }
+                            }
+                        }
+                    });
+                    rule(p);
+                }
+                let message = if let Some(e) = city.refusal {
+                    explain(e).to_string()
+                } else if let Some(r) = hq.project() {
+                    format!(
+                        "Crew assigned to {}. Work continues during missions.",
+                        r.name()
+                    )
+                } else if Room::ALL
+                    .iter()
+                    .all(|r| hq.status(*r, c.day()) == RoomStatus::Open)
+                {
+                    "All four rooms restored. The archive requires separate clearance.".into()
+                } else {
+                    "Prices show funding and days. The workshop cuts two-day jobs to one day."
+                        .into()
+                };
+                p.spawn(self.label(message, 15., INK, false));
+                p.spawn(self.label("Waiting advances all incident deadlines.", 14., SEAL, true));
+                p.spawn(row(6.)).with_children(|p| {
+                    self.button(p, Action::Wait, "Wait a day");
+                    self.button(p, Action::Back, "City map");
+                });
+            });
+    }
+
+    pub(super) fn mail(
+        &self,
+        commands: &mut Commands,
+        city: &CityLayer,
+        names: &FactionNames,
+        index: usize,
+    ) {
+        use sim::city::CityEvent::*;
+        let c = &city.campaign;
+        let event = city.news.get(index);
+        let (from, stamp) = match event {
+            Some(TeamSent(order)) => (names.name(order.faction), "DEPLOYED"),
+            Some(IncidentOpened {
+                location,
+                district,
+                stance: Stance::Requested,
+            }) => {
+                let owner = c
+                    .district(*district)
+                    .map(|d| location.building().owner(d.owner));
+                (
+                    owner.map_or_else(|| "District office".into(), |f| names.name(f)),
+                    "REQUEST",
+                )
+            }
+            Some(IncidentOpened { .. }) => ("Field intelligence".into(), "UNINVITED"),
+            Some(IncidentIgnored { owner, .. }) => (names.name(*owner), "TRANSFERRED"),
+            Some(MissionDebriefed { faction, .. }) => (names.name(*faction), "FILED"),
+            Some(Expose { .. }) => ("Panorama".into(), "PRESS"),
+            Some(InquiryOpened { .. } | InquiryClosed { .. }) => ("Pax Mutual".into(), "INQUIRY"),
+            Some(GrantPaid { .. }) => ("Senate of Calyx".into(), "PAID"),
+            Some(RoomOpened(_)) => ("Office of Works".into(), "COMPLETE"),
+            None => ("Registry".into(), "CLEAR"),
+        };
+        let w = (self.size.x - 32.).min(550.);
+        commands
+            .spawn((
+                CityPanel,
+                BlocksMap,
+                GlobalZIndex(15),
+                Node {
+                    position_type: PositionType::Absolute,
+                    top: px(self.size.y * 0.12),
+                    left: px((self.size.x - w) * 0.5),
+                    width: px(w),
+                    border: UiRect::top(px(9)),
+                    padding: UiRect::all(px(24)),
+                    ..column(13.)
+                },
+                BorderColor::all(GREEN),
+                BackgroundColor(STOCK),
+            ))
+            .with_children(|p| {
+                p.spawn(self.label(
+                    format!(
+                        "INCOMING     /     DAY {}         {} of {}",
+                        c.day(),
+                        (index + 1).min(city.news.len()),
+                        city.news.len()
+                    ),
+                    15.,
+                    GREEN,
+                    true,
+                ));
+                rule(p);
+                p.spawn(self.label(&from, 24., INK, true));
+                p.spawn(self.label(
+                    "To the Director, Bureau of Civic Assurance",
+                    16.,
+                    INK,
+                    false,
+                ));
+                p.spawn(self.label(
+                    event.map_or_else(|| "No new correspondence.".into(), |e| letter(e, c, names)),
+                    19.,
+                    INK,
+                    false,
+                ));
+                p.spawn((
+                    Node {
+                        border: UiRect::all(px(3)),
+                        padding: UiRect::axes(px(11), px(3)),
+                        align_self: AlignSelf::End,
+                        ..default()
+                    },
+                    UiTransform::from_rotation(Rot2::radians(-0.082)),
+                    BorderColor::all(SEAL),
+                    children![self.label(stamp, 19., SEAL, true)],
+                ));
+                rule(p);
+                p.spawn(row(7.)).with_children(|p| {
+                    if city.news.len() > 1 {
+                        self.button(p, Action::Previous, "Previous");
+                        self.button(p, Action::Next, "Next");
+                    }
+                    if let Some(
+                        TeamSent(sim::factions::Deployment { location, .. })
+                        | IncidentOpened { location, .. }
+                        | MissionDebriefed { location, .. }
+                        | IncidentIgnored { location, .. },
+                    ) = event
+                    {
+                        self.button(p, Action::File(location.building()), "Open file");
+                    }
+                    self.button(p, Action::Back, "City map");
+                });
+            });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ring_shortcuts_visit_each_populated_ring_in_the_district_then_return_to_civic_sites() {
+        for ward in sim::city::prototype_districts() {
+            let mut here = Building::all().find(|b| b.district() == ward.id).unwrap();
+            let rings: std::collections::BTreeSet<_> = sim::sites::lots()
+                .filter(|l| Building::Street(*l).district() == ward.id)
+                .map(|l| l.ring())
+                .collect();
+            for ring in rings {
+                here = next_ring(here).unwrap().0;
+                assert_eq!(here.district(), ward.id);
+                assert!(matches!(here, Building::Street(lot) if lot.ring()==ring));
+            }
+            let civic = next_ring(here).unwrap().0;
+            assert_eq!(civic.district(), ward.id);
+            assert!(!matches!(civic, Building::Street(_)));
+        }
+    }
+}
