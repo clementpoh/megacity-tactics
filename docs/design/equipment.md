@@ -17,13 +17,91 @@ Clement chose on 2026-12-15 one secondary slot that holds either a sidearm or a 
 
 | Slot | Holds | Notes |
 | --- | --- | --- |
-| Main weapon | One gun | Sets shot AP, damage, accuracy and ranges (ADR 0023) |
-| Secondary | A sidearm (pistol class) or a melee weapon (knife, baton, tool) | A sidearm is the backup when the main weapon is empty (main game). A melee weapon sets the melee attack's AP, damage and any verb. |
+| Main weapon | One gun | Sets shot AP, damage, accuracy, ranges (ADR 0023), bulk and loudness (below) |
+| Secondary | A sidearm (a light gun) or a melee weapon (knife, baton, tool) | A sidearm is the backup when the main weapon is empty (main game). A melee weapon sets the melee attack's AP, damage and any verb. |
 | Armour | One armour | Ablative points and a move cost (below) |
 | Belt 1, Belt 2 | One use each, or 2 spare magazines | Grenades, charges, kits, spare magazines (main game). A heavy weapon also takes Belt 2. |
 | Backpack | One piece of equipment | Something a soldier wears rather than throws: a jetpack, a field medical pack, a cell pack, a jammer, a cordon kit. Not a bag of extra items. |
 
-There is no weight. Bulk is paid in three ways only: heavy armour makes each step cost more AP, a heavy weapon takes a belt slot, and a heavy backpack makes each step cost more AP, the same way heavy armour does.
+There is no weight table. Bulk is a property of a few items, and it is paid in steps: see [Bulk](#bulk) below.
+
+### Bulk
+
+Proposed 2026-12-17 (ADR 0024, amendment). Clement asked why anyone would not just carry the biggest gun. The political costs (noise, strays, standing) only bite if the player cares who sees, so a big gun also costs something in the body.
+
+**Three things are bulky:** plate armour, a heavy weapon and a heavy backpack. Each one adds `BULK_STEP` (1 unit) to every step, straight or diagonal, before rubble doubles the step. The costs add up, as a person carrying more would expect:
+
+| Carrying | Straight step | Diagonal | Cells per 4 AP turn (16 units) |
+| --- | --- | --- | --- |
+| Nothing bulky | 4 | 6 | 4 |
+| One bulky item (plate, or a heavy weapon) | 5 | 7 | 3 |
+| Two (plate and a heavy weapon) | 6 | 8 | 2 |
+| All three | 7 | 9 | 2 |
+
+**A heavy weapon also:**
+
+- **takes Belt 2,** as before: its ammunition feed or bipod needs the room;
+- **costs more AP to fire** (3 in the sample table, not 2), which is just the weapon's own shot AP, so watch costs 3 too;
+- **cannot shoot an adjacent target.** It is too long to bring to bear on someone at arm's length. The soldier uses the secondary slot instead, so a heavy gunner carries a knife or a pistol for a reason;
+- **is loud:** its shots carry as far as an explosion (below).
+
+Together these make "step and fire" impossible for a heavy gunner on a normal turn: one step (5 units) plus a shot (12 units) is 17, more than 16. A heavy gunner either moves or fires, unless it saved AP last turn. Nothing tracks "moved this turn"; the AP does it.
+
+### Loudness
+
+Every weapon has a loudness from the noise table (ADR 0025). Scaling scrutiny by loudness was agreed by Clement on 2026-12-18. Loudness sets both how far a shot is heard (by civilians and enemies) and how much gunfire scrutiny it adds:
+
+| Loudness | Hearing radius | Gunfire scrutiny per round | Weapons and acts |
+| --- | --- | --- | --- |
+| Quiet | 0 (seen only) | 0 | Melee, unarmed strikes |
+| Muffled | `MUFFLED_RADIUS` 3 | 0 | Suppressed weapons |
+| Gunfire | 8 | 1 | Pistols, carbines, rifles |
+| Explosion | 12 | 2 | Heavy weapons, grenades, charges, launchers |
+
+Scrutiny is still counted once per round (ADR 0023): the round adds the value of the loudest shot or blast in it, not one per shot. Blasts here mean the ones weapons cause (grenades, charges, launchers, heavy shots); a city system that bursts or explodes already adds its own scrutiny (ADR 0012, 0026), so it is not counted again. A muffled shot is still violence that anyone who sees it fears (ADR 0025), and a muffled miss still goes somewhere (ADR 0023); it is only quiet.
+
+### Choosing a gun
+
+No weapon is best at everything. Each trades killing power against bulk, noise, and what its misses break. Sample weapons for the main game; every number is a placeholder, and the owner family follows [research.md](research.md):
+
+| Weapon | Owner | Bulk | Shot AP | Damage | Accuracy | Optimal / max range | Loudness |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Suppressed pistol | Greaves Ordnance (licence) | Light (fits secondary) | 2 | 3 | 70 | 2 / 5 | Muffled |
+| Pistol | Greaves Ordnance | Light (fits secondary) | 2 | 3 | 70 | 3 / 6 | Gunfire |
+| Carbine | Greaves Ordnance | Standard | 2 | 4 | 75 | 5 / 8 | Gunfire |
+| Marksman rifle | Greaves Ordnance | Standard | 3 | 6 | 85 | 8 / 8 | Gunfire |
+| Heavy gun | Greaves Ordnance | Heavy | 3 | 12 | 65 | 5 / 8 | Explosion |
+| Launcher (needs magazines) | Caisson Syndicate | Heavy | 3 | A blast (ADR 0026) | Exact, like a throw | 8 | Explosion |
+
+Each one has its own verb, so none is only a bigger number ([Fun to the end](story.md#fun-to-the-end)):
+
+- **Suppressed pistol:** shooting that does not clear the street or add gunfire scrutiny.
+- **Pistol:** the backup that fits the secondary slot.
+- **Carbine:** the all-rounder: moves and shoots in one turn.
+- **Marksman rifle:** reach. It hits covered targets at long range, so it fires fewer misses into the city.
+- **Heavy gun:** breaks cover. Its misses hit cover for 12, which breaks a system wall (8 HP) or a wooden prop (10 HP) at once and a plain wall (20 HP) in two.
+- **Launcher:** area from range, under the shared blast rule. With no ammunition it would be unlimited grenades, so it waits for magazines.
+
+**Worked numbers.** Expected AP to put down one human enemy (8 HP), using ADR 0023's formula (`RANGE_PENALTY` 5 per cell beyond optimal; half cover −20, full −40). Expected shots = hits needed ÷ hit chance; AP = shots × shot AP; misses = shots − hits.
+
+| Situation | Suppressed pistol | Pistol | Carbine | Marksman rifle | Heavy gun |
+| --- | --- | --- | --- | --- | --- |
+| A. 4 cells, no cover | 60%, 3 hits: 10.0 AP, 2.0 misses | 65%, 3 hits: 9.2 AP, 1.6 misses | 75%, 2 hits: 5.3 AP, 0.7 misses | 85%, 2 hits: 7.1 AP, 0.4 misses | 65%, 1 hit: 4.6 AP, 0.5 misses |
+| B. 7 cells, half cover | out of range | out of range | 45%, 2 hits: 8.9 AP, 2.4 misses | 65%, 2 hits: 9.2 AP, 1.1 misses | 35%, 1 hit: 8.6 AP, 1.9 misses |
+| C. 8 cells, full cover | out of range | out of range | 20%, 2 hits: 20 AP, 8 misses | 45%, 2 hits: 13.3 AP, 2.4 misses | 10%, 1 hit: 30 AP, 9 misses |
+| D. 4 cells, no cover, vest (3 armour, so 11 to put down) | 60%, 4 hits: 13.3 AP | 65%, 4 hits: 12.3 AP | 75%, 3 hits: 8 AP | 85%, 2 hits: 7.1 AP | 65%, 1 hit: 4.6 AP |
+
+Showing one cell: the carbine in B is 75 − (7 − 5) × 5 − 20 = 45%; it needs 2 hits, so 2 ÷ 0.45 = 4.4 shots, × 2 AP = 8.9 AP, and 4.4 − 2 = 2.4 misses into the cover.
+
+What the table says:
+
+- **In the open, the heavy gun kills fastest** (A and D: 4.6 AP, one hit), and armour does not slow it. That is why anyone would carry it.
+- **Behind cover it is no better than a carbine** (B: 8.6 against 8.9 AP), but its 1.9 misses deal about 22 damage to the cover, enough to break a plain wall, a main in its wall or a market stall. Against a covered target the heavy gun wins by tearing the cover away, at the owner's expense.
+- **At long range against full cover, only the rifle is sensible** (C: 13.3 AP and 2.4 misses, against the carbine's 8 misses and the heavy gun's 9). Fewer misses means fewer strays into civilians and mains, which is why the rifle suits a cover-up.
+- **The suppressed pistol is the slowest killer** (10 AP in A, more than double the heavy gun's), but it adds no gunfire scrutiny, is heard only within 3 cells, and does not empty the street.
+- **The heavy gunner moves 3 cells a turn, not 4,** and cannot step and fire in one turn without saved AP. In a tight interior, where enemies close to adjacent cells, it has to fall back on its secondary.
+
+So a cover-up mission favours the suppressed pistol, the rifle and the knife, and a mission where no one is watching favours the heavy gun.
 
 **The backpack is equipment, not storage.** It holds one piece of gear that gives the soldier a verb or a standing effect, never more items to carry. Examples, all later than the prototype and each needing its own rule when built:
 
@@ -40,7 +118,7 @@ Backpacks can be picked up from the dead like any item. The prototype has no bac
 
 **Melee** keeps ADR 0019's rules (base hit 100, flank bonus). A melee weapon in the secondary slot sets its damage and AP, so the current melee attack becomes a knife. A soldier carrying a sidearm instead still has an unarmed strike. Melee weapons never use ammunition. Later melee weapons add verbs: a stun baton knocks down (ADR 0009) for taking captives, a Caisson breaching tool damages walls and props in melee.
 
-**Melee is quiet.** Only shots and explosions raise gunfire scrutiny (ADR 0023), so a fight settled in melee adds none. That is the trade for the secondary slot: a sidearm keeps a soldier shooting when the main weapon is empty, a melee weapon keeps a fight out of the news. Melee is not a horror event, so it makes no witnesses either way; what is seen being killed still might.
+**Melee is quiet.** Only shots and explosions raise gunfire scrutiny (ADR 0023), so a fight settled in melee adds none (a suppressed weapon is the one quiet way to shoot, see [Loudness](#loudness)). That is the trade for the secondary slot: a sidearm keeps a soldier shooting when the main weapon is empty, a melee weapon keeps a fight out of the news. Melee is not a horror event, so it makes no witnesses either way; what is seen being killed still might.
 
 **Creatures have no slots.** Creatures escalate by kind, not gear (ADR 0018, 0022), so a Silt's or a turned Window's own attack belongs to its kind and is unchanged. The one exception is a Window that carried gear as a person: civilians can carry a loadout, and a Window keeps it when it turns, uses it badly (an aim penalty, no cover, no watch, no reloading, reckless with explosives) and never picks anything up (ADR 0021, amended 2026-12-17). What a civilian carries is visible; whether it is a Window is not.
 
@@ -56,7 +134,7 @@ Backpacks can be picked up from the dead like any item. The prototype has no bac
 
 - **Throwing** lands exactly on a visible cell in range; no roll and no scatter. The area does the uncertain part: it reaches whatever is in it, including walls, mains, civilians and the squad.
 - **Placed charges** go on an adjacent wall or prop and go off at the start of the placer's next turn, so the squad can step clear.
-- **Explosions count as gunfire** for scrutiny (once per round, ADR 0023). What they break counts as collateral and can burst systems as usual.
+- **Explosions are loud:** they add gunfire scrutiny as the Explosion row of [Loudness](#loudness) says (2 for the round, not 1). What they break counts as collateral and can burst systems as usual.
 - Explosions are not horror events, so they make no witnesses; civilians in the blast flee.
 
 **Ammunition**
@@ -112,7 +190,7 @@ The squad carries a carbine, a knife, a vest, one steam canister and one breachi
 
 - Which gear each faction fields in each act (also open in enemies.md).
 - Stun and restraint (batons, nets) for taking captives, which the investigation design will need.
-- How heavy weapons work beyond taking a belt slot.
+- Bulk, loudness and the heavy-weapon rules (proposed 2026-12-17, ADR 0024 amendment): whether to add the heavy gun to the prototype set, so a playtest can try the trade with one soldier.
 - Whether a sidearm's shot should cost less AP than a main weapon's (1 instead of 2). Deferred until magazines exist (Clement, 2026-12-17).
 - Whether magazines stay as proposed for the main game once the prototype has been played (Clement left this open).
 - What a faction learns from gear the squad left behind.

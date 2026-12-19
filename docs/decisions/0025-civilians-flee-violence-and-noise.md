@@ -113,3 +113,7 @@ Built in `sim::civilians` (`Act`, `Noise`, `Crowd::alarm`, panic in the civilian
 - **"Not closer to that cell"** uses the hearing distance (x and y steps, plus `LEVEL_NOISE` per level), checked at each step from where the civilian stands. If no such exit is reachable, it takes the nearest exit; with none, it steps away from that cell.
 - **When fear lands.** Acts in a unit's turn reach the crowd when the command ends. Acts in the environment phase (a fire bringing a stall down) reach it after civilians have moved, so those civilians start running in the next phase.
 - **Panic spreads from the cell where the civilian started fleeing,** which is where it stands when the next civilian phase begins, before anyone moves. Staying bystanders within `PANIC_RADIUS` on that level who can see that cell become afraid of the same cell at the end of that phase, and run from the next one.
+
+## Proposed amendment (2026-12-17): bulk, loudness and heavy weapons
+
+ADR 0024's proposed amendment of 2026-12-17 (bulk, loudness and heavy weapons) amends this record too: a Muffled row (radius 3) for suppressed weapons, and heavy weapons' shots are Explosion loud (section 2). Until it is accepted, the text above stands.
