@@ -35,6 +35,8 @@ pub(crate) fn utility_name(system: EmbeddedSystem) -> &'static str {
         EmbeddedSystem::WaterMain => "water main",
         EmbeddedSystem::PowerConduit => "power conduit",
         EmbeddedSystem::GasLine => "gas line",
+        EmbeddedSystem::GasTank => "gas tank",
+        EmbeddedSystem::WaterTank => "water tank",
     }
 }
 

@@ -11,6 +11,11 @@
 //!   a fire burns"; this counts one per round however many cells burn, since spreading
 //!   fire would otherwise count every cell it reaches.
 //! - Each round past `GRACE_ROUNDS`: 1, worked out from the round number at the end.
+//! - Each round in which any shot is fired or anything explodes: `GUNFIRE_ROUND`, once per
+//!   round however many shots (ADR 0023, section 6; ADR 0026 counts explosions as gunfire).
+//!   It is counted when the first shot of the round is fired, so the HUD shows it at once.
+//!   The replay keeps the loudest level counted for the round and adds only the difference
+//!   for a louder act, so levels by loudness (proposed in PR 32) need only new values.
 
 use crate::battle::Battle;
 use crate::grid::DamageOutcome;
@@ -20,6 +25,8 @@ use crate::replay::SimState;
 pub const BURST: u32 = 2;
 /// Scrutiny from one round ending with fire on the map.
 pub const FIRE_ROUND: u32 = 1;
+/// Scrutiny from one round in which shots were fired or something exploded (ADR 0023).
+pub const GUNFIRE_ROUND: u32 = 1;
 /// Rounds a mission can run before each further round adds 1.
 pub const GRACE_ROUNDS: u32 = 6;
 /// Highest total in the low band, and in the medium band.

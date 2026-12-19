@@ -26,6 +26,7 @@ fn report(plan: &sim::city::MissionPlan, heat_added: u32, cover_up_cost: u32) ->
         press_witnesses: 0,
         faction_witnesses: BTreeMap::new(),
         evacuated: 0,
+        civilians_hurt: 0,
         standing: StandingChange {
             faction: plan.context.district_owner,
             stance: plan.context.stance,

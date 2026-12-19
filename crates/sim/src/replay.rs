@@ -74,6 +74,10 @@ pub struct SimState {
     /// The round on which the dispatched news crew reaches the map (ADR 0012). `None`
     /// until scrutiny reaches `scrutiny::PRESS_ARRIVES`. Set by `apply`, never cleared.
     press_due: Option<u32>,
+    /// The last round in which gunfire drew scrutiny (ADR 0023, section 6) and the
+    /// loudest level already counted for it, so a round counts once, at its loudest.
+    /// `None` until the first shot or explosion.
+    gunfire: Option<(u32, u32)>,
 }
 
 impl SimState {
@@ -120,6 +124,7 @@ impl SimState {
             scrutiny: 0,
             district_heat: 0,
             press_due: None,
+            gunfire: None,
         }
     }
 
@@ -194,11 +199,13 @@ pub(crate) fn apply_recording_effects(
     let mut recorded = ActionEffects::default();
     let result = match command {
         Command::Damage { at, amount } => {
-            let outcome = state.grid.damage(*at, *amount);
-            tally(&mut state.collateral, &outcome);
-            state.scrutiny = state
-                .scrutiny
-                .saturating_add(scrutiny::from_damage(&outcome));
+            // A raw map command: it reports every part a chain broke, but touches no units.
+            for (_, outcome) in state.grid.damage_chain(*at, *amount).outcomes {
+                tally(&mut state.collateral, &outcome);
+                state.scrutiny = state
+                    .scrutiny
+                    .saturating_add(scrutiny::from_damage(&outcome));
+            }
             Ok(())
         }
         Command::Battle(battle_command) => match state.battle.as_mut() {
@@ -231,6 +238,26 @@ pub(crate) fn apply_recording_effects(
                     state.scrutiny = state
                         .scrutiny
                         .saturating_add(rounds_ended.saturating_mul(scrutiny::FIRE_ROUND));
+                }
+                // A round with a shot fired or an explosion draws scrutiny once, at the
+                // loudest level heard in it (ADR 0023, section 6; ADR 0026). A louder act later
+                // in the round adds only the difference. Counted against the round the
+                // command started in.
+                let level = result.as_ref().map_or(0, |effects| {
+                    let shot = matches!(battle_command, BattleCommand::Shoot { .. });
+                    if shot || effects.exploded {
+                        scrutiny::GUNFIRE_ROUND
+                    } else {
+                        0
+                    }
+                });
+                let counted = match state.gunfire {
+                    Some((round, counted)) if round == round_before => counted,
+                    _ => 0,
+                };
+                if level > counted {
+                    state.gunfire = Some((round_before, level));
+                    state.scrutiny = state.scrutiny.saturating_add(level - counted);
                 }
                 result
                     .map(|effects| {
@@ -371,6 +398,12 @@ pub fn state_hash(state: &SimState) -> u64 {
         h.write_u64(PRESS_DUE_TAG);
         h.write_u64(u64::from(due));
     }
+    // And for the last round gunfire was counted.
+    if let Some((round, level)) = state.gunfire {
+        h.write_u64(GUNFIRE_TAG);
+        h.write_u64(u64::from(round));
+        h.write_u64(u64::from(level));
+    }
     match &state.battle {
         None => h.write_u64(0),
         Some(b) => {
@@ -496,6 +529,18 @@ fn write_civilian(h: &mut Fnv1a, c: &Civilian) {
     if c.role() == Role::Press {
         h.write_u64(PRESS_TAG);
     }
+    // Harm (ADR 0026): only a hurt civilian writes it.
+    if c.is_hurt() {
+        h.write_u64(HURT_TAG);
+    }
+    // Fear (ADR 0025): only a frightened civilian writes it, so calm crowds hash as before.
+    if let Some(f) = c.fear() {
+        h.write_u64(FEAR_TAG);
+        h.write_u64(u64::from(f.x));
+        h.write_u64(u64::from(f.y));
+        h.write_u64(u64::from(f.z));
+        h.write_u64(u64::from(c.is_spreading_panic()));
+    }
 }
 
 /// One word per cell for its surface and cloud: the surface in the low 32 bits, the
@@ -552,11 +597,17 @@ const HEAT_TAG: u64 = 0x4EA7;
 const PRESS_TAG: u64 = 0x9E55;
 /// Marks the press's arrival round in the hash.
 const PRESS_DUE_TAG: u64 = 0xD0E;
+/// Marks the last round gunfire drew scrutiny in the hash.
+const GUNFIRE_TAG: u64 = 0x6F1E;
 /// Marks a unit kind other than standard in the battle encoding (ADR 0020).
 const KIND_TAG: u64 = 0x5117;
 /// Marks a unit's weapon in the battle encoding (ADR 0023). Written only for an armed unit,
 /// so battles without weapons hash as they did before weapons existed.
 const WEAPON_TAG: u64 = 0x9EA0;
+/// Marks a civilian hurt in a blast (ADR 0026).
+const HURT_TAG: u64 = 0x4A27;
+/// Marks a frightened civilian in the crowd encoding (ADR 0025).
+const FEAR_TAG: u64 = 0xFEA2;
 /// Marks a hidden Window in the crowd encoding (ADR 0021).
 const WINDOW_TAG: u64 = 0x3171;
 

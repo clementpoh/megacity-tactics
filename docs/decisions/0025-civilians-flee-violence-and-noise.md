@@ -101,3 +101,19 @@ The rules are agreed; the record stays proposed until it is built and playtested
 ## Proposed amendment (2026-12-17)
 
 ADR 0028 (proposed) amends this record: section 6 (enemies hear the same noise) and 7 (civilians who flee off the map add scrutiny). Until it is accepted, the text above stands.
+
+## Built (2026-12-17)
+
+Built in `sim::civilians` (`Act`, `Noise`, `Crowd::alarm`, panic in the civilian phase) and `sim::battle`, with tests in `crates/sim/tests/fear.rs`. Where the text above left a choice, the code takes the reading below, picked as the most natural; each can be changed without touching the rest.
+
+- **A part damaged but not broken frightens whoever sees it.** An attack that damages a part without breaking it is violence seen at the attacker and the target, and quiet, so it has no hearing radius (amended 2026-12-19: a stall hit in view startles the shoppers who see it).
+- **A part broken by fire is heard but not seen as violence.** No one attacked it.
+- **A dying unit** is violence seen at the cell where it stood, whatever killed it.
+- **Witnesses run away from the horror they saw,** with the same exit rule as fear: the horror's cell is the cell they fled from. Before, they ran for the nearest exit, which could be past the horror.
+- **"Not closer to that cell"** uses the hearing distance (x and y steps, plus `LEVEL_NOISE` per level), checked at each step from where the civilian stands. If no such exit is reachable, it takes the nearest exit; with none, it steps away from that cell.
+- **When fear lands.** Acts in a unit's turn reach the crowd when the command ends. Acts in the environment phase (a fire bringing a stall down) reach it after civilians have moved, so those civilians start running in the next phase.
+- **Panic spreads from the cell where the civilian started fleeing,** which is where it stands when the next civilian phase begins, before anyone moves. Staying bystanders within `PANIC_RADIUS` on that level who can see that cell become afraid of the same cell at the end of that phase, and run from the next one.
+
+## Proposed amendment (2026-12-17): bulk, loudness and heavy weapons
+
+ADR 0024's proposed amendment of 2026-12-17 (bulk, loudness and heavy weapons) amends this record too: a Muffled row (radius 3) for suppressed weapons, and heavy weapons' shots are Explosion loud (section 2). Until it is accepted, the text above stands.

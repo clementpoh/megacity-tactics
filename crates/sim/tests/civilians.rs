@@ -157,9 +157,10 @@ fn a_civilian_who_sees_a_horror_flees_to_an_exit() {
 }
 
 #[test]
-fn gunfire_alone_does_not_make_civilians_flee() {
-    // The squad shoots a wall in full view of the civilian, but the enemy is hidden
-    // behind another wall: no horror seen, so the civilian stays where it is.
+fn a_hit_that_breaks_nothing_still_frightens_who_sees_it() {
+    // The squad hits a wall in full view of the civilian without breaking it, and the
+    // enemy is hidden behind another wall: no horror seen, but the hit is violence the
+    // civilian sees, so it is frightened and flees (ADR 0025, as amended 2026-12-19).
     let mut g = map(7, 1, &[at(3, 0), at(5, 0)]);
     let mut b = Battle::with_civilians(
         vec![squad(1, at(2, 0), 9), enemy(2, at(6, 0), 5)],
@@ -174,11 +175,19 @@ fn gunfire_alone_does_not_make_civilians_flee() {
     );
     assert!(shot.is_ok(), "{shot:?}");
     finish_round(&mut b, &mut g);
+    // It witnessed violence, not a horror: it stays unaware. Frightened, it flees, and the
+    // edge it starts beside is an exit, so it leaves the map rather than staying present.
     assert_eq!(awareness(&b, 10), Some(Awareness::Unaware));
-    assert_eq!(movement(&b, 10), Some(Movement::Staying));
-    assert_eq!(
-        b.crowd().get(CivilianId(10)).map(Civilian::pos),
-        Some(at(0, 0))
+    assert!(
+        b.crowd().get(CivilianId(10)).is_none(),
+        "a frightened civilian beside the map edge leaves through it"
+    );
+    assert!(
+        b.crowd()
+            .evacuated()
+            .iter()
+            .any(|c| c.id() == CivilianId(10)),
+        "it is counted among the civilians who left"
     );
 }
 

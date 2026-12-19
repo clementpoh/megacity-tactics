@@ -28,6 +28,7 @@ fn sample_report() -> MissionReport {
         press_witnesses: 1,
         faction_witnesses: BTreeMap::from([(FactionId(2), 1)]),
         evacuated: 2,
+        civilians_hurt: 0,
         standing: standing_change(mission, Some(Outcome::SquadWon), 200),
         scrutiny: 7,
         heat_added: 7,

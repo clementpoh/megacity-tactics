@@ -46,7 +46,7 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0021.turn2 | A Window that sees nothing stays a civilian; an ordinary witness never turns | Built | `windows.rs` | `a_window_that_sees_nothing_stays_a_civilian`, `an_ordinary_witness_never_turns` | 2026-12-18 |
 | 0021.shared | A living Window that sees a squad unit shares that sight with every enemy | Built | `windows.rs` `window_sees` | `what_a_window_sees_every_enemy_knows` | 2026-12-18 |
 | 0021.hash | A Window's nature is hashed only for Windows | Built | `replay.rs` | `a_hidden_window_hashes_differently_from_a_person` | 2026-12-18 |
-| 0025.1 | Violence and noise make civilians afraid | Partly | `civilians.rs` `Fleeing` | `gunfire_alone_does_not_make_civilians_flee` | 2026-12-18 |
+| 0025.1 | Violence and noise make civilians afraid | Built | `civilians.rs` `Fleeing`, `battle.rs` `noise_of` | `a_hit_that_breaks_nothing_still_frightens_who_sees_it`, `a_shot_is_heard_eight_tiles_from_the_shooter` | 2026-12-18 |
 | 0022.escalate | Creatures escalate by kind (built); humans escalate by gear (not built) | Partly | `battle.rs` `UnitKind` covers the kind half; no human gear exists | `a_window_that_witnesses_turns_into_an_enemy_at_the_end_of_the_round` | 2026-12-18 |
 | 0022.sources | Enemy gear from issue, the black market and horror kit | Not built | none | none | 2026-12-18 |
 | 0022.verbs | Each gear step adds a verb, not a damage tier | Not built | none | none | 2026-12-18 |
@@ -62,4 +62,4 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0024.8 | Prototype set: carbine, pistol, knife, unarmed strike, vest, canister, charge | Partly | `ranged.rs` `CARBINE`; melee constants in `battle.rs` | `weapon_is_a_plain_value`, `a_diagonal_attack_lands_and_keeps_its_whole_ap_cost` | 2026-12-18 |
 | 0025.3 | Being afraid makes civilians flee and panic spreads | Not built | none | none | 2026-12-18 |
 
-Note on 0025.1: the table marks it Partly because fleeing exists, but the test named proves only that gunfire alone does not make civilians flee, not that violence does. That is the part not yet built.
+Note on 0025.1: violence seen (a hit, even one that breaks nothing) and noise heard (crashes, shots, explosions) both frighten civilians, each with its own test. Built 2026-12-19 when ADR 0025 was amended.

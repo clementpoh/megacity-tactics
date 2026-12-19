@@ -22,6 +22,7 @@ MissionReport {
         ): 1,
     },
     evacuated: 0,
+    civilians_hurt: 0,
     standing: StandingChange {
         faction: FactionId(
             1,

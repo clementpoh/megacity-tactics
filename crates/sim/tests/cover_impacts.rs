@@ -78,7 +78,11 @@ fn seeded_misses_burst_the_main_and_replay_both_owners_in_the_debrief() {
         );
     }
     assert_eq!(s.grid().surface(street), Some(Surface::Water));
-    assert_eq!(s.event_scrutiny(), sim::scrutiny::BURST);
+    // The burst, plus one round of gunfire (ADR 0023, section 6).
+    assert_eq!(
+        s.event_scrutiny(),
+        sim::scrutiny::BURST + sim::scrutiny::GUNFIRE_ROUND
+    );
     assert_eq!(s.grid().get(WATER_MAIN_AT).unwrap().kind, PartKind::Rubble);
     assert_eq!(preview(&s).unwrap().chance, 55);
 
@@ -123,7 +127,11 @@ fn rubble_absorbs_a_miss_without_releasing_or_charging_again() {
         ]
     ));
     assert_eq!(s.collateral(), before.collateral());
-    assert_eq!(s.event_scrutiny(), before.event_scrutiny());
+    // The rubble adds no burst; only the new round's gunfire counts.
+    assert_eq!(
+        s.event_scrutiny(),
+        before.event_scrutiny() + sim::scrutiny::GUNFIRE_ROUND
+    );
     assert_eq!(
         s.grid().get(WATER_MAIN_AT),
         before.grid().get(WATER_MAIN_AT)
