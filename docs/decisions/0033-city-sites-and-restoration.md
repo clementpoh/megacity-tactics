@@ -28,14 +28,16 @@ The campaign chooses a free district and uses the same seeded draw to select a b
 | Market hall | Pump Street |
 | Numbered buildings | Residential tower, factory, hospital or shop arcade with local entrances and service bays |
 
-The nine headquarters contribute 24 areas. Two civic sites and 453 numbered lots bring the total to 479 areas across 464 properties. [ADR 0034](0034-section-operations.md) gives each area two sections. A mission uses a 24 × 24 grid with two levels. A mission recording now includes a location key. Version 1 recordings still start on Pump Street. Missing or unknown version 2 addresses fail replay.
+The nine headquarters contribute 24 areas. Two civic sites and 453 numbered lots bring the total to 479 areas across 464 properties. [ADR 0034](0034-section-operations.md) gives each area two sections. A mission uses a 24 × 24 grid with [one to five floors](0032-map-generation.md#playable-floors). A mission recording now includes a location key. Version 1 recordings still start on Pump Street. Missing or unknown version 2 addresses fail replay.
 
 | District | Service area and people on the new layouts |
 | --- | --- |
 | Hub | Two conduits, wet paving and a water main. Three bystanders and two staff. |
-| Reservoir | Flooded walk, two mains, a conduit and Silt in the water. Two bystanders and four upper-level staff. |
-| Terrace | Gas and water beside timber. Five residents move around their home cells. Two staff work above. |
-| Market | Two gas lines, a conduit and timber. Seven people follow local routines and two staff work above. Pump Street keeps its original population and utilities. |
+| Reservoir | Flooded walk, two mains, a conduit and Silt in the water. Two bystanders and four staff. |
+| Terrace | Gas and water beside timber. Five residents move around their home cells. Two staff work nearby. |
+| Market | Two gas lines, a conduit and timber. Seven people follow local routines and two staff work nearby. Pump Street keeps its original population and utilities. |
+
+Staff usually work on the first balcony. In single-storey sections they work beside a dry aisle.
 
 Dossiers, correspondence and the landmark tour share the registry. The latest city update supplies the mail. Only an open case permits deployment. The clock advances on waiting or debriefing. City animation, reading and ordering work leave deadlines alone.
 

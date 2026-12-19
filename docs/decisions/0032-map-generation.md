@@ -9,9 +9,27 @@ Calyx is a vertical megacity. A single hospital may occupy dozens of floors. Pla
 
 ## Decision
 
-Give the campaign a stable hierarchy of district, neighbourhood, property, floor range and section. A dispatch selects a small playable section at that address. Keep two local levels on a 24 × 24 grid for the first implementation. Level zero may mean floor 47, a public terrace or a basement. A larger building gets more sections. Increasing its strategic size should never force longer walks on the tactical grid.
+Give the campaign a stable hierarchy of district, neighbourhood, property, floor range and section. A dispatch selects a small playable section at that address. Keep the footprint at 24 × 24 cells. Choose the number of floors by the work people do in that section. Level zero may mean floor 47, a public terrace or a basement. A larger building gets more sections. Increasing its strategic size should never force longer walks on the tactical grid.
 
-For example, a Reservoir ward incident might lead to North Intake, the Conservancy, floors 47–48, east filtration gallery. The squad arrives from a service lift. A pump room, inspection aisle and gallery stair fit in view. Two doors continue to other wings. An outdoor incident might instead cover one end of a pedestrian bridge or the corner of a market street.
+For example, a Reservoir ward incident might lead to North Intake, the Conservancy, floors 47–49, east filtration gallery. The squad arrives from a service lift. A pump room, inspection aisle and gallery stair fit in view. Two doors continue to other wings. An outdoor incident might instead cover one end of a pedestrian bridge or the corner of a market street.
+
+## Playable floors
+
+Pump Street used two floors to test switching levels. A stock corridor needs only one. Above the excavation, a sequence of gantries lets the player look down a shaft and choose where to cross. Keep the extra decks partial and offset so the volume between them stays visible. A section still covers a small part of its building.
+
+| Area | Front | Service |
+| --- | ---: | ---: |
+| Shop arcade, Pump Street | 2 | 1 |
+| Security offices, detention centre, civic plaza | 2 | 2 |
+| Public concourse, archives, banking hall, administrative floor, residential tower, hospital, research laboratory, glasshouse, cultivation terraces, broadcast studio, control hall, vaults | 3 | 2 |
+| Underground substation, treatment works, assembly halls, transmission deck | 3 | 3 |
+| Aqueduct, Canopy access gallery, Crown observatory | 4 | 2 |
+| Assembly chamber, cathedral nave, factory, reservoir, maintenance tunnels | 4 | 3 |
+| Excavation site | 5 | 4 |
+
+Across the registry, the counts from one to five floors are 115 + 362 + 361 + 119 + 1 = 958 sections. The area and wing fix the count independently of the campaign seed and contract. Local level zero is the lowest floor. The Senate chamber spans F67–70 and the clerks’ passage F71–73. Underground, the excavation spans B42–B38 and the service drift B46–B43. Outdoor sections can share a starting floor.
+
+Record the level count with the resolved layout. A missing count in an older layout means two. A changed layout or starting hash requires the original build to replay that attempt.
 
 ## Playable room kits
 
@@ -52,11 +70,11 @@ Start from the way people use a space. A change of furniture alone leaves the sa
 | Amarant | Planted beds, irrigation and a suspended path | A second evidence position can use the path |
 | Caisson | A narrow gantry above service tunnels | The marked worker can reach a stair and an exit |
 | Residential tower | Flats opening onto a shared corridor and landings | Doors connect the flats without forcing a route through furniture |
-| Market | Stalls on a delivery lane and a bridge across it | Both the lower lane and the upper crossing remain legible |
+| Market | Stalls opening onto a single delivery lane | Keep the loading route open between stalls |
 
 The fixed plans revealed two validation needs. A new landing can strand a staff spawn when its footprint shrinks. Added furniture can also erase the only difference between two loading bays. Check every occupied cell and compare resolved layouts independently of their keys. Keep intentionally inaccessible roofs separate from usable upstairs space.
 
-Review the opening with ordinary fog and both floor cutaways from different angles. Rails follow deck edges. Near ceilings move out of the camera's way. The distant facade, lift sign and lighting should tell the player where they are even with the HUD hidden. None of these cues grants sight into unexplored cells.
+Review the opening with ordinary fog and each floor cutaway from different angles. Rails follow deck edges. Near ceilings move out of the camera's way. The distant facade, lift sign and lighting should tell the player where they are even with the HUD hidden. None of these cues grants sight into unexplored cells.
 
 ### Address and incident
 
@@ -95,6 +113,6 @@ Record the resolved address, section version, contract, bindings, room choices, 
 
 1. Keep the five fixed sections as references for the generator. Preserve the original Pump Street front section and its golden replay separately from the delivery lane.
 2. Prototype one interior and one outdoor plan with compatible rooms, validation and fixed fallbacks.
-3. Compare traversal time, civilian routing and visual continuity before expanding the kit. Measure whether two local levels suffice for shafts and terraces.
+3. Compare traversal time, civilian routing and visual continuity before expanding the kit. Check time spent climbing and how easily players can follow routes through stacked galleries.
 
 The remaining questions concern authoring format, retry budget and which operations merit linked sections. Expansion to other building types, separate tenant selection and linked sections remain open.

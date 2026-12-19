@@ -77,7 +77,7 @@ A section should identify itself from the squad entrance. Repeat its materials u
 | Amarant | Trees in terracotta pots, pale green tiles and framed glass | Irrigated beds, suspended paths, nursery roofs and lily pools |
 | Caisson | Ribbed metal plates, amber work lamps and service machinery | A gantry, jacketed pumps, lines and shaft braces in cool shadow |
 | Residential tower | Timber boards, cushions and a shared landing | Beds, kitchen stools, laundry, framed walls and a tea table |
-| Market | Produce under striped awnings and a tiled lane | Storefronts, delivery crates and a pedestrian bridge |
+| Market | Produce under striped awnings and a tiled lane | Storefronts and delivery crates flanking an open lane |
 
 These five studies establish the circulation patterns. The work being done in a section gives it a more specific identity. In the hospital the visitor passes waiting seats and pharmacy bottles on the way to the theatre and curtained wards. In a factory the line runs from reels through presses and rollers to strapped freight. A bakery sells loaves, a cloth merchant has bolts and swatches, and a shared flat has a kitchen and a sofa. Keep the furniture on the sockets of the actual room, including when the service approach turns the plan.
 
@@ -89,7 +89,7 @@ The lift carries the floor number. The apron changes with the dispatch. Look for
 
 ### Vertical scale
 
-Use the width of a tactical tile as the unit of height. Both wings share the rise for their area. Leave the centre of the chamber and nave open between galleries so the squad can see the full height of the colonnade. Retain the proportions of furniture under decks.
+Use the width of a tactical tile as the unit of height. Both wings share the rise for their area. The [number of playable floors](../decisions/0032-map-generation.md#playable-floors) varies by wing. Offset upper walkways and leave open wells between them. Leave the centre of the chamber and nave open between galleries so the squad can see the full height of the colonnade. Retain the proportions of furniture under decks.
 
 | Floor to floor | Areas |
 | --- | --- |

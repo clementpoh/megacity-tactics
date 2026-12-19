@@ -82,12 +82,12 @@ mip levels filter the detail as the camera pulls away.
 the shared Hub plaza, Pump Street in Market hall and 453 numbered properties.
 The numbered addresses use residential, factory, hospital and shop templates
 with individual entrances and service bays. Each area has two playable sections,
-so 479 areas give 958 small maps. A mission occupies just two local floors,
-such as the Senate's delegates’ aisle on floors 67–68. See [ADR 0033](docs/decisions/0033-city-sites-and-restoration.md).
+so 479 areas give 958 small maps. A mission spans [one to five floors](docs/decisions/0032-map-generation.md#playable-floors).
+The Senate’s delegates’ aisle occupies floors 67–70.
 
 ## Try a section directly
 
-Run `cargo run -- --section amarant` for a two-floor investigation. These
+Run `cargo run -- --section amarant` for a three-floor investigation. These
 standalone cases record tactical replays and leave campaign saves alone.
 Press **R** to retry. Close the window to leave a standalone session.
 
@@ -97,7 +97,8 @@ Press **R** to retry. Close the window to leave a standalone session.
 | `amarant` | Seedling walk and overhead path | Visit both evidence markers |
 | `caisson` | Underground lift junction and gantry | Escort the marked worker to safety |
 | `residence` | Apartments and shared landing | Visit the terminal and return to the west exit |
-| `market` | Pump Street delivery lane and pedestrian bridge | Hold the seal through two round ends |
+| `market` | Single-storey Pump Street delivery lane | Hold the seal through two round ends |
+| `excavation` | Caisson shaft from B42 to B38 | Collect evidence at the bottom and top |
 
 The [room kits](docs/decisions/0032-map-generation.md) cover apartments,
 shops, the Market delivery lane, hospitals, factories, administrative offices,
@@ -108,14 +109,17 @@ script knows the map and checks each recording against its final state.
 
 For a visual check, run
 `cargo run --example calyx_landmarks_check -- /tmp/calyx-sections 1440 810 sections`.
-Each set of three PNGs shows the opening with normal fog, a cutaway of
-both levels and a rotated lower-floor view. The last two reveal terrain
+Each set of three PNGs shows the opening with normal fog, an overview of
+all decks and a rotated entry-floor view. The last two reveal terrain
 for inspection. The standalone missions use normal visibility throughout.
 Replace the final `sections` with `areas` to capture a front section of each
 of the 30 area types. The log pairs the area index with its address. For
 index 7 the opening, cutaway and lower floor are `0070.png`, `0071.png` and
-`0072.png`. Use `cutaways` to compare the five opening views with a reverse
+`0072.png`. Use `cutaways` to compare the six opening views with a reverse
 angle and the same angle after pressing **Page Up**. Fog stays on in all three.
+Use `floors` for a revealed view of every floor in both wings of each area
+type. The last digit is the local level, counting up from zero. For example,
+`0460.png` through `0464.png` show the five decks of the excavation.
 
 ## Tactical view
 
@@ -140,11 +144,12 @@ fails infiltration. Losing the squad fails any objective. See
 Cyan crosses mark controls. Hover and press **U** alongside a control for 1 AP.
 Open the shutter directly or at the console, take a lift or vent steam into
 the lobby. **X** uses the stairs or lift underfoot. The view follows the
-agent across floors. Pump Street front keeps its original stair location.
+agent across floors. Lobby lifts serve the first two levels. Take the stairs
+to reach higher galleries. Pump Street front keeps its original stair location.
 
 Overhead walkways cut away when they obscure the squad below. Click through
-the opening to select the lower floor. **Page Up** or **,** restores the upper
-deck and raises the camera. **Page Down** or **.** isolates the lower floor.
+the opening to select the lower floor. **Page Up** or **,** steps up one floor.
+**Page Down** or **.** steps down one. The selected deck and those below stay in view.
 **Home** restores automatic cutaways while preserving zoom and rotation.
 Hover over the entrance desk and original objective sites for clues.
 

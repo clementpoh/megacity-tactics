@@ -22,10 +22,16 @@ const VERSION: u8 = 4;
 #[derive(Serialize, Deserialize, PartialEq)]
 pub(crate) struct Layout {
     version: u8,
+    #[serde(default = "legacy_levels")]
+    levels: u8,
     city_seed: u64,
     rooms: Option<[String; 4]>,
     fixtures: Vec<((u16, u16, u8), String)>,
 }
+fn legacy_levels() -> u8 {
+    2
+}
+
 impl Layout {
     pub(crate) fn capture(city_seed: u64, start: &SimState) -> Self {
         use sim::grid::Fixture;
@@ -47,6 +53,7 @@ impl Layout {
             .collect();
         Self {
             version: 1,
+            levels: grid.dims().2,
             city_seed,
             rooms: grid.rooms(),
             fixtures,
@@ -67,6 +74,7 @@ pub fn sections() -> impl Iterator<Item = (&'static str, MissionPlan)> {
         ("caisson", Tunnels, Wing::Front, Task::Rescue),
         ("residence", Residence, Wing::Front, Task::Infiltration),
         ("market", Market, Wing::Service, Task::Containment),
+        ("excavation", Excavation, Wing::Front, Task::Investigation),
     ]
     .into_iter()
     .map(|(name, area, wing, task)| {

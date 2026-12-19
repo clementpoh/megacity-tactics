@@ -1,10 +1,11 @@
 //! Capture Calyx, the tour, an incident file, mail, the headquarters and a Hub deployment.
 //! Run with `cargo run --example calyx_landmarks_check -- <directory> [width height]`.
-//! Append `sections` after the dimensions for five sets of tactical views.
+//! Append `sections` after the dimensions for six sets of tactical views.
 //! Use `areas` instead for one front section per area in registry order.
 //! Frame 0 of each set uses normal fog. Frames 1 and 2 are terrain studies.
-//! Use `cutaways` for the five studies with fog on throughout. Compare
+//! Use `cutaways` for the six studies with fog on throughout. Compare
 //! the opening, a reverse angle toward the squad and explicit Page Up.
+//! Use `floors` to step down through every deck in both wings of each area.
 //! The offscreen target keeps the capture size independent of display scaling.
 
 use bevy::{
@@ -67,8 +68,22 @@ fn main() {
         std::time::Duration::from_secs_f32(1. / 30.),
     ))
     .add_systems(PostStartup, setup);
-    if matches!(mode.as_deref(), Some("sections" | "areas" | "cutaways")) {
-        let plans = if mode.as_deref() == Some("areas") {
+    if matches!(
+        mode.as_deref(),
+        Some("sections" | "areas" | "cutaways" | "floors")
+    ) {
+        let floors = mode.as_deref() == Some("floors");
+        let plans = if floors {
+            megacity_tactics::playtest::areas()
+                .flat_map(|plan| {
+                    plan.location
+                        .building()
+                        .locations()
+                        .filter(move |site| site.area() == plan.location.area())
+                        .map(move |location| sim::city::MissionPlan { location, ..plan })
+                })
+                .collect()
+        } else if mode.as_deref() == Some("areas") {
             megacity_tactics::playtest::areas().collect()
         } else {
             megacity_tactics::playtest::sections()
@@ -77,6 +92,7 @@ fn main() {
         };
         app.insert_resource(Tour {
             plans,
+            floors,
             cutaways: mode.as_deref() == Some("cutaways"),
         });
         app.add_systems(PreUpdate, tour.after(bevy::input::InputSystems))
@@ -99,6 +115,7 @@ fn main() {
 struct Tour {
     plans: Vec<sim::city::MissionPlan>,
     cutaways: bool,
+    floors: bool,
 }
 
 #[derive(Resource, Default)]
@@ -123,6 +140,8 @@ fn tour(
     tour: Res<Tour>,
     mut keys: ResMut<ButtonInput<KeyCode>>,
     mut frame: Local<usize>,
+    mut section: Local<usize>,
+    pending: Query<(), With<Screenshot>>,
     mut sim: ResMut<megacity_tactics::battle_view::BattleSim>,
     mut commands: Commands,
     mut target: ResMut<megacity_tactics::camera::CameraTarget>,
@@ -133,21 +152,49 @@ fn tour(
 ) {
     let n = *frame;
     *frame += 1;
-    let index = n / 106;
-    match n % 106 {
+    let index = *section;
+    let Some(&plan) = tour.plans.get(index) else {
+        // The last deck may still be in the GPU readback queue.
+        if pending.is_empty() {
+            exit.write(AppExit::Success);
+        }
+        return;
+    };
+    let levels = usize::from(plan.location.levels());
+    let duration = if tour.floors { 2 + 26 * levels } else { 106 };
+    if *frame == duration {
+        *frame = 0;
+        *section += 1;
+    }
+    match n {
         0 => {
-            let Some(&plan) = tour.plans.get(index) else {
-                exit.write(AppExit::Success);
-                return;
-            };
             println!(
-                "Area {index} | {} | {}",
+                "Area {index} | {} | {} | {:?} | {} | {levels}",
                 plan.location.area().name(),
-                plan.location.title()
+                plan.location.title(),
+                plan.location.wing(),
+                plan.location.address()
             );
             commands.insert_resource(Study(false));
             commands.insert_resource(megacity_tactics::results::Mission(plan.context));
             sim.launch(plan);
+        }
+        _ if tour.floors => {
+            let level = levels - 1 - (n.saturating_sub(2) / 26);
+            if n == 2 {
+                commands.insert_resource(Study(true));
+                target.focus = (12., 11.);
+                target.rig = default();
+                target.rig.zoom(10.);
+                keys.press(KeyCode::PageUp);
+            } else if n > 2 && (n - 2).is_multiple_of(26) {
+                keys.press(KeyCode::PageDown);
+            } else if n % 26 == 3 {
+                keys.release(KeyCode::PageUp);
+                keys.release(KeyCode::PageDown);
+            } else if n > 2 && n % 26 == 1 {
+                capture(&mut commands, &camera, &out, index * 10 + level);
+            }
         }
         39 => capture(&mut commands, &camera, &out, index * 10),
         40 if tour.cutaways => {
@@ -162,7 +209,7 @@ fn tour(
         70 if tour.cutaways => keys.press(KeyCode::PageUp),
         71 if tour.cutaways => keys.release(KeyCode::PageUp),
         70 => {
-            view.0 = view.0.down();
+            view.0 = view.0.at(0);
             target.rig.rotate(std::f32::consts::FRAC_PI_2);
             target.rig.zoom(-3.);
         }

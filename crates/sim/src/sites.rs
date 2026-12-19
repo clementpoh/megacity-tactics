@@ -344,6 +344,25 @@ impl Location {
     pub fn outdoor(self) -> bool {
         matches!(self.area, Plaza | Market | Beds | Aqueduct | Access)
     }
+    /// Playable floors in the front and service sections respectively.
+    /// Floor count is independent of both storey height and campaign seed.
+    fn floor_counts(self) -> [u8; 2] {
+        match self.area {
+            Shop | Market => [2, 1],
+            Security | Detention | Plaza => [2, 2],
+            Concourse | Archives | Banking | Offices | Residence | Hospital | Laboratory
+            | Glasshouse | Beds | Studio | Control | Vault => [3, 2],
+            Substation | Treatment | Halls | Transmission => [3, 3],
+            Aqueduct | Access | Observatory => [4, 2],
+            Assembly | Nave | Factory | Reservoir | Tunnels => [4, 3],
+            Excavation => [5, 4],
+        }
+    }
+
+    pub fn levels(self) -> u8 {
+        self.floor_counts()[usize::from(self.wing == Wing::Service)]
+    }
+
     /// Local grid z=0 maps to this city floor. Negative numbers denote basements.
     pub fn floor(self) -> i16 {
         let base = match self.area {
@@ -382,7 +401,12 @@ impl Location {
         };
         base + offset
             + if self.wing == Wing::Service && !self.outdoor() {
-                base.signum() * 2
+                // A basement service section ends just below the front.
+                if base < 0 {
+                    -i16::from(self.levels())
+                } else {
+                    i16::from(self.floor_counts()[0])
+                }
             } else {
                 0
             }
@@ -419,17 +443,21 @@ impl Location {
             format!("F{floor}")
         }
     }
+    pub fn floor_range(self) -> String {
+        let mut floors = self.floor_label(0);
+        let last = self.levels() - 1;
+        if last > 0 {
+            let high = self.floor_label(last);
+            floors.push('–');
+            floors.push_str(high.strip_prefix('F').unwrap_or(&high));
+        }
+        floors
+    }
     pub fn address(self) -> String {
-        let high = if self.floor() < 0 {
-            self.floor_label(1)
-        } else {
-            (self.floor() + 1).to_string()
-        };
         format!(
-            "{} · {}–{} · {}",
+            "{} · {} · {}",
             self.neighbourhood(),
-            self.floor_label(0),
-            high,
+            self.floor_range(),
             self.section()
         )
     }

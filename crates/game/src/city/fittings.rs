@@ -408,6 +408,11 @@ impl Fittings {
         if let Some(site) = site
             && matches!(fit, Fitting::Furniture(_) | Fitting::Desk(_))
         {
+            if pos.z > 0 {
+                // A gallery furnishing replaces the cell's floor part. Keep
+                // its deck and outside railing attached to the same root.
+                entity.with_child(self.draw(Fitting::Floor(site), pos, grid));
+            }
             paint.0 = match identity::finish(site) {
                 identity::Finish::Plain => self.finish.clone(),
                 identity::Finish::Inlaid => self.polished.clone(),
@@ -517,9 +522,12 @@ impl Fitting {
         match look {
             Look::Part(Shape::Slab, Shade::Stairs) => return Some(Self::Foot),
             Look::Part(Shape::Slab, Shade::Floor | Shade::WoodFloor)
-                if pos.z == 1
+                if pos.z > 0
                     && grid
-                        .get(GridPos { z: 0, ..pos })
+                        .get(GridPos {
+                            z: pos.z - 1,
+                            ..pos
+                        })
                         .is_some_and(|p| p.kind == sim::grid::PartKind::Stairs) =>
             {
                 return Some(Self::Landing);
@@ -682,13 +690,18 @@ mod tests {
             let mut stairs = 0;
             for (p, part) in grid.iter() {
                 let Some(part) = part else { continue };
-                if p.z != 0 {
-                    continue;
-                }
-                let above = GridPos { z: 1, ..p };
+                let above = GridPos { z: p.z + 1, ..p };
                 if part.kind == PartKind::Stairs {
                     stairs += 1;
-                    assert!(grid.get(above).is_some());
+                    assert_eq!(
+                        Fitting::resolve(
+                            Some(site),
+                            above,
+                            grid,
+                            Look::Part(Shape::Slab, Shade::Floor)
+                        ),
+                        Some(Fitting::Landing)
+                    );
                     let foot = Fitting::resolve(
                         Some(site),
                         p,
@@ -707,12 +720,13 @@ mod tests {
                 let Some(deck) = grid.get(above) else {
                     continue;
                 };
-                if deck.kind != PartKind::Floor {
-                    continue;
-                }
                 let (shape, shade) = crate::part_look(deck);
-                let fit =
-                    Fitting::resolve(Some(site), above, grid, Look::Part(shape, shade)).unwrap();
+                let fit = match deck.kind {
+                    PartKind::Prop | PartKind::Wall => Fitting::Floor(site),
+                    _ => {
+                        Fitting::resolve(Some(site), above, grid, Look::Part(shape, shade)).unwrap()
+                    }
+                };
                 let (mesh, _) = assets.draw(fit, above, grid);
                 let bottom = storey.base(1) + extent(&mesh).0;
                 let clearance = bottom - storey.floor(0);
@@ -723,7 +737,7 @@ mod tests {
                     assert!(extent(&model).1 <= bottom, "{site:?} {p:?}");
                 }
             }
-            assert!(stairs > 0);
+            assert_eq!(stairs > 0, site.levels() > 1);
         }
         assert_eq!(counts.len(), Storey::ALL.len());
         assert_eq!(counts.values().sum::<i32>(), 958);

@@ -67,39 +67,38 @@ pub(crate) fn update(
     cut.0.clear();
     let Some(battle) = sim.battle() else { return };
     let Ok(camera) = cameras.single() else { return };
-    if view.as_ref().is_some_and(|v| !v.0.shows(1)) {
+    // Explicit focus restores the entire selected deck. Level visibility
+    // already took care of hiding higher extensions this frame.
+    if view.is_some_and(|v| v.0.focused_level().is_some()) {
         return;
     }
-    // Page Up and deliberate upper-floor focus restore the entire deck.
-    let upstairs = view.is_some_and(|v| v.0.focused_level().is_some());
     let squad = agents
         .iter()
         .filter(|(marker, _, vis)| {
-            !upstairs
-                && marker.1.z == 0
-                && **vis != Visibility::Hidden
+            **vis != Visibility::Hidden
                 && battle
                     .unit(marker.0)
                     .is_some_and(|u| u.side() == Side::Squad)
         })
-        .map(|(_, transform, _)| transform.translation)
+        .map(|(marker, transform, _)| (marker.1.z, transform.translation))
         .collect::<Vec<_>>();
-    let rise = sim.storey().rise();
-    let obstructs = |p, bottom, top| {
+    let storey = sim.storey();
+    let obstructs = |p: GridPos, bottom, top| {
         squad
             .iter()
-            .any(|&actor| blocks(camera.translation, actor, p, bottom, top))
+            .any(|&(z, actor)| z < p.z && blocks(camera.translation, actor, p, bottom, top))
     };
     if !squad.is_empty() {
         let grid = sim.state().grid();
         for (p, part) in grid.iter() {
-            if p.z != 1 {
+            if p.z == 0 || !memory.knows(p) {
                 continue;
             }
             let Some(part) = part else { continue };
-            let wall = part.kind == PartKind::Wall;
-            let top = if wall { rise + 1.42 } else { rise + 0.46 };
-            if obstructs(p, rise - 0.114, top) && memory.knows(p) {
+            let tall = matches!(part.kind, PartKind::Wall | PartKind::Prop);
+            let base = storey.base(p.z);
+            let top = base + if tall { 1.46 } else { 0.46 };
+            if obstructs(p, base - 0.114, top) {
                 cut.0.insert(p);
             }
         }
@@ -118,10 +117,20 @@ pub(crate) fn update(
         }
     }
     for (span, mut visibility) in &mut spans {
-        visibility.set_if_neq(if obstructs(span.0, 0.61, rise + 0.35) {
-            Visibility::Hidden
-        } else {
-            Visibility::Inherited
-        });
+        let above = GridPos {
+            z: span.0.z + 1,
+            ..span.0
+        };
+        visibility.set_if_neq(
+            if obstructs(
+                above,
+                storey.base(span.0.z) + 0.61,
+                storey.base(above.z) + 0.43,
+            ) {
+                Visibility::Hidden
+            } else {
+                Visibility::Inherited
+            },
+        );
     }
 }

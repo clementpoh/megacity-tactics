@@ -9,17 +9,19 @@ A megacity headquarters may occupy hundreds of floors. The player needs a recogn
 
 ## Scale
 
-Build on [the city registry](0033-city-sites-and-restoration.md). Resolve each incident to a district, neighbourhood, property, functional area, floor pair and named section. The property and section key deterministically recover the address. The same spatial section can host different objectives on future visits. The last report stays with the property.
+Build on [the city registry](0033-city-sites-and-restoration.md). Resolve each incident to a district, neighbourhood, property, functional area, floor range and named section. The property and section key deterministically recover the address. The same spatial section can host different objectives on future visits. The last report stays with the property.
 
-Each of 479 areas contributes a front and service section, giving 958 playable sections across 464 properties. A section spans 24 × 24 cells and two adjacent floors. Service sections use a receiving passage and a rotated interior. The original Pump Street remains the front section of Market hall. Negative floors are below street level. Outdoor sections cover a short stretch of public space. The entry lift, extended walkways, rooms and neighbouring windows beyond the grid are scenery. Only the grid determines play.
+Each of 479 areas contributes a front and service section, giving 958 playable sections across 464 properties. A section spans 24 × 24 cells and [one to five floors](0032-map-generation.md#playable-floors). Service sections use a receiving passage and a rotated interior. The original Pump Street remains the front section of Market hall. Negative floors are below street level. Outdoor sections cover a short stretch of public space. The entry lift, extended walkways, rooms and neighbouring windows beyond the grid are scenery. Only the grid determines play.
 
 Apartments, shop arcades, the Market hall delivery lane, hospitals, factories, administrative offices, control halls and substations use [seeded room kits](0032-map-generation.md). The remaining sections have fixed plans with address-specific variations.
 
 ## Access and architecture
 
-Civic halls, gardens, industrial works, residences and arcades share five circulation plans. The entrance fixes the squad position and opening camera. One agent looks back towards the lift. Public and service approaches use opposite sides for the upper return. Two lobby stairs and a third stair at the far end connect the levels. The private box, suspended path, gantry, shared landings and bridge give these routes different footprints. Patrols follow side and rear aisles. A member of staff usually works above the far approach. In the Caisson tunnels the worker occupies a sheltered meter booth with its own fourth stair. The booth prevents an immediate sighting from solving the rescue. The stair shortens the route out. The ward determines utility runs and population.
+Civic halls, gardens, industrial works, residences and arcades share five circulation plans. The entrance fixes the squad position and opening camera. One agent looks back towards the lift. Public and service approaches use opposite sides for the upper return. In multi-level sections, two lobby stairs and a third stair at the far end connect the entry floor to the first balcony. The private box, suspended path, gantry, shared landings and bridge give these routes different footprints. Patrols follow side and rear aisles. A member of staff usually works above the far approach. In the Caisson tunnels the worker occupies a sheltered meter booth with its own fourth stair. The booth prevents an immediate sighting from solving the rescue. The stair shortens the route out. The ward determines utility runs and population.
 
-The exception is the original Pump Street front section. Its single stair serves an office deck. The pump station roof blocks sight and has no access. The separate delivery lane uses the arcade plan. Preserve the front grid and its original starting actors for replay tests.
+Each higher gallery has two flights down. Offset the next pair of flights so no landing has stairs in both directions. This keeps X unambiguous and makes both sides of the well usable. Single-storey sections have no stairs or working lift and place staff beside an aisle.
+
+The exception to the lobby plan is the original Pump Street front section. Its single stair serves an office deck. The pump station roof blocks sight and has no access. The separate delivery lane uses a single floor. Preserve the front grid and its original starting actors for replay tests.
 
 Only the grid determines where the squad can travel. The brass edge separates it from adjoining rooms, shafts and building fronts. The near wall and ceiling above the cutaway disappear as the camera rotates. Rails and furnishings on the grid belong to the cell that carries them. Off-grid details have no effect on visibility or movement.
 
@@ -27,11 +29,11 @@ The renderer selects furnishings from the area, the local coordinates and the re
 
 The area sets [floor spacing](../design/art-direction.md#vertical-scale) for both wings. The renderer uses that rise for terrain, actors, the camera, overlays and mouse picking. A stair winds within its existing cell and has one tread per tenth of a tile of rise. A lift follows a straight vertical path. The tactical distance between adjacent levels remains one grid step.
 
-At the opening the camera frames the squad with both floors in view. Cut obstructing upper tiles and tall extensions from the camera's view of lower-floor agents. Preserve the footing of visible occupants. Ignore cut tiles during picking, and restore the deck on explicit upper-floor focus. Home restores automatic cuts after selecting a floor. These cuts never reveal unexplored terrain or change fog memory.
+At the opening the camera frames the squad with all floors enabled. Cut obstructing upper tiles and tall extensions from the camera's view of lower-floor agents. Preserve the footing of visible occupants. Ignore cut tiles during picking, and restore the selected deck and those below on explicit focus. Page Up and Page Down step one floor at a time. Home restores automatic cuts after selecting a floor. These cuts never reveal unexplored terrain or change fog memory.
 
 ## Local controls
 
-An active standing squad member spends 1 AP to operate a control on the same floor, one orthogonal step away or underfoot. A shutter opens once, directly or from the reception console. The grid wall becomes floor without a damage charge. Sight and movement use that change immediately. The lift moves an agent to the other pad, checks both landings and applies destination hazards. Ordinary walking routes still use stairs. A vent places steam on up to three eligible cells in the lobby row in front of it. Steam blocks sight for two environment ticks. A destroyed fixture loses its function. Refused interactions consume no AP. Pump Street front retains its original grid.
+An active standing squad member spends 1 AP to operate a control on the same floor, one orthogonal step away or underfoot. A shutter opens once, directly or from the reception console. The grid wall becomes floor without a damage charge. Sight and movement use that change immediately. The lobby lift connects only the first two floors. It moves an agent to the other pad, checks both landings and applies destination hazards. Ordinary walking routes still use stairs. A vent places steam on up to three eligible cells in the lobby row in front of it. Steam blocks sight for two environment ticks. A destroyed fixture loses its function. Refused interactions consume no AP. Pump Street front retains its original grid.
 
 ## Faction activity
 
@@ -57,7 +59,7 @@ Visitors never select the designated rescue worker for an escort. Guiding someon
 
 ## Contracts
 
-The opening incident draw also selects a contract. Keep it through launch, restart and debrief. Select the nearest free dry cell to the room or landing named by the plan, within the intended level and reachable from the squad entry. Exclude exits and occupied cells. Put one evidence site on each floor. Service terminals are upstairs and public terminals are downstairs. Seals stay on the lower floor. The objective is part of the battle, and progress contributes to its replay hash.
+The opening incident draw also selects a contract. Keep it through launch, restart and debrief. Select the nearest free dry cell to the room or landing named by the plan, within the intended level and reachable from the squad entry. Exclude exits and occupied cells. Place evidence at the lowest and highest playable floors. On a single floor, use two distinct cells. Put service terminals at the top, public terminals at the entry level and seals at the entry level. The objective is part of the battle, and progress contributes to its replay hash.
 
 | Contract | Completion |
 | --- | --- |

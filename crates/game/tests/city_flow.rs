@@ -465,7 +465,14 @@ fn standalone_sections_launch_and_replay_without_a_campaign() {
     }
     assert_eq!(
         names,
-        ["senate", "amarant", "caisson", "residence", "market"]
+        [
+            "senate",
+            "amarant",
+            "caisson",
+            "residence",
+            "market",
+            "excavation"
+        ]
     );
 }
 

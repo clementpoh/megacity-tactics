@@ -440,11 +440,12 @@ fn sync_map(
             ..
         }) = model
         {
-            let under_deck = original.get(GridPos { z: 1, ..pos }).is_some();
-            if pos.z == 0
+            let next = pos.z + 1;
+            let under_deck = original.get(GridPos { z: next, ..pos }).is_some();
+            if next < original.dims().2
                 && let Some(extension) = assets.fittings.extension(storey, fit, under_deck)
             {
-                entity.with_child((extension, CellLevel(1), crate::cutaway::Extension(pos)));
+                entity.with_child((extension, CellLevel(next), crate::cutaway::Extension(pos)));
             }
             assets
                 .fittings

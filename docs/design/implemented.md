@@ -13,6 +13,7 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0034.clearance | Both wings clear the tall squad profile beneath the deck and have matching stair flights | Built | `view.rs`, `vertical.rs` | `all_sections_clear_the_tallest_agent_and_fit_their_stairs` | 2026-12-19 |
 | 0034.climb | Spiral stair travel and straight lift travel at every height | Built | `models/motion.rs` | `stair_travel_follows_the_same_flight_in_reverse_and_lifts_stay_centred` | 2026-12-19 |
 | 0034.cutaway | Overhead cuts track rotation, preserve fog and yield to explicit floor selection | Built | `cutaway.rs`, `fog.rs` | `automatic_cut_tracks_the_camera_and_restores_the_deck_without_changing_sight` | 2026-12-19 |
+| 0034.decks | Automatic cuts follow agents between stacked decks | Built | `cutaway.rs` | `automatic_cut_clears_multiple_decks_above_an_upper_agent` | 2026-12-19 |
 | 0034.picking | Pick visible floor planes through a cut | Built | `battle_view.rs` | `oblique_picking_uses_the_deck_height_and_skips_cut_tiles` | 2026-12-19 |
 | 0034.layout | Reject incompatible journals before writing | Built | `saves.rs` | `incompatible_layout_stops_campaign_restore_before_autosave` | 2026-12-19 |
 | 0034.furnishings | Area stories, clinical and factory stations, intact controls and exposed utilities across both wings | Built | `fittings.rs` | `every_section_preserves_its_story_workplaces_and_utilities` | 2026-12-19 |
@@ -25,9 +26,9 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0034.shutter | Local or remote opening without damage | Built | `grid/fixtures.rs` | `shutter_or_console_opens_same_passage_without_collateral` | 2026-12-19 |
 | 0034.vertical | Cross floors from the current stair or lift | Built | `battle_view.rs` | `crossing_unseen_stairs_and_lifts_follows_the_agent_both_ways` | 2026-12-19 |
 | 0034.focus | Objective focus switches floors without revealing terrain | Built | `battle_view/hud.rs` | `objective_focus_cycles_levels_without_revealing_terrain` | 2026-12-19 |
-| 0034.runs | Five complete scripted runs and idle controls replay exactly | Built | `section_runs.rs` | `five_complete_dispatches_replay_through_their_outcomes` | 2026-12-19 |
+| 0034.runs | Scripted runs and idle controls replay exactly | Built | `section_runs.rs` | `complete_dispatches_replay_through_their_outcomes` | 2026-12-19 |
 | 0034.routes | Five circulation plans with distinct entries, decks, patrols and evidence, stable on revisit | Built | `venues.rs`, `objectives.rs` | `five_sections_have_distinct_entrances_upper_routes_and_evidence_pairs` | 2026-12-19 |
-| 0034.playtest | Launch and replay five standalone cases outside the campaign | Built | `playtest.rs` | `standalone_sections_launch_and_replay_without_a_campaign` | 2026-12-19 |
+| 0034.playtest | Launch and replay six standalone cases outside the campaign | Built | `playtest.rs` | `standalone_sections_launch_and_replay_without_a_campaign` | 2026-12-19 |
 | 0034.dispatch | Crews have agendas, limited availability and political effects | Built | `factions.rs` | `outside_crews_follow_their_interests_and_act_without_dispatch` | 2026-12-19 |
 | 0034.sections | Each objective has valid targets with visiting staff | Built | `venues.rs` | `every_section_can_host_each_objective_and_a_visiting_team` | 2026-12-19 |
 | 0034.evidence | Two evidence sites | Built | `objectives.rs` | `investigate_two_distinct_sites_without_clearing_the_battle` | 2026-12-19 |
@@ -173,7 +174,7 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0002.realtime | The city layer runs in pausable real time with speeds, auto-pausing on decisions | Not built | none: the prototype moves in whole days on command (ADR 0015), not real time | none | 2026-12-19 |
 | 0002.ticks | The simulation advances on fixed ticks (hours), so real time can drive the same end_day | Partly | `city.rs` counts days in city ticks (`heat::HOURS_PER_DAY`) | `waiting_decays_heat_and_pays_the_grant` | 2026-12-19 |
 | 0032.retries | Use the fixed fallback after eight unsuccessful variants | Built | `assembly.rs` | `retries_are_bounded_and_then_use_the_original_plan` | 2026-12-19 |
-| 0032.scale | Section scale: 24 x 24 grid, two local levels for the prototype | Built | `prototype_map.rs` `PROTOTYPE_SIZE` = (24, 24, 2) | `golden_prototype_water_main_burst` | 2026-12-19 |
+| 0032.scale | Section scale covers 24 × 24 cells and one to five playable levels by area and wing | Built | `sites.rs`, `venues/galleries.rs` | `every_address_round_trips_and_all_mission_occupants_can_reach_an_exit` | 2026-12-19 |
 | 0032.fixture | Pump Street kept as a regression fixture with its golden replay | Built | `prototype_map.rs`, `tests/snapshots/` | `golden_prototype_water_main_burst` | 2026-12-19 |
 | 0032.hierarchy | Campaign hierarchy: district, neighbourhood, property, floor range, section | Built | Fixed addresses in `sites.rs` | `every_address_round_trips_and_all_mission_occupants_can_reach_an_exit` | 2026-12-19 |
 | 0032.pieces | Section plans with typed room slots and fitting sockets | Built | `assembly.rs` | `every_assembled_section_and_fixed_fallback_serves_all_contracts` | 2026-12-19 |

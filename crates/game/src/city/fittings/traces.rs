@@ -383,6 +383,6 @@ mod tests {
                 assert!(inspect(&sim, p).is_some());
             }
         }
-        assert_eq!(details.len(), 5);
+        assert_eq!(details.len(), sections().count());
     }
 }

@@ -105,7 +105,7 @@ impl Objective {
                 let service = site.wing() == Wing::Service;
                 let point = |(x, y): (u16, u16), z| (if service { 23 - x } else { x }, y, z);
                 evidence = point(room, 0);
-                second = point(gallery, 1);
+                second = point(gallery, site.levels() - 1);
                 seal = point(centre, 0);
                 terminal = if service {
                     second

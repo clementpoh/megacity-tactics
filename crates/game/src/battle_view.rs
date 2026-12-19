@@ -373,8 +373,9 @@ fn cross_level(sim: &BattleSim) -> Option<Command> {
     if grid.fixture(at) == Some(sim::grid::Fixture::Lift) {
         return Some(Command::Interact { unit, at });
     }
-    let to = GridPos { z: at.z ^ 1, ..at };
-    sim::path::stairs_link(grid, at, to).then_some(Command::Move { unit, to })
+    neighbours(at)
+        .find(|&to| sim::path::stairs_link(grid, at, to) && sim::path::is_standable(grid, to))
+        .map(|to| Command::Move { unit, to })
 }
 
 /// Space ends the active squad unit's turn; F delays it; Q and E turn it left and right

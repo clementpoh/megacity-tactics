@@ -344,7 +344,7 @@ fn connected(state: &SimState, site: Location) -> bool {
     let markers = b.objective().markers(b);
     let contract = match b.objective().task() {
         Task::Rescue => b.crowd().get(STAFF).is_some(),
-        Task::Investigation => matches!(&markers[..],[a,b] if a.z==0 && b.z==1),
+        Task::Investigation => matches!(&markers[..],[a,b] if a.z==0 && b.z==site.levels()-1),
         Task::Containment => markers.len() == 1,
         Task::Infiltration => markers.len() == 1 && linked(crate::objectives::EXIT),
         Task::Evacuation => {
@@ -383,7 +383,7 @@ fn connected(state: &SimState, site: Location) -> bool {
         && grid
             .iter()
             .filter(|(_, part)| part.is_some_and(|a| a.kind == PartKind::Stairs))
-            .all(|(p, _)| linked(p) && linked(GridPos { z: 1, ..p }))
+            .all(|(p, _)| linked(p) && linked(GridPos { z: p.z + 1, ..p }))
 }
 
 #[cfg(test)]

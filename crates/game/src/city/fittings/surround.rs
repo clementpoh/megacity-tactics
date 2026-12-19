@@ -363,7 +363,7 @@ fn bay(m: &mut Batch, roof: &mut Batch, p: Vec3, area: Area, j: i32) {
         );
     }
     // The gallery continues outside the playable footprint. Keep the centre
-    // of the hall open to both storeys and cut the near arcade with the wall.
+    // of the hall open to the galleries and cut the near arcade with the wall.
     if matches!(area, Area::Assembly | Area::Nave) {
         let rise = crate::view::Storey::for_area(area).rise();
         let sill = p + v(0., rise, -2.19);

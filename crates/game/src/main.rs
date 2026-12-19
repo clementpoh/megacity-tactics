@@ -37,7 +37,7 @@ fn main() -> std::io::Result<()> {
                 .find(|(name, _)| id == *name)
                 .ok_or_else(|| {
                     std::io::Error::other(
-                        "choose a section with --section senate|amarant|caisson|residence|market",
+                        "choose a section with --section senate|amarant|caisson|residence|market|excavation",
                     )
                 })?;
             section = Some(plan);

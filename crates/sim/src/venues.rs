@@ -11,6 +11,7 @@ use crate::{
     sites::{Architecture, Area, Building, Location, RESERVE, SENATE},
     turn::UnitId,
 };
+mod galleries;
 use Architecture::*;
 use Area::*;
 fn pos(x: u16, y: u16) -> GridPos {
@@ -159,7 +160,7 @@ impl Location {
             );
         }
         let ward = self.building().district().0;
-        let mut grid = TileGridBuilder::new(24, 24, 2);
+        let mut grid = TileGridBuilder::new(24, 24, self.levels());
         grid.rooms(rooms);
         let interior = |x, y| rooms.map_or_else(|| plan(area, x, y), |a| a.mark(x, y));
         let mut pools = Vec::new();
@@ -291,76 +292,79 @@ impl Location {
             Arcade => (9, 18),
         };
         let far = if service { 4 } else { 19 };
-        let mut deck = |x, y| {
-            grid.place(
-                GridPos { x, y, z: 1 },
-                part(PartKind::Floor, Material::Metal, Some(owner), 8),
-            );
-        };
-        for y in back..=4 {
-            for x in left.min(far)..=right.max(far) {
-                if y == 4
-                    || match architecture {
-                        Civic => x >= right - 4,
-                        Works => x > left + 3,
-                        Residential => x < left + 5,
-                        Garden => x >= right - 3 || x == left,
-                        Arcade => x < left + 3 || x > right - 3,
+        if self.levels() > 1 {
+            let mut deck = |x, y| {
+                grid.place(
+                    GridPos { x, y, z: 1 },
+                    part(PartKind::Floor, Material::Metal, Some(owner), 8),
+                );
+            };
+            for y in back..=4 {
+                for x in left.min(far)..=right.max(far) {
+                    if y == 4
+                        || match architecture {
+                            Civic => x >= right - 4,
+                            Works => x > left + 3,
+                            Residential => x < left + 5,
+                            Garden => x >= right - 3 || x == left,
+                            Arcade => x < left + 3 || x > right - 3,
+                        }
+                    {
+                        deck(x, y);
                     }
-                {
-                    deck(x, y);
                 }
             }
-        }
-        for y in 5..=17 {
-            let (inner, outer) = match architecture {
-                // A private box, hanging paths, a narrow gantry, shared
-                // landings, or a bridge over the trading floor.
-                Civic if (9..=14).contains(&y) => (14, 19),
-                Garden if y == 10 || y == 11 => (8, 19),
-                Works if y == 9 => (12, 19),
-                Residential if matches!(y, 7..=9 | 15..=17) => (15, 19),
-                Arcade if y == 13 || y == 14 => (4, 19),
-                Works | Garden => (19, 19),
-                _ => (18, 19),
-            };
-            for x in inner..=outer {
-                deck(if service { 23 - x } else { x }, y);
-            }
-        }
-        // The meter booth shields the duty worker from the patrol below.
-        if area == Tunnels {
-            for x in 12..=14 {
-                for y in 8..=10 {
+            for y in 5..=17 {
+                let (inner, outer) = match architecture {
+                    // A private box, hanging paths, a narrow gantry, shared
+                    // landings, or a bridge over the trading floor.
+                    Civic if (9..=14).contains(&y) => (14, 19),
+                    Garden if y == 10 || y == 11 => (8, 19),
+                    Works if y == 9 => (12, 19),
+                    Residential if matches!(y, 7..=9 | 15..=17) => (15, 19),
+                    Arcade if y == 13 || y == 14 => (4, 19),
+                    Works | Garden => (19, 19),
+                    _ => (18, 19),
+                };
+                for x in inner..=outer {
                     deck(if service { 23 - x } else { x }, y);
                 }
             }
-            for x in 11..=14 {
-                for y in 7..=11 {
-                    if y == 7 || y == 11 || x == 11 {
-                        grid.place(
-                            GridPos {
-                                x: if service { 23 - x } else { x },
-                                y,
-                                z: 1,
-                            },
-                            wall(Some(owner), 50, None),
-                        );
+            // The meter booth shields the duty worker from the patrol below.
+            if area == Tunnels {
+                for x in 12..=14 {
+                    for y in 8..=10 {
+                        deck(if service { 23 - x } else { x }, y);
+                    }
+                }
+                for x in 11..=14 {
+                    for y in 7..=11 {
+                        if y == 7 || y == 11 || x == 11 {
+                            grid.place(
+                                GridPos {
+                                    x: if service { 23 - x } else { x },
+                                    y,
+                                    z: 1,
+                                },
+                                wall(Some(owner), 50, None),
+                            );
+                        }
                     }
                 }
             }
-        }
-        for (x, y) in [(left, 4), (right, 4), (far, 17)] {
-            grid.place(
-                pos(x, y),
-                part(PartKind::Stairs, Material::Metal, Some(owner), 20),
-            );
-        }
-        if area == Tunnels {
-            grid.place(
-                pos(if service { 11 } else { 12 }, 8),
-                part(PartKind::Stairs, Material::Metal, Some(owner), 20),
-            );
+            for (x, y) in [(left, 4), (right, 4), (far, 17)] {
+                grid.place(
+                    pos(x, y),
+                    part(PartKind::Stairs, Material::Metal, Some(owner), 20),
+                );
+            }
+            if area == Tunnels {
+                grid.place(
+                    pos(if service { 11 } else { 12 }, 8),
+                    part(PartKind::Stairs, Material::Metal, Some(owner), 20),
+                );
+            }
+            galleries::build(self, &mut grid, owner);
         }
         use crate::grid::Fixture;
         let door = pos(17, 4);
@@ -375,8 +379,10 @@ impl Location {
             grid.place(p, part(PartKind::Prop, Material::Metal, Some(owner), 35));
             grid.install(p, f);
         }
-        for z in [0, 1] {
-            grid.install(GridPos { x: 13, y: 4, z }, Fixture::Lift);
+        if self.levels() > 1 {
+            for z in [0, 1] {
+                grid.install(GridPos { x: 13, y: 4, z }, Fixture::Lift);
+            }
         }
         for p in pump::EXITS {
             grid.exit(p);
@@ -505,7 +511,9 @@ impl Location {
             Residential | Arcade => left,
         };
         for i in 0..if ward == 1 { 4 } else { 2 } {
-            let p = if area == Tunnels && i == 0 {
+            let p = if self.levels() == 1 {
+                pos(22, 5 + i)
+            } else if area == Tunnels && i == 0 {
                 GridPos {
                     x: if service { 11 } else { 12 },
                     y: 9,

@@ -15,6 +15,7 @@ use std::collections::BTreeSet;
 fn every_address_round_trips_and_all_mission_occupants_can_reach_an_exit() {
     let mut ids = BTreeSet::new();
     let mut geography = Vec::new();
+    let mut counts = [0; 5];
     for site in Building::all().flat_map(Building::locations) {
         assert!(ids.insert(site.key()));
         assert_eq!(Location::from_key(&site.key()), Some(site));
@@ -26,7 +27,14 @@ fn every_address_round_trips_and_all_mission_occupants_can_reach_an_exit() {
         let battle = state.battle().expect("battle");
         let start = battle.unit(UnitId(1)).expect("squad leader").pos();
         assert_eq!(start.x, site.entrance());
-        assert_eq!(grid.dims(), (24, 24, 2));
+        let levels = site.levels();
+        assert_eq!(grid.dims(), (24, 24, levels));
+        counts[usize::from(levels - 1)] += 1;
+        let last = site.floor_label(levels - 1);
+        assert!(
+            site.address()
+                .contains(last.strip_prefix('F').unwrap_or(&last))
+        );
         let paths = reachable(grid, start, 10000, |_| false);
         let mut occupied = BTreeSet::new();
         let check = |p| {
@@ -37,7 +45,16 @@ fn every_address_round_trips_and_all_mission_occupants_can_reach_an_exit() {
             );
         };
         let pump = site.area() == Area::Market && site.wing() == Wing::Front;
-        assert_eq!(grid.fixtures().len(), if pump { 0 } else { 5 });
+        assert_eq!(
+            grid.fixtures().len(),
+            if pump {
+                0
+            } else if levels == 1 {
+                3
+            } else {
+                5
+            }
+        );
         for &(p, fixture) in grid.fixtures() {
             assert_eq!(grid.fixture(p), Some(fixture));
             assert!(
@@ -46,42 +63,57 @@ fn every_address_round_trips_and_all_mission_occupants_can_reach_an_exit() {
                 site.key()
             );
         }
-        let mut links = 0;
+        let mut links = vec![0; usize::from(levels)];
+        let mut footprints = vec![BTreeSet::new(); usize::from(levels)];
         for (p, part) in grid.iter() {
             if part.is_some_and(|a| a.kind == sim::grid::PartKind::Stairs) {
-                let upper = GridPos { z: 1, ..p };
+                let upper = GridPos { z: p.z + 1, ..p };
+                assert_eq!(
+                    grid.get(upper).map(|a| a.kind),
+                    Some(sim::grid::PartKind::Floor),
+                    "{site:?} {p:?}"
+                );
                 assert!(sim::path::stairs_link(grid, p, upper));
-                links += 1;
+                links[usize::from(p.z)] += 1;
             }
             // The original pump station has an inaccessible roof for sight
             // occlusion. Its separate office deck is still fully traversable.
             let roof = pump
                 && sim::prototype_map::STATION_X.contains(&p.x)
                 && sim::prototype_map::STATION_Y.contains(&p.y);
-            if p.z == 1
+            if p.z > 0
                 && let Some(part) = part
                 && !roof
             {
-                if part.blocks() {
-                    assert_eq!(site.area(), Area::Tunnels);
-                    assert_eq!(part.kind, sim::grid::PartKind::Wall);
-                } else {
+                footprints[usize::from(p.z)].insert((p.x, p.y));
+                if is_standable(grid, p) {
                     check(p);
+                } else if part.kind == sim::grid::PartKind::Wall {
+                    assert_eq!(site.area(), Area::Tunnels);
+                } else {
+                    assert!(p.z >= 2 && part.kind == sim::grid::PartKind::Prop);
                 }
             }
         }
-        assert_eq!(
-            links,
-            if pump {
+        for z in 0..levels {
+            let flights = if z + 1 == levels {
+                0
+            } else if z > 0 {
+                2
+            } else if pump {
                 1
             } else if site.area() == Area::Tunnels {
                 4
             } else {
                 3
-            },
-            "{}",
-            site.key()
-        );
+            };
+            assert_eq!(links[usize::from(z)], flights, "{site:?} {z}");
+            if z > 0 {
+                let here = &footprints[usize::from(z)];
+                assert!(!here.is_empty() && here.len() < 24 * 24 / 2);
+                assert!(!footprints[..usize::from(z)].contains(here), "{site:?} {z}");
+            }
+        }
         for p in grid.exits() {
             check(*p);
         }
@@ -128,6 +160,7 @@ fn every_address_round_trips_and_all_mission_occupants_can_reach_an_exit() {
     assert_eq!(geography.len(), ids.len());
     assert_eq!(Building::all().count(), 464);
     assert_eq!(ids.len(), 958);
+    assert_eq!(counts, [115, 362, 361, 119, 1]);
 }
 #[test]
 fn cases_keep_their_address_and_charge_the_site_owner_while_heat_stays_local() {
@@ -300,10 +333,20 @@ fn every_section_can_host_each_objective_and_a_visiting_team() {
                 }
                 let markers = battle.objective().markers(battle);
                 if task == Task::Investigation {
-                    assert_eq!(markers.iter().map(|p| p.z).collect::<Vec<_>>(), [0, 1]);
+                    assert_eq!(
+                        markers.iter().map(|p| p.z).collect::<Vec<_>>(),
+                        [0, location.levels() - 1]
+                    );
                 }
                 if task == Task::Infiltration {
-                    assert_eq!(markers[0].z, u8::from(location.wing() == Wing::Service));
+                    assert_eq!(
+                        markers[0].z,
+                        if location.wing() == Wing::Service {
+                            location.levels() - 1
+                        } else {
+                            0
+                        }
+                    );
                     assert!(paths.contains_key(&sim::objectives::EXIT));
                 }
                 assert_eq!(

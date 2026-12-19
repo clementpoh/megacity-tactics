@@ -61,7 +61,7 @@ fn order(grid: &TileGrid, b: &Battle, id: UnitId) -> Command {
 }
 
 #[test]
-fn five_complete_dispatches_replay_through_their_outcomes() {
+fn complete_dispatches_replay_through_their_outcomes() {
     let mut failures = Vec::new();
     for idle in [true, false] {
         for (name, plan) in sections() {
@@ -167,6 +167,16 @@ fn recorded_rooms_and_console_use_survive_replay_and_reject_piece_changes() {
     let mut header: serde_json::Value =
         serde_json::from_str(bytes.lines().next().unwrap()).unwrap();
     assert_eq!(header["layout"]["rooms"].as_array().unwrap().len(), 4);
+    assert_eq!(header["layout"]["levels"], 3);
+    header["layout"].as_object_mut().unwrap().remove("levels");
+    std::fs::write(&path, format!("{header}\n")).unwrap();
+    assert!(
+        replay_file(&path)
+            .unwrap_err()
+            .to_string()
+            .contains("layout")
+    );
+    header["layout"]["levels"] = 3.into();
     header["layout"]["rooms"][0] = "unknown".into();
     std::fs::write(&path, format!("{header}\n")).unwrap();
     assert!(
@@ -174,5 +184,33 @@ fn recorded_rooms_and_console_use_survive_replay_and_reject_piece_changes() {
             .unwrap_err()
             .to_string()
             .contains("layout")
+    );
+}
+
+#[test]
+fn two_level_recording_without_a_floor_count_still_loads() {
+    let plan = megacity_tactics::playtest::areas()
+        .find(|plan| plan.location.area() == sim::sites::Area::Security)
+        .unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let mut sim = BattleSim::new(plan.start());
+    sim.record_to(dir.path().into());
+    sim.launch(plan);
+    sim.send(Command::EndTurn);
+    let file = std::fs::read_dir(dir.path())
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let bytes = std::fs::read_to_string(&file).unwrap();
+    let (header, commands) = bytes.split_once('\n').unwrap();
+    let mut header: serde_json::Value = serde_json::from_str(header).unwrap();
+    let levels = header["layout"].as_object_mut().unwrap().remove("levels");
+    assert_eq!(levels.unwrap(), 2);
+    std::fs::write(&file, format!("{header}\n{commands}")).unwrap();
+    assert_eq!(
+        state_hash(&replay_file(&file).unwrap()),
+        state_hash(sim.state())
     );
 }

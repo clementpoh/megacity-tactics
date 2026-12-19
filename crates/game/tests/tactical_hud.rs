@@ -161,7 +161,11 @@ fn objective_focus_cycles_levels_without_revealing_terrain() {
     app.world_mut().resource_mut::<BattleSim>().launch(plan);
     app.update();
     let memory = app.world().resource::<FogMemory>().clone();
-    for (key, z) in [(KeyCode::KeyO, 0), (KeyCode::KeyO, 1), (KeyCode::Tab, 0)] {
+    for (key, z) in [
+        (KeyCode::KeyO, 0),
+        (KeyCode::KeyO, plan.location.levels() - 1),
+        (KeyCode::Tab, 0),
+    ] {
         press(&mut app, key);
         assert_eq!(app.world().resource::<View>().0.level(), z);
         assert_eq!(app.world().resource::<FogMemory>(), &memory);
@@ -175,11 +179,23 @@ fn crossing_unseen_stairs_and_lifts_follows_the_agent_both_ways() {
         replay::SimState,
         turn::UnitId,
     };
-    for x in [5, 13] {
+    let plan = megacity_tactics::playtest::sections()
+        .find(|(name, _)| *name == "excavation")
+        .unwrap()
+        .1;
+    let start = plan.start();
+    let grid = start.grid();
+    let lift = GridPos { x: 13, y: 4, z: 0 };
+    assert_eq!(grid.dims().2, 5);
+    let stairs = grid.iter().filter_map(|(p, part)| {
+        part.is_some_and(|a| a.kind == sim::grid::PartKind::Stairs)
+            .then_some(p)
+    });
+    for pos in stairs.chain([lift]) {
         let mut app = battle();
-        let plan = megacity_tactics::playtest::sections().next().unwrap().1;
-        let grid = plan.start().grid().clone();
-        let pos = GridPos { x, y: 4, z: 0 };
+        app.insert_resource(View(
+            megacity_tactics::view::LevelView::new(grid.dims().2).at(pos.z),
+        ));
         let b = Battle::new(vec![
             Unit::new(UnitId(1), Side::Squad, pos, 10, 9),
             Unit::new(
@@ -190,9 +206,9 @@ fn crossing_unseen_stairs_and_lifts_follows_the_agent_both_ways() {
                 1,
             ),
         ]);
-        app.insert_resource(BattleSim::new(SimState::mission(grid, 17, b, 0)));
-        press(&mut app, KeyCode::PageDown);
-        for level in [1, 0] {
+        app.insert_resource(BattleSim::new(SimState::mission(grid.clone(), 17, b, 0)));
+        app.update();
+        for level in [pos.z + 1, pos.z] {
             press(&mut app, KeyCode::KeyX);
             let sim = app.world().resource::<BattleSim>();
             assert_eq!(sim.refusal(), None);
@@ -260,4 +276,60 @@ fn automatic_cut_tracks_the_camera_and_restores_the_deck_without_changing_sight(
     press(&mut app, KeyCode::Home);
     assert!(shown(&mut app, near) && !shown(&mut app, far));
     assert_eq!(&memory, app.world().resource::<FogMemory>());
+}
+
+#[test]
+fn automatic_cut_clears_multiple_decks_above_an_upper_agent() {
+    use megacity_tactics::{CellPos, view::LevelView};
+    use sim::{
+        battle::{Battle, Side, Unit},
+        grid::TileGridBuilder,
+        replay::SimState,
+        turn::UnitId,
+    };
+    let mut app = battle();
+    let mut grid = TileGridBuilder::new(24, 24, 4);
+    let floor = prototype_map()
+        .get(GridPos { x: 1, y: 1, z: 0 })
+        .unwrap()
+        .clone();
+    let agent = GridPos { x: 12, y: 12, z: 1 };
+    let enemy = GridPos { x: 2, y: 2, z: 0 };
+    let near = GridPos { x: 11, y: 11, z: 2 };
+    let high = GridPos { x: 10, y: 10, z: 3 };
+    for p in [agent, enemy, near, high] {
+        grid.place(p, floor.clone());
+    }
+    let actors = Battle::new(vec![
+        Unit::new(UnitId(1), Side::Squad, agent, 10, 9),
+        Unit::new(UnitId(2), Side::Enemy, enemy, 10, 1),
+    ]);
+    let grid = grid.build();
+    app.insert_resource(megacity_tactics::MapGrid(grid.clone()));
+    app.insert_resource(BattleSim::new(SimState::mission(grid, 17, actors, 0)));
+    app.insert_resource(View(LevelView::new(4)));
+    let mut memory = FogMemory::default();
+    memory.update(&[agent, near, high].into_iter().collect());
+    app.insert_resource(memory);
+    app.world_mut().resource_mut::<CameraTarget>().focus = (12.5, 12.5);
+    app.world_mut().resource_mut::<CameraFocus>().0 = (12.5, 12.5);
+    app.update();
+    let shown = |app: &mut App| {
+        [agent, near, high].map(|p| {
+            app.world_mut()
+                .query::<(&CellPos, &Visibility)>()
+                .iter(app.world())
+                .find(|(pos, _)| pos.0 == p)
+                .unwrap()
+                .1
+                != Visibility::Hidden
+        })
+    };
+    assert_eq!(shown(&mut app), [true, false, false]);
+    press(&mut app, KeyCode::PageUp);
+    assert_eq!(shown(&mut app), [true, true, true]);
+    press(&mut app, KeyCode::PageDown);
+    assert_eq!(shown(&mut app), [true, true, false]);
+    press(&mut app, KeyCode::Home);
+    assert_eq!(shown(&mut app), [true, false, false]);
 }

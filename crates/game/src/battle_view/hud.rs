@@ -345,7 +345,7 @@ impl HudAssets {
 pub(super) struct Snapshot {
     version: u64,
     size: Vec2,
-    level: u8,
+    level: Option<u8>,
     hint: Option<String>,
     help: bool,
     log: bool,
@@ -375,7 +375,7 @@ pub(super) fn render(
         size: windows
             .single()
             .map_or(Vec2::new(1280., 720.), Window::size),
-        level: view.map_or(0, |v| v.0.level()),
+        level: view.and_then(|v| v.0.focused_level()),
         hint: aim
             .text
             .clone()
@@ -428,12 +428,12 @@ impl Layout<'_> {
     ) {
         let f = self.assets;
         let m = self.margin;
-        let level = if let Some(site) = location {
-            site.floor_label(self.state.level)
-        } else if self.state.level == 0 {
-            "Ground".into()
-        } else {
-            format!("Level {}", self.state.level)
+        let level = match (location, self.state.level) {
+            (Some(site), Some(z)) => site.floor_label(z),
+            (Some(site), None) => site.floor_range(),
+            (None, Some(0)) => "Ground".into(),
+            (None, Some(z)) => format!("Level {z}"),
+            (None, None) => "All floors".into(),
         };
         let narrow = self.state.size.x < 740.;
         let available = self.state.size.x
