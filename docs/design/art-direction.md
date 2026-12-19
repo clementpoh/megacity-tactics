@@ -87,6 +87,24 @@ Each of the 30 area types has an interrupted routine. In the five studies a ball
 
 The lift carries the floor number. The apron changes with the dispatch. Look for abandoned luggage during an evacuation, a medical case during a rescue, loose documents during an investigation, passes during infiltration, a cordon during containment or an overturned stool during combat. Cut away the near ceiling as the player rotates. Keep the brass perimeter visible so adjoining spaces read as continuations. Check once with normal fog and again with the full terrain visible in the [section studies](../../README.md#try-a-section-directly).
 
+### Vertical scale
+
+Use the width of a tactical tile as the unit of height. Both wings share the rise for their area. Leave the centre of the chamber and nave open between galleries so the squad can see the full height of the colonnade. Retain the proportions of furniture under decks.
+
+| Floor to floor | Areas |
+| --- | --- |
+| 1.6 | Residential towers, shops, Pump Street |
+| 1.8 | Hospitals, offices, archives, laboratories, security offices, detention |
+| 2.2 | Factories, maintenance tunnels, excavation, treatment, substations, vaults, transmission, control halls |
+| 2.5 | Banking halls, concourses, observatories, glasshouses, cultivation terraces, plazas, reservoirs, aqueducts, Canopy access, studios, assembly halls |
+| 3.5 | Senate Assembly chamber, cathedral nave |
+
+A ceiling beam at the tightest edge leaves 1.286 tiles above the standing plane (1.6 − 0.114 − 0.2). A tall agent in the patrol helmet reaches about 0.887 tiles in the idle clip (0.843 × 1.052). Leave that headroom visible when the camera looks across a balcony.
+
+### Reusable fittings
+
+Use the [fitting dimensions](fittings.md) when composing an interior. Pick a base, place the attachment on its top surface and cache the assembled mesh. Keep a cabinet’s small enamel badge on its front. The owner supplies the crest. Inlaid sites polish the finish, patched sites use a warmer, duller finish and repaired floor plates. Damage adds local wear. A sofa sheds timber, and a produce stall spills fruit.
+
 ## Interface as paperwork
 
 The prototype keeps immediate dispatch on the miniature. A numbered cream dossier sits next to the building, and incoming letters carry a sender and a tilted stamp. The restoration ledger sits beside a cutaway of the Office of Civic Continuity. An open room shows its fittings where a shutter used to be. The sealed archive retains its red seal.

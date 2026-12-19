@@ -13,7 +13,7 @@ Build on [the city registry](0033-city-sites-and-restoration.md). Resolve each i
 
 Each of 479 areas contributes a front and service section, giving 958 playable sections across 464 properties. A section spans 24 × 24 cells and two adjacent floors. Service sections use a receiving passage and a rotated interior. The original Pump Street remains the front section of Market hall. Negative floors are below street level. Outdoor sections cover a short stretch of public space. The entry lift, extended walkways, rooms and neighbouring windows beyond the grid are scenery. Only the grid determines play.
 
-Apartments, shop arcades and the Market hall delivery lane use [the first assembly kit](0032-map-generation.md). The remaining sections have fixed plans with address-specific variations.
+Apartments, shop arcades, the Market hall delivery lane, hospitals, factories, administrative offices, control halls and substations use [seeded room kits](0032-map-generation.md). The remaining sections have fixed plans with address-specific variations.
 
 ## Access and architecture
 
@@ -23,7 +23,11 @@ The exception is the original Pump Street front section. Its single stair serves
 
 Only the grid determines where the squad can travel. The brass edge separates it from adjoining rooms, shafts and building fronts. The near wall and ceiling above the cutaway disappear as the camera rotates. Rails and furnishings on the grid belong to the cell that carries them. Off-grid details have no effect on visibility or movement.
 
-The renderer selects furnishings from the area, the local coordinates and the recorded room template. A change of dispatch can change the objects on the lift apron. Staff colours follow individual affiliation until a witness or evacuation state takes priority. These visual details add no commands, replay fields, cover or persistent property damage. See [tactical interiors](../design/art-direction.md#tactical-interiors-and-streets).
+The renderer selects furnishings from the area, the local coordinates and the recorded room template. Each drawn part has one resolved model and orientation. The catalogue provides the wear surface and debris for that model. A cabinet can carry a crest and a different worktop without acquiring another grid cell. A change of dispatch can change the objects on the lift apron. Staff colours follow individual affiliation until a witness or evacuation state takes priority. These visual details add no commands, replay fields, cover or persistent property damage. See [tactical interiors](../design/art-direction.md#tactical-interiors-and-streets).
+
+The area sets [floor spacing](../design/art-direction.md#vertical-scale) for both wings. The renderer uses that rise for terrain, actors, the camera, overlays and mouse picking. A stair winds within its existing cell and has one tread per tenth of a tile of rise. A lift follows a straight vertical path. The tactical distance between adjacent levels remains one grid step.
+
+At the opening the camera frames the squad with both floors in view. Cut obstructing upper tiles and tall extensions from the camera's view of lower-floor agents. Preserve the footing of visible occupants. Ignore cut tiles during picking, and restore the deck on explicit upper-floor focus. Home restores automatic cuts after selecting a floor. These cuts never reveal unexplored terrain or change fog memory.
 
 ## Local controls
 

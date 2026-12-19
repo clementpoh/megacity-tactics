@@ -1,6 +1,6 @@
 # 0032. Generating a section of Calyx
 
-- Status: Implemented for apartments, shop arcades and the Market hall delivery lane. Other plans remain authored sections under [ADR 0034](0034-section-operations.md).
+- Status: Implemented for apartments, shop arcades, the Market hall delivery lane, hospitals, factories, administrative offices, control halls and substations. Other plans remain authored sections under [ADR 0034](0034-section-operations.md).
 - Date: 2026-12-19
 
 ## Context
@@ -13,13 +13,22 @@ Give the campaign a stable hierarchy of district, neighbourhood, property, floor
 
 For example, a Reservoir ward incident might lead to North Intake, the Conservancy, floors 47–48, east filtration gallery. The squad arrives from a service lift. A pump room, inspection aisle and gallery stair fit in view. Two doors continue to other wings. An outdoor incident might instead cover one end of a pedestrian bridge or the corner of a market street.
 
-## First playable kit
+## Playable room kits
 
-The prototype campaign uses seed 1. Mix the campaign seed with the stable section key and draw four pieces using a private SplitMix64 stream. A slot occupies six by seven lower-floor cells, with a hall or lane connection on its inner edge and a service opening opposite. A centre aisle separates the slots. Apartment slots draw a studio, maisonette or shared flat. Street slots draw produce, bakery or textiles. A piece includes a fitting socket for wood or metal. Reflect the rows only on these double-fronted pieces. Rotate the centre with the service plan. The authored shell retains the stairs, utility lines and bays.
+The prototype campaign uses seed 1. Mix the campaign seed with the stable section key and draw four pieces using a private SplitMix64 stream. A slot occupies six by seven lower-floor cells, with a hall or lane connection on its inner edge and a service opening opposite. A centre aisle separates the slots. Apartment slots draw a studio, maisonette or shared flat. Street slots draw produce, bakery or textiles. Each piece includes a fitting socket. Flats, shops and offices use wood or metal, clinics use glass and production and plant rooms use metal. Reflect the rows only on these double-fronted pieces. Rotate the centre with the service plan. The authored shell retains the stairs, utility lines and bays.
+
+The workplace kits use the same four slots. Draw the first bay, cycle through the other two jobs and repeat one job in the fourth bay. This preserves the full routine even when the seed changes. The original apartment and market draw order stays intact.
+
+| Section | Three compatible rooms |
+| --- | --- |
+| Hospital | Ward, pharmacy, operating theatre |
+| Factory | Cable winding, stamping, packing |
+| Administrative offices | Records, clerks, registry |
+| Control hall or substation | Switchgear, metering, distribution |
 
 The compiled byte arrays in `assembly.rs` fix the dimensions. Check the port type and both openings, then use battle paths to check access to both ends of each connection, stairs, exits, occupants and objective markers. Check a dry route for each civilian, the visiting pair’s approach and its initial sight of patrols. Try up to eight candidates. The fixed fallback uses the same address and contract. The tests cover all six contracts on every fallback. Occupants can still block each other during play.
 
-Record the campaign seed, kit version, ordered piece names, reflections and socket choices, plus the positions and links of interactive equipment. Slot order follows negative then positive x within each row, starting at negative y before the service rotation. Version 4 recordings and version 2 campaign attempts compare this layout and the starting hash before replay. An unavailable piece or incompatible layout stops loading. See [ADR 0034](0034-section-operations.md).
+Record the campaign seed, kit version, ordered piece names, reflections and socket choices, plus the positions and links of interactive equipment. Slot order follows negative then positive x within each row, starting at negative y before the service rotation. Starting with version 4 recordings and version 2 campaign attempts, compare this layout and the starting hash before replay. An unavailable piece or incompatible layout stops loading. An old attempt on a formerly fixed workplace requires its original build when its recorded layout differs. See [ADR 0034](0034-section-operations.md).
 
 ## Assembly direction
 

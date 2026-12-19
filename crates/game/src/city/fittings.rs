@@ -8,48 +8,70 @@ mod identity;
 mod surround;
 mod tiles;
 pub(crate) mod traces;
+mod vertical;
 mod work;
 use std::collections::BTreeMap;
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum Piece {
-    Shutter,
-    LiftPad,
-    Column,
-    Pier,
-    Seat,
-    Counter,
-    Planter,
-    Console,
-    Stacks,
-    Cot,
-    Machine,
-    Bars,
-    Window,
-    Sofa,
-    Stall,
-    Partition,
-    Fern,
-    Ledger,
-    Ward,
-    Theatre,
-    Dispensary,
-    LaboratoryBench,
-    Rollers,
-    Press,
-    Pallet,
-    Cable,
-    Baking,
-    Cloth,
-    Kitchen,
-    Dial,
-    Orrery,
-    Bonds,
-    StudioCamera,
-    Relay,
-    Candles,
-    Files,
-    Tea,
+use crate::visual::{Debris, Surface};
+use sim::grid::{GridPos, TileGrid};
+
+// Each entry defines a cached mesh and its wear surface. The compiler checks
+// the construction match whenever an entry is added.
+macro_rules! catalogue {
+    ($($piece:ident => ($height:expr, $debris:ident)),+ $(,)?) => {
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+        pub(crate) enum Piece { $($piece),+ }
+        impl Piece {
+            const ALL: &'static [Self] = &[$(Self::$piece),+];
+            fn surface(self) -> Surface {
+                match self {
+                    $(Self::$piece => Surface {height: $height, debris: Debris::$debris}),+
+                }
+            }
+            fn name(self) -> &'static str {
+                match self { $(Self::$piece => stringify!($piece)),+ }
+            }
+        }
+    };
+}
+catalogue! {
+    Shutter => (1.46, Chips),
+    LiftPad => (0.174, Chips),
+    Column => (1.43, Chips),
+    Pier => (1.30, Chips),
+    Seat => (0.535, Timber),
+    Counter => (work::CABINET, Timber),
+    Planter => (0.533, Chips),
+    Console => (work::CABINET, Chips),
+    Stacks => (1.28, Timber),
+    Cot => (0.725, Timber),
+    Machine => (0.878, Chips),
+    Bars => (1.31, Chips),
+    Window => (1.344, Glass),
+    Sofa => (0.57, Timber),
+    Stall => (0.625, Produce),
+    Partition => (1.3245, Timber),
+    Fern => (0.45, Timber),
+    Ledger => (work::CABINET, Timber),
+    Ward => (0.611, Chips),
+    Theatre => (0.611, Chips),
+    Rollers => (0.807, Chips),
+    Press => (1.012, Chips),
+    Pallet => (0.695, Timber),
+    Cable => (0.823, Chips),
+    Dispensary => (work::TOP, Glass),
+    LaboratoryBench => (work::TOP, Glass),
+    Baking => (work::TOP, Timber),
+    Cloth => (work::TOP, Timber),
+    Kitchen => (work::TOP, Timber),
+    Dial => (work::TOP + 0.076, Chips),
+    Orrery => (work::TOP + 0.076, Chips),
+    Bonds => (work::TOP, Chips),
+    StudioCamera => (work::TOP, Chips),
+    Relay => (work::TOP, Chips),
+    Candles => (work::TOP, Timber),
+    Files => (work::TOP, Timber),
+    Tea => (work::TOP, Timber),
 }
 use Piece::*;
 fn livery(id: sim::grid::FactionId) -> Paint {
@@ -82,9 +104,26 @@ fn mesh(kind: Piece) -> Mesh {
     let v = Vec3::new;
     m.block(up(0.075), v(1., 0.15, 1.), 0., STONE);
     match kind {
-        Ward | Theatre | Dispensary | LaboratoryBench | Rollers | Press | Pallet | Cable
-        | Baking | Cloth | Kitchen | Dial | Orrery | Bonds | StudioCamera | Relay | Candles
-        | Files | Tea => work::draw(&mut m, kind),
+        Ward | Theatre => work::bed(&mut m, kind == Theatre),
+        Rollers | Press => work::conveyor(&mut m, kind == Press),
+        Cable => work::reel(&mut m),
+        Pallet => work::freight(&mut m),
+        Dispensary => work::bench(&mut m, work::Top::Bottles, work::PLUM),
+        LaboratoryBench => work::bench(&mut m, work::Top::Microscope, work::PLUM),
+        Baking => work::bench(&mut m, work::Top::Bread, OAK),
+        Cloth => work::bench(&mut m, work::Top::Bolts, OAK),
+        Kitchen => work::bench(&mut m, work::Top::Kitchen, OAK),
+        Tea => work::bench(&mut m, work::Top::Tea, OAK),
+        Dial => work::bench(&mut m, work::Top::Dial, work::OCHRE),
+        Orrery => work::bench(&mut m, work::Top::Orrery, OAK),
+        Bonds => work::bench(&mut m, work::Top::Bonds, BRASS),
+        Files => work::bench(&mut m, work::Top::Files, OAK),
+        StudioCamera => work::bench(&mut m, work::Top::Camera, WATER),
+        Relay => work::bench(&mut m, work::Top::Relay, WATER),
+        Candles => work::bench(&mut m, work::Top::Candles, OAK),
+        Ledger => work::cabinet(&mut m, work::Top::Ledger, OAK),
+        Console => work::cabinet(&mut m, work::Top::Monitor, NAVY),
+        Counter => work::cabinet(&mut m, work::Top::Register, OAK),
         Shutter => {
             for x in [-0.43, 0.43] {
                 m.block(v(x, 0.78, 0.), v(0.14, 1.3, 0.7), 0., NAVY);
@@ -188,13 +227,6 @@ fn mesh(kind: Piece) -> Mesh {
                 );
             }
         }
-        Ledger => {
-            m.block(up(0.39), v(0.78, 0.49, 0.64), 0., OAK);
-            m.block(up(0.65), v(0.99, 0.075, 0.81), 0., SHADE);
-            m.block(v(0.13, 0.704, 0.), v(0.36, 0.04, 0.45), 0.14, IVORY);
-            m.disk(v(-0.31, 0.68, 0.16), 0.062, 0.24, BRASS);
-            m.block(v(-0.31, 0.91, 0.13), v(0.26, 0.084, 0.17), 0., JADE);
-        }
         Stall => {
             m.block(up(0.39), v(0.96, 0.47, 0.81), 0., OAK);
             for i in 0..4 {
@@ -258,31 +290,6 @@ fn mesh(kind: Piece) -> Mesh {
             m.block(v(0., 0.61, -0.33), v(0.9, 0.32, 0.102), 0., OAK);
             m.block(v(0., 0.793, -0.33), v(0.93, 0.06, 0.12), 0., BRASS);
         }
-        Counter | Console => {
-            m.block(
-                up(0.38),
-                v(0.84, 0.46, 0.68),
-                0.,
-                if kind == Counter { OAK } else { NAVY },
-            );
-            for h in [0.24, 0.57] {
-                m.block(up(h), v(0.88, 0.042, 0.72), 0., BRASS);
-            }
-            m.block(up(0.648), v(0.97, 0.08, 0.84), 0., IVORY);
-            m.block(
-                v(-0.17, 0.706, 0.12),
-                v(0.37, 0.042, 0.27),
-                0.21,
-                if kind == Console { NAVY } else { STONE },
-            );
-            if kind == Console {
-                m.block(v(0., 0.77, -0.24), v(0.66, 0.23, 0.103), 0., NAVY);
-                m.block(v(0., 0.79, -0.18), v(0.59, 0.143, 0.021), 0., WATER);
-            } else {
-                m.disk(v(0.28, 0.68, -0.13), 0.025, 0.14, BRASS);
-                m.drum(v(0.28, 0.82, -0.13), 0.13, 0.073, 0.078, 10, JADE);
-            }
-        }
         Planter => {
             m.block(up(0.33), v(0.89, 0.36, 0.82), 0., IVORY);
             m.block(up(0.51), v(0.94, 0.045, 0.89), 0., COPPER);
@@ -342,14 +349,18 @@ fn mesh(kind: Piece) -> Mesh {
     m.mesh()
 }
 pub(crate) struct Fittings {
+    spans: vertical::Spans,
     desks: BTreeMap<Architecture, Handle<Mesh>>,
     floors: tiles::Floors,
     models: BTreeMap<Piece, Handle<Mesh>>,
     finish: Handle<StandardMaterial>,
+    polished: Handle<StandardMaterial>,
+    worn: Handle<StandardMaterial>,
 }
 impl Fittings {
     pub(crate) fn new(meshes: &mut Assets<Mesh>, materials: &mut Assets<StandardMaterial>) -> Self {
         Self {
+            spans: vertical::Spans::new(meshes),
             desks: [
                 Architecture::Civic,
                 Architecture::Garden,
@@ -361,71 +372,161 @@ impl Fittings {
             .map(|style| (style, meshes.add(traces::model(style))))
             .collect(),
             floors: tiles::Floors::new(meshes),
-            models: [
-                Window,
-                Partition,
-                Stall,
-                Sofa,
-                Fern,
-                Ledger,
-                Column,
-                Pier,
-                Seat,
-                Counter,
-                Planter,
-                Console,
-                Stacks,
-                Cot,
-                Machine,
-                Bars,
-                Shutter,
-                LiftPad,
-                Ward,
-                Theatre,
-                Dispensary,
-                LaboratoryBench,
-                Rollers,
-                Press,
-                Pallet,
-                Cable,
-                Baking,
-                Cloth,
-                Kitchen,
-                Dial,
-                Orrery,
-                Bonds,
-                StudioCamera,
-                Relay,
-                Candles,
-                Files,
-                Tea,
-            ]
-            .into_iter()
-            .map(|p| (p, meshes.add(mesh(p))))
-            .collect(),
+            models: Piece::ALL
+                .iter()
+                .copied()
+                .map(|p| (p, meshes.add(mesh(p))))
+                .collect(),
+            polished: materials.add(StandardMaterial {
+                perceptual_roughness: 0.34,
+                metallic: 0.08,
+                ..default()
+            }),
+            worn: materials.add(StandardMaterial {
+                base_color: Color::srgb(0.93, 0.90, 0.86),
+                perceptual_roughness: 0.89,
+                ..default()
+            }),
             finish: materials.add(StandardMaterial {
                 perceptual_roughness: 0.56,
                 ..default()
             }),
         }
     }
-    pub(crate) fn for_cell(
+    // Reuse the crest tile as a small enamel plate on a cabinet front.
+    // The badge belongs to the cell, so fog and destruction remove it too.
+    pub(crate) fn install(
         &self,
-        site: Location,
-        pos: sim::grid::GridPos,
-        grid: &sim::grid::TileGrid,
-        look: Look,
+        entity: &mut EntityCommands,
+        fit: Fitting,
+        site: Option<Location>,
+        pos: GridPos,
+        grid: &TileGrid,
+    ) {
+        let (mesh, mut paint) = self.draw(fit, pos, grid);
+        if let Some(site) = site
+            && matches!(fit, Fitting::Furniture(_) | Fitting::Desk(_))
+        {
+            paint.0 = match identity::finish(site) {
+                identity::Finish::Plain => self.finish.clone(),
+                identity::Finish::Inlaid => self.polished.clone(),
+                identity::Finish::Patched => self.worn.clone(),
+            };
+        }
+        if matches!(fit, Fitting::Furniture(Counter | Ledger | Console))
+            && let Some(owner) = grid.get(pos).and_then(|part| part.owner)
+            && let Some(crest) = self.floors.crest(owner)
+        {
+            entity.with_child((
+                crest,
+                MeshMaterial3d(self.finish.clone()),
+                Transform::from_xyz(0., 0.39, 0.34)
+                    .with_rotation(Quat::from_rotation_x(std::f32::consts::FRAC_PI_2))
+                    .with_scale(Vec3::new(0.22, 0.08, 0.22)),
+            ));
+        }
+        entity.insert((mesh, paint));
+    }
+
+    fn draw(
+        &self,
+        fit: Fitting,
+        pos: GridPos,
+        grid: &TileGrid,
+    ) -> (Mesh3d, MeshMaterial3d<StandardMaterial>) {
+        let mesh = match fit {
+            Fitting::Foot => self.spans.foot.clone(),
+            Fitting::Landing => self.spans.landing.clone(),
+            Fitting::Furniture(piece) => self.models[&piece].clone(),
+            Fitting::Desk(style) => self.desks[&style].clone(),
+            Fitting::Floor(site) => self.floors.tile(site, pos, grid),
+        };
+        (Mesh3d(mesh), MeshMaterial3d(self.finish.clone()))
+    }
+
+    pub(crate) fn extension(
+        &self,
+        storey: crate::view::Storey,
+        base: Fitting,
+        overhead: bool,
     ) -> Option<(Mesh3d, MeshMaterial3d<StandardMaterial>)> {
+        use vertical::Span;
+        let span = match base {
+            Fitting::Foot => Span::Stair,
+            Fitting::Furniture(Column) if overhead || storey == crate::view::Storey::Monumental => {
+                Span::Fluted
+            }
+            Fitting::Furniture(Pier) if overhead => Span::Steel,
+            _ => return None,
+        };
+        Some((
+            self.spans.get(storey, span),
+            MeshMaterial3d(self.finish.clone()),
+        ))
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Fitting {
+    Foot,
+    Landing,
+    Furniture(Piece),
+    Desk(Architecture),
+    Floor(Location),
+}
+impl Fitting {
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Foot => "stairs",
+            Self::Landing => "landing",
+            Self::Furniture(piece) => piece.name(),
+            Self::Desk(_) => "desk",
+            Self::Floor(_) => "floor",
+        }
+    }
+
+    pub(crate) fn surface(self) -> Surface {
+        let (height, debris) = match self {
+            Self::Foot | Self::Landing => (0.20, Debris::Chips),
+            Self::Furniture(piece) => return piece.surface(),
+            Self::Desk(_) => (0.67, Debris::Timber),
+            Self::Floor(site) => (
+                0.165,
+                if site.area() == Area::Residence {
+                    Debris::Timber
+                } else {
+                    Debris::Chips
+                },
+            ),
+        };
+        Surface { height, debris }
+    }
+
+    pub(crate) fn resolve(
+        site: Option<Location>,
+        pos: GridPos,
+        grid: &TileGrid,
+        look: Look,
+    ) -> Option<Self> {
         use Area::*;
+        match look {
+            Look::Part(Shape::Slab, Shade::Stairs) => return Some(Self::Foot),
+            Look::Part(Shape::Slab, Shade::Floor | Shade::WoodFloor)
+                if pos.z == 1
+                    && grid
+                        .get(GridPos { z: 0, ..pos })
+                        .is_some_and(|p| p.kind == sim::grid::PartKind::Stairs) =>
+            {
+                return Some(Self::Landing);
+            }
+            _ => {}
+        }
+        let site = site?;
         let area = site.area();
         if pos == traces::desk(site) && matches!(look, Look::Part(Shape::Low, _)) {
-            return Some((
-                Mesh3d(match traces::desk_model(area) {
-                    Some(piece) => self.models[&piece].clone(),
-                    None => self.desks[&area.architecture()].clone(),
-                }),
-                MeshMaterial3d(self.finish.clone()),
-            ));
+            return Some(
+                traces::desk_model(area).map_or(Self::Desk(area.architecture()), Self::Furniture),
+            );
         }
         if matches!(look, Look::Part(Shape::Slab | Shape::Block | Shape::Low, _))
             && let Some(f) = grid.fixture(pos)
@@ -438,10 +539,7 @@ impl Fittings {
                 Fixture::Lift => LiftPad,
                 Fixture::Vent => Machine,
             };
-            return Some((
-                Mesh3d(self.models[&piece].clone()),
-                MeshMaterial3d(self.finish.clone()),
-            ));
+            return Some(Self::Furniture(piece));
         }
         if matches!(
             look,
@@ -451,10 +549,7 @@ impl Fittings {
             if area == Market && site.wing() == sim::sites::Wing::Front && pos.z == 0 {
                 return None;
             }
-            return Some((
-                Mesh3d(self.floors.tile(site, pos, grid)),
-                MeshMaterial3d(self.finish.clone()),
-            ));
+            return Some(Self::Floor(site));
         }
 
         let piece = match look {
@@ -481,10 +576,7 @@ impl Fittings {
             }
             _ => return None,
         };
-        Some((
-            Mesh3d(self.models[&piece].clone()),
-            MeshMaterial3d(self.finish.clone()),
-        ))
+        Some(Self::Furniture(piece))
     }
 }
 
@@ -500,8 +592,137 @@ mod tests {
     use std::collections::BTreeSet;
 
     #[test]
+    fn catalogue_has_unique_meshes_and_measured_wear_surfaces() {
+        let mut meshes = Assets::default();
+        let fittings = Fittings::new(&mut meshes, &mut Assets::default());
+        let mut seen = std::collections::HashMap::new();
+        for (id, mesh) in meshes.iter() {
+            let data = mesh
+                .attributes()
+                .map(|(attr, values)| (attr.name, values.get_bytes()))
+                .collect::<Vec<_>>();
+            let indices = mesh.indices().unwrap().iter().collect::<Vec<_>>();
+            assert!(
+                seen.insert((data, indices), id).is_none(),
+                "duplicate mesh {id:?}"
+            );
+        }
+        for &piece in Piece::ALL {
+            let m = meshes.get(&fittings.models[&piece]).unwrap();
+            let vertices = m
+                .attribute(Mesh::ATTRIBUTE_POSITION)
+                .unwrap()
+                .as_float3()
+                .unwrap();
+            let height = vertices.iter().map(|v| v[1]).fold(0., f32::max);
+            let surface = piece.surface();
+            let row = format!(
+                "| {piece:?} | {height:.4} | {:.4} | {:?} |",
+                surface.height, surface.debris
+            );
+            assert!(
+                include_str!("../../../../docs/design/fittings.md")
+                    .lines()
+                    .any(|line| line == row),
+                "update fittings.md with {row}"
+            );
+
+            assert!(
+                piece.surface().height <= height + 0.001,
+                "{piece:?} {height}"
+            );
+            assert_eq!(piece.surface().debris == Debris::Produce, piece == Stall);
+        }
+    }
+
+    #[test]
+    fn all_sections_clear_the_tallest_agent_and_fit_their_stairs() {
+        use crate::view::Storey;
+        use sim::grid::GridPos;
+        let mut meshes = Assets::default();
+        let assets = Fittings::new(&mut meshes, &mut Assets::default());
+        let mut counts = BTreeMap::new();
+        let mut bounds = BTreeMap::new();
+        let mut extent = |mesh: &Mesh3d| {
+            *bounds.entry(mesh.id()).or_insert_with(|| {
+                let mesh = meshes.get(mesh.id()).unwrap();
+                let positions = mesh
+                    .attribute(Mesh::ATTRIBUTE_POSITION)
+                    .unwrap()
+                    .as_float3()
+                    .unwrap();
+                positions
+                    .iter()
+                    .fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), p| {
+                        (lo.min(p[1]), hi.max(p[1]))
+                    })
+            })
+        };
+        // Helmet crown at the top of the idle clip, scaled about the soles.
+        let helmet = 0.843 * 1.052;
+        for site in Building::all().flat_map(Building::locations) {
+            let storey = Storey::for_area(site.area());
+            *counts.entry(storey).or_insert(0) += 1;
+            let state = site.mission(
+                site.building().owner(sim::prototype_map::DISTRICT_OWNER),
+                0,
+                17,
+            );
+            let grid = state.grid();
+            let mut stairs = 0;
+            for (p, part) in grid.iter() {
+                let Some(part) = part else { continue };
+                if p.z != 0 {
+                    continue;
+                }
+                let above = GridPos { z: 1, ..p };
+                if part.kind == PartKind::Stairs {
+                    stairs += 1;
+                    assert!(grid.get(above).is_some());
+                    let foot = Fitting::resolve(
+                        Some(site),
+                        p,
+                        grid,
+                        Look::Part(Shape::Slab, Shade::Stairs),
+                    )
+                    .unwrap();
+                    let (flight, _) = assets.extension(storey, foot, true).unwrap();
+                    let (_, high) = extent(&flight);
+                    assert!(
+                        (high - storey.floor(1) - 0.43).abs() < 0.025,
+                        "{site:?} {high}"
+                    );
+                    continue;
+                }
+                let Some(deck) = grid.get(above) else {
+                    continue;
+                };
+                if deck.kind != PartKind::Floor {
+                    continue;
+                }
+                let (shape, shade) = crate::part_look(deck);
+                let fit =
+                    Fitting::resolve(Some(site), above, grid, Look::Part(shape, shade)).unwrap();
+                let (mesh, _) = assets.draw(fit, above, grid);
+                let bottom = storey.base(1) + extent(&mesh).0;
+                let clearance = bottom - storey.floor(0);
+                assert!(clearance > helmet + 0.39, "{site:?} {p:?} {clearance}");
+                let (shape, shade) = crate::part_look(part);
+                if let Some(fit) = Fitting::resolve(Some(site), p, grid, Look::Part(shape, shade)) {
+                    let (model, _) = assets.draw(fit, p, grid);
+                    assert!(extent(&model).1 <= bottom, "{site:?} {p:?}");
+                }
+            }
+            assert!(stairs > 0);
+        }
+        assert_eq!(counts.len(), Storey::ALL.len());
+        assert_eq!(counts.values().sum::<i32>(), 958);
+    }
+
+    #[test]
     fn every_section_preserves_its_story_workplaces_and_utilities() {
-        let assets = Fittings::new(&mut Assets::default(), &mut Assets::default());
+        let mut used = BTreeSet::new();
+        let mut scenes = BTreeSet::new();
         let mut calls = BTreeSet::new();
         let mut details = BTreeSet::new();
         let mut areas = BTreeSet::new();
@@ -528,7 +749,25 @@ mod tests {
             for (p, part) in grid.iter() {
                 let Some(part) = part else { continue };
                 let (shape, shade) = crate::part_look(part);
-                let fitting = || assets.for_cell(site, p, grid, Look::Part(shape, shade));
+                let visual = crate::Visual::resolve(
+                    Some(site),
+                    p,
+                    grid,
+                    Look::Part(shape, shade),
+                    crate::view::Storey::for_area(site.area()),
+                )
+                .unwrap();
+                match visual.model {
+                    crate::Model::Built(Fitting::Furniture(piece)) => {
+                        used.insert(piece);
+                        assert_eq!(visual.surface().debris, piece.surface().debris);
+                    }
+                    crate::Model::Scene(scene) => {
+                        scenes.insert(scene);
+                    }
+                    _ => {}
+                }
+                let fitting = || Fitting::resolve(Some(site), p, grid, Look::Part(shape, shade));
                 if grid.fixture(p).is_some() {
                     assert!(fitting().is_some(), "{site:?} {p:?}");
                     continue;
@@ -541,8 +780,7 @@ mod tests {
                     continue;
                 }
                 assert!(
-                    assets
-                        .for_cell(site, p, grid, Look::Part(Shape::Heap, Shade::Rubble))
+                    Fitting::resolve(Some(site), p, grid, Look::Part(Shape::Heap, Shade::Rubble))
                         .is_none()
                 );
                 if p == desk {
@@ -550,7 +788,7 @@ mod tests {
                     continue;
                 }
                 if let Some(model) = work::prop(site, p, grid) {
-                    assert_eq!(fitting().unwrap().0.0, assets.models[&model]);
+                    assert_eq!(fitting(), Some(Fitting::Furniture(model)));
                     kit.insert(model);
                     match grid.room_at(site, p) {
                         Some(RoomKind::Bakery) => assert!(model == Baking),
@@ -567,6 +805,49 @@ mod tests {
             };
             assert!(required.iter().all(|piece| kit.contains(piece)), "{site:?}");
         }
+        // The standalone prototype also uses the authored deck and kerb.
+        let prototype = sim::prototype_map::prototype_map();
+        for (p, part) in prototype.iter() {
+            if let Some(part) = part {
+                let (shape, shade) = crate::part_look(part);
+                for look in [
+                    Look::Part(shape, shade),
+                    Look::Part(Shape::Heap, Shade::Rubble),
+                ] {
+                    let visual = crate::Visual::resolve(
+                        None,
+                        p,
+                        &prototype,
+                        look,
+                        crate::view::Storey::default(),
+                    )
+                    .unwrap();
+                    if let crate::Model::Scene(scene) = visual.model {
+                        scenes.insert(scene);
+                    }
+                }
+            }
+        }
+        // Unaddressed maps have no room kit. Exercise their generic prop
+        // fallback through the actual resolver, including the two materials
+        // that always receive furniture in campaign sections.
+        for shade in [Shade::Glass, Shade::Wall] {
+            let p = GridPos { x: 1, y: 1, z: 0 };
+            let v = crate::Visual::resolve(
+                None,
+                p,
+                &prototype,
+                Look::Part(Shape::Low, shade),
+                crate::view::Storey::default(),
+            )
+            .unwrap();
+            let crate::Model::Scene(scene) = v.model else {
+                panic!("standalone prop")
+            };
+            scenes.insert(scene);
+        }
+        assert_eq!(used, Piece::ALL.iter().copied().collect());
+        assert_eq!(scenes, crate::Scenery::ALL.into_iter().collect());
         assert_eq!(total, 958);
         assert_eq!(areas.len(), 30);
         assert_eq!(calls.len(), areas.len());

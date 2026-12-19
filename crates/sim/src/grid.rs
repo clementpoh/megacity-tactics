@@ -13,6 +13,18 @@ pub enum RoomKind {
     Produce,
     Bakery,
     Textiles,
+    Ward,
+    Pharmacy,
+    Theatre,
+    Winding,
+    Stamping,
+    Packing,
+    Records,
+    Clerks,
+    Registry,
+    Switchgear,
+    Metering,
+    Distribution,
 }
 
 /// A cell position. `z` is the level (0 = ground level of the map).

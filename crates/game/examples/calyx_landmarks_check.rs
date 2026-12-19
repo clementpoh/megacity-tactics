@@ -3,6 +3,8 @@
 //! Append `sections` after the dimensions for five sets of tactical views.
 //! Use `areas` instead for one front section per area in registry order.
 //! Frame 0 of each set uses normal fog. Frames 1 and 2 are terrain studies.
+//! Use `cutaways` for the five studies with fog on throughout. Compare
+//! the opening, a reverse angle toward the squad and explicit Page Up.
 //! The offscreen target keeps the capture size independent of display scaling.
 
 use bevy::{
@@ -65,7 +67,7 @@ fn main() {
         std::time::Duration::from_secs_f32(1. / 30.),
     ))
     .add_systems(PostStartup, setup);
-    if matches!(mode.as_deref(), Some("sections" | "areas")) {
+    if matches!(mode.as_deref(), Some("sections" | "areas" | "cutaways")) {
         let plans = if mode.as_deref() == Some("areas") {
             megacity_tactics::playtest::areas().collect()
         } else {
@@ -73,11 +75,15 @@ fn main() {
                 .map(|(_, p)| p)
                 .collect()
         };
-        app.insert_resource(Tour(plans));
-        app.add_systems(PreUpdate, tour).add_systems(
-            Update,
-            study.after(megacity_tactics::fog::apply_terrain_fog),
-        );
+        app.insert_resource(Tour {
+            plans,
+            cutaways: mode.as_deref() == Some("cutaways"),
+        });
+        app.add_systems(PreUpdate, tour.after(bevy::input::InputSystems))
+            .add_systems(
+                Update,
+                study.after(megacity_tactics::fog::apply_terrain_fog),
+            );
     } else {
         app.add_plugins(CityPlugin).add_systems(
             PreUpdate,
@@ -90,7 +96,10 @@ fn main() {
 }
 
 #[derive(Resource)]
-struct Tour(Vec<sim::city::MissionPlan>);
+struct Tour {
+    plans: Vec<sim::city::MissionPlan>,
+    cutaways: bool,
+}
 
 #[derive(Resource, Default)]
 struct Study(bool);
@@ -111,7 +120,8 @@ fn study(
 
 #[allow(clippy::too_many_arguments)]
 fn tour(
-    plans: Res<Tour>,
+    tour: Res<Tour>,
+    mut keys: ResMut<ButtonInput<KeyCode>>,
     mut frame: Local<usize>,
     mut sim: ResMut<megacity_tactics::battle_view::BattleSim>,
     mut commands: Commands,
@@ -126,7 +136,7 @@ fn tour(
     let index = n / 106;
     match n % 106 {
         0 => {
-            let Some(&plan) = plans.0.get(index) else {
+            let Some(&plan) = tour.plans.get(index) else {
                 exit.write(AppExit::Success);
                 return;
             };
@@ -140,12 +150,17 @@ fn tour(
             sim.launch(plan);
         }
         39 => capture(&mut commands, &camera, &out, index * 10),
+        40 if tour.cutaways => {
+            target.rig.rotate(std::f32::consts::PI);
+        }
         40 => {
             commands.insert_resource(Study(true));
             target.focus = (12., 12.);
             target.rig.zoom(9.);
         }
         69 => capture(&mut commands, &camera, &out, index * 10 + 1),
+        70 if tour.cutaways => keys.press(KeyCode::PageUp),
+        71 if tour.cutaways => keys.release(KeyCode::PageUp),
         70 => {
             view.0 = view.0.down();
             target.rig.rotate(std::f32::consts::FRAC_PI_2);

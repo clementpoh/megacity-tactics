@@ -6,7 +6,8 @@ use super::collapse::Section;
 use bevy::light::NotShadowCaster;
 use bevy::prelude::*;
 
-use super::{Change, Impact, Scenery, Sight};
+use super::{Change, Impact, Sight};
+use crate::visual::Debris;
 
 #[derive(Resource)]
 pub(crate) struct Palette {
@@ -86,15 +87,16 @@ pub(crate) enum Piece {
 }
 
 pub(super) fn scatter(commands: &mut Commands, root: Entity, p: &Palette, change: Change) {
-    use Scenery::*;
     let broken = change.remaining == 0.;
-    let glass = matches!(change.original, GlassProp | GlassWall);
-    let stall = matches!(change.original, Stall | StallTeal);
-    let wood = matches!(change.original, WoodWall | Boards | MarketLitter) || stall;
+    let surface = change.original.surface();
+    let glass = surface.debris == Debris::Glass;
+    let pane = change.original.pane_depth();
+    let stall = surface.debris == Debris::Produce;
+    let wood = surface.debris == Debris::Timber || stall;
     let height = if stall && broken {
         0.63
     } else {
-        super::wear::height(change.original)
+        surface.height
     };
     let seed = f32::from(change.pos.x) * 1.71 + f32::from(change.pos.y) * 0.93;
     for panel in change.panels {
@@ -155,16 +157,16 @@ pub(super) fn scatter(commands: &mut Commands, root: Entity, p: &Palette, change
                 0.592,
                 0.23 - (i / 6) as f32 * 0.17,
             )
-        } else if glass {
+        } else if let Some(depth) = pane {
             // Start across the face of the pane, including its lower edge.
             if broken {
                 Vec3::new(
                     0.14 * (i % 6) as f32 - 0.35,
                     height * (0.30 + 0.15 * (i / 6) as f32),
-                    -0.37,
+                    depth,
                 )
             } else {
-                Vec3::new(-0.06, height * 0.51, -0.37)
+                Vec3::new(-0.06, height * 0.51, depth)
             }
         } else if broken {
             dir * (0.12 + 0.26 * variation) + Vec3::Y * height * (0.55 + 0.44 * variation)
@@ -177,9 +179,9 @@ pub(super) fn scatter(commands: &mut Commands, root: Entity, p: &Palette, change
             0.28 + variation * 0.43
         };
         let mut to = dir * distance + Vec3::Y * (0.201 + size.z * 0.5);
-        if glass {
+        if let Some(depth) = pane {
             to.x = from.x + 0.32 * dir.x;
-            to.z = -0.36 + 0.46 * dir.z;
+            to.z = depth + 0.46 * dir.z;
         }
         let from = from.with_y(from.y.max(to.y));
         commands.spawn((

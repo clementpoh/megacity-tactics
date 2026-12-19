@@ -109,6 +109,7 @@ pub(crate) fn show_surround(
             Edge(None),
         ));
     }
+    let car = meshes.add(tram(site.floor() < 0, livery(owner)));
     for i in 0..4 {
         let yaw = FRAC_PI_2 * i as f32;
         let transform = Transform::from_xyz(12., 0., 12.).with_rotation(Quat::from_rotation_y(yaw));
@@ -132,9 +133,10 @@ pub(crate) fn show_surround(
         if i == 0 || i == 2 {
             // Across the light well, above the connecting bridge. The car cuts
             // away with the far wall and never casts shadows onto hidden cells.
+            rails(&mut high);
             let n = Some(radial(yaw));
             commands.spawn((
-                Mesh3d(meshes.add(tram(&mut high, site.floor() < 0, livery(owner)))),
+                Mesh3d(car.clone()),
                 MeshMaterial3d(mat.clone()),
                 transform,
                 Edge(n),
@@ -359,6 +361,37 @@ fn bay(m: &mut Batch, roof: &mut Batch, p: Vec3, area: Area, j: i32) {
             0.,
             wall,
         );
+    }
+    // The gallery continues outside the playable footprint. Keep the centre
+    // of the hall open to both storeys and cut the near arcade with the wall.
+    if matches!(area, Area::Assembly | Area::Nave) {
+        let rise = crate::view::Storey::for_area(area).rise();
+        let sill = p + v(0., rise, -2.19);
+        roof.block(sill, v(3.45, 0.29, 3.21), 0., STONE);
+        roof.block(sill + v(0., 0.16, 1.53), v(3.45, 0.054, 0.12), 0., BRASS);
+        roof.block(sill + v(0., 1.42, -1.48), v(3.44, 2.62, 0.18), 0., NAVY);
+        for x in [-1.12, 0., 1.12] {
+            let a = sill + v(x, 0., -1.34);
+            roof.block(
+                a + up(1.5),
+                v(0.94, 1.89, 0.12),
+                0.,
+                if area == Area::Nave { GLASS } else { hue },
+            );
+            roof.block(a + up(1.5), v(0.048, 1.91, 0.16), 0., BRASS);
+            roof.block(a + up(1.97), v(0.95, 0.053, 0.16), 0., BRASS);
+        }
+        for i in 0..8 {
+            roof.disk(
+                sill + v(i as f32 * 0.43 - 1.51, 0.18, 1.42),
+                0.041,
+                0.45,
+                IVORY,
+            );
+        }
+        roof.block(sill + v(0., 0.62, 1.42), v(3.45, 0.061, 0.12), 0., BRASS);
+        roof.drum(sill + v(-1.38, 0.14, 1.), 0.23, 0.153, 2.59, 16, IVORY);
+        roof.block(sill + v(0., 2.81, 0.), v(3.45, 0.24, 3.21), 0., STONE);
     }
     if matches!(area, Area::Hospital | Area::Factory) && j.abs() != 2 {
         work_bay(m, roof, p, area, j);
@@ -592,13 +625,16 @@ fn work_bay(m: &mut Batch, roof: &mut Batch, p: Vec3, area: Area, j: i32) {
     }
 }
 
-fn tram(rail: &mut Batch, underground: bool, stripe: Paint) -> Mesh {
-    let mut m = Batch::enamel();
+fn rails(rail: &mut Batch) {
     let p = v(0., 3.36, -16.46);
     rail.block(p, v(64., 0.36, 1.24), 0., IRON);
     for x in [-11., -4., 4., 11.] {
         rail.block(p + v(x, -6., 0.), v(0.28, 12., 0.43), 0., IRON);
     }
+}
+fn tram(underground: bool, stripe: Paint) -> Mesh {
+    let mut m = Batch::enamel();
+    let p = v(0., 3.36, -16.46);
     for x in [-2.72, 0., 2.72] {
         let a = p + v(x, 0.91, 0.);
         m.block(

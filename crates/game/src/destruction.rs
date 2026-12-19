@@ -13,6 +13,7 @@ use sim::grid::{GridPos, PartKind};
 use crate::battle_view::{BattleSim, CivilianMarker, CivilianState};
 use crate::fog::FogMemory;
 use crate::models::motion::{CivilianMotion, WalkMotion};
+use crate::visual::{Model, Visual};
 use crate::{DrawnCells, Layer, MapBlueprint, MapGrid, Scenery, View};
 
 pub(super) use debris::{Palette, animate, materials};
@@ -26,7 +27,7 @@ pub(super) struct Changes {
 
 struct Change {
     pos: GridPos,
-    original: Scenery,
+    original: Visual,
     remaining: f32,
     hit: bool,
     panels: Vec<collapse::Panel>,
@@ -68,8 +69,11 @@ pub(super) fn observe(
             continue;
         };
         let hit = !fresh && part.hp < old;
-        let detached = if hit && part.kind == PartKind::Rubble {
-            panels.copy(root, model)
+        let detached = if hit
+            && part.kind == PartKind::Rubble
+            && let Model::Scene(scene) = model.model
+        {
+            panels.copy(root, scene)
         } else {
             Vec::new()
         };
@@ -158,7 +162,7 @@ pub(super) fn display(
             continue;
         }
         let rotation = if destroyed {
-            change.original.rotation_at(pos, grid.0.dims())
+            change.original.rotation
         } else {
             Quat::IDENTITY
         };

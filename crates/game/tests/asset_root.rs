@@ -40,30 +40,65 @@ fn shipped_glbs_match_the_models_the_game_loads() {
 }
 
 #[test]
-fn new_glbs_do_not_duplicate_binary_payloads() {
+fn model_geometry_and_texture_payloads_are_unique() {
     let models = asset_root().join("models");
-    let files: Vec<_> = shipped_glbs()
-        .into_iter()
-        .map(|name| {
-            let data = fs::read(models.join(&name)).unwrap();
-            (name, data)
-        })
-        .collect();
-    let mut seen = HashMap::new();
-    for (name, data) in &files {
-        let payload = glb_binary(data);
-        let Some(prior) = seen.insert(payload, name.as_str()) else {
-            continue;
+    let mut geometry = HashMap::new();
+    let mut images = HashMap::new();
+    let mut required = BTreeSet::new();
+    let mut shipped = BTreeSet::new();
+    for name in shipped_glbs() {
+        let data = fs::read(models.join(&name)).unwrap();
+        let json_len = u32::from_le_bytes(data[12..16].try_into().unwrap()) as usize;
+        let doc: serde_json::Value = serde_json::from_slice(&data[20..20 + json_len]).unwrap();
+        let binary = glb_binary(&data);
+        let bytes = |index: &serde_json::Value| {
+            let v = &doc["bufferViews"][index.as_u64().unwrap() as usize];
+            let start = v["byteOffset"].as_u64().unwrap_or(0) as usize;
+            &binary[start..start + v["byteLength"].as_u64().unwrap() as usize]
         };
-        // Existing terrain palettes. Figure status colors are shared at runtime.
-        assert!(
-            matches!(
-                (prior, name.as_str()),
-                ("stall-teal.glb", "stall.glb") | ("wall.glb", "wood-wall.glb")
-            ),
-            "{prior} and {name} contain identical binary data. Reuse one GLB for color variants."
-        );
+        // Compare whole models, ignoring palette, texture and animation data.
+        // Shared subassemblies (such as a shopfront) are intentional.
+        let mut streams = Vec::new();
+        for mesh in doc["meshes"].as_array().unwrap() {
+            for part in mesh["primitives"].as_array().unwrap() {
+                let mut attributes = part["attributes"].as_object().unwrap().clone();
+                if let Some(indices) = part.get("indices") {
+                    attributes.insert("indices".into(), indices.clone());
+                }
+                for (attribute, index) in attributes {
+                    let accessor = &doc["accessors"][index.as_u64().unwrap() as usize];
+                    streams.push((attribute, bytes(&accessor["bufferView"]).to_vec()));
+                }
+            }
+        }
+        if let Some(other) = geometry.insert(streams, name.clone()) {
+            panic!("{name} duplicates {other} geometry");
+        }
+        for image in doc["images"].as_array().into_iter().flatten() {
+            if let Some(uri) = image["uri"].as_str() {
+                required.insert(uri.to_owned());
+            } else if let Some(other) =
+                images.insert(bytes(&image["bufferView"]).to_vec(), name.clone())
+            {
+                panic!("{name} duplicates an image in {other}");
+            }
+        }
     }
+    for entry in fs::read_dir(models).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_some_and(|ext| ext == "png") {
+            let name = path.file_name().unwrap().to_str().unwrap().to_owned();
+            let data = fs::read(&path).unwrap();
+            assert!(data.starts_with(b"\x89PNG\r\n\x1a\n"), "{name}");
+            if let Some(other) = images.insert(data, name.clone()) {
+                panic!("{name} duplicates an image in {other}");
+            }
+            shipped.insert(name);
+        }
+    }
+    required.extend(megacity_tactics::scenery_textures());
+    required.extend(["squad-worn.png".to_owned(), "enemy-worn.png".to_owned()]);
+    assert_eq!(shipped, required);
 }
 
 fn shipped_glbs() -> BTreeSet<String> {

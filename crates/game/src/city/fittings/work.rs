@@ -8,7 +8,7 @@ use sim::{
 
 pub(super) const PLUM: Paint = GLASS.tint(0x803e66);
 const STEEL: Paint = STONE.tint(0x9fb9b9);
-const OCHRE: Paint = CLAY.tint(0xd28a32);
+pub(super) const OCHRE: Paint = CLAY.tint(0xd28a32);
 
 pub(super) fn prop(site: Location, p: GridPos, grid: &TileGrid) -> Option<Piece> {
     use Area::*;
@@ -49,6 +49,36 @@ pub(super) fn prop(site: Location, p: GridPos, grid: &TileGrid) -> Option<Piece>
             RoomKind::Produce => Stall,
             RoomKind::Bakery => Baking,
             RoomKind::Textiles => Cloth,
+            RoomKind::Ward => Ward,
+            RoomKind::Pharmacy => {
+                if y.abs() == 2 || y.abs() == 6 {
+                    Dispensary
+                } else {
+                    Seat
+                }
+            }
+            RoomKind::Theatre => {
+                if x.abs() == 4 {
+                    Theatre
+                } else {
+                    LaboratoryBench
+                }
+            }
+            RoomKind::Winding => Cable,
+            RoomKind::Stamping => {
+                if y.abs() == 2 || y.abs() == 6 {
+                    Press
+                } else {
+                    Rollers
+                }
+            }
+            RoomKind::Packing => Pallet,
+            RoomKind::Records => Files,
+            RoomKind::Clerks => pair(Ledger, Console),
+            RoomKind::Registry => pair(Counter, Files),
+            RoomKind::Switchgear => Console,
+            RoomKind::Metering => Dial,
+            RoomKind::Distribution => pair(Cable, Machine),
         });
     }
     Some(match site.area() {
@@ -108,111 +138,167 @@ pub(super) fn prop(site: Location, p: GridPos, grid: &TileGrid) -> Option<Piece>
     })
 }
 
-pub(super) fn draw(m: &mut Batch, kind: Piece) {
+pub(super) fn bed(m: &mut Batch, surgical: bool) {
     let v = Vec3::new;
-    match kind {
-        Ward | Theatre => {
-            let surgical = kind == Theatre;
-            for x in [-0.29, 0.29] {
-                for z in [-0.34, 0.34] {
-                    m.disk(v(x, 0.15, z), 0.066, 0.11, NAVY);
-                    m.disk(v(x, 0.26, z), 0.033, 0.17, STEEL);
-                }
-                m.block(v(x, 0.54, 0.), v(0.035, 0.18, 0.72), 0., STEEL);
-            }
-            m.block(up(0.42), v(0.72, 0.08, 0.95), 0., PLUM);
-            m.block(up(0.51), v(0.62, 0.12, 0.93), 0., IVORY);
-            m.block(v(0., 0.61, -0.32), v(0.5, 0.087, 0.21), 0., STONE);
-            m.block(
-                v(0., 0.585, 0.13),
-                v(0.57, 0.052, 0.59),
-                0.,
-                if surgical { COPPER } else { PLUM },
-            );
-            m.block(v(0., 0.62, 0.32), v(0.58, 0.024, 0.07), 0., IVORY);
-            let arm = v(0.41, 0., -0.2);
-            m.disk(arm + up(0.15), 0.028, 0.84, STEEL);
-            if surgical {
-                m.beam(arm + up(0.98), up(0.98), 0.04, STEEL);
-                m.drum(up(0.87), 0.21, 0.11, 0.11, 12, IVORY);
-                m.ring(up(0.86), 0.21, 0.04, 0.032, BRASS);
-            } else {
-                m.block(arm + v(-0.064, 0.89, 0.), v(0.17, 0.21, 0.075), 0., GLASS);
-                m.block(arm + v(-0.064, 0.91, 0.), v(0.175, 0.069, 0.08), 0., IVORY);
-            }
+    for x in [-0.29, 0.29] {
+        for z in [-0.34, 0.34] {
+            m.disk(v(x, 0.15, z), 0.066, 0.11, NAVY);
+            m.disk(v(x, 0.26, z), 0.033, 0.17, STEEL);
         }
-        Rollers | Press => {
-            m.block(up(0.365), v(0.96, 0.42, 0.68), 0., NAVY);
-            for s in [-1., 1.] {
-                m.block(v(0., 0.54, s * 0.34), v(1., 0.12, 0.068), 0., OCHRE);
-                for x in [-0.36, -0.12, 0.12, 0.36] {
-                    m.block(v(x, 0.36, s * 0.343), v(0.12, 0.12, 0.018), 0., STEEL);
-                }
-            }
-            for i in 0..8 {
-                let x = i as f32 * 0.125 - 0.4375;
-                m.beam(v(x, 0.589, -0.29), v(x, 0.589, 0.29), 0.094, STEEL);
-            }
-            if kind == Press {
-                for z in [-0.399, 0.399] {
-                    m.block(v(0., 0.57, z), v(0.32, 0.83, 0.12), 0., OCHRE);
-                }
-                m.block(up(0.947), v(0.46, 0.13, 0.93), 0., OCHRE);
-                m.disk(up(0.75), 0.12, 0.14, STEEL);
-                m.disk(up(0.715), 0.23, 0.066, NAVY);
-            } else {
-                m.block(up(0.713), v(0.38, 0.156, 0.33), 0., CLAY);
-                m.block(up(0.798), v(0.18, 0.018, 0.12), 0., IVORY);
-            }
+        m.block(v(x, 0.54, 0.), v(0.035, 0.18, 0.72), 0., STEEL);
+    }
+    m.block(up(0.42), v(0.72, 0.08, 0.95), 0., PLUM);
+    m.block(up(0.51), v(0.62, 0.12, 0.93), 0., IVORY);
+    m.block(v(0., 0.61, -0.32), v(0.5, 0.087, 0.21), 0., STONE);
+    m.block(
+        v(0., 0.585, 0.13),
+        v(0.57, 0.052, 0.59),
+        0.,
+        if surgical { COPPER } else { PLUM },
+    );
+    m.block(v(0., 0.62, 0.32), v(0.58, 0.024, 0.07), 0., IVORY);
+    let arm = v(0.41, 0., -0.2);
+    m.disk(arm + up(0.15), 0.028, 0.84, STEEL);
+    if surgical {
+        m.beam(arm + up(0.98), up(0.98), 0.04, STEEL);
+        m.drum(up(0.87), 0.21, 0.11, 0.11, 12, IVORY);
+        m.ring(up(0.86), 0.21, 0.04, 0.032, BRASS);
+    } else {
+        m.block(arm + v(-0.064, 0.89, 0.), v(0.17, 0.21, 0.075), 0., GLASS);
+        m.block(arm + v(-0.064, 0.91, 0.), v(0.175, 0.069, 0.08), 0., IVORY);
+    }
+}
+pub(super) fn conveyor(m: &mut Batch, pressing: bool) {
+    let v = Vec3::new;
+    m.block(up(0.365), v(0.96, 0.42, 0.68), 0., NAVY);
+    for s in [-1., 1.] {
+        m.block(v(0., 0.54, s * 0.34), v(1., 0.12, 0.068), 0., OCHRE);
+        for x in [-0.36, -0.12, 0.12, 0.36] {
+            m.block(v(x, 0.36, s * 0.343), v(0.12, 0.12, 0.018), 0., STEEL);
         }
-        Cable => {
-            for h in [0.15, 0.7] {
-                m.disk(up(h), 0.446, 0.072, OCHRE);
-            }
-            for i in 0..6 {
-                m.disk(
-                    up(0.222 + i as f32 * 0.08),
-                    0.36,
-                    0.072,
-                    if i == 4 { COPPER } else { NAVY },
-                );
-            }
-            m.disk(up(0.773), 0.16, 0.042, STEEL);
-            m.disk(up(0.816), 0.084, 0.007, NAVY);
+    }
+    for i in 0..8 {
+        let x = i as f32 * 0.125 - 0.4375;
+        m.beam(v(x, 0.589, -0.29), v(x, 0.589, 0.29), 0.094, STEEL);
+    }
+    if pressing {
+        for z in [-0.399, 0.399] {
+            m.block(v(0., 0.57, z), v(0.32, 0.83, 0.12), 0., OCHRE);
         }
-        Pallet => {
-            for x in [-0.36, 0., 0.36] {
-                m.block(v(x, 0.22, 0.), v(0.18, 0.14, 0.93), 0., OAK);
-            }
-            for z in [-0.215, 0.215] {
-                m.block(v(0., 0.49, z), v(0.89, 0.41, 0.39), 0., SHADE);
-                for x in [-0.26, 0.26] {
-                    m.block(v(x, 0.49, z), v(0.062, 0.43, 0.405), 0., NAVY);
-                }
-                m.block(v(0., 0.7, z), v(0.22, 0.014, 0.13), z, IVORY);
-            }
+        m.block(up(0.947), v(0.46, 0.13, 0.93), 0., OCHRE);
+        m.disk(up(0.75), 0.12, 0.14, STEEL);
+        m.disk(up(0.715), 0.23, 0.066, NAVY);
+    } else {
+        m.block(up(0.713), v(0.38, 0.156, 0.33), 0., CLAY);
+        m.block(up(0.798), v(0.18, 0.018, 0.12), 0., IVORY);
+    }
+}
+pub(super) fn reel(m: &mut Batch) {
+    for h in [0.15, 0.7] {
+        m.disk(up(h), 0.446, 0.072, OCHRE);
+    }
+    for i in 0..6 {
+        m.disk(
+            up(0.222 + i as f32 * 0.08),
+            0.36,
+            0.072,
+            if i == 4 { COPPER } else { NAVY },
+        );
+    }
+    m.disk(up(0.773), 0.16, 0.042, STEEL);
+    m.disk(up(0.816), 0.084, 0.007, NAVY);
+}
+pub(super) fn freight(m: &mut Batch) {
+    let v = Vec3::new;
+    for x in [-0.36, 0., 0.36] {
+        m.block(v(x, 0.22, 0.), v(0.18, 0.14, 0.93), 0., OAK);
+    }
+    for z in [-0.215, 0.215] {
+        m.block(v(0., 0.49, z), v(0.89, 0.41, 0.39), 0., SHADE);
+        for x in [-0.26, 0.26] {
+            m.block(v(x, 0.49, z), v(0.062, 0.43, 0.405), 0., NAVY);
         }
-        _ => benchtop(m, kind),
+        m.block(v(0., 0.7, z), v(0.22, 0.014, 0.13), z, IVORY);
     }
 }
 
-fn benchtop(m: &mut Batch, kind: Piece) {
+// Both bases provide the same centred socket. All attachments use coordinates
+// relative to that surface and are baked into the same mesh as their base.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Top {
+    Monitor,
+    Register,
+    Ledger,
+    Bottles,
+    Microscope,
+    Bread,
+    Bolts,
+    Kitchen,
+    Tea,
+    Orrery,
+    Dial,
+    Bonds,
+    Files,
+    Camera,
+    Relay,
+    Candles,
+}
+
+pub(super) const TOP: f32 = 0.5925;
+pub(super) const CABINET: f32 = 0.688;
+
+pub(super) fn cabinet(m: &mut Batch, attachment: Top, body: Paint) {
     let v = Vec3::new;
-    let trim = match kind {
-        LaboratoryBench | Dispensary => PLUM,
-        Relay | StudioCamera => WATER,
-        Bonds => BRASS,
-        Dial => OCHRE,
-        _ => OAK,
-    };
+    m.block(up(0.38), v(0.84, 0.46, 0.68), 0., body);
+    for h in [0.24, 0.57] {
+        m.block(up(h), v(0.88, 0.042, 0.72), 0., BRASS);
+    }
+    m.block(up(CABINET - 0.04), v(0.97, 0.08, 0.84), 0., IVORY);
+    attach(m, attachment, up(CABINET));
+}
+
+pub(super) fn bench(m: &mut Batch, attachment: Top, trim: Paint) {
+    let v = Vec3::new;
     m.block(up(0.34), v(0.84, 0.38, 0.71), 0., NAVY);
     m.block(up(0.47), v(0.86, 0.068, 0.73), 0., trim);
     m.block(up(0.56), v(0.94, 0.065, 0.84), 0., STONE);
-    let top = up(0.595);
+    attach(m, attachment, up(TOP));
+}
+
+fn attach(m: &mut Batch, kind: Top, top: Vec3) {
+    use Top::*;
+    let v = Vec3::new;
     match kind {
-        Dispensary | LaboratoryBench => {
+        Monitor | Register | Ledger => {
+            let monitor = kind == Monitor;
+            m.block(
+                top + v(-0.17, 0.021, 0.12),
+                v(0.37, 0.042, 0.27),
+                0.21,
+                if monitor { NAVY } else { STONE },
+            );
+            if monitor {
+                m.block(top + v(0., 0.115, -0.24), v(0.66, 0.23, 0.103), 0., NAVY);
+                m.block(top + v(0., 0.132, -0.18), v(0.59, 0.143, 0.021), 0., WATER);
+            } else if kind == Ledger {
+                m.disk(top + v(0.29, 0., 0.16), 0.062, 0.24, BRASS);
+                m.block(top + v(0.29, 0.23, 0.13), v(0.26, 0.084, 0.17), 0., JADE);
+                for i in 0..4 {
+                    m.block(
+                        top + v(-0.16, 0.045, -0.005 + i as f32 * 0.074),
+                        v(0.22, 0.009, 0.012),
+                        0.,
+                        NAVY,
+                    );
+                }
+            } else {
+                m.disk(top + v(0.28, 0., -0.13), 0.025, 0.14, BRASS);
+                m.drum(top + v(0.28, 0.14, -0.13), 0.13, 0.073, 0.078, 10, JADE);
+            }
+        }
+        Bottles | Microscope => {
             for row in 0..2 {
-                for i in 0..if kind == Dispensary { 4 } else { 2 } {
+                for i in 0..if kind == Bottles { 4 } else { 2 } {
                     let p = top + v(i as f32 * 0.205 - 0.31, 0., row as f32 * 0.32 - 0.16);
                     let h = 0.14 + 0.09 * row as f32;
                     m.disk(p, 0.079, h, [COPPER, PLUM, GLASS, CLAY][i]);
@@ -220,17 +306,17 @@ fn benchtop(m: &mut Batch, kind: Piece) {
                     m.disk(p + up(h), 0.061, 0.038, BRASS);
                 }
             }
-            if kind == LaboratoryBench {
+            if kind == Microscope {
                 let q = top + v(0.23, 0., 0.);
                 m.disk(q, 0.178, 0.049, PLUM);
-                m.beam(q + v(0., 0., -0.13), q + v(0., 0.31, -0.07), 0.07, NAVY);
+                m.beam(q + v(0., 0.035, -0.13), q + v(0., 0.31, -0.07), 0.07, NAVY);
                 m.beam(q + v(0., 0.39, -0.13), q + v(0., 0.14, 0.09), 0.11, STEEL);
             }
         }
-        Baking | Cloth => {
+        Bread | Bolts => {
             for i in 0..4 {
                 let p = top + v(i as f32 * 0.211 - 0.32, 0., 0.);
-                if kind == Baking {
+                if kind == Bread {
                     m.block(p + up(0.081), v(0.176, 0.16, 0.64), 0., OCHRE);
                     for z in [-0.19, 0., 0.19] {
                         m.block(p + v(0., 0.164, z), v(0.139, 0.015, 0.035), 0.44, STONE);
@@ -323,7 +409,7 @@ fn benchtop(m: &mut Batch, kind: Piece) {
                 }
             }
         }
-        StudioCamera => {
+        Camera => {
             m.disk(top, 0.14, 0.16, NAVY);
             m.block(top + up(0.25), v(0.38, 0.22, 0.43), 0., NAVY);
             m.block(top + v(0., 0.26, 0.28), v(0.25, 0.18, 0.15), 0., GLASS);
@@ -343,6 +429,37 @@ fn benchtop(m: &mut Batch, kind: Piece) {
                 );
             }
         }
-        _ => unreachable!("only workbench models have a benchtop"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_attachment_meets_the_worktop_and_fits_on_both_bases() {
+        use Top::*;
+        for top in [
+            Monitor, Register, Ledger, Bottles, Microscope, Bread, Bolts, Kitchen, Tea, Orrery,
+            Dial, Bonds, Files, Camera, Relay, Candles,
+        ] {
+            let mut m = Batch::enamel();
+            attach(&mut m, top, Vec3::ZERO);
+            let mesh = m.mesh();
+            let vertices = mesh
+                .attribute(Mesh::ATTRIBUTE_POSITION)
+                .unwrap()
+                .as_float3()
+                .unwrap();
+            let mut bottom = f32::INFINITY;
+            for &[x, y, z] in vertices {
+                assert!(
+                    x.abs() <= 0.47 && z.abs() <= 0.42 && y <= 0.65,
+                    "{top:?} {x} {y} {z}"
+                );
+                bottom = bottom.min(y);
+            }
+            assert!(bottom.abs() <= 0.005, "{top:?} {bottom}");
+        }
     }
 }

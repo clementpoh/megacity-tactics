@@ -8,6 +8,12 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 
 | ID | Rule | Status | Code | Test | Checked |
 | --- | --- | --- | --- | --- | --- |
+| 0034.models | Match wear and debris to the displayed furnishing | Built | `visual.rs`, `destruction.rs` | `a_broken_sofa_leaves_timber_and_no_market_stall_debris` | 2026-12-19 |
+| 0034.attachments | Furniture attachments fit the common worktop footprint | Built | `fittings/work.rs` | `every_attachment_meets_the_worktop_and_fits_on_both_bases` | 2026-12-19 |
+| 0034.clearance | Both wings clear the tall squad profile beneath the deck and have matching stair flights | Built | `view.rs`, `vertical.rs` | `all_sections_clear_the_tallest_agent_and_fit_their_stairs` | 2026-12-19 |
+| 0034.climb | Spiral stair travel and straight lift travel at every height | Built | `models/motion.rs` | `stair_travel_follows_the_same_flight_in_reverse_and_lifts_stay_centred` | 2026-12-19 |
+| 0034.cutaway | Overhead cuts track rotation, preserve fog and yield to explicit floor selection | Built | `cutaway.rs`, `fog.rs` | `automatic_cut_tracks_the_camera_and_restores_the_deck_without_changing_sight` | 2026-12-19 |
+| 0034.picking | Pick visible floor planes through a cut | Built | `battle_view.rs` | `oblique_picking_uses_the_deck_height_and_skips_cut_tiles` | 2026-12-19 |
 | 0034.layout | Reject incompatible journals before writing | Built | `saves.rs` | `incompatible_layout_stops_campaign_restore_before_autosave` | 2026-12-19 |
 | 0034.furnishings | Area stories, clinical and factory stations, intact controls and exposed utilities across both wings | Built | `fittings.rs` | `every_section_preserves_its_story_workplaces_and_utilities` | 2026-12-19 |
 | 0034.rooms | Read furniture templates from the recorded room slots in either wing | Built | `assembly.rs`, `grid.rs` | `room_lookup_matches_the_recorded_slots_in_both_wings` | 2026-12-19 |
@@ -170,12 +176,12 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0032.scale | Section scale: 24 x 24 grid, two local levels for the prototype | Built | `prototype_map.rs` `PROTOTYPE_SIZE` = (24, 24, 2) | `golden_prototype_water_main_burst` | 2026-12-19 |
 | 0032.fixture | Pump Street kept as a regression fixture with its golden replay | Built | `prototype_map.rs`, `tests/snapshots/` | `golden_prototype_water_main_burst` | 2026-12-19 |
 | 0032.hierarchy | Campaign hierarchy: district, neighbourhood, property, floor range, section | Built | Fixed addresses in `sites.rs` | `every_address_round_trips_and_all_mission_occupants_can_reach_an_exit` | 2026-12-19 |
-| 0032.pieces | First tiered kit with section, room or span and socket | Built | `assembly.rs` | `every_assembled_section_and_fixed_fallback_serves_all_contracts` | 2026-12-19 |
-| 0032.assembly | Compatible hall and lane slots in apartments and markets | Built | `assembly.rs` | `campaign_seed_changes_structure_for_flats_and_market_lanes` | 2026-12-19 |
+| 0032.pieces | Section plans with typed room slots and fitting sockets | Built | `assembly.rs` | `every_assembled_section_and_fixed_fallback_serves_all_contracts` | 2026-12-19 |
+| 0032.assembly | Four connected slots per section across six room families | Built | `assembly.rs` | `campaign_seed_changes_structure_for_every_room_family` | 2026-12-19 |
 | 0032.address | Stable site and campaign selection independent of tactical rolls | Built | `assembly.rs` | `every_assembled_section_and_fixed_fallback_serves_all_contracts` | 2026-12-19 |
 | 0032.contracts | Objective contracts: rescue, investigation, containment, infiltration, evacuation, combat | Built | Fixed contracts in `objectives.rs` | `every_section_can_host_each_objective_and_a_visiting_team` | 2026-12-19 |
 | 0032.politics | Host, tenant, public and utility roles bound separately | Partly | `venues.rs` assigns hosts and utilities. Independent tenant selection remains open | `district_services_and_crowds_follow_the_address` | 2026-12-19 |
-| 0032.validate | Patrol sight, dry routes, ports and contract checks for the first kit | Built | `assembly.rs` | `every_assembled_section_and_fixed_fallback_serves_all_contracts` | 2026-12-19 |
+| 0032.validate | Patrol sight, dry routes, ports and contract checks across all six kits | Built | `assembly.rs` | `every_assembled_section_and_fixed_fallback_serves_all_contracts` | 2026-12-19 |
 | 0032.replay | Versioned rooms, orientations, socket choices and controls | Built | `playtest.rs` | `recorded_rooms_and_console_use_survive_replay_and_reject_piece_changes` | 2026-12-19 |
 | 0025.1 | Violence and noise make civilians afraid | Built | `civilians.rs` `Fleeing`, `battle.rs` `noise_of` | `a_hit_that_breaks_nothing_still_frightens_who_sees_it`, `a_shot_is_heard_eight_tiles_from_the_shooter` | 2026-12-18 |
 | 0022.escalate | Creatures escalate by kind (built); humans escalate by gear (not built) | Partly | `battle.rs` `UnitKind` covers the kind half; no human gear exists | `a_window_that_witnesses_turns_into_an_enemy_at_the_end_of_the_round` | 2026-12-18 |

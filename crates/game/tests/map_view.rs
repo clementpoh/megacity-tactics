@@ -332,3 +332,39 @@ fn pump_street_draws_live_water_where_a_burst_extends_the_charged_pool() {
             .any(|(name, cell)| { cell.0 == new_water && name.as_str() == "Live-water arc" })
     );
 }
+
+#[test]
+fn a_broken_sofa_leaves_timber_and_no_market_stall_debris() {
+    use megacity_tactics::{battle_view::BattleSim, playtest};
+    let plan = playtest::sections()
+        .find(|(n, _)| *n == "residence")
+        .unwrap()
+        .1;
+    let mut sim = BattleSim::new(plan.start());
+    sim.launch(plan);
+    let mut app = map_app(sim.start().grid().clone());
+    app.insert_resource(sim);
+    app.update();
+    let drawn = app.world().resource::<DrawnCells>();
+    let sofa = app
+        .world()
+        .resource::<MapGrid>()
+        .0
+        .iter()
+        .find_map(|(p, part)| {
+            (drawn.model(p) == Some("Sofa") && part?.material == Material::Wood).then_some(p)
+        })
+        .expect("wooden sofa in an apartment");
+    app.world_mut()
+        .resource_mut::<MapGrid>()
+        .0
+        .damage(sofa, 100);
+    app.update();
+    assert_eq!(
+        app.world().resource::<DrawnCells>().model(sofa),
+        Some("rubble")
+    );
+    let mut names = app.world_mut().query::<&Name>();
+    assert!(names.iter(app.world()).any(|n| n.as_str() == "Timber"));
+    assert!(!names.iter(app.world()).any(|n| n.as_str() == "Loose fruit"));
+}

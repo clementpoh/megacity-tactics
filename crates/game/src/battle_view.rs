@@ -124,6 +124,12 @@ impl BattleSim {
         self.recorder = Some(Recorder::new(directory));
     }
 
+    pub fn storey(&self) -> crate::view::Storey {
+        self.location()
+            .map(|s| crate::view::Storey::for_area(s.area()))
+            .unwrap_or_default()
+    }
+
     pub fn location(&self) -> Option<sim::sites::Location> {
         self.location
     }
@@ -552,6 +558,7 @@ pub fn sync_units(
     playback: Option<Res<CombatPlayback>>,
     mut markers: Query<UnitMotionParts>,
 ) {
+    let storey = sim.storey();
     let mut steps = std::mem::take(&mut sim.steps);
     if assets.is_none() {
         steps.clear();
@@ -573,7 +580,7 @@ pub fn sync_units(
                 if let (Some(mut walk), Some(pending)) = (walk, steps.remove(&marker.0))
                     && let Some(&destination) = pending.destinations.last()
                 {
-                    *walk = WalkMotion::at(destination, sim.generation);
+                    *walk = WalkMotion::at(destination, sim.generation, storey);
                     marker.1 = destination;
                     commands.entity(entity).insert(CellLevel(destination.z));
                 }
@@ -599,13 +606,13 @@ pub fn sync_units(
                     *fall = UnitFall::new(unit.kind(), unit.side() == Side::Squad);
                 }
                 let origin = accepted.as_ref().map_or(position, |steps| steps.origin);
-                *walk = WalkMotion::at(origin, sim.generation);
+                *walk = WalkMotion::at(origin, sim.generation, storey);
             }
             if moved && accepted.is_none() {
-                *walk = WalkMotion::at(position, sim.generation);
+                *walk = WalkMotion::at(position, sim.generation, storey);
             } else if let Some(accepted) = accepted {
                 for step in accepted.destinations {
-                    walk.push(step);
+                    walk.push(step, sim.state().grid());
                 }
             }
             if !fall.as_deref().is_some_and(UnitFall::is_occupied) {
@@ -621,7 +628,7 @@ pub fn sync_units(
                 transform.translation = translation;
             }
         } else if moved {
-            transform.translation = cell_centre(position);
+            transform.translation = storey.centre(position);
         }
     }
     if let Some(battle) = battle {
@@ -631,15 +638,15 @@ pub fn sync_units(
             {
                 let pending = steps.remove(&id);
                 let origin = pending.as_ref().map_or(unit.pos(), |steps| steps.origin);
-                let mut walk = WalkMotion::at(origin, sim.generation);
+                let mut walk = WalkMotion::at(origin, sim.generation, storey);
                 if let Some(pending) = pending {
                     for step in pending.destinations {
-                        walk.push(step);
+                        walk.push(step, sim.state().grid());
                     }
                 }
                 let mut entity = commands.spawn((
                     UnitMarker(id, unit.pos()),
-                    Transform::from_translation(cell_centre(origin)),
+                    Transform::from_translation(storey.centre(origin)),
                     walk,
                     UnitFall::new(unit.kind(), unit.side() == Side::Squad),
                     CellLevel(unit.pos().z),
@@ -711,6 +718,7 @@ fn sync_civilians(
         }
         return;
     };
+    let storey = sim.storey();
     let crowd = battle.crowd();
     let actor_look = |look: CivilianLook, affiliation: Affiliation| {
         let actor = if look.press {
@@ -743,7 +751,7 @@ fn sync_civilians(
         let outfit_changed = marker.2 != look;
         let restarted = walk.generation != sim.generation;
         if restarted {
-            *walk = WalkMotion::at(c.pos(), sim.generation);
+            *walk = WalkMotion::at(c.pos(), sim.generation, storey);
             *motion = CivilianMotion::default();
         }
         if look.state == CivilianState::Witness
@@ -752,7 +760,7 @@ fn sync_civilians(
             motion.witness(look.press);
         }
         if marker.1 != c.pos() {
-            walk.push(c.pos());
+            walk.push(c.pos(), sim.state().grid());
             commands.entity(entity).insert(CellLevel(c.pos().z));
         }
         if let Some(assets) = &assets {
@@ -787,7 +795,7 @@ fn sync_civilians(
                 .into_iter()
                 .filter_map(|id| battle.unit(id))
                 .filter(|u| u.side() == Side::Enemy && sim::fog::sees(grid, from, u.pos()))
-                .map(|u| cell_centre(u.pos()) - cell_centre(from))
+                .map(|u| storey.centre(u.pos()) - storey.centre(from))
                 .min_by(|a, b| a.length_squared().total_cmp(&b.length_squared()))
                 .map(|direction| direction.x.atan2(direction.z))
         } else {
@@ -813,8 +821,8 @@ fn sync_civilians(
         }
         let mut e = commands.spawn((
             CivilianMarker(c.id(), c.pos(), look),
-            Transform::from_translation(cell_centre(c.pos())),
-            WalkMotion::at(c.pos(), sim.generation),
+            Transform::from_translation(storey.centre(c.pos())),
+            WalkMotion::at(c.pos(), sim.generation, storey),
             motion,
             CellLevel(c.pos().z),
             Visibility::Inherited,
@@ -1019,13 +1027,9 @@ fn squad_active(sim: &BattleSim) -> Option<UnitId> {
     (battle.unit(id)?.side() == Side::Squad).then_some(id)
 }
 
-/// World position of a cell's centre, standing on its level's floor.
+/// Standing position for the standalone Pump Street prototype.
 pub fn cell_centre(p: GridPos) -> Vec3 {
-    Vec3::new(
-        f32::from(p.x) + 0.5,
-        f32::from(p.z) + 0.6,
-        f32::from(p.y) + 0.5,
-    )
+    crate::view::Storey::default().centre(p)
 }
 
 /// Draws and runs a battle on top of the map view: unit markers, click and key input,
@@ -1043,6 +1047,7 @@ impl Plugin for BattlePlugin {
         }
         app.insert_resource(BattleSim::new(self.state.clone()))
             .init_resource::<FogMemory>()
+            .init_resource::<crate::cutaway::Cutaway>()
             .init_resource::<CombatPlayback>()
             .init_resource::<ShotHover>()
             .init_resource::<FactionNames>()
@@ -1085,7 +1090,12 @@ impl Plugin for BattlePlugin {
                     pose_windows,
                     // Fog runs after both marker syncs, so a marker spawned this frame is
                     // hidden in the same frame and never shows for one frame (ADR 0013).
-                    (apply_fog, apply_terrain_fog, apply_fog_tint)
+                    (
+                        apply_fog,
+                        crate::cutaway::update,
+                        apply_terrain_fog,
+                        apply_fog_tint,
+                    )
                         .chain()
                         .after(crate::MapViewSet::Levels),
                     combat_log_text.run_if(not(resource_exists::<BattlePaused>)),
@@ -1108,7 +1118,7 @@ impl Plugin for BattlePlugin {
             app.add_systems(
                 Update,
                 draw_highlights
-                    .after(apply_fog)
+                    .after(crate::cutaway::update)
                     .run_if(not(resource_exists::<BattlePaused>)),
             );
             app.add_systems(PostUpdate, draw_shot.after(TransformSystems::Propagate));
@@ -1183,6 +1193,7 @@ fn tier_colour(tier: ReachTier) -> Color {
 /// break (orange) and the civilians it can send away (white). The cells come from
 /// `Battle::reach`, so the display never shows a move the game would refuse.
 fn draw_highlights(
+    cut: Res<crate::cutaway::Cutaway>,
     sim: Res<BattleSim>,
     view: Option<Res<View>>,
     aim: Res<ShotHover>,
@@ -1195,9 +1206,12 @@ fn draw_highlights(
         return;
     };
     let grid = sim.state().grid();
-    if let Some(at) = aim.cover {
-        let mut centre = cell_centre(at);
-        centre.y = floor_height(at.z) + 0.5;
+    let storey = sim.storey();
+    if let Some(at) = aim.cover
+        && !cut.hides(at)
+    {
+        let mut centre = storey.centre(at);
+        centre.y = storey.floor(at.z) + 0.5;
         gizmos.cube(
             Transform::from_translation(centre),
             Color::srgb(1., 0.73, 0.31),
@@ -1208,7 +1222,7 @@ fn draw_highlights(
         .iter()
         .find(|(marker, _, visibility)| marker.0 == me.id() && **visibility != Visibility::Hidden)
     {
-        let lift = floor_height(me.pos().z) + 0.06 - cell_centre(me.pos()).y;
+        let lift = storey.floor(me.pos().z) + 0.06 - storey.centre(me.pos()).y;
         let centre = walk.translation() + Vec3::Y * lift;
         let ring = Isometry3d::new(centre, Quat::from_rotation_x(std::f32::consts::FRAC_PI_2));
         for (radius, tint) in [
@@ -1220,7 +1234,8 @@ fn draw_highlights(
         }
     }
     for &(at, _) in grid.fixtures() {
-        if memory.visible.contains(&at)
+        if !cut.hides(at)
+            && memory.visible.contains(&at)
             && view.as_ref().is_none_or(|v| v.0.shows(at.z))
             && let Some(f) = grid.fixture(at)
         {
@@ -1229,7 +1244,7 @@ fn draw_highlights(
                 sim::grid::Fixture::Lift => 0.25,
                 _ => 1.05,
             };
-            let p = cell_centre(at).with_y(floor_height(at.z) + h);
+            let p = storey.centre(at).with_y(storey.floor(at.z) + h);
             let tint = Color::srgb(0.15, 1., 0.93);
             gizmos.line(p - Vec3::X * 0.13, p + Vec3::X * 0.13, tint);
             gizmos.line(p - Vec3::Y * 0.13, p + Vec3::Y * 0.13, tint);
@@ -1237,8 +1252,8 @@ fn draw_highlights(
         }
     }
     for point in battle.objective().markers(battle) {
-        if view.as_ref().is_none_or(|v| v.0.shows(point.z)) {
-            let p = cell_centre(point).with_y(floor_height(point.z) + 0.14);
+        if !cut.hides(point) && view.as_ref().is_none_or(|v| v.0.shows(point.z)) {
+            let p = storey.centre(point).with_y(storey.floor(point.z) + 0.14);
             let colour = Color::srgb(1., 0.74, 0.12);
             gizmos.circle(
                 Isometry3d::new(p, Quat::from_rotation_x(std::f32::consts::FRAC_PI_2)),
@@ -1248,15 +1263,15 @@ fn draw_highlights(
             gizmos.arrow(p + Vec3::Y * 1.65, p + Vec3::Y * 0.32, colour);
         }
     }
-    draw_facing(&mut gizmos, me.pos(), me.facing(), view.as_deref());
+    draw_facing(storey, &mut gizmos, me.pos(), me.facing(), view.as_deref());
     for (cell, ap_left) in battle.reach(grid) {
-        if !memory.knows(cell) {
+        if !cut.selectable(&memory, cell) {
             continue;
         }
         if view.as_ref().is_some_and(|v| !v.0.shows(cell.z)) {
             continue;
         }
-        draw_cell(&mut gizmos, cell, tier_colour(reach_tier(ap_left)));
+        draw_cell(storey, &mut gizmos, cell, tier_colour(reach_tier(ap_left)));
     }
     let distant_enemies = battle
         .unit_ids()
@@ -1265,7 +1280,7 @@ fn draw_highlights(
         .filter(|unit| unit.side() == Side::Enemy && !in_melee_reach(grid, me.pos(), unit.pos()))
         .map(|unit| unit.pos());
     for cell in neighbours(me.pos()).chain(distant_enemies) {
-        if !memory.visible.contains(&cell) {
+        if cut.hides(cell) || !memory.visible.contains(&cell) {
             continue;
         }
         if view.as_ref().is_some_and(|v| !v.0.shows(cell.z)) {
@@ -1282,7 +1297,7 @@ fn draw_highlights(
             _ => continue,
         };
         if battle.check(grid, command).is_ok() {
-            draw_cell(&mut gizmos, cell, colour);
+            draw_cell(storey, &mut gizmos, cell, colour);
         }
     }
 }
@@ -1322,11 +1337,17 @@ pub fn arc_outline(from: GridPos, facing: Facing, radius: u16) -> Vec<((f32, f32
 /// Draws the selected squad unit's front arc as an outline, with an arrow from the unit along
 /// its facing, so the front reads at a glance (ADR 0019). The outline is the real sight
 /// boundary, drawn at the real radius.
-fn draw_facing(gizmos: &mut Gizmos, from: GridPos, facing: Facing, view: Option<&View>) {
+fn draw_facing(
+    storey: crate::view::Storey,
+    gizmos: &mut Gizmos,
+    from: GridPos,
+    facing: Facing,
+    view: Option<&View>,
+) {
     if view.is_some_and(|v| !v.0.shows(from.z)) {
         return;
     }
-    let y = floor_height(from.z) + 0.06;
+    let y = storey.floor(from.z) + 0.06;
     let centre = Vec3::new(f32::from(from.x) + 0.5, y, f32::from(from.y) + 0.5);
     let colour = Color::srgb(1.0, 0.9, 0.1);
     for ((x0, z0), (x1, z1)) in arc_outline(from, facing, sim::fog::SIGHT_RADIUS) {
@@ -1340,10 +1361,10 @@ fn draw_facing(gizmos: &mut Gizmos, from: GridPos, facing: Facing, view: Option<
     }
 }
 
-fn draw_cell(gizmos: &mut Gizmos, cell: GridPos, color: Color) {
+fn draw_cell(storey: crate::view::Storey, gizmos: &mut Gizmos, cell: GridPos, color: Color) {
     let centre = Vec3::new(
         f32::from(cell.x) + 0.5,
-        floor_height(cell.z) + 0.02,
+        storey.floor(cell.z) + 0.02,
         f32::from(cell.y) + 0.5,
     );
     gizmos.rect(
@@ -1367,18 +1388,21 @@ fn neighbours(p: GridPos) -> impl Iterator<Item = GridPos> {
     .flatten()
 }
 
-/// Height of the walkable surface on level `z` (floor slabs are 0.2 tiles thick).
+/// Walkable plane in the standalone Pump Street prototype.
 pub fn floor_height(z: u8) -> f32 {
-    f32::from(z) + 0.2
+    crate::view::Storey::default().floor(z)
 }
 
 /// The cell a mouse ray points at. Tries the viewed level first, then each level below
 /// it, and takes the first whose cell holds a map part, so clicking the ground beside a
 /// platform still finds the ground.
 pub fn pick_cell(ray: Ray3d, grid: &TileGrid, top_level: u8) -> Option<GridPos> {
-    pick_known(ray, grid, top_level, |_| true)
+    pick_known(crate::view::Storey::default(), ray, grid, top_level, |_| {
+        true
+    })
 }
 fn pick_known(
+    storey: crate::view::Storey,
     ray: Ray3d,
     grid: &TileGrid,
     top_level: u8,
@@ -1386,7 +1410,7 @@ fn pick_known(
 ) -> Option<GridPos> {
     (0..=top_level).rev().find_map(|z| {
         let point =
-            ray.plane_intersection_point(Vec3::Y * floor_height(z), InfinitePlane3d::new(Vec3::Y))?;
+            ray.plane_intersection_point(Vec3::Y * storey.floor(z), InfinitePlane3d::new(Vec3::Y))?;
         if point.x < 0.0 || point.z < 0.0 || point.x >= 65535.0 || point.z >= 65535.0 {
             return None;
         }
@@ -1687,6 +1711,7 @@ fn sync_kits(
 struct CarbineVisual(UnitId);
 
 fn draw_shot(
+    sim: Res<BattleSim>,
     playback: Res<CombatPlayback>,
     view: Option<Res<View>>,
     guns: Query<(&CarbineVisual, &GlobalTransform, &InheritedVisibility)>,
@@ -1713,7 +1738,7 @@ fn draw_shot(
     };
     let muzzle = gun.transform_point(Vec3::new(0., 0.047, 0.245));
     let start = *origin.get_or_insert(muzzle);
-    let mut target = cell_centre(shot.to);
+    let mut target = sim.storey().centre(shot.to);
     target.y += match shot.end {
         ShotEnd::Cover(PartKind::Rubble) => -0.29,
         ShotEnd::Cover(PartKind::Prop) => -0.10,
@@ -1810,7 +1835,7 @@ fn dress_markers(
                 .shot()
                 .filter(|(shooter, shot, _)| *shooter == marker.0 && shot.from == marker.1)
                 .map_or(yaw, |(_, shot, _)| {
-                    let direction = cell_centre(shot.to) - cell_centre(shot.from);
+                    let direction = sim.storey().centre(shot.to) - sim.storey().centre(shot.from);
                     direction.x.atan2(direction.z)
                 });
             if assets.is_some() {
@@ -1914,7 +1939,11 @@ fn mouse_click(
     ),
     windows: Query<&Window>,
     cameras: Query<(&Camera, &GlobalTransform)>,
-    (view, memory): (Option<Res<View>>, Res<FogMemory>),
+    (view, memory, cut): (
+        Option<Res<View>>,
+        Res<FogMemory>,
+        Res<crate::cutaway::Cutaway>,
+    ),
     (playback, names): (Res<CombatPlayback>, Res<FactionNames>),
     mut aim: ResMut<ShotHover>,
     mut sim: ResMut<BattleSim>,
@@ -1934,7 +1963,8 @@ fn mouse_click(
     };
     let grid = sim.state().grid();
     let top = view.map_or(grid.dims().2.saturating_sub(1), |v| v.0.level());
-    let Some(cell) = pick_known(ray, grid, top, |p| memory.knows(p)) else {
+    let Some(cell) = pick_known(sim.storey(), ray, grid, top, |p| cut.selectable(&memory, p))
+    else {
         return;
     };
     if memory.visible.contains(&cell) {
@@ -1991,6 +2021,29 @@ mod tests {
     use sim::battle::Unit;
     use sim::prototype_map::{WATER_MAIN_AT, prototype_map};
     use sim::ranged::{CARBINE, shot_preview};
+
+    #[test]
+    fn oblique_picking_uses_the_deck_height_and_skips_cut_tiles() {
+        let grid = prototype_map();
+        for storey in crate::view::Storey::ALL {
+            let at = GridPos { x: 16, y: 5, z: 1 };
+            let target = storey.centre(at).with_y(storey.floor(1));
+            let ray = Ray3d::new(
+                target + Vec3::new(-7., 10., 0.),
+                Dir3::new(Vec3::new(7., -10., 0.)).unwrap(),
+            );
+            assert_eq!(pick_known(storey, ray, &grid, 1, |_| true), Some(at));
+            let ground = pick_known(storey, ray, &grid, 1, |cell| cell != at).unwrap();
+            assert_eq!(
+                ground,
+                GridPos {
+                    x: (16.5 + storey.rise() * 0.7) as u16,
+                    y: 5,
+                    z: 0
+                }
+            );
+        }
+    }
 
     #[test]
     fn the_preview_tracer_and_delayed_flood_agree_on_the_wall() {

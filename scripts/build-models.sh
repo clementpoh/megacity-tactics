@@ -4,7 +4,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 command -v sculta >/dev/null || { echo 'Install the Sculta CLI to rebuild the models.' >&2; exit 1; }
-[[ "${1:-}" == --kits || "${1:-}" == --district ]] || command -v "${BONEDRY:-bonedry}" >/dev/null || {
+[[ "${1:-}" == --kits || "${1:-}" == --district || "${1:-}" == --scenery ]] || command -v "${BONEDRY:-bonedry}" >/dev/null || {
     echo 'Set BONEDRY to the BoneDry executable, or put bonedry on your path.' >&2
     exit 1
 }
@@ -140,6 +140,7 @@ squad_kits() {
     python3 scripts/texture_figures.py "$staging"/{helmet,pack}-*.glb
 }
 
+mkdir -p crates/game/assets/models
 if [[ "${1:-}" == --kits ]]; then
     squad_kits
     mv "$staging"/*.glb crates/game/assets/models/
@@ -161,14 +162,11 @@ scenery paving-litter "$gray" '' paving planting litter
 scenery market-litter "$gray" '' wood-floor planting litter
 if [[ "${1:-}" == --district ]]; then
     python3 scripts/texture_scenery.py "$staging"/*.glb
-    mv "$staging"/*.glb crates/game/assets/models/
+    mv "$staging"/*.{glb,png} crates/game/assets/models/
     exit 0
 fi
 scenery paving "$gray" '' paving
 scenery paving-medallion "$gray" '' paving paving-medallion
-for motif in flower petal arc stripe junction; do
-    scenery "paving-$motif" "$gray" '' paving
-done
 scenery paving-drain "$gray" '' paving drain
 scenery paving-border "$gray" '' paving border
 scenery paving-bench "$gray" '' paving border bench
@@ -180,9 +178,7 @@ scenery deck-stripe "$teal" '' deck deck-stripe
 scenery deck-edge "$gray" '' deck deck-edge
 scenery deck-pier "$gray" '' deck deck-edge planting deck-pier
 scenery wood-floor "$gray" '' wood-floor
-scenery stairs "$amber" '' stairs
 scenery wall '0.61 0.63 0.57' '' wall
-scenery wood-wall '0.56 0.36 0.24' '' wall
 scenery station-wall "$teal" '' station-wall
 scenery station-sign "$teal" '' station-wall station-sign
 scenery station-planter "$teal" '' planting station-planter
@@ -190,7 +186,6 @@ scenery glass-wall "$gray" 'glass_height=0.91' glass
 scenery glass-prop "$gray" 'glass_height=0.48' glass
 scenery crate "$gray" '' crate
 scenery stall '0.91 0.32 0.18' '' planting stall
-scenery stall-teal '0.11 0.61 0.57' '' planting stall
 scenery pump "$teal" '' pump
 scenery rubble "$gray" '' rubble
 scenery water-main "$blue" '' utility water
@@ -201,6 +196,11 @@ scenery broken-power-conduit "$orange" '' rubble broken-power
 scenery broken-gas-line "$amber" $'pipe_radius=0.053\npipe_y=-0.075' rubble broken-pipe broken-gas-extra
 
 python3 scripts/texture_scenery.py "$staging"/*.glb
+
+if [[ "${1:-}" == --scenery ]]; then
+    mv "$staging"/*.{glb,png} crates/game/assets/models/
+    exit 0
+fi
 
 figure squad '0.21 0.27 0.34' '0.19 0.25 0.31' '0.29 0.57 0.72' common body squad hands
 figure enemy '0.38 0.18 0.19' '0.20 0.22 0.26' '0.66 0.30 0.29' common body enemy hands
@@ -217,6 +217,4 @@ gear carbine
 # UVs use the exported bind-pose positions. Keep the maps inside each figure.
 python3 scripts/texture_figures.py "$staging"/{squad,enemy,window,silt,public,staff,press}.glb
 
-mkdir -p crates/game/assets/models
-mv "$staging"/*-worn.png crates/game/assets/models/
-mv "$staging"/*.glb crates/game/assets/models/
+mv "$staging"/*.{glb,png} crates/game/assets/models/

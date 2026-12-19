@@ -132,9 +132,13 @@ pub fn apply_fog(
         // A model can still be on an earlier segment when the battle already has it at
         // its destination. Don't draw any part of that walk across a hidden cell.
         cell_shown(position)
-            && motion
-                .and_then(WalkMotion::segment)
-                .is_none_or(|segment| segment.into_iter().all(cell_shown))
+            && motion.and_then(WalkMotion::segment).is_none_or(|segment| {
+                // The camera follows a descending agent to the lower floor.
+                // Keep that agent visible through the cut, without relaxing
+                // either visibility check for enemies or bystanders.
+                (is_squad && segment[0].z > segment[1].z && cell_shown(segment[1]))
+                    || segment.into_iter().all(cell_shown)
+            })
     };
     for (marker, mut visibility, motion, fallen) in &mut units {
         let is_squad = battle.unit(marker.0).map_or_else(
@@ -276,6 +280,7 @@ pub fn apply_fog_tint(
 /// has been seen stays drawn. Combined with the level rule like the markers are, so the
 /// two systems never overwrite each other. Run after `apply_fog`, which updates the memory.
 pub fn apply_terrain_fog(
+    cut: Option<Res<crate::cutaway::Cutaway>>,
     sim: Res<BattleSim>,
     view: Option<Res<crate::View>>,
     memory: Res<FogMemory>,
@@ -296,7 +301,9 @@ pub fn apply_terrain_fog(
         } else {
             terrain_shown(look)
         };
-        let shown = on_viewed_level(&view, cell.0) && visible;
+        let shown = on_viewed_level(&view, cell.0)
+            && visible
+            && !cut.as_ref().is_some_and(|c| c.hides(cell.0));
         set_visibility(&mut visibility, shown);
     }
 }

@@ -125,6 +125,9 @@ fn balcony(m: &mut Batch, style: Architecture, edges: u8) {
         }
         let yaw = std::f32::consts::FRAC_PI_2 * i as f32;
         let p = radial(yaw) * 0.47;
+        // An edge beam gives the raised deck a readable underside.
+        m.block(p + up(-0.073), v(1., 0.066, 0.054), yaw, NAVY);
+        m.block(p + up(-0.105), v(1., 0.018, 0.058), yaw, BRASS);
         let rail = if style == Works { LIGHT } else { BRASS };
         m.block(p + up(0.09), v(1., 0.19, 0.084), yaw, accent(style));
         m.block(p + up(0.43), v(1., 0.04, 0.046), yaw, rail);
@@ -135,8 +138,12 @@ fn balcony(m: &mut Batch, style: Architecture, edges: u8) {
 pub(super) struct Floors {
     tiles: BTreeMap<(Architecture, u8), Handle<Mesh>>,
     crests: BTreeMap<sim::grid::FactionId, Handle<Mesh>>,
-    runners: BTreeMap<Area, Handle<Mesh>>,
+    runners: BTreeMap<(bool, u32), Handle<Mesh>>,
     repairs: BTreeMap<Architecture, Handle<Mesh>>,
+}
+// The stripe and centre stud change only in the works. Enamel stores RGB per vertex.
+fn runner(area: Area) -> (bool, u32) {
+    (area.architecture() == Works, trim(area).1)
 }
 impl Floors {
     pub(super) fn new(meshes: &mut Assets<Mesh>) -> Self {
@@ -157,7 +164,7 @@ impl Floors {
         }
         let mut runners = BTreeMap::new();
         for area in sim::sites::Building::all().flat_map(|b| b.areas().iter().copied()) {
-            runners.entry(area).or_insert_with(|| {
+            runners.entry(runner(area)).or_insert_with(|| {
                 let mut m = Batch::enamel();
                 paving(&mut m, area.architecture(), 2, trim(area));
                 meshes.add(m.mesh())
@@ -198,6 +205,10 @@ impl Floors {
             repairs,
         }
     }
+    pub(super) fn crest(&self, owner: sim::grid::FactionId) -> Option<Mesh3d> {
+        self.crests.get(&owner).cloned().map(Mesh3d)
+    }
+
     pub(super) fn tile(&self, site: Location, p: GridPos, grid: &TileGrid) -> Handle<Mesh> {
         let n = site.entrance();
         let key = if p.z > 0 {
@@ -221,7 +232,7 @@ impl Floors {
         {
             return crest.clone();
         } else if p.x == 12 || p.x == n && p.y < 6 {
-            return self.runners[&site.area()].clone();
+            return self.runners[&runner(site.area())].clone();
         } else if identity::finish(site) == identity::Finish::Patched
             && (p.x * 17 + p.y * 23 + site.floor().unsigned_abs()).is_multiple_of(37)
         {

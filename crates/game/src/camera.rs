@@ -46,12 +46,18 @@ pub(crate) fn squad_centre<'a>(units: impl Iterator<Item = &'a sim::battle::Unit
 /// distance. The opening view looks across the squad toward the street.
 #[derive(Resource, Clone, Copy, Debug)]
 pub struct CameraRig {
+    elevation: f32,
     yaw: f32,
     pitch: f32,
     distance: f32,
 }
 
 impl CameraRig {
+    /// Keep the opening focus on the squad even when both levels are drawn.
+    pub(crate) fn frame_level(&mut self, storey: crate::view::Storey, z: u8) {
+        self.elevation = storey.base(z);
+    }
+
     /// Closest and furthest the camera may sit from its focus, in map cells.
     pub const MIN_DISTANCE: f32 = 5.5;
     pub const MAX_DISTANCE: f32 = 45.0;
@@ -77,12 +83,15 @@ impl CameraRig {
     /// eases the short way round. Returns whether it is still moving, so the caller knows when
     /// the camera has settled and can stop updating.
     pub fn ease_toward(&mut self, target: &CameraRig, dt: f32) -> bool {
+        self.elevation = ease(self.elevation, target.elevation, dt);
         self.distance = ease(self.distance, target.distance, dt);
         let gap = target.shortest_yaw_gap(self.yaw);
         self.yaw = (self.yaw + gap - ease(gap, 0.0, dt)).rem_euclid(std::f32::consts::TAU);
-        let moving = (self.distance - target.distance).abs() > 1e-3
+        let moving = (self.elevation - target.elevation).abs() > 1e-3
+            || (self.distance - target.distance).abs() > 1e-3
             || target.shortest_yaw_gap(self.yaw).abs() > 1e-3;
         if !moving {
+            self.elevation = target.elevation;
             self.distance = target.distance;
             self.yaw = target.yaw;
         }
@@ -148,7 +157,7 @@ impl CameraRig {
 
     /// Aim just above the floor so the agents occupy the centre of the frame.
     pub fn transform(&self, focus: (f32, f32)) -> Transform {
-        let target = Vec3::new(focus.0, 0.45, focus.1);
+        let target = Vec3::new(focus.0, self.elevation + 0.45, focus.1);
         let (ox, oy, oz) = self.offset();
         Transform::from_translation(target + Vec3::new(ox, oy, oz)).looking_at(target, Vec3::Y)
     }
@@ -157,6 +166,7 @@ impl CameraRig {
 impl Default for CameraRig {
     fn default() -> Self {
         Self {
+            elevation: 0.,
             yaw: 0.,
             pitch: 39_f32.to_radians(),
             distance: Self::OPENING_DISTANCE,

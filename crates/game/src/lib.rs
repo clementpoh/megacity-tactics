@@ -14,17 +14,20 @@ pub mod battle_view;
 pub mod camera;
 pub mod city;
 pub mod combat_log;
+pub mod cutaway;
 mod destruction;
 pub mod fog;
 pub mod hover;
 mod lighting;
 mod models;
 pub mod playtest;
-pub use models::required_models;
+pub use models::{required_models, scenery_finish::scenery_textures};
 pub mod results;
 pub mod saves;
 mod utilities;
 pub mod view;
+mod visual;
+use visual::{Model, Visual};
 mod water;
 use models::scenery::Scenery;
 use utilities::{UtilityAssets, animate_utilities, charge_distances};
@@ -57,7 +60,7 @@ pub enum MapViewSet {
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CellPos(pub GridPos);
 
-/// Size of one tile in world units.
+/// Horizontal size of one tile in world units.
 const TILE: f32 = 1.0;
 
 /// Draws a map and lets the player switch levels with PageUp and PageDown, or `,` and
@@ -76,6 +79,8 @@ impl Plugin for MapViewPlugin {
             .init_resource::<destruction::Changes>()
             .add_systems(Startup, destruction::materials)
             .add_observer(atmosphere::bind)
+            .add_observer(models::scenery_finish::bind)
+            .add_systems(Update, models::scenery_finish::apply)
             .add_systems(
                 Update,
                 (
@@ -248,7 +253,7 @@ pub fn part_look(part: &MapPart) -> (Shape, Shade) {
 
 /// The entities drawn for each cell's layers, with the look each one shows.
 #[derive(Resource, Default, Debug)]
-pub struct DrawnCells(BTreeMap<(GridPos, Layer), (Look, Option<Scenery>, Entity)>);
+pub struct DrawnCells(BTreeMap<(GridPos, Layer), (Look, Option<Visual>, Entity)>);
 
 impl DrawnCells {
     /// The look drawn for one layer of a cell, if any.
@@ -256,9 +261,9 @@ impl DrawnCells {
         self.0.get(&(pos, layer)).map(|(look, _, _)| *look)
     }
 
-    /// The authored model selected for the part in this cell.
+    /// The resolved model selected for the part in this cell.
     pub fn model(&self, pos: GridPos) -> Option<&'static str> {
-        self.0.get(&(pos, Layer::Part))?.1.map(Scenery::name)
+        self.0.get(&(pos, Layer::Part))?.1.map(Visual::name)
     }
 }
 
@@ -266,7 +271,8 @@ impl DrawnCells {
 #[derive(Resource)]
 struct MapAssets {
     fittings: city::fittings::Fittings,
-    scenery: BTreeMap<Scenery, Handle<WorldAsset>>,
+    scenery: Option<AssetServer>,
+    scenes: BTreeMap<Scenery, Handle<WorldAsset>>,
     surface: Handle<Mesh>,
     cloud: Handle<Mesh>,
     effects: BTreeMap<Look, Handle<StandardMaterial>>,
@@ -282,13 +288,8 @@ fn map_assets(
     server: Option<Res<AssetServer>>,
     worlds: Option<Res<Assets<WorldAsset>>>,
 ) {
-    let scenery = match (server, worlds) {
-        (Some(server), Some(_)) => Scenery::ALL
-            .into_iter()
-            .map(|model| (model, model.load(&server)))
-            .collect(),
-        _ => BTreeMap::new(),
-    };
+    // Headless map tests can run without world serialization.
+    let scenery = worlds.and_then(|_| server.map(|s| s.clone()));
     let flat = |c: Color, alpha: f32| StandardMaterial {
         base_color: c.with_alpha(alpha),
         alpha_mode: AlphaMode::Blend,
@@ -313,6 +314,7 @@ fn map_assets(
     commands.insert_resource(MapAssets {
         fittings: city::fittings::Fittings::new(&mut meshes, &mut materials),
         scenery,
+        scenes: BTreeMap::new(),
         surface: meshes.add(
             Mesh::from(Cuboid::new(TILE * 0.96, TILE * 0.04, TILE * 0.96))
                 .with_generated_tangents()
@@ -333,15 +335,19 @@ fn sync_map(
     grid: Res<MapGrid>,
     blueprint: Res<MapBlueprint>,
     sim: Option<Res<battle_view::BattleSim>>,
-    assets: Option<Res<MapAssets>>,
+    assets: Option<ResMut<MapAssets>>,
     mut drawn: ResMut<DrawnCells>,
     mut last_site: Local<Option<(sim::sites::Location, u64)>>,
 ) {
-    let Some(assets) = assets else { return };
+    let Some(mut assets) = assets else { return };
     if !drawn.0.is_empty() && !grid.is_changed() {
         return;
     }
     let site = sim.as_ref().and_then(|battle| battle.location());
+    let storey = sim
+        .as_ref()
+        .map(|battle| battle.storey())
+        .unwrap_or_default();
     // Cells with identical collision properties can carry different furnishings.
     let dispatch = sim.as_ref().and_then(|s| site.map(|a| (a, s.generation())));
     if *last_site != dispatch {
@@ -357,7 +363,10 @@ fn sync_map(
     let mut wanted = BTreeMap::new();
     for (pos, _) in grid.0.iter() {
         for (layer, look) in cell_looks(&grid.0, pos) {
-            wanted.insert((pos, layer), (look, Scenery::for_cell(look, pos, original)));
+            wanted.insert(
+                (pos, layer),
+                (look, Visual::resolve(site, pos, original, look, storey)),
+            );
         }
     }
     let broken: BTreeMap<_, _> = wanted
@@ -392,12 +401,15 @@ fn sync_map(
         }
         keep
     });
+    // Keep the original scene alive alongside its cached finishes.
+    // Unused fallback scenes are never requested.
+    let assets = &mut *assets;
     for (key, (look, model)) in wanted {
         if drawn.0.contains_key(&key) {
             continue;
         }
         let (pos, layer) = key;
-        let height = f32::from(pos.z) * TILE
+        let height = storey.base(pos.z)
             + match look {
                 Look::Part(_, _) => 0.0,
                 Look::Surface(_) => TILE * 0.22,
@@ -408,32 +420,41 @@ fn sync_map(
             height,
             f32::from(pos.y) * TILE + TILE / 2.0,
         );
-        let transform = model.map_or(position, |model| {
-            position.with_rotation(model.rotation_at(pos, grid.0.dims()))
-        });
+        let transform = model.map_or(position, |model| position.with_rotation(model.rotation));
         let mut entity = commands.spawn((
             transform,
             Visibility::Inherited,
             CellLevel(pos.z),
             CellPos(pos),
         ));
-        if let Some(fitting) = site.and_then(|a| assets.fittings.for_cell(a, pos, original, look)) {
-            let under_deck = pos.z == 0 && original.get(GridPos { z: 1, ..pos }).is_some();
-            let mut fitted = position;
-            if site.is_some_and(|a| {
-                a.wing() == sim::sites::Wing::Service && a.plan_position(pos).is_some()
-            }) && matches!(look, Look::Part(Shape::Low, _))
+        if let Some(Visual {
+            model: Model::Built(fit),
+            ..
+        }) = model
+        {
+            let under_deck = original.get(GridPos { z: 1, ..pos }).is_some();
+            if pos.z == 0
+                && let Some(extension) = assets.fittings.extension(storey, fit, under_deck)
             {
-                fitted.rotate_y(-std::f32::consts::FRAC_PI_2);
+                entity.with_child((extension, CellLevel(1), crate::cutaway::Extension(pos)));
             }
-            if under_deck && matches!(look, Look::Part(Shape::Block | Shape::Low, _)) {
-                // Full-height columns terminate at the underside of the balcony.
-                fitted.scale.y = 0.68;
-            }
-            entity.insert((fitting, fitted));
-        } else if let Some(model) = model {
-            if let Some(scene) = assets.scenery.get(&model) {
+            assets
+                .fittings
+                .install(&mut entity, fit, site, pos, original);
+        } else if let Some(Visual {
+            model: Model::Scene(model),
+            ..
+        }) = model
+        {
+            if let Some(server) = &assets.scenery {
+                let scene = assets
+                    .scenes
+                    .entry(model.base())
+                    .or_insert_with(|| models::scene(server, model.base().name()));
                 entity.insert(WorldAssetRoot(scene.clone()));
+                if model.base() != model {
+                    entity.insert(models::scenery_finish::Variant(model));
+                }
                 assets.atmosphere.dress(&mut entity, model, transform);
             }
         } else {
@@ -469,13 +490,27 @@ fn sync_map(
 /// PageUp and PageDown change the viewed level, and so do `,` and `.` for keyboards without
 /// them (laptops). `,` is the `<` key and `.` the `>` key, the old roguelike signs for up and
 /// down stairs.
-pub fn handle_level_keys(keys: Res<ButtonInput<KeyCode>>, mut view: ResMut<View>) {
+pub fn handle_level_keys(
+    keys: Res<ButtonInput<KeyCode>>,
+    mut view: ResMut<View>,
+    sim: Option<Res<battle_view::BattleSim>>,
+    target: Option<ResMut<camera::CameraTarget>>,
+) {
     // The arrow keys and WASD pan the camera (camera.rs), so levels have their own keys.
-    if keys.any_just_pressed([KeyCode::PageUp, KeyCode::Comma]) {
+    if keys.just_pressed(KeyCode::Home) {
+        view.0 = view.0.automatic();
+    } else if keys.any_just_pressed([KeyCode::PageUp, KeyCode::Comma]) {
         view.0 = view.0.up();
-    }
-    if keys.any_just_pressed([KeyCode::PageDown, KeyCode::Period]) {
+    } else if keys.any_just_pressed([KeyCode::PageDown, KeyCode::Period]) {
         view.0 = view.0.down();
+    } else {
+        return;
+    }
+    if let Some(mut target) = target {
+        target.rig.frame_level(
+            sim.map(|s| s.storey()).unwrap_or_default(),
+            view.0.focused_level().unwrap_or(0),
+        );
     }
 }
 

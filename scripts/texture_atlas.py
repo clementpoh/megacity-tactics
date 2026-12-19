@@ -105,7 +105,7 @@ def atlas_pixels(tiles, columns, rows, channel):
     return pixels
 
 
-def bake_atlas(path, doc, data, recipes, project):
+def bake_atlas(path, doc, data, recipes, project, external=None):
     """Apply one recipe per material, using the model's local UV projection."""
     binary = bytearray(data)
     if doc.get("images") or doc.get("textures"):
@@ -114,8 +114,17 @@ def bake_atlas(path, doc, data, recipes, project):
     doc["images"], doc["textures"] = [], []
     for channel, key in enumerate(("baseColorTexture", "metallicRoughnessTexture")):
         pixels = atlas_pixels(tiles, columns, rows, channel)
-        doc["images"].append({"name": key, "mimeType": "image/png",
-                              "bufferView": append_view(doc, binary, png(pixels))})
+        image = {"name": key, "mimeType": "image/png"}
+        if external:
+            image["uri"] = external[channel]
+            target = path.parent / image["uri"]
+            payload = png(pixels)
+            if target.exists() and target.read_bytes() != payload:
+                raise ValueError(f"Conflicting atlas recipes for {target}")
+            target.write_bytes(payload)
+        else:
+            image["bufferView"] = append_view(doc, binary, png(pixels))
+        doc["images"].append(image)
         doc["textures"].append({"source": channel})
         for material, recipe in zip(doc["materials"], recipes):
             if recipe:

@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 
 from model_glb import read_glb
-from texture_atlas import bake_atlas, line, noise
+from texture_atlas import atlas_layout, atlas_pixels, bake_atlas, line, noise, png
 
 
 def stone(u, v, g):
@@ -108,6 +108,18 @@ def project(recipe, x, y, z):
     return 0.82*x + 0.18*z, 0.64*(1-y) + 0.36*z
 
 
+# Key by the ordered UV layout. Panels change the colour of the ceramic
+# patch but use the same roughness. Single-use maps stay inside the GLB.
+SHARED = {
+    (ceramic, brushed): "tile",
+    (brushed, ceramic): "metal",
+    (brushed, panels): "deck",
+    (ceramic, brushed, stone): "border",
+    (ceramic, stone): "limestone",
+    (brushed, wood, ceramic): "shop",
+}
+
+
 def bake(path):
     doc, data = read_glb(path)
     recipes = [
@@ -115,7 +127,20 @@ def bake(path):
         else SURFACES.get(m["name"]) for m in doc["materials"]
     ]
     if any(recipes):
-        bake_atlas(path, doc, data, recipes, project)
+        tiles, columns, rows = atlas_layout(recipes)
+        name = SHARED.get(tuple(tiles))
+        external = None
+        if name:
+            rough = "metal" if name == "deck" else name
+            external = (f"{name}-color.png", f"{rough}-rough.png")
+        bake_atlas(path, doc, data, recipes, project, external)
+        if path.stem == "paving":
+            # All motifs use the paving mesh and the same two UV patches.
+            for stem, motif in FLOORS.items():
+                decorated = [motif if r == stone else r for r in tiles]
+                for channel, suffix in enumerate(("color", "rough")):
+                    pixels = atlas_pixels(decorated, columns, rows, channel)
+                    (path.parent / f"{stem}-{suffix}.png").write_bytes(png(pixels))
 
 
 if __name__ == "__main__":

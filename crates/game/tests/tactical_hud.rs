@@ -204,3 +204,60 @@ fn crossing_unseen_stairs_and_lifts_follows_the_agent_both_ways() {
         }
     }
 }
+
+#[test]
+fn automatic_cut_tracks_the_camera_and_restores_the_deck_without_changing_sight() {
+    use megacity_tactics::CellPos;
+    use sim::{
+        battle::{Battle, Side, Unit},
+        replay::SimState,
+        turn::UnitId,
+    };
+    let mut app = battle();
+    let ground = GridPos { x: 18, y: 6, z: 0 };
+    let near = GridPos { x: 17, y: 5, z: 1 };
+    let far = GridPos { x: 19, y: 7, z: 1 };
+    let unknown = GridPos { x: 21, y: 8, z: 1 };
+    let actors = Battle::new(vec![
+        Unit::new(UnitId(1), Side::Squad, ground, 10, 9),
+        Unit::new(UnitId(2), Side::Enemy, GridPos { x: 2, y: 2, z: 0 }, 10, 1),
+    ]);
+    app.insert_resource(BattleSim::new(SimState::mission(
+        prototype_map(),
+        17,
+        actors,
+        0,
+    )));
+    app.insert_resource(FogMemory::default());
+    app.world_mut()
+        .resource_mut::<FogMemory>()
+        .update(&[near, far].into_iter().collect());
+    app.world_mut().resource_mut::<CameraTarget>().focus = (18.5, 6.5);
+    app.world_mut().resource_mut::<CameraFocus>().0 = (18.5, 6.5);
+    app.update();
+    let memory = app.world().resource::<FogMemory>().clone();
+    let shown = |app: &mut App, p| {
+        app.world_mut()
+            .query::<(&CellPos, &Visibility)>()
+            .iter(app.world())
+            .any(|(pos, v)| pos.0 == p && *v != Visibility::Hidden)
+    };
+    assert!(!shown(&mut app, near));
+    assert!(shown(&mut app, far));
+    assert!(!shown(&mut app, unknown));
+    let mut rig = CameraRig::default();
+    rig.rotate(std::f32::consts::PI);
+    app.world_mut().resource_mut::<CameraTarget>().rig = rig;
+    app.insert_resource(rig);
+    app.update();
+    assert!(shown(&mut app, near));
+    assert!(!shown(&mut app, far));
+    press(&mut app, KeyCode::PageUp);
+    assert!(shown(&mut app, near) && shown(&mut app, far));
+    assert!(!shown(&mut app, unknown));
+    press(&mut app, KeyCode::PageDown);
+    assert!(!shown(&mut app, near) && !shown(&mut app, far));
+    press(&mut app, KeyCode::Home);
+    assert!(shown(&mut app, near) && !shown(&mut app, far));
+    assert_eq!(&memory, app.world().resource::<FogMemory>());
+}

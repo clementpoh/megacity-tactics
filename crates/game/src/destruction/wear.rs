@@ -1,36 +1,22 @@
-//! Persistent branching cracks. Surface heights follow art/sculta/scenery.
+//! Persistent branching cracks. Use the resolved surface in local coordinates.
 use bevy::light::NotShadowCaster;
 use bevy::prelude::*;
 
 use super::{Palette, Scars, Scenery};
 
-pub(super) fn height(model: Scenery) -> f32 {
-    use Scenery::*;
-    match model {
-        GlassWall => 0.935,
-        GlassProp => 0.505,
-        Stall | StallTeal => 1.0,
-        Crate => 0.49,
-        StationPlanter => 0.976,
-        StationWall | StationSign => 0.974,
-        Pump => 0.965,
-        Wall | WoodWall | ShopTea | ShopBakery | ShopFlorist => 0.968,
-        Utility(_) => 0.828,
-        Stairs => 0.608,
-        _ => 0.201,
-    }
-}
+use crate::city::fittings::Fitting;
+use crate::visual::{Debris, Model, Visual};
 
 pub(super) fn mark(
     commands: &mut Commands,
     cell: Entity,
-    model: Scenery,
+    model: Visual,
     severity: f32,
     p: &Palette,
 ) {
     use Scenery::*;
-    let glass = matches!(model, GlassWall | GlassProp);
-    let cloth = matches!(model, Stall | StallTeal);
+    let glass = model.surface().debris == Debris::Glass;
+    let cloth = matches!(model.model, Model::Scene(Stall | StallTeal));
     let root = commands
         .spawn((
             Name::new("Surface wear"),
@@ -48,16 +34,19 @@ pub(super) fn mark(
     }
     let surface = |v: Vec2| {
         let Vec2 { x, y } = v;
-        let h = height(model);
-        match model {
-            GlassWall | GlassProp => Vec3::new(x, 0.51 * h + y * h * 0.7, -0.373),
-            Stall | StallTeal => Vec3::new(
+        let h = model.surface().height;
+        if let Some(depth) = model.pane_depth() {
+            return Vec3::new(x, 0.51 * h + y * h * 0.7, depth);
+        }
+        match model.model {
+            Model::Scene(Stall | StallTeal) => Vec3::new(
                 x,
                 h + 0.008 + 0.016 * (x * std::f32::consts::PI / 0.186).cos() - 0.81 * y * y,
                 y,
             ),
-            StationPlanter => Vec3::new(x, h + 0.002, y * 0.55 + 0.133),
-            Stairs => Vec3::new(x * 0.31, h + 0.002, y),
+            Model::Scene(StationPlanter) => Vec3::new(x, h + 0.002, y * 0.55 + 0.133),
+            Model::Built(Fitting::Foot) => Vec3::new(x * 0.31, h + 0.002, y),
+            Model::Built(Fitting::Landing) => Vec3::new(x, h + 0.002, y * 0.5 - 0.19),
             _ => Vec3::new(x, h + 0.002, y),
         }
     };

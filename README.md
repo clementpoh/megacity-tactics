@@ -99,8 +99,9 @@ Press **R** to retry. Close the window to leave a standalone session.
 | `residence` | Apartments and shared landing | Visit the terminal and return to the west exit |
 | `market` | Pump Street delivery lane and pedestrian bridge | Hold the seal through two round ends |
 
-Apartment and shop sections and the Market delivery lane use four assembled
-rooms or stalls. Changing the incident leaves the structure in place.
+The [room kits](docs/decisions/0032-map-generation.md) cover apartments,
+shops, the Market delivery lane, hospitals, factories, administrative offices,
+control halls and substations. Each section draws four rooms or stalls. Changing the incident leaves the structure in place.
 Run `cargo test -p megacity-tactics --test section_runs -- --nocapture` to
 compare an idle squad with scripted play against normal enemy turns. The
 script knows the map and checks each recording against its final state.
@@ -113,7 +114,8 @@ for inspection. The standalone missions use normal visibility throughout.
 Replace the final `sections` with `areas` to capture a front section of each
 of the 30 area types. The log pairs the area index with its address. For
 index 7 the opening, cutaway and lower floor are `0070.png`, `0071.png` and
-`0072.png`.
+`0072.png`. Use `cutaways` to compare the five opening views with a reverse
+angle and the same angle after pressing **Page Up**. Fog stays on in all three.
 
 ## Tactical view
 
@@ -138,7 +140,12 @@ fails infiltration. Losing the squad fails any objective. See
 Cyan crosses mark controls. Hover and press **U** alongside a control for 1 AP.
 Open the shutter directly or at the console, take a lift or vent steam into
 the lobby. **X** uses the stairs or lift underfoot. The view follows the
-agent across floors. Pump Street front keeps its original stairs and layout.
+agent across floors. Pump Street front keeps its original stair location.
+
+Overhead walkways cut away when they obscure the squad below. Click through
+the opening to select the lower floor. **Page Up** or **,** restores the upper
+deck and raises the camera. **Page Down** or **.** isolates the lower floor.
+**Home** restores automatic cutaways while preserving zoom and rotation.
 Hover over the entrance desk and original objective sites for clues.
 
 Press **Tab** to center the view on the active agent and their floor while keeping the current
@@ -168,7 +175,12 @@ BoneDry build, including the WASM CLI from its source checkout.
 
 Ship a single GLB per figure. Bevy applies status colors to the named accent
 material while reusing the mesh and rig. The asset tests check that the shipped
-GLBs match the runtime list and catch new files with duplicate binary payloads.
+GLBs match the runtime list and check duplicate geometry and texture bytes.
+Run `scripts/build-models.sh --scenery` to rebuild just scenery. Ship the
+generated PNGs beside the GLBs. Shared atlases use relative paths, and
+paving motifs load separate colour and linear roughness maps. Keep the
+named material slots in `models/scenery_finish.rs` intact.
+See [fitting dimensions](docs/design/fittings.md) for the tactical catalogue.
 Keep rendered playtest previews out of Git.
 
 After rigging, `scripts/texture_figures.py` bakes color and roughness maps into

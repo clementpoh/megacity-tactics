@@ -14,7 +14,7 @@ use sim::grid::{GridPos, PartKind};
 use sim::turn::UnitId;
 
 use super::fall::{DEFEAT_SECONDS, UnitFall};
-use crate::battle_view::{UnitMarker, cell_centre};
+use crate::{battle_view::UnitMarker, view::Storey};
 
 const CRUISE_SPEED: f32 = 1. / 0.34;
 const ACCELERATION: f32 = CRUISE_SPEED / 0.10;
@@ -222,11 +222,21 @@ impl CombatPlayback {
     }
 }
 
+/// Store the geometry at the time of the step so a later change to the
+/// grid cannot turn an in-progress climb into a lift ride.
+#[derive(Clone, Copy)]
+struct Stride {
+    to: GridPos,
+    length: f32,
+    stairs: bool,
+}
+
 #[derive(Component)]
 pub struct WalkMotion {
+    storey: Storey,
     pub(crate) generation: u64,
     origin: GridPos,
-    steps: VecDeque<GridPos>,
+    steps: VecDeque<Stride>,
     segment_distance: f32,
     distance_walked: f32,
     speed: f32,
@@ -473,8 +483,9 @@ pub(crate) fn play_locomotion(
 }
 
 impl WalkMotion {
-    pub(crate) fn at(cell: GridPos, generation: u64) -> Self {
+    pub(crate) fn at(cell: GridPos, generation: u64, storey: Storey) -> Self {
         Self {
+            storey,
             generation,
             origin: cell,
             steps: VecDeque::new(),
@@ -487,26 +498,34 @@ impl WalkMotion {
         }
     }
 
-    pub(crate) fn push(&mut self, cell: GridPos) {
-        if self.steps.back().copied().unwrap_or(self.origin) != cell {
-            self.steps.push_back(cell);
+    pub(crate) fn push(&mut self, cell: GridPos, grid: &sim::grid::TileGrid) {
+        let from = self.steps.back().map_or(self.origin, |step| step.to);
+        if from == cell {
+            return;
         }
+        let stairs = sim::path::stairs_link(grid, from, cell);
+        let length = if stairs {
+            let arc = Storey::STAIR_RADIUS * Storey::TREAD_ANGLE * self.storey.steps() as f32;
+            self.storey.rise().hypot(arc)
+        } else {
+            self.storey.centre(from).distance(self.storey.centre(cell))
+        };
+        self.steps.push_back(Stride {
+            to: cell,
+            length,
+            stairs,
+        });
     }
 
     pub(crate) fn segment(&self) -> Option<[GridPos; 2]> {
-        Some([self.origin, *self.steps.front()?])
+        Some([self.origin, self.steps.front()?.to])
     }
 
     pub(crate) fn advance(&mut self, mut delta: f32) {
-        let Some(&destination) = self.steps.back() else {
+        let Some(destination) = self.steps.back().map(|s| s.to) else {
             return;
         };
-        let mut previous = self.origin;
-        let mut remaining = -self.segment_distance;
-        for &step in &self.steps {
-            remaining += cell_centre(previous).distance(cell_centre(step));
-            previous = step;
-        }
+        let remaining = self.steps.iter().map(|s| s.length).sum::<f32>() - self.segment_distance;
 
         // Brake for the end of the queued route, so passing a tile boundary at
         // cruising speed or appending another step does not restart the gait.
@@ -520,29 +539,47 @@ impl WalkMotion {
             distance += (self.speed + next_speed) * 0.5 * dt;
             self.speed = next_speed;
             if remaining - distance <= ARRIVAL_EPSILON {
-                *self = Self::at(destination, self.generation);
+                *self = Self::at(destination, self.generation, self.storey);
                 return;
             }
         }
         self.distance_walked += distance;
         self.segment_distance += distance;
         while let Some(&next) = self.steps.front() {
-            let segment_length = cell_centre(self.origin).distance(cell_centre(next));
-            if self.segment_distance < segment_length {
+            if self.segment_distance < next.length {
                 break;
             }
-            self.origin = next;
+            self.origin = next.to;
             self.steps.pop_front();
-            self.segment_distance -= segment_length;
+            self.segment_distance -= next.length;
         }
     }
 
+    // Ascending and descending use the very same helix. Ease out from
+    // the centre of the cell and back onto the landing at the top.
+    fn stair_angle(&self, step: Stride) -> (f32, f32) {
+        let t = self.segment_distance / step.length;
+        let progress = if step.to.z > self.origin.z { t } else { 1. - t };
+        let count = self.storey.steps() as f32;
+        let angle = self.storey.stair_rotation() + (progress * count - 1.) * Storey::TREAD_ANGLE;
+        let radius = Storey::STAIR_RADIUS * (progress.min(1. - progress) * count).clamp(0., 1.);
+        (angle, radius)
+    }
+
     pub(crate) fn translation(&self) -> Vec3 {
-        let origin = cell_centre(self.origin);
-        self.steps.front().map_or(origin, |&next| {
-            let next = cell_centre(next);
-            origin.lerp(next, self.segment_distance / origin.distance(next))
-        })
+        let origin = self.storey.centre(self.origin);
+        let Some(&step) = self.steps.front() else {
+            return origin;
+        };
+        let centre = origin.lerp(
+            self.storey.centre(step.to),
+            self.segment_distance / step.length,
+        );
+        if !step.stairs {
+            return centre;
+        }
+        let (angle, radius) = self.stair_angle(step);
+        centre + Vec3::new(angle.sin(), 0., angle.cos()) * radius
     }
 
     /// Silt move in isolated bursts, with a short hold on either side of each dart.
@@ -560,12 +597,11 @@ impl WalkMotion {
             self.burst_heading = self.yaw();
             if self.burst_elapsed < duration {
                 let t = ((self.burst_elapsed - hold) / surge).clamp(0., 1.);
-                let distance = cell_centre(self.origin).distance(cell_centre(next));
-                self.segment_distance = distance * t * t * (3. - 2. * t);
+                self.segment_distance = next.length * t * t * (3. - 2. * t);
                 return;
             }
             self.burst_elapsed -= duration;
-            self.origin = next;
+            self.origin = next.to;
             self.steps.pop_front();
             self.lead_left = !self.lead_left;
         }
@@ -588,7 +624,11 @@ impl WalkMotion {
         self.steps
             .front()
             .and_then(|&next| {
-                let direction = cell_centre(next) - cell_centre(self.origin);
+                if next.stairs {
+                    let sign = if next.to.z > self.origin.z { 1. } else { -1. };
+                    return Some(self.stair_angle(next).0 + sign * std::f32::consts::FRAC_PI_2);
+                }
+                let direction = self.storey.centre(next.to) - self.storey.centre(self.origin);
                 (direction.x != 0. || direction.z != 0.).then(|| direction.x.atan2(direction.z))
             })
             .or(self.burst_heading)
@@ -601,6 +641,36 @@ mod tests {
 
     fn at(x: u16, y: u16) -> GridPos {
         GridPos { x, y, z: 0 }
+    }
+
+    #[test]
+    fn stair_travel_follows_the_same_flight_in_reverse_and_lifts_stay_centred() {
+        let grid = crate::playtest::sections().next().unwrap().1.start();
+        for storey in Storey::ALL {
+            for x in [5, 13] {
+                let foot = at(x, 4);
+                let landing = GridPos { z: 1, ..foot };
+                let mut up = WalkMotion::at(foot, 0, storey);
+                let mut down = WalkMotion::at(landing, 0, storey);
+                up.push(landing, grid.grid());
+                down.push(foot, grid.grid());
+                let len = up.steps[0].length;
+                for k in 1..10 {
+                    up.segment_distance = len * k as f32 / 10.;
+                    down.segment_distance = len - up.segment_distance;
+                    let p = up.translation();
+                    assert!(p.distance(down.translation()) < 0.0001);
+                    let radius = (p - storey.centre(foot)).xz().length();
+                    if x == 5 {
+                        assert!((radius - Storey::STAIR_RADIUS).abs() < 0.0001);
+                    } else {
+                        assert!(radius < 0.0001);
+                    }
+                }
+                up.advance(2.);
+                assert_eq!(up.translation(), storey.centre(landing));
+            }
+        }
     }
 
     fn playing(cue: CombatCue) -> CombatPlayback {
@@ -680,9 +750,10 @@ mod tests {
 
     #[test]
     fn a_walk_eases_at_the_route_ends_and_carries_speed_through_a_tile() {
-        let mut walk = WalkMotion::at(at(1, 1), 0);
-        walk.push(at(2, 1));
-        walk.push(at(2, 2));
+        let mut walk = WalkMotion::at(at(1, 1), 0, Storey::default());
+        let grid = sim::prototype_map::prototype_map();
+        walk.push(at(2, 1), &grid);
+        walk.push(at(2, 2), &grid);
         walk.advance(0.05);
         assert!(walk.translation().x > 1.5 && walk.translation().x < 1.6);
         assert!(walk.speed < CRUISE_SPEED);
@@ -698,6 +769,6 @@ mod tests {
         walk.advance(0.10);
         assert!(walk.segment().is_none());
         assert_eq!(walk.speed, 0.);
-        assert_eq!(walk.translation(), cell_centre(at(2, 2)));
+        assert_eq!(walk.translation(), Storey::default().centre(at(2, 2)));
     }
 }

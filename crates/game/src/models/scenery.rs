@@ -56,7 +56,6 @@ pub(crate) enum Scenery {
     DeckEdge,
     DeckPier,
     Boards,
-    Stairs,
     Wall,
     WoodWall,
     GlassWall,
@@ -74,7 +73,7 @@ pub(crate) enum Scenery {
 }
 
 impl Scenery {
-    pub(crate) const ALL: [Self; 45] = [
+    pub(crate) const ALL: [Self; 44] = [
         Self::Paving,
         Self::PavingFlower,
         Self::PavingPetal,
@@ -101,7 +100,6 @@ impl Scenery {
         Self::DeckEdge,
         Self::DeckPier,
         Self::Boards,
-        Self::Stairs,
         Self::Wall,
         Self::WoodWall,
         Self::GlassWall,
@@ -140,7 +138,7 @@ impl Scenery {
                 .map_or(Self::Rubble, |embedded| {
                     Self::BrokenUtility(embedded.system.into())
                 }),
-            Shade::Stairs => Self::Stairs,
+            Shade::Stairs => return None, // Procedural flight at the actual storey height.
             Shade::WoodFloor
                 if is_prototype
                     && pos.z == 0
@@ -371,7 +369,6 @@ impl Scenery {
             Self::DeckEdge => "deck-edge",
             Self::DeckPier => "deck-pier",
             Self::Boards => "wood-floor",
-            Self::Stairs => "stairs",
             Self::Wall => "wall",
             Self::WoodWall => "wood-wall",
             Self::GlassWall => "glass-wall",
@@ -393,7 +390,13 @@ impl Scenery {
         }
     }
 
-    pub(crate) fn load(self, server: &AssetServer) -> Handle<WorldAsset> {
-        super::scene(server, self.name())
+    pub(crate) fn base(self) -> Self {
+        use Scenery::*;
+        match self {
+            StallTeal => Stall,
+            WoodWall => Wall,
+            PavingFlower | PavingPetal | PavingArc | PavingStripe | PavingJunction => Paving,
+            _ => self,
+        }
     }
 }

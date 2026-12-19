@@ -186,6 +186,7 @@ pub(super) fn frame_squad(
             .flatten();
         if let Some(u) = restored {
             focus.0 = centre(u.pos());
+            rig.frame_level(sim.storey(), u.pos().z);
         }
         *target = CameraTarget {
             rig: *rig,
@@ -215,6 +216,7 @@ pub(super) fn frame_squad(
         };
         if let Some(pos) = pos {
             target.focus = centre(pos);
+            target.rig.frame_level(sim.storey(), pos.z);
             if let Some(mut view) = view {
                 view.0 = view.0.at(pos.z);
             }
@@ -714,7 +716,7 @@ impl Layout<'_> {
     }
 
     fn controls(&self, commands: &mut Commands, bottom: f32) {
-        const KEYS: [(&str, &str); 12] = [
+        const KEYS: &[(&str, &str)] = &[
             ("Click", "Move, attack, break or evacuate"),
             ("X", "Take stairs or lift underfoot"),
             ("U on cyan +", "Use adjacent fixture · 1 AP"),
@@ -726,6 +728,7 @@ impl Layout<'_> {
             ("Z / C", "Rotate camera"),
             ("Wheel / − / =", "Zoom"),
             ("PgUp / PgDn or , / .", "Change level"),
+            ("Home", "Automatic cutaway"),
             ("L / R", "Combat log / restart mission"),
         ];
         const LEGEND: &str = "Green  3+ AP left     Yellow  1–2     Red  0\n\
@@ -742,7 +745,7 @@ impl Layout<'_> {
             }))
             .with_children(|p| {
                 p.spawn(f.label("CONTROLS    /    H to close", 14., MINT, true));
-                for (key, label) in KEYS {
+                for &(key, label) in KEYS {
                     p.spawn(row(8.)).with_children(|p| {
                         p.spawn((
                             Node {
