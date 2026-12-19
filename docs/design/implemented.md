@@ -46,6 +46,16 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0021.turn2 | A Window that sees nothing stays a civilian; an ordinary witness never turns | Built | `windows.rs` | `a_window_that_sees_nothing_stays_a_civilian`, `an_ordinary_witness_never_turns` | 2026-12-18 |
 | 0021.shared | A living Window that sees a squad unit shares that sight with every enemy | Built | `windows.rs` `window_sees` | `what_a_window_sees_every_enemy_knows` | 2026-12-18 |
 | 0021.hash | A Window's nature is hashed only for Windows | Built | `replay.rs` | `a_hidden_window_hashes_differently_from_a_person` | 2026-12-18 |
+| 0032.scale | Section scale: 24 x 24 grid, two local levels for the prototype | Built | `prototype_map.rs` `PROTOTYPE_SIZE` = (24, 24, 2) | `golden_prototype_water_main_burst` | 2026-12-19 |
+| 0032.fixture | Pump Street kept as a regression fixture with its golden replay | Built | `prototype_map.rs`, `tests/snapshots/` | `golden_prototype_water_main_burst` | 2026-12-19 |
+| 0032.hierarchy | Campaign hierarchy: district, neighbourhood, property, floor range, section | Not built | none | none | 2026-12-19 |
+| 0032.pieces | Three authored tiers: section plan, room or span, fixture | Not built | none | none | 2026-12-19 |
+| 0032.assembly | Assemble a section from compatible slots with typed connections | Not built | none | none | 2026-12-19 |
+| 0032.address | Structural selection from a site key and seed; independent incident stream | Not built | none | none | 2026-12-19 |
+| 0032.contracts | Objective contracts: rescue, investigation, containment, infiltration, evacuation, combat | Not built | none | none | 2026-12-19 |
+| 0032.politics | Host, tenant, public and utility roles bound separately | Not built | none | none | 2026-12-19 |
+| 0032.validate | Validation with battle pathfinding and sight, and a fixed fallback after eight retries | Not built | none | none | 2026-12-19 |
+| 0032.replay | Record the resolved address, section version and bindings with the replay | Not built | none | none | 2026-12-19 |
 | 0025.1 | Violence and noise make civilians afraid | Built | `civilians.rs` `Fleeing`, `battle.rs` `noise_of` | `a_hit_that_breaks_nothing_still_frightens_who_sees_it`, `a_shot_is_heard_eight_tiles_from_the_shooter` | 2026-12-18 |
 | 0022.escalate | Creatures escalate by kind (built); humans escalate by gear (not built) | Partly | `battle.rs` `UnitKind` covers the kind half; no human gear exists | `a_window_that_witnesses_turns_into_an_enemy_at_the_end_of_the_round` | 2026-12-18 |
 | 0022.sources | Enemy gear from issue, the black market and horror kit | Not built | none | none | 2026-12-18 |
