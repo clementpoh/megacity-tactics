@@ -13,6 +13,14 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 TABLE = ROOT / "docs" / "design" / "implemented.md"
 
 
+# ADRs that are records of a choice, not of rules in code, and so have no row. Each needs a reason.
+WAIVED: dict[str, str] = {
+    "0001": "a tooling choice (Rust and Bevy): its decision is the choice itself, with no rule for code to check",
+    "0030": "art direction: a visual record, with no rule in code",
+    "0031": "landmark art direction: a visual record; its individual designs are provisional and not rules in code",
+}
+
+
 def test_names() -> set[str]:
     names = set()
     for path in (ROOT / "crates").rglob("*.rs"):
@@ -38,9 +46,36 @@ def rows() -> list[list[str]]:
     return out
 
 
+def adr_ids() -> list[str]:
+    decisions = ROOT / "docs" / "decisions"
+    return sorted(p.name[:4] for p in decisions.glob("[0-9][0-9][0-9][0-9]-*.md"))
+
+
+INDEX = ROOT / "docs" / "design" / "open-questions.md"
+
+
+def proposed_adrs() -> set[str]:
+    out = set()
+    for path in (ROOT / "docs" / "decisions").glob("[0-9][0-9][0-9][0-9]-*.md"):
+        m = re.search(r"^- Status: (.*)$", path.read_text(), flags=re.M)
+        if m and "proposed" in m.group(1).lower():
+            out.add(path.name[:4])
+    return out
+
+
+def indexed_adrs() -> set[str]:
+    return set(re.findall(r"^\| (\d{4}) \|", INDEX.read_text(), flags=re.M))
+
+
 def main() -> int:
     known = test_names()
     errors = []
+    # Every ADR must be tracked by at least one row, so the table cannot go stale when a new
+    # decision lands. An ADR may be explicitly waived in WAIVED below, with a reason.
+    tracked = {cells[0].split(".")[0] for cells in rows()}
+    for adr in adr_ids():
+        if adr not in tracked and adr not in WAIVED:
+            errors.append(f"ADR {adr} has no rows in implemented.md (add rows, or waive it with a reason)")
     for cells in rows():
         if len(cells) != 6:
             errors.append(f"row has {len(cells)} cells, expected 6: {cells[0]}")
@@ -58,8 +93,12 @@ def main() -> int:
                 errors.append(f"{rule_id}: marked Not built but names a test")
         else:
             errors.append(f"{rule_id}: unknown status {status!r}")
+    for adr in sorted(proposed_adrs() - indexed_adrs()):
+        errors.append(f"ADR {adr} is proposed but not listed in open-questions.md's index")
+    for adr in sorted(indexed_adrs() - proposed_adrs()):
+        errors.append(f"open-questions.md lists ADR {adr}, which is no longer proposed; remove it")
     if errors:
-        print("implemented.md is out of step with the tests:")
+        print("implemented.md / open-questions.md are out of step with the records:")
         for e in errors:
             print("  " + e)
         return 1
