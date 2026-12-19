@@ -41,6 +41,8 @@
 //! anyone else, so steam blocks their view, but a press witness counts `PRESS_WEIGHT`
 //! times in the cover-up (`Civilian::witness_weight`).
 
+mod encoding;
+
 use std::collections::{BTreeSet, VecDeque};
 
 use crate::fog::sees;

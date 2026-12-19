@@ -471,6 +471,8 @@ fn golden_flood_and_fire() {
     }
     let end = replay(s, &log);
     insta::assert_debug_snapshot!("golden_flood_and_fire_collateral", end.collateral());
+    // Legacy recordings must still validate against their original encoding.
+    assert_eq!(sim::replay::legacy_state_hash(&end), 0xf811b71d6ed8a07d);
     insta::assert_snapshot!(
         "golden_flood_and_fire_hash",
         format!("{:016x}", state_hash(&end))

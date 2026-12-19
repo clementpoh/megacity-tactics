@@ -310,7 +310,7 @@ fn only_legacy_recordings_default_to_pump_street() {
     let mut file = tempfile::NamedTempFile::new().unwrap();
     let expected = sim::prototype_map::prototype_mission(sim::grid::FactionId(1), 2, 3);
     let mut header = serde_json::json!({
-        "version":1,"owner":1,"heat":2,"seed":3,"start_hash":state_hash(&expected)
+        "version":1,"owner":1,"heat":2,"seed":3,"start_hash":sim::replay::legacy_state_hash(&expected)
     });
     writeln!(file, "{header}").unwrap();
     assert_eq!(
@@ -570,4 +570,46 @@ fn incompatible_layout_stops_campaign_restore_before_autosave() {
     assert!(error.to_string().contains("layout"));
     fresh.update();
     assert_eq!(std::fs::read(path).unwrap(), bytes);
+}
+
+#[test]
+fn a_version_two_campaign_migrates_only_after_replay_validation() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("campaign.json");
+    let mut live = app();
+    megacity_tactics::saves::install(&mut live, path.clone()).unwrap();
+    let key = open_district(&live).0;
+    tap(&mut live, key);
+    tap(&mut live, KeyCode::KeyQ);
+    let sim = live.world().resource::<BattleSim>();
+    let mut json: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    json["version"] = 2.into();
+    json["active"]["start_hash"] = sim::replay::legacy_state_hash(sim.start()).into();
+    json["active"]["hash"] = sim::replay::legacy_state_hash(sim.state()).into();
+    json["explored"] = json["terrain"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|o| o["cell"].clone())
+        .collect();
+    json.as_object_mut().unwrap().remove("terrain");
+    std::fs::write(&path, serde_json::to_vec(&json).unwrap()).unwrap();
+    let mut restored = app();
+    megacity_tactics::saves::install(&mut restored, path.clone()).unwrap();
+    restored.update();
+    assert_eq!(
+        restored
+            .world()
+            .resource::<megacity_tactics::fog::FogMemory>(),
+        live.world().resource::<megacity_tactics::fog::FogMemory>()
+    );
+    let mut json: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    assert_eq!(json["version"], 3);
+    assert_eq!(json["active"]["hash"], state_hash(sim.state()));
+    assert!(!json["terrain"].as_array().unwrap().is_empty());
+    json["active"]["hash"] = sim::replay::legacy_state_hash(sim.state()).into();
+    std::fs::write(&path, serde_json::to_vec(&json).unwrap()).unwrap();
+    assert!(megacity_tactics::saves::install(&mut app(), path).is_err());
 }

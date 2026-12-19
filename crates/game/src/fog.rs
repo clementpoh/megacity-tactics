@@ -4,7 +4,7 @@
 //! every cell the squad has seen, so terrain stays drawn once seen. This is presentation
 //! state only: it never changes the battle, and it can be rebuilt from the replay.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use bevy::prelude::*;
 use sim::battle::Side;
@@ -27,13 +27,23 @@ pub enum FogLook {
     Unseen,
 }
 
+/// Store only what the player saw, independent of live simulation data.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Observation {
+    cell: (u16, u16, u8),
+    layers: Vec<(crate::Layer, crate::Look)>,
+    hp: Option<u16>,
+}
+
 /// Every cell the squad has ever seen.
 #[derive(Resource, Clone, Debug, Default, Eq)]
 pub struct FogMemory {
     // Keep this with the explored cells. Installing a save replaces both,
     // even if the city preview already had a different battle generation.
     generation: Option<u64>,
+    revision: Option<u64>,
     seen: BTreeSet<GridPos>,
+    terrain: BTreeMap<GridPos, Observation>,
     // Share this frame's sight with terrain, tint and transient effects.
     pub(crate) visible: BTreeSet<GridPos>,
 }
@@ -42,7 +52,7 @@ pub struct FogMemory {
 // knowledge is the same whenever both sets of cells agree.
 impl PartialEq for FogMemory {
     fn eq(&self, other: &Self) -> bool {
-        self.seen == other.seen && self.visible == other.visible
+        self.seen == other.seen && self.visible == other.visible && self.terrain == other.terrain
     }
 }
 impl FogMemory {
@@ -51,10 +61,70 @@ impl FogMemory {
         self.seen.extend(view.iter().copied());
     }
 
-    /// Whether the squad has ever seen `p`.
-    pub(crate) fn known(&self) -> impl Iterator<Item = GridPos> + '_ {
-        self.seen.iter().copied()
+    pub(crate) fn revision(&self) -> Option<u64> {
+        self.revision
     }
+
+    pub(crate) fn snapshot(&self) -> Vec<Observation> {
+        self.terrain.values().cloned().collect()
+    }
+
+    pub(crate) fn restore(observations: Vec<Observation>) -> Self {
+        let mut memory = Self::default();
+        for observation in observations {
+            let (x, y, z) = observation.cell;
+            let p = GridPos { x, y, z };
+            memory.seen.insert(p);
+            memory.terrain.insert(p, observation);
+        }
+        memory
+    }
+
+    fn remember(&mut self, grid: &sim::grid::TileGrid, p: GridPos) {
+        self.seen.insert(p);
+        self.terrain.insert(
+            p,
+            Observation {
+                cell: (p.x, p.y, p.z),
+                layers: crate::cell_looks(grid, p),
+                hp: grid.get(p).map(|part| part.hp),
+            },
+        );
+    }
+
+    pub(crate) fn recover(&mut self, state: &sim::replay::SimState, known: &BTreeSet<GridPos>) {
+        if let Some(battle) = state.battle() {
+            for &p in squad_view(state.grid(), battle).intersection(known) {
+                self.remember(state.grid(), p);
+            }
+        }
+    }
+
+    pub(crate) fn layers(&self, p: GridPos) -> Option<&[(crate::Layer, crate::Look)]> {
+        self.terrain.get(&p).map(|o| o.layers.as_slice())
+    }
+
+    pub(crate) fn remembered_hp(&self, p: GridPos) -> Option<u16> {
+        self.terrain.get(&p)?.hp
+    }
+
+    pub(crate) fn refresh(&mut self, sim: &BattleSim) {
+        if self.generation.is_some_and(|old| old != sim.generation()) {
+            *self = Self::default();
+        }
+        self.generation = Some(sim.generation());
+        if self.revision.replace(sim.version()) == Some(sim.version()) {
+            return;
+        }
+        let Some(battle) = sim.battle() else { return };
+        let grid = sim.state().grid();
+        let visible = squad_view(grid, battle);
+        for &cell in &visible {
+            self.remember(grid, cell);
+        }
+        self.visible = visible;
+    }
+
     pub fn knows(&self, p: GridPos) -> bool {
         self.seen.contains(&p)
     }
@@ -103,29 +173,23 @@ pub fn apply_fog(
     sim: Res<BattleSim>,
     view: Option<Res<crate::View>>,
     mut memory: ResMut<FogMemory>,
+    playback: Option<Res<crate::models::motion::CombatPlayback>>,
     mut units: FogUnits,
     mut civilians: Query<
         (&CivilianMarker, &mut Visibility, Option<&WalkMotion>),
         Without<UnitMarker>,
     >,
 ) {
-    // On first update a saved mission may already have explored terrain.
-    if memory
-        .generation
-        .replace(sim.generation())
-        .is_some_and(|old| old != sim.generation())
-    {
-        memory.seen.clear();
-    }
     let Some(battle) = sim.battle() else { return };
-    let grid = sim.state().grid();
-    let squad = squad_view(grid, battle);
-    memory.update(&squad);
+    if !sim.waiting_for_impact(playback.as_deref()) {
+        memory.refresh(&sim);
+    }
+    let squad = &memory.visible;
     let shown = |position: GridPos, is_squad, motion: Option<&WalkMotion>| {
         let cell_shown = |p: GridPos| {
             shown_with_level(
                 on_viewed_level(&view, p),
-                fog_look(&memory, &squad, p),
+                fog_look(&memory, squad, p),
                 is_squad,
             )
         };
@@ -150,7 +214,6 @@ pub fn apply_fog(
     for (marker, mut visibility, motion) in &mut civilians {
         set_visibility(&mut visibility, shown(marker.1, false, motion));
     }
-    memory.visible = squad;
 }
 
 fn set_visibility(visibility: &mut Visibility, shown: bool) {

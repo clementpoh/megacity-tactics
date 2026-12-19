@@ -7,6 +7,8 @@
 //! damage as unit attacks for now, so a unit must stand next to a wall to break it.
 //! Replay decides the hit roll. A ranged miss can damage the part providing cover.
 
+mod encoding;
+
 use crate::ap::{Ap, UNITS_PER_AP};
 use crate::civilians::{Act, Civilian, CivilianId, Crowd, EVACUATE_AP, EvacuateError, Noise};
 use crate::events::Event;

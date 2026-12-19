@@ -20,7 +20,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 2;
+const VERSION: u8 = 3;
 
 #[derive(Serialize, Deserialize)]
 struct Attempt {
@@ -54,7 +54,11 @@ impl Attempt {
             hash: state_hash(sim.state()),
         }
     }
-    fn replay(&self, city: &mut CityLayer) -> io::Result<(MissionPlan, sim::replay::SimState)> {
+    fn replay(
+        &mut self,
+        city: &mut CityLayer,
+        legacy: bool,
+    ) -> io::Result<(MissionPlan, sim::replay::SimState)> {
         let plan = city
             .campaign
             .launch(DistrictId(self.district))
@@ -66,16 +70,27 @@ impl Attempt {
             return Err(invalid("campaign assignment changed"));
         }
         let mut state = plan.start();
+        let fingerprint = if legacy {
+            sim::replay::legacy_state_hash
+        } else {
+            state_hash
+        };
         if Layout::capture(plan.city_seed, &state) != self.layout
-            || state_hash(&state) != self.start_hash
+            || fingerprint(&state) != self.start_hash
         {
             return Err(invalid("campaign section layout or initial state changed"));
+        }
+        if legacy {
+            self.start_hash = state_hash(&state);
         }
         for entry in &self.commands {
             let _ = apply(&mut state, &Command::Battle(entry.0));
         }
-        if state_hash(&state) != self.hash {
+        if fingerprint(&state) != self.hash {
             return Err(invalid("campaign battle differs from this build"));
+        }
+        if legacy {
+            self.hash = state_hash(&state);
         }
         Ok((plan, state))
     }
@@ -92,15 +107,19 @@ struct Journal {
     version: u8,
     history: Vec<Decision>,
     active: Option<Attempt>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     explored: Vec<(u16, u16, u8)>,
+    #[serde(default)]
+    terrain: Vec<crate::fog::Observation>,
 }
 impl Journal {
-    fn restore(&self) -> io::Result<CityLayer> {
-        if self.version != VERSION {
+    fn restore(&mut self) -> io::Result<CityLayer> {
+        let legacy = self.version == 2;
+        if !legacy && self.version != VERSION {
             return Err(invalid("unsupported campaign version"));
         }
         let mut city = CityLayer::prototype();
-        for action in &self.history {
+        for action in &mut self.history {
             match action {
                 Decision::Wait => {
                     city.news = city.campaign.wait().map_err(|_| invalid("invalid wait"))?
@@ -115,7 +134,7 @@ impl Journal {
                         .map_err(|_| invalid("invalid work order"))?;
                 }
                 Decision::Debrief(attempt) => {
-                    let (plan, state) = attempt.replay(&mut city)?;
+                    let (plan, state) = attempt.replay(&mut city, legacy)?;
                     city.news = city
                         .campaign
                         .debrief(&mission_report(&state, plan.context))
@@ -123,10 +142,11 @@ impl Journal {
                 }
             }
         }
-        if let Some(attempt) = &self.active {
-            attempt.replay(&mut city)?;
+        if let Some(attempt) = &mut self.active {
+            attempt.replay(&mut city, legacy)?;
             city.news.clear();
         }
+        self.version = VERSION;
         Ok(city)
     }
 }
@@ -139,7 +159,7 @@ fn invalid(reason: &str) -> io::Error {
 pub(crate) struct Slot {
     path: PathBuf,
     journal: Journal,
-    last: Option<(usize, Option<u64>)>,
+    last: Option<(usize, Option<u64>, Option<u64>)>,
     error: Option<Entity>,
 }
 
@@ -162,7 +182,7 @@ impl Slot {
 /// Called only by the game binary. Tests and previews opt in with a private path.
 /// Reject broken or incompatible files before starting any autosave system.
 pub fn install(app: &mut App, path: PathBuf) -> io::Result<()> {
-    let journal = match fs::read(&path) {
+    let mut journal = match fs::read(&path) {
         Ok(bytes) => serde_json::from_slice::<Journal>(&bytes)
             .map_err(|e| invalid(&format!("{}: {e}", path.display())))?,
         Err(e) if e.kind() == io::ErrorKind::NotFound => Journal {
@@ -170,22 +190,31 @@ pub fn install(app: &mut App, path: PathBuf) -> io::Result<()> {
             history: vec![],
             active: None,
             explored: Vec::new(),
+            terrain: Vec::new(),
         },
         Err(e) => return Err(e),
     };
     let city = journal.restore()?;
     if let (Some(plan), Some(attempt)) = (city.campaign.mission(), &journal.active) {
-        let mut fog = crate::fog::FogMemory::default();
-        fog.update(
-            &journal
-                .explored
-                .iter()
-                .map(|&(x, y, z)| sim::grid::GridPos { x, y, z })
-                .collect(),
-        );
+        let mut fog = crate::fog::FogMemory::restore(std::mem::take(&mut journal.terrain));
+        let legacy_cells = std::mem::take(&mut journal.explored);
         app.world_mut()
             .resource_mut::<BattleSim>()
             .resume(plan, &attempt.commands);
+        // Version 2 stored only coordinates. Recover their last observable
+        // appearance from the log without revealing additional cells.
+        if !legacy_cells.is_empty() {
+            let mut state = plan.start();
+            let known = legacy_cells
+                .into_iter()
+                .map(|(x, y, z)| sim::grid::GridPos { x, y, z })
+                .collect();
+            fog.recover(&state, &known);
+            for entry in &attempt.commands {
+                let _ = apply(&mut state, &Command::Battle(entry.0));
+                fog.recover(&state, &known);
+            }
+        }
         app.insert_resource(fog);
         app.world_mut().remove_resource::<BattlePaused>();
     }
@@ -226,7 +255,11 @@ fn autosave(
     fog: Option<Res<crate::fog::FogMemory>>,
 ) {
     let mission = city.campaign.mission();
-    let revision = (slot.journal.history.len(), mission.map(|_| sim.version()));
+    let revision = (
+        slot.journal.history.len(),
+        mission.map(|_| sim.version()),
+        mission.and_then(|_| fog.as_ref()?.revision()),
+    );
     let dispatch = mission
         .map(|plan| {
             sim.dispatch(plan)
@@ -237,14 +270,9 @@ fn autosave(
         return;
     }
     let result = dispatch.and_then(|active| {
-        slot.journal.explored = if active.is_some() {
-            fog.iter()
-                .flat_map(|f| f.known())
-                .map(|p| (p.x, p.y, p.z))
-                .collect()
-        } else {
-            Vec::new()
-        };
+        slot.journal.terrain = active
+            .and_then(|_| fog.as_ref().map(|f| f.snapshot()))
+            .unwrap_or_default();
         slot.journal.active = active.map(Attempt::capture);
         let data = serde_json::to_vec(&slot.journal)?;
         replace(&slot.path, &data)

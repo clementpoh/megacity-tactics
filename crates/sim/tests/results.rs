@@ -174,6 +174,8 @@ fn golden_report_of_a_fixed_mission() {
         "golden_fixed_mission_report",
         mission_report(&end, mission(Stance::Uninvited))
     );
+    // Legacy recordings must still validate against their original encoding.
+    assert_eq!(sim::replay::legacy_state_hash(&end), 0xb96ea88d648bea57);
     insta::assert_snapshot!(
         "golden_fixed_mission_with_civilians_hash",
         format!("{:016x}", state_hash(&end))

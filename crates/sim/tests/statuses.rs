@@ -427,3 +427,30 @@ fn turn_start_deaths_advance_to_a_ready_actor_even_across_rounds() {
         );
     }
 }
+
+#[test]
+fn replay_distinguishes_facing_and_conditions_at_the_same_tick() {
+    use sim::fog::Facing;
+    use sim::replay::{SimState, state_hash};
+    let hash = |facing, status| {
+        let mut grid = arena();
+        let mut b = Battle::new(vec![
+            Unit::with_facing(UnitId(1), Side::Squad, at(0, 0), 10, 9, facing),
+            unit(2, Side::Enemy, at(4, 0), 5),
+        ]);
+        if let Some(cmd) = status {
+            b.apply(&mut grid, cmd).unwrap();
+        }
+        state_hash(&SimState::mission(grid, 1, b, 0))
+    };
+    let north = hash(Facing::North, None);
+    assert_ne!(north, hash(Facing::South, None));
+    assert_ne!(
+        north,
+        hash(Facing::North, Some(Command::Ignite { unit: UnitId(2) }))
+    );
+    assert_ne!(
+        north,
+        hash(Facing::North, Some(Command::KnockDown { unit: UnitId(2) }))
+    );
+}

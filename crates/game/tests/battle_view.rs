@@ -1314,7 +1314,7 @@ fn a_full_squad_round_brings_the_enemies_closer_to_the_squad() {
 
 #[test]
 fn pump_street_motion_follows_authored_parts_visibility_and_removal() {
-    use megacity_tactics::{CellPos, MapGrid, View};
+    use megacity_tactics::{CellPos, View};
     use sim::prototype_map::prototype_map;
     let deck = GridPos { x: 18, y: 2, z: 1 };
     let units = vec![
@@ -1390,10 +1390,25 @@ fn pump_street_motion_follows_authored_parts_visibility_and_removal() {
     assert_eq!(visible(&app, stall), Visibility::Inherited);
     assert_eq!(visible(&app, dust), Visibility::Hidden);
     assert_eq!(pose(&app, hem), remembered);
-    app.world_mut()
-        .resource_mut::<MapGrid>()
-        .0
-        .damage(market, 100);
+    // Only a newly observed change should remove a remembered stall.
+    let mut sim = app.world_mut().resource_mut::<BattleSim>();
+    let unit = UnitId(1);
+    sim.send(Command::Move {
+        unit,
+        to: at(3, 16),
+    });
+    sim.send(Command::AttackPart { unit, at: market });
+    for _ in 0..4 {
+        sim.send(Command::EndTurn);
+    }
+    for _ in 0..2 {
+        sim.send(Command::AttackPart { unit, at: market });
+        assert_eq!(sim.refusal(), None);
+    }
+    assert_eq!(
+        sim.state().grid().get(market).unwrap().kind,
+        PartKind::Rubble
+    );
     app.update();
     for e in [stall, hem, roof, dust] {
         assert!(app.world().get_entity(e).is_err());

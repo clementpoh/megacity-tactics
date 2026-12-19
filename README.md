@@ -64,7 +64,7 @@ campaign without touching the default one.
 cargo run -- --campaign saves/second.json
 ```
 
-This build uses campaign journal version 2. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
+This build writes campaign journal version 3. Compatible version 2 slots upgrade on the first successful autosave after validation. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
 and mission commands. A broken file, unsupported version or mission hash
 mismatch stops loading before the game writes to that slot. The tactical
 `--replay` command remains separate. Use one running game per save file.

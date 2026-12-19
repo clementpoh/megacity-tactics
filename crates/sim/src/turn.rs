@@ -64,6 +64,20 @@ impl Round {
         self.queue.iter().map(|e| e.unit)
     }
 
+    pub(crate) fn encode(&self, h: &mut crate::replay::Fnv1a, legacy: bool) {
+        h.write_u64(self.queue.len() as u64);
+        for id in self.waiting() {
+            h.write_u64(u64::from(id.0));
+        }
+        if !legacy && !self.delayed.is_empty() {
+            h.write_u64(0x44454c4159);
+            h.write_u64(self.delayed.len() as u64);
+            for id in &self.delayed {
+                h.write_u64(u64::from(id.0));
+            }
+        }
+    }
+
     pub(crate) fn has_delayed(&self, unit: UnitId) -> bool {
         self.delayed.contains(&unit)
     }
@@ -208,5 +222,34 @@ mod tests {
         let mut round = Round::new([e(1, 9), e(2, 7)]);
         round.finish_turn();
         assert_eq!(round.delay(UnitId(1)), Err(DelayError::NotWaiting));
+    }
+}
+
+#[cfg(test)]
+mod encoding_tests {
+    use super::*;
+    #[test]
+    fn delay_history_matters_even_when_the_queue_order_is_unchanged() {
+        let mut round = Round::new([
+            Entry {
+                unit: UnitId(1),
+                initiative: 9,
+            },
+            Entry {
+                unit: UnitId(2),
+                initiative: 5,
+            },
+        ]);
+        let original = round.clone();
+        round.delay(UnitId(1)).unwrap();
+        round.delay(UnitId(2)).unwrap();
+        assert!(round.waiting().eq(original.waiting()));
+        assert_ne!(round.delayed, original.delayed);
+        let encode = |r: &Round| {
+            let mut h = crate::replay::Fnv1a::new();
+            r.encode(&mut h, false);
+            h.finish()
+        };
+        assert_ne!(encode(&round), encode(&original));
     }
 }

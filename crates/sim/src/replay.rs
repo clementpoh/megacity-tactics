@@ -10,11 +10,8 @@
 
 use std::collections::BTreeMap;
 
-use crate::battle::{
-    ActionEffects, AttackRoll, Battle, BattleError, Command as BattleCommand, Side, UnitKind,
-};
-use crate::civilians::{Affiliation, Awareness, Civilian, Movement, Nature, Role};
-use crate::grid::{Cloud, DamageOutcome, FactionId, GridPos, MapPart, Surface, TileGrid};
+use crate::battle::{ActionEffects, AttackRoll, Battle, BattleError, Command as BattleCommand};
+use crate::grid::{DamageOutcome, FactionId, GridPos, Surface, TileGrid};
 use crate::scrutiny;
 
 /// SplitMix64: a small seeded generator. Same seed, same sequence, on every platform.
@@ -346,51 +343,18 @@ pub fn replay(start: SimState, log: &[Command]) -> SimState {
 /// FNV-1a 64-bit over a fixed byte encoding of the state. Covers map dimensions,
 /// every cell with its part and surface, the RNG position, the tick and the collateral tally.
 pub fn state_hash(state: &SimState) -> u64 {
+    encode_state(state, false)
+}
+
+/// Only for validating existing version 2 campaigns and pre-v5 recordings.
+/// New files always use the complete state encoding.
+pub fn legacy_state_hash(state: &SimState) -> u64 {
+    encode_state(state, true)
+}
+
+fn encode_state(state: &SimState, legacy: bool) -> u64 {
     let mut h = Fnv1a::new();
-    let (w, d, l) = state.grid.dims();
-    h.write_u64(u64::from(w));
-    h.write_u64(u64::from(d));
-    h.write_u64(u64::from(l));
-    // Exits are written only when a map lists some, so maps without them hash as they
-    // did before exits existed.
-    if !state.grid.exits().is_empty() {
-        h.write_u64(state.grid.exits().len() as u64);
-        for p in state.grid.exits() {
-            h.write_u64(u64::from(p.x));
-            h.write_u64(u64::from(p.y));
-            h.write_u64(u64::from(p.z));
-        }
-    }
-    if !state.grid.fixtures().is_empty() {
-        use crate::grid::Fixture;
-        h.write_u64(0x46495854555245);
-        h.write_u64(state.grid.fixtures().len() as u64);
-        for &(p, fixture) in state.grid.fixtures() {
-            h.write_u64(position_code(p));
-            h.write_u64(match fixture {
-                Fixture::Door => 1,
-                Fixture::Lift => 2,
-                Fixture::Vent => 3,
-                Fixture::Console { .. } => 4,
-            });
-            if let Fixture::Console { door } = fixture {
-                h.write_u64(position_code(door));
-            }
-        }
-    }
-    for (pos, part) in state.grid.iter() {
-        h.write_u64(u64::from(pos.x));
-        h.write_u64(u64::from(pos.y));
-        h.write_u64(u64::from(pos.z));
-        match part {
-            None => h.write_u64(0),
-            Some(p) => {
-                h.write_u64(1);
-                write_part(&mut h, p);
-            }
-        }
-        h.write_u64(surface_code(state.grid.surface(pos), state.grid.cloud(pos)));
-    }
+    state.grid.encode(&mut h);
     h.write_u64(state.rng.position());
     h.write_u64(state.tick);
     h.write_u64(state.collateral.len() as u64);
@@ -425,250 +389,40 @@ pub fn state_hash(state: &SimState) -> u64 {
         None => h.write_u64(0),
         Some(b) => {
             h.write_u64(1);
-            write_battle(&mut h, b);
+            b.encode(&mut h, legacy);
         }
     }
     h.finish()
-}
-
-/// Hash a battle in a fixed order: round, active unit, every unit with its AP, and the
-/// queue order. Units are written sorted by id so the encoding does not depend on the
-/// order they were added.
-fn write_battle(h: &mut Fnv1a, b: &Battle) {
-    if let Some(team) = b.team() {
-        h.write_u64(0x43524557);
-        h.write_u64(u64::from(team.faction.0));
-        h.write_u64(team.progress as u64);
-    }
-    let objective = b.objective();
-    if objective.task() != crate::objectives::Task::Combat {
-        h.write_u64(0x4f424a454354);
-        h.write_u64(objective.task() as u64);
-        h.write_u64(u64::from(objective.progress));
-        h.write_u64(objective.courier.map_or(u64::MAX, |id| u64::from(id.0)));
-        for p in objective.points {
-            h.write_u64(p.map_or(u64::MAX, |p| {
-                u64::from(p.x) | u64::from(p.y) << 16 | u64::from(p.z) << 32
-            }));
-        }
-    }
-    h.write_u64(u64::from(b.round_number()));
-    h.write_u64(b.active().map_or(u64::MAX, |u| u64::from(u.0)));
-    let mut ids: Vec<_> = b.unit_ids();
-    ids.sort_unstable();
-    h.write_u64(ids.len() as u64);
-    for id in ids {
-        h.write_u64(u64::from(id.0));
-        if let Some(u) = b.unit(id) {
-            h.write_u64(match u.side() {
-                Side::Squad => 0,
-                Side::Enemy => 1,
-            });
-            h.write_u64(u64::from(u.pos().x));
-            h.write_u64(u64::from(u.pos().y));
-            h.write_u64(u64::from(u.pos().z));
-            h.write_u64(u64::from(u.hp()));
-            h.write_u64(u64::from(u.initiative()));
-            // Only an armed unit writes its weapon, so battles without weapons hash as they did
-            // before weapons existed (ADR 0023).
-            if let Some(w) = u.weapon() {
-                h.write_u64(WEAPON_TAG);
-                h.write_u64(u64::from(w.ap));
-                h.write_u64(u64::from(w.damage));
-                h.write_u64(u64::from(w.accuracy));
-                h.write_u64(u64::from(w.optimal_range));
-                h.write_u64(u64::from(w.max_range));
-            }
-            // Only kinds other than standard are written, so battles without them hash
-            // as they did before kinds existed. The tag keeps it apart from the AP after.
-            if u.kind() != UnitKind::Standard {
-                h.write_u64(KIND_TAG);
-                h.write_u64(match u.kind() {
-                    UnitKind::Standard => 0,
-                    UnitKind::Silt => 1,
-                    UnitKind::Window => 2,
-                });
-            }
-        }
-        h.write_u64(u64::from(b.ap_units(id)));
-    }
-    let queue: Vec<_> = b.queue_ids().collect();
-    h.write_u64(queue.len() as u64);
-    for id in queue {
-        h.write_u64(u64::from(id.0));
-    }
-    // Patrols (ADR 0014): each enemy's beat and where it is heading, in unit id order. A
-    // battle with no patrols writes nothing here, so its hash is the one it had before.
-    let mut patrols: Vec<_> = b.patrols().collect();
-    patrols.sort_by_key(|p| p.id());
-    for p in patrols {
-        h.write_u64(1);
-        h.write_u64(u64::from(p.id().0));
-        h.write_u64(p.beat().len() as u64);
-        for c in p.beat() {
-            h.write_u64(u64::from(c.x));
-            h.write_u64(u64::from(c.y));
-            h.write_u64(u64::from(c.z));
-        }
-        h.write_u64(p.heading_index() as u64);
-        h.write_u64(u64::from(p.is_forward()));
-    }
-    let crowd = b.crowd();
-    h.write_u64(crowd.present().len() as u64);
-    for c in crowd.present() {
-        write_civilian(h, c);
-    }
-    h.write_u64(crowd.evacuated().len() as u64);
-    for c in crowd.evacuated() {
-        write_civilian(h, c);
-    }
-}
-
-/// Hash one civilian. Civilians on the map are already in id order, and the evacuated
-/// list keeps the order they left in, which is itself part of the state.
-fn write_civilian(h: &mut Fnv1a, c: &Civilian) {
-    h.write_u64(u64::from(c.id().0));
-    h.write_u64(u64::from(c.pos().x));
-    h.write_u64(u64::from(c.pos().y));
-    h.write_u64(u64::from(c.pos().z));
-    match c.affiliation() {
-        Affiliation::Public => h.write_u64(0),
-        Affiliation::Faction(f) => {
-            h.write_u64(1);
-            h.write_u64(u64::from(f.0));
-        }
-    }
-    h.write_u64(match c.awareness() {
-        Awareness::Unaware => 0,
-        Awareness::Witness => 1,
-    });
-    h.write_u64(match c.movement() {
-        Movement::Staying => 0,
-        Movement::Evacuating => 1,
-        Movement::Fleeing => 2,
-    });
-    // A shopper's routine home (ADR 0014). Passers-by write nothing, so a battle with no
-    // shoppers hashes as it did before routines existed.
-    if let Some(home) = c.home() {
-        h.write_u64(2);
-        h.write_u64(u64::from(home.x));
-        h.write_u64(u64::from(home.y));
-        h.write_u64(u64::from(home.z));
-    }
-    // Only a hidden Window writes its nature, so crowds without one hash as before.
-    if c.nature() == Nature::Window {
-        h.write_u64(WINDOW_TAG);
-    }
-    // Only the press writes its role, so crowds without press hash as before.
-    if c.role() == Role::Press {
-        h.write_u64(PRESS_TAG);
-    }
-    // Harm (ADR 0026): only a hurt civilian writes it.
-    if c.is_hurt() {
-        h.write_u64(HURT_TAG);
-    }
-    // Fear (ADR 0025): only a frightened civilian writes it, so calm crowds hash as before.
-    if let Some(f) = c.fear() {
-        h.write_u64(FEAR_TAG);
-        h.write_u64(u64::from(f.x));
-        h.write_u64(u64::from(f.y));
-        h.write_u64(u64::from(f.z));
-        h.write_u64(u64::from(c.is_spreading_panic()));
-    }
-}
-
-/// One word per cell for its surface and cloud: the surface in the low 32 bits, the
-/// cloud in the high 32, each a kind plus its rounds left. A cell with neither is 0 and
-/// plain water is 1, as before clouds and timed surfaces existed.
-fn surface_code(surface: Option<Surface>, cloud: Option<Cloud>) -> u64 {
-    let ground = match surface {
-        None => 0,
-        Some(Surface::Water) => 1,
-        Some(Surface::ElectrifiedWater { rounds }) => 2 | u64::from(rounds) << 8,
-        Some(Surface::Fire { rounds }) => 3 | u64::from(rounds) << 8,
-    };
-    let air = match cloud {
-        None => 0,
-        Some(Cloud::Steam { rounds }) => 1 | u64::from(rounds) << 8,
-    };
-    ground | air << 32
-}
-
-fn write_part(h: &mut Fnv1a, p: &MapPart) {
-    h.write_u64(p.kind as u64);
-    h.write_u64(p.material as u64);
-    match p.owner {
-        None => h.write_u64(0),
-        Some(f) => {
-            h.write_u64(1);
-            h.write_u64(u64::from(f.0));
-        }
-    }
-    h.write_u64(u64::from(p.value));
-    h.write_u64(u64::from(p.hp));
-    match p.embedded {
-        None => h.write_u64(0),
-        Some(e) => {
-            h.write_u64(1);
-            h.write_u64(e.system as u64);
-            match e.owner {
-                None => h.write_u64(0),
-                Some(f) => {
-                    h.write_u64(1);
-                    h.write_u64(u64::from(f.0));
-                }
-            }
-            h.write_u64(u64::from(e.value));
-        }
-    }
 }
 
 /// Marks the scrutiny field in the hash encoding.
 const SCRUTINY_TAG: u64 = 0x5C;
 /// Marks the district heat field in the hash encoding.
 const HEAT_TAG: u64 = 0x4EA7;
-/// Marks a press civilian in the hash encoding.
-const PRESS_TAG: u64 = 0x9E55;
 /// Marks the press's arrival round in the hash.
 const PRESS_DUE_TAG: u64 = 0xD0E;
 /// Marks the last round gunfire drew scrutiny in the hash.
 const GUNFIRE_TAG: u64 = 0x6F1E;
-/// Marks a unit kind other than standard in the battle encoding (ADR 0020).
-const KIND_TAG: u64 = 0x5117;
-/// Marks a unit's weapon in the battle encoding (ADR 0023). Written only for an armed unit,
-/// so battles without weapons hash as they did before weapons existed.
-const WEAPON_TAG: u64 = 0x9EA0;
-/// Marks a civilian hurt in a blast (ADR 0026).
-const HURT_TAG: u64 = 0x4A27;
-/// Marks a frightened civilian in the crowd encoding (ADR 0025).
-const FEAR_TAG: u64 = 0xFEA2;
-/// Marks a hidden Window in the crowd encoding (ADR 0021).
-const WINDOW_TAG: u64 = 0x3171;
-
-struct Fnv1a(u64);
+pub(crate) struct Fnv1a(u64);
 
 impl Fnv1a {
     const OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
     const PRIME: u64 = 0x0000_0100_0000_01b3;
 
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self(Self::OFFSET)
     }
 
-    fn write_u64(&mut self, v: u64) {
+    pub(crate) fn write_u64(&mut self, v: u64) {
         for b in v.to_le_bytes() {
             self.0 ^= u64::from(b);
             self.0 = self.0.wrapping_mul(Self::PRIME);
         }
     }
 
-    fn finish(&self) -> u64 {
+    pub(crate) fn finish(&self) -> u64 {
         self.0
     }
-}
-
-fn position_code(p: crate::grid::GridPos) -> u64 {
-    (u64::from(p.z) << 32) | (u64::from(p.y) << 16) | u64::from(p.x)
 }
 
 #[cfg(test)]

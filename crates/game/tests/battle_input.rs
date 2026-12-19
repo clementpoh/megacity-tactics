@@ -62,6 +62,30 @@ fn clicking_an_adjacent_enemy_attacks_it() {
 }
 
 #[test]
+fn remembered_cells_allow_walking_but_never_select_hidden_occupants() {
+    let grid = arena();
+    let battle = Battle::new(vec![
+        Unit::with_facing(
+            UnitId(1),
+            Side::Squad,
+            at(2, 2),
+            10,
+            9,
+            sim::fog::Facing::North,
+        ),
+        Unit::new(UnitId(2), Side::Enemy, at(2, 3), 10, 5),
+    ]);
+    assert!(commands_for_click(&grid, &battle, at(2, 3)).is_empty());
+    assert_eq!(
+        commands_for_click(&grid, &battle, at(1, 3)),
+        [Command::Move {
+            unit: UnitId(1),
+            to: at(1, 3)
+        }]
+    );
+}
+
+#[test]
 fn clicking_a_friendly_unit_does_nothing() {
     assert_eq!(command_for_click(&arena(), &battle(), at(1, 2)), None);
 }

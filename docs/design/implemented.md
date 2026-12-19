@@ -67,7 +67,7 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0013.sight | A unit sees cells in line of sight within SIGHT_RADIUS on one level | Built | `fog.rs` `sees` | `a_unit_sees_an_open_cell_within_the_radius_and_not_beyond` | 2026-12-18 |
 | 0013.walls | A wall blocks sight to what is behind it | Built | `los.rs` `has_line_of_sight` | `a_wall_blocks_sight_to_what_is_behind_it` | 2026-12-18 |
 | 0013.squad | The squad's view is the union of its units' sight | Built | `fog.rs` `squad_view` | `an_enemy_out_of_sight_is_not_in_the_squad_view` | 2026-12-18 |
-| 0013.memory | A seen-before cell stays remembered, terrain drawn as last seen | Built | `game/src/fog.rs` | `a_cell_seen_before_but_not_now_is_remembered` | 2026-12-18 |
+| 0013.memory | A seen-before cell stays remembered, terrain drawn as last seen | Built | `game/src/fog.rs` | `unseen_destruction_keeps_the_last_observed_wall_until_rediscovery` | 2026-12-18 |
 | 0013.hide | A remembered cell shows no unit or civilian, only its terrain | Built | `game/src/fog.rs` | `a_remembered_cell_hides_units_and_civilians_but_keeps_its_terrain` | 2026-12-18 |
 | 0013.lastseen | The last-known position of a unit is not shown | Not built | none | none | 2026-12-18 |
 | 0013.enemy | An enemy approaches only a squad unit it can see; otherwise it does not move toward one | Built | `enemy_ai.rs` `nearest_enemy` | `an_enemy_that_sees_no_one_does_not_approach` | 2026-12-18 |

@@ -132,6 +132,7 @@ pub struct Embedded {
     pub value: u32,
 }
 
+mod encoding;
 mod fixtures;
 mod surfaces;
 pub use fixtures::Fixture;

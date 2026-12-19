@@ -319,6 +319,8 @@ fn golden_prototype_water_main_burst() {
     assert_eq!(end.press_due(), None);
     assert!(end.battle().is_some_and(|b| !b.crowd().has_press()));
     insta::assert_debug_snapshot!("golden_prototype_water_main_collateral", end.collateral());
+    // Legacy recordings must still validate against their original encoding.
+    assert_eq!(sim::replay::legacy_state_hash(&end), 0x2d424e03ef6444e0);
     insta::assert_snapshot!(
         "golden_prototype_water_main_hash",
         format!("{:016x}", state_hash(&end))

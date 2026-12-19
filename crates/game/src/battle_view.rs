@@ -194,6 +194,10 @@ impl BattleSim {
         &self.log
     }
 
+    pub(crate) fn waiting_for_impact(&self, playback: Option<&CombatPlayback>) -> bool {
+        playback.is_some_and(|p| p.generation == self.generation && p.awaiting_cover_impact())
+    }
+
     pub(crate) fn shot_in_progress(&self, playback: Option<&CombatPlayback>) -> bool {
         self.pending
             .combat_cues
@@ -458,14 +462,16 @@ pub fn publish_grid(
     grid: Option<ResMut<MapGrid>>,
     playback: Option<Res<CombatPlayback>>,
     mut seen: Local<Option<u64>>,
+    memory: Option<ResMut<FogMemory>>,
 ) {
     let Some(mut grid) = grid else { return };
-    if *seen == Some(sim.version())
-        || playback.is_some_and(|p| p.generation == sim.generation && p.awaiting_cover_impact())
-    {
+    if *seen == Some(sim.version()) || sim.waiting_for_impact(playback.as_deref()) {
         return;
     }
     *seen = Some(sim.version());
+    if let Some(mut memory) = memory {
+        memory.refresh(&sim);
+    }
     grid.0 = sim.state().grid().clone();
 }
 
