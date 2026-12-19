@@ -434,7 +434,8 @@ fn steam_keeps_civilians_from_witnessing() {
     let mut b = Battle::with_civilians(
         vec![
             Unit::new(UnitId(1), Side::Squad, at(0, 3), 10, 9),
-            Unit::new(UnitId(2), Side::Enemy, at(5, 3), 10, 1),
+            Unit::new(UnitId(2), Side::Enemy, at(5, 3), 10, 1)
+                .with_kind(sim::battle::UnitKind::Window),
         ],
         vec![
             Civilian::new(CivilianId(1), at(5, 0), Affiliation::Public),
@@ -471,6 +472,8 @@ fn golden_flood_and_fire() {
     }
     let end = replay(s, &log);
     insta::assert_debug_snapshot!("golden_flood_and_fire_collateral", end.collateral());
+    // Legacy recordings must still validate against their original encoding.
+    assert_eq!(sim::replay::legacy_state_hash(&end), 0xf811b71d6ed8a07d);
     insta::assert_snapshot!(
         "golden_flood_and_fire_hash",
         format!("{:016x}", state_hash(&end))
@@ -681,4 +684,29 @@ fn an_enemy_goes_round_electrified_water_when_a_way_round_exists() {
             "stepped into live water at {cell:?}: {walked:?}"
         );
     }
+}
+
+#[test]
+fn reachable_paths_stop_at_the_first_turn_ending_hazard() {
+    let g = map(
+        9,
+        1,
+        &[
+            (at(4, 0), wall_with(EmbeddedSystem::WaterMain)),
+            (at(6, 0), wall_with(EmbeddedSystem::PowerConduit)),
+        ],
+    );
+    let b = Battle::new(vec![
+        Unit::new(UnitId(1), Side::Squad, at(1, 0), 10, 9),
+        Unit::new(UnitId(2), Side::Enemy, at(8, 0), 10, 1),
+    ]);
+    let s = replay(
+        SimState::mission(g, 1, b, 0),
+        &[burst(at(4, 0)), burst(at(6, 0))],
+    );
+    assert!(live(s.grid(), at(2, 0)));
+    let b = s.battle().unwrap();
+    assert_eq!(b.route(s.grid(), at(2, 0)), Some(vec![at(2, 0)]));
+    assert_eq!(b.route(s.grid(), at(3, 0)), None);
+    assert!(!b.reach(s.grid()).contains_key(&at(3, 0)));
 }

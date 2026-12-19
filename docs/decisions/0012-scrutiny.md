@@ -102,7 +102,7 @@ Built at Clement's request ("finish scrutiny"). Every number is a placeholder in
 - ~~No city layer owns a `DistrictHeat`~~ and ~~fallout has no effect~~: now built by the minimal city layer (ADR 0015, proposed). Heat carries between missions, days pass on command, an exposé cuts funding and an inquiry closes the district. The clock is still not real time.
 - Missions in hot districts do not yet start with extra crowds: maps have a fixed civilian list.
 - Drones: only crews on foot. Shooting a drone (collateral against Panorama, more scrutiny) needs civilians that can be attacked.
-- Media favors that lower heat, and scrutiny from gunfire, outages or civilians fleeing.
+- Media favors that lower heat, and scrutiny from outages or civilians fleeing.
 
 ## Review (2026-12-12)
 
@@ -119,3 +119,7 @@ Built 2026-12-12. `SimState::press_due` holds the round the crew arrives on, set
 ## Decided 2026-12-15: the political preview shows owner and value, not the exact standing change
 
 The hover preview for a wall or prop shows whose property it is and its value (for example "Caisson, value 3"). It does not show the exact standing change ("-2 Caisson"). Reason: showing the exact cost before a breach lets a player tune every wall against a faction's standing, which turns the political layer into a spreadsheet. The exact price is shown on the results screen, after the consequence is known. The number that moves standing is unchanged: collateral alone moves standing, as above. This is presentation, so the preview wording can change without a rule change.
+
+## Current accounting (2026-12-19)
+
+[ADR 0035](0035-mission-consequences.md) supersedes the earlier implementation notes on gunfire and cover-ups. Count one point for a round with shots or two with any blast. Each injured civilian adds one point, doubled for press. The final round still incurs applicable event charges. A mission ending in round six completes inside the grace period. Disclosure affects district heat only at debrief.

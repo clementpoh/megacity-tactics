@@ -271,7 +271,8 @@ fn a_fleeing_civilian_who_runs_into_view_becomes_a_witness() {
     let mut b = Battle::with_civilians(
         vec![
             Unit::new(UnitId(1), Side::Squad, at(0, 6), 10, 9),
-            Unit::new(UnitId(2), Side::Enemy, at(1, 5), 10, 5),
+            Unit::new(UnitId(2), Side::Enemy, at(1, 5), 10, 5)
+                .with_kind(sim::battle::UnitKind::Window),
         ],
         vec![Civilian::new(CivilianId(1), at(1, 2), Affiliation::Public)],
     );

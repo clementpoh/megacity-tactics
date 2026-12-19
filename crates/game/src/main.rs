@@ -85,7 +85,6 @@ fn main() -> std::io::Result<()> {
         .resource_mut::<BattleSim>()
         .record_to("playtests".into());
     if let Some(plan) = section {
-        app.insert_resource(megacity_tactics::results::Mission(plan.context));
         app.world_mut().resource_mut::<BattleSim>().launch(plan);
     } else {
         app.add_plugins(CityPlugin);

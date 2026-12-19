@@ -100,7 +100,7 @@ A civilian who is unconscious when a horror happens does not witness it. Knockin
 | Stun baton | Secondary | 2 | 3 | Non-lethal |
 | Unarmed strike | (always) | 2 | 2 | Non-lethal |
 
-Working, against a pump-station enemy with 8 HP and melee's certain hit:
+Working, against a pump-station enemy with 8 HP assuming every attack lands, as on a flank:
 
 - Knife: 8 / 4 = 2 hits, 4 AP, one turn. It dies.
 - Baton: 8 / 3 = 2.67, so 3 hits, 6 AP, one and a half turns. It goes down, and restraining it costs 1 AP more: 7 AP in all, against 4 for the kill.

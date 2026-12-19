@@ -6,7 +6,7 @@ use super::{
 };
 use crate::View;
 use crate::camera::{CameraFocus, CameraRig, CameraTarget, squad_centre};
-use crate::results::{Mission, MissionResults};
+use crate::results::MissionResults;
 use bevy::prelude::*;
 use sim::ap::{AP_CAP, UNITS_PER_AP};
 use sim::battle::{Battle, Outcome, Side};
@@ -146,11 +146,10 @@ pub(super) fn input(
 /// owns the camera, including zoom and yaw when recentering with Tab.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn frame_squad(
-    sim: Res<BattleSim>,
+    mut sim: ResMut<BattleSim>,
     input: Res<HudInput>,
     mut seen: Local<u64>,
     mut marker: Local<usize>,
-    mut version: Local<u64>,
     paused: Option<Res<BattlePaused>>,
     target: Option<ResMut<CameraTarget>>,
     rig: Option<ResMut<CameraRig>>,
@@ -160,7 +159,7 @@ pub(super) fn frame_squad(
     let (Some(mut target), Some(mut rig), Some(mut focus)) = (target, rig, focus) else {
         return;
     };
-    let changed = std::mem::replace(&mut *version, sim.version()) != sim.version();
+    let crossing = sim.pending.crossing.take();
     if *seen != sim.generation {
         *seen = sim.generation;
         *marker = 0;
@@ -202,7 +201,7 @@ pub(super) fn frame_squad(
         && let Some(b) = sim.battle()
     {
         let pos = match input.pressed {
-            None if changed => sim.floor_change,
+            None => crossing.and_then(|id| b.unit(id)).map(|u| u.pos()),
             Some(Action::Focus) => squad_active(&sim)
                 .and_then(|id| b.unit(id))
                 .map(|u| u.pos()),
@@ -363,7 +362,6 @@ pub(super) fn render(
     expanded: Res<CombatLogExpanded>,
     aim: Res<ShotHover>,
     view: Option<Res<View>>,
-    mission: Option<Res<Mission>>,
     paused: Option<Res<BattlePaused>>,
     results: Option<Res<MissionResults>>,
     mut previous: Local<Option<Snapshot>>,
@@ -397,7 +395,6 @@ pub(super) fn render(
     };
     let tight = state.size.x < 1020. || state.size.y < 570.;
     let margin = if tight { 8. } else { 18. };
-    let context = mission.map_or_else(Mission::default, |m| *m);
     let ui = Layout {
         assets: &assets,
         state,
@@ -406,7 +403,7 @@ pub(super) fn render(
     };
     ui.header(&mut commands, battle, sim.location());
     if !state.help || (state.size.y >= 480. && state.size.x >= 740.) {
-        ui.civic(&mut commands, &sim, &context);
+        ui.civic(&mut commands, &sim);
     }
     ui.footer(&mut commands, battle);
     ui.feedback(&mut commands, &sim);
@@ -517,9 +514,9 @@ impl Layout<'_> {
             });
     }
 
-    fn civic(&self, commands: &mut Commands, sim: &BattleSim, mission: &Mission) {
+    fn civic(&self, commands: &mut Commands, sim: &BattleSim) {
         let f = self.assets;
-        let (report, band, witnesses, press) = civic_status(sim.state(), mission);
+        let (report, band, witnesses, press) = civic_status(sim.state(), sim.context());
         let color = match report.scrutiny_band {
             Band::Low => MINT,
             Band::Medium => GOLD,

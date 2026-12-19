@@ -28,12 +28,13 @@ pub fn command_for_click(grid: &TileGrid, battle: &Battle, cell: GridPos) -> Opt
         return shot_for_cell(grid, battle, cell)
             .filter(|command| battle.check(grid, *command).is_ok());
     }
+    // The caller can still request a walk to remembered terrain. A click
+    // must never select a hidden occupant or operate an unseen fixture.
+    if !squad_sees(grid, battle, cell) {
+        return None;
+    }
     let orthogonal = distance(me.pos(), cell) == 1;
-    let occupant = battle
-        .unit_ids()
-        .into_iter()
-        .filter_map(|id| battle.unit(id))
-        .find(|u| u.pos() == cell);
+    let occupant = battle.units().find(|u| u.pos() == cell);
     if let Some(u) = occupant {
         return (u.side() != me.side()).then_some(Command::Attack {
             unit: me.id(),
@@ -71,6 +72,13 @@ pub fn command_for_click(grid: &TileGrid, battle: &Battle, cell: GridPos) -> Opt
     })
 }
 
+fn squad_sees(grid: &TileGrid, battle: &Battle, cell: GridPos) -> bool {
+    battle.units().any(|unit| {
+        unit.side() == Side::Squad
+            && sim::fog::sees_from_facing(grid, unit.pos(), cell, unit.facing())
+    })
+}
+
 /// An armed agent can select a visible enemy. The sim decides whether that agent
 /// has the line of sight, range and AP to shoot from its own cell.
 pub(crate) fn shot_for_cell(grid: &TileGrid, battle: &Battle, cell: GridPos) -> Option<Command> {
@@ -79,19 +87,9 @@ pub(crate) fn shot_for_cell(grid: &TileGrid, battle: &Battle, cell: GridPos) -> 
         return None;
     }
     let target = battle
-        .unit_ids()
-        .into_iter()
-        .filter_map(|id| battle.unit(id))
+        .units()
         .find(|unit| unit.side() == Side::Enemy && unit.pos() == cell)?;
-    let squad_sees = battle
-        .unit_ids()
-        .into_iter()
-        .filter_map(|id| battle.unit(id))
-        .any(|unit| {
-            unit.side() == Side::Squad
-                && sim::fog::sees_from_facing(grid, unit.pos(), cell, unit.facing())
-        });
-    squad_sees.then_some(Command::Shoot {
+    squad_sees(grid, battle, cell).then_some(Command::Shoot {
         unit: me.id(),
         target: target.id(),
     })

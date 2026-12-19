@@ -25,6 +25,18 @@ fn every_address_round_trips_and_all_mission_occupants_can_reach_an_exit() {
         assert!(ward.0 < 4);
         let grid = state.grid();
         let battle = state.battle().expect("battle");
+        if battle
+            .crowd()
+            .present()
+            .iter()
+            .any(|c| c.nature() == sim::civilians::Nature::Window)
+        {
+            assert!(
+                battle.units().any(|u| u.kind().is_horror()),
+                "{} has no trigger for its Window",
+                site.key()
+            );
+        }
         let start = battle.unit(UnitId(1)).expect("squad leader").pos();
         assert_eq!(start.x, site.entrance());
         let levels = site.levels();

@@ -6,7 +6,7 @@
 //! so every planned command is one `Battle::apply` accepts at that point in the plan.
 //!
 //! Policy, in order:
-//! 1. If an enemy is within melee reach (an orthogonal neighbour, or a diagonal one past
+//! 1. If a visible enemy is within melee reach (an orthogonal neighbour, or a diagonal one past
 //!    an open corner) and there is AP for an attack, attack the lowest-id one.
 //! 2. Otherwise walk toward the nearest enemy while AP lasts, one step at a time along a
 //!    shortest route (`path::find_path_weighted`) around walls, units and civilians, so a wall
@@ -20,7 +20,7 @@
 //! 4. A Silt routes only through flood water (ADR 0020), so it waits at the water's edge
 //!    rather than step onto dry ground.
 //! 5. What a Window sees, every enemy knows (ADR 0021): a squad unit a Window sees counts
-//!    as seen when choosing whom to approach.
+//!    as seen for approach and melee.
 //! 6. Stop planning as soon as the battle is decided, and end the turn otherwise.
 //!
 //! No randomness and no clock, so the same battle always gets the same plan.
@@ -69,7 +69,7 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
             return false;
         }
         plan.push(c);
-        work.outcome().is_none()
+        work.outcome().is_none() && work.same_turn(battle.round_number(), me_id)
     };
 
     if work.outcome().is_some() {
@@ -137,16 +137,21 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
     plan
 }
 
-/// Living units on the other side, lowest id first.
-fn enemy_ids(battle: &Battle, me_side: Side) -> Vec<Unit> {
-    let mut v: Vec<Unit> = battle
-        .unit_ids()
-        .into_iter()
-        .filter_map(|id| battle.unit(id).cloned())
-        .filter(|u| u.side() != me_side)
-        .collect();
-    v.sort_by_key(Unit::id);
-    v
+/// Pursuit and close combat share one awareness rule.
+fn visible_enemies<'a>(
+    grid: &'a TileGrid,
+    battle: &'a Battle,
+    me: crate::turn::UnitId,
+    me_side: Side,
+) -> impl Iterator<Item = &'a Unit> {
+    let observer = battle.unit(me);
+    battle.units().filter(move |u| {
+        u.side() != me_side
+            && observer.is_some_and(|actor| {
+                crate::fog::sees_from_facing(grid, actor.pos(), u.pos(), actor.facing())
+                    || crate::windows::window_sees(grid, battle, u.pos())
+            })
+    })
 }
 
 /// The lowest-id enemy within melee reach: an orthogonal neighbour, or a diagonal one
@@ -158,13 +163,12 @@ fn adjacent_enemy(
     me_side: Side,
 ) -> Option<crate::turn::UnitId> {
     let pos = battle.unit(me)?.pos();
-    enemy_ids(battle, me_side)
-        .into_iter()
-        .find(|u| in_melee_reach(grid, pos, u.pos()))
+    visible_enemies(grid, battle, me, me_side)
+        .filter(|u| in_melee_reach(grid, pos, u.pos()))
+        .min_by_key(|u| u.id())
         .map(|u| u.id())
 }
 
-/// Position of the nearest enemy, ties to the lower id.
 /// The nearest squad unit this enemy can see (ADR 0013), by distance, ties to the lower id.
 /// `None` if it sees none: the enemy then does not approach anyone. Other sides (only the
 /// squad is seen by enemies here) are not targets it can see.
@@ -175,12 +179,7 @@ fn nearest_enemy(
     me_side: Side,
 ) -> Option<GridPos> {
     let pos = battle.unit(me)?.pos();
-    enemy_ids(battle, me_side)
-        .into_iter()
-        .filter(|u| {
-            crate::fog::sees_from_facing(grid, pos, u.pos(), battle.facing(me))
-                || crate::windows::window_sees(grid, battle, u.pos())
-        })
+    visible_enemies(grid, battle, me, me_side)
         .min_by_key(|u| (distance(u.pos(), pos), u.id()))
         .map(|u| u.pos())
 }

@@ -26,6 +26,7 @@ fn report(plan: &sim::city::MissionPlan, heat_added: u32, cover_up_cost: u32) ->
         press_witnesses: 0,
         faction_witnesses: BTreeMap::new(),
         evacuated: 0,
+        injury_cost: 0,
         civilians_hurt: 0,
         standing: StandingChange {
             faction: plan.context.district_owner,
@@ -132,6 +133,8 @@ fn a_debrief_pays_the_cover_up_and_applies_the_standing_change() {
         location: plan.location,
         district: d,
         heat_added: 2,
+        disclosure: sim::results::Disclosure::Suppress,
+        compensation: 0,
         cover_up_paid: 45,
         faction: owner,
         standing: 6,
@@ -326,7 +329,7 @@ proptest! {
         for e in &events {
             match e {
                 CityEvent::GrantPaid { amount } => expected += amount,
-                CityEvent::MissionDebriefed { cover_up_paid, .. } => expected -= cover_up_paid,
+                CityEvent::MissionDebriefed { cover_up_paid, compensation, .. } => expected -= cover_up_paid + compensation,
                 CityEvent::Expose { funding_cut, .. } => expected -= funding_cut,
                 _ => {}
             }
@@ -346,4 +349,111 @@ proptest! {
         }
         prop_assert_eq!(c.day(), 1 + steps.len() as u64);
     }
+}
+
+#[test]
+fn disclosure_forecasts_match_payment_heat_and_fallout() {
+    use sim::{grid::FactionId, results::Disclosure::*};
+    let (mut c, _) = Campaign::prototype();
+    let d = open(&c);
+    let plan = c.launch(d).expect("case");
+    let mut r = report(&plan, EXPOSE_AT - 2, 15);
+    r.collateral.extend([
+        (plan.context.district_owner, 500),
+        (FactionId(200), 201),
+        (FactionId(201), 99),
+        (FactionId(202), 100),
+    ]);
+    assert_eq!(
+        r.claims().collect::<Vec<_>>(),
+        vec![(FactionId(200), 20), (FactionId(202), 10)]
+    );
+    for (choice, price, extra, cut) in [
+        (Suppress, 15, 0, 0),
+        (Selective, 8, 1, 0),
+        (Publish, 0, 3, EXPOSE_FUNDING_CUT),
+    ] {
+        let mut city = c.clone();
+        let forecast = r.settlement(choice);
+        let events = city.debrief_with(&r, choice).expect("debrief");
+        assert_eq!(forecast.cover_up_paid, price);
+        assert_eq!(forecast.compensation, 30);
+        assert_eq!(forecast.heat_added, r.heat_added + extra);
+        assert_eq!(
+            city.funding(),
+            START_FUNDING + DAILY_GRANT - price - 30 - cut
+        );
+        assert_eq!(city.heat(d), forecast.heat_added - DECAY_PER_DAY);
+        assert!(events.iter().any(
+            |e| matches!(e, CityEvent::MissionDebriefed{disclosure,..} if *disclosure==choice)
+        ));
+        assert_eq!(city.debrief_with(&r, choice), Err(CityError::NoMission));
+    }
+    r.cover_up_cost = 0;
+    assert_eq!(r.settlement(Suppress), r.settlement(Publish));
+}
+
+#[test]
+fn reputation_changes_future_invitations_at_the_property_owner() {
+    use sim::{
+        city::{FRIENDLY, HOSTILE, invitation},
+        results::Stance::*,
+    };
+    assert_eq!(invitation(FRIENDLY - 1), None);
+    assert_eq!(invitation(HOSTILE + 1), None);
+    for (standing, stance) in [(FRIENDLY, Requested), (HOSTILE, Uninvited)] {
+        let (mut c, _) = Campaign::prototype();
+        let mut verified = 0;
+        for _ in 0..100 {
+            let d = open(&c);
+            let plan = c.launch(d).expect("launch");
+            let mut r = report(&plan, 0, 0);
+            r.standing.from_outcome = standing;
+            r.standing.from_collateral = 0;
+            let events = c.debrief(&r).expect("mission");
+            for event in events {
+                if let CityEvent::IncidentOpened {
+                    location,
+                    district,
+                    stance: actual,
+                } = event
+                {
+                    let host = location
+                        .building()
+                        .owner(c.district(district).expect("district").owner);
+                    if invitation(c.standing(host)) == Some(stance) {
+                        assert_eq!(actual, stance);
+                        assert_eq!(c.incident(district).expect("new case").stance, stance);
+                        verified += 1;
+                    }
+                }
+            }
+        }
+        assert!(verified > 0);
+    }
+}
+
+#[test]
+fn restoring_the_office_on_grants_alone_takes_nine_days() {
+    use sim::headquarters::{Room::*, RoomStatus};
+    let (mut c, _) = Campaign::prototype();
+    let day = c.day();
+    for room in [Workshop, Quarters, Laboratory] {
+        c.restore(room).expect("funded work");
+        c.wait().expect("construction day");
+    }
+    for _ in 0..4 {
+        c.wait().expect("saving up");
+    }
+    assert_eq!(c.restore(Containment), Err(CityError::InsufficientFunds));
+    c.wait().expect("eighth grant");
+    c.restore(Containment).expect("last room");
+    assert_eq!(c.funding(), 0);
+    c.wait().expect("completion day");
+    assert_eq!(c.day() - day, 9);
+    assert_eq!(
+        c.headquarters().status(Containment, c.day()),
+        RoomStatus::Open
+    );
+    assert!(c.standings().any(|(_, s)| s < 0));
 }

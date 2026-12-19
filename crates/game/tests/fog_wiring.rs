@@ -283,3 +283,67 @@ fn with_both_real_plugins_an_out_of_view_enemy_stays_hidden_frame_after_frame() 
         );
     }
 }
+
+#[test]
+fn unseen_destruction_keeps_the_last_observed_wall_until_rediscovery() {
+    use megacity_tactics::battle_view::BattlePlugin;
+    use megacity_tactics::{DrawnCells, Layer, Look, MapViewPlugin, Shade, Shape};
+    use sim::{battle::Command, fog::Facing};
+    let wall = at(2, 0);
+    let mut builder = TileGridBuilder::new(4, 1, 1);
+    for x in 0..4 {
+        builder.place(at(x, 0), floor());
+    }
+    builder.place(
+        wall,
+        MapPart {
+            kind: PartKind::Wall,
+            ..floor()
+        },
+    );
+    let grid = builder.build();
+    let b = Battle::new(vec![
+        Unit::new(UnitId(1), Side::Squad, at(1, 0), 10, 9),
+        Unit::new(UnitId(2), Side::Enemy, at(3, 0), 10, 1),
+    ]);
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins)
+        .init_resource::<ButtonInput<KeyCode>>()
+        .init_resource::<ButtonInput<MouseButton>>()
+        .init_resource::<Assets<Mesh>>()
+        .init_resource::<Assets<StandardMaterial>>()
+        .add_plugins(MapViewPlugin {
+            grid: grid.clone(),
+            focus: (1., 0.),
+        })
+        .add_plugins(BattlePlugin {
+            state: SimState::mission(grid, 1, b, 0),
+            enemy_delay: std::time::Duration::ZERO,
+        });
+    app.update();
+    let drawn = |app: &App| app.world().resource::<DrawnCells>().look(wall, Layer::Part);
+    let intact = Some(Look::Part(Shape::Block, Shade::Wall));
+    assert_eq!(drawn(&app), intact);
+    let mut sim = app.world_mut().resource_mut::<BattleSim>();
+    sim.send(Command::Turn {
+        unit: UnitId(1),
+        facing: Facing::West,
+    });
+    sim.send(Command::EndTurn);
+    sim.send(Command::AttackPart {
+        unit: UnitId(2),
+        at: wall,
+    });
+    assert_eq!(sim.state().grid().get(wall).unwrap().kind, PartKind::Rubble);
+    sim.send(Command::EndTurn);
+    app.update();
+    assert_eq!(drawn(&app), intact);
+    app.world_mut()
+        .resource_mut::<BattleSim>()
+        .send(Command::Turn {
+            unit: UnitId(1),
+            facing: Facing::East,
+        });
+    app.update();
+    assert_eq!(drawn(&app), Some(Look::Part(Shape::Heap, Shade::Rubble)));
+}

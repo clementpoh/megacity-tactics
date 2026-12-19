@@ -15,7 +15,7 @@ use sim::prototype_map::prototype_mission;
 use sim::replay::{Command as SimCommand, SimState, apply, state_hash};
 use sim::turn::UnitId;
 
-const VERSION: u8 = 4;
+const VERSION: u8 = 5;
 
 /// Slot order and room sockets are defined by the piece version. Preserve
 /// installed controls separately so a wiring change cannot silently replay.
@@ -395,7 +395,12 @@ pub fn replay_file(path: &Path) -> io::Result<SimState> {
         }
         state
     };
-    if state_hash(&state) != start_hash {
+    let fingerprint = if version < 5 {
+        sim::replay::legacy_state_hash
+    } else {
+        state_hash
+    };
+    if fingerprint(&state) != start_hash {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             "replay starting state differs from this build",

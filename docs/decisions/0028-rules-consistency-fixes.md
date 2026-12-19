@@ -11,11 +11,15 @@ A consistency audit on 2026-12-17 read every ADR, the design docs, ADR 0024 (equ
 
 Clement set the guiding principle for resolving them on 2026-12-17: **things should be intuitive and natural.** Each fix below picks the rule a player would expect without reading it, and keeps the number of special cases low. Each one names the records it amends. None changes a number someone already chose.
 
+## Implementation status
+
+[ADR 0035](0035-mission-consequences.md) adopts section 1 and the accidental injury row of section 3. The prototype now uses 80% frontal melee and 100% flanks. Armour, civilian HP, death and deliberate targeting remain proposals.
+
 ## Decision (proposed)
 
 ### 1. Only horrors make witnesses, and being a horror belongs to the kind
 
-Today every enemy unit in view makes a witness (ADR 0008; `Battle::notice_horrors`). That was right while every enemy was a placeholder monster. Human enemies are now in the rules: faction gear (ADR 0022), pistols (ADR 0023) and capture (ADR 0027). A shopper who sees a security guard with a gun has not seen a horror.
+Before ADR 0035 every enemy unit in view made a witness (ADR 0008; `Battle::notice_horrors`). That was right while every enemy was a placeholder monster. Human enemies are now in the rules: faction gear (ADR 0022), pistols (ADR 0023) and capture (ADR 0027). A shopper who sees a security guard with a gun has not seen a horror.
 
 - Each unit kind says whether it is a horror. Silt and turned Windows are; human enemies are not. Later roster kinds say so in their data.
 - Seeing a human enemy makes no witness. Their violence still frightens civilians (ADR 0025) and their gunfire still raises scrutiny (ADR 0023), like anyone's.
@@ -49,9 +53,9 @@ ADR 0023, 0026 and 0027 call acts "deliberate harm" or "accidental harm", and no
 
 ### 4. A flank gets past armour
 
-Melee is certain (base 100), so the flank's +20 to hit (ADR 0019) never changes anything. enemies.md says the Bulwark is "armoured in front, flank it", but armour (ADR 0024) has no direction.
+The original melee base of 100 left the flank bonus ineffective. ADR 0035 reduces the base to 80. enemies.md says the Bulwark is "armoured in front, flank it", but armour (ADR 0024) has no direction.
 
-- A melee attack from outside the target's front arc ignores the target's armour points: the blow comes where the target cannot brace. The +20 to hit stays in the formula for when melee drops below 100, so Clement's ruling is kept, not removed.
+- A melee attack from outside the target's front arc ignores the target's armour points: the blow comes where the target cannot brace. The +20 to hit stays in the formula, so Clement's ruling is kept, not removed.
 - A kind with front plating (the Bulwark) can only be hurt in melee from outside its front arc, or by its stated weaknesses. That is a kind rule, written when the Bulwark is built.
 - Amends ADR 0019 ("Flanking") and ADR 0024 (armour). Shots still ignore facing (ADR 0023); ranged flanking stays about cover.
 

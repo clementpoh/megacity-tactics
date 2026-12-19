@@ -20,8 +20,8 @@ Milestone items 4 and 5 need civilians who become witnesses, a per-faction colla
 
 **Witnesses**
 
-- The only horror event in the prototype is an enemy unit in view. Ordinary gunfire, and the squad itself, never make a witness.
-- Civilians look before and after every battle command. Any civilian with line of sight to an enemy becomes a witness, permanently, including after evacuating. (Since the review below, only within sight range, and a new witness flees.)
+- Silt and turned Windows count as horrors (ADR 0035). Seeing a human or hearing gunfire alone never creates a witness.
+- Civilians look on deployment, on press arrival and after accepted actions. A witness retains that awareness after evacuation.
 - Ordinary citizens count against citywide secrecy; faction personnel are counted per faction they report to. Witnesses do not move standing in the prototype: secrecy belongs to the city layer.
 - Line of sight is `sim::los::has_line_of_sight` (ADR 0007).
 
@@ -38,7 +38,7 @@ One change, for the faction whose district the mission is in:
 ## Reasons
 
 - Standing-still civilians keep the civilian phase cheap and predictable while the rest of the battle is grey-box; panic and fleeing can come with playtesting.
-- Looking before each command means an enemy killed by the first shot was still seen, which matches the fiction.
+- Deployment sightings mean the first attack cannot erase an initial sighting.
 - A single formula with named constants is easy to read on the results screen and easy to tune.
 
 ## Open
@@ -58,7 +58,7 @@ Agreed with Clement on 2026-12-11. Built on 2026-12-11; see "Implemented" at the
 - A fleeing or evacuating civilian moves up to 2 tiles per civilian phase (`CIVILIAN_STEPS`) along a path to the nearest reachable exit (`sim::path`), never entering a hazard cell. This replaces the straight-line walk above.
 - Ties between exits or paths break by a fixed order (lowest cell index), so replays stay deterministic.
 - If no exit is reachable without crossing a hazard, the civilian moves away from the nearest hazard instead, or stays put if it cannot.
-- Fleeing civilians still look before and after every command, so one that runs into an enemy's line of sight becomes a witness.
+- Fleeing civilians can still see horrors after moving.
 
 **Why.** Civilians standing in a fire read as broken. Fleeing also makes chaos a double-edged cover-up tool: a fire can clear a street before the horror shows itself, at a cost in collateral and scrutiny (ADR 0012), but a panicking crowd goes where it wants and may run into view. Exits make the map's shape matter: an exit blocked by fire, flooding or a cordon traps civilians where they can see.
 
@@ -90,4 +90,4 @@ Accepted by Clement on 2026-12-12, with these rulings on the open points:
 
 ## Proposed amendment (2026-12-17)
 
-ADR 0028 (proposed) amends this record: section 1 (horrors by kind), 8 (civilians in hazards) and 11 (diagonal evacuation). Until it is accepted, the text above stands.
+ADR 0035 adopts ADR 0028 section 1. Its hazard and diagonal evacuation proposals remain open.

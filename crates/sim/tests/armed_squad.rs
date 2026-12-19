@@ -42,6 +42,8 @@ fn golden_armed_prototype_battle_hash() {
         sim::prototype_map::prototype_battle(),
         0,
     );
+    // Legacy recordings must still validate against their original encoding.
+    assert_eq!(sim::replay::legacy_state_hash(&state), 0xe9d2cd7f0084e63c);
     insta::assert_snapshot!(
         "golden_armed_prototype_battle_hash",
         format!("{:016x}", sim::replay::state_hash(&state))

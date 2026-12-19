@@ -13,7 +13,7 @@
 //! waiting too long to their site's owner (who handles them their own way, at a cost
 //! in standing), counts down inquiries, and opens a new incident somewhere.
 //!
-//! A debrief adds the mission's heat to its district, pays the cover-up, applies the
+//! A debrief adds the mission's heat to its district, pays compensation and any cover-up, applies the
 //! standing change, and makes heat's fallout real:
 //!
 //! - An exposé (Panorama) makes the senate cut the agency's funding.
@@ -38,13 +38,25 @@ use crate::heat::{DistrictHeat, DistrictId, Fallout, HOURS_PER_DAY};
 use crate::objectives::Task;
 use crate::prototype_map::{BIOTECH_HOUSE, DISTRICT_OWNER, POWER_UTILITY, WATER_MONOPOLY};
 use crate::replay::Rng;
-use crate::results::{MissionContext, MissionReport, Stance};
+use crate::results::{Disclosure, MissionContext, MissionReport, Stance};
 use crate::sites::{Building, Location};
+
+/// Bureau reputation at which a host overrides the seeded invitation.
+pub const FRIENDLY: i32 = 6;
+pub const HOSTILE: i32 = -6;
+
+pub fn invitation(standing: i32) -> Option<Stance> {
+    match standing {
+        FRIENDLY.. => Some(Stance::Requested),
+        ..=HOSTILE => Some(Stance::Uninvited),
+        _ => None,
+    }
+}
 
 /// Funding the agency starts with.
 pub const START_FUNDING: i32 = 200;
 /// Senate money paid at the end of every day.
-pub const DAILY_GRANT: i32 = 20;
+pub const DAILY_GRANT: i32 = 15;
 /// City ticks (hours) a mission takes, from launch to debrief.
 pub const MISSION_HOURS: u64 = HOURS_PER_DAY;
 /// Days an incident waits for the agency before its site's owner deals with it.
@@ -147,7 +159,9 @@ pub enum CityEvent {
         location: Location,
         district: DistrictId,
         heat_added: u32,
+        disclosure: Disclosure,
         cover_up_paid: i32,
+        compensation: i32,
         faction: FactionId,
         standing: i32,
     },
@@ -299,7 +313,7 @@ impl Campaign {
         self.funding
     }
 
-    /// Standing with a faction; 0 for one the agency has not dealt with.
+    /// Relations between outside parties are independent of Bureau standing.
     pub fn relation(&self, a: FactionId, b: FactionId) -> i8 {
         self.politics.relation(a, b)
     }
@@ -380,14 +394,29 @@ impl Campaign {
     /// district, the cover-up is paid, standing changes, heat's fallout lands, and the
     /// mission's day passes.
     pub fn debrief(&mut self, report: &MissionReport) -> Result<Vec<CityEvent>, CityError> {
+        self.debrief_with(report, Disclosure::Suppress)
+    }
+
+    pub fn debrief_with(
+        &mut self,
+        report: &MissionReport,
+        disclosure: Disclosure,
+    ) -> Result<Vec<CityEvent>, CityError> {
         let plan = self.mission.ok_or(CityError::NoMission)?;
         if report.outcome.is_none() {
             return Err(CityError::MissionUnfinished);
         }
         self.mission = None;
         let mut events = Vec::new();
-        let cover_up_paid = i32::try_from(report.cover_up_cost).unwrap_or(i32::MAX);
-        self.funding = self.funding.saturating_sub(cover_up_paid);
+        let crate::results::Settlement {
+            cover_up_paid,
+            compensation,
+            heat_added,
+        } = report.settlement(disclosure);
+        self.funding = self
+            .funding
+            .saturating_sub(cover_up_paid)
+            .saturating_sub(compensation);
         let change = report.standing;
         self.add_standing(change.faction, change.total());
         self.records.insert(
@@ -408,12 +437,14 @@ impl Campaign {
         events.push(CityEvent::MissionDebriefed {
             location: plan.location,
             district: plan.district,
-            heat_added: report.heat_added,
+            heat_added,
+            compensation,
+            disclosure,
             cover_up_paid,
             faction: change.faction,
             standing: change.total(),
         });
-        for fallout in self.heat.record_mission(plan.district, report.heat_added) {
+        for fallout in self.heat.record_mission(plan.district, heat_added) {
             match fallout {
                 Fallout::Expose => {
                     self.funding = self.funding.saturating_sub(EXPOSE_FUNDING_CUT);
@@ -544,6 +575,11 @@ impl Campaign {
         let Some(location) = Location::choose(district, roll >> 4) else {
             return;
         };
+        let Some(d) = self.district(district) else {
+            return;
+        };
+        let host = location.building().owner(d.owner);
+        let stance = invitation(self.standing(host)).unwrap_or(stance);
         self.incidents.insert(
             district,
             Incident {

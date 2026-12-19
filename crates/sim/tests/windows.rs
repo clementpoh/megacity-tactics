@@ -61,7 +61,7 @@ fn a_window_that_witnesses_turns_into_an_enemy_at_the_end_of_the_round() {
     let mut b = Battle::with_civilians(
         vec![
             unit(1, Side::Squad, at(0, 0), 9),
-            unit(2, Side::Enemy, at(8, 0), 1),
+            unit(2, Side::Enemy, at(8, 0), 1).with_kind(sim::battle::UnitKind::Window),
         ],
         vec![window(1, at(4, 0))],
     );
@@ -112,7 +112,7 @@ fn an_ordinary_witness_never_turns() {
     let mut b = Battle::with_civilians(
         vec![
             unit(1, Side::Squad, at(0, 0), 9),
-            unit(2, Side::Enemy, at(8, 0), 1),
+            unit(2, Side::Enemy, at(8, 0), 1).with_kind(sim::battle::UnitKind::Window),
         ],
         vec![Civilian::new(CivilianId(1), at(4, 0), Affiliation::Public)],
     );

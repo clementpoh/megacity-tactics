@@ -31,7 +31,14 @@ fn state(hp: u16) -> SimState {
     }
     let battle = Battle::new(vec![
         Unit::new(UnitId(1), Side::Squad, at(4, 4), 10, 9),
-        Unit::new(UnitId(2), Side::Enemy, at(5, 4), hp, 1),
+        Unit::with_facing(
+            UnitId(2),
+            Side::Enemy,
+            at(5, 4),
+            hp,
+            1,
+            sim::fog::Facing::East,
+        ),
     ]);
     SimState::mission(b.build(), 7, battle, 0)
 }

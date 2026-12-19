@@ -151,7 +151,9 @@ pub struct MapBounds {
 
 /// What one drawn layer of a cell looks like. The map is redrawn from `MapGrid` by
 /// comparing these, so a cell is respawned only when its look changes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub enum Look {
     Part(Shape, Shade),
     Surface(SurfaceShade),
@@ -159,14 +161,18 @@ pub enum Look {
 }
 
 /// Which layer of a cell a look belongs to: each cell draws at most one of each.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub enum Layer {
     Part,
     Surface,
     Cloud,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub enum Shape {
     /// A floor slab.
     Slab,
@@ -180,7 +186,9 @@ pub enum Shape {
 
 /// Colour of a part. City systems get their own colour, so the player can see which
 /// walls carry water, power or gas.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub enum Shade {
     Floor,
     WoodFloor,
@@ -194,7 +202,9 @@ pub enum Shade {
     GasLine,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub enum SurfaceShade {
     Water,
     Electrified,
@@ -335,7 +345,7 @@ fn map_assets(
 /// changed are respawned.
 fn sync_map(
     mut commands: Commands,
-    grid: Res<MapGrid>,
+    (grid, memory): (Res<MapGrid>, Option<Res<fog::FogMemory>>),
     blueprint: Res<MapBlueprint>,
     sim: Option<Res<battle_view::BattleSim>>,
     assets: Option<ResMut<MapAssets>>,
@@ -365,7 +375,15 @@ fn sync_map(
         .map_or(&blueprint.0, |battle| battle.start().grid());
     let mut wanted = BTreeMap::new();
     for (pos, _) in grid.0.iter() {
-        for (layer, look) in cell_looks(&grid.0, pos) {
+        let live;
+        let looks = match memory.as_ref().and_then(|f| f.layers(pos)) {
+            Some(remembered) => remembered,
+            None => {
+                live = cell_looks(&grid.0, pos);
+                &live
+            }
+        };
+        for &(layer, look) in looks {
             wanted.insert(
                 (pos, layer),
                 (look, Visual::resolve(site, pos, original, look, storey)),

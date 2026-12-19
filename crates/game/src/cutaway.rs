@@ -95,7 +95,17 @@ pub(crate) fn update(
                 continue;
             }
             let Some(part) = part else { continue };
-            let tall = matches!(part.kind, PartKind::Wall | PartKind::Prop);
+            let tall = memory.layers(p).map_or(
+                matches!(part.kind, PartKind::Wall | PartKind::Prop),
+                |layers| {
+                    layers.iter().any(|(_, look)| {
+                        matches!(
+                            look,
+                            crate::Look::Part(crate::Shape::Block | crate::Shape::Low, _)
+                        )
+                    })
+                },
+            );
             let base = storey.base(p.z);
             let top = base + if tall { 1.46 } else { 0.46 };
             if obstructs(p, base - 0.114, top) {
@@ -105,9 +115,7 @@ pub(crate) fn update(
         // Keep footing beneath known occupants. Hidden actors cannot affect
         // the shape of a cut, even on previously explored terrain.
         for p in battle
-            .unit_ids()
-            .into_iter()
-            .filter_map(|id| battle.unit(id))
+            .units()
             .map(|u| u.pos())
             .chain(battle.crowd().present().iter().map(|c| c.pos()))
         {

@@ -32,8 +32,26 @@ cargo run -- --replay playtests/<recording>.jsonl
 Click a district label to see its incident and deadline. **Deploy** or **1–4**
 sends the squad to the open case in the Hub, Reservoir, Terrace or Market.
 **Wait a day** or **Space** advances all deadlines. **Heat guide** explains press
-coverage, funding cuts and inquiries. **Debrief** or **Enter** closes a finished
-mission and returns to Calyx.
+coverage, funding cuts and inquiries. The Senate pays 15 per day. A host at
++6 or above requests help on new calls. At −6 or below you enter uninvited.
+
+### Filing a report
+
+After a mission, click a filing option or use its key. The preview shows the
+price, added heat, projected funds and district heat after the day passes.
+
+| Key | Filing | Price | Extra heat |
+| --- | --- | --- | --- |
+| **Enter** or **1** | Suppress | Full witness and injury bill | 0 |
+| **2** | Selective disclosure | Half, rounded up | 1 |
+| **3** | Publish | Free | 3 |
+
+Without witnesses or injuries, **Enter** files the report without a disclosure
+charge. All choices pay compensation to each outside owner suffering at least
+100 damage, at 10% rounded down. The host reacts through standing instead.
+See [the complete rules and worked examples](docs/decisions/0035-mission-consequences.md).
+
+### City controls
 
 | City control | What it opens |
 | --- | --- |
@@ -64,7 +82,7 @@ campaign without touching the default one.
 cargo run -- --campaign saves/second.json
 ```
 
-This build uses campaign journal version 2. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
+This build writes campaign journal version 4. Compatible version 2 and 3 slots upgrade on the first successful autosave after validation. Replaying prior days applies current grants and rules, so balances may change and some older campaigns cannot resume. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
 and mission commands. A broken file, unsupported version or mission hash
 mismatch stops loading before the game writes to that slot. The tactical
 `--replay` command remains separate. Use one running game per save file.
@@ -140,6 +158,11 @@ Click an adjacent civilian to order evacuation. They travel in the civilian
 phase. A person who gets out independently also counts. Losing the courier
 fails infiltration. Losing the squad fails any objective. See
 [ADR 0034](docs/decisions/0034-section-operations.md).
+
+Hover a visible adjacent enemy to see melee odds. A frontal attack has an 80%
+chance to hit. A flank has 100%. Both cost 2 AP. Shift-click to fire instead.
+Human patrols can scare bystanders through violence. Only Silt and turned
+Windows create horror witnesses.
 
 Cyan crosses mark controls. Hover and press **U** alongside a control for 1 AP.
 Open the shutter directly or at the console, take a lift or vent steam into

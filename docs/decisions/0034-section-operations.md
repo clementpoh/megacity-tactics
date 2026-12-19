@@ -53,7 +53,7 @@ During each civilian phase, ordinary panic, evacuation and press movement take p
 | Watershed | Inspect nearby standing water. |
 | Pax | Watch an exit. Help another civilian when the squad orders an evacuation. |
 | Panorama | The reporter follows the press rules. The other correspondent seeks a witness. |
-| Skyward, Amarant, Caisson | Guide one additional civilian on the same level. Prefer residents, the injured or faction staff respectively. |
+| Skyward, Amarant, Caisson | Guide one additional civilian on the same level. Prefer residents, the injured or faction staff respectively. Amarant can guide injured bystanders already fleeing. |
 
 Visitors never select the designated rescue worker for an escort. Guiding someone gives them an evacuation order. Only reaching safety counts toward evacuation. Filing a field report records team progress and leaves the existing debrief rules in place.
 
@@ -76,9 +76,9 @@ The squad can win a non-combat mission with enemies present. Clearing the sectio
 
 The binary opens a single campaign file, defaulting to `saves/campaign.json`. Use `--campaign <path>` to choose another. Rendering examples and headless tests opt in explicitly. Autosave writes a temporary sibling, syncs it and renames it into place after successful strategic decisions and tactical command batches. The last complete file remains available if writing fails. A warning appears while saving fails.
 
-Version 2 of the campaign journal starts from the prototype campaign's fixed seed. Reapply waits, funded work orders and completed attempts through the simulation. Recompute reports from the recorded tactical commands. An active attempt includes its district, section key, objective, visiting faction, commands, resolved layout, starting hash and final state hash. Version 1 journals require the earlier build. Restore explored terrain separately. Restart replaces only the current attempt. Loading checks assignment and battle hashes before enabling saves. Invalid or unsupported files stop loading.
+Version 4 of the campaign journal records disclosure choices (ADR 0035) and starts from the prototype campaign's fixed seed. Reapply waits, funded work orders and completed attempts through the simulation. Recompute reports from the recorded tactical commands. An active attempt includes its district, section key, objective, visiting faction, commands, resolved layout, starting hash and final state hash. Version 1 journals require the earlier build. Save the last observed appearance of each explored cell separately. Version 3 journals use suppression for prior filings. Compatible version 2 journals are checked with their original state encoding and upgraded on save. Reconstruct their terrain from the command log, restricted to previously explored cells. Restart replaces only the current attempt. Loading checks assignment and battle hashes before enabling saves. Invalid or unsupported files stop loading.
 
-Tactical JSONL recordings are independent. Version 4 adds the campaign seed, versioned layout, fixture bindings and interaction commands. Version 3 adds the objective and visiting team to the location recorded by version 2. Version 1 uses Pump Street. Older recordings require matching simulation rules and starting hashes. Serialization stays in the game crate.
+Tactical JSONL recordings are independent. Version 5 includes facing, status durations and delay history in the starting state hash. Version 4 adds the campaign seed, versioned layout, fixture bindings and interaction commands. Version 3 adds the objective and visiting team to the location recorded by version 2. Version 1 uses Pump Street. Older recordings require matching simulation rules and starting hashes. Serialization stays in the game crate.
 
 ## Tradeoffs
 

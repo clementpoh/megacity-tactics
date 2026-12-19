@@ -4,7 +4,7 @@
 //! at the end of each round (ADR 0003), so a long crowd never drags the turn order.
 //! A civilian becomes a witness when it sees a horror event by the same rule as units
 //! (`fog::sees`: line of sight within `fog::SIGHT_RADIUS`, on its level). In the prototype
-//! the only horror event is an enemy unit being in view; horror tech and rule-breaking
+//! a visible Silt or turned Window creates a witness; horror tech and rule-breaking
 //! effects come later. Ordinary gunfire never makes a witness.
 //!
 //! Prototype rules, provisional until playtesting (ADR 0008, amended):
@@ -40,6 +40,8 @@
 //! unit) and stop within `PRESS_STANDOFF` tiles of it on its level. They witness like
 //! anyone else, so steam blocks their view, but a press witness counts `PRESS_WEIGHT`
 //! times in the cover-up (`Civilian::witness_weight`).
+
+mod encoding;
 
 use std::collections::{BTreeSet, VecDeque};
 
@@ -330,6 +332,8 @@ pub struct Crowd {
     present: Vec<Civilian>,
     /// Left the map by evacuating, in the order they left.
     evacuated: Vec<Civilian>,
+    // An injury still made news if the civilian later turned.
+    injured_before_turning: usize,
 }
 
 impl Crowd {
@@ -347,6 +351,7 @@ impl Crowd {
         Self {
             present,
             evacuated: Vec::new(),
+            injured_before_turning: 0,
         }
     }
 
@@ -427,6 +432,17 @@ impl Crowd {
             .chain(&self.evacuated)
             .filter(|c| c.hurt)
             .count()
+            + self.injured_before_turning
+    }
+
+    pub(crate) fn injury_weight(&self) -> u32 {
+        let extra = self
+            .present
+            .iter()
+            .chain(&self.evacuated)
+            .filter(|c| c.hurt && c.role == Role::Press)
+            .count();
+        u32::try_from(self.hurt().saturating_add(extra)).unwrap_or(u32::MAX)
     }
 
     /// Violence and noise frighten staying bystanders (ADR 0025): one who can see an act's
@@ -460,12 +476,14 @@ impl Crowd {
             .present
             .drain(..)
             .partition(|c| c.nature == Nature::Window && c.awareness == Awareness::Witness);
+        self.injured_before_turning += turning.iter().filter(|c| c.hurt).count();
         self.present = staying;
         turning
     }
 
     /// Put a civilian back on the map, keeping id order.
     pub(crate) fn return_civilian(&mut self, c: Civilian) {
+        self.injured_before_turning -= usize::from(c.hurt);
         self.present.push(c);
         self.present.sort_by_key(|c| c.id);
     }
@@ -480,13 +498,23 @@ impl Crowd {
     /// free exit, nearest the chaos first (ties on the lowest cell). `units` are the
     /// units' cells, which count as chaos and as taken. Returns how many arrived; none
     /// arrive if every exit is taken, and the caller may try again later.
-    pub(crate) fn admit_press(&mut self, grid: &TileGrid, units: &[GridPos]) -> u16 {
+    pub(crate) fn admit_press(
+        &mut self,
+        grid: &TileGrid,
+        units: &[GridPos],
+        reserved: Option<GridPos>,
+    ) -> u16 {
         let chaos = chaos(grid, units);
         let mut exits: Vec<GridPos> = grid
             .exits()
             .iter()
             .copied()
-            .filter(|p| !units.contains(p) && !self.occupies(*p) && !is_hazard(grid, *p))
+            .filter(|p| {
+                Some(*p) != reserved
+                    && !units.contains(p)
+                    && !self.occupies(*p)
+                    && !is_hazard(grid, *p)
+            })
             .collect();
         exits.sort_by_key(|p| {
             let near = chaos
@@ -510,7 +538,12 @@ impl Crowd {
     /// evacuating civilian walks toward the nearest exit and leaves from it, the press
     /// walks toward the chaos, and idle shoppers keep to their stalls. `units` are the
     /// cells units stand on.
-    pub(crate) fn civilian_phase(&mut self, grid: &TileGrid, units: &[GridPos]) {
+    pub(crate) fn civilian_phase(
+        &mut self,
+        grid: &TileGrid,
+        units: &[GridPos],
+        reserved: Option<GridPos>,
+    ) {
         let unit_at = |p: GridPos| units.contains(&p);
         self.flee_hazards(grid);
         // Everyone who started fleeing before this phase spreads panic from where it was
@@ -524,7 +557,7 @@ impl Crowd {
             })
             .collect();
         self.run_fleeing_and_evacuation(grid, &unit_at);
-        self.run_press(grid, units);
+        self.run_press(grid, units, reserved);
         self.run_routines(grid, &unit_at);
         self.spread_panic(grid, &panicking);
     }
@@ -571,7 +604,7 @@ impl Crowd {
     /// The press walks up to `CIVILIAN_STEPS` tiles toward the nearest chaos and stops
     /// within `PRESS_STANDOFF` of it (ADR 0012). It never enters a hazard or an occupied
     /// cell.
-    fn run_press(&mut self, grid: &TileGrid, units: &[GridPos]) {
+    fn run_press(&mut self, grid: &TileGrid, units: &[GridPos], reserved: Option<GridPos>) {
         let chaos = chaos(grid, units);
         let near_chaos = |q: GridPos| {
             chaos
@@ -593,8 +626,12 @@ impl Crowd {
                 if near_chaos(pos) {
                     break;
                 }
-                let open =
-                    |q: GridPos| !is_hazard(grid, q) && !units.contains(&q) && !self.occupies(q);
+                let open = |q: GridPos| {
+                    Some(q) != reserved
+                        && !is_hazard(grid, q)
+                        && !units.contains(&q)
+                        && !self.occupies(q)
+                };
                 match step_toward(grid, pos, &open, &near_chaos) {
                     Some(next) => self.present[i].pos = next,
                     None => break,

@@ -176,7 +176,6 @@ fn tour(
                 plan.location.address()
             );
             commands.insert_resource(Study(false));
-            commands.insert_resource(megacity_tactics::results::Mission(plan.context));
             sim.launch(plan);
         }
         _ if tour.floors => {
@@ -300,7 +299,7 @@ fn drive(
         }
         260 => {
             assert_eq!(
-                city.mission.map(|plan| plan.district),
+                city.campaign.mission().map(|plan| plan.district),
                 Some(city.campaign.districts()[0].id),
                 "Hub deployment"
             );

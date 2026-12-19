@@ -46,6 +46,10 @@ fn enemy(id: u16, pos: GridPos, initiative: u8) -> Unit {
     Unit::new(UnitId(id), Side::Enemy, pos, 10, initiative)
 }
 
+fn horror(id: u16, pos: GridPos, initiative: u8) -> Unit {
+    enemy(id, pos, initiative).with_kind(sim::battle::UnitKind::Window)
+}
+
 fn citizen(id: u16, pos: GridPos) -> Civilian {
     Civilian::new(CivilianId(id), pos, Affiliation::Public)
 }
@@ -71,7 +75,7 @@ fn finish_round(b: &mut Battle, grid: &mut TileGrid) {
 fn a_civilian_who_can_see_an_enemy_becomes_a_witness() {
     let mut g = map(7, 3, &[]);
     let mut b = Battle::with_civilians(
-        vec![squad(1, at(0, 0), 9), enemy(2, at(6, 1), 5)],
+        vec![squad(1, at(0, 0), 9), horror(2, at(6, 1), 5)],
         vec![citizen(10, at(2, 1))],
     );
     assert_eq!(
@@ -87,7 +91,7 @@ fn a_civilian_who_can_see_an_enemy_becomes_a_witness() {
 fn a_wall_between_them_keeps_the_civilian_unaware() {
     let mut g = map(7, 1, &[at(4, 0)]);
     let mut b = Battle::with_civilians(
-        vec![squad(1, at(0, 0), 9), enemy(2, at(6, 0), 5)],
+        vec![squad(1, at(0, 0), 9), horror(2, at(6, 0), 5)],
         vec![citizen(10, at(2, 0))],
     );
     b.apply(&mut g, Command::EndTurn).unwrap();
@@ -96,21 +100,47 @@ fn a_wall_between_them_keeps_the_civilian_unaware() {
 
 #[test]
 fn ordinary_gunfire_makes_no_witness() {
-    // The squad is in full view, but only an enemy is a horror event.
-    let mut g = map(7, 1, &[at(5, 0)]);
-    let mut b = Battle::with_civilians(
-        vec![squad(1, at(2, 0), 9), enemy(2, at(6, 0), 5)],
-        vec![citizen(10, at(0, 0))],
+    let grid = map(7, 1, &[]);
+    let mut shooter = squad(1, at(2, 0), 9);
+    shooter = shooter.with_weapon(sim::ranged::CARBINE);
+    let battle = Battle::with_civilians(
+        vec![shooter, enemy(2, at(6, 0), 5)],
+        vec![citizen(10, at(1, 0))],
     );
-    b.apply(
-        &mut g,
-        Command::Move {
+    let mut s = sim::replay::SimState::mission(grid, 7, battle, 0);
+    assert_eq!(movement(s.battle().unwrap(), 10), Some(Movement::Staying));
+    sim::replay::apply(
+        &mut s,
+        &sim::replay::Command::Battle(Command::Shoot {
             unit: UnitId(1),
-            to: at(3, 0),
-        },
+            target: UnitId(2),
+        }),
     )
     .unwrap();
-    assert_eq!(awareness(&b, 10), Some(Awareness::Unaware));
+    let b = s.battle().unwrap();
+    assert_eq!(awareness(b, 10), Some(Awareness::Unaware));
+    assert_eq!(movement(b, 10), Some(Movement::Fleeing));
+}
+
+#[test]
+fn deployment_records_sight_and_a_refusal_cannot_change_the_crowd() {
+    let grid = map(7, 1, &[]);
+    let mut battle = Battle::with_civilians(
+        vec![squad(1, at(0, 0), 9), horror(2, at(6, 0), 5)],
+        vec![citizen(10, at(2, 0))],
+    );
+    let rejected = Command::Move {
+        unit: UnitId(2),
+        to: at(5, 0),
+    };
+    assert!(battle.apply(&mut grid.clone(), rejected).is_err());
+    assert_eq!(awareness(&battle, 10), Some(Awareness::Unaware));
+    let mut s = sim::replay::SimState::mission(grid, 7, battle, 0);
+    let before = s.battle().unwrap().crowd().clone();
+    assert_eq!(before.witnesses().count(), 1);
+    assert!(sim::replay::apply(&mut s, &sim::replay::Command::Battle(rejected)).is_err());
+    assert_eq!(&before, s.battle().unwrap().crowd());
+    assert_eq!(s.tick(), 1);
 }
 
 fn movement(b: &Battle, id: u16) -> Option<Movement> {
@@ -125,7 +155,7 @@ fn an_enemy_beyond_sight_range_makes_no_witness() {
     for (gap, expected) in [(r + 1, Awareness::Unaware), (r, Awareness::Witness)] {
         let mut g = map(r + 4, 1, &[]);
         let mut b = Battle::with_civilians(
-            vec![squad(1, at(r + 3, 0), 9), enemy(2, at(1 + gap, 0), 5)],
+            vec![squad(1, at(r + 3, 0), 9), horror(2, at(1 + gap, 0), 5)],
             vec![citizen(10, at(1, 0))],
         );
         b.apply(&mut g, Command::EndTurn).unwrap();
@@ -138,7 +168,7 @@ fn a_civilian_who_sees_a_horror_flees_to_an_exit() {
     // ADR 0008 review: a new witness flees by the same rules as fleeing a hazard.
     let mut g = map(7, 3, &[]);
     let mut b = Battle::with_civilians(
-        vec![squad(1, at(0, 0), 9), enemy(2, at(6, 1), 5)],
+        vec![squad(1, at(0, 0), 9), horror(2, at(6, 1), 5)],
         vec![citizen(10, at(2, 1))],
     );
     b.apply(&mut g, Command::EndTurn).unwrap();
@@ -197,7 +227,7 @@ fn an_enemy_walking_into_view_makes_a_witness_and_it_stays_one() {
     // steps to (4,1), where the line of sight passes south of the wall.
     let mut g = map(6, 2, &[at(3, 0)]);
     let mut b = Battle::with_civilians(
-        vec![enemy(2, at(4, 0), 9), squad(1, at(5, 1), 5)],
+        vec![horror(2, at(4, 0), 9), squad(1, at(5, 1), 5)],
         vec![citizen(10, at(0, 0))],
     );
     b.apply(&mut g, Command::Delay { unit: UnitId(2) }).unwrap(); // a no-op look

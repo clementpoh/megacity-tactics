@@ -21,7 +21,9 @@ pub(super) use debris::{Palette, animate, materials};
 #[derive(Resource, Default)]
 pub(super) struct Changes {
     generation: Option<u64>,
-    damaged: BTreeMap<GridPos, u16>,
+    // An impact happens when live HP drops. Remembered wear can change later,
+    // when the squad gets sight of the part again.
+    damaged: BTreeMap<GridPos, (u16, u16)>,
     pending: BTreeMap<GridPos, Change>,
 }
 
@@ -34,6 +36,7 @@ struct Change {
 }
 
 pub(super) fn observe(
+    memory: Option<Res<FogMemory>>,
     grid: Res<MapGrid>,
     blueprint: Res<MapBlueprint>,
     sim: Option<Res<BattleSim>>,
@@ -58,17 +61,25 @@ pub(super) fn observe(
         if start.kind == PartKind::Rubble {
             continue;
         }
-        let old = changes.damaged.get(&pos).copied().unwrap_or(start.hp);
-        if part.hp < start.hp {
-            damaged.insert(pos, part.hp);
+        let hp = memory
+            .as_ref()
+            .and_then(|f| f.remembered_hp(pos))
+            .unwrap_or(part.hp);
+        let (old, previous_live) = changes
+            .damaged
+            .get(&pos)
+            .copied()
+            .unwrap_or((start.hp, start.hp));
+        if part.hp < start.hp || hp < start.hp {
+            damaged.insert(pos, (hp, part.hp));
         }
-        if old == part.hp && (!fresh || old == start.hp) {
+        if old == hp && (!fresh || old == start.hp) {
             continue;
         }
         let Some(&(_, Some(model), root)) = drawn.0.get(&(pos, Layer::Part)) else {
             continue;
         };
-        let hit = !fresh && part.hp < old;
+        let hit = !fresh && hp < old && part.hp < previous_live;
         let detached = if hit
             && part.kind == PartKind::Rubble
             && let Model::Scene(scene) = model.model
@@ -82,7 +93,7 @@ pub(super) fn observe(
             Change {
                 pos,
                 original: model,
-                remaining: f32::from(part.hp) / f32::from(start.hp),
+                remaining: f32::from(hp) / f32::from(start.hp),
                 hit,
                 panels: detached,
             },

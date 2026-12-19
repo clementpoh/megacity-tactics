@@ -74,7 +74,7 @@ fn map(w: u16, d: u16, parts: &[(GridPos, MapPart)], exits: &[GridPos]) -> TileG
 fn units(squad: GridPos, enemy: GridPos) -> Vec<Unit> {
     vec![
         Unit::new(SQUAD, Side::Squad, squad, 10, 9),
-        Unit::new(ENEMY, Side::Enemy, enemy, 10, 1),
+        Unit::new(ENEMY, Side::Enemy, enemy, 10, 1).with_kind(sim::battle::UnitKind::Window),
     ]
 }
 

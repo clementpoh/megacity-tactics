@@ -37,12 +37,6 @@ impl Ap {
         self.0
     }
 
-    /// A pool of exactly `units` quarter-points. Used by searches that explore hypothetical
-    /// pools; the cap still applies to anything granted through `begin_turn`.
-    pub fn from_units(units: u16) -> Self {
-        Self(units)
-    }
-
     /// Start a turn: add `TURN_AP` on top of what carried over, capped at `AP_CAP`.
     pub fn begin_turn(self) -> Self {
         let cap = u16::from(AP_CAP) * UNITS_PER_AP;

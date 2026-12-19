@@ -14,19 +14,19 @@ tracked there or waived, but not that this index is complete: add a row when a p
 | 0016 | Research web | Revelation case boards | Playtest, then decide whether acts are gated by research |
 | 0017 | Bases | Whole record proposed | Accept or change the headquarters and outposts model |
 | 0018 | Non-human enemy roster | Whole record proposed | Accept the roster before any creature is built |
-| 0019 | Facing and sight arcs | Status proposed; enemy turning and flanking damage | Accept the rule; the flank base stays at 100 until balanced |
+| 0019 | Facing and sight arcs | Blind reactions and tuning | Playtest 80% front and 100% flank odds |
 | 0020 | Silt | Spawning and swarm pacing | Decide when and how many Silt spawn |
 | 0021 | Windows | Status proposed; keep-what-it-carried amendment | Accept the Window rules and the loadout amendment |
 | 0022 | Enemy gear | Whole record proposed | Accept the gear sources and procurement costs |
-| 0023 | Ranged combat | Proposed amendment (bulk and heavy weapons, ADR 0024); watch and strays unbuilt | Accept section 3 loudness, bulk and the adjacency limit |
+| 0023 | Ranged combat | Watch, uncovered strays, heavy weapons and bulk | Review the remaining proposals separately from implemented cover impacts and noise |
 | 0025 | Civilians flee | Proposed amendment (Muffled row, ADR 0024) | Accept the Muffled row |
 | 0026 | Tanks and blasts | Oil tanks, barrels, leaks (2026-12-17 amendment) | Decide after the prototype |
 | 0027 | Unconscious and captives | Whole record proposed; not built | Accept the state, then build it |
-| 0028 | Consistency fixes | Ten sections, mostly unbuilt | Accept each section, starting with witnesses (1) and hearing (6) |
+| 0028 | Consistency fixes | Horror classification and accidental injury costs adopted in ADR 0035 | Review remaining proposals including hearing and civilian HP |
 | 0029 | Soldier progression | Whole record proposed; not built | Accept the model (chosen "for now") |
 | 0030 | Art direction | Proposed; palette and visual choices | Accept the direction, then the palette |
 
-Rows marked "Whole record proposed" are not built. Their open questions, if any, are in their ADRs.
+Proposal status and implementation status are tracked separately. See [the rules ledger](implemented.md) for coverage.
 
 ## Story and design questions
 

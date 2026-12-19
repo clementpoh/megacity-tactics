@@ -153,10 +153,12 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
             location,
             standing,
             cover_up_paid,
+            disclosure,
+            compensation,
             heat_added,
             ..
         } => format!(
-            "We acknowledge receipt of your report for {}. Standing {}. Bureau accounts record {} in cover-up costs and +{} district heat.",
+            "We acknowledge receipt of your report for {}. Standing {}. Filing choice: {disclosure:?}. Accounts record {} in cover-up costs, {compensation} in compensation and +{} district heat.",
             location.title(),
             signed(standing),
             cover_up_paid,

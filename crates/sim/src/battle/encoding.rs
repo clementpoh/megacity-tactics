@@ -1,0 +1,135 @@
+//! Fixed replay encoding. Preserve field order for existing journals.
+use super::{Battle, Side, Unit, UnitKind};
+use crate::replay::Fnv1a;
+
+/// Marks a unit kind other than standard in the battle encoding (ADR 0020).
+const KIND_TAG: u64 = 0x5117;
+/// Marks a unit's weapon in the battle encoding (ADR 0023). Written only for an armed unit,
+/// so battles without weapons hash as they did before weapons existed.
+const WEAPON_TAG: u64 = 0x9EA0;
+
+impl Unit {
+    fn encode(&self, h: &mut Fnv1a, legacy: bool) {
+        h.write_u64(match self.side() {
+            Side::Squad => 0,
+            Side::Enemy => 1,
+        });
+        h.write_u64(u64::from(self.pos().x));
+        h.write_u64(u64::from(self.pos().y));
+        h.write_u64(u64::from(self.pos().z));
+        h.write_u64(u64::from(self.hp()));
+        h.write_u64(u64::from(self.initiative()));
+        // Only an armed unit writes its weapon, so battles without weapons hash as they did
+        // before weapons existed (ADR 0023).
+        if let Some(w) = self.weapon() {
+            h.write_u64(WEAPON_TAG);
+            h.write_u64(u64::from(w.ap));
+            h.write_u64(u64::from(w.damage));
+            h.write_u64(u64::from(w.accuracy));
+            h.write_u64(u64::from(w.optimal_range));
+            h.write_u64(u64::from(w.max_range));
+        }
+        // Only kinds other than standard are written, so battles without them hash
+        // as they did before kinds existed. The tag keeps it apart from the AP after.
+        if self.kind() != UnitKind::Standard {
+            h.write_u64(KIND_TAG);
+            h.write_u64(match self.kind() {
+                UnitKind::Standard => 0,
+                UnitKind::Silt => 1,
+                UnitKind::Window => 2,
+            });
+        }
+        if !legacy {
+            if self.facing != crate::fog::Facing::All {
+                h.write_u64(0x46414345);
+                h.write_u64(self.facing as u64);
+            }
+            if !self.conditions.is_empty() {
+                h.write_u64(0x53544154);
+                h.write_u64(self.conditions.len() as u64);
+                for condition in &self.conditions {
+                    h.write_u64(condition.status as u64);
+                    h.write_u64(u64::from(condition.turns));
+                }
+            }
+        }
+    }
+}
+impl Battle {
+    /// Hash a battle in a fixed order: round, active unit, every unit with its AP, and the
+    /// queue order. Units are written sorted by id so the encoding does not depend on the
+    /// order they were added.
+    pub(crate) fn encode(&self, h: &mut Fnv1a, legacy: bool) {
+        if let Some(team) = self.team() {
+            h.write_u64(0x43524557);
+            h.write_u64(u64::from(team.faction.0));
+            h.write_u64(team.progress as u64);
+        }
+        let objective = self.objective();
+        if objective.task() != crate::objectives::Task::Combat {
+            h.write_u64(0x4f424a454354);
+            h.write_u64(objective.task() as u64);
+            h.write_u64(u64::from(objective.progress));
+            h.write_u64(objective.courier.map_or(u64::MAX, |id| u64::from(id.0)));
+            for p in objective.points {
+                h.write_u64(p.map_or(u64::MAX, |p| {
+                    u64::from(p.x) | u64::from(p.y) << 16 | u64::from(p.z) << 32
+                }));
+            }
+        }
+        h.write_u64(u64::from(self.round_number()));
+        h.write_u64(self.active().map_or(u64::MAX, |u| u64::from(u.0)));
+        let mut roster: Vec<_> = self.units.iter().collect();
+        roster.sort_unstable_by_key(|(unit, _)| unit.id());
+        h.write_u64(roster.len() as u64);
+        for (unit, ap) in roster {
+            h.write_u64(u64::from(unit.id().0));
+            unit.encode(h, legacy);
+            h.write_u64(u64::from(ap.units()));
+        }
+        self.round.encode(h, legacy);
+        // Patrols (ADR 0014): each enemy's beat and where it is heading, in unit id order. A
+        // battle with no patrols writes nothing here, so its hash is the one it had before.
+        let mut patrols: Vec<_> = self.patrols().collect();
+        patrols.sort_by_key(|p| p.id());
+        for p in patrols {
+            h.write_u64(1);
+            h.write_u64(u64::from(p.id().0));
+            h.write_u64(p.beat().len() as u64);
+            for c in p.beat() {
+                h.write_u64(u64::from(c.x));
+                h.write_u64(u64::from(c.y));
+                h.write_u64(u64::from(c.z));
+            }
+            h.write_u64(p.heading_index() as u64);
+            h.write_u64(u64::from(p.is_forward()));
+        }
+        self.crowd.encode(h);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        battle::{Condition, Status},
+        grid::GridPos,
+        turn::UnitId,
+    };
+
+    #[test]
+    fn remaining_status_duration_changes_the_replay_hash() {
+        let hash = |turns, legacy| {
+            let mut unit = Unit::new(UnitId(1), Side::Squad, GridPos { x: 0, y: 0, z: 0 }, 10, 1);
+            unit.conditions.push(Condition {
+                status: Status::Burning,
+                turns,
+            });
+            let mut h = Fnv1a::new();
+            unit.encode(&mut h, legacy);
+            h.finish()
+        };
+        assert_ne!(hash(1, false), hash(2, false));
+        assert_eq!(hash(1, true), hash(2, true));
+    }
+}

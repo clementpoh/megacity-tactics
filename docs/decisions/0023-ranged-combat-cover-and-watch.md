@@ -7,7 +7,7 @@ Numbers in this record are tunable placeholders in named constants. Changing a n
 
 ## Context
 
-Every attack today is melee: an adjacent unit, 2 AP, 4 damage, and `BASE_HIT_CHANCE` pinned at 100, so every attack lands (ADR 0019). The design already assumes guns: "shooting, throwing and interacting with objects have varied costs" (tactical.md, Actions), "any map part can be targeted directly, so the squad can shoot a water main", rubble is "low cover" (ADR 0004), and ADR 0012 lists "gunfire in public" as a source of scrutiny. ADR 0022 says people escalate by gear and that each gear step adds a verb, so the first verb, shooting, needs rules before any gear can be built. The UX draft (PR 19) lists hit chance, cover, ranged attacks and overwatch as "waiting on rules".
+The original prototype used melee alone. It cost 2 AP, dealt 4 damage and always landed. ADR 0035 later introduced 80% frontal accuracy. The design already assumes guns: "shooting, throwing and interacting with objects have varied costs" (tactical.md, Actions), "any map part can be targeted directly, so the squad can shoot a water main", rubble is "low cover" (ADR 0004), and ADR 0012 lists "gunfire in public" as a source of scrutiny. ADR 0022 says people escalate by gear and that each gear step adds a verb, so the first verb, shooting, needs rules before any gear can be built. The UX draft (PR 19) lists hit chance, cover, ranged attacks and overwatch as "waiting on rules".
 
 What the rules have to fit:
 
@@ -39,7 +39,7 @@ Range is counted the same way as sight: the greater of the x and y distance. **H
 
 **Who can shoot what.** The shooter must see the target itself: its own line of sight, its own front arc and the sight radius (ADR 0013, 0019). Squad-wide sight is not enough ("squad sight" could be a later perk). A weapon's maximum range is at most `SIGHT_RADIUS`. Steam blocks a shot as it blocks sight, except between adjacent cells. Shooting faces the shooter toward the target at no extra cost, like any attack (ADR 0019), but a target behind the shooter is not visible, so the shooter must turn first (half an AP).
 
-**Melee stays as it is.** Melee keeps its 100 base, its flank bonus and its 4 damage. A unit next to an enemy can choose melee or a shot. Melee is the sure, close, risky option; shooting is the safe, uncertain one.
+**Melee.** Adjacent units can choose a shot or a 4-damage melee attack with an 80% base and 100% flank chance (ADR 0035).
 
 ### 2. Cover is directional and read from the grid
 
@@ -82,7 +82,7 @@ The AP is spent up front because of carryover. If an unused watch gave its AP ba
 
 ### 6. Gunfire raises scrutiny, not witnesses
 
-A round in which any shot is fired adds `GUNFIRE_ROUND` (1) to mission scrutiny, once per round, the way burning fire already does (ADR 0012). Gunfire never makes a witness and does not make civilians flee on its own (ADR 0008); what a stray hits may (a burst main, a hurt civilian). (Superseded for fleeing by ADR 0025, agreed 2026-12-16: civilians who hear a shot within `GUNFIRE_RADIUS` flee.)
+The loudest act counts once per round. Shots raise scrutiny by 1 and blasts set the total to 2. Neither creates a witness. Civilians in earshot can flee (ADR 0025).
 
 ### 7. Prototype weapons
 
@@ -167,8 +167,8 @@ ADR 0028 (proposed) amends this record: section 2 (a civilian who is hit goes do
 
 ## Built (2026-12-17): gunfire scrutiny
 
-Section 6 is built: `scrutiny::GUNFIRE_ROUND` (moved from `ranged`) is added when the first shot of a round is fired, by either side, so the HUD shows it at once; later shots that round add nothing. Explosions count as that round's gunfire too (ADR 0026). A refused shot was never fired and adds nothing; melee is quiet. Tests in `crates/sim/tests/gunfire.rs`.
+Section 6 is built. The first shot raises scrutiny at once. A later blast adds only the difference up to 2. A refused shot adds nothing. See ADR 0035 and the gunfire and tank tests.
 
 ## Proposed amendment (2026-12-17): bulk, loudness and heavy weapons
 
-ADR 0024's proposed amendment of 2026-12-17 (bulk, loudness and heavy weapons) amends this record too: heavy weapons cannot shoot an adjacent target (section 1), and gunfire scrutiny per round follows the loudest shot or blast (section 6). Until it is accepted, the text above stands.
+ADR 0024's loudness rule is implemented for gunfire and explosions. Bulk and heavy weapons remain proposals.

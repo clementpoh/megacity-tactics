@@ -222,6 +222,9 @@ mod tests {
             }
         }
         grid.exit(EXIT);
+        if task == Task::Infiltration {
+            grid.exit(cell(23, 12));
+        }
         let grid = grid.build();
         let mut b = Battle::with_civilians(
             vec![
@@ -276,6 +279,46 @@ mod tests {
         }
         round(&mut b, &mut g);
         assert_eq!(b.outcome(), Some(Outcome::SquadWon));
+    }
+    #[test]
+    fn a_final_hold_does_not_start_a_phantom_round() {
+        let (mut b, mut g) = scenario(Task::Containment, cell(10, 10));
+        for _ in 0..crate::scrutiny::GRACE_ROUNDS - 2 {
+            round(&mut b, &mut g);
+        }
+        walk(&mut b, &mut g, cell(11, 10));
+        let mut state = crate::replay::SimState::mission(g, 7, b, 2);
+        for _ in 0..4 {
+            assert!(
+                crate::replay::apply(
+                    &mut state,
+                    &crate::replay::Command::Battle(Command::EndTurn)
+                )
+                .is_ok()
+            );
+        }
+        assert_eq!(
+            state.battle().and_then(Battle::outcome),
+            Some(Outcome::SquadWon)
+        );
+        assert_eq!(crate::scrutiny::total(&state), 2);
+    }
+
+    #[test]
+    fn press_keeps_the_courier_exit_clear() {
+        let (b, g) = scenario(Task::Infiltration, cell(0, 13));
+        let mut state = crate::replay::SimState::mission(g, 7, b, crate::scrutiny::PRESS_ARRIVES);
+        assert!(state.battle().is_some_and(|b| b.crowd().has_press()));
+        for _ in 0..4 {
+            assert!(state.battle().is_some_and(|b| b.grid_free(EXIT)));
+            assert!(
+                crate::replay::apply(
+                    &mut state,
+                    &crate::replay::Command::Battle(Command::EndTurn)
+                )
+                .is_ok()
+            );
+        }
     }
     #[test]
     fn infiltration_requires_the_courier_to_return() {

@@ -42,7 +42,7 @@ pub(super) fn advance(
     city: Res<CityLayer>,
 ) {
     if flight.elapsed >= DURATION {
-        if city.mission.is_some() {
+        if city.campaign.mission().is_some() {
             commands.remove_resource::<BattlePaused>();
         }
         commands.remove_resource::<Flight>();
@@ -166,7 +166,7 @@ pub(super) fn frame(
     else {
         return;
     };
-    let inbound = city.mission.is_some();
+    let inbound = city.campaign.mission().is_some();
     let t = flight
         .as_ref()
         .map_or(if inbound { 1. } else { 0. }, |f| f.progress(inbound));
@@ -232,7 +232,8 @@ pub(super) fn frame(
             *fog = f;
             *sun = t;
             (light.color, light.illuminance) = city
-                .mission
+                .campaign
+                .mission()
                 .map_or((c, i), |plan| crate::lighting::section_sun(plan.location));
         }
     }

@@ -390,7 +390,14 @@ fn battle_state() -> sim::replay::SimState {
         7,
         Battle::new(vec![
             unit(1, Side::Squad, at(0, 0), 9),
-            unit(2, Side::Enemy, at(3, 0), 5),
+            Unit::with_facing(
+                UnitId(2),
+                Side::Enemy,
+                at(3, 0),
+                10,
+                5,
+                sim::fog::Facing::East,
+            ),
         ]),
         0,
     )

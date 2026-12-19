@@ -1,5 +1,6 @@
 ---
 source: crates/sim/tests/results.rs
+assertion_line: 175
 expression: "mission_report(&end, mission(Stance::Uninvited))"
 ---
 MissionReport {
@@ -35,5 +36,6 @@ MissionReport {
     heat_added: 0,
     press_on_site: false,
     scrutiny_band: Low,
+    injury_cost: 0,
     cover_up_cost: 20,
 }

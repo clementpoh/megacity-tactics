@@ -101,7 +101,7 @@ pub struct MissionReport {
     /// Civilians who left the map before the end.
     pub evacuated: u32,
     /// Civilians hurt in a blast (ADR 0026): accidental civilian harm (`tactical.md`,
-    /// "Civilian harm"). What it costs is not decided yet.
+    /// "Civilian harm"). Press injuries count twice.
     pub civilians_hurt: u32,
     pub standing: StandingChange,
     /// The mission's scrutiny (ADR 0012): the district's heat at the start, plus events
@@ -113,8 +113,61 @@ pub struct MissionReport {
     /// Whether a news crew came to the mission.
     pub press_on_site: bool,
     pub scrutiny_band: Band,
-    /// What covering up every witness costs, with the band's multiplier applied.
+    /// Injury component of the full suppression price, after the band multiplier.
+    pub injury_cost: u32,
+    /// Full suppression price for all witnesses and injuries.
     pub cover_up_cost: u32,
+}
+
+/// Debrief policy for the Bureau's account of the incident (ADR 0035).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Disclosure {
+    Suppress,
+    Selective,
+    Publish,
+}
+
+pub const SELECTIVE_HEAT: u32 = 1;
+pub const PUBLIC_HEAT: u32 = 3;
+pub const SELECTIVE_DIVISOR: u32 = 2;
+pub const CLAIM_MINIMUM: u32 = 100;
+pub const CLAIM_DIVISOR: u32 = 10;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Settlement {
+    pub cover_up_paid: i32,
+    pub compensation: i32,
+    pub heat_added: u32,
+}
+
+impl MissionReport {
+    /// One claim per outside owner. The host's loss already affects standing.
+    pub fn claims(&self) -> impl Iterator<Item = (FactionId, u32)> + '_ {
+        self.collateral.iter().filter_map(|(&owner, &loss)| {
+            (owner != self.standing.faction && loss >= CLAIM_MINIMUM)
+                .then_some((owner, loss / CLAIM_DIVISOR))
+        })
+    }
+
+    /// The preview and campaign ledger use the same figures. With nothing
+    /// to suppress all three choices have the same effect.
+    pub fn settlement(&self, choice: Disclosure) -> Settlement {
+        let (price, extra) = match (choice, self.cover_up_cost) {
+            (_, 0) => (0, 0),
+            (Disclosure::Suppress, n) => (n, 0),
+            (Disclosure::Selective, n) => (n.div_ceil(SELECTIVE_DIVISOR), SELECTIVE_HEAT),
+            (Disclosure::Publish, _) => (0, PUBLIC_HEAT),
+        };
+        let claims = self
+            .claims()
+            .map(|(_, cost)| cost)
+            .fold(0u32, u32::saturating_add);
+        Settlement {
+            cover_up_paid: i32::try_from(price).unwrap_or(i32::MAX),
+            compensation: i32::try_from(claims).unwrap_or(i32::MAX),
+            heat_added: self.heat_added.saturating_add(extra),
+        }
+    }
 }
 
 /// Build the report for a mission from its current state.
@@ -150,6 +203,12 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
         .get(&mission.district_owner)
         .copied()
         .unwrap_or(0);
+    let injury_cost = scrutiny_band.multiply(
+        state
+            .battle()
+            .map_or(0, |b| b.crowd().injury_weight())
+            .saturating_mul(scrutiny::INJURY_COVER_UP),
+    );
     MissionReport {
         outcome,
         collateral: state.collateral().clone(),
@@ -163,7 +222,8 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
         heat_added: scrutiny::drawn(state),
         press_on_site: state.battle().is_some_and(|b| b.crowd().has_press()),
         scrutiny_band,
-        cover_up_cost: scrutiny::cover_up_cost(weighted, scrutiny_band),
+        injury_cost,
+        cover_up_cost: scrutiny::cover_up_cost(weighted, scrutiny_band).saturating_add(injury_cost),
     }
 }
 
