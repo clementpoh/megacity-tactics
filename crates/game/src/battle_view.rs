@@ -25,7 +25,7 @@ use sim::fog::{Facing, in_front_arc};
 use sim::grid::{GridPos, PartKind, TileGrid};
 
 use sim::replay::{Command as SimCommand, SimState, StepError};
-use sim::results::mission_report;
+use sim::results::{MissionContext, MissionReport, mission_report};
 use sim::scrutiny::Band;
 use sim::turn::UnitId;
 
@@ -41,13 +41,13 @@ use crate::models::motion::{
 use crate::models::silt::{bind_silt_body, pose_silt_bodies};
 use crate::models::window::{WindowReveal, bind_window_reveal, play_window_reveals, pose_windows};
 use crate::playtest::Recorder;
-use crate::results::{FactionNames, Mission};
+use crate::results::{FactionNames, PROTOTYPE_CONTEXT};
 use crate::{CellLevel, MapGrid, View};
 
 /// The running battle. Read with `state`; change only with `send`.
 #[derive(Resource)]
 pub struct BattleSim {
-    location: Option<sim::sites::Location>,
+    plan: Option<MissionPlan>,
     state: SimState,
     /// The state the session started from, for restarts and replays.
     start: SimState,
@@ -66,10 +66,29 @@ pub struct BattleSim {
     version: u64,
 }
 
+/// A campaign assignment paired with the exact attempt that is running it.
+/// The borrow prevents a restart between calculating a report and saving its log.
+#[derive(Clone, Copy)]
+pub(crate) struct Dispatch<'a> {
+    plan: MissionPlan,
+    sim: &'a BattleSim,
+}
+
+impl<'a> Dispatch<'a> {
+    pub(crate) fn parts(self) -> (MissionPlan, &'a BattleSim) {
+        (self.plan, self.sim)
+    }
+
+    pub(crate) fn report(self) -> Option<MissionReport> {
+        self.sim.battle()?.outcome()?;
+        Some(mission_report(self.sim.state(), self.plan.context))
+    }
+}
+
 impl BattleSim {
     pub fn new(state: SimState) -> Self {
         Self {
-            location: None,
+            plan: None,
             start: state.clone(),
             state,
             refusal: None,
@@ -119,11 +138,20 @@ impl BattleSim {
     }
 
     pub fn location(&self) -> Option<sim::sites::Location> {
-        self.location
+        self.plan.map(|p| p.location)
     }
+
+    pub(crate) fn context(&self) -> MissionContext {
+        self.plan.map_or(PROTOTYPE_CONTEXT, |plan| plan.context)
+    }
+
+    pub(crate) fn dispatch(&self, plan: MissionPlan) -> Option<Dispatch<'_>> {
+        (self.plan == Some(plan)).then_some(Dispatch { plan, sim: self })
+    }
+
     /// Start a campaign dispatch or standalone section preview.
     pub fn launch(&mut self, mission: MissionPlan) {
-        self.location = Some(mission.location);
+        self.plan = Some(mission);
         self.start = mission.start();
         if let Some(recorder) = &mut self.recorder {
             recorder.set_mission(mission, &self.start);
@@ -859,7 +887,7 @@ pub fn hud_lines(battle: &Battle, refusal: Option<StepError>) -> String {
 /// The mission's politics so far: scrutiny with its band (ADR 0012), witnesses and
 /// civilians evacuated.
 pub fn mission_line(state: &SimState) -> String {
-    let (report, band, witnesses, press) = civic_status(state, &Mission::default());
+    let (report, band, witnesses, press) = civic_status(state, PROTOTYPE_CONTEXT);
     format!(
         "Scrutiny {} ({band})  |  {press}  |  Witnesses {witnesses}  |  Evacuated {}",
         report.scrutiny, report.evacuated,
@@ -868,9 +896,9 @@ pub fn mission_line(state: &SimState) -> String {
 
 fn civic_status(
     state: &SimState,
-    mission: &Mission,
+    mission: MissionContext,
 ) -> (sim::results::MissionReport, &'static str, u32, String) {
-    let report = mission_report(state, mission.0);
+    let report = mission_report(state, mission);
     let band = match report.scrutiny_band {
         Band::Low => "low",
         Band::Medium => "medium",

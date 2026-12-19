@@ -20,20 +20,11 @@ use crate::models::motion::CombatPlayback;
 #[derive(Resource, Clone, Debug, Default)]
 pub struct MissionResults(pub Option<MissionReport>);
 
-/// The mission's politics: who owns the site, and whether they asked for it.
-#[derive(Resource, Clone, Copy, Debug)]
-pub struct Mission(pub MissionContext);
-
-impl Default for Mission {
-    /// The prototype mission: the agency entered faction 1's district uninvited.
-    /// Faction 1 owns the prototype map's walls.
-    fn default() -> Self {
-        Self(MissionContext {
-            district_owner: FactionId(1),
-            stance: Stance::Uninvited,
-        })
-    }
-}
+/// Standalone prototype battles enter the market uninvited.
+pub(crate) const PROTOTYPE_CONTEXT: MissionContext = MissionContext {
+    district_owner: sim::prototype_map::DISTRICT_OWNER,
+    stance: Stance::Uninvited,
+};
 
 /// Display names for factions. Placeholder until the faction roster moves into data
 /// files (AGENTS.md, "Data over hard-coding"); unnamed factions show as "Faction N".
@@ -79,8 +70,14 @@ impl Plugin for ResultsPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<MissionResults>()
             .init_resource::<FactionNames>()
-            .init_resource::<Mission>()
-            .add_systems(Update, (publish_results, show_results).chain());
+            .add_systems(
+                Update,
+                (
+                    publish_results.after(crate::battle_view::end_turn_and_delay_keys),
+                    show_results,
+                )
+                    .chain(),
+            );
     }
 }
 
@@ -179,8 +176,8 @@ pub fn publish_results(
     paused: Option<Res<BattlePaused>>,
     playback: Option<Res<CombatPlayback>>,
     figures: Option<Res<UnitAssets>>,
-    mission: Res<Mission>,
     mut results: ResMut<MissionResults>,
+    mut published: Local<Option<u64>>,
 ) {
     let Some(sim) = sim else { return };
     // On the city map, the last battle is over and already debriefed.
@@ -190,12 +187,16 @@ pub fn publish_results(
     {
         return;
     }
-    if results.0.is_some() {
+    if *published == Some(sim.version()) && !results.is_changed() {
         return;
     }
-    let decided = sim.battle().is_some_and(|b| b.outcome().is_some());
-    if decided {
-        results.0 = Some(mission_report(sim.state(), mission.0));
+    *published = Some(sim.version());
+    let report = sim
+        .battle()
+        .and_then(|b| b.outcome())
+        .map(|_| mission_report(sim.state(), sim.context()));
+    if results.0 != report {
+        results.0 = report;
     }
 }
 

@@ -6,7 +6,7 @@ use super::{
 };
 use crate::View;
 use crate::camera::{CameraFocus, CameraRig, CameraTarget, squad_centre};
-use crate::results::{Mission, MissionResults};
+use crate::results::MissionResults;
 use bevy::prelude::*;
 use sim::ap::{AP_CAP, UNITS_PER_AP};
 use sim::battle::{Battle, Outcome, Side};
@@ -362,7 +362,6 @@ pub(super) fn render(
     expanded: Res<CombatLogExpanded>,
     aim: Res<ShotHover>,
     view: Option<Res<View>>,
-    mission: Option<Res<Mission>>,
     paused: Option<Res<BattlePaused>>,
     results: Option<Res<MissionResults>>,
     mut previous: Local<Option<Snapshot>>,
@@ -396,7 +395,6 @@ pub(super) fn render(
     };
     let tight = state.size.x < 1020. || state.size.y < 570.;
     let margin = if tight { 8. } else { 18. };
-    let context = mission.map_or_else(Mission::default, |m| *m);
     let ui = Layout {
         assets: &assets,
         state,
@@ -405,7 +403,7 @@ pub(super) fn render(
     };
     ui.header(&mut commands, battle, sim.location());
     if !state.help || (state.size.y >= 480. && state.size.x >= 740.) {
-        ui.civic(&mut commands, &sim, &context);
+        ui.civic(&mut commands, &sim);
     }
     ui.footer(&mut commands, battle);
     ui.feedback(&mut commands, &sim);
@@ -516,9 +514,9 @@ impl Layout<'_> {
             });
     }
 
-    fn civic(&self, commands: &mut Commands, sim: &BattleSim, mission: &Mission) {
+    fn civic(&self, commands: &mut Commands, sim: &BattleSim) {
         let f = self.assets;
-        let (report, band, witnesses, press) = civic_status(sim.state(), mission);
+        let (report, band, witnesses, press) = civic_status(sim.state(), sim.context());
         let color = match report.scrutiny_band {
             Band::Low => MINT,
             Band::Medium => GOLD,

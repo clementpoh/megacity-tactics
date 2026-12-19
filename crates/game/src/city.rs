@@ -22,7 +22,7 @@ mod texture;
 mod view;
 use bevy::prelude::*;
 use hud::{Action, Screen, Selection};
-use sim::city::{Campaign, CityError, CityEvent, MissionPlan};
+use sim::city::{Campaign, CityError, CityEvent};
 use sim::heat::{EXPOSE_AT, INQUIRY_AT};
 use sim::results::Stance;
 use sim::scrutiny::PRESS_ARRIVES;
@@ -30,7 +30,7 @@ use sim::sites::Building;
 
 use crate::battle_view::{BattlePaused, BattleSim};
 use crate::fog::FogMemory;
-use crate::results::{FactionNames, Mission, MissionResults};
+use crate::results::{FactionNames, MissionResults};
 
 /// The campaign, what happened last, and whether the city map is up.
 #[derive(Resource, Clone, Debug)]
@@ -40,8 +40,6 @@ pub struct CityLayer {
     pub news: Vec<CityEvent>,
     /// Why the last command was refused, if it was.
     pub refusal: Option<CityError>,
-    /// `Some` while a mission is being fought; the city map is up otherwise.
-    pub mission: Option<MissionPlan>,
 }
 
 impl CityLayer {
@@ -50,7 +48,6 @@ impl CityLayer {
             campaign,
             news,
             refusal: None,
-            mission: None,
         }
     }
 
@@ -74,7 +71,6 @@ impl Plugin for CityPlugin {
             app.insert_resource(CityLayer::prototype());
         }
         app.init_resource::<FactionNames>()
-            .init_resource::<Mission>()
             .init_resource::<MissionResults>()
             .insert_resource(BattlePaused)
             .init_resource::<Selection>()
@@ -127,24 +123,24 @@ fn city_keys(
     mut selection: ResMut<Selection>,
     mut city: ResMut<CityLayer>,
     sim: Option<ResMut<BattleSim>>,
-    mut mission: ResMut<Mission>,
     mut results: ResMut<MissionResults>,
     fog: Option<ResMut<FogMemory>>,
     roots: Query<(), With<view::CityRoot>>,
     mut save: Option<ResMut<crate::saves::Slot>>,
 ) {
-    if let Some(plan) = city.mission {
+    if let Some(plan) = city.campaign.mission() {
         if (keys.just_pressed(KeyCode::Enter) || click == Some(Action::Debrief))
-            && let Some(report) = &results.0
+            && results.0.is_some()
+            && let Some(dispatch) = sim.as_deref().and_then(|battle| battle.dispatch(plan))
+            && let Some(report) = dispatch.report()
         {
-            let outcome = city.campaign.debrief(report);
+            let outcome = city.campaign.debrief(&report);
             let success = outcome.is_ok();
             city.record(outcome);
             if success {
-                if let (Some(slot), Some(battle)) = (save.as_mut(), sim.as_ref()) {
-                    slot.complete(plan, battle);
+                if let Some(slot) = save.as_mut() {
+                    slot.complete(dispatch);
                 }
-                city.mission = None;
                 results.0 = None;
                 selection.reset_news();
                 commands.insert_resource(BattlePaused);
@@ -301,18 +297,15 @@ fn city_keys(
         return;
     };
     selection.index = Some(index);
+    let Some(mut sim) = sim else { return };
     match city.campaign.launch(district) {
         Ok(plan) => {
             city.refusal = None;
             city.news.clear();
-            city.mission = Some(plan);
-            if let Some(mut sim) = sim {
-                sim.launch(plan);
-            }
+            sim.launch(plan);
             if let Some(mut fog) = fog {
                 *fog = FogMemory::default();
             }
-            mission.0 = plan.context;
             results.0 = None;
             if roots.is_empty() {
                 commands.remove_resource::<BattlePaused>();
@@ -597,7 +590,7 @@ mod tests {
         app.update();
         let city = app.world().resource::<CityLayer>();
         assert_eq!(city.refusal, Some(CityError::NoIncident));
-        assert!(city.mission.is_none());
+        assert!(city.campaign.mission().is_none());
         assert_eq!(city.campaign.day(), 1);
         assert!(!app.world().contains_resource::<view::Flight>());
         app.world_mut()
@@ -642,7 +635,7 @@ mod tests {
         let city = app.world().resource::<CityLayer>();
         assert_eq!(city.campaign, before.campaign);
         assert_eq!(city.news, before.news);
-        assert!(city.mission.is_none() && city.refusal.is_none());
+        assert!(city.campaign.mission().is_none() && city.refusal.is_none());
         assert!(!app.world().contains_resource::<view::Flight>());
         assert!(app.world().contains_resource::<BattlePaused>());
     }
@@ -684,7 +677,12 @@ mod tests {
         );
         click(&mut app, Action::File(location.building()));
         click(&mut app, Action::Launch(i));
-        let plan = app.world().resource::<CityLayer>().mission.unwrap();
+        let plan = app
+            .world()
+            .resource::<CityLayer>()
+            .campaign
+            .mission()
+            .unwrap();
         assert_eq!(plan.location, location);
         let mut battle = app.world_mut().resource_mut::<BattleSim>();
         battle.restart();
@@ -752,7 +750,10 @@ mod tests {
         let plan = expected.launch(district).unwrap();
         click(&mut app, Action::Select(index));
         click(&mut app, Action::Launch(index));
-        assert_eq!(app.world().resource::<CityLayer>().mission, Some(plan));
+        assert_eq!(
+            app.world().resource::<CityLayer>().campaign.mission(),
+            Some(plan)
+        );
         assert!(app.world().contains_resource::<view::Flight>());
         assert!(app.world().contains_resource::<BattlePaused>());
         for _ in 0..20 {
@@ -762,9 +763,20 @@ mod tests {
         assert!(!app.world().contains_resource::<view::Flight>());
         let sim = app.world().resource::<BattleSim>();
         assert!(sim.log().is_empty());
-        let mut report = sim::results::mission_report(sim.state(), plan.context);
-        report.outcome = Some(sim::battle::Outcome::SquadWon);
-        report.heat_added = 7;
+        let mut battle = app.world_mut().resource_mut::<BattleSim>();
+        for _ in 0..120 {
+            let b = battle.battle().unwrap();
+            if b.outcome().is_some() {
+                break;
+            }
+            let unit = b.active().unwrap();
+            if b.unit(unit).unwrap().side() == sim::battle::Side::Squad {
+                battle.send(sim::battle::Command::Ignite { unit });
+            }
+            battle.send(sim::battle::Command::EndTurn);
+        }
+        let report = battle.dispatch(plan).unwrap().report().unwrap();
+        let heat = report.heat_added.saturating_sub(sim::heat::DECAY_PER_DAY);
         app.world_mut().resource_mut::<MissionResults>().0 = Some(report);
         app.update();
         click(&mut app, Action::Debrief);
@@ -781,9 +793,9 @@ mod tests {
             app.update();
         }
         let city = app.world().resource::<CityLayer>();
-        assert!(city.mission.is_none() && city.refusal.is_none());
+        assert!(city.campaign.mission().is_none() && city.refusal.is_none());
         assert_eq!(city.campaign.day(), 2);
-        assert_eq!(city.campaign.heat(district), 7 - sim::heat::DECAY_PER_DAY);
+        assert_eq!(city.campaign.heat(district), heat);
         assert!(app.world().contains_resource::<BattlePaused>());
         assert!(!app.world().contains_resource::<view::Flight>());
     }

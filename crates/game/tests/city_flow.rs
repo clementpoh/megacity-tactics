@@ -14,7 +14,6 @@ use sim::battle::{Command, Outcome};
 use sim::heat::{DECAY_PER_DAY, DistrictId};
 use sim::prototype_map::{prototype_map, prototype_state};
 use sim::replay::state_hash;
-use sim::results::mission_report;
 use sim::turn::UnitId;
 
 fn app() -> App {
@@ -76,21 +75,54 @@ fn open_district(app: &App) -> (KeyCode, DistrictId) {
     (KEYS[i], d.id)
 }
 
-/// Finish the running mission with a fixed report and press Enter to debrief it.
-fn finish_and_debrief(app: &mut App, heat_added: u32) {
-    let plan = city(app).mission.expect("a mission is running");
-    let mut report = mission_report(app.world().resource::<BattleSim>().state(), plan.context);
-    report.outcome = Some(Outcome::SquadWon);
-    report.heat_added = heat_added;
-    app.world_mut().resource_mut::<MissionResults>().0 = Some(report);
-    tap(app, KeyCode::Enter);
+fn finish(app: &mut App) {
+    // Drive a real outcome through logged commands so a reload can independently
+    // reconstruct the report and its funding, heat and standing changes.
+    let mut sim = app.world_mut().resource_mut::<BattleSim>();
+    for _ in 0..120 {
+        let b = sim.battle().unwrap();
+        if b.outcome().is_some() {
+            break;
+        }
+        let id = b.active().unwrap();
+        if b.unit(id).unwrap().side() == sim::battle::Side::Squad {
+            sim.send(Command::Ignite { unit: id });
+        }
+        sim.send(Command::EndTurn);
+    }
+    assert!(sim.battle().unwrap().outcome().is_some());
+}
+
+#[test]
+fn restarting_at_results_cannot_debrief_or_save_the_previous_attempt() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("campaign.json");
+    let mut running = app();
+    megacity_tactics::saves::install(&mut running, path.clone()).unwrap();
+    let key = open_district(&running).0;
+    tap(&mut running, key);
+    finish(&mut running);
+    running.update();
+    let old = running.world().resource::<MissionResults>().clone();
+    assert!(old.0.is_some());
+    let before = city(&running).campaign.clone();
+    tap(&mut running, KeyCode::KeyR);
+    assert!(running.world().resource::<MissionResults>().0.is_none());
+    // Even a stale panel cannot authorize a debrief.
+    running.insert_resource(old);
+    tap(&mut running, KeyCode::Enter);
+    assert_eq!(city(&running).campaign, before);
+    let mut restored = app();
+    megacity_tactics::saves::install(&mut restored, path).unwrap();
+    assert_eq!(city(&restored).campaign, before);
+    assert!(restored.world().resource::<BattleSim>().log().is_empty());
 }
 
 #[test]
 fn the_game_starts_on_the_city_map_with_the_battle_paused() {
     let app = app();
     assert!(paused(&app));
-    assert!(city(&app).mission.is_none());
+    assert!(city(&app).campaign.mission().is_none());
 }
 
 #[test]
@@ -126,12 +158,15 @@ fn landmark_keys_only_control_the_active_screen() {
     tap(&mut app, KeyCode::Space);
     tap(&mut app, launch);
     assert_eq!(city(&app).campaign, before);
-    assert!(paused(&app) && city(&app).mission.is_none());
+    assert!(paused(&app) && city(&app).campaign.mission().is_none());
     assert!(app.world().resource::<BattleSim>().log().is_empty());
 
     tap(&mut app, KeyCode::Escape);
     tap(&mut app, launch);
-    assert_eq!(city(&app).mission.map(|m| m.district), Some(district));
+    assert_eq!(
+        city(&app).campaign.mission().map(|m| m.district),
+        Some(district)
+    );
     tap(&mut app, KeyCode::KeyL);
     assert!(app.world().resource::<CombatLogExpanded>().0);
     assert!(!shows(&mut app, "Senate of Calyx"));
@@ -148,13 +183,37 @@ fn heat_from_one_mission_starts_the_next_one_in_that_district() {
         !paused(&app),
         "the battle takes input once a mission launches"
     );
-    assert_eq!(city(&app).mission.map(|m| m.district), Some(district));
+    assert_eq!(
+        city(&app).campaign.mission().map(|m| m.district),
+        Some(district)
+    );
 
-    finish_and_debrief(&mut app, 7);
+    // Let time beyond the grace period generate real, replayable heat.
+    {
+        let mut sim = app.world_mut().resource_mut::<BattleSim>();
+        while sim.battle().unwrap().round_number() <= sim::scrutiny::GRACE_ROUNDS {
+            sim.send(Command::EndTurn);
+            assert_eq!(sim.refusal(), None);
+        }
+    }
+    finish(&mut app);
+    app.update();
+    let heat_added = app
+        .world()
+        .resource::<MissionResults>()
+        .0
+        .as_ref()
+        .unwrap()
+        .heat_added;
+    assert!(heat_added > DECAY_PER_DAY);
+    tap(&mut app, KeyCode::Enter);
     assert!(paused(&app), "back on the city map");
-    assert!(city(&app).mission.is_none());
+    assert!(city(&app).campaign.mission().is_none());
     assert!(app.world().resource::<MissionResults>().0.is_none());
-    assert_eq!(city(&app).campaign.heat(district), 7 - DECAY_PER_DAY);
+    assert_eq!(
+        city(&app).campaign.heat(district),
+        heat_added - DECAY_PER_DAY
+    );
 
     // Wait for a new incident there, then go back.
     for _ in 0..200 {
@@ -207,11 +266,14 @@ fn a_playtest_recording_replays_after_a_restart() {
         .unwrap()
         .path();
 
-    let site = city(&app).mission.unwrap().location;
+    let site = city(&app).campaign.mission().unwrap().location;
     let data = std::fs::read_to_string(&first).unwrap();
     let header: serde_json::Value = serde_json::from_str(data.lines().next().unwrap()).unwrap();
-    assert_eq!(header["version"], 4);
-    assert_eq!(header["task"], city(&app).mission.unwrap().task.name());
+    assert_eq!(header["version"], 5);
+    assert_eq!(
+        header["task"],
+        city(&app).campaign.mission().unwrap().task.name()
+    );
     assert_eq!(header["site"], site.key());
     tap(&mut app, KeyCode::KeyR);
     assert_eq!(app.world().resource::<BattleSim>().location(), Some(site));
@@ -292,7 +354,7 @@ fn reopening_restores_city_then_a_live_mission_and_a_debrief() {
         })
         .unwrap();
     tap(&mut restored, KEYS[i]);
-    let plan = city(&restored).mission.unwrap();
+    let plan = city(&restored).campaign.mission().unwrap();
     restored
         .world_mut()
         .resource_mut::<BattleSim>()
@@ -316,7 +378,7 @@ fn reopening_restores_city_then_a_live_mission_and_a_debrief() {
     let hash = state_hash(state);
     let mut live = reopen();
     assert!(!paused(&live));
-    assert_eq!(city(&live).mission, Some(plan));
+    assert_eq!(city(&live).campaign.mission(), Some(plan));
     assert_eq!(
         state_hash(live.world().resource::<BattleSim>().state()),
         hash
@@ -335,27 +397,13 @@ fn reopening_restores_city_then_a_live_mission_and_a_debrief() {
     tap(&mut live, KeyCode::KeyR);
     let mut restarted = reopen();
     assert!(restarted.world().resource::<BattleSim>().log().is_empty());
-    // Drive a real outcome through logged commands so a reload can independently
-    // reconstruct the report and its funding, heat and standing changes.
-    let mut sim = restarted.world_mut().resource_mut::<BattleSim>();
-    for _ in 0..120 {
-        let b = sim.battle().unwrap();
-        if b.outcome().is_some() {
-            break;
-        }
-        let id = b.active().unwrap();
-        if b.unit(id).unwrap().side() == sim::battle::Side::Squad {
-            sim.send(Command::Ignite { unit: id });
-        }
-        sim.send(Command::EndTurn);
-    }
-    assert!(sim.battle().unwrap().outcome().is_some());
+    finish(&mut restarted);
     restarted.update();
     let mut results = reopen();
     results.update();
     assert!(results.world().resource::<MissionResults>().0.is_some());
     tap(&mut results, KeyCode::Enter);
-    assert!(city(&results).mission.is_none());
+    assert!(city(&results).campaign.mission().is_none());
     let debrief = reopen();
     assert!(paused(&debrief));
     assert!(
@@ -423,6 +471,36 @@ fn containment_can_finish_after_reopening_halfway_through_the_hold() {
     assert_eq!(b.objective().status(b), "Seal held  1/2 rounds");
     finish_round(&mut sim);
     assert_eq!(sim.battle().unwrap().outcome(), Some(Outcome::SquadWon));
+}
+
+#[test]
+fn autosave_preserves_the_last_valid_dispatch_if_the_battle_is_replaced() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("campaign.json");
+    let mut live = app();
+    megacity_tactics::saves::install(&mut live, path.clone()).unwrap();
+    let key = open_district(&live).0;
+    tap(&mut live, key);
+    let plan = city(&live).campaign.mission().unwrap();
+    let saved = std::fs::read(&path).unwrap();
+    let (_, other) = megacity_tactics::playtest::sections()
+        .find(|(_, preview)| *preview != plan)
+        .unwrap();
+    live.world_mut().resource_mut::<BattleSim>().launch(other);
+    live.update();
+    assert_eq!(std::fs::read(&path).unwrap(), saved);
+    let mut sim = live.world_mut().resource_mut::<BattleSim>();
+    sim.launch(plan);
+    sim.send(Command::EndTurn);
+    live.update();
+    assert_ne!(std::fs::read(&path).unwrap(), saved);
+    let mut restored = app();
+    megacity_tactics::saves::install(&mut restored, path).unwrap();
+    assert_eq!(city(&restored).campaign.mission(), Some(plan));
+    assert_eq!(
+        restored.world().resource::<BattleSim>().log(),
+        live.world().resource::<BattleSim>().log()
+    );
 }
 
 #[test]

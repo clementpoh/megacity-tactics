@@ -1,10 +1,9 @@
 //! One versioned journal per campaign. Replay through the same command boundaries
 //! as live play. No Bevy entities or mutable simulation internals on disk.
 use crate::{
-    battle_view::{BattlePaused, BattleSim},
+    battle_view::{BattlePaused, BattleSim, Dispatch},
     city::CityLayer,
     playtest::{Entry, Layout},
-    results::Mission,
 };
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -35,7 +34,8 @@ struct Attempt {
     hash: u64,
 }
 impl Attempt {
-    fn capture(plan: MissionPlan, sim: &BattleSim) -> Self {
+    fn capture(dispatch: Dispatch<'_>) -> Self {
+        let (plan, sim) = dispatch.parts();
         Self {
             layout: Layout::capture(plan.city_seed, sim.start()),
             start_hash: state_hash(sim.start()),
@@ -124,8 +124,7 @@ impl Journal {
             }
         }
         if let Some(attempt) = &self.active {
-            let (plan, _) = attempt.replay(&mut city)?;
-            city.mission = Some(plan);
+            attempt.replay(&mut city)?;
             city.news.clear();
         }
         Ok(city)
@@ -153,10 +152,10 @@ impl Slot {
             .history
             .push(Decision::Restore(room.name().into()));
     }
-    pub fn complete(&mut self, plan: MissionPlan, sim: &BattleSim) {
+    pub fn complete(&mut self, dispatch: Dispatch<'_>) {
         self.journal
             .history
-            .push(Decision::Debrief(Box::new(Attempt::capture(plan, sim))));
+            .push(Decision::Debrief(Box::new(Attempt::capture(dispatch))));
     }
 }
 
@@ -175,7 +174,7 @@ pub fn install(app: &mut App, path: PathBuf) -> io::Result<()> {
         Err(e) => return Err(e),
     };
     let city = journal.restore()?;
-    if let (Some(plan), Some(attempt)) = (city.mission, &journal.active) {
+    if let (Some(plan), Some(attempt)) = (city.campaign.mission(), &journal.active) {
         let mut fog = crate::fog::FogMemory::default();
         fog.update(
             &journal
@@ -187,8 +186,7 @@ pub fn install(app: &mut App, path: PathBuf) -> io::Result<()> {
         app.world_mut()
             .resource_mut::<BattleSim>()
             .resume(plan, &attempt.commands);
-        app.insert_resource(fog)
-            .insert_resource(Mission(plan.context));
+        app.insert_resource(fog);
         app.world_mut().remove_resource::<BattlePaused>();
     }
     app.insert_resource(city)
@@ -227,25 +225,30 @@ fn autosave(
     sim: Res<BattleSim>,
     fog: Option<Res<crate::fog::FogMemory>>,
 ) {
-    let revision = (
-        slot.journal.history.len(),
-        city.mission.map(|_| sim.version()),
-    );
-    if slot.last == Some(revision) {
+    let mission = city.campaign.mission();
+    let revision = (slot.journal.history.len(), mission.map(|_| sim.version()));
+    let dispatch = mission
+        .map(|plan| {
+            sim.dispatch(plan)
+                .ok_or_else(|| invalid("battle does not match campaign assignment"))
+        })
+        .transpose();
+    if dispatch.is_ok() && slot.last == Some(revision) && slot.error.is_none() {
         return;
     }
-    slot.journal.explored = if city.mission.is_some() {
-        fog.iter()
-            .flat_map(|f| f.known())
-            .map(|p| (p.x, p.y, p.z))
-            .collect()
-    } else {
-        Vec::new()
-    };
-    slot.journal.active = city.mission.map(|plan| Attempt::capture(plan, &sim));
-    let result = serde_json::to_vec(&slot.journal)
-        .map_err(io::Error::from)
-        .and_then(|data| replace(&slot.path, &data));
+    let result = dispatch.and_then(|active| {
+        slot.journal.explored = if active.is_some() {
+            fog.iter()
+                .flat_map(|f| f.known())
+                .map(|p| (p.x, p.y, p.z))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        slot.journal.active = active.map(Attempt::capture);
+        let data = serde_json::to_vec(&slot.journal)?;
+        replace(&slot.path, &data)
+    });
     match result {
         Ok(()) => {
             slot.last = Some(revision);

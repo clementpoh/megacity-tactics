@@ -658,7 +658,7 @@ pub(super) fn pointer(
             click = Some(action);
         }
     }
-    if city.mission.is_none()
+    if city.campaign.mission().is_none()
         && selection.screen == Screen::Map
         && pressed
         && click.is_none()
@@ -716,7 +716,7 @@ pub(super) fn show_city(
     for panel in &panels {
         commands.entity(panel).despawn();
     }
-    if flight.is_some() || (city.mission.is_some() && results.0.is_none()) {
+    if flight.is_some() || (city.campaign.mission().is_some() && results.0.is_none()) {
         return;
     }
     let small = size.x < 985. || size.y < 625.;
@@ -734,7 +734,7 @@ pub(super) fn show_city(
         regular: font("fonts/FiraSans-Regular.ttf"),
         bold: font("fonts/FiraSans-Bold.ttf"),
     };
-    if city.mission.is_some() {
+    if city.campaign.mission().is_some() {
         commands
             .spawn(plate(Node {
                 bottom: px(18),
