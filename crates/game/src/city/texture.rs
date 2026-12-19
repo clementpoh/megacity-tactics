@@ -197,6 +197,29 @@ impl Finish {
     }
 }
 
+// Warped wave crests catch light in a few thin ribbons over darker water.
+// Sample the same periodic field for colour and normals across the whole pool.
+pub(super) fn basin_maps() -> (Image, Image) {
+    let mut colours = Vec::with_capacity(SIDE * SIDE);
+    let mut normals = Vec::with_capacity(SIDE * SIDE);
+    for i in 0..SIDE * SIDE {
+        let p = Vec2::new((i % SIDE) as f32, (i / SIDE) as f32) / SIDE as f32;
+        let swell = noise(p, 4) - 0.5;
+        let warp = noise(p, 11) - 0.5;
+        let a = (TAU * p.dot(Vec2::new(3., 9.)) + 4. * swell + 2. * warp).sin();
+        let b = (TAU * p.dot(Vec2::new(-5., 7.)) - 5. * swell + 1.6 * warp).sin();
+        let crest = (TAU * p.dot(Vec2::new(1., 10.)) + 3.4 * swell + 1.5 * warp).sin();
+        let glint = (1. - (crest + 0.32 * b).abs() * 3.).max(0.).powi(2)
+            * (0.32 + 0.28 * a + 0.4 * warp).clamp(0., 0.75);
+        let deep = Vec3::new(0.004, 0.105, 0.19);
+        let sky = Vec3::new(0.015, 0.58, 0.56);
+        let colour = deep.lerp(sky, (0.32 + swell * 0.8 + 0.084 * (a + b)).clamp(0., 1.));
+        colours.push(colour.lerp(Vec3::new(0.64, 1., 1.), glint));
+        normals.push(Vec3::new(0.1 * (a - b), 0.14 * (a + b), 1.).normalize() * 0.5 + 0.5);
+    }
+    (tile(colours), tile(normals))
+}
+
 // Average in linear space for both colours and encoded normal vectors.
 fn tile(mut level: Vec<Vec3>) -> Image {
     let mut image = Image::new_uninit(

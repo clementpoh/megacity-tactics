@@ -135,7 +135,24 @@ fn balcony(m: &mut Batch, style: Architecture, edges: u8) {
         m.block(p + up(0.29), v(0.043, 0.28, 0.043), yaw, NAVY);
     }
 }
+// Bit order matches radial(): +Z, +X, -Z, -X.
+pub(super) fn edges(p: GridPos, connected: impl Fn(GridPos) -> bool) -> u8 {
+    let mut mask = 0;
+    for (i, (dx, dy)) in [(0, 1), (1, 0), (0, -1), (-1, 0)].into_iter().enumerate() {
+        let q = GridPos {
+            x: p.x.wrapping_add_signed(dx),
+            y: p.y.wrapping_add_signed(dy),
+            ..p
+        };
+        if !connected(q) {
+            mask |= 1 << i;
+        }
+    }
+    mask
+}
+
 pub(super) struct Floors {
+    basins: [Handle<Mesh>; 16],
     tiles: BTreeMap<(Architecture, u8), Handle<Mesh>>,
     crests: BTreeMap<sim::grid::FactionId, Handle<Mesh>>,
     runners: BTreeMap<(bool, u32), Handle<Mesh>>,
@@ -199,6 +216,7 @@ impl Floors {
             .into_iter()
             .collect();
         Self {
+            basins: std::array::from_fn(|i| meshes.add(basins::mesh(i as u8))),
             tiles: models,
             runners,
             crests,
@@ -209,21 +227,14 @@ impl Floors {
         self.crests.get(&owner).cloned().map(Mesh3d)
     }
 
+    pub(super) fn basin(&self, mask: u8) -> Handle<Mesh> {
+        self.basins[mask as usize].clone()
+    }
+
     pub(super) fn tile(&self, site: Location, p: GridPos, grid: &TileGrid) -> Handle<Mesh> {
         let n = site.entrance();
         let key = if p.z > 0 {
-            let mut edges = 0;
-            for (i, (dx, dy)) in [(0, 1), (1, 0), (0, -1), (-1, 0)].into_iter().enumerate() {
-                let q = GridPos {
-                    x: p.x.wrapping_add_signed(dx),
-                    y: p.y.wrapping_add_signed(dy),
-                    ..p
-                };
-                if grid.get(q).is_none() {
-                    edges |= 1 << i;
-                }
-            }
-            4 + edges
+            4 + edges(p, |q| grid.get(q).is_some())
         } else if (p.x == n && p.y == 1 || p.x.is_multiple_of(8) && p.y % 5 == 3)
             && let Some(crest) = grid
                 .get(p)

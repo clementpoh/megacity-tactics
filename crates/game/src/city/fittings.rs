@@ -4,6 +4,7 @@ use super::geometry::*;
 use crate::{Look, Shade, Shape};
 use bevy::prelude::*;
 use sim::sites::{Architecture, Area, Location};
+pub(crate) mod basins;
 mod identity;
 mod surround;
 mod tiles;
@@ -440,6 +441,7 @@ impl Fittings {
             Fitting::Furniture(piece) => self.models[&piece].clone(),
             Fitting::Desk(style) => self.desks[&style].clone(),
             Fitting::Floor(site) => self.floors.tile(site, pos, grid),
+            Fitting::Basin(edges) => self.floors.basin(edges),
         };
         (Mesh3d(mesh), MeshMaterial3d(self.finish.clone()))
     }
@@ -473,6 +475,7 @@ pub(crate) enum Fitting {
     Furniture(Piece),
     Desk(Architecture),
     Floor(Location),
+    Basin(u8),
 }
 impl Fitting {
     pub(crate) fn name(self) -> &'static str {
@@ -482,6 +485,7 @@ impl Fitting {
             Self::Furniture(piece) => piece.name(),
             Self::Desk(_) => "desk",
             Self::Floor(_) => "floor",
+            Self::Basin(_) => "basin",
         }
     }
 
@@ -490,6 +494,7 @@ impl Fitting {
             Self::Foot | Self::Landing => (0.20, Debris::Chips),
             Self::Furniture(piece) => return piece.surface(),
             Self::Desk(_) => (0.67, Debris::Timber),
+            Self::Basin(_) => (basins::BED, Debris::Chips),
             Self::Floor(site) => (
                 0.165,
                 if site.area() == Area::Residence {
@@ -548,6 +553,11 @@ impl Fitting {
         {
             if area == Market && site.wing() == sim::sites::Wing::Front && pos.z == 0 {
                 return None;
+            }
+            if basins::contains(site, grid, pos) {
+                return Some(Self::Basin(tiles::edges(pos, |p| {
+                    basins::contains(site, grid, p)
+                })));
             }
             return Some(Self::Floor(site));
         }

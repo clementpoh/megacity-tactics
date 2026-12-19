@@ -274,6 +274,7 @@ struct MapAssets {
     scenery: Option<AssetServer>,
     scenes: BTreeMap<Scenery, Handle<WorldAsset>>,
     surface: Handle<Mesh>,
+    pools: water::Pools,
     cloud: Handle<Mesh>,
     effects: BTreeMap<Look, Handle<StandardMaterial>>,
     utilities: UtilityAssets,
@@ -284,7 +285,7 @@ fn map_assets(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    images: Option<ResMut<Assets<Image>>>,
+    mut images: Option<ResMut<Assets<Image>>>,
     server: Option<Res<AssetServer>>,
     worlds: Option<Res<Assets<WorldAsset>>>,
 ) {
@@ -296,6 +297,7 @@ fn map_assets(
         unlit: true,
         ..default()
     };
+    let pools = water::Pools::new(&mut meshes, &mut materials, images.as_deref_mut());
     let effects = [
         (Look::Surface(SurfaceShade::Water), water::material(images)),
         (
@@ -322,6 +324,7 @@ fn map_assets(
         ),
         cloud: meshes.add(Cuboid::new(TILE * 0.95, TILE * 0.9, TILE * 0.95)),
         effects,
+        pools,
         atmosphere: atmosphere::Details::new(&mut meshes, &mut materials),
         utilities: UtilityAssets::new(&mut meshes, &mut materials),
     });
@@ -409,9 +412,14 @@ fn sync_map(
             continue;
         }
         let (pos, layer) = key;
+        let pool = matches!(
+            look,
+            Look::Surface(SurfaceShade::Water | SurfaceShade::Electrified)
+        ) && site.is_some_and(|s| city::fittings::basins::contains(s, original, pos));
         let height = storey.base(pos.z)
             + match look {
                 Look::Part(_, _) => 0.0,
+                Look::Surface(_) if pool => city::fittings::basins::WATERLINE,
                 Look::Surface(_) => TILE * 0.22,
                 Look::Steam => TILE * 0.7,
             };
@@ -459,12 +467,17 @@ fn sync_map(
             }
         } else {
             let mesh = match look {
+                _ if pool => assets.pools.sheet(pos),
                 Look::Steam => &assets.cloud,
                 _ => &assets.surface,
             };
             entity.insert((
                 Mesh3d(mesh.clone()),
-                MeshMaterial3d(assets.effects[&look].clone()),
+                MeshMaterial3d(if pool && look == Look::Surface(SurfaceShade::Water) {
+                    assets.pools.material.clone()
+                } else {
+                    assets.effects[&look].clone()
+                }),
             ));
         }
         let entity = entity.id();

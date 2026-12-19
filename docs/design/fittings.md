@@ -4,6 +4,12 @@ All measurements use one tile width as the unit. The origin is the base of the l
 
 The [storey table](art-direction.md#vertical-scale) covers all 30 areas. The column and pier measurements below cover the base section. Extensions run to 0.045 below the next level origin and cut away with the upper floor. Balconies have a top rail at 0.4500 and the lowest beam reaches 0.1140 below the level origin. Stairs rise 0.1000 per tread, with 16 treads per turn.
 
+## Pools and channels
+
+Built-in pools and the Reservoir ward service channels have a bed at −0.090, water at 0.134 and stone coping at 0.200 with a brass strip reaching 0.204. These heights use the same local origin as the furniture. Only the outer edges of a basin have coping. The ripple pattern repeats every four tiles. Each cell keeps its own visibility and electrical effects.
+
+Spilled water uses a thin overlay centred at 0.220. Bursting a main leaves the original paving and banks in place. Water depth is visual and does not affect movement.
+
 ## Worktops
 
 The bench top sits at 0.5925 and the cabinet top at 0.6880. Centre attachments at the origin of the top surface. Keep them inside the smaller shared footprint of 0.94 × 0.84. The 16 attachments include a monitor, register, ledger, bottles, microscope, bread, cloth bolts, kitchenware, tea, orrery, dial, bonds, files, studio camera, relay and candles. Bases and attachments bake into one mesh per combination.

@@ -368,3 +368,39 @@ fn a_broken_sofa_leaves_timber_and_no_market_stall_debris() {
     assert!(names.iter(app.world()).any(|n| n.as_str() == "Timber"));
     assert!(!names.iter(app.world()).any(|n| n.as_str() == "Loose fruit"));
 }
+
+#[test]
+fn an_aqueduct_flood_stays_on_the_paving_beside_the_recessed_channel() {
+    use megacity_tactics::{CellPos, battle_view::BattleSim, playtest};
+    let plan = playtest::areas()
+        .find(|plan| plan.location.area() == sim::sites::Area::Aqueduct)
+        .unwrap();
+    let mut sim = BattleSim::new(plan.start());
+    sim.launch(plan);
+    let mut app = map_app(sim.start().grid().clone());
+    app.insert_resource(sim);
+    app.update();
+    let channel = GridPos { x: 7, y: 3, z: 0 };
+    let spill = GridPos { x: 7, y: 5, z: 0 };
+    let main = GridPos { x: 7, y: 4, z: 0 };
+    assert!(app.world().resource::<MapGrid>().0.surface(spill).is_none());
+    app.world_mut()
+        .resource_mut::<MapGrid>()
+        .0
+        .damage(main, 100);
+    app.update();
+    let drawn = app.world().resource::<DrawnCells>();
+    assert_eq!(drawn.model(channel), Some("basin"));
+    assert_eq!(drawn.model(spill), Some("floor"));
+    let heights = |app: &mut App, p| {
+        let mut q = app.world_mut().query::<(&CellPos, &Transform, &Mesh3d)>();
+        q.iter(app.world())
+            .filter(|(pos, _, _)| pos.0 == p)
+            .map(|(_, t, _)| t.translation.y)
+            .max_by(f32::total_cmp)
+            .unwrap()
+    };
+    let surface = heights(&mut app, channel);
+    assert!(surface > 0. && surface < 0.16);
+    assert_eq!(heights(&mut app, spill), 0.22);
+}
