@@ -62,8 +62,4 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0024.8 | Prototype set: carbine, pistol, knife, unarmed strike, vest, canister, charge | Partly | `ranged.rs` `CARBINE`; melee constants in `battle.rs` | `weapon_is_a_plain_value`, `a_diagonal_attack_lands_and_keeps_its_whole_ap_cost` | 2026-12-18 |
 | 0025.3 | Being afraid makes civilians flee and panic spreads | Not built | none | none | 2026-12-18 |
 
-<<<<<<< HEAD
-Note on 0025.1: the table marks it Partly because fleeing exists, but the test named proves only that gunfire alone does not make civilians flee, not that violence does. That is the part not yet built.
-=======
 Note on 0025.1: violence seen (a hit, even one that breaks nothing) and noise heard (crashes, shots, explosions) both frighten civilians, each with its own test. Built 2026-12-19 when ADR 0025 was amended.
->>>>>>> 0ff5376 (Damage an attack makes to a stall is a seen act (ADR 0025, amended 2026-12-19))
