@@ -682,3 +682,28 @@ fn an_enemy_goes_round_electrified_water_when_a_way_round_exists() {
         );
     }
 }
+
+#[test]
+fn reachable_paths_stop_at_the_first_turn_ending_hazard() {
+    let g = map(
+        9,
+        1,
+        &[
+            (at(4, 0), wall_with(EmbeddedSystem::WaterMain)),
+            (at(6, 0), wall_with(EmbeddedSystem::PowerConduit)),
+        ],
+    );
+    let b = Battle::new(vec![
+        Unit::new(UnitId(1), Side::Squad, at(1, 0), 10, 9),
+        Unit::new(UnitId(2), Side::Enemy, at(8, 0), 10, 1),
+    ]);
+    let s = replay(
+        SimState::mission(g, 1, b, 0),
+        &[burst(at(4, 0)), burst(at(6, 0))],
+    );
+    assert!(live(s.grid(), at(2, 0)));
+    let b = s.battle().unwrap();
+    assert_eq!(b.route(s.grid(), at(2, 0)), Some(vec![at(2, 0)]));
+    assert_eq!(b.route(s.grid(), at(3, 0)), None);
+    assert!(!b.reach(s.grid()).contains_key(&at(3, 0)));
+}

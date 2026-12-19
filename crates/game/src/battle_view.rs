@@ -5,9 +5,10 @@
 //! change it is `send`, which runs the command through `replay::apply`, so every change
 //! is a replayable command (ADR 0006). Systems read the state; they never edit it.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::time::Duration;
 
+mod feedback;
 mod hud;
 use crate::combat_log::{CombatLog, line_for, part_name, utility_name};
 use bevy::gltf::Gltf;
@@ -19,7 +20,7 @@ use sim::battle::{Battle, BattleError, Command, Outcome, Side, Status, UnitKind,
 use sim::city::MissionPlan;
 use sim::civilians::{Affiliation, Awareness, Civilian, CivilianId, Movement, Role};
 use sim::enemy_ai::plan_turn;
-use sim::events::{Event, apply_with_events};
+use sim::events::apply_with_events;
 use sim::fog::{Facing, in_front_arc};
 use sim::grid::{GridPos, PartKind, TileGrid};
 
@@ -58,21 +59,11 @@ pub struct BattleSim {
     /// What happened, one line per event, for the HUD's combat log (ux.md).
     combat_log: CombatLog,
     recorder: Option<Recorder>,
-    /// Accepted unit steps waiting for the presentation layer to pick them up.
-    steps: BTreeMap<UnitId, UnitSteps>,
-    floor_change: Option<GridPos>,
-    /// Accepted attacks waiting for the view, including whether a living target took damage.
-    combat_cues: Vec<CombatCue>,
-    knockdowns: BTreeSet<UnitId>,
+    pending: feedback::Pending,
     /// Identifies a mission instance even if a restart is followed by commands in the same frame.
     generation: u64,
     /// Counts every change (a command sent, a restart), so views can tell when to redraw.
     version: u64,
-}
-
-struct UnitSteps {
-    origin: GridPos,
-    destinations: Vec<GridPos>,
 }
 
 impl BattleSim {
@@ -85,10 +76,7 @@ impl BattleSim {
             log: Vec::new(),
             combat_log: CombatLog::default(),
             recorder: None,
-            steps: BTreeMap::new(),
-            floor_change: None,
-            combat_cues: Vec::new(),
-            knockdowns: BTreeSet::new(),
+            pending: default(),
             generation: 0,
             version: 0,
         }
@@ -109,12 +97,12 @@ impl BattleSim {
         &self.start
     }
 
-    /// Why the last command was refused, if it was.
     /// Every line of the mission so far (the expanded combat log, ux.md).
     pub fn combat_log(&self) -> &CombatLog {
         &self.combat_log
     }
 
+    /// Why the last command was refused, if it was.
     pub fn refusal(&self) -> Option<StepError> {
         self.refusal
     }
@@ -149,9 +137,7 @@ impl BattleSim {
         for command in entries {
             self.send(command.0);
         }
-        self.steps.clear();
-        self.combat_cues.clear();
-        self.knockdowns.clear();
+        self.pending = default();
     }
 
     /// Back to the starting state, with an empty log.
@@ -162,10 +148,7 @@ impl BattleSim {
         self.state = self.start.clone();
         self.log.clear();
         self.combat_log = CombatLog::default();
-        self.steps.clear();
-        self.combat_cues.clear();
-        self.knockdowns.clear();
-        self.floor_change = None;
+        self.pending = default();
         self.generation += 1;
         self.refusal = None;
         self.version += 1;
@@ -184,14 +167,20 @@ impl BattleSim {
     }
 
     pub(crate) fn shot_in_progress(&self, playback: Option<&CombatPlayback>) -> bool {
-        self.combat_cues.iter().any(|cue| cue.shot.is_some())
+        self.pending
+            .combat_cues
+            .iter()
+            .any(|cue| cue.shot.is_some())
             || playback.is_some_and(|playback| {
                 playback.generation == self.generation && playback.has_shot()
             })
     }
 
     pub(crate) fn defeat_in_progress(&self, playback: Option<&CombatPlayback>) -> bool {
-        self.combat_cues.iter().any(|cue| !cue.defeated.is_empty())
+        self.pending
+            .combat_cues
+            .iter()
+            .any(|cue| !cue.defeated.is_empty())
             || playback.is_some_and(|playback| {
                 playback.generation == self.generation && playback.has_defeat()
             })
@@ -203,122 +192,18 @@ impl BattleSim {
         if let Some(recorder) = &mut self.recorder {
             recorder.append(command);
         }
-        let target = match command {
-            Command::Shoot { target, .. } | Command::Attack { target, .. } => Some(target),
-            _ => None,
-        };
-        let target_before = target
-            .and_then(|id| self.battle()?.unit(id))
-            .map(|unit| (unit.pos(), unit.kind(), unit.hp()));
-        let shot_from = match command {
-            Command::Shoot { unit, .. } => {
-                self.battle().and_then(|b| b.unit(unit)).map(|u| u.pos())
-            }
-            _ => None,
-        };
-        self.floor_change = None;
-        let move_from = match command {
-            Command::Move { unit, .. } | Command::Interact { unit, .. } => self
-                .battle()
-                .and_then(|battle| battle.unit(unit))
-                .map(|unit| unit.pos()),
-            _ => None,
-        };
-        let before_team = self.battle().and_then(Battle::team);
-        let interaction = match command {
-            Command::Interact { unit, at } => self.state.grid().fixture(at).map(|f| (unit, f)),
-            _ => None,
-        };
+        let before = feedback::Before::capture(self.battle());
         let c = SimCommand::Battle(command);
-        match apply_with_events(&mut self.state, &c) {
+        self.refusal = match apply_with_events(&mut self.state, &c) {
             Ok(events) => {
-                self.refusal = None;
-                if let Some(team) = self.battle().and_then(Battle::team)
-                    && Some(team) != before_team
-                {
-                    self.combat_log
-                        .push(format!("Visitors · {}", team.status()));
-                }
-                if let Some((unit, f)) = interaction {
-                    self.combat_log
-                        .push(format!("S{} · {}", unit.0, fixture_label(f)));
-                }
-                let units = self
-                    .battle()
-                    .map(|b| {
-                        b.unit_ids()
-                            .into_iter()
-                            .filter_map(|id| b.unit(id).cloned())
-                            .collect::<Vec<_>>()
-                    })
-                    .unwrap_or_default();
-                let mut defeated = Vec::new();
-                let mut hit = false;
-                let mut cover = None;
                 for event in &events {
-                    self.combat_log.push(line_for(event, &units));
-                    match event {
-                        Event::Killed { unit } => defeated.push(*unit),
-                        Event::HitCover(impact) => cover = Some(*impact),
-                        Event::KnockedDown { unit } => {
-                            self.knockdowns.insert(*unit);
-                        }
-                        Event::Hit { target: victim, .. } if Some(*victim) == target => hit = true,
-                        _ => {}
-                    }
+                    self.combat_log.push(line_for(event, &before.units));
                 }
-                let shot = shot_from
-                    .zip(target_before)
-                    .map(|(from, (target, kind, _))| {
-                        let (to, end) = match cover {
-                            Some(impact) => (impact.at, ShotEnd::Cover(impact.kind)),
-                            None if hit => (target, ShotEnd::Unit(kind)),
-                            None => (target, ShotEnd::Miss(kind)),
-                        };
-                        ShotCue { from, to, end }
-                    });
-                let swing = match command {
-                    Command::Shoot { unit, .. } => Some(unit),
-                    Command::Attack { unit, .. } | Command::AttackPart { unit, .. } => self
-                        .battle()
-                        .and_then(|battle| battle.unit(unit))
-                        .filter(|u| matches!(u.kind(), UnitKind::Standard | UnitKind::Window))
-                        .map(|_| unit),
-                    _ => None,
-                };
-                let recoil = target.zip(target_before).and_then(|(id, (_, kind, hp))| {
-                    (hit && kind == UnitKind::Standard).then_some((id, hp))
-                });
-                if swing.is_some() || recoil.is_some() || !defeated.is_empty() {
-                    self.combat_cues.push(CombatCue {
-                        swing,
-                        recoil,
-                        shot,
-                        defeated,
-                    });
-                }
-
-                if let Command::Move { unit, .. } | Command::Interact { unit, .. } = command
-                    && let Some(origin) = move_from
-                    && let Some(actor) = self.battle().and_then(|b| b.unit(unit))
-                    && actor.pos() != origin
-                {
-                    let to = actor.pos();
-                    if to.z != origin.z && actor.side() == Side::Squad {
-                        self.floor_change = Some(to);
-                    }
-                    self.steps
-                        .entry(unit)
-                        .or_insert_with(|| UnitSteps {
-                            origin,
-                            destinations: Vec::new(),
-                        })
-                        .destinations
-                        .push(to);
-                }
+                self.pending.process(before, command, &events);
+                None
             }
-            Err(error) => self.refusal = Some(error),
-        }
+            Err(error) => Some(error),
+        };
         self.log.push(c);
         self.version += 1;
     }
@@ -334,10 +219,10 @@ fn advance_combat_playback(
         *playback = CombatPlayback::default();
         playback.generation = sim.generation;
     }
-    if !sim.combat_cues.is_empty() {
+    if !sim.pending.combat_cues.is_empty() {
         playback
             .pending
-            .extend(std::mem::take(&mut sim.combat_cues));
+            .extend(std::mem::take(&mut sim.pending.combat_cues));
     }
     playback.advance(time.delta_secs(), |actor| {
         sim.battle()
@@ -347,7 +232,7 @@ fn advance_combat_playback(
                     && (revealing
                         || walk.segment().is_some()
                         || fall.is_occupied()
-                        || sim.knockdowns.contains(&actor))
+                        || sim.pending.knockdowns.contains(&actor))
             })
     });
 }
@@ -424,8 +309,7 @@ pub fn end_turn_and_delay_keys(
 pub struct EnemyPace {
     timer: Timer,
     plan: VecDeque<Command>,
-    /// The log length the plan was made for; anything else means it is stale.
-    log_len: usize,
+    turn: Option<(u64, u32, UnitId)>,
 }
 
 impl EnemyPace {
@@ -433,7 +317,7 @@ impl EnemyPace {
         Self {
             timer: Timer::new(delay, TimerMode::Repeating),
             plan: VecDeque::new(),
-            log_len: 0,
+            turn: None,
         }
     }
 }
@@ -466,14 +350,17 @@ fn run_enemy_paced(sim: &mut BattleSim, pace: &mut EnemyPace, delta: Duration) {
         pace.timer.reset();
         return;
     }
-    if pace.plan.is_empty() || pace.log_len != sim.log().len() {
-        let Some(battle) = sim.battle() else { return };
+    let Some(battle) = sim.battle() else { return };
+    let turn = battle
+        .active()
+        .map(|id| (sim.version(), battle.round_number(), id));
+    if pace.plan.is_empty() || pace.turn != turn {
         pace.plan = plan_turn(sim.state().grid(), battle).into();
         // A plan that does not end the turn would be asked for again forever.
         if pace.plan.back() != Some(&Command::EndTurn) {
             pace.plan.push_back(Command::EndTurn);
         }
-        pace.log_len = sim.log().len();
+        pace.turn = turn;
     }
     pace.timer.tick(delta);
     if !pace.timer.just_finished() {
@@ -481,7 +368,7 @@ fn run_enemy_paced(sim: &mut BattleSim, pace: &mut EnemyPace, delta: Duration) {
     }
     if let Some(c) = pace.plan.pop_front() {
         sim.send(c);
-        pace.log_len = sim.log().len();
+        pace.turn = turn.map(|(_, round, id)| (sim.version(), round, id));
     }
 }
 
@@ -502,7 +389,14 @@ fn run_enemy_instantly(sim: &mut BattleSim) {
         if plan.is_empty() {
             return;
         }
+        let round = battle.round_number();
         for c in plan {
+            if !sim
+                .battle()
+                .is_some_and(|b| b.same_turn(round, active) && b.outcome().is_none())
+            {
+                break;
+            }
             sim.send(c);
         }
     }
@@ -513,7 +407,15 @@ fn run_enemy_instantly(sim: &mut BattleSim) {
 /// step, so the HUD shows why.
 pub fn click_cell(sim: &mut BattleSim, cell: GridPos) {
     let Some(battle) = sim.battle() else { return };
+    let Some(id) = battle.active() else { return };
+    let round = battle.round_number();
     for c in commands_for_click(sim.state().grid(), battle, cell) {
+        if !sim
+            .battle()
+            .is_some_and(|b| b.same_turn(round, id) && b.outcome().is_none())
+        {
+            break;
+        }
         sim.send(c);
         if sim.refusal().is_some() {
             return;
@@ -559,7 +461,7 @@ pub fn sync_units(
     mut markers: Query<UnitMotionParts>,
 ) {
     let storey = sim.storey();
-    let mut steps = std::mem::take(&mut sim.steps);
+    let mut steps = std::mem::take(&mut sim.pending.steps);
     if assets.is_none() {
         steps.clear();
     }
@@ -569,6 +471,7 @@ pub fn sync_units(
         let Some(unit) = battle.and_then(|battle| battle.unit(marker.0)) else {
             if assets.is_some()
                 && (sim
+                    .pending
                     .combat_cues
                     .iter()
                     .any(|cue| cue.defeated.contains(&marker.0))
@@ -1192,8 +1095,14 @@ fn tier_colour(tier: ReachTier) -> Color {
 /// the enemies it can attack from where it stands (red), the walls and props it can
 /// break (orange) and the civilians it can send away (white). The cells come from
 /// `Battle::reach`, so the display never shows a move the game would refuse.
+#[derive(Default)]
+struct ReachCache {
+    revision: Option<u64>,
+    cells: BTreeMap<GridPos, u8>,
+}
+
 fn draw_highlights(
-    cut: Res<crate::cutaway::Cutaway>,
+    (mut reach, cut): (Local<ReachCache>, Res<crate::cutaway::Cutaway>),
     sim: Res<BattleSim>,
     view: Option<Res<View>>,
     aim: Res<ShotHover>,
@@ -1264,7 +1173,10 @@ fn draw_highlights(
         }
     }
     draw_facing(storey, &mut gizmos, me.pos(), me.facing(), view.as_deref());
-    for (cell, ap_left) in battle.reach(grid) {
+    if reach.revision.replace(sim.version()) != Some(sim.version()) {
+        reach.cells = battle.reach(grid);
+    }
+    for (&cell, &ap_left) in &reach.cells {
         if !cut.selectable(&memory, cell) {
             continue;
         }
@@ -1780,7 +1692,7 @@ fn dress_markers(
     playback: Res<CombatPlayback>,
     mut markers: Query<MarkerParts>,
 ) {
-    let mut knockdowns = std::mem::take(&mut sim.knockdowns);
+    let mut knockdowns = std::mem::take(&mut sim.pending.knockdowns);
     let Some(battle) = sim.battle() else { return };
     let active = battle.active();
     // Headless test apps load no camera, so fall back to the default rig's view.
@@ -1871,7 +1783,7 @@ fn dress_markers(
     }
     if assets.is_some() {
         knockdowns.retain(|&unit| battle.unit(unit).is_some());
-        sim.knockdowns = knockdowns;
+        sim.pending.knockdowns = knockdowns;
     }
 }
 
@@ -1917,7 +1829,7 @@ pub fn combat_log_text(
     }
 }
 
-fn fixture_label(f: sim::grid::Fixture) -> &'static str {
+pub(crate) fn fixture_label(f: sim::grid::Fixture) -> &'static str {
     use sim::grid::Fixture::*;
     match f {
         Door => "Open shutter",

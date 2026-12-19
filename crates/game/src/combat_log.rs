@@ -43,6 +43,12 @@ pub(crate) fn utility_name(system: EmbeddedSystem) -> &'static str {
 /// One line for an event, in the player's terms.
 pub fn line_for(event: &Event, units: &[Unit]) -> String {
     match event {
+        Event::Visitors(team) => format!("Visitors · {}", team.status()),
+        Event::Operated { unit, fixture } => format!(
+            "S{} · {}",
+            unit.0,
+            crate::battle_view::fixture_label(*fixture)
+        ),
         Event::Moved { unit, .. } => format!("{} moves", tag(units, *unit)),
         Event::Hit {
             attacker,

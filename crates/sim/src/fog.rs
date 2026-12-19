@@ -117,16 +117,9 @@ pub fn sees(grid: &TileGrid, from: GridPos, to: GridPos) -> bool {
 /// Every cell the squad can see: the union of what each living squad unit sees.
 pub fn squad_view(grid: &TileGrid, battle: &Battle) -> BTreeSet<GridPos> {
     let mut seen = BTreeSet::new();
-    let squad: Vec<(GridPos, Facing)> = battle
-        .unit_ids()
-        .into_iter()
-        .filter_map(|id| battle.unit(id))
-        .filter(|u| u.side() == Side::Squad)
-        .map(|u| (u.pos(), u.facing()))
-        .collect();
-    for (origin, facing) in squad {
+    for unit in battle.units().filter(|u| u.side() == Side::Squad) {
         for (cell, _) in grid.iter() {
-            if sees_from_facing(grid, origin, cell, facing) {
+            if sees_from_facing(grid, unit.pos(), cell, unit.facing()) {
                 seen.insert(cell);
             }
         }

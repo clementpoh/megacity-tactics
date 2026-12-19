@@ -9,6 +9,7 @@
 
 use crate::ap::{Ap, UNITS_PER_AP};
 use crate::civilians::{Act, Civilian, CivilianId, Crowd, EVACUATE_AP, EvacuateError, Noise};
+use crate::events::Event;
 use crate::grid::{
     Blast, Damage, DamageOutcome, EmbeddedSystem, GridPos, PartKind, Surface, TileGrid,
 };
@@ -131,8 +132,7 @@ pub struct CoverImpact {
 #[derive(Default)]
 pub(crate) struct ActionEffects {
     pub(crate) damage: Vec<DamageOutcome>,
-    pub(crate) cover: Option<CoverImpact>,
-    pub(crate) knockdowns: Vec<UnitId>,
+    pub(crate) events: Vec<Event>,
     /// Whether anything exploded during the command (ADR 0026): it counts as gunfire
     /// for scrutiny.
     pub(crate) exploded: bool,
@@ -532,12 +532,21 @@ impl Battle {
         self.round.next_actor()
     }
 
+    pub fn same_turn(&self, round: u32, actor: UnitId) -> bool {
+        self.round_number == round && self.active() == Some(actor)
+    }
+
     pub fn round_number(&self) -> u32 {
         self.round_number
     }
 
+    /// Living units in roster order, without allocating or looking up each id.
+    pub fn units(&self) -> impl Iterator<Item = &Unit> {
+        self.units.iter().map(|(unit, _)| unit)
+    }
+
     pub fn unit(&self, id: UnitId) -> Option<&Unit> {
-        self.units.iter().map(|(u, _)| u).find(|u| u.id == id)
+        self.units().find(|u| u.id == id)
     }
 
     /// The exact pool in quarter-points (ADR 0011).
@@ -721,35 +730,39 @@ impl Battle {
             return best;
         };
         let start_pool = self.ap_of(id).units();
-        // The cheapest way to reach a cell is the one that leaves the most AP there.
-        // Each entry carries the pool left at its cell.
+        // Retain the state reached by the best path. A probe starts where
+        // its predecessor actually ended, including objectives and hazards.
+        let mut paths = std::collections::BTreeMap::new();
+        paths.insert(start, self.clone());
         let mut open = std::collections::BinaryHeap::new();
         best.insert(start, (start_pool, None));
         open.push((start_pool, start));
         while let Some((pool, pos)) = open.pop() {
-            // A later, lower-pool entry for a cell is stale: a better one was expanded.
             if best.get(&pos).is_some_and(|(b, _)| *b > pool) {
                 continue;
             }
+            let Some(current) = paths.remove(&pos) else {
+                continue;
+            };
             for next in step_cells(pos) {
-                let Some(cost) = step_cost(grid, pos, next) else {
+                let Some(left) = step_cost(grid, pos, next).and_then(|cost| pool.checked_sub(cost))
+                else {
                     continue;
                 };
-                if next == start || cost > pool {
+                if best.get(&next).is_some_and(|(b, _)| *b >= left) {
                     continue;
                 }
-                // Probe from the state at `pos`: the unit has `pool` AP there, not its
-                // starting pool. Checking from `self` would hide every step after the first.
+                let mut probe = current.clone();
                 let cmd = Command::Move { unit: id, to: next };
-                let mut probe = self.clone();
-                probe.set_ap(id, Ap::from_units(pool));
-                probe.move_to_for_search(id, pos);
                 if probe.apply(&mut grid.clone(), cmd).is_err() {
                     continue;
                 }
-                let left = probe.ap_of(id).units();
-                if best.get(&next).is_none_or(|(b, _)| left > *b) {
-                    best.insert(next, (left, Some(pos)));
+                best.insert(next, (left, Some(pos)));
+                // A final step can be legal even though the turn or mission
+                // ends there. Never use a later activation's AP in this route.
+                if left > 0 && probe.outcome().is_none() && probe.same_turn(self.round_number(), id)
+                {
+                    paths.insert(next, probe);
                     open.push((left, next));
                 }
             }
@@ -867,6 +880,7 @@ impl Battle {
             Command::Move { unit, to } => {
                 self.require_up(unit)?;
                 self.move_unit(grid, unit, to)?;
+                effects.events.push(Event::Moved { unit, to });
                 self.step_onto_surface(grid, effects, unit);
                 Ok(())
             }
@@ -882,7 +896,7 @@ impl Battle {
             }
             Command::Delay { unit } => self.delay(grid, effects, unit),
             Command::Turn { unit, facing } => self.turn(unit, facing),
-            Command::Evacuate { unit, civilian } => self.evacuate(grid, unit, civilian),
+            Command::Evacuate { unit, civilian } => self.evacuate(grid, effects, unit, civilian),
             Command::Ignite { unit } => self.add_condition(unit, Status::Burning, BURN_TURNS),
             Command::KnockDown { unit } => self.knock_down(grid, effects, unit),
             Command::EndTurn => {
@@ -1025,9 +1039,11 @@ impl Battle {
                     .find(|(actor, _)| actor.id == id)
                     .ok_or(BattleError::UnknownUnit)?;
                 actor.pos = to;
+                effects.events.push(Event::Moved { unit: id, to });
             }
         }
         self.set_ap(id, ap);
+        effects.events.push(Event::Operated { unit: id, fixture });
         if fixture == Fixture::Lift {
             self.step_onto_surface(grid, effects, id);
         }
@@ -1037,6 +1053,7 @@ impl Battle {
     fn evacuate(
         &mut self,
         grid: &TileGrid,
+        effects: &mut ActionEffects,
         id: UnitId,
         civilian: CivilianId,
     ) -> Result<(), BattleError> {
@@ -1066,7 +1083,11 @@ impl Battle {
         if !crate::factions::CREW.contains(&civilian)
             && let Some(team) = &mut self.team
         {
+            let before = *team;
             team.acknowledge_order();
+            if *team != before {
+                effects.events.push(Event::Visitors(*team));
+            }
         }
         // The order faces the civilian (ADR 0019), once it is accepted.
         face_target(&mut self.units, id, unit.pos, target_pos);
@@ -1115,15 +1136,12 @@ impl Battle {
             return;
         }
         for id in dead {
-            self.remove(id);
+            self.remove(id, effects);
         }
         if self.outcome().is_some() || self.active() == active {
             return;
         }
-        if self.round.is_over() {
-            self.start_new_round(grid, effects);
-        }
-        self.start_turn_of_active(grid, effects);
+        self.advance_turn(grid, effects);
         // A new round's environment phase can electrify more water, or cook off a tank.
         self.settle(grid, effects);
     }
@@ -1223,11 +1241,20 @@ impl Battle {
         });
         // A miss spends the AP and deals nothing (ADR 0019): the roll is made by the caller.
         if !hits {
+            effects.events.push(Event::Missed {
+                attacker: id,
+                target,
+            });
             return Ok(());
         }
         let remaining = victim.hp.saturating_sub(ATTACK_DAMAGE);
+        effects.events.push(Event::Hit {
+            attacker: id,
+            target,
+            damage: victim.hp - remaining,
+        });
         if remaining == 0 {
-            self.remove(target);
+            self.remove(target, effects);
         } else if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == target) {
             u.hp = remaining;
         }
@@ -1276,6 +1303,10 @@ impl Battle {
             seen: vec![attacker.pos, victim.pos],
         });
         if let AttackRoll::Miss { cover } = roll {
+            effects.events.push(Event::Missed {
+                attacker: id,
+                target,
+            });
             if let Some(at) = cover
                 && let Some(part) = grid.get(at)
             {
@@ -1288,20 +1319,25 @@ impl Battle {
                     Some(DamageOutcome::Destroyed { released, .. }) => released.map(|e| e.system),
                     _ => None,
                 };
-                effects.cover = Some(CoverImpact {
+                effects.events.push(Event::HitCover(CoverImpact {
                     at,
                     kind,
                     damage,
                     destroyed,
                     released,
-                });
+                }));
                 effects.record(Some(attacker.pos), chain);
             }
             return Ok(());
         }
         let remaining = victim.hp.saturating_sub(weapon.damage);
+        effects.events.push(Event::Hit {
+            attacker: id,
+            target,
+            damage: victim.hp - remaining,
+        });
         if remaining == 0 {
-            self.remove(target);
+            self.remove(target, effects);
         } else if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == target) {
             u.hp = remaining;
         }
@@ -1316,52 +1352,55 @@ impl Battle {
     ) -> Result<(), BattleError> {
         self.round.delay(id).map_err(|_| BattleError::CannotDelay)?;
         // The next unit in the queue now has its turn, so it receives its AP.
-        self.start_turn_of_active(grid, effects);
+        self.advance_turn(grid, effects);
         Ok(())
     }
 
     fn end_turn(&mut self, grid: &mut TileGrid, effects: &mut ActionEffects) {
         self.round.finish_turn();
-        if self.round.is_over() {
-            self.start_new_round(grid, effects);
-        }
-        self.start_turn_of_active(grid, effects);
+        self.advance_turn(grid, effects);
     }
 
-    /// When a unit's turn begins, the surface it stands on acts on it, and it receives
-    /// its turn's AP, carried over from before.
-    fn start_turn_of_active(&mut self, grid: &mut TileGrid, effects: &mut ActionEffects) {
-        let Some(id) = self.active() else { return };
-        if let Some(status) = self
-            .unit(id)
-            .and_then(|u| Self::surface_status(grid, u.pos))
-        {
-            match status {
-                Status::Burning => {
-                    let _ = self.add_condition(id, status, BURN_TURNS);
-                }
-                Status::KnockedDown => {
-                    let _ = self.record_knockdown(effects, id);
-                }
-            }
-        }
-        self.tick_burn(id);
-        if self.outcome().is_some() {
-            return;
-        }
-        if self.is_knocked_down(id) {
-            // A knocked-down unit gets no AP and no action. Its skipped turn counts down,
-            // and it stands up when the count reaches zero, at the end of this turn.
-            self.tick_knockdown(id);
-            self.round.finish_turn();
+    /// Enter the next playable turn after a finish, delay, skip or removal.
+    /// A delayed unit resumes its original activation, including its AP budget.
+    fn advance_turn(&mut self, grid: &mut TileGrid, effects: &mut ActionEffects) {
+        while self.outcome().is_none() {
             if self.round.is_over() {
                 self.start_new_round(grid, effects);
+                if self.outcome().is_some() {
+                    return;
+                }
             }
-            self.start_turn_of_active(grid, effects);
+            let Some(id) = self.active() else { return };
+            let resume = self.round.has_delayed(id);
+            if !resume {
+                match self
+                    .unit(id)
+                    .and_then(|u| Self::surface_status(grid, u.pos))
+                {
+                    Some(Status::Burning) => {
+                        let _ = self.add_condition(id, Status::Burning, BURN_TURNS);
+                    }
+                    Some(Status::KnockedDown) => {
+                        let _ = self.record_knockdown(effects, id);
+                    }
+                    None => {}
+                }
+                self.tick_burn(id, effects);
+                if self.active() != Some(id) {
+                    continue;
+                }
+            }
+            if self.is_knocked_down(id) {
+                self.tick_knockdown(id);
+                self.round.finish_turn();
+                continue;
+            }
+            if !resume {
+                self.set_ap(id, self.ap_of(id).begin_turn());
+            }
             return;
         }
-        let ap = self.ap_of(id).begin_turn();
-        self.set_ap(id, ap);
     }
 
     /// The end of a round. Civilians and the environment act together once per round
@@ -1376,7 +1415,11 @@ impl Battle {
         if let Some(team) = &mut self.team
             && let Some((lead, _)) = self.units.iter().find(|(u, _)| u.side == Side::Squad)
         {
+            let before = *team;
             team.act(grid, &mut self.crowd, &units, lead.pos);
+            if *team != before {
+                effects.events.push(Event::Visitors(*team));
+            }
         }
         effects.record(None, grid.tick_surfaces());
         if self.objective.task() == crate::objectives::Task::Containment {
@@ -1449,7 +1492,7 @@ impl Battle {
         let was_down = self.is_knocked_down(id);
         self.add_condition(id, Status::KnockedDown, KNOCKDOWN_TURNS)?;
         if !was_down {
-            effects.knockdowns.push(id);
+            effects.events.push(Event::KnockedDown { unit: id });
         }
         Ok(())
     }
@@ -1463,10 +1506,7 @@ impl Battle {
             self.tick_knockdown(id);
         }
         self.round.finish_turn();
-        if self.round.is_over() {
-            self.start_new_round(grid, effects);
-        }
-        self.start_turn_of_active(grid, effects);
+        self.advance_turn(grid, effects);
     }
 
     fn is_knocked_down(&self, id: UnitId) -> bool {
@@ -1483,7 +1523,7 @@ impl Battle {
 
     /// Burn damage at the start of the unit's turn, counting the burn down. A burn that
     /// kills removes the unit, which can decide the battle.
-    fn tick_burn(&mut self, id: UnitId) {
+    fn tick_burn(&mut self, id: UnitId, effects: &mut ActionEffects) {
         let Some(turns) = self.status_turns(id, Status::Burning) else {
             return;
         };
@@ -1492,7 +1532,7 @@ impl Battle {
         };
         let remaining = hp.saturating_sub(BURN_DAMAGE);
         if remaining == 0 {
-            self.remove(id);
+            self.remove(id, effects);
             return;
         }
         if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
@@ -1530,14 +1570,6 @@ impl Battle {
             .map_or(Ap::empty(), |(_, ap)| *ap)
     }
 
-    /// Place a unit on `pos` without a command. Used only by `reach`, which searches
-    /// over hypothetical positions; `apply` never calls this.
-    fn move_to_for_search(&mut self, id: UnitId, pos: GridPos) {
-        if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
-            u.pos = pos;
-        }
-    }
-
     fn set_ap(&mut self, id: UnitId, ap: Ap) {
         if let Some((_, slot)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
             *slot = ap;
@@ -1548,7 +1580,8 @@ impl Battle {
         self.units.iter().any(|(u, _)| u.pos == pos) || self.crowd.occupies(pos)
     }
 
-    fn remove(&mut self, id: UnitId) {
+    fn remove(&mut self, id: UnitId, effects: &mut ActionEffects) {
+        effects.events.push(Event::Killed { unit: id });
         self.units.retain(|(u, _)| u.id != id);
         self.round.remove(id);
     }

@@ -64,6 +64,10 @@ impl Round {
         self.queue.iter().map(|e| e.unit)
     }
 
+    pub(crate) fn has_delayed(&self, unit: UnitId) -> bool {
+        self.delayed.contains(&unit)
+    }
+
     /// The current actor finishes its turn and leaves the queue. Returns the unit, or
     /// `None` if the round is over.
     pub fn finish_turn(&mut self) -> Option<UnitId> {

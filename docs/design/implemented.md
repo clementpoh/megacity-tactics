@@ -104,9 +104,9 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0029.gains | Gains land at the debrief, never mid-mission | Not built | none | none | 2026-12-19 |
 | 0029.knacks | At most KNACK_CAP knacks per soldier, earned by deeds | Not built | none | none | 2026-12-19 |
 | 0003.ap | A unit spends AP on each action, and fresh AP each turn | Built | `battle.rs` | `attacking_an_adjacent_enemy_costs_ap_and_deals_damage`, `a_unit_cannot_move_once_its_ap_is_spent` | 2026-12-19 |
-| 0003.carry | Unspent AP carries over to the next turn, up to a cap | Not built | none: no test pins carryover | none | 2026-12-19 |
+| 0003.carry | Unspent AP carries over to the next turn, up to a cap | Built | `ap.rs` | `a_round_ends_when_everyone_has_acted_and_a_new_round_begins_with_fresh_ap` | 2026-12-19 |
 | 0003.init | Units act in initiative order, the highest first | Built | `battle.rs` | `a_new_battle_starts_with_the_highest_initiative_unit_to_act` | 2026-12-19 |
-| 0003.delay | Any unit can delay its turn to act later in the round | Built | `battle.rs` | `a_kill_mid_round_keeps_the_delay_record_of_units_that_already_delayed` | 2026-12-19 |
+| 0003.delay | Any unit can delay its turn to act later in the round | Built | `battle.rs` | `a_kill_mid_round_keeps_the_delay_record_of_units_that_already_delayed`, `delay_resumes_the_same_budget_without_a_second_burn_tick` | 2026-12-19 |
 | 0003.phase | Civilians and the environment act together in one phase per round | Built | `battle.rs` `start_new_round` | `evacuees_walk_only_in_the_civilian_phase_and_leave_from_the_edge` | 2026-12-19 |
 | 0004.grid | The map is a 3D grid of parts: floors, walls, props, each with HP and material | Built | `grid.rs` | `a_destroyed_wall_becomes_rubble_and_opens_the_way` | 2026-12-19 |
 | 0004.rubble | A destroyed part becomes rubble, which is standable and cannot be targeted again | Built | `grid.rs` | `rubble_cannot_be_targeted_again` | 2026-12-19 |

@@ -360,3 +360,70 @@ fn no_command_sequence_leaves_a_knocked_down_unit_active() {
         }
     }
 }
+
+#[test]
+fn delay_resumes_the_same_budget_without_a_second_burn_tick() {
+    let mut grid = arena();
+    let mut b = Battle::new(vec![
+        unit(1, Side::Squad, at(0, 0), 9),
+        unit(2, Side::Enemy, at(4, 0), 5),
+    ]);
+    let id = UnitId(1);
+    b.apply(&mut grid, Command::Ignite { unit: id }).unwrap();
+    b.apply(
+        &mut grid,
+        Command::Move {
+            unit: id,
+            to: at(1, 0),
+        },
+    )
+    .unwrap();
+    let before = (b.ap_units(id), b.unit(id).cloned());
+    b.apply(&mut grid, Command::Delay { unit: id }).unwrap();
+    b.apply(&mut grid, Command::EndTurn).unwrap();
+    assert_eq!(b.active(), Some(id));
+    assert_eq!(b.round_number(), 1);
+    assert_eq!((b.ap_units(id), b.unit(id).cloned()), before);
+    b.apply(&mut grid, Command::EndTurn).unwrap();
+    assert_eq!(b.round_number(), 2);
+    assert_eq!(
+        b.status_turns(id, Status::Burning),
+        Some(sim::battle::BURN_TURNS - 1)
+    );
+    assert_eq!(b.ap(id), sim::ap::AP_CAP);
+}
+
+#[test]
+fn turn_start_deaths_advance_to_a_ready_actor_even_across_rounds() {
+    for last in [false, true] {
+        let mut grid = arena();
+        let mut b = Battle::new(vec![
+            unit(1, Side::Squad, at(0, 0), 9),
+            Unit::new(
+                UnitId(2),
+                Side::Enemy,
+                at(2, 0),
+                sim::battle::BURN_DAMAGE,
+                if last { 1 } else { 6 },
+            ),
+            unit(3, Side::Enemy, at(4, 0), 5),
+        ]);
+        b.apply(&mut grid, Command::Ignite { unit: UnitId(2) })
+            .unwrap();
+        b.apply(&mut grid, Command::EndTurn).unwrap();
+        if last {
+            b.apply(&mut grid, Command::EndTurn).unwrap();
+        }
+        let ready = if last { UnitId(1) } else { UnitId(3) };
+        assert_eq!(b.active(), Some(ready));
+        assert_eq!(b.round_number(), if last { 2 } else { 1 });
+        assert_eq!(
+            b.ap(ready),
+            if last {
+                sim::ap::AP_CAP
+            } else {
+                sim::ap::TURN_AP
+            }
+        );
+    }
+}

@@ -16,7 +16,7 @@ Squad missions are the core of the game, and they take place in civilian spaces 
 - Movement costs AP by distance; shooting, throwing and interacting with objects have varied costs.
 - In the armed prototype, click a visible enemy at range to shoot. Click an adjacent enemy to use melee, or Shift-click to shoot from close range. The shot preview uses the active agent's line of sight and shows the AP cost and the same hit chance used by the seeded roll.
 - **Turn order by initiative**, as in Divinity: each unit acts individually, interleaved with enemies and faction units.
-- **Delay turn:** any unit can move itself later in the round, so the squad can still set up coordinated plays.
+- **Delay turn:** any unit can move itself later in the round, so the squad can still set up coordinated plays. A delayed unit resumes with its remaining AP. Turn-start effects do not repeat.
 - **Civilians and the environment** act together in one quick phase each round, so long queues don't drag. Proposed order (ADR 0028): Windows that witnessed turn, panic spreads, civilians move, then surfaces tick (fire, cook-offs, blasts and chains). Fear from that tick moves civilians in the next round.
 - **"Next to" means the eight neighbours** for every action on a neighbouring cell, evacuation included, refused when both cells beside a diagonal are walls (ADR 0028, proposed).
 

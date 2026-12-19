@@ -261,3 +261,47 @@ fn automatic_cut_tracks_the_camera_and_restores_the_deck_without_changing_sight(
     assert!(shown(&mut app, near) && !shown(&mut app, far));
     assert_eq!(&memory, app.world().resource::<FogMemory>());
 }
+
+#[test]
+fn walking_past_the_stairs_follows_the_final_destination_once() {
+    use sim::{
+        battle::{Battle, Side, Unit},
+        replay::SimState,
+        turn::UnitId,
+    };
+    let mut app = battle();
+    let grid = megacity_tactics::playtest::sections()
+        .next()
+        .unwrap()
+        .1
+        .start()
+        .grid()
+        .clone();
+    let stairs = GridPos { x: 5, y: 4, z: 0 };
+    assert!(sim::path::stairs_link(
+        &grid,
+        stairs,
+        GridPos { z: 1, ..stairs }
+    ));
+    let b = Battle::new(vec![
+        Unit::new(UnitId(1), Side::Squad, GridPos { z: 1, ..stairs }, 10, 9),
+        Unit::new(
+            UnitId(2),
+            Side::Enemy,
+            GridPos { x: 21, y: 15, z: 0 },
+            10,
+            1,
+        ),
+    ]);
+    app.insert_resource(BattleSim::new(SimState::mission(grid, 17, b, 0)));
+    press(&mut app, KeyCode::PageUp);
+    let to = GridPos { x: 6, ..stairs };
+    megacity_tactics::battle_view::click_cell(&mut app.world_mut().resource_mut::<BattleSim>(), to);
+    app.update();
+    assert_eq!(app.world().resource::<BattleSim>().log().len(), 2);
+    assert_eq!(app.world().resource::<View>().0.focused_level(), Some(0));
+    assert_eq!(app.world().resource::<CameraTarget>().focus, (6.5, 4.5));
+    press(&mut app, KeyCode::PageUp);
+    app.update();
+    assert_eq!(app.world().resource::<View>().0.focused_level(), Some(1));
+}

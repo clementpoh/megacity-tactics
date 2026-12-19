@@ -146,11 +146,10 @@ pub(super) fn input(
 /// owns the camera, including zoom and yaw when recentering with Tab.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn frame_squad(
-    sim: Res<BattleSim>,
+    mut sim: ResMut<BattleSim>,
     input: Res<HudInput>,
     mut seen: Local<u64>,
     mut marker: Local<usize>,
-    mut version: Local<u64>,
     paused: Option<Res<BattlePaused>>,
     target: Option<ResMut<CameraTarget>>,
     rig: Option<ResMut<CameraRig>>,
@@ -160,7 +159,7 @@ pub(super) fn frame_squad(
     let (Some(mut target), Some(mut rig), Some(mut focus)) = (target, rig, focus) else {
         return;
     };
-    let changed = std::mem::replace(&mut *version, sim.version()) != sim.version();
+    let crossing = sim.pending.crossing.take();
     if *seen != sim.generation {
         *seen = sim.generation;
         *marker = 0;
@@ -202,7 +201,7 @@ pub(super) fn frame_squad(
         && let Some(b) = sim.battle()
     {
         let pos = match input.pressed {
-            None if changed => sim.floor_change,
+            None => crossing.and_then(|id| b.unit(id)).map(|u| u.pos()),
             Some(Action::Focus) => squad_active(&sim)
                 .and_then(|id| b.unit(id))
                 .map(|u| u.pos()),

@@ -69,7 +69,7 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
             return false;
         }
         plan.push(c);
-        work.outcome().is_none()
+        work.outcome().is_none() && work.same_turn(battle.round_number(), me_id)
     };
 
     if work.outcome().is_some() {

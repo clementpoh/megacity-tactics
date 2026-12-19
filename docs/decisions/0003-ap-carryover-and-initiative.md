@@ -32,7 +32,7 @@ Chosen to get the battle running, not tuned. Each is one named constant in `crat
 - 4 AP at the start of each turn (`ap::TURN_AP`), carryover cap 6 (`ap::AP_CAP`).
 - Move costs 1 AP per tile and only to an adjacent tile (`battle::MOVE_AP`); attack costs 2 AP (`battle::ATTACK_AP`) and deals 4 damage (`battle::ATTACK_DAMAGE`), range 1.
 - Hits always land. No hit chance is modelled, because the design doc does not define one; this is the first thing to decide with playtesting.
-- A unit may delay once per round. Delaying twice would let two units swap places forever.
+- A unit may delay once per round, including after spending AP. When it resumes, it keeps exactly its remaining AP. Turn-start effects, including burning and surface exposure, run once at the original start. An intervening knockdown can still prevent the unit from acting. This preserves the turn budget while allowing coordinated moves.
 - Initiative ties break by unit id, so turn order is the same on every run.
 - Civilians and the environment do not act yet; the one phase per round is not implemented.
 
