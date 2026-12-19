@@ -51,6 +51,22 @@ def adr_ids() -> list[str]:
     return sorted(p.name[:4] for p in decisions.glob("[0-9][0-9][0-9][0-9]-*.md"))
 
 
+INDEX = ROOT / "docs" / "design" / "open-questions.md"
+
+
+def proposed_adrs() -> set[str]:
+    out = set()
+    for path in (ROOT / "docs" / "decisions").glob("[0-9][0-9][0-9][0-9]-*.md"):
+        m = re.search(r"^- Status: (.*)$", path.read_text(), flags=re.M)
+        if m and "proposed" in m.group(1).lower():
+            out.add(path.name[:4])
+    return out
+
+
+def indexed_adrs() -> set[str]:
+    return set(re.findall(r"^\| (\d{4}) \|", INDEX.read_text(), flags=re.M))
+
+
 def main() -> int:
     known = test_names()
     errors = []
@@ -77,8 +93,12 @@ def main() -> int:
                 errors.append(f"{rule_id}: marked Not built but names a test")
         else:
             errors.append(f"{rule_id}: unknown status {status!r}")
+    for adr in sorted(proposed_adrs() - indexed_adrs()):
+        errors.append(f"ADR {adr} is proposed but not listed in open-questions.md's index")
+    for adr in sorted(indexed_adrs() - proposed_adrs()):
+        errors.append(f"open-questions.md lists ADR {adr}, which is no longer proposed; remove it")
     if errors:
-        print("implemented.md is out of step with the tests:")
+        print("implemented.md / open-questions.md are out of step with the records:")
         for e in errors:
             print("  " + e)
         return 1

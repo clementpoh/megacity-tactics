@@ -1,5 +1,36 @@
 # Open questions and risks
 
+## Open decisions: the index
+
+Every decision record that is still proposed, or accepted with a part still open. The status
+is read from each ADR's own status line; the record stays the authority. Built versus designed
+is tracked in [implemented.md](implemented.md). The gates check that every ADR is either
+tracked there or waived, but not that this index is complete: add a row when a proposal lands.
+
+| ADR | Title | Still open | Needs |
+| --- | --- | --- | --- |
+| 0010 | Surfaces | Oil, foam and gas leaks (2026-12-17 amendment) | Decide after the prototype |
+| 0015 | Minimal city layer | Whole record proposed | Accept or change the placeholder districts and clock |
+| 0016 | Research web | Revelation case boards | Playtest, then decide whether acts are gated by research |
+| 0017 | Bases | Whole record proposed | Accept or change the headquarters and outposts model |
+| 0018 | Non-human enemy roster | Whole record proposed | Accept the roster before any creature is built |
+| 0019 | Facing and sight arcs | Status proposed; enemy turning and flanking damage | Accept the rule; the flank base stays at 100 until balanced |
+| 0020 | Silt | Spawning and swarm pacing | Decide when and how many Silt spawn |
+| 0021 | Windows | Status proposed; keep-what-it-carried amendment | Accept the Window rules and the loadout amendment |
+| 0022 | Enemy gear | Whole record proposed | Accept the gear sources and procurement costs |
+| 0023 | Ranged combat | Proposed amendment (bulk and heavy weapons, ADR 0024); watch and strays unbuilt | Accept section 3 loudness, bulk and the adjacency limit |
+| 0025 | Civilians flee | Proposed amendment (Muffled row, ADR 0024) | Accept the Muffled row |
+| 0026 | Tanks and blasts | Oil tanks, barrels, leaks (2026-12-17 amendment) | Decide after the prototype |
+| 0027 | Unconscious and captives | Whole record proposed; not built | Accept the state, then build it |
+| 0028 | Consistency fixes | Ten sections, mostly unbuilt | Accept each section, starting with witnesses (1) and hearing (6) |
+| 0029 | Soldier progression | Whole record proposed; not built | Accept the model (chosen "for now") |
+| 0030 | Art direction | Proposed; palette and visual choices | Accept the direction, then the palette |
+| 0032 | Map generation | The assembly, the address and the contracts | Accept the proposal; only the section scale is agreed |
+
+Rows marked "Whole record proposed" are not built. Their open questions, if any, are in their ADRs.
+
+## Story and design questions
+
 **Open questions**
 
 - [ ] Working title. Candidates: Borrowed Daylight (no direct match found), Sightline (several existing games use it). City and faction names are agreed for now (see [The city](world.md#the-city) and [Factions](factions.md)).
