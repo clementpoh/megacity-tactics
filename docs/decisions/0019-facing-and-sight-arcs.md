@@ -21,9 +21,9 @@ ADR 0013 gives every unit the same all-round sight, and the design asks for flan
 
 **Flanking.** A melee attack on a target from outside the target's front arc is a flank. A flank adds `FLANK_HIT_BONUS` (20) to the attack's hit chance, out of 100, capped at 100 (Clement: raise hit chance, a bit more but not double; melee only, not ranged). Damage is unchanged. A target with no facing (`All`) has no front and cannot be flanked.
 
-**Hit chance.** Melee attacks roll on the seeded RNG in `replay::apply`, against `hit_chance` (the attacker's position and the target's facing). `Battle` never draws a number: `Battle::apply_with_hit` takes the decided hit. `BASE_HIT_CHANCE` is 100, so every attack still lands and play does not change until a lower base is chosen. Later, accuracy will come from each unit's stats (Clement), and the base becomes an input to it.
+**Hit chance.** Replay draws a seeded melee roll. The base is 80 and a flank adds 20 for 100. The HUD previews the chance. A miss spends the same AP as a hit.
 
-**Enemies.** Enemy units use the same sight arcs (built). An enemy never turns toward a unit it cannot see, so enemies keep the facing they start with. This keeps ADR 0013's "enemies share no information" rule unchanged, and gives flanking meaning: the squad can get behind a fixed front. Each enemy's starting facing is set deliberately in the prototype map, not left at the default. If playtesting shows enemies feel stuck, a blind enemy noticing a unit behind it is a separate later decision.
+**Enemies.** The same front arc governs enemy approach and adjacent attacks. A turned Window can share sight. Without either source the enemy cannot pick a target, even one directly behind it. See ADR 0035.
 
 ## Reasons
 
@@ -41,7 +41,7 @@ ADR 0013 gives every unit the same all-round sight, and the design asks for flan
 
 - Whether the front half-plane (five directions) is right, or a narrower front of three directions (sight behind a unit is blocked either way).
 - Whether a blind enemy should notice a unit behind it and turn toward it. Deferred until playtesting shows enemies feel stuck; it would change ADR 0013's "enemies share no information".
-- The base hit chance, and the flank bonus once the base is below 100.
+- Playtest the 80 base and 20 flank bonus.
 - Decided 2026-12-15, to build later as presentation: a missed attack shows a "Miss" callout (wording fixed now). Each unit's health is drawn as pips, one per fifth of its maximum HP rounded up, so the squad (10 HP) and enemies (8 HP) show 2 pips and Silt (4 HP) shows 1. A rule for pips is a number, not a rule, so it can change without a new record.
 - Whether steam, smoke or a closed door blinds an arc, as the roster suggests for Windows.
 

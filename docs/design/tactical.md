@@ -5,7 +5,7 @@
 Squad missions are the core of the game, and they take place in civilian spaces where every choice carries both a political cost and a secrecy cost.
 
 - **Witnesses.** Civilians who see something raise panic and weaken the cover-up.
-- **Collateral damage.** Damaged property hurts relations with the faction that owns it.
+- **Collateral damage.** The host reacts through standing. Other owners can claim compensation.
 - **Human opposition.** Faction forces can be the enemy too: riots, rogue security units, sabotage.
 - **Rules that break.** Rooms that don't stay mapped, line of sight that can't be trusted, enemies only some soldiers can see, things that don't die the normal way. The non-human enemies that carry these rules are in [enemies.md](enemies.md).
 - **Mental exposure.** Soldiers carry psychological damage between missions, which keeps the roster fragile and gives each soldier a story.
@@ -17,8 +17,8 @@ Squad missions are the core of the game, and they take place in civilian spaces 
 - In the armed prototype, click a visible enemy at range to shoot. Click an adjacent enemy to use melee, or Shift-click to shoot from close range. The shot preview uses the active agent's line of sight and shows the AP cost and the same hit chance used by the seeded roll.
 - **Turn order by initiative**, as in Divinity: each unit acts individually, interleaved with enemies and faction units.
 - **Delay turn:** any unit can move itself later in the round, so the squad can still set up coordinated plays. A delayed unit resumes with its remaining AP. Turn-start effects do not repeat.
-- **Civilians and the environment** act together in one quick phase each round, so long queues don't drag. Proposed order (ADR 0028): Windows that witnessed turn, panic spreads, civilians move, then surfaces tick (fire, cook-offs, blasts and chains). Fear from that tick moves civilians in the next round.
-- **"Next to" means the eight neighbours** for every action on a neighbouring cell, evacuation included, refused when both cells beside a diagonal are walls (ADR 0028, proposed).
+- **Round end.** Witnessing Windows turn, civilians move and spread panic, visiting crews act and surfaces tick. Resolve hazards before scoring the seal. Check squad loss and the objective before starting another round. A round-six finish draws no duration scrutiny.
+- **Reach.** Melee allows diagonal neighbours past an open corner. Evacuation still requires an orthogonal neighbour. Diagonal evacuation is proposed in ADR 0028.
 
 **Environment**
 
@@ -34,15 +34,13 @@ Provisional (ADR 0023, proposed; the roll, strays and height confirmed by Clemen
 - **One roll, shown exactly.** A shot rolls once against its hit chance: the weapon's accuracy plus the shooter's aim (ADR 0029, proposed; see [Soldiers](soldiers.md)), less a penalty for range beyond the weapon's optimal range, less the target's cover, less a penalty for a watch shot, plus a bonus for shooting down from a higher level, kept between 5% and 95% so no shot is certain. The preview shows that number and its parts, and the roll uses the same number. No hidden bonuses on any difficulty.
 - **The shooter must see the target itself:** its own sight line, front arc and radius. Steam blocks shots as it blocks sight. Damage is fixed per weapon.
 - **Cover is directional and comes from the map.** A wall beside the target, on the shooter's side, is full cover; a prop, rubble or glass is half cover. Nothing is stored: break the wall and the cover is gone, and a wall turned to rubble becomes half cover. Getting around a target's cover is ranged flanking; facing only matters for melee.
-- **A miss goes somewhere.** Against a covered target the miss hits the cover, so cover wears down and its owner counts collateral. Against an uncovered target the shot strays toward a neighbouring cell and hits the first wall, prop, unit or civilian on the way, the squad's own units included. The preview lists what a miss could hit, so a shot past a water main or a crowd is a political choice made in advance.
-- **Shooting the map always hits.** Walls and props don't dodge, so the squad can burst a main from range.
-- **Watch.** A unit can pay for a shot now and end its turn on watch: the first enemy that steps into its front arc and range draws one shot at a penalty. The arc is the unit's full front arc. An unused watch is lost, so the player chooses between guarding and saving AP for a big turn.
-- **Gunfire raises scrutiny,** once per round with any shot, but makes no witnesses. Civilians who hear it flee (ADR 0025).
-
-- **Gunfire raises scrutiny,** once per round with any shot, but makes no witnesses. Proposed (ADR 0024 amendment, 2026-12-17): the loudest shot or blast in the round sets the amount (suppressed 0, guns 1, heavy weapons and explosions 2). Civilians who hear it flee (ADR 0025, not built yet).
-- **Shooting a Window before it turns** is allowed, but to onlookers the agency shot a civilian, so it counts as deliberate harm.
+- **Covered misses** hit the cover part shown by the preview. Uncovered misses currently do no damage. Stray shots remain proposed.
+- **Attacking map parts** requires melee reach and always hits. Direct ranged attacks on map parts are proposed.
+- **Watch (proposed).** A unit can pay for a shot now and end its turn on watch: the first enemy that steps into its front arc and range draws one shot at a penalty. The arc is the unit's full front arc. An unused watch is lost, so the player chooses between guarding and saving AP for a big turn.
+- **Noise.** The loudest act each round sets the scrutiny charge. A shot costs 1 and a blast 2. Noise can frighten bystanders but creates no witness.
+- **Shooting a Window before it turns** is proposed, but to onlookers the agency shot a civilian, so it counts as deliberate harm.
 - **No ammunition or reloading** in the prototype.
-- **Melee stays sure.** Melee keeps its certain hit and the flank bonus; shooting is safer and uncertain.
+- **Melee.** The base is 80%. Outside the target’s front arc a flank adds 20 points, capped at 100%. Both cost 2 AP and deal 4 damage on a hit. Enemy pursuit and adjacent attacks require sight or a turned Window sharing sight.
 
 **Unconscious, bleeding out and captives**
 
@@ -91,7 +89,7 @@ Maps use tile-based destruction on a 3D grid, as in the original X-COM and Apoca
 
 ## Section objectives
 
-The assigned objective controls the result. Combat requires clearing the section. Rescue follows one designated staff member all the way to safety. Evacuation counts three bystanders who have left. Investigation requires visiting both evidence sites, one on each floor. Containment requires holding a seal across two consecutive round ends. Infiltration requires the same agent to reach the terminal and return to the west exit. Look upstairs in service sections and downstairs in public sections. An agent lost on the return trip fails the operation. All use the same command log and host standing rules. See [ADR 0034](../decisions/0034-section-operations.md).
+Squad elimination loses every contract, including simultaneous elimination in combat. The assigned objective controls the result. Combat requires clearing the section. Rescue follows one designated staff member all the way to safety. Evacuation counts three bystanders who have left. Investigation requires visiting both evidence sites, one on each floor. Containment requires holding a seal across two consecutive round ends. Infiltration requires the same agent to reach the terminal and return to the west exit. The press avoids that tile throughout infiltration. Look upstairs in service sections and downstairs in public sections. An agent lost on the return trip fails the operation. All use the same command log and host standing rules. See [ADR 0034](../decisions/0034-section-operations.md).
 
 ## Witnesses, collateral and civilians
 
@@ -99,12 +97,12 @@ Witnesses and collateral damage are what turn a mission into politics: every sig
 
 **Witnesses**
 
-- A civilian becomes a witness on line of sight to a horror event, within the same sight range as units: a horror enemy, a rule-breaking effect, or the squad using horror-derived tech. Ordinary gunfire doesn't count, and neither does a human enemy (proposed in ADR 0028: being a horror belongs to the unit's kind).
+- **Witnesses.** A visible Silt or turned Window creates a witness on deployment, press arrival or after an accepted action. Human enemies never trigger this. Generated sections include a hidden Window only when another horror is present. A refused command advances only the replay tick.
 - Ordinary civilians reduce citywide secrecy. Faction personnel report to their faction, which learns part of the truth.
 - Witnesses also spread the horror: knowledge is the infection, so a district full of witnesses is where the "within" face grows. Balance needs playtesting, since this makes each sighting doubly costly.
 - During a mission: evacuate civilians (costs AP; they move in the civilian phase), block sightlines with smoke, doors or cordons, or finish fast.
 - Civilians flee fire, floods and any horror they witness on their own, heading for the map's exit points; evacuated civilians use the same exits (ADR 0008, amended). Built (ADR 0025): they also flee violence they see and noise they hear (crashes, gunfire, explosions; melee is quiet), run for an exit away from the danger, and panic spreads one ring per round. Fear never makes a witness. Unturned Windows ignore violence and noise, which is their tell. Chaos can clear a street before the horror appears, at a cost in collateral and scrutiny, but a panicking crowd may run into view, and a blocked exit traps people where they can see.
-- After a mission: each witness is a cover-up cost, paid in media or police favors, or let through. Scrutiny multiplies that cost.
+- After a mission the full suppression price is 10 per witness, double for press, multiplied by the scrutiny band. Selective disclosure halves the bill and adds 1 heat. Publishing costs no suppression money and adds 3 heat. These choices apply only if there is a bill. See [ADR 0035](../decisions/0035-mission-consequences.md).
 
 **Scrutiny**
 
@@ -118,13 +116,15 @@ Provisional (ADR 0012). Scrutiny is how many eyes are on a district, not how muc
 
 **Collateral**
 
-- Every map part has an owner and a value. The results screen tallies damage per faction and the resulting change in standing.
+- The results screen tallies damage by owner. The host loses one point of Bureau standing per full 50 damage when invited or 20 uninvited. Each outside owner with at least 100 damage receives 10% compensation rounded down.
 - A faction that requested the mission tolerates more damage than one whose property the agency entered uninvited.
-- Damage to embedded systems persists after the mission (a burst water main leaves a district dry for days, raising unrest). The prototype only counts it.
+- Proposed for later campaigns, damage to embedded systems persists after the mission (a burst water main leaves a district dry for days, raising unrest). The prototype only counts it.
 
 **Civilian harm**
 
-Civilians can be harmed, because the environmental chaos needs it, but killing them is always a losing move:
+In the prototype a blast injures each civilian once for accounting purposes. Add 1 scrutiny and 10 to the base suppression bill, double both for press. The cost survives evacuation or a Window turning. Amarant medics can intercept an injured fleeing resident and give an evacuation order.
+
+The following longer-term consequences remain proposals.
 
 1. **It backfires on the cover-up.** A death is a bigger story than a sighting: the body is evidence and the media gets a story. Harm never makes a witness; it adds scrutiny and its own cover-up cost (ADR 0028, proposed).
 2. **It feeds the horror.** Fear and violent death speed up the "within" face.
@@ -134,4 +134,4 @@ Civilians can be harmed, because the environmental chaos needs it, but killing t
 
 Accidental harm costs less than deliberate harm. Directly targeting a civilian counts as deliberate. Area damage counts as accidental, unless the preview listed civilians in the area and the player confirmed, which makes it deliberate (ADR 0028, proposed). Civilians in an area of effect are shown in the targeting preview, and actions that will hit them ask for confirmation.
 
-Proposed costs (ADR 0028, placeholders): an accidental injury adds +1 scrutiny and a cover-up cost of 10, deliberate harm +2 and 20, a death +3 and 40, multiplied by the scrutiny band like witness costs. A death also costs standing with the district's owner. A civilian who is hit goes down at 0 HP like anyone (ADR 0027), and civilians who flee off the map add scrutiny, 1 for every 2.
+Proposed under ADR 0028, deliberate harm adds 2 scrutiny and 20 base cost. Death adds 3 and 40 plus a standing penalty. Civilian HP, deaths, deliberate targeting and a charge for flight remain unimplemented.

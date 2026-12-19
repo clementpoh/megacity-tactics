@@ -606,10 +606,82 @@ fn a_version_two_campaign_migrates_only_after_replay_validation() {
     );
     let mut json: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(json["version"], 3);
+    assert_eq!(json["version"], 4);
     assert_eq!(json["active"]["hash"], state_hash(sim.state()));
     assert!(!json["terrain"].as_array().unwrap().is_empty());
     json["active"]["hash"] = sim::replay::legacy_state_hash(sim.state()).into();
     std::fs::write(&path, serde_json::to_vec(&json).unwrap()).unwrap();
     assert!(megacity_tactics::saves::install(&mut app(), path).is_err());
+}
+
+#[test]
+fn disclosure_controls_and_reload_match_the_simulation() {
+    use sim::results::Disclosure::*;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("disclosure.json");
+    let reopen = || {
+        let mut game = app();
+        megacity_tactics::saves::install(&mut game, path.clone()).unwrap();
+        game
+    };
+    let mut game = reopen();
+    // Find a genuine campaign section with opening witnesses. The wait log
+    // and the orders used to reach the results must also survive a reload.
+    let mut found = false;
+    for _day in 0..100 {
+        let c = &city(&game).campaign;
+        let key = c.districts().iter().enumerate().find_map(|(i, d)| {
+            let plan = c.clone().launch(d.id).ok()?;
+            let s = plan.start();
+            s.battle()?
+                .crowd()
+                .witnesses()
+                .any(|w| w.nature() == sim::civilians::Nature::Human)
+                .then_some(KEYS[i])
+        });
+        if let Some(k) = key {
+            tap(&mut game, k);
+            found = true;
+            break;
+        }
+        tap(&mut game, KeyCode::Space);
+    }
+    assert!(found, "no campaign case with witnesses");
+    finish(&mut game);
+    game.update();
+    let report = game.world().resource::<MissionResults>().0.clone().unwrap();
+    assert!(report.cover_up_cost > 0);
+    let world = game.world_mut();
+    let labels = world
+        .query::<&Text>()
+        .iter(world)
+        .map(|t| t.0.clone())
+        .collect::<Vec<_>>();
+    for policy in [Suppress, Selective, Publish] {
+        let mut expected = city(&game).campaign.clone();
+        let district = expected.mission().unwrap().district;
+        expected.debrief_with(&report, policy).unwrap();
+        assert!(labels.contains(&format!(
+            "After day: {} funds · Heat {}",
+            expected.funding(),
+            expected.heat(district)
+        )));
+    }
+    let before = std::fs::read(&path).unwrap();
+    for (key, policy) in [
+        (KeyCode::Enter, Suppress),
+        (KeyCode::Digit2, Selective),
+        (KeyCode::Digit3, Publish),
+    ] {
+        std::fs::write(&path, &before).unwrap();
+        let mut live = reopen();
+        live.update();
+        let mut expected = city(&live).campaign.clone();
+        let news = expected.debrief_with(&report, policy).unwrap();
+        tap(&mut live, key);
+        assert_eq!(city(&live).campaign, expected);
+        let restored = reopen();
+        assert_eq!(city(&restored).campaign, expected);
+        assert_eq!(city(&restored).news, news);
+    }
 }

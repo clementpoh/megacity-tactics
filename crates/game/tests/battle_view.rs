@@ -686,9 +686,9 @@ fn a_witness_recoils_before_fleeing_and_the_press_raises_its_camera() {
     let bystander = CivilianId(1);
     let press = CivilianId(2);
     let from = at(3, 2);
-    let mut grid = TileGridBuilder::new(6, 6, 1);
+    let mut grid = TileGridBuilder::new(13, 6, 1);
     for y in 0..6 {
-        for x in 0..6 {
+        for x in 0..13 {
             grid.place(at(x, y), floor());
         }
     }
@@ -699,7 +699,8 @@ fn a_witness_recoils_before_fleeing_and_the_press_raises_its_camera() {
         Battle::with_civilians(
             vec![
                 Unit::new(UnitId(1), Side::Squad, at(1, 2), 10, 9),
-                Unit::new(UnitId(2), Side::Enemy, at(4, 2), 10, 1),
+                Unit::new(UnitId(2), Side::Enemy, at(12, 2), 10, 1)
+                    .with_kind(sim::battle::UnitKind::Window),
             ],
             vec![
                 Civilian::new(bystander, from, Affiliation::Public),
@@ -725,6 +726,14 @@ fn a_witness_recoils_before_fleeing_and_the_press_raises_its_camera() {
     {
         let mut sim = app.world_mut().resource_mut::<BattleSim>();
         sim.send(Command::EndTurn);
+        // Move the horror into sight after both actors have loaded.
+        for x in [11, 10] {
+            sim.send(Command::Move {
+                unit: UnitId(2),
+                to: at(x, 2),
+            });
+            assert!(sim.refusal().is_none());
+        }
         sim.send(Command::EndTurn);
     }
     let location = |app: &App| app.world().get::<Transform>(bystander).unwrap().translation;

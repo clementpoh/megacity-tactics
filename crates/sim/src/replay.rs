@@ -11,7 +11,7 @@
 use std::collections::BTreeMap;
 
 use crate::battle::{ActionEffects, AttackRoll, Battle, BattleError, Command as BattleCommand};
-use crate::grid::{DamageOutcome, FactionId, GridPos, Surface, TileGrid};
+use crate::grid::{DamageOutcome, FactionId, GridPos, TileGrid};
 use crate::scrutiny;
 
 /// SplitMix64: a small seeded generator. Same seed, same sequence, on every platform.
@@ -103,6 +103,17 @@ impl SimState {
         self.scrutiny
     }
 
+    fn record_noise(&mut self, round: u32, level: u32) {
+        let counted = match self.gunfire {
+            Some((r, amount)) if r == round => amount,
+            _ => 0,
+        };
+        if level > counted {
+            self.gunfire = Some((round, level));
+            self.scrutiny = self.scrutiny.saturating_add(level - counted);
+        }
+    }
+
     pub fn district_heat(&self) -> u32 {
         self.district_heat
     }
@@ -130,6 +141,8 @@ impl SimState {
     /// first turn.
     pub fn mission(grid: TileGrid, seed: u64, battle: Battle, district_heat: u32) -> Self {
         let mut state = Self::new(grid, seed);
+        let mut battle = battle;
+        battle.notice_horrors(&state.grid);
         state.battle = Some(battle);
         state.district_heat = district_heat;
         // A district already past the threshold has the press waiting: no travel.
@@ -208,7 +221,7 @@ pub(crate) fn apply_recording_effects(
         Command::Battle(battle_command) => match state.battle.as_mut() {
             Some(battle) => {
                 let round_before = battle.round_number();
-                let fire_before = has_fire(&state.grid);
+                let injury_before = battle.crowd().injury_weight();
                 // Draw once for an accepted attack, even at 100%. Carry the preview's
                 // cover cell through a miss without a second roll or grid search.
                 let resolution = if let Some((chance, cover)) =
@@ -228,36 +241,23 @@ pub(crate) fn apply_recording_effects(
                 };
                 let result =
                     battle.apply_recording_effects(&mut state.grid, *battle_command, resolution);
-                // Each round that ended during this command, with fire burning through
-                // it, draws scrutiny once (ADR 0012).
-                let rounds_ended = battle.round_number().saturating_sub(round_before);
-                if rounds_ended > 0 && (fire_before || has_fire(&state.grid)) {
-                    state.scrutiny = state
-                        .scrutiny
-                        .saturating_add(rounds_ended.saturating_mul(scrutiny::FIRE_ROUND));
+                if let Ok(effects) = &result {
+                    state.scrutiny = state.scrutiny.saturating_add(
+                        effects.burning_rounds.saturating_mul(scrutiny::FIRE_ROUND),
+                    );
                 }
-                // A round with a shot fired or an explosion draws scrutiny once, at the
-                // loudest level heard in it (ADR 0023, section 6; ADR 0026). A louder act later
-                // in the round adds only the difference. Counted against the round the
-                // command started in.
-                let level = result.as_ref().map_or(0, |effects| {
-                    let shot = matches!(battle_command, BattleCommand::Shoot { .. });
-                    if shot || effects.exploded {
-                        scrutiny::GUNFIRE_ROUND
-                    } else {
-                        0
-                    }
-                });
-                let counted = match state.gunfire {
-                    Some((round, counted)) if round == round_before => counted,
-                    _ => 0,
-                };
-                if level > counted {
-                    state.gunfire = Some((round_before, level));
-                    state.scrutiny = state.scrutiny.saturating_add(level - counted);
-                }
+                let injuries = battle.crowd().injury_weight().saturating_sub(injury_before);
                 result
                     .map(|effects| {
+                        state.scrutiny = state
+                            .scrutiny
+                            .saturating_add(injuries.saturating_mul(scrutiny::INJURY));
+                        if matches!(battle_command, BattleCommand::Shoot { .. }) {
+                            state.record_noise(round_before, scrutiny::GUNFIRE_ROUND);
+                        }
+                        for &round in &effects.explosion_rounds {
+                            state.record_noise(round, scrutiny::EXPLOSION_ROUND);
+                        }
                         for outcome in &effects.damage {
                             tally(&mut state.collateral, outcome);
                             state.scrutiny = state
@@ -271,7 +271,9 @@ pub(crate) fn apply_recording_effects(
             None => Err(StepError::NoBattle),
         },
     };
-    call_press(state);
+    if result.is_ok() {
+        call_press(state);
+    }
     state.tick = state.tick.saturating_add(1);
     #[cfg(debug_assertions)]
     {
@@ -289,7 +291,7 @@ pub(crate) fn apply_recording_effects(
 
 /// Once the mission's scrutiny reaches `scrutiny::PRESS_ARRIVES`, a news crew is
 /// dispatched, and it arrives `scrutiny::press_travel` rounds later (ADR 0012, review).
-/// Checked after every command, refused or not, so the clock starts the moment the
+/// Checked after every accepted command, so the clock starts the moment the
 /// threshold is reached and the crew arrives as its round begins; a crew that found
 /// every exit taken tries again after the next command.
 fn call_press(state: &mut SimState) {
@@ -305,11 +307,6 @@ fn call_press(state: &mut SimState) {
     {
         battle.admit_press(&state.grid);
     }
-}
-
-fn has_fire(grid: &TileGrid) -> bool {
-    grid.iter()
-        .any(|(p, _)| matches!(grid.surface(p), Some(Surface::Fire { .. })))
 }
 
 /// Add a destroyed part to the collateral tally: its value to its owner, and the value

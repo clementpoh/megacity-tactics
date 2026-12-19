@@ -16,7 +16,7 @@ Clement asked on 2026-12-16 for gas tanks and water tanks on tactical maps. Toda
 Lines are pipes: they release what flows through them, in a small area. A tank is a store: one object holding a lot of something, standing in the open, where a fight can reach it. Other rules that a tank touches:
 
 - **Ranged combat** (ADR 0023, proposed): a prop next to a target is half cover, and a miss against a covered target hits the cover. Strays hit the first wall or prop on their line. So any tank used as cover will be shot sooner or later.
-- **Scrutiny** (ADR 0012): a burst system adds +2. Explosions count as gunfire (+1 once a round) in ADR 0024 (proposed).
+- **Scrutiny** (ADR 0035). A burst system adds 2. An explosion sets the round’s noise charge to 2.
 - **Civilians** (ADR 0025, proposed): an explosion is heard within 12 tiles, a crash within 6.
 - **Water and levels** (ADR 0010, review): water does not fall to lower levels in the prototype.
 - **Sim boundaries** (ADR 0006, amended): `Battle` changes the map only through `TileGrid`'s checked methods. The grid never touches units.
@@ -58,7 +58,7 @@ The breaching charge's numbers are the ones ADR 0024 already proposes, so that i
 **Politics.**
 
 - Collateral: the tank part is tallied to its owner and the contents to the utility, like lines. Everything the blast breaks is tallied to its owners.
-- Scrutiny: a tank is a system, so it adds +2 when it goes, like any burst system. A gas tank's explosion also counts as gunfire for that round (+1, once a round), as ADR 0024 proposes for grenades. No tank-specific scrutiny.
+- Each burst tank adds 2 scrutiny as a system. A blast sets the noise charge for its round to 2. Injuries are scored separately under ADR 0035.
 - Noise (when ADR 0025 is built): a gas tank is an `Explosion` (12 tiles), a water tank a `Crash` (6 tiles).
 - Witnesses: none. A tank going up is ordinary chaos, not a horror event (ADR 0010).
 
@@ -170,6 +170,6 @@ Built in `sim::grid` (`GasTank`, `WaterTank`, `TANK_HP`, `TANK_FLOOD_RADIUS`, `B
 - **Chains are reported through `TileGrid::damage_chain`,** which lists every part damaged (the part hit first) and every blast. `TileGrid::damage` still applies the whole chain to the map but returns only the first part's outcome, for tests and map setup; every path that counts collateral uses `damage_chain`.
 - **Cook-off counts once a round per tank,** however many burning cells touch it, so it always takes two rounds. Flammable parts still take damage once per fire beside them, as before.
 - **Units in the blast take the unit damage after the command,** with the same follow-up as a Silt shorting out: a unit at 0 HP dies, and if it was the active unit the next turn starts. A unit that breaks a tank next to it is in its own blast.
-- **Civilians in the blast are hurt and flee from it,** Windows included (a wound is not fear of human violence). The press are hurt but keep filming. The results screen counts civilians hurt; what harm costs is still open (proposed in ADR 0028).
-- **Scrutiny.** A tank is a burst system (+2), and any explosion counts as that round's gunfire (+1, once a round), with shots.
+- **Civilians in the blast are hurt and flee from it,** Windows included (a wound is not fear of human violence). The press are hurt but keep filming. The results screen counts each injured civilian once. ADR 0035 sets the cost.
+- **Scrutiny.** A tank is a burst system (+2), and a blast sets that round’s noise total to 2, including any earlier gunfire.
 - **Drawing.** Until tanks have their own model, the view draws them with their utility's shade (gas or water).

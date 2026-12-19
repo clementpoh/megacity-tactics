@@ -8,6 +8,17 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 
 | ID | Rule | Status | Code | Test | Checked |
 | --- | --- | --- | --- | --- | --- |
+| 0035.outcomes | Squad loss takes priority in every contract | Built | `objectives.rs` | `simultaneous_wipe_loses_combat` | 2026-12-19 |
+| 0035.round | A final seal hold avoids next-round scrutiny | Built | `battle.rs` | `a_final_hold_does_not_start_a_phantom_round` | 2026-12-19 |
+| 0035.sight | Melee behind a unit requires shared sight | Built | `enemy_ai.rs` | `rear_melee_requires_shared_sight` | 2026-12-19 |
+| 0035.flank | Melee 80 front and 100 flank | Built | `battle.rs` | `the_same_roll_misses_in_front_and_lands_on_a_flank` | 2026-12-19 |
+| 0035.deployment | Opening sightings and refusal safety | Built | `replay.rs` | `deployment_records_sight_and_a_refusal_cannot_change_the_crowd` | 2026-12-19 |
+| 0035.medics | Medics prefer injured fleeing residents | Built | `factions.rs` | `medics_prefer_an_injured_fleeing_resident` | 2026-12-19 |
+| 0035.exit | Press respect the courier exit | Built | `civilians.rs` | `press_keeps_the_courier_exit_clear` | 2026-12-19 |
+| 0035.host | Standing affects future host invitations | Built | `city.rs` | `reputation_changes_future_invitations_at_the_property_owner` | 2026-12-19 |
+| 0035.filing | Three filing choices, outside claims and heat fallout | Built | `results.rs` | `disclosure_forecasts_match_payment_heat_and_fallout` | 2026-12-19 |
+| 0035.save | Filing controls and journal replay | Built | `saves.rs` | `disclosure_controls_and_reload_match_the_simulation` | 2026-12-19 |
+| 0035.grant | Daily grant of 15 and nine-day restoration route | Built | `city.rs` | `restoring_the_office_on_grants_alone_takes_nine_days` | 2026-12-19 |
 | 0034.models | Match wear and debris to the displayed furnishing | Built | `visual.rs`, `destruction.rs` | `a_broken_sofa_leaves_timber_and_no_market_stall_debris` | 2026-12-19 |
 | 0034.attachments | Furniture attachments fit the common worktop footprint | Built | `fittings/work.rs` | `every_attachment_meets_the_worktop_and_fits_on_both_bases` | 2026-12-19 |
 | 0034.clearance | Both wings clear the tall squad profile beneath the deck and have matching stair flights | Built | `view.rs`, `vertical.rs` | `all_sections_clear_the_tallest_agent_and_fit_their_stairs` | 2026-12-19 |
@@ -42,10 +53,10 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0023.1 | Hit chance from accuracy, range, cover, watch and height, kept 5..=95 | Built | `ranged.rs` `hit_chance` | `the_adr_worked_examples_match_exactly` | 2026-12-18 |
 | 0023.2 | Cover is the best part on the shooter's side, read from the grid | Built | `ranged.rs` `cover_against` | `cover_is_the_wall_on_the_shooters_side_not_the_far_side` | 2026-12-18 |
 | 0023.2b | Height does not cancel cover | Built | `ranged.rs` `cover_source` | `height_does_not_cancel_cover` | 2026-12-18 |
-| 0023.3 | A miss goes somewhere: strays into cover, or along the line | Not built | none | none | 2026-12-18 |
+| 0023.3 | A covered miss hits the previewed part, uncovered strays pending | Partly | `battle.rs` | `seeded_misses_burst_the_main_and_replay_both_owners_in_the_debrief` | 2026-12-19 |
 | 0023.4 | Shooting a wall or prop always hits | Not built | `battle.rs` `attack_part` exists, no test pins the always-hit rule | none | 2026-12-18 |
 | 0023.5 | Watch: pay now, fire at the first enemy that enters the arc | Not built | none (`watch` is only a hit-chance term) | none | 2026-12-18 |
-| 0023.6 | One gunfire scrutiny point per round, however many shots | Not built | `ranged.rs` `GUNFIRE_ROUND` (unused) | none | 2026-12-18 |
+| 0023.6 | Shots cost one per round and a blast raises the total to two | Built | `replay.rs` | `many_shots_in_one_round_count_once` | 2026-12-19 |
 | 0023.6b | Gunfire makes no witness | Built | `battle.rs` horror notice | `ordinary_gunfire_makes_no_witness` | 2026-12-18 |
 | 0023.7 | Prototype weapons (carbine, pistol) | Built | `ranged.rs` `CARBINE` | `weapon_is_a_plain_value` | 2026-12-18 |
 | 0019.facing | Front arc of five directions drives sight | Built | `fog.rs` `sees_from_facing` | `a_facing_unit_sees_its_front_and_not_its_back` | 2026-12-18 |
@@ -83,15 +94,15 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0026.cookoff | Fire beside a gas tank cooks it off on the second round | Built | `grid/surfaces.rs` | `fire_beside_a_gas_tank_cooks_it_off_on_the_second_round` | 2026-12-19 |
 | 0026.flood | A water tank floods three steps without a blast | Built | `grid/blast.rs` | `a_water_tank_floods_three_steps_without_a_blast` | 2026-12-19 |
 | 0026.roof | A rooftop water tank floods only the roof | Built | `grid/blast.rs` | `a_rooftop_water_tank_floods_only_the_roof` | 2026-12-19 |
-| 0026.units | A blast hurts every unit and civilian in it, and counts as gunfire | Built | `battle.rs`, `grid/blast.rs` | `a_blast_hurts_every_unit_and_civilian_in_it_and_counts_as_gunfire` | 2026-12-19 |
+| 0026.units | A blast affects occupants and sets the noise charge to two | Built | `battle.rs` | `a_blast_hurts_every_unit_and_civilian_in_it_and_counts_as_gunfire` | 2026-12-19 |
 | 0026.leak | Damaged gas containers leak gas for a few rounds (the 2026-12-17 amendment) | Not built | none | none | 2026-12-19 |
 | 0026.oil | Oil tanks, barrels, spills and fiery attacks (the 2026-12-17 amendment) | Not built | none | none | 2026-12-19 |
 | 0027.unconscious | Unconscious: wakes after three of its turns at one HP | Not built | none | none | 2026-12-19 |
 | 0027.bleedout | Bleeding out: dies after three skipped turns unless stabilised | Not built | none | none | 2026-12-19 |
 | 0027.commands | Stabilise (2 AP) and restrain (1 AP) as commands | Not built | none | none | 2026-12-19 |
 | 0027.captives | A restrained captive stays down and no longer wakes | Not built | none | none | 2026-12-19 |
-| 0028.horror | Only a horror makes a witness; human enemies are not horrors | Not built | none: every enemy in view is a horror today | none | 2026-12-19 |
-| 0028.harm | Civilian harm is a story (scrutiny and cover-up cost), not a sighting | Not built | none | none | 2026-12-19 |
+| 0028.horror | Human opposition and gunfire can scare without creating witnesses | Built | `battle.rs` | `ordinary_gunfire_makes_no_witness` | 2026-12-19 |
+| 0028.harm | Accidental injuries draw scrutiny and cost money, deliberate harm and deaths pending | Partly | `results.rs` | `a_press_injury_counts_twice_and_a_blast_supersedes_a_shot` | 2026-12-19 |
 | 0028.civhp | A civilian has HP and can be hurt, then go down | Not built | none: civilians have no HP | none | 2026-12-19 |
 | 0028.hunt | Enemies hear noise and turn to face it | Not built | none | none | 2026-12-19 |
 | 0028.fleeing | Every 2 civilians who flee off the map add one scrutiny | Not built | none | none | 2026-12-19 |
@@ -152,7 +163,7 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0015.funding | A campaign starts with funding and incidents to choose from | Built | `city.rs` `Campaign` | `a_campaign_starts_with_funding_and_incidents_to_choose_from` | 2026-12-19 |
 | 0015.heat | Heat carries from one mission to the next in the same district | Built | `city.rs`, `heat.rs` | `heat_carries_from_one_mission_to_the_next_in_the_same_district` | 2026-12-19 |
 | 0015.clock | Waiting a day decays heat and pays the grant | Built | `city.rs` | `waiting_decays_heat_and_pays_the_grant` | 2026-12-19 |
-| 0015.debrief | A debrief pays the cover-up cost and applies the standing change | Built | `city.rs`, `results.rs` | `a_debrief_pays_the_cover_up_and_applies_the_standing_change` | 2026-12-19 |
+| 0015.debrief | Suppressing a report pays the full bill and applies host standing | Built | `city.rs` | `a_debrief_pays_the_cover_up_and_applies_the_standing_change` | 2026-12-19 |
 | 0015.expose | An exposé cuts funding | Built | `city.rs` | `an_expose_cuts_funding` | 2026-12-19 |
 | 0015.inquiry | An inquiry closes the district until it ends | Built | `city.rs` | `an_inquiry_closes_the_district_until_it_ends` | 2026-12-19 |
 | 0015.triage | An incident left too long goes to its owner, at a cost in standing | Built | `city.rs` | `an_incident_left_too_long_goes_to_its_owner_at_a_cost_in_standing` | 2026-12-19 |

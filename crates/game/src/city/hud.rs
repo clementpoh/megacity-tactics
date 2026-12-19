@@ -11,7 +11,7 @@ mod files;
 use sim::{
     city::{Campaign, District},
     heat::{DECAY_PER_DAY, EXPOSE_AT, INQUIRY_AT},
-    results::Stance,
+    results::{Disclosure, Stance},
     scrutiny::PRESS_ARRIVES,
 };
 
@@ -74,14 +74,14 @@ pub(super) enum Action {
     Launch(usize),
     News,
     Heat,
-    Debrief,
+    Debrief(Disclosure),
 }
 
 impl Action {
     pub fn background(self, over: bool) -> Color {
         match (self, over) {
-            (Self::Launch(_) | Self::Debrief, true) => WHITE,
-            (Self::Launch(_) | Self::Debrief, false) => MINT,
+            (Self::Launch(_) | Self::Debrief(_), true) => WHITE,
+            (Self::Launch(_) | Self::Debrief(_), false) => MINT,
             (Self::Select(_), false) => PANEL,
             (_, true) => Color::srgb(0.16, 0.35, 0.39),
             _ => Color::srgb(0.12, 0.23, 0.27),
@@ -145,7 +145,7 @@ impl Layout {
         )
     }
     fn button(&self, parent: &mut ChildSpawnerCommands, action: Action, text: impl Into<String>) {
-        let primary = matches!(action, Action::Launch(_) | Action::Debrief);
+        let primary = matches!(action, Action::Launch(_) | Action::Debrief(_));
         let pad = if self.small { 7. } else { 13. };
         parent.spawn((
             action,
@@ -507,7 +507,12 @@ impl Layout {
                 } else {
                     name
                 };
-                let owner_line = format!("{label}    /    Standing {}", signed(standing));
+                let relationship = match sim::city::invitation(standing) {
+                    Some(Stance::Requested) => "Friendly",
+                    Some(Stance::Uninvited) => "Hostile",
+                    None => "Standing",
+                };
+                let owner_line = format!("{label}    /    {relationship} {}", signed(standing));
                 p.spawn(self.label(
                     owner_line,
                     15.,
@@ -734,16 +739,71 @@ pub(super) fn show_city(
         regular: font("fonts/FiraSans-Regular.ttf"),
         bold: font("fonts/FiraSans-Bold.ttf"),
     };
-    if city.campaign.mission().is_some() {
+    if let Some(plan) = city.campaign.mission() {
+        let Some(report) = results.0.as_ref() else {
+            return;
+        };
         commands
             .spawn(plate(Node {
-                bottom: px(18),
-                right: px(18),
+                bottom: px(ui.margin),
+                left: px(ui.margin),
+                right: px(ui.margin),
                 padding: UiRect::all(px(6)),
-                ..default()
+                justify_content: JustifyContent::SpaceEvenly,
+                ..row(4.)
             }))
             .with_children(|p| {
-                ui.button(p, Action::Debrief, "Debrief    [Enter]");
+                let choices = &[
+                    (Disclosure::Suppress, "Suppress [Enter]"),
+                    (Disclosure::Selective, "Selective [2]"),
+                    (Disclosure::Publish, "Publish [3]"),
+                ];
+                let options: &[_] = if report.cover_up_cost == 0 {
+                    &[(Disclosure::Suppress, "File report [Enter]")]
+                } else {
+                    choices
+                };
+                for &(policy, label) in options {
+                    let bill = report.settlement(policy);
+                    let mut after = city.campaign.clone();
+                    let Ok(events) = after.debrief_with(report, policy) else {
+                        continue;
+                    };
+                    let expose = events
+                        .iter()
+                        .any(|e| matches!(e, sim::city::CityEvent::Expose { .. }));
+                    let inquiry = events
+                        .iter()
+                        .any(|e| matches!(e, sim::city::CityEvent::InquiryOpened { .. }));
+                    let warning = match (expose, inquiry) {
+                        (true, true) => "Exposé + inquiry",
+                        (true, false) => "Exposé",
+                        (false, true) => "Inquiry",
+                        _ => "",
+                    };
+                    p.spawn(column(3.)).with_children(|p| {
+                        ui.button(p, Action::Debrief(policy), label);
+                        p.spawn(ui.label(
+                            format!("Filing {} · Heat +{}", bill.cover_up_paid, bill.heat_added),
+                            14.,
+                            WHITE,
+                            false,
+                        ));
+                        p.spawn(ui.label(
+                            format!(
+                                "After day: {} funds · Heat {}",
+                                after.funding(),
+                                after.heat(plan.district)
+                            ),
+                            14.,
+                            MINT,
+                            true,
+                        ));
+                        if !warning.is_empty() {
+                            p.spawn(ui.label(warning, 14., CORAL, true));
+                        }
+                    });
+                }
             });
         return;
     }

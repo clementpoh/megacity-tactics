@@ -4,6 +4,10 @@ use crate::replay::Fnv1a;
 
 impl Crowd {
     pub(crate) fn encode(&self, h: &mut Fnv1a) {
+        if self.injured_before_turning > 0 {
+            h.write_u64(HURT_TAG);
+            h.write_u64(self.injured_before_turning as u64);
+        }
         h.write_u64(self.present().len() as u64);
         for c in self.present() {
             write_civilian(h, c);

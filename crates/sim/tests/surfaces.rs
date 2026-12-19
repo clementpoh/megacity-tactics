@@ -434,7 +434,8 @@ fn steam_keeps_civilians_from_witnessing() {
     let mut b = Battle::with_civilians(
         vec![
             Unit::new(UnitId(1), Side::Squad, at(0, 3), 10, 9),
-            Unit::new(UnitId(2), Side::Enemy, at(5, 3), 10, 1),
+            Unit::new(UnitId(2), Side::Enemy, at(5, 3), 10, 1)
+                .with_kind(sim::battle::UnitKind::Window),
         ],
         vec![
             Civilian::new(CivilianId(1), at(5, 0), Affiliation::Public),

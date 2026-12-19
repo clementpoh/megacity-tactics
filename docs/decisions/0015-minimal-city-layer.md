@@ -26,16 +26,16 @@ The original prototype sent every district to Pump Street. [ADR 0033](0033-city-
 
 **Incidents and triage.** Two incidents are open at the start and one more opens at the end of every day, in a district that has none (seeded). An incident is either requested by the owner (more damage tolerated, ADR 0008) or uninvited. It waits 2 days; left that long, the owner deals with it its own way and the agency loses 3 standing with them.
 
-**The clock.** Days pass on the player's command, not in real time: Space waits a day, and a mission takes a day. Each day heat decays by 1 (ADR 0012), the senate pays a grant of 20, inquiries count down, stale incidents go to their owners and a new incident opens. The clock still counts city ticks (hours), so a pausable real-time clock can drive the same day later without changing the rules.
+**The clock.** Days pass on the player's command, not in real time: Space waits a day, and a mission takes a day. Each day heat decays by 1 (ADR 0012), the senate pays a grant of 15, inquiries count down, stale incidents go to their owners and a new incident opens. The clock still counts city ticks (hours), so a pausable real-time clock can drive the same day later without changing the rules.
 
-**Debrief.** A mission's report carries into the city: its heat goes to its district, the cover-up cost is paid from funding (the agency always covers up in the prototype), and the standing change applies.
+**Debrief.** Apply host standing, outside compensation, disclosure and heat before advancing the day. [ADR 0035](0035-mission-consequences.md) sets the three prices and the host invitation thresholds.
 
 **Fallout made real.**
 
 - **Exposé (Panorama, heat 12):** the senate cuts 60 funding. It does not touch secrecy, since ADR 0012 says scrutiny never lowers secrecy by itself.
 - **Inquiry (Pax Mutual, heat 18):** the district is closed to the agency for 3 days, the mission's own day included. No incidents open there for the agency (Pax Mutual handles them), and staying out lets the heat fall. This is ADR 0012's "staying out of the district (for example handing incidents to Pax Mutual)" turned into a consequence.
 
-**Resources.** Funding starts at 200 and may go negative (shown, no effect yet). Standing is a number per faction. Secrecy and spread are not built.
+**Resources.** Funding starts at 200 and may go negative. Work orders require available funds. Standing with each host affects future invitations. Secrecy and spread are not built.
 
 All numbers are named constants in `crates/sim/src/city.rs`.
 

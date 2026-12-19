@@ -24,7 +24,7 @@ use bevy::prelude::*;
 use hud::{Action, Screen, Selection};
 use sim::city::{Campaign, CityError, CityEvent};
 use sim::heat::{EXPOSE_AT, INQUIRY_AT};
-use sim::results::Stance;
+use sim::results::{Disclosure, Stance};
 use sim::scrutiny::PRESS_ARRIVES;
 use sim::sites::Building;
 
@@ -99,8 +99,8 @@ impl Plugin for CityPlugin {
     }
 }
 
-/// Number keys for districts, in roster order.
-const DISTRICT_KEYS: [KeyCode; 9] = [
+/// Number keys select districts on the map and policies on the results screen.
+const NUMBER_KEYS: [KeyCode; 9] = [
     KeyCode::Digit1,
     KeyCode::Digit2,
     KeyCode::Digit3,
@@ -129,17 +129,27 @@ fn city_keys(
     mut save: Option<ResMut<crate::saves::Slot>>,
 ) {
     if let Some(plan) = city.campaign.mission() {
-        if (keys.just_pressed(KeyCode::Enter) || click == Some(Action::Debrief))
+        let choice = match click {
+            Some(Action::Debrief(policy)) => Some(policy),
+            _ if keys.just_pressed(KeyCode::Enter) || keys.just_pressed(NUMBER_KEYS[0]) => {
+                Some(Disclosure::Suppress)
+            }
+            _ if keys.just_pressed(NUMBER_KEYS[1]) => Some(Disclosure::Selective),
+            _ if keys.just_pressed(NUMBER_KEYS[2]) => Some(Disclosure::Publish),
+            _ => None,
+        };
+        if let Some(policy) = choice
             && results.0.is_some()
             && let Some(dispatch) = sim.as_deref().and_then(|battle| battle.dispatch(plan))
             && let Some(report) = dispatch.report()
+            && (report.cover_up_cost > 0 || policy == Disclosure::Suppress)
         {
-            let outcome = city.campaign.debrief(&report);
+            let outcome = city.campaign.debrief_with(&report, policy);
             let success = outcome.is_ok();
             city.record(outcome);
             if success {
                 if let Some(slot) = save.as_mut() {
-                    slot.complete(dispatch);
+                    slot.complete(dispatch, policy);
                 }
                 results.0 = None;
                 selection.reset_news();
@@ -259,7 +269,7 @@ fn city_keys(
     } else if keys.just_pressed(KeyCode::Space) {
         Some(Action::Wait)
     } else {
-        DISTRICT_KEYS
+        NUMBER_KEYS
             .iter()
             .position(|k| keys.just_pressed(*k))
             .map(Action::Launch)
@@ -437,10 +447,12 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
             district: _,
             heat_added,
             cover_up_paid,
+            disclosure,
+            compensation,
             faction,
             standing,
         } => format!(
-            "Mission in {}: heat +{}, cover-up cost {}, standing with {} {}",
+            "Mission in {}: {disclosure:?}, heat +{}, cover-up {}, claims {compensation}, standing with {} {}",
             location.title(),
             heat_added,
             cover_up_paid,
@@ -586,7 +598,7 @@ mod tests {
         assert!(app.world().resource::<Selection>().heat);
         app.world_mut()
             .resource_mut::<ButtonInput<KeyCode>>()
-            .press(DISTRICT_KEYS[quiet]);
+            .press(NUMBER_KEYS[quiet]);
         app.update();
         let city = app.world().resource::<CityLayer>();
         assert_eq!(city.refusal, Some(CityError::NoIncident));
@@ -779,12 +791,15 @@ mod tests {
         let heat = report.heat_added.saturating_sub(sim::heat::DECAY_PER_DAY);
         app.world_mut().resource_mut::<MissionResults>().0 = Some(report);
         app.update();
-        click(&mut app, Action::Debrief);
+        click(
+            &mut app,
+            Action::Debrief(sim::results::Disclosure::Suppress),
+        );
         assert!(app.world().contains_resource::<view::Flight>());
         assert!(app.world().contains_resource::<BattlePaused>());
         app.world_mut()
             .resource_mut::<ButtonInput<KeyCode>>()
-            .press(DISTRICT_KEYS[1]);
+            .press(NUMBER_KEYS[1]);
         app.update();
         app.world_mut()
             .resource_mut::<ButtonInput<KeyCode>>()

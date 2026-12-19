@@ -8,7 +8,7 @@ use sim::grid::{
     MapPart, Material, PartKind, Surface, TANK_FLOOD_RADIUS, TANK_HP, TileGrid, TileGridBuilder,
 };
 use sim::replay::{Command as ReplayCommand, SimState, apply};
-use sim::scrutiny::{BURST, GUNFIRE_ROUND};
+use sim::scrutiny::{BURST, EXPLOSION_ROUND, INJURY};
 use sim::turn::UnitId;
 
 const STALL_OWNER: FactionId = FactionId(1);
@@ -272,10 +272,34 @@ fn a_blast_hurts_every_unit_and_civilian_in_it_and_counts_as_gunfire() {
     let c = b.crowd().get(CivilianId(1)).copied().unwrap();
     assert!(c.is_hurt());
     assert_eq!(c.movement(), Movement::Fleeing);
-    // It had already run from the enemy it saw; the blast hurt it on the way.
+    assert_eq!(b.crowd().witnesses().count(), 0);
     assert_eq!(b.crowd().hurt(), 1);
-    assert_eq!(s.event_scrutiny(), BURST + GUNFIRE_ROUND);
+    assert_eq!(s.event_scrutiny(), BURST + EXPLOSION_ROUND + INJURY);
+    let summary = sim::results::mission_report(
+        &s,
+        sim::results::MissionContext {
+            district_owner: STALL_OWNER,
+            stance: sim::results::Stance::Requested,
+        },
+    );
+    assert_eq!(summary.injury_cost, 15);
+    assert_eq!(summary.cover_up_cost, 15);
     assert_eq!(s.collateral(), &[(STALL_OWNER, 30), (UTILITY, 100)].into());
+}
+
+#[test]
+fn simultaneous_wipe_loses_combat() {
+    let g = map(5, 5, 1, &[(at(2, 2), tank(EmbeddedSystem::GasTank))]);
+    let b = Battle::new(vec![
+        Unit::new(UnitId(1), Side::Squad, at(1, 2), 1, 9),
+        Unit::new(UnitId(2), Side::Enemy, at(3, 2), 1, 5),
+    ]);
+    let mut s = SimState::mission(g, 3, b, 0);
+    hit_tank(&mut s);
+    hit_tank(&mut s);
+    let b = s.battle().unwrap();
+    assert!(b.unit_ids().is_empty());
+    assert_eq!(b.outcome(), Some(sim::battle::Outcome::EnemyWon));
 }
 
 proptest! {
@@ -318,4 +342,44 @@ proptest! {
             prop_assert_eq!(g.get(*p).map(|q| q.kind), Some(PartKind::Rubble));
         }
     }
+}
+
+#[test]
+fn a_press_injury_counts_twice_and_a_blast_supersedes_a_shot() {
+    let grid = map(8, 6, 1, &[(at(2, 2), tank(EmbeddedSystem::GasTank))]);
+    let b = Battle::with_civilians(
+        vec![
+            Unit::new(UnitId(1), Side::Squad, at(1, 2), 10, 9),
+            Unit::new(UnitId(2), Side::Enemy, at(1, 5), 10, 5).with_weapon(sim::ranged::CARBINE),
+        ],
+        vec![Civilian::press(CivilianId(1), at(2, 4))],
+    );
+    let mut s = SimState::mission(grid, 3, b, 0);
+    hit_tank(&mut s);
+    hit_tank(&mut s);
+    let before = s.event_scrutiny();
+    assert_eq!(before, BURST + EXPLOSION_ROUND + 2 * INJURY);
+    assert!(apply(&mut s, &ReplayCommand::Battle(Command::EndTurn)).is_ok());
+    assert!(
+        sim::replay::apply_with_roll(
+            &mut s,
+            &ReplayCommand::Battle(Command::Shoot {
+                unit: UnitId(2),
+                target: UnitId(1)
+            }),
+            Some(false)
+        )
+        .is_ok()
+    );
+    assert_eq!(s.event_scrutiny(), before);
+    let summary = sim::results::mission_report(
+        &s,
+        sim::results::MissionContext {
+            district_owner: STALL_OWNER,
+            stance: sim::results::Stance::Requested,
+        },
+    );
+    assert_eq!(summary.civilians_hurt, 1);
+    assert_eq!(summary.press_witnesses, 0);
+    assert_eq!(summary.injury_cost, 40);
 }

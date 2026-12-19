@@ -61,13 +61,15 @@ fn fought_mission() -> SimState {
         Battle::with_civilians(
             vec![
                 Unit::new(UnitId(1), Side::Squad, at(2, 1), 10, 9),
-                Unit::new(
+                Unit::with_facing(
                     UnitId(2),
                     Side::Enemy,
                     at(3, 1),
                     sim::battle::ATTACK_DAMAGE,
                     5,
-                ),
+                    sim::fog::Facing::East,
+                )
+                .with_kind(sim::battle::UnitKind::Window),
             ],
             vec![
                 Civilian::new(CivilianId(10), at(5, 0), Affiliation::Public),
@@ -231,7 +233,7 @@ fn the_state_hash_covers_civilians() {
         0,
     );
     assert_ne!(state_hash(&without), state_hash(&with));
-    // Seeing the enemy changes only the civilian's awareness, and the hash sees it.
+    // The difference persists after the same order to both battles.
     let before = state_hash(&with);
     let looked = replay(
         with,

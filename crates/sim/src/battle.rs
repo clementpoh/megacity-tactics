@@ -49,10 +49,14 @@ pub enum UnitKind {
     Window,
 }
 
-/// Damage a burning unit takes at the start of each of its turns (ADR 0009, provisional).
-/// Chance, out of 100, that a melee attack lands (ADR 0003, ADR 0019). 100 means every
-/// attack lands, which is how the prototype worked before hit chance existed.
-pub const BASE_HIT_CHANCE: u8 = 100;
+impl UnitKind {
+    pub fn is_horror(self) -> bool {
+        matches!(self, Self::Silt | Self::Window)
+    }
+}
+
+/// Base melee accuracy out of 100 (ADR 0019).
+pub const BASE_HIT_CHANCE: u8 = 80;
 /// Extra chance, out of 100, for a melee attack from outside the target's front arc
 /// (ADR 0019, option 1). Capped so the total never exceeds 100.
 pub const FLANK_HIT_BONUS: u8 = 20;
@@ -134,10 +138,10 @@ pub struct CoverImpact {
 #[derive(Default)]
 pub(crate) struct ActionEffects {
     pub(crate) damage: Vec<DamageOutcome>,
+    pub(crate) burning_rounds: u32,
     pub(crate) events: Vec<Event>,
-    /// Whether anything exploded during the command (ADR 0026): it counts as gunfire
-    /// for scrutiny.
-    pub(crate) exploded: bool,
+    /// One command can span multiple rounds if units skip turns.
+    pub(crate) explosion_rounds: Vec<u32>,
     /// Violence and noise not yet shown to the crowd (ADR 0025).
     pub(crate) acts: Vec<Act>,
     /// Every explosion during the command (ADR 0026), and how many have hurt the units and
@@ -149,12 +153,12 @@ pub(crate) struct ActionEffects {
 impl ActionEffects {
     /// Record everything one hit on the map did. The part hit first was broken by `by`, if
     /// an attack broke it; what its release broke in turn was not anyone's attack.
-    fn record(&mut self, by: Option<GridPos>, damage: Damage) {
+    fn record(&mut self, round: u32, by: Option<GridPos>, damage: Damage) {
         for (i, (at, outcome)) in damage.outcomes.into_iter().enumerate() {
             self.part_damage(at, by.filter(|_| i == 0), outcome);
         }
-        if !damage.blasts.is_empty() {
-            self.exploded = true;
+        if !damage.blasts.is_empty() && self.explosion_rounds.last() != Some(&round) {
+            self.explosion_rounds.push(round);
         }
         self.blasts.extend(damage.blasts);
     }
@@ -592,7 +596,7 @@ impl Battle {
             return false;
         }
         let units: Vec<GridPos> = self.units.iter().map(|(u, _)| u.pos).collect();
-        let arrived = self.crowd.admit_press(grid, &units) > 0;
+        let arrived = self.crowd.admit_press(grid, &units, self.reserved_exit()) > 0;
         if arrived {
             self.notice_horrors(grid);
         }
@@ -653,6 +657,11 @@ impl Battle {
             let _ = self.crowd.order_evacuation(CivilianId(1));
         }
     }
+    fn reserved_exit(&self) -> Option<GridPos> {
+        (self.objective.task() == crate::objectives::Task::Infiltration)
+            .then_some(crate::objectives::EXIT)
+    }
+
     pub fn objective(&self) -> crate::objectives::Objective {
         self.objective
     }
@@ -665,14 +674,7 @@ impl Battle {
         self.objective = crate::objectives::Objective::new(task, grid, self, site);
     }
     pub fn outcome(&self) -> Option<Outcome> {
-        if self.objective.task() != crate::objectives::Task::Combat {
-            return self.objective.result(self);
-        }
-        match (self.living(Side::Squad), self.living(Side::Enemy)) {
-            (_, 0) => Some(Outcome::SquadWon),
-            (0, _) => Some(Outcome::EnemyWon),
-            _ => None,
-        }
+        self.objective.result(self)
     }
 
     /// Whether `command` would succeed, without applying it. For the view and the enemy
@@ -778,9 +780,8 @@ impl Battle {
     /// `tick_surfaces` in the environment phase at the end of each round. Every damage
     /// dealt is returned, in order, so the caller can tally collateral.
     ///
-    /// Civilians look around before and after every command, accepted or not: anyone
-    /// who can see an enemy becomes a witness. Looking before means an enemy killed by
-    /// the first command was still seen while it stood there.
+    /// Mission deployment resolves opening sightings. Only accepted orders
+    /// can produce further sightings.
     pub fn apply(
         &mut self,
         grid: &mut TileGrid,
@@ -842,32 +843,29 @@ impl Battle {
         if self.outcome().is_some() {
             return Err(BattleError::BattleOver);
         }
-        self.notice_horrors(grid);
         let before: Vec<GridPos> = self.units.iter().map(|(u, _)| u.pos).collect();
         let ids: Vec<UnitId> = self.units.iter().map(|(u, _)| u.id).collect();
         let mut effects = ActionEffects::default();
-        let result = self.apply_command(grid, &mut effects, command, roll);
-        if result.is_ok() {
-            self.settle(grid, &mut effects);
-            if let Command::Move { unit, .. } | Command::Interact { unit, .. } = command
-                && let Some(actor) = self.unit(unit).filter(|u| u.side() == Side::Squad)
-            {
-                self.objective.visit(unit, actor.pos());
-            }
-            // A unit dying is violence to anyone who sees where it fell (ADR 0025).
-            for (id, pos) in ids.into_iter().zip(before) {
-                if self.unit(id).is_none() {
-                    effects.acts.push(Act {
-                        at: pos,
-                        noise: Noise::Quiet,
-                        seen: vec![pos],
-                    });
-                }
+        self.apply_command(grid, &mut effects, command, roll)?;
+        self.settle(grid, &mut effects);
+        if let Command::Move { unit, .. } | Command::Interact { unit, .. } = command
+            && let Some(actor) = self.unit(unit).filter(|u| u.side() == Side::Squad)
+        {
+            self.objective.visit(unit, actor.pos());
+        }
+        // A unit dying is violence to anyone who sees where it fell (ADR 0025).
+        for (id, pos) in ids.into_iter().zip(before) {
+            if self.unit(id).is_none() {
+                effects.acts.push(Act {
+                    at: pos,
+                    noise: Noise::Quiet,
+                    seen: vec![pos],
+                });
             }
         }
         self.alarm(grid, &mut effects);
         self.notice_horrors(grid);
-        result.map(|()| effects)
+        Ok(effects)
     }
 
     fn apply_command(
@@ -970,7 +968,7 @@ impl Battle {
     ) -> Result<(), BattleError> {
         let by = self.unit(id).map(Unit::pos);
         let damage = self.attack_part(grid, id, at)?;
-        effects.record(by, damage);
+        effects.record(self.round_number, by, damage);
         Ok(())
     }
 
@@ -980,12 +978,11 @@ impl Battle {
         self.crowd.alarm(grid, &acts);
     }
 
-    /// In the prototype, the only horror event is an enemy in view.
-    fn notice_horrors(&mut self, grid: &TileGrid) {
+    pub(crate) fn notice_horrors(&mut self, grid: &TileGrid) {
         let horrors: Vec<GridPos> = self
             .units
             .iter()
-            .filter(|(u, _)| u.side == Side::Enemy)
+            .filter(|(u, _)| u.kind.is_horror())
             .map(|(u, _)| u.pos)
             .collect();
         self.crowd.notice(grid, &horrors);
@@ -1107,6 +1104,13 @@ impl Battle {
     /// If the active unit dies, the next unit's turn starts, as after any other ended turn.
     fn settle(&mut self, grid: &mut TileGrid, effects: &mut ActionEffects) {
         let active = self.active();
+        self.resolve_hazards(grid, effects);
+        if self.outcome().is_none() && self.active() != active {
+            self.advance_turn(grid, effects);
+        }
+    }
+
+    fn resolve_hazards(&mut self, grid: &TileGrid, effects: &mut ActionEffects) {
         let mut dead: Vec<UnitId> = Vec::new();
         let fresh: Vec<Blast> = effects.blasts[effects.blasts_resolved..].to_vec();
         effects.blasts_resolved = effects.blasts.len();
@@ -1140,12 +1144,6 @@ impl Battle {
         for id in dead {
             self.remove(id, effects);
         }
-        if self.outcome().is_some() || self.active() == active {
-            return;
-        }
-        self.advance_turn(grid, effects);
-        // A new round's environment phase can electrify more water, or cook off a tank.
-        self.settle(grid, effects);
     }
 
     fn require_active(&self, unit: UnitId) -> Result<(), BattleError> {
@@ -1328,7 +1326,7 @@ impl Battle {
                     destroyed,
                     released,
                 }));
-                effects.record(Some(attacker.pos), chain);
+                effects.record(self.round_number, Some(attacker.pos), chain);
             }
             return Ok(());
         }
@@ -1413,7 +1411,8 @@ impl Battle {
         // Civilians react to this turn's violence before they move (ADR 0025).
         self.alarm(grid, effects);
         let units: Vec<GridPos> = self.units.iter().map(|(u, _)| u.pos).collect();
-        self.crowd.civilian_phase(grid, &units);
+        self.crowd
+            .civilian_phase(grid, &units, self.reserved_exit());
         if let Some(team) = &mut self.team
             && let Some((lead, _)) = self.units.iter().find(|(u, _)| u.side == Side::Squad)
         {
@@ -1423,7 +1422,16 @@ impl Battle {
                 effects.events.push(Event::Visitors(*team));
             }
         }
-        effects.record(None, grid.tick_surfaces());
+        let burning = |grid: &TileGrid| {
+            grid.iter()
+                .any(|(p, _)| matches!(grid.surface(p), Some(Surface::Fire { .. })))
+        };
+        let before = burning(grid);
+        effects.record(self.round_number, None, grid.tick_surfaces());
+        if before || burning(grid) {
+            effects.burning_rounds += 1;
+        }
+        self.resolve_hazards(grid, effects);
         if self.objective.task() == crate::objectives::Task::Containment {
             let occupied = self
                 .units
@@ -1434,6 +1442,9 @@ impl Battle {
             } else {
                 0
             };
+        }
+        if self.outcome().is_some() {
+            return;
         }
         self.round_number += 1;
         self.round = Round::new(self.units.iter().map(|(u, _)| Entry {

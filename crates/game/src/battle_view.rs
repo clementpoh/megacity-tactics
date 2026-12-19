@@ -1955,6 +1955,25 @@ fn mouse_click(
         }
         return;
     }
+    if !force_shot
+        && let Some(battle) = sim.battle()
+        && let Some(agent) = battle.active().and_then(|id| battle.unit(id))
+        && in_melee_reach(grid, agent.pos(), cell)
+        && let Some(command @ Command::Attack { target, .. }) =
+            command_for_click(grid, battle, cell)
+        && let Some(victim) = battle.unit(target)
+    {
+        let chance = sim::battle::hit_chance(agent.pos(), cell, victim.facing());
+        let style = if sim::fog::in_front_arc(cell, agent.pos(), victim.facing()) {
+            "Melee"
+        } else {
+            "Flank"
+        };
+        aim.text = Some(match battle.check(grid, command) {
+            Ok(()) => format!("{style} | {chance}% hit | {} AP", sim::battle::ATTACK_AP),
+            Err(error) => explain(StepError::Battle(error)).to_string(),
+        });
+    }
     if !force_shot && buttons.just_pressed(MouseButton::Left) {
         click_cell(&mut sim, cell);
     }

@@ -145,7 +145,8 @@ fn a_shopper_keeps_its_awareness_while_it_wanders() {
     let mut b = Battle::with_civilians(
         vec![
             Unit::new(UnitId(1), Side::Squad, at(0, 0), 10, 9),
-            Unit::new(UnitId(2), Side::Enemy, at(9, 5), 10, 1),
+            Unit::new(UnitId(2), Side::Enemy, at(9, 5), 10, 1)
+                .with_kind(sim::battle::UnitKind::Window),
         ],
         vec![shopper(10, at(5, 5))],
     );
@@ -169,7 +170,8 @@ fn a_shopper_keeps_its_awareness_while_it_wanders() {
     let mut b2 = Battle::with_civilians(
         vec![
             Unit::new(UnitId(1), Side::Squad, at(0, 0), 10, 9),
-            Unit::new(UnitId(2), Side::Enemy, at(9, 5), 10, 1),
+            Unit::new(UnitId(2), Side::Enemy, at(9, 5), 10, 1)
+                .with_kind(sim::battle::UnitKind::Window),
         ],
         vec![shopper(10, at(5, 5))],
     );

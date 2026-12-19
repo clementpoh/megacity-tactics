@@ -12,7 +12,7 @@ use sim::{
     headquarters::Room,
     heat::DistrictId,
     replay::{Command, apply, state_hash},
-    results::mission_report,
+    results::{Disclosure, mission_report},
 };
 use std::{
     fs,
@@ -20,7 +20,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 3;
+const VERSION: u8 = 4;
 
 #[derive(Serialize, Deserialize)]
 struct Attempt {
@@ -101,6 +101,8 @@ enum Decision {
     Wait,
     Restore(String),
     Debrief(Box<Attempt>),
+    Selective(Box<Attempt>),
+    Publish(Box<Attempt>),
 }
 #[derive(Serialize, Deserialize)]
 struct Journal {
@@ -115,14 +117,15 @@ struct Journal {
 impl Journal {
     fn restore(&mut self) -> io::Result<CityLayer> {
         let legacy = self.version == 2;
-        if !legacy && self.version != VERSION {
+        if !(2..=VERSION).contains(&self.version) {
             return Err(invalid("unsupported campaign version"));
         }
         let mut city = CityLayer::prototype();
         for action in &mut self.history {
-            match action {
+            let (attempt, policy) = match action {
                 Decision::Wait => {
-                    city.news = city.campaign.wait().map_err(|_| invalid("invalid wait"))?
+                    city.news = city.campaign.wait().map_err(|_| invalid("invalid wait"))?;
+                    continue;
                 }
                 Decision::Restore(name) => {
                     let room = Room::ALL
@@ -132,15 +135,21 @@ impl Journal {
                     city.campaign
                         .restore(room)
                         .map_err(|_| invalid("invalid work order"))?;
+                    continue;
                 }
-                Decision::Debrief(attempt) => {
-                    let (plan, state) = attempt.replay(&mut city, legacy)?;
-                    city.news = city
-                        .campaign
-                        .debrief(&mission_report(&state, plan.context))
-                        .map_err(|_| invalid("unfinished debrief"))?;
-                }
+                Decision::Debrief(a) => (a, Disclosure::Suppress),
+                Decision::Selective(a) => (a, Disclosure::Selective),
+                Decision::Publish(a) => (a, Disclosure::Publish),
+            };
+            let (plan, state) = attempt.replay(&mut city, legacy)?;
+            let report = mission_report(&state, plan.context);
+            if policy != Disclosure::Suppress && (self.version < 4 || report.cover_up_cost == 0) {
+                return Err(invalid("invalid disclosure decision"));
             }
+            city.news = city
+                .campaign
+                .debrief_with(&report, policy)
+                .map_err(|_| invalid("unfinished debrief"))?;
         }
         if let Some(attempt) = &mut self.active {
             attempt.replay(&mut city, legacy)?;
@@ -172,10 +181,13 @@ impl Slot {
             .history
             .push(Decision::Restore(room.name().into()));
     }
-    pub fn complete(&mut self, dispatch: Dispatch<'_>) {
-        self.journal
-            .history
-            .push(Decision::Debrief(Box::new(Attempt::capture(dispatch))));
+    pub fn complete(&mut self, dispatch: Dispatch<'_>, policy: Disclosure) {
+        let attempt = Box::new(Attempt::capture(dispatch));
+        self.journal.history.push(match policy {
+            Disclosure::Suppress => Decision::Debrief(attempt),
+            Disclosure::Selective => Decision::Selective(attempt),
+            Disclosure::Publish => Decision::Publish(attempt),
+        });
     }
 }
 

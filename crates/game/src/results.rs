@@ -100,6 +100,9 @@ pub fn report_lines(report: &MissionReport, names: &FactionNames) -> Vec<String>
     for (faction, value) in &report.collateral {
         lines.push(format!("  {}: {}", names.name(*faction), value));
     }
+    for (owner, amount) in report.claims() {
+        lines.push(format!("  Compensation to {}: {amount}", names.name(owner)));
+    }
     lines.push(String::new());
     lines.push("Witnesses".to_string());
     lines.push(format!(
@@ -120,8 +123,8 @@ pub fn report_lines(report: &MissionReport, names: &FactionNames) -> Vec<String>
     lines.push(format!("  Civilians evacuated: {}", report.evacuated));
     if report.civilians_hurt > 0 {
         lines.push(format!(
-            "  Civilians hurt in explosions: {}",
-            report.civilians_hurt
+            "  Injuries: {}  /  suppression cost {}",
+            report.civilians_hurt, report.injury_cost
         ));
     }
     lines.push(String::new());
@@ -136,7 +139,7 @@ pub fn report_lines(report: &MissionReport, names: &FactionNames) -> Vec<String>
     ));
     lines.push(format!(
         "  Cost to cover up every witness: {}",
-        report.cover_up_cost
+        report.cover_up_cost.saturating_sub(report.injury_cost)
     ));
     lines.push(format!(
         "  Adds {} to the district's heat, which fades a point a day",
@@ -207,10 +210,16 @@ pub fn show_results(
     results: Res<MissionResults>,
     names: Res<FactionNames>,
     panels: Query<Entity, With<ResultsPanel>>,
+    windows: Query<&Window>,
+    mut last: Local<Option<Vec2>>,
 ) {
-    if !results.is_changed() && !names.is_changed() {
+    let size = windows
+        .single()
+        .map_or(Vec2::new(1280., 720.), Window::size);
+    if !results.is_changed() && !names.is_changed() && *last == Some(size) {
         return;
     }
+    *last = Some(size);
     for panel in &panels {
         commands.entity(panel).despawn();
     }
@@ -226,20 +235,26 @@ pub fn show_results(
         }
         lines[1] = format!("{} · {}", location.title(), location.address());
     }
+    if size.y < 740. {
+        lines.retain(|s| !s.is_empty());
+    }
+    let font_size = ((size.y - 148.) / (lines.len() as f32 * 1.35)).clamp(11., 18.);
     commands.spawn((
         ResultsPanel,
+        GlobalZIndex(9),
         Node {
             position_type: PositionType::Absolute,
-            left: Val::Px(24.0),
-            top: Val::Px(24.0),
-            padding: UiRect::all(Val::Px(16.0)),
+            left: px(12),
+            top: px(12),
+            max_width: px(size.x - 24.),
+            padding: UiRect::all(px(10)),
             ..default()
         },
         BackgroundColor(Color::srgba(0.05, 0.07, 0.1, 0.85)),
         children![(
             Text::new(lines.join("\n")),
             TextFont {
-                font_size: FontSize::Px(18.0),
+                font_size: FontSize::Px(font_size),
                 ..default()
             },
             TextColor(Color::srgb(0.92, 0.94, 0.9)),
@@ -260,6 +275,7 @@ mod tests {
             press_witnesses: 1,
             faction_witnesses: BTreeMap::from([(FactionId(2), 1)]),
             evacuated: 2,
+            injury_cost: 0,
             civilians_hurt: 0,
             standing: StandingChange {
                 faction: FactionId(1),
@@ -281,6 +297,12 @@ mod tests {
         let lines = report_lines(&report(), &names);
         assert!(lines.contains(&"  Faction 1: 200".to_string()));
         assert!(lines.contains(&"  Water monopoly: 300".to_string()));
+        assert!(lines.contains(&"  Compensation to Water monopoly: 30".to_string()));
+        assert!(
+            !lines
+                .iter()
+                .any(|l| l.contains("Compensation to Faction 1"))
+        );
         assert!(lines.contains(&"  Water monopoly personnel (report to their faction): 1".into()));
         assert!(lines.contains(&"Standing with Faction 1 (uninvited): 0".into()));
         assert!(lines.contains(&"  Outcome: +10".into()));

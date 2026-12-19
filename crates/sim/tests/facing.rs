@@ -232,8 +232,7 @@ fn an_enemy_with_no_facing_still_sees_a_unit_behind_it() {
 }
 
 // Flanking (ADR 0019, option 1, provisional): a melee attack from outside the target's front
-// arc gets a flat hit-chance bonus. Hit chance is out of 100; a base of 100 means every
-// attack lands, so nothing changes until a base below 100 is chosen.
+// arc gets a flat hit-chance bonus.
 
 #[test]
 fn a_front_attack_uses_the_base_hit_chance() {
@@ -280,35 +279,68 @@ fn a_unit_with_no_facing_takes_no_flank_bonus() {
 }
 
 // The roll (ADR 0019): a melee attack is resolved through the seeded RNG in replay::apply.
-// With the base at 100 every attack lands, so these tests check the wiring, not the odds.
+#[test]
+fn the_same_roll_misses_in_front_and_lands_on_a_flank() {
+    use sim::fog::Facing;
+    for (facing, hits) in [(Facing::West, false), (Facing::East, true)] {
+        let mut s = sim::replay::SimState::mission(
+            floor(9, 9),
+            7,
+            Battle::new(vec![
+                Unit::new(UnitId(1), Side::Squad, at(4, 4), 10, 9),
+                Unit::with_facing(UnitId(2), Side::Enemy, at(5, 4), 10, 1, facing),
+            ]),
+            0,
+        );
+        let result = sim::replay::apply(
+            &mut s,
+            &sim::replay::Command::Battle(Command::Attack {
+                unit: UnitId(1),
+                target: UnitId(2),
+            }),
+        );
+        assert_eq!(result, Ok(()));
+        assert_eq!(
+            s.battle().and_then(|b| b.unit(UnitId(2))).map(Unit::hp),
+            Some(if hits {
+                10 - sim::battle::ATTACK_DAMAGE
+            } else {
+                10
+            })
+        );
+    }
+}
 
 #[test]
-fn a_melee_attack_that_lands_in_play_still_deals_damage() {
-    // Base hit chance is 100: a front attack always lands and deals ATTACK_DAMAGE.
-    use sim::battle::{ATTACK_DAMAGE, Command as BC};
-    use sim::replay::{SimState, apply};
-    let g = floor(9, 9);
-    let mut s = SimState::mission(
-        g,
-        7,
-        Battle::new(vec![
-            Unit::new(UnitId(1), Side::Squad, at(4, 4), 10, 9),
-            Unit::new(UnitId(2), Side::Enemy, at(5, 4), 10, 1),
-        ]),
-        0,
-    );
-    let r = apply(
-        &mut s,
-        &sim::replay::Command::Battle(BC::Attack {
-            unit: UnitId(1),
-            target: UnitId(2),
-        }),
-    );
-    assert!(r.is_ok());
-    assert_eq!(
-        s.battle().and_then(|b| b.unit(UnitId(2))).map(|u| u.hp()),
-        Some(10 - ATTACK_DAMAGE)
-    );
+fn rear_melee_requires_shared_sight() {
+    let g = floor(17, 17);
+    for shared in [false, true] {
+        let mut units = vec![
+            Unit::with_facing(
+                UnitId(10),
+                Side::Enemy,
+                at(8, 8),
+                10,
+                9,
+                sim::fog::Facing::East,
+            ),
+            Unit::new(UnitId(1), Side::Squad, at(7, 8), 10, 1),
+        ];
+        if shared {
+            units.push(
+                Unit::new(UnitId(11), Side::Enemy, at(7, 10), 10, 2)
+                    .with_kind(sim::battle::UnitKind::Window),
+            );
+        }
+        let plan = sim::enemy_ai::plan_turn(&g, &Battle::new(units));
+        assert_eq!(
+            plan.contains(&Command::Attack {
+                unit: UnitId(10),
+                target: UnitId(1)
+            }),
+            shared
+        );
+    }
 }
 
 #[test]

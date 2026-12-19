@@ -24,6 +24,7 @@ fn report(damage: u32) -> MissionReport {
         press_witnesses: 0,
         faction_witnesses: BTreeMap::new(),
         evacuated: 0,
+        injury_cost: 0,
         civilians_hurt: 0,
         standing: standing_change(mission, None, damage),
         scrutiny: 0,

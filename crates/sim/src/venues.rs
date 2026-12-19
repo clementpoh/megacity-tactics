@@ -494,7 +494,7 @@ impl Location {
             } else {
                 Civilian::new(id, p, Affiliation::Public)
             };
-            people.push(if i == 1 {
+            people.push(if i == 1 && !pools.is_empty() {
                 c.with_nature(Nature::Window)
             } else {
                 c

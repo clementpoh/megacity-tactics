@@ -181,7 +181,10 @@ impl FieldTeam {
         {
             let best = people()
                 .filter(|c| {
-                    c.movement() == Movement::Staying
+                    (c.movement() == Movement::Staying
+                        || (self.faction == BIOTECH_HOUSE
+                            && c.is_hurt()
+                            && c.movement() == Movement::Fleeing))
                         && c.id() != crate::objectives::STAFF
                         && c.pos().z == origin.z
                 })
@@ -323,6 +326,28 @@ mod tests {
         for _ in 0..2 {
             assert!(b.apply(g, Command::EndTurn).is_ok());
         }
+    }
+    #[test]
+    fn medics_prefer_an_injured_fleeing_resident() {
+        use crate::civilians::Affiliation;
+        let (g, _) = scene(BIOTECH_HOUSE);
+        let mut crowd = Crowd::new([
+            Civilian::new(CivilianId(1), cell(2, 9), Affiliation::Public),
+            Civilian::new(CivilianId(2), cell(2, 10), Affiliation::Public),
+        ]);
+        crowd.caught_in_blast(&[cell(2, 10)], cell(2, 11));
+        assert_eq!(
+            crowd.get(CivilianId(2)).map(|c| c.movement()),
+            Some(Movement::Fleeing)
+        );
+        let team = FieldTeam {
+            faction: BIOTECH_HOUSE,
+            progress: Progress::Assigned,
+        };
+        assert!(matches!(
+            team.plan(&g, &crowd, cell(2, 8), cell(3, 8)).1,
+            Job::Guide(CivilianId(2))
+        ));
     }
     #[test]
     fn outside_crews_choose_work_and_respect_player_evacuation_orders() {
