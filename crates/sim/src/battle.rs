@@ -160,7 +160,12 @@ impl ActionEffects {
     /// `by` and `at`; one broken by fire is only heard (`by` is `None`). Either way it is as
     /// loud as what it released (ADR 0025, section 2).
     fn part_damage(&mut self, at: GridPos, by: Option<GridPos>, outcome: DamageOutcome) {
-        if matches!(outcome, DamageOutcome::Destroyed { .. }) {
+        // A part broken by an attack is violence seen and heard; a part an attack only
+        // damages is violence seen and quiet (ADR 0025, section 2, as amended 2026-12-19:
+        // a stall hit in full view startles the shoppers who see it). Fire damage that
+        // breaks nothing is not an act.
+        let breaks = matches!(outcome, DamageOutcome::Destroyed { .. });
+        if breaks || by.is_some() {
             self.acts.push(Act {
                 at,
                 noise: noise_of(&outcome),

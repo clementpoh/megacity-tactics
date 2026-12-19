@@ -211,13 +211,36 @@ fn a_shot_is_heard_eight_tiles_from_the_shooter() {
 }
 
 #[test]
-fn a_part_damaged_but_not_broken_is_quiet() {
-    // A tough wall at (1, 1) takes a hit and stands; the enemy waits behind x = 10.
+fn a_part_damaged_but_not_broken_frightens_who_sees_it() {
+    // ADR 0025, as amended 2026-12-19: a hit that damages a part in full view startles the
+    // civilians who see it, even though nothing breaks. A tough wall at (1, 1) takes the
+    // hit and stands; the civilian at (3, 1) sees it and flees from it.
     let walls = [at(1, 1), at(10, 0), at(10, 1), at(10, 2)];
     let mut g = map(12, 3, 1, &walls, &[], &[]);
     let mut b = battle(at(0, 1), at(11, 2), vec![citizen(1, at(3, 1))]);
     break_part(&mut b, &mut g, at(1, 1));
     assert_eq!(g.get(at(1, 1)).map(|p| p.kind), Some(PartKind::Wall));
+    assert_eq!(civ(&b, 1).unwrap().movement(), Movement::Fleeing);
+    // The fear points at the act's place: the part that was hit, not the attacker.
+    assert_eq!(civ(&b, 1).unwrap().fear(), Some(at(1, 1)));
+}
+
+#[test]
+fn a_part_damaged_but_not_broken_does_not_frighten_one_behind_a_wall() {
+    // The same hit, but a wall stands between the civilian and the hit: a civilian who
+    // cannot see it is not frightened, so the damage is seen only where it can be seen.
+    let walls = [
+        at(1, 1),
+        at(2, 0),
+        at(2, 1),
+        at(2, 2),
+        at(10, 0),
+        at(10, 1),
+        at(10, 2),
+    ];
+    let mut g = map(12, 3, 1, &walls, &[], &[]);
+    let mut b = battle(at(0, 1), at(11, 2), vec![citizen(1, at(5, 1))]);
+    break_part(&mut b, &mut g, at(1, 1));
     assert_eq!(civ(&b, 1).unwrap().movement(), Movement::Staying);
 }
 
