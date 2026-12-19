@@ -361,6 +361,23 @@ pub fn state_hash(state: &SimState) -> u64 {
             h.write_u64(u64::from(p.z));
         }
     }
+    if !state.grid.fixtures().is_empty() {
+        use crate::grid::Fixture;
+        h.write_u64(0x46495854555245);
+        h.write_u64(state.grid.fixtures().len() as u64);
+        for &(p, fixture) in state.grid.fixtures() {
+            h.write_u64(position_code(p));
+            h.write_u64(match fixture {
+                Fixture::Door => 1,
+                Fixture::Lift => 2,
+                Fixture::Vent => 3,
+                Fixture::Console { .. } => 4,
+            });
+            if let Fixture::Console { door } = fixture {
+                h.write_u64(position_code(door));
+            }
+        }
+    }
     for (pos, part) in state.grid.iter() {
         h.write_u64(u64::from(pos.x));
         h.write_u64(u64::from(pos.y));
@@ -418,6 +435,11 @@ pub fn state_hash(state: &SimState) -> u64 {
 /// queue order. Units are written sorted by id so the encoding does not depend on the
 /// order they were added.
 fn write_battle(h: &mut Fnv1a, b: &Battle) {
+    if let Some(team) = b.team() {
+        h.write_u64(0x43524557);
+        h.write_u64(u64::from(team.faction.0));
+        h.write_u64(team.progress as u64);
+    }
     let objective = b.objective();
     if objective.task() != crate::objectives::Task::Combat {
         h.write_u64(0x4f424a454354);
@@ -643,6 +665,10 @@ impl Fnv1a {
     fn finish(&self) -> u64 {
         self.0
     }
+}
+
+fn position_code(p: crate::grid::GridPos) -> u64 {
+    (u64::from(p.z) << 32) | (u64::from(p.y) << 16) | u64::from(p.x)
 }
 
 #[cfg(test)]

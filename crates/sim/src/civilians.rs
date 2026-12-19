@@ -642,6 +642,37 @@ impl Crowd {
         }
     }
 
+    // Visiting staff have no shopper routine. Once frightened or evacuated
+    // they follow the ordinary civilian rules and never take a second move.
+    pub(crate) fn approach(
+        &mut self,
+        grid: &TileGrid,
+        units: &[GridPos],
+        id: CivilianId,
+        target: GridPos,
+    ) -> bool {
+        let Some(i) = self.present.iter().position(|c| {
+            c.id == id && c.role == Role::Bystander && c.movement == Movement::Staying
+        }) else {
+            return false;
+        };
+        let near = |p: GridPos| p.z == target.z && distance(p, target) <= 1;
+        for _ in 0..CIVILIAN_STEPS {
+            let pos = self.present[i].pos;
+            if near(pos) {
+                return true;
+            }
+            let open = |p| {
+                !is_hazard(grid, p) && !units.contains(&p) && !self.occupies(p) && !grid.is_exit(p)
+            };
+            let Some(next) = step_toward(grid, pos, &open, &near) else {
+                return false;
+            };
+            self.present[i].pos = next;
+        }
+        near(self.present[i].pos)
+    }
+
     fn run_fleeing_and_evacuation(&mut self, grid: &TileGrid, unit_at: &impl Fn(GridPos) -> bool) {
         let hazards: Vec<GridPos> = grid
             .iter()

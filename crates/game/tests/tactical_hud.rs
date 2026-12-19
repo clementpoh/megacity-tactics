@@ -150,3 +150,57 @@ fn clicking_end_turn_sends_one_command_even_when_held() {
     let sim = app.world().resource::<BattleSim>();
     assert_eq!(sim.log(), &[sim::replay::Command::Battle(Command::EndTurn)]);
 }
+
+#[test]
+fn objective_focus_cycles_levels_without_revealing_terrain() {
+    let mut app = battle();
+    let plan = megacity_tactics::playtest::sections()
+        .find(|(name, _)| *name == "amarant")
+        .unwrap()
+        .1;
+    app.world_mut().resource_mut::<BattleSim>().launch(plan);
+    app.update();
+    let memory = app.world().resource::<FogMemory>().clone();
+    for (key, z) in [(KeyCode::KeyO, 0), (KeyCode::KeyO, 1), (KeyCode::Tab, 0)] {
+        press(&mut app, key);
+        assert_eq!(app.world().resource::<View>().0.level(), z);
+        assert_eq!(app.world().resource::<FogMemory>(), &memory);
+    }
+}
+
+#[test]
+fn crossing_unseen_stairs_and_lifts_follows_the_agent_both_ways() {
+    use sim::{
+        battle::{Battle, Side, Unit},
+        replay::SimState,
+        turn::UnitId,
+    };
+    for x in [5, 13] {
+        let mut app = battle();
+        let plan = megacity_tactics::playtest::sections().next().unwrap().1;
+        let grid = plan.start().grid().clone();
+        let pos = GridPos { x, y: 4, z: 0 };
+        let b = Battle::new(vec![
+            Unit::new(UnitId(1), Side::Squad, pos, 10, 9),
+            Unit::new(
+                UnitId(2),
+                Side::Enemy,
+                GridPos { x: 21, y: 15, z: 0 },
+                10,
+                1,
+            ),
+        ]);
+        app.insert_resource(BattleSim::new(SimState::mission(grid, 17, b, 0)));
+        press(&mut app, KeyCode::PageDown);
+        for level in [1, 0] {
+            press(&mut app, KeyCode::KeyX);
+            let sim = app.world().resource::<BattleSim>();
+            assert_eq!(sim.refusal(), None);
+            assert_eq!(
+                sim.battle().unwrap().unit(UnitId(1)).unwrap().pos().z,
+                level
+            );
+            assert_eq!(app.world().resource::<View>().0.level(), level);
+        }
+    }
+}

@@ -1,0 +1,178 @@
+//! Exercise the complete dispatches against normal enemy turns. The routes
+//! have perfect map knowledge so this measures traversal, not human difficulty.
+use megacity_tactics::{
+    battle_view::BattleSim,
+    playtest::{replay_file, sections},
+};
+use sim::{
+    battle::{Battle, Command, Outcome, Side},
+    civilians::Movement,
+    enemy_ai::plan_turn,
+    grid::{TileGrid, neighbours_on_level},
+    objectives::{STAFF, Task},
+    path::find_path,
+    replay::state_hash,
+    turn::UnitId,
+};
+
+fn order(grid: &TileGrid, b: &Battle, id: UnitId) -> Command {
+    let from = b.unit(id).unwrap().pos();
+    let obj = b.objective();
+    let task = obj.task();
+    let markers = obj.markers(b);
+    let mut targets = Vec::new();
+    match task {
+        Task::Rescue if id != UnitId(1) => return Command::EndTurn,
+        Task::Rescue | Task::Evacuation => {
+            for c in b.crowd().present() {
+                if (task == Task::Rescue && c.id() != STAFF) || c.movement() != Movement::Staying {
+                    continue;
+                }
+                let command = Command::Evacuate {
+                    unit: id,
+                    civilian: c.id(),
+                };
+                if b.check(grid, command).is_ok() {
+                    return command;
+                }
+                targets.extend(neighbours_on_level(c.pos()).filter(|p| b.grid_free(*p)));
+            }
+        }
+        Task::Investigation => targets.extend(markers),
+        Task::Containment | Task::Infiltration if id == UnitId(1) => targets.extend(markers),
+        _ => return Command::EndTurn,
+    }
+    // Step aside after the order so the worker can use the same stair.
+    if task == Task::Rescue
+        && targets.is_empty()
+        && from.z == 1
+        && sim::path::stairs_link(grid, from, sim::grid::GridPos { z: 0, ..from })
+    {
+        targets.extend(neighbours_on_level(from).filter(|p| b.grid_free(*p)));
+    }
+    let next = targets
+        .into_iter()
+        .filter_map(|p| find_path(grid, from, p, |p| !b.grid_free(p)))
+        .min_by_key(|p| p.cost)
+        .and_then(|path| path.steps.first().copied())
+        .map(|to| Command::Move { unit: id, to });
+    next.filter(|&c| b.check(grid, c).is_ok())
+        .unwrap_or(Command::EndTurn)
+}
+
+#[test]
+fn five_complete_dispatches_replay_through_their_outcomes() {
+    let mut failures = Vec::new();
+    for idle in [true, false] {
+        for (name, plan) in sections() {
+            let dir = tempfile::tempdir().unwrap();
+            let mut sim = BattleSim::new(plan.start());
+            sim.record_to(dir.path().into());
+            sim.launch(plan);
+            let mut walks = 0;
+            let mut calls = 0;
+            for _ in 0..600 {
+                let b = sim.battle().unwrap();
+                if b.outcome().is_some() || b.round_number() > 30 {
+                    break;
+                }
+                let id = b.active().unwrap();
+                let grid = sim.state().grid();
+                let orders = if b.unit(id).unwrap().side() == Side::Enemy {
+                    plan_turn(grid, b)
+                } else {
+                    let c = if idle {
+                        Command::EndTurn
+                    } else {
+                        order(grid, b, id)
+                    };
+                    walks += usize::from(matches!(c, Command::Move { .. }));
+                    calls += usize::from(matches!(c, Command::Evacuate { .. }));
+                    vec![c]
+                };
+                for c in orders {
+                    if sim.battle().unwrap().outcome().is_some() {
+                        break;
+                    }
+                    sim.send(c);
+                    assert_eq!(sim.refusal(), None, "{name}: {c:?}");
+                }
+            }
+            let b = sim.battle().unwrap();
+            println!(
+                "{name} idle={idle} {:?} round {} moves {walks} orders {calls} commands {} {}",
+                b.outcome(),
+                b.round_number(),
+                sim.log().len(),
+                b.objective().status(b)
+            );
+            if (b.outcome() == Some(Outcome::SquadWon)) == idle
+                || (!idle && plan.task == Task::Rescue && calls == 0)
+            {
+                failures.push((name, idle));
+            }
+            let file = std::fs::read_dir(dir.path())
+                .unwrap()
+                .next()
+                .unwrap()
+                .unwrap()
+                .path();
+            let replay = replay_file(&file).unwrap();
+            assert_eq!(state_hash(&replay), state_hash(sim.state()));
+        }
+    }
+    assert!(failures.is_empty(), "{failures:?}");
+}
+
+#[test]
+fn recorded_rooms_and_console_use_survive_replay_and_reject_piece_changes() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut plan = sections().find(|(name, _)| *name == "residence").unwrap().1;
+    plan.city_seed = 71;
+    let mut sim = BattleSim::new(plan.start());
+    sim.record_to(dir.path().into());
+    sim.launch(plan);
+    let unit = UnitId(1);
+    // Cross to the side of the reception desk.
+    for (x, y) in [(15, 0), (16, 0), (17, 0), (17, 1)] {
+        sim.send(Command::Move {
+            unit,
+            to: sim::grid::GridPos { x, y, z: 0 },
+        });
+        assert_eq!(sim.refusal(), None);
+    }
+    for _ in 0..sim.battle().unwrap().unit_ids().len() {
+        sim.send(Command::EndTurn);
+        if sim.battle().unwrap().active() == Some(unit) {
+            break;
+        }
+    }
+    megacity_tactics::battle_view::click_cell(&mut sim, sim::grid::GridPos { x: 17, y: 2, z: 0 });
+    assert!(matches!(
+        sim.log().last(),
+        Some(sim::replay::Command::Battle(Command::Interact { .. }))
+    ));
+    assert_eq!(sim.refusal(), None);
+    let path = std::fs::read_dir(dir.path())
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    assert_eq!(
+        state_hash(&replay_file(&path).unwrap()),
+        state_hash(sim.state())
+    );
+    let bytes = std::fs::read_to_string(&path).unwrap();
+    let mut header: serde_json::Value =
+        serde_json::from_str(bytes.lines().next().unwrap()).unwrap();
+    assert_eq!(header["layout"]["rooms"].as_array().unwrap().len(), 4);
+    header["layout"]["rooms"][0] = "unknown".into();
+    std::fs::write(&path, format!("{header}\n")).unwrap();
+    assert!(
+        replay_file(&path)
+            .unwrap_err()
+            .to_string()
+            .contains("layout")
+    );
+}

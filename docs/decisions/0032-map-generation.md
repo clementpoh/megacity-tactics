@@ -1,6 +1,6 @@
 # 0032. Generating a section of Calyx
 
-- Status: Proposed generator. The fixed sections in [ADR 0034](0034-section-operations.md) exercise the scale, access routes and contracts.
+- Status: Implemented for apartments, shop arcades and the Market hall delivery lane. Other plans remain authored sections under [ADR 0034](0034-section-operations.md).
 - Date: 2026-12-19
 
 ## Context
@@ -13,7 +13,15 @@ Give the campaign a stable hierarchy of district, neighbourhood, property, floor
 
 For example, a Reservoir ward incident might lead to North Intake, the Conservancy, floors 47–48, east filtration gallery. The squad arrives from a service lift. A pump room, inspection aisle and gallery stair fit in view. Two doors continue to other wings. An outdoor incident might instead cover one end of a pedestrian bridge or the corner of a market street.
 
-## Assembly proposal
+## First playable kit
+
+The prototype campaign uses seed 1. Mix the campaign seed with the stable section key and draw four pieces using a private SplitMix64 stream. A slot occupies six by seven lower-floor cells, with a hall or lane connection on its inner edge and a service opening opposite. A centre aisle separates the slots. Apartment slots draw a studio, maisonette or shared flat. Street slots draw produce, bakery or textiles. A piece includes a fitting socket for wood or metal. Reflect the rows only on these double-fronted pieces. Rotate the centre with the service plan. The authored shell retains the stairs, utility lines and bays.
+
+The compiled byte arrays in `assembly.rs` fix the dimensions. Check the port type and both openings, then use battle paths to check access to both ends of each connection, stairs, exits, occupants and objective markers. Check a dry route for each civilian, the visiting pair’s approach and its initial sight of patrols. Try up to eight candidates. The fixed fallback uses the same address and contract. The tests cover all six contracts on every fallback. Occupants can still block each other during play.
+
+Record the campaign seed, kit version, ordered piece names, reflections and socket choices, plus the positions and links of interactive equipment. Slot order follows negative then positive x within each row, starting at negative y before the service rotation. Version 4 recordings and version 2 campaign attempts compare this layout and the starting hash before replay. An unavailable piece or incompatible layout stops loading. See [ADR 0034](0034-section-operations.md).
+
+## Assembly direction
 
 Keep three tiers of authored pieces. The hierarchy above chooses the site before assembly begins.
 
@@ -80,4 +88,4 @@ Record the resolved address, section version, contract, bindings, room choices, 
 2. Prototype one interior and one outdoor plan with compatible rooms, validation and fixed fallbacks.
 3. Compare traversal time, civilian routing and visual continuity before expanding the kit. Measure whether two local levels suffice for shafts and terraces.
 
-The remaining questions concern authoring format, retry budget and which operations merit linked sections. This proposal changes no runtime code.
+The remaining questions concern authoring format, retry budget and which operations merit linked sections. Expansion to other building types, separate tenant selection and linked sections remain open.

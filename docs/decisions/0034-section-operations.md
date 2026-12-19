@@ -13,15 +13,19 @@ Build on [the city registry](0033-city-sites-and-restoration.md). Resolve each i
 
 Each of 479 areas contributes a front and service section, giving 958 playable sections across 464 properties. A section spans 24 × 24 cells and two adjacent floors. Service sections use a receiving passage and a rotated interior. The original Pump Street remains the front section of Market hall. Negative floors are below street level. Outdoor sections cover a short stretch of public space. The entry lift, extended walkways, rooms and neighbouring windows beyond the grid are scenery. Only the grid determines play.
 
-These are fixed plans with address-specific variations. The room assembly and layout archive in [ADR 0032](0032-map-generation.md) remain proposals.
+Apartments, shop arcades and the Market hall delivery lane use [the first assembly kit](0032-map-generation.md). The remaining sections have fixed plans with address-specific variations.
 
 ## Access and architecture
 
-Civic halls, gardens, industrial works, residences and arcades share five sets of furnishings and circulation plans. The entrance fixes the squad position and opening camera. One agent looks back towards the lift. Public and service approaches use opposite sides for the upper return. Two lobby stairs and a third stair at the far end connect the levels. The private box, suspended path, gantry, shared landings and bridge give these routes different footprints. Patrols follow side and rear aisles. A member of staff works above the far approach. The ward determines utility runs and population.
+Civic halls, gardens, industrial works, residences and arcades share five sets of furnishings and circulation plans. The entrance fixes the squad position and opening camera. One agent looks back towards the lift. Public and service approaches use opposite sides for the upper return. Two lobby stairs and a third stair at the far end connect the levels. The private box, suspended path, gantry, shared landings and bridge give these routes different footprints. Patrols follow side and rear aisles. A member of staff usually works above the far approach. In the Caisson tunnels the worker occupies a sheltered meter booth with its own fourth stair. The booth prevents an immediate sighting from solving the rescue. The stair shortens the route out. The ward determines utility runs and population.
 
 The exception is the original Pump Street front section. Its single stair serves an office deck. The pump station roof blocks sight and has no access. The separate delivery lane uses the arcade plan. Preserve the front grid and its original starting actors for replay tests.
 
 Only the grid determines where the squad can travel. The brass edge separates it from adjoining rooms, shafts and building fronts. The near wall and ceiling above the cutaway disappear as the camera rotates. Rails and furnishings on the grid belong to the cell that carries them. Off-grid details have no effect on visibility or movement.
+
+## Local controls
+
+An active standing squad member spends 1 AP to operate a control on the same floor, one orthogonal step away or underfoot. A shutter opens once, directly or from the reception console. The grid wall becomes floor without a damage charge. Sight and movement use that change immediately. The lift moves an agent to the other pad, checks both landings and applies destination hazards. Ordinary walking routes still use stairs. A vent places steam on up to three eligible cells in the lobby row in front of it. Steam blocks sight for two environment ticks. A destroyed fixture loses its function. Refused interactions consume no AP. Pump Street front retains its original grid.
 
 ## Faction activity
 
@@ -30,6 +34,20 @@ A wait or debrief advances the clock. After expired cases close, outside faction
 Add 8 for an objective matching the faction's remit, 4 for its home district and the current relationship with the host. Add 7 for Panorama or Pax when district heat reaches the press threshold. Break ties by the greatest remainder of day plus faction number modulo ten. Relationships are symmetric and clamped to −4 through +4. A visit by the Reserve, Panorama or Skyward costs one point with the host. Other visits add one. This is separate from the Bureau's standing.
 
 If the Bureau deploys, visiting personnel appear in the section. They can leave and witness events. Amarant medics and Caisson stewards start one resident moving towards safety. Panorama brings a reporter who follows the civilian press rules. The other teams send faction staff. If the case expires, the host takes charge and the normal missed-case penalty applies. The property file records who attended.
+
+During each civilian phase, ordinary panic, evacuation and press movement take priority. Each remaining visitor can take up to two dry steps toward the team’s goal. Teams stop work when no eligible member remains. Orders and movement use the same battle log as the squad. Status changes appear in the HUD and contribute to the simulation hash.
+
+| Visitor | Local goal and response |
+| --- | --- |
+| Senate | Follow the lead agent or inspect rubble. An evacuation order while assigned redirects the inspectors to help. |
+| Reserve | Follow the lead agent until damage gives the auditors a claim to inspect. |
+| Wellspring | Reach the console to open the shutter. Inspect a utility instead if the route is already open or the console is gone. |
+| Watershed | Inspect nearby standing water. |
+| Pax | Watch an exit. Help another civilian when the squad orders an evacuation. |
+| Panorama | The reporter follows the press rules. The other correspondent seeks a witness. |
+| Skyward, Amarant, Caisson | Guide one additional civilian on the same level. Prefer residents, the injured or faction staff respectively. |
+
+Visitors never select the designated rescue worker for an escort. Guiding someone gives them an evacuation order. Only reaching safety counts toward evacuation. Filing a field report records team progress and leaves the existing debrief rules in place.
 
 ## Contracts
 
@@ -50,9 +68,9 @@ The squad can win a non-combat mission with enemies present. Clearing the sectio
 
 The binary opens a single campaign file, defaulting to `saves/campaign.json`. Use `--campaign <path>` to choose another. Rendering examples and headless tests opt in explicitly. Autosave writes a temporary sibling, syncs it and renames it into place after successful strategic decisions and tactical command batches. The last complete file remains available if writing fails. A warning appears while saving fails.
 
-Version 1 of the campaign journal starts from the prototype campaign's fixed seed. Reapply waits, funded work orders and completed attempts through the simulation. Recompute reports from the recorded tactical commands. An active attempt includes its district, section key, objective, visiting faction, commands and state hash. Restore explored terrain separately. Restart replaces only the current attempt. Loading checks assignment and battle hashes before enabling saves. Invalid or unsupported files stop loading.
+Version 2 of the campaign journal starts from the prototype campaign's fixed seed. Reapply waits, funded work orders and completed attempts through the simulation. Recompute reports from the recorded tactical commands. An active attempt includes its district, section key, objective, visiting faction, commands, resolved layout, starting hash and final state hash. Version 1 journals require the earlier build. Restore explored terrain separately. Restart replaces only the current attempt. Loading checks assignment and battle hashes before enabling saves. Invalid or unsupported files stop loading.
 
-Tactical JSONL recordings are independent. Version 3 adds the objective and visiting team to the location recorded by version 2. Version 1 uses Pump Street. Older recordings require matching simulation rules and starting hashes. Serialization stays in the game crate.
+Tactical JSONL recordings are independent. Version 4 adds the campaign seed, versioned layout, fixture bindings and interaction commands. Version 3 adds the objective and visiting team to the location recorded by version 2. Version 1 uses Pump Street. Older recordings require matching simulation rules and starting hashes. Serialization stays in the game crate.
 
 ## Tradeoffs
 

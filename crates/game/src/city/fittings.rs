@@ -6,10 +6,13 @@ use bevy::prelude::*;
 use sim::sites::{Architecture, Area, Location};
 mod surround;
 mod tiles;
+pub(crate) mod traces;
 use std::collections::BTreeMap;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Piece {
+    Shutter,
+    LiftPad,
     Column,
     Pier,
     Seat,
@@ -36,6 +39,32 @@ fn mesh(kind: Piece) -> Mesh {
     let v = Vec3::new;
     m.block(up(0.075), v(1., 0.15, 1.), 0., STONE);
     match kind {
+        Shutter => {
+            for x in [-0.43, 0.43] {
+                m.block(v(x, 0.78, 0.), v(0.14, 1.3, 0.7), 0., NAVY);
+            }
+            for i in 0..9 {
+                m.block(
+                    up(0.22 + i as f32 * 0.13),
+                    v(0.76, 0.117, 0.36),
+                    0.,
+                    if i == 5 { LIGHT } else { COPPER },
+                );
+            }
+            m.block(up(1.4), v(1., 0.12, 0.71), 0., IVORY);
+        }
+        LiftPad => {
+            m.block(up(0.154), v(0.98, 0.04, 0.98), 0., NAVY);
+            m.ring(up(0.18), 0.4, 0.04, 0.01, LIGHT);
+            for sign in [-1., 1.] {
+                m.block(
+                    v(0.11 * sign, 0.19, 0.),
+                    v(0.07, 0.02, 0.34),
+                    sign * 0.78,
+                    BRASS,
+                );
+            }
+        }
         Window | Partition => {
             let wood = kind == Partition;
             let frame = if wood { OAK } else { IVORY };
@@ -267,6 +296,7 @@ fn mesh(kind: Piece) -> Mesh {
     m.mesh()
 }
 pub(crate) struct Fittings {
+    desks: BTreeMap<Architecture, Handle<Mesh>>,
     floors: tiles::Floors,
     models: BTreeMap<Piece, Handle<Mesh>>,
     finish: Handle<StandardMaterial>,
@@ -274,10 +304,20 @@ pub(crate) struct Fittings {
 impl Fittings {
     pub(crate) fn new(meshes: &mut Assets<Mesh>, materials: &mut Assets<StandardMaterial>) -> Self {
         Self {
+            desks: [
+                Architecture::Civic,
+                Architecture::Garden,
+                Architecture::Works,
+                Architecture::Residential,
+                Architecture::Arcade,
+            ]
+            .into_iter()
+            .map(|style| (style, meshes.add(traces::model(style))))
+            .collect(),
             floors: tiles::Floors::new(meshes),
             models: [
                 Window, Partition, Stall, Sofa, Fern, Ledger, Column, Pier, Seat, Counter, Planter,
-                Console, Stacks, Cot, Machine, Bars,
+                Console, Stacks, Cot, Machine, Bars, Shutter, LiftPad,
             ]
             .into_iter()
             .map(|p| (p, meshes.add(mesh(p))))
@@ -297,6 +337,28 @@ impl Fittings {
     ) -> Option<(Mesh3d, MeshMaterial3d<StandardMaterial>)> {
         use Area::*;
         let area = site.area();
+        if pos == traces::desk(site) && matches!(look, Look::Part(Shape::Low, _)) {
+            return Some((
+                Mesh3d(self.desks[&area.architecture()].clone()),
+                MeshMaterial3d(self.finish.clone()),
+            ));
+        }
+        if matches!(look, Look::Part(Shape::Slab | Shape::Block | Shape::Low, _))
+            && let Some(f) = grid.fixture(pos)
+            && (matches!(look, Look::Part(Shape::Slab, _)) == matches!(f, sim::grid::Fixture::Lift))
+        {
+            use sim::grid::Fixture;
+            let piece = match f {
+                Fixture::Console { .. } => Console,
+                Fixture::Door => Shutter,
+                Fixture::Lift => LiftPad,
+                Fixture::Vent => Machine,
+            };
+            return Some((
+                Mesh3d(self.models[&piece].clone()),
+                MeshMaterial3d(self.finish.clone()),
+            ));
+        }
         if matches!(
             look,
             Look::Part(Shape::Slab, Shade::Floor | Shade::WoodFloor)

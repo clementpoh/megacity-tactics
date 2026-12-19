@@ -109,7 +109,9 @@ pub struct Embedded {
     pub value: u32,
 }
 
+mod fixtures;
 mod surfaces;
+pub use fixtures::Fixture;
 
 pub use surfaces::{ELECTRIFIED_ROUNDS, Element, FIRE_PART_DAMAGE, FIRE_ROUNDS, STEAM_ROUNDS};
 
@@ -231,6 +233,9 @@ impl TileGridBuilder {
         self
     }
 
+    pub(crate) fn rooms(&mut self, rooms: Option<crate::assembly::Assembly>) {
+        self.grid.rooms = rooms;
+    }
     pub fn build(self) -> TileGrid {
         self.grid
     }
@@ -242,6 +247,8 @@ pub struct TileGrid {
     width: u16,
     depth: u16,
     levels: u8,
+    rooms: Option<crate::assembly::Assembly>,
+    fixtures: Vec<(GridPos, Fixture)>,
     cells: Vec<Option<MapPart>>,
     surfaces: Vec<Option<Surface>>,
     clouds: Vec<Option<Cloud>>,
@@ -256,6 +263,8 @@ impl TileGrid {
             width,
             depth,
             levels,
+            rooms: None,
+            fixtures: Vec::new(),
             cells: vec![None; len],
             surfaces: vec![None; len],
             clouds: vec![None; len],
@@ -263,6 +272,12 @@ impl TileGrid {
         }
     }
 
+    pub(crate) fn has_rooms(&self) -> bool {
+        self.rooms.is_some()
+    }
+    pub fn rooms(&self) -> Option<[String; 4]> {
+        self.rooms.map(|r| r.manifest())
+    }
     pub fn dims(&self) -> (u16, u16, u8) {
         (self.width, self.depth, self.levels)
     }

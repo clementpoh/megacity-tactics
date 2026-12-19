@@ -58,6 +58,7 @@ pub(super) enum Action {
     Delay,
     End,
     Focus,
+    Objective,
     Help,
     Log,
     Older,
@@ -82,6 +83,7 @@ pub(super) fn shortcut(keys: &ButtonInput<KeyCode>) -> Option<Action> {
         (KeyCode::KeyH, Action::Help),
         (KeyCode::KeyL, Action::Log),
         (KeyCode::Tab, Action::Focus),
+        (KeyCode::KeyO, Action::Objective),
         (KeyCode::BracketLeft, Action::Older),
         (KeyCode::BracketRight, Action::Newer),
     ]
@@ -147,6 +149,8 @@ pub(super) fn frame_squad(
     sim: Res<BattleSim>,
     input: Res<HudInput>,
     mut seen: Local<u64>,
+    mut marker: Local<usize>,
+    mut version: Local<u64>,
     paused: Option<Res<BattlePaused>>,
     target: Option<ResMut<CameraTarget>>,
     rig: Option<ResMut<CameraRig>>,
@@ -156,9 +160,11 @@ pub(super) fn frame_squad(
     let (Some(mut target), Some(mut rig), Some(mut focus)) = (target, rig, focus) else {
         return;
     };
+    let changed = std::mem::replace(&mut *version, sim.version()) != sim.version();
     if *seen != sim.generation {
         *seen = sim.generation;
-        let Some(start) = sim.start().battle() else {
+        *marker = 0;
+        let Some(start) = sim.battle() else {
             return;
         };
         focus.0 = squad_centre(start.unit_ids().into_iter().filter_map(|id| start.unit(id)));
@@ -175,25 +181,49 @@ pub(super) fn frame_squad(
             focus.0 = (focus.0.0 + dx * 1.35, focus.0.1 + dy * 1.35);
             rig.zoom(0.8);
         }
+        let restored = (!sim.log().is_empty())
+            .then(|| squad_active(&sim).and_then(|id| start.unit(id)))
+            .flatten();
+        if let Some(u) = restored {
+            focus.0 = centre(u.pos());
+        }
         *target = CameraTarget {
             rig: *rig,
             focus: focus.0,
         };
         if let Some(mut view) = view {
             view.0 = crate::view::LevelView::new(sim.state().grid().dims().2);
+            if let Some(u) = restored {
+                view.0 = view.0.at(u.pos().z);
+            }
         }
     } else if paused.is_none()
-        && input.pressed == Some(Action::Focus)
-        && let Some(unit) = squad_active(&sim).and_then(|id| sim.battle()?.unit(id))
+        && let Some(b) = sim.battle()
     {
-        let pos = unit.pos();
-        target.focus = (f32::from(pos.x) + 0.5, f32::from(pos.y) + 0.5);
-        if let Some(mut view) = view {
-            for _ in view.0.level()..pos.z {
-                view.0 = view.0.up();
+        let pos = match input.pressed {
+            None if changed => sim.floor_change,
+            Some(Action::Focus) => squad_active(&sim)
+                .and_then(|id| b.unit(id))
+                .map(|u| u.pos()),
+            Some(Action::Objective) => {
+                let points = b.objective().markers(b);
+                let point = points.get(*marker % points.len().max(1)).copied();
+                *marker = marker.wrapping_add(1);
+                point
+            }
+            _ => None,
+        };
+        if let Some(pos) = pos {
+            target.focus = centre(pos);
+            if let Some(mut view) = view {
+                view.0 = view.0.at(pos.z);
             }
         }
     }
+}
+
+fn centre(pos: sim::grid::GridPos) -> (f32, f32) {
+    (f32::from(pos.x) + 0.5, f32::from(pos.y) + 0.5)
 }
 
 fn row(gap: f32) -> Node {
@@ -344,7 +374,11 @@ pub(super) fn render(
             .single()
             .map_or(Vec2::new(1280., 720.), Window::size),
         level: view.map_or(0, |v| v.0.level()),
-        hint: aim.text.clone(),
+        hint: aim
+            .text
+            .clone()
+            .or_else(|| sim.refusal().map(|e| explain(e).to_owned()))
+            .or_else(|| super::cross_level(&sim).map(|_| "X · Change floor here".to_owned())),
         help: input.help && input.generation == sim.generation,
         log: expanded.0,
         page: input.page,
@@ -505,6 +539,14 @@ impl Layout<'_> {
                 if let Some(location) = sim.location() {
                     p.spawn(f.label(location.title(), 14., GOLD, true));
                     p.spawn(f.label(location.section(), 14., MUTED, false));
+                    if !self.tight {
+                        p.spawn(f.label(
+                            crate::city::fittings::traces::call(location),
+                            13.,
+                            MUTED,
+                            false,
+                        ));
+                    }
                     if let Some(b) = sim.battle() {
                         let obj = b.objective();
                         p.spawn(f.label(obj.task().brief(), 14., WHITE, true));
@@ -529,6 +571,15 @@ impl Layout<'_> {
                             obj.status(b)
                         };
                         p.spawn(f.label(status, 14., GOLD, true));
+                        if let Some(team) = b.team() {
+                            let name = crate::results::prototype_faction_names().name(team.faction);
+                            p.spawn(f.label(
+                                format!("{name} · {}", team.status()),
+                                13.,
+                                MINT,
+                                false,
+                            ));
+                        }
                     }
                 }
                 p.spawn(Node {
@@ -663,12 +714,14 @@ impl Layout<'_> {
     }
 
     fn controls(&self, commands: &mut Commands, bottom: f32) {
-        const KEYS: [(&str, &str); 10] = [
+        const KEYS: [(&str, &str); 12] = [
             ("Click", "Move, attack, break or evacuate"),
+            ("X", "Take stairs or lift underfoot"),
+            ("U on cyan +", "Use adjacent fixture · 1 AP"),
             ("Shift + click", "Ranged attack"),
             ("Q / E", "Turn   ·   0.5 AP"),
             ("Space / F", "End turn / delay"),
-            ("Tab", "Focus active agent"),
+            ("Tab / O", "Focus agent / cycle objectives"),
             ("WASD / arrows", "Pan camera"),
             ("Z / C", "Rotate camera"),
             ("Wheel / − / =", "Zoom"),
@@ -763,11 +816,7 @@ impl Layout<'_> {
                 });
         }
         if !self.state.help {
-            let message = self
-                .state
-                .hint
-                .as_deref()
-                .or_else(|| sim.refusal().map(explain));
+            let message = self.state.hint.as_deref();
             if let Some(text) = message
                 && (!self.state.log || self.state.size.x >= 760.)
             {

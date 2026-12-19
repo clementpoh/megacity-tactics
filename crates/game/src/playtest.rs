@@ -15,7 +15,44 @@ use sim::prototype_map::prototype_mission;
 use sim::replay::{Command as SimCommand, SimState, apply, state_hash};
 use sim::turn::UnitId;
 
-const VERSION: u8 = 3;
+const VERSION: u8 = 4;
+
+/// Slot order and room sockets are defined by the piece version. Preserve
+/// installed controls separately so a wiring change cannot silently replay.
+#[derive(Serialize, Deserialize, PartialEq)]
+pub(crate) struct Layout {
+    version: u8,
+    city_seed: u64,
+    rooms: Option<[String; 4]>,
+    fixtures: Vec<((u16, u16, u8), String)>,
+}
+impl Layout {
+    pub(crate) fn capture(city_seed: u64, start: &SimState) -> Self {
+        use sim::grid::Fixture;
+        let grid = start.grid();
+        let fixtures = grid
+            .fixtures()
+            .iter()
+            .map(|&(p, f)| {
+                let name = match f {
+                    Fixture::Door => "shutter".into(),
+                    Fixture::Console { door } => {
+                        format!("console-{}-{}-{}", door.x, door.y, door.z)
+                    }
+                    Fixture::Lift => "lift".into(),
+                    Fixture::Vent => "vent".into(),
+                };
+                ((p.x, p.y, p.z), name)
+            })
+            .collect();
+        Self {
+            version: 1,
+            city_seed,
+            rooms: grid.rooms(),
+            fixtures,
+        }
+    }
+}
 
 /// The camera studies and standalone playtests use identical dispatches.
 /// These never spend a day or write a campaign journal.
@@ -46,6 +83,7 @@ pub fn sections() -> impl Iterator<Item = (&'static str, MissionPlan)> {
         (
             name,
             MissionPlan {
+                city_seed: sim::city::PROTOTYPE_SEED,
                 location,
                 task,
                 team: None,
@@ -63,6 +101,7 @@ pub fn sections() -> impl Iterator<Item = (&'static str, MissionPlan)> {
 
 #[derive(Serialize, Deserialize)]
 struct Header {
+    layout: Option<Layout>,
     version: u8,
     #[serde(default)]
     site: Option<String>,
@@ -111,6 +150,12 @@ enum FacingDef {
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "Command", rename_all = "snake_case")]
 enum CommandDef {
+    Interact {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "GridPosDef")]
+        at: GridPos,
+    },
     Move {
         #[serde(with = "UnitIdDef")]
         unit: UnitId,
@@ -182,6 +227,7 @@ impl Recorder {
 
     pub(crate) fn set_mission(&mut self, mission: MissionPlan, start: &SimState) {
         self.header = Some(Header {
+            layout: Some(Layout::capture(mission.city_seed, start)),
             version: VERSION,
             site: Some(mission.location.key()),
             task: Some(mission.task.name().into()),
@@ -255,6 +301,7 @@ pub fn replay_file(path: &Path) -> io::Result<SimState> {
         ));
     }
     let Header {
+        layout,
         version,
         site,
         task,
@@ -265,7 +312,8 @@ pub fn replay_file(path: &Path) -> io::Result<SimState> {
         start_hash,
     } = serde_json::from_slice(&line)?;
     if !(1..=VERSION).contains(&version)
-        || (version < VERSION && (task.is_some() || team.is_some()))
+        || (version < 3 && (task.is_some() || team.is_some()))
+        || (version >= 4) != layout.is_some()
     {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
@@ -300,7 +348,17 @@ pub fn replay_file(path: &Path) -> io::Result<SimState> {
                 "unknown responder",
             ));
         }
-        location.operation(FactionId(owner), heat, seed, kind, faction)
+        let city_seed = layout
+            .as_ref()
+            .map_or(sim::city::PROTOTYPE_SEED, |l| l.city_seed);
+        let state = location.operation_in(city_seed, FactionId(owner), heat, seed, kind, faction);
+        if layout.is_some_and(|l| l != Layout::capture(city_seed, &state)) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "section layout or piece version changed",
+            ));
+        }
+        state
     };
     if state_hash(&state) != start_hash {
         return Err(io::Error::new(

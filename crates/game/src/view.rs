@@ -6,7 +6,7 @@
 /// The level the camera is showing. Levels run from 0 (ground) up to `levels - 1`.
 ///
 /// Holding a `LevelView` means the level is always in range for the map it was made
-/// for: the only ways to change it are `new`, `up` and `down`, and all of them clamp.
+/// for: the only ways to change it are `new`, `at`, `up` and `down`, and all of them clamp.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LevelView {
     level: u8,
@@ -23,6 +23,13 @@ impl LevelView {
         Self {
             level: levels.saturating_sub(1),
             levels,
+        }
+    }
+
+    pub fn at(self, level: u8) -> Self {
+        Self {
+            level: level.min(self.levels.saturating_sub(1)),
+            ..self
         }
     }
 

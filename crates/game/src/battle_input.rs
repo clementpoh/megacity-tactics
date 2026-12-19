@@ -11,6 +11,7 @@ use sim::grid::{GridPos, TileGrid};
 /// the AI.
 ///
 /// - An enemy within melee reach: attack it. A legal shot is the default at range.
+/// - A neighbouring control: use it. A lift pad is walkable.
 /// - A wall or prop within melee reach: attack it (it may carry a city system).
 /// - An orthogonal neighbour with a civilian: tell them to evacuate.
 /// - An adjacent empty cell on the map: move there.
@@ -44,6 +45,18 @@ pub fn command_for_click(grid: &TileGrid, battle: &Battle, cell: GridPos) -> Opt
         return orthogonal.then_some(Command::Evacuate {
             unit: me.id(),
             civilian: c.id(),
+        });
+    }
+    if let Some(fixture) = grid.fixture(cell)
+        && fixture != sim::grid::Fixture::Lift
+    {
+        // A diagonal click should never damage a control the player meant to use.
+        if !orthogonal {
+            return None;
+        }
+        return Some(Command::Interact {
+            unit: me.id(),
+            at: cell,
         });
     }
     if grid.get(cell).is_some_and(|part| part.blocks()) {

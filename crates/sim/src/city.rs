@@ -110,6 +110,7 @@ pub struct Incident {
 /// A mission the player has launched and not yet debriefed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MissionPlan {
+    pub city_seed: u64,
     pub task: Task,
     pub team: Option<FactionId>,
     pub location: Location,
@@ -203,7 +204,8 @@ pub struct SiteRecord {
 
 impl MissionPlan {
     pub fn start(self) -> crate::replay::SimState {
-        self.location.operation(
+        self.location.operation_in(
+            self.city_seed,
             self.context.district_owner,
             self.heat,
             self.seed,
@@ -214,6 +216,7 @@ impl MissionPlan {
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Campaign {
+    city_seed: u64,
     politics: Politics,
     headquarters: Headquarters,
     districts: Vec<District>,
@@ -228,10 +231,12 @@ pub struct Campaign {
     rng: Rng,
 }
 
+pub const PROTOTYPE_SEED: u64 = 1;
 impl Campaign {
     /// A new campaign over `districts`, with `OPENING_INCIDENTS` incidents open.
     pub fn new(districts: Vec<District>, seed: u64) -> (Self, Vec<CityEvent>) {
         let mut campaign = Self {
+            city_seed: seed,
             politics: Politics::default(),
             headquarters: Headquarters::default(),
             districts,
@@ -253,7 +258,7 @@ impl Campaign {
 
     /// The prototype campaign: the placeholder districts and a fixed seed.
     pub fn prototype() -> (Self, Vec<CityEvent>) {
-        Self::new(prototype_districts(), 1)
+        Self::new(prototype_districts(), PROTOTYPE_SEED)
     }
 
     pub fn districts(&self) -> &[District] {
@@ -355,6 +360,7 @@ impl Campaign {
             .remove(&district)
             .ok_or(CityError::NoIncident)?;
         let plan = MissionPlan {
+            city_seed: self.city_seed,
             task: incident.task,
             team: incident.team,
             location: incident.location,

@@ -1,4 +1,5 @@
 pub mod ap;
+mod assembly;
 pub mod battle;
 pub mod city;
 pub mod civilians;

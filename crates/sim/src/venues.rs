@@ -107,6 +107,30 @@ impl Location {
         task: crate::objectives::Task,
         team: Option<FactionId>,
     ) -> SimState {
+        self.operation_in(crate::city::PROTOTYPE_SEED, owner, heat, seed, task, team)
+    }
+    pub fn operation_in(
+        self,
+        city_seed: u64,
+        owner: FactionId,
+        heat: u32,
+        seed: u64,
+        task: crate::objectives::Task,
+        team: Option<FactionId>,
+    ) -> SimState {
+        crate::assembly::assemble(self, city_seed, |rooms| {
+            self.build_section(rooms, owner, heat, seed, task, team)
+        })
+    }
+    pub(crate) fn build_section(
+        self,
+        rooms: Option<crate::assembly::Assembly>,
+        owner: FactionId,
+        heat: u32,
+        seed: u64,
+        task: crate::objectives::Task,
+        team: Option<FactionId>,
+    ) -> SimState {
         let area = self.area();
         let architecture = area.architecture();
         let service = self.wing() == crate::sites::Wing::Service;
@@ -123,6 +147,8 @@ impl Location {
         }
         let ward = self.building().district().0;
         let mut grid = TileGridBuilder::new(24, 24, 2);
+        grid.rooms(rooms);
+        let interior = |x, y| rooms.map_or_else(|| plan(area, x, y), |a| a.mark(x, y));
         let mut pools = Vec::new();
         for y in 0..24 {
             for x in 0..24 {
@@ -169,9 +195,9 @@ impl Location {
                         Arcade => 'w',
                     }
                 } else if inside && service {
-                    plan(area, dy, -dx)
+                    interior(dy, -dx)
                 } else if inside {
-                    plan(area, dx, dy)
+                    interior(dx, dy)
                 } else {
                     '.'
                 };
@@ -210,7 +236,7 @@ impl Location {
                 }
             }
         }
-        // Repeated premises share their central plan. Boulevard setbacks determine
+        // Boulevard setbacks determine
         // the side entrance. Each block and plot has its own pair of service bays.
         // Leave the cross-shaped aisle to the four public exits clear.
         if let Building::Street(lot) = self.building() {
@@ -291,11 +317,55 @@ impl Location {
                 deck(if service { 23 - x } else { x }, y);
             }
         }
+        // The meter booth shields the duty worker from the patrol below.
+        if area == Tunnels {
+            for x in 12..=14 {
+                for y in 8..=10 {
+                    deck(if service { 23 - x } else { x }, y);
+                }
+            }
+            for x in 11..=14 {
+                for y in 7..=11 {
+                    if y == 7 || y == 11 || x == 11 {
+                        grid.place(
+                            GridPos {
+                                x: if service { 23 - x } else { x },
+                                y,
+                                z: 1,
+                            },
+                            wall(Some(owner), 50, None),
+                        );
+                    }
+                }
+            }
+        }
         for (x, y) in [(left, 4), (right, 4), (far, 17)] {
             grid.place(
                 pos(x, y),
                 part(PartKind::Stairs, Material::Metal, Some(owner), 20),
             );
+        }
+        if area == Tunnels {
+            grid.place(
+                pos(if service { 11 } else { 12 }, 8),
+                part(PartKind::Stairs, Material::Metal, Some(owner), 20),
+            );
+        }
+        use crate::grid::Fixture;
+        let door = pos(17, 4);
+        grid.place(door, part(PartKind::Wall, Material::Metal, Some(owner), 40));
+        grid.install(door, Fixture::Door);
+        let terminal = pos(self.entrance() + 2, 2);
+        let machine = pos(if architecture == Arcade { 6 } else { 9 }, 4);
+        for (p, f) in [
+            (terminal, Fixture::Console { door }),
+            (machine, Fixture::Vent),
+        ] {
+            grid.place(p, part(PartKind::Prop, Material::Metal, Some(owner), 35));
+            grid.install(p, f);
+        }
+        for z in [0, 1] {
+            grid.install(GridPos { x: 13, y: 4, z }, Fixture::Lift);
         }
         for p in pump::EXITS {
             grid.exit(p);
@@ -424,10 +494,18 @@ impl Location {
             Residential | Arcade => left,
         };
         for i in 0..if ward == 1 { 4 } else { 2 } {
-            let p = GridPos {
-                x: if i == 0 { far } else { staff_start + i - 1 },
-                y: if i == 0 { 14 } else { back },
-                z: 1,
+            let p = if area == Tunnels && i == 0 {
+                GridPos {
+                    x: if service { 11 } else { 12 },
+                    y: 9,
+                    z: 1,
+                }
+            } else {
+                GridPos {
+                    x: if i == 0 { far } else { staff_start + i - 1 },
+                    y: if i == 0 { 14 } else { back },
+                    z: 1,
+                }
             };
             people.push(Civilian::new(
                 CivilianId(20 + i),

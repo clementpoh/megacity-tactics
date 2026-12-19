@@ -110,10 +110,11 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
             stance,
         } => {
             let address = format!("{} · {}", location.title(), location.section());
+            let interruption = crate::city::fittings::traces::call(location);
             let request = c.incident(district).map_or("", |a| a.task.brief());
             if stance == Stance::Uninvited {
                 return format!(
-                    "{address} has gone quiet. No invitation has come through. {request} The owner will hold us to the full damage schedule."
+                    "{address} has gone quiet. {interruption} No invitation has come through. {request} The owner will hold us to the full damage schedule."
                 );
             }
             let owner = c
@@ -139,7 +140,7 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
                 }
                 _ => "People are still inside. Please keep the exits clear.",
             };
-            format!("We request your assistance at {address}. {request} {note}")
+            format!("We request your assistance at {address}. {interruption} {request} {note}")
         }
         IncidentIgnored {
             location, standing, ..

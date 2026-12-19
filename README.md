@@ -64,7 +64,7 @@ campaign without touching the default one.
 cargo run -- --campaign saves/second.json
 ```
 
-Use the same game build when resuming. A campaign contains its decision history
+This build uses campaign journal version 2. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
 and mission commands. A broken file, unsupported version or mission hash
 mismatch stops loading before the game writes to that slot. The tactical
 `--replay` command remains separate. Use one running game per save file.
@@ -99,6 +99,12 @@ Press **R** to retry. Close the window to leave a standalone session.
 | `residence` | Apartments and shared landing | Visit the terminal and return to the west exit |
 | `market` | Pump Street delivery lane and pedestrian bridge | Hold the seal through two round ends |
 
+Apartment and shop sections and the Market delivery lane use four assembled
+rooms or stalls. Changing the incident leaves the structure in place.
+Run `cargo test -p megacity-tactics --test section_runs -- --nocapture` to
+compare an idle squad with scripted play against normal enemy turns. The
+script knows the map and checks each recording against its final state.
+
 For a visual check, run
 `cargo run --example calyx_landmarks_check -- /tmp/calyx-sections 1440 810 sections`.
 Each set of three PNGs shows the opening with normal fog, a cutaway of
@@ -108,7 +114,7 @@ for inspection. The standalone missions use normal visibility throughout.
 ## Tactical view
 
 The upper right panel gives the objective and current progress. Gold arrows mark
-the points you need. Use the level keys to see upstairs. The squad arrives near
+the points you need. **O** cycles through them and selects their floor. The squad arrives near
 the north lift or platform. The brass edge marks the playable boundary.
 
 | Mission | Success condition |
@@ -125,7 +131,13 @@ phase. A person who gets out independently also counts. Losing the courier
 fails infiltration. Losing the squad fails any objective. See
 [ADR 0034](docs/decisions/0034-section-operations.md).
 
-Press **Tab** to center the view on the active agent while keeping the current
+Cyan crosses mark controls. Hover and press **U** alongside a control for 1 AP.
+Open the shutter directly or at the console, take a lift or vent steam into
+the lobby. **X** uses the stairs or lift underfoot. The view follows the
+agent across floors. Pump Street front keeps its original stairs and layout.
+Hover over the entrance desk and original objective sites for clues.
+
+Press **Tab** to center the view on the active agent and their floor while keeping the current
 zoom and rotation. The mint ring follows the agent as they move. The lower
 left panel shows remaining AP, including partial points.
 

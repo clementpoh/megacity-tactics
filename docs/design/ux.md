@@ -21,7 +21,8 @@ _Draft, first written 2026-12-14, revised 2026-12-17 for the rules in ADRs 0023 
 - **Facing arc** of the active unit (ADR 0019); Q and E turn it for half an AP.
 - **Fog of war** (ADR 0013): enemies out of sight are hidden, seen terrain is remembered.
 - **HUD panels:** turn order, AP, refusal reasons, scrutiny, press clock and witnesses; Delay, End turn, Focus, Help and Log buttons; a legend.
-- **Camera:** pan, zoom, rotation, and Tab to focus the active agent.
+- **Camera** supports pan, zoom and rotation. Tab focuses the active agent and O cycles the objective markers. Both select the corresponding floor. A resumed squad turn centres on the current agent. Unseen upper floors cannot intercept clicks.
+- **Local controls** have cyan crosses. Hover for the action and AP cost. Use U alongside the control or X on a stair or lift pad. The view follows the agent between floors. Hover over an entrance object or initial objective position in sight to inspect what was left behind.
 - **Paced enemy turns** (350 ms per command) and R to restart.
 
 ## 1. The hover preview
@@ -198,7 +199,7 @@ The city brief names the objective. The dossier gives the building, neighbourhoo
 
 ## Key map
 
-Keys bound today: WASD and arrows (pan), Z and C (rotate), wheel, - and = (zoom), PageUp and PageDown or , and . (level), Q and E (turn), Space (end turn), F (delay), R (restart), Tab (focus), H (help), L (log), [ and ] (log pages), Esc (close), Shift + click (shot). The city map uses 1 to 4 for immediate dispatch, I for the selected incident, L for landmarks, M for correspondence and B for headquarters. Left and right page through the active panel. Esc returns to the map. Space waits on the map and Enter debriefs a finished mission. Opening a file allows dispatch only when the active case belongs to that property.
+Keys bound today: WASD and arrows (pan), Z and C (rotate), wheel, - and = (zoom), PageUp and PageDown or , and . (level), Q and E (turn), Space (end turn), F (delay), R (restart), Tab (focus), O (objective), U (operate), X (cross floors), H (help), L (log), [ and ] (log pages), Esc (close), Shift + click (shot). The city map uses 1 to 4 for immediate dispatch, I for the selected incident, L for landmarks, M for correspondence and B for headquarters. Left and right page through the active panel. Esc returns to the map. Space waits on the map and Enter debriefs a finished mission. Opening a file allows dispatch only when the active case belongs to that property.
 
 Proposed for the rest:
 

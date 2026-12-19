@@ -8,6 +8,16 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 
 | ID | Rule | Status | Code | Test | Checked |
 | --- | --- | --- | --- | --- | --- |
+| 0034.layout | Reject incompatible journals before writing | Built | `saves.rs` | `incompatible_layout_stops_campaign_restore_before_autosave` | 2026-12-19 |
+| 0034.clues | Entrance objects and objective details | Built | `traces.rs` | `each_study_has_a_desk_and_a_second_trace_at_the_dispatch_site` | 2026-12-19 |
+| 0034.work | Respond to available controls and property damage | Built | `factions.rs` | `engineers_use_a_working_console_and_auditors_redirect_to_rubble` | 2026-12-19 |
+| 0034.teams | Visitors react to evacuation orders | Built | `factions.rs` | `outside_crews_choose_work_and_respect_player_evacuation_orders` | 2026-12-19 |
+| 0034.vent | Steam obscures sight until it expires | Built | `grid/fixtures.rs` | `vent_uses_normal_steam_sight_and_expiry_and_breaks_with_its_prop` | 2026-12-19 |
+| 0034.lift | Check landing occupancy and action points | Built | `battle.rs` | `lift_checks_both_ends_and_charges_only_for_success` | 2026-12-19 |
+| 0034.shutter | Local or remote opening without damage | Built | `grid/fixtures.rs` | `shutter_or_console_opens_same_passage_without_collateral` | 2026-12-19 |
+| 0034.vertical | Cross floors from the current stair or lift | Built | `battle_view.rs` | `crossing_unseen_stairs_and_lifts_follows_the_agent_both_ways` | 2026-12-19 |
+| 0034.focus | Objective focus switches floors without revealing terrain | Built | `battle_view/hud.rs` | `objective_focus_cycles_levels_without_revealing_terrain` | 2026-12-19 |
+| 0034.runs | Five complete scripted runs and idle controls replay exactly | Built | `section_runs.rs` | `five_complete_dispatches_replay_through_their_outcomes` | 2026-12-19 |
 | 0034.routes | Five circulation plans with distinct entries, decks, patrols and evidence, stable on revisit | Built | `venues.rs`, `objectives.rs` | `five_sections_have_distinct_entrances_upper_routes_and_evidence_pairs` | 2026-12-19 |
 | 0034.playtest | Launch and replay five standalone cases outside the campaign | Built | `playtest.rs` | `standalone_sections_launch_and_replay_without_a_campaign` | 2026-12-19 |
 | 0034.dispatch | Crews have agendas, limited availability and political effects | Built | `factions.rs` | `outside_crews_follow_their_interests_and_act_without_dispatch` | 2026-12-19 |
@@ -59,16 +69,17 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0021.turn2 | A Window that sees nothing stays a civilian; an ordinary witness never turns | Built | `windows.rs` | `a_window_that_sees_nothing_stays_a_civilian`, `an_ordinary_witness_never_turns` | 2026-12-18 |
 | 0021.shared | A living Window that sees a squad unit shares that sight with every enemy | Built | `windows.rs` `window_sees` | `what_a_window_sees_every_enemy_knows` | 2026-12-18 |
 | 0021.hash | A Window's nature is hashed only for Windows | Built | `replay.rs` | `a_hidden_window_hashes_differently_from_a_person` | 2026-12-18 |
+| 0032.retries | Use the fixed fallback after eight unsuccessful variants | Built | `assembly.rs` | `retries_are_bounded_and_then_use_the_original_plan` | 2026-12-19 |
 | 0032.scale | Section scale: 24 x 24 grid, two local levels for the prototype | Built | `prototype_map.rs` `PROTOTYPE_SIZE` = (24, 24, 2) | `golden_prototype_water_main_burst` | 2026-12-19 |
 | 0032.fixture | Pump Street kept as a regression fixture with its golden replay | Built | `prototype_map.rs`, `tests/snapshots/` | `golden_prototype_water_main_burst` | 2026-12-19 |
 | 0032.hierarchy | Campaign hierarchy: district, neighbourhood, property, floor range, section | Built | Fixed addresses in `sites.rs` | `every_address_round_trips_and_all_mission_occupants_can_reach_an_exit` | 2026-12-19 |
-| 0032.pieces | Three authored tiers: section plan, room or span, fixture | Not built | none | none | 2026-12-19 |
-| 0032.assembly | Assemble a section from compatible slots with typed connections | Not built | none | none | 2026-12-19 |
-| 0032.address | Structural selection from a site key and seed; independent incident stream | Partly | Fixed geometry stable across incident seeds. No seeded assembly yet | `five_sections_have_distinct_entrances_upper_routes_and_evidence_pairs` | 2026-12-19 |
+| 0032.pieces | First tiered kit with section, room or span and socket | Built | `assembly.rs` | `every_assembled_section_and_fixed_fallback_serves_all_contracts` | 2026-12-19 |
+| 0032.assembly | Compatible hall and lane slots in apartments and markets | Built | `assembly.rs` | `campaign_seed_changes_structure_for_flats_and_market_lanes` | 2026-12-19 |
+| 0032.address | Stable site and campaign selection independent of tactical rolls | Built | `assembly.rs` | `every_assembled_section_and_fixed_fallback_serves_all_contracts` | 2026-12-19 |
 | 0032.contracts | Objective contracts: rescue, investigation, containment, infiltration, evacuation, combat | Built | Fixed contracts in `objectives.rs` | `every_section_can_host_each_objective_and_a_visiting_team` | 2026-12-19 |
 | 0032.politics | Host, tenant, public and utility roles bound separately | Partly | `venues.rs` assigns hosts and utilities. Independent tenant selection remains open | `district_services_and_crowds_follow_the_address` | 2026-12-19 |
-| 0032.validate | Validation with battle pathfinding and sight, and a fixed fallback after eight retries | Partly | Fixed routes and occupied cells checked. No assembly retries or fallback yet | `every_address_round_trips_and_all_mission_occupants_can_reach_an_exit` | 2026-12-19 |
-| 0032.replay | Record the resolved address, section version and bindings with the replay | Partly | `playtest.rs` records a section key, task and visiting faction. No room versions yet | `standalone_sections_launch_and_replay_without_a_campaign` | 2026-12-19 |
+| 0032.validate | Patrol sight, dry routes, ports and contract checks for the first kit | Built | `assembly.rs` | `every_assembled_section_and_fixed_fallback_serves_all_contracts` | 2026-12-19 |
+| 0032.replay | Versioned rooms, orientations, socket choices and controls | Built | `playtest.rs` | `recorded_rooms_and_console_use_survive_replay_and_reject_piece_changes` | 2026-12-19 |
 | 0025.1 | Violence and noise make civilians afraid | Built | `civilians.rs` `Fleeing`, `battle.rs` `noise_of` | `a_hit_that_breaks_nothing_still_frightens_who_sees_it`, `a_shot_is_heard_eight_tiles_from_the_shooter` | 2026-12-18 |
 | 0022.escalate | Creatures escalate by kind (built); humans escalate by gear (not built) | Partly | `battle.rs` `UnitKind` covers the kind half; no human gear exists | `a_window_that_witnesses_turns_into_an_enemy_at_the_end_of_the_round` | 2026-12-18 |
 | 0022.sources | Enemy gear from issue, the black market and horror kit | Not built | none | none | 2026-12-18 |

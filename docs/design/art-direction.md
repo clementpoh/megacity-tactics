@@ -79,6 +79,8 @@ A section should identify itself from the squad entrance. Repeat its materials u
 | Residential tower | Timber boards, cushions and a shared landing | Beds, kitchen stools, laundry, framed walls and a tea table |
 | Market | Produce under striped awnings and a tiled lane | Storefronts, delivery crates and a pedestrian bridge |
 
+A ballot desk, seedling tray, time clock, breakfast tray or fruit scale marks the interruption at the entrance. The incident letter describes what stopped. The object and the original objective position offer short details on hover while in sight. Keep these details on their grid cells so cutaways, fog and destruction still work. Cyan crosses identify working controls. Gold marks the assignment.
+
 The lift carries the floor number. Cut away the near ceiling as the player rotates. Keep the brass perimeter visible so adjoining spaces read as continuations. Check once with normal fog and again with the full terrain visible in the [section studies](../../README.md#try-a-section-directly).
 
 ## Interface as paperwork

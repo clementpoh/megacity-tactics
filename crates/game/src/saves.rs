@@ -3,7 +3,7 @@
 use crate::{
     battle_view::{BattlePaused, BattleSim},
     city::CityLayer,
-    playtest::Entry,
+    playtest::{Entry, Layout},
     results::Mission,
 };
 use bevy::prelude::*;
@@ -21,10 +21,12 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 1;
+const VERSION: u8 = 2;
 
 #[derive(Serialize, Deserialize)]
 struct Attempt {
+    layout: Layout,
+    start_hash: u64,
     district: u8,
     site: String,
     task: String,
@@ -35,6 +37,8 @@ struct Attempt {
 impl Attempt {
     fn capture(plan: MissionPlan, sim: &BattleSim) -> Self {
         Self {
+            layout: Layout::capture(plan.city_seed, sim.start()),
+            start_hash: state_hash(sim.start()),
             district: plan.district.0,
             site: plan.location.key(),
             task: plan.task.name().into(),
@@ -62,6 +66,11 @@ impl Attempt {
             return Err(invalid("campaign assignment changed"));
         }
         let mut state = plan.start();
+        if Layout::capture(plan.city_seed, &state) != self.layout
+            || state_hash(&state) != self.start_hash
+        {
+            return Err(invalid("campaign section layout or initial state changed"));
+        }
         for entry in &self.commands {
             let _ = apply(&mut state, &Command::Battle(entry.0));
         }
@@ -76,7 +85,7 @@ impl Attempt {
 enum Decision {
     Wait,
     Restore(String),
-    Debrief(Attempt),
+    Debrief(Box<Attempt>),
 }
 #[derive(Serialize, Deserialize)]
 struct Journal {
@@ -147,7 +156,7 @@ impl Slot {
     pub fn complete(&mut self, plan: MissionPlan, sim: &BattleSim) {
         self.journal
             .history
-            .push(Decision::Debrief(Attempt::capture(plan, sim)));
+            .push(Decision::Debrief(Box::new(Attempt::capture(plan, sim))));
     }
 }
 

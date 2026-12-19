@@ -60,6 +60,7 @@ pub struct BattleSim {
     recorder: Option<Recorder>,
     /// Accepted unit steps waiting for the presentation layer to pick them up.
     steps: BTreeMap<UnitId, UnitSteps>,
+    floor_change: Option<GridPos>,
     /// Accepted attacks waiting for the view, including whether a living target took damage.
     combat_cues: Vec<CombatCue>,
     knockdowns: BTreeSet<UnitId>,
@@ -85,6 +86,7 @@ impl BattleSim {
             combat_log: CombatLog::default(),
             recorder: None,
             steps: BTreeMap::new(),
+            floor_change: None,
             combat_cues: Vec::new(),
             knockdowns: BTreeSet::new(),
             generation: 0,
@@ -157,6 +159,7 @@ impl BattleSim {
         self.steps.clear();
         self.combat_cues.clear();
         self.knockdowns.clear();
+        self.floor_change = None;
         self.generation += 1;
         self.refusal = None;
         self.version += 1;
@@ -207,17 +210,33 @@ impl BattleSim {
             }
             _ => None,
         };
+        self.floor_change = None;
         let move_from = match command {
-            Command::Move { unit, .. } => self
+            Command::Move { unit, .. } | Command::Interact { unit, .. } => self
                 .battle()
                 .and_then(|battle| battle.unit(unit))
                 .map(|unit| unit.pos()),
+            _ => None,
+        };
+        let before_team = self.battle().and_then(Battle::team);
+        let interaction = match command {
+            Command::Interact { unit, at } => self.state.grid().fixture(at).map(|f| (unit, f)),
             _ => None,
         };
         let c = SimCommand::Battle(command);
         match apply_with_events(&mut self.state, &c) {
             Ok(events) => {
                 self.refusal = None;
+                if let Some(team) = self.battle().and_then(Battle::team)
+                    && Some(team) != before_team
+                {
+                    self.combat_log
+                        .push(format!("Visitors · {}", team.status()));
+                }
+                if let Some((unit, f)) = interaction {
+                    self.combat_log
+                        .push(format!("S{} · {}", unit.0, fixture_label(f)));
+                }
                 let units = self
                     .battle()
                     .map(|b| {
@@ -273,9 +292,15 @@ impl BattleSim {
                     });
                 }
 
-                if let Command::Move { unit, to } = command
+                if let Command::Move { unit, .. } | Command::Interact { unit, .. } = command
                     && let Some(origin) = move_from
+                    && let Some(actor) = self.battle().and_then(|b| b.unit(unit))
+                    && actor.pos() != origin
                 {
+                    let to = actor.pos();
+                    if to.z != origin.z && actor.side() == Side::Squad {
+                        self.floor_change = Some(to);
+                    }
                     self.steps
                         .entry(unit)
                         .or_insert_with(|| UnitSteps {
@@ -334,6 +359,18 @@ pub struct Hud;
 #[derive(Resource, Clone, Copy, Debug, Default)]
 pub struct BattlePaused;
 
+/// A landing above the stairs can still be hidden by fog.
+fn cross_level(sim: &BattleSim) -> Option<Command> {
+    let unit = squad_active(sim)?;
+    let at = sim.battle()?.unit(unit)?.pos();
+    let grid = sim.state().grid();
+    if grid.fixture(at) == Some(sim::grid::Fixture::Lift) {
+        return Some(Command::Interact { unit, at });
+    }
+    let to = GridPos { z: at.z ^ 1, ..at };
+    sim::path::stairs_link(grid, at, to).then_some(Command::Move { unit, to })
+}
+
 /// Space ends the active squad unit's turn; F delays it; Q and E turn it left and right
 /// (ADR 0019); R restarts the mission.
 pub fn end_turn_and_delay_keys(
@@ -351,6 +388,10 @@ pub fn end_turn_and_delay_keys(
     };
     if keys.just_pressed(KeyCode::Space) || pressed == Some(hud::Action::End) {
         sim.send(Command::EndTurn);
+    } else if keys.just_pressed(KeyCode::KeyX) {
+        if let Some(c) = cross_level(&sim) {
+            sim.send(c);
+        }
     } else if keys.just_pressed(KeyCode::KeyF) || pressed == Some(hud::Action::Delay) {
         // F, not D: D pans the camera right (camera.rs). See tests/key_bindings.rs.
         sim.send(Command::Delay { unit: active });
@@ -936,6 +977,7 @@ pub fn explain(refusal: StepError) -> &'static str {
     match refusal {
         StepError::NoBattle => "No battle is running.",
         StepError::Battle(e) => match e {
+            BattleError::Unavailable => "Control unavailable or door already open.",
             BattleError::NotActive => "It is not that unit's turn.",
             BattleError::UnknownUnit => "That unit is not in the battle.",
             BattleError::NotEnoughAp => "Not enough AP.",
@@ -1137,6 +1179,7 @@ fn draw_highlights(
     sim: Res<BattleSim>,
     view: Option<Res<View>>,
     aim: Res<ShotHover>,
+    memory: Res<FogMemory>,
     markers: Query<(&UnitMarker, &WalkMotion, &Visibility)>,
     mut gizmos: Gizmos,
 ) {
@@ -1169,6 +1212,23 @@ fn draw_highlights(
             gizmos.circle(ring, radius, tint);
         }
     }
+    for &(at, _) in grid.fixtures() {
+        if memory.visible.contains(&at)
+            && view.as_ref().is_none_or(|v| v.0.shows(at.z))
+            && let Some(f) = grid.fixture(at)
+        {
+            let h = match f {
+                sim::grid::Fixture::Door => 1.55,
+                sim::grid::Fixture::Lift => 0.25,
+                _ => 1.05,
+            };
+            let p = cell_centre(at).with_y(floor_height(at.z) + h);
+            let tint = Color::srgb(0.15, 1., 0.93);
+            gizmos.line(p - Vec3::X * 0.13, p + Vec3::X * 0.13, tint);
+            gizmos.line(p - Vec3::Y * 0.13, p + Vec3::Y * 0.13, tint);
+            gizmos.line(p - Vec3::Z * 0.13, p + Vec3::Z * 0.13, tint);
+        }
+    }
     for point in battle.objective().markers(battle) {
         if view.as_ref().is_none_or(|v| v.0.shows(point.z)) {
             let p = cell_centre(point).with_y(floor_height(point.z) + 0.14);
@@ -1183,6 +1243,9 @@ fn draw_highlights(
     }
     draw_facing(&mut gizmos, me.pos(), me.facing(), view.as_deref());
     for (cell, ap_left) in battle.reach(grid) {
+        if !memory.knows(cell) {
+            continue;
+        }
         if view.as_ref().is_some_and(|v| !v.0.shows(cell.z)) {
             continue;
         }
@@ -1195,6 +1258,9 @@ fn draw_highlights(
         .filter(|unit| unit.side() == Side::Enemy && !in_melee_reach(grid, me.pos(), unit.pos()))
         .map(|unit| unit.pos());
     for cell in neighbours(me.pos()).chain(distant_enemies) {
+        if !memory.visible.contains(&cell) {
+            continue;
+        }
         if view.as_ref().is_some_and(|v| !v.0.shows(cell.z)) {
             continue;
         }
@@ -1204,6 +1270,7 @@ fn draw_highlights(
         let colour = match command {
             Command::Attack { .. } | Command::Shoot { .. } => Color::srgb(1.0, 0.25, 0.2),
             Command::AttackPart { .. } => Color::srgb(1.0, 0.55, 0.1),
+            Command::Interact { .. } => hud::MINT,
             Command::Evacuate { .. } => Color::srgb(1.0, 1.0, 1.0),
             _ => continue,
         };
@@ -1302,6 +1369,14 @@ pub fn floor_height(z: u8) -> f32 {
 /// it, and takes the first whose cell holds a map part, so clicking the ground beside a
 /// platform still finds the ground.
 pub fn pick_cell(ray: Ray3d, grid: &TileGrid, top_level: u8) -> Option<GridPos> {
+    pick_known(ray, grid, top_level, |_| true)
+}
+fn pick_known(
+    ray: Ray3d,
+    grid: &TileGrid,
+    top_level: u8,
+    known: impl Fn(GridPos) -> bool,
+) -> Option<GridPos> {
     (0..=top_level).rev().find_map(|z| {
         let point =
             ray.plane_intersection_point(Vec3::Y * floor_height(z), InfinitePlane3d::new(Vec3::Y))?;
@@ -1316,7 +1391,7 @@ pub fn pick_cell(ray: Ray3d, grid: &TileGrid, top_level: u8) -> Option<GridPos> 
             y: point.z as u16,
             z,
         };
-        grid.get(cell).map(|_| cell)
+        grid.get(cell).filter(|_| known(cell)).map(|_| cell)
     })
 }
 
@@ -1810,6 +1885,16 @@ pub fn combat_log_text(
     }
 }
 
+fn fixture_label(f: sim::grid::Fixture) -> &'static str {
+    use sim::grid::Fixture::*;
+    match f {
+        Door => "Open shutter",
+        Console { .. } => "Console · open east shutter",
+        Lift => "Ride lift",
+        Vent => "Purge steam into the lobby",
+    }
+}
+
 /// Left click: pick the cell under the cursor on the viewed level (or the first level
 /// below it with something there) and send the command that click means. The cell
 /// maths is `pick_cell`, and `command_for_click` decides the command; both are tested
@@ -1822,7 +1907,7 @@ fn mouse_click(
     ),
     windows: Query<&Window>,
     cameras: Query<(&Camera, &GlobalTransform)>,
-    view: Option<Res<View>>,
+    (view, memory): (Option<Res<View>>, Res<FogMemory>),
     (playback, names): (Res<CombatPlayback>, Res<FactionNames>),
     mut aim: ResMut<ShotHover>,
     mut sim: ResMut<BattleSim>,
@@ -1842,9 +1927,31 @@ fn mouse_click(
     };
     let grid = sim.state().grid();
     let top = view.map_or(grid.dims().2.saturating_sub(1), |v| v.0.level());
-    let Some(cell) = pick_cell(ray, grid, top) else {
+    let Some(cell) = pick_known(ray, grid, top, |p| memory.knows(p)) else {
         return;
     };
+    if memory.visible.contains(&cell) {
+        aim.text = crate::city::fittings::traces::inspect(&sim, cell).map(str::to_owned);
+    }
+    if memory.visible.contains(&cell)
+        && let Some(fixture) = grid.fixture(cell)
+        && let Some(unit) = squad_active(&sim)
+    {
+        let command = Command::Interact { unit, at: cell };
+        let action = fixture_label(fixture);
+        let prompt = match sim.battle().map(|b| b.check(grid, command)) {
+            Some(Err(BattleError::OutOfRange)) => "Move alongside",
+            // A lift preview must not reveal an unseen occupant upstairs.
+            Some(Err(BattleError::Occupied)) if fixture == sim::grid::Fixture::Lift => "U · 1 AP",
+            Some(Err(e)) => explain(StepError::Battle(e)),
+            _ => "U · 1 AP",
+        };
+        aim.text = Some(format!("{action}  /  {prompt}"));
+        if keys.just_pressed(KeyCode::KeyU) {
+            sim.send(command);
+            return;
+        }
+    }
     let force_shot = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
     if let Some(battle) = sim.battle()
         && let Some(agent) = battle.active().and_then(|unit| battle.unit(unit))

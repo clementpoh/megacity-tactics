@@ -20,6 +20,7 @@ pub const ATTACK_DAMAGE: u16 = 4;
 pub const ATTACK_AP: u8 = 2;
 /// AP per tile moved.
 pub const MOVE_AP: u8 = 1;
+pub const INTERACT_AP: u16 = 1;
 /// Cost of a straight step, in quarter-points (ADR 0011): 1 AP.
 pub const STRAIGHT_STEP_UNITS: u16 = 4;
 /// Cost of a diagonal step, in quarter-points (ADR 0011): 1.5 AP, a rounded √2.
@@ -290,6 +291,10 @@ impl Unit {
 /// `EndTurn`, which passes the turn on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
+    Interact {
+        unit: UnitId,
+        at: GridPos,
+    },
     Move {
         unit: UnitId,
         to: GridPos,
@@ -337,6 +342,7 @@ pub enum Command {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BattleError {
+    Unavailable,
     NotActive,
     UnknownUnit,
     NotEnoughAp,
@@ -419,6 +425,7 @@ impl Patrol {
 
 #[derive(Clone, Debug)]
 pub struct Battle {
+    team: Option<crate::factions::FieldTeam>,
     objective: crate::objectives::Objective,
     units: Vec<(Unit, Ap)>,
     crowd: Crowd,
@@ -461,6 +468,7 @@ impl Battle {
         }));
         let units = units.into_iter().map(|u| (u, Ap::empty())).collect();
         let mut battle = Self {
+            team: None,
             objective: Default::default(),
             units,
             crowd,
@@ -604,16 +612,27 @@ impl Battle {
         self.units.iter().filter(|(u, _)| u.side == side).count()
     }
 
+    pub fn team(&self) -> Option<crate::factions::FieldTeam> {
+        self.team
+    }
     pub(crate) fn welcome_team(&mut self, faction: crate::grid::FactionId) {
         use crate::civilians::Affiliation;
         let mut people = self.crowd.present().to_vec();
-        for (id, y) in [(90, 8), (91, 10)] {
-            let p = GridPos { x: 1, y, z: 0 };
-            people.push(if faction == crate::sites::PANORAMA && id == 90 {
-                Civilian::press(CivilianId(id), p)
-            } else {
-                Civilian::with_home(CivilianId(id), p, Affiliation::Faction(faction), p)
-            });
+        self.team = Some(crate::factions::FieldTeam {
+            faction,
+            progress: crate::factions::Progress::Assigned,
+        });
+        for (id, p) in crate::factions::CREW
+            .into_iter()
+            .zip(crate::factions::ARRIVAL)
+        {
+            people.push(
+                if faction == crate::sites::PANORAMA && id == crate::factions::CREW[0] {
+                    Civilian::press(id, p)
+                } else {
+                    Civilian::new(id, p, Affiliation::Faction(faction))
+                },
+            );
         }
         self.crowd = Crowd::new(people);
         if matches!(
@@ -815,10 +834,10 @@ impl Battle {
         let result = self.apply_command(grid, &mut effects, command, roll);
         if result.is_ok() {
             self.settle(grid, &mut effects);
-            if let Command::Move { unit, to } = command
-                && self.unit(unit).is_some_and(|u| u.side() == Side::Squad)
+            if let Command::Move { unit, .. } | Command::Interact { unit, .. } = command
+                && let Some(actor) = self.unit(unit).filter(|u| u.side() == Side::Squad)
             {
-                self.objective.visit(unit, to);
+                self.objective.visit(unit, actor.pos());
             }
             // A unit dying is violence to anyone who sees where it fell (ADR 0025).
             for (id, pos) in ids.into_iter().zip(before) {
@@ -844,6 +863,7 @@ impl Battle {
         roll: AttackRoll,
     ) -> Result<(), BattleError> {
         match command {
+            Command::Interact { unit, at } => self.interact(grid, effects, unit, at),
             Command::Move { unit, to } => {
                 self.require_up(unit)?;
                 self.move_unit(grid, unit, to)?;
@@ -955,6 +975,65 @@ impl Battle {
         self.crowd.notice(grid, &horrors);
     }
 
+    fn interact(
+        &mut self,
+        grid: &mut TileGrid,
+        effects: &mut ActionEffects,
+        id: UnitId,
+        at: GridPos,
+    ) -> Result<(), BattleError> {
+        use crate::grid::Fixture;
+        self.require_active(id)?;
+        self.require_up(id)?;
+        let actor = self.unit(id).ok_or(BattleError::UnknownUnit)?;
+        if actor.side() != Side::Squad {
+            return Err(BattleError::NotSquad);
+        }
+        let from = actor.pos();
+        if from.z != at.z || u32::from(from.x.abs_diff(at.x)) + u32::from(from.y.abs_diff(at.y)) > 1
+        {
+            return Err(BattleError::OutOfRange);
+        }
+        let fixture = grid.fixture(at).ok_or(BattleError::Unavailable)?;
+        let ap = self
+            .ap_of(id)
+            .spend(INTERACT_AP * UNITS_PER_AP)
+            .ok_or(BattleError::NotEnoughAp)?;
+        match fixture {
+            Fixture::Door | Fixture::Console { .. } => {
+                let door = if let Fixture::Console { door } = fixture {
+                    door
+                } else {
+                    at
+                };
+                if !grid.open_door(door) {
+                    return Err(BattleError::Unavailable);
+                }
+            }
+            Fixture::Vent => grid.vent(at),
+            Fixture::Lift => {
+                let to = GridPos { z: at.z ^ 1, ..at };
+                if grid.fixture(to) != Some(Fixture::Lift) {
+                    return Err(BattleError::Unavailable);
+                }
+                if (from != at && self.occupied(at)) || self.occupied(to) {
+                    return Err(BattleError::Occupied);
+                }
+                let (actor, _) = self
+                    .units
+                    .iter_mut()
+                    .find(|(actor, _)| actor.id == id)
+                    .ok_or(BattleError::UnknownUnit)?;
+                actor.pos = to;
+            }
+        }
+        self.set_ap(id, ap);
+        if fixture == Fixture::Lift {
+            self.step_onto_surface(grid, effects, id);
+        }
+        Ok(())
+    }
+
     fn evacuate(
         &mut self,
         grid: &TileGrid,
@@ -984,6 +1063,11 @@ impl Battle {
             EvacuateError::Press => BattleError::Press,
         })?;
         self.set_ap(id, ap);
+        if !crate::factions::CREW.contains(&civilian)
+            && let Some(team) = &mut self.team
+        {
+            team.acknowledge_order();
+        }
         // The order faces the civilian (ADR 0019), once it is accepted.
         face_target(&mut self.units, id, unit.pos, target_pos);
         Ok(())
@@ -1289,6 +1373,11 @@ impl Battle {
         self.alarm(grid, effects);
         let units: Vec<GridPos> = self.units.iter().map(|(u, _)| u.pos).collect();
         self.crowd.civilian_phase(grid, &units);
+        if let Some(team) = &mut self.team
+            && let Some((lead, _)) = self.units.iter().find(|(u, _)| u.side == Side::Squad)
+        {
+            team.act(grid, &mut self.crowd, &units, lead.pos);
+        }
         effects.record(None, grid.tick_surfaces());
         if self.objective.task() == crate::objectives::Task::Containment {
             let occupied = self

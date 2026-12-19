@@ -210,7 +210,7 @@ fn a_playtest_recording_replays_after_a_restart() {
     let site = city(&app).mission.unwrap().location;
     let data = std::fs::read_to_string(&first).unwrap();
     let header: serde_json::Value = serde_json::from_str(data.lines().next().unwrap()).unwrap();
-    assert_eq!(header["version"], 3);
+    assert_eq!(header["version"], 4);
     assert_eq!(header["task"], city(&app).mission.unwrap().task.name());
     assert_eq!(header["site"], site.key());
     tap(&mut app, KeyCode::KeyR);
@@ -467,4 +467,29 @@ fn standalone_sections_launch_and_replay_without_a_campaign() {
         names,
         ["senate", "amarant", "caisson", "residence", "market"]
     );
+}
+
+#[test]
+fn incompatible_layout_stops_campaign_restore_before_autosave() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("journal.json");
+    let mut running = app();
+    megacity_tactics::saves::install(&mut running, path.clone()).unwrap();
+    let slot = city(&running)
+        .campaign
+        .districts()
+        .iter()
+        .position(|d| city(&running).campaign.incident(d.id).is_some())
+        .unwrap();
+    tap(&mut running, KEYS[slot]);
+    let mut journal: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    journal["active"]["layout"]["version"] = 99.into();
+    let bytes = serde_json::to_vec(&journal).unwrap();
+    std::fs::write(&path, &bytes).unwrap();
+    let mut fresh = app();
+    let error = megacity_tactics::saves::install(&mut fresh, path.clone()).unwrap_err();
+    assert!(error.to_string().contains("layout"));
+    fresh.update();
+    assert_eq!(std::fs::read(path).unwrap(), bytes);
 }

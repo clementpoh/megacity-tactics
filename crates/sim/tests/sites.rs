@@ -37,6 +37,15 @@ fn every_address_round_trips_and_all_mission_occupants_can_reach_an_exit() {
             );
         };
         let pump = site.area() == Area::Market && site.wing() == Wing::Front;
+        assert_eq!(grid.fixtures().len(), if pump { 0 } else { 5 });
+        for &(p, fixture) in grid.fixtures() {
+            assert_eq!(grid.fixture(p), Some(fixture));
+            assert!(
+                sim::grid::neighbours_on_level(p).any(|q| paths.contains_key(&q)),
+                "{} {fixture:?}",
+                site.key()
+            );
+        }
         let mut links = 0;
         for (p, part) in grid.iter() {
             if part.is_some_and(|a| a.kind == sim::grid::PartKind::Stairs) {
@@ -49,11 +58,30 @@ fn every_address_round_trips_and_all_mission_occupants_can_reach_an_exit() {
             let roof = pump
                 && sim::prototype_map::STATION_X.contains(&p.x)
                 && sim::prototype_map::STATION_Y.contains(&p.y);
-            if p.z == 1 && part.is_some() && !roof {
-                check(p);
+            if p.z == 1
+                && let Some(part) = part
+                && !roof
+            {
+                if part.blocks() {
+                    assert_eq!(site.area(), Area::Tunnels);
+                    assert_eq!(part.kind, sim::grid::PartKind::Wall);
+                } else {
+                    check(p);
+                }
             }
         }
-        assert_eq!(links, if pump { 1 } else { 3 }, "{}", site.key());
+        assert_eq!(
+            links,
+            if pump {
+                1
+            } else if site.area() == Area::Tunnels {
+                4
+            } else {
+                3
+            },
+            "{}",
+            site.key()
+        );
         for p in grid.exits() {
             check(*p);
         }

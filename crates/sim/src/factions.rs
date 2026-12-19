@@ -103,3 +103,277 @@ impl Politics {
         })
     }
 }
+
+use crate::{
+    civilians::{Affiliation, Awareness, CivilianId, Crowd, Movement, Role, noise_distance},
+    grid::{Fixture, GridPos, PartKind, Surface, TileGrid},
+};
+pub(crate) const ARRIVAL: [GridPos; 2] =
+    [GridPos { x: 1, y: 8, z: 0 }, GridPos { x: 1, y: 10, z: 0 }];
+pub(crate) const CREW: [CivilianId; 2] = [CivilianId(90), CivilianId(91)];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Progress {
+    Assigned,
+    Supporting,
+    Investigating,
+    Assisted,
+    Opened,
+    Filed,
+    StoodDown,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FieldTeam {
+    pub faction: FactionId,
+    pub progress: Progress,
+}
+enum Job {
+    Guide(CivilianId),
+    Release(GridPos),
+    Observe,
+    Watch,
+}
+
+impl FieldTeam {
+    pub fn status(self) -> &'static str {
+        use Progress::*;
+        match self.progress {
+            Assigned => assignment(self.faction),
+            Supporting => "helping with the evacuation",
+            Investigating => "checking a damage claim",
+            Assisted => "escorted a civilian",
+            Opened => "opened the east shutter",
+            Filed => "filed a field report",
+            StoodDown => "off duty",
+        }
+    }
+    pub(crate) fn acknowledge_order(&mut self) {
+        if self.progress == Progress::Assigned
+            && matches!(
+                self.faction,
+                SENATE | PAX | SKYWARD | BIOTECH_HOUSE | CAISSON
+            )
+        {
+            self.progress = Progress::Supporting;
+        }
+    }
+    fn plan(
+        self,
+        grid: &TileGrid,
+        crowd: &Crowd,
+        origin: GridPos,
+        lead: GridPos,
+    ) -> (GridPos, Job) {
+        let nearest = |positions: Vec<GridPos>| {
+            positions
+                .into_iter()
+                .min_by_key(|&p| noise_distance(p, origin))
+        };
+        let people = || {
+            crowd
+                .present()
+                .iter()
+                .filter(|c| !CREW.contains(&c.id()) && c.role() == Role::Bystander)
+        };
+        if self.progress == Progress::Supporting
+            || matches!(self.faction, CAISSON | BIOTECH_HOUSE | SKYWARD)
+        {
+            let best = people()
+                .filter(|c| {
+                    c.movement() == Movement::Staying
+                        && c.id() != crate::objectives::STAFF
+                        && c.pos().z == origin.z
+                })
+                .min_by_key(|c| {
+                    let priority = match self.faction {
+                        CAISSON => matches!(c.affiliation(), Affiliation::Faction(_)),
+                        BIOTECH_HOUSE => c.is_hurt(),
+                        _ => c.affiliation() == Affiliation::Public,
+                    };
+                    (!priority, noise_distance(c.pos(), origin), c.id())
+                });
+            if let Some(c) = best {
+                return (c.pos(), Job::Guide(c.id()));
+            }
+        }
+        match self.faction {
+            POWER_UTILITY => {
+                if let Some((at, door)) =
+                    grid.fixtures()
+                        .iter()
+                        .find_map(|&(at, _)| match grid.fixture(at) {
+                            Some(Fixture::Console { door }) if grid.fixture(door).is_some() => {
+                                Some((at, door))
+                            }
+                            _ => None,
+                        })
+                {
+                    return (at, Job::Release(door));
+                }
+                if let Some(p) = grid.iter().find_map(|(p, c)| c?.embedded.map(|_| p)) {
+                    return (p, Job::Observe);
+                }
+            }
+            WATER_MONOPOLY => {
+                if let Some(p) = nearest(
+                    grid.iter()
+                        .filter_map(|(p, _)| (grid.surface(p) == Some(Surface::Water)).then_some(p))
+                        .collect(),
+                ) {
+                    return (p, Job::Observe);
+                }
+            }
+            PANORAMA => {
+                if let Some(c) = people().find(|c| c.awareness() == Awareness::Witness) {
+                    return (c.pos(), Job::Observe);
+                }
+            }
+            PAX => {
+                if let Some(p) = nearest(grid.exits().to_vec()) {
+                    return (p, Job::Watch);
+                }
+            }
+            RESERVE | SENATE => {
+                if let Some(p) = nearest(
+                    grid.iter()
+                        .filter_map(|(p, c)| (c?.kind == PartKind::Rubble).then_some(p))
+                        .collect(),
+                ) {
+                    return (p, Job::Observe);
+                }
+            }
+            _ => (),
+        }
+        (lead, Job::Watch)
+    }
+    pub(crate) fn act(
+        &mut self,
+        grid: &mut TileGrid,
+        crowd: &mut Crowd,
+        units: &[GridPos],
+        lead: GridPos,
+    ) {
+        use Progress::*;
+        if !matches!(self.progress, Assigned | Supporting | Investigating) {
+            return;
+        }
+        let on_duty = |id| {
+            crowd
+                .get(id)
+                .filter(|c| c.movement() == Movement::Staying && c.role() == Role::Bystander)
+        };
+        let Some(first) = CREW.into_iter().find_map(on_duty) else {
+            self.progress = StoodDown;
+            return;
+        };
+        let (at, job) = self.plan(grid, crowd, first.pos(), lead);
+        if matches!(self.faction, RESERVE | SENATE) && matches!(job, Job::Observe) {
+            self.progress = Investigating;
+        }
+        let mut reached = false;
+        for id in CREW {
+            reached |= crowd.approach(grid, units, id, at);
+        }
+        if reached {
+            match job {
+                Job::Guide(id) if crowd.order_evacuation(id).is_ok() => self.progress = Assisted,
+                Job::Release(door) if grid.open_door(door) => self.progress = Opened,
+                Job::Observe => self.progress = Filed,
+                _ => (),
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::expect_used)]
+    use super::*;
+    use crate::{
+        battle::{Battle, Command, Side, Unit},
+        civilians::Civilian,
+        turn::UnitId,
+    };
+    fn cell(x: u16, y: u16) -> GridPos {
+        GridPos { x, y, z: 0 }
+    }
+    fn scene(f: FactionId) -> (TileGrid, Battle) {
+        let site = Building::Senate.locations().next().expect("senate");
+        let grid = site.mission(SENATE, 0, 71).grid().clone();
+        let mut battle = Battle::with_civilians(
+            vec![
+                Unit::new(UnitId(1), Side::Squad, cell(3, 8), 10, 10),
+                Unit::new(UnitId(2), Side::Enemy, cell(22, 22), 10, 1),
+            ],
+            vec![
+                Civilian::new(CivilianId(1), cell(4, 8), Affiliation::Public),
+                Civilian::new(CivilianId(2), cell(1, 9), Affiliation::Public),
+                Civilian::new(
+                    crate::objectives::STAFF,
+                    cell(2, 10),
+                    Affiliation::Faction(SENATE),
+                ),
+            ],
+        );
+        battle.welcome_team(f);
+        (grid, battle)
+    }
+    fn round(g: &mut TileGrid, b: &mut Battle) {
+        for _ in 0..2 {
+            assert!(b.apply(g, Command::EndTurn).is_ok());
+        }
+    }
+    #[test]
+    fn outside_crews_choose_work_and_respect_player_evacuation_orders() {
+        for f in TEAMS {
+            let (mut g, mut b) = scene(f);
+            let order = Command::Evacuate {
+                unit: UnitId(1),
+                civilian: CivilianId(1),
+            };
+            if !matches!(f, CAISSON | BIOTECH_HOUSE) {
+                assert!(b.apply(&mut g, order).is_ok());
+            }
+            round(&mut g, &mut b);
+            let progress = b.team().map(|team| team.progress);
+            if matches!(f, CAISSON | BIOTECH_HOUSE | SKYWARD | SENATE | PAX) {
+                assert_eq!(progress, Some(Progress::Assisted), "{f:?}");
+                assert_eq!(
+                    b.crowd().get(CivilianId(2)).map(|c| c.movement()),
+                    Some(Movement::Evacuating)
+                );
+            } else {
+                assert_eq!(progress, Some(Progress::Assigned));
+                assert!(
+                    b.crowd()
+                        .get(CREW[1])
+                        .is_some_and(|c| c.pos() != cell(1, 10))
+                );
+            }
+            assert_eq!(
+                b.crowd()
+                    .get(crate::objectives::STAFF)
+                    .map(|c| c.movement()),
+                Some(Movement::Staying)
+            );
+        }
+    }
+    #[test]
+    fn engineers_use_a_working_console_and_auditors_redirect_to_rubble() {
+        let (mut g, mut b) = scene(POWER_UTILITY);
+        for _ in 0..6 {
+            round(&mut g, &mut b);
+        }
+        assert_eq!(b.team().map(|t| t.progress), Some(Progress::Opened));
+        assert_eq!(g.fixture(cell(17, 4)), None);
+        let (mut g, mut b) = scene(RESERVE);
+        g.damage(cell(7, 8), u16::MAX);
+        round(&mut g, &mut b);
+        assert_eq!(b.team().map(|t| t.progress), Some(Progress::Investigating));
+        for _ in 0..5 {
+            round(&mut g, &mut b);
+        }
+        assert_eq!(b.team().map(|t| t.progress), Some(Progress::Filed));
+    }
+}
