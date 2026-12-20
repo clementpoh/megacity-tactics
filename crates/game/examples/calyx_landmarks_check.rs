@@ -6,6 +6,7 @@
 //! Use `cutaways` for the six studies with fog on throughout. Compare
 //! the opening, a reverse angle toward the squad and explicit Page Up.
 //! Use `floors` to step down through every deck in both wings of each area.
+//! Use `finishes` for the opening, full section, top deck detail and entry-floor detail.
 //! The offscreen target keeps the capture size independent of display scaling.
 
 use bevy::{
@@ -70,10 +71,33 @@ fn main() {
     .add_systems(PostStartup, setup);
     if matches!(
         mode.as_deref(),
-        Some("sections" | "areas" | "cutaways" | "floors")
+        Some("sections" | "areas" | "cutaways" | "floors" | "finishes")
     ) {
         let floors = mode.as_deref() == Some("floors");
-        let plans = if floors {
+        let finishes = mode.as_deref() == Some("finishes");
+        let plans = if finishes {
+            use sim::sites::Area::*;
+            megacity_tactics::playtest::areas()
+                .filter(|p| {
+                    matches!(
+                        p.location.area(),
+                        Assembly
+                            | Control
+                            | Banking
+                            | Aqueduct
+                            | Glasshouse
+                            | Security
+                            | Studio
+                            | Nave
+                            | Excavation
+                            | Hospital
+                            | Factory
+                            | Residence
+                            | Shop
+                    )
+                })
+                .collect()
+        } else if floors {
             megacity_tactics::playtest::areas()
                 .flat_map(|plan| {
                     plan.location
@@ -92,6 +116,7 @@ fn main() {
         };
         app.insert_resource(Tour {
             plans,
+            finishes,
             floors,
             cutaways: mode.as_deref() == Some("cutaways"),
         });
@@ -115,6 +140,7 @@ fn main() {
 struct Tour {
     plans: Vec<sim::city::MissionPlan>,
     cutaways: bool,
+    finishes: bool,
     floors: bool,
 }
 
@@ -161,7 +187,13 @@ fn tour(
         return;
     };
     let levels = usize::from(plan.location.levels());
-    let duration = if tour.floors { 2 + 26 * levels } else { 106 };
+    let duration = if tour.floors {
+        2 + 26 * levels
+    } else if tour.finishes {
+        122
+    } else {
+        106
+    };
     if *frame == duration {
         *frame = 0;
         *section += 1;
@@ -195,6 +227,40 @@ fn tour(
                 capture(&mut commands, &camera, &out, index * 10 + level);
             }
         }
+        _ if tour.finishes => match n {
+            32 | 60 | 88 | 116 => capture(&mut commands, &camera, &out, index * 10 + (n - 32) / 28),
+            33 => {
+                commands.insert_resource(Study(true));
+                target.focus = (12., 11.);
+                target.rig = default();
+                target.rig.zoom(10.);
+                keys.press(KeyCode::PageUp);
+            }
+            34 => keys.release(KeyCode::PageUp),
+            61 => {
+                target.focus = (
+                    if levels == 2 {
+                        18.
+                    } else if levels == 3 {
+                        10.
+                    } else if levels == 4 {
+                        15.
+                    } else {
+                        6.
+                    },
+                    7.,
+                );
+                target.rig.zoom(-10.);
+            }
+            89 => {
+                view.0 = view.0.at(0);
+                target.focus = (12., 5.);
+                target.rig = default();
+                target.rig.rotate(std::f32::consts::FRAC_PI_2);
+                target.rig.zoom(-1.);
+            }
+            _ => {}
+        },
         39 => capture(&mut commands, &camera, &out, index * 10),
         40 if tour.cutaways => {
             target.rig.rotate(std::f32::consts::PI);

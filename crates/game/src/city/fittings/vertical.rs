@@ -9,6 +9,7 @@ pub(super) enum Span {
     Stair,
     Fluted,
     Steel,
+    Brace,
 }
 
 pub(super) struct Spans {
@@ -21,7 +22,7 @@ impl Spans {
     pub(super) fn new(meshes: &mut Assets<Mesh>) -> Self {
         let mut extensions = BTreeMap::new();
         for storey in Storey::ALL {
-            for span in [Span::Stair, Span::Fluted, Span::Steel] {
+            for span in [Span::Stair, Span::Fluted, Span::Steel, Span::Brace] {
                 extensions.insert((storey, span), meshes.add(extension(storey, span)));
             }
         }
@@ -44,6 +45,18 @@ impl Spans {
             Vec3::new(1., 0.04, 0.62),
             0.,
             STONE,
+        );
+        landing.block(
+            Vec3::new(0., -0.069, -0.35),
+            Vec3::new(0.69, 0.048, 0.122),
+            0.,
+            NAVY,
+        );
+        landing.block(
+            Vec3::new(0., -0.1, -0.35),
+            Vec3::new(0.57, 0.018, 0.09),
+            0.,
+            LIGHT,
         );
         landing.ring(up(0.14), 0.46, 0.07, 0.06, BRASS);
         for s in [-1., 1.] {
@@ -107,6 +120,24 @@ fn extension(storey: Storey, span: Span) -> Mesh {
                 tread(&mut m, i, h);
             }
         }
+        Span::Brace => {
+            // A narrow post and two knees along the outside of the rail.
+            // They fit between the existing shoe plate and the beam above.
+            let p = Vec3::Z * 0.455;
+            let cap = top - 0.064;
+            m.beam(p + up(0.2), p + up(cap), 0.084, NAVY);
+            for h in [0.46, cap - 0.38] {
+                m.block(p + up(h), Vec3::new(0.13, 0.065, 0.089), 0., BRASS);
+            }
+            for s in [-1., 1.] {
+                m.beam(
+                    p + up(cap - 0.36),
+                    p + Vec3::X * s * 0.41 + up(cap - 0.026),
+                    0.057,
+                    NAVY,
+                );
+            }
+        }
         Span::Fluted => {
             m.drum(up(1.39), 0.283, 0.24, top - 1.51, 16, STONE);
             for i in 0..12 {
@@ -132,4 +163,40 @@ fn extension(storey: Storey, span: Span) -> Mesh {
         }
     }
     m.mesh()
+}
+
+// A shared open side is a railing on both decks. Never put a post across a
+// route, on a stair or between a landing and the adjoining walkway.
+pub(super) fn brace_yaw(grid: &TileGrid, pos: GridPos) -> Option<f32> {
+    use sim::grid::PartKind;
+    let above = GridPos {
+        z: pos.z + 1,
+        ..pos
+    };
+    if pos.z == 0 || grid.get(above)?.kind != PartKind::Floor {
+        return None;
+    }
+    let open = |p| tiles::edges(p, |q| grid.get(q).is_some());
+    let sides = open(pos) & open(above);
+    (sides != 0).then(|| sides.trailing_zeros() as f32 * std::f32::consts::FRAC_PI_2)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn braces_fit_the_edge_and_leave_the_walk_clear_at_every_rise() {
+        for storey in Storey::ALL {
+            let mesh = extension(storey, Span::Brace);
+            for &[x, y, z] in mesh
+                .attribute(Mesh::ATTRIBUTE_POSITION)
+                .unwrap()
+                .as_float3()
+                .unwrap()
+            {
+                assert!(x.abs() < 0.5 && (0.41..=0.5).contains(&z));
+                assert!(y >= 0.2 && y < storey.rise());
+            }
+        }
+    }
 }
