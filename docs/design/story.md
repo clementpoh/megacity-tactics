@@ -132,11 +132,30 @@ Provisional. The city's technology is **near-future plus, energy-rich and matter
 Provisional: agreed in principle, details to refine.
 
 - **Research reveals the sleeper; missions reveal the people.** The lab uncovers how the entity works. Missions, events and faction politics uncover who knew, who lied and who profits.
-- **Investigation feeds research through evidence.** Investigation is field work: missions, witnesses and faction politics answer who knew, lied or profits. What the squad recovers (a cultist's notebook, a Caisson recording, a body) unlocks research projects, as captures did in X-COM, so the field has its own reward and the lab has its inputs. The prototype has a two-site investigation objective. Linking the recovered evidence to research remains a proposal.
+- **Investigation feeds research through evidence.** What the squad recovers, such as a notebook, a Caisson recording or a body, can open research projects. The playable investigation currently ends after visiting two evidence sites. The Bureau's follow-up below is agreed design and remains unbuilt.
 - **The archive is a research project.** Unsealing the agency's archive means breaking a founding-era cipher on the conventional track, so the agency's own history comes out through the lab, when the player chooses.
 - **Every reveal has a price.** The unknown track raises exposure and draws attention, so learning faster feeds the sleeper (as spread).
 - **Sharing is how factions learn.** Each finding handed to a faction tells it part of the truth, which moves it toward one ending family rather than through scripted turns.
 - **Hybrid tech unlocks endings.** Blinding the city needs memory-dampening tech, and severing the tap needs a new power source for the Veil (hybrid research or the restored founding plant), so the research path shapes which endings are open.
+
+### Evidence and investigations
+
+The Bureau keeps a case file for each recovered item. Record who holds the original, its condition, what has been learned and who has seen which parts. A researcher reading a page, a faction receiving an extract and a faction taking the original have different consequences.
+
+| Action | What it does | What the player decides |
+| --- | --- | --- |
+| Inspect | Staff record what ordinary examination reveals. | Approve breaking a seal or disturbing evidence. Show what will be lost first. |
+| Research | Specialists investigate a question that ordinary checks cannot answer. | Commit lab time, funding and any exposure the project entails. Warn if the method will alter the item. |
+| Share | Give a named recipient access to specified findings, a copy or the original. | Trade confidentiality or custody for expertise, cooperation or leverage. |
+| Preserve | Keep the item in its current condition and custody. | Leave a question open to retain future options. This is the default while the player considers an irreversible step. |
+
+These actions can follow one another. Reading a register can open a forensic project. Sharing an extract can leave the original in Bureau hands. Preserving an opened register keeps it open. Neither filing a cover story nor recovering a copy takes knowledge back from a recipient.
+
+Run ordinary searches, cross-references and internal enquiries together as soon as the necessary facts are available. A sealed item permits checks on its visible markings. Reading its contents requires authority to open it. New names trigger the relevant civic searches automatically. Staff can return a finding, a contradiction or no match. Combine results in the case file and surface the decisions they unlock.
+
+If a check needs scarce capacity, risks exposure, alters the evidence or alerts a faction, preview that consequence and ask first. An internal enquiry can establish that a records room exists. Funding its restoration is a separate order. Routine checks cannot bypass the archive cipher or reveal facts the Bureau has no source for.
+
+See [the hospital playtest](political-missions.md#the-register-in-bureau-custody) and [ADR 0016](../decisions/0016-research-structure.md#amendment--bureau-investigations).
 
 ### Research structure
 

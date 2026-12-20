@@ -169,6 +169,8 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0015.inquiry | An inquiry closes the district until it ends | Built | `city.rs` | `an_inquiry_closes_the_district_until_it_ends` | 2026-12-19 |
 | 0015.triage | An incident left too long goes to its owner, at a cost in standing | Built | `city.rs` | `an_incident_left_too_long_goes_to_its_owner_at_a_cost_in_standing` | 2026-12-19 |
 | 0016.web | Research is an evidence-driven web, open from day one | Not built | none: no research code in the sim | none | 2026-12-19 |
+| 0016.custody | Inspection, research, sharing and preservation respect condition, custody and who knows each fact | Not built | none | none | 2026-12-20 |
+| 0016.enquiries | Routine leads proceed together until a cost, risk, disclosure or irreversible step requires a decision | Not built | none | none | 2026-12-20 |
 | 0016.sharing | A finished project can be given to a faction for money or standing | Not built | none | none | 2026-12-19 |
 | 0016.revelation | Three revelations gate the acts as case boards | Not built | none (proposed, not decided) | none | 2026-12-19 |
 | 0017.hq | One dug-out headquarters that grows by digging down | Not built | none | none | 2026-12-19 |

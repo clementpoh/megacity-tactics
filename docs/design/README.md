@@ -19,6 +19,8 @@ The design is split by topic:
 | [story.md](story.md) | The threat, research and technology, campaign structure, story arc, pacing |
 | [soldiers.md](soldiers.md) | Soldiers: stats, growth by use, knacks, recruits, wounds and death (draft) |
 | [city-proposals.md](city-proposals.md) | Deferred proposals for damage, infrastructure and horror progression |
+| [tactics-inspirations.md](tactics-inspirations.md) | Lessons from other tactics games and a proposed order for playtests |
+| [political-missions.md](political-missions.md) | Phase 1 proposal for faction requests, withdrawal, disclosure and three trial missions |
 | [open-questions.md](open-questions.md) | Open questions and risks |
 
 ## Vision and pillars
@@ -54,6 +56,10 @@ The overall style is futurist neoclassical civic grandeur filled with bureaucrac
 - **Horror.** Use *Phoenix Point*'s organic forms as a reference for creatures. Give each threat a recognizable silhouette and movement. A Window can pass for a commuter until it turns, then let a sudden change in timing and posture make it unsettling. [Enemy roster](enemies.md)
 
 ## The player
+
+The player directs the Bureau. Leave the director's appearance, history, dialogue and reactions to the player. The Bureau's staff, field teams and correspondents carry the story. A signed report can reveal what the Caretaker fears. The game never prescribes how the director feels about it. Staff and soldiers bear exposure in their own roles. The director has no personal stats, exposure track or exploration scenes.
+
+**Automate the obvious. Give the player decisions where reasonable people would disagree.** Run routine checks in parallel and report the findings together. Ask for a decision when it commits scarce resources, closes an option or tells someone something they cannot unlearn. Apply the same test to logistics, staffing and research. See [evidence and investigations](story.md#evidence-and-investigations).
 
 The player runs a small agency that is funded by the senate but needs cooperation from factions that distrust each other. It cannot stay neutral: every action favors someone.
 
