@@ -589,3 +589,33 @@ fn district_flooding_changes_neither_masonry_nor_installed_controls() {
     }
     assert!(spills > 0);
 }
+
+#[test]
+fn water_forecast_stops_at_hidden_connections_and_matches_visible_commands() {
+    let mut b = base();
+    let drain = p(1, 0);
+    let hydrant = p(3, 0);
+    b.device(drain, Device::Drain)
+        .device(hydrant, Device::Hydrant)
+        .pool(p(0, 0));
+    for x in 1..=4 {
+        b.water(p(x, 0));
+    }
+    let mut s = scene(b, p(2, 0), p(8, 0));
+    let partial = [p(0, 0), drain, p(3, 0), p(4, 0)].into_iter().collect();
+    assert_eq!(s.grid().affected_surfaces(drain, &partial), [drain]);
+    let visible: std::collections::BTreeSet<_> = s.grid().iter().map(|(q, _)| q).collect();
+    for at in [drain, hydrant] {
+        let old = s.clone();
+        let projected = old.grid().affected_surfaces(at, &visible);
+        run(&mut s, use_at(at));
+        let changed: Vec<_> = visible
+            .iter()
+            .copied()
+            .filter(|&q| s.grid().surface(q) != old.grid().surface(q))
+            .collect();
+        assert!(!changed.is_empty());
+        assert_eq!(changed, projected);
+        assert_eq!(s.grid().surface(p(0, 0)), Some(Surface::Water));
+    }
+}

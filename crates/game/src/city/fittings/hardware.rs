@@ -1,6 +1,7 @@
 //! Small shared meshes for the mechanisms a player can operate. Remember
 //! the visible state with the cell, never the hidden mechanisms behind it.
 use super::*;
+use crate::mechanisms::Moving;
 use serde::{Deserialize, Serialize};
 use sim::grid::{Device, Fixture, PartKind};
 
@@ -36,6 +37,8 @@ enum Kit {
     Occupied,
     Tickets,
     Post,
+    Leaf(bool, bool),
+    Fabric,
 }
 use Kit::*;
 impl Detail {
@@ -102,6 +105,16 @@ impl Detail {
             _ => None,
         }
     }
+    pub(crate) fn open(self) -> Option<bool> {
+        match self.model? {
+            Open | Gathered => Some(true),
+            Door | Secure | Screen => Some(false),
+            _ => None,
+        }
+    }
+    pub(crate) fn rack(self) -> bool {
+        self.model == Some(Rack)
+    }
     pub fn replaces(self) -> bool {
         matches!(
             self.model,
@@ -114,9 +127,32 @@ impl Hardware {
     pub fn new(meshes: &mut Assets<Mesh>) -> Self {
         Self(
             [
-                Door, Secure, Open, Trolley, Drum, Intercom, Switch, Off, Keypad, Hydrant, Drain,
-                Gathered, Screen, Hoist, Empty, Hatch, Bridge, Deck, Trap, Rack, Occupied, Tickets,
+                Door,
+                Secure,
+                Trolley,
+                Drum,
+                Intercom,
+                Switch,
+                Off,
+                Keypad,
+                Hydrant,
+                Drain,
+                Screen,
+                Hoist,
+                Empty,
+                Hatch,
+                Bridge,
+                Deck,
+                Trap,
+                Rack,
+                Occupied,
+                Tickets,
                 Post,
+                Fabric,
+                Leaf(false, false),
+                Leaf(false, true),
+                Leaf(true, false),
+                Leaf(true, true),
             ]
             .into_iter()
             .map(|k| (k, meshes.add(make(k))))
@@ -130,11 +166,46 @@ impl Hardware {
             } else {
                 0.
             };
-            e.with_child((
-                Mesh3d(self.0[&k].clone()),
-                MeshMaterial3d(finish),
-                Transform::from_rotation(Quat::from_rotation_y(yaw)),
-            ));
+            let rotation = Quat::from_rotation_y(yaw);
+            let mut mount = |kit: Kit, motion: Option<Moving>| {
+                let pose = motion.map_or(Transform::from_rotation(rotation), |part| {
+                    part.pose(
+                        rotation,
+                        if d.open() == Some(true) { 1. } else { 0. },
+                        Vec3::ZERO,
+                    )
+                });
+                let mut commands = e.commands();
+                let mut child = commands.spawn((
+                    Mesh3d(self.0[&kit].clone()),
+                    MeshMaterial3d(finish.clone()),
+                    pose,
+                ));
+                if let Some(part) = motion {
+                    child.insert(part);
+                }
+                let id = child.id();
+                e.add_child(id);
+            };
+            // Changing the pose of the leaves or fabric keeps the same frame.
+            let frame = match k {
+                Open => Door,
+                Gathered => Screen,
+                _ => k,
+            };
+            mount(frame, (k == Rack).then_some(Moving::Shelf));
+            match k {
+                Door | Secure | Open => {
+                    for right in [false, true] {
+                        mount(
+                            Leaf(k == Secure, right),
+                            Some(Moving::Leaf(if right { 1. } else { -1. })),
+                        );
+                    }
+                }
+                Screen | Gathered => mount(Fabric, Some(Moving::Fabric)),
+                _ => {}
+            }
         }
     }
 }
@@ -185,24 +256,23 @@ fn make(k: Kit) -> Mesh {
                 m.block(v(x, 0.72, 0.), v(0.11, 1.12, 0.27), 0., IVORY);
             }
             m.block(up(1.29), v(1., 0.09, 0.28), 0., BRASS);
-            if k != Open {
-                for x in [-0.195, 0.195] {
-                    m.block(v(x, 0.7, 0.), v(0.38, 1.11, 0.14), 0., NAVY);
-                    m.block(
-                        v(x, 0.92, 0.),
-                        v(0.26, 0.32, 0.16),
-                        0.,
-                        if k == Secure { RED } else { COPPER },
-                    );
-                    m.block(v(x * 0.4, 0.57, 0.), v(0.036, 0.2, 0.23), 0., BRASS);
-                }
-            }
             m.block(
                 up(1.28),
                 v(0.32, 0.044, 0.29),
                 0.,
                 if k == Secure { RED } else { LIGHT },
             );
+        }
+        Leaf(secure, right) => {
+            let x = if right { 0.195 } else { -0.195 };
+            m.block(v(x, 0.7, 0.), v(0.38, 1.11, 0.14), 0., NAVY);
+            m.block(
+                v(x, 0.92, 0.),
+                v(0.26, 0.32, 0.16),
+                0.,
+                if secure { RED } else { COPPER },
+            );
+            m.block(v(x * 0.4, 0.57, 0.), v(0.036, 0.2, 0.23), 0., BRASS);
         }
         Rack | Trolley => {
             for x in [-0.36, 0.36] {
@@ -272,7 +342,9 @@ fn make(k: Kit) -> Mesh {
             for x in [-0.45, 0.45] {
                 m.block(v(x, 0.68, -0.39), v(0.034, 1.04, 0.04), 0., IVORY);
             }
-            for i in 0..if k == Screen { 12 } else { 2 } {
+        }
+        Fabric => {
+            for i in 0..12 {
                 let p = v(-0.43 + i as f32 * 0.078, 0.73, -0.39);
                 let yaw = if i % 2 == 0 { 0.39 } else { -0.39 };
                 m.block(p, v(0.09, 0.9, 0.025), yaw, COPPER);

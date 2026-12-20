@@ -82,8 +82,8 @@ impl SimState {
     pub(crate) fn legacy_terrain(&mut self) {
         self.grid.legacy_terrain();
     }
-    pub(crate) fn furnish(&mut self, site: crate::sites::Location) {
-        self.grid.furnish(site);
+    pub(crate) fn furnish(&mut self, site: crate::sites::Location, routed: bool) {
+        self.grid.furnish(site, routed);
     }
     pub(crate) fn deploy(&mut self, lineup: crate::soldiers::Lineup) {
         if let Some(b) = &mut self.battle {

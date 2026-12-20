@@ -1,0 +1,53 @@
+//! One deterministic, fog-limited trial per area, wing and contract.
+#[path = "campaign_balance/orders.rs"]
+mod orders;
+use sim::{
+    city::{MissionPlan, PROTOTYPE_SEED, prototype_districts},
+    objectives::Task,
+    results::{MissionContext, Stance},
+    sites::Building,
+};
+use std::collections::BTreeSet;
+
+fn main() -> Result<(), String> {
+    let mut families = BTreeSet::new();
+    println!("area,wing,site,levels,task,hash,outcome");
+    for location in Building::all().flat_map(Building::locations) {
+        let area = location.area();
+        let wing = location.wing();
+        if !families.insert((area, wing == sim::sites::Wing::Service)) {
+            continue;
+        }
+        let host = location.building();
+        let ward = prototype_districts()
+            .into_iter()
+            .find(|d| d.id == host.district())
+            .ok_or("missing district")?;
+        for task in Task::ALL {
+            let plan = MissionPlan {
+                conditions: Some(Default::default()),
+                lineup: None,
+                city_seed: PROTOTYPE_SEED,
+                location,
+                task,
+                team: None,
+                district: ward.id,
+                context: MissionContext {
+                    district_owner: host.owner(ward.owner),
+                    stance: Stance::Requested,
+                },
+                heat: 0,
+                seed: 17,
+            };
+            let hash = sim::replay::state_hash(&plan.start());
+            let result = orders::run(plan, true, "policy=Aggressive")?.and_then(|r| r.outcome);
+            println!(
+                "{area:?},{wing:?},{},{},{task:?},{hash},{}",
+                location.key(),
+                location.levels(),
+                result.map_or_else(|| "Limit".into(), |o| format!("{o:?}"))
+            );
+        }
+    }
+    Ok(())
+}

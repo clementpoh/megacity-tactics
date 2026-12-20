@@ -144,7 +144,7 @@ ADR 0024: six slots, each attack names the weapon it uses.
 
 ADR 0025 and 0028 make noise political: gunfire clears a street, fleeing crowds raise scrutiny, enemies turn toward noise.
 
-- **Noise ring on hover.** Any previewed act that makes noise draws its hearing radius on the map (with the level penalty shown as a smaller ring on the levels above and below), and the panel counts what the squad knows is inside: "Gunfire: 5 civilians, 1 enemy in range". It does not say who will flee: an unturned Window ignores noise (ADR 0025), so saying "4 will flee" would give it away.
+- **Hearing preview.** Amber dashes mark the possible reach of gunfire, crashes and explosions in the preview. Each floor of separation costs four tiles of hearing distance. Count visible civilians and enemies once across overlapping areas. An unturned Window looks like any other civilian. The preview never predicts who will flee.
 - **Scrutiny change on hover.** The panel shows what the act would add: "+1 gunfire (first shot this round)", or "+0 (already fired this round)", "+2 system burst", "+2 deliberate harm". Civilians who would flee and leave are not counted ahead, since that depends on the civilian phase.
 - **Civilian colours:** add orange for afraid and fleeing, next to white calm, green evacuating and purple witness. Fear spreading one ring per round (ADR 0025) then shows as a wave.
 - **HUD scrutiny line:** add "Fled 3 (+1)" for ADR 0028's fled count, and the next band's threshold ("4 to high").
@@ -174,7 +174,11 @@ ADR 0027 gives every captive the same fates. A captive panel follows the results
 
 ## 8. Tooltips
 
-Hover for half a second over anything to get a tooltip; the same text appears in the hover panel when the cell is clickable.
+**Built for map cells.** Hover or move the keyboard cursor to inspect visible people, current conditions, property and utilities. The action menu uses the same fixture preview. Green brackets mark a passage opening and red brackets mark one closing. A cyan boundary shows visible spill tiles a drain can clear or the visible reach of an evacuation announcement. Red marks show tiles affected by a hydrant or vent. Hidden connections do not propagate a forecast. The last observed terrain stays on screen in fog, without a live tooltip.
+
+Doors, curtains, sliding shelves, hatches, bridges and draining spills animate when the squad witnesses the change. Picking and pathfinding use the new grid immediately.
+
+Further tooltip detail proposed for the full interface includes the following.
 
 - **Units:** side, HP and armour, AP and carryover, statuses with turns left, facing, loadout, watch.
 - **Down units:** unconscious or bleeding out, turns left, "Stabilise" or "Restrain" if a squad unit can.

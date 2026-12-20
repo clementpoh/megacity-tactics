@@ -10,6 +10,7 @@ use std::time::Duration;
 
 mod feedback;
 mod hud;
+mod inspection;
 use crate::controls::{Bind, Bindings, CONTEXT, Keyboard, SELECT};
 pub(crate) use hud::menu::{Menu, free};
 mod targeting;
@@ -1099,6 +1100,7 @@ impl Plugin for BattlePlugin {
                         .chain()
                         .run_if(not(resource_exists::<BattlePaused>)),
                     targeting::clear_stale,
+                    targeting::sound_hint,
                     sync_units,
                     resolve_figure_assets,
                     advance_combat_playback,
@@ -2133,7 +2135,7 @@ fn mouse_click(
         && !sim.shot_in_progress(Some(&playback))
         && !sim.waiting_for_impact(Some(&playback))
     {
-        if !menu.cycle(&sim, &memory, &names, input.mode) {
+        if !menu.cycle(&sim, &memory, &names, &mut aim) {
             aim.text = Some("No visible enemies".into());
         }
         return;
@@ -2242,8 +2244,7 @@ fn mouse_click(
                         input.mode,
                     )
                 {
-                    menu.show(c);
-                    aim.landing = Some(cell);
+                    menu.show(c, &sim, &memory, &names, &mut aim);
                 } else {
                     aim.text = Some("Choose a visible tile".into());
                 }
@@ -2296,8 +2297,7 @@ fn mouse_click(
         && let Some(c) =
             terrain::choices(&sim, &memory, &names, cell, Some(cursor), None, input.mode)
     {
-        menu.show(c);
-        aim.landing = Some(cell);
+        menu.show(c, &sim, &memory, &names, &mut aim);
         return;
     }
     if memory.visible.contains(&cell) {
@@ -2309,15 +2309,14 @@ fn mouse_click(
     {
         let command = Command::Interact { unit, at: cell };
         let action = fixture_label(fixture);
-        if let sim::grid::Fixture::Device(device) = fixture
-            && let Some(q) = device.link()
-            && memory.visible.contains(&q)
-        {
-            aim.landing = Some(q);
-        }
         let use_hint = format!("{} · 1 AP", keys.label(Bind::Use));
         let prompt = match sim.battle().map(|b| b.check(grid, command)) {
             Some(Err(BattleError::OutOfRange)) => "Move alongside",
+            Some(Err(BattleError::Occupied | BattleError::Unavailable))
+                if inspection::hidden_link(grid, &memory, cell) =>
+            {
+                use_hint.as_str()
+            }
             // A lift preview must not reveal an unseen occupant upstairs.
             Some(Err(BattleError::Occupied)) if fixture == sim::grid::Fixture::Lift => {
                 use_hint.as_str()
@@ -2330,20 +2329,11 @@ fn mouse_click(
                 format!("{action} · hold {} and click", keys.label(Bind::Shove))
             }
             sim::grid::Fixture::Device(sim::grid::Device::Locked) => action.to_owned(),
-            sim::grid::Fixture::Device(sim::grid::Device::Load(q))
-                if memory.visible.contains(&q) && !grid.switched(cell) =>
-            {
-                format!(
-                    "{action} / {prompt}\nImpact · {} damage · property loss",
-                    sim::battle::fall_damage(
-                        grid.dims().2.saturating_sub(1 + q.z).max(1),
-                        false,
-                        grid.permanent_pool(q)
-                    )
-                )
-            }
             _ => format!("{action}  /  {prompt}"),
         });
+        if !force_shot && !alt {
+            inspection::fixture(grid, &memory, cell, &mut aim);
+        }
         if keys.pressed(Bind::Use) {
             sim.send(command);
             return;
@@ -2417,6 +2407,9 @@ fn mouse_click(
         click_cell(&mut sim, cell);
     } else if !force_shot && (aim.text.is_none() || alt) {
         cache.preview(&mut aim, &sim, &memory, cell, alt);
+    }
+    if !force_shot && !alt && !buttons.just_pressed(SELECT) {
+        inspection::describe(&sim, &memory, &names, cell, &mut aim);
     }
 }
 

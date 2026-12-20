@@ -3,6 +3,7 @@ use super::*;
 use crate::view::Storey;
 use sim::ap::UNITS_PER_AP;
 use sim::battle::Unit;
+use sim::civilians::{Noise, noise_distance};
 use sim::los::Obstruction;
 use sim::ranged::{self, AimError, Cover, ShotMode};
 use std::collections::BTreeSet;
@@ -20,10 +21,13 @@ pub(super) struct Overlay {
     field_colour: Option<Color>,
     route: Vec<GridPos>,
     pub(super) origin: Option<(GridPos, Facing)>,
-    field: BTreeSet<GridPos>,
+    pub(super) field: BTreeSet<GridPos>,
+    pub(super) opens: BTreeSet<GridPos>,
+    pub(super) closes: BTreeSet<GridPos>,
+    sounds: Vec<(GridPos, u16)>,
     pub(super) lines: Vec<Line>,
     blocks: Vec<GridPos>,
-    risks: BTreeSet<GridPos>,
+    pub(super) risks: BTreeSet<GridPos>,
     people: Vec<GridPos>,
 }
 
@@ -175,6 +179,7 @@ fn aim_line(
         return None;
     }
     line.dashed = false;
+    overlay.sound(from, Noise::Gunfire);
     overlay.aim = Some((agent.id(), to));
     Some((line, weapon))
 }
@@ -247,13 +252,13 @@ pub(super) fn target(
         String::new()
     };
     hover.text = Some(format!(
-        "{title} · {} damage\nBase {}   Aim +{}{practice}   Range −{}   Height +{}\n{label}{clamp}   ·   Target {} HP\n{risk}\nGunfire +{} scrutiny",
+        "{title} · {} damage\nBase {}   Aim +{}{practice}   Range −{}   Height +{}\n{label}{clamp}   ·   Target {}\n{risk}\nGunfire +{} scrutiny",
         weapon.damage,
         parts.accuracy,
         parts.aim,
         parts.range_cost,
         parts.height,
-        victim.hp(),
+        unit_condition(battle, victim),
         sim.state().shot_scrutiny()
     ));
     true
@@ -328,6 +333,7 @@ pub(super) fn consequences(
         if !memory.visible.contains(&cell) {
             continue;
         }
+        overlay.sound(cell, sim::battle::noise_of(&outcome));
         if cell != at {
             overlay.risks.insert(cell);
         }
@@ -660,7 +666,53 @@ pub(super) fn brackets(g: &mut Gizmos, storey: Storey, p: GridPos, colour: Color
     }
 }
 
+pub(super) fn sound_hint(
+    sim: Res<BattleSim>,
+    memory: Res<FogMemory>,
+    mut hover: ResMut<ShotHover>,
+) {
+    let Some(b) = sim.battle() else { return };
+    if hover.overlay.sounds.is_empty() {
+        return;
+    }
+    let hint = hover.overlay.hearing(b, &memory);
+    if let Some(text) = hover.text.as_mut()
+        && !text.ends_with(&hint)
+    {
+        text.push_str(&hint);
+    }
+}
+
 impl Overlay {
+    pub(super) fn sound(&mut self, p: GridPos, noise: Noise) {
+        if let Some(r) = noise.radius() {
+            self.sounds.push((p, r));
+        }
+    }
+
+    fn hearing(&self, b: &Battle, memory: &FogMemory) -> String {
+        let inside = |p| {
+            memory.visible.contains(&p)
+                && self
+                    .sounds
+                    .iter()
+                    .any(|&(at, r)| noise_distance(at, p) <= r)
+        };
+        let people = b
+            .crowd()
+            .present()
+            .iter()
+            .filter(|c| inside(c.pos()))
+            .count();
+        let enemies = b
+            .units()
+            .filter(|u| u.side() == Side::Enemy && inside(u.pos()))
+            .count();
+        let noun = if enemies == 1 { "enemy" } else { "enemies" };
+        let people_noun = if people == 1 { "civilian" } else { "civilians" };
+        format!("\nPossible noise · in sight · {people} {people_noun} · {enemies} {noun}")
+    }
+
     pub(super) fn draw(
         &self,
         g: &mut Gizmos,
@@ -670,6 +722,49 @@ impl Overlay {
         cut: &crate::cutaway::Cutaway,
     ) {
         let shown = |p: GridPos| !cut.hides(p) && view.is_none_or(|v| v.0.shows(p.z));
+        for (set, colour) in [(&self.opens, CLEAR), (&self.closes, STOP)] {
+            for &p in set {
+                if shown(p) {
+                    brackets(g, storey, p, colour);
+                }
+            }
+        }
+        // Manhattan hearing distance forms a diamond, reduced at each
+        // storey. Draw the union once even for overlapping chain reactions.
+        if !self.sounds.is_empty() {
+            let (w, h, levels) = grid.dims();
+            let within = |p| {
+                self.sounds
+                    .iter()
+                    .any(|&(at, r)| noise_distance(at, p) <= r)
+            };
+            for z in 0..levels {
+                if view.is_some_and(|v| !v.0.shows(z)) {
+                    continue;
+                }
+                for y in 0..h {
+                    for x in 0..w {
+                        let p = GridPos { x, y, z };
+                        if !within(p) || !shown(p) {
+                            continue;
+                        }
+                        for q in sim::grid::neighbours_on_level(p) {
+                            if within(q) {
+                                continue;
+                            }
+                            let d = Vec3::new(
+                                f32::from(q.x) - f32::from(x),
+                                0.,
+                                f32::from(q.y) - f32::from(y),
+                            );
+                            let edge = ground(storey, p) + d * 0.5 + Vec3::Y * 0.08;
+                            let side = d.cross(Vec3::Y) * 0.30;
+                            g.line(edge - side, edge + side, COVERED);
+                        }
+                    }
+                }
+            }
+        }
         for pair in self.route.windows(2) {
             if shown(pair[0]) && shown(pair[1]) {
                 g.arrow(ground(storey, pair[0]), ground(storey, pair[1]), hud::MINT);
@@ -821,6 +916,7 @@ mod tests {
         let (sim, memory) = scenario(None, Facing::West);
         let (aim, legal) = inspect(&sim, &memory);
         assert!(!legal && aim.overlay.lines[0].dashed);
+        assert!(aim.overlay.sounds.is_empty());
         assert!(aim.text.unwrap().contains("turn toward"));
         let (sim, memory) = scenario(Some(at(3, 2)), Facing::East);
         let (aim, legal) = inspect(&sim, &memory);
@@ -844,6 +940,21 @@ mod tests {
             assert!(text.contains(expected), "{text}");
         }
         assert_eq!(sim.state().tick(), 0);
+        assert!(sim.log().is_empty());
+    }
+
+    #[test]
+    fn overlapping_noise_counts_only_visible_listeners_once() {
+        let (sim, mut memory) = scenario(None, Facing::East);
+        let b = sim.battle().unwrap();
+        let (mut aim, ok) = inspect(&sim, &memory);
+        assert!(ok);
+        memory.visible.extend([at(7, 2), at(10, 2)]);
+        assert!(aim.overlay.hearing(b, &memory).contains("1 enemy"));
+        aim.overlay.sound(at(6, 2), Noise::Crash);
+        assert!(aim.overlay.hearing(b, &memory).contains("2 enemies"));
+        memory.visible.remove(&at(7, 2));
+        assert!(aim.overlay.hearing(b, &memory).contains("1 enemy"));
         assert!(sim.log().is_empty());
     }
 

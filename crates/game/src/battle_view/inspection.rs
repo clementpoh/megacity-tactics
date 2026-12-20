@@ -1,0 +1,212 @@
+//! The pointer and keyboard cursor see the same properties and consequences.
+//! Do not infer a civilian's identity or reaction from a forecast.
+use super::*;
+use sim::{
+    civilians::{ADDRESS_RADIUS, Noise, noise_distance},
+    grid::{Cloud, Device::*, Fixture, Surface},
+};
+
+pub(super) fn describe(
+    sim: &BattleSim,
+    memory: &FogMemory,
+    names: &FactionNames,
+    p: GridPos,
+    aim: &mut ShotHover,
+) {
+    if !memory.visible.contains(&p) {
+        return;
+    }
+    let g = sim.state().grid();
+    let Some(part) = g.get(p) else { return };
+    let mut facts = Vec::new();
+    if let Some(b) = sim.battle() {
+        if let Some(u) = b.units().find(|u| u.pos() == p) {
+            let who = if u.side() == Side::Squad {
+                "Agent"
+            } else {
+                "Enemy"
+            };
+            facts.push(format!("{who} {} · {}", u.id().0, unit_condition(b, u)));
+        } else if let Some(c) = b.crowd().present().iter().find(|c| c.pos() == p) {
+            let role = if c.role() == Role::Press {
+                "Press"
+            } else {
+                "Civilian"
+            };
+            let state = match c.movement() {
+                Movement::Staying => "calm",
+                Movement::Fleeing => "fleeing",
+                Movement::Evacuating => "evacuating",
+            };
+            facts.push(format!("{role} · {state}"));
+            if c.awareness() == Awareness::Witness {
+                facts.push("Witness".into());
+            }
+            if let Affiliation::Faction(owner) = c.affiliation() {
+                facts.push(names.name(owner).to_owned());
+            }
+        }
+    }
+    if let Some(s) = g.surface(p) {
+        facts.push(match s {
+            Surface::Water if g.permanent_pool(p) => "Pool · cushions falls".into(),
+            Surface::Water => "Spill · can be drained".into(),
+            Surface::Fire { rounds } => format!("Fire · {rounds} rounds"),
+            Surface::ElectrifiedWater { rounds } => format!("Live water · {rounds} rounds"),
+        });
+    }
+    if let Some(Cloud::Steam { rounds }) = g.cloud(p) {
+        facts.push(format!("Steam blocks sight · {rounds} rounds"));
+    }
+    if let Some(e) = part.embedded {
+        facts.push(utility_name(e.system).to_owned());
+    }
+    if g.fixture(p).is_some() || part.kind != PartKind::Floor {
+        let mut property = format!(
+            "{:?} {} · {} HP",
+            part.material,
+            part_name(part.kind),
+            part.hp
+        );
+        if let Some(owner) = part.owner {
+            property.push_str(&format!(" · {} · value {}", names.name(owner), part.value));
+        }
+        facts.push(property);
+    }
+    if !facts.is_empty() {
+        let hint = aim.text.get_or_insert_default();
+        if !hint.is_empty() {
+            hint.push('\n');
+        }
+        hint.push_str(&facts.join("  ·  "));
+    }
+}
+
+/// The command can still be attempted, but its availability must not
+/// disclose the current state or occupants of a remote device.
+pub(super) fn hidden_link(g: &TileGrid, memory: &FogMemory, p: GridPos) -> bool {
+    let q = match g.fixture(p) {
+        Some(Fixture::Device(d)) => d.link(),
+        Some(Fixture::Console { door }) => Some(door),
+        _ => None,
+    };
+    q.is_some_and(|at| !memory.visible.contains(&at))
+}
+
+pub(super) fn fixture(g: &TileGrid, memory: &FogMemory, p: GridPos, aim: &mut ShotHover) {
+    if !memory.visible.contains(&p) {
+        return;
+    }
+    let Some(f) = g.fixture(p) else {
+        return;
+    };
+    let overlay = &mut aim.overlay;
+    let mut text = String::new();
+    let linked = match f {
+        Fixture::Console { door } => Some(door),
+        Fixture::Device(d) => d.link(),
+        _ => None,
+    };
+    if let Some(q) = linked {
+        if !memory.visible.contains(&q) {
+            aim.text
+                .get_or_insert_default()
+                .push_str("\nLinked tile outside view");
+            return;
+        }
+        aim.landing = Some(q);
+    }
+    match f {
+        Fixture::Device(Shelf(q)) => {
+            overlay.opens.insert(p);
+            overlay.closes.insert(q);
+            text.push_str("Shelf slides · green opens, red closes");
+        }
+        Fixture::Device(Bridge(q) | Hatch(q)) => {
+            if g.folded(q) {
+                overlay.opens.insert(q);
+                text.push_str("Restore the marked crossing");
+            } else {
+                overlay.closes.insert(q);
+                text.push_str("Remove the marked floor · open drop");
+            }
+        }
+        Fixture::Door | Fixture::Console { .. } | Fixture::Device(Door | Keypad(_)) => {
+            let q = linked.unwrap_or(p);
+            if matches!(f, Fixture::Console { .. }) && g.fixture(q) != Some(Fixture::Door) {
+                text.push_str("Shutter already open or destroyed");
+            } else if g.get(q).is_some_and(|s| s.blocks()) {
+                overlay.opens.insert(q);
+                text.push_str("Open passage and sight");
+            } else {
+                overlay.closes.insert(q);
+                text.push_str(if g.device(q) == Some(Door) {
+                    "Block sight · walking through costs +0.5 AP"
+                } else {
+                    "Close passage and sight"
+                });
+            }
+        }
+        Fixture::Device(Curtain) => {
+            text.push_str(if g.screened(p) {
+                "Restore sight · passage stays open"
+            } else {
+                "Block sight · passage stays open"
+            });
+        }
+        Fixture::Device(Address) => {
+            overlay.field.extend(
+                memory
+                    .visible
+                    .iter()
+                    .copied()
+                    .filter(|&q| q.z == p.z && noise_distance(p, q) <= ADDRESS_RADIUS),
+            );
+            text.push_str(&format!(
+                "Evacuate within {ADDRESS_RADIUS} tiles · press stay"
+            ));
+        }
+        Fixture::Device(Shutoff(q)) => {
+            text.push_str(if g.switched(q) {
+                "Restore supply"
+            } else if g.outage_recorded(q) {
+                "Isolate again · no new scrutiny"
+            } else {
+                "First outage · +1 scrutiny"
+            });
+        }
+        Fixture::Device(Load(q)) if !g.switched(p) => {
+            let damage = sim::battle::fall_damage(
+                g.dims().2.saturating_sub(1 + q.z).max(1),
+                false,
+                g.permanent_pool(q),
+            );
+            text.push_str(&format!("Impact · {damage} damage · property loss"));
+            overlay.sound(q, Noise::Crash);
+        }
+        Fixture::Device(Drain | Hydrant) | Fixture::Vent => {
+            let changed = g.affected_surfaces(p, &memory.visible);
+            let n = changed.len();
+            if f == Fixture::Device(Drain) {
+                overlay.field.extend(changed);
+                text.push_str(&format!("Clear {n} visible spill tiles · keep basins"));
+            } else {
+                overlay.risks.extend(changed);
+                let effect = if f == Fixture::Vent {
+                    "Steam blocks sight"
+                } else {
+                    "Flood · may carry current"
+                };
+                text.push_str(&format!("{effect} · {n} visible tiles"));
+            }
+        }
+        _ => {}
+    }
+    if !text.is_empty() {
+        let hint = aim.text.get_or_insert_default();
+        if !hint.is_empty() {
+            hint.push('\n');
+        }
+        hint.push_str(&text);
+    }
+}

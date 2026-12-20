@@ -55,7 +55,22 @@ pub(super) fn observe(
     let original = sim.as_ref().map_or(&blueprint.0, |s| s.start().grid());
     let mut damaged = BTreeMap::new();
     for (pos, part) in grid.0.iter() {
-        let (Some(part), Some(start)) = (part, original.get(pos)) else {
+        // A sliding rack trades places with the floor in its other bay.
+        // Compare HP with the same part, or a move alone leaves cracks.
+        let origin = match (original.device(pos), grid.0.device(pos)) {
+            (Some(sim::grid::Device::Shelf(q)), None)
+                if grid.0.device(q) == Some(sim::grid::Device::Shelf(pos)) =>
+            {
+                q
+            }
+            (None, Some(sim::grid::Device::Shelf(q)))
+                if original.device(q) == Some(sim::grid::Device::Shelf(pos)) =>
+            {
+                q
+            }
+            _ => pos,
+        };
+        let (Some(part), Some(start)) = (part, original.get(origin)) else {
             continue;
         };
         if start.kind == PartKind::Rubble {

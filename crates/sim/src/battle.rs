@@ -204,7 +204,7 @@ impl ActionEffects {
 
 /// How loud a damage outcome is (ADR 0025): a broken part crashes, and a released gas
 /// system explodes. Damage that breaks nothing is quiet.
-fn noise_of(outcome: &DamageOutcome) -> Noise {
+pub fn noise_of(outcome: &DamageOutcome) -> Noise {
     match outcome {
         DamageOutcome::Destroyed {
             released: Some(e), ..

@@ -1,5 +1,6 @@
 //! Interactive fittings live on existing parts. A folded deck retains the
 //! exact slab so closing the hatch cannot heal it or change its ownership.
+mod placement;
 use super::*;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -59,6 +60,7 @@ impl Device {
 pub(super) struct Terrain {
     pub enabled: bool,
     pub legacy: bool,
+    routed: bool,
     pub pools: BTreeSet<GridPos>,
     pub folded: BTreeMap<GridPos, MapPart>,
     pub switches: BTreeSet<GridPos>,
@@ -165,6 +167,28 @@ impl TileGrid {
             }
         }
         self.terrain.outages.insert(line)
+    }
+    /// Project water and steam on a disposable, sight-limited grid. A hidden
+    /// connection cannot carry water or current into a forecast.
+    pub fn affected_surfaces(&self, at: GridPos, visible: &BTreeSet<GridPos>) -> Vec<GridPos> {
+        if !visible.contains(&at) {
+            return Vec::new();
+        }
+        let mut view = self.observed_terrain(visible.iter().copied());
+        match view.fixture(at) {
+            Some(Fixture::Device(Device::Drain)) => view.drain(at),
+            Some(Fixture::Device(Device::Hydrant)) => view.flood(at, HYDRANT_FLOOD_RADIUS),
+            Some(Fixture::Vent) => view.vent(at),
+            _ => return Vec::new(),
+        }
+        visible
+            .iter()
+            .copied()
+            .filter(|&p| self.surface(p) != view.surface(p) || self.cloud(p) != view.cloud(p))
+            .collect()
+    }
+    pub fn outage_recorded(&self, at: GridPos) -> bool {
+        self.terrain.outages.contains(&at)
     }
     pub(crate) fn drain(&mut self, at: GridPos) {
         let mut seen = vec![false; self.cells.len()];
@@ -280,6 +304,26 @@ impl TileGrid {
     fn socket(&mut self, p: GridPos, d: Device) {
         self.fixtures.push((p, Fixture::Device(d)));
     }
+    fn socket_free(&self, site: crate::sites::Location, p: GridPos, kind: PartKind) -> bool {
+        let Some(part) = self.get(p) else {
+            return false;
+        };
+        p != site.reception()
+            && (p.z == 0
+                || self
+                    .get(GridPos { z: p.z - 1, ..p })
+                    .is_none_or(|b| b.kind != PartKind::Stairs))
+            && part.kind == kind
+            && part.embedded.is_none()
+            && self.surface(p).is_none()
+            && !self.is_exit(p)
+            && self.fixture(p).is_none()
+            && neighbours_on_level(p).any(|q| crate::path::is_standable(self, q))
+            && self
+                .fixtures
+                .iter()
+                .all(|(_, f)| !matches!(f,Fixture::Device(device) if device.link()==Some(p)))
+    }
     fn nearest(
         &self,
         site: crate::sites::Location,
@@ -287,28 +331,21 @@ impl TileGrid {
         kind: PartKind,
     ) -> Option<GridPos> {
         self.iter()
-            .filter_map(|(p, part)| {
-                let part = part?;
-                (p.z == near.z
-                    && p != site.reception()
-                    && (p.z == 0
-                        || self
-                            .get(GridPos { z: p.z - 1, ..p })
-                            .is_none_or(|b| b.kind != PartKind::Stairs))
-                    && part.kind == kind
-                    && part.embedded.is_none()
-                    && self.surface(p).is_none()
-                    && !self.is_exit(p)
-                    && self.fixture(p).is_none()
-                    && neighbours_on_level(p).any(|q| crate::path::is_standable(self, q))
-                    && self.fixtures.iter().all(
-                        |(_, f)| !matches!(f,Fixture::Device(device) if device.link()==Some(p)),
-                    ))
-                .then_some(p)
-            })
+            .map(|(p, _)| p)
+            .filter(|&p| p.z == near.z && self.socket_free(site, p, kind))
             .min_by_key(|p| p.x.abs_diff(near.x) + p.y.abs_diff(near.y))
     }
-    pub(crate) fn furnish(&mut self, site: crate::sites::Location) {
+    /// Generation metadata only. Replay hashes encode the actual fixtures.
+    pub fn layout_version(&self) -> u8 {
+        if self.terrain.routed {
+            3
+        } else if self.fitted() {
+            2
+        } else {
+            1
+        }
+    }
+    pub(crate) fn furnish(&mut self, site: crate::sites::Location, routed: bool) {
         use crate::sites::Area::*;
         use Device::*;
         let at = |x, y| GridPos { x, y, z: 0 };
@@ -323,8 +360,22 @@ impl TileGrid {
                     .then_some(p)
             })
             .collect();
+        self.terrain.routed = routed;
+        let routes = routed.then(|| placement::Routes::new(self, site));
+        let choose = |grid: &Self, near: GridPos, d| {
+            if let Some(paths) = &routes {
+                grid.iter()
+                    .map(|(p, _)| p)
+                    .filter(|&p| {
+                        p.z == near.z && p.y >= 3 && grid.socket_free(site, p, PartKind::Floor)
+                    })
+                    .max_by_key(|&p| paths.score(grid, p, near, d))
+            } else {
+                grid.nearest(site, near, PartKind::Floor)
+            }
+        };
         let mut place = |near, d| {
-            if let Some(p) = self.nearest(site, near, PartKind::Floor) {
+            if let Some(p) = choose(self, near, d) {
                 self.socket(p, d);
             }
         };
@@ -349,7 +400,7 @@ impl TileGrid {
                 self.socket(q, Shutoff(line));
             }
         }
-        let wall = |g: &Self, x: u16| {
+        let wall = |g: &Self, x: u16, traffic: Option<&placement::Routes>| {
             g.iter()
                 .filter_map(|(p, c)| {
                     (p.z == 0
@@ -371,26 +422,44 @@ impl TileGrid {
                         }))
                     .then_some(p)
                 })
-                .min_by_key(|p| p.x.abs_diff(x) + p.y.abs_diff(5))
+                .min_by_key(|p| {
+                    let gap = i32::from(p.x.abs_diff(x) + p.y.abs_diff(5));
+                    gap - traffic.map_or(0, |r| 3 * i32::from(r.wall(*p)))
+                })
         };
-        if let Some(p) = wall(self, 11) {
+        // An ordinary door is traversable from the start. Preserve existing
+        // shortcuts and rank only the optional locked passage by traffic.
+        if let Some(p) = wall(self, 11, None) {
             self.socket(p, Door);
         }
         if matches!(
             site.area(),
             Vault | Detention | Archives | Laboratory | Security | Control | Offices
-        ) && let Some(p) = wall(self, 18)
-            && let Some(q) = self.nearest(site, at(15, 3), PartKind::Floor)
+        ) && let Some(p) = wall(self, 18, routes.as_ref())
+            && let Some(q) = choose(self, at(15, 3), Keypad(p))
         {
             self.socket(p, Locked);
             self.socket(q, Keypad(p));
         }
+        let pair = |grid: &Self, near, kind| {
+            if let Some(paths) = &routes {
+                return paths.pair(grid, site, near, kind);
+            }
+            // Layout 2 chose a control first, then the first free neighbour.
+            let p = grid.nearest(site, near, kind)?;
+            let q = neighbours_on_level(p).find(|&q| {
+                grid.nearest(site, q, PartKind::Floor) == Some(q)
+                    && (q.z == 0
+                        || grid
+                            .get(GridPos { z: q.z - 1, ..q })
+                            .is_some_and(|s| s.kind == PartKind::Floor))
+            })?;
+            Some((p, q))
+        };
         if matches!(
             site.area(),
             Archives | Offices | Banking | Shop | Vault | Laboratory
-        ) && let Some(p) = self.nearest(site, at(13, 12), PartKind::Prop)
-            && let Some(q) =
-                neighbours_on_level(p).find(|&q| self.nearest(site, q, PartKind::Floor) == Some(q))
+        ) && let Some((p, q)) = pair(self, at(13, 12), PartKind::Prop)
         {
             self.socket(p, Shelf(q));
         }
@@ -441,14 +510,7 @@ impl TileGrid {
                     y: if bridge { 11 } else { 6 },
                     z,
                 };
-                if let Some(control) = self.nearest(site, site_at, PartKind::Floor)
-                    && let Some(p) = neighbours_on_level(control).find(|&q| {
-                        self.nearest(site, q, PartKind::Floor) == Some(q)
-                            && self
-                                .get(GridPos { z: z - 1, ..q })
-                                .is_some_and(|s| s.kind == PartKind::Floor)
-                    })
-                {
+                if let Some((control, p)) = pair(self, site_at, PartKind::Floor) {
                     self.socket(control, if bridge { Bridge(p) } else { Hatch(p) });
                 }
             }

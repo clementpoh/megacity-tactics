@@ -9,6 +9,7 @@
 //! Use `finishes` for the opening, full section, top deck detail and entry-floor detail.
 //! Use `readability` for both wings with fog, reverse views and explicit floor selection.
 //! Use `motion` for a 30 fps inspection reel of moving scenery and damage.
+//! Use `fixtures` for before, midpoint and settled frames of five interactions.
 //! Use `profile` for CSV frame intervals (area, levels, view, samples, mean, median, p95 in ms).
 //! The offscreen target keeps the capture size independent of display scaling.
 
@@ -71,6 +72,11 @@ fn main() {
         std::time::Duration::from_secs_f32(1. / 30.),
     ))
     .add_systems(PostStartup, setup);
+    if mode.as_deref() == Some("fixtures") {
+        motion::fixtures(&mut app);
+        app.run();
+        return;
+    }
     if mode.as_deref() == Some("motion") {
         motion::setup(&mut app);
         app.run();

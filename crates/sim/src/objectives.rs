@@ -55,6 +55,30 @@ pub struct Objective {
     pub(crate) progress: u8,
     pub(crate) courier: Option<UnitId>,
 }
+/// Fixed reference positions shared with furnishing. Actual objectives
+/// snap to the nearest free, reachable cell when the contract starts.
+pub(crate) fn anchors(site: crate::sites::Location) -> [(u16, u16, u8); 4] {
+    use crate::sites::{Architecture::*, Wing};
+    let (room, gallery, centre) = match site.area().architecture() {
+        Civic => ((9, 14), (16, 11), (12, 12)),
+        Garden => ((12, 8), (10, 10), (15, 15)),
+        Works => ((8, 16), (14, 9), (13, 8)),
+        Residential => ((7, 8), (16, 16), (12, 16)),
+        Arcade => ((16, 9), (8, 13), (10, 14)),
+    };
+    let service = site.wing() == Wing::Service;
+    let point = |(x, y): (u16, u16), z| (if service { 23 - x } else { x }, y, z);
+    let evidence = point(room, 0);
+    let second = point(gallery, site.levels() - 1);
+    let seal = point(centre, 0);
+    let terminal = if service {
+        second
+    } else {
+        point((centre.0, 18), 0)
+    };
+    [evidence, second, seal, terminal]
+}
+
 impl Objective {
     pub(crate) fn new(
         task: Task,
@@ -70,7 +94,6 @@ impl Objective {
             task,
             Task::Investigation | Task::Containment | Task::Infiltration
         ) {
-            use crate::sites::{Architecture::*, Wing};
             let start = battle
                 .unit(UnitId(1))
                 .map_or(GridPos { x: 2, y: 2, z: 0 }, |u| u.pos());
@@ -95,23 +118,7 @@ impl Objective {
             let mut seal = (11, 10, 0);
             let mut terminal = (17, 14, 0);
             if let Some(site) = site {
-                let (room, gallery, centre) = match site.area().architecture() {
-                    Civic => ((9, 14), (16, 11), (12, 12)),
-                    Garden => ((12, 8), (10, 10), (15, 15)),
-                    Works => ((8, 16), (14, 9), (13, 8)),
-                    Residential => ((7, 8), (16, 16), (12, 16)),
-                    Arcade => ((16, 9), (8, 13), (10, 14)),
-                };
-                let service = site.wing() == Wing::Service;
-                let point = |(x, y): (u16, u16), z| (if service { 23 - x } else { x }, y, z);
-                evidence = point(room, 0);
-                second = point(gallery, site.levels() - 1);
-                seal = point(centre, 0);
-                terminal = if service {
-                    second
-                } else {
-                    point((centre.0, 18), 0)
-                };
+                [evidence, second, seal, terminal] = anchors(site);
             }
             value.points[0] = match task {
                 Task::Investigation => nearest(evidence, None),

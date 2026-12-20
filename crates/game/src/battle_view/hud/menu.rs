@@ -34,7 +34,25 @@ impl Menu {
     pub(crate) fn active(&self) -> bool {
         self.screen != Screen::Closed
     }
-    pub(in crate::battle_view) fn show(&mut self, choices: terrain::Choices) {
+    pub(in crate::battle_view) fn show(
+        &mut self,
+        choices: terrain::Choices,
+        sim: &BattleSim,
+        memory: &FogMemory,
+        names: &crate::results::FactionNames,
+        aim: &mut ShotHover,
+    ) {
+        // The regular tile handler runs on the next frame. Seed the same
+        // preview now so keyboard cycling and pointer selection never flash
+        // the previous cursor hint or an empty panel.
+        *aim = ShotHover {
+            mode: aim.mode,
+            landing: Some(choices.at),
+            ..default()
+        };
+        if let Some(item) = choices.items.get(choices.selected) {
+            item.preview(sim, memory, names, aim);
+        }
         self.origin = None;
         self.keyboard = choices.cursor.is_none();
         self.screen = Screen::Tile(choices);
@@ -152,7 +170,7 @@ pub(in crate::battle_view) fn handle(
             menu.origin = None;
             return;
         }
-        if pressed(Bind::Target) && menu.cycle(&sim, &memory, &names, input.mode) {
+        if pressed(Bind::Target) && menu.cycle(&sim, &memory, &names, &mut aim) {
             return;
         }
     }
@@ -284,7 +302,7 @@ pub(in crate::battle_view) fn handle(
                 && let Some(choices) = choices
             {
                 let origin = *c;
-                menu.show(choices);
+                menu.show(choices, &sim, &memory, &names, &mut aim);
                 menu.origin = Some(origin);
             }
         }

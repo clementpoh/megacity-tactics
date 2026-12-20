@@ -387,11 +387,9 @@ fn verify_stall(
 
 pub(super) fn run(
     plan: MissionPlan,
-    policy: super::Policy,
-    day: u32,
-    pacing: sim::city::Pacing,
+    loud: bool,
+    context: impl std::fmt::Display,
 ) -> Result<Option<MissionReport>, String> {
-    let loud = policy == super::Policy::Aggressive;
     let mut state = plan.start();
 
     let mut memory = Memory {
@@ -420,7 +418,7 @@ pub(super) fn run(
                 || log.len() >= 2 * MAX_ORDERS
             {
                 eprintln!(
-                    "stall seed={} policy={policy:?} day={day} pacing={pacing:?} continuation={:?} {record}",
+                    "stall seed={} {context} continuation={:?} {record}",
                     plan.city_seed,
                     b.outcome()
                 );

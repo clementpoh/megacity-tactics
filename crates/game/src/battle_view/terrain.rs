@@ -96,7 +96,7 @@ impl Item {
                 Command::TerrainShot { at, .. } => {
                     targeting::part(aim, sim, memory, names, actor, at);
                 }
-                Command::AttackPart { at, .. } => {
+                Command::AttackPart { at, .. } if self.enabled => {
                     let mut text = self.title.clone();
                     targeting::consequences(
                         &mut aim.overlay,
@@ -109,39 +109,8 @@ impl Item {
                     aim.text = Some(text);
                 }
                 Command::Interact { at, .. } => {
-                    if let Some(d) = g.device(at) {
-                        let effect = match d {
-                            Device::Curtain if g.screened(at) => "Restore sight through this tile",
-                            Device::Curtain => "Block sight, allow passage",
-                            Device::Address => "Evacuate nearby bystanders · press stay",
-                            Device::Shutoff(q) if !g.switched(q) => {
-                                "First outage on this line · +1 scrutiny"
-                            }
-                            Device::Drain => "Clear connected spills · keep basins",
-                            Device::Hydrant => "Flood adjacent paving",
-                            Device::Shelf(_) => "Move cover to the marked bay",
-                            Device::Bridge(q) | Device::Hatch(q) if !g.folded(q) => {
-                                "Remove the marked floor tile"
-                            }
-                            _ => "",
-                        };
-                        if !effect.is_empty() {
-                            aim.text = Some(format!("{}\n{effect}", self.title));
-                        }
-                        aim.landing = d.link().filter(|p| memory.visible.contains(p));
-                        if let Device::Load(q) = d
-                            && aim.landing.is_some()
-                        {
-                            let damage = sim::battle::fall_damage(
-                                g.dims().2.saturating_sub(1 + q.z).max(1),
-                                false,
-                                g.permanent_pool(q),
-                            );
-                            aim.text = Some(format!(
-                                "{}\nImpact · {damage} damage · property loss",
-                                self.title
-                            ));
-                        }
+                    if self.enabled {
+                        inspection::fixture(g, memory, at, aim);
                     }
                 }
                 Command::Move { .. } => {
@@ -173,7 +142,7 @@ fn ap(units: u16) -> String {
     format!("{} AP", f32::from(units) / f32::from(UNITS_PER_AP))
 }
 
-fn item(sim: &BattleSim, actor: &Unit, cmd: Command) -> Item {
+fn item(sim: &BattleSim, actor: &Unit, cmd: Command, memory: &FogMemory) -> Item {
     let g = sim.state().grid();
     let b = sim.battle().unwrap();
     let attack = u16::from(ATTACK_AP) * UNITS_PER_AP;
@@ -191,43 +160,47 @@ fn item(sim: &BattleSim, actor: &Unit, cmd: Command) -> Item {
             },
         ),
         Command::Interact { at, .. } => {
-            let name = match g.device(at) {
-                Some(Device::Door) => {
-                    if g.walk_door(at) {
-                        "Open door"
-                    } else {
-                        "Close door"
+            let name = if inspection::hidden_link(g, memory, at) {
+                fixture_label(g.fixture(at).unwrap())
+            } else {
+                match g.device(at) {
+                    Some(Device::Door) => {
+                        if g.walk_door(at) {
+                            "Open door"
+                        } else {
+                            "Close door"
+                        }
                     }
-                }
-                Some(Device::Curtain) => {
-                    if g.screened(at) {
-                        "Open curtain"
-                    } else {
-                        "Draw curtain"
+                    Some(Device::Curtain) => {
+                        if g.screened(at) {
+                            "Open curtain"
+                        } else {
+                            "Draw curtain"
+                        }
                     }
-                }
-                Some(Device::Bridge(q)) => {
-                    if g.folded(q) {
-                        "Extend bridge"
-                    } else {
-                        "Retract bridge"
+                    Some(Device::Bridge(q)) => {
+                        if g.folded(q) {
+                            "Extend bridge"
+                        } else {
+                            "Retract bridge"
+                        }
                     }
-                }
-                Some(Device::Hatch(q)) => {
-                    if g.folded(q) {
-                        "Close hatch"
-                    } else {
-                        "Open hatch"
+                    Some(Device::Hatch(q)) => {
+                        if g.folded(q) {
+                            "Close hatch"
+                        } else {
+                            "Open hatch"
+                        }
                     }
-                }
-                Some(Device::Shutoff(q)) => {
-                    if g.switched(q) {
-                        "Restore line"
-                    } else {
-                        "Isolate line"
+                    Some(Device::Shutoff(q)) => {
+                        if g.switched(q) {
+                            "Restore line"
+                        } else {
+                            "Isolate line"
+                        }
                     }
+                    _ => fixture_label(g.fixture(at).unwrap()),
                 }
-                _ => fixture_label(g.fixture(at).unwrap()),
             };
             (name, INTERACT_AP * UNITS_PER_AP)
         }
@@ -261,6 +234,9 @@ fn item(sim: &BattleSim, actor: &Unit, cmd: Command) -> Item {
     // selection. A grey row would reveal an occupied landing through fog.
     let enabled = match b.check(g, cmd) {
         Ok(()) => true,
+        Err(BattleError::Occupied | BattleError::Unavailable) if matches!(cmd, Command::Interact{at,..} if inspection::hidden_link(g,memory,at)) => {
+            true
+        }
         Err(BattleError::Occupied) => {
             matches!(cmd, Command::Interact { at, .. } if g.fixture(at) == Some(Fixture::Lift))
         }
@@ -358,7 +334,7 @@ pub(super) fn choices(
         })
     };
     let mut items = vec![];
-    let mut add = |cmd| items.push(item(sim, actor, cmd));
+    let mut add = |cmd| items.push(item(sim, actor, cmd, memory));
     let (heading, owner) = if let Some((deck, to)) = rail {
         if !memory.visible.contains(&deck) {
             return None;
@@ -528,7 +504,7 @@ pub(super) fn shortcut(
     let Some(actor) = squad_active(sim).and_then(|u| sim.battle()?.unit(u)) else {
         return;
     };
-    let i = item(sim, actor, cmd);
+    let i = item(sim, actor, cmd, memory);
     if forecast(sim, memory, aim, cmd, &i.title) && click {
         i.issue(sim);
     }
@@ -576,6 +552,19 @@ fn forecast(
     match result {
         Err(error) => text.push_str(&format!("\n{}", explain(error))),
         Ok(events) => {
+            if let Command::ShootRail { unit, .. } = command
+                && let Some(actor) = b.unit(unit)
+            {
+                aim.overlay
+                    .sound(actor.pos(), sim::civilians::Noise::Gunfire);
+            }
+            if let Command::ShootRail { deck, to, .. } | Command::BreakRail { deck, to, .. } =
+                command
+                && scratch.grid().rail_hp(deck, to) == 0
+                && memory.visible.contains(&deck)
+            {
+                aim.overlay.sound(deck, sim::civilians::Noise::Crash);
+            }
             for event in events {
                 use sim::events::Event;
                 match event {
@@ -682,6 +671,14 @@ mod tests {
         let mut aim = ShotHover::default();
         slide.preview(&sim, &memory, &names, &mut aim);
         assert_eq!(aim.landing, Some(cell(1, 1)));
+        assert!(aim.overlay.opens.contains(&at));
+        assert!(aim.overlay.closes.contains(&cell(1, 1)));
+        let mut hidden = memory.clone();
+        hidden.visible.remove(&cell(1, 1));
+        let mut unseen = ShotHover::default();
+        slide.preview(&sim, &hidden, &names, &mut unseen);
+        assert!(unseen.landing.is_none() && unseen.overlay.closes.is_empty());
+        assert!(unseen.text.unwrap().contains("outside view"));
         assert_eq!(sim.log().len(), 1);
         assert_eq!(
             command_for_click(sim.state().grid(), sim.battle().unwrap(), at),

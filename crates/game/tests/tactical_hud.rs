@@ -204,6 +204,7 @@ fn cycling_targets_and_modes_costs_nothing_until_confirmed() {
     let mut app = exercise(&[pos(5, 2), pos(3, 2), pos(2, 5)], false);
     press(&mut app, Tab);
     assert!(shows(&mut app, "Enemy 10"));
+    assert!(shows(&mut app, "Possible noise"));
     assert!(shows(&mut app, "Confirm Standard"));
     let sim = app.world().resource::<BattleSim>();
     let b = sim.battle().unwrap();
@@ -267,9 +268,14 @@ fn pointer_and_keyboard_share_the_target_panel_and_confirm_once() {
 fn keyboard_cursor_operates_a_fixture_and_evacuates_without_revealing_hidden_targets() {
     use KeyCode::*;
     let mut app = exercise(&[pos(2, 5)], true);
-    for key in [Enter, ArrowRight, Enter, Enter] {
-        press(&mut app, key);
-    }
+    press(&mut app, Enter);
+    press(&mut app, ArrowRight);
+    assert!(shows(&mut app, "Block sight · passage stays open"));
+    assert!(shows(&mut app, "Concrete floor · 10 HP"));
+    press(&mut app, Enter);
+    assert!(shows(&mut app, "Block sight · passage stays open"));
+    assert!(app.world().resource::<BattleSim>().log().is_empty());
+    press(&mut app, Enter);
     assert!(matches!(
         app.world().resource::<BattleSim>().log(),
         [sim::replay::Command::Battle(Command::Interact { .. })]

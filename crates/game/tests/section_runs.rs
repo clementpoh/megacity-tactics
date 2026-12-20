@@ -64,7 +64,21 @@ fn order(grid: &TileGrid, b: &Battle, id: UnitId) -> Command {
 fn complete_dispatches_replay_through_their_outcomes() {
     let mut failures = Vec::new();
     for idle in [true, false] {
-        for (name, plan) in sections() {
+        // Check long service return trips that challenged the fog-limited scout
+        // in either audit, using the same sites with full map knowledge.
+        let returns = ["Beds-service", "Assembly-service", "Nave-service"].map(|name| {
+            let location = sim::sites::Location::from_key(name).unwrap();
+            let mut plan = megacity_tactics::playtest::areas()
+                .find(|p| {
+                    p.location.building() == location.building()
+                        && p.location.area() == location.area()
+                })
+                .unwrap();
+            plan.location = location;
+            plan.task = Task::Infiltration;
+            (name, plan)
+        });
+        for (name, plan) in sections().chain(returns) {
             let dir = tempfile::tempdir().unwrap();
             let mut sim = BattleSim::new(plan.start());
             sim.record_to(dir.path().into());

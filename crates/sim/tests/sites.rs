@@ -340,10 +340,19 @@ fn every_section_can_host_each_objective_and_a_visiting_team() {
             assert!(!location.neighbourhood().is_empty());
             let mut variants = BTreeSet::new();
             let mut routes = None;
+            let mut fixtures = None;
             for task in Task::ALL {
                 let state =
                     location.operation(building.owner(FactionId(1)), 0, 123, task, Some(CAISSON));
                 assert!(variants.insert(state_hash(&state)));
+                assert_eq!(
+                    fixtures
+                        .get_or_insert_with(|| state.grid().fixtures().to_vec())
+                        .as_slice(),
+                    state.grid().fixtures(),
+                    "wiring changed with contract at {}",
+                    location.key()
+                );
                 let battle = state.battle().expect("battle");
                 assert_eq!(battle.outcome(), None);
                 let start = battle.unit(UnitId(1)).expect("entry").pos();

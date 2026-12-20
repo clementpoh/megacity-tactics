@@ -133,7 +133,7 @@ impl Location {
         team: Option<FactionId>,
     ) -> SimState {
         let mut state = self.unfitted(city_seed, owner, heat, seed, task, team);
-        state.furnish(self);
+        state.furnish(self, true);
         state
     }
     pub(crate) fn unfitted(

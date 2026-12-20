@@ -119,7 +119,11 @@ fn trial(
         } else if let Some(d) = policy.district(&city) {
             let mut attempt = city.clone();
             let plan = attempt.launch(d).map_err(|e| format!("{e:?}"))?;
-            if let Some(report) = orders::run(plan, policy, day, pacing)? {
+            if let Some(report) = orders::run(
+                plan,
+                policy == Policy::Aggressive,
+                format_args!("policy={policy:?} day={day} pacing={pacing:?}"),
+            )? {
                 if report.outcome == Some(Outcome::SquadWon) {
                     m.alarm_wins += u32::from(city.secrecy() <= sim::pressure::PANIC_LEVEL);
                     m.wins += 1

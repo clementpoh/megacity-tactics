@@ -260,6 +260,19 @@ impl MissionPlan {
         );
         self.prepare(state)
     }
+    /// Replay the original interactive layouts before route-based placement.
+    pub fn start_layout_two(self) -> crate::replay::SimState {
+        let mut state = self.location.unfitted(
+            self.city_seed,
+            self.context.district_owner,
+            self.heat,
+            self.seed,
+            self.task,
+            self.team,
+        );
+        state.furnish(self.location, false);
+        self.prepare(state)
+    }
     /// Playback of layouts recorded before interactive terrain.
     pub fn start_legacy(self) -> crate::replay::SimState {
         let mut state = self.location.unfitted(

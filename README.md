@@ -235,6 +235,11 @@ the effective fall by one storey.
 
 Cyan crosses mark controls. Hover and press **F** to operate one underfoot
 or alongside the agent for 1 AP. Press **T** to delay the active agent.
+Hover or use the keyboard cursor to inspect properties and status. Green
+brackets show a passage opening, red brackets show one closing and amber
+dashes show how far a noise could carry. See the [section audit](docs/design/fittings.md#scripted-mission-audit)
+for the automated playtests across both wings of every area type.
+
 Try the privacy curtains, sliding shelves, bridge spans, drains and public
 address terminals. An ordinary door opens on entry for an extra 0.5 AP.
 Open the shutter directly or at the console, take a lift or vent steam into

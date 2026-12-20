@@ -23,7 +23,7 @@ impl Menu {
         sim: &BattleSim,
         memory: &FogMemory,
         names: &crate::results::FactionNames,
-        mode: ShotMode,
+        aim: &mut ShotHover,
     ) -> bool {
         let Some(b) = sim.battle() else { return false };
         let current = match &self.screen {
@@ -42,10 +42,10 @@ impl Menu {
         } else {
             first
         };
-        let Some(c) = terrain::choices(sim, memory, names, at, None, None, mode) else {
+        let Some(c) = terrain::choices(sim, memory, names, at, None, None, aim.mode) else {
             return false;
         };
-        self.show(c);
+        self.show(c, sim, memory, names, aim);
         true
     }
 
@@ -165,6 +165,11 @@ impl Cursor {
             .join(" ");
         if memory.knows(at) {
             targeting::WalkCache::default().preview(aim, sim, memory, at, inspect);
+        }
+        if !inspect && rail.is_none() {
+            use crate::battle_view::inspection;
+            inspection::fixture(g, memory, at, aim);
+            inspection::describe(sim, memory, names, at, aim);
         }
         let extra = aim
             .text

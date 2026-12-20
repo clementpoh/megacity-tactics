@@ -22,6 +22,7 @@ mod destruction;
 pub mod fog;
 pub mod hover;
 mod lighting;
+mod mechanisms;
 mod models;
 pub mod playtest;
 pub use models::{required_models, scenery_finish::scenery_textures};
@@ -103,6 +104,7 @@ impl Plugin for MapViewPlugin {
                             city::fittings::motion::animate,
                             city::fittings::motion::lifts,
                             water::flow,
+                            mechanisms::animate,
                         )
                             .run_if(not(resource_exists::<battle_view::BattlePaused>)),
                     ),
@@ -374,7 +376,10 @@ fn sync_map(
     sim: Option<Res<battle_view::BattleSim>>,
     assets: Option<ResMut<MapAssets>>,
     mut drawn: ResMut<DrawnCells>,
-    mut last_site: Local<Option<(sim::sites::Location, u64)>>,
+    (mut last_site, mut history): (
+        Local<Option<(sim::sites::Location, u64)>>,
+        Local<mechanisms::History>,
+    ),
 ) {
     let Some(mut assets) = assets else { return };
     if !drawn.0.is_empty() && !grid.is_changed() {
@@ -454,10 +459,22 @@ fn sync_map(
             .filter_map(|(&pos, &shade)| (shade == Shade::PowerConduit).then_some(pos))
             .chain(already_live),
     );
+    let mut changes = history.changes(
+        &grid.0,
+        &drawn,
+        memory.as_deref(),
+        sim.as_ref().map_or(0, |s| s.generation()),
+    );
     drawn.0.retain(|key, (look, model, entity)| {
         let keep = wanted.get(key) == Some(&(*look, *model));
         if !keep {
-            commands.entity(*entity).despawn();
+            if changes.get(key).is_some_and(mechanisms::Travel::departing)
+                && let Some(motion) = changes.remove(key)
+            {
+                commands.entity(*entity).insert(motion);
+            } else {
+                commands.entity(*entity).despawn();
+            }
         }
         keep
     });
@@ -561,6 +578,9 @@ fn sync_map(
                     assets.effects[&look].clone()
                 }),
             ));
+        }
+        if let Some(motion) = changes.remove(&key) {
+            entity.insert(motion);
         }
         let entity = entity.id();
         match (layer, broken.get(&pos), look) {

@@ -54,7 +54,7 @@ pub struct CameraRig {
 
 impl CameraRig {
     /// Keep the opening focus on the squad even when all levels are drawn.
-    pub(crate) fn frame_level(&mut self, storey: crate::view::Storey, z: u8) {
+    pub fn frame_level(&mut self, storey: crate::view::Storey, z: u8) {
         self.elevation = storey.base(z);
     }
 

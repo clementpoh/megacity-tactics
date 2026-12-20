@@ -39,6 +39,8 @@ impl Layout {
     pub(crate) fn start(&self, plan: MissionPlan) -> SimState {
         if self.legacy() {
             plan.start_legacy()
+        } else if self.version == 2 {
+            plan.start_layout_two()
         } else {
             plan.start()
         }
@@ -63,7 +65,7 @@ impl Layout {
             })
             .collect();
         Self {
-            version: if grid.fitted() { 2 } else { 1 },
+            version: grid.layout_version(),
             levels: grid.dims().2,
             city_seed,
             rooms: grid.rooms(),
@@ -594,14 +596,14 @@ mod targeting_recordings {
         let legacy = plan.start_legacy();
         let new = plan.start();
         assert_ne!(state_hash(&legacy), state_hash(&new));
-        for (version, initial) in [(1, legacy), (2, new)] {
+        for (version, initial) in [(1, legacy), (2, plan.start_layout_two()), (3, new)] {
             let layout = Layout::capture(plan.city_seed, &initial);
             assert_eq!(layout.version, version);
             let bytes = serde_json::to_vec(&layout).unwrap();
             let restored: Layout = serde_json::from_slice(&bytes).unwrap();
             let rebuilt = restored.start(plan);
             assert_eq!(state_hash(&rebuilt), state_hash(&initial));
-            assert_eq!(rebuilt.grid().fitted(), version == 2);
+            assert_eq!(rebuilt.grid().fitted(), version >= 2);
         }
     }
     #[test]

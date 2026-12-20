@@ -49,6 +49,8 @@ use crate::fog::sees;
 use crate::grid::{FactionId, GridPos, Surface, TileGrid};
 use crate::path::{corner_blocked, neighbours};
 
+/// Reach of a public address terminal on its floor.
+pub const ADDRESS_RADIUS: u16 = 6;
 /// How far a crash (a wall, prop or floor broken; a main or conduit bursting) is heard.
 pub const CRASH_RADIUS: u16 = 6;
 /// How far a shot is heard, hit or miss.
@@ -905,7 +907,7 @@ impl Crowd {
     }
     pub(crate) fn announce(&mut self, at: GridPos) {
         for c in &mut self.present {
-            if c.pos.z == at.z && c.role != Role::Press && distance(c.pos, at) <= 6 {
+            if c.pos.z == at.z && c.role != Role::Press && distance(c.pos, at) <= ADDRESS_RADIUS {
                 c.movement = Movement::Evacuating;
             }
         }

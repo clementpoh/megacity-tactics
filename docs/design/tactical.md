@@ -104,6 +104,8 @@ Maps use tile-based destruction on a 3D grid, as in the original X-COM and Apoca
 - A collision deals 2 damage to each side. A rail has 4 HP and gives no cover. Right-click a nearby rail to strike it, or Shift-click the edge to shoot it. A cargo mount can release from its control or from damage.
 - Right-click adjacent air and choose Drop to descend for the cost of a step. Count one fewer storey for a deliberate drop and one fewer for landing in a built-in pool. Spills offer no cushioning. The first two effective storeys cost 2 or 6 HP respectively and cause knockdown. Three or more cost 12 HP. Landings seek a free cell if the impact tile remains occupied.
 
+See the [placement and mission audit](fittings.md#where-actions-change-a-route) for how the site chooses controls, and the [inspection guide](ux.md#8-tooltips) for preview colours.
+
 ### Further prop and terrain proposals
 
 These ideas remain proposals. Each needs a clear preview and a test for changes to civilian routes or sight before adoption.
