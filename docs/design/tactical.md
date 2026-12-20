@@ -87,7 +87,7 @@ Maps use tile-based destruction on a 3D grid, as in the original X-COM and Apoca
 
 **Interactive sections.** A shutter offers a short passage and changes sight when opened. Use it locally or operate the linked reception console. A lobby lift connects the first two floors where installed. Press X on stairs or a lift to change floors. Single-storey sections have neither. Vent machinery briefly fills the approach with steam. Each action costs 1 AP and is recorded for replay. Stairs remain usable without the lift. The worker in the Caisson tunnels has a sheltered duty booth and a fourth stair. Pump Street front keeps its original grid.
 
-**Interactive terrain, pushing and falling.** These rules are proposed in [ADR 0036](../decisions/0036-interactive-terrain-forced-movement-and-falling.md) and are not built. The numbers are placeholders.
+**Interactive terrain, pushing and falling.** These rules were decided on 2026-12-20 in [ADR 0036](../decisions/0036-interactive-terrain-forced-movement-and-falling.md) and are not built. The numbers are placeholders.
 
 - **Interact.** Every feature is a grid part that one `Interact` (1 AP, on the unit's cell or any of the eight neighbours) changes:
     - Doors open and close. A closed door blocks sight like a wall.
@@ -102,7 +102,8 @@ Maps use tile-based destruction on a 3D grid, as in the original X-COM and Apoca
     - A wall, prop, rail or unit: a slam, 2 lethal damage to both.
 - **Shove.** A shove (2 AP) rolls the melee hit chance and pushes a neighbour one cell straight away. It does no damage itself, so its value comes from the edge, fire, water or glass behind the target. Carts, crates and barrels can be shoved too.
 - **Blasts.** Big blasts (radius 2 or more, such as a gas tank) knock units back one cell. Smaller ones don't.
-- **No roll against terrain.** Interacting, shoving a prop and attacking a part always succeed.
+- **No roll to use terrain.** Interacting, shoving a prop and a melee attack on a part always succeed. Shots at parts roll like any shot.
+- **Watch.** A unit pushed or knocked into a watcher's arc draws the watch shot.
 - **Falling.** Anything that ends up in air falls to the first floor below. A fall of 1 level deals 2 damage and knocks the unit down. A fall of 2 levels deals 6 and knocks it down. A fall of 3 or more deals 12. Fall damage is lethal and armour does not soak it.
     - A deliberate drop, or a landing in a pool, counts one level less, so a one-storey drop is free. Dropping is a second way down besides stairs. Going up still needs stairs or a lift.
     - A falling object takes the same damage and deals it to whatever it lands on.

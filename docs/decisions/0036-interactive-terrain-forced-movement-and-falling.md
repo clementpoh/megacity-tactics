@@ -1,6 +1,6 @@
 # 0036: Interactive terrain, forced movement and falling (provisional)
 
-- Status: proposed (Clement agreed the direction on 2026-12-20, ruled no rolls against terrain features and knockback for big blasts only; see "Review" at the end)
+- Status: accepted, not built (Clement decided every open question on 2026-12-20; see "Review" at the end)
 - Date: 2026-12-19
 
 Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
@@ -23,7 +23,7 @@ What the proposal has to fit:
 
 Hit points for reference: squad 10, human enemy 8, Window 8, Silt 4, civilian 3 (ADR 0027, proposed).
 
-## Decision (proposed)
+## Decision
 
 The proposal has one rule for each of the three asks, so that every source (a shove, a blast, a creature, a collapse) uses the same rules:
 
@@ -76,7 +76,7 @@ Slam and fall damage are **lethal** (ADR 0027): being thrown against a wall or o
 
 **Civilians.** A civilian can be shoved, for example out of a doorway or a sight line. The shove alone is not harm. Any damage it causes (a slam, a fall or a hazard) is deliberate harm (ADR 0028, section 3), because the preview showed it and the player chose it. Blast knockback on civilians is accidental unless the blast was confirmed with civilians listed, as for all blast damage. Seeing a shove is violence and frightens onlookers (ADR 0025).
 
-**Watch.** Being moved is not a step, so it does not trigger watch (open question 6).
+**Watch** (Clement, 2026-12-20). A unit that is shoved, knocked back or lands from a fall in an enemy watcher's arc and range draws the watch shot, as if it had stepped there. Pushing an enemy into a teammate's watch is a legitimate tactic. A watch still fires only once, so a blast that throws several units into one arc draws one shot, at the first unit to arrive in the knockback order.
 
 ### 3. Falling
 
@@ -152,41 +152,41 @@ Each step can be playtested on its own maps. Shut-offs, hydrants, hatches, suspe
 
 ## Options considered
 
-**No roll against terrain features** (Clement, 2026-12-20). Anything aimed at a terrain feature always succeeds: an `Interact`, a shove of a movable prop, and an attack on a part such as a rail, a chandelier mount, a valve or a wall. Melee against parts already always hits (ADR 0023). When direct ranged attacks on parts are built, a shot at a part also hits without a roll: a part does not dodge. A miss against a unit behind cover still lands on the cover, as ADR 0023 says, because that shot was aimed at the unit.
+**No roll to use terrain features; shots still roll** (Clement, 2026-12-20). An `Interact`, a shove of a movable prop and a melee attack on a part (a rail, a chandelier mount, a valve, a wall) always succeed, as melee against parts already does (ADR 0023). A shot at a part rolls, when direct ranged attacks on parts are built: hitting a chandelier mount across a hall is a shot like any other.
 
-**Should a shove against a unit roll?** (still open; a unit is not a terrain feature)
+**Should a shove against a unit roll?**
 
-1. **Roll the melee hit chance** (recommended). The same 80, or 100 on a flank, as any melee. It is consistent with the knife and the baton, and it makes a gallery shove a gamble rather than a certainty.
+1. **Roll the melee hit chance** (chosen 2026-12-20). The same 80, or 100 on a flank, as any melee. It is consistent with the knife and the baton, and it makes a gallery shove a gamble rather than a certainty.
 2. **Always succeed.** Easier to read, but two AP becomes a guaranteed kill wherever there is an unrailed drop of three levels.
 3. **Opposed by bulk.** A heavier target resists. This is more natural, but it adds a second stat to every shove (open question 12).
 
 **What forced movement does to damage**
 
-1. **Lethal slam and fall damage** (recommended). One rule, and it matches what falling does to a body.
+1. **Lethal slam and fall damage** (chosen). One rule, and it matches what falling does to a body.
 2. **Non-lethal slams, lethal falls.** A shove into a wall becomes a takedown tool. That is more nuanced, but then a blast victim slammed into a wall comes out unconscious instead of bleeding out, which reads oddly.
 
 **Fall damage shape**
 
-1. **A short table: 2, 6, then 12** (recommended). Easy to read on the preview, and three levels is serious for every human.
+1. **A short table: 2, 6, then 12** (chosen, to playtest). Easy to read on the preview, and three levels is serious for every human.
 2. **Linear, 3 per level.** Simpler arithmetic, but a two-level fall (6) would be the same as the table's and a three-level fall (9) would leave a soldier standing.
 3. **Squared, 2 × levels².** Gives 2, 8 and 18. It is natural (falls get much worse with height), but 8 kills a human enemy at two levels, which makes a two-level shove a kill.
 
 **Blast knockback**
 
-1. **A number in the blast profile, 1 cell for current sources.** Explosions throw people, so blasts near galleries matter, and the shared blast rule stays shared.
+1. **A number in the blast profile, 1 cell for every source.** Explosions throw people, so blasts near galleries matter, and the shared blast rule stays shared.
 4. **Big blasts only, by radius** (Clement's pick, 2026-12-20). A breaching charge that throws its user across the room would feel wrong; a gas tank that doesn't would too.
 2. **None.** Fewer cases to test, but blasts next to an edge feel inert.
 3. **Only units next to the source.** Smaller, but it is a second radius inside every blast.
 
 **Rails**
 
-1. **Rails on every deck edge by default, stop forced movement, low HP** (recommended). This matches what the player sees.
+1. **Rails on every deck edge by default, stop forced movement, low HP** (chosen; no cover from rails for now). This matches what the player sees.
 2. **No rails: every edge is open.** Shoving off galleries becomes the dominant move on every multi-level map.
 3. **Rails as half cover too.** A solid balustrade would give cover, but this changes cover on every gallery and moves golden replays. Better decided separately.
 
 **Voluntary drops**
 
-1. **Allowed, one level less** (recommended). Natural: a person can hang and drop a storey. It also gives flanking routes down without new stairs.
+1. **Allowed, one level less** (chosen). Natural: a person can hang and drop a storey. It also gives flanking routes down without new stairs.
 2. **Not allowed:** stairs stay the only way down, and falls only happen by force.
 
 ## Reasons
@@ -219,26 +219,28 @@ Each step can be playtested on its own maps. Shut-offs, hydrants, hatches, suspe
 
 - **ADR 0007:** levels also change by dropping. Going up is unchanged.
 - **ADR 0026:** blasts of radius 2 or more knock units back. The open question on pushing barrels is answered: barrels can be shoved. Carrying and throwing them is still open.
-- **ADR 0023:** a direct shot at a map part, once built, hits without a roll.
+- **ADR 0023:** forced movement into a watcher's arc draws the watch shot, as a step does.
 - **ADR 0034:** controls are fixtures under the `Interact` rule, with eight-neighbour reach.
 - **ADR 0004:** collapse will drop units and debris by section 3 when it is built.
 
-## Open questions for Clement
+## Decided questions (2026-12-20)
 
-1. **Shove roll against a unit.** Use the melee hit chance (recommended), always succeed, or be opposed by bulk? (Terrain features never roll: decided.)
-2. **Lethal slams and falls.** All forced-movement damage lethal (recommended), or slams non-lethal?
-3. **Rails.** Rail every deck edge by default and stop forced movement (recommended)? Should rails also give half cover (recommended: not now)?
-4. **Fall table.** Is 2 plus knockdown, 6 plus knockdown, then 12 about right? Should a fall of 4 or more levels always kill?
-5. **Drops.** Allow deliberate drops at one level less (recommended)?
-6. **Watch.** Should being pushed into a watcher's arc draw a watch shot (recommended: no)?
-7. ~~Blast knockback~~ Decided 2026-12-20: big blasts (radius 2 or more) only.
-8. **Bodies.** Down units can't be shoved until carrying exists (recommended). Should a hatch be refused under someone, or should trapdoors be allowed?
-9. **Utilities.** Is a shut-off an outage (+1 scrutiny, recommended)? Does opening a hydrant cost anything?
-10. **Doors.** Opening on the step for half an AP (recommended), or a separate 1 AP interact?
-11. **Silt and large units.** Can't be displaced, by kind data (recommended)? Or can Silt be stranded on dry floor?
-12. **Bulk.** Should heavy armour or a heavy weapon (ADR 0024) make a unit harder to shove (recommended: no for now)?
-13. **Enemy use.** Should human enemies shove? Recommended: yes, the same verb, once their AI can see an edge or a hazard. Not in the first slice.
-14. **Pools.** Do permanent pools soften a fall by one level (recommended)?
+Clement answered every open question on 2026-12-20: "agree generally", with the changes marked.
+
+1. **A shove against a unit rolls** the melee hit chance. Using terrain features never rolls. Shots at parts roll (his change).
+2. **Slams and falls are lethal.**
+3. **Every deck edge is railed by default** and rails stop forced movement. Rails give no cover for now.
+4. **The fall table is 2 plus knockdown, 6 plus knockdown, then 12,** to playtest.
+5. **Deliberate drops are allowed,** counted one level less.
+6. **Forced movement into a watcher's arc draws the watch shot** (his change: natural, and a legitimate tactic).
+7. **Only big blasts knock back:** radius 2 or more, one cell (his change).
+8. **Down units can't be shoved** until carrying exists. A hatch can't be opened under someone.
+9. **A shut-off is an outage (+1 scrutiny).** Opening a hydrant is free.
+10. **Doors open on the step** for half an AP. Closing one is an `Interact`.
+11. **Silt and large units can't be displaced,** set by kind data.
+12. **Bulk doesn't resist shoves for now. Heavy armour should resist shoves eventually** (his note). That will be a later rule, with ADR 0024's bulk.
+13. **Human enemies get the shove later,** once their AI can see edges and hazards.
+14. **Permanent pools soften a fall** by one level.
 
 ## Review (2026-12-20)
 
@@ -247,4 +249,4 @@ Clement said the proposal "sounds good" on 2026-12-20 and decided two points:
 - **No roll to hit terrain features.** Interacting, shoving props and attacking parts always succeed (section 2 and "Options considered").
 - **Big blasts knock people back.** Radius 2 or more, one cell (section 2).
 
-The other open questions have recommendations and await his answers. The record stays proposed until he merges it.
+Later the same day he accepted the rest, with three changes: shots at parts still roll, forced movement into a watcher's arc draws the watch shot, and heavy armour should resist shoves eventually. See "Decided questions". Nothing is built yet.
