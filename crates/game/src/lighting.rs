@@ -61,13 +61,13 @@ pub(super) fn setup_camera_and_light(
         Fxaa::default(),
         ScreenSpaceAmbientOcclusion {
             quality_level: ScreenSpaceAmbientOcclusionQualityLevel::Medium,
-            radius: 0.36,
+            radius: 0.51,
             ..default()
         },
         ContactShadows {
-            length: 0.14,
-            thickness: 0.045,
-            linear_steps: 8,
+            length: 0.26,
+            thickness: 0.055,
+            linear_steps: 12,
         },
         DistanceFog {
             color: Color::srgba(0.60, 0.79, 0.85, 0.18),

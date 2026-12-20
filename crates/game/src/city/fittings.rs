@@ -6,6 +6,8 @@ use bevy::prelude::*;
 use sim::sites::{Architecture, Area, Location};
 pub(crate) mod basins;
 mod identity;
+mod materials;
+use super::texture::Finish as Skin;
 mod surround;
 mod tiles;
 pub(crate) mod traces;
@@ -350,6 +352,7 @@ fn mesh(kind: Piece) -> Mesh {
     m.mesh()
 }
 pub(crate) struct Fittings {
+    palette: materials::Materials,
     spans: vertical::Spans,
     desks: BTreeMap<Architecture, Handle<Mesh>>,
     floors: tiles::Floors,
@@ -359,8 +362,13 @@ pub(crate) struct Fittings {
     worn: Handle<StandardMaterial>,
 }
 impl Fittings {
-    pub(crate) fn new(meshes: &mut Assets<Mesh>, materials: &mut Assets<StandardMaterial>) -> Self {
+    pub(crate) fn new(
+        meshes: &mut Assets<Mesh>,
+        materials: &mut Assets<StandardMaterial>,
+        images: Option<&mut Assets<Image>>,
+    ) -> Self {
         Self {
+            palette: materials::Materials::new(materials, images),
             spans: vertical::Spans::new(meshes),
             desks: [
                 Architecture::Civic,
@@ -405,6 +413,36 @@ impl Fittings {
         grid: &TileGrid,
     ) {
         let (mesh, mut paint) = self.draw(fit, pos, grid);
+        if let Fitting::Floor(site) = fit
+            && let Some(yaw) = vertical::brace_yaw(grid, pos)
+        {
+            let storey = crate::view::Storey::for_area(site.area());
+            entity.with_child((
+                self.spans.get(storey, vertical::Span::Brace),
+                MeshMaterial3d(self.palette.piece(Skin::Steel)),
+                Transform::from_rotation(Quat::from_rotation_y(yaw)),
+                crate::CellLevel(pos.z + 1),
+                crate::cutaway::Extension(pos),
+            ));
+        }
+        // Only the visible stair landing carries light into the well.
+        // A cut, lost sight or destruction hides the lamp with its parent.
+        if fit == Fitting::Landing
+            && let Some(site) = site
+        {
+            let rise = crate::view::Storey::for_area(site.area()).rise();
+            let warm = site.floor() < 0 || site.area().architecture() == Architecture::Residential;
+            entity.with_child((
+                PointLight {
+                    color: color(if warm { 0xffb263 } else { 0xffe8be }),
+                    intensity: 23500. * rise,
+                    range: rise + 1.8,
+                    radius: 0.25,
+                    ..default()
+                },
+                Transform::from_xyz(0., -0.23, -0.35),
+            ));
+        }
         if let Some(site) = site
             && matches!(fit, Fitting::Furniture(_) | Fitting::Desk(_))
         {
@@ -413,10 +451,22 @@ impl Fittings {
                 // its deck and outside railing attached to the same root.
                 entity.with_child(self.draw(Fitting::Floor(site), pos, grid));
             }
-            paint.0 = match identity::finish(site) {
-                identity::Finish::Plain => self.finish.clone(),
-                identity::Finish::Inlaid => self.polished.clone(),
-                identity::Finish::Patched => self.worn.clone(),
+            paint.0 = match fit {
+                Fitting::Furniture(Column) => self.palette.piece(Skin::Marble),
+                Fitting::Furniture(
+                    Pier | Shutter | LiftPad | Bars | Machine | Press | Rollers | Cable | Relay,
+                ) => self.palette.piece(Skin::Steel),
+                Fitting::Furniture(
+                    Partition | Counter | Stacks | Pallet | Ledger | Kitchen | Seat,
+                ) => self.palette.piece(Skin::Oak),
+                Fitting::Furniture(Ward | Theatre | LaboratoryBench | Dispensary | Planter) => {
+                    self.palette.piece(Skin::Porcelain)
+                }
+                _ => match identity::finish(site) {
+                    identity::Finish::Plain => self.finish.clone(),
+                    identity::Finish::Inlaid => self.polished.clone(),
+                    identity::Finish::Patched => self.worn.clone(),
+                },
             };
         }
         if matches!(fit, Fitting::Furniture(Counter | Ledger | Console))
@@ -448,7 +498,14 @@ impl Fittings {
             Fitting::Floor(site) => self.floors.tile(site, pos, grid),
             Fitting::Basin(edges) => self.floors.basin(edges),
         };
-        (Mesh3d(mesh), MeshMaterial3d(self.finish.clone()))
+        let material = match fit {
+            Fitting::Floor(site) if self.floors.is_inlay(site, &mesh) => self.polished.clone(),
+            Fitting::Floor(site) => self.palette.floor(site, pos),
+            Fitting::Basin(_) => self.palette.piece(Skin::Concrete),
+            Fitting::Foot | Fitting::Landing => self.palette.piece(Skin::Steel),
+            _ => self.finish.clone(),
+        };
+        (Mesh3d(mesh), MeshMaterial3d(material))
     }
 
     pub(crate) fn extension(
@@ -468,7 +525,10 @@ impl Fittings {
         };
         Some((
             self.spans.get(storey, span),
-            MeshMaterial3d(self.finish.clone()),
+            MeshMaterial3d(self.palette.piece(match span {
+                Span::Fluted => Skin::Marble,
+                Span::Steel | Span::Stair | Span::Brace => Skin::Steel,
+            })),
         ))
     }
 }
@@ -612,7 +672,7 @@ mod tests {
     #[test]
     fn catalogue_has_unique_meshes_and_measured_wear_surfaces() {
         let mut meshes = Assets::default();
-        let fittings = Fittings::new(&mut meshes, &mut Assets::default());
+        let fittings = Fittings::new(&mut meshes, &mut Assets::default(), None);
         let mut seen = std::collections::HashMap::new();
         for (id, mesh) in meshes.iter() {
             let data = mesh
@@ -658,7 +718,7 @@ mod tests {
         use crate::view::Storey;
         use sim::grid::GridPos;
         let mut meshes = Assets::default();
-        let assets = Fittings::new(&mut meshes, &mut Assets::default());
+        let assets = Fittings::new(&mut meshes, &mut Assets::default(), None);
         let mut counts = BTreeMap::new();
         let mut bounds = BTreeMap::new();
         let mut extent = |mesh: &Mesh3d| {

@@ -128,8 +128,28 @@ fn balcony(m: &mut Batch, style: Architecture, edges: u8) {
         // An edge beam gives the raised deck a readable underside.
         m.block(p + up(-0.073), v(1., 0.066, 0.054), yaw, NAVY);
         m.block(p + up(-0.105), v(1., 0.018, 0.058), yaw, BRASS);
+        // Inlaid edge stripe, triangular brackets and shoe plates tie the
+        // railing to the edge beam without lowering the headroom underneath.
+        let along = tangent(yaw);
+        let inset = if style == Works { LIGHT } else { BRASS };
+        m.block(p * 0.77 + up(0.166), v(1., 0.004, 0.038), yaw, inset);
+        m.block(p * 0.70 + up(0.166), v(1., 0.004, 0.019), yaw, NAVY);
+        for sign in [-1., 1.] {
+            m.beam(
+                p + up(0.287),
+                p + along * (0.31 * sign) + up(0.18),
+                0.025,
+                inset,
+            );
+        }
+        m.block(p + up(0.191), v(0.125, 0.07, 0.096), yaw, NAVY);
         let rail = if style == Works { LIGHT } else { BRASS };
-        m.block(p + up(0.09), v(1., 0.19, 0.084), yaw, accent(style));
+        m.block(
+            p + up(0.09),
+            v(1., 0.19, 0.084),
+            yaw,
+            if style == Civic { NAVY } else { accent(style) },
+        );
         m.block(p + up(0.43), v(1., 0.04, 0.046), yaw, rail);
         m.block(p + up(0.31), v(1., 0.023, 0.027), yaw, rail);
         m.block(p + up(0.29), v(0.043, 0.28, 0.043), yaw, NAVY);
@@ -206,8 +226,13 @@ impl Floors {
                     0.,
                     if style == Works { SHADE } else { OAK },
                 );
+                // Overlapping scuffs on the access plate and oxidised bolt collars.
+                for (z, length) in [(-0.16, 0.33), (-0.12, 0.21), (0.09, 0.28)] {
+                    m.block(v(z * 0.5, 0.175, z), v(length, 0.002, 0.016), -0.28, SHADE);
+                }
                 for x in [-0.26, 0.26] {
                     for z in [-0.31, 0.31] {
+                        m.disk(v(x, 0.174, z), 0.058, 0.003, NAVY);
                         m.disk(v(x, 0.175, z), 0.032, 0.006, BRASS);
                     }
                 }
@@ -229,6 +254,11 @@ impl Floors {
 
     pub(super) fn basin(&self, mask: u8) -> Handle<Mesh> {
         self.basins[mask as usize].clone()
+    }
+
+    pub(super) fn is_inlay(&self, site: Location, mesh: &Handle<Mesh>) -> bool {
+        self.runners[&runner(site.area())] == *mesh
+            || self.crests.values().any(|badge| badge == mesh)
     }
 
     pub(super) fn tile(&self, site: Location, p: GridPos, grid: &TileGrid) -> Handle<Mesh> {

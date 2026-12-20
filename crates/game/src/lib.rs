@@ -307,6 +307,8 @@ fn map_assets(
         unlit: true,
         ..default()
     };
+    let fittings =
+        city::fittings::Fittings::new(&mut meshes, &mut materials, images.as_deref_mut());
     let pools = water::Pools::new(&mut meshes, &mut materials, images.as_deref_mut());
     let effects = [
         (Look::Surface(SurfaceShade::Water), water::material(images)),
@@ -324,7 +326,7 @@ fn map_assets(
     .map(|(look, material)| (look, materials.add(material)))
     .collect();
     commands.insert_resource(MapAssets {
-        fittings: city::fittings::Fittings::new(&mut meshes, &mut materials),
+        fittings,
         scenery,
         scenes: BTreeMap::new(),
         surface: meshes.add(

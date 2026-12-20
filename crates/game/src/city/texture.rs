@@ -21,6 +21,11 @@ pub(super) enum Finish {
     Pool,
     Enamel,
     Daylight,
+    Marble,
+    Oak,
+    Steel,
+    Porcelain,
+    Concrete,
 }
 
 const SIDE: usize = 128;
@@ -65,6 +70,7 @@ impl Finish {
             Self::Canopy => 15.,
             Self::Pool => 2.8,
             Self::Enamel | Self::Daylight => 1.25,
+            Self::Marble | Self::Oak | Self::Steel | Self::Porcelain | Self::Concrete => 2.,
         }
     }
 
@@ -77,6 +83,63 @@ impl Finish {
         let grey = Vec3::splat;
         let warm = Vec3::new(1., 0.95, 0.84);
         match self {
+            Self::Marble => {
+                // Calcite seams bend across several stones. Only the joints
+                // have appreciable depth in a polished slab.
+                let (edge, tint) = panels(p, 2, 2, false);
+                let bevel = (edge.min_element() * 36.).min(1.);
+                let flow = (TAU * (p.x + p.y) + 5. * broad + 0.45 * grain).sin();
+                let vein = (1. - flow.abs()).powi(6);
+                let stone = 0.91 + tint * 0.07 + broad * 0.16 + grain * 0.06;
+                (
+                    grey(stone) * (0.63 + 0.37 * bevel) - Vec3::new(0.16, 0.18, 0.18) * vein,
+                    bevel * 0.18 + 0.012 * fine,
+                )
+            }
+            Self::Oak => {
+                let (e, tint) = panels(Vec2::new(p.y, p.x), 1, 8, true);
+                let seam = (e.y.min(e.x * 8.) * 10.).min(1.);
+                let fibre = (TAU * (p.x * 26. + broad * 1.9) + 2. * grain).sin();
+                let light = 0.81 + 0.16 * tint + 0.07 * fibre + 0.19 * broad;
+                (
+                    warm * (light * (0.67 + 0.33 * seam)),
+                    0.19 * seam + 0.038 * fibre,
+                )
+            }
+            Self::Steel => {
+                let (e, tint) = panels(p, 2, 2, false);
+                let joint = e.min_element();
+                let brushed = noise(Vec2::new(p.x, p.y * 8.), 13) - 0.5;
+                let bevel = (joint * 32.).min(1.);
+                let rivet = (1. - (e - 0.075).length() * 31.).max(0.);
+                let lip = (1. - (joint - 0.048).abs() * 40.).max(0.);
+                let steel = 0.74 + 0.16 * tint + 0.18 * brushed + 0.20 * broad;
+                (
+                    grey(steel * (0.45 + 0.55 * bevel) + 0.24 * lip - 0.25 * rivet),
+                    0.39 * bevel + 0.28 * rivet + 0.10 * brushed,
+                )
+            }
+            Self::Porcelain => {
+                let (e, tint) = panels(p, 4, 4, false);
+                let grout = (e.min_element() * 16.).min(1.);
+                let glaze = 0.87 + 0.12 * tint + 0.09 * broad + 0.038 * fine;
+                (
+                    grey(glaze * (0.54 + 0.46 * grout)),
+                    0.37 * grout + 0.01 * grain,
+                )
+            }
+            Self::Concrete => {
+                let (e, tint) = panels(p, 2, 2, false);
+                let seam = (e.min_element() * 25.).min(1.);
+                let pit = (fine - 0.29).max(0.);
+                // Accumulated dirt follows the recessed joints.
+                let dirt = (1. - e.min_element() * 6.).max(0.) * (0.15 + 0.3 * broad);
+                let stone = 0.82 + 0.13 * tint + 0.28 * broad + 0.20 * grain + 0.14 * fine - dirt;
+                (
+                    grey(stone * (0.65 + 0.35 * seam) - pit),
+                    0.25 * seam + 0.1 * grain - pit,
+                )
+            }
             Self::Limestone | Self::Paving => {
                 let street = self == Self::Paving;
                 let (e, t) = if street {
@@ -156,6 +219,11 @@ impl Finish {
 
     pub fn material(self, images: &mut Assets<Image>) -> StandardMaterial {
         let (roughness, metallic) = match self {
+            Self::Marble => (0.32, 0.),
+            Self::Oak => (0.58, 0.),
+            Self::Steel => (0.44, 0.44),
+            Self::Porcelain => (0.25, 0.),
+            Self::Concrete => (0.91, 0.),
             Self::Windows => (0.22, 0.29),
             Self::Brass => (0.31, 0.68),
             Self::Copper => (0.47, 0.37),
@@ -284,6 +352,11 @@ mod tests {
             Finish::Pool,
             Finish::Enamel,
             Finish::Daylight,
+            Finish::Marble,
+            Finish::Oak,
+            Finish::Steel,
+            Finish::Porcelain,
+            Finish::Concrete,
         ] {
             for direction in [Vec2::X, Vec2::Y] {
                 for k in 0..SIDE {

@@ -4,6 +4,22 @@ All measurements use one tile width as the unit. The origin is the base of the l
 
 The [storey table](art-direction.md#vertical-scale) covers all 30 areas. The column and pier measurements below cover the base section. Extensions run to 0.045 below the next level origin and cut away with the upper floor. Balconies have a top rail at 0.4500 and the lowest beam reaches 0.1140 below the level origin. Stairs rise 0.1000 per tread, with 16 treads per turn.
 
+## Finishes and gallery supports
+
+The [material library](../../crates/game/src/city/fittings/materials.rs) shares five pairs of 128 × 128 colour and normal maps. Paving repeats every two tiles in both directions. Each tile takes its offset from the grid so the pattern stays aligned across holes and cutaways. A building can tint the ground floor and galleries separately. Crests and runners keep their original colours.
+
+| Finish | Roughness | Metallic | Visible detail |
+| --- | ---: | ---: | --- |
+| Marble | 0.32 | 0 | Veins and bevelled joints |
+| Oak | 0.58 | 0 | Staggered boards and grain |
+| Brushed steel | 0.44 | 0.44 | Panel lips and rivets |
+| Porcelain | 0.25 | 0 | Glaze and recessed grout |
+| Concrete | 0.91 | 0 | Pits and dirt along joints |
+
+Wear gathers around service plates, bolts and the waterline. Lamps under stair landings light the level below and disappear with the landing. Their housings reach −0.109, above the lowest balcony beam. Where two galleries share an exposed edge, the post and its braces fit in the outer 0.09 of the tile, between 0.41 and 0.50 from the centre. They cut away with the upper level. Service cables and hanging fixtures sit beyond the playable grid. These details leave movement and sight rules unchanged.
+
+Run `cargo run --example calyx_landmarks_check -- /tmp/calyx-finishes 1280 720 finishes` to inspect the nine headquarters and four ordinary buildings. The last digit of each PNG name identifies the view. The opening (0) keeps fog of war. The overview (1), upper deck (2) and entry level (3) reveal the terrain for inspection. The preceding digits give the area index printed during capture.
+
 ## Pools and channels
 
 Built-in pools and the Reservoir ward service channels have a bed at −0.090, water at 0.134 and stone coping at 0.200 with a brass strip reaching 0.204. These heights use the same local origin as the furniture. Only the outer edges of a basin have coping. The ripple pattern repeats every four tiles. Each cell keeps its own visibility and electrical effects.

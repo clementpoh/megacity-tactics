@@ -53,7 +53,24 @@ pub(super) fn mesh(edges: u8) -> Mesh {
         strip(0.45, 0.04, 0.26, 0.1, GLASS.tint(0x185366));
         strip(0.45, 0.183, 0.034, 0.1, STONE);
         strip(0.431, 0.201, 0.006, 0.019, BRASS);
+        // A mineral tide line and short streaks below the coping.
+        strip(
+            0.397,
+            WATERLINE + 0.007,
+            0.022,
+            0.009,
+            COPPER.tint(0x307b75),
+        );
+        strip(0.409, 0.2, 0.002, 0.018, STONE.tint(0x9ab5a0));
         strip(0.382, 0.08, 0.045, 0.036, WATER.tint(0x4fd6be));
+        for (t, h) in [(-0.35, 0.024), (-0.27, 0.015), (0.19, 0.03)] {
+            m.block(
+                mid + out * 0.393 + tangent(angle) * (t * length) + up(0.166 - h * 0.5),
+                v(0.045, h, 0.005),
+                angle,
+                COPPER.tint(0x669889),
+            );
+        }
     }
     m.mesh()
 }

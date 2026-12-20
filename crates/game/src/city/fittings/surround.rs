@@ -32,7 +32,7 @@ pub(crate) fn show_surround(
     mut last: Local<Option<(Location, sim::objectives::Task)>>,
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    assets: Res<crate::MapAssets>,
     mut edges: Query<(Entity, &Edge, &mut Visibility)>,
 ) {
     let dispatch = sim
@@ -66,9 +66,12 @@ pub(crate) fn show_surround(
         .key()
         .bytes()
         .fold(0_u32, |a, b| a.wrapping_mul(31).wrapping_add(u32::from(b)));
-    let mat = materials.add(StandardMaterial {
-        perceptual_roughness: 0.73,
-        ..default()
+    let palette = &assets.fittings.palette;
+    let mat = palette.piece(match site.area().architecture() {
+        Works => Skin::Concrete,
+        Residential => Skin::Oak,
+        Garden | Arcade => Skin::Porcelain,
+        Civic => Skin::Marble,
     });
     // Work lamps mark the depth of the shafts. The garden has a cool
     // daylight wash and the flats are lit by amber stairwell lamps.
@@ -92,6 +95,8 @@ pub(crate) fn show_surround(
         identity::Finish::Patched => 0.83,
         identity::Finish::Plain => 1.,
     };
+    // Keep the lobby lamps under the first gallery, even in the flats.
+    let rise = crate::view::Storey::for_area(site.area()).rise();
     for (x, z) in [
         (f32::from(site.entrance()) + 1., 2.),
         (12., 12.),
@@ -100,12 +105,15 @@ pub(crate) fn show_surround(
         commands.spawn((
             PointLight {
                 color: color(tint),
-                intensity: power * brightness * (0.91 + (address % 19) as f32 * 0.01),
+                intensity: power
+                    * (rise / 3.).min(1.).powi(2)
+                    * brightness
+                    * (0.91 + (address % 19) as f32 * 0.01),
                 range: 7.,
                 radius: 0.34,
                 ..default()
             },
-            Transform::from_xyz(x, 2.81, z),
+            Transform::from_xyz(x, (rise - 0.34).min(2.81), z),
             Edge(None),
         ));
     }
@@ -137,7 +145,7 @@ pub(crate) fn show_surround(
             let n = Some(radial(yaw));
             commands.spawn((
                 Mesh3d(car.clone()),
-                MeshMaterial3d(mat.clone()),
+                MeshMaterial3d(palette.piece(Skin::Steel)),
                 transform,
                 Edge(n),
                 visible(n),
@@ -252,6 +260,11 @@ fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, north: bo
             }
         }
     }
+    if matches!(site.area().architecture(), Works | Garden) || site.area() == Area::Aqueduct {
+        for side in [-1., 1.] {
+            suspension(high, side, site);
+        }
+    }
     for j in [-3, -2, -1, 1, 2, 3] {
         let x = j as f32 * 3.45;
         let p = v(x, 0., -12.);
@@ -323,6 +336,87 @@ fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, north: bo
         }
     }
 }
+// The service line follows the far side of the light well. Each cable
+// ends on a bracket, and leaves with the same cutaway as its supports.
+fn suspension(m: &mut Batch, side: f32, site: Location) {
+    let works = site.area().architecture() == Works;
+    let rise = crate::view::Storey::for_area(site.area()).rise();
+    let h = rise * f32::from(site.levels() - 1) + 0.65;
+    let height = h.max(4.45);
+    let coat = if works { IRON } else { COPPER };
+    let foot = v(side * 6.9, 0., -15.98);
+    let half = 4.86;
+    for sign in [-1., 1.] {
+        let post = foot + Vec3::X * (sign * half);
+        m.block(post + up(height * 0.5), v(0.24, height, 0.29), 0., coat);
+        m.block(post + up(height - 0.15), v(0.48, 0.28, 0.46), 0., BRASS);
+        m.beam(
+            post + up(height - 1.3),
+            post + v(-sign * 1.22, height - 0.29, 0.),
+            0.12,
+            coat,
+        );
+    }
+    m.block(foot + up(height - 0.29), v(half * 2., 0.16, 0.22), 0., coat);
+    for (depth, sag) in [(0.14, 0.58), (0.23, 0.88)] {
+        let cable = |t: f32| foot + v(half * t, height - 0.18 - sag * (1. - t * t), depth);
+        for k in -8..8 {
+            m.beam(
+                cable(k as f32 / 8.),
+                cable((k + 1) as f32 / 8.),
+                0.041,
+                DARK,
+            );
+        }
+        if depth > 0.2 {
+            for t in [-0.5, 0., 0.5] {
+                let p = cable(t);
+                m.beam(p, p - up(0.29), 0.042, IRON);
+                m.drum(p - up(0.37), 0.19, 0.069, 0.11, 10, coat);
+                m.disk(p - up(0.42), 0.14, 0.052, LAMP);
+            }
+        }
+    }
+}
+
+fn cornice(roof: &mut Batch, sill: Vec3, area: Area) {
+    let top = sill + up(2.81);
+    if area == Area::Nave {
+        // A ridge of blue glass with alternating gold and pale ribs.
+        for sign in [-1., 1.] {
+            let peak = top + up(1.36);
+            let eave = top + Vec3::Z * (sign * 1.6);
+            let dx = Vec3::X * (sign * 1.72);
+            roof.quad(
+                [eave - dx, eave + dx, peak + dx, peak - dx],
+                GLASS.tint(0x448596),
+            );
+            for k in -2..=2 {
+                let shift = Vec3::X * (k as f32 * 0.85);
+                roof.beam(
+                    eave + shift,
+                    peak + shift,
+                    0.088,
+                    if k == 0 { BRASS } else { IVORY },
+                );
+            }
+            let end = top + Vec3::X * (sign * 1.72);
+            roof.beam(end, end + up(1.36), 0.097, IVORY);
+            roof.block(eave, v(3.45, 0.18, 0.17), 0., COPPER);
+        }
+        roof.block(top + up(1.36), v(3.45, 0.11, 0.13), 0., BRASS);
+    } else {
+        roof.block(top, v(3.45, 0.24, 3.21), 0., STONE);
+        roof.block(top + v(0., 0.19, 1.51), v(3.45, 0.15, 0.16), 0., RED);
+        roof.block(top + v(0., 0.28, 1.51), v(3.45, 0.045, 0.2), 0., BRASS);
+        for x in [-1.38, -0.69, 0., 0.69, 1.38] {
+            roof.block(top + v(x, -0.15, 1.54), v(0.24, 0.16, 0.21), 0., IVORY);
+        }
+        roof.block(top + up(0.125), v(2.87, 0.021, 1.82), 0., SHADE);
+        roof.block(top + up(0.143), v(2.76, 0.019, 1.71), 0., IVORY);
+    }
+}
+
 fn bay(m: &mut Batch, roof: &mut Batch, p: Vec3, area: Area, j: i32) {
     let style = area.architecture();
     let hue = tiles::trim(area);
@@ -391,7 +485,7 @@ fn bay(m: &mut Batch, roof: &mut Batch, p: Vec3, area: Area, j: i32) {
         }
         roof.block(sill + v(0., 0.62, 1.42), v(3.45, 0.061, 0.12), 0., BRASS);
         roof.drum(sill + v(-1.38, 0.14, 1.), 0.23, 0.153, 2.59, 16, IVORY);
-        roof.block(sill + v(0., 2.81, 0.), v(3.45, 0.24, 3.21), 0., STONE);
+        cornice(roof, sill, area);
     }
     if matches!(area, Area::Hospital | Area::Factory) && j.abs() != 2 {
         work_bay(m, roof, p, area, j);
