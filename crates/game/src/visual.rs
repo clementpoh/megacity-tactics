@@ -22,6 +22,7 @@ pub(crate) struct Visual {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Debris {
     Chips,
+    Metal,
     Timber,
     Glass,
     Produce,
@@ -101,6 +102,7 @@ impl Visual {
         };
         let debris = match scene {
             GlassWall | GlassProp => Debris::Glass,
+            Utility(_) | Pump => Debris::Metal,
             Stall | StallTeal => Debris::Produce,
             WoodWall | Boards | MarketLitter => Debris::Timber,
             _ => Debris::Chips,

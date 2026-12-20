@@ -20,9 +20,25 @@ Wear gathers around service plates, bolts and the waterline. Lamps under stair l
 
 Run `cargo run --example calyx_landmarks_check -- /tmp/calyx-finishes 1280 720 finishes` to inspect the nine headquarters and four ordinary buildings. The last digit of each PNG name identifies the view. The opening (0) keeps fog of war. The overview (1), upper deck (2) and entry level (3) reveal the terrain for inspection. The preceding digits give the area index printed during capture.
 
+## Motion, damage and visibility
+
+The planter base, press housing and conveyor stay fixed. The foliage bends from the soil, the press head moves vertically, the load slides over the rollers and the fan turns around its hub. Each moving mesh is shared by all copies of the fitting. The height table includes the moving part at rest. Remembered objects hold their last pose. A lift carriage follows the passenger during the vertical segment of a ride.
+
+A broken cell keeps a low silhouette of its original fitting, such as a split seat frame, bent casing or broken pane. The starting plan supplies this detail even on a restored map. Gas and power failures leave scorch marks. Fresh impacts throw fragments, with dust reserved for materials other than glass and metal. A repair clears the marks with the rubble.
+
+On automatic cutaway, small chevrons identify the squad and a double chevron marks the active agent. Explicit floor selection shows chevrons only on that floor. The camera frames the highest known terrain at or below the selected level. If the nearest known tile on that deck lies more than one fifth of the camera distance from the focus, the camera pans to it. Stairs and lifts still follow the agent to the actual destination.
+
+### Inspection tools
+
+Use the capture command above with one of these final arguments in place of `finishes`.
+
+- `readability` captures both wings of each area type with fog enabled, at deployment, from the reverse angle and after Page Up.
+- `motion` captures a 30 fps sequence of planting, channels, machinery, seating and windows. This study damages only the displayed grid and runs without a campaign.
+- `profile` prints CSV rows beginning with `profile`, followed by area, level count, view, sample count and mean, median and 95th percentile frame intervals in milliseconds. Each view discards 45 warm-up frames and measures 120 consecutive wall-clock intervals. The opening uses normal fog. The revealed overview draws all levels. Compare the same resolution and build settings with other builds stopped. These offscreen intervals include the app and renderer and do not measure display refresh or GPU time alone.
+
 ## Pools and channels
 
-Built-in pools and the Reservoir ward service channels have a bed at −0.090, water at 0.134 and stone coping at 0.200 with a brass strip reaching 0.204. These heights use the same local origin as the furniture. Only the outer edges of a basin have coping. The ripple pattern repeats every four tiles. Each cell keeps its own visibility and electrical effects.
+Built-in pools and the Reservoir ward service channels have a bed at −0.090, water at 0.134 and stone coping at 0.200 with a brass strip reaching 0.204. These heights use the same local origin as the furniture. Only the outer edges of a basin have coping. The ripple pattern repeats every four tiles. Each cell keeps its own visibility and electrical effects. Narrow channels carry moving glints along the banks. Spills and charged water have no glints.
 
 Spilled water uses a thin overlay centred at 0.220. Bursting a main leaves the original paving and banks in place. Water depth is visual and does not affect movement.
 
@@ -36,18 +52,18 @@ The maximum comes from the highest vertex in each [cached fitting](../../crates/
 
 | Piece | Maximum | Wear height | Debris |
 | --- | ---: | ---: | --- |
-| Shutter | 1.4600 | 1.4600 | Chips |
-| LiftPad | 0.2000 | 0.1740 | Chips |
+| Shutter | 1.4600 | 1.4600 | Metal |
+| LiftPad | 0.2000 | 0.1740 | Metal |
 | Column | 1.4300 | 1.4300 | Chips |
-| Pier | 1.3100 | 1.3000 | Chips |
+| Pier | 1.3100 | 1.3000 | Metal |
 | Seat | 0.8230 | 0.5350 | Timber |
 | Counter | 0.9060 | 0.6880 | Timber |
 | Planter | 0.8400 | 0.5330 | Chips |
 | Console | 0.9180 | 0.6880 | Chips |
 | Stacks | 1.2800 | 1.2800 | Timber |
 | Cot | 0.7800 | 0.7250 | Timber |
-| Machine | 0.8780 | 0.8780 | Chips |
-| Bars | 1.3100 | 1.3100 | Chips |
+| Machine | 0.8780 | 0.8780 | Metal |
+| Bars | 1.3100 | 1.3100 | Metal |
 | Window | 1.3575 | 1.3440 | Glass |
 | Sofa | 0.8000 | 0.5700 | Timber |
 | Stall | 1.3035 | 0.6250 | Produce |
@@ -56,10 +72,10 @@ The maximum comes from the highest vertex in each [cached fitting](../../crates/
 | Ledger | 0.9600 | 0.6880 | Timber |
 | Ward | 0.9950 | 0.6110 | Chips |
 | Theatre | 1.0000 | 0.6110 | Chips |
-| Rollers | 0.8070 | 0.8070 | Chips |
-| Press | 1.0120 | 1.0120 | Chips |
+| Rollers | 0.8070 | 0.8070 | Metal |
+| Press | 1.0120 | 1.0120 | Metal |
 | Pallet | 0.7070 | 0.6950 | Timber |
-| Cable | 0.8230 | 0.8230 | Chips |
+| Cable | 0.8230 | 0.8230 | Metal |
 | Dispensary | 0.8605 | 0.5925 | Glass |
 | LaboratoryBench | 1.0188 | 0.5925 | Glass |
 | Baking | 0.7640 | 0.5925 | Timber |
@@ -69,7 +85,7 @@ The maximum comes from the highest vertex in each [cached fitting](../../crates/
 | Orrery | 0.9995 | 0.6685 | Chips |
 | Bonds | 0.8675 | 0.5925 | Chips |
 | StudioCamera | 0.9985 | 0.5925 | Chips |
-| Relay | 1.0115 | 0.5925 | Chips |
+| Relay | 1.0115 | 0.5925 | Metal |
 | Candles | 1.0115 | 0.5925 | Timber |
 | Files | 0.8200 | 0.5925 | Timber |
 | Tea | 0.7775 | 0.5925 | Timber |

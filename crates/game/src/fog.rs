@@ -125,6 +125,24 @@ impl FogMemory {
         self.visible = visible;
     }
 
+    pub(crate) fn nearest_deck(&self, ceiling: u8, focus: Vec2) -> Option<GridPos> {
+        // A sight cone can include empty air. Frame only previously observed
+        // parts, preferring the selected deck, then the nearest deck below it.
+        let distance = |p: GridPos| {
+            Vec2::new(f32::from(p.x) + 0.5, f32::from(p.y) + 0.5).distance_squared(focus)
+        };
+        self.terrain
+            .iter()
+            .filter(|(p, o)| {
+                p.z <= ceiling && o.layers.iter().any(|(l, _)| *l == crate::Layer::Part)
+            })
+            .map(|(&p, _)| p)
+            .min_by(|a, b| {
+                b.z.cmp(&a.z)
+                    .then_with(|| distance(*a).total_cmp(&distance(*b)))
+            })
+    }
+
     pub fn knows(&self, p: GridPos) -> bool {
         self.seen.contains(&p)
     }

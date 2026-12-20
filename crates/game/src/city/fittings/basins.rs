@@ -17,6 +17,10 @@ pub(crate) fn contains(site: Location, grid: &TileGrid, p: GridPos) -> bool {
         && grid.get(p).is_some_and(|part| part.kind == PartKind::Floor)
 }
 
+pub(crate) fn edges(site: Location, grid: &TileGrid, p: GridPos) -> u8 {
+    tiles::edges(p, |q| contains(site, grid, q))
+}
+
 pub(crate) const WATERLINE: f32 = 0.134;
 pub(super) const BED: f32 = -0.09;
 

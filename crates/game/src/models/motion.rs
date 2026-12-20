@@ -412,7 +412,12 @@ pub(crate) fn play_locomotion(
                 player.stop(index);
             }
         }
-        let blend = (walk.speed / (0.75 * CRUISE_SPEED)).min(1.);
+        // A passenger stands on the moving platform with both feet planted.
+        let blend = if walk.riding_lift() {
+            0.
+        } else {
+            (walk.speed / (0.75 * CRUISE_SPEED)).min(1.)
+        };
         let weight = blend * blend * (3. - 2. * blend);
         if let Some(witness) = clips.witness {
             if let Some((elapsed, reaction_weight)) =
@@ -503,6 +508,14 @@ impl WalkMotion {
         if from == cell {
             return;
         }
+        // A lift can be called from the adjacent tile. Board first rather
+        // than carrying the entire platform diagonally through a wall.
+        let pad = GridPos { z: from.z, ..cell };
+        if cell.z != from.z && from != pad && grid.fixture(pad) == Some(sim::grid::Fixture::Lift) {
+            self.push(pad, grid);
+            self.push(cell, grid);
+            return;
+        }
         let stairs = sim::path::stairs_link(grid, from, cell);
         let length = if stairs {
             let arc = Storey::STAIR_RADIUS * Storey::TREAD_ANGLE * self.storey.steps() as f32;
@@ -515,6 +528,12 @@ impl WalkMotion {
             length,
             stairs,
         });
+    }
+
+    pub(crate) fn riding_lift(&self) -> bool {
+        self.steps
+            .front()
+            .is_some_and(|step| !step.stairs && step.to.z != self.origin.z)
     }
 
     pub(crate) fn segment(&self) -> Option<[GridPos; 2]> {
@@ -654,6 +673,8 @@ mod tests {
                 let mut down = WalkMotion::at(landing, 0, storey);
                 up.push(landing, grid.grid());
                 down.push(foot, grid.grid());
+                assert_eq!(up.riding_lift(), x == 13);
+                assert_eq!(down.riding_lift(), x == 13);
                 let len = up.steps[0].length;
                 for k in 1..10 {
                     up.segment_distance = len * k as f32 / 10.;
@@ -669,6 +690,7 @@ mod tests {
                 }
                 up.advance(2.);
                 assert_eq!(up.translation(), storey.centre(landing));
+                assert!(!up.riding_lift());
             }
         }
     }

@@ -7,7 +7,15 @@
 //! the opening, a reverse angle toward the squad and explicit Page Up.
 //! Use `floors` to step down through every deck in both wings of each area.
 //! Use `finishes` for the opening, full section, top deck detail and entry-floor detail.
+//! Use `readability` for both wings with fog, reverse views and explicit floor selection.
+//! Use `motion` for a 30 fps inspection reel of moving scenery and damage.
+//! Use `profile` for CSV frame intervals (area, levels, view, samples, mean, median, p95 in ms).
 //! The offscreen target keeps the capture size independent of display scaling.
+
+#[path = "calyx_landmarks_check/motion.rs"]
+mod motion;
+#[path = "calyx_landmarks_check/profile.rs"]
+mod profile;
 
 use bevy::{
     camera::{RenderTarget, ShadowLodOrigin},
@@ -59,20 +67,28 @@ fn main() {
         grid: prototype_map(),
         focus: (3., 3.),
     })
-    .add_plugins(BattlePlugin {
-        state: prototype_state(),
-        enemy_delay: std::time::Duration::from_millis(350),
-    })
-    .add_plugins(ResultsPlugin)
-    .insert_resource(prototype_faction_names())
     .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
         std::time::Duration::from_secs_f32(1. / 30.),
     ))
     .add_systems(PostStartup, setup);
-    if matches!(
+    if mode.as_deref() == Some("motion") {
+        motion::setup(&mut app);
+        app.run();
+        return;
+    }
+    app.add_plugins(BattlePlugin {
+        state: prototype_state(),
+        enemy_delay: std::time::Duration::from_millis(350),
+    })
+    .add_plugins(ResultsPlugin)
+    .insert_resource(prototype_faction_names());
+    if mode.as_deref() == Some("profile") {
+        profile::setup(&mut app);
+    } else if matches!(
         mode.as_deref(),
-        Some("sections" | "areas" | "cutaways" | "floors" | "finishes")
+        Some("sections" | "areas" | "cutaways" | "floors" | "finishes" | "readability")
     ) {
+        let readability = mode.as_deref() == Some("readability");
         let floors = mode.as_deref() == Some("floors");
         let finishes = mode.as_deref() == Some("finishes");
         let plans = if finishes {
@@ -97,7 +113,7 @@ fn main() {
                     )
                 })
                 .collect()
-        } else if floors {
+        } else if floors || readability {
             megacity_tactics::playtest::areas()
                 .flat_map(|plan| {
                     plan.location
@@ -118,7 +134,7 @@ fn main() {
             plans,
             finishes,
             floors,
-            cutaways: mode.as_deref() == Some("cutaways"),
+            cutaways: readability || mode.as_deref() == Some("cutaways"),
         });
         app.add_systems(PreUpdate, tour.after(bevy::input::InputSystems))
             .add_systems(

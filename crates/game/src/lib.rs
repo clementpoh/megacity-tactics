@@ -85,7 +85,16 @@ impl Plugin for MapViewPlugin {
                 Update,
                 (
                     destruction::display,
-                    (destruction::animate, atmosphere::animate),
+                    (
+                        destruction::animate,
+                        atmosphere::animate,
+                        (
+                            city::fittings::motion::animate,
+                            city::fittings::motion::lifts,
+                            water::flow,
+                        )
+                            .run_if(not(resource_exists::<battle_view::BattlePaused>)),
+                    ),
                 )
                     .chain()
                     .after(MapViewSet::Levels)
@@ -475,6 +484,19 @@ fn sync_map(
             ..
         }) = model
         {
+            if look == Look::Part(Shape::Heap, Shade::Rubble)
+                && let Some(part) = original.get(pos)
+                && part.kind != PartKind::Rubble
+            {
+                let (shape, shade) = part_look(part);
+                if let Some(intact) =
+                    Visual::resolve(site, pos, original, Look::Part(shape, shade), storey)
+                {
+                    assets
+                        .fittings
+                        .ruins(&mut entity, intact, transform.rotation);
+                }
+            }
             if let Some(server) = &assets.scenery {
                 let scene = assets
                     .scenes
@@ -492,6 +514,16 @@ fn sync_map(
                 Look::Steam => &assets.cloud,
                 _ => &assets.surface,
             };
+            if pool
+                && look == Look::Surface(SurfaceShade::Water)
+                && let Some(site) = site
+            {
+                assets.pools.current(
+                    &mut entity,
+                    pos,
+                    city::fittings::basins::edges(site, original, pos),
+                );
+            }
             entity.insert((
                 Mesh3d(mesh.clone()),
                 MeshMaterial3d(if pool && look == Look::Surface(SurfaceShade::Water) {
@@ -529,6 +561,7 @@ pub fn handle_level_keys(
     mut view: ResMut<View>,
     sim: Option<Res<battle_view::BattleSim>>,
     target: Option<ResMut<camera::CameraTarget>>,
+    memory: Option<Res<fog::FogMemory>>,
 ) {
     // The arrow keys and WASD pan the camera (camera.rs), so levels have their own keys.
     if keys.just_pressed(KeyCode::Home) {
@@ -541,10 +574,32 @@ pub fn handle_level_keys(
         return;
     }
     if let Some(mut target) = target {
-        target.rig.frame_level(
-            sim.map(|s| s.storey()).unwrap_or_default(),
-            view.0.focused_level().unwrap_or(0),
-        );
+        // Preserve the selected cut even if the upper decks are unexplored.
+        // Looking toward an empty storey can put the entire squad off screen.
+        let level = match (view.0.focused_level(), memory) {
+            (Some(z), Some(memory)) => {
+                let focus = Vec2::from(target.focus);
+                memory.nearest_deck(z, focus).map_or(0, |at| {
+                    let nearest = Vec2::new(f32::from(at.x) + 0.5, f32::from(at.y) + 0.5);
+                    // Leave a deliberate pan alone when the deck is already near
+                    // the centre. A wider view can afford a larger margin.
+                    if focus.distance(nearest) > target.rig.distance() * 0.2 {
+                        target.focus = nearest.into();
+                    }
+                    at.z
+                })
+            }
+            (Some(z), None) => z,
+            (None, _) => sim
+                .as_ref()
+                .and_then(|s| s.battle())
+                .and_then(|b| b.unit(b.active()?))
+                .filter(|u| u.side() == sim::battle::Side::Squad)
+                .map_or(0, |u| u.pos().z),
+        };
+        target
+            .rig
+            .frame_level(sim.map(|s| s.storey()).unwrap_or_default(), level);
     }
 }
 

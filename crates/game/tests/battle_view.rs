@@ -1499,3 +1499,50 @@ fn shoppers_inspect_the_counter_and_release_the_pose_on_evacuation() {
         assert_eq!(pose(&app, e), Transform::IDENTITY);
     }
 }
+
+#[test]
+fn a_lift_carries_its_passenger_only_during_vertical_travel() {
+    let start = megacity_tactics::playtest::sections()
+        .find(|(name, _)| *name == "excavation")
+        .unwrap()
+        .1
+        .start();
+    let id = UnitId(1);
+    let pad = at(13, 4);
+    let from = sim::grid::neighbours_on_level(pad)
+        .find(|p| sim::path::is_standable(start.grid(), *p))
+        .unwrap();
+    let actors = Battle::new(vec![
+        Unit::new(id, Side::Squad, from, 10, 9),
+        Unit::new(UnitId(2), Side::Enemy, at(21, 15), 10, 1),
+    ]);
+    let mut app = model_app(SimState::mission(start.grid().clone(), 17, actors, 0), true);
+    app.update();
+    let rider = marker(&mut app, id);
+    for level in [0, 1] {
+        app.world_mut()
+            .resource_mut::<BattleSim>()
+            .send(Command::Interact {
+                unit: id,
+                at: GridPos { z: level, ..pad },
+            });
+        assert_eq!(app.world().resource::<BattleSim>().refusal(), None);
+        let mut in_transit = false;
+        for _ in 0..100 {
+            app.update();
+            if let Some(deck) = named_descendant(&mut app, rider, "Lift carriage") {
+                let centre = app
+                    .world()
+                    .get::<GlobalTransform>(deck)
+                    .unwrap()
+                    .translation();
+                assert!((centre.x - 13.5).abs() < 0.001 && (centre.z - 4.5).abs() < 0.001);
+                in_transit = true;
+            } else if in_transit {
+                break;
+            }
+        }
+        assert!(in_transit);
+        assert!(named_descendant(&mut app, rider, "Lift carriage").is_none());
+    }
+}

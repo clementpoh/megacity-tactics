@@ -1053,9 +1053,16 @@ impl Plugin for BattlePlugin {
             );
         // Tile outlines need gizmos, which headless test apps do not load.
         if app.is_plugin_added::<bevy::gizmos::GizmoPlugin>() {
+            app.init_gizmo_group::<SquadPins>();
+            let mut configs = app.world_mut().resource_mut::<GizmoConfigStore>();
+            let (pins, _) = configs.config_mut::<SquadPins>();
+            // Railings and tall furniture can hide a helmet even after a deck cut.
+            // Only squad pins can draw over geometry, never terrain or enemy markers.
+            pins.depth_bias = -1.;
+            pins.line.width = 2.5;
             app.add_systems(
                 Update,
-                draw_highlights
+                (draw_highlights, draw_pins)
                     .after(crate::cutaway::update)
                     .run_if(not(resource_exists::<BattlePaused>)),
             );
@@ -1123,6 +1130,59 @@ fn tier_colour(tier: ReachTier) -> Color {
         ReachTier::Plenty => Color::srgb(0.3, 1.0, 0.4),
         ReachTier::Little => Color::srgb(1.0, 0.8, 0.2),
         ReachTier::None => Color::srgb(0.8, 0.35, 0.2),
+    }
+}
+
+#[derive(Default, Reflect, GizmoConfigGroup)]
+struct SquadPins;
+
+fn draw_pins(
+    sim: Res<BattleSim>,
+    view: Option<Res<View>>,
+    markers: Query<(&UnitMarker, &WalkMotion, &Visibility)>,
+    cameras: Query<&Transform, With<Camera3d>>,
+    mut pins: Gizmos<SquadPins>,
+) {
+    let Some(battle) = sim.battle() else { return };
+    let active = squad_active(&sim);
+    if let Ok(camera) = cameras.single() {
+        for (marker, walk, visibility) in &markers {
+            if *visibility != Visibility::Hidden
+                && battle
+                    .unit(marker.0)
+                    .is_some_and(|unit| unit.side() == Side::Squad)
+                && view
+                    .as_ref()
+                    .and_then(|v| v.0.focused_level())
+                    .is_none_or(|level| level == marker.1.z)
+            {
+                squad_pin(
+                    &mut pins,
+                    camera,
+                    walk.translation(),
+                    Some(marker.0) == active,
+                );
+            }
+        }
+    }
+}
+
+fn squad_pin(pins: &mut Gizmos<SquadPins>, camera: &Transform, centre: Vec3, active: bool) {
+    let right = camera.right().as_vec3();
+    let up = camera.up().as_vec3();
+    let tip = centre + Vec3::Y * 0.59;
+    let width = if active { 0.125 } else { 0.084 };
+    let tint = if active {
+        hud::MINT
+    } else {
+        Color::srgb(0.77, 0.91, 1.)
+    };
+    for row in 0..if active { 2 } else { 1 } {
+        let p = tip + up * (row as f32 * 0.082);
+        for (point, colour) in [(p - up * 0.028, Color::srgb(0.02, 0.11, 0.14)), (p, tint)] {
+            let end = point + up * width * 0.55;
+            pins.linestrip([end - right * width, point, end + right * width], colour);
+        }
     }
 }
 
@@ -1314,11 +1374,10 @@ fn draw_cell(storey: crate::view::Storey, gizmos: &mut Gizmos, cell: GridPos, co
         storey.floor(cell.z) + 0.02,
         f32::from(cell.y) + 0.5,
     );
-    gizmos.rect(
-        Isometry3d::new(centre, Quat::from_rotation_x(std::f32::consts::FRAC_PI_2)),
-        Vec2::splat(0.9),
-        color,
-    );
+    let plane = Isometry3d::new(centre, Quat::from_rotation_x(std::f32::consts::FRAC_PI_2));
+    // An inner keyline keeps yellow and green legible on marble and glazed tiles.
+    gizmos.rect(plane, Vec2::splat(0.854), Color::srgb(0.035, 0.13, 0.16));
+    gizmos.rect(plane, Vec2::splat(0.9), color);
 }
 
 /// The six cells a unit can step to: four on its level, one above, one below.

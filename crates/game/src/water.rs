@@ -77,6 +77,8 @@ pub(super) fn drift(
 pub(super) struct Pools {
     sheets: [Handle<Mesh>; 16],
     pub(super) material: Handle<StandardMaterial>,
+    glint: Handle<Mesh>,
+    foam: Handle<StandardMaterial>,
 }
 
 impl Pools {
@@ -100,12 +102,93 @@ impl Pools {
         });
         Self {
             sheets,
+            glint: meshes.add(Cuboid::new(1., 0.002, 1.)),
+            foam: materials.add(StandardMaterial {
+                base_color: Color::srgba(0.72, 1., 0.97, 0.55),
+                alpha_mode: AlphaMode::Blend,
+                unlit: true,
+                ..default()
+            }),
             material: materials.add(crate::city::fittings::basins::material(images)),
+        }
+    }
+
+    // Narrow channels carry streaks parallel to their banks. Wide pools
+    // keep the shared ripple field. The water sheet owns every streak.
+    pub(super) fn current(&self, entity: &mut EntityCommands, p: sim::grid::GridPos, edges: u8) {
+        let along_x = match edges {
+            0b0101 | 0b0111 | 0b1101 => true,
+            0b1010 | 0b1011 | 0b1110 => false,
+            _ => return,
+        };
+        for lane in [0.16, -0.12] {
+            entity.with_child((
+                Name::new("Channel glint"),
+                Current {
+                    along_x,
+                    lane,
+                    phase: f32::from(p.x) * 0.39 + f32::from(p.y) * 0.63 + lane * 2.,
+                },
+                Mesh3d(self.glint.clone()),
+                MeshMaterial3d(self.foam.clone()),
+                bevy::light::NotShadowCaster,
+            ));
         }
     }
 
     pub(super) fn sheet(&self, p: sim::grid::GridPos) -> &Handle<Mesh> {
         &self.sheets[usize::from(p.x % 4 + 4 * (p.y % 4))]
+    }
+}
+
+#[derive(Component)]
+pub(super) struct Current {
+    along_x: bool,
+    lane: f32,
+    phase: f32,
+}
+
+impl Current {
+    fn pose(&self, t: f32) -> Transform {
+        let u = (t * (0.42 + self.lane * 0.32) + self.phase).rem_euclid(1.);
+        let swell = (std::f32::consts::PI * u).sin();
+        let length = 0.001 + 0.24 * swell * swell;
+        let orientation = Quat::from_rotation_y(if self.along_x {
+            0.
+        } else {
+            std::f32::consts::FRAC_PI_2
+        });
+        Transform::from_translation(
+            orientation * Vec3::new(0.75 * (u - 0.5), 0.004, self.lane + 0.023 * (TAU * u).sin()),
+        )
+        .with_scale(Vec3::new(length, 1., 0.018))
+        .with_rotation(orientation)
+    }
+}
+
+pub(super) fn flow(
+    time: Res<Time>,
+    memory: Option<Res<crate::fog::FogMemory>>,
+    cells: Query<(&crate::CellPos, &Visibility)>,
+    mut streaks: Query<
+        (&Current, &ChildOf, &mut Transform, &mut Visibility),
+        Without<crate::CellPos>,
+    >,
+) {
+    for (current, parent, mut pose, mut visibility) in &mut streaks {
+        let Ok((cell, shown)) = cells.get(parent.parent()) else {
+            continue;
+        };
+        let live = *shown != Visibility::Hidden
+            && memory.as_ref().is_none_or(|m| m.visible.contains(&cell.0));
+        visibility.set_if_neq(if live {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        });
+        if live {
+            *pose = current.pose(time.elapsed_secs());
+        }
     }
 }
 

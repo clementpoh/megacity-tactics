@@ -403,4 +403,79 @@ fn an_aqueduct_flood_stays_on_the_paving_beside_the_recessed_channel() {
     let surface = heights(&mut app, channel);
     assert!(surface > 0. && surface < 0.16);
     assert_eq!(heights(&mut app, spill), 0.22);
+    let world = app.world_mut();
+    let streaks = world
+        .query::<(&Name, &ChildOf)>()
+        .iter(world)
+        .filter(|(name, _)| name.as_str() == "Channel glint")
+        .map(|(_, parent)| world.get::<CellPos>(parent.parent()).unwrap().0)
+        .collect::<Vec<_>>();
+    assert!(streaks.contains(&channel));
+    assert!(!streaks.contains(&spill));
+}
+
+#[test]
+fn wreckage_matches_the_original_fitting_and_clears_with_repairs() {
+    use megacity_tactics::{battle_view::BattleSim, playtest};
+    use sim::sites::Area::*;
+    for (area, model, mark, fragment) in [
+        (Residence, "Sofa", "Broken seat", "Timber"),
+        (Glasshouse, "Window", "Jagged glass", "Glass shard"),
+        (Treatment, "Machine", "Bent casing", "Metal offcut"),
+    ] {
+        let plan = playtest::areas()
+            .find(|p| p.location.area() == area)
+            .unwrap();
+        let mut sim = BattleSim::new(plan.start());
+        sim.launch(plan);
+        let grid = sim.start().grid().clone();
+        let mut app = map_app(grid.clone());
+        app.insert_resource(sim);
+        app.update();
+        let drawn = app.world().resource::<DrawnCells>();
+        let pos = grid
+            .iter()
+            .find_map(|(p, _)| (drawn.model(p) == Some(model)).then_some(p))
+            .unwrap();
+        let count = |app: &mut App, label: &str| {
+            let world = app.world_mut();
+            world
+                .query::<&Name>()
+                .iter(world)
+                .filter(|n| n.as_str() == label)
+                .count()
+        };
+        app.world_mut().resource_mut::<MapGrid>().0.damage(pos, 100);
+        app.update();
+        assert_eq!(count(&mut app, mark), 1);
+        assert!(count(&mut app, fragment) > 0);
+        // A new generation can load an already destroyed cell. No repeated impact.
+        app.world_mut().resource_mut::<BattleSim>().restart();
+        app.world_mut().resource_mut::<MapGrid>().set_changed();
+        app.update();
+        assert_eq!(count(&mut app, mark), 1);
+        assert_eq!(count(&mut app, fragment), 0);
+        app.world_mut().resource_mut::<MapGrid>().0 = grid;
+        app.update();
+        assert_eq!(count(&mut app, mark), 0);
+    }
+}
+
+#[test]
+fn only_broken_power_and_gas_hardware_leave_scorch_marks() {
+    let mut app = map_app(prototype_map());
+    app.update();
+    for (at, expected) in [(WATER_MAIN_AT, 0), (CONDUIT_AT, 1), (SPINE_GAS_AT, 2)] {
+        app.world_mut().resource_mut::<MapGrid>().0.damage(at, 100);
+        app.update();
+        let world = app.world_mut();
+        assert_eq!(
+            world
+                .query::<&Name>()
+                .iter(world)
+                .filter(|n| n.as_str() == "Scorch mark")
+                .count(),
+            expected
+        );
+    }
 }

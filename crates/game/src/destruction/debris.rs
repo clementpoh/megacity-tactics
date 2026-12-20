@@ -18,6 +18,7 @@ pub(crate) struct Palette {
     grain: Handle<Mesh>,
     glass: Handle<StandardMaterial>,
     stone: Handle<StandardMaterial>,
+    metal: Handle<StandardMaterial>,
     timber: Handle<StandardMaterial>,
     fruit: [Handle<StandardMaterial>; 3],
     haze: [Handle<StandardMaterial>; 12],
@@ -44,6 +45,12 @@ pub(crate) fn materials(
             alpha_mode: AlphaMode::Blend,
             perceptual_roughness: 0.12,
             metallic: 0.32,
+            ..default()
+        }),
+        metal: paint.add(StandardMaterial {
+            base_color: Color::srgb(0.39, 0.58, 0.64),
+            metallic: 0.78,
+            perceptual_roughness: 0.29,
             ..default()
         }),
         stone: paint.add(Color::srgb(0.62, 0.60, 0.54)),
@@ -136,6 +143,13 @@ pub(super) fn scatter(commands: &mut Commands, root: Entity, p: &Palette, change
                 &p.glass,
                 Vec3::new(0.145, 0.23, 0.012),
             )
+        } else if surface.debris == Debris::Metal {
+            (
+                "Metal offcut",
+                &p.bar,
+                &p.metal,
+                Vec3::new(0.28, 0.125, 0.022),
+            )
         } else if wood {
             ("Timber", &p.bar, &p.timber, Vec3::new(0.32, 0.046, 0.048))
         } else {
@@ -183,6 +197,14 @@ pub(super) fn scatter(commands: &mut Commands, root: Entity, p: &Palette, change
             to.x = from.x + 0.32 * dir.x;
             to.z = depth + 0.46 * dir.z;
         }
+        // A fragment that remains after the impact must stay on its own
+        // rubble. Neighbouring cells can be water, a cutaway or empty air.
+        let keep = broken && (i % 3 == 0 || fruit && i % 2 == 0);
+        if keep {
+            let margin = 0.49 - 0.5 * size.xy().length();
+            to.x = to.x.clamp(-margin, margin);
+            to.z = to.z.clamp(-margin, margin);
+        }
         let from = from.with_y(from.y.max(to.y));
         commands.spawn((
             Name::new(name),
@@ -195,13 +217,17 @@ pub(super) fn scatter(commands: &mut Commands, root: Entity, p: &Palette, change
                 size,
                 lift: 0.5 + 1.18 * variation,
                 spin: angle,
-                keep: broken && (i % 3 == 0 || fruit && i % 2 == 0),
+                keep,
             },
         ));
     }
-    for i in 0..if !broken || glass { 5 } else { 13 } {
+    // A snapped pane or a bent metal panel does not throw masonry dust.
+    if glass || surface.debris == Debris::Metal {
+        return;
+    }
+    for i in 0..if broken { 13 } else { 5 } {
         let a = seed + i as f32 * 2.4;
-        let size = (0.39 + 0.07 * (i % 5) as f32) * if broken && !glass { 1. } else { 0.52 };
+        let size = (0.39 + 0.07 * (i % 5) as f32) * if broken { 1. } else { 0.52 };
         let offset = Vec3::new(a.cos() * 0.58, 0.18 + (i % 3) as f32 * 0.14, a.sin() * 0.58);
         commands.spawn((
             Name::new("Settling dust"),

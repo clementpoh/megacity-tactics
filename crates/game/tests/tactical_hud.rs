@@ -377,3 +377,71 @@ fn automatic_cut_clears_multiple_decks_above_an_upper_agent() {
     press(&mut app, KeyCode::Home);
     assert_eq!(shown(&mut app), [true, false, false]);
 }
+
+#[test]
+fn deck_selection_frames_known_terrain_even_when_the_sight_cone_includes_empty_air() {
+    let mut app = battle();
+    for plan in megacity_tactics::playtest::areas() {
+        for location in plan
+            .location
+            .building()
+            .locations()
+            .filter(|s| s.area() == plan.location.area())
+        {
+            app.world_mut()
+                .resource_mut::<BattleSim>()
+                .launch(sim::city::MissionPlan { location, ..plan });
+            app.update();
+            let sim = app.world().resource::<BattleSim>();
+            let grid = sim.state().grid();
+            let memory = app.world().resource::<FogMemory>();
+            let known = grid
+                .iter()
+                .filter(|(p, part)| part.is_some() && memory.knows(*p))
+                .map(|(p, _)| p.z)
+                .max()
+                .unwrap();
+            let rise = sim.storey().base(known);
+            let deck: Vec<_> = grid
+                .iter()
+                .filter(|(p, part)| p.z == known && part.is_some() && memory.knows(*p))
+                .map(|(p, _)| Vec2::new(f32::from(p.x) + 0.5, f32::from(p.y) + 0.5))
+                .collect();
+            let battle = sim.battle().unwrap();
+            let reach = battle.reach(grid);
+            assert!(reach.keys().any(|&p| memory.knows(p)), "{location:?}");
+            for &to in reach.keys().filter(|p| memory.knows(**p)) {
+                let steps = megacity_tactics::battle_input::commands_for_click(grid, battle, to);
+                let mut attempt = BattleSim::new(sim.state().clone());
+                for step in steps {
+                    attempt.send(step);
+                    assert_eq!(attempt.refusal(), None, "{location:?} {to:?}");
+                }
+                let unit = battle.active().unwrap();
+                assert_eq!(
+                    attempt.battle().unwrap().unit(unit).unwrap().pos(),
+                    to,
+                    "{location:?}"
+                );
+            }
+            let opening = memory.clone();
+            press(&mut app, KeyCode::PageUp);
+            assert_eq!(
+                app.world().resource::<View>().0.focused_level(),
+                Some(location.levels() - 1)
+            );
+            let target = app.world().resource::<CameraTarget>();
+            assert!(
+                deck.iter()
+                    .any(|p| p.distance(target.focus.into()) <= 0.2 * target.rig.distance()),
+                "{location:?}"
+            );
+            let aimed =
+                target.rig.transform(target.focus).translation.y - target.rig.offset().1 - 0.45;
+            assert!((aimed - rise).abs() < 0.001, "{location:?}");
+            press(&mut app, KeyCode::Home);
+            assert_eq!(app.world().resource::<View>().0.focused_level(), None);
+            assert_eq!(*app.world().resource::<FogMemory>(), opening);
+        }
+    }
+}

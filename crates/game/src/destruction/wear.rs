@@ -4,7 +4,7 @@ use bevy::prelude::*;
 
 use super::{Palette, Scars, Scenery};
 
-use crate::city::fittings::Fitting;
+use crate::city::fittings::{Fitting, Piece, motion::Moving};
 use crate::visual::{Debris, Model, Visual};
 
 pub(super) fn mark(
@@ -32,6 +32,11 @@ pub(super) fn mark(
             .entity(root)
             .insert(crate::atmosphere::Detail::canvas(cell));
     }
+    // These wear surfaces are on the moving head, not the fixed housing.
+    if let Model::Built(Fitting::Furniture(piece @ (Piece::Machine | Piece::Rollers))) = model.model
+    {
+        commands.entity(root).insert(Moving(piece));
+    }
     let surface = |v: Vec2| {
         let Vec2 { x, y } = v;
         let h = model.surface().height;
@@ -45,6 +50,12 @@ pub(super) fn mark(
                 y,
             ),
             Model::Scene(StationPlanter) => Vec3::new(x, h + 0.002, y * 0.55 + 0.133),
+            Model::Built(Fitting::Furniture(Piece::Machine)) => {
+                Vec3::new(x * 0.18, h + 0.002, y * 0.18)
+            }
+            Model::Built(Fitting::Furniture(Piece::Rollers)) => {
+                Vec3::new(x * 0.46, h - 0.016, y * 0.4)
+            }
             Model::Built(Fitting::Foot) => Vec3::new(x * 0.31, h + 0.002, y),
             Model::Built(Fitting::Landing) => Vec3::new(x, h + 0.002, y * 0.5 - 0.19),
             _ => Vec3::new(x, h + 0.002, y),

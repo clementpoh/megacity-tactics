@@ -168,7 +168,7 @@ pub(super) fn bed(m: &mut Batch, surgical: bool) {
         m.block(arm + v(-0.064, 0.91, 0.), v(0.175, 0.069, 0.08), 0., IVORY);
     }
 }
-pub(super) fn conveyor(m: &mut Batch, pressing: bool) {
+pub(super) fn conveyor(m: &mut Batch, moving: &mut Batch, pressing: bool) {
     let v = Vec3::new;
     m.block(up(0.365), v(0.96, 0.42, 0.68), 0., NAVY);
     for s in [-1., 1.] {
@@ -186,11 +186,11 @@ pub(super) fn conveyor(m: &mut Batch, pressing: bool) {
             m.block(v(0., 0.57, z), v(0.32, 0.83, 0.12), 0., OCHRE);
         }
         m.block(up(0.947), v(0.46, 0.13, 0.93), 0., OCHRE);
-        m.disk(up(0.75), 0.12, 0.14, STEEL);
-        m.disk(up(0.715), 0.23, 0.066, NAVY);
+        moving.disk(up(0.75), 0.12, 0.19, STEEL);
+        moving.disk(up(0.715), 0.23, 0.066, NAVY);
     } else {
-        m.block(up(0.713), v(0.38, 0.156, 0.33), 0., CLAY);
-        m.block(up(0.798), v(0.18, 0.018, 0.12), 0., IVORY);
+        moving.block(up(0.713), v(0.38, 0.156, 0.33), 0., CLAY);
+        moving.block(up(0.798), v(0.18, 0.018, 0.12), 0., IVORY);
     }
 }
 pub(super) fn reel(m: &mut Batch) {

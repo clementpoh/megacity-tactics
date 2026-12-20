@@ -7,7 +7,9 @@ use sim::sites::{Architecture, Area, Location};
 pub(crate) mod basins;
 mod identity;
 mod materials;
+pub(crate) mod motion;
 use super::texture::Finish as Skin;
+mod remains;
 mod surround;
 mod tiles;
 pub(crate) mod traces;
@@ -38,18 +40,18 @@ macro_rules! catalogue {
     };
 }
 catalogue! {
-    Shutter => (1.46, Chips),
-    LiftPad => (0.174, Chips),
+    Shutter => (1.46, Metal),
+    LiftPad => (0.174, Metal),
     Column => (1.43, Chips),
-    Pier => (1.30, Chips),
+    Pier => (1.30, Metal),
     Seat => (0.535, Timber),
     Counter => (work::CABINET, Timber),
     Planter => (0.533, Chips),
     Console => (work::CABINET, Chips),
     Stacks => (1.28, Timber),
     Cot => (0.725, Timber),
-    Machine => (0.878, Chips),
-    Bars => (1.31, Chips),
+    Machine => (0.878, Metal),
+    Bars => (1.31, Metal),
     Window => (1.344, Glass),
     Sofa => (0.57, Timber),
     Stall => (0.625, Produce),
@@ -58,10 +60,10 @@ catalogue! {
     Ledger => (work::CABINET, Timber),
     Ward => (0.611, Chips),
     Theatre => (0.611, Chips),
-    Rollers => (0.807, Chips),
-    Press => (1.012, Chips),
+    Rollers => (0.807, Metal),
+    Press => (1.012, Metal),
     Pallet => (0.695, Timber),
-    Cable => (0.823, Chips),
+    Cable => (0.823, Metal),
     Dispensary => (work::TOP, Glass),
     LaboratoryBench => (work::TOP, Glass),
     Baking => (work::TOP, Timber),
@@ -71,7 +73,7 @@ catalogue! {
     Orrery => (work::TOP + 0.076, Chips),
     Bonds => (work::TOP, Chips),
     StudioCamera => (work::TOP, Chips),
-    Relay => (work::TOP, Chips),
+    Relay => (work::TOP, Metal),
     Candles => (work::TOP, Timber),
     Files => (work::TOP, Timber),
     Tea => (work::TOP, Timber),
@@ -102,13 +104,14 @@ pub(crate) fn uniform(id: sim::grid::FactionId) -> Color {
 const NAVY: Paint = GLASS.tint(0x193a48);
 const OAK: Paint = SHADE.tint(0x8c4a2c);
 const RED: Paint = CLAY.tint(0xb3432f);
-fn mesh(kind: Piece) -> Mesh {
+fn mesh(kind: Piece) -> (Mesh, Option<Mesh>) {
+    let mut moving = Batch::enamel();
     let mut m = Batch::enamel();
     let v = Vec3::new;
     m.block(up(0.075), v(1., 0.15, 1.), 0., STONE);
     match kind {
         Ward | Theatre => work::bed(&mut m, kind == Theatre),
-        Rollers | Press => work::conveyor(&mut m, kind == Press),
+        Rollers | Press => work::conveyor(&mut m, &mut moving, kind == Press),
         Cable => work::reel(&mut m),
         Pallet => work::freight(&mut m),
         Dispensary => work::bench(&mut m, work::Top::Bottles, work::PLUM),
@@ -217,7 +220,7 @@ fn mesh(kind: Piece) -> Mesh {
         Fern => {
             m.drum(up(0.15), 0.27, 0.41, 0.32, 10, CLAY);
             m.ring(up(0.45), 0.39, 0.053, 0.061, IVORY);
-            m.tree(up(0.46), 0.91, 3);
+            moving.tree(up(0.46), 0.91, 3);
             for j in 0..8 {
                 let a = j as f32 * 2.4;
                 m.drum(
@@ -298,7 +301,7 @@ fn mesh(kind: Piece) -> Mesh {
             m.block(up(0.51), v(0.94, 0.045, 0.89), 0., COPPER);
             for i in 0..6 {
                 let p = radial(i as f32 * 1.047) * 0.26 + up(0.53);
-                m.drum(
+                moving.drum(
                     p,
                     0.19,
                     0.105,
@@ -337,7 +340,17 @@ fn mesh(kind: Piece) -> Mesh {
                 m.disk(up(h), 0.46, 0.058, CLAY);
             }
             m.drum(up(0.72), 0.42, 0.22, 0.11, 12, SHADE);
-            m.disk(up(0.83), 0.18, 0.048, BRASS);
+            m.disk(up(0.83), 0.22, 0.022, NAVY);
+            moving.disk(up(0.852), 0.068, 0.026, BRASS);
+            for i in 0..5 {
+                let a = i as f32 * std::f32::consts::TAU / 5.;
+                moving.block(
+                    radial(a) * 0.128 + up(0.864),
+                    v(0.065, 0.018, 0.162),
+                    a + 0.27,
+                    if i == 0 { IVORY } else { COPPER },
+                );
+            }
         }
         Bars => {
             m.block(up(0.73), v(0.98, 1.16, 0.41), 0., NAVY);
@@ -349,14 +362,16 @@ fn mesh(kind: Piece) -> Mesh {
             }
         }
     }
-    m.mesh()
+    (m.mesh(), moving.surfaces().next().map(|(_, mesh)| mesh))
 }
 pub(crate) struct Fittings {
+    remains: remains::Remains,
     palette: materials::Materials,
     spans: vertical::Spans,
     desks: BTreeMap<Architecture, Handle<Mesh>>,
     floors: tiles::Floors,
     models: BTreeMap<Piece, Handle<Mesh>>,
+    moving: BTreeMap<Piece, Handle<Mesh>>,
     finish: Handle<StandardMaterial>,
     polished: Handle<StandardMaterial>,
     worn: Handle<StandardMaterial>,
@@ -367,7 +382,17 @@ impl Fittings {
         materials: &mut Assets<StandardMaterial>,
         images: Option<&mut Assets<Image>>,
     ) -> Self {
+        let mut models = BTreeMap::new();
+        let mut moving = BTreeMap::new();
+        for &piece in Piece::ALL {
+            let (frame, part) = mesh(piece);
+            models.insert(piece, meshes.add(frame));
+            if let Some(part) = part {
+                moving.insert(piece, meshes.add(part));
+            }
+        }
         Self {
+            remains: remains::Remains::new(meshes),
             palette: materials::Materials::new(materials, images),
             spans: vertical::Spans::new(meshes),
             desks: [
@@ -381,11 +406,8 @@ impl Fittings {
             .map(|style| (style, meshes.add(traces::model(style))))
             .collect(),
             floors: tiles::Floors::new(meshes),
-            models: Piece::ALL
-                .iter()
-                .copied()
-                .map(|p| (p, meshes.add(mesh(p))))
-                .collect(),
+            models,
+            moving,
             polished: materials.add(StandardMaterial {
                 perceptual_roughness: 0.34,
                 metallic: 0.08,
@@ -480,6 +502,11 @@ impl Fittings {
                     .with_rotation(Quat::from_rotation_x(std::f32::consts::FRAC_PI_2))
                     .with_scale(Vec3::new(0.22, 0.08, 0.22)),
             ));
+        }
+        if let Fitting::Furniture(piece) = fit
+            && let Some(part) = self.moving.get(&piece)
+        {
+            entity.with_child((motion::Moving(piece), Mesh3d(part.clone()), paint.clone()));
         }
         entity.insert((mesh, paint));
     }
@@ -623,9 +650,7 @@ impl Fitting {
                 return None;
             }
             if basins::contains(site, grid, pos) {
-                return Some(Self::Basin(tiles::edges(pos, |p| {
-                    basins::contains(site, grid, p)
-                })));
+                return Some(Self::Basin(basins::edges(site, grid, pos)));
             }
             return Some(Self::Floor(site));
         }
@@ -686,13 +711,19 @@ mod tests {
             );
         }
         for &piece in Piece::ALL {
-            let m = meshes.get(&fittings.models[&piece]).unwrap();
-            let vertices = m
-                .attribute(Mesh::ATTRIBUTE_POSITION)
-                .unwrap()
-                .as_float3()
-                .unwrap();
-            let height = vertices.iter().map(|v| v[1]).fold(0., f32::max);
+            let height = std::iter::once(&fittings.models[&piece])
+                .chain(fittings.moving.get(&piece))
+                .flat_map(|id| {
+                    meshes
+                        .get(id)
+                        .unwrap()
+                        .attribute(Mesh::ATTRIBUTE_POSITION)
+                        .unwrap()
+                        .as_float3()
+                        .unwrap()
+                })
+                .map(|v| v[1])
+                .fold(0., f32::max);
             let surface = piece.surface();
             let row = format!(
                 "| {piece:?} | {height:.4} | {:.4} | {:?} |",
@@ -795,6 +826,14 @@ mod tests {
                 if let Some(fit) = Fitting::resolve(Some(site), p, grid, Look::Part(shape, shade)) {
                     let (model, _) = assets.draw(fit, p, grid);
                     assert!(extent(&model).1 <= bottom, "{site:?} {p:?}");
+                    if let Fitting::Furniture(piece) = fit
+                        && let Some(part) = assets.moving.get(&piece)
+                    {
+                        assert!(
+                            extent(&Mesh3d(part.clone())).1 + 0.03 <= bottom,
+                            "{site:?} {piece:?}"
+                        );
+                    }
                 }
             }
             assert_eq!(stairs > 0, site.levels() > 1);
