@@ -20,7 +20,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 7;
+const VERSION: u8 = 8;
 
 #[derive(Serialize, Deserialize)]
 struct Attempt {
@@ -126,6 +126,10 @@ enum Decision {
 #[derive(Serialize, Deserialize)]
 struct Journal {
     version: u8,
+    // Freeze the migration boundary. Recomputing it every time would
+    // silently replay new days under the single-incident schedule.
+    #[serde(default)]
+    original_days: u64,
     history: Vec<Decision>,
     active: Option<Attempt>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -139,7 +143,33 @@ impl Journal {
         if !(2..=VERSION).contains(&self.version) {
             return Err(invalid("unsupported campaign version"));
         }
-        let mut city = CityLayer::prototype();
+        use sim::city::{Campaign, PROTOTYPE_SEED, Pacing, prototype_districts};
+        let recorded_days = self
+            .history
+            .iter()
+            .filter(|action| {
+                matches!(
+                    action,
+                    Decision::LegacyWait
+                        | Decision::Wait
+                        | Decision::Debrief(_)
+                        | Decision::Selective(_)
+                        | Decision::Publish(_)
+                )
+            })
+            .count() as u64
+            + u64::from(self.active.is_some());
+        if self.version < 8 {
+            self.original_days = recorded_days;
+        } else if self.original_days > recorded_days {
+            return Err(invalid("campaign pacing boundary exceeds recorded days"));
+        }
+        let (campaign, news) = Campaign::with_pacing(
+            prototype_districts(),
+            PROTOTYPE_SEED,
+            Pacing::CurrentFrom(self.original_days + 1),
+        );
+        let mut city = CityLayer::new(campaign, news);
         for action in &mut self.history {
             if self.version < 7 && matches!(action, Decision::Wait) {
                 *action = Decision::LegacyWait;
@@ -247,6 +277,7 @@ pub fn install(app: &mut App, path: PathBuf) -> io::Result<()> {
             .map_err(|e| invalid(&format!("{}: {e}", path.display())))?,
         Err(e) if e.kind() == io::ErrorKind::NotFound => Journal {
             version: VERSION,
+            original_days: 0,
             history: vec![],
             active: None,
             explored: Vec::new(),

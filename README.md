@@ -73,7 +73,9 @@ changed. Their personnel will be in the section if you deploy.
 
 ### What changes after a mission
 
-The Senate pays 5 per day and 20 per win. At debrief, compare projected funds, heat, secrecy and spread. With witnesses, **Suppress** preserves secrecy, **Selective** costs 3 secrecy and **Publish** costs 9. Secrecy starts at 100. The press arrives earlier at 70, panic spreads farther at 40, and hearings reduce payments for suppression at 20. At zero the news is public and you keep playing.
+Two calls start open. One new case can open each day, with a second on even-numbered days if a district is free. Each lasts two days. **Due today** marks the last chance to respond. With two deadlines today, taking one leaves the other to its owner.
+
+The Senate pays 5 per day. A win pays 20 when starting secrecy is above 40 and 10 otherwise. Crossing 40 at debrief affects the next win. At debrief, compare projected funds, heat, secrecy and spread. With witnesses, **Suppress** preserves secrecy, **Selective** costs 3 secrecy and **Publish** costs 9. Secrecy starts at 100. The press arrives earlier at 70, panic spreads farther at 40, and hearings reduce payments for suppression at 20. At zero the news is public and you keep playing.
 
 A missed case adds 5 spread in that district and defeat adds 10. Win an investigation to remove 5 or containment to remove 10. Look for extra Windows at 10, flooding and Silt at 20, and more containment calls at 30. Heat fades over time. Spread persists. Enemies now investigate sounds and remember places for three rounds. Breaking sight still protects you from an unseen attack unless a Window shares your position. See [the rules and tuning values](docs/decisions/0038-campaign-pressure.md).
 
@@ -86,7 +88,7 @@ Returning agents improve through practice. Direct hits on enemies with **Quick**
 To [compare five campaign strategies](docs/design/campaign-balance.md) without opening a window or touching your save, run the following command for 100 seeds and 25 days starting at seed 1.
 
 ```sh
-cargo run -p sim --example campaign_balance -- 100 25 1 > balance.csv
+cargo run --release -p sim --example campaign_balance -- 100 25 1 current > balance.csv 2> stalls.log
 ```
 
 ### Saving and resuming
@@ -100,7 +102,7 @@ campaign without touching the default one.
 cargo run -- --campaign saves/second.json
 ```
 
-This build writes campaign journal version 7 and tactical recording version 8. Compatible campaign slots from versions 2 through 6 upgrade on the first successful autosave after validation. Earlier waits and missions retain the previous economy. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
+This build writes campaign journal version 8 and tactical recording version 8. Compatible campaign slots from versions 2 through 7 upgrade on the first successful autosave after validation. Earlier days and any mission already in progress retain their previous schedule and payments. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
 and mission commands. A broken file, unsupported version or mission hash
 mismatch stops loading before the game writes to that slot. The tactical
 `--replay` command remains separate. Use one running game per save file.

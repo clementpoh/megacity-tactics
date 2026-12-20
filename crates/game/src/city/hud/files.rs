@@ -471,11 +471,11 @@ impl Layout {
                 p.spawn(self.label("Restoration ledger", 24., INK, true));
                 p.spawn(self.label(
                     format!(
-                        "Day {} · Funding {} · +{} daily · +{} per win",
+                        "Day {} · Funding {} · +{} daily · Base fee {}",
                         c.day(),
                         c.funding(),
                         sim::city::DAILY_GRANT,
-                        sim::city::VICTORY_PAYMENT
+                        c.victory_fee()
                     ),
                     17.,
                     GREEN,

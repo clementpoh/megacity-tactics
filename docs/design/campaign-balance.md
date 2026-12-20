@@ -1,13 +1,26 @@
 # Campaign balance
 
-Run from the repository root. The first command produces one CSV row per seed and policy. The second prints a Markdown comparison and rejects duplicate seeds, incomplete policy groups and mixed horizons.
+Use the same seeds, horizon and five policies for each group. The schedule and fee rules are in [ADR 0038](../decisions/0038-campaign-pressure.md). Run from the repository root. Output goes to the ignored playtest folder. Use new filenames to keep earlier results.
 
 ```sh
-cargo run -p sim --example campaign_balance -- 100 25 1 > balance.csv
-python3 scripts/summarize_campaign.py < balance.csv
+mkdir -p playtests
+cargo build --release -p sim --example campaign_balance
+for group in original overlap current
+do
+  cargo run --quiet --release -p sim --example campaign_balance -- 100 25 1 "$group" > "playtests/$group.csv" 2> "playtests/$group.log" || exit 1
+  python3 scripts/summarize_campaign.py < "playtests/$group.csv" || exit 1
+done
 ```
 
-Arguments are seed count, days to play and first seed. Omit them for the same defaults. Use `1 25 42` to investigate seed 42. These runs use the simulation crate directly, leave campaign saves alone and never launch Bevy.
+Arguments are seed count, days, first seed and cohort. The default is `100 25 1 current`. The example runs the simulation without opening a window or accessing campaign saves. It writes one CSV row per seed and policy. The summariser rejects duplicate seeds, incomplete groups, mixed horizons and mixed cohorts.
+
+| Cohort | Calls at day end, subject to capacity | Victory fee before withholding |
+| --- | --- | --- |
+| `original` | One each day | 20 |
+| `overlap` | One each day plus one on even days | 20 |
+| `current` | Same as overlap | 20 above 40 secrecy, otherwise 10 |
+
+All three cohorts use the revised navigation. To reproduce the earlier driver on the same terrain, use revision `332438f` with the three numeric arguments only.
 
 ## What the agents do
 
@@ -23,7 +36,17 @@ Every strategy restores Workshop, Quarters, Laboratory, then Containment as fund
 
 The script attempts adjacent rescues first. It starts with the squad’s visible terrain, updates terrain as scouts explore, remembers last seen enemy positions and searches the edges of known terrain. It uses the squad's sight for people, public objective markers and the cost and legality checks for the next step. It can attempt a stair before seeing the landing. It does not use a complete floor plan to route to the objective. It moves a lead agent for single-person tasks, approaches civilians from an orthogonal neighbour, and uses the normal enemy turn planner. It sends commands through replay, including normal rolls and refusals. A refused order stops the run with the mission and order for diagnosis. The script does not plan specialised actions like Watch or manage reserves proactively.
 
+Each scout remembers occupied cells when turning away and rechecks them when visible or when the search runs dry. It prioritises unexplored stairs toward the goal and avoids repeated searches through disconnected galleries. The named courier returns even if another agent has resumed duty. A stranded courier can ask a nearby visitor to evacuate. After giving the rescue order, the lead agent clears the staircase so the escort can descend.
+
+## Diagnosing stalls
+
 If a mission is unresolved after 30 rounds or 1,000 orders, the driver discards the attempted launch and waits a day in the original campaign. A stall is neither a loss nor a win. The wait can let a case expire. A grounded day means nobody was ready. Starting seeds match across policies, but launching draws from campaign randomness and inquiries affect available districts. Later cases can diverge.
+
+At the limit, the driver replays all recorded commands from the original mission plan and verifies the final state hash. A mismatch fails the run. It also continues the attempt separately for up to 60 rounds or 2,000 orders in total. This does not change the scored wait. Standard error contains one line per stall with the campaign seed, policy, day, pacing, continuation outcome, site, mission seed, objective, marker routes, order count, hash and command log. `continuation=None` means the second limit was also reached.
+
+For example, run `cargo run --quiet --release -p sim --example campaign_balance -- 1 4 10 original` and inspect the Aggressive entry on day 4. Use the same build. These are diagnostic logs for the campaign example. The game's `--replay` expects a tactical recording instead.
+
+Route checks run after the scoring deadline. They compare the actual terrain with current occupants and the squad's remembered terrain. They never supply the planner with hidden information. A rescue marker is normally occupied by the person being rescued. An open route to a marker cannot establish whether a civilian can reach a safe exit or whether combat permits the move.
 
 ## Reading the figures
 
@@ -32,10 +55,69 @@ If a mission is unresolved after 30 rounds or 1,000 orders, the driver discards 
 - Heat sums all districts at the end. Peak heat is the largest single district reading after daily decay. Inquiries and exposés count openings.
 - HQ completion day counts elapsed days, with zero for an incomplete headquarters. Rooms count openings. Damage is property value. Witnesses count people once per mission without the press cost multiplier.
 - Deaths are permanent roster losses. Wounds count recoveries, so one agent can appear several times. The CSV separates hires, days grounded and stalls for each objective.
-
 - Secrecy is the final city value. Public counts campaigns at zero. Mean spread sums the four districts per campaign, then averages those sums. The three threshold columns count campaigns in which any one district reached the threshold at least once. The CSV includes final worst district, peak district, payments actually received, aid hires and money paid for recruits.
+- A conflict day starts with at least two cases due that day. Expired counts all cases left unanswered. Wins under alarm count victories starting at 40 secrecy or below, including those owed to the Senate.
 
-## Campaign pressure run on 2026-12-20
+## Campaign pacing trials on 2026-12-20
+
+The old 214-stall comparison predates interactive terrain. Rerunning the earlier planner on `332438f` gave 195 stalls. Use that as the navigation baseline. The next three groups use the same revised planner and build. Each group covers 100 seeds × 5 policies × 25 days = 12,500 days. The table below excludes the passive policy, leaving 400 active campaigns and 10,000 days per row. Threshold columns count campaigns where at least one district reached the given spread.
+
+| Rules | Wins | Defeats | Stalls | Days with competing deadlines | Expired cases | Reached 20 | Reached 30 | Ended in debt |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Previous planner on 332438f | 9732 | 73 | 195 | Unmeasured | 287 | 2 | 0 | 201 |
+| Revised planner, original schedule | 9812 | 112 | 76 | 1 | 167 | 1 | 0 | 203 |
+| Overlapping deadlines | 9833 | 117 | 50 | 3775 | 4249 | 375 | 229 | 194 |
+| Overlapping deadlines and alarm cut | 9833 | 118 | 49 | 3775 | 4248 | 375 | 229 | 201 |
+
+### Navigation
+
+Under the original schedule, stalls fell from 195 to 76, a reduction of (195 − 76) / 195 = 61.0%. Infiltration fell from 129 to 71 and rescue from 24 to 5. Containment, investigation, combat and evacuation accounted for the remaining 29 + 11 + 1 + 1 = 42 original stalls and none after the changes. Defeats rose from 73 to 112 as the planner completed more missions. This measures the behaviour of the automated squad.
+
+Of the 76 replays, 67 ended in victory during the diagnostic extension. The five unresolved rescues were in the Plaza and its service wing. Four hospital infiltrations in seed 96 remained unresolved before reaching the terminal. No route check found disconnected terrain at the deadline. A blocked corridor, a hazard on the civilian route or an unexplored staircase can still prevent progress.
+
+### Why adopt both changes
+
+**Competing calls made triage matter.** With navigation held constant, 1 day in 10,000 had competing deadlines before the change. With the second opening, 3,775 / 10,000 = 37.75% did. In the latter group, 229 / 400 = 57.25% of active campaigns reached outbreak conditions at least once, up from zero. The schedule also increased expired cases from 167 to 4,249. These are substantial consequences for a squad that wins most missions. Check in play whether a player can protect a chosen district without feeling that the others are predetermined losses.
+
+**The lower fee narrowed the advantage of publishing.** Holding the new schedule fixed, the Transparent policy had 743 victories under alarm. Its payments fell from 48,960 to 41,530, a difference of 7,430 = 743 × 10. Median final funding fell from 155 to 95 and debt rose from 2 to 9 campaigns out of 100. Discreet finished at a median of −100 with 80 in debt in both groups. The median funding gap narrowed from 155 − (−100) = 255 to 95 − (−100) = 195. The cut makes disclosure costlier while leaving a strong financial incentive to publish. No active policy other than Transparent recorded a win under alarm. The comparison measures whole campaigns, including knock-on effects on hiring and later encounters. It cannot predict how often a human will switch filing choices.
+
+**Remaining stalls.** With both changes, 9,833 wins + 118 defeats + 49 stalls = 10,000 active days. All 49 replays matched. In the extension, 37 infiltrations and one rescue finished. Eight rescues, two hospital infiltrations and one evacuation remained unresolved. Six of the eight rescues were at the Plaza or its service wing. No static route check flagged disconnected terrain. The outstanding cases need a closer look at civilian routes and exploration under fog.
+
+### Current results by policy
+
+Each row covers 100 campaigns. Counts of cases, conflict days and payments are totals across those campaigns.
+
+| Policy | Runs | Median funds | In debt | HQ complete | Mean standing | Mean heat | Inquiries | Wins | Defeats | Stalls | Dead | Wounded |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Passive | 100 | 5 | 0 | 100 | -108.00 | 0.00 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Aggressive | 100 | -63.5 | 70 | 24 | 216.98 | 104.94 | 520 | 2483 | 4 | 13 | 9 | 2 |
+| Discreet | 100 | -100 | 80 | 37 | 208.76 | 56.52 | 401 | 2448 | 39 | 13 | 82 | 28 |
+| Transparent | 100 | 95 | 9 | 86 | 209.15 | 81.98 | 457 | 2449 | 42 | 9 | 94 | 24 |
+| Political | 100 | 13 | 42 | 57 | 208.26 | 65.40 | 368 | 2453 | 33 | 14 | 76 | 30 |
+
+| Policy | Mean secrecy | Public | Mean spread | Reached 10 | Reached 20 | Reached 30 | Payments | Suppression | Cuts | Paid hires | Aid hires |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Passive | 100.00 | 0 | 180.00 | 100 | 100 | 100 | 0 | 0 | 0 | 0 | 0 |
+| Aggressive | 100.00 | 0 | 36.75 | 100 | 93 | 52 | 49660 | 35365 | 30720 | 5 | 0 |
+| Discreet | 100.00 | 0 | 39.95 | 100 | 99 | 63 | 48900 | 39190 | 28260 | 35 | 3 |
+| Transparent | 11.62 | 27 | 39.75 | 100 | 94 | 67 | 41530 | 0 | 30600 | 80 | 1 |
+| Political | 64.30 | 0 | 38.65 | 100 | 89 | 47 | 49040 | 24134 | 27900 | 48 | 1 |
+
+| Policy | Days with competing deadlines | Expired | Wins under alarm |
+| --- | ---: | ---: | ---: |
+| Passive | 1200 | 3600 | 0 |
+| Aggressive | 1007 | 1019 | 0 |
+| Discreet | 1051 | 1063 | 0 |
+| Transparent | 1037 | 1046 | 743 |
+| Political | 680 | 1120 | 0 |
+
+### What to playtest
+
+1. Start a fresh slot. Wait once to see two **Due today** markers. After day 2, look for the next pair and decide which loss of standing or spread you can afford.
+2. Before disclosing witness accounts near 40 secrecy, compare the fee for the completed mission with the warning about the next one. Check that the payment change is understandable before filing.
+3. Try the unresolved cases under player control. Record whether a civilian can take a dry route, whether a visitor blocks the landing, and whether the player can find another staircase. Compare the routes with the campaign logs before changing any maps.
+
+## Historical campaign pressure run on 2026-12-20
 
 The [new rules](../decisions/0038-campaign-pressure.md) and a squad acting under fog were tested together. Seeds 1–100 with five policies and 25 days each give 500 campaigns and 12,500 campaign days. Each row covers 100 campaigns. Payments, suppression costs, cuts and hires are totals across the row.
 

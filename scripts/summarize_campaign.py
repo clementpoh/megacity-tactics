@@ -10,7 +10,9 @@ POLICIES = ("Passive", "Aggressive", "Discreet", "Transparent", "Political")
 def cohorts(stream):
     groups = {name: {} for name in POLICIES}
     days = set()
+    schedules = set()
     for row in csv.DictReader(stream):
+        schedules.add(row.pop("cohort", "historical"))
         group = groups[row.pop("policy")]
         numbers = {key: int(value) for key, value in row.items()}
         seed = numbers["seed"]
@@ -25,8 +27,15 @@ def cohorts(stream):
                 raise ValueError(f"out-of-range secrecy or spread at seed {seed}")
             if not 0 <= numbers["aid"] <= numbers["recruits"]:
                 raise ValueError(f"invalid aid count at seed {seed}")
+        if "conflicts" in numbers and not (
+            0 <= numbers["conflicts"] <= numbers["days"]
+            and 0 <= numbers["alarm_wins"] <= numbers["wins"]
+        ):
+            raise ValueError(f"invalid deadline or payment counts at seed {seed}")
         days.add(numbers["days"])
         group[seed] = numbers
+    if len(schedules) > 1:
+        raise ValueError("expected one pacing cohort")
     if len(days) != 1 or any(g.keys() != groups["Passive"].keys() for g in groups.values()):
         raise ValueError("expected one horizon and the same nonempty seed set for every policy")
     return groups
@@ -67,6 +76,14 @@ def summary(groups):
             sum(r["aid"] for r in rows),
         ]
         print("| " + " | ".join(map(str, cells)) + " |")
+
+    if "conflicts" in next(iter(groups["Passive"].values())):
+        print()
+        print("| Policy | Days with competing deadlines | Expired | Wins under alarm |")
+        print("| --- | ---: | ---: | ---: |")
+        for policy, group in groups.items():
+            totals = [sum(r[k] for r in group.values()) for k in ("conflicts", "ignored", "alarm_wins")]
+            print("| " + " | ".join(map(str, [policy, *totals])) + " |")
 
 
 if __name__ == "__main__":

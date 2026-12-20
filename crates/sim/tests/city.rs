@@ -500,14 +500,14 @@ fn secrecy_changes_the_press_clock_and_hearings_keep_the_campaign_playable() {
     assert!(
         events
             .iter()
-            .any(|e| matches!(e, CityEvent::MissionDebriefed { payment: 15, .. }))
+            .any(|e| matches!(e, CityEvent::MissionDebriefed { payment: 5, .. }))
     );
     let next = c.launch(open(&c)).unwrap();
     let events = c.debrief(&report(&next, 0, 0)).unwrap();
     assert!(
         events
             .iter()
-            .any(|e| matches!(e, CityEvent::MissionDebriefed { payment: 20, .. }))
+            .any(|e| matches!(e, CityEvent::MissionDebriefed { payment: 10, .. }))
     );
 }
 
@@ -598,7 +598,13 @@ fn pre_pressure_missions_keep_their_old_bills_and_grants() {
 #[test]
 fn outbreaks_bias_new_calls_without_replacing_the_whole_case_mix() {
     use sim::objectives::Task;
-    let (mut outbreak, _) = Campaign::prototype();
+    // Keep the schedule aligned with the pre-spread control so only
+    // outbreak bias can change the seeded task.
+    let (mut outbreak, _) = Campaign::with_pacing(
+        prototype_districts(),
+        sim::city::PROTOTYPE_SEED,
+        sim::city::Pacing::Original,
+    );
     let mut control = outbreak.clone();
     let mut forced = 0;
     let mut retained = 0;
@@ -646,9 +652,9 @@ fn alarm_can_attract_investigators_even_in_a_cool_district() {
                 .expect("publish");
         }
         assert_eq!(alarmed.secrecy(), 37);
-        // Crews only bid on a case left open through a day.
-        calm.wait().expect("invite teams");
-        alarmed.wait().expect("invite teams");
+        // Day six opened two cases. The seventh debrief already
+        // assigned crews. Compare only the first difference in district
+        // order before competition for crews changes later assignments.
         for d in calm.districts() {
             assert_eq!(calm.heat(d.id), alarmed.heat(d.id));
             let crew = |c: &Campaign| c.incident(d.id).and_then(|i| i.team);
@@ -656,8 +662,80 @@ fn alarm_can_attract_investigators_even_in_a_cool_district() {
                 assert!(matches!(crew(&alarmed), Some(PANORAMA | PAX)));
                 assert!(calm.heat(d.id) < PRESS_ARRIVES);
                 changed = true;
+                break;
             }
         }
     }
     assert!(changed);
+}
+
+#[test]
+fn competing_cases_share_a_deadline_and_respect_district_capacity() {
+    let (mut c, _) = Campaign::prototype();
+    let opened = |events: &[CityEvent]| {
+        events
+            .iter()
+            .filter(|e| matches!(e, CityEvent::IncidentOpened { .. }))
+            .count()
+    };
+    assert_eq!(opened(&c.wait().unwrap()), 1);
+    let events = c.wait().unwrap();
+    assert_eq!(opened(&events), 2);
+    let fresh: Vec<_> = c
+        .districts()
+        .iter()
+        .filter(|d| c.incident(d.id).is_some_and(|i| i.days_left == 2))
+        .map(|d| d.id)
+        .collect();
+    assert_eq!(fresh.len(), 2);
+    c.wait().unwrap();
+    for id in &fresh {
+        assert_eq!(c.incident(*id).unwrap().days_left, 1);
+    }
+    let plan = c.launch(fresh[0]).unwrap();
+    let events = c.debrief(&report(&plan, 0, 0)).unwrap();
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e,CityEvent::IncidentIgnored{district,..} if *district==fresh[1]))
+    );
+    assert_eq!(c.conditions(fresh[1]).spread, 5);
+
+    let (mut small, _) = Campaign::new(prototype_districts()[..1].to_vec(), 1);
+    assert_eq!(opened(&small.wait().unwrap()), 0);
+    assert_eq!(opened(&small.wait().unwrap()), 1);
+}
+
+#[test]
+fn alarm_uses_starting_secrecy_and_only_reduces_the_victory_fee() {
+    use sim::{city::Pacing, results::Disclosure::*};
+    for (pacing, fee) in [
+        (Pacing::Original, 20),
+        (Pacing::OverlapOnly, 20),
+        (Pacing::CurrentFrom(1), 10),
+    ] {
+        let (mut c, _) = Campaign::with_pacing(prototype_districts(), 1, pacing);
+        for choice in [
+            Publish, Publish, Publish, Publish, Publish, Publish, Selective, Selective,
+        ] {
+            let plan = c.launch(open(&c)).unwrap();
+            let events = c.debrief_with(&report(&plan, 0, 5), choice).unwrap();
+            assert!(
+                events
+                    .iter()
+                    .any(|e| matches!(e, CityEvent::MissionDebriefed { payment: 20, .. }))
+            );
+        }
+        assert_eq!(c.secrecy(), 40);
+        assert_eq!(c.victory_fee(), fee);
+        let plan = c.launch(open(&c)).unwrap();
+        let before = c.funding();
+        let mut loss = c.clone();
+        let mut r = report(&plan, 0, 0);
+        c.debrief(&r).unwrap();
+        assert_eq!(c.funding() - before, DAILY_GRANT + fee);
+        r.outcome = Some(Outcome::EnemyWon);
+        loss.debrief(&r).unwrap();
+        assert_eq!(loss.funding() - before, DAILY_GRANT);
+    }
 }

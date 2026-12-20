@@ -11,7 +11,7 @@
 //!
 //! A day passing (`end_day`) decays heat, pays the senate grant, hands incidents left
 //! waiting too long to their site's owner (who handles them their own way, at a cost
-//! in standing), counts down inquiries, and opens a new incident somewhere.
+//! in standing), counts down inquiries, and tries to open one case, or two on surge days.
 //!
 //! A debrief adds the mission's heat to its district, pays compensation and any cover-up, applies the
 //! standing change, and makes heat's fallout real:
@@ -60,6 +60,28 @@ pub const START_FUNDING: i32 = 200;
 /// Senate money paid at the end of every day.
 pub const DAILY_GRANT: i32 = 5;
 pub const VICTORY_PAYMENT: i32 = 20;
+/// Reduction in the base victory fee during public alarm.
+pub const ALARM_CUT: i32 = 10;
+/// Elapsed days between attempts to open a second case.
+pub const SURGE_INTERVAL: u64 = 2;
+
+/// The two comparison cohorts isolate scheduling from the funding change.
+/// An upgraded journal switches only after its last recorded day.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pacing {
+    Original,
+    OverlapOnly,
+    CurrentFrom(u64),
+}
+impl Pacing {
+    fn overlap(self, day: u64) -> bool {
+        match self {
+            Self::Original => false,
+            Self::OverlapOnly => true,
+            Self::CurrentFrom(first) => day >= first,
+        }
+    }
+}
 const OLD_GRANT: i32 = 15;
 /// City ticks (hours) a mission takes, from launch to debrief.
 pub const MISSION_HOURS: u64 = HOURS_PER_DAY;
@@ -262,6 +284,7 @@ impl MissionPlan {
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Campaign {
+    pacing: Pacing,
     city_seed: u64,
     politics: Politics,
     headquarters: Headquarters,
@@ -283,7 +306,16 @@ pub const PROTOTYPE_SEED: u64 = 1;
 impl Campaign {
     /// A new campaign over `districts`, with `OPENING_INCIDENTS` incidents open.
     pub fn new(districts: Vec<District>, seed: u64) -> (Self, Vec<CityEvent>) {
+        Self::with_pacing(districts, seed, Pacing::CurrentFrom(1))
+    }
+
+    pub fn with_pacing(
+        districts: Vec<District>,
+        seed: u64,
+        pacing: Pacing,
+    ) -> (Self, Vec<CityEvent>) {
         let mut campaign = Self {
+            pacing,
             city_seed: seed,
             politics: Politics::default(),
             headquarters: Headquarters::default(),
@@ -429,6 +461,18 @@ impl Campaign {
         self.heat.hours() / HOURS_PER_DAY + 1
     }
 
+    /// Before Senate aid and the separate hearing deduction. Read the
+    /// current secrecy before a filing can change it.
+    pub fn victory_fee(&self) -> i32 {
+        if matches!(self.pacing,Pacing::CurrentFrom(first) if self.day()>=first)
+            && self.secrecy() <= pressure::PANIC_LEVEL
+        {
+            VICTORY_PAYMENT - ALARM_CUT
+        } else {
+            VICTORY_PAYMENT
+        }
+    }
+
     /// Let a day pass without a mission.
     pub fn wait(&mut self) -> Result<Vec<CityEvent>, CityError> {
         if self.mission.is_some() {
@@ -547,6 +591,7 @@ impl Campaign {
         let modern = plan.conditions.is_some();
         let payment = if modern {
             self.pressure.resolve(
+                self.victory_fee(),
                 plan.district,
                 plan.task,
                 outcome,
@@ -611,9 +656,11 @@ impl Campaign {
     }
 
     /// Run the clock forward `hours` and settle the day: heat decays, the grant is paid,
-    /// inquiries count down, stale incidents go to their owners, and a new one opens.
+    /// inquiries count down, stale incidents go to their owners, and new cases open.
     fn end_day(&mut self, hours: u64, modern: bool) -> Vec<CityEvent> {
         let mut events = Vec::new();
+        let surge =
+            modern && self.pacing.overlap(self.day()) && self.day().is_multiple_of(SURGE_INTERVAL);
         self.heat.advance(hours);
         let amount = if modern { DAILY_GRANT } else { OLD_GRANT };
         self.funding = self.funding.saturating_add(amount);
@@ -690,6 +737,9 @@ impl Campaign {
             }
         }
         self.open_incident(&mut events);
+        if surge {
+            self.open_incident(&mut events);
+        }
         events
     }
 

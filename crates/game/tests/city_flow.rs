@@ -711,7 +711,7 @@ fn a_version_two_campaign_migrates_only_after_replay_validation() {
     );
     let mut json: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(json["version"], 7);
+    assert_eq!(json["version"], 8);
     assert_eq!(json["active"]["hash"], state_hash(sim.state()));
     assert!(!json["terrain"].as_array().unwrap().is_empty());
     json["active"]["hash"] = sim::replay::legacy_state_hash(sim.state()).into();
@@ -991,4 +991,106 @@ fn a_recorded_outbreak_rebuilds_the_encounter_and_validates_pressure() {
         std::fs::write(&file, format!("{header}\n{commands}")).unwrap();
         assert!(replay_file(&file).is_err());
     }
+}
+
+#[test]
+fn v7_waits_keep_their_case_sequence_across_reloads() {
+    use sim::city::{Campaign, PROTOTYPE_SEED, Pacing, prototype_districts};
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("v7.json");
+    std::fs::write(
+        &path,
+        r#"{"version":7,"history":["Wait","Wait","Wait"],"active":null}"#,
+    )
+    .unwrap();
+    let (mut old, _) =
+        Campaign::with_pacing(prototype_districts(), PROTOTYPE_SEED, Pacing::Original);
+    for _ in 0..3 {
+        old.wait().unwrap();
+    }
+    let mut game = app();
+    megacity_tactics::saves::install(&mut game, path.clone()).unwrap();
+    game.update();
+    let restored = &city(&game).campaign;
+    for d in old.districts() {
+        assert_eq!(restored.incident(d.id), old.incident(d.id));
+        assert_eq!(restored.conditions(d.id), old.conditions(d.id));
+    }
+    tap(&mut game, KeyCode::Space);
+    let fresh = city(&game)
+        .news
+        .iter()
+        .filter(|e| matches!(e, sim::city::CityEvent::IncidentOpened { .. }))
+        .count();
+    assert_eq!(fresh, 2);
+    let mut again = app();
+    megacity_tactics::saves::install(&mut again, path.clone()).unwrap();
+    assert_eq!(city(&again).campaign, city(&game).campaign);
+    let mut json: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    assert_eq!(json["original_days"], 3);
+    json["original_days"] = 5.into();
+    std::fs::write(&path, serde_json::to_vec(&json).unwrap()).unwrap();
+    assert!(megacity_tactics::saves::install(&mut app(), path).is_err());
+}
+
+#[test]
+fn v7_active_mission_keeps_its_original_day_until_settled() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("active.json");
+    let mut game = app();
+    megacity_tactics::saves::install(&mut game, path.clone()).unwrap();
+    tap(&mut game, KeyCode::Space);
+    let key = open_district(&game).0;
+    tap(&mut game, key);
+    tap(&mut game, KeyCode::KeyQ);
+    let hash = state_hash(game.world().resource::<BattleSim>().state());
+    let mut json: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    json["version"] = 7.into();
+    json.as_object_mut().unwrap().remove("original_days");
+    std::fs::write(&path, serde_json::to_vec(&json).unwrap()).unwrap();
+    for _ in 0..2 {
+        let mut resumed = app();
+        megacity_tactics::saves::install(&mut resumed, path.clone()).unwrap();
+        resumed.update();
+        assert_eq!(
+            state_hash(resumed.world().resource::<BattleSim>().state()),
+            hash
+        );
+        let saved: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        assert_eq!(saved["original_days"], 2);
+    }
+    let mut resumed = app();
+    megacity_tactics::saves::install(&mut resumed, path.clone()).unwrap();
+    finish(&mut resumed);
+    resumed.update();
+    tap(&mut resumed, KeyCode::Enter);
+    let settled = city(&resumed);
+    assert!(settled.campaign.mission().is_none());
+    assert_eq!(
+        settled
+            .news
+            .iter()
+            .filter(|e| matches!(e, sim::city::CityEvent::IncidentOpened { .. }))
+            .count(),
+        1
+    );
+    let mut again = app();
+    megacity_tactics::saves::install(&mut again, path).unwrap();
+    assert_eq!(city(&again).campaign, settled.campaign);
+}
+
+#[test]
+fn both_expiring_cases_are_marked_on_the_city_map() {
+    let mut game = app();
+    tap(&mut game, KeyCode::Space);
+    let world = game.world_mut();
+    let due = world
+        .query::<&Text>()
+        .iter(world)
+        .filter(|t| t.as_str() == "Due today")
+        .count();
+    assert_eq!(due, 2);
 }

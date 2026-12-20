@@ -9,9 +9,17 @@ In the [first 500 campaigns](../design/campaign-balance.md), waiting paid for th
 
 ## Funding and assistance
 
-Start at 200. Pay 5 at the end of each day, including mission days, and an additional 20 for victory. A loss still gets the daily grant. Each ordinary witness contributes 5, each injury 10, and press count twice. Multiply each subtotal by the scrutiny band, rounding down, then add. Use [ADR 0035](0035-mission-consequences.md) for filing charges, compensation and the 60 exposé cut. Work orders still require available funds. The Workshop first reduces the final job to one day. The four rooms cost 320, so the last job can start after (320 − 200) / 5 = 24 grants and finishes on elapsed day 25. Waiting that long also lets cases expire.
+Start at 200. Pay 5 at the end of each day, including mission days, and a base fee of 20 for victory. When secrecy starts the mission at 40 or below, subtract 10 from that fee. A disclosure that crosses the threshold affects subsequent missions. A loss still gets the daily grant. Each ordinary witness contributes 5, each injury 10, and press count twice. Multiply each subtotal by the scrutiny band, rounding down, then add. Use [ADR 0035](0035-mission-consequences.md) for filing charges, compensation and the 60 exposé cut. Work orders still require available funds. The Workshop first reduces the final job to one day. The four rooms cost 320, so the last job can start after (320 − 200) / 5 = 24 grants and finishes on elapsed day 25. Waiting that long also lets cases expire.
 
 A recruit normally costs 40. With an empty roster and less than 40, headquarters offers a choice between waiting for funds and **Accept Senate aid**. Accepting gives one green agent immediately, costs 3 Senate standing and assigns the next victory payment to the Senate. Defeat leaves the obligation outstanding. A second wipe can trigger another rescue with another standing loss. Only one payment can be outstanding. Withholding never exceeds the payment. Recovering agents still occupy roster places.
+
+## Competing deadlines and victory fees (2026-12-20)
+
+A single daily call let an active squad prevent almost every outbreak. Start with the same two cases. At the end of each even-numbered day, after normal expiry, crew assignments and the first opening, try to open a second case. Each new case gets two days. The first pair under the new schedule opens at the end of day 2, is available on day 3 and expires at the end of day 4. The map labels the last day **Due today**. Waiting and debrief both advance this schedule. Skip an opening if no eligible district remains, without a random draw or a backlog.
+
+Previously, a player who always published could avoid suppression charges and the hearing deduction altogether. The Senate now reduces all victory fees during public alarm. At 40 secrecy or less the fee is 20 − 10 = 10. At 20 or less a successful suppression of witnesses pays 10 − 5 = 5. A debt to the Senate takes the entire fee first, even when the remaining payment would be small. A defeat pays zero and leaves that debt intact. The 5 daily grant never changes. The dossier and headquarters show the base fee. Debrief previews the actual payment and flags a drop in the next fee.
+
+The [matched trials](../design/campaign-balance.md) test these changes separately. Revisit the frequency of competing cases and the remaining advantage of publication after human playtests.
 
 ## Secrecy in Calyx
 
@@ -21,8 +29,8 @@ Secrecy starts at 100. When the bill includes witness accounts, Suppress leaves 
 | --- | --- |
 | 71–100 | Call the press at 6 scrutiny. |
 | 41–70 | Call at 4. Starting heat at or above the threshold puts press on site. The cost bands and travel times stay the same. |
-| 21–40 | Panic spreads up to 3 + 2 = 5 tiles in sight per civilian phase. Panorama and Pax get the same +7 priority for outside assignments as in a hot district. This bonus applies once. Their normal availability and assignments still govern attendance. |
-| 1–20 | Senate hearings withhold 5 from a successful suppression of witness accounts. A routine filing still pays 20. A prior aid obligation takes precedence. |
+| 21–40 | Victory fees drop by 10. Panic spreads up to 3 + 2 = 5 tiles in sight per civilian phase. Panorama and Pax get the same +7 priority for outside assignments as in a hot district. This bonus applies once. Their normal availability and assignments still govern attendance. |
+| 1–20 | Senate hearings withhold 5 from a successful suppression of witness accounts. A routine victory still pays 10. A prior aid obligation takes precedence. |
 | 0 | Public knowledge. The press starts on site even at zero heat, subject to space at an exit. Play continues. |
 
 The Senate's demand is represented by the payment condition. Outside scrutiny uses the existing crew system. No separate investigation screen, story ending or secrecy recovery action is introduced here.
@@ -43,6 +51,8 @@ Use the civilian hearing table for individual listeners. Crashes reach 6 tiles, 
 
 ## Saves, verification and tuning
 
+Campaign journal v8 stores how many days follow the pre-overlap rules. When importing a compatible older journal, count all past waits and debriefs plus one day for an active mission. Hiring and construction orders cost no day. Keep that boundary fixed through later saves, including restarts. Apply the new schedule and reduced victory fee from the first new day. A fresh campaign uses them from day 1. This change adds no tactical recording fields.
+
 Campaign journal v7 identifies modern dispatches, preserves historical waits and distinguishes a paid hire from Senate aid. Compatible earlier decisions retain the previous 15 grant, no victory payment, 10 per witness and previous encounters. Old attempts finish under those rules. Subsequent dispatches use current rules. Tactical recording v8 stores starting secrecy and spread. The state hash includes both, each listener's location of interest, its observation round and whether a free turn is pending. No extra random draw is needed.
 
-Tune funding in `city.rs`, prices in `scrutiny.rs`, thresholds and changes in `pressure.rs`, hearing in `civilians.rs` and memory in `battle/awareness.rs`. See the [scenario ledger](../design/implemented.md) and [repeatable comparison](../design/campaign-balance.md). Validate in play whether players can anticipate the press, identify an investigation and decide when a rescue is worth the obligation.
+Tune `SURGE_INTERVAL` (2 days), `VICTORY_PAYMENT` (20) and `ALARM_CUT` (10) in `city.rs`, prices in `scrutiny.rs`, thresholds and changes in `pressure.rs`, hearing in `civilians.rs` and memory in `battle/awareness.rs`. See the [scenario ledger](../design/implemented.md) and [repeatable comparison](../design/campaign-balance.md). Validate in play whether players can anticipate the press, identify an investigation and decide when a rescue is worth the obligation.

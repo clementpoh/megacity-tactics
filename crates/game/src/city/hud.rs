@@ -303,7 +303,11 @@ impl Layout {
         let (status, tint) = if let Some(days) = closed {
             (format!("Closed  {days}d"), CORAL)
         } else if let Some(a) = incident {
-            (format!("Incident  {}d", a.days_left), GOLD)
+            if a.days_left == 1 {
+                ("Due today".to_owned(), CORAL)
+            } else {
+                (format!("Incident  {}d", a.days_left), GOLD)
+            }
         } else {
             ("Quiet".to_owned(), MUTED)
         };
@@ -551,9 +555,10 @@ impl Layout {
                 p.spawn(self.label(summary, 16., tint, true));
                 p.spawn(self.label(
                     format!(
-                        "Secrecy {} · {}",
+                        "Secrecy {} · {} · Base fee {}",
                         c.secrecy(),
-                        c.conditions(d.id).public_status()
+                        c.conditions(d.id).public_status(),
+                        c.victory_fee()
                     ),
                     13.,
                     MINT,
@@ -867,6 +872,14 @@ pub(super) fn show_city(
                             GOLD,
                             false,
                         ));
+                        if after.victory_fee() < city.campaign.victory_fee() {
+                            p.spawn(ui.label(
+                                format!("Alarm · Next base fee {}", after.victory_fee()),
+                                14.,
+                                CORAL,
+                                true,
+                            ));
+                        }
                         if !warning.is_empty() {
                             p.spawn(ui.label(warning, 14., CORAL, true));
                         }

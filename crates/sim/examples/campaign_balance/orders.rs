@@ -16,6 +16,8 @@ use std::collections::{BTreeMap, BTreeSet};
 struct Memory {
     map: TileGrid,
     seen: BTreeSet<GridPos>,
+    escort_sent: bool,
+    occupied: BTreeSet<GridPos>,
     last: BTreeMap<sim::turn::UnitId, GridPos>,
 }
 
@@ -31,10 +33,19 @@ fn order(grid: &TileGrid, b: &Battle, actor: &Unit, loud: bool, memory: &mut Mem
                 && sim::fog::sees_from_facing(grid, u.pos(), p, u.facing())
         })
     };
-    let blocked = |p| {
-        b.units().any(|u| u.side() == Side::Squad && u.pos() == p)
-            || (visible(p) && !b.grid_free(p))
-    };
+    // A turn away from a bystander must not immediately reopen the same
+    // blocked route. Forget the obstruction once the cell looks clear.
+    memory.occupied.retain(|&p| !visible(p));
+    memory.occupied.extend(
+        b.units()
+            .filter(|u| u.side() == Side::Enemy)
+            .map(Unit::pos)
+            .chain(b.crowd().present().iter().map(|c| c.pos()))
+            .filter(|&p| visible(p)),
+    );
+    let mut occupied = memory.occupied.clone();
+    occupied.extend(b.units().filter(|u| u.side() == Side::Squad).map(Unit::pos));
+    let blocked = |p| occupied.contains(&p);
     memory.last.retain(|_, p| !visible(*p));
     for u in b
         .units()
@@ -85,11 +96,11 @@ fn order(grid: &TileGrid, b: &Battle, actor: &Unit, loud: bool, memory: &mut Mem
         return Command::EndTurn;
     }
     let mut targets = Vec::new();
-    let lead = b
-        .units()
-        .find(|u| u.side() == Side::Squad && u.down().is_none())
-        .map(Unit::id)
-        == Some(unit);
+    let lead = b.objective().courier().or_else(|| {
+        b.units()
+            .find(|u| u.side() == Side::Squad && u.down().is_none())
+            .map(Unit::id)
+    }) == Some(unit);
     match task {
         Task::Combat => {
             if let Some(c) = shoot() {
@@ -100,12 +111,20 @@ fn order(grid: &TileGrid, b: &Battle, actor: &Unit, loud: bool, memory: &mut Mem
         Task::Investigation => targets.extend(b.objective().markers(b)),
         Task::Containment | Task::Infiltration if lead => targets.extend(b.objective().markers(b)),
         Task::Rescue if !lead => return Command::EndTurn,
+        Task::Rescue if memory.escort_sent => {
+            // Leave narrow upper decks and stair landings clear for the escort.
+            if from.z == 0 && !stairs_link(grid, from, GridPos { z: 1, ..from }) {
+                return Command::EndTurn;
+            }
+            targets.extend(sim::prototype_map::EXITS);
+        }
         Task::Rescue | Task::Evacuation => {
             for person in b.crowd().present() {
                 if !visible(person.pos())
                     || (task == Task::Rescue && person.id() != STAFF)
                     || person.role() == sim::civilians::Role::Press
-                    || person.movement() != Movement::Staying
+                    || person.movement() == Movement::Evacuating
+                    || (task != Task::Rescue && person.movement() != Movement::Staying)
                 {
                     continue;
                 }
@@ -114,6 +133,7 @@ fn order(grid: &TileGrid, b: &Battle, actor: &Unit, loud: bool, memory: &mut Mem
                     civilian: person.id(),
                 };
                 if legal(c) {
+                    memory.escort_sent = task == Task::Rescue;
                     return c;
                 }
                 // A diagonal approach ends out of reach. Find an actual place
@@ -125,6 +145,10 @@ fn order(grid: &TileGrid, b: &Battle, actor: &Unit, loud: bool, memory: &mut Mem
                     if !visible(p) {
                         targets.extend(neighbours_on_level(p).filter(|&q| !blocked(q)));
                     } else {
+                        memory.escort_sent = b
+                            .crowd()
+                            .get(STAFF)
+                            .is_some_and(|c| c.movement() == Movement::Evacuating);
                         return Command::EndTurn;
                     }
                 }
@@ -167,13 +191,11 @@ fn order(grid: &TileGrid, b: &Battle, actor: &Unit, loud: bool, memory: &mut Mem
     memory.map.remember(grid, view);
     // A flight of stairs itself is a frontier until its landing is known.
     let map = &memory.map;
-    let occupied: BTreeSet<_> = b
-        .units()
-        .map(Unit::pos)
-        .chain(b.crowd().present().iter().map(|c| c.pos()))
-        .filter(|&p| blocked(p))
-        .collect();
-    let route = |target| find_path(map, from, target, |p| p != target && occupied.contains(&p));
+    let route = |target| {
+        find_path(map, from, target, |p| {
+            (p != target || task != Task::Combat) && blocked(p)
+        })
+    };
     let step = |to: GridPos| {
         if !sim::fog::in_front_arc(from, to, actor.facing())
             && to.z == from.z
@@ -186,6 +208,18 @@ fn order(grid: &TileGrid, b: &Battle, actor: &Unit, loud: bool, memory: &mut Mem
         }
         Command::Move { unit, to }
     };
+    // Like the player's cross-floor action, a return trip can take
+    // stairs underfoot without having seen the floor below.
+    if from.z > 0 && targets.iter().any(|p| p.z < from.z) {
+        let to = GridPos {
+            z: from.z - 1,
+            ..from
+        };
+        let descend = Command::Move { unit, to };
+        if !memory.seen.contains(&to) && legal(descend) {
+            return descend;
+        }
+    }
     targets.sort_by_key(|p| distance(*p, from));
     for &target in &targets {
         if from == target {
@@ -204,12 +238,15 @@ fn order(grid: &TileGrid, b: &Battle, actor: &Unit, loud: bool, memory: &mut Mem
         }
     }
     // Seek the nearest edge of known terrain, biased toward the objective.
+    // Prefer a flight toward the objective over exploring unrelated rooms.
+    // A floor switch should outweigh crossing this 24-by-24 section.
+    const LEVEL_PENALTY: u32 = 80;
     let mut frontier = Vec::new();
     for p in memory
         .seen
         .iter()
         .copied()
-        .filter(|&p| sim::path::is_standable(map, p) && (p == from || !occupied.contains(&p)))
+        .filter(|&p| sim::path::is_standable(map, p) && (p == from || !blocked(p)))
     {
         if p.z + 1 < levels
             && stairs_link(map, p, GridPos { z: p.z + 1, ..p })
@@ -218,18 +255,39 @@ fn order(grid: &TileGrid, b: &Battle, actor: &Unit, loud: bool, memory: &mut Mem
             let top = GridPos { z: p.z + 1, ..p };
             let penalty = targets
                 .first()
-                .map_or(0, |&goal| if goal.z > p.z { 0 } else { 60 });
+                .map_or(0, |&goal| if goal.z > p.z { 0 } else { 2 * LEVEL_PENALTY });
             frontier.push((distance(from, p) + penalty, p, top));
         }
         if let Some(q) =
             neighbours_on_level(p).find(|&q| grid.in_bounds(q) && !memory.seen.contains(&q))
         {
             let goal = targets.first().map_or(0, |&t| distance(p, t));
-            frontier.push((distance(from, p) + 2 * goal, p, q));
+            frontier.push((
+                distance(from, p)
+                    + 2 * goal
+                    + targets
+                        .first()
+                        .map_or(0, |t| LEVEL_PENALTY * u32::from(t.z.abs_diff(p.z))),
+                p,
+                q,
+            ));
         }
     }
     frontier.sort_unstable();
-    for (_, p, q) in frontier {
+    // Many upper galleries have frontiers in disconnected rooms.
+    // After the first failed searches, reject unreachable candidates in bulk.
+    let mut reachable = None;
+    for (index, (_, p, q)) in frontier.into_iter().enumerate() {
+        if index == 3 {
+            reachable = Some(sim::path::reachable(map, from, u32::MAX, blocked));
+        }
+        if p != from
+            && reachable
+                .as_ref()
+                .is_some_and(|costs| !costs.contains_key(&p))
+        {
+            continue;
+        }
         if p == from {
             let c = step(q);
             if legal(c) {
@@ -247,15 +305,100 @@ fn order(grid: &TileGrid, b: &Battle, actor: &Unit, loud: bool, memory: &mut Mem
             }
         }
     }
+    // A visitor can be standing in the only way out of a narrow
+    // gallery. Ask them to leave using the ordinary evacuation order.
+    if b.objective().courier() == Some(unit) {
+        for person in b.crowd().present().iter().filter(|c| visible(c.pos())) {
+            let command = Command::Evacuate {
+                unit,
+                civilian: person.id(),
+            };
+            if legal(command) {
+                return command;
+            }
+        }
+    }
+    // A remembered blocker can move while out of sight. If the search
+    // runs dry, recheck the route on the next activation.
+    memory.occupied.clear();
     Command::EndTurn
 }
 
-pub(super) fn run(plan: MissionPlan, loud: bool) -> Result<Option<MissionReport>, String> {
+const MAX_ORDERS: usize = 1000;
+const MAX_ROUNDS: u32 = 30;
+
+// Only inspect the full map after the attempt has stopped. This is a static
+// route check, not a claim that the mission is winnable or impossible.
+fn verify_stall(
+    plan: MissionPlan,
+    state: &replay::SimState,
+    log: &[replay::Command],
+    memory: &Memory,
+) -> Result<String, String> {
+    let hash = replay::state_hash(state);
+    let rebuilt = replay::replay(plan.start(), log);
+    if replay::state_hash(&rebuilt) != hash {
+        return Err(format!("stall diverged on replay: {plan:?}"));
+    }
+    let b = rebuilt.battle().ok_or("missing replay battle")?;
+    let objective = b.objective();
+    let markers = objective.markers(b);
+    let routes: Vec<_> = b
+        .units()
+        .filter(|u| {
+            u.side() == Side::Squad
+                && u.down().is_none()
+                && objective.courier().is_none_or(|id| id == u.id())
+        })
+        .map(|u| {
+            let paths: Vec<_> = markers
+                .iter()
+                .map(|&goal| {
+                    let reachable =
+                        |map: &TileGrid| find_path(map, u.pos(), goal, |_| false).is_some();
+                    if !reachable(rebuilt.grid()) {
+                        "no terrain path"
+                    } else if !b.grid_free(goal) && u.pos() != goal {
+                        "marker occupied"
+                    } else if find_path(rebuilt.grid(), u.pos(), goal, |p| !b.grid_free(p))
+                        .is_none()
+                    {
+                        "route occupied"
+                    } else if !reachable(&memory.map) {
+                        "unexplored"
+                    } else {
+                        "open"
+                    }
+                })
+                .collect();
+            (u.id(), u.pos(), paths)
+        })
+        .collect();
+    Ok(format!(
+        "site={} mission={} task={:?} objective={} markers={markers:?} routes={routes:?} round={} orders={} hash={hash:016x} log={log:?}",
+        plan.location.key(),
+        plan.seed,
+        plan.task,
+        objective.status(b),
+        b.round_number(),
+        log.len()
+    ))
+}
+
+pub(super) fn run(
+    plan: MissionPlan,
+    policy: super::Policy,
+    day: u32,
+    pacing: sim::city::Pacing,
+) -> Result<Option<MissionReport>, String> {
+    let loud = policy == super::Policy::Aggressive;
     let mut state = plan.start();
-    let (w, h, l) = state.grid().dims();
+
     let mut memory = Memory {
-        map: TileGrid::new(w, h, l),
+        map: state.grid().observed_terrain([]),
         seen: BTreeSet::new(),
+        escort_sent: false,
+        occupied: BTreeSet::new(),
         last: BTreeMap::new(),
     };
     if let Some(b) = state.battle() {
@@ -264,14 +407,29 @@ pub(super) fn run(plan: MissionPlan, loud: bool) -> Result<Option<MissionReport>
             .map
             .remember(state.grid(), memory.seen.iter().copied());
     }
-    let mut sent = 0;
+    let mut log = Vec::new();
+    let mut stall = None;
     loop {
         let b = state.battle().ok_or("missing battle")?;
-        if b.outcome().is_some() {
+        // Keep the original scoring deadline. A separate continuation
+        // distinguishes slow routes from persistent failures. Its result
+        // can never settle the case or change the campaign.
+        if let Some(record) = &stall {
+            if b.outcome().is_some()
+                || b.round_number() > 2 * MAX_ROUNDS
+                || log.len() >= 2 * MAX_ORDERS
+            {
+                eprintln!(
+                    "stall seed={} policy={policy:?} day={day} pacing={pacing:?} continuation={:?} {record}",
+                    plan.city_seed,
+                    b.outcome()
+                );
+                return Ok(None);
+            }
+        } else if b.outcome().is_some() {
             return Ok(Some(mission_report(&state, plan.context)));
-        }
-        if b.round_number() > 30 || sent >= 1000 {
-            return Ok(None);
+        } else if b.round_number() > MAX_ROUNDS || log.len() >= MAX_ORDERS {
+            stall = Some(verify_stall(plan, &state, &log, &memory)?);
         }
         let actor = b
             .active()
@@ -287,8 +445,13 @@ pub(super) fn run(plan: MissionPlan, loud: bool) -> Result<Option<MissionReport>
         if commands.is_empty() {
             return Err("no orders".into());
         }
+        let limit = if stall.is_some() {
+            2 * MAX_ORDERS
+        } else {
+            MAX_ORDERS
+        };
         for command in commands {
-            if sent >= 1000
+            if log.len() >= limit
                 || !state
                     .battle()
                     .is_some_and(|b| b.outcome().is_none() && b.same_turn(round, id))
@@ -297,7 +460,7 @@ pub(super) fn run(plan: MissionPlan, loud: bool) -> Result<Option<MissionReport>
             }
             apply(&mut state, &replay::Command::Battle(command))
                 .map_err(|err| format!("{plan:?} {command:?} {err:?}"))?;
-            sent += 1;
+            log.push(replay::Command::Battle(command));
         }
     }
 }

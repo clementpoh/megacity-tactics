@@ -92,6 +92,7 @@ impl Pressure {
     }
     pub fn resolve(
         &mut self,
+        fee: i32,
         id: DistrictId,
         task: Task,
         outcome: Outcome,
@@ -118,7 +119,11 @@ impl Pressure {
             return 0;
         }
         let withheld = hearings && matches!(filing, Some(Disclosure::Suppress));
-        crate::city::VICTORY_PAYMENT - if withheld { SENATE_HOLDBACK } else { 0 }
+        if withheld {
+            (fee - SENATE_HOLDBACK).max(0)
+        } else {
+            fee
+        }
     }
 }
 
@@ -138,7 +143,16 @@ mod tests {
             (Task::Containment, 5),
             (Task::Containment, 0),
         ] {
-            assert_eq!(p.resolve(d, task, Outcome::SquadWon, None), 20);
+            assert_eq!(
+                p.resolve(
+                    crate::city::VICTORY_PAYMENT,
+                    d,
+                    task,
+                    Outcome::SquadWon,
+                    None
+                ),
+                20
+            );
             assert_eq!(p.conditions(d).spread, expected);
         }
     }

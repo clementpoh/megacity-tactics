@@ -8,6 +8,9 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 
 | ID | Rule | Status | Code | Test | Checked |
 | --- | --- | --- | --- | --- | --- |
+| 0038.deadlines | Two eligible openings on even days, expiry and the map warning | Built | `city.rs`, `city/hud.rs` | `competing_cases_share_a_deadline_and_respect_district_capacity`, `both_expiring_cases_are_marked_on_the_city_map` | 2026-12-20 |
+| 0038.fee | Alarm changes subsequent victory payments, including at the threshold | Built | `city.rs`, `pressure.rs` | `alarm_uses_starting_secrecy_and_only_reduces_the_victory_fee`, `secrecy_changes_the_press_clock_and_hearings_keep_the_campaign_playable` | 2026-12-20 |
+| 0038.pacing | Older journals preserve the schedule through unfinished missions | Built | `saves.rs` | `v7_waits_keep_their_case_sequence_across_reloads`, `v7_active_mission_keeps_its_original_day_until_settled` | 2026-12-20 |
 | 0038.secrecy | Disclosure, press, hearings and play at zero secrecy | Built | `pressure.rs`, `city.rs` | `secrecy_changes_the_press_clock_and_hearings_keep_the_campaign_playable`, `routine_and_injury_only_filings_do_not_reveal_the_horror` | 2026-12-20 |
 | 0038.aid | Emergency Senate hire and next victory obligation | Built | `city.rs` | `senate_aid_after_a_wipe_costs_standing_and_the_next_win` | 2026-12-20 |
 | 0038.spread | Expiry, defeat, containment and investigation | Built | `pressure.rs` | `spread_is_local_and_heat_decay_cannot_erase_it`, `investigation_and_containment_recover_different_amounts` | 2026-12-20 |

@@ -127,6 +127,10 @@ impl Objective {
     pub fn task(self) -> Task {
         self.task
     }
+    /// The agent identified in the infiltration status must reach the exit.
+    pub fn courier(self) -> Option<UnitId> {
+        self.courier
+    }
     pub fn markers(self, battle: &Battle) -> Vec<GridPos> {
         match self.task {
             Task::Rescue => battle

@@ -185,7 +185,17 @@ fn cases_keep_their_address_and_charge_the_site_owner_while_heat_stays_local() {
         let (d, a) = c
             .districts()
             .iter()
-            .find_map(|d| c.incident(d.id).map(|a| (*d, a)))
+            .filter_map(|d| c.incident(d.id).map(|a| (*d, a)))
+            // With competing calls, always taking the lowest district
+            // can let an unvisited landmark expire before this test runs it.
+            .min_by_key(|(d, a)| {
+                let site = a.location.building();
+                (
+                    !Building::LANDMARKS.contains(&site) || seen.contains(&site),
+                    a.days_left,
+                    d.id,
+                )
+            })
             .expect("case");
         let building = a.location.building();
         seen.insert(building);
