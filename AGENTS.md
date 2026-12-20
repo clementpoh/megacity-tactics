@@ -8,36 +8,47 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 
 - Language: Rust (edition 2024)
 - Engine: Bevy 0.20 (ECS, code-first, no editor)
-- Target: 3D; prototype uses grey-box geometry
+- Target: 3D; the prototype uses authored models over the tile grid
 
 ## Where things live
 
 | Path | What |
 | --- | --- |
-| `docs/design/` | The design, one file per topic (world, factions, tactical, story, open questions), indexed by `README.md`. Single source of truth for game design. |
+| `docs/design/` | The design, one file per topic, indexed by `README.md`. Single source of truth for game design. `implemented.md` is the rules ledger: every ADR rule with its status (Built, Partly, Not built) and the test that covers it, checked by `scripts/check_implemented.py`. `campaign-balance.md` records the scripted campaign trials. |
 | `docs/decisions/` | Architecture and design decision records (ADRs), one file per decision. |
-| `crates/game/src/main.rs` | Bevy app (the `megacity-tactics` crate): App setup and plugin wiring. |
-| `crates/sim/src/grid.rs` | The tactical map grid (the `sim` crate): authoritative map data (parts, surfaces such as flood water), destruction and flooding, independent of rendering. `sim` has no Bevy dependency. |
-| `crates/sim/clippy.toml` | Determinism bans for `sim` (wall-clock time, std hash collections). Scoped to `sim` so the game crate is not affected. |
-| `crates/sim/src/replay.rs` | Seeded RNG, `Command`, `SimState`, `step` (and `apply`, which reports refusals), `replay` and `state_hash` (FNV-1a over a fixed encoding). |
-| `crates/sim/src/grid/surfaces.rs` | Surfaces and clouds (ADR 0010): the element interaction table, what each city system releases, and the environment-phase tick. |
-| `crates/sim/src/los.rs`, `path.rs` | Line of sight (`has_line_of_sight`) and movement (`is_standable`, `find_path`, `reachable`) on the grid. Provisional rules in ADR 0007. |
-| `crates/sim/src/ap.rs`, `turn.rs`, `battle.rs` | Action points with carryover, initiative order with delay, and the `Battle` (units, commands, rounds). Prototype numbers are named constants. |
-| `crates/sim/tests/` | Grid properties (`proptest`), replay properties, the golden replay (`insta` snapshots in `tests/snapshots/`), battle and destruction scenarios (including a golden prototype water-main burst), and boundary tests. Snapshot values are pinned, not independently verified: review any change to them. |
+| `crates/sim/` | The `sim` crate: every game rule, with no Bevy or other production dependency. `crates/sim/clippy.toml` holds its determinism bans (wall-clock time, std hash collections). |
+| `crates/sim/src/replay.rs` | Seeded RNG, `Command`, `SimState`, `step` (and `apply`, which reports refusals), `replay` and `state_hash` (FNV-1a over a fixed encoding). The `*/encoding.rs` modules hold the fixed field order: preserve it for existing journals. |
+| `crates/sim/src/grid.rs`, `grid/` | The tactical map grid: authoritative map data (parts, owners, city systems), destruction and flooding. `surfaces.rs` is ADR 0010's element table and environment tick, `blast.rs` the one explosion rule (ADR 0026), `fixtures.rs` and `terrain.rs` the installed controls and interactive fittings (ADR 0034, 0036). |
+| `crates/sim/src/los.rs`, `path.rs`, `fog.rs` | Line of sight, movement and fog of war (ADR 0007, 0013). |
+| `crates/sim/src/ap.rs`, `turn.rs`, `battle.rs`, `battle/` | Action points with carryover, initiative order with delay, and the `Battle` (units, commands, rounds). `battle/terrain.rs` is displacement and falling (ADR 0036), `battle/casualties.rs` downed agents (ADR 0027, 0037), `battle/awareness.rs` enemy leads from sight and noise (ADR 0038). |
+| `crates/sim/src/ranged.rs` | Hit chance, directional cover and shot modes (ADR 0023, 0040). Previews read the grid without consuming a roll. |
+| `crates/sim/src/enemy_ai.rs` | Deterministic enemy turn planning (`plan_turn` is pure). |
+| `crates/sim/src/events.rs` | What a command caused, as values for the combat log and callouts. Not state, not hashed. |
+| `crates/sim/src/civilians.rs` | Civilians, the civilian phase, evacuation, fleeing, panic, the press crew and witnesses (ADR 0008, 0025). Owned by `Battle`. |
+| `crates/sim/src/silt.rs`, `windows.rs` | Silt (ADR 0020) and Windows (ADR 0021). Their rules run in `battle.rs`; these modules hold helpers and constants. |
+| `crates/sim/src/objectives.rs` | The six contracts (combat, rescue, investigation, containment, infiltration, evacuation) and their progress (ADR 0034). |
+| `crates/sim/src/scrutiny.rs`, `results.rs` | Mission scrutiny, the press threshold and witness and injury prices (ADR 0012, 0035, 0038); the mission report with per-faction collateral and standing. |
+| `crates/sim/src/city.rs` | The campaign (ADR 0015, 0033, 0038): districts, incidents and deadlines, funding, standing, filing choices, the day clock. Tunables such as `SURGE_INTERVAL` and `VICTORY_PAYMENT` live here. |
+| `crates/sim/src/heat.rs`, `pressure.rs` | District heat with exposé and inquiry fallout (ADR 0012); secrecy and district spread (ADR 0038). |
+| `crates/sim/src/factions.rs` | Outside factions bidding for unanswered cases and sending visiting crews (ADR 0034). |
+| `crates/sim/src/soldiers.rs` | The roster: identities, hiring, recovery, aim and mode proficiency (ADR 0037). |
+| `crates/sim/src/headquarters.rs` | Office restoration work orders (ADR 0033). |
+| `crates/sim/src/sites.rs`, `venues.rs`, `assembly.rs` | The city registry of properties, areas and sections (ADR 0033, 0034); the section maps built from plans and room kits (ADR 0032). |
+| `crates/sim/src/prototype_map.rs` | The original Pump Street mission (with an ASCII plan in its doc comment). Kept as the front section of Market hall and as a regression fixture. |
+| `crates/sim/tests/` | Scenario, property (`proptest`) and golden replay (`insta`, in `tests/snapshots/`) tests, and boundary tests. Snapshot values are pinned, not independently verified: review any change to them. |
 | `crates/sim/tests/compile_fail/` | `trybuild` cases that must not compile: private unit fields, no public grid writes, no battle-owned grid (ADR 0006). Their `.stderr` files are the expected errors. |
-| `crates/game/src/lib.rs` | The map view: draws `MapGrid` (parts, city systems, surfaces, steam) and redraws the cells that change. |
-| `crates/game/src/battle_view.rs`, `battle_input.rs` | The playable battle: unit and civilian markers, click picking on the viewed level, clicks that walk, attack, break walls and props or evacuate civilians, tile outlines, paced enemy turns, HUD with refusal reasons and scrutiny, R to restart. Every command goes through `BattleSim::send`, which logs it for replay. |
-| `crates/game/src/view.rs` | Which level the camera shows. Presentation state, so it lives in the game crate, not `sim` (ADR 0006). |
-| `crates/sim/src/civilians.rs` | Civilians, the civilian phase, evacuation, fleeing to map exits, and witnesses (ADR 0008). Owned by `Battle`. |
-| `crates/sim/src/results.rs` | The mission report: per-faction collateral, witnesses, scrutiny band and cover-up cost, and the one standing change (ADR 0008, 0012). |
-| `crates/sim/src/scrutiny.rs` | Mission scrutiny (ADR 0012): what raises it, the bands, the cover-up cost, the press clock threshold and its travel time. The news crew itself is in `civilians.rs`. |
-| `crates/sim/src/heat.rs` | District heat (ADR 0012): scrutiny that outlasts a mission, its decay on the city clock, and exposé and inquiry fallout. Owned by `city::Campaign`. |
-| `crates/sim/src/silt.rs` | Silt (ADR 0020): water-only movement, death in electrified water, `SILT_HP`. The rules sit in `battle.rs`; this module holds the helpers and constants. |
-| `crates/sim/src/windows.rs` | Windows (ADR 0021): hidden civilians who turn into enemies after witnessing, and their shared sight. Turning runs in `battle.rs` at the end of each round. |
-| `crates/sim/src/prototype_map.rs` | The prototype mission: map (with an ASCII plan in its doc comment), units and civilians. |
-| `crates/game/src/results.rs` | The results screen. Shows `MissionResults` when the battle sets it. |
-| `crates/sim/src/city.rs` | The minimal city layer (ADR 0015): `Campaign` with placeholder districts, incidents, funding, standing, days, and heat's fallout. |
-| `crates/game/src/city.rs` | The city map panel: pick a district's incident (1 to 4), wait a day (Space), debrief with Enter. The game starts here. |
+| `crates/sim/examples/` | `campaign_balance` runs scripted campaigns headlessly (see `docs/design/campaign-balance.md`, summarised by `scripts/summarize_campaign.py`); `section_audit` checks the generated sections. |
+| `crates/game/src/main.rs` | Bevy app (the `megacity-tactics` crate): App setup, plugin wiring and the command line (`--campaign`, `--section`, `--replay`). |
+| `crates/game/src/lib.rs` | The tactical map view: draws `MapGrid` and redraws the cells that change. |
+| `crates/game/src/battle_view.rs`, `battle_view/`, `battle_input.rs` | The playable battle: picking, the keyboard cursor and context menu, targeting forecasts (`targeting.rs`), HUD panels, inspection and terrain actions. Every command goes through `BattleSim::send`, which logs it for replay. |
+| `crates/game/src/view.rs`, `camera.rs`, `cutaway.rs` | Which level is shown, the orbit camera and the cutaway of obstructing scenery. Presentation state only (ADR 0006): none of it changes sight or fog memory. |
+| `crates/game/src/fog.rs`, `combat_log.rs`, `results.rs` | Fog drawing and terrain memory, the combat log from sim events, and the results and filing screen. |
+| `crates/game/src/models/`, `destruction/`, `mechanisms.rs`, `lighting.rs`, `atmosphere.rs`, `ambience.rs`, `water.rs` | Visuals and sound: Sculta-authored models (source in `art/sculta/`), animation, debris and wear, moving fixtures, daylight, weather and room tone. Presentation only. |
+| `crates/game/src/city.rs`, `city/` | The city map of Calyx: districts, landmarks, the HUD with dossiers and correspondence, the office, and `fittings/`, the reusable pieces for tactical interiors. The game starts here. |
+| `crates/game/src/saves.rs` | The versioned campaign journal (`saves/campaign.json` by default), replayed through the same command boundaries as live play. |
+| `crates/game/src/playtest.rs` | Tactical recordings in `playtests/`, the standalone `--section` cases and `--replay`. |
+| `crates/game/src/controls.rs` | Keyboard bindings and the overrides in `saves/controls.json`. Only commands enter mission journals. |
+| `art/`, `scripts/` | Concept art, portraits and model sources; asset build scripts (`build-models.sh`, `texture_*.py`) and the gates (`check.sh`, `check_implemented.py`). |
 
 ## Key decisions (see `docs/decisions/` for reasoning)
 
@@ -73,29 +84,32 @@ Prefer mechanisms that decide deterministically over instructions that rely on j
     - Debug checks verify the battle AP cap and press schedule after every replay command and rubble invariants after destruction.
     - The game records each tactical mission attempt to `playtests/` as its starting parameters and command log. Run `cargo run -- --replay <file>` to replay it headlessly.
 5. **Feedback loop.**
-    - The pre-push hook checks ancestry against the latest `origin/main`, then runs workspace formatting, the sim dependency check, Clippy with warnings denied, and workspace tests. After each change, run `scripts/check.sh --quick` (formatting, dependency boundary, and sim tests). Each clone enables the hook once with `git config core.hooksPath .githooks`.
+    - The pre-push hook checks ancestry against the latest `origin/main`, then runs `scripts/check.sh`: the rules ledger check, workspace formatting, the sim dependency check, Clippy with warnings denied, and workspace tests. After each change, run `scripts/check.sh --quick` (ledger, formatting, dependency boundary, and sim tests). Each clone enables the hook once with `git config core.hooksPath .githooks`.
     - Hosted CI runs `scripts/check.sh --sim` on pushes to `main` and on pull requests. It uses a pinned Rust version and the checked-in lockfile. This mode adds sim Clippy to the quick checks. The local hook covers the game crate.
     - Keep `cargo test -p sim` fast (target: under 10 seconds) and headless, so it can run after every change.
 6. **Agent judgment** (this file, reviews) only for what none of the above can decide: game feel, design intent, naming.
 
 Out of scope for this project for now: formal methods (TLA+, proof assistants), and production practices such as canaries and feature flags.
 
-## Current milestone: prototype mission
+## Current milestone: campaign prototype
 
-One mission, end to end, to test whether the political consequences of a mission are fun:
+The prototype mission milestone is done: a 3D grid, a squad of 4 with AP carryover and initiative, destructible parts with owners and city systems, civilians and witnesses, and a results screen with per-faction collateral. The question is the same: are the political consequences of a mission fun? It is now tested across a campaign, not one mission:
 
-1. 3D grid, 2 levels, grey-box rendering, camera with level switching
-2. Squad of 4 vs placeholder enemies; AP with carryover, initiative order, delay turn
-3. Destructible walls and props with owner tags; one embedded system (a water main)
-4. Civilians who become witnesses on line of sight to horror events
-5. Results screen: per-faction collateral tally and a standing change for one faction
+1. The city of Calyx on a 3D map: districts, faction landmarks, and incidents at addresses that resolve to one 24 x 24 section with 1 to 5 floors (ADR 0031 to 0034).
+2. Six contracts, visiting faction crews and interactive terrain in each section (ADR 0034, 0036).
+3. A debrief choice between suppressing, selectively disclosing and publishing, with funding, standing, heat, secrecy and district spread carried between missions (ADR 0035, 0038).
+4. A persistent roster with recovery and growth, office restoration and campaign saves (ADR 0033, 0034, 0037).
+5. Shot modes, Guard and read-only forecasts for targeting (ADR 0040).
 
-Out of scope for now: a city layer beyond the minimal one in ADR 0015 (heat carried between missions), research, collapse, mental exposure, more than 2 or 3 surface types.
+`docs/design/implemented.md` is the authoritative list of what is built. Out of scope for now: research, equipment and loadouts beyond the prototype carbine and pistol, collapse, civilian HP, mental exposure, real-time city play, outposts and staff, and more than 2 or 3 surface types.
 
 ## Commands
 
 ```sh
-cargo run              # run the game
+cargo run              # run the game (campaign save in saves/campaign.json)
+cargo run -- --campaign <file>  # use another campaign save
+cargo run -- --section <name>   # play one standalone section case
+cargo run -- --replay <file>    # replay a tactical recording headlessly
 cargo test --workspace # run tests (simulation logic must be covered)
 cargo clippy --workspace -- -D warnings
 cargo fmt
@@ -107,7 +121,7 @@ scripts/check.sh --quick  # formatting, sim dependency boundary, sim tests
 
 - Run `scripts/check.sh` before committing (the `pre-push` hook runs it again on push).
 - Before every push, fetch and rebase on (or merge) the latest `origin/main`, and rerun the checks if anything changed. Several agents push to this repo, so main moves often. The `pre-push` hook refuses a push that does not contain the latest `origin/main`.
-- Every simulation rule (grid, damage, AP, witnesses, collateral) gets a scenario or property test in the same change.
+- Every simulation rule (grid, damage, AP, witnesses, collateral) gets a scenario or property test in the same change, and a row in `docs/design/implemented.md` that names it.
 - Small, focused commits; one concern per commit.
 - Ask before changing a design decision recorded in `docs/design/` or `docs/decisions/`; propose the change with reasoning instead of making it silently.
 - When a design decision changes, update the relevant file in `docs/design/` in the same change, and add or amend a record in `docs/decisions/`.
