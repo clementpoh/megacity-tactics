@@ -18,19 +18,22 @@ tracked there or waived, but not that this index is complete: add a row when a p
 | 0020 | Silt | Spawning and swarm pacing | Decide when and how many Silt spawn |
 | 0021 | Windows | Status proposed; keep-what-it-carried amendment | Accept the Window rules and the loadout amendment |
 | 0022 | Enemy gear | Whole record proposed | Accept the gear sources and procurement costs |
-| 0023 | Ranged combat | Watch, uncovered strays, heavy weapons and bulk | Review the remaining proposals separately from implemented cover impacts and noise |
+| 0023 | Ranged combat | Enemy AI choosing Guard, heavy weapons and bulk | Review separately from implemented Guard, shot modes, cover, strays, map shots and noise |
 | 0025 | Civilians flee | Proposed amendment (Muffled row, ADR 0024) | Accept the Muffled row |
 | 0026 | Tanks and blasts | Oil tanks, barrels, leaks (2026-12-17 amendment) | Decide after the prototype |
-| 0027 | Unconscious and captives | Whole record proposed; not built | Accept the state, then build it |
-| 0028 | Consistency fixes | Horror classification and accidental injury costs adopted in ADR 0035 | Review remaining proposals including hearing and civilian HP |
-| 0029 | Soldier progression | Whole record proposed; not built | Accept the model (chosen "for now") |
+| 0027 | Unconscious and captives | Campaign agents implemented under ADR 0037 | Review civilian HP, non-lethal actions and captives |
+| 0028 | Consistency fixes | Horror classification and accidental injury costs adopted in ADR 0035 | Hearing implemented under ADR 0038. Review civilian HP and the remaining proposals |
+| 0029 | Soldier progression | Aim, toughness and mode proficiency implemented under ADR 0037 | Playtest growth and recovery before adding reflex and knacks |
 | 0030 | Art direction | Proposed; palette and visual choices | Accept the direction, then the palette |
+| 0040 | Tactical targeting | Phases 4B and 4C | Test earned knacks and research revealing components on large creatures |
 
 Proposal status and implementation status are tracked separately. See [the rules ledger](implemented.md) for coverage.
 
 ## Story and design questions
 
 **Open questions**
+
+- [Campaign pressure](../decisions/0038-campaign-pressure.md) needs human playtests of debt, public knowledge and missed cases. Can players explain why an enemy came looking for them?
 
 - [ ] Working title. Candidates: Borrowed Daylight (no direct match found), Sightline (several existing games use it). City and faction names are agreed for now (see [The city](world.md#the-city) and [Factions](factions.md)).
 - [ ] Names for the other enclaves, and the faction liaisons.

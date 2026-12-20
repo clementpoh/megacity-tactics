@@ -21,7 +21,7 @@ Prototype rules, named constants in `crates/sim`:
 
 **Memory.** A cell that was visible at some point stays *remembered*: its terrain, walls and surfaces stay drawn as last seen. Units and civilians are shown only on visible cells. A remembered cell shows no enemy, and the last-known position of a unit is not shown.
 
-**Enemy sight.** An enemy knows a squad unit only if the enemy can see it with the same rule (the same radius, line of sight). Its target choice for the approach (`enemy_ai::nearest_enemy`) considers only the squad units it can see. If it can see none, it does not move toward an unseen unit; it ends its turn. Enemies share no information with each other in this rule. (Exception, ADR 0021 proposed: what a Window sees, every enemy knows.)
+**Enemy sight.** Direct targeting requires personal sight or a turned Window sharing sight. [ADR 0038](0038-campaign-pressure.md) lets standard enemies exchange fresh observations locally. A remembered location can guide a search for three rounds. Moving out of sight leaves that location behind.
 
 **Civilians** keep their present behaviour (they look before and after each command, ADR 0008) and are not changed here.
 
@@ -35,7 +35,7 @@ Prototype rules, named constants in `crates/sim`:
 
 - `battle` gains a function that computes the squad's visible set; `enemy_ai` filters its targets through it. The replay state does not change: visibility is derived from positions and walls, so the state hash stays the same.
 - The game shows only visible units and remembers terrain. This needs a per-cell memory in the game (not the sim): it is presentation state, like `View`, and it is rebuilt from the replay.
-- Enemies that cannot see the squad end their turn, so an unseen squad can be approached without being seen first.
+- With no current sight, enemies investigate recent evidence or return to their patrol.
 
 ## Open
 

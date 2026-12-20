@@ -5,7 +5,7 @@
 use sim::fog::Facing;
 use sim::grid::{FactionId, GridPos, MapPart, Material, PartKind, TileGrid, TileGridBuilder};
 use sim::ranged::{
-    CARBINE, Cover, FULL_COVER, HEIGHT_BONUS, MAX_HIT, MIN_HIT, RANGE_PENALTY, REACTION_PENALTY,
+    CARBINE, Cover, HALF_COVER, HEIGHT_BONUS, MAX_HIT, MIN_HIT, RANGE_PENALTY, REACTION_PENALTY,
     Weapon, cover_against, hit_chance,
 };
 
@@ -126,12 +126,12 @@ fn props_and_rubble_are_half_cover_and_glass_is_half() {
 }
 
 #[test]
-fn the_best_cover_counts_and_cover_does_not_stack() {
+fn a_wall_beside_a_straight_lane_does_not_override_the_prop_in_it() {
     let grid = grid_with(&[
         (g(11, 10), prop(Material::Wood)),
         (g(11, 9), wall(Material::Concrete)),
     ]);
-    assert_eq!(cover_against(&grid, g(10, 10), g(15, 10)), Cover::Full);
+    assert_eq!(cover_against(&grid, g(10, 10), g(15, 10)), Cover::Half);
 }
 
 #[test]
@@ -201,21 +201,18 @@ fn cover_is_mirror_symmetric_for_off_axis_shooters() {
 }
 
 #[test]
-fn an_off_axis_shooter_uses_the_side_nearest_it() {
-    // Shooter at (12,11) from target (10,10), with +y pointing south: the offset (2,1) is 18
-    // degrees from south-east and 27 from east, so the nearest direction is south-east and
-    // the side is south-east, east and south. A wall to the north-east is off that side.
-    let south = grid_with(&[(g(10, 11), wall(Material::Concrete))]);
-    assert_eq!(cover_against(&south, g(10, 10), g(12, 11)), Cover::Full);
-    let north_east = grid_with(&[(g(11, 9), wall(Material::Concrete))]);
-    assert_eq!(
-        cover_against(&north_east, g(10, 10), g(12, 11)),
-        Cover::None
-    );
+fn exposure_depends_on_the_intersected_samples() {
+    let grid = grid_with(&[(g(10, 11), wall(Material::Concrete))]);
+    let target = g(10, 10);
+    // Same adjacent wall. A straight lane misses it, a shallow angle
+    // clips one sample and a diagonal protects two.
+    assert_eq!(cover_against(&grid, target, g(15, 10)), Cover::None);
+    assert_eq!(cover_against(&grid, target, g(15, 13)), Cover::Half);
+    assert_eq!(cover_against(&grid, target, g(15, 15)), Cover::Full);
 }
 
 #[test]
-fn a_miss_hits_the_best_cover_and_breaks_ties_in_ring_order() {
+fn a_miss_hits_the_intersected_prop_instead_of_a_wall_beside_it() {
     use sim::battle::{Battle, Command, Side, Unit};
     use sim::ranged::shot_preview;
     use sim::turn::UnitId;
@@ -228,16 +225,16 @@ fn a_miss_hits_the_best_cover_and_breaks_ties_in_ring_order() {
         (g(11, 11), wall(Material::Concrete)),
     ]);
     let preview = shot_preview(&grid, &shooter, &target).unwrap();
-    assert_eq!(preview.cover, Some(g(11, 11)));
-    assert_eq!(preview.chance, CARBINE.accuracy - FULL_COVER);
+    assert_eq!(preview.cover, Some(g(11, 10)));
+    assert_eq!(preview.chance, CARBINE.accuracy - HALF_COVER);
     let shot = Command::Shoot {
         unit: shooter.id(),
         target: target.id(),
     };
     let mut battle = Battle::new(vec![shooter, target]);
     battle.apply_with_hit(&mut grid, shot, false).unwrap();
-    assert_eq!(grid.get(g(11, 11)).unwrap().hp, 10 - CARBINE.damage);
-    assert_eq!(grid.get(g(11, 10)).unwrap().hp, 10);
+    assert_eq!(grid.get(g(11, 11)).unwrap().hp, 10);
+    assert_eq!(grid.get(g(11, 10)).unwrap().hp, 10 - CARBINE.damage);
     assert_eq!(grid.get(g(11, 9)).unwrap().hp, 10);
 }
 

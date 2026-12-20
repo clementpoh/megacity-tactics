@@ -15,7 +15,7 @@ use sim::prototype_map::prototype_mission;
 use sim::replay::{Command as SimCommand, SimState, apply, state_hash};
 use sim::turn::UnitId;
 
-const VERSION: u8 = 5;
+const VERSION: u8 = 8;
 
 /// Slot order and room sockets are defined by the piece version. Preserve
 /// installed controls separately so a wiring change cannot silently replay.
@@ -120,6 +120,8 @@ fn preview(location: sim::sites::Location, task: sim::objectives::Task) -> Missi
         .find(|d| d.id == host.district())
         .expect("site district");
     MissionPlan {
+        conditions: Some(Default::default()),
+        lineup: None,
         city_seed: sim::city::PROTOTYPE_SEED,
         location,
         task,
@@ -134,8 +136,17 @@ fn preview(location: sim::sites::Location, task: sim::objectives::Task) -> Missi
     }
 }
 
+// The four original fields retain their order for v6. The final three
+// counters follow Quick, Aimed, Guard order and belong to the same agent.
+#[derive(Serialize, Deserialize)]
+struct RecordedSoldier(u64, u8, u8, u8, #[serde(default)] Option<[u8; 3]>);
+
 #[derive(Serialize, Deserialize)]
 struct Header {
+    #[serde(default)]
+    conditions: Option<(u8, u8)>,
+    #[serde(default)]
+    squad: Option<Vec<RecordedSoldier>>,
     layout: Option<Layout>,
     version: u8,
     #[serde(default)]
@@ -185,6 +196,12 @@ enum FacingDef {
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "Command", rename_all = "snake_case")]
 enum CommandDef {
+    Stabilise {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "UnitIdDef")]
+        target: UnitId,
+    },
     Interact {
         #[serde(with = "UnitIdDef")]
         unit: UnitId,
@@ -203,6 +220,37 @@ enum CommandDef {
         #[serde(with = "UnitIdDef")]
         target: UnitId,
     },
+    QuickShot {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "UnitIdDef")]
+        target: UnitId,
+    },
+    AimedShot {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "UnitIdDef")]
+        target: UnitId,
+    },
+    Watch {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+    },
+    // Keep old journals reproducible, including mixed sessions resumed today.
+    #[serde(rename = "shoot")]
+    LegacyShoot {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "UnitIdDef")]
+        target: UnitId,
+    },
+    ShootPart {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "GridPosDef")]
+        at: GridPos,
+    },
+    #[serde(rename = "shoot_exposure")]
     Shoot {
         #[serde(with = "UnitIdDef")]
         unit: UnitId,
@@ -262,6 +310,22 @@ impl Recorder {
 
     pub(crate) fn set_mission(&mut self, mission: MissionPlan, start: &SimState) {
         self.header = Some(Header {
+            conditions: mission.conditions.map(|c| (c.secrecy, c.spread)),
+            squad: mission.lineup.map(|l| {
+                l.members()
+                    .map(|s| {
+                        let p = s.proficiency;
+                        RecordedSoldier(
+                            s.id.0,
+                            s.aim,
+                            s.toughness,
+                            s.credit,
+                            l.tracks_proficiency()
+                                .then_some([p.quick, p.aimed, p.guard]),
+                        )
+                    })
+                    .collect()
+            }),
             layout: Some(Layout::capture(mission.city_seed, start)),
             version: VERSION,
             site: Some(mission.location.key()),
@@ -336,6 +400,8 @@ pub fn replay_file(path: &Path) -> io::Result<SimState> {
         ));
     }
     let Header {
+        conditions,
+        squad,
         layout,
         version,
         site,
@@ -347,6 +413,10 @@ pub fn replay_file(path: &Path) -> io::Result<SimState> {
         start_hash,
     } = serde_json::from_slice(&line)?;
     if !(1..=VERSION).contains(&version)
+        || conditions.is_some_and(|(a, b)| {
+            version < 8 || a > sim::pressure::MAX_LEVEL || b > sim::pressure::MAX_LEVEL
+        })
+        || (version < 6 && squad.is_some())
         || (version < 3 && (task.is_some() || team.is_some()))
         || (version >= 4) != layout.is_some()
     {
@@ -386,7 +456,56 @@ pub fn replay_file(path: &Path) -> io::Result<SimState> {
         let city_seed = layout
             .as_ref()
             .map_or(sim::city::PROTOTYPE_SEED, |l| l.city_seed);
-        let state = location.operation_in(city_seed, FactionId(owner), heat, seed, kind, faction);
+        let lineup = squad
+            .map(|entries| {
+                use sim::soldiers::{FIELD_SIZE, Lineup, Soldier, SoldierId};
+                let mut slots = [None; FIELD_SIZE];
+                let invalid = || io::Error::new(io::ErrorKind::InvalidData, "invalid squad");
+                let trained = entries.first().is_some_and(|s| s.4.is_some());
+                for (i, RecordedSoldier(id, aim, toughness, credit, points)) in
+                    entries.into_iter().enumerate()
+                {
+                    if points.is_some() != trained || (version < 7 && trained) {
+                        return Err(invalid());
+                    }
+                    let [quick, aimed, guard] = points.unwrap_or_default();
+                    *slots.get_mut(i).ok_or_else(invalid)? = Some(Soldier {
+                        id: SoldierId(id),
+                        aim,
+                        toughness,
+                        credit,
+                        proficiency: sim::soldiers::Proficiency {
+                            quick,
+                            aimed,
+                            guard,
+                        },
+                    });
+                }
+                let lineup = Lineup::checked(slots).ok_or_else(invalid)?;
+                if trained {
+                    Ok(lineup)
+                } else {
+                    lineup.pre_proficiency().ok_or_else(invalid)
+                }
+            })
+            .transpose()?;
+        let state = MissionPlan {
+            conditions: conditions
+                .map(|(secrecy, spread)| sim::pressure::Conditions { secrecy, spread }),
+            lineup,
+            city_seed,
+            location,
+            heat,
+            seed,
+            task: kind,
+            team: faction,
+            context: sim::results::MissionContext {
+                district_owner: FactionId(owner),
+                stance: sim::results::Stance::Requested,
+            },
+            district: location.building().district(),
+        }
+        .start();
         if layout.is_some_and(|l| l != Layout::capture(city_seed, &state)) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
@@ -415,5 +534,31 @@ pub fn replay_file(path: &Path) -> io::Result<SimState> {
         }
         let Entry(command) = serde_json::from_slice(&line)?;
         let _ = apply(&mut state, &SimCommand::Battle(command));
+    }
+}
+
+#[cfg(test)]
+mod targeting_recordings {
+    use super::*;
+    #[test]
+    fn original_and_new_shots_round_trip_in_one_journal() {
+        let old: Entry = serde_json::from_str(r#"{"shoot":{"unit":1,"target":13}}"#).unwrap();
+        let unit = UnitId(1);
+        let target = UnitId(13);
+        assert_eq!(old.0, Command::LegacyShoot { unit, target });
+        for command in [
+            old.0,
+            Command::QuickShot { unit, target },
+            Command::AimedShot { unit, target },
+            Command::Watch { unit },
+            Command::Shoot { unit, target },
+            Command::ShootPart {
+                unit,
+                at: sim::prototype_map::WATER_MAIN_AT,
+            },
+        ] {
+            let bytes = serde_json::to_vec(&Entry(command)).unwrap();
+            assert_eq!(serde_json::from_slice::<Entry>(&bytes).unwrap().0, command);
+        }
     }
 }

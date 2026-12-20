@@ -17,7 +17,7 @@ Prototype rules, named constants in `crates/sim`:
 
 **Passers-by stay still.** Civilians without a home cell keep their current behaviour. Giving them routes along the streets is a later decision.
 
-**Enemies patrol when they see nothing.** An enemy with no visible squad unit moves one step per turn along a fixed beat: a list of cells on its own level, walked in order and reversed at each end. It is not a routed walk, so it does not need the search. The beat is data in the prototype map. As soon as the enemy sees a squad unit (ADR 0013), the approach rule takes over again and the beat is not used.
+**Enemies patrol when they have no lead.** Under [ADR 0038](0038-campaign-pressure.md) an enemy without a sighting or recent lead returns toward its beat one step at a time. Once back on the beat it moves one step per turn along a fixed beat: a list of cells on its own level, walked in order and reversed at each end. It is not a routed walk, so it does not need the search. The beat is data in the prototype map. As soon as the enemy sees a squad unit (ADR 0013), the approach rule takes over again and the beat is not used.
 
 Patrol steps cost ordinary AP and must be legal under `Battle::check`, as every other move is. If the next beat cell is blocked, the enemy waits for the next turn rather than stepping elsewhere.
 

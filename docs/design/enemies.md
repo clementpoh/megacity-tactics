@@ -104,7 +104,7 @@ Captured gear also feeds the conventional research track (ADR 0016).
 
 Each needs its own ADR before it is built:
 
-- **Windows share sight,** an exception to ADR 0013's "enemies share no information". Built in ADR 0021 (proposed).
+- **Windows share live sight** with all enemies under ADR 0021. Standard enemies can communicate a recent position locally under [ADR 0038](../decisions/0038-campaign-pressure.md). They still need current sight to attack.
 - **Afterimages need per-soldier visibility,** where ADR 0013 has one squad-wide visible set.
 - **Folds make remembered cells lie,** against ADR 0013's terrain memory.
 - **Flying** (Murmurations) is not covered by ADR 0007's movement. A jetpack in the agency's backpack slot (ADR 0024) would need the same rule.

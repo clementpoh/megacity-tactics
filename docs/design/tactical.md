@@ -29,22 +29,28 @@ Squad missions are the core of the game, and they take place in civilian spaces 
 
 **Ranged combat**
 
-Provisional (ADR 0023, proposed; the roll, strays and height confirmed by Clement on 2026-12-15). Guns are where a fight touches the city: a shot that misses lands on someone's property.
+[Targeting and automatic cover](../decisions/0040-tactical-targeting.md). Hold Alt over the agent or a destination to inspect sight and possible shots against currently visible enemies. Aiming on hover leaves the agent's facing unchanged in the simulation. Cover is automatic from the moment an agent arrives. Between turns an agent beside a wall visibly braces without moving or spending AP. An enemy on the open side can still have a clear shot.
 
-- **One roll, shown exactly.** A shot rolls once against its hit chance: the weapon's accuracy plus the shooter's aim (ADR 0029, proposed; see [Soldiers](soldiers.md)), less a penalty for range beyond the weapon's optimal range, less the target's cover, less a penalty for a watch shot, plus a bonus for shooting down from a higher level, kept between 5% and 95% so no shot is certain. The preview shows that number and its parts, and the roll uses the same number. No hidden bonuses on any difficulty.
+The prototype uses the ranged rules in [ADR 0023](../decisions/0023-ranged-combat-cover-and-watch.md) and the exposure test in ADR 0040.
+
+- **One hit roll per unit shot.** The preview uses the same accuracy, range, height and cover calculation as the seeded roll. Chances stay between 5% and 95%. Personal Aim and the matching [mode proficiency](soldiers.md) add to the chance before the final clamp. Press 1 for Quick (1.5 AP, 55% base with a carbine), 2 for Standard (2 AP, 75%) or 3 for Aimed (3 AP, 90%). All three use the same damage and miss rules.
 - **The shooter must see the target itself:** its own sight line, front arc and radius. Steam blocks shots as it blocks sight. Damage is fixed per weapon.
-- **Cover is directional and comes from the map.** A wall beside the target, on the shooter's side, is full cover; a prop, rubble or glass is half cover. Nothing is stored: break the wall and the cover is gone, and a wall turned to rubble becomes half cover. Getting around a target's cover is ranged flanking; facing only matters for melee.
-- **Covered misses** hit the cover part shown by the preview. Uncovered misses currently do no damage. Stray shots remain proposed.
-- **Attacking map parts** requires melee reach and always hits. Direct ranged attacks on map parts are proposed.
-- **Watch (proposed).** A unit can pay for a shot now and end its turn on watch: the first enemy that steps into its front arc and range draws one shot at a penalty. The arc is the unit's full front arc. An unused watch is lost, so the player chooses between guarding and saving AP for a big turn.
+- **Directional cover.** Check the centre and four points around it. A part protecting one point gives half cover. A solid wall protecting at least two gives full cover. Glass, rubble and props give at most half. A wall beside a clear lane can leave a unit exposed.
+- **Misses.** Cover absorbs a miss. In the open a seeded draw selects one of eight paths toward neighbouring cells. The first wall, prop, other unit or civilian on that path can take the hit. A civilian injury adds scrutiny and can send them fleeing. The preview marks visible risks, including friendly fire.
+- **Map shots.** Hold Shift over a visible wall or prop to check the cost, ownership and effects of a hit. Shift-click to fire. A legal shot always hits and uses the same destruction rules as a covered miss. Ordinary adjacent attacks still work.
+- **Guard (G).** The Watch command spends the standard shot cost and ends the turn. The first enemy step in the agent's sight and range triggers a single reaction at −15 percentage points. The whole front arc counts. An unused watch expires at the start of the agent's next turn without a refund.
 - **Noise.** The loudest act each round sets the scrutiny charge. A shot costs 1 and a blast 2. Noise can frighten bystanders but creates no witness.
 - **Shooting a Window before it turns** is proposed, but to onlookers the agency shot a civilian, so it counts as deliberate harm.
 - **No ammunition or reloading** in the prototype.
-- **Melee.** The base is 80%. Outside the target’s front arc a flank adds 20 points, capped at 100%. Both cost 2 AP and deal 4 damage on a hit. Enemy pursuit and adjacent attacks require sight or a turned Window sharing sight.
+- **Melee.** The base is 80%. Outside the target’s front arc a flank adds 20 points, capped at 100%. Both cost 2 AP and deal 4 damage on a hit. Enemy attacks require personal sight or a turned Window sharing sight.
+
+**Investigation.** A patrol remembers the place it last saw someone for three rounds, counting the observation round. Nearby standard enemies exchange fresh sightings within six hearing tiles. A crash, shot or blast can draw an enemy out of position. On its next fresh activation it faces a remembered sound for free. It can walk toward the location and spend half an AP to look around. A report alone cannot authorize an attack. Silt still need water to move. Without fresh evidence the patrol heads back to its route. [ADR 0038](../decisions/0038-campaign-pressure.md) gives the hearing and search rules.
 
 **Unconscious, bleeding out and captives**
 
-Provisional (ADR 0027; every pick confirmed by Clement on 2026-12-17, numbers are placeholders). A unit at 0 HP is down, not gone, so a fight can end with someone to save or someone to take home.
+Campaign agents now use bleeding and unconsciousness under [ADR 0037](../decisions/0037-campaign-soldiers.md). Click a bleeding ally within melee reach to stabilise. Their tile stays occupied. If nobody is standing the squad loses. A win rescues anyone still down. Every rescued agent misses two city days, even if they woke in the field. Further lethal damage can kill them before the timer runs out.
+
+The wider ADR 0027 proposal below includes civilian HP, non-lethal actions and captives. Those parts are still pending.
 
 - **Lethal or non-lethal.** Every hit is one or the other, from the same HP pool. A non-lethal last hit (stun baton, unarmed strike) knocks a human out; a lethal one leaves a soldier or civilian bleeding out and kills a human enemy outright. Creatures and horrors can't be knocked out unless their kind allows it.
 - **Unconscious** units wake after 3 of their turns with 1 HP: their HP was used up, and waking doesn't heal. **Bleeding-out** units die after 3 of their turns unless a squad unit next to them stabilises them (2 AP), which leaves them unconscious.
@@ -65,7 +71,7 @@ Maps use tile-based destruction on a 3D grid, as in the original X-COM and Apoca
 - **Tanks** (ADR 0026, built): gas and water tanks are props holding a stored system, with two owners like lines (the building's and the utility's). A gas tank explodes when destroyed: a blast of 2 steps on its level that walls stop and absorb, damaging parts and units, wounding civilians and setting fire to the whole area. Parts it breaks release their own systems, so tanks chain. Fire next to a gas tank cooks it off in two rounds. A water tank floods 3 steps, which can put out a fire. Tanks are half cover like any prop, so a miss aimed at a unit behind a gas tank can set it off. Tanks affect only their own level. Every explosion follows the same blast rule, with its own radius and damage: grenades and breaching charges too.
 - **After the prototype** (ADR 0010 and ADR 0026 amendments, proposed 2026-12-17): oil, foam and gas leaks. Oil slows movement and is fuel: fire anywhere on a slick lights all of it, burning longer than fire, and only foam puts it out. Foam from Watershed sprinklers puts out fires and doesn't conduct, so it crosses live water. A damaged gas line, tank or barrel leaks a gas cloud that flashes as one blast when fire or a spark reaches it. Oil comes from Caisson machinery lines and from oil tanks and barrels (Caisson machine oil, Amarant cooking oil). Gas, water and oil all come in tanks and smaller barrels; a shot oil container spills a slick, but one destroyed by fire or by incendiary or explosive rounds bursts in a fireball and the slick lands burning. Ice, acid and ichor are listed as later candidates in ADR 0010.
 - **Support:** a floor with nothing holding it up collapses, taking anyone on it down a level. Collapse follows rules, not physics.
-- **Targetable:** any map part can be targeted directly, not only units, so the squad can shoot a water main or blow a hole in a wall.
+- **Targetable parts.** Walls and props can be targeted directly, including those containing city systems.
 - **Rubble stays:** destroyed parts leave rubble that acts as rough terrain or low cover, so destruction reshapes the battlefield (unlike Phoenix Point, where debris vanishes).
 
 **Verticality**
@@ -119,12 +125,12 @@ Witnesses and collateral damage are what turn a mission into politics: every sig
 
 **Witnesses**
 
-- **Witnesses.** A visible Silt or turned Window creates a witness on deployment, press arrival or after an accepted action. Human enemies never trigger this. Generated sections include a hidden Window only when another horror is present. A refused command advances only the replay tick.
-- Ordinary civilians reduce citywide secrecy. Faction personnel report to their faction, which learns part of the truth.
-- Witnesses also spread the horror: knowledge is the infection, so a district full of witnesses is where the "within" face grows. Balance needs playtesting, since this makes each sighting doubly costly.
+- **Witnesses.** A visible Silt or turned Window creates a witness on deployment, press arrival or after an accepted action. Human enemies never trigger this. Base sections include a hidden Window only alongside another horror. At 10 spread an additional Window may be dormant until a horror appears. A refused command advances only the replay tick.
+- In the prototype the filing decision determines secrecy loss. A report with witnesses costs 0 secrecy to suppress, 3 to release selectively or 9 to publish. Injury-only reports never disclose a horror.
+- For later playtests, faction witnesses could inform their employers and sightings could accelerate spread directly. Currently spread changes with incident expiry and mission outcomes.
 - During a mission: evacuate civilians (costs AP; they move in the civilian phase), block sightlines with smoke, doors or cordons, or finish fast.
 - Civilians flee fire, floods and any horror they witness on their own, heading for the map's exit points; evacuated civilians use the same exits (ADR 0008, amended). Built (ADR 0025): they also flee violence they see and noise they hear (crashes, gunfire, explosions; melee is quiet), run for an exit away from the danger, and panic spreads one ring per round. Fear never makes a witness. Unturned Windows ignore violence and noise, which is their tell. Chaos can clear a street before the horror appears, at a cost in collateral and scrutiny, but a panicking crowd may run into view, and a blocked exit traps people where they can see.
-- After a mission the full suppression price is 10 per witness, double for press, multiplied by the scrutiny band. Selective disclosure halves the bill and adds 1 heat. Publishing costs no suppression money and adds 3 heat. These choices apply only if there is a bill. See [ADR 0035](../decisions/0035-mission-consequences.md).
+- After a mission the full suppression price is 5 per witness, double for press, multiplied by the scrutiny band. Selective disclosure halves the bill and adds 1 heat. Publishing costs no suppression money and adds 3 heat. These choices apply only if there is a bill. See [ADR 0035](../decisions/0035-mission-consequences.md).
 
 **Scrutiny**
 

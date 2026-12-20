@@ -1,0 +1,559 @@
+use super::*;
+use crate::{
+    battle::{ATTACK_DAMAGE, Command, Side, Unit},
+    city::{Campaign, CityError, MissionPlan},
+    grid::{GridPos, MapPart, Material, PartKind, TileGridBuilder},
+    ranged::{self, CARBINE},
+    replay::{self, SimState, apply_with_roll, state_hash},
+    results::mission_report,
+};
+
+const LEAD: UnitId = UnitId(1);
+const MEDIC: UnitId = UnitId(2);
+const ENEMY: UnitId = UnitId(10);
+fn at(x: u16, y: u16) -> GridPos {
+    GridPos { x, y, z: 0 }
+}
+fn launch(c: &mut Campaign) -> MissionPlan {
+    let d = c
+        .districts()
+        .iter()
+        .find(|d| c.incident(d.id).is_some())
+        .unwrap()
+        .id;
+    c.launch(d).unwrap()
+}
+
+// The same deployment and report path as a campaign, on a tiny deterministic floor.
+fn field(plan: MissionPlan) -> SimState {
+    let mut grid = TileGridBuilder::new(6, 6, 1);
+    for x in 0..6 {
+        for y in 0..6 {
+            grid.place(
+                at(x, y),
+                MapPart {
+                    kind: PartKind::Floor,
+                    material: Material::Concrete,
+                    owner: None,
+                    value: 0,
+                    hp: 1,
+                    embedded: None,
+                },
+            );
+        }
+    }
+    let mut b = Battle::new(vec![
+        Unit::new(LEAD, Side::Squad, at(1, 1), ATTACK_DAMAGE, 8).with_weapon(CARBINE),
+        Unit::new(MEDIC, Side::Squad, at(1, 2), 10, 9).with_weapon(CARBINE),
+        Unit::new(UnitId(3), Side::Squad, at(4, 4), 10, 6),
+        Unit::new(UnitId(4), Side::Squad, at(5, 4), 10, 5),
+        Unit::new(ENEMY, Side::Enemy, at(2, 1), 8, 10),
+    ]);
+    b.deploy(plan.lineup.unwrap());
+    SimState::mission(grid.build(), 42, b, 0)
+}
+fn send(s: &mut SimState, c: Command) {
+    apply_with_roll(s, &replay::Command::Battle(c), Some(true)).unwrap();
+}
+fn fall(s: &mut SimState) {
+    send(
+        s,
+        Command::Attack {
+            unit: ENEMY,
+            target: LEAD,
+        },
+    )
+}
+fn pass_to_round(s: &mut SimState, round: u32) {
+    for _ in 0..50 {
+        if s.battle().unwrap().round_number() >= round {
+            return;
+        }
+        send(s, Command::EndTurn);
+    }
+    assert_eq!(s.battle().unwrap().round_number(), round);
+}
+#[test]
+fn adjacent_rescue_costs_two_and_wakes_after_three_skips() {
+    let (mut c, _) = Campaign::prototype();
+    let mut s = field(launch(&mut c));
+    fall(&mut s);
+    assert!(!s.battle().unwrap().grid_free(at(1, 1)));
+    assert_eq!(s.battle().unwrap().living(Side::Squad), 3);
+    send(&mut s, Command::EndTurn);
+    let save = Command::Stabilise {
+        unit: MEDIC,
+        target: LEAD,
+    };
+    send(&mut s, save);
+    let b = s.battle().unwrap();
+    assert_eq!(b.ap(MEDIC), 2);
+    assert_eq!(b.unit(LEAD).unwrap().down(), Some(Down::Unconscious(3)));
+    assert!(b.check(s.grid(), save).is_err());
+    for round in 2..=4 {
+        pass_to_round(&mut s, round);
+        let b = s.battle().unwrap();
+        let u = b.unit(LEAD).unwrap();
+        assert_eq!(b.ap(LEAD), 0);
+        assert_eq!(u.hp(), u16::from(round == 4));
+        assert_eq!(
+            u.down(),
+            (round < 4).then_some(Down::Unconscious((4 - round) as u8))
+        );
+        assert!(u.was_downed());
+    }
+}
+#[test]
+fn bleeding_expires_and_a_second_hit_is_fatal() {
+    let (mut c, _) = Campaign::prototype();
+    let mut s = field(launch(&mut c));
+    fall(&mut s);
+    let mut again = s.clone();
+    fall(&mut again);
+    assert!(again.battle().unwrap().unit(LEAD).is_none());
+    pass_to_round(&mut s, 3);
+    assert_eq!(
+        s.battle().unwrap().unit(LEAD).unwrap().down(),
+        Some(Down::Bleeding(1))
+    );
+    pass_to_round(&mut s, 4);
+    assert!(s.battle().unwrap().unit(LEAD).is_none());
+}
+#[test]
+fn debrief_recovers_agents_promotes_reserves_and_applies_real_hits_once() {
+    let (mut c, _) = Campaign::prototype();
+    let reserve = c.recruit().unwrap();
+    let plan = launch(&mut c);
+    let mut s = field(plan);
+    fall(&mut s);
+    send(&mut s, Command::EndTurn);
+    for _ in 0..2 {
+        send(
+            &mut s,
+            Command::Shoot {
+                unit: MEDIC,
+                target: ENEMY,
+            },
+        )
+    }
+    let b = s.battle().unwrap();
+    assert_eq!(b.outcome(), Some(Outcome::SquadWon));
+    assert_eq!(b.unit(MEDIC).unwrap().soldier().unwrap().aim, 0);
+    let report = mission_report(&s, plan.context);
+    let mut wrong = report.clone();
+    wrong.soldiers.swap(0, 1);
+    assert_eq!(c.debrief(&wrong), Err(CityError::WrongSquad));
+    c.debrief(&report).unwrap();
+    assert_eq!(c.debrief(&report), Err(CityError::NoMission));
+    let next = launch(&mut c.clone());
+    let lineup = next.lineup.unwrap();
+    assert_eq!(lineup.at(UnitId(4)), Some(reserve));
+    let veteran = lineup.at(LEAD).unwrap();
+    assert_eq!(
+        (veteran.id, veteran.aim, veteran.toughness),
+        (SoldierId(2), 1, 1)
+    );
+    let state = next.start();
+    let b = state.battle().unwrap();
+    let agent = b.unit(LEAD).unwrap();
+    let target = b.units().find(|u| u.side() == Side::Enemy).unwrap();
+    assert_eq!(agent.hp(), 11);
+    let (_, mods) =
+        ranged::shot_details(state.grid(), agent, target, ranged::ShotMode::Standard).unwrap();
+    assert_eq!(mods.aim, 1);
+    assert_eq!(state_hash(&state), state_hash(&next.start()));
+    assert_ne!(
+        state_hash(&state),
+        state_hash(
+            &MissionPlan {
+                lineup: None,
+                ..next
+            }
+            .start()
+        )
+    );
+    c.wait().unwrap();
+    assert_eq!(c.roster().lineup(c.day()).unwrap().at(LEAD), Some(veteran));
+    c.wait().unwrap();
+    let back = c.roster().lineup(c.day()).unwrap().at(LEAD).unwrap();
+    assert_eq!((back.id, back.toughness), (SoldierId(1), 1));
+}
+
+#[test]
+fn losing_the_squad_requires_new_people_and_never_reuses_an_identity() {
+    let (mut c, _) = Campaign::prototype();
+    let plan = launch(&mut c);
+    assert_eq!(c.recruit(), Err(CityError::MissionUnderway));
+    let mut s = plan.start();
+    for _ in 0..150 {
+        let b = s.battle().unwrap();
+        if b.outcome().is_some() {
+            break;
+        }
+        let id = b.active().unwrap();
+        if b.unit(id).unwrap().side() == Side::Squad {
+            send(&mut s, Command::Ignite { unit: id });
+        }
+        send(&mut s, Command::EndTurn);
+    }
+    let r = mission_report(&s, plan.context);
+    assert_eq!(r.outcome, Some(Outcome::EnemyWon));
+    c.debrief(&r).unwrap();
+    assert_eq!(c.roster().losses(), 4);
+    let d = c
+        .districts()
+        .iter()
+        .find(|d| c.incident(d.id).is_some())
+        .unwrap()
+        .id;
+    let before = c.clone();
+    assert_eq!(c.launch(d), Err(CityError::NoReadySoldiers));
+    assert_eq!(c, before);
+    let hire = c.recruit().unwrap();
+    assert!(hire.id.0 > 4);
+    assert_eq!(c.funding(), before.funding() - 40);
+    let start = launch(&mut c).start();
+    let b = start.battle().unwrap();
+    assert_eq!(b.living(Side::Squad), 1);
+    assert_eq!(b.unit(LEAD).unwrap().soldier(), Some(hire));
+    assert!(b.queue_ids().all(|id| b.unit(id).is_some()));
+}
+
+#[test]
+fn aim_credit_and_stat_caps_hold_across_missions() {
+    let s = Soldier::green(1).veteran(1);
+    assert_eq!((s.aim, s.credit), (0, 1));
+    let s = s.veteran(1);
+    assert_eq!((s.aim, s.credit), (1, 0));
+    assert_eq!(s.veteran(42).aim, 5);
+    let s = (0..40).fold(s, |s, _| s.veteran(8));
+    assert_eq!((s.aim, s.toughness), (30, 10));
+    let (mut c, _) = Campaign::prototype();
+    c.recruit().unwrap();
+    c.recruit().unwrap();
+    let full = c.clone();
+    assert_eq!(c.recruit(), Err(CityError::RosterFull));
+    assert_eq!(c, full);
+}
+
+#[test]
+fn missed_shots_and_melee_give_no_aim_credit() {
+    let (mut c, _) = Campaign::prototype();
+    let plan = launch(&mut c);
+    let mut s = field(plan);
+    send(&mut s, Command::EndTurn);
+    apply_with_roll(
+        &mut s,
+        &replay::Command::Battle(Command::Shoot {
+            unit: MEDIC,
+            target: ENEMY,
+        }),
+        Some(false),
+    )
+    .unwrap();
+    send(
+        &mut s,
+        Command::Attack {
+            unit: MEDIC,
+            target: ENEMY,
+        },
+    );
+    assert_eq!(s.battle().unwrap().unit(MEDIC).unwrap().hits(), 0);
+    assert!(mission_report(&s, plan.context).soldiers.is_empty());
+}
+#[test]
+fn losing_every_standing_agent_ends_combat_before_the_timer_expires() {
+    let (mut c, _) = Campaign::prototype();
+    let mut plan = launch(&mut c);
+    let first = plan.lineup.unwrap().at(LEAD);
+    plan.lineup = Lineup::checked([first, None, None, None]);
+    let mut s = field(plan);
+    fall(&mut s);
+    assert_eq!(s.battle().unwrap().outcome(), Some(Outcome::EnemyWon));
+    assert!(crate::fog::squad_view(s.grid(), s.battle().unwrap()).is_empty());
+    assert_eq!(mission_report(&s, plan.context).soldiers[0].after(), None);
+}
+
+#[test]
+fn quick_and_guard_train_independently_at_debrief_and_follow_the_person() {
+    use ranged::ShotMode;
+    let (mut c, _) = Campaign::prototype();
+    let plan = launch(&mut c);
+    let mut s = field(plan);
+    fall(&mut s);
+    send(&mut s, Command::EndTurn);
+    send(
+        &mut s,
+        Command::QuickShot {
+            unit: MEDIC,
+            target: ENEMY,
+        },
+    );
+    send(&mut s, Command::Watch { unit: MEDIC });
+    pass_to_round(&mut s, 2);
+    send(
+        &mut s,
+        Command::Move {
+            unit: ENEMY,
+            to: at(3, 1),
+        },
+    );
+    let person = s.battle().unwrap().unit(MEDIC).unwrap().soldier().unwrap();
+    assert_eq!(person.proficiency, Proficiency::default());
+    let report = mission_report(&s, plan.context);
+    let gains = Proficiency {
+        quick: 1,
+        aimed: 0,
+        guard: 1,
+    };
+    assert_eq!(report.soldiers[1].after().unwrap().proficiency, gains);
+    assert_eq!(c.roster().members()[1].soldier, person);
+    c.debrief(&report).unwrap();
+    assert_eq!(c.debrief(&report), Err(CityError::NoMission));
+    let next = launch(&mut c);
+    let veteran = next.lineup.unwrap().at(LEAD).unwrap();
+    assert_eq!(
+        (veteran.id, veteran.aim, veteran.proficiency),
+        (person.id, 1, gains)
+    );
+    let mut next = field(next);
+    send(&mut next, Command::EndTurn);
+    send(&mut next, Command::EndTurn);
+    send(&mut next, Command::Watch { unit: LEAD });
+    pass_to_round(&mut next, 2);
+    let b = next.battle().unwrap();
+    let actor = b.unit(LEAD).unwrap();
+    let target = b.unit(ENEMY).unwrap();
+    for (mode, chance) in [
+        (ShotMode::Quick, 57),
+        (ShotMode::Standard, 76),
+        (ShotMode::Aimed, 91),
+    ] {
+        let (p, _) = ranged::shot_details(next.grid(), actor, target, mode).unwrap();
+        assert_eq!(p.chance, chance);
+    }
+    assert_eq!(
+        ranged::reaction(next.grid(), actor, target).unwrap().chance,
+        62
+    );
+}
+
+#[test]
+fn aimed_improves_only_its_own_mode_and_respects_both_caps() {
+    let (mut c, _) = Campaign::prototype();
+    let plan = launch(&mut c);
+    let mut s = field(plan);
+    for round in 1..=2 {
+        pass_to_round(&mut s, round);
+        send(&mut s, Command::EndTurn);
+        send(
+            &mut s,
+            Command::AimedShot {
+                unit: MEDIC,
+                target: ENEMY,
+            },
+        );
+    }
+    let report = mission_report(&s, plan.context);
+    let mut veteran = report.soldiers[1].after().unwrap();
+    assert_eq!(
+        veteran.proficiency,
+        Proficiency {
+            aimed: 2,
+            ..Default::default()
+        }
+    );
+    let many = Proficiency {
+        aimed: 50,
+        quick: 50,
+        guard: 50,
+    };
+    veteran = Service::returned_with_practice(veteran, 8, false, many)
+        .after()
+        .unwrap();
+    assert_eq!(
+        veteran.proficiency,
+        Proficiency {
+            aimed: 4,
+            quick: 2,
+            guard: 2
+        }
+    );
+    for _ in 0..10 {
+        veteran = Service::returned_with_practice(veteran, 8, false, many)
+            .after()
+            .unwrap();
+    }
+    assert_eq!(
+        veteran.proficiency,
+        Proficiency {
+            quick: 10,
+            aimed: 10,
+            guard: 10
+        }
+    );
+    veteran.proficiency.quick += 1;
+    assert!(Lineup::checked([Some(veteran), None, None, None]).is_none());
+}
+
+#[test]
+fn a_stray_enemy_hit_only_trains_general_aim() {
+    let (mut c, _) = Campaign::prototype();
+    let plan = launch(&mut c);
+    let mut b = Battle::new(vec![
+        Unit::new(LEAD, Side::Squad, at(1, 5), 10, 10).with_weapon(CARBINE),
+        Unit::new(ENEMY, Side::Enemy, at(5, 5), 12, 5),
+        Unit::new(UnitId(11), Side::Enemy, at(6, 5), 12, 4),
+    ]);
+    b.deploy(plan.lineup.unwrap());
+    let mut s = SimState::mission(crate::prototype_map::prototype_map(), 4, b, 0);
+    let order = replay::Command::Battle(Command::QuickShot {
+        unit: LEAD,
+        target: ENEMY,
+    });
+    let events = crate::events::apply_with_events(&mut s, &order).unwrap();
+    assert!(matches!(
+        events.last(),
+        Some(crate::events::Event::StrayUnit {
+            target: UnitId(11),
+            ..
+        })
+    ));
+    let actor = s.battle().unwrap().unit(LEAD).unwrap();
+    assert_eq!(actor.hits(), 1);
+    assert_eq!(actor.practice(), Proficiency::default());
+}
+
+#[test]
+fn old_staffed_missions_do_not_grant_retroactive_practice() {
+    let (mut c, _) = Campaign::prototype();
+    let plan = launch(&mut c.clone());
+    let old = c.launch_pre_proficiency(plan.district).unwrap();
+    assert_ne!(state_hash(&old.start()), state_hash(&plan.start()));
+    let mut s = field(old);
+    send(&mut s, Command::EndTurn);
+    for _ in 0..2 {
+        send(
+            &mut s,
+            Command::QuickShot {
+                unit: MEDIC,
+                target: ENEMY,
+            },
+        );
+    }
+    c.debrief(&mission_report(&s, old.context)).unwrap();
+    let agent = c.roster().members()[1].soldier;
+    assert_eq!(agent.aim, 1);
+    assert_eq!(agent.proficiency, Proficiency::default());
+    assert!(launch(&mut c).lineup.unwrap().tracks_proficiency());
+}
+
+#[test]
+fn a_single_mode_point_changes_the_matching_seeded_roll() {
+    use crate::events::{Event, apply_with_events};
+    // Each seed's first draw is exactly the untrained chance. Equality misses.
+    for (seed, roll, shot) in [
+        (
+            60,
+            55,
+            Command::QuickShot {
+                unit: LEAD,
+                target: ENEMY,
+            },
+        ),
+        (
+            68,
+            90,
+            Command::AimedShot {
+                unit: LEAD,
+                target: ENEMY,
+            },
+        ),
+        (43, 60, Command::Watch { unit: LEAD }),
+    ] {
+        assert_eq!(replay::Rng::new(seed).next_u64() % 100, roll);
+        for points in [0, 1] {
+            let mut soldier = Soldier::green(1);
+            soldier.proficiency = Proficiency {
+                quick: points,
+                aimed: points,
+                guard: points,
+            };
+            let mut b = Battle::new(vec![
+                Unit::new(LEAD, Side::Squad, at(1, 5), 10, 10).with_weapon(CARBINE),
+                Unit::new(ENEMY, Side::Enemy, at(5, 5), 12, 5),
+            ]);
+            b.deploy(Lineup::checked([Some(soldier), None, None, None]).unwrap());
+            let mut state = SimState::mission(crate::prototype_map::prototype_map(), seed, b, 0);
+            let mut events = apply_with_events(&mut state, &replay::Command::Battle(shot)).unwrap();
+            if matches!(shot, Command::Watch { .. }) {
+                let step = replay::Command::Battle(Command::Move {
+                    unit: ENEMY,
+                    to: at(4, 5),
+                });
+                events = apply_with_events(&mut state, &step).unwrap();
+                assert!(
+                    events.iter().any(
+                        |e| matches!(e, Event::Reaction {chance, ..} if *chance == 60 + points)
+                    )
+                );
+            }
+            assert_eq!(
+                events
+                    .iter()
+                    .any(|e| matches!(e, Event::Hit { target: ENEMY, .. })),
+                points == 1
+            );
+        }
+    }
+}
+
+#[test]
+fn senate_aid_after_a_wipe_costs_standing_and_the_next_win() {
+    use crate::{city::CityEvent, sites::SENATE};
+    let (mut c, _) = Campaign::prototype();
+    let plan = launch(&mut c);
+    let mut r = mission_report(&plan.start(), plan.context);
+    r.outcome = Some(Outcome::EnemyWon);
+    r.cover_up_cost = 250;
+    r.soldiers = plan
+        .lineup
+        .unwrap()
+        .members()
+        .map(|before| Service {
+            before,
+            after: None,
+            wounded: false,
+        })
+        .collect();
+    c.debrief(&r).unwrap();
+    assert!(c.aid_available());
+    let before = (c.standing(SENATE), c.funding());
+    let rookie = c.recruit().unwrap();
+    assert_eq!((c.standing(SENATE), c.funding()), (before.0 - 3, before.1));
+    assert!(!c.aid_available() && c.aid_due());
+    assert_eq!(c.recruit(), Err(CityError::InsufficientFunds));
+    for (outcome, paid, due) in [
+        (Outcome::EnemyWon, 0, true),
+        (Outcome::SquadWon, 0, false),
+        (Outcome::SquadWon, 20, false),
+    ] {
+        let p = launch(&mut c);
+        assert_eq!(p.lineup.unwrap().at(LEAD).unwrap().id, rookie.id);
+        let mut report = mission_report(&p.start(), p.context);
+        report.outcome = Some(outcome);
+        report.soldiers = p
+            .lineup
+            .unwrap()
+            .members()
+            .map(|s| Service::returned(s, 0, false))
+            .collect();
+        let events = c.debrief(&report).unwrap();
+        assert!(
+            events
+                .iter()
+                .any(|e| matches!(e,CityEvent::MissionDebriefed{payment,..} if *payment==paid))
+        );
+        assert_eq!(c.aid_due(), due);
+    }
+}

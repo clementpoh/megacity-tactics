@@ -383,3 +383,51 @@ fn a_press_injury_counts_twice_and_a_blast_supersedes_a_shot() {
     assert_eq!(summary.press_witnesses, 0);
     assert_eq!(summary.injury_cost, 40);
 }
+
+#[test]
+fn shooting_a_prop_forecasts_only_observed_chain_reactions() {
+    let target = at(4, 2);
+    let second = at(6, 2);
+    let grid = map(
+        10,
+        5,
+        1,
+        &[
+            (target, tank(EmbeddedSystem::GasTank)),
+            (second, tank(EmbeddedSystem::GasTank)),
+        ],
+    );
+    let battle = Battle::with_civilians(
+        vec![
+            Unit::new(UnitId(1), Side::Squad, at(0, 2), 10, 9).with_weapon(sim::ranged::CARBINE),
+            Unit::new(UnitId(2), Side::Enemy, at(9, 3), 8, 5),
+        ],
+        vec![Civilian::press(CivilianId(1), at(7, 2))],
+    );
+    let mut s = SimState::mission(grid, 3, battle, 0);
+    let order = ReplayCommand::Battle(Command::ShootPart {
+        unit: UnitId(1),
+        at: target,
+    });
+    apply(&mut s, &order).unwrap();
+    let damage = sim::ranged::CARBINE.damage;
+    let known = s.grid().iter().map(|(p, _)| p).filter(|&p| p != second);
+    let mut partial = s.grid().observed_terrain(known);
+    let forecast = partial.damage_chain(target, damage);
+    assert_eq!(forecast.blasts.len(), 1);
+    assert!(!burning(&partial, at(7, 2)));
+    assert_eq!(
+        s.impact_scrutiny(&forecast),
+        BURST + EXPLOSION_ROUND - s.event_scrutiny()
+    );
+    let mut seen = s.grid().clone();
+    let chain = seen.damage_chain(target, damage);
+    assert_eq!(chain.blasts.len(), 2);
+    let expected = s.event_scrutiny() + s.shot_scrutiny() + s.impact_scrutiny(&chain);
+    apply(&mut s, &order).unwrap();
+    assert_eq!(s.event_scrutiny(), expected);
+    assert_eq!(expected, 2 * BURST + EXPLOSION_ROUND + 2 * INJURY);
+    assert_eq!(s.collateral(), &[(STALL_OWNER, 60), (UTILITY, 200)].into());
+    assert!(burning(s.grid(), at(7, 2)));
+    assert_eq!(s.rng_position(), 3);
+}

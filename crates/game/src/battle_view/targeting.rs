@@ -1,0 +1,991 @@
+//! Read-only tactical forecasts. Only a real click can send a command.
+use super::*;
+use crate::view::Storey;
+use sim::ap::UNITS_PER_AP;
+use sim::battle::Unit;
+use sim::los::Obstruction;
+use sim::ranged::{self, AimError, Cover, ShotMode};
+use std::collections::BTreeSet;
+
+const CLEAR: Color = Color::srgb(0.3, 1., 0.55);
+const COVERED: Color = Color::srgb(1., 0.72, 0.19);
+const STOP: Color = Color::srgb(1., 0.3, 0.24);
+const SIGHT: Color = Color::srgb(0.38, 0.87, 1.);
+
+#[derive(Clone, Default)]
+pub(super) struct Overlay {
+    pub(super) aim: Option<(UnitId, GridPos)>,
+    pub(super) inspect: bool,
+    pub(super) watch: bool,
+    field_colour: Option<Color>,
+    route: Vec<GridPos>,
+    pub(super) origin: Option<(GridPos, Facing)>,
+    field: BTreeSet<GridPos>,
+    pub(super) lines: Vec<Line>,
+    blocks: Vec<GridPos>,
+    risks: BTreeSet<GridPos>,
+    people: Vec<GridPos>,
+}
+
+#[derive(Clone)]
+pub(super) struct Line {
+    from: GridPos,
+    to: GridPos,
+    colour: Color,
+    dashed: bool,
+    end: ShotEnd,
+}
+
+// Keyboard commands and enemy actions run after mouse input in the same frame.
+pub(super) fn clear_stale(sim: Res<BattleSim>, mut hover: ResMut<ShotHover>) {
+    if hover
+        .revision
+        .is_some_and(|key| key != (sim.generation(), sim.version()))
+    {
+        *hover = default();
+    }
+}
+
+pub(super) fn beside_wall(grid: &TileGrid, at: GridPos) -> bool {
+    neighbours(at)
+        .any(|p| p.z == at.z && grid.get(p).is_some_and(|part| part.kind == PartKind::Wall))
+}
+
+pub(super) fn mode_name(mode: ShotMode) -> &'static str {
+    match mode {
+        ShotMode::Quick => "Quick",
+        ShotMode::Standard => "Standard",
+        ShotMode::Aimed => "Aimed",
+    }
+}
+
+pub(super) fn mode_hint(
+    weapon: ranged::Weapon,
+    next: ShotMode,
+    proficiency: sim::soldiers::Proficiency,
+) -> String {
+    let mut hint = format!("Click for {} · or press 1–3", mode_name(next));
+    for (key, mode) in [
+        (1, ShotMode::Quick),
+        (2, ShotMode::Standard),
+        (3, ShotMode::Aimed),
+    ] {
+        let cost = f32::from(mode.ap_units(weapon)) / f32::from(UNITS_PER_AP);
+        hint.push_str(&format!(
+            "\n{key}  {} · {cost} AP · {}% base",
+            mode_name(mode),
+            mode.base_accuracy(weapon)
+        ));
+        let bonus = proficiency.bonus(mode);
+        if bonus > 0 {
+            hint.push_str(&format!(" · +{bonus} practice"));
+        }
+    }
+    hint
+}
+
+pub(super) fn watch_field(
+    grid: &TileGrid,
+    memory: &FogMemory,
+    watcher: &Unit,
+    preview: bool,
+) -> Overlay {
+    let field = memory
+        .visible
+        .iter()
+        .copied()
+        .filter(|&p| {
+            grid.get(p).is_some_and(|part| !part.blocks())
+                && ranged::sight(grid, watcher, p).is_ok()
+        })
+        .collect();
+    Overlay {
+        field,
+        field_colour: Some(if preview {
+            COVERED
+        } else {
+            Color::srgba(1., 0.76, 0.22, 0.5)
+        }),
+        ..default()
+    }
+}
+
+fn aim_line(
+    hover: &mut ShotHover,
+    sim: &BattleSim,
+    memory: &FogMemory,
+    agent: &Unit,
+    to: GridPos,
+    end: ShotEnd,
+    command: Command,
+) -> Option<(Line, ranged::Weapon)> {
+    let grid = sim.state().grid();
+    let battle = sim.battle()?;
+    let from = agent.pos();
+    let overlay = &mut hover.overlay;
+    let mut line = Line {
+        from,
+        to,
+        colour: SIGHT,
+        dashed: true,
+        end,
+    };
+    let weapon = match ranged::sight(grid, agent, to) {
+        Err(reason) => {
+            let message = match reason {
+                AimError::Range { distance, limit } => {
+                    format!("Out of range · {distance} cells / max {limit}")
+                }
+                AimError::Facing => "Outside facing · Q / E to turn".into(),
+                AimError::Unarmed => "No ranged attack".into(),
+                AimError::Blocked(block) => {
+                    let (label, cells) = match block {
+                        Obstruction::Wall(p) => ("Wall", vec![p]),
+                        Obstruction::Corner(a, b) => ("Sealed corner", vec![a, b]),
+                        Obstruction::Deck(p) => ("Floor crossing", vec![p]),
+                        Obstruction::Steam(p) => ("Steam", vec![p]),
+                        Obstruction::OutsideMap => ("Map edge", vec![]),
+                    };
+                    if !cells.is_empty() && cells.iter().all(|p| memory.visible.contains(p)) {
+                        line.to = cells[0];
+                        line.end = ShotEnd::Cover(PartKind::Wall);
+                        line.colour = STOP;
+                        line.dashed = false;
+                        overlay.blocks = cells;
+                        format!("{label} blocks sight")
+                    } else {
+                        "Obstructed outside view".into()
+                    }
+                }
+            };
+            overlay.lines.push(line);
+            hover.text = Some(format!("Squad sight only\n{message}"));
+            return None;
+        }
+        Ok(weapon) => weapon,
+    };
+    if let Err(error) = battle.check(grid, command) {
+        line.colour = STOP;
+        overlay.lines.push(line);
+        hover.text = Some(
+            if error == BattleError::NotEnoughAp && command.unit_shot().is_some() {
+                let cost = f32::from(hover.mode.ap_units(weapon)) / f32::from(UNITS_PER_AP);
+                format!(
+                    "{} · needs {cost} AP\n1 Quick · 2 Standard · 3 Aimed",
+                    mode_name(hover.mode)
+                )
+            } else {
+                explain(StepError::Battle(error)).to_owned()
+            },
+        );
+        return None;
+    }
+    line.dashed = false;
+    overlay.aim = Some((agent.id(), to));
+    Some((line, weapon))
+}
+
+pub(super) fn target(
+    hover: &mut ShotHover,
+    sim: &BattleSim,
+    memory: &FogMemory,
+    names: &FactionNames,
+    agent: &Unit,
+    victim: &Unit,
+) -> bool {
+    let grid = sim.state().grid();
+    let Some(battle) = sim.battle() else {
+        return false;
+    };
+    let from = agent.pos();
+    let to = victim.pos();
+    let command = hover.mode.command(agent.id(), victim.id());
+    let Some((mut line, weapon)) = aim_line(
+        hover,
+        sim,
+        memory,
+        agent,
+        to,
+        ShotEnd::Unit(victim.kind()),
+        command,
+    ) else {
+        return false;
+    };
+    let overlay = &mut hover.overlay;
+    let Some((mut preview, parts)) = ranged::shot_details(grid, agent, victim, hover.mode) else {
+        return false;
+    };
+    line.colour = if preview.cover.is_some() {
+        COVERED
+    } else {
+        CLEAR
+    };
+    overlay.lines.push(line);
+    preview.cover = preview.cover.filter(|at| memory.visible.contains(at));
+    hover.cover = preview.cover;
+    let hint = shot_hint(preview, grid, names);
+    let (title, risk) = hint.split_once('\n').unwrap_or((&hint, ""));
+    let title = title.replacen("Shoot", mode_name(hover.mode), 1);
+    let label = match parts.cover {
+        Cover::None => "In the open".to_string(),
+        Cover::Half => format!("Half cover −{}", parts.cover.penalty()),
+        Cover::Full => format!("Full cover −{}", parts.cover.penalty()),
+    };
+    let clamp = if parts.raw() == i32::from(preview.chance) {
+        ""
+    } else {
+        " · capped"
+    };
+    let risk = if !risk.is_empty() {
+        let mut risk = risk.to_owned();
+        if let Some(at) = preview.cover {
+            consequences(overlay, sim, memory, at, weapon.damage, &mut risk);
+        }
+        risk
+    } else if parts.cover == Cover::None {
+        stray_warning(overlay, grid, battle, memory, from, to)
+    } else {
+        "Cover outside view".to_owned()
+    };
+    let practice = if parts.proficiency > 0 {
+        format!("   {} +{}", mode_name(hover.mode), parts.proficiency)
+    } else {
+        String::new()
+    };
+    hover.text = Some(format!(
+        "{title} · {} damage\nBase {}   Aim +{}{practice}   Range −{}   Height +{}\n{label}{clamp}   ·   Target {} HP\n{risk}\nGunfire +{} scrutiny",
+        weapon.damage,
+        parts.accuracy,
+        parts.aim,
+        parts.range_cost,
+        parts.height,
+        victim.hp(),
+        sim.state().shot_scrutiny()
+    ));
+    true
+}
+
+fn stray_warning(
+    overlay: &mut Overlay,
+    grid: &TileGrid,
+    battle: &Battle,
+    memory: &FogMemory,
+    from: GridPos,
+    to: GridPos,
+) -> String {
+    use ranged::Stray;
+    let mut risks = BTreeMap::new();
+    for contact in ranged::strays(grid, battle, from, to, |p| memory.visible.contains(&p)) {
+        let Some(at) = contact.at() else { continue };
+        if !overlay.risks.insert(at) {
+            continue;
+        }
+        let label = match contact {
+            Stray::Lost => continue,
+            Stray::Combatant(_, id) if battle.unit(id).is_some_and(|u| u.side() == Side::Squad) => {
+                "ally"
+            }
+            Stray::Combatant(..) => "enemy",
+            Stray::Civilian(_) => "civilian",
+            Stray::Part(p) => {
+                let Some(part) = grid.get(p) else { continue };
+                part.embedded
+                    .map_or(part_name(part.kind), |e| utility_name(e.system))
+            }
+        };
+        *risks.entry(label).or_insert(0) += 1;
+    }
+    if risks.is_empty() {
+        return "Miss · no known contacts".into();
+    }
+    let labels = risks
+        .into_iter()
+        .map(|(name, n)| format!("{name} ×{n}"))
+        .collect::<Vec<_>>();
+    format!("Miss may hit · {}", labels.join(", "))
+}
+
+/// Resolve on a disposable grid to project visible chain reactions and
+/// surface changes. Only count people the squad can currently identify.
+fn consequences(
+    overlay: &mut Overlay,
+    sim: &BattleSim,
+    memory: &FogMemory,
+    at: GridPos,
+    damage: u16,
+    text: &mut String,
+) {
+    use sim::grid::{DamageOutcome, EmbeddedSystem::*};
+    let grid = sim.state().grid();
+    let Some(part) = grid.get(at) else { return };
+    if part.hp > damage || part.kind == PartKind::Rubble {
+        return;
+    }
+    let mut scratch = grid.observed_terrain(memory.visible.iter().copied());
+    let changes = scratch.damage_chain(at, damage);
+    let scrutiny = sim.state().impact_scrutiny(&changes);
+    let mut loss = 0u32;
+    let mut releases = Vec::new();
+    for (cell, outcome) in changes.outcomes {
+        if !memory.visible.contains(&cell) {
+            continue;
+        }
+        if cell != at {
+            overlay.risks.insert(cell);
+        }
+        if let DamageOutcome::Destroyed {
+            owner,
+            value,
+            released,
+        } = outcome
+        {
+            if owner.is_some() {
+                loss = loss.saturating_add(value);
+            }
+            if let Some(system) = released {
+                if system.owner.is_some() {
+                    loss = loss.saturating_add(system.value);
+                }
+                releases.push(match system.system {
+                    WaterMain | WaterTank => "flood",
+                    GasTank => "blast",
+                    GasLine => "fire",
+                    PowerConduit => "power discharge",
+                });
+            }
+        }
+    }
+    text.push_str(&format!("\nDestroyed on impact · property {loss}"));
+    if !releases.is_empty() {
+        text.push_str(&format!(
+            "\nRelease · {} · +{scrutiny} scrutiny",
+            releases.join(" + ")
+        ));
+    }
+    for blast in changes.blasts {
+        overlay.risks.extend(
+            blast
+                .area
+                .into_iter()
+                .filter(|p| memory.visible.contains(p)),
+        );
+    }
+    overlay.risks.extend(
+        memory.visible.iter().copied().filter(|&p| {
+            grid.surface(p) != scratch.surface(p) || grid.cloud(p) != scratch.cloud(p)
+        }),
+    );
+    if let Some(battle) = sim.battle() {
+        let people = battle
+            .crowd()
+            .present()
+            .iter()
+            .filter(|c| overlay.risks.contains(&c.pos()))
+            .count();
+        let allies = battle
+            .units()
+            .filter(|u| u.side() == Side::Squad && overlay.risks.contains(&u.pos()))
+            .count();
+        if allies + people > 0 {
+            text.push_str(&format!("\nIn area · civilians {people} · squad {allies}"));
+        }
+    }
+}
+
+pub(super) fn part(
+    hover: &mut ShotHover,
+    sim: &BattleSim,
+    memory: &FogMemory,
+    names: &FactionNames,
+    agent: &Unit,
+    at: GridPos,
+) -> bool {
+    let grid = sim.state().grid();
+    let Some(part) = grid
+        .get(at)
+        .filter(|p| p.blocks() && memory.visible.contains(&at))
+    else {
+        return false;
+    };
+    let command = Command::ShootPart {
+        unit: agent.id(),
+        at,
+    };
+    let Some((mut line, weapon)) = aim_line(
+        hover,
+        sim,
+        memory,
+        agent,
+        at,
+        ShotEnd::Cover(part.kind),
+        command,
+    ) else {
+        return false;
+    };
+    line.colour = COVERED;
+    hover.overlay.lines.push(line);
+    hover.cover = Some(at);
+    let mut text = format!(
+        "Shoot {} · Certain · {} AP\n{} HP → {} HP · {:?}",
+        part_name(part.kind),
+        weapon.ap,
+        part.hp,
+        part.hp.saturating_sub(weapon.damage),
+        part.material
+    );
+    if let Some(owner) = part.owner {
+        text.push_str(&format!("\n{} · value {}", names.name(owner), part.value));
+    }
+    if let Some(system) = part.embedded {
+        text.push_str(&format!("\nAt risk · {}", utility_name(system.system)));
+        if let Some(owner) = system.owner {
+            text.push_str(&format!(" · {} ({})", names.name(owner), system.value));
+        }
+    }
+    consequences(
+        &mut hover.overlay,
+        sim,
+        memory,
+        at,
+        weapon.damage,
+        &mut text,
+    );
+    text.push_str(&format!(
+        "\nGunfire +{} scrutiny",
+        sim.state().shot_scrutiny()
+    ));
+    hover.text = Some(text);
+    true
+}
+
+#[derive(Default)]
+pub(super) struct WalkCache {
+    key: Option<(u64, u64, GridPos, bool, ShotMode)>,
+    overlay: Overlay,
+    text: Option<String>,
+}
+
+impl WalkCache {
+    pub(super) fn preview(
+        &mut self,
+        hover: &mut ShotHover,
+        sim: &BattleSim,
+        memory: &FogMemory,
+        cell: GridPos,
+        inspect: bool,
+    ) {
+        let key = (sim.generation(), sim.version(), cell, inspect, hover.mode);
+        if self.key != Some(key) {
+            self.key = Some(key);
+            self.overlay = default();
+            self.text = self.forecast(sim, memory, cell, inspect, hover.mode);
+        }
+        if self.text.is_some() {
+            hover.text.clone_from(&self.text);
+            hover.overlay.clone_from(&self.overlay);
+        }
+    }
+
+    fn forecast(
+        &mut self,
+        sim: &BattleSim,
+        memory: &FogMemory,
+        cell: GridPos,
+        inspect: bool,
+        mode: ShotMode,
+    ) -> Option<String> {
+        let id = squad_active(sim)?;
+        let battle = sim.battle()?;
+        let grid = sim.state().grid();
+        let me = battle.unit(id)?;
+        let round = battle.round_number();
+        let after;
+        let (grid, battle) = if cell == me.pos() && inspect {
+            (grid, battle)
+        } else {
+            after = crate::hover::after_walk(grid, battle, cell)?;
+            if !after.0.iter().all(|&p| memory.knows(p)) {
+                return None;
+            }
+            self.overlay.route.push(me.pos());
+            self.overlay.route.extend(&after.0);
+            (&after.2, &after.1)
+        };
+        let agent = battle.unit(id)?;
+        let units = if battle.same_turn(round, id) {
+            battle.ap_units(id)
+        } else {
+            0
+        };
+        let left = f32::from(units) / f32::from(UNITS_PER_AP);
+        let mut hint = format!("{left} AP left");
+        if !inspect {
+            return Some(format!("Move · {hint}   /   Alt for sight"));
+        }
+        let overlay = &mut self.overlay;
+        overlay.inspect = true;
+        overlay.origin = Some((cell, agent.facing()));
+        overlay.field = memory
+            .visible
+            .iter()
+            .copied()
+            .filter(|&p| {
+                grid.get(p).is_some() && sim::fog::sees_from_facing(grid, cell, p, agent.facing())
+            })
+            .collect();
+        overlay.people = battle
+            .crowd()
+            .present()
+            .iter()
+            .map(|c| c.pos())
+            .filter(|p| overlay.field.contains(p))
+            .collect();
+        let mut shots = Vec::new();
+        for enemy in battle
+            .units()
+            .filter(|u| u.side() == Side::Enemy && overlay.field.contains(&u.pos()))
+        {
+            let shot = mode.command(id, enemy.id());
+            let legal = units > 0 && battle.check(grid, shot).is_ok();
+            let Some((preview, _)) = ranged::shot_details(grid, agent, enemy, mode) else {
+                continue;
+            };
+            let colour = if !legal {
+                SIGHT
+            } else if preview.cover.is_some() {
+                COVERED
+            } else {
+                CLEAR
+            };
+            overlay.lines.push(Line {
+                from: cell,
+                to: enemy.pos(),
+                colour,
+                dashed: !legal,
+                end: ShotEnd::Unit(enemy.kind()),
+            });
+            let result = if legal {
+                format!("{}%", preview.chance)
+            } else {
+                "sight only".to_owned()
+            };
+            shots.push(format!("E{}  {result}", enemy.id().0));
+        }
+        hint.push_str(&format!(" · Known sight · {}", mode_name(mode)));
+        if shots.is_empty() {
+            hint.push_str("\nNo visible enemies")
+        } else {
+            for pair in shots.chunks(2) {
+                hint.push('\n');
+                hint.push_str(&pair.join("     "));
+            }
+        }
+        Some(hint)
+    }
+}
+
+fn ground(storey: Storey, p: GridPos) -> Vec3 {
+    storey.centre(p).with_y(storey.floor(p.z) + 0.075)
+}
+
+fn ring(g: &mut Gizmos, centre: Vec3, radius: f32, colour: Color) {
+    g.circle(
+        Isometry3d::new(centre, Quat::from_rotation_x(std::f32::consts::FRAC_PI_2)),
+        radius,
+        colour,
+    );
+}
+
+pub(super) fn draw_cover(
+    g: &mut Gizmos,
+    storey: Storey,
+    grid: &TileGrid,
+    memory: &FogMemory,
+    cell: GridPos,
+) {
+    for p in neighbours(cell).filter(|p| p.z == cell.z && memory.visible.contains(p)) {
+        let cover = ranged::cover_at(grid, p);
+        if cover == Cover::None {
+            continue;
+        }
+        let toward = storey.centre(p) - storey.centre(cell);
+        let side = toward.cross(Vec3::Y) * 0.23;
+        let base = ground(storey, cell) + toward * 0.43;
+        for n in 0..if cover == Cover::Full { 2 } else { 1 } {
+            let c = base + Vec3::Y * (0.07 + n as f32 * 0.10);
+            g.line(c - side, c + side, COVERED);
+            g.line(c - side, c - side - toward * 0.08, COVERED);
+            g.line(c + side, c + side - toward * 0.08, COVERED);
+        }
+    }
+}
+
+/// Short corners leave adjacent risks visually separate and keep the model visible.
+pub(super) fn brackets(g: &mut Gizmos, storey: Storey, p: GridPos, colour: Color) {
+    let centre = storey.centre(p).with_y(storey.floor(p.z) + 0.55);
+    for x in [-1., 1.] {
+        for z in [-1., 1.] {
+            for y in [-1., 1.] {
+                let corner = centre + Vec3::new(x * 0.485, y * 0.5, z * 0.485);
+                for axis in [Vec3::X * x, Vec3::Y * y, Vec3::Z * z] {
+                    g.line(corner, corner - axis * 0.18, colour);
+                }
+            }
+        }
+    }
+}
+
+impl Overlay {
+    pub(super) fn draw(
+        &self,
+        g: &mut Gizmos,
+        storey: Storey,
+        grid: &TileGrid,
+        view: Option<&View>,
+        cut: &crate::cutaway::Cutaway,
+    ) {
+        let shown = |p: GridPos| !cut.hides(p) && view.is_none_or(|v| v.0.shows(p.z));
+        for pair in self.route.windows(2) {
+            if shown(pair[0]) && shown(pair[1]) {
+                g.arrow(ground(storey, pair[0]), ground(storey, pair[1]), hud::MINT);
+            }
+        }
+        if let Some((at, facing)) = self.origin
+            && shown(at)
+        {
+            let c = ground(storey, at);
+            ring(g, c, 0.35, SIGHT);
+            if let Some((x, z)) = facing.step() {
+                g.arrow(
+                    c + Vec3::Y * 0.18,
+                    c + Vec3::Y * 0.18 + Vec3::new(x as f32, 0., z as f32).normalize() * 0.8,
+                    SIGHT,
+                );
+            }
+        }
+        for &p in &self.field {
+            if !shown(p) {
+                continue;
+            }
+            let c = ground(storey, p);
+            for (dx, dy) in [(1, 0), (0, 1), (-1, 0), (0, -1)] {
+                let d = Vec3::new(dx as f32, 0., dy as f32);
+                let q = (i32::from(p.x) + dx, i32::from(p.y) + dy);
+                if let (Ok(x), Ok(y)) = (u16::try_from(q.0), u16::try_from(q.1))
+                    && self.field.contains(&GridPos { x, y, ..p })
+                {
+                    continue;
+                }
+                let edge = c + d * 0.49;
+                let half = d.cross(Vec3::Y) * 0.48;
+                if let Some(tint) = self.field_colour {
+                    for i in 0..3 {
+                        let p = edge + half * ((i as f32 - 1.) * 0.67);
+                        g.line(p - half * 0.19, p + half * 0.19, tint);
+                    }
+                } else {
+                    g.line(edge - half, edge + half, SIGHT);
+                }
+            }
+        }
+        for &p in &self.people {
+            if shown(p) {
+                ring(g, ground(storey, p), 0.32, Color::WHITE);
+            }
+        }
+        for &p in &self.risks {
+            if shown(p) {
+                if grid.get(p).is_some_and(|part| part.blocks()) {
+                    brackets(g, storey, p, STOP);
+                } else {
+                    draw_cell(storey, g, p, STOP);
+                    ring(g, ground(storey, p), 0.24, STOP);
+                }
+            }
+        }
+        for &p in &self.blocks {
+            if shown(p) {
+                brackets(g, storey, p, STOP);
+            }
+        }
+        for line in &self.lines {
+            if !shown(line.to) {
+                continue;
+            }
+            let start = storey.centre(line.from) + Vec3::Y * 0.17;
+            let end = impact_point(storey, line.to, line.end);
+            // A soft dotted guide keeps the solid tracer distinct during playback.
+            let spacing = if line.dashed { 0.36 } else { 0.18 };
+            let n = (start.distance(end) / spacing).ceil().max(1.);
+            for i in 0..n as usize {
+                let p = start.lerp(end, (i as f32 + 0.5) / n);
+                if line.dashed {
+                    let half = (end - start) * (0.29 / n);
+                    g.line(p - half, p + half, line.colour);
+                } else {
+                    g.sphere(Isometry3d::from_translation(p), 0.016, line.colour)
+                        .resolution(6);
+                }
+            }
+            let centre = ground(storey, line.to);
+            ring(g, centre, 0.39, line.colour);
+            for d in [Vec3::X, Vec3::Z, Vec3::NEG_X, Vec3::NEG_Z] {
+                g.line(centre + d * 0.28, centre + d * 0.49, line.colour);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sim::grid::{MapPart, Material, TileGridBuilder};
+    fn at(x: u16, y: u16) -> GridPos {
+        GridPos { x, y, z: 0 }
+    }
+    fn scenario(wall: Option<GridPos>, facing: Facing) -> (BattleSim, FogMemory) {
+        let mut grid = TileGridBuilder::new(14, 5, 2);
+        for x in 0..14 {
+            for y in 0..5 {
+                let kind = if Some(at(x, y)) == wall {
+                    PartKind::Wall
+                } else {
+                    PartKind::Floor
+                };
+                grid.place(
+                    at(x, y),
+                    MapPart {
+                        kind,
+                        material: Material::Concrete,
+                        owner: None,
+                        value: 0,
+                        hp: 5,
+                        embedded: None,
+                    },
+                );
+            }
+        }
+        let battle = Battle::new(vec![
+            Unit::with_facing(UnitId(1), Side::Squad, at(1, 2), 10, 9, facing)
+                .with_weapon(ranged::CARBINE),
+            Unit::with_facing(UnitId(2), Side::Squad, at(6, 0), 10, 8, Facing::SouthWest),
+            Unit::new(UnitId(3), Side::Enemy, at(7, 2), 8, 5),
+            Unit::new(UnitId(4), Side::Enemy, at(10, 2), 8, 4),
+        ]);
+        let sim = BattleSim::new(SimState::mission(grid.build(), 2, battle, 0));
+        let mut memory = FogMemory::default();
+        memory.refresh(&sim);
+        (sim, memory)
+    }
+
+    fn inspect(sim: &BattleSim, memory: &FogMemory) -> (ShotHover, bool) {
+        let b = sim.battle().unwrap();
+        let mut aim = ShotHover::default();
+        let legal = target(
+            &mut aim,
+            sim,
+            memory,
+            &FactionNames::default(),
+            b.unit(UnitId(1)).unwrap(),
+            b.unit(UnitId(3)).unwrap(),
+        );
+        (aim, legal)
+    }
+    #[test]
+    fn targeting_distinguishes_squad_sight_cover_and_obstruction() {
+        let (sim, memory) = scenario(None, Facing::West);
+        let (aim, legal) = inspect(&sim, &memory);
+        assert!(!legal && aim.overlay.lines[0].dashed);
+        assert!(aim.text.unwrap().contains("Q / E"));
+        let (sim, memory) = scenario(Some(at(3, 2)), Facing::East);
+        let (aim, legal) = inspect(&sim, &memory);
+        assert!(!legal);
+        assert_eq!(aim.overlay.blocks, [at(3, 2)]);
+        assert_eq!(aim.overlay.lines[0].to, at(3, 2));
+        let (sim, memory) = scenario(Some(at(6, 3)), Facing::East);
+        let (aim, legal) = inspect(&sim, &memory);
+        assert!(legal);
+        assert_eq!(aim.cover, None);
+        assert!(aim.overlay.risks.contains(&at(6, 3)));
+        assert_eq!(aim.overlay.aim, Some((UnitId(1), at(7, 2))));
+        let text = aim.text.unwrap();
+        for expected in [
+            "70% hit",
+            "4 damage",
+            "Range −5",
+            "Miss may hit",
+            "Gunfire +1",
+        ] {
+            assert!(text.contains(expected), "{text}");
+        }
+        assert_eq!(sim.state().tick(), 0);
+        assert!(sim.log().is_empty());
+    }
+
+    #[test]
+    fn destination_sight_uses_arrival_facing_budget_and_current_knowledge() {
+        let (mut sim, mut memory) = scenario(None, Facing::North);
+        sim.send(Command::Turn {
+            unit: UnitId(1),
+            facing: Facing::West,
+        });
+        memory.refresh(&sim);
+        let mut cache = WalkCache::default();
+        let mut aim = ShotHover::default();
+        let before = sim.state().rng_position();
+        cache.preview(&mut aim, &sim, &memory, at(2, 2), true);
+        let text = aim.text.as_deref().unwrap();
+        assert!(
+            text.contains("2.5 AP left") && text.contains("E3  75%"),
+            "{text}"
+        );
+        assert!(!text.contains("E4"));
+        assert_eq!(aim.overlay.origin, Some((at(2, 2), Facing::East)));
+        assert_eq!(aim.overlay.lines.len(), 1);
+        assert!(
+            aim.overlay
+                .field
+                .iter()
+                .all(|&p| sim.state().grid().get(p).is_some())
+        );
+        assert!(!aim.overlay.lines[0].dashed);
+        cache.preview(&mut aim, &sim, &memory, at(3, 2), true);
+        assert!(aim.text.as_deref().unwrap().contains("sight only"));
+        assert!(aim.overlay.lines[0].dashed);
+        // Without moving the cursor, the remaining 1.5 AP now buys a Quick shot.
+        aim.mode = ShotMode::Quick;
+        cache.preview(&mut aim, &sim, &memory, at(3, 2), true);
+        assert!(aim.text.unwrap().contains("E3  55%"));
+        assert!(!aim.overlay.lines[0].dashed);
+        assert_eq!(sim.state().rng_position(), before);
+        assert_eq!(sim.log().len(), 1);
+        assert_eq!(
+            sim.battle().unwrap().unit(UnitId(1)).unwrap().pos(),
+            at(1, 2)
+        );
+    }
+
+    #[test]
+    fn wall_brace_follows_the_grid_without_a_cover_command() {
+        let (sim, _) = scenario(Some(at(1, 1)), Facing::East);
+        let mut grid = sim.state().grid().clone();
+        assert!(beside_wall(&grid, at(1, 2)));
+        assert!(!beside_wall(&grid, at(2, 2)));
+        grid.damage(at(1, 1), 99);
+        assert!(!beside_wall(&grid, at(1, 2)));
+        assert_eq!(ranged::cover_at(&grid, at(1, 1)), Cover::Half);
+    }
+}
+
+#[cfg(test)]
+mod impact_tests {
+    use super::*;
+    use sim::prototype_map::{WATER_MAIN_AT, prototype_map};
+    use sim::ranged::CARBINE;
+
+    #[test]
+    fn a_stray_in_fog_stays_out_of_the_forecast_log_and_tracer() {
+        use sim::civilians::{Affiliation, Civilian, CivilianId};
+        let at = |x| GridPos { x, y: 5, z: 0 };
+        for x in [8, 9] {
+            let victim = at(x + 1);
+            let battle = Battle::with_civilians(
+                vec![
+                    Unit::new(UnitId(1), Side::Squad, at(1), 10, 9).with_weapon(CARBINE),
+                    Unit::new(UnitId(2), Side::Enemy, at(x), 8, 1),
+                ],
+                vec![Civilian::new(CivilianId(1), victim, Affiliation::Public)],
+            );
+            // Seed 4 misses and continues east. Only the nearer civilian is in view.
+            let mut sim = BattleSim::new(SimState::mission(prototype_map(), 4, battle, 0));
+            let mut memory = FogMemory::default();
+            memory.refresh(&sim);
+            let visible = x == 8;
+            assert_eq!(memory.visible.contains(&victim), visible);
+            let mut aim = ShotHover::default();
+            let battle = sim.battle().unwrap();
+            assert!(target(
+                &mut aim,
+                &sim,
+                &memory,
+                &FactionNames::default(),
+                battle.unit(UnitId(1)).unwrap(),
+                battle.unit(UnitId(2)).unwrap()
+            ));
+            assert_eq!(aim.overlay.risks.contains(&victim), visible);
+            assert_eq!(aim.text.unwrap().contains("civilian"), visible);
+            sim.send(Command::Shoot {
+                unit: UnitId(1),
+                target: UnitId(2),
+            });
+            assert_eq!(sim.battle().unwrap().crowd().hurt(), 1);
+            assert_eq!(
+                sim.combat_log()
+                    .all()
+                    .iter()
+                    .any(|s| s.contains("civilian")),
+                visible
+            );
+            let shot = sim.pending.combat_cues[0].shot.unwrap();
+            assert_eq!(shot.to, if visible { victim } else { at(x) });
+            assert_eq!(matches!(shot.end, ShotEnd::Miss(_)), !visible);
+        }
+    }
+
+    #[test]
+    fn map_preview_marks_the_same_flood_as_the_command_and_preserves_fog() {
+        let at = WATER_MAIN_AT;
+        let from = GridPos { x: 11, y: 7, z: 0 };
+        let battle = Battle::new(vec![
+            Unit::new(UnitId(1), Side::Squad, from, 10, 9).with_weapon(CARBINE),
+            Unit::new(UnitId(2), Side::Enemy, GridPos { x: 10, y: 7, z: 0 }, 8, 1),
+        ]);
+        let mut sim = BattleSim::new(SimState::mission(prototype_map(), 1, battle, 0));
+        let command = Command::ShootPart {
+            unit: UnitId(1),
+            at,
+        };
+        sim.send(command);
+        let mut memory = FogMemory::default();
+        memory.refresh(&sim);
+        let mut aim = ShotHover::default();
+        let me = sim.battle().unwrap().unit(UnitId(1)).unwrap();
+        let names = crate::results::prototype_faction_names();
+        assert!(part(&mut aim, &sim, &memory, &names, me, at));
+        let text = aim.text.as_deref().unwrap();
+        for label in [
+            "Certain",
+            "water main",
+            "flood · +2 scrutiny",
+            "property 250",
+            "Gunfire +0",
+        ] {
+            assert!(text.contains(label), "{text}");
+        }
+        assert_eq!(sim.log().len(), 1);
+        let mut hidden = memory.clone();
+        hidden.visible.remove(&at);
+        assert!(!part(
+            &mut ShotHover::default(),
+            &sim,
+            &hidden,
+            &names,
+            me,
+            at
+        ));
+        let before = sim.state().grid().clone();
+        sim.send(command);
+        assert!(aim.overlay.risks.contains(&at));
+        for &cell in &aim.overlay.risks {
+            assert!(memory.visible.contains(&cell));
+            assert_ne!(before.surface(cell), sim.state().grid().surface(cell));
+        }
+        assert!(
+            sim.combat_log()
+                .all()
+                .last()
+                .unwrap()
+                .contains("water main ruptured")
+        );
+    }
+}

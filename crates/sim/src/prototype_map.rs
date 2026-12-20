@@ -122,6 +122,16 @@ pub fn prototype_map() -> TileGrid {
 /// their own owners. The city layer reuses this one map for every district until maps
 /// are assembled per district (design, "Maps and destruction").
 pub fn prototype_map_owned_by(owner: FactionId) -> TileGrid {
+    pump_street(owner, None)
+}
+
+/// Pump Street playtest variant. A flooded gap in the utility spine gives
+/// the covered target a real sight line past a corner (ADR 0040).
+pub fn pump_street_gap(x: u16) -> TileGrid {
+    pump_street(DISTRICT_OWNER, Some(x))
+}
+
+fn pump_street(owner: FactionId, gap: Option<u16>) -> TileGrid {
     let (w, d, _) = PROTOTYPE_SIZE;
     let mut grid = TileGridBuilder::new(w, d, PROTOTYPE_SIZE.2);
     for y in 0..d {
@@ -144,6 +154,10 @@ pub fn prototype_map_owned_by(owner: FactionId) -> TileGrid {
             y: SPINE_Y,
             z: 0,
         };
+        if gap == Some(x) {
+            grid.water(p);
+            continue;
+        }
         let system = match p {
             SPINE_GAS_AT => Some((EmbeddedSystem::GasLine, POWER_UTILITY, 120)),
             WATER_MAIN_AT => Some((EmbeddedSystem::WaterMain, WATER_MONOPOLY, 200)),

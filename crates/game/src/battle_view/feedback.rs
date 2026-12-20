@@ -42,12 +42,41 @@ impl Before {
 
 impl Pending {
     pub fn process(&mut self, before: Before, command: Command, events: &[Event]) {
+        // Every reaction belongs to the step which triggered it. Split the
+        // event stream so two watchers never share a tracer or a recoil.
+        let mut health = BTreeMap::new();
+        let mut rest = events;
+        let mut reaction = None;
+        while let Some(i) = rest
+            .iter()
+            .position(|e| matches!(e, Event::Reaction { .. }))
+        {
+            self.cue(&before, command, reaction, &rest[..i], &mut health);
+            if let Event::Reaction {
+                unit, target, at, ..
+            } = rest[i]
+            {
+                reaction = Some((unit, target, at));
+            }
+            rest = &rest[i + 1..];
+        }
+        self.cue(&before, command, reaction, rest, &mut health);
+    }
+
+    fn cue(
+        &mut self,
+        before: &Before,
+        command: Command,
+        reaction: Option<(UnitId, UnitId, GridPos)>,
+        events: &[Event],
+        health: &mut BTreeMap<UnitId, u16>,
+    ) {
         let mut defeated = Vec::new();
         let mut recoil = None;
-        let mut cover = None;
-        let mut hit = false;
+        let mut destination = None;
         for &event in events {
             match event {
+                Event::Watching { .. } | Event::Reaction { .. } => {}
                 Event::Moved { unit, to } => {
                     let Some(actor) = before.actor(unit) else {
                         continue;
@@ -66,30 +95,59 @@ impl Pending {
                         .push(to);
                 }
                 Event::Killed { unit } => defeated.push(unit),
-                Event::KnockedDown { unit } => {
+                Event::Stabilised { .. } | Event::Woke { .. } => {}
+                Event::Bleeding { unit } | Event::KnockedDown { unit } => {
                     self.knockdowns.insert(unit);
                 }
-                Event::HitCover(impact) => cover = Some(impact),
-                Event::Hit { target, .. } => {
-                    hit = true;
+                Event::HitCover(impact) | Event::ShotPart(impact) | Event::StrayPart(impact) => {
+                    destination = Some((impact.at, ShotEnd::Cover(impact.kind)));
+                }
+                Event::StrayCivilian { at } => {
+                    destination = Some((at, ShotEnd::Unit(UnitKind::Standard)))
+                }
+                Event::Hit { target, damage, .. } | Event::StrayUnit { target, damage, .. } => {
+                    destination = before
+                        .actor(target)
+                        .map(|u| (u.pos(), ShotEnd::Unit(u.kind())));
                     recoil = before
                         .actor(target)
                         .filter(|u| u.kind() == UnitKind::Standard)
-                        .map(|u| (target, u.hp()));
+                        .map(|u| {
+                            let current = health.entry(target).or_insert(u.hp());
+                            let hp = *current;
+                            *current = hp.saturating_sub(damage);
+                            (target, hp)
+                        });
                 }
                 Event::Missed { .. } | Event::Visitors(_) | Event::Operated { .. } => {}
             }
         }
         let mut shot = None;
-        let swing = match command {
-            Command::Shoot { unit, target } => {
+        let action = reaction.map_or(command, |(unit, target, _)| Command::Shoot { unit, target });
+        let swing = match action {
+            Command::QuickShot { unit, target }
+            | Command::AimedShot { unit, target }
+            | Command::Shoot { unit, target }
+            | Command::LegacyShoot { unit, target } => {
                 if let (Some(actor), Some(victim)) = (before.actor(unit), before.actor(target)) {
-                    let (to, end) = match cover {
-                        Some(impact) => (impact.at, ShotEnd::Cover(impact.kind)),
-                        None if hit => (victim.pos(), ShotEnd::Unit(victim.kind())),
-                        None => (victim.pos(), ShotEnd::Miss(victim.kind())),
-                    };
+                    let position = reaction.map_or(victim.pos(), |(_, _, at)| at);
+                    if reaction.is_some() && events.iter().any(|e| matches!(e, Event::Hit { .. })) {
+                        destination = Some((position, ShotEnd::Unit(victim.kind())));
+                    }
+                    let (to, end) = destination.unwrap_or((position, ShotEnd::Miss(victim.kind())));
                     shot = Some(ShotCue {
+                        wait_for: reaction.map(|(_, target, _)| target),
+                        from: actor.pos(),
+                        to,
+                        end,
+                    });
+                }
+                Some(unit)
+            }
+            Command::ShootPart { unit, .. } => {
+                if let (Some(actor), Some((to, end))) = (before.actor(unit), destination) {
+                    shot = Some(ShotCue {
+                        wait_for: reaction.map(|(_, target, _)| target),
                         from: actor.pos(),
                         to,
                         end,
@@ -111,5 +169,18 @@ impl Pending {
                 defeated,
             });
         }
+    }
+}
+
+/// Keep the actual impacts in replay. A hidden contact cannot give away
+/// an occupant, utility or landing cell through the log or a tracer.
+pub(super) fn visible_impact(event: &Event, before: &Before, visible: &BTreeSet<GridPos>) -> bool {
+    match event {
+        Event::StrayCivilian { at } | Event::StrayUnit { at, .. } => visible.contains(at),
+        Event::StrayPart(part) | Event::HitCover(part) => visible.contains(&part.at),
+        Event::Killed { unit } => before
+            .actor(*unit)
+            .is_some_and(|u| u.side() == Side::Squad || visible.contains(&u.pos())),
+        _ => true,
     }
 }

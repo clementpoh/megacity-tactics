@@ -1,8 +1,11 @@
 //! Ranged combat rules (ADR 0023): the hit chance for one shot and the cover a
 //! target has from a shooter. The preview reads the grid without consuming a roll.
 
-use crate::battle::Unit;
+use crate::battle::{Battle, Unit};
+use crate::fog::{SIGHT_RADIUS, in_front_arc};
 use crate::grid::{GridPos, PartKind, TileGrid};
+use crate::los::{Obstruction, trace};
+use crate::turn::UnitId;
 
 /// The lowest and highest chance a shot can have, in percent (ADR 0023: no shot is certain).
 pub const MIN_HIT: u8 = 5;
@@ -37,6 +40,47 @@ pub const CARBINE: Weapon = Weapon {
     max_range: 8,
 };
 
+/// Voluntary unit shots. Map shots and Watch always cost the standard AP.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ShotMode {
+    Quick,
+    #[default]
+    Standard,
+    Aimed,
+}
+
+pub const QUICK_PENALTY: u8 = 20;
+pub const AIMED_BONUS: u8 = 15;
+
+impl ShotMode {
+    pub fn base_accuracy(self, weapon: Weapon) -> u8 {
+        match self {
+            Self::Quick => weapon.accuracy.saturating_sub(QUICK_PENALTY),
+            Self::Standard => weapon.accuracy,
+            Self::Aimed => weapon.accuracy.saturating_add(AIMED_BONUS),
+        }
+    }
+
+    pub fn ap_units(self, weapon: Weapon) -> u16 {
+        use crate::ap::UNITS_PER_AP;
+        let base = u16::from(weapon.ap) * UNITS_PER_AP;
+        match self {
+            Self::Quick => base.saturating_sub(UNITS_PER_AP / 2),
+            Self::Standard => base,
+            Self::Aimed => base + UNITS_PER_AP,
+        }
+    }
+
+    pub fn command(self, unit: UnitId, target: UnitId) -> crate::battle::Command {
+        use crate::battle::Command;
+        match self {
+            Self::Quick => Command::QuickShot { unit, target },
+            Self::Standard => Command::Shoot { unit, target },
+            Self::Aimed => Command::AimedShot { unit, target },
+        }
+    }
+}
+
 /// What stands between a target and a shooter.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cover {
@@ -60,50 +104,299 @@ impl Cover {
 /// and watch penalties, plus the height bonus, kept within `MIN_HIT..=MAX_HIT`. The value
 /// the preview shows is this value, and the roll uses it unchanged.
 pub fn hit_chance(weapon: &Weapon, range: u16, cover: Cover, watch: bool, higher: bool) -> u8 {
+    modifiers(weapon, range, cover, watch, higher).chance()
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Modifiers {
+    pub aim: u8,
+    pub proficiency: u8,
+    pub accuracy: u8,
+    pub range_cost: u16,
+    pub cover: Cover,
+    pub reaction: u8,
+    pub height: u8,
+}
+
+impl Modifiers {
+    pub fn raw(self) -> i32 {
+        i32::from(self.accuracy) + i32::from(self.aim) + i32::from(self.proficiency)
+            - i32::from(self.range_cost)
+            - i32::from(self.cover.penalty())
+            - i32::from(self.reaction)
+            + i32::from(self.height)
+    }
+    pub fn chance(self) -> u8 {
+        self.raw().clamp(i32::from(MIN_HIT), i32::from(MAX_HIT)) as u8
+    }
+}
+
+fn modifiers(weapon: &Weapon, range: u16, cover: Cover, watch: bool, higher: bool) -> Modifiers {
     let beyond = range.saturating_sub(weapon.optimal_range);
     let range_cost = u16::from(RANGE_PENALTY).saturating_mul(beyond);
-    let mut chance =
-        i32::from(weapon.accuracy) - i32::from(range_cost.min(1000)) - i32::from(cover.penalty());
-    if watch {
-        chance -= i32::from(REACTION_PENALTY);
+    Modifiers {
+        aim: 0,
+        proficiency: 0,
+        accuracy: weapon.accuracy,
+        range_cost,
+        cover,
+        reaction: if watch { REACTION_PENALTY } else { 0 },
+        height: if higher { HEIGHT_BONUS } else { 0 },
     }
-    if higher {
-        chance += i32::from(HEIGHT_BONUS);
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AimError {
+    Unarmed,
+    Range { distance: u16, limit: u16 },
+    Facing,
+    Blocked(Obstruction),
+}
+
+fn distance(a: GridPos, b: GridPos) -> u16 {
+    a.x.abs_diff(b.x).max(a.y.abs_diff(b.y))
+}
+
+/// Geometry only. Turn ownership, target side and AP remain Battle checks.
+pub fn sight(grid: &TileGrid, attacker: &Unit, to: GridPos) -> Result<Weapon, AimError> {
+    let weapon = attacker.weapon().ok_or(AimError::Unarmed)?;
+    let from = attacker.pos();
+    let distance = distance(from, to);
+    let limit = weapon.max_range.min(SIGHT_RADIUS);
+    if distance > limit {
+        return Err(AimError::Range { distance, limit });
     }
-    chance.clamp(i32::from(MIN_HIT), i32::from(MAX_HIT)) as u8
+    if !in_front_arc(from, to, attacker.facing()) {
+        return Err(AimError::Facing);
+    }
+    trace(grid, from, to).map_err(AimError::Blocked)?;
+    Ok(weapon)
 }
 
 /// The hit roll and the destination of a covered miss come from the same part.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ShotPreview {
     pub chance: u8,
-    pub ap: u8,
+    pub ap_units: u16,
     pub cover: Option<GridPos>,
 }
 
 pub fn shot_preview(grid: &TileGrid, attacker: &Unit, target: &Unit) -> Option<ShotPreview> {
-    let weapon = attacker.weapon()?;
-    let from = attacker.pos();
-    let to = target.pos();
-    let range = from.x.abs_diff(to.x).max(from.y.abs_diff(to.y));
-    let (cover, at) = cover_source(grid, to, from);
-    Some(ShotPreview {
-        chance: hit_chance(&weapon, range, cover, false, from.z > to.z),
-        ap: weapon.ap,
-        cover: at,
-    })
+    shot_details(grid, attacker, target, ShotMode::Standard).map(|(preview, _)| preview)
 }
 
-/// The cover `target` has from `shooter`: the best part on the shooter's side of the target
-/// (the neighbour toward the shooter and the two beside it). Walls of any material are full
-/// cover, except glass, which is half. Props and rubble are half. A shooter standing next to
-/// the target has no cover. The side ignores levels: a shooter above or below the target
-/// meets the same parts beside it. Nothing is stored: this reads the grid each time.
+pub fn shot_details(
+    grid: &TileGrid,
+    attacker: &Unit,
+    target: &Unit,
+    mode: ShotMode,
+) -> Option<(ShotPreview, Modifiers)> {
+    let mut weapon = attacker.weapon()?;
+    weapon.accuracy = mode.base_accuracy(weapon);
+    let from = attacker.pos();
+    let to = target.pos();
+    let range = distance(from, to);
+    let (cover, at) = cover_source(grid, to, from);
+    let mut parts = modifiers(&weapon, range, cover, false, from.z > to.z);
+    if let Some(soldier) = attacker.soldier() {
+        parts.aim = soldier.aim;
+        parts.proficiency = soldier.proficiency.bonus(mode);
+    }
+    Some((
+        ShotPreview {
+            chance: parts.chance(),
+            ap_units: mode.ap_units(weapon),
+            cover: at,
+        },
+        parts,
+    ))
+}
+
+/// A watch shot is prepaid. Apply the penalty before clamping.
+pub fn reaction(grid: &TileGrid, watcher: &Unit, mover: &Unit) -> Option<ShotPreview> {
+    if !watcher.watching() || mover.down().is_some() || watcher.side() == mover.side() {
+        return None;
+    }
+    sight(grid, watcher, mover.pos()).ok()?;
+    let (mut preview, mut parts) = shot_details(grid, watcher, mover, ShotMode::Standard)?;
+    parts.reaction = REACTION_PENALTY;
+    parts.proficiency = watcher.soldier().map_or(0, |s| s.proficiency.guard);
+    preview.chance = parts.chance();
+    preview.ap_units = 0;
+    Some(preview)
+}
+
+/// Geometric protection on the target level. Sight, including an opaque
+/// wall directly in the way, is checked separately before a shot is legal.
 pub fn cover_against(grid: &TileGrid, target: GridPos, shooter: GridPos) -> Cover {
     cover_source(grid, target, shooter).0
 }
 
+/// Maximum protection supplied by one adjacent part.
+pub fn cover_at(grid: &TileGrid, p: GridPos) -> Cover {
+    let Some(part) = grid.get(p) else {
+        return Cover::None;
+    };
+    match part.kind {
+        PartKind::Wall if part.material == crate::grid::Material::Glass => Cover::Half,
+        PartKind::Wall => Cover::Full,
+        PartKind::Prop | PartKind::Rubble => Cover::Half,
+        PartKind::Floor | PartKind::Stairs => Cover::None,
+    }
+}
+
+const RING: [(i32, i32); 8] = [
+    (1, 0),
+    (1, 1),
+    (0, 1),
+    (-1, 1),
+    (-1, 0),
+    (-1, -1),
+    (0, -1),
+    (1, -1),
+];
+
+fn offset(at: GridPos, (x, y): (i32, i32)) -> Option<GridPos> {
+    Some(GridPos {
+        x: u16::try_from(i32::from(at.x) + x).ok()?,
+        y: u16::try_from(i32::from(at.y) + y).ok()?,
+        ..at
+    })
+}
+
+/// Five samples in the target footprint. A square intersects the open ray
+/// when its projection onto the ray normal straddles zero. The half-width of
+/// that projection is half a cell times the normal's Manhattan length.
+/// Strict comparison excludes contact at just one corner.
 fn cover_source(grid: &TileGrid, target: GridPos, shooter: GridPos) -> (Cover, Option<GridPos>) {
+    use crate::los::CELL;
+    if distance(target, shooter) <= 1 {
+        return (Cover::None, None);
+    }
+    let dx = (i64::from(shooter.x) - i64::from(target.x)) * CELL;
+    let dy = (i64::from(shooter.y) - i64::from(target.y)) * CELL;
+    let r = CELL / 3;
+    let samples = [(0, 0), (r, 0), (-r, 0), (0, r), (0, -r)];
+    let mut best = (Cover::None, None);
+    let mut score = (0, 0);
+    for dir in RING {
+        let Some(at) = offset(target, dir) else {
+            continue;
+        };
+        let protection = cover_at(grid, at);
+        if protection == Cover::None {
+            continue;
+        }
+        let (x, y) = (i64::from(dir.0) * CELL, i64::from(dir.1) * CELL);
+        if x * dx + y * dy <= 0 {
+            continue;
+        }
+        let count = samples
+            .iter()
+            .filter(|&&(sx, sy)| {
+                let (u, v) = (dx - sx, dy - sy);
+                ((x - sx) * v - (y - sy) * u).abs() < (CELL / 2) * (u.abs() + v.abs())
+            })
+            .count();
+        if count == 0 {
+            continue;
+        }
+        let grade = if count >= 2 { protection } else { Cover::Half };
+        if (rank(grade), count) > score {
+            best = (grade, Some(at));
+            score = (rank(grade), count);
+        }
+    }
+    best
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stray {
+    Lost,
+    Part(GridPos),
+    Combatant(GridPos, UnitId),
+    Civilian(GridPos),
+}
+
+impl Stray {
+    pub fn at(self) -> Option<GridPos> {
+        match self {
+            Self::Lost => None,
+            Self::Part(p) | Self::Combatant(p, _) | Self::Civilian(p) => Some(p),
+        }
+    }
+}
+
+impl From<Obstruction> for Stray {
+    fn from(value: Obstruction) -> Self {
+        match value {
+            Obstruction::Corner(at, _) | Obstruction::Deck(at) | Obstruction::Wall(at) => {
+                Self::Part(at)
+            }
+            Obstruction::OutsideMap | Obstruction::Steam(_) => Self::Lost,
+        }
+    }
+}
+
+/// A miss chooses one of eight directions, including off-map exits. Only
+/// the first contact counts. An unseen segment ends a player forecast.
+pub fn strays(
+    grid: &TileGrid,
+    battle: &Battle,
+    from: GridPos,
+    to: GridPos,
+    known: impl Fn(GridPos) -> bool,
+) -> [Stray; 8] {
+    RING.map(|dir| {
+        let Some(end) = offset(to, dir) else {
+            return Stray::Lost;
+        };
+        let hit = crate::los::walk(grid, from, end, |at| {
+            if at == to {
+                return Ok(());
+            }
+            if !known(at) {
+                return Err(Stray::Lost);
+            }
+            if grid.get(at).is_some_and(|part| part.blocks()) {
+                return Err(Stray::Part(at));
+            }
+            if let Some(unit) = battle.units().find(|u| u.pos() == at) {
+                return Err(Stray::Combatant(at, unit.id()));
+            }
+            if battle.crowd().present().iter().any(|c| c.pos() == at) {
+                return Err(Stray::Civilian(at));
+            }
+            Ok(())
+        })
+        .err()
+        .unwrap_or(Stray::Lost);
+        if matches!(hit,Stray::Part(p) if !grid.get(p).is_some_and(|part|part.blocks()))
+            || hit.at().is_some_and(|at| !known(at))
+        {
+            Stray::Lost
+        } else {
+            hit
+        }
+    })
+}
+
+/// Old recordings used a three-neighbour fan and discarded open misses.
+pub(crate) fn legacy_shot(
+    grid: &TileGrid,
+    attacker: &Unit,
+    target: &Unit,
+) -> Option<(u8, Option<GridPos>)> {
+    let weapon = attacker.weapon()?;
+    let (from, to) = (attacker.pos(), target.pos());
+    let (grade, part) = legacy_cover(grid, to, from);
+    Some((
+        hit_chance(&weapon, distance(from, to), grade, false, from.z > to.z),
+        part,
+    ))
+}
+
+fn legacy_cover(grid: &TileGrid, target: GridPos, shooter: GridPos) -> (Cover, Option<GridPos>) {
     // The shooter's side is read from the x and y offset alone, so a shooter on another
     // level meets the same cover on the target's level: height adds its bonus but does
     // not cancel cover (ADR 0023, review). A shooter within one cell in x and y, on any
@@ -118,16 +411,6 @@ fn cover_source(grid: &TileGrid, target: GridPos, shooter: GridPos) -> (Cover, O
     // larger its dot product with the shooter's offset, after scaling each direction by its
     // length, so a diagonal is not favoured just for being longer. Mirror shooters get
     // mirror sides, which a plain dot-product sort does not give at knight's-move offsets.
-    const RING: [(i32, i32); 8] = [
-        (1, 0),
-        (1, 1),
-        (0, 1),
-        (-1, 1),
-        (-1, 0),
-        (-1, -1),
-        (0, -1),
-        (1, -1),
-    ];
     let score = |(ox, oy): (i32, i32)| -> i64 {
         let len2 = i64::from(ox * ox + oy * oy);
         let dot = i64::from(ox * dx + oy * dy);
@@ -155,13 +438,7 @@ fn cover_source(grid: &TileGrid, target: GridPos, shooter: GridPos) -> (Cover, O
             y: ny,
             z: target.z,
         };
-        let Some(part) = grid.get(p) else { continue };
-        let c = match part.kind {
-            PartKind::Wall if part.material == crate::grid::Material::Glass => Cover::Half,
-            PartKind::Wall => Cover::Full,
-            PartKind::Prop | PartKind::Rubble => Cover::Half,
-            PartKind::Floor | PartKind::Stairs => Cover::None,
-        };
+        let c = cover_at(grid, p);
         if rank(c) > rank(best.0) {
             best = (c, Some(p));
         }

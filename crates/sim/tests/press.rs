@@ -237,7 +237,7 @@ fn a_press_witness_counts_double_in_the_cover_up() {
         report.cover_up_cost,
         Band::High.multiply(2 * WITNESS_COVER_UP)
     );
-    assert_eq!(report.cover_up_cost, 40);
+    assert_eq!(report.cover_up_cost, 20);
 }
 
 #[test]

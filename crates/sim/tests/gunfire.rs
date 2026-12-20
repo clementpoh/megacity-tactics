@@ -57,7 +57,9 @@ fn shot(unit: u16, target: u16) -> Command {
 fn many_shots_in_one_round_count_once() {
     let mut s = duel(at(5, 5), at(10, 5));
     assert_eq!(s.event_scrutiny(), 0);
+    assert_eq!(s.shot_scrutiny(), GUNFIRE_ROUND);
     assert!(send(&mut s, shot(1, 2), Some(false)));
+    assert_eq!(s.shot_scrutiny(), 0);
     assert_eq!(
         s.event_scrutiny(),
         GUNFIRE_ROUND,
@@ -77,6 +79,7 @@ fn each_round_with_gunfire_counts_again() {
     assert!(send(&mut s, Command::EndTurn, None));
     assert!(send(&mut s, Command::EndTurn, None));
     assert_eq!(s.battle().unwrap().round_number(), 2);
+    assert_eq!(s.shot_scrutiny(), GUNFIRE_ROUND);
     assert_eq!(
         s.event_scrutiny(),
         GUNFIRE_ROUND,

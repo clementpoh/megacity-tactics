@@ -10,6 +10,7 @@ use std::time::Duration;
 
 mod feedback;
 mod hud;
+mod targeting;
 use crate::combat_log::{CombatLog, line_for, part_name, utility_name};
 use bevy::gltf::Gltf;
 use bevy::prelude::*;
@@ -225,9 +226,33 @@ impl BattleSim {
             recorder.append(command);
         }
         let before = feedback::Before::capture(self.battle());
+        let visible = self
+            .battle()
+            .filter(|b| {
+                command.unit_shot().is_some()
+                    || matches!(
+                        command,
+                        Command::ShootPart { .. } | Command::LegacyShoot { .. }
+                    )
+                    || (matches!(command, Command::Move { .. } | Command::Interact { .. })
+                        && b.units().any(|u| u.watching()))
+            })
+            .map(|b| sim::fog::squad_view(self.state.grid(), b));
         let c = SimCommand::Battle(command);
         self.refusal = match apply_with_events(&mut self.state, &c) {
-            Ok(events) => {
+            Ok(mut events) => {
+                if let Some(visible) = visible {
+                    let moved = events.iter().find_map(|e| match e {
+                        sim::events::Event::Reaction { target, at, .. } if visible.contains(at) => {
+                            Some(*target)
+                        }
+                        _ => None,
+                    });
+                    events.retain(|event| {
+                        matches!(event, sim::events::Event::Killed {unit} if Some(*unit)==moved)
+                            || feedback::visible_impact(event, &before, &visible)
+                    });
+                }
                 for event in &events {
                     self.combat_log.push(line_for(event, &before.units));
                 }
@@ -263,8 +288,11 @@ fn advance_combat_playback(
                 marker.0 == actor
                     && (revealing
                         || walk.segment().is_some()
-                        || fall.is_occupied()
-                        || sim.pending.knockdowns.contains(&actor))
+                        || ((fall.is_occupied() || sim.pending.knockdowns.contains(&actor))
+                            && sim
+                                .battle()
+                                .and_then(|b| b.unit(actor))
+                                .is_some_and(|u| u.down().is_none())))
             })
     });
 }
@@ -312,6 +340,8 @@ pub fn end_turn_and_delay_keys(
     };
     if keys.just_pressed(KeyCode::Space) || pressed == Some(hud::Action::End) {
         sim.send(Command::EndTurn);
+    } else if pressed == Some(hud::Action::Watch) {
+        sim.send(Command::Watch { unit: active });
     } else if keys.just_pressed(KeyCode::KeyX) {
         if let Some(c) = cross_level(&sim) {
             sim.send(c);
@@ -401,6 +431,9 @@ fn run_enemy_paced(sim: &mut BattleSim, pace: &mut EnemyPace, delta: Duration) {
     }
     if let Some(c) = pace.plan.pop_front() {
         sim.send(c);
+        if sim.shot_in_progress(None) {
+            pace.plan.clear();
+        }
         pace.turn = turn.map(|(_, round, id)| (sim.version(), round, id));
     }
 }
@@ -431,6 +464,9 @@ fn run_enemy_instantly(sim: &mut BattleSim) {
                 break;
             }
             sim.send(c);
+            if sim.shot_in_progress(None) {
+                return;
+            }
         }
     }
 }
@@ -782,12 +818,19 @@ type CivilianMarkerParts = (
 
 #[derive(Default, Resource)]
 pub struct ShotHover {
+    mode: sim::ranged::ShotMode,
     text: Option<String>,
     cover: Option<GridPos>,
+    overlay: targeting::Overlay,
+    revision: Option<(u64, u64)>,
 }
 
 fn shot_hint(preview: sim::ranged::ShotPreview, grid: &TileGrid, names: &FactionNames) -> String {
-    let mut hint = format!("Shoot | {}% hit | {} AP", preview.chance, preview.ap);
+    let mut hint = format!(
+        "Shoot | {}% hit | {} AP",
+        preview.chance,
+        f32::from(preview.ap_units) / f32::from(sim::ap::UNITS_PER_AP)
+    );
     if let Some(part) = preview.cover.and_then(|at| grid.get(at)) {
         if part.kind == PartKind::Rubble {
             hint.push_str("\nRubble absorbs a miss");
@@ -844,6 +887,14 @@ fn unit_condition(battle: &Battle, u: &sim::battle::Unit) -> String {
 
 fn unit_status(battle: &Battle, u: &sim::battle::Unit) -> String {
     let mut parts = Vec::new();
+    if u.watching() {
+        parts.push("Guarding".to_owned());
+    }
+    match u.down() {
+        Some(sim::soldiers::Down::Bleeding(n)) => parts.push(format!("Bleed {n}")),
+        Some(sim::soldiers::Down::Unconscious(n)) => parts.push(format!("Wake {n}")),
+        None => {}
+    }
     if let Some(turns) = battle.status_turns(u.id(), Status::Burning) {
         parts.push(format!("burning {turns}"));
     }
@@ -920,7 +971,7 @@ fn civic_status(
         let rounds = if left == 1 { "round" } else { "rounds" };
         format!("Press on the way, {left} {rounds} out")
     } else {
-        format!("Press called at {}", sim::scrutiny::PRESS_ARRIVES)
+        format!("Press called at {}", state.press_threshold())
     };
     (report, band, witnesses, press)
 }
@@ -1017,6 +1068,7 @@ impl Plugin for BattlePlugin {
                     )
                         .chain()
                         .run_if(not(resource_exists::<BattlePaused>)),
+                    targeting::clear_stale,
                     sync_units,
                     resolve_figure_assets,
                     advance_combat_playback,
@@ -1156,12 +1208,28 @@ fn draw_pins(
                     .and_then(|v| v.0.focused_level())
                     .is_none_or(|level| level == marker.1.z)
             {
-                squad_pin(
-                    &mut pins,
-                    camera,
-                    walk.translation(),
-                    Some(marker.0) == active,
-                );
+                if battle.unit(marker.0).is_some_and(|u| u.watching()) {
+                    let c = walk.translation() + Vec3::Y * 0.72;
+                    let x = camera.right().as_vec3() * 0.155;
+                    let y = camera.up().as_vec3() * 0.086;
+                    for sign in [-1., 1.] {
+                        pins.linestrip(
+                            (0..=12).map(|i| {
+                                let t = i as f32 / 6. - 1.;
+                                c + x * t + y * (1. - t * t) * sign
+                            }),
+                            Color::srgb(1., 0.8, 0.23),
+                        );
+                    }
+                    pins.line(c - y * 0.58, c + y * 0.58, Color::srgb(1., 0.8, 0.23));
+                } else {
+                    squad_pin(
+                        &mut pins,
+                        camera,
+                        walk.translation(),
+                        Some(marker.0) == active,
+                    );
+                }
             }
         }
     }
@@ -1206,20 +1274,31 @@ fn draw_highlights(
     mut gizmos: Gizmos,
 ) {
     let Some(battle) = sim.battle() else { return };
+    let grid = sim.state().grid();
+    let storey = sim.storey();
+    for watcher in battle.units().filter(|u| {
+        u.side() == Side::Squad
+            && (u.watching() || (aim.overlay.watch && Some(u.id()) == battle.active()))
+    }) {
+        targeting::watch_field(grid, &memory, watcher, aim.overlay.watch).draw(
+            &mut gizmos,
+            storey,
+            grid,
+            view.as_deref(),
+            &cut,
+        );
+    }
     let Some(me) = squad_active(&sim).and_then(|id| battle.unit(id)) else {
         return;
     };
-    let grid = sim.state().grid();
-    let storey = sim.storey();
+    aim.overlay
+        .draw(&mut gizmos, storey, grid, view.as_deref(), &cut);
     if let Some(at) = aim.cover
+        && memory.visible.contains(&at)
+        && view.as_ref().is_none_or(|v| v.0.shows(at.z))
         && !cut.hides(at)
     {
-        let mut centre = storey.centre(at);
-        centre.y = storey.floor(at.z) + 0.5;
-        gizmos.cube(
-            Transform::from_translation(centre),
-            Color::srgb(1., 0.73, 0.31),
-        );
+        targeting::brackets(&mut gizmos, storey, at, Color::srgb(1., 0.73, 0.31));
     }
     // The ring travels with the model. Reach and facing still use the accepted cell.
     if let Some((_, walk, _)) = markers
@@ -1267,7 +1346,24 @@ fn draw_highlights(
             gizmos.arrow(p + Vec3::Y * 1.65, p + Vec3::Y * 0.32, colour);
         }
     }
-    draw_facing(storey, &mut gizmos, me.pos(), me.facing(), view.as_deref());
+    if !aim.overlay.inspect && aim.overlay.lines.is_empty() {
+        draw_facing(storey, &mut gizmos, me.pos(), me.facing(), view.as_deref());
+    }
+    if view.as_ref().is_none_or(|v| v.0.shows(me.pos().z)) {
+        targeting::draw_cover(&mut gizmos, storey, grid, &memory, me.pos());
+    }
+    if aim.overlay.inspect {
+        if let Some((at, _)) = aim.overlay.origin
+            && at != me.pos()
+            && view.as_ref().is_none_or(|v| v.0.shows(at.z))
+        {
+            targeting::draw_cover(&mut gizmos, storey, grid, &memory, at);
+        }
+        return;
+    }
+    if !aim.overlay.lines.is_empty() {
+        return;
+    }
     if reach.revision.replace(sim.version()) != Some(sim.version()) {
         reach.cells = battle.reach(grid);
     }
@@ -1296,11 +1392,19 @@ fn draw_highlights(
         let Some(command) = command_for_click(grid, battle, cell) else {
             continue;
         };
+        let command = if let Command::Shoot { unit, target } = command {
+            aim.mode.command(unit, target)
+        } else {
+            command
+        };
         let colour = match command {
-            Command::Attack { .. } | Command::Shoot { .. } => Color::srgb(1.0, 0.25, 0.2),
+            Command::QuickShot { .. }
+            | Command::AimedShot { .. }
+            | Command::Attack { .. }
+            | Command::Shoot { .. } => Color::srgb(1.0, 0.25, 0.2),
             Command::AttackPart { .. } => Color::srgb(1.0, 0.55, 0.1),
             Command::Interact { .. } => hud::MINT,
-            Command::Evacuate { .. } => Color::srgb(1.0, 1.0, 1.0),
+            Command::Stabilise { .. } | Command::Evacuate { .. } => Color::srgb(1.0, 1.0, 1.0),
             _ => continue,
         };
         if battle.check(grid, command).is_ok() {
@@ -1716,6 +1820,17 @@ fn sync_kits(
 #[derive(Component)]
 struct CarbineVisual(UnitId);
 
+fn impact_point(storey: crate::view::Storey, at: GridPos, end: ShotEnd) -> Vec3 {
+    let mut target = storey.centre(at);
+    target.y += match end {
+        ShotEnd::Cover(PartKind::Rubble) => -0.29,
+        ShotEnd::Cover(PartKind::Prop) => -0.10,
+        ShotEnd::Unit(UnitKind::Silt) | ShotEnd::Miss(UnitKind::Silt) => -0.26,
+        _ => 0.14,
+    };
+    target
+}
+
 fn draw_shot(
     sim: Res<BattleSim>,
     playback: Res<CombatPlayback>,
@@ -1744,13 +1859,7 @@ fn draw_shot(
     };
     let muzzle = gun.transform_point(Vec3::new(0., 0.047, 0.245));
     let start = *origin.get_or_insert(muzzle);
-    let mut target = sim.storey().centre(shot.to);
-    target.y += match shot.end {
-        ShotEnd::Cover(PartKind::Rubble) => -0.29,
-        ShotEnd::Cover(PartKind::Prop) => -0.10,
-        ShotEnd::Unit(UnitKind::Silt) | ShotEnd::Miss(UnitKind::Silt) => -0.26,
-        _ => 0.14,
-    };
+    let mut target = impact_point(sim.storey(), shot.to, shot.end);
     if matches!(shot.end, ShotEnd::Miss(_)) {
         let side = Vec3::Y.cross(target - start).normalize_or_zero();
         target += side * 0.34;
@@ -1783,7 +1892,11 @@ fn dress_markers(
     assets: Option<Res<UnitAssets>>,
     rig: Option<Res<crate::camera::CameraRig>>,
     time: Res<Time>,
-    playback: Res<CombatPlayback>,
+    (playback, aim, paused): (
+        Res<CombatPlayback>,
+        Res<ShotHover>,
+        Option<Res<BattlePaused>>,
+    ),
     mut markers: Query<MarkerParts>,
 ) {
     let mut knockdowns = std::mem::take(&mut sim.pending.knockdowns);
@@ -1807,7 +1920,7 @@ fn dress_markers(
             unit.side(),
             Some(marker.0) == active && battle.outcome().is_none(),
             battle.has_status(marker.0, Status::Burning),
-            battle.has_status(marker.0, Status::KnockedDown),
+            unit.down().is_some() || battle.has_status(marker.0, Status::KnockedDown),
         );
         let actor = match (unit.kind(), unit.side()) {
             (UnitKind::Silt, _) => Actor::Silt,
@@ -1837,6 +1950,18 @@ fn dress_markers(
                 },
                 |(x, z)| (x as f32).atan2(z as f32),
             );
+            let aiming = aim
+                .overlay
+                .aim
+                .filter(|(id, _)| *id == marker.0 && paused.is_none());
+            let yaw = aiming.map_or(yaw, |(_, at)| {
+                let d = sim.storey().centre(at) - sim.storey().centre(unit.pos());
+                if d.x == 0. && d.z == 0. {
+                    yaw
+                } else {
+                    d.x.atan2(d.z)
+                }
+            });
             let yaw = playback
                 .shot()
                 .filter(|(shooter, shot, _)| *shooter == marker.0 && shot.from == marker.1)
@@ -1868,6 +1993,12 @@ fn dress_markers(
                     .map_or(unit.hp(), |u| u.hp());
                 stance.set_health(playback.displayed_hp(marker.0, unit.hp()), baseline);
                 stance.follow(walk, current_yaw, target, heading, time.delta_secs());
+                let idle =
+                    walk.segment().is_none() && !fall.is_occupied() && unit.side() == Side::Squad;
+                let brace = idle
+                    && active != Some(marker.0)
+                    && targeting::beside_wall(sim.state().grid(), unit.pos());
+                stance.ready(idle && aiming.is_some(), brace, time.delta_secs());
             }
             let pose = fall.transform(walk.translation(), heading);
             if *t != pose {
@@ -1951,11 +2082,45 @@ fn mouse_click(
         Res<crate::cutaway::Cutaway>,
     ),
     (playback, names): (Res<CombatPlayback>, Res<FactionNames>),
-    mut aim: ResMut<ShotHover>,
+    (mut aim, mut cache): (ResMut<ShotHover>, Local<targeting::WalkCache>),
     mut sim: ResMut<BattleSim>,
 ) {
-    *aim = ShotHover::default();
-    if input.blocked || sim.shot_in_progress(Some(&playback)) {
+    *aim = ShotHover {
+        mode: input.mode,
+        ..default()
+    };
+    if let Some(action @ (hud::Action::Watch | hud::Action::Mode(_))) = input.hovered
+        && let Some(unit) = squad_active(&sim)
+        && let Some(battle) = sim.battle()
+        && let Some(actor) = battle.unit(unit)
+        && let Some(weapon) = actor.weapon()
+    {
+        aim.revision = Some((sim.generation(), sim.version()));
+        aim.overlay.inspect = true;
+        let proficiency = actor.soldier().map(|s| s.proficiency).unwrap_or_default();
+        if let hud::Action::Mode(next) = action {
+            aim.text = Some(targeting::mode_hint(weapon, next, proficiency));
+            return;
+        }
+        aim.overlay.watch = true;
+        aim.text = Some(
+            if battle.ap_units(unit) >= sim::ranged::ShotMode::Standard.ap_units(weapon) {
+                format!(
+                    "Guard · {} AP · ends turn\nFirst enemy step in sight and range\nReaction −{} · Guard +{}\nExpires at your next turn",
+                    weapon.ap,
+                    sim::ranged::REACTION_PENALTY,
+                    proficiency.guard
+                )
+            } else {
+                format!("Guard · needs {} AP", weapon.ap)
+            },
+        );
+        return;
+    }
+    if input.blocked
+        || sim.shot_in_progress(Some(&playback))
+        || sim.waiting_for_impact(Some(&playback))
+    {
         return;
     }
     let (Ok(window), Ok((camera, camera_transform))) = (windows.single(), cameras.single()) else {
@@ -1969,8 +2134,13 @@ fn mouse_click(
     };
     let grid = sim.state().grid();
     let top = view.map_or(grid.dims().2.saturating_sub(1), |v| v.0.level());
+    aim.revision = Some((sim.generation(), sim.version()));
+    let alt = keys.any_pressed([KeyCode::AltLeft, KeyCode::AltRight]);
     let Some(cell) = pick_known(sim.storey(), ray, grid, top, |p| cut.selectable(&memory, p))
     else {
+        if alt && let Some(me) = squad_active(&sim).and_then(|id| sim.battle()?.unit(id)) {
+            cache.preview(&mut aim, &sim, &memory, me.pos(), true);
+        }
         return;
     };
     if memory.visible.contains(&cell) {
@@ -1999,19 +2169,27 @@ fn mouse_click(
     if let Some(battle) = sim.battle()
         && let Some(agent) = battle.active().and_then(|unit| battle.unit(unit))
         && (force_shot || !in_melee_reach(grid, agent.pos(), cell))
-        && let Some(command @ Command::Shoot { target, .. }) = shot_for_cell(grid, battle, cell)
+        && let Some(Command::Shoot { target, .. }) = shot_for_cell(grid, battle, cell)
+        && let Some(victim) = battle.unit(target)
     {
-        if let Err(error) = battle.check(grid, command) {
-            aim.text = Some(explain(StepError::Battle(error)).to_string());
-            return;
-        }
-        if buttons.just_pressed(MouseButton::Left) {
+        let command = input.mode.command(agent.id(), target);
+        let legal = targeting::target(&mut aim, &sim, &memory, &names, agent, victim);
+        if legal && buttons.just_pressed(MouseButton::Left) {
             sim.send(command);
-        } else if let Some(target) = battle.unit(target)
-            && let Some(preview) = sim::ranged::shot_preview(grid, agent, target)
+        }
+        return;
+    }
+    if force_shot
+        && memory.visible.contains(&cell)
+        && let Some(battle) = sim.battle()
+        && let Some(agent) = squad_active(&sim).and_then(|id| battle.unit(id))
+        && grid.get(cell).is_some_and(|p| p.blocks())
+    {
+        if targeting::part(&mut aim, &sim, &memory, &names, agent, cell)
+            && buttons.just_pressed(MouseButton::Left)
         {
-            aim.text = Some(shot_hint(preview, grid, &names));
-            aim.cover = preview.cover;
+            let unit = agent.id();
+            sim.send(Command::ShootPart { unit, at: cell });
         }
         return;
     }
@@ -2034,8 +2212,32 @@ fn mouse_click(
             Err(error) => explain(StepError::Battle(error)).to_string(),
         });
     }
+    if !force_shot
+        && let Some(b) = sim.battle()
+        && let Some(patient) = b.units().find(|u| u.pos() == cell && u.down().is_some())
+        && let Some(agent) = squad_active(&sim)
+    {
+        use sim::soldiers::{Down, STABILISE_AP};
+        let save = Command::Stabilise {
+            unit: agent,
+            target: patient.id(),
+        };
+        aim.text = match patient.down() {
+            Some(Down::Unconscious(n)) => Some(format!("Stable · wakes in {n} turns")),
+            Some(Down::Bleeding(n)) => Some(match b.check(grid, save) {
+                Ok(()) => format!("Click to stabilise · {STABILISE_AP} AP · {n} turns left"),
+                Err(BattleError::NotAdjacent) => {
+                    format!("Move alongside to stabilise · {n} turns left")
+                }
+                Err(e) => explain(StepError::Battle(e)).to_owned(),
+            }),
+            None => None,
+        };
+    }
     if !force_shot && buttons.just_pressed(MouseButton::Left) {
         click_cell(&mut sim, cell);
+    } else if !force_shot && (aim.text.is_none() || alt) {
+        cache.preview(&mut aim, &sim, &memory, cell, alt);
     }
 }
 
@@ -2071,16 +2273,46 @@ mod tests {
     }
 
     #[test]
+    fn two_guard_reactions_use_the_arrival_cell_and_successive_health() {
+        let at = |x, y| GridPos { x, y, z: 0 };
+        let (first, second, mover) = (UnitId(1), UnitId(2), UnitId(9));
+        let battle = Battle::new(vec![
+            Unit::new(first, Side::Squad, at(1, 5), 10, 10).with_weapon(CARBINE),
+            Unit::new(second, Side::Squad, at(1, 4), 10, 9).with_weapon(CARBINE),
+            Unit::new(mover, Side::Enemy, at(6, 5), 12, 5),
+        ]);
+        // Seed 2 rolls 10 and 26, both below the 60% reaction chance.
+        let mut sim = BattleSim::new(SimState::mission(prototype_map(), 2, battle, 0));
+        sim.send(Command::Watch { unit: first });
+        sim.send(Command::Watch { unit: second });
+        let to = at(5, 5);
+        sim.send(Command::Move { unit: mover, to });
+        let cues = &sim.pending.combat_cues;
+        assert_eq!(cues.len(), 2);
+        for (cue, (actor, hp)) in cues.iter().zip([(first, 12), (second, 8)]) {
+            let shot = cue.shot.unwrap();
+            assert_eq!(cue.swing, Some(actor));
+            assert_eq!(shot.wait_for, Some(mover));
+            assert_eq!(shot.to, to);
+            assert_eq!(cue.recoil, Some((mover, hp)));
+        }
+    }
+
+    #[test]
     fn the_preview_tracer_and_delayed_flood_agree_on_the_wall() {
         let unit = UnitId(1);
         let target = UnitId(13);
-        let street = |x| GridPos { x, y: 10, z: 0 };
+        let street = |x: u16| GridPos {
+            x,
+            y: 11 - x.abs_diff(12),
+            z: 0,
+        };
         let battle = Battle::new(vec![
             Unit::new(unit, Side::Squad, street(7), 10, 9).with_weapon(CARBINE),
             sim::silt::silt(target, street(12), 1),
         ]);
         let shot = Command::Shoot { unit, target };
-        let start = SimState::mission(prototype_map(), 3, battle, 0);
+        let start = SimState::mission(sim::prototype_map::pump_street_gap(12), 3, battle, 0);
         let state = sim::replay::step(start, &SimCommand::Battle(shot));
         let battle = state.battle().unwrap();
         let preview = shot_preview(

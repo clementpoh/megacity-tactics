@@ -17,24 +17,42 @@ pub enum HoverPreview {
 /// The preview for the hovered `cell`. A move is previewed only when the sim accepts every
 /// step of its route, so the preview agrees with `Battle::check` cell for cell.
 pub fn preview_for_cell(grid: &TileGrid, battle: &Battle, cell: GridPos) -> HoverPreview {
-    let Some(steps) = battle.route(grid, cell) else {
+    let Some((steps, scratch, _)) = after_walk(grid, battle, cell) else {
         return HoverPreview::Unreachable;
     };
-    // Each step must be one the sim accepts in turn, from the state after the previous step.
     let Some(actor) = battle.active() else {
         return HoverPreview::Unreachable;
     };
+    HoverPreview::Move {
+        steps,
+        ap_left: scratch.ap(actor),
+    }
+}
+
+/// Use the actual click sequence, including its final facing, quarter AP and
+/// possible turn boundary. Discard the scratch state after reading the preview.
+pub(crate) fn after_walk(
+    grid: &TileGrid,
+    battle: &Battle,
+    cell: GridPos,
+) -> Option<(Vec<GridPos>, Battle, TileGrid)> {
+    let commands = crate::battle_input::commands_for_click(grid, battle, cell);
+    if commands.is_empty() {
+        return None;
+    }
+    let actor = battle.active()?;
     let mut scratch = battle.clone();
     let mut grid_copy = grid.clone();
-    for step in &steps {
-        let command = Command::Move {
-            unit: actor,
-            to: *step,
+    let mut steps = Vec::new();
+    for command in commands {
+        let Command::Move { to, .. } = command else {
+            return None;
         };
-        if scratch.apply(&mut grid_copy, command).is_err() {
-            return HoverPreview::Unreachable;
+        if !scratch.same_turn(battle.round_number(), actor) {
+            return None;
         }
+        scratch.apply(&mut grid_copy, command).ok()?;
+        steps.push(to);
     }
-    let ap_left = scratch.ap(actor);
-    HoverPreview::Move { steps, ap_left }
+    Some((steps, scratch, grid_copy))
 }

@@ -69,8 +69,9 @@ pub struct SimState {
     /// It counts toward the mission's scrutiny and never changes during the mission.
     district_heat: u32,
     /// The round on which the dispatched news crew reaches the map (ADR 0012). `None`
-    /// until scrutiny reaches `scrutiny::PRESS_ARRIVES`. Set by `apply`, never cleared.
+    /// until scrutiny reaches `press_threshold()`. Set by `apply`, never cleared.
     press_due: Option<u32>,
+    pub(crate) legacy_prices: bool,
     /// The last round in which gunfire drew scrutiny (ADR 0023, section 6) and the
     /// loudest level already counted for it, so a round counts once, at its loudest.
     /// `None` until the first shot or explosion.
@@ -78,6 +79,11 @@ pub struct SimState {
 }
 
 impl SimState {
+    pub(crate) fn deploy(&mut self, lineup: crate::soldiers::Lineup) {
+        if let Some(b) = &mut self.battle {
+            b.deploy(lineup)
+        }
+    }
     pub fn grid(&self) -> &TileGrid {
         &self.grid
     }
@@ -103,14 +109,47 @@ impl SimState {
         self.scrutiny
     }
 
-    fn record_noise(&mut self, round: u32, level: u32) {
+    /// Additional noise alone, before any secondary consequences of an impact.
+    pub fn shot_scrutiny(&self) -> u32 {
+        self.battle().map_or(0, |b| {
+            self.noise_delta(b.round_number(), scrutiny::GUNFIRE_ROUND)
+        })
+    }
+
+    /// Extra scrutiny beyond the shot itself for a forecast made on observed terrain.
+    pub fn impact_scrutiny(&self, damage: &crate::grid::Damage) -> u32 {
+        let bursts = damage.outcomes.iter().fold(0u32, |sum, (_, outcome)| {
+            sum.saturating_add(scrutiny::from_damage(outcome))
+        });
+        let Some(battle) = self.battle().filter(|_| !damage.blasts.is_empty()) else {
+            return bursts;
+        };
+        let mut crowd = battle.crowd().clone();
+        for blast in &damage.blasts {
+            crowd.injure(&blast.area, blast.source);
+        }
+        let injuries = crowd
+            .injury_weight()
+            .saturating_sub(battle.crowd().injury_weight());
+        let noise = self.noise_delta(battle.round_number(), scrutiny::EXPLOSION_ROUND);
+        bursts
+            .saturating_add(injuries.saturating_mul(scrutiny::INJURY))
+            .saturating_add(noise.saturating_sub(self.shot_scrutiny()))
+    }
+
+    fn noise_delta(&self, round: u32, level: u32) -> u32 {
         let counted = match self.gunfire {
             Some((r, amount)) if r == round => amount,
             _ => 0,
         };
-        if level > counted {
+        level.saturating_sub(counted)
+    }
+
+    fn record_noise(&mut self, round: u32, level: u32) {
+        let delta = self.noise_delta(round, level);
+        if delta > 0 {
             self.gunfire = Some((round, level));
-            self.scrutiny = self.scrutiny.saturating_add(level - counted);
+            self.scrutiny = self.scrutiny.saturating_add(delta);
         }
     }
 
@@ -118,6 +157,26 @@ impl SimState {
         self.district_heat
     }
 
+    pub fn press_threshold(&self) -> u32 {
+        self.battle().and_then(|b| b.pressure).map_or(
+            scrutiny::PRESS_ARRIVES,
+            crate::pressure::Conditions::press_at,
+        )
+    }
+
+    pub(crate) fn prepare(&mut self, conditions: Option<crate::pressure::Conditions>) {
+        let Some(c) = conditions else {
+            self.legacy_prices = true;
+            return;
+        };
+        if let Some(b) = &mut self.battle {
+            b.prepare(&mut self.grid, c);
+            if self.district_heat >= c.press_at() {
+                self.press_due = Some(b.round_number())
+            }
+        }
+        call_press(self);
+    }
     pub fn press_due(&self) -> Option<u32> {
         self.press_due
     }
@@ -132,6 +191,7 @@ impl SimState {
             scrutiny: 0,
             district_heat: 0,
             press_due: None,
+            legacy_prices: false,
             gunfire: None,
         }
     }
@@ -200,6 +260,26 @@ pub fn apply_with_roll(
     apply_recording_effects(state, command, roll).map(|(decided, _)| decided)
 }
 
+fn resolve_roll(
+    rng: &mut Rng,
+    grid: &TileGrid,
+    battle: &Battle,
+    hits: bool,
+    cover: Option<GridPos>,
+    path: Option<(GridPos, GridPos)>,
+) -> AttackRoll {
+    if hits {
+        AttackRoll::Hit
+    } else if cover.is_none()
+        && let Some((from, to)) = path
+    {
+        let paths = crate::ranged::strays(grid, battle, from, to, |_| true);
+        AttackRoll::Stray(paths[(rng.next_u64() % 8) as usize])
+    } else {
+        AttackRoll::Miss { cover }
+    }
+}
+
 pub(crate) fn apply_recording_effects(
     state: &mut SimState,
     command: &Command,
@@ -222,8 +302,8 @@ pub(crate) fn apply_recording_effects(
             Some(battle) => {
                 let round_before = battle.round_number();
                 let injury_before = battle.crowd().injury_weight();
-                // Draw once for an accepted attack, even at 100%. Carry the preview's
-                // cover cell through a miss without a second roll or grid search.
+                // Only a legal, uncovered miss under the new rules consumes
+                // the extra draw. A map shot is certain and consumes neither.
                 let resolution = if let Some((chance, cover)) =
                     battle.attack_preview(&state.grid, *battle_command)
                     && battle.check(&state.grid, *battle_command).is_ok()
@@ -231,16 +311,31 @@ pub(crate) fn apply_recording_effects(
                     let hits =
                         roll.unwrap_or_else(|| state.rng.next_u64() % 100 < u64::from(chance));
                     decided = Some(hits);
-                    if hits {
-                        AttackRoll::Hit
-                    } else {
-                        AttackRoll::Miss { cover }
-                    }
+                    let path = battle_command.unit_shot().and_then(|(id, target, _)| {
+                        Some((battle.unit(id)?.pos(), battle.unit(target)?.pos()))
+                    });
+                    resolve_roll(&mut state.rng, &state.grid, battle, hits, cover, path)
                 } else {
                     AttackRoll::Hit
                 };
-                let result =
-                    battle.apply_recording_effects(&mut state.grid, *battle_command, resolution);
+                let result = battle.apply_recording_effects(
+                    &mut state.grid,
+                    *battle_command,
+                    resolution,
+                    |battle, grid, actor, mover, preview| {
+                        let hits = roll.unwrap_or_else(|| {
+                            state.rng.next_u64() % 100 < u64::from(preview.chance)
+                        });
+                        resolve_roll(
+                            &mut state.rng,
+                            grid,
+                            battle,
+                            hits,
+                            preview.cover,
+                            Some((actor.pos(), mover.pos())),
+                        )
+                    },
+                );
                 if let Ok(effects) = &result {
                     state.scrutiny = state.scrutiny.saturating_add(
                         effects.burning_rounds.saturating_mul(scrutiny::FIRE_ROUND),
@@ -252,7 +347,16 @@ pub(crate) fn apply_recording_effects(
                         state.scrutiny = state
                             .scrutiny
                             .saturating_add(injuries.saturating_mul(scrutiny::INJURY));
-                        if matches!(battle_command, BattleCommand::Shoot { .. }) {
+                        if battle_command.unit_shot().is_some()
+                            || matches!(
+                                battle_command,
+                                BattleCommand::LegacyShoot { .. } | BattleCommand::ShootPart { .. }
+                            )
+                            || effects
+                                .events
+                                .iter()
+                                .any(|e| matches!(e, crate::events::Event::Reaction { .. }))
+                        {
                             state.record_noise(round_before, scrutiny::GUNFIRE_ROUND);
                         }
                         for &round in &effects.explosion_rounds {
@@ -282,14 +386,14 @@ pub(crate) fn apply_recording_effects(
         }
         debug_assert!(
             state.press_due.is_none()
-                || (state.battle.is_some() && scrutiny::total(state) >= scrutiny::PRESS_ARRIVES),
+                || (state.battle.is_some() && scrutiny::total(state) >= state.press_threshold()),
             "only a battle past the scrutiny threshold can have a press arrival scheduled"
         );
     }
     result.map(|()| (decided, recorded))
 }
 
-/// Once the mission's scrutiny reaches `scrutiny::PRESS_ARRIVES`, a news crew is
+/// Once the mission's scrutiny reaches `SimState::press_threshold`, a news crew is
 /// dispatched, and it arrives `scrutiny::press_travel` rounds later (ADR 0012, review).
 /// Checked after every accepted command, so the clock starts the moment the
 /// threshold is reached and the crew arrives as its round begins; a crew that found
@@ -298,7 +402,7 @@ fn call_press(state: &mut SimState) {
     let Some(round) = state.battle.as_ref().map(Battle::round_number) else {
         return;
     };
-    if state.press_due.is_none() && scrutiny::total(state) >= scrutiny::PRESS_ARRIVES {
+    if state.press_due.is_none() && scrutiny::total(state) >= state.press_threshold() {
         let travel = scrutiny::press_travel(state.district_heat);
         state.press_due = Some(round.saturating_add(travel));
     }

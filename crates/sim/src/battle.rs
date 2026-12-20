@@ -3,10 +3,10 @@
 //! Every rule here is a prototype choice, recorded as provisional. Numbers live in
 //! named constants so tuning them is a one-line change (ADR 0003 leaves them open).
 //! Units can target map parts as well as units: walls and props, not floors, since
-//! collapse is out of the prototype's scope. Part attacks use the same reach, AP and
-//! damage as unit attacks for now, so a unit must stand next to a wall to break it.
-//! Replay decides the hit roll. A ranged miss can damage the part providing cover.
+//! collapse is out of the prototype's scope. Replay decides hits and stray directions.
 
+mod awareness;
+mod casualties;
 mod encoding;
 
 use crate::ap::{Ap, UNITS_PER_AP};
@@ -15,7 +15,13 @@ use crate::events::Event;
 use crate::grid::{
     Blast, Damage, DamageOutcome, EmbeddedSystem, GridPos, PartKind, Surface, TileGrid,
 };
+use crate::ranged::{ShotMode, ShotPreview};
 use crate::turn::{Entry, Round, UnitId};
+
+enum Contact {
+    Direct(Option<ShotMode>),
+    Stray,
+}
 
 /// Damage per attack.
 pub const ATTACK_DAMAGE: u16 = 4;
@@ -122,9 +128,16 @@ pub struct Condition {
 pub(crate) enum AttackRoll {
     Hit,
     Miss { cover: Option<GridPos> },
+    Stray(crate::ranged::Stray),
 }
 
-/// A miss that struck cover. Keep the part's original kind for playback after destruction.
+enum PartHit {
+    Cover,
+    Direct,
+    Stray,
+}
+
+/// A ranged impact on a map part. Keep the part's original kind for playback after destruction.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CoverImpact {
     pub at: GridPos,
@@ -213,6 +226,12 @@ pub struct Unit {
     facing: crate::fog::Facing,
     /// The unit's gun, if it has one (ADR 0023). `None` by default: melee only.
     weapon: Option<crate::ranged::Weapon>,
+    watching: bool,
+    soldier: Option<crate::soldiers::Soldier>,
+    hits: u8,
+    practice: crate::soldiers::Proficiency,
+    wounded: bool,
+    down: Option<crate::soldiers::Down>,
 }
 
 impl Unit {
@@ -227,7 +246,17 @@ impl Unit {
             conditions: Vec::new(),
             facing: crate::fog::Facing::All,
             weapon: None,
+            watching: false,
+            soldier: None,
+            hits: 0,
+            practice: crate::soldiers::Proficiency::default(),
+            wounded: false,
+            down: None,
         }
+    }
+
+    pub fn watching(&self) -> bool {
+        self.watching
     }
 
     /// The same unit, armed with `weapon` (ADR 0023).
@@ -252,7 +281,7 @@ impl Unit {
     }
 
     /// A unit that starts facing `facing` (ADR 0019). Facing is set at setup here, and changes
-    /// during a battle only through `Command::Turn`, so the AP cost cannot be skipped.
+    /// through movement, actions and turns. A remembered sound can redirect an enemy on activation.
     pub fn with_facing(
         id: UnitId,
         side: Side,
@@ -297,6 +326,10 @@ impl Unit {
 /// `EndTurn`, which passes the turn on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
+    Stabilise {
+        unit: UnitId,
+        target: UnitId,
+    },
     Interact {
         unit: UnitId,
         at: GridPos,
@@ -314,6 +347,27 @@ pub enum Command {
     Shoot {
         unit: UnitId,
         target: UnitId,
+    },
+    QuickShot {
+        unit: UnitId,
+        target: UnitId,
+    },
+    AimedShot {
+        unit: UnitId,
+        target: UnitId,
+    },
+    Watch {
+        unit: UnitId,
+    },
+    /// Playback only. Old journals used a different cover rule and no strays.
+    LegacyShoot {
+        unit: UnitId,
+        target: UnitId,
+    },
+    /// Direct, certain ranged damage to a visible wall or prop.
+    ShootPart {
+        unit: UnitId,
+        at: GridPos,
     },
     /// Attack the wall or prop at `at`.
     AttackPart {
@@ -344,6 +398,18 @@ pub enum Command {
         unit: UnitId,
     },
     EndTurn,
+}
+
+impl Command {
+    /// Only contemporary shots use exposure and seeded strays.
+    pub fn unit_shot(self) -> Option<(UnitId, UnitId, ShotMode)> {
+        match self {
+            Self::Shoot { unit, target } => Some((unit, target, ShotMode::Standard)),
+            Self::QuickShot { unit, target } => Some((unit, target, ShotMode::Quick)),
+            Self::AimedShot { unit, target } => Some((unit, target, ShotMode::Aimed)),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -431,6 +497,9 @@ impl Patrol {
 
 #[derive(Clone, Debug)]
 pub struct Battle {
+    pub(crate) pressure: Option<crate::pressure::Conditions>,
+    leads: std::collections::BTreeMap<UnitId, awareness::Lead>,
+    lineup: Option<crate::soldiers::Lineup>,
     team: Option<crate::factions::FieldTeam>,
     objective: crate::objectives::Objective,
     units: Vec<(Unit, Ap)>,
@@ -474,6 +543,9 @@ impl Battle {
         }));
         let units = units.into_iter().map(|u| (u, Ap::empty())).collect();
         let mut battle = Self {
+            pressure: None,
+            leads: Default::default(),
+            lineup: None,
             team: None,
             objective: Default::default(),
             units,
@@ -624,7 +696,10 @@ impl Battle {
     }
 
     pub fn living(&self, side: Side) -> usize {
-        self.units.iter().filter(|(u, _)| u.side == side).count()
+        self.units
+            .iter()
+            .filter(|(u, _)| u.side == side && u.down.is_none())
+            .count()
     }
 
     pub fn team(&self) -> Option<crate::factions::FieldTeam> {
@@ -807,8 +882,16 @@ impl Battle {
                 .and_then(|(_, cover)| cover);
             AttackRoll::Miss { cover }
         };
-        self.apply_recording_effects(grid, command, roll)
-            .map(|effects| effects.damage)
+        self.apply_recording_effects(grid, command, roll, |_, _, _, _, preview| {
+            if hits {
+                AttackRoll::Hit
+            } else {
+                AttackRoll::Miss {
+                    cover: preview.cover,
+                }
+            }
+        })
+        .map(|effects| effects.damage)
     }
 
     /// Chance and possible cover impact for a legal attack. Melee never hits cover.
@@ -825,12 +908,15 @@ impl Battle {
                     None,
                 ))
             }
-            Command::Shoot { unit, target } => {
-                let preview =
-                    crate::ranged::shot_preview(grid, self.unit(unit)?, self.unit(target)?)?;
+            Command::LegacyShoot { unit, target } => {
+                crate::ranged::legacy_shot(grid, self.unit(unit)?, self.unit(target)?)
+            }
+            _ => {
+                let (unit, target, mode) = command.unit_shot()?;
+                let (preview, _) =
+                    crate::ranged::shot_details(grid, self.unit(unit)?, self.unit(target)?, mode)?;
                 Some((preview.chance, preview.cover))
             }
-            _ => None,
         }
     }
 
@@ -839,17 +925,66 @@ impl Battle {
         grid: &mut TileGrid,
         command: Command,
         roll: AttackRoll,
+        mut reaction: impl FnMut(&Battle, &TileGrid, &Unit, &Unit, ShotPreview) -> AttackRoll,
     ) -> Result<ActionEffects, BattleError> {
         if self.outcome().is_some() {
             return Err(BattleError::BattleOver);
         }
-        let before: Vec<GridPos> = self.units.iter().map(|(u, _)| u.pos).collect();
+        let mut before: Vec<GridPos> = self.units.iter().map(|(u, _)| u.pos).collect();
         let ids: Vec<UnitId> = self.units.iter().map(|(u, _)| u.id).collect();
         let mut effects = ActionEffects::default();
         self.apply_command(grid, &mut effects, command, roll)?;
-        self.settle(grid, &mut effects);
+        if let Some(Event::Moved { unit, .. }) = effects.events.first().copied()
+            && self.active() == Some(unit)
+            && self.units().any(Unit::watching)
+        {
+            if let Some(i) = ids.iter().position(|&id| id == unit)
+                && let Some(mover) = self.unit(unit)
+            {
+                before[i] = mover.pos;
+            }
+            // Resolve each watcher against the terrain left by the previous shot.
+            // Defer advancing a killed mover's turn until damage has settled.
+            self.resolve_hazards(grid, &mut effects);
+            let mut watchers: Vec<_> = self
+                .units()
+                .filter(|u| u.watching())
+                .map(|u| (std::cmp::Reverse(u.initiative()), u.id()))
+                .collect();
+            watchers.sort_unstable();
+            for (_, id) in watchers {
+                let Some(mover) = self.unit(unit) else { break };
+                if self.outcome().is_some() {
+                    break;
+                }
+                let Some(watcher) = self.unit(id) else {
+                    continue;
+                };
+                let Some(preview) = crate::ranged::reaction(grid, watcher, mover) else {
+                    continue;
+                };
+                let roll = reaction(self, grid, watcher, mover, preview);
+                let victim = mover.clone();
+                self.set_watch(id, false);
+                effects.events.push(Event::Reaction {
+                    unit: id,
+                    target: unit,
+                    at: victim.pos,
+                    chance: preview.chance,
+                });
+                self.resolve_shot(grid, &mut effects, id, &victim, roll, None)?;
+                self.resolve_hazards(grid, &mut effects);
+            }
+            if self.active() != Some(unit) && self.outcome().is_none() {
+                self.advance_turn(grid, &mut effects);
+            }
+        } else {
+            self.settle(grid, &mut effects);
+        }
         if let Command::Move { unit, .. } | Command::Interact { unit, .. } = command
-            && let Some(actor) = self.unit(unit).filter(|u| u.side() == Side::Squad)
+            && let Some(actor) = self
+                .unit(unit)
+                .filter(|u| u.side() == Side::Squad && u.down.is_none())
         {
             self.objective.visit(unit, actor.pos());
         }
@@ -865,6 +1000,7 @@ impl Battle {
         }
         self.alarm(grid, &mut effects);
         self.notice_horrors(grid);
+        self.observe(grid);
         Ok(effects)
     }
 
@@ -887,15 +1023,60 @@ impl Battle {
             Command::Attack { unit, target } => self
                 .require_up(unit)
                 .and_then(|()| self.attack(grid, effects, unit, target, roll == AttackRoll::Hit)),
-            Command::Shoot { unit, target } => self
-                .require_up(unit)
-                .and_then(|()| self.shoot(grid, effects, unit, target, roll)),
+            Command::Shoot { unit, target }
+            | Command::QuickShot { unit, target }
+            | Command::AimedShot { unit, target }
+            | Command::LegacyShoot { unit, target } => {
+                self.require_up(unit)?;
+                self.require_active(unit)?;
+                let actor = self.unit(unit).ok_or(BattleError::UnknownUnit)?;
+                let victim = self.unit(target).ok_or(BattleError::UnknownUnit)?.clone();
+                if actor.side == victim.side {
+                    return Err(BattleError::FriendlyFire);
+                }
+                let mode = command
+                    .unit_shot()
+                    .map_or(ShotMode::Standard, |(_, _, mode)| mode);
+                self.resolve_shot(grid, effects, unit, &victim, roll, Some(mode))
+            }
+            Command::Watch { unit } => {
+                self.require_up(unit)?;
+                self.require_active(unit)?;
+                let weapon = self
+                    .unit(unit)
+                    .and_then(Unit::weapon)
+                    .ok_or(BattleError::Unavailable)?;
+                let ap = self
+                    .ap_of(unit)
+                    .spend(ShotMode::Standard.ap_units(weapon))
+                    .ok_or(BattleError::NotEnoughAp)?;
+                self.set_ap(unit, ap);
+                self.set_watch(unit, true);
+                effects.events.push(Event::Watching { unit });
+                self.end_turn(grid, effects);
+                Ok(())
+            }
+            Command::ShootPart { unit, at } => {
+                self.require_up(unit)?;
+                self.require_active(unit)?;
+                if !grid.in_bounds(at) {
+                    return Err(BattleError::OffMap);
+                }
+                if !grid.get(at).is_some_and(|p| p.blocks()) {
+                    return Err(BattleError::NotTargetable);
+                }
+                let (from, damage) =
+                    self.fire(grid, effects, unit, at, Some(ShotMode::Standard))?;
+                self.impact(grid, effects, from, at, damage, PartHit::Direct);
+                Ok(())
+            }
             Command::AttackPart { unit, at } => {
                 self.require_up(unit)?;
                 self.attack_part_recording(grid, effects, unit, at)
             }
             Command::Delay { unit } => self.delay(grid, effects, unit),
             Command::Turn { unit, facing } => self.turn(unit, facing),
+            Command::Stabilise { unit, target } => self.stabilise(grid, effects, unit, target),
             Command::Evacuate { unit, civilian } => self.evacuate(grid, effects, unit, civilian),
             Command::Ignite { unit } => self.add_condition(unit, Status::Burning, BURN_TURNS),
             Command::KnockDown { unit } => self.knock_down(grid, effects, unit),
@@ -975,6 +1156,7 @@ impl Battle {
     /// Show the crowd the violence and noise recorded so far (ADR 0025), once.
     fn alarm(&mut self, grid: &TileGrid, effects: &mut ActionEffects) {
         let acts = std::mem::take(&mut effects.acts);
+        self.hear(&acts);
         self.crowd.alarm(grid, &acts);
     }
 
@@ -1118,12 +1300,12 @@ impl Battle {
             for (u, _) in &mut self.units {
                 if blast.area.contains(&u.pos) {
                     u.hp = u.hp.saturating_sub(blast.profile.unit_damage);
-                    if u.hp == 0 && !dead.contains(&u.id) {
+                    if u.hp == 0 && blast.profile.unit_damage > 0 {
                         dead.push(u.id);
                     }
                 }
             }
-            self.crowd.caught_in_blast(&blast.area, blast.source);
+            self.crowd.injure(&blast.area, blast.source);
             effects.acts.push(Act {
                 at: blast.source,
                 noise: Noise::Explosion,
@@ -1142,7 +1324,9 @@ impl Battle {
             return;
         }
         for id in dead {
-            self.remove(id, effects);
+            if self.unit(id).is_some() {
+                self.lethal(id, effects);
+            }
         }
     }
 
@@ -1254,94 +1438,163 @@ impl Battle {
             damage: victim.hp - remaining,
         });
         if remaining == 0 {
-            self.remove(target, effects);
+            self.lethal(target, effects);
         } else if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == target) {
             u.hp = remaining;
         }
         Ok(())
     }
 
-    /// A shot (ADR 0023). Spends the weapon's AP, faces the target, and on a hit deals the
-    /// weapon's damage. The shooter must have a weapon and see the target itself, within
-    /// the weapon's range: the same sight check as everything else (`fog::sees`), so sight
-    /// and fire cannot disagree.
-    fn shoot(
+    fn set_watch(&mut self, id: UnitId, watching: bool) {
+        if let Some((unit, _)) = self.units.iter_mut().find(|(unit, _)| unit.id == id) {
+            unit.watching = watching;
+        }
+    }
+
+    fn resolve_shot(
         &mut self,
         grid: &mut TileGrid,
         effects: &mut ActionEffects,
         id: UnitId,
-        target: UnitId,
+        victim: &Unit,
         roll: AttackRoll,
+        mode: Option<ShotMode>,
     ) -> Result<(), BattleError> {
-        self.require_active(id)?;
-        let attacker = self.unit(id).ok_or(BattleError::UnknownUnit)?.clone();
-        let victim = self.unit(target).ok_or(BattleError::UnknownUnit)?.clone();
-        if attacker.side == victim.side {
-            return Err(BattleError::FriendlyFire);
-        }
-        let weapon = attacker.weapon().ok_or(BattleError::OutOfRange)?;
-        let range = attacker
-            .pos
-            .x
-            .abs_diff(victim.pos.x)
-            .max(attacker.pos.y.abs_diff(victim.pos.y));
-        if range > weapon.max_range
-            || !crate::fog::sees_from_facing(grid, attacker.pos, victim.pos, attacker.facing)
-        {
-            return Err(BattleError::OutOfRange);
-        }
-        let ap = self
-            .ap_of(id)
-            .spend(u16::from(weapon.ap) * UNITS_PER_AP)
-            .ok_or(BattleError::NotEnoughAp)?;
-        self.set_ap(id, ap);
-        face_target(&mut self.units, id, attacker.pos, victim.pos);
-        // A shot is heard from where it was fired, hit or miss, and seen (ADR 0025).
-        effects.acts.push(Act {
-            at: attacker.pos,
-            noise: Noise::Gunfire,
-            seen: vec![attacker.pos, victim.pos],
-        });
-        if let AttackRoll::Miss { cover } = roll {
+        let target = victim.id;
+        let (from, damage) = self.fire(grid, effects, id, victim.pos, mode)?;
+        if roll != AttackRoll::Hit {
             effects.events.push(Event::Missed {
                 attacker: id,
                 target,
             });
-            if let Some(at) = cover
-                && let Some(part) = grid.get(at)
-            {
-                let kind = part.kind;
-                let damage = part.hp.min(weapon.damage);
-                let chain = grid.damage_chain(at, weapon.damage);
-                let first = chain.outcomes.first().map(|(_, o)| o);
-                let destroyed = matches!(first, Some(DamageOutcome::Destroyed { .. }));
-                let released = match first {
-                    Some(DamageOutcome::Destroyed { released, .. }) => released.map(|e| e.system),
-                    _ => None,
-                };
-                effects.events.push(Event::HitCover(CoverImpact {
-                    at,
-                    kind,
-                    damage,
-                    destroyed,
-                    released,
-                }));
-                effects.record(self.round_number, Some(attacker.pos), chain);
-            }
-            return Ok(());
         }
-        let remaining = victim.hp.saturating_sub(weapon.damage);
-        effects.events.push(Event::Hit {
-            attacker: id,
-            target,
-            damage: victim.hp - remaining,
-        });
-        if remaining == 0 {
-            self.remove(target, effects);
-        } else if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == target) {
-            u.hp = remaining;
+        use crate::ranged::Stray;
+        match roll {
+            AttackRoll::Hit => self.hit_unit(effects, id, victim, damage, Contact::Direct(mode)),
+            AttackRoll::Miss { cover: Some(at) } => {
+                self.impact(grid, effects, from, at, damage, PartHit::Cover)
+            }
+            AttackRoll::Stray(Stray::Part(at)) => {
+                self.impact(grid, effects, from, at, damage, PartHit::Stray)
+            }
+            AttackRoll::Stray(Stray::Civilian(at)) => {
+                self.crowd.injure(&[at], from);
+                effects.events.push(Event::StrayCivilian { at });
+            }
+            AttackRoll::Stray(Stray::Combatant(_, other)) => {
+                if let Some(other) = self.unit(other).cloned() {
+                    self.hit_unit(effects, id, &other, damage, Contact::Stray);
+                }
+            }
+            AttackRoll::Miss { cover: None } | AttackRoll::Stray(Stray::Lost) => {}
         }
         Ok(())
+    }
+
+    /// Watch has already paid the standard cost when the turn ended.
+    fn fire(
+        &mut self,
+        grid: &TileGrid,
+        effects: &mut ActionEffects,
+        id: UnitId,
+        to: GridPos,
+        mode: Option<ShotMode>,
+    ) -> Result<(GridPos, u16), BattleError> {
+        let actor = self.unit(id).ok_or(BattleError::UnknownUnit)?;
+        let from = actor.pos;
+        let weapon = crate::ranged::sight(grid, actor, to).map_err(|_| BattleError::OutOfRange)?;
+        if let Some(mode) = mode {
+            let ap = self
+                .ap_of(id)
+                .spend(mode.ap_units(weapon))
+                .ok_or(BattleError::NotEnoughAp)?;
+            self.set_ap(id, ap);
+        }
+        face_target(&mut self.units, id, from, to);
+        effects.acts.push(Act {
+            at: from,
+            noise: Noise::Gunfire,
+            seen: vec![from, to],
+        });
+        Ok((from, weapon.damage))
+    }
+
+    fn impact(
+        &self,
+        grid: &mut TileGrid,
+        effects: &mut ActionEffects,
+        from: GridPos,
+        at: GridPos,
+        amount: u16,
+        cause: PartHit,
+    ) {
+        let Some(part) = grid.get(at) else { return };
+        let kind = part.kind;
+        let damage = part.hp.min(amount);
+        let chain = grid.damage_chain(at, amount);
+        let first = chain.outcomes.first().map(|(_, o)| o);
+        let released = match first {
+            Some(DamageOutcome::Destroyed { released, .. }) => released.map(|e| e.system),
+            _ => None,
+        };
+        let impact = CoverImpact {
+            at,
+            kind,
+            damage,
+            destroyed: matches!(first, Some(DamageOutcome::Destroyed { .. })),
+            released,
+        };
+        effects.events.push(match cause {
+            PartHit::Cover => Event::HitCover(impact),
+            PartHit::Direct => Event::ShotPart(impact),
+            PartHit::Stray => Event::StrayPart(impact),
+        });
+        effects.record(self.round_number, Some(from), chain);
+    }
+
+    fn hit_unit(
+        &mut self,
+        effects: &mut ActionEffects,
+        attacker: UnitId,
+        victim: &Unit,
+        amount: u16,
+        contact: Contact,
+    ) {
+        let target = victim.id;
+        let damage = victim.hp.min(amount);
+        if victim.side == Side::Enemy
+            && damage > 0
+            && let Some((shooter, _)) = self
+                .units
+                .iter_mut()
+                .find(|(u, _)| u.id == attacker && u.soldier.is_some())
+        {
+            shooter.hits = shooter.hits.saturating_add(1);
+            if let Contact::Direct(mode) = contact
+                && self.lineup.is_some_and(|l| l.tracks_proficiency())
+            {
+                shooter.practice.record(mode);
+            }
+        }
+        effects.events.push(if matches!(contact, Contact::Stray) {
+            Event::StrayUnit {
+                at: victim.pos,
+                target,
+                damage,
+                friendly: self.unit(attacker).is_some_and(|u| u.side == victim.side),
+            }
+        } else {
+            Event::Hit {
+                attacker,
+                target,
+                damage,
+            }
+        });
+        if victim.hp == damage {
+            self.lethal(target, effects);
+        } else if let Some((unit, _)) = self.units.iter_mut().find(|(u, _)| u.id == target) {
+            unit.hp -= damage;
+        }
     }
 
     fn delay(
@@ -1372,8 +1625,10 @@ impl Battle {
                 }
             }
             let Some(id) = self.active() else { return };
+            self.set_watch(id, false);
             let resume = self.round.has_delayed(id);
             if !resume {
+                self.listen(id);
                 match self
                     .unit(id)
                     .and_then(|u| Self::surface_status(grid, u.pos))
@@ -1390,6 +1645,9 @@ impl Battle {
                 if self.active() != Some(id) {
                     continue;
                 }
+            }
+            if self.skip_down(id, effects) {
+                continue;
             }
             if self.is_knocked_down(id) {
                 self.tick_knockdown(id);
@@ -1411,10 +1669,18 @@ impl Battle {
         // Civilians react to this turn's violence before they move (ADR 0025).
         self.alarm(grid, effects);
         let units: Vec<GridPos> = self.units.iter().map(|(u, _)| u.pos).collect();
-        self.crowd
-            .civilian_phase(grid, &units, self.reserved_exit());
+        self.crowd.civilian_phase(
+            grid,
+            &units,
+            self.reserved_exit(),
+            self.pressure
+                .is_some_and(|c| c.secrecy <= crate::pressure::PANIC_LEVEL),
+        );
         if let Some(team) = &mut self.team
-            && let Some((lead, _)) = self.units.iter().find(|(u, _)| u.side == Side::Squad)
+            && let Some((lead, _)) = self
+                .units
+                .iter()
+                .find(|(u, _)| u.side == Side::Squad && u.down.is_none())
         {
             let before = *team;
             team.act(grid, &mut self.crowd, &units, lead.pos);
@@ -1433,10 +1699,9 @@ impl Battle {
         }
         self.resolve_hazards(grid, effects);
         if self.objective.task() == crate::objectives::Task::Containment {
-            let occupied = self
-                .units
-                .iter()
-                .any(|(u, _)| u.side == Side::Squad && Some(u.pos) == self.objective.points[0]);
+            let occupied = self.units.iter().any(|(u, _)| {
+                u.side == Side::Squad && u.down.is_none() && Some(u.pos) == self.objective.points[0]
+            });
             self.objective.progress = if occupied {
                 self.objective.progress.saturating_add(1)
             } else {
@@ -1502,6 +1767,7 @@ impl Battle {
         effects: &mut ActionEffects,
         id: UnitId,
     ) -> Result<(), BattleError> {
+        self.set_watch(id, false);
         let was_down = self.is_knocked_down(id);
         self.add_condition(id, Status::KnockedDown, KNOCKDOWN_TURNS)?;
         if !was_down {
@@ -1544,10 +1810,6 @@ impl Battle {
             return;
         };
         let remaining = hp.saturating_sub(BURN_DAMAGE);
-        if remaining == 0 {
-            self.remove(id, effects);
-            return;
-        }
         if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
             u.hp = remaining;
             u.conditions.retain(|c| c.status != Status::Burning);
@@ -1557,6 +1819,9 @@ impl Battle {
                     turns: turns - 1,
                 });
             }
+        }
+        if remaining == 0 {
+            self.lethal(id, effects);
         }
     }
 

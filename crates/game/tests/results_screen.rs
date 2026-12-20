@@ -18,6 +18,7 @@ fn report(damage: u32) -> MissionReport {
         stance: Stance::Requested,
     };
     MissionReport {
+        soldiers: vec![],
         outcome: None,
         collateral: BTreeMap::from([(FactionId(1), damage)]),
         public_witnesses: 0,

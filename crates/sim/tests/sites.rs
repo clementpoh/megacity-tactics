@@ -190,11 +190,15 @@ fn cases_keep_their_address_and_charge_the_site_owner_while_heat_stays_local() {
         assert_eq!(plan.location, a.location);
         assert_eq!(building.district(), d.id);
         assert_eq!(plan.context.district_owner, building.owner(d.owner));
-        let state = plan
-            .location
-            .mission(plan.context.district_owner, plan.heat, plan.seed);
+        let state = plan.start();
         let mut report = mission_report(&state, plan.context);
         report.outcome = Some(Outcome::SquadWon);
+        report.soldiers = plan
+            .lineup
+            .into_iter()
+            .flat_map(|l| l.members())
+            .map(|s| sim::soldiers::Service::returned(s, 0, false))
+            .collect();
         report.collateral.insert(d.owner, 17);
         let day = c.day();
         c.debrief(&report).expect("debrief");
@@ -241,11 +245,14 @@ fn restoration_is_paid_once_and_runs_during_waits_and_missions() {
         .id;
     let m = c.launch(d).expect("launch");
     assert_eq!(c.restore(Laboratory), Err(CityError::MissionUnderway));
-    let mut report = mission_report(
-        &m.location.mission(m.context.district_owner, m.heat, m.seed),
-        m.context,
-    );
+    let mut report = mission_report(&m.start(), m.context);
     report.outcome = Some(Outcome::SquadWon);
+    report.soldiers = m
+        .lineup
+        .into_iter()
+        .flat_map(|l| l.members())
+        .map(|s| sim::soldiers::Service::returned(s, 0, false))
+        .collect();
     assert!(
         c.debrief(&report)
             .expect("return")

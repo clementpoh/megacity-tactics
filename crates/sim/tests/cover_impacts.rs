@@ -3,7 +3,7 @@ use sim::battle::{Battle, Command, CoverImpact, Outcome, Side, Unit};
 use sim::events::{Event, apply_with_events, apply_with_events_decided};
 use sim::grid::{EmbeddedSystem, GridPos, PartKind, Surface};
 use sim::prototype_map::{
-    CONDUIT_AT, DISTRICT_OWNER, WATER_MAIN_AT, WATER_MONOPOLY, prototype_map,
+    CONDUIT_AT, DISTRICT_OWNER, WATER_MAIN_AT, WATER_MONOPOLY, prototype_map, pump_street_gap,
 };
 use sim::ranged::{CARBINE, ShotPreview, shot_preview};
 use sim::replay::{Command as ReplayCommand, Rng, SimState, replay, state_hash};
@@ -18,12 +18,16 @@ const SHOT: ReplayCommand = ReplayCommand::Battle(Command::Shoot {
 });
 
 fn duel(from_x: u16, target_x: u16) -> SimState {
-    let street = |x| GridPos { x, y: 10, z: 0 };
+    let street = |x: u16| GridPos {
+        x,
+        y: (11 + x) - target_x,
+        z: 0,
+    };
     let battle = Battle::new(vec![
         Unit::new(SHOOTER, Side::Squad, street(from_x), 10, 9).with_weapon(CARBINE),
         sim::silt::silt(SILT, street(target_x), 1),
     ]);
-    SimState::mission(prototype_map(), 3, battle, 0)
+    SimState::mission(pump_street_gap(target_x), 3, battle, 0)
 }
 
 fn preview(state: &SimState) -> Option<ShotPreview> {
@@ -46,7 +50,7 @@ fn seeded_misses_burst_the_main_and_replay_both_owners_in_the_debrief() {
             preview(&s),
             Some(ShotPreview {
                 chance: 35,
-                ap: 2,
+                ap_units: 8,
                 cover: Some(WATER_MAIN_AT)
             })
         );

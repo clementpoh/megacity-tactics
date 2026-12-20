@@ -114,15 +114,13 @@ fn focus_preserves_zoom_and_restart_resets_the_view_and_history() {
     assert!(!app.world().resource::<CombatLogExpanded>().0);
 }
 
-#[test]
-fn clicking_end_turn_sends_one_command_even_when_held() {
-    let mut app = battle();
+fn hover_button(app: &mut App, name: &str) {
     let world = app.world_mut();
     // Supply the physical rectangles normally computed by the UI layout pass.
     let button = world
         .query::<(&Text, &ChildOf)>()
         .iter(world)
-        .find(|(text, _)| text.0 == "End turn")
+        .find(|(text, _)| text.0 == name)
         .unwrap()
         .1
         .parent();
@@ -139,7 +137,37 @@ fn clicking_end_turn_sends_one_command_even_when_held() {
         .single_mut(world)
         .unwrap()
         .set_cursor_position(Some(point));
-    world
+}
+
+#[test]
+fn mode_button_explains_the_number_keys_and_cycles_without_spending() {
+    let mut app = battle();
+    hover_button(&mut app, "Standard");
+    app.world_mut()
+        .resource_mut::<ButtonInput<MouseButton>>()
+        .press(MouseButton::Left);
+    app.update();
+    for hint in [
+        "1  Quick · 1.5 AP · 55% base",
+        "2  Standard · 2 AP · 75% base",
+        "3  Aimed · 3 AP · 90% base",
+    ] {
+        assert!(shows(&mut app, hint), "{hint}");
+    }
+    assert!(
+        app.world_mut()
+            .query::<&Text>()
+            .iter(app.world())
+            .any(|t| t.as_str() == "Aimed")
+    );
+    assert!(app.world().resource::<BattleSim>().log().is_empty());
+}
+
+#[test]
+fn clicking_end_turn_sends_one_command_even_when_held() {
+    let mut app = battle();
+    hover_button(&mut app, "End turn");
+    app.world_mut()
         .resource_mut::<ButtonInput<MouseButton>>()
         .press(MouseButton::Left);
     app.update();
@@ -444,4 +472,37 @@ fn deck_selection_frames_known_terrain_even_when_the_sight_cone_includes_empty_a
             assert_eq!(*app.world().resource::<FogMemory>(), opening);
         }
     }
+}
+
+#[test]
+fn mode_switches_are_free_and_watch_ends_the_activation() {
+    let mut app = battle();
+    assert!(shows(&mut app, "Standard"));
+    let first = app
+        .world()
+        .resource::<BattleSim>()
+        .battle()
+        .unwrap()
+        .active()
+        .unwrap();
+    for (key, mode) in [
+        (KeyCode::Digit3, "Aimed"),
+        (KeyCode::Digit3, "Aimed"),
+        (KeyCode::Digit1, "Quick"),
+        (KeyCode::Digit2, "Standard"),
+        (KeyCode::Digit1, "Quick"),
+    ] {
+        press(&mut app, key);
+        assert!(shows(&mut app, mode));
+        assert!(app.world().resource::<BattleSim>().log().is_empty());
+    }
+    press(&mut app, KeyCode::KeyG);
+    app.update();
+    assert!(shows(&mut app, "Standard"));
+    let sim = app.world().resource::<BattleSim>();
+    let b = sim.battle().unwrap();
+    assert_ne!(b.active(), Some(first));
+    assert!(b.unit(first).unwrap().watching());
+    assert_eq!(b.ap_units(first), 8);
+    assert_eq!(sim.log().len(), 1);
 }

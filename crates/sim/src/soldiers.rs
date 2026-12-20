@@ -1,0 +1,304 @@
+//! Persistent identities and debrief accounting (ADR 0037). UnitId is a seat on one sortie.
+use crate::{
+    battle::{Battle, Outcome},
+    turn::UnitId,
+};
+
+pub const FIELD_SIZE: usize = 4;
+pub const ROSTER_LIMIT: usize = 6;
+pub const RECRUIT_COST: i32 = 40;
+pub const RECOVERY_DAYS: u64 = 2;
+pub const AIM_CAP: u8 = 30;
+pub const PROFICIENCY_CAP: u8 = 10;
+pub const PROFICIENCY_PER_MISSION: u8 = 2;
+pub const AIM_PER_MISSION: u8 = 4;
+pub const AIM_HITS_PER_POINT: u8 = 2;
+pub const TOUGHNESS_CAP: u8 = 10;
+pub const BLEED_OUT_TURNS: u8 = 3;
+pub const WAKE_TURNS: u8 = 3;
+pub const WAKE_HP: u16 = 1;
+pub const STABILISE_AP: u16 = 2;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Down {
+    Bleeding(u8),
+    Unconscious(u8),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SoldierId(pub u64);
+impl SoldierId {
+    pub fn name(self) -> String {
+        const NAMES: [&str; 12] = [
+            "Mara", "Ivo", "Nell", "Sol", "Rin", "Tavi", "Ada", "Kit", "Juno", "Basil", "Uma",
+            "Teo",
+        ];
+        let index = self.0.saturating_sub(1);
+        let name = NAMES[(index % NAMES.len() as u64) as usize];
+        if index < NAMES.len() as u64 {
+            name.into()
+        } else {
+            format!("{name} {}", self.0)
+        }
+    }
+}
+
+/// Percentage points earned separately for each specialised action.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Proficiency {
+    pub quick: u8,
+    pub aimed: u8,
+    pub guard: u8,
+}
+
+impl Proficiency {
+    pub fn bonus(self, mode: crate::ranged::ShotMode) -> u8 {
+        use crate::ranged::ShotMode;
+        match mode {
+            ShotMode::Quick => self.quick,
+            ShotMode::Aimed => self.aimed,
+            ShotMode::Standard => 0,
+        }
+    }
+
+    /// A prepaid reaction has no voluntary shot mode.
+    pub(crate) fn record(&mut self, mode: Option<crate::ranged::ShotMode>) {
+        use crate::ranged::ShotMode;
+        let points = match mode {
+            Some(ShotMode::Quick) => &mut self.quick,
+            Some(ShotMode::Aimed) => &mut self.aimed,
+            Some(ShotMode::Standard) => return,
+            None => &mut self.guard,
+        };
+        *points = points.saturating_add(1).min(PROFICIENCY_PER_MISSION);
+    }
+
+    fn trained(self, earned: Self) -> Self {
+        let gain = |base: u8, points: u8| {
+            base.saturating_add(points.min(PROFICIENCY_PER_MISSION))
+                .min(PROFICIENCY_CAP)
+        };
+        Self {
+            quick: gain(self.quick, earned.quick),
+            aimed: gain(self.aimed, earned.aimed),
+            guard: gain(self.guard, earned.guard),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Soldier {
+    pub id: SoldierId,
+    pub aim: u8,
+    pub toughness: u8,
+    pub proficiency: Proficiency,
+    /// A qualifying hit toward the next point carries across debriefs.
+    pub credit: u8,
+}
+impl Soldier {
+    fn green(id: u64) -> Self {
+        Self {
+            id: SoldierId(id),
+            aim: 0,
+            toughness: 0,
+            proficiency: Proficiency::default(),
+            credit: 0,
+        }
+    }
+    fn veteran(mut self, hits: u8) -> Self {
+        let total = self.credit.saturating_add(hits);
+        self.aim = (self.aim + (total / AIM_HITS_PER_POINT).min(AIM_PER_MISSION)).min(AIM_CAP);
+        self.credit = if self.aim == AIM_CAP || total / AIM_HITS_PER_POINT >= AIM_PER_MISSION {
+            0
+        } else {
+            total % AIM_HITS_PER_POINT
+        };
+        self.toughness = (self.toughness + 1).min(TOUGHNESS_CAP);
+        self
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Lineup {
+    slots: [Option<Soldier>; FIELD_SIZE],
+    tracks_proficiency: bool,
+}
+impl Lineup {
+    pub fn checked(slots: [Option<Soldier>; FIELD_SIZE]) -> Option<Self> {
+        let n = slots.iter().flatten().count();
+        if n == 0 {
+            return None;
+        }
+        for (i, slot) in slots[..n].iter().enumerate() {
+            let s = (*slot)?;
+            if s.id.0 == 0
+                || s.aim > AIM_CAP
+                || s.toughness > TOUGHNESS_CAP
+                || s.proficiency
+                    .quick
+                    .max(s.proficiency.aimed)
+                    .max(s.proficiency.guard)
+                    > PROFICIENCY_CAP
+                || s.credit >= AIM_HITS_PER_POINT
+                || slots[..i].iter().flatten().any(|other| other.id == s.id)
+            {
+                return None;
+            }
+        }
+        Some(Self {
+            slots,
+            tracks_proficiency: true,
+        })
+    }
+    pub fn tracks_proficiency(self) -> bool {
+        self.tracks_proficiency
+    }
+    /// Original staffed attempts keep their hash and never earn retroactive bonuses.
+    pub fn pre_proficiency(mut self) -> Option<Self> {
+        if self
+            .members()
+            .any(|s| s.proficiency != Proficiency::default())
+        {
+            return None;
+        }
+        self.tracks_proficiency = false;
+        Some(self)
+    }
+    pub fn members(self) -> impl Iterator<Item = Soldier> {
+        self.slots.into_iter().flatten()
+    }
+    pub fn at(self, id: UnitId) -> Option<Soldier> {
+        *self.slots.get(usize::from(id.0.checked_sub(1)?))?
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Member {
+    pub soldier: Soldier,
+    pub ready_day: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Roster {
+    members: Vec<Member>,
+    losses: u64,
+    next: u64,
+}
+impl Default for Roster {
+    fn default() -> Self {
+        let members = (1..=FIELD_SIZE as u64)
+            .map(|id| Member {
+                soldier: Soldier::green(id),
+                ready_day: 1,
+            })
+            .collect();
+        Self {
+            members,
+            losses: 0,
+            next: FIELD_SIZE as u64 + 1,
+        }
+    }
+}
+impl Roster {
+    pub fn members(&self) -> &[Member] {
+        &self.members
+    }
+    pub fn losses(&self) -> u64 {
+        self.losses
+    }
+    pub fn lineup(&self, day: u64) -> Option<Lineup> {
+        let mut ready = self
+            .members
+            .iter()
+            .filter(|m| m.ready_day <= day)
+            .map(|m| m.soldier);
+        Lineup::checked(std::array::from_fn(|_| ready.next()))
+    }
+    pub fn candidate(&self, day: u64) -> Option<Soldier> {
+        (self.members.len() < ROSTER_LIMIT)
+            .then(|| Soldier::green(self.next.max(day.saturating_add(FIELD_SIZE as u64))))
+    }
+    pub(crate) fn enlist(&mut self, soldier: Soldier, day: u64) {
+        self.next = soldier.id.0 + 1;
+        self.members.push(Member {
+            soldier,
+            ready_day: day,
+        });
+    }
+    pub(crate) fn settle(&mut self, returns: &[Service], day: u64) {
+        self.members.retain_mut(|member| {
+            let Some(r) = returns.iter().find(|r| r.before.id == member.soldier.id) else {
+                return true;
+            };
+            let Some(soldier) = r.after else {
+                self.losses += 1;
+                return false;
+            };
+            member.soldier = soldier;
+            member.ready_day = day + 1 + if r.wounded { RECOVERY_DAYS } else { 0 };
+            true
+        })
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Service {
+    before: Soldier,
+    after: Option<Soldier>,
+    wounded: bool,
+}
+impl Service {
+    pub fn before(self) -> Soldier {
+        self.before
+    }
+    pub fn after(self) -> Option<Soldier> {
+        self.after
+    }
+    pub fn wounded(self) -> bool {
+        self.wounded
+    }
+    pub fn returned(before: Soldier, hits: u8, wounded: bool) -> Self {
+        Self::returned_with_practice(before, hits, wounded, Proficiency::default())
+    }
+    pub fn returned_with_practice(
+        before: Soldier,
+        hits: u8,
+        wounded: bool,
+        earned: Proficiency,
+    ) -> Self {
+        let mut after = before.veteran(hits);
+        after.proficiency = before.proficiency.trained(earned);
+        Self {
+            before,
+            after: Some(after),
+            wounded,
+        }
+    }
+}
+pub(crate) fn report(b: &Battle) -> Vec<Service> {
+    let (Some(lineup), Some(outcome)) = (b.lineup(), b.outcome()) else {
+        return vec![];
+    };
+    lineup
+        .members()
+        .enumerate()
+        .map(|(i, before)| {
+            let returning = b
+                .unit(UnitId(i as u16 + 1))
+                .filter(|u| u.down().is_none() || outcome == Outcome::SquadWon);
+            match returning {
+                Some(u) => {
+                    Service::returned_with_practice(before, u.hits(), u.was_downed(), u.practice())
+                }
+                None => Service {
+                    before,
+                    after: None,
+                    wounded: false,
+                },
+            }
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests;

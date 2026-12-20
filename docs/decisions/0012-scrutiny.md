@@ -45,7 +45,7 @@ Agreed with Clement on 2026-12-11.
 
 - System burst: +2. Each round a fire burns: +1. Each round past a grace of 6 rounds: +1.
 - Bands: Low 0 to 2 (×1), Medium 3 to 5 (×1.5), High 6 or more (×2).
-- Worked example: a water main burst (+2), a fire burning 3 rounds (+3) and an 8-round mission (8 - 6 = +2) total 7, which is High. Three witnesses at a base cost of 10 cost 3 × 10 = 30 at Low and 3 × 10 × 2 = 60 at High.
+- Worked example: a water main burst (+2), a fire burning 3 rounds (+3) and an 8-round mission (8 - 6 = +2) total 7, which is High. Three witnesses at 5 each cost 3 × 5 = 15 at Low and 3 × 5 × 2 = 30 at High.
 
 The ×1.5 band is computed in integers (cost × 3 / 2), as `sim` bans floating point.
 
@@ -73,7 +73,7 @@ The ×1.5 band is computed in integers (cost × 3 / 2), as `sim` bans floating p
 
 ## Implemented (2026-12-11, prototype scope)
 
-- `crates/sim/src/scrutiny.rs`: the placeholder numbers, the bands and the cover-up cost (base 10 a witness, public and faction witnesses alike; x1.5 is computed as x3 / 2).
+- `crates/sim/src/scrutiny.rs`: the placeholder numbers, the bands and the cover-up cost (base 5 a witness, public and faction witnesses alike; x1.5 is computed as x3 / 2).
 - `SimState::scrutiny` counts events through `replay::apply`: +2 for every destroyed part that releases a city system, and +1 for every round that ends with fire anywhere on the map. The state hash covers it once it is non-zero.
 - Interpretation to confirm: "each round a fire burns" is counted once a round however many cells burn, since fire spreads cell by cell and a per-cell count would grow with the map rather than with how visible the chaos is.
 - `results::mission_report` adds one per round past round 6 and reports the total, the band and the cover-up cost. The battle HUD shows scrutiny live, and the results screen shows the band and cost.
@@ -122,4 +122,4 @@ The hover preview for a wall or prop shows whose property it is and its value (f
 
 ## Current accounting (2026-12-19)
 
-[ADR 0035](0035-mission-consequences.md) supersedes the earlier implementation notes on gunfire and cover-ups. Count one point for a round with shots or two with any blast. Each injured civilian adds one point, doubled for press. The final round still incurs applicable event charges. A mission ending in round six completes inside the grace period. Disclosure affects district heat only at debrief.
+[ADR 0035](0035-mission-consequences.md) supersedes the earlier implementation notes on gunfire and cover-ups. Count one point for a round with shots or two with any blast. Each injured civilian adds one point, doubled for press. The final round still incurs applicable event charges. A mission ending in round six completes inside the grace period. Disclosure affects district heat at debrief. Under [ADR 0038](0038-campaign-pressure.md) witness disclosure also lowers city secrecy. The press threshold drops from 6 to 4 at 70 secrecy and to 0 at public knowledge. Scrutiny bands stay fixed.

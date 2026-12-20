@@ -42,6 +42,7 @@ const HIT_SECONDS: f32 = 0.30;
 const SHOT_SECONDS: f32 = 0.78;
 pub(crate) const FIRE_SECONDS: f32 = 0.44 * SHOT_SECONDS;
 pub(crate) const SHOT_FLIGHT: f32 = 0.09;
+const AIM_HOLD: f32 = FIRE_SECONDS - 0.04;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ShotEnd {
@@ -52,6 +53,7 @@ pub(crate) enum ShotEnd {
 
 #[derive(Clone, Copy)]
 pub(crate) struct ShotCue {
+    pub(crate) wait_for: Option<UnitId>,
     pub(crate) from: GridPos,
     pub(crate) to: GridPos,
     pub(crate) end: ShotEnd,
@@ -133,11 +135,10 @@ impl CombatPlayback {
             self.current = None;
         }
         // A swing waits for the unit to finish its displayed walk into reach.
-        if self
-            .pending
-            .front()
-            .is_some_and(|cue| !cue.swing.is_some_and(walking))
-        {
+        if self.pending.front().is_some_and(|cue| {
+            !cue.swing.is_some_and(&walking)
+                && !cue.shot.and_then(|s| s.wait_for).is_some_and(walking)
+        }) {
             self.current = self.pending.pop_front().map(|cue| (cue, 0.));
         }
     }
@@ -402,12 +403,38 @@ pub(crate) fn play_locomotion(
                 } else {
                     kind.weight(elapsed)
                 };
+                // Keep the held pose through the raise when a preview turns
+                // into a shot. The impact and recovery keep their original timing.
+                let elapsed = if kind == CombatPose::Shot && elapsed < AIM_HOLD {
+                    player.animation(index).map_or(elapsed, |clip| {
+                        if clip.seek_time() == AIM_HOLD && clip.weight() > 0.5 {
+                            AIM_HOLD
+                        } else {
+                            elapsed
+                        }
+                    })
+                } else {
+                    elapsed
+                };
                 player
                     .play(index)
                     .set_speed(0.)
                     .set_seek_time(elapsed)
                     .set_weight(weight * standing_weight);
                 locomotion_weight = 1. - weight;
+            } else if pose == CombatPose::Shot
+                && action.is_none()
+                && let Some(stance) = stance
+                && stance.aiming > 0.01
+                && walk.segment().is_none()
+            {
+                // Hold the existing clip just before the firing key.
+                player
+                    .play(index)
+                    .set_speed(0.)
+                    .set_seek_time(AIM_HOLD)
+                    .set_weight(stance.aiming * standing_weight);
+                locomotion_weight = 1. - stance.aiming;
             } else {
                 player.stop(index);
             }
@@ -707,6 +734,7 @@ mod tests {
             swing: Some(shooter),
             recoil: Some((target, 10)),
             shot: Some(ShotCue {
+                wait_for: None,
                 from: at(1, 1),
                 to: at(4, 1),
                 end: ShotEnd::Unit(UnitKind::Standard),

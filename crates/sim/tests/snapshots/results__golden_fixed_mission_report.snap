@@ -4,6 +4,7 @@ assertion_line: 175
 expression: "mission_report(&end, mission(Stance::Uninvited))"
 ---
 MissionReport {
+    soldiers: [],
     outcome: Some(
         SquadWon,
     ),
@@ -37,5 +38,5 @@ MissionReport {
     press_on_site: false,
     scrutiny_band: Low,
     injury_cost: 0,
-    cover_up_cost: 20,
+    cover_up_cost: 10,
 }

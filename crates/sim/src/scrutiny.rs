@@ -2,7 +2,7 @@
 //!
 //! Scrutiny counts up during a mission, from the heat its district already had
 //! (`SimState::district_heat`, see `heat`), and ends in a band that multiplies the cost
-//! of covering up its witnesses. At `PRESS_ARRIVES` a news crew is dispatched and
+//! of covering up its witnesses. At `SimState::press_threshold` a news crew is dispatched and
 //! reaches the map `press_travel` rounds later (`civilians`, "The press"). All numbers are ADR 0012's placeholders or this module's
 //! own, provisional until playtesting.
 //!
@@ -33,8 +33,8 @@ pub const GRACE_ROUNDS: u32 = 6;
 pub const LOW_MAX: u32 = 2;
 pub const MEDIUM_MAX: u32 = 5;
 /// Base cost of covering up one witness, before the band's multiplier.
-pub const WITNESS_COVER_UP: u32 = 10;
-/// The scrutiny at which a news crew is dispatched: the start of the high band (ADR 0012,
+pub const WITNESS_COVER_UP: u32 = 5;
+/// Default press threshold before secrecy drops (ADR 0038). Start of the high band (ADR 0012,
 /// review). It reaches the map `press_travel` rounds later. A district this hot before
 /// the mission starts has the press on site from the first turn.
 pub const PRESS_ARRIVES: u32 = MEDIUM_MAX + 1;
@@ -164,9 +164,9 @@ mod tests {
         let total = BURST + 3 * FIRE_ROUND + from_rounds(8);
         assert_eq!(total, 7);
         assert_eq!(Band::of(total), Band::High);
-        assert_eq!(cover_up_cost(3, Band::Low), 30);
-        assert_eq!(cover_up_cost(3, Band::Medium), 45);
-        assert_eq!(cover_up_cost(3, Band::High), 60);
+        assert_eq!(cover_up_cost(3, Band::Low), 15);
+        assert_eq!(cover_up_cost(3, Band::Medium), 22);
+        assert_eq!(cover_up_cost(3, Band::High), 30);
     }
 
     #[test]

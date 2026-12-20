@@ -93,6 +93,46 @@ pub fn report_lines(report: &MissionReport, names: &FactionNames) -> Vec<String>
         }
     ));
     lines.push(String::new());
+    for r in &report.soldiers {
+        let status = match r.after() {
+            None => "Lost".to_owned(),
+            Some(s) => {
+                let recovery = if r.wounded() {
+                    format!(" / recovering {} days", sim::soldiers::RECOVERY_DAYS)
+                } else {
+                    String::new()
+                };
+                format!(
+                    "Aim +{}   Toughness +{}{recovery}",
+                    s.aim - r.before().aim,
+                    s.toughness - r.before().toughness
+                )
+            }
+        };
+        lines.push(format!("{}   {status}", r.before().id.name()));
+        if let Some(after) = r.after() {
+            let old = r.before().proficiency;
+            let new = after.proficiency;
+            let gains = [
+                ("Quick", old.quick, new.quick),
+                ("Aimed", old.aimed, new.aimed),
+                ("Guard", old.guard, new.guard),
+            ]
+            .into_iter()
+            .filter(|(_, from, to)| to > from)
+            .map(|(name, from, to)| {
+                format!(
+                    "{name} +{} ({to}/{})",
+                    to - from,
+                    sim::soldiers::PROFICIENCY_CAP
+                )
+            })
+            .collect::<Vec<_>>();
+            if !gains.is_empty() {
+                lines.push(format!("    {}", gains.join("   /   ")));
+            }
+        }
+    }
     lines.push("Collateral damage by faction".to_string());
     if report.collateral.is_empty() {
         lines.push("  none".to_string());
@@ -233,7 +273,7 @@ pub fn show_results(
         if let Some(b) = sim.battle() {
             lines[0] = format!("MISSION RESULTS  /  {}", b.objective().task().name());
         }
-        lines[1] = format!("{} · {}", location.title(), location.address());
+        lines[1] = format!("{} / {}", location.title(), location.address());
     }
     if size.y < 740. {
         lines.retain(|s| !s.is_empty());
@@ -269,6 +309,7 @@ mod tests {
 
     fn report() -> MissionReport {
         MissionReport {
+            soldiers: vec![],
             outcome: Some(Outcome::SquadWon),
             collateral: BTreeMap::from([(FactionId(1), 200), (FactionId(2), 300)]),
             public_witnesses: 1,
@@ -289,6 +330,28 @@ mod tests {
             scrutiny_band: Band::Medium,
             cover_up_cost: 60,
         }
+    }
+
+    #[test]
+    fn debrief_shows_actual_mode_gains_and_progress_after_caps() {
+        use sim::soldiers::{Proficiency, Roster, Service};
+        let mut soldier = Roster::default().members()[0].soldier;
+        soldier.proficiency.quick = 9;
+        soldier.proficiency.aimed = 10;
+        let mut r = report();
+        r.soldiers.push(Service::returned_with_practice(
+            soldier,
+            4,
+            false,
+            Proficiency {
+                quick: 2,
+                aimed: 1,
+                guard: 1,
+            },
+        ));
+        let text = report_lines(&r, &FactionNames::default()).join("\n");
+        assert!(text.contains("Quick +1 (10/10)   /   Guard +1 (1/10)"));
+        assert!(!text.contains("Aimed +"));
     }
 
     #[test]

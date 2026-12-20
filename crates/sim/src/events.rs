@@ -10,10 +10,29 @@ use crate::turn::UnitId;
 /// One thing a command caused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Event {
+    Bleeding {
+        unit: UnitId,
+    },
+    Stabilised {
+        unit: UnitId,
+        target: UnitId,
+    },
+    Woke {
+        unit: UnitId,
+    },
     /// A unit stepped to `to`.
     Moved {
         unit: UnitId,
         to: GridPos,
+    },
+    Watching {
+        unit: UnitId,
+    },
+    Reaction {
+        unit: UnitId,
+        target: UnitId,
+        at: GridPos,
+        chance: u8,
     },
     /// An attack landed on `target` for `damage`. A kill is reported as well.
     Hit {
@@ -35,6 +54,17 @@ pub enum Event {
         target: UnitId,
     },
     HitCover(CoverImpact),
+    ShotPart(CoverImpact),
+    StrayPart(CoverImpact),
+    StrayCivilian {
+        at: GridPos,
+    },
+    StrayUnit {
+        at: GridPos,
+        target: UnitId,
+        damage: u16,
+        friendly: bool,
+    },
     Operated {
         unit: UnitId,
         fixture: crate::grid::Fixture,

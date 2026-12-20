@@ -175,8 +175,41 @@ fn landmark_keys_only_control_the_active_screen() {
 }
 
 #[test]
+fn district_keys_only_select_shot_modes_after_dispatch() {
+    let mut app = app();
+    let (key, _) = open_district(&app);
+    tap(&mut app, key);
+    let mission = city(&app).campaign.mission().unwrap();
+    for (key, mode) in [
+        (None, "Standard"),
+        (Some(KeyCode::Digit3), "Aimed"),
+        (Some(KeyCode::Digit1), "Quick"),
+        (Some(KeyCode::Digit2), "Standard"),
+    ] {
+        if let Some(key) = key {
+            tap(&mut app, key);
+        }
+        assert!(
+            app.world_mut()
+                .query::<&Text>()
+                .iter(app.world())
+                .any(|t| t.as_str() == mode)
+        );
+        assert_eq!(city(&app).campaign.mission(), Some(mission));
+        assert!(app.world().resource::<BattleSim>().log().is_empty());
+    }
+}
+
+#[test]
 fn heat_from_one_mission_starts_the_next_one_in_that_district() {
     let mut app = app();
+    // The test burns the whole field team. Keep a reserve for the return trip.
+    let reserve = app
+        .world_mut()
+        .resource_mut::<CityLayer>()
+        .campaign
+        .recruit()
+        .unwrap();
     let (key, district) = open_district(&app);
     tap(&mut app, key);
     assert!(
@@ -231,6 +264,10 @@ fn heat_from_one_mission_starts_the_next_one_in_that_district() {
         .expect("listed");
     tap(&mut app, KEYS[i]);
     let sim = app.world().resource::<BattleSim>();
+    assert_eq!(
+        sim.battle().unwrap().unit(UnitId(1)).unwrap().soldier(),
+        Some(reserve)
+    );
     assert_eq!(sim.start().district_heat(), heat);
     assert!(sim.log().is_empty(), "a fresh mission, with a fresh log");
 }
@@ -269,7 +306,7 @@ fn a_playtest_recording_replays_after_a_restart() {
     let site = city(&app).campaign.mission().unwrap().location;
     let data = std::fs::read_to_string(&first).unwrap();
     let header: serde_json::Value = serde_json::from_str(data.lines().next().unwrap()).unwrap();
-    assert_eq!(header["version"], 5);
+    assert_eq!(header["version"], 8);
     assert_eq!(
         header["task"],
         city(&app).campaign.mission().unwrap().task.name()
@@ -450,6 +487,7 @@ fn containment_can_finish_after_reopening_halfway_through_the_hold() {
     let start = battle.unit(unit).unwrap().pos();
     let path =
         sim::path::find_path(sim.state().grid(), start, seal, |p| !battle.grid_free(p)).unwrap();
+    let mut practiced = false;
     for to in path.steps {
         let order = Command::Move { unit, to };
         if sim
@@ -460,17 +498,71 @@ fn containment_can_finish_after_reopening_halfway_through_the_hold() {
         {
             finish_round(&mut sim);
         }
+        let shot = Command::AimedShot {
+            unit,
+            target: UnitId(13),
+        };
+        if !practiced
+            && sim
+                .battle()
+                .unwrap()
+                .check(sim.state().grid(), shot)
+                .is_ok()
+        {
+            sim.send(shot);
+            assert_eq!(sim.battle().unwrap().unit(unit).unwrap().hits(), 1);
+            practiced = true;
+            finish_round(&mut sim);
+        }
         sim.send(order);
         assert_eq!(sim.refusal(), None);
     }
+    assert!(practiced);
     finish_round(&mut sim);
     running.update();
     let mut resumed = reopen();
     let mut sim = resumed.world_mut().resource_mut::<BattleSim>();
     let b = sim.battle().unwrap();
     assert_eq!(b.objective().status(b), "Seal held  1/2 rounds");
+    assert_eq!(
+        b.unit(unit).unwrap().soldier().unwrap().proficiency.aimed,
+        0
+    );
     finish_round(&mut sim);
     assert_eq!(sim.battle().unwrap().outcome(), Some(Outcome::SquadWon));
+    resumed.update();
+    tap(&mut resumed, KeyCode::Enter);
+    let mut next = reopen();
+    assert_eq!(city(&next).campaign, city(&resumed).campaign);
+    assert_eq!(
+        city(&next).campaign.roster().members()[0].soldier.toughness,
+        1
+    );
+    let logs = tempfile::tempdir().unwrap();
+    next.world_mut()
+        .resource_mut::<BattleSim>()
+        .record_to(logs.path().to_owned());
+    let key = open_district(&next).0;
+    tap(&mut next, key);
+    let live = next.world().resource::<BattleSim>();
+    let veteran = live.battle().unwrap().unit(unit).unwrap();
+    assert_eq!(veteran.hp(), 11);
+    assert_eq!(veteran.soldier().unwrap().proficiency.aimed, 1);
+    let file = std::fs::read_dir(logs.path())
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    assert_eq!(
+        state_hash(&replay_file(&file).unwrap()),
+        state_hash(live.state())
+    );
+    let again = reopen();
+    assert_eq!(
+        state_hash(again.world().resource::<BattleSim>().state()),
+        state_hash(live.state())
+    );
 }
 
 #[test]
@@ -613,7 +705,7 @@ fn a_version_two_campaign_migrates_only_after_replay_validation() {
     );
     let mut json: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(json["version"], 4);
+    assert_eq!(json["version"], 7);
     assert_eq!(json["active"]["hash"], state_hash(sim.state()));
     assert!(!json["terrain"].as_array().unwrap().is_empty());
     json["active"]["hash"] = sim::replay::legacy_state_hash(sim.state()).into();
@@ -669,6 +761,11 @@ fn disclosure_controls_and_reload_match_the_simulation() {
         let district = expected.mission().unwrap().district;
         expected.debrief_with(&report, policy).unwrap();
         assert!(labels.contains(&format!(
+            "Secrecy {} · Spread {}",
+            expected.secrecy(),
+            expected.conditions(district).spread
+        )));
+        assert!(labels.contains(&format!(
             "After day: {} funds · Heat {}",
             expected.funding(),
             expected.heat(district)
@@ -690,5 +787,202 @@ fn disclosure_controls_and_reload_match_the_simulation() {
         let restored = reopen();
         assert_eq!(city(&restored).campaign, expected);
         assert_eq!(city(&restored).news, news);
+    }
+}
+
+#[test]
+fn clicking_a_bleeding_ally_and_reloading_preserves_the_wake_clock() {
+    use sim::soldiers::Down;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("campaign.json");
+    let mut game = app();
+    megacity_tactics::saves::install(&mut game, path.clone()).unwrap();
+    let records = dir.path().join("attempts");
+    game.world_mut()
+        .resource_mut::<BattleSim>()
+        .record_to(records.clone());
+    let key = open_district(&game).0;
+    tap(&mut game, key);
+    let patient = UnitId(1);
+    let expected = {
+        let mut sim = game.world_mut().resource_mut::<BattleSim>();
+        for _ in 0..100 {
+            let b = sim.battle().unwrap();
+            if b.unit(patient).unwrap().down().is_some() {
+                break;
+            }
+            if b.active() == Some(patient) && matches!(b.round_number(), 1 | 3) {
+                sim.send(Command::Ignite { unit: patient });
+            }
+            sim.send(Command::EndTurn);
+        }
+        let b = sim.battle().unwrap();
+        assert_eq!(b.unit(patient).unwrap().down(), Some(Down::Bleeding(3)));
+        let at = b.unit(patient).unwrap().pos();
+        let before = b.ap_units(UnitId(2));
+        megacity_tactics::battle_view::click_cell(&mut sim, at);
+        assert_eq!(sim.refusal(), None);
+        let b = sim.battle().unwrap();
+        assert_eq!(b.ap_units(UnitId(2)), before - 2 * sim::ap::UNITS_PER_AP);
+        assert_eq!(b.unit(patient).unwrap().down(), Some(Down::Unconscious(3)));
+        state_hash(sim.state())
+    };
+    game.update();
+    let mut restored = app();
+    megacity_tactics::saves::install(&mut restored, path).unwrap();
+    assert_eq!(
+        state_hash(restored.world().resource::<BattleSim>().state()),
+        expected
+    );
+    let file = std::fs::read_dir(records)
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    assert_eq!(state_hash(&replay_file(&file).unwrap()), expected);
+}
+
+#[test]
+fn anonymous_v4_attempt_keeps_its_original_squad_on_upgrade() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("v4.json");
+    let mut game = app();
+    megacity_tactics::saves::install(&mut game, path.clone()).unwrap();
+    let (key, district) = open_district(&game);
+    let old = city(&game)
+        .campaign
+        .clone()
+        .launch_legacy(district)
+        .unwrap();
+    tap(&mut game, key);
+    let mut file: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    file["version"] = 4.into();
+    let start = state_hash(&old.start());
+    let attempt = &mut file["active"];
+    attempt.as_object_mut().unwrap().remove("staffed");
+    attempt["start_hash"] = start.into();
+    attempt["hash"] = start.into();
+    std::fs::write(&path, serde_json::to_vec(&file).unwrap()).unwrap();
+    for _ in 0..2 {
+        let mut restored = app();
+        megacity_tactics::saves::install(&mut restored, path.clone()).unwrap();
+        assert_eq!(city(&restored).campaign.mission(), Some(old));
+        restored.update();
+        assert_eq!(
+            state_hash(restored.world().resource::<BattleSim>().state()),
+            start
+        );
+    }
+}
+
+#[test]
+fn v5_campaign_and_v6_recording_keep_the_original_staffed_lineup() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("campaign.json");
+    let records = dir.path().join("records");
+    let mut game = app();
+    megacity_tactics::saves::install(&mut game, path.clone()).unwrap();
+    game.world_mut()
+        .resource_mut::<BattleSim>()
+        .record_to(records.clone());
+    let (key, district) = open_district(&game);
+    let old = city(&game)
+        .campaign
+        .clone()
+        .launch_pre_proficiency(district)
+        .unwrap();
+    let start = state_hash(&old.start());
+    tap(&mut game, key);
+    let read = |p: &std::path::Path| -> serde_json::Value {
+        serde_json::from_slice(&std::fs::read(p).unwrap()).unwrap()
+    };
+    let mut journal = read(&path);
+    journal["version"] = 5.into();
+    let attempt = &mut journal["active"];
+    attempt.as_object_mut().unwrap().remove("proficiency");
+    attempt.as_object_mut().unwrap().remove("pressure");
+    attempt["start_hash"] = start.into();
+    attempt["hash"] = start.into();
+    std::fs::write(&path, serde_json::to_vec(&journal).unwrap()).unwrap();
+    for _ in 0..2 {
+        let mut restored = app();
+        megacity_tactics::saves::install(&mut restored, path.clone()).unwrap();
+        assert_eq!(city(&restored).campaign.mission(), Some(old));
+        restored.update();
+        assert_eq!(
+            state_hash(restored.world().resource::<BattleSim>().state()),
+            start
+        );
+    }
+    let file = std::fs::read_dir(records)
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let mut header = read(&file);
+    header["version"] = 6.into();
+    header.as_object_mut().unwrap().remove("conditions");
+    header["start_hash"] = start.into();
+    for record in header["squad"].as_array_mut().unwrap() {
+        record.as_array_mut().unwrap().truncate(4);
+    }
+    std::fs::write(&file, format!("{header}\n")).unwrap();
+    assert_eq!(state_hash(&replay_file(&file).unwrap()), start);
+}
+
+#[test]
+fn legacy_waits_survive_upgrading_and_new_days_use_the_new_grant() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("v6.json");
+    std::fs::write(
+        &path,
+        r#"{"version":6,"history":["Wait","Wait"],"active":null}"#,
+    )
+    .unwrap();
+    let mut game = app();
+    megacity_tactics::saves::install(&mut game, path.clone()).unwrap();
+    game.update();
+    assert_eq!(city(&game).campaign.funding(), 230);
+    tap(&mut game, KeyCode::Space);
+    let mut restored = app();
+    megacity_tactics::saves::install(&mut restored, path).unwrap();
+    assert_eq!(city(&restored).campaign.funding(), 235);
+    assert_eq!(city(&restored).campaign, city(&game).campaign);
+}
+
+#[test]
+fn a_recorded_outbreak_rebuilds_the_encounter_and_validates_pressure() {
+    let mut plan = megacity_tactics::playtest::areas().next().unwrap();
+    plan.conditions = Some(sim::pressure::Conditions {
+        secrecy: 0,
+        spread: 30,
+    });
+    let dir = tempfile::tempdir().unwrap();
+    let mut sim = BattleSim::new(plan.start());
+    sim.record_to(dir.path().into());
+    sim.launch(plan);
+    assert!(sim.battle().unwrap().crowd().has_press());
+    sim.send(Command::EndTurn);
+    let file = std::fs::read_dir(dir.path())
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let original = std::fs::read_to_string(&file).unwrap();
+    assert_eq!(
+        state_hash(&replay_file(&file).unwrap()),
+        state_hash(sim.state())
+    );
+    let (first, commands) = original.split_once('\n').unwrap();
+    let mut header: serde_json::Value = serde_json::from_str(first).unwrap();
+    assert_eq!(header["conditions"], serde_json::json!([0, 30]));
+    for bad in [[0, 29], [101, 30]] {
+        header["conditions"] = serde_json::json!(bad);
+        std::fs::write(&file, format!("{header}\n{commands}")).unwrap();
+        assert!(replay_file(&file).is_err());
     }
 }

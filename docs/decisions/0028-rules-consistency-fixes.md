@@ -71,12 +71,12 @@ ADR 0027 says any lethal damage kills a down unit, and fire, burning and blasts 
 
 ### 6. Enemies hear noise
 
-Civilians hear crashes, gunfire and explosions (ADR 0025); enemies react only to what they see (ADR 0013). A grenade behind a patrolling guard changes nothing for it, which reads as broken.
+Implemented for campaign dispatches under [ADR 0038](0038-campaign-pressure.md).
 
 - An enemy that hears an act within its hearing radius (the same table and level penalty as ADR 0025) turns to face where it happened at the start of its next turn, at no cost. It learns no unit's position; if it then sees someone, the usual approach rule takes over.
 - Melee stays quiet, so it is the way to take a guard without alerting the next one.
 - Creatures use the same rule unless their kind says otherwise.
-- Amends ADR 0013 ("enemies share no information": they share none, but each hears for itself) and answers ADR 0019's open question about a blind enemy noticing.
+- Each listener hears independently. Nearby standard enemies can also relay sightings under ADR 0038.
 
 ### 7. A crowd running away is news
 
@@ -140,6 +140,6 @@ The main alternatives, by section:
 
 ## Consequences
 
-- **Code to build:** a horror flag per kind (section 1), the harm tally and its report line (3), armour bypass on flank (4, with ADR 0024), down-unit damage (5, with ADR 0027), enemy hearing (6, with ADR 0025's noise), fleeing scrutiny (7), hazard escape (8), diagonal evacuation (11). Each lands with scenario tests in the same change, per AGENTS.md.
+- **Code to build:** a horror flag per kind (section 1), the harm tally and its report line (3), armour bypass on flank (4, with ADR 0024), down-unit damage (5, with ADR 0027), fleeing scrutiny (7), hazard escape (8), diagonal evacuation (11). Each lands with scenario tests in the same change, per AGENTS.md.
 - **Golden values:** section 1 changes witness counts wherever a human enemy is in view. Section 11 changes evacuation reach. Review any snapshot that moves.
 - **Records to update when each is built:** ADR 0008, 0010, 0011, 0013, 0019, 0021, 0023, 0024, 0025, 0026 and 0027 carry a pointer here.

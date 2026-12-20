@@ -1,7 +1,7 @@
-//! The city layer (ADRs 0015 and 0033): the campaign between missions.
+//! The city layer (ADRs 0015, 0033 and 0038): the campaign between missions.
 //!
 //! A `Campaign` holds what outlasts a mission: each district's heat (`heat::DistrictHeat`,
-//! ADR 0012), the agency's funding, its standing with each faction, the incidents waiting
+//! ADR 0012), district spread, city secrecy, the agency's funding, its standing with each faction, the incidents waiting
 //! for an answer, and the city clock. The player can also order headquarters repairs.
 //! Two actions advance time:
 //!
@@ -36,10 +36,12 @@ use crate::grid::FactionId;
 use crate::headquarters::{Headquarters, Room, RoomStatus};
 use crate::heat::{DistrictHeat, DistrictId, Fallout, HOURS_PER_DAY};
 use crate::objectives::Task;
+use crate::pressure::{self, Conditions, Pressure};
 use crate::prototype_map::{BIOTECH_HOUSE, DISTRICT_OWNER, POWER_UTILITY, WATER_MONOPOLY};
 use crate::replay::Rng;
 use crate::results::{Disclosure, MissionContext, MissionReport, Stance};
 use crate::sites::{Building, Location};
+use crate::soldiers::{Lineup, RECRUIT_COST, Roster, Soldier};
 
 /// Bureau reputation at which a host overrides the seeded invitation.
 pub const FRIENDLY: i32 = 6;
@@ -56,7 +58,9 @@ pub fn invitation(standing: i32) -> Option<Stance> {
 /// Funding the agency starts with.
 pub const START_FUNDING: i32 = 200;
 /// Senate money paid at the end of every day.
-pub const DAILY_GRANT: i32 = 15;
+pub const DAILY_GRANT: i32 = 5;
+pub const VICTORY_PAYMENT: i32 = 20;
+const OLD_GRANT: i32 = 15;
 /// City ticks (hours) a mission takes, from launch to debrief.
 pub const MISSION_HOURS: u64 = HOURS_PER_DAY;
 /// Days an incident waits for the agency before its site's owner deals with it.
@@ -122,6 +126,8 @@ pub struct Incident {
 /// A mission the player has launched and not yet debriefed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MissionPlan {
+    pub conditions: Option<Conditions>,
+    pub lineup: Option<Lineup>,
     pub city_seed: u64,
     pub task: Task,
     pub team: Option<FactionId>,
@@ -156,6 +162,7 @@ pub enum CityEvent {
     },
     /// A mission was debriefed.
     MissionDebriefed {
+        payment: i32,
         location: Location,
         district: DistrictId,
         heat_added: u32,
@@ -188,6 +195,9 @@ pub enum CityEvent {
 /// Why the campaign refused a command. A refused command changes nothing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CityError {
+    RosterFull,
+    NoReadySoldiers,
+    WrongSquad,
     InsufficientFunds,
     RoomUnavailable,
     CrewBusy,
@@ -218,14 +228,19 @@ pub struct SiteRecord {
 
 impl MissionPlan {
     pub fn start(self) -> crate::replay::SimState {
-        self.location.operation_in(
+        let mut state = self.location.operation_in(
             self.city_seed,
             self.context.district_owner,
             self.heat,
             self.seed,
             self.task,
             self.team,
-        )
+        );
+        if let Some(lineup) = self.lineup {
+            state.deploy(lineup)
+        }
+        state.prepare(self.conditions);
+        state
     }
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -233,6 +248,8 @@ pub struct Campaign {
     city_seed: u64,
     politics: Politics,
     headquarters: Headquarters,
+    roster: Roster,
+    pressure: Pressure,
     districts: Vec<District>,
     heat: DistrictHeat,
     funding: i32,
@@ -253,6 +270,8 @@ impl Campaign {
             city_seed: seed,
             politics: Politics::default(),
             headquarters: Headquarters::default(),
+            roster: Roster::default(),
+            pressure: Pressure::default(),
             districts,
             heat: DistrictHeat::new(),
             funding: START_FUNDING,
@@ -309,6 +328,48 @@ impl Campaign {
         Ok(())
     }
 
+    pub fn conditions(&self, id: DistrictId) -> Conditions {
+        self.pressure.conditions(id)
+    }
+    pub fn secrecy(&self) -> u8 {
+        self.pressure.secrecy()
+    }
+    pub fn press_threshold(&self) -> u32 {
+        Conditions {
+            secrecy: self.secrecy(),
+            spread: 0,
+        }
+        .press_at()
+    }
+    pub fn aid_available(&self) -> bool {
+        self.mission.is_none() && self.roster.members().is_empty() && self.funding < RECRUIT_COST
+    }
+    pub fn aid_due(&self) -> bool {
+        self.pressure.aid_due
+    }
+    pub fn roster(&self) -> &Roster {
+        &self.roster
+    }
+    pub fn recruit(&mut self) -> Result<Soldier, CityError> {
+        if self.mission.is_some() {
+            return Err(CityError::MissionUnderway);
+        }
+        let candidate = self
+            .roster
+            .candidate(self.day())
+            .ok_or(CityError::RosterFull)?;
+        if self.aid_available() {
+            self.pressure.aid_due = true;
+            self.add_standing(crate::sites::SENATE, pressure::AID_STANDING);
+        } else if self.funding < RECRUIT_COST {
+            return Err(CityError::InsufficientFunds);
+        } else {
+            self.funding -= RECRUIT_COST;
+        }
+        self.roster.enlist(candidate, self.day());
+        Ok(candidate)
+    }
+
     pub fn funding(&self) -> i32 {
         self.funding
     }
@@ -356,12 +417,40 @@ impl Campaign {
         if self.mission.is_some() {
             return Err(CityError::MissionUnderway);
         }
-        Ok(self.end_day(HOURS_PER_DAY))
+        Ok(self.end_day(HOURS_PER_DAY, true))
+    }
+    /// Old journal entries keep their original grant and incident sequence.
+    pub fn wait_legacy(&mut self) -> Result<Vec<CityEvent>, CityError> {
+        if self.mission.is_some() {
+            return Err(CityError::MissionUnderway);
+        }
+        Ok(self.end_day(HOURS_PER_DAY, false))
     }
 
     /// Send the squad to answer the incident in `district`. The incident is taken; the
     /// mission runs until `debrief`.
     pub fn launch(&mut self, district: DistrictId) -> Result<MissionPlan, CityError> {
+        self.dispatch(district, Some, true)
+    }
+    /// Restore staffed campaign v6 attempts without adding investigation or pressure.
+    pub fn launch_pre_pressure(&mut self, district: DistrictId) -> Result<MissionPlan, CityError> {
+        self.dispatch(district, Some, false)
+    }
+
+    /// Staffed attempts from campaign v5 predate mode-specific growth.
+    pub fn launch_pre_proficiency(
+        &mut self,
+        district: DistrictId,
+    ) -> Result<MissionPlan, CityError> {
+        self.dispatch(district, Lineup::pre_proficiency, false)
+    }
+
+    fn dispatch(
+        &mut self,
+        district: DistrictId,
+        prepare: fn(Lineup) -> Option<Lineup>,
+        modern: bool,
+    ) -> Result<MissionPlan, CityError> {
         if self.mission.is_some() {
             return Err(CityError::MissionUnderway);
         }
@@ -369,11 +458,21 @@ impl Campaign {
         if self.closed.contains_key(&district) {
             return Err(CityError::DistrictClosed);
         }
+        if !self.incidents.contains_key(&district) {
+            return Err(CityError::NoIncident);
+        }
+        let lineup = self
+            .roster
+            .lineup(self.day())
+            .ok_or(CityError::NoReadySoldiers)?;
+        let lineup = prepare(lineup).ok_or(CityError::WrongSquad)?;
         let incident = self
             .incidents
             .remove(&district)
             .ok_or(CityError::NoIncident)?;
         let plan = MissionPlan {
+            conditions: modern.then(|| self.conditions(district)),
+            lineup: Some(lineup),
             city_seed: self.city_seed,
             task: incident.task,
             team: incident.team,
@@ -386,6 +485,14 @@ impl Campaign {
             heat: self.heat.heat(district),
             seed: self.rng.next_u64(),
         };
+        self.mission = Some(plan);
+        Ok(plan)
+    }
+
+    /// Pre-roster journals used an anonymous squad, including for unfinished attempts.
+    pub fn launch_legacy(&mut self, district: DistrictId) -> Result<MissionPlan, CityError> {
+        let mut plan = self.launch_pre_pressure(district)?;
+        plan.lineup = None;
         self.mission = Some(plan);
         Ok(plan)
     }
@@ -403,9 +510,16 @@ impl Campaign {
         disclosure: Disclosure,
     ) -> Result<Vec<CityEvent>, CityError> {
         let plan = self.mission.ok_or(CityError::NoMission)?;
-        if report.outcome.is_none() {
-            return Err(CityError::MissionUnfinished);
+        let outcome = report.outcome.ok_or(CityError::MissionUnfinished)?;
+        if !plan
+            .lineup
+            .into_iter()
+            .flat_map(Lineup::members)
+            .eq(report.soldiers.iter().map(|r| r.before()))
+        {
+            return Err(CityError::WrongSquad);
         }
+        self.roster.settle(&report.soldiers, self.day());
         self.mission = None;
         let mut events = Vec::new();
         let crate::results::Settlement {
@@ -413,8 +527,20 @@ impl Campaign {
             compensation,
             heat_added,
         } = report.settlement(disclosure);
+        let modern = plan.conditions.is_some();
+        let payment = if modern {
+            self.pressure.resolve(
+                plan.district,
+                plan.task,
+                outcome,
+                (report.cover_up_cost > report.injury_cost).then_some(disclosure),
+            )
+        } else {
+            0
+        };
         self.funding = self
             .funding
+            .saturating_add(payment)
             .saturating_sub(cover_up_paid)
             .saturating_sub(compensation);
         let change = report.standing;
@@ -435,6 +561,7 @@ impl Campaign {
             },
         );
         events.push(CityEvent::MissionDebriefed {
+            payment,
             location: plan.location,
             district: plan.district,
             heat_added,
@@ -462,19 +589,18 @@ impl Campaign {
                 }
             }
         }
-        events.extend(self.end_day(MISSION_HOURS));
+        events.extend(self.end_day(MISSION_HOURS, modern));
         Ok(events)
     }
 
     /// Run the clock forward `hours` and settle the day: heat decays, the grant is paid,
     /// inquiries count down, stale incidents go to their owners, and a new one opens.
-    fn end_day(&mut self, hours: u64) -> Vec<CityEvent> {
+    fn end_day(&mut self, hours: u64, modern: bool) -> Vec<CityEvent> {
         let mut events = Vec::new();
         self.heat.advance(hours);
-        self.funding = self.funding.saturating_add(DAILY_GRANT);
-        events.push(CityEvent::GrantPaid {
-            amount: DAILY_GRANT,
-        });
+        let amount = if modern { DAILY_GRANT } else { OLD_GRANT };
+        self.funding = self.funding.saturating_add(amount);
+        events.push(CityEvent::GrantPaid { amount });
 
         if let Some(room) = self.headquarters.advance(self.day()) {
             events.push(CityEvent::RoomOpened(room));
@@ -514,6 +640,9 @@ impl Campaign {
                         damage: 0,
                     },
                 );
+                if modern {
+                    self.pressure.ignore(district)
+                }
                 self.add_standing(owner, IGNORED_STANDING);
                 events.push(CityEvent::IncidentIgnored {
                     district,
@@ -524,6 +653,7 @@ impl Campaign {
             }
         }
 
+        let alarm = modern && self.secrecy() <= pressure::PANIC_LEVEL;
         // Outside crews compete for cases still open after a day. Resolve in
         // district order so simultaneous dispatches never double-book a crew.
         let day = self.day();
@@ -535,7 +665,7 @@ impl Campaign {
                     case.location,
                     case.location.building().owner(d.owner),
                     case.task,
-                    self.heat.heat(d.id),
+                    alarm || self.heat.heat(d.id) >= crate::scrutiny::PRESS_ARRIVES,
                 )
             {
                 case.team = Some(order.faction);
@@ -583,7 +713,13 @@ impl Campaign {
         self.incidents.insert(
             district,
             Incident {
-                task: Task::ALL[((roll >> 24) % 6) as usize],
+                task: if self.conditions(district).spread >= pressure::OUTBREAK
+                    && (roll >> 32).is_multiple_of(pressure::OUTBREAK_INTERVAL)
+                {
+                    Task::Containment
+                } else {
+                    Task::ALL[((roll >> 24) % 6) as usize]
+                },
                 team: None,
                 location,
                 stance,

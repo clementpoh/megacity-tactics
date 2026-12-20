@@ -1,6 +1,6 @@
 # Tactical UX
 
-_Draft, first written 2026-12-14, revised 2026-12-17 for the rules in ADRs 0023 to 0029 and the 0010 and 0026 amendments. How the battle screen should tell the player what will happen before they act, and what did happen after. Items marked **built** are on main; everything else is proposed._
+_Draft, first written 2026-12-14, revised 2026-12-17 for the rules in ADRs 0023 to 0029 and the 0010 and 0026 amendments. How the battle screen should tell the player what will happen before they act, and what did happen after. Items marked **built** are implemented; everything else is proposed._
 
 ## Principles
 
@@ -16,7 +16,7 @@ _Draft, first written 2026-12-14, revised 2026-12-17 for the rules in ADRs 0023 
 - **Level controls:** PageUp and PageDown step the viewed level, and so do `,` (up) and `.` (down) for keyboards without them; levels above it are hidden.
 - **Reach overlay:** reachable cells outlined by AP left (green 3 or more, yellow 1 to 2, red 0), plus attack, break and evacuate outlines on neighbours.
 - **Move preview on hover** (`hover.rs`): the route and the AP left, checked step by step against the sim.
-- **Shot preview on hover** (ADR 0023): hit chance, AP, and the cover part a miss would hit, with its HP, owner and any city system at risk. Shift + click forces a shot at an adjacent target instead of melee.
+- **Shot preview on hover** (ADRs 0023 and 0040). Show hit chance, damage, AP and what a miss can hit. Shift-click shoots an adjacent enemy or a visible wall or prop.
 - **Combat log** from the sim's event list (`sim::events`, `combat_log.rs`): the last 6 lines, L to expand, [ and ] to page.
 - **Facing arc** of the active unit (ADR 0019); Q and E turn it for half an AP.
 - **Fog of war** (ADR 0013): enemies out of sight are hidden, seen terrain is remembered.
@@ -27,20 +27,22 @@ _Draft, first written 2026-12-14, revised 2026-12-17 for the rules in ADRs 0023 
 
 ## 1. The hover preview
 
-What the cursor's cell would do if clicked, drawn every frame from the current battle state. The panel sits beside the cursor; the route, ghost and areas are drawn in the world.
+What the cursor's cell would do if clicked, drawn every frame from the current battle state. The panel uses a lower corner away from the cursor and the route, ghost and areas are drawn in the world.
 
 ### Move
 
-- **Built:** route and AP left.
+- **Built** under [ADR 0040](../decisions/0040-tactical-targeting.md). Hover to preview the route and remaining AP. Hold Alt over the agent or destination for a blue outline of known sight, an arrival arrow, visible civilians and shot chances. A dashed line marks sight alone. One amber bar at an edge indicates a half-cover part, two indicate full cover. The shot preview accounts for corners and adjacent attackers.
 - **Steps past the unit's AP** are drawn red, and the cell shows "Not enough AP". A route through oil (when ADR 0010's amendment is built) shows its doubled cost on those steps, since the cost comes from the sim's route.
-- **Ghost.** A translucent copy of the unit stands on the hovered cell, facing the way it would arrive.
-- **Sight from there.** Hold Alt while hovering to outline what the unit would see from the ghost (`sees_from_facing` from that cell) and mark the known enemies and civilians in it. This is how the player checks for horror witnesses before moving. (Shift is taken by forced shots.)
-- **Cover from there.** Shield icons on the ghost's cell edges: full or half, per side, from the same cover rule a shot reads (ADR 0023). The icons for the active unit's own cell are drawn too.
+- **Ghost (later).** A translucent copy of the unit stands on the hovered cell, facing the way it would arrive.
+- **Sight from the ghost (later).** Keep the existing Alt preview visible when the ghost appears so the player can check for potential witnesses before moving.
+- **Cover from there (later).** Shield icons on the ghost's cell edges: full or half, per side, from the same cover rule a shot reads (ADR 0023). The icons for the active unit's own cell are drawn too.
 - **Watch danger.** Once enemies can watch, route steps that enter a known enemy watcher's area are marked, with "May draw a watch shot".
 
 ### Shoot a unit
 
-The panel lists the hit chance as a sum of named parts, so the player sees why:
+The live panel shows the current modifiers, target HP, damage, AP, the consequences of a miss and the extra scrutiny from gunfire. Green dots mean open, amber dots mean covered. Red dots stop at a visible obstruction. A solid tracer appears only in flight. Dashed blue means the squad has sight but the selected agent cannot take the shot. A legal hover turns the model and raises its arms. Facing in the simulation changes only after a command succeeds.
+
+Select **1 Quick**, **2 Standard** or **3 Aimed** directly, or click the mode button to cycle in that order. Each activation starts in Standard. Hovering a target or holding Alt over a destination updates the cost and chance with the selection. Corner marks flag possible impacts. The longer-term design adds more noise details.
 
 ```text
 Carbine   61%   2 AP
@@ -50,7 +52,7 @@ Carbine   61%   2 AP
 ```
 
 - Parts come from the sim's shot preview, extended to return the breakdown, not just the total: accuracy, range, cover, the watch penalty, height (ADR 0023) and aim (ADR 0029). A clamped total says so ("clamped to 95").
-- **What a miss could hit.** Against a target in cover: the cover part (built). Against a target in the open: the contents of the eight cells around it, as ADR 0023 asks ("Miss may stray into: 1 civilian, a gas tank"). A civilian in that list means a stray could be accidental harm.
+- **What a miss could hit (built).** Show the part that absorbs a covered miss. In the open, mark the distinct visible first contacts along eight possible paths. Group them by type, including allies and civilians. Hidden contacts stay out of the log and tracer.
 - **Noise and scrutiny** (see section 6).
 - **Target status:** its health and armour pips, and "Down" if it is down (a shot on a down unit kills it, ADR 0028).
 - **Cannot shoot** reasons in the panel before the click: "Out of sight: turn first (0.5 AP)", "Out of range (8)", "Steam in the way".
@@ -58,7 +60,9 @@ Carbine   61%   2 AP
 
 ### Break a wall or prop
 
-This is the political preview and matters most:
+**Built.** Shift-hover a visible wall or prop to preview a certain shot, its AP, material, HP before and after, owner and utility. When the part would break, outline observed effects and show the known property loss, releases, people in the area and scrutiny. Shift-click commits the shot. Plain clicks keep their adjacent interaction.
+
+The full design also includes these details.
 
 - material, HP, and whether this attack destroys it;
 - its owner and value ("Caisson, value 3"), coloured by current standing with that faction;
@@ -110,7 +114,7 @@ A short word or two over the cell where something changed, fading over about a s
 
 ### Combat log
 
-Built. It keeps the exact numbers: "S2 shoots E1: 61%, hit, 4 damage (E1 4 HP left)", "S1 misses: Caisson wall takes 4". Still to add, as the rules are built: blasts and chains, fear and fled counts, harm with its type, stabilise and restrain, watch triggers, and wake or bleed-out results.
+Built. It keeps the exact numbers: "S2 shoots E1: 61%, hit, 4 damage (E1 4 HP left)", "S1 misses: Caisson wall takes 4". Still to add, as the rules are built: blasts and chains, fear and fled counts, harm with its type, stabilise and restrain, and wake or bleed-out results.
 
 ## 3. Camera follows the action
 
@@ -120,21 +124,19 @@ Built. It keeps the exact numbers: "S2 shoots E1: 61%, hit, 4 damage (E1 4 HP le
 - **Watch shots** pause the follow briefly on the shooter and target so the player sees the interrupt.
 - **Enemy turn speed:** hold Space during enemy turns to skip to the end; a setting picks normal, fast or instant.
 
-## 4. Watch
+## 4. Guard (Watch in ADR 0023)
 
-ADR 0023: Watch spends the shot's AP and ends the unit's turn.
-
-- **Button and key** (X): "Watch, 2 AP, ends turn". Hovering the button outlines the area the watch would cover: the unit's front arc within sight radius and weapon range. The player turns the unit first (Q, E) to aim it.
-- **On the map,** a watching unit has an eye icon, and its watched area stays faintly outlined until its next turn or until it fires.
-- **Enemy watchers,** once enemies watch, get the same icon and area when seen.
-- The log and callout show "Watch shot" when one fires.
+- **Built.** Hover Guard to check the AP cost and area. The amber dashed line follows the visible boundary within the agent's front arc and range. Turn with Q or E first.
+- Click Guard or press G to pay for one standard shot and end the activation. A gold eye and faint boundary persist until the agent reacts, becomes incapacitated or starts their next turn.
+- Enemy movement pauses at the step that triggers a reaction. The log shows the reacting agent, target, chance and result.
+- Enemy AI choosing Guard and route warnings for known enemy guards remain proposals.
 
 ## 5. Equipment in the battle
 
 ADR 0024: six slots, each attack names the weapon it uses.
 
 - **Loadout strip** beside the active unit's pips: main weapon, secondary, armour points, two belt items with uses left, backpack item.
-- **Choosing a weapon:** the click uses the obvious weapon (main gun to shoot, secondary to strike); the hover panel names it. If both slots hold guns, the strip's selected weapon is used, toggled with G.
+- **Choosing a weapon:** the click uses the obvious weapon (main gun to shoot, secondary to strike); the hover panel names it. If both slots hold guns, use the weapon selected on the strip. Its shortcut is undecided.
 - **Belt items:** T arms belt item 1, Y belt item 2. The cursor then previews the throw or placement (section 1). Esc or right click disarms.
 - **Ammunition** (main game only): a magazine counter on the weapon icon and a Reload button, 1 AP. Nothing in the prototype.
 
@@ -199,18 +201,16 @@ The city brief names the objective. The dossier gives the building, neighbourhoo
 
 ## Key map
 
-Keys bound today: WASD and arrows (pan), Z and C (rotate), wheel, - and = (zoom), PageUp and PageDown or , and . (level), Q and E (turn), Space (end turn), F (delay), R (restart), Tab (focus), O (objective), U (operate), X (cross floors), H (help), L (log), [ and ] (log pages), Esc (close), Shift + click (shot). The city map uses 1 to 4 for immediate dispatch, I for the selected incident, L for landmarks, M for correspondence and B for headquarters. Left and right page through the active panel. Esc returns to the map. Space waits on the map and Enter debriefs a finished mission. Opening a file allows dispatch only when the active case belongs to that property.
+Keys bound today: WASD and arrows (pan), Z and C (rotate), wheel, - and = (zoom), PageUp and PageDown or , and . (level), Q and E (turn), 1 / 2 / 3 (Quick / Standard / Aimed), G (Guard), Space (end turn), F (delay), R (restart), Tab (focus), O (objective), U (operate), X (cross floors), H (help), V (mute), N (steady lighting), L (log), [ and ] (log pages), Esc (close), Shift + click (shot), Alt (sight preview). The city map uses 1 to 4 for immediate dispatch, I for the selected incident, L for landmarks, M for correspondence and B for headquarters. Left and right page through the active panel. Esc returns to the map. Space waits on the map and Enter debriefs a finished mission. Opening a file allows dispatch only when the active case belongs to that property.
 
 Proposed for the rest:
 
 | Key | Action |
 | --- | --- |
-| X | Watch |
 | T, Y | Arm belt item 1, 2 |
-| G | Switch the selected weapon |
-| Shift + click | Shot (built); also finish a down unit or attack a civilian, with the panel's warning |
-| Alt (hold) | Sight and cover from the hovered cell |
-| V | Show all known enemy threat |
+| Undecided | Switch the selected weapon |
+| Shift + click | Shots at units and map parts are built. Finishing a down unit or deliberately attacking a civilian would need a warning. |
+| Undecided | Show all known enemy threat |
 | Backspace | Undo last move |
 | M | Map overview |
 | Esc | Close a panel (built); settings when none is open |

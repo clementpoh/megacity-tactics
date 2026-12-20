@@ -21,7 +21,9 @@
 //!    rather than step onto dry ground.
 //! 5. What a Window sees, every enemy knows (ADR 0021): a squad unit a Window sees counts
 //!    as seen for approach and melee.
-//! 6. Stop planning as soon as the battle is decided, and end the turn otherwise.
+//! 6. With no visible target, investigate a recent location and search on arrival (ADR 0038).
+//!    With no lead, patrol or wait.
+//! 7. Stop planning as soon as the battle is decided, and end the turn otherwise.
 //!
 //! No randomness and no clock, so the same battle always gets the same plan.
 
@@ -91,13 +93,31 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
         return plan;
     }
 
-    // 2. Walk toward the nearest enemy it can see. With none in sight, a patrolling enemy
-    // takes one step along its beat instead (ADR 0014), and then its turn ends.
+    // 2. Prefer sight over a remembered location. Patrol only when both are absent.
     while work.ap_units(me_id) >= STRAIGHT_STEP_UNITS.max(u16::from(MOVE_AP) * UNITS_PER_AP) {
         let Some(pos) = work.unit(me_id).map(Unit::pos) else {
             break;
         };
-        let Some(goal) = nearest_enemy(grid, &work, me_id, me_side) else {
+        let seen = nearest_enemy(grid, &work, me_id, me_side);
+        let lead = work.lead(me_id);
+        if seen.is_none() && lead.is_some_and(|p| p == pos || in_melee_reach(grid, pos, p)) {
+            let facing = work.facing(me_id).turned_right().turned_right();
+            if !take(
+                &mut work,
+                &mut plan,
+                Command::Turn {
+                    unit: me_id,
+                    facing,
+                },
+            ) {
+                return plan;
+            }
+            if nearest_enemy(grid, &work, me_id, me_side).is_some() {
+                continue;
+            }
+            break;
+        }
+        let Some(goal) = seen.or(lead) else {
             if let Some(to) = patrol_step(grid, &work, me_id)
                 && !take(&mut work, &mut plan, Command::Move { unit: me_id, to })
             {
@@ -147,6 +167,7 @@ fn visible_enemies<'a>(
     let observer = battle.unit(me);
     battle.units().filter(move |u| {
         u.side() != me_side
+            && u.down().is_none()
             && observer.is_some_and(|actor| {
                 crate::fog::sees_from_facing(grid, actor.pos(), u.pos(), actor.facing())
                     || crate::windows::window_sees(grid, battle, u.pos())
@@ -170,9 +191,8 @@ fn adjacent_enemy(
 }
 
 /// The nearest squad unit this enemy can see (ADR 0013), by distance, ties to the lower id.
-/// `None` if it sees none: the enemy then does not approach anyone. Other sides (only the
-/// squad is seen by enemies here) are not targets it can see.
-fn nearest_enemy(
+/// A reported location is never a visible target.
+pub(crate) fn nearest_enemy(
     grid: &TileGrid,
     battle: &Battle,
     me: crate::turn::UnitId,
@@ -239,12 +259,14 @@ fn distance(a: GridPos, b: GridPos) -> u16 {
     a.x.abs_diff(b.x) + a.y.abs_diff(b.y)
 }
 
-/// One step of a patrol (ADR 0014): onto the beat cell the enemy is heading for, and no other
-/// cell. A patrol walks its beat, so a blocked beat cell means waiting, not a detour round
-/// it. The step must be legal by `Battle::check`; otherwise there is none.
+/// Patrol one step per activation. An enemy returning from an investigation can route
+/// back toward its beat. When the next beat cell is adjacent and blocked it waits.
 fn patrol_step(grid: &TileGrid, battle: &Battle, me: crate::turn::UnitId) -> Option<GridPos> {
     let target = battle.patrol_of(me)?.target()?;
     let pos = battle.unit(me)?.pos();
+    if battle.pressure.is_some() && (pos.z != target.z || distance(pos, target) > 1) {
+        return step_toward(grid, battle, me, pos, target);
+    }
     if pos == target || distance(pos, target) != 1 {
         return None;
     }

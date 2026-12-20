@@ -10,7 +10,7 @@ use proptest::prelude::*;
 use sim::battle::Outcome;
 use sim::city::{
     Campaign, CityError, CityEvent, DAILY_GRANT, EXPOSE_FUNDING_CUT, IGNORED_STANDING,
-    INCIDENT_DAYS, INQUIRY_DAYS, START_FUNDING, prototype_districts,
+    INCIDENT_DAYS, INQUIRY_DAYS, START_FUNDING, VICTORY_PAYMENT, prototype_districts,
 };
 use sim::heat::{DECAY_PER_DAY, DistrictId, EXPOSE_AT, INQUIRY_AT};
 
@@ -20,6 +20,12 @@ use sim::scrutiny::{Band, PRESS_ARRIVES};
 /// A finished mission's report, with only the numbers the city reads.
 fn report(plan: &sim::city::MissionPlan, heat_added: u32, cover_up_cost: u32) -> MissionReport {
     MissionReport {
+        soldiers: plan
+            .lineup
+            .into_iter()
+            .flat_map(|l| l.members())
+            .map(|before| sim::soldiers::Service::returned(before, 0, false))
+            .collect(),
         outcome: Some(Outcome::SquadWon),
         collateral: BTreeMap::new(),
         public_witnesses: 0,
@@ -127,7 +133,10 @@ fn a_debrief_pays_the_cover_up_and_applies_the_standing_change() {
     let plan = c.launch(d).expect("incident");
     let owner = plan.context.district_owner;
     let events = c.debrief(&report(&plan, 2, 45)).expect("mission");
-    assert_eq!(c.funding(), START_FUNDING - 45 + DAILY_GRANT);
+    assert_eq!(
+        c.funding(),
+        START_FUNDING - 45 + VICTORY_PAYMENT + DAILY_GRANT
+    );
     assert_eq!(c.standing(owner), 10 - 4);
     assert!(events.contains(&CityEvent::MissionDebriefed {
         location: plan.location,
@@ -136,6 +145,7 @@ fn a_debrief_pays_the_cover_up_and_applies_the_standing_change() {
         disclosure: sim::results::Disclosure::Suppress,
         compensation: 0,
         cover_up_paid: 45,
+        payment: VICTORY_PAYMENT,
         faction: owner,
         standing: 6,
     }));
@@ -153,7 +163,7 @@ fn an_expose_cuts_funding() {
     }));
     assert_eq!(
         c.funding(),
-        START_FUNDING - EXPOSE_FUNDING_CUT + DAILY_GRANT
+        START_FUNDING - EXPOSE_FUNDING_CUT + VICTORY_PAYMENT + DAILY_GRANT
     );
     assert_eq!(
         c.closed_for(d),
@@ -329,7 +339,7 @@ proptest! {
         for e in &events {
             match e {
                 CityEvent::GrantPaid { amount } => expected += amount,
-                CityEvent::MissionDebriefed { cover_up_paid, compensation, .. } => expected -= cover_up_paid + compensation,
+                CityEvent::MissionDebriefed { cover_up_paid, compensation,payment, .. } => expected += payment-cover_up_paid-compensation,
                 CityEvent::Expose { funding_cut, .. } => expected -= funding_cut,
                 _ => {}
             }
@@ -381,7 +391,7 @@ fn disclosure_forecasts_match_payment_heat_and_fallout() {
         assert_eq!(forecast.heat_added, r.heat_added + extra);
         assert_eq!(
             city.funding(),
-            START_FUNDING + DAILY_GRANT - price - 30 - cut
+            START_FUNDING + DAILY_GRANT - price + VICTORY_PAYMENT - 30 - cut
         );
         assert_eq!(city.heat(d), forecast.heat_added - DECAY_PER_DAY);
         assert!(events.iter().any(
@@ -434,7 +444,7 @@ fn reputation_changes_future_invitations_at_the_property_owner() {
 }
 
 #[test]
-fn restoring_the_office_on_grants_alone_takes_nine_days() {
+fn restoring_the_office_on_grants_alone_takes_twenty_five_days() {
     use sim::headquarters::{Room::*, RoomStatus};
     let (mut c, _) = Campaign::prototype();
     let day = c.day();
@@ -442,18 +452,212 @@ fn restoring_the_office_on_grants_alone_takes_nine_days() {
         c.restore(room).expect("funded work");
         c.wait().expect("construction day");
     }
-    for _ in 0..4 {
+    for _ in 0..20 {
         c.wait().expect("saving up");
     }
     assert_eq!(c.restore(Containment), Err(CityError::InsufficientFunds));
-    c.wait().expect("eighth grant");
+    c.wait().expect("twenty-fourth grant");
     c.restore(Containment).expect("last room");
     assert_eq!(c.funding(), 0);
     c.wait().expect("completion day");
-    assert_eq!(c.day() - day, 9);
+    assert_eq!(c.day() - day, 25);
     assert_eq!(
         c.headquarters().status(Containment, c.day()),
         RoomStatus::Open
     );
     assert!(c.standings().any(|(_, s)| s < 0));
+}
+
+#[test]
+fn secrecy_changes_the_press_clock_and_hearings_keep_the_campaign_playable() {
+    use sim::results::Disclosure::*;
+    let (mut c, _) = Campaign::prototype();
+    for (choice, expected) in [
+        (Suppress, 100),
+        (Selective, 97),
+        (Publish, 88),
+        (Publish, 79),
+        (Publish, 70),
+    ] {
+        let plan = c.launch(open(&c)).unwrap();
+        c.debrief_with(&report(&plan, 0, 5), choice).unwrap();
+        assert_eq!(c.secrecy(), expected);
+    }
+    let mut example = c.clone();
+    let mut plan = example.launch(open(&example)).unwrap();
+    plan.heat = 4;
+    assert_eq!(plan.start().press_threshold(), 4);
+    assert!(plan.start().battle().unwrap().crowd().has_press());
+    for _ in 0..8 {
+        let plan = c.launch(open(&c)).unwrap();
+        c.debrief_with(&report(&plan, 0, 5), Publish).unwrap();
+    }
+    assert_eq!(c.secrecy(), 0);
+    let mut plan = c.launch(open(&c)).unwrap();
+    plan.heat = 0;
+    assert!(plan.start().battle().unwrap().crowd().has_press());
+    let events = c.debrief(&report(&plan, 0, 5)).unwrap();
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, CityEvent::MissionDebriefed { payment: 15, .. }))
+    );
+    let next = c.launch(open(&c)).unwrap();
+    let events = c.debrief(&report(&next, 0, 0)).unwrap();
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, CityEvent::MissionDebriefed { payment: 20, .. }))
+    );
+}
+
+#[test]
+fn routine_and_injury_only_filings_do_not_reveal_the_horror() {
+    let (mut c, _) = Campaign::prototype();
+    for cost in [0, 10] {
+        let plan = c.launch(open(&c)).unwrap();
+        let mut r = report(&plan, 0, cost);
+        r.injury_cost = cost;
+        c.debrief_with(&r, sim::results::Disclosure::Publish)
+            .unwrap();
+        assert_eq!(c.secrecy(), 100);
+    }
+}
+
+#[test]
+fn spread_is_local_and_heat_decay_cannot_erase_it() {
+    let (mut c, _) = Campaign::prototype();
+    let d = open(&c);
+    let plan = c.launch(d).unwrap();
+    let mut failed = report(&plan, 0, 0);
+    failed.outcome = Some(Outcome::EnemyWon);
+    c.debrief(&failed).unwrap();
+    assert_eq!(c.conditions(d).spread, 10);
+    assert_eq!(c.funding(), START_FUNDING + DAILY_GRANT);
+    assert!(
+        c.districts()
+            .iter()
+            .filter(|x| x.id != d)
+            .all(|x| c.conditions(x.id).spread == 0)
+    );
+    for _ in 0..200 {
+        let old: Vec<_> = c
+            .districts()
+            .iter()
+            .map(|x| (x.id, c.conditions(x.id).spread))
+            .collect();
+        let events = c.wait().unwrap();
+        for (id, before) in old {
+            let missed = events
+                .iter()
+                .any(|e| matches!(e,CityEvent::IncidentIgnored{district,..} if *district==id));
+            assert_eq!(
+                c.conditions(id).spread,
+                (before + if missed { 5 } else { 0 }).min(100)
+            );
+            assert_eq!(c.heat(id), 0);
+        }
+    }
+    assert!(
+        c.districts()
+            .iter()
+            .all(|d| c.conditions(d.id).spread == 100)
+    );
+}
+
+#[test]
+fn pre_pressure_missions_keep_their_old_bills_and_grants() {
+    use sim::results::mission_report;
+    let (mut c, _) = Campaign::prototype();
+    let mut checked = false;
+    for _ in 0..30 {
+        let mut legacy = c.clone();
+        let p = legacy.launch_pre_pressure(open(&c)).unwrap();
+        let mut copy = p;
+        copy.conditions = Some(Default::default());
+        let mut old = p;
+        old.heat = 6;
+        copy.heat = 6;
+        let bill = mission_report(&old.start(), p.context).cover_up_cost;
+        if bill > 0 {
+            assert_eq!(
+                bill,
+                2 * mission_report(&copy.start(), p.context).cover_up_cost
+            );
+            let funds = legacy.funding();
+            legacy.debrief(&report(&p, 0, bill)).unwrap();
+            assert_eq!(legacy.funding(), funds + 15 - bill as i32);
+            checked = true;
+            break;
+        }
+        c.wait_legacy().unwrap();
+    }
+    assert!(checked);
+}
+
+#[test]
+fn outbreaks_bias_new_calls_without_replacing_the_whole_case_mix() {
+    use sim::objectives::Task;
+    let (mut outbreak, _) = Campaign::prototype();
+    let mut control = outbreak.clone();
+    let mut forced = 0;
+    let mut retained = 0;
+    for _ in 0..200 {
+        let events = outbreak.wait().expect("day");
+        control.wait_legacy().expect("same day without spread");
+        for event in events {
+            if let CityEvent::IncidentOpened { district, .. } = event {
+                let actual = outbreak.incident(district).expect("open");
+                let original = control.incident(district).expect("same seeded district");
+                assert_eq!(original.location, actual.location);
+                if actual.task != original.task {
+                    assert!(outbreak.conditions(district).spread >= 30);
+                    assert_eq!(actual.task, Task::Containment);
+                    forced += 1;
+                } else if outbreak.conditions(district).spread >= 30
+                    && actual.task != Task::Containment
+                {
+                    retained += 1;
+                }
+            }
+        }
+    }
+    assert!(forced > 0 && retained > 0);
+}
+
+#[test]
+fn alarm_can_attract_investigators_even_in_a_cool_district() {
+    use sim::{
+        results::Disclosure,
+        sites::{PANORAMA, PAX},
+    };
+    let mut changed = false;
+    for seed in 1..=100 {
+        let (mut calm, _) = Campaign::new(prototype_districts(), seed);
+        let mut alarmed = calm.clone();
+        for _ in 0..7 {
+            let id = open(&calm);
+            let p = calm.launch(id).expect("case");
+            let q = alarmed.launch(id).expect("same case");
+            // Give the control the same total heat that publishing produces.
+            calm.debrief(&report(&p, 3, 5)).expect("suppress");
+            alarmed
+                .debrief_with(&report(&q, 0, 5), Disclosure::Publish)
+                .expect("publish");
+        }
+        assert_eq!(alarmed.secrecy(), 37);
+        // Crews only bid on a case left open through a day.
+        calm.wait().expect("invite teams");
+        alarmed.wait().expect("invite teams");
+        for d in calm.districts() {
+            assert_eq!(calm.heat(d.id), alarmed.heat(d.id));
+            let crew = |c: &Campaign| c.incident(d.id).and_then(|i| i.team);
+            if crew(&calm) != crew(&alarmed) {
+                assert!(matches!(crew(&alarmed), Some(PANORAMA | PAX)));
+                assert!(calm.heat(d.id) < PRESS_ARRIVES);
+                changed = true;
+            }
+        }
+    }
+    assert!(changed);
 }

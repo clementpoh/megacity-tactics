@@ -70,7 +70,7 @@ impl Politics {
         location: Location,
         host: FactionId,
         task: Task,
-        heat: u32,
+        public_attention: bool,
     ) -> Option<Deployment> {
         let faction = TEAMS
             .into_iter()
@@ -79,8 +79,7 @@ impl Politics {
                 let local = Building::LANDMARKS
                     .iter()
                     .any(|b| b.owner(host) == f && b.district() == location.building().district());
-                let publicity =
-                    heat >= crate::scrutiny::PRESS_ARRIVES && matches!(f, PANORAMA | PAX);
+                let publicity = public_attention && matches!(f, PANORAMA | PAX);
                 let score = 8 * i16::from(interest(f) == task)
                     + 4 * i16::from(local)
                     + 7 * i16::from(publicity)
@@ -335,7 +334,7 @@ mod tests {
             Civilian::new(CivilianId(1), cell(2, 9), Affiliation::Public),
             Civilian::new(CivilianId(2), cell(2, 10), Affiliation::Public),
         ]);
-        crowd.caught_in_blast(&[cell(2, 10)], cell(2, 11));
+        crowd.injure(&[cell(2, 10)], cell(2, 11));
         assert_eq!(
             crowd.get(CivilianId(2)).map(|c| c.movement()),
             Some(Movement::Fleeing)

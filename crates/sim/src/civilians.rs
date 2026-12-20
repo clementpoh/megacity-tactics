@@ -34,7 +34,7 @@
 //!   area damage, which does not exist yet.
 //!
 //! The press (ADR 0012, provisional): once a mission's scrutiny reaches
-//! `scrutiny::PRESS_ARRIVES`, a news crew of `PRESS_CREW` civilians is dispatched, and
+//! `SimState::press_threshold`, a news crew of `PRESS_CREW` civilians is dispatched, and
 //! `scrutiny::press_travel` rounds later it arrives on the free exits nearest the chaos. Press never flee and take no orders. In each civilian phase
 //! they walk up to `CIVILIAN_STEPS` tiles toward the nearest chaos (a hazard cell or a
 //! unit) and stop within `PRESS_STANDOFF` tiles of it on its level. They witness like
@@ -186,7 +186,7 @@ pub struct Civilian {
     fear: Option<GridPos>,
     /// Started fleeing since the last civilian phase, so its panic still spreads.
     spreading: bool,
-    /// Caught in a blast (ADR 0026): civilian harm, counted on the results screen.
+    /// Hit by a stray or caught in a blast (ADR 0023, 0026): civilian harm, counted on the results screen.
     hurt: bool,
 }
 
@@ -337,6 +337,16 @@ pub struct Crowd {
 }
 
 impl Crowd {
+    pub(crate) fn infiltrate(&mut self) {
+        if let Some(person) = self.present.iter_mut().find(|c| {
+            c.can_be_frightened()
+                && c.id != crate::objectives::STAFF
+                && !crate::factions::CREW.contains(&c.id)
+        }) {
+            person.nature = Nature::Window;
+        }
+    }
+
     /// A crowd from a starting list. Duplicate ids and civilians sharing a tile with an
     /// earlier civilian keep the first one, so the crowd starts in a state the rules can
     /// reach.
@@ -413,10 +423,10 @@ impl Crowd {
         }
     }
 
-    /// Every civilian on the map within a blast's `area` is hurt, and flees from its
+    /// Every civilian on the map within the affected `area` is hurt, and flees from its
     /// `source` (ADR 0026), Windows included: a wound is not fear of human violence. The
     /// press are hurt but keep filming.
-    pub(crate) fn caught_in_blast(&mut self, area: &[GridPos], source: GridPos) {
+    pub(crate) fn injure(&mut self, area: &[GridPos], source: GridPos) {
         for c in &mut self.present {
             if area.contains(&c.pos) {
                 c.hurt = true;
@@ -543,6 +553,7 @@ impl Crowd {
         grid: &TileGrid,
         units: &[GridPos],
         reserved: Option<GridPos>,
+        alarmed: bool,
     ) {
         let unit_at = |p: GridPos| units.contains(&p);
         self.flee_hazards(grid);
@@ -559,19 +570,28 @@ impl Crowd {
         self.run_fleeing_and_evacuation(grid, &unit_at);
         self.run_press(grid, units, reserved);
         self.run_routines(grid, &unit_at);
-        self.spread_panic(grid, &panicking);
+        self.spread_panic(
+            grid,
+            &panicking,
+            PANIC_RADIUS
+                + if alarmed {
+                    crate::pressure::PANIC_BONUS
+                } else {
+                    0
+                },
+        );
     }
 
     /// Panic spreads one ring per round (ADR 0025): a staying bystander who can see, within
-    /// `PANIC_RADIUS` on its level, a cell where a civilian started fleeing becomes afraid
+    /// the current panic radius on its level, a cell where a civilian started fleeing becomes afraid
     /// of the same cell. It starts fleeing in the next civilian phase, and spreads from there.
-    fn spread_panic(&mut self, grid: &TileGrid, panicking: &[(GridPos, GridPos)]) {
+    fn spread_panic(&mut self, grid: &TileGrid, panicking: &[(GridPos, GridPos)], radius: u16) {
         for c in &mut self.present {
             if !c.can_be_frightened() {
                 continue;
             }
             let source = panicking.iter().find(|(at, _)| {
-                at.z == c.pos.z && distance(*at, c.pos) <= PANIC_RADIUS && sees(grid, c.pos, *at)
+                at.z == c.pos.z && distance(*at, c.pos) <= radius && sees(grid, c.pos, *at)
             });
             if let Some((_, fear)) = source {
                 c.take_fright(*fear);

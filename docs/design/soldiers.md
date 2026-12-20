@@ -2,6 +2,22 @@
 
 Provisional (ADR 0029, proposed; model chosen by Clement "for now" on 2026-12-17). How the agency's soldiers differ, how they grow, and what is lost when they fall. Every number here is a tunable placeholder.
 
+## In the campaign
+
+[ADR 0037](../decisions/0037-campaign-soldiers.md) records the playable subset and all tuning values. **B** opens the roster. Hire a green agent for 40 funding without spending the day. Four agents start ready, with space for two more. S1 to S4 identify today's first four ready agents in joining order. A smaller squad can still answer a case. With an empty roster and less than 40 funding, headquarters offers [Senate aid](../decisions/0038-campaign-pressure.md). Accept one rookie immediately for −3 Senate standing and the next victory payment, or wait for a regular hire.
+
+Click a bleeding ally within melee reach to stabilise them for 2 AP. The countdown follows that ally's own skipped turns. A win saves anyone still down. A loss leaves them behind. An agent who went down on day 1 and came home misses days 2 and 3, then returns at full HP on day 4 with earned stats intact. A dead agent never returns.
+
+Aim, toughness and mode proficiency grow at debrief. The report lists actual gains after caps, along with recovery or loss. The rest of this document describes the wider design, including proposals for reflex, backgrounds, knacks and research.
+
+## Mode proficiency (Phase 4A)
+
+Every agent starts with zero in Quick, Aimed and Guard. A direct hit that damages a standing enemy earns one percentage point in the mode used. Guard earns credit when the reaction hits. Standard shots improve general Aim alone. A stray that hits another enemy still counts toward Aim but gives no mode credit.
+
+Each mode can gain up to two points per mission and ten over a career. The debrief shows the gain followed by the new total, for example **Guard +1 (3/10)**. Headquarters shows the three current bonuses for each agent, including reserves. Only returning agents keep gains. A restart discards all pending credit.
+
+Apply the matching bonus alongside Aim before the 5–95% limit. An agent with Aim +3 and Quick +2 has a Quick chance of 55 + 3 + 2 = 60% in the open at optimal range. With Guard +1, the same agent has a reaction chance of 75 + 3 − 15 + 1 = 64% under the same conditions. Aimed can hit the ceiling in the open, so its bonus matters most when other modifiers reduce the chance.
+
 ## Principles
 
 - **You get better at what you do,** as in X-COM: Apocalypse. No menus and no class picker: a soldier's role comes from how the player used them.

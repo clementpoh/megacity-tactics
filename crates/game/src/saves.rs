@@ -20,10 +20,16 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 4;
+const VERSION: u8 = 7;
 
 #[derive(Serialize, Deserialize)]
 struct Attempt {
+    #[serde(default)]
+    pressure: bool,
+    #[serde(default)]
+    staffed: bool,
+    #[serde(default)]
+    proficiency: bool,
     layout: Layout,
     start_hash: u64,
     district: u8,
@@ -37,6 +43,9 @@ impl Attempt {
     fn capture(dispatch: Dispatch<'_>) -> Self {
         let (plan, sim) = dispatch.parts();
         Self {
+            pressure: plan.conditions.is_some(),
+            staffed: plan.lineup.is_some(),
+            proficiency: plan.lineup.is_some_and(|l| l.tracks_proficiency()),
             layout: Layout::capture(plan.city_seed, sim.start()),
             start_hash: state_hash(sim.start()),
             district: plan.district.0,
@@ -59,10 +68,17 @@ impl Attempt {
         city: &mut CityLayer,
         legacy: bool,
     ) -> io::Result<(MissionPlan, sim::replay::SimState)> {
-        let plan = city
-            .campaign
-            .launch(DistrictId(self.district))
-            .map_err(|_| invalid("invalid dispatch"))?;
+        let district = DistrictId(self.district);
+        let plan = if !self.staffed {
+            city.campaign.launch_legacy(district)
+        } else if self.proficiency && self.pressure {
+            city.campaign.launch(district)
+        } else if self.proficiency {
+            city.campaign.launch_pre_pressure(district)
+        } else {
+            city.campaign.launch_pre_proficiency(district)
+        }
+        .map_err(|_| invalid("invalid dispatch"))?;
         if plan.location.key() != self.site
             || plan.task.name() != self.task
             || plan.team.map(|f| f.0) != self.team
@@ -98,6 +114,9 @@ impl Attempt {
 
 #[derive(Serialize, Deserialize)]
 enum Decision {
+    Recruit(u64),
+    SenateAid(u64),
+    LegacyWait,
     Wait,
     Restore(String),
     Debrief(Box<Attempt>),
@@ -122,7 +141,29 @@ impl Journal {
         }
         let mut city = CityLayer::prototype();
         for action in &mut self.history {
+            if self.version < 7 && matches!(action, Decision::Wait) {
+                *action = Decision::LegacyWait;
+            }
+            let aid = matches!(action, Decision::SenateAid(_));
             let (attempt, policy) = match action {
+                Decision::LegacyWait => {
+                    city.news = city
+                        .campaign
+                        .wait_legacy()
+                        .map_err(|_| invalid("invalid old wait"))?;
+                    continue;
+                }
+
+                Decision::Recruit(id) | Decision::SenateAid(id) => {
+                    if aid != city.campaign.aid_available()
+                        || (aid && self.version < 7)
+                        || self.version < 5
+                        || city.campaign.recruit().map(|s| s.id.0) != Ok(*id)
+                    {
+                        return Err(invalid("invalid recruitment"));
+                    }
+                    continue;
+                }
                 Decision::Wait => {
                     city.news = city.campaign.wait().map_err(|_| invalid("invalid wait"))?;
                     continue;
@@ -173,6 +214,13 @@ pub(crate) struct Slot {
 }
 
 impl Slot {
+    pub fn recruit(&mut self, id: sim::soldiers::SoldierId, aid: bool) {
+        self.journal.history.push(if aid {
+            Decision::SenateAid(id.0)
+        } else {
+            Decision::Recruit(id.0)
+        })
+    }
     pub fn wait(&mut self) {
         self.journal.history.push(Decision::Wait);
     }

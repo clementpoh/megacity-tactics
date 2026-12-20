@@ -1,6 +1,6 @@
 # 0023: Ranged combat, cover and watch (provisional)
 
-- Status: proposed (every open question answered by Clement on 2026-12-15; see "Review" at the end)
+- Status: proposed for remaining features, implemented through section 6 and for prototype weapons. Enemy decisions to guard and deliberate civilian targeting remain proposals.
 - Date: 2026-12-15
 
 Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
@@ -15,27 +15,27 @@ What the rules have to fit:
 - **The map.** One part per cell: a wall or prop fills its cell, rubble is standable. Parts have HP, a material, an owner and sometimes an embedded system.
 - **Politics.** A shot that misses in a city lands somewhere, and that somewhere belongs to someone. This is the game's distinctive part, so it should be on the screen, not abstracted away.
 - **Readable previews.** The UX draft's rule: every preview comes from the same sim call the command uses, so the preview can't disagree with the result.
-- **Clement's rulings so far.** The flank bonus is for melee only, not ranged (ADR 0019). No floating damage numbers; exact numbers live in the combat log (PR 19). Accuracy will later come from unit stats.
+- **Clement's rulings so far.** The flank bonus is for melee only, not ranged (ADR 0019). No floating damage numbers; exact numbers live in the combat log (PR 19). Soldier aim adds to base accuracy.
 
-## Decision (proposed)
+## Decision
 
 ### 1. A shot is one percent roll, shown exactly
 
 `Command::Shoot { unit, target }` makes one roll on the seeded RNG against the shot's hit chance, out of 100. The number the preview shows is the number the roll uses: no hidden bonuses, no streak protection, no "fudging" on any difficulty, because a mission must replay exactly from its seed and log.
 
 ```text
-hit chance = weapon accuracy
+hit chance = weapon accuracy + shot mode adjustment (ADR 0040)
            - RANGE_PENALTY per cell beyond the weapon's optimal range
            - the target's cover against this shooter (0, 20 or 40)
            - REACTION_PENALTY if this is a watch shot (15)
            + HEIGHT_BONUS if the shooter stands on a higher level than the target (10)
-           (+ the unit's aim, later)
+           + the unit's aim and matching mode proficiency (ADR 0037)
 clamped to MIN_HIT..=MAX_HIT (5..=95)
 ```
 
 Range is counted the same way as sight: the greater of the x and y distance. **Height:** a shooter on a higher level than its target gets `HEIGHT_BONUS` (10), whatever the difference in levels; a shooter below its target gets no penalty. Cover still counts as usual: height does not cancel half cover.
 
-**No shot is certain.** A shot's chance is clamped to `MIN_HIT`..=`MAX_HIT` (5 to 95), so heavy cover never makes a shot pointless and point-blank can still miss. Melee keeps its own rule (base 100, ADR 0019). Damage is fixed per weapon; the only randomness is whether the shot hits and where a miss goes.
+**Shots at units.** A shot's chance is clamped to `MIN_HIT`..=`MAX_HIT` (5 to 95), so heavy cover never makes a shot pointless and point-blank can still miss. Melee follows ADR 0035. Damage is fixed per weapon; the only randomness is whether the shot hits and where a miss goes.
 
 **Who can shoot what.** The shooter must see the target itself: its own line of sight, its own front arc and the sight radius (ADR 0013, 0019). Squad-wide sight is not enough ("squad sight" could be a later perk). A weapon's maximum range is at most `SIGHT_RADIUS`. Steam blocks a shot as it blocks sight, except between adjacent cells. Shooting faces the shooter toward the target at no extra cost, like any attack (ADR 0019), but a target behind the shooter is not visible, so the shooter must turn first (half an AP).
 
@@ -43,38 +43,35 @@ Range is counted the same way as sight: the greater of the x and y distance. **H
 
 ### 2. Cover is directional and read from the grid
 
-A target has cover from a shooter when a neighbouring cell on the shooter's side holds a part:
+After the centre sight check, sample five points on the target level as described in ADR 0040. Consider adjacent parts on the side toward the shooter. Within one horizontal cell there is no cover. Height contributes its usual bonus.
 
-- **The shooter's side** is the direction from the target toward the shooter and the two directions either side of it (three of the eight neighbours, so a corner counts).
-- **Full cover (−40):** a wall of concrete, metal or wood.
-- **Half cover (−20):** a prop, rubble, or a glass wall.
-- The best cover counts; cover does not stack.
-- **No cover against an adjacent shooter**, since nothing stands between them.
-
-Cover is not stored. Each shot reads it from the grid, so when a wall is destroyed the cover is gone at once, and when a wall becomes rubble, full cover becomes half cover. Flanking a covered target for a ranged attack means getting to a side its cover does not face. The target's facing does not matter to a shot (the flank bonus stays melee only, per Clement).
+- A part crossing one sample gives half cover (−20). A solid wall crossing at least two gives full cover (−40). Props, glass walls and rubble always cap at half.
+- Use the highest grade, then the most samples, then the first cell clockwise from east. Only this part absorbs a covered miss.
+- Recompute from the grid on each shot. Rubble can absorb a miss without causing another release or property charge.
 
 ### 3. A miss goes somewhere
 
-A miss is not nothing. It is resolved with a second roll:
+Only an uncovered miss takes a second draw.
 
 - **Against a target in cover,** the miss hits the cover part that gave it (the best one). Cover wears down, and its owner's collateral goes up.
 - **Against a target without cover,** the shot strays to one of the target's eight neighbouring cells, chosen on the seeded RNG. The shot is traced from the shooter toward that cell, and the first thing on the way, other than the target it missed, takes the damage: a wall or prop (and any city system inside it), a unit of either side, or a civilian.
 - A stray that reaches a civilian is accidental harm (tactical.md, "Civilian harm"). A stray that reaches a squad unit is friendly fire.
-- If nothing is in the way, the shot is lost.
+- An off-map destination, an intervening floor or a path with no contact loses the shot.
 
-The preview lists what a miss could hit, from the same sim call: the cover part, or the contents of the eight cells around the target ("Miss may hit: Watershed wall (water main), 1 civilian"). This is the political preview applied to a gunfight.
+The preview shows the selected cover or the distinct visible contacts along the eight paths. A contact can be closer to the shooter than the intended target. A civilian struck by a stray is injured and flees, with the same injury accounting as a blast.
 
 ### 4. Shooting the map always hits
 
-`Command::ShootPart { unit, at }` targets a wall or prop the shooter can see. A part does not dodge, so the shot always hits, for the weapon's damage. This is how the squad bursts a main from range, as the design doc promises. The preview already planned for breaking parts (PR 19) applies unchanged.
+`Command::ShootPart { unit, at }` requires a wall or prop in the active unit's own sight, arc and range. It spends the normal shot AP and applies fixed damage without a random draw. It shares cover impacts' destruction, ownership, noise and chain reactions. Shift-click issues this command. Ordinary adjacent attacks keep their previous controls.
 
-### 5. Watch: pay for the shot now, fire in the enemy's turn
+### 5. Watch (Guard in the interface)
 
-`Command::Watch { unit }` spends the weapon's shot AP and ends the unit's turn. Until the unit's next turn starts, the first enemy that finishes a step in a cell the watcher can see (its front arc, the sight radius, within the weapon's range) draws one shot at `REACTION_PENALTY`. Then the watch ends. If nothing triggers it, the AP is gone; it does not carry over.
+`Command::Watch { unit }` spends the weapon's standard shot AP and ends the unit's turn. Until the unit's next turn starts, the first enemy that finishes a step in a cell the watcher can see (its front arc, the sight radius, within the weapon's range) draws one shot at `REACTION_PENALTY`. Then the watch ends. An unused watch expires without refund. Knockdown or incapacitation cancels it.
 
 - The watched area is the unit's full front arc (the five directions it sees), not a narrower cone.
 - Only enemy units trigger a watch. Civilians, the press and Windows that have not turned never do.
 - A watch shot resolves after the triggering step and before the enemy's next one, and misses go somewhere as above. If the enemy survives, it continues its turn.
+- Resolve multiple watchers by descending initiative, breaking ties by ascending unit ID. Recheck the mover and the map between reactions. A watcher that loses the opportunity keeps its shot.
 - Facing matters here: the player aims a watch by turning the unit first, and an enemy that comes from behind is not seen.
 - Enemies with guns can watch too, once their AI does it. Creatures do not shoot.
 
@@ -95,12 +92,14 @@ Until loadouts exist (ADR 0022), the prototype gives everyone a placeholder:
 
 Silt and Windows stay melee only, except that a Window keeps a gun it carried before turning and shoots it badly (ADR 0021, amended 2026-12-17). No weapon has ammunition or reloading in the prototype.
 
-**Unturned Windows.** A Window that has not turned is a civilian on the map, and the squad may shoot it. To everyone watching it is the agency shooting a civilian, so it counts as deliberate harm (tactical.md, "Civilian harm"), even though it was a horror. Worked examples for the carbine (`RANGE_PENALTY` 5):
+**Unturned Windows (proposed).** A Window that has not turned is a civilian on the map. The proposal would let the squad shoot it. To everyone watching it is the agency shooting a civilian, so it counts as deliberate harm (tactical.md, "Civilian harm"), even though it was a horror.
+
+Worked examples for the standard carbine with zero personal aim and proficiency (`RANGE_PENALTY` 5):
 
 - 4 cells, no cover: 75.
 - 7 cells, half cover: 75 − 2 × 5 − 20 = 45.
 - 8 cells, full cover: 75 − 3 × 5 − 40 = 20.
-- 8 cells, full cover, watch shot: 75 − 3 × 5 − 40 − 15 = 5, exactly the floor. With these placeholder numbers no carbine shot goes below 5 or above 85 (75 + 10 from height), so the clamp only starts to matter once unit aim or new penalties are added.
+- 8 cells, full cover, watch shot: 75 − 3 × 5 − 40 − 15 = 5, exactly the floor. An aimed shot from above in the open instead reaches 75 + 15 + 10 = 100, clamped to 95.
 - 6 cells, half cover, shooting down from the office deck: 75 − 1 × 5 − 20 + 10 = 60.
 - Watch shot at 3 cells, no cover: 75 − 15 = 60.
 
@@ -129,10 +128,11 @@ What that means for a fight: an enemy has 8 HP, so a carbine needs 2 hits. At 75
 
 ## Consequences
 
-- **Rolls.** ADR 0019 says `Battle` never draws a number: `replay::apply` decides the hit and passes it in. One command can now need several rolls (a move that triggers a watch shot that misses and strays), so `replay::apply` would pass a narrow roll source, drawing from the seeded RNG in a fixed order, into `Battle::apply` instead of a decided boolean. This amends that line of ADR 0019 and needs a boundary test that `Battle` cannot reach the RNG any other way.
-- **Units need a weapon.** `Unit` gains a weapon (a small enum for now, data later), and a watch flag that the state hash covers.
-- **Line of fire.** `los` needs a variant of `has_line_of_sight` that returns the first part, unit or civilian on the line, for strays. Sight and fire must use one trace so they can never disagree.
-- **Civilians can be hit and shot.** Today civilians have no HP, and no command can target one; shooting an unturned Window needs a command that targets a civilian. The proposed minimum: a civilian struck by a stray is wounded, flees, and counts as accidental harm on the results screen. That extends ADR 0008 when built.
+- **Rolls.** Replay supplies the hit and, if needed, the stray contact. Several watchers can each draw during a single move.
+- **Units.** A weapon is part of the unit. Active watches contribute to the state hash.
+- **Line of fire.** Sight and stray shots use the same integer traversal. Their stopping rules differ for people, props and steam.
+- **Civilians.** Deliberately targeting an unturned Window would require a separate command.
+
 - **Golden values move.** The squad's and the pump-station enemies' weapons change the prototype's play and its golden replay; melee-only scenarios stay as they are.
 - **Previews and log.** The UX draft's "waiting on rules" entries become buildable: hit chance with its parts (accuracy, range, cover, reaction), cover icons on hovered cells, what a miss could hit, a watch icon and its arc. Callouts would read "Miss", "Hit cover" and "Stray: hit water main", never a number.
 - **Tests.** Scenario tests for cover from each side, cover lost when its wall breaks, a miss against cover damaging that cover, a stray hitting a wall and a civilian, watch triggering once and never on a civilian, and a property test that the hit chance stays within 5 to 95.
@@ -153,13 +153,9 @@ Clement also accepted these on 2026-12-15:
 - **Unturned Windows can be shot,** and it counts as deliberate civilian harm.
 - **No ammunition or reloading** in the prototype.
 
-## Deferred (2026-12-16): the roll source
+## Roll source resolved in ADR 0040
 
-Phase 2 keeps ADR 0019's rule that `Battle` draws no number: the shot's roll is drawn in `replay` and passed in as a decided boolean, as melee's is. Strays (phase 3) need a second roll inside one command, which the ADR's "Rolls" consequence would let `Battle` draw from a narrow seeded source. That amends ADR 0019 and needs a boundary test that `Battle` cannot reach the RNG any other way.
-
-Decided for now: keep `Battle` RNG-free and roll strays in `replay` too, if that is enough. Come back to this before phase 3, and decide whether to widen `Battle`'s roll source or keep the single-roll boundary.
-
-The record stays proposed until Clement merges it.
+Keep ADR 0019's random draws in replay. An accepted unit shot takes one hit draw and only an uncovered miss takes a direction draw. Direct map shots and refused commands consume neither. Original recordings keep the previous cover and miss rules.
 
 ## Proposed amendment (2026-12-17)
 

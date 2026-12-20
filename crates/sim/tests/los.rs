@@ -217,3 +217,25 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn sight_reports_the_first_obstruction_from_each_end() {
+    use sim::los::{Obstruction, trace};
+    let (a, b) = (at(1, 1, 0), at(7, 1, 0));
+    let (near, far) = (at(2, 1, 0), at(6, 1, 0));
+    let grid = room(8, 3, &[near, far]);
+    assert_eq!(trace(&grid, a, b), Err(Obstruction::Wall(near)));
+    assert_eq!(trace(&grid, b, a), Err(Obstruction::Wall(far)));
+    let grid = room(3, 3, &[at(0, 1, 0), at(1, 0, 0)]);
+    assert!(matches!(
+        trace(&grid, at(0, 0, 0), a),
+        Err(Obstruction::Corner(..))
+    ));
+    let mut builder = TileGridBuilder::new(2, 2, 2);
+    let upper = at(1, 1, 1);
+    builder.place(upper, part(PartKind::Floor));
+    let g = builder.build();
+    for (from, to) in [(a, upper), (upper, a)] {
+        assert_eq!(trace(&g, from, to), Err(Obstruction::Deck(upper)));
+    }
+}

@@ -8,6 +8,12 @@ const KIND_TAG: u64 = 0x5117;
 /// so battles without weapons hash as they did before weapons existed.
 const WEAPON_TAG: u64 = 0x9EA0;
 
+fn encode_proficiency(h: &mut Fnv1a, p: crate::soldiers::Proficiency) {
+    for points in [p.quick, p.aimed, p.guard] {
+        h.write_u64(u64::from(points));
+    }
+}
+
 impl Unit {
     fn encode(&self, h: &mut Fnv1a, legacy: bool) {
         h.write_u64(match self.side() {
@@ -21,6 +27,20 @@ impl Unit {
         h.write_u64(u64::from(self.initiative()));
         // Only an armed unit writes its weapon, so battles without weapons hash as they did
         // before weapons existed (ADR 0023).
+        if self.soldier.is_some() {
+            use crate::soldiers::Down;
+            h.write_u64(u64::from(self.hits));
+            if self.practice != crate::soldiers::Proficiency::default() {
+                h.write_u64(0x50524143);
+                encode_proficiency(h, self.practice);
+            }
+            h.write_u64(u64::from(self.wounded));
+            h.write_u64(match self.down {
+                None => 0,
+                Some(Down::Bleeding(n)) => u64::from(n),
+                Some(Down::Unconscious(n)) => 256 + u64::from(n),
+            });
+        }
         if let Some(w) = self.weapon() {
             h.write_u64(WEAPON_TAG);
             h.write_u64(u64::from(w.ap));
@@ -40,6 +60,9 @@ impl Unit {
             });
         }
         if !legacy {
+            if self.watching() {
+                h.write_u64(0x57415443);
+            }
             if self.facing != crate::fog::Facing::All {
                 h.write_u64(0x46414345);
                 h.write_u64(self.facing as u64);
@@ -60,6 +83,24 @@ impl Battle {
     /// queue order. Units are written sorted by id so the encoding does not depend on the
     /// order they were added.
     pub(crate) fn encode(&self, h: &mut Fnv1a, legacy: bool) {
+        self.encode_awareness(h);
+        if let Some(lineup) = self.lineup() {
+            h.write_u64(if lineup.tracks_proficiency() {
+                0x524f5332
+            } else {
+                0x524f5354
+            });
+            h.write_u64(lineup.members().count() as u64);
+            for s in lineup.members() {
+                h.write_u64(s.id.0);
+                h.write_u64(u64::from(s.aim));
+                h.write_u64(u64::from(s.toughness));
+                h.write_u64(u64::from(s.credit));
+                if lineup.tracks_proficiency() {
+                    encode_proficiency(h, s.proficiency);
+                }
+            }
+        }
         if let Some(team) = self.team() {
             h.write_u64(0x43524557);
             h.write_u64(u64::from(team.faction.0));
@@ -116,6 +157,18 @@ mod tests {
         grid::GridPos,
         turn::UnitId,
     };
+
+    #[test]
+    fn pending_watch_changes_the_replay_hash() {
+        let mut unit = Unit::new(UnitId(1), Side::Squad, GridPos { x: 0, y: 0, z: 0 }, 10, 1)
+            .with_weapon(crate::ranged::CARBINE);
+        let mut plain = Fnv1a::new();
+        unit.encode(&mut plain, false);
+        unit.watching = true;
+        let mut waiting = Fnv1a::new();
+        unit.encode(&mut waiting, false);
+        assert_ne!(plain.finish(), waiting.finish());
+    }
 
     #[test]
     fn remaining_status_duration_changes_the_replay_hash() {

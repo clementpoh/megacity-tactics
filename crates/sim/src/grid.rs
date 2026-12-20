@@ -366,6 +366,25 @@ impl TileGrid {
         self.index(p).and_then(|i| self.clouds[i])
     }
 
+    /// Copy only observed terrain for an impact forecast. Unknown cells
+    /// cannot propagate effects or set off hidden systems in a preview.
+    pub fn observed_terrain(&self, visible: impl IntoIterator<Item = GridPos>) -> Self {
+        let mut scratch = Self::new(self.width, self.depth, self.levels);
+        scratch.remember(self, visible);
+        scratch
+    }
+
+    /// Refresh only visible terrain in an observer's private map. Unseen changes stay hidden.
+    pub fn remember(&mut self, source: &Self, visible: impl IntoIterator<Item = GridPos>) {
+        for p in visible {
+            if let (Some(i), Some(j)) = (self.index(p), source.index(p)) {
+                self.cells[i] = source.cells[j].clone();
+                self.surfaces[i] = source.surfaces[j];
+                self.clouds[i] = source.clouds[j];
+            }
+        }
+    }
+
     /// Apply damage to the part at `p` and return what happened to that part. Whatever its
     /// release broke in turn (a tank's blast, ADR 0026) happens too, but only `damage_chain`
     /// reports it: use that wherever collateral is counted.

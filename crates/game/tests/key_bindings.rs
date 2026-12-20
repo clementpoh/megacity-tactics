@@ -20,6 +20,9 @@ fn bindings_in(src: &str, file: &str) -> Vec<(String, String)> {
         {
             current_fn = format!("{file}::{name}");
         }
+        if line.starts_with("const NUMBER_KEYS:") {
+            current_fn = format!("{file}::NUMBER_KEYS");
+        }
         let mut rest = line;
         while let Some(i) = rest.find("KeyCode::") {
             let after = &rest[i + "KeyCode::".len()..];
@@ -69,7 +72,12 @@ fn no_key_is_bound_by_two_different_handlers() {
             "KeyL" | "Escape" => "battle_view/hud.rs::shortcut",
             _ => "",
         };
-        let allowed = distinct == [battle, "city.rs::city_keys"];
+        let allowed = match key.as_str() {
+            "Digit1" | "Digit2" | "Digit3" => {
+                distinct == ["battle_view/hud.rs::shortcut", "city.rs::NUMBER_KEYS"]
+            }
+            _ => distinct == [battle, "city.rs::city_keys"],
+        };
         assert!(
             distinct.len() <= 1 || allowed,
             "{key} is bound in more than one handler: {distinct:?}"

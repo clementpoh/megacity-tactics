@@ -12,7 +12,6 @@ use sim::{
     city::{Campaign, District},
     heat::{DECAY_PER_DAY, EXPOSE_AT, INQUIRY_AT},
     results::{Disclosure, Stance},
-    scrutiny::PRESS_ARRIVES,
 };
 
 const INK: Color = Color::srgb(0.045, 0.115, 0.15);
@@ -65,6 +64,7 @@ pub(super) enum Action {
     Landmarks,
     Office,
     Mail,
+    Recruit,
     Restore(sim::headquarters::Room),
     File(Building),
     Previous,
@@ -201,6 +201,18 @@ impl Layout {
                 p.spawn(self.label("CALYX", 25., WHITE, true));
                 p.spawn(self.label(format!("Day {}", c.day()), 17., GOLD, true));
                 p.spawn(self.label(format!("Funding  {}", c.funding()), 16., MINT, true));
+                if self.size.x > 900. {
+                    p.spawn(self.label(
+                        format!("Secrecy  {}", c.secrecy()),
+                        16.,
+                        if c.secrecy() <= sim::pressure::PANIC_LEVEL {
+                            CORAL
+                        } else {
+                            WHITE
+                        },
+                        true,
+                    ));
+                }
             });
         commands
             .spawn(plate(Node {
@@ -397,7 +409,11 @@ impl Layout {
                         p.spawn(self.label(
                             format!("Heat {heat}"),
                             13.,
-                            if heat >= PRESS_ARRIVES { CORAL } else { MUTED },
+                            if heat >= c.press_threshold() {
+                                CORAL
+                            } else {
+                                MUTED
+                            },
                             false,
                         ));
                     });
@@ -507,6 +523,7 @@ impl Layout {
                 } else {
                     name
                 };
+                let conditions = c.conditions(d.id);
                 let relationship = match sim::city::invitation(standing) {
                     Some(Stance::Requested) => "Friendly",
                     Some(Stance::Uninvited) => "Hostile",
@@ -519,10 +536,34 @@ impl Layout {
                     if standing < 0 { CORAL } else { MUTED },
                     false,
                 ));
+                p.spawn(self.label(
+                    format!(
+                        "Spread {} · {}",
+                        conditions.spread,
+                        conditions.district_status()
+                    ),
+                    13.,
+                    if conditions.spread >= sim::pressure::INFILTRATED {
+                        CORAL
+                    } else {
+                        MUTED
+                    },
+                    false,
+                ));
             });
             p.spawn(column(2.)).with_children(|p| {
                 let tint = if city.refusal.is_some() { CORAL } else { GOLD };
                 p.spawn(self.label(summary, 16., tint, true));
+                p.spawn(self.label(
+                    format!(
+                        "Secrecy {} · {}",
+                        c.secrecy(),
+                        c.conditions(d.id).public_status()
+                    ),
+                    13.,
+                    MINT,
+                    false,
+                ));
                 if !narrow {
                     let line = if let Some(a) = incident {
                         format!(
@@ -557,7 +598,11 @@ impl Layout {
         };
         if selection.heat {
             let guide = format!(
-                "Heat falls {DECAY_PER_DAY} daily. The press arrives sooner and starts on site at {PRESS_ARRIVES}. At {EXPOSE_AT}, an exposé costs funding. At {INQUIRY_AT}, Pax Mutual closes the district."
+                "Heat falls {DECAY_PER_DAY} daily. Press at {}. Funding cut at {EXPOSE_AT}, closure at {INQUIRY_AT}. Ignored cases add {} spread. Investigation removes {}, containment {}.",
+                city.campaign.press_threshold(),
+                sim::pressure::IGNORED_SPREAD,
+                sim::pressure::INVESTIGATION_REDUCTION,
+                sim::pressure::CONTAINMENT_REDUCTION
             );
             p.spawn((fill, self.label(guide, 14., WHITE, false)));
         } else {
@@ -769,6 +814,15 @@ pub(super) fn show_city(
                     let Ok(events) = after.debrief_with(report, policy) else {
                         continue;
                     };
+                    let payment = events
+                        .iter()
+                        .find_map(|e| match e {
+                            sim::city::CityEvent::MissionDebriefed { payment, .. } => {
+                                Some(*payment)
+                            }
+                            _ => None,
+                        })
+                        .unwrap_or_default();
                     let expose = events
                         .iter()
                         .any(|e| matches!(e, sim::city::CityEvent::Expose { .. }));
@@ -784,7 +838,10 @@ pub(super) fn show_city(
                     p.spawn(column(3.)).with_children(|p| {
                         ui.button(p, Action::Debrief(policy), label);
                         p.spawn(ui.label(
-                            format!("Filing {} · Heat +{}", bill.cover_up_paid, bill.heat_added),
+                            format!(
+                                "Filing {} · Pay +{payment} · Heat +{}",
+                                bill.cover_up_paid, bill.heat_added
+                            ),
                             14.,
                             WHITE,
                             false,
@@ -798,6 +855,16 @@ pub(super) fn show_city(
                             14.,
                             MINT,
                             true,
+                        ));
+                        p.spawn(ui.label(
+                            format!(
+                                "Secrecy {} · Spread {}",
+                                after.secrecy(),
+                                after.conditions(plan.district).spread
+                            ),
+                            14.,
+                            GOLD,
+                            false,
                         ));
                         if !warning.is_empty() {
                             p.spawn(ui.label(warning, 14., CORAL, true));

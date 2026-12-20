@@ -8,6 +8,27 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 
 | ID | Rule | Status | Code | Test | Checked |
 | --- | --- | --- | --- | --- | --- |
+| 0038.secrecy | Disclosure, press, hearings and play at zero secrecy | Built | `pressure.rs`, `city.rs` | `secrecy_changes_the_press_clock_and_hearings_keep_the_campaign_playable`, `routine_and_injury_only_filings_do_not_reveal_the_horror` | 2026-12-20 |
+| 0038.aid | Emergency Senate hire and next victory obligation | Built | `city.rs` | `senate_aid_after_a_wipe_costs_standing_and_the_next_win` | 2026-12-20 |
+| 0038.spread | Expiry, defeat, containment and investigation | Built | `pressure.rs` | `spread_is_local_and_heat_decay_cannot_erase_it`, `investigation_and_containment_recover_different_amounts` | 2026-12-20 |
+| 0038.encounter | Extra hidden Window, water and Silt | Built | `battle/awareness.rs` | `spread_protects_the_staff_and_adds_a_flooded_encounter` | 2026-12-20 |
+| 0038.outbreak | Bias new tasks toward containment and preserve variety | Built | `city.rs` | `outbreaks_bias_new_calls_without_replacing_the_whole_case_mix` | 2026-12-20 |
+| 0038.investigators | Alarm attracts Panorama or Pax at low heat | Built | `city.rs`, `factions.rs` | `alarm_can_attract_investigators_even_in_a_cool_district` | 2026-12-20 |
+| 0038.recording | Rebuild a pressured encounter and reject changed conditions | Built | `playtest.rs` | `a_recorded_outbreak_rebuilds_the_encounter_and_validates_pressure` | 2026-12-20 |
+| 0038.alarm | Civilian panic reaches farther | Built | `civilians.rs` | `public_alarm_spreads_fear_farther_without_creating_witnesses` | 2026-12-20 |
+| 0038.search | Investigate a location and require sight to attack | Built | `enemy_ai.rs` | `investigation_searches_without_attacking_an_unseen_target` | 2026-12-20 |
+| 0038.upgrade | Legacy waits, witness bills and grants survive migration | Built | `saves.rs`, `results.rs` | `legacy_waits_survive_upgrading_and_new_days_use_the_new_grant`, `pre_pressure_missions_keep_their_old_bills_and_grants` | 2026-12-20 |
+| 0037.practice | Direct hits train the selected mode for the returning agent | Built | `battle.rs`, `soldiers.rs`, `ranged.rs` | `quick_and_guard_train_independently_at_debrief_and_follow_the_person`, `a_stray_enemy_hit_only_trains_general_aim`, `a_single_mode_point_changes_the_matching_seeded_roll` | 2026-12-20 |
+| 0037.caps | Proficiency has separate mission and career caps per mode | Built | `soldiers.rs` | `aimed_improves_only_its_own_mode_and_respects_both_caps` | 2026-12-20 |
+| 0037.profile | The roster lists each bonus and debrief reports actual gains | Built | `city/hud/files.rs`, `results.rs` | `recruitment_at_hq_survives_autosave_and_charges_once`, `debrief_shows_actual_mode_gains_and_progress_after_caps` | 2026-12-20 |
+| 0037.compatibility | Staffed attempts retain their original growth rules on upgrade | Built | `saves.rs`, `playtest.rs`, `city.rs` | `v5_campaign_and_v6_recording_keep_the_original_staffed_lineup`, `old_staffed_missions_do_not_grant_retroactive_practice` | 2026-12-20 |
+| 0037.roster | Hiring spends funds once and survives reload | Built | `city.rs` | `recruitment_at_hq_survives_autosave_and_charges_once` | 2026-12-20 |
+| 0037.recovery | Reserves replace recovering agents for two days | Built | `soldiers.rs` | `debrief_recovers_agents_promotes_reserves_and_applies_real_hits_once` | 2026-12-20 |
+| 0037.defeat | Defeat follows when no agent stands and down agents have no sight | Built | `battle/casualties.rs` | `losing_every_standing_agent_ends_combat_before_the_timer_expires` | 2026-12-20 |
+| 0037.loss | A replacement takes a vacant slot with a new identity | Built | `city.rs` | `losing_the_squad_requires_new_people_and_never_reuses_an_identity` | 2026-12-20 |
+| 0037.save | Rescue timers persist through both replay formats | Built | `playtest.rs` | `clicking_a_bleeding_ally_and_reloading_preserves_the_wake_clock` | 2026-12-20 |
+| 0037.legacy | Compatible older battles retain anonymous units | Built | `saves.rs` | `anonymous_v4_attempt_keeps_its_original_squad_on_upgrade` | 2026-12-20 |
+| 0037.replay | Veteran stats persist into the next journal and tactical replay | Built | `saves.rs` | `containment_can_finish_after_reopening_halfway_through_the_hold` | 2026-12-20 |
 | 0035.outcomes | Squad loss takes priority in every contract | Built | `objectives.rs` | `simultaneous_wipe_loses_combat` | 2026-12-19 |
 | 0035.round | A final seal hold avoids next-round scrutiny | Built | `battle.rs` | `a_final_hold_does_not_start_a_phantom_round` | 2026-12-19 |
 | 0035.sight | Melee behind a unit requires shared sight | Built | `enemy_ai.rs` | `rear_melee_requires_shared_sight` | 2026-12-19 |
@@ -18,7 +39,15 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0035.host | Standing affects future host invitations | Built | `city.rs` | `reputation_changes_future_invitations_at_the_property_owner` | 2026-12-19 |
 | 0035.filing | Three filing choices, outside claims and heat fallout | Built | `results.rs` | `disclosure_forecasts_match_payment_heat_and_fallout` | 2026-12-19 |
 | 0035.save | Filing controls and journal replay | Built | `saves.rs` | `disclosure_controls_and_reload_match_the_simulation` | 2026-12-19 |
-| 0035.grant | Daily grant of 15 and nine-day restoration route | Built | `city.rs` | `restoring_the_office_on_grants_alone_takes_nine_days` | 2026-12-19 |
+| 0035.grant | Daily grant of 5 and 25-day restoration route | Built | `city.rs` | `restoring_the_office_on_grants_alone_takes_twenty_five_days` | 2026-12-20 |
+| 0036.1 | One Interact verb for fixtures: doors, shut-offs, hydrants, hatches, suspended loads | Not built | none | none | 2026-12-19 |
+| 0036.2 | Forced movement step table: move, fall, slam; shove and blast knockback | Not built | none | none | 2026-12-19 |
+| 0036.3 | Falling: landing search, fall table, drops, falling objects | Not built | none | none | 2026-12-19 |
+| 0036.4 | Rails stop forced movement and break | Not built | none | none | 2026-12-19 |
+| 0040.trace | Report the obstruction nearest the viewer | Built | `los.rs` | `sight_reports_the_first_obstruction_from_each_end` | 2026-12-19 |
+| 0040.aim | Distinguish blocked, squad-only and covered shots | Built | `battle_view/targeting.rs` | `targeting_distinguishes_squad_sight_cover_and_obstruction` | 2026-12-19 |
+| 0040.move | Preview available shots from a destination | Built | `battle_view/targeting.rs` | `destination_sight_uses_arrival_facing_budget_and_current_knowledge` | 2026-12-19 |
+| 0040.brace | Wall brace follows the current map | Built | `battle_view/targeting.rs` | `wall_brace_follows_the_grid_without_a_cover_command` | 2026-12-19 |
 | 0034.models | Match wear and debris to the displayed furnishing | Built | `visual.rs`, `destruction.rs` | `a_broken_sofa_leaves_timber_and_no_market_stall_debris` | 2026-12-19 |
 | 0034.attachments | Furniture attachments fit the common worktop footprint | Built | `fittings/work.rs` | `every_attachment_meets_the_worktop_and_fits_on_both_bases` | 2026-12-19 |
 | 0034.clearance | Both wings clear the tall squad profile beneath the deck and have matching stair flights | Built | `view.rs`, `vertical.rs` | `all_sections_clear_the_tallest_agent_and_fit_their_stairs` | 2026-12-19 |
@@ -52,11 +81,20 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0033.wards | Service runs, water, staff and civilian routines vary across districts | Built | `venues.rs` | `district_services_and_crowds_follow_the_address` | 2026-12-19 |
 | 0033.office | One crew restores funded rooms during waits and missions | Built | `headquarters.rs` `city.rs` | `restoration_is_paid_once_and_runs_during_waits_and_missions` | 2026-12-19 |
 | 0023.1 | Hit chance from accuracy, range, cover, watch and height, kept 5..=95 | Built | `ranged.rs` `hit_chance` | `the_adr_worked_examples_match_exactly` | 2026-12-18 |
-| 0023.2 | Cover is the best part on the shooter's side, read from the grid | Built | `ranged.rs` `cover_against` | `cover_is_the_wall_on_the_shooters_side_not_the_far_side` | 2026-12-18 |
+| 0023.2 | The best intersecting part protects one or more of five samples | Built | `ranged.rs` | `exposure_depends_on_the_intersected_samples` | 2026-12-19 |
 | 0023.2b | Height does not cancel cover | Built | `ranged.rs` `cover_source` | `height_does_not_cancel_cover` | 2026-12-18 |
-| 0023.3 | A covered miss hits the previewed part, uncovered strays pending | Partly | `battle.rs` | `seeded_misses_burst_the_main_and_replay_both_owners_in_the_debrief` | 2026-12-19 |
-| 0023.4 | Shooting a wall or prop always hits | Not built | `battle.rs` `attack_part` exists, no test pins the always-hit rule | none | 2026-12-18 |
-| 0023.5 | Watch: pay now, fire at the first enemy that enters the arc | Not built | none (`watch` is only a hit-chance term) | none | 2026-12-18 |
+| 0023.3 | A covered miss hits the previewed part | Built | `battle.rs` | `seeded_misses_burst_the_main_and_replay_both_owners_in_the_debrief` | 2026-12-19 |
+| 0023.3b | Uncovered misses hit the first contact including friends and civilians | Built | `ranged.rs`, `replay.rs` | `open_miss_traces_the_first_contact_and_can_hit_either_side`, `a_stray_can_injure_a_civilian_or_burst_the_previewed_main` | 2026-12-19 |
+| 0023.4 | Legal shots at a wall or prop always hit | Built | `battle.rs` | `direct_map_shot_is_certain_and_charges_both_owners_without_rng`, `direct_shots_require_a_visible_in_range_part_and_ap` | 2026-12-19 |
+| 0040.fog | Only visible stray contacts show in the forecast, log and tracer | Built | `battle_view/targeting.rs`, `battle_view/feedback.rs` | `a_stray_in_fog_stays_out_of_the_forecast_log_and_tracer` | 2026-12-19 |
+| 0040.effects | Preview surface changes, damage and scrutiny on observed terrain | Built | `battle_view/targeting.rs`, `grid.rs` | `map_preview_marks_the_same_flood_as_the_command_and_preserves_fog`, `shooting_a_prop_forecasts_only_observed_chain_reactions` | 2026-12-19 |
+| 0040.journal | Old and new shots retain their own resolution rules | Built | `playtest.rs`, `replay.rs` | `original_and_new_shots_round_trip_in_one_journal`, `legacy_shots_keep_their_old_cover_and_single_draw` | 2026-12-19 |
+| 0040.modes | Quick, Standard and Aimed use the previewed cost and chance | Built | `ranged.rs`, `battle.rs` | `mode_previews_match_exact_spend_roll_and_replay`, `refused_modes_and_watch_preserve_budget_turn_and_rolls` | 2026-12-20 |
+| 0040.controls | Select modes freely and use Guard to end the activation | Built | `battle_view/hud.rs` | `mode_switches_are_free_and_watch_ends_the_activation`, `district_keys_only_select_shot_modes_after_dispatch`, `mode_button_explains_the_number_keys_and_cycles_without_spending` | 2026-12-20 |
+| 0040.playback | Each reaction waits for the triggering step and shows successive HP | Built | `battle_view/feedback.rs` | `two_guard_reactions_use_the_arrival_cell_and_successive_health` | 2026-12-20 |
+| 0023.5 | Guard prepays one reaction to a visible enemy step in range | Built | `battle.rs`, `ranged.rs` | `watch_prepays_once_and_fires_on_the_first_enemy_step_only`, `blocked_or_distant_steps_keep_watch_and_draw_nothing` | 2026-12-20 |
+| 0023.5b | Resolve reactions in initiative order and replay misses | Built | `battle.rs`, `replay.rs` | `multiple_watchers_resolve_in_initiative_order_and_stop_on_death`, `watch_miss_uses_the_post_step_stray_path_and_replays` | 2026-12-20 |
+| 0023.5c | An unused watch expires without refund | Built | `battle.rs` | `unused_watch_expires_without_refund_and_a_knockdown_cancels_it` | 2026-12-20 |
 | 0023.6 | Shots cost one per round and a blast raises the total to two | Built | `replay.rs` | `many_shots_in_one_round_count_once` | 2026-12-19 |
 | 0023.6b | Gunfire makes no witness | Built | `battle.rs` horror notice | `ordinary_gunfire_makes_no_witness` | 2026-12-18 |
 | 0023.7 | Prototype weapons (carbine, pistol) | Built | `ranged.rs` `CARBINE` | `weapon_is_a_plain_value` | 2026-12-18 |
@@ -82,8 +120,8 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0013.memory | A seen-before cell stays remembered, terrain drawn as last seen | Built | `game/src/fog.rs` | `unseen_destruction_keeps_the_last_observed_wall_until_rediscovery` | 2026-12-18 |
 | 0013.hide | A remembered cell shows no unit or civilian, only its terrain | Built | `game/src/fog.rs` | `a_remembered_cell_hides_units_and_civilians_but_keeps_its_terrain` | 2026-12-18 |
 | 0013.lastseen | The last-known position of a unit is not shown | Not built | none | none | 2026-12-18 |
-| 0013.enemy | An enemy approaches only a squad unit it can see; otherwise it does not move toward one | Built | `enemy_ai.rs` `nearest_enemy` | `an_enemy_that_sees_no_one_does_not_approach` | 2026-12-18 |
-| 0013.noshare | Enemies share no information with each other (except 0021) | Not built | none: no test shows one enemy's sight staying with it | none | 2026-12-18 |
+| 0013.enemy | An enemy with no sight or lead does not pursue a hidden soldier | Built | `enemy_ai.rs` `nearest_enemy` | `an_enemy_that_sees_no_one_does_not_approach` | 2026-12-18 |
+| 0013.share | Nearby patrols exchange current sightings under ADR 0038 | Built | `battle/awareness.rs` | `a_shared_sighting_expires_without_tracking_the_hidden_scout` | 2026-12-20 |
 | 0021.hidden | A civilian has a nature (Human or Window); the view does not show it | Built | `windows.rs` | `a_hidden_window_hashes_differently_from_a_person` | 2026-12-18 |
 | 0021.turn | A witnessing Window turns into an enemy at the end of the round | Built | `windows.rs` `turned` | `a_window_that_witnesses_turns_into_an_enemy_at_the_end_of_the_round` | 2026-12-18 |
 | 0021.turn2 | A Window that sees nothing stays a civilian; an ordinary witness never turns | Built | `windows.rs` | `a_window_that_sees_nothing_stays_a_civilian`, `an_ordinary_witness_never_turns` | 2026-12-18 |
@@ -98,26 +136,22 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0026.units | A blast affects occupants and sets the noise charge to two | Built | `battle.rs` | `a_blast_hurts_every_unit_and_civilian_in_it_and_counts_as_gunfire` | 2026-12-19 |
 | 0026.leak | Damaged gas containers leak gas for a few rounds (the 2026-12-17 amendment) | Not built | none | none | 2026-12-19 |
 | 0026.oil | Oil tanks, barrels, spills and fiery attacks (the 2026-12-17 amendment) | Not built | none | none | 2026-12-19 |
-| 0027.unconscious | Unconscious: wakes after three of its turns at one HP | Not built | none | none | 2026-12-19 |
-| 0027.bleedout | Bleeding out: dies after three skipped turns unless stabilised | Not built | none | none | 2026-12-19 |
-| 0027.commands | Stabilise (2 AP) and restrain (1 AP) as commands | Not built | none | none | 2026-12-19 |
+| 0027.unconscious | Stabilised campaign agents wake after three skipped turns at one HP | Built | `battle/casualties.rs` | `adjacent_rescue_costs_two_and_wakes_after_three_skips` | 2026-12-20 |
+| 0027.bleedout | A bleeding campaign agent dies after three skipped turns or another lethal hit | Built | `battle/casualties.rs` | `bleeding_expires_and_a_second_hit_is_fatal` | 2026-12-20 |
+| 0027.commands | Stabilise for 2 AP, restraint pending | Partly | `battle/casualties.rs` | `adjacent_rescue_costs_two_and_wakes_after_three_skips` | 2026-12-20 |
 | 0027.captives | A restrained captive stays down and no longer wakes | Not built | none | none | 2026-12-19 |
-| 0036.1 | One Interact verb for fixtures: doors, shut-offs, hydrants, hatches, suspended loads | Not built | none | none | 2026-12-19 |
-| 0036.2 | Forced movement step table: move, fall, slam; shove and blast knockback | Not built | none | none | 2026-12-19 |
-| 0036.3 | Falling: landing search, fall table, drops, falling objects | Not built | none | none | 2026-12-19 |
-| 0036.4 | Rails stop forced movement and break | Not built | none | none | 2026-12-19 |
 | 0028.horror | Human opposition and gunfire can scare without creating witnesses | Built | `battle.rs` | `ordinary_gunfire_makes_no_witness` | 2026-12-19 |
 | 0028.harm | Accidental injuries draw scrutiny and cost money, deliberate harm and deaths pending | Partly | `results.rs` | `a_press_injury_counts_twice_and_a_blast_supersedes_a_shot` | 2026-12-19 |
 | 0028.civhp | A civilian has HP and can be hurt, then go down | Not built | none: civilians have no HP | none | 2026-12-19 |
-| 0028.hunt | Enemies hear noise and turn to face it | Not built | none | none | 2026-12-19 |
+| 0028.hunt | Enemies hear noise and turn to face it | Built | `battle/awareness.rs` | `noise_is_a_place_and_turns_the_listener_once` | 2026-12-20 |
 | 0028.fleeing | Every 2 civilians who flee off the map add one scrutiny | Not built | none | none | 2026-12-19 |
 | 0028.hazard | Civilians caught in a hazard leave by the shortest way out | Not built | none | none | 2026-12-19 |
 | 0028.order | One fixed order for the end of a round | Not built | `battle.rs` `start_new_round` runs some phases, but no test pins the order | none | 2026-12-19 |
-| 0029.use | Only real fighting teaches: hits on civilians, the squad and map parts earn nothing | Not built | none | none | 2026-12-19 |
-| 0029.aim | Aim grows by hits in real fights, capped by the soldier's knacks | Not built | none | none | 2026-12-19 |
-| 0029.toughness | Toughness grows by missions survived, to 20 HP | Not built | none | none | 2026-12-19 |
+| 0029.use | Ranged hits on enemies give credit, misses and melee do not | Built | `battle.rs` | `missed_shots_and_melee_give_no_aim_credit` | 2026-12-20 |
+| 0029.aim | Aim gains one per two hits up to four per mission and thirty overall | Built | `soldiers.rs` | `aim_credit_and_stat_caps_hold_across_missions` | 2026-12-20 |
+| 0029.toughness | Toughness adds one HP per survival up to ten extra | Built | `soldiers.rs` | `aim_credit_and_stat_caps_hold_across_missions` | 2026-12-20 |
 | 0029.reflex | Reflex grows initiative, so veterans act before every prototype enemy | Not built | none | none | 2026-12-19 |
-| 0029.gains | Gains land at the debrief, never mid-mission | Not built | none | none | 2026-12-19 |
+| 0029.gains | Gains take effect once at debrief | Built | `city.rs` | `debrief_recovers_agents_promotes_reserves_and_applies_real_hits_once` | 2026-12-20 |
 | 0029.knacks | At most KNACK_CAP knacks per soldier, earned by deeds | Not built | none | none | 2026-12-19 |
 | 0003.ap | A unit spends AP on each action, and fresh AP each turn | Built | `battle.rs` | `attacking_an_adjacent_enemy_costs_ap_and_deals_damage`, `a_unit_cannot_move_once_its_ap_is_spent` | 2026-12-19 |
 | 0003.carry | Unspent AP carries over to the next turn, up to a cap | Built | `ap.rs` | `a_round_ends_when_everyone_has_acted_and_a_new_round_begins_with_fresh_ap` | 2026-12-19 |
@@ -173,6 +207,8 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0015.inquiry | An inquiry closes the district until it ends | Built | `city.rs` | `an_inquiry_closes_the_district_until_it_ends` | 2026-12-19 |
 | 0015.triage | An incident left too long goes to its owner, at a cost in standing | Built | `city.rs` | `an_incident_left_too_long_goes_to_its_owner_at_a_cost_in_standing` | 2026-12-19 |
 | 0016.web | Research is an evidence-driven web, open from day one | Not built | none: no research code in the sim | none | 2026-12-19 |
+| 0016.custody | Inspection, research, sharing and preservation respect condition, custody and who knows each fact | Not built | none | none | 2026-12-20 |
+| 0016.enquiries | Routine leads proceed together until a cost, risk, disclosure or irreversible step requires a decision | Not built | none | none | 2026-12-20 |
 | 0016.sharing | A finished project can be given to a faction for money or standing | Not built | none | none | 2026-12-19 |
 | 0016.revelation | Three revelations gate the acts as case boards | Not built | none (proposed, not decided) | none | 2026-12-19 |
 | 0017.hq | One dug-out headquarters that grows by digging down | Not built | none | none | 2026-12-19 |

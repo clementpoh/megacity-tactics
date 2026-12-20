@@ -5,6 +5,8 @@
 
 Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
 
+The [campaign roster decision](0037-campaign-soldiers.md) records the subset implemented on 2026-12-20. Remaining proposals are tracked in the [rules ledger](../design/implemented.md).
+
 ## Context
 
 Clement asked on 2026-12-17 for character progression: soldier stats and how they improve. The rules audit of the same day lists soldier stats as a missing tactical rule. Today a squad unit has HP (10) and initiative (9) set by the prototype map, and a shot's hit chance is the weapon's accuracy alone (ADR 0023). Nothing about a soldier persists between missions.

@@ -11,8 +11,8 @@
 //! - A line that crosses between levels passes through the base of the upper cell. A
 //!   floor, wall or prop there blocks it; stairs and rubble (a destroyed floor is a
 //!   hole) do not.
-//! - Props and rubble do not block sight within a level. They are cover, which comes
-//!   later.
+//! - Props and rubble do not block sight within a level. Directional cover is
+//!   computed separately by ranged.
 //! - Steam acts like smoke (ADR 0010): a line through any cell with steam is blocked,
 //!   the two end cells included, so a unit standing in steam neither sees out nor is
 //!   seen. Units in neighbouring cells on one level still see each other.
@@ -29,22 +29,58 @@ pub const EYE: i64 = 8;
 
 type Point = [i64; 3];
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Obstruction {
+    OutsideMap,
+    Wall(GridPos),
+    Corner(GridPos, GridPos),
+    Deck(GridPos),
+    Steam(GridPos),
+}
+
 /// Whether a unit at `from` can see a unit at `to`. False if either is off the map.
 pub fn has_line_of_sight(grid: &TileGrid, from: GridPos, to: GridPos) -> bool {
+    trace(grid, from, to).is_ok()
+}
+
+/// Visit the same rounded samples in either direction, reporting the first
+/// obstruction from the viewer. Keep corner and deck tests in canonical order.
+pub fn trace(grid: &TileGrid, from: GridPos, to: GridPos) -> Result<(), Obstruction> {
+    let neighbours =
+        from.z == to.z && from.x.abs_diff(to.x).saturating_add(from.y.abs_diff(to.y)) == 1;
+    if !neighbours && has_steam(grid, from) {
+        return Err(Obstruction::Steam(from));
+    }
+    walk(grid, from, to, |at| {
+        if at != to && grid.get(at).is_some_and(|p| p.kind == PartKind::Wall) {
+            return Err(Obstruction::Wall(at));
+        }
+        if !neighbours && has_steam(grid, at) {
+            return Err(Obstruction::Steam(at));
+        }
+        Ok(())
+    })
+}
+
+/// Traverse in viewer order. Sight and stray impacts share sealed corners,
+/// vertical crossings and rounding. The caller decides what stops each ray.
+pub(crate) fn walk<E: From<Obstruction>>(
+    grid: &TileGrid,
+    from: GridPos,
+    to: GridPos,
+    mut visit: impl FnMut(GridPos) -> Result<(), E>,
+) -> Result<(), E> {
     if !grid.in_bounds(from) || !grid.in_bounds(to) {
-        return false;
+        return Err(Obstruction::OutsideMap.into());
     }
     let (a, b) = if from <= to { (from, to) } else { (to, from) };
-    let neighbours = a.z == b.z && a.x.abs_diff(b.x) + a.y.abs_diff(b.y) == 1;
     let start = eye(a);
     let end = eye(b);
-    if !neighbours && has_steam(grid, cell_of(start)) {
-        return false;
-    }
     let delta = [end[0] - start[0], end[1] - start[1], end[2] - start[2]];
     let steps = delta.iter().map(|d| d.abs()).max().unwrap_or(0);
-    let mut prev = cell_of(start);
-    for i in 1..=steps {
+    let mut prev = cell_of(eye(from));
+    for step in 1..=steps {
+        let i = if from == a { step } else { steps - step };
         let point = [
             start[0] + div_round(delta[0] * i, steps),
             start[1] + div_round(delta[1] * i, steps),
@@ -54,30 +90,28 @@ pub fn has_line_of_sight(grid: &TileGrid, from: GridPos, to: GridPos) -> bool {
         if next == prev {
             continue;
         }
-        if !step_is_clear(grid, prev, next, cell_of(end)) {
-            return false;
+        if from == a {
+            check_crossing(grid, prev, next)?;
+        } else {
+            check_crossing(grid, next, prev)?;
         }
-        if !neighbours && has_steam(grid, next) {
-            return false;
-        }
+        let at = grid_pos(next).ok_or(Obstruction::OutsideMap)?;
+        visit(at)?;
         prev = next;
     }
-    true
+    Ok(())
 }
 
-/// Whether the line may pass from cell `prev` into the neighbouring cell `next`. Each
-/// coordinate differs by at most one, because the trace moves one sub-cell unit at a time
-/// along its longest axis.
-fn step_is_clear(grid: &TileGrid, prev: Point, next: Point, end: Point) -> bool {
-    if next != end && is_kind(grid, next, PartKind::Wall) {
-        return false;
-    }
+fn check_crossing(grid: &TileGrid, prev: Point, next: Point) -> Result<(), Obstruction> {
     // Diagonal slip between two cells on the same level: sealed if both are walls.
     if prev[0] != next[0] && prev[1] != next[1] {
         let side_a = [prev[0], next[1], prev[2]];
         let side_b = [next[0], prev[1], prev[2]];
         if is_kind(grid, side_a, PartKind::Wall) && is_kind(grid, side_b, PartKind::Wall) {
-            return false;
+            return Err(Obstruction::Corner(
+                grid_pos(side_a).ok_or(Obstruction::OutsideMap)?,
+                grid_pos(side_b).ok_or(Obstruction::OutsideMap)?,
+            ));
         }
     }
     // Crossing a level boundary: the base of the upper cell. When the line also moves
@@ -86,17 +120,19 @@ fn step_is_clear(grid: &TileGrid, prev: Point, next: Point, end: Point) -> bool 
     if prev[2] != next[2] {
         let upper = prev[2].max(next[2]);
         let columns = [[prev[0], prev[1], upper], [next[0], next[1], upper]];
-        if columns.iter().any(|c| blocks_between_levels(grid, *c)) {
-            return false;
+        if let Some(cell) = columns
+            .into_iter()
+            .find(|c| blocks_between_levels(grid, *c))
+        {
+            return Err(Obstruction::Deck(
+                grid_pos(cell).ok_or(Obstruction::OutsideMap)?,
+            ));
         }
     }
-    true
+    Ok(())
 }
 
-fn has_steam(grid: &TileGrid, cell: Point) -> bool {
-    let Some(p) = grid_pos(cell) else {
-        return false;
-    };
+fn has_steam(grid: &TileGrid, p: GridPos) -> bool {
     matches!(grid.cloud(p), Some(Cloud::Steam { .. }))
 }
 

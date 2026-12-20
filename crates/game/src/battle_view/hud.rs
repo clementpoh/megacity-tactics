@@ -10,6 +10,7 @@ use crate::results::MissionResults;
 use bevy::prelude::*;
 use sim::ap::{AP_CAP, UNITS_PER_AP};
 use sim::battle::{Battle, Outcome, Side};
+use sim::ranged::ShotMode;
 use sim::scrutiny::Band;
 
 const INK: Color = Color::srgb(0.045, 0.115, 0.15);
@@ -55,6 +56,8 @@ pub(super) struct Panel;
 
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Action {
+    Mode(ShotMode),
+    Watch,
     Delay,
     End,
     Focus,
@@ -70,6 +73,9 @@ pub(super) enum Action {
 pub struct HudInput {
     pub(super) pressed: Option<Action>,
     pub(super) blocked: bool,
+    pub(super) hovered: Option<Action>,
+    pub(super) mode: ShotMode,
+    activation: Option<(u32, sim::turn::UnitId)>,
     help: bool,
     page: usize,
     generation: u64,
@@ -79,6 +85,10 @@ const PAGE_SIZE: usize = 8;
 
 pub(super) fn shortcut(keys: &ButtonInput<KeyCode>) -> Option<Action> {
     [
+        (KeyCode::Digit1, Action::Mode(ShotMode::Quick)),
+        (KeyCode::Digit2, Action::Mode(ShotMode::Standard)),
+        (KeyCode::Digit3, Action::Mode(ShotMode::Aimed)),
+        (KeyCode::KeyG, Action::Watch),
         (KeyCode::Escape, Action::Close),
         (KeyCode::KeyH, Action::Help),
         (KeyCode::KeyL, Action::Log),
@@ -119,9 +129,18 @@ pub(super) fn input(
         cursor.is_some_and(|p| node.contains_point(*transform, p))
     };
     state.blocked = panels.iter().any(|(node, transform)| over(node, transform));
+    let activation = squad_active(&sim).and_then(|id| Some((sim.battle()?.round_number(), id)));
+    if state.activation != activation {
+        state.activation = activation;
+        state.mode = ShotMode::Standard;
+    }
+    state.hovered = None;
     state.pressed = None;
     for (node, transform, action, mut bg) in &mut buttons {
         let hovered = over(node, transform);
+        if hovered {
+            state.hovered = Some(*action);
+        }
         bg.set_if_neq(BackgroundColor(button_color(*action, hovered)));
         if hovered && mouse.just_pressed(MouseButton::Left) {
             state.pressed = Some(*action);
@@ -129,6 +148,7 @@ pub(super) fn input(
     }
     state.pressed = state.pressed.or_else(|| shortcut(&keys));
     match state.pressed {
+        Some(Action::Mode(mode)) if activation.is_some() => state.mode = mode,
         Some(Action::Close | Action::Log | Action::Help) => {
             state.help = state.pressed == Some(Action::Help) && !state.help;
             state.page = 0;
@@ -269,11 +289,12 @@ fn button_color(action: Action, hovered: bool) -> Color {
 impl HudAssets {
     fn portrait(&self, parent: &mut ChildSpawnerCommands, unit: &sim::battle::Unit, size: f32) {
         if unit.side() == Side::Squad
-            && let Some(id) = unit.id().0.checked_sub(1)
-            && let Some(image) = self
-                .portraits
-                .as_ref()
-                .and_then(|set| set.get(usize::from(id)))
+            && let Some(set) = self.portraits.as_ref()
+            && let Some(index) = unit
+                .soldier()
+                .map_or(u64::from(unit.id().0), |s| s.id.0)
+                .checked_sub(1)
+            && let Some(image) = set.get((index % set.len() as u64) as usize)
         {
             parent.spawn((
                 ImageNode::new(image.clone()),
@@ -342,10 +363,12 @@ impl HudAssets {
 /// Render only on a presentation change, including live window resizes.
 #[derive(PartialEq)]
 pub(super) struct Snapshot {
+    mode: ShotMode,
     version: u64,
     size: Vec2,
     level: Option<u8>,
     hint: Option<String>,
+    hint_left: bool,
     help: bool,
     log: bool,
     page: usize,
@@ -369,11 +392,16 @@ pub(super) fn render(
     let visible = paused.is_none() && results.is_none_or(|r| r.0.is_none());
     let battle = sim.battle().filter(|_| visible);
     let snapshot = battle.map(|_| Snapshot {
+        mode: input.mode,
         version: sim.version(),
         size: windows
             .single()
             .map_or(Vec2::new(1280., 720.), Window::size),
         level: view.and_then(|v| v.0.focused_level()),
+        hint_left: windows.single().is_ok_and(|w| {
+            w.cursor_position()
+                .is_some_and(|p| p.x > w.width() * 0.5 && p.y > w.height() * 0.45)
+        }) && !expanded.0,
         hint: aim
             .text
             .clone()
@@ -547,6 +575,25 @@ impl Layout<'_> {
                         ));
                     }
                     if let Some(b) = sim.battle() {
+                        for patient in b.units().filter(|u| u.down().is_some()) {
+                            use sim::soldiers::Down;
+                            let (label, turns, color) = match patient.down() {
+                                Some(Down::Bleeding(n)) => ("Bleeding", n, CORAL),
+                                Some(Down::Unconscious(n)) => ("Waking", n, MINT),
+                                None => continue,
+                            };
+                            let name = patient.soldier().map(|s| s.id.name()).unwrap_or_default();
+                            p.spawn(f.label(
+                                format!(
+                                    "S{}  {name}  ·  {label}  {}",
+                                    patient.id().0,
+                                    "●".repeat(usize::from(turns))
+                                ),
+                                14.,
+                                color,
+                                true,
+                            ));
+                        }
                         let obj = b.objective();
                         p.spawn(f.label(obj.task().brief(), 14., WHITE, true));
                         let status = if obj.task() == sim::objectives::Task::Rescue
@@ -614,8 +661,9 @@ impl Layout<'_> {
     fn footer(&self, commands: &mut Commands, battle: &Battle) {
         let f = self.assets;
         let m = self.margin;
-        let t = self.tight;
-        let narrow = self.state.size.x < 720.;
+        // Leave room for the agent panel and all six action buttons.
+        let t = self.tight || self.state.size.x < 1240.;
+        let narrow = self.state.size.x < 1040.;
         let active = battle.active().and_then(|id| battle.unit(id));
         let squad = active.is_some_and(|unit| unit.side() == Side::Squad);
         let tint = if squad { MINT } else { CORAL };
@@ -643,7 +691,10 @@ impl Layout<'_> {
                 let ap = battle.ap_units(unit.id());
                 p.spawn(column(0.)).with_children(|p| {
                     p.spawn(f.label(
-                        format!("{who}  {:02}", unit.id().0),
+                        unit.soldier().map_or_else(
+                            || format!("{who}  {:02}", unit.id().0),
+                            |s| format!("S{}  {}", unit.id().0, s.id.name()),
+                        ),
                         if t { 16. } else { 20. },
                         tint,
                         true,
@@ -706,7 +757,26 @@ impl Layout<'_> {
                 );
                 f.button(p, Action::Log, "L", "Log", t);
                 if squad && battle.outcome().is_none() {
-                    f.button(p, Action::Delay, "F", "Delay", t);
+                    if active.is_some_and(|u| u.weapon().is_some()) {
+                        let (number, next) = match self.state.mode {
+                            ShotMode::Quick => ("1", ShotMode::Standard),
+                            ShotMode::Standard => ("2", ShotMode::Aimed),
+                            ShotMode::Aimed => ("3", ShotMode::Quick),
+                        };
+                        f.button(
+                            p,
+                            Action::Mode(next),
+                            if narrow { number } else { "1–3" },
+                            if narrow {
+                                ""
+                            } else {
+                                super::targeting::mode_name(self.state.mode)
+                            },
+                            t,
+                        );
+                        f.button(p, Action::Watch, "G", if narrow { "" } else { "Guard" }, t);
+                    }
+                    f.button(p, Action::Delay, "F", if narrow { "" } else { "Delay" }, t);
                     f.button(p, Action::End, "Space", "End turn", t);
                 }
             });
@@ -717,7 +787,10 @@ impl Layout<'_> {
             ("Click", "Move, attack, break or evacuate"),
             ("X", "Take stairs or lift underfoot"),
             ("U on cyan +", "Use adjacent fixture · 1 AP"),
-            ("Shift + click", "Ranged attack"),
+            ("Shift + click", "Shoot enemy, wall or prop"),
+            ("1 / 2 / 3", "Quick / Standard / Aimed"),
+            ("G", "Guard · reserve shot, end turn"),
+            ("Hold Alt", "Preview sight and shots"),
             ("Q / E", "Turn   ·   0.5 AP"),
             ("Space / F", "End turn / delay"),
             ("Tab / O", "Focus agent / cycle objectives"),
@@ -802,12 +875,12 @@ impl Layout<'_> {
                         }
                     });
                 });
-        } else if !lines.is_empty() {
+        } else if !lines.is_empty() && !(self.state.hint_left && self.state.hint.is_some()) {
             commands
                 .spawn(plate(Node {
                     bottom: px(bottom),
                     left: px(m),
-                    max_width: px(if self.tight { 225 } else { 320 }),
+                    max_width: px(if self.tight { 225 } else { 385 }),
                     padding: UiRect::axes(px(12), px(8)),
                     ..column(4.)
                 }))
@@ -824,12 +897,43 @@ impl Layout<'_> {
                 commands
                     .spawn(plate(Node {
                         bottom: px(bottom),
-                        right: px(m),
+                        right: if self.state.hint_left {
+                            Val::Auto
+                        } else {
+                            px(m)
+                        },
+                        left: if self.state.hint_left {
+                            px(m)
+                        } else {
+                            Val::Auto
+                        },
                         max_width: percent(48),
-                        padding: UiRect::axes(px(15), px(10)),
-                        ..default()
+                        padding: UiRect::axes(px(13), px(9)),
+                        ..column(3.)
                     }))
-                    .with_child(f.label(text, 16., GOLD, true));
+                    .with_children(|p| {
+                        for (i, line) in text.lines().enumerate() {
+                            let colour = if i == 0 {
+                                MINT
+                            } else if line.starts_with("Miss") || line.starts_with("At risk") {
+                                GOLD
+                            } else {
+                                WHITE
+                            };
+                            p.spawn(f.label(
+                                line,
+                                if self.tight {
+                                    13.
+                                } else if i == 0 {
+                                    16.
+                                } else {
+                                    14.
+                                },
+                                colour,
+                                i == 0,
+                            ));
+                        }
+                    });
             }
         }
     }

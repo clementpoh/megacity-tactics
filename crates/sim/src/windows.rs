@@ -8,8 +8,8 @@
 //!   cell, joining the next round. Blocking its view (steam, walls) or getting it off the
 //!   map first stops it turning.
 //! - Shared sight: while a living Window sees a squad unit (`fog::sees`), every enemy
-//!   knows where that unit is and may approach it. This is the one exception to ADR 0013's
-//!   rule that enemies share no information.
+//!   knows where that unit is and may approach it. ADR 0038 also lets nearby standard
+//!   enemies report a location, which alone never grants sight.
 //!
 //! The numbers are named constants, to be tuned by playtesting.
 

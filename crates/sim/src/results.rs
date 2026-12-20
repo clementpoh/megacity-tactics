@@ -86,6 +86,7 @@ impl StandingChange {
 /// Everything the results screen shows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MissionReport {
+    pub soldiers: Vec<crate::soldiers::Service>,
     /// `None` when there is no battle, or it has not ended.
     pub outcome: Option<Outcome>,
     /// Value of destroyed property, per owning faction.
@@ -170,6 +171,8 @@ impl MissionReport {
     }
 }
 
+const OLD_WITNESS_PRICE: u32 = 10;
+
 /// Build the report for a mission from its current state.
 pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionReport {
     let outcome = state.battle().and_then(|b| b.outcome());
@@ -210,6 +213,10 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
             .saturating_mul(scrutiny::INJURY_COVER_UP),
     );
     MissionReport {
+        soldiers: state
+            .battle()
+            .map(crate::soldiers::report)
+            .unwrap_or_default(),
         outcome,
         collateral: state.collateral().clone(),
         public_witnesses,
@@ -223,7 +230,12 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
         press_on_site: state.battle().is_some_and(|b| b.crowd().has_press()),
         scrutiny_band,
         injury_cost,
-        cover_up_cost: scrutiny::cover_up_cost(weighted, scrutiny_band).saturating_add(injury_cost),
+        cover_up_cost: (if state.legacy_prices {
+            scrutiny_band.multiply(weighted.saturating_mul(OLD_WITNESS_PRICE))
+        } else {
+            scrutiny::cover_up_cost(weighted, scrutiny_band)
+        })
+        .saturating_add(injury_cost),
     }
 }
 

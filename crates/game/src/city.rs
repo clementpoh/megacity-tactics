@@ -25,7 +25,7 @@ use hud::{Action, Screen, Selection};
 use sim::city::{Campaign, CityError, CityEvent};
 use sim::heat::{EXPOSE_AT, INQUIRY_AT};
 use sim::results::{Disclosure, Stance};
-use sim::scrutiny::PRESS_ARRIVES;
+
 use sim::sites::Building;
 
 use crate::battle_view::{BattlePaused, BattleSim};
@@ -119,7 +119,7 @@ const NUMBER_KEYS: [KeyCode; 9] = [
 fn city_keys(
     In(click): In<Option<Action>>,
     mut commands: Commands,
-    keys: Res<ButtonInput<KeyCode>>,
+    mut keys: ResMut<ButtonInput<KeyCode>>,
     mut selection: ResMut<Selection>,
     mut city: ResMut<CityLayer>,
     sim: Option<ResMut<BattleSim>>,
@@ -203,7 +203,17 @@ fn city_keys(
             return;
         }
         if selection.screen == Screen::Office {
+            let aid = city.campaign.aid_available();
             match click {
+                Some(Action::Recruit) => match city.campaign.recruit() {
+                    Ok(soldier) => {
+                        city.refusal = None;
+                        if let Some(slot) = save.as_mut() {
+                            slot.recruit(soldier.id, aid)
+                        }
+                    }
+                    Err(error) => city.refusal = Some(error),
+                },
                 Some(Action::Restore(room)) => {
                     city.refusal = city.campaign.restore(room).err();
                     if city.refusal.is_none()
@@ -312,6 +322,11 @@ fn city_keys(
         Ok(plan) => {
             city.refusal = None;
             city.news.clear();
+            // Headless dispatch can enable battle input in this same frame.
+            // Consume the district shortcut before it can select a shot mode.
+            if let Some(&key) = NUMBER_KEYS.get(index) {
+                keys.clear_just_pressed(key);
+            }
             sim.launch(plan);
             if let Some(mut fog) = fog {
                 *fog = FogMemory::default();
@@ -346,6 +361,7 @@ pub fn city_lines(city: &CityLayer, names: &FactionNames) -> Vec<String> {
         format!("CALYX, day {}", c.day()),
         String::new(),
         format!("Funding: {}", c.funding()),
+        format!("City secrecy {} / 100", c.secrecy()),
     ];
     let standings: Vec<String> = c
         .standings()
@@ -376,17 +392,18 @@ pub fn city_lines(city: &CityLayer, names: &FactionNames) -> Vec<String> {
             "quiet".to_string()
         };
         lines.push(format!(
-            "  {}  {} ({}): heat {}, {}",
+            "  {}  {} ({}): heat {}, spread {}, {}",
             i + 1,
             d.name,
             names.name(d.owner),
             c.heat(d.id),
+            c.conditions(d.id).spread,
             state
         ));
     }
     lines.push(String::new());
     lines.push(format!(
-        "Heat fades 1 a day. From {PRESS_ARRIVES} the press is there from the start, and a warm district gets it sooner; at {EXPOSE_AT} Panorama runs an exposé (funding cut); at {INQUIRY_AT} Pax Mutual shuts the agency out of the district."
+        "Heat fades 1 a day. From {} the press is there from the start, and a warm district gets it sooner; at {EXPOSE_AT} Panorama runs an exposé (funding cut); at {INQUIRY_AT} Pax Mutual shuts the agency out of the district.", c.press_threshold()
     ));
     if let Some(refusal) = city.refusal {
         lines.push(String::new());
@@ -445,6 +462,7 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
         CityEvent::MissionDebriefed {
             location,
             district: _,
+            payment,
             heat_added,
             cover_up_paid,
             disclosure,
@@ -452,7 +470,7 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
             faction,
             standing,
         } => format!(
-            "Mission in {}: {disclosure:?}, heat +{}, cover-up {}, claims {compensation}, standing with {} {}",
+            "Mission in {}: {disclosure:?}, payment +{payment}, heat +{}, cover-up {}, claims {compensation}, standing with {} {}",
             location.title(),
             heat_added,
             cover_up_paid,
@@ -485,6 +503,9 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
 /// Why the campaign refused a command, in a few words.
 pub fn explain(e: CityError) -> &'static str {
     match e {
+        CityError::RosterFull => "all six places filled",
+        CityError::NoReadySoldiers => "no agents ready · open HQ to hire or wait",
+        CityError::WrongSquad => "report does not match deployed agents",
         CityError::RoomUnavailable => "room already open or still sealed",
         CityError::InsufficientFunds => "insufficient funding",
         CityError::CrewBusy => "the restoration crew is already assigned",
@@ -578,6 +599,36 @@ mod tests {
         app.world_mut()
             .resource_mut::<ButtonInput<MouseButton>>()
             .reset_all();
+    }
+
+    #[test]
+    fn recruitment_at_hq_survives_autosave_and_charges_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("hires.json");
+        let mut app = city_app();
+        crate::saves::install(&mut app, path.clone()).unwrap();
+        app.update();
+        click(&mut app, Action::Office);
+        click(&mut app, Action::Recruit);
+        for label in ["Quick +0", "Aimed +0", "Guard +0"] {
+            let count = app
+                .world_mut()
+                .query::<&Text>()
+                .iter(app.world())
+                .filter(|t| t.as_str() == label)
+                .count();
+            assert_eq!(count, 5, "{label}");
+        }
+        let hired = &app.world().resource::<CityLayer>().campaign;
+        assert_eq!(hired.roster().members().len(), 5);
+        assert_eq!(hired.day(), 1);
+        assert_eq!(
+            hired.funding(),
+            sim::city::START_FUNDING - sim::soldiers::RECRUIT_COST
+        );
+        let mut restored = city_app();
+        crate::saves::install(&mut restored, path).unwrap();
+        assert_eq!(&restored.world().resource::<CityLayer>().campaign, hired);
     }
 
     #[test]

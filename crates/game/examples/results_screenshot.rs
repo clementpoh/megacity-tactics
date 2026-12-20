@@ -21,7 +21,35 @@ fn sample_report() -> MissionReport {
         district_owner: FactionId(1),
         stance: Stance::Uninvited,
     };
+    let roster = sim::soldiers::Roster::default();
+    let soldiers = roster
+        .members()
+        .iter()
+        .enumerate()
+        .map(|(i, member)| {
+            use sim::soldiers::{Proficiency, Service};
+            let earned = match i {
+                0 => Proficiency {
+                    quick: 2,
+                    guard: 1,
+                    ..Default::default()
+                },
+                1 => Proficiency {
+                    aimed: 1,
+                    ..Default::default()
+                },
+                _ => Proficiency::default(),
+            };
+            Service::returned_with_practice(
+                member.soldier,
+                earned.quick + earned.aimed + earned.guard,
+                i == 1,
+                earned,
+            )
+        })
+        .collect();
     MissionReport {
+        soldiers,
         outcome: Some(Outcome::SquadWon),
         collateral: BTreeMap::from([(FactionId(1), 200), (FactionId(2), 300)]),
         public_witnesses: 3,

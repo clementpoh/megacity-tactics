@@ -1,6 +1,6 @@
 # Megacity Tactics — design
 
-_Last updated 2026-12-19. These files are the source of truth for game design; edit them here._
+_Last updated 2026-12-20. These files are the source of truth for game design; edit them here._
 
 The design is split by topic:
 
@@ -17,7 +17,8 @@ The design is split by topic:
 | [equipment.md](equipment.md) | Weapons, armour and items: slots, wear, throwing, ammunition, the armoury and recovery |
 | [research.md](research.md) | The research web: projects, what each needs, gear owners (draft) |
 | [story.md](story.md) | The threat, research and technology, campaign structure, story arc, pacing |
-| [soldiers.md](soldiers.md) | Soldiers: stats, growth by use, knacks, recruits, wounds and death (draft) |
+| [soldiers.md](soldiers.md) | Campaign roster, rescue, recovery and progression, plus proposed knacks |
+| [campaign-balance.md](campaign-balance.md) | Headless campaign comparison, measured results and limitations |
 | [city-proposals.md](city-proposals.md) | Deferred proposals for damage, infrastructure and horror progression |
 | [open-questions.md](open-questions.md) | Open questions and risks |
 
@@ -88,7 +89,8 @@ flowchart TD
 Triage is the heart of the loop: there are more incidents than squads, and anything ignored plays out without the player, handled by a faction its own way or left to grow.
 
 - **Prototype city layer.** Four districts share a building registry. Each incident names a property and an area, stays open for two days and affects standing with the host. Heat and inquiries span the district. A wait or a debrief advances the day and any headquarters work. See [ADR 0033](../decisions/0033-city-sites-and-restoration.md).
-- **Mission consequences.** The Senate grants 15 each day. At +6 standing a host invites the Bureau on future cases. At −6 it refuses cooperation. Damage to other owners can incur compensation. After a mission the player can pay to suppress accounts, release a selective report or publish at the cost of district heat. [ADR 0035](../decisions/0035-mission-consequences.md) gives the prices, thresholds and settlement order.
-- **Playable operations.** Cases now specify a neighbourhood, property, floor range, section and objective. Outside teams can join before the deadline and pursue local goals. Residential, retail, clinical, industrial, administrative and utility sections can use [seeded room assembly](../decisions/0032-map-generation.md). Shutters, consoles, lifts and steam vents affect routes and sight. Save files preserve decisions and active missions across launches. [ADR 0034](../decisions/0034-section-operations.md) describes the current rules. [Persistent damage, connected infrastructure and horror progression](city-proposals.md) remain proposals.
+- **Mission consequences.** The Senate grants 5 each day and pays 20 for a victory. At +6 standing a host invites the Bureau on future cases. At −6 it refuses cooperation. Damage to other owners can incur compensation. After a mission the player can pay to suppress accounts, release a selective report or publish at the cost of district heat. [ADR 0035](../decisions/0035-mission-consequences.md) gives the prices, thresholds and settlement order.
+- **Secrecy and spread.** Selective disclosure and publication of witness accounts reduce secrecy across Calyx. Earlier press, wider panic, competing faction teams and Senate hearings follow. At zero secrecy the campaign continues in public. Missed calls and defeats increase local spread. Investigation and containment reduce it. Neglect changes encounters and case selection. See [ADR 0038](../decisions/0038-campaign-pressure.md) for thresholds, emergency recruitment and enemy investigation.
+- **Playable operations.** Cases now specify a neighbourhood, property, floor range, section and objective. Outside teams can join before the deadline and pursue local goals. Residential, retail, clinical, industrial, administrative and utility sections can use [seeded room assembly](../decisions/0032-map-generation.md). Shutters, consoles, lifts and steam vents affect routes and sight. Save files preserve decisions and active missions across launches. [ADR 0034](../decisions/0034-section-operations.md) describes the current rules. [Persistent damage, connected infrastructure and building-level horror progression](city-proposals.md) remain proposals.
 - **Time controls:** pause, several speeds, and auto-pause on new incidents, finished research and faction offers.
 - **Core resources:** funding (senate money plus sales), standing with each faction, secrecy (how much the city knows), and spread (how far the horror has reached, per district). Kept to four so the game doesn't become a spreadsheet. Scrutiny (how many eyes are on a district, see [Tactical](tactical.md#witnesses-collateral-and-civilians)) decays on its own and is never spent, so it is a condition rather than a fifth resource.

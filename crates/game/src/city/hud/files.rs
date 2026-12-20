@@ -152,13 +152,14 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
         MissionDebriefed {
             location,
             standing,
+            payment,
             cover_up_paid,
             disclosure,
             compensation,
             heat_added,
             ..
         } => format!(
-            "We acknowledge receipt of your report for {}. Standing {}. Filing choice: {disclosure:?}. Accounts record {} in cover-up costs, {compensation} in compensation and +{} district heat.",
+            "We acknowledge receipt of your report for {}. Standing {}. Filing choice: {disclosure:?}. Payment +{payment}. Accounts record {} in cover-up costs, {compensation} in compensation and +{} district heat.",
             location.title(),
             signed(standing),
             cover_up_paid,
@@ -228,7 +229,12 @@ impl Layout {
                 rule(p);
                 p.spawn(self.label(site.name(), 24., INK, true));
                 p.spawn(self.label(
-                    format!("{}   /   Heat {}", d.name, c.heat(d.id)),
+                    format!(
+                        "{}   /   Heat {} · Spread {}",
+                        d.name,
+                        c.heat(d.id),
+                        c.conditions(d.id).spread
+                    ),
                     16.,
                     INK,
                     true,
@@ -366,10 +372,81 @@ impl Layout {
 }
 
 impl Layout {
+    fn roster(&self, commands: &mut Commands, c: &Campaign) {
+        use sim::soldiers::{PROFICIENCY_CAP, PROFICIENCY_PER_MISSION, RECRUIT_COST, ROSTER_LIMIT};
+        let roster = c.roster();
+        let ready = roster.lineup(c.day());
+        let panel = Node {
+            position_type: PositionType::Absolute,
+            top: px(self.margin),
+            right: px(self.margin),
+            width: px((self.size.x * 0.32).clamp(278., 352.)),
+            padding: UiRect::all(px(if self.size.y < 640. { 9 } else { 14 })),
+            border: UiRect::top(px(6)),
+            ..column(if self.size.y < 640. { 3. } else { 6. })
+        };
+        let mut window = commands.spawn((
+            CityPanel,
+            BlocksMap,
+            GlobalZIndex(10),
+            panel,
+            BorderColor::all(GREEN),
+            BackgroundColor(STOCK),
+        ));
+        window.with_children(|p| {
+            let total = roster.members().len();
+            let losses = roster.losses();
+            let heading = format!("FIELD STAFF   {total}/{ROSTER_LIMIT}    ·    Lost {losses}");
+            p.spawn(self.label(heading, 15., GREEN, true));
+            for member in roster.members() {
+                let soldier = member.soldier;
+                let slot = ready.and_then(|l| l.members().position(|s| s.id == soldier.id));
+                let status = if member.ready_day > c.day() {
+                    format!("Back day {}", member.ready_day)
+                } else if let Some(slot) = slot {
+                    format!("S{}", slot + 1)
+                } else {
+                    "Reserve".into()
+                };
+                let name = format!("{}   ·   {status}", soldier.id.name());
+                let stats = format!("Aim +{}    Toughness +{}", soldier.aim, soldier.toughness);
+                let skill = soldier.proficiency;
+                p.spawn(column(1.)).with_children(|p| {
+                    p.spawn(self.label(name, 16., INK, true));
+                    p.spawn(self.label(stats, 14., GREEN, false));
+                    p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..row(4.) })
+                        .with_children(|p| {
+                            for (label, value) in [("Quick", skill.quick), ("Aimed", skill.aimed), ("Guard", skill.guard)] {
+                                let capped = value == PROFICIENCY_CAP;
+                                p.spawn(self.label(format!("{label} +{value}"), 14., if capped { SEAL } else { INK }, capped));
+                            }
+                        });
+                });
+                rule(p);
+            }
+            if let Some(candidate) = roster.candidate(c.day()) {
+                let hire = if c.aid_available(){
+                    p.spawn(self.label(format!("Senate standing {}. The Senate keeps the next victory payment.",sim::pressure::AID_STANDING),14.,CORAL,false));
+                    format!("Accept Senate aid · {}",candidate.id.name())
+                }else{format!("Hire {}   /   {RECRUIT_COST}", candidate.id.name())};
+                self.button(p, Action::Recruit, hire);
+            }
+            if c.aid_due(){p.spawn(self.label("Next victory payment owed to the Senate.",14.,CORAL,true));}
+            p.spawn(self.label(format!("Mode accuracy · +1 per direct hit, up to +{PROFICIENCY_PER_MISSION} per mission and +{PROFICIENCY_CAP} overall."), 14., GREEN, false));
+            let help = format!(
+                "First {} ready agents deploy. Click a bleeding ally to stabilise for {} AP.",
+                sim::soldiers::FIELD_SIZE,
+                sim::soldiers::STABILISE_AP
+            );
+            p.spawn(self.label(help, 14., INK, false));
+        });
+    }
+
     pub(super) fn office(&self, commands: &mut Commands, city: &CityLayer) {
         use sim::headquarters::{Room, RoomStatus};
         let c = &city.campaign;
         let hq = c.headquarters();
+        self.roster(commands, c);
         let m = self.margin;
         let short = self.size.y < 640.;
         commands
@@ -393,7 +470,13 @@ impl Layout {
                 p.spawn(self.label("OFFICE OF CIVIC CONTINUITY", 14., SEAL, true));
                 p.spawn(self.label("Restoration ledger", 24., INK, true));
                 p.spawn(self.label(
-                    format!("Day {}    /    Funding {}", c.day(), c.funding()),
+                    format!(
+                        "Day {} · Funding {} · +{} daily · +{} per win",
+                        c.day(),
+                        c.funding(),
+                        sim::city::DAILY_GRANT,
+                        sim::city::VICTORY_PAYMENT
+                    ),
                     17.,
                     GREEN,
                     true,

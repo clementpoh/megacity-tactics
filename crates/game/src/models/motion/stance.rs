@@ -69,6 +69,8 @@ pub(crate) struct Pivot;
 pub(crate) struct Stance {
     profile: AgentProfile,
     injury: f32,
+    pub(super) aiming: f32,
+    braced: f32,
     pivots: [Entity; 5],
     generation: Option<u64>,
     last_target: f32,
@@ -167,6 +169,8 @@ impl Stance {
         commands.entity(actor).insert(Self {
             profile,
             injury: 0.,
+            aiming: 0.,
+            braced: 0.,
             pivots: [body, neck, left, right, elbow],
             generation: None,
             last_target: 0.,
@@ -177,6 +181,12 @@ impl Stance {
             momentum: 0.,
             speed: 0.,
         });
+    }
+
+    pub(crate) fn ready(&mut self, aiming: bool, braced: bool, dt: f32) {
+        let blend = 1. - (-14. * dt).exp();
+        self.aiming += (f32::from(aiming) - self.aiming) * blend;
+        self.braced += (f32::from(braced) - self.braced) * blend;
     }
 
     pub(crate) fn set_health(&mut self, hp: u16, start: u16) {
@@ -259,7 +269,10 @@ impl Stance {
         let limp = self.injury * gait * phase.max(0.).powi(2);
         let guard = self.injury * strength;
         let heave = self.injury * idle * (cycle * std::f32::consts::TAU).sin().powi(2);
-        let lean = lean + 0.27 * guard + 0.12 * limp - 0.09 * heave;
+        // Settle the shoulders into a compact guard. Keep boots planted
+        // and the head looking along the player's chosen facing.
+        let tucked = self.braced * idle;
+        let lean = lean + 0.30 * tucked + 0.27 * guard + 0.12 * limp - 0.09 * heave;
         let roll = sway * shift + 0.065 * turn - 0.14 * guard - 0.16 * limp;
 
         *body = around(
@@ -268,7 +281,7 @@ impl Stance {
         );
         // Vary shoulder breadth above the waist only. Scaling the horizontal
         // axes of the legs would change stride length and slide a planted boot.
-        body.translation.y -= 0.024 * limp + 0.009 * heave;
+        body.translation.y -= 0.036 * tucked + 0.024 * limp + 0.009 * heave;
         body.scale.z = self.profile.breadth;
         *neck = around(
             Vec3::new(-0.012, 0.254, 0.),

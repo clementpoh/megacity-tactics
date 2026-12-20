@@ -32,13 +32,13 @@ cargo run -- --replay playtests/<recording>.jsonl
 Click a district label to see its incident and deadline. **Deploy** or **1–4**
 sends the squad to the open case in the Hub, Reservoir, Terrace or Market.
 **Wait a day** or **Space** advances all deadlines. **Heat guide** explains press
-coverage, funding cuts and inquiries. The Senate pays 15 per day. A host at
+coverage, funding cuts and inquiries. A host at
 +6 or above requests help on new calls. At −6 or below you enter uninvited.
 
 ### Filing a report
 
 After a mission, click a filing option or use its key. The preview shows the
-price, added heat, projected funds and district heat after the day passes.
+price, victory payment, added heat and projected funds, heat, secrecy and spread after the day passes.
 
 | Key | Filing | Price | Extra heat |
 | --- | --- | --- | --- |
@@ -59,7 +59,7 @@ See [the complete rules and worked examples](docs/decisions/0035-mission-consequ
 | **Dossier** or **I** | The selected district's incident file. The button also opens the directory in quiet districts. |
 | **M** | Correspondence from the latest campaign update. **Open file** follows a case to its property. |
 | **L** | Tour of the [nine faction headquarters](docs/design/factions.md#headquarters), including Skyward on the Rim and Caisson underground. **File** opens the property. |
-| **B** | Headquarters. Hire the crew and pay for one restoration at a time. Waiting or completing a mission advances construction. |
+| **B** | Headquarters. Hire an agent for 40 funding or pay for one restoration at a time. Waiting or completing a mission advances construction. |
 | **←** and **→** | Browse buildings in the same district, letters or landmarks |
 | **Esc** | Return to the map |
 
@@ -70,6 +70,24 @@ The address stays fixed through a restart and is recorded in each new replay.
 After one day, an outside faction can send a team to an open case. Check
 **Mail** and the dossier for who arrived and how their relations with the host
 changed. Their personnel will be in the section if you deploy.
+
+### What changes after a mission
+
+The Senate pays 5 per day and 20 per win. At debrief, compare projected funds, heat, secrecy and spread. With witnesses, **Suppress** preserves secrecy, **Selective** costs 3 secrecy and **Publish** costs 9. Secrecy starts at 100. The press arrives earlier at 70, panic spreads farther at 40, and hearings reduce payments for suppression at 20. At zero the news is public and you keep playing.
+
+A missed case adds 5 spread in that district and defeat adds 10. Win an investigation to remove 5 or containment to remove 10. Look for extra Windows at 10, flooding and Silt at 20, and more containment calls at 30. Heat fades over time. Spread persists. Enemies now investigate sounds and remember places for three rounds. Breaking sight still protects you from an unseen attack unless a Window shares your position. See [the rules and tuning values](docs/decisions/0038-campaign-pressure.md).
+
+### Agents and rescue
+
+Open **B** to see the six roster places, who deploys and when wounded agents return. The first four ready agents deploy automatically. On a mission, **click a bleeding ally next to the active agent** to stabilise them for 2 AP. Three of their own skipped turns exhaust the rescue window. A stable agent wakes after three more skipped turns with 1 HP. Winning saves anyone still down. Rescued agents miss two days. Losses are permanent. With nobody left and less than 40 funding, **B** offers a Senate recruit for −3 standing and the next victory payment. You can also wait for the grant.
+
+Returning agents improve through practice. Direct hits on enemies with **Quick**, **Aimed** or **Guard** add one percentage point to that mode at debrief, up to two per mission and ten in total per mode. Check each agent's bonuses at headquarters with **B**. The [soldier rules](docs/design/soldiers.md) explain how these bonuses combine with general Aim and how Toughness grows.
+
+To [compare five campaign strategies](docs/design/campaign-balance.md) without opening a window or touching your save, run the following command for 100 seeds and 25 days starting at seed 1.
+
+```sh
+cargo run -p sim --example campaign_balance -- 100 25 1 > balance.csv
+```
 
 ### Saving and resuming
 
@@ -82,7 +100,7 @@ campaign without touching the default one.
 cargo run -- --campaign saves/second.json
 ```
 
-This build writes campaign journal version 4. Compatible version 2 and 3 slots upgrade on the first successful autosave after validation. Replaying prior days applies current grants and rules, so balances may change and some older campaigns cannot resume. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
+This build writes campaign journal version 7 and tactical recording version 8. Compatible campaign slots from versions 2 through 6 upgrade on the first successful autosave after validation. Earlier waits and missions retain the previous economy. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
 and mission commands. A broken file, unsupported version or mission hash
 mismatch stops loading before the game writes to that slot. The tactical
 `--replay` command remains separate. Use one running game per save file.
@@ -163,6 +181,32 @@ Hover a visible adjacent enemy to see melee odds. A frontal attack has an 80%
 chance to hit. A flank has 100%. Both cost 2 AP. Shift-click to fire instead.
 Human patrols can scare bystanders through violence. Only Silt and turned
 Windows create horror witnesses.
+
+Hover a destination to see the route and remaining AP. Hold **Alt** over
+the agent or destination to preview sight and available shots. Hover an
+enemy for the hit calculation and risk to property. Green dots mean clear,
+amber dots mean cover, and red dots stop at a visible obstruction. A dashed blue
+line marks squad sight alone. Cover applies automatically from the
+protected side. Agents beside walls brace between turns. A wall parallel
+to an open lane can leave the agent exposed. Red marks show what a stray
+could hit, including allies and civilians. A solid tracer shows a shot in flight.
+
+In battle, press **1** for Quick (1.5 AP), **2** for Standard (2 AP) or **3**
+for Aimed (3 AP). Hover the mode button to compare costs and chances,
+or click it to cycle. Switching is free. Each agent starts their turn in
+Standard. The carbine's base
+chances are 55%, 75% and 90% respectively.
+
+Hover **Guard** to preview the area. Turn with **Q / E** before pressing
+**G**. Guard spends 2 AP and ends the agent's turn. The first visible
+enemy step in range triggers one reaction at −15 percentage points.
+The gold eye disappears when the agent reacts or starts their next turn.
+Unused Guard AP is lost.
+
+Hold **Shift** over a visible wall or prop to preview a direct shot.
+**Shift-click** to fire. A legal map shot always hits. Check both owners
+and the highlighted area before breaking a utility. The preview shows
+gunfire and impact scrutiny separately.
 
 Cyan crosses mark controls. Hover and press **U** alongside a control for 1 AP.
 Open the shutter directly or at the console, take a lift or vent steam into
