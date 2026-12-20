@@ -727,6 +727,7 @@ impl Layout<'_> {
             ("PgUp / PgDn or , / .", "Change level"),
             ("Home", "Automatic cutaway"),
             ("L / R", "Combat log / restart mission"),
+            ("V / N", "Mute / steady lighting"),
         ];
         const LEGEND: &str = "Green  3+ AP left     Yellow  1–2     Red  0\n\
             Blue  water     Orange  power     Yellow  gas\n\

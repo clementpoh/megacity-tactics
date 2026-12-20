@@ -78,6 +78,7 @@ fn main() -> std::io::Result<()> {
         state: prototype_state(),
         enemy_delay: std::time::Duration::from_millis(350),
     })
+    .add_plugins(megacity_tactics::AmbiencePlugin)
     // Shows the results panel once the battle sets `MissionResults`.
     .add_plugins(ResultsPlugin)
     .insert_resource(prototype_faction_names());

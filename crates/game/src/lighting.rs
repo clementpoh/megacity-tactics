@@ -11,25 +11,114 @@ use bevy::{
     },
 };
 
-use crate::camera::{CameraFocus, CameraRig};
+use crate::{
+    battle_view::{BattlePaused, BattleSim, UnitMarker},
+    camera::{CameraFocus, CameraRig},
+};
 
-/// Set the light for standalone sections and resumed games. During a city
-/// flight the same settings are applied as the camera enters the section.
-pub(super) fn section_light(
-    sim: Option<Res<crate::battle_view::BattleSim>>,
-    mut lights: Query<&mut DirectionalLight>,
-    mut last: Local<Option<sim::sites::Location>>,
+const TOGGLE_STEADY_LIGHT: KeyCode = KeyCode::KeyN;
+
+/// Shared by the Canopy and the room tone. Only *shown* creatures count.
+/// Fog has already applied the floor cut and checked the whole walk segment.
+#[derive(Resource, Default)]
+pub(crate) struct Disturbance {
+    generation: u64,
+    strength: f32,
+    elapsed: f32,
+}
+
+impl Disturbance {
+    pub(crate) fn amount(&self) -> f32 {
+        // Slow, uneven breathing. No flashing or camera movement.
+        self.strength * (0.84 + 0.16 * (self.elapsed * 1.25).sin())
+    }
+
+    fn advance(&mut self, count: usize, dt: f32) {
+        let target = match count {
+            0 => 0.,
+            1 => 0.74,
+            _ => 1.,
+        };
+        let step = dt * if count == 0 { 0.32 } else { 0.55 };
+        self.strength += (target - self.strength).clamp(-step, step);
+        if self.strength == 0. {
+            self.elapsed = 0.;
+        } else {
+            self.elapsed += dt;
+        }
+    }
+}
+
+pub(super) fn observe(
+    sim: Option<Res<BattleSim>>,
+    paused: Option<Res<BattlePaused>>,
+    time: Res<Time>,
+    units: Query<(&UnitMarker, &Visibility)>,
+    mut disturbance: ResMut<Disturbance>,
 ) {
-    let site = sim.and_then(|s| s.location());
-    if *last == site {
+    let Some(sim) = sim.filter(|_| paused.is_none()) else {
+        *disturbance = default();
+        return;
+    };
+    if disturbance.generation != sim.generation() {
+        *disturbance = Disturbance {
+            generation: sim.generation(),
+            ..default()
+        };
+    }
+    let count = sim
+        .battle()
+        .filter(|b| b.outcome().is_none())
+        .map_or(0, |battle| {
+            units
+                .iter()
+                .filter(|(marker, visibility)| {
+                    **visibility != Visibility::Hidden
+                        && battle.unit(marker.0).is_some_and(|u| u.kind().is_horror())
+                })
+                .take(2)
+                .count()
+        });
+    disturbance.advance(count, time.delta_secs());
+}
+
+fn daylight() -> Transform {
+    Transform::from_xyz(8., 13., -11.).looking_at(Vec3::ZERO, Vec3::Y)
+}
+
+/// The city owns the same sun during flights. Always derive the disturbed
+/// pose from the original daylight so the rotation never accumulates.
+pub(super) fn section_light(
+    sim: Option<Res<BattleSim>>,
+    paused: Option<Res<BattlePaused>>,
+    keys: Option<Res<ButtonInput<KeyCode>>>,
+    mut steady: Local<bool>,
+    disturbance: Res<Disturbance>,
+    mut lights: Query<(&mut Transform, &mut DirectionalLight)>,
+    mut last: Local<Option<(Option<sim::sites::Location>, f32)>>,
+) {
+    // Restore ordinary daylight before the outbound flight saves this
+    // transform. Leave the city rig alone on subsequent frames.
+    if paused.is_some() && last.is_none() {
         return;
     }
-    *last = site;
-    let Some(site) = site else { return };
-    for mut sun in &mut lights {
-        let (tint, lux) = section_sun(site);
-        sun.color = tint;
-        sun.illuminance = lux;
+    if paused.is_none() && keys.is_some_and(|k| k.just_pressed(TOGGLE_STEADY_LIGHT)) {
+        *steady = !*steady;
+    }
+    let site = sim.and_then(|s| s.location());
+    let amount = if *steady { 0. } else { disturbance.amount() };
+    let previous = last.replace((site, amount));
+    if paused.is_some() {
+        *last = None;
+    }
+    if previous == Some((site, amount)) {
+        return;
+    }
+    let (tint, lux) = site.map_or((Color::srgb(1., 0.93, 0.81), 10500.), section_sun);
+    for (mut pose, mut sun) in &mut lights {
+        pose.rotation = Quat::from_rotation_y(-0.48 * amount) * daylight().rotation;
+        sun.color = tint.mix(&Color::srgb(0.57, 0.77, 1.), amount);
+        sun.illuminance = lux * (1. - 0.19 * amount);
     }
 }
 pub(crate) fn section_sun(site: sim::sites::Location) -> (Color, f32) {
@@ -108,7 +197,7 @@ pub(super) fn setup_camera_and_light(
             ..default()
         }
         .build(),
-        Transform::from_xyz(8., 13., -11.).looking_at(Vec3::ZERO, Vec3::Y),
+        daylight(),
     ));
 }
 
@@ -150,4 +239,101 @@ fn canopy() -> Image {
         ..default()
     });
     image
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sim::{
+        battle::{Battle, Side, Unit, UnitKind},
+        grid::GridPos,
+        prototype_map::prototype_map,
+        replay::SimState,
+        turn::UnitId,
+    };
+
+    #[test]
+    fn daylight_follows_shown_creatures_and_recovers_without_drift() {
+        let mut app = App::new();
+        let mut time = Time::<()>::default();
+        time.advance_by(std::time::Duration::from_millis(100));
+        let mut units = Vec::new();
+        let markers = [UnitKind::Standard, UnitKind::Silt, UnitKind::Window].map(|kind| {
+            let i = units.len() as u16;
+            let pos = GridPos {
+                x: 2 + i,
+                y: 2,
+                z: 0,
+            };
+            let side = if i == 0 { Side::Squad } else { Side::Enemy };
+            units.push(Unit::new(UnitId(i), side, pos, 6, 8).with_kind(kind));
+            app.world_mut()
+                .spawn((
+                    UnitMarker(UnitId(i), pos),
+                    if i == 0 {
+                        Visibility::Inherited
+                    } else {
+                        Visibility::Hidden
+                    },
+                ))
+                .id()
+        });
+        let start = SimState::mission(prototype_map(), 1, Battle::new(units), 0);
+        let sun = app
+            .world_mut()
+            .spawn((daylight(), DirectionalLight::default()))
+            .id();
+        app.insert_resource(time)
+            .insert_resource(BattleSim::new(start))
+            .init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<Disturbance>()
+            .add_systems(Update, (observe, section_light).chain());
+        let pose = |app: &App| app.world().get::<Transform>(sun).unwrap().rotation;
+        let strength = |app: &App| app.world().resource::<Disturbance>().strength;
+        app.update();
+        assert_eq!(strength(&app), 0.);
+        app.world_mut()
+            .entity_mut(markers[2])
+            .insert(Visibility::Inherited);
+        for _ in 0..16 {
+            app.update();
+        }
+        let one = strength(&app);
+        assert!(one > 0.);
+        assert_ne!(pose(&app), daylight().rotation);
+        app.world_mut()
+            .entity_mut(markers[1])
+            .insert(Visibility::Inherited);
+        for _ in 0..10 {
+            app.update();
+        }
+        assert!(strength(&app) > one);
+        for marker in &markers[1..] {
+            app.world_mut()
+                .entity_mut(*marker)
+                .insert(Visibility::Hidden);
+        }
+        app.update();
+        assert!(strength(&app) > 0.);
+        for _ in 0..32 {
+            app.update();
+        }
+        assert_eq!(pose(&app), daylight().rotation);
+        assert_eq!(strength(&app), 0.);
+        app.world_mut()
+            .entity_mut(markers[1])
+            .insert(Visibility::Inherited);
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(TOGGLE_STEADY_LIGHT);
+        app.update();
+        assert_eq!(pose(&app), daylight().rotation);
+        assert!(strength(&app) > 0.);
+        app.world_mut().resource_mut::<BattleSim>().restart();
+        app.world_mut()
+            .entity_mut(markers[1])
+            .insert(Visibility::Hidden);
+        app.update();
+        assert_eq!(strength(&app), 0.);
+    }
 }

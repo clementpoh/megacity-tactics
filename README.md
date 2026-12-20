@@ -184,6 +184,11 @@ Press **H** for controls and the map key. **L** opens the combat log. Browse
 older and newer entries with **[** and **]**, and close either panel with
 **Esc**. **R** restarts the mission and restores the opening view.
 
+During a mission, **V** toggles ambient sound and **N** toggles steady
+lighting. Both choices last until you quit. When the squad sees a Silt
+or a turned Window, the room tone changes and shadows drift. These cues
+fade after contact and have no effect on sight or movement.
+
 The HUD uses Fira Sans under the [SIL Open Font License](crates/game/assets/fonts/FiraSans-License.txt).
 
 The tactical HUD matches each agent to their service number. The painted

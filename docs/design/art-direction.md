@@ -129,6 +129,26 @@ The city layer and the screens between missions are the agency's desk; the battl
 
 **Typography.** Three voices, one per era: a civic serif with Roman capitals for founding-era inscriptions and the old crest; a clean geometric sans for the garden city, Panorama and the HUD; a typewriter face for agency documents and the combat log. The Veil facility uses an older version of the city's script, legible but strange, so the archive's documents look related to the city's and slightly off.
 
+## Tactical sound and daylight
+
+Each area has a continuous stereo soundscape. Listen for droplets over
+rushing water in the Aqueduct, birds in the Glasshouse, the rhythm of the
+Factory press and a long bell decay in the Nave. Numbered properties vary
+the reflections of their trade. Service wings sound tighter than public
+halls. These are synthesized sounds of the surrounding building. They
+carry no information about individual machines, hazards or people in fog.
+
+When a Silt or a turned Window is visible on the displayed floors, the
+building recedes under two nearly matching notes. As they drift apart
+and meet again, the Canopy cools and shadows move across the floor.
+A second visible creature deepens the effect. It subsides when contact
+ends. A restart clears it. The cues follow the same visibility checks
+as the figures, including movement through fog. They reveal no hidden
+civilians and imply no lasting change to a property or its district.
+
+During play, **V** mutes the soundscape and **N** holds the normal light
+steady. Both toggles last for the session and work independently.
+
 ## How the horror breaks the order
 
 The horror is never chaos. It is order that is wrong, and the player should notice it first in the paperwork and the architecture.

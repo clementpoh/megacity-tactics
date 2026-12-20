@@ -8,6 +8,8 @@ use std::collections::BTreeMap;
 
 use sim::grid::{EmbeddedSystem, GridPos, MapPart, Material, PartKind, Surface, TileGrid};
 
+mod ambience;
+pub use ambience::AmbiencePlugin;
 mod atmosphere;
 pub mod battle_input;
 pub mod battle_view;
@@ -76,6 +78,14 @@ impl Plugin for MapViewPlugin {
     fn build(&self, app: &mut App) {
         let levels = self.grid.dims().2;
         app.insert_resource(MapGrid(self.grid.clone()))
+            .init_resource::<lighting::Disturbance>()
+            .add_systems(
+                Update,
+                (lighting::observe, lighting::section_light)
+                    .chain()
+                    .after(MapViewSet::Levels)
+                    .after(fog::apply_fog),
+            )
             .init_resource::<destruction::Changes>()
             .add_systems(Startup, destruction::materials)
             .add_observer(atmosphere::bind)
@@ -127,8 +137,6 @@ impl Plugin for MapViewPlugin {
                     sync_map,
                     city::fittings::show_surround,
                     city::fittings::pass_trams
-                        .run_if(not(resource_exists::<battle_view::BattlePaused>)),
-                    lighting::section_light
                         .run_if(not(resource_exists::<battle_view::BattlePaused>)),
                     animate_utilities,
                     water::drift,
