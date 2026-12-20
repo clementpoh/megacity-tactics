@@ -1,6 +1,6 @@
 # 0036: Interactive terrain, forced movement and falling (provisional)
 
-- Status: proposed
+- Status: proposed (Clement agreed the direction on 2026-12-20, ruled no rolls against terrain features and knockback for big blasts only; see "Review" at the end)
 - Date: 2026-12-19
 
 Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
@@ -71,7 +71,7 @@ Slam and fall damage are **lethal** (ADR 0027): being thrown against a wall or o
 
 - **Shove** (`SHOVE_AP` 2, the cost of a melee attack). A unit shoves the target on a neighbouring cell `SHOVE_DISTANCE` (1) cell straight away from itself. It rolls the melee hit chance: 80, or 100 from outside the target's front arc (ADR 0019). A miss spends the AP. The shove deals no damage of its own, so whatever it causes comes from the cell it sends the target to. That makes it the verb for using the terrain: push an enemy out of cover, into fire, into live water or off an edge. The preview shows the landing cell and everything that will happen there, as a blast preview does.
 - **Shoving a movable prop** uses the same command, with no roll, because a crate does not brace. If the cell beyond is blocked, the command is refused. If it is air, the prop falls. A shoved prop moves its cover with it, so the cover a unit has is still read from the map (ADR 0023).
-- **Blast knockback.** The blast profile (ADR 0026) gains a sixth number, knockback in cells. After the blast's damage, each single-tile unit in the area is pushed that far straight away from the source. Units farthest from the source move first, with ties broken by position, so the result is the same in every replay. A unit on the source cell is knocked down instead. Gas tank 1, breaching charge 1, launcher 1. Grenades get their number with their profile. Blasts do not move props, which keeps chains simple.
+- **Blast knockback, big blasts only** (Clement, 2026-12-20). A blast whose radius is at least `KNOCKBACK_MIN_RADIUS` (2) knocks units back `BLAST_KNOCKBACK` (1) cell. Smaller blasts only damage. So a gas tank (radius 2) throws people, and a breaching charge, gas barrel or oil fireball (radius 1) does not. Grenades and launcher rounds follow from their radius when they are built. After the blast's damage, each single-tile unit in the area is pushed straight away from the source. Units farthest from the source move first, with ties broken by position, so the result is the same in every replay. A unit on the source cell is knocked down instead. Blasts do not move props, which keeps chains simple. Size comes from the radius the profile already has, so the profile needs no new number.
 - **Creatures** can have displacement attacks in their kind data: a pull toward the creature, a drag into water or a fling. They use the same step table. None is in the prototype.
 
 **Civilians.** A civilian can be shoved, for example out of a doorway or a sight line. The shove alone is not harm. Any damage it causes (a slam, a fall or a hazard) is deliberate harm (ADR 0028, section 3), because the preview showed it and the player chose it. Blast knockback on civilians is accidental unless the blast was confirmed with civilians listed, as for all blast damage. Seeing a shove is violence and frightens onlookers (ADR 0025).
@@ -152,7 +152,9 @@ Each step can be playtested on its own maps. Shut-offs, hydrants, hatches, suspe
 
 ## Options considered
 
-**Should a shove roll?**
+**No roll against terrain features** (Clement, 2026-12-20). Anything aimed at a terrain feature always succeeds: an `Interact`, a shove of a movable prop, and an attack on a part such as a rail, a chandelier mount, a valve or a wall. Melee against parts already always hits (ADR 0023). When direct ranged attacks on parts are built, a shot at a part also hits without a roll: a part does not dodge. A miss against a unit behind cover still lands on the cover, as ADR 0023 says, because that shot was aimed at the unit.
+
+**Should a shove against a unit roll?** (still open; a unit is not a terrain feature)
 
 1. **Roll the melee hit chance** (recommended). The same 80, or 100 on a flank, as any melee. It is consistent with the knife and the baton, and it makes a gallery shove a gamble rather than a certainty.
 2. **Always succeed.** Easier to read, but two AP becomes a guaranteed kill wherever there is an unrailed drop of three levels.
@@ -171,7 +173,8 @@ Each step can be playtested on its own maps. Shut-offs, hydrants, hatches, suspe
 
 **Blast knockback**
 
-1. **A number in the blast profile, 1 cell for current sources** (recommended). Explosions throw people, so blasts near galleries matter, and the shared blast rule stays shared.
+1. **A number in the blast profile, 1 cell for current sources.** Explosions throw people, so blasts near galleries matter, and the shared blast rule stays shared.
+4. **Big blasts only, by radius** (Clement's pick, 2026-12-20). A breaching charge that throws its user across the room would feel wrong; a gas tank that doesn't would too.
 2. **None.** Fewer cases to test, but blasts next to an edge feel inert.
 3. **Only units next to the source.** Smaller, but it is a second radius inside every blast.
 
@@ -197,7 +200,7 @@ Each step can be playtested on its own maps. Shut-offs, hydrants, hatches, suspe
 
 - `Command` gains `Shove { unit, at }` and `Drop { unit, to }`. `Interact` covers the new fixture kinds. All are refused with a reason the HUD can show.
 - `sim` gains a displacement routine (the step table) and a fall routine (the landing search and the fall table), both integer and ordered by position. They run from `Battle`, which changes the map only through `TileGrid`'s checked methods (ADR 0006): slams and falls on parts go through `damage` or `damage_chain`.
-- `BlastProfile` gains `knockback`.
+- Knockback reads the radius `BlastProfile` already has, against `KNOCKBACK_MIN_RADIUS`.
 - `MapPart` or the fixture data gains door state, line shut-off state, hatch state, the movable flag and suspended loads. Unit kinds gain an "immovable" flag.
 - Golden replays move only when a scenario uses the new commands or a blast with knockback hits a unit. Review any snapshot change.
 - The preview shows the landing cell, slams, the fall and its damage for every shove, drop and blast (ux.md).
@@ -215,19 +218,20 @@ Each step can be playtested on its own maps. Shut-offs, hydrants, hatches, suspe
 ## Amends (if accepted)
 
 - **ADR 0007:** levels also change by dropping. Going up is unchanged.
-- **ADR 0026:** the blast profile gains knockback. The open question on pushing barrels is answered: barrels can be shoved. Carrying and throwing them is still open.
+- **ADR 0026:** blasts of radius 2 or more knock units back. The open question on pushing barrels is answered: barrels can be shoved. Carrying and throwing them is still open.
+- **ADR 0023:** a direct shot at a map part, once built, hits without a roll.
 - **ADR 0034:** controls are fixtures under the `Interact` rule, with eight-neighbour reach.
 - **ADR 0004:** collapse will drop units and debris by section 3 when it is built.
 
 ## Open questions for Clement
 
-1. **Shove roll.** Use the melee hit chance (recommended), always succeed, or be opposed by bulk?
+1. **Shove roll against a unit.** Use the melee hit chance (recommended), always succeed, or be opposed by bulk? (Terrain features never roll: decided.)
 2. **Lethal slams and falls.** All forced-movement damage lethal (recommended), or slams non-lethal?
 3. **Rails.** Rail every deck edge by default and stop forced movement (recommended)? Should rails also give half cover (recommended: not now)?
 4. **Fall table.** Is 2 plus knockdown, 6 plus knockdown, then 12 about right? Should a fall of 4 or more levels always kill?
 5. **Drops.** Allow deliberate drops at one level less (recommended)?
 6. **Watch.** Should being pushed into a watcher's arc draw a watch shot (recommended: no)?
-7. **Blast knockback.** Add one cell of knockback to current blasts (recommended)?
+7. ~~Blast knockback~~ Decided 2026-12-20: big blasts (radius 2 or more) only.
 8. **Bodies.** Down units can't be shoved until carrying exists (recommended). Should a hatch be refused under someone, or should trapdoors be allowed?
 9. **Utilities.** Is a shut-off an outage (+1 scrutiny, recommended)? Does opening a hydrant cost anything?
 10. **Doors.** Opening on the step for half an AP (recommended), or a separate 1 AP interact?
@@ -235,3 +239,12 @@ Each step can be playtested on its own maps. Shut-offs, hydrants, hatches, suspe
 12. **Bulk.** Should heavy armour or a heavy weapon (ADR 0024) make a unit harder to shove (recommended: no for now)?
 13. **Enemy use.** Should human enemies shove? Recommended: yes, the same verb, once their AI can see an edge or a hazard. Not in the first slice.
 14. **Pools.** Do permanent pools soften a fall by one level (recommended)?
+
+## Review (2026-12-20)
+
+Clement said the proposal "sounds good" on 2026-12-20 and decided two points:
+
+- **No roll to hit terrain features.** Interacting, shoving props and attacking parts always succeed (section 2 and "Options considered").
+- **Big blasts knock people back.** Radius 2 or more, one cell (section 2).
+
+The other open questions have recommendations and await his answers. The record stays proposed until he merges it.

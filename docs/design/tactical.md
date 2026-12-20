@@ -101,7 +101,8 @@ Maps use tile-based destruction on a 3D grid, as in the original X-COM and Apoca
     - Air: the unit falls.
     - A wall, prop, rail or unit: a slam, 2 lethal damage to both.
 - **Shove.** A shove (2 AP) rolls the melee hit chance and pushes a neighbour one cell straight away. It does no damage itself, so its value comes from the edge, fire, water or glass behind the target. Carts, crates and barrels can be shoved too.
-- **Blasts.** Blasts knock units back one cell.
+- **Blasts.** Big blasts (radius 2 or more, such as a gas tank) knock units back one cell. Smaller ones don't.
+- **No roll against terrain.** Interacting, shoving a prop and attacking a part always succeed.
 - **Falling.** Anything that ends up in air falls to the first floor below. A fall of 1 level deals 2 damage and knocks the unit down. A fall of 2 levels deals 6 and knocks it down. A fall of 3 or more deals 12. Fall damage is lethal and armour does not soak it.
     - A deliberate drop, or a landing in a pool, counts one level less, so a one-storey drop is free. Dropping is a second way down besides stairs. Going up still needs stairs or a lift.
     - A falling object takes the same damage and deals it to whatever it lands on.
