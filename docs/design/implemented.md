@@ -102,6 +102,10 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0027.bleedout | Bleeding out: dies after three skipped turns unless stabilised | Not built | none | none | 2026-12-19 |
 | 0027.commands | Stabilise (2 AP) and restrain (1 AP) as commands | Not built | none | none | 2026-12-19 |
 | 0027.captives | A restrained captive stays down and no longer wakes | Not built | none | none | 2026-12-19 |
+| 0036.1 | One Interact verb for fixtures: doors, shut-offs, hydrants, hatches, suspended loads | Not built | none | none | 2026-12-19 |
+| 0036.2 | Forced movement step table: move, fall, slam; shove and blast knockback | Not built | none | none | 2026-12-19 |
+| 0036.3 | Falling: landing search, fall table, drops, falling objects | Not built | none | none | 2026-12-19 |
+| 0036.4 | Rails stop forced movement and break | Not built | none | none | 2026-12-19 |
 | 0028.horror | Human opposition and gunfire can scare without creating witnesses | Built | `battle.rs` | `ordinary_gunfire_makes_no_witness` | 2026-12-19 |
 | 0028.harm | Accidental injuries draw scrutiny and cost money, deliberate harm and deaths pending | Partly | `results.rs` | `a_press_injury_counts_twice_and_a_blast_supersedes_a_shot` | 2026-12-19 |
 | 0028.civhp | A civilian has HP and can be hurt, then go down | Not built | none: civilians have no HP | none | 2026-12-19 |
