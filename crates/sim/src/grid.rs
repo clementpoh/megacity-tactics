@@ -103,6 +103,13 @@ pub const GAS_TANK_BLAST: BlastProfile = BlastProfile {
     fire: true,
 };
 
+pub const GAS_BARREL_BLAST: BlastProfile = BlastProfile {
+    radius: 1,
+    area_damage: 6,
+    unit_damage: 4,
+    ..GAS_TANK_BLAST
+};
+
 /// One explosion that happened: where, with which profile, and the open cells it filled.
 /// Units and civilians standing in `area` are caught in it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -117,6 +124,8 @@ pub struct Blast {
 /// collateral and scrutiny can count each part once.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Damage {
+    /// Isolated utilities still have an owner and repair cost but no burst.
+    pub isolated: Vec<Embedded>,
     pub outcomes: Vec<(GridPos, DamageOutcome)>,
     pub blasts: Vec<Blast>,
 }
@@ -134,6 +143,8 @@ pub struct Embedded {
 
 mod encoding;
 mod fixtures;
+mod terrain;
+pub use terrain::{DOOR_STEP_UNITS, Device, HYDRANT_FLOOD_RADIUS, RAIL_HP};
 mod surfaces;
 pub use fixtures::Fixture;
 
@@ -273,6 +284,7 @@ pub struct TileGrid {
     levels: u8,
     rooms: Option<crate::assembly::Assembly>,
     fixtures: Vec<(GridPos, Fixture)>,
+    terrain: terrain::Terrain,
     cells: Vec<Option<MapPart>>,
     surfaces: Vec<Option<Surface>>,
     clouds: Vec<Option<Cloud>>,
@@ -289,6 +301,7 @@ impl TileGrid {
             levels,
             rooms: None,
             fixtures: Vec::new(),
+            terrain: terrain::Terrain::default(),
             cells: vec![None; len],
             surfaces: vec![None; len],
             clouds: vec![None; len],
@@ -370,6 +383,7 @@ impl TileGrid {
     /// cannot propagate effects or set off hidden systems in a preview.
     pub fn observed_terrain(&self, visible: impl IntoIterator<Item = GridPos>) -> Self {
         let mut scratch = Self::new(self.width, self.depth, self.levels);
+        scratch.terrain.enabled = self.terrain.enabled;
         scratch.remember(self, visible);
         scratch
     }
@@ -378,6 +392,25 @@ impl TileGrid {
     pub fn remember(&mut self, source: &Self, visible: impl IntoIterator<Item = GridPos>) {
         for p in visible {
             if let (Some(i), Some(j)) = (self.index(p), source.index(p)) {
+                if self.fixture(p) != source.fixture(p) {
+                    self.fixtures.retain(|(q, _)| *q != p);
+                    if let Some(f) = source.fixture(p) {
+                        self.fixtures.push((p, f));
+                    }
+                }
+                if self.switched(p) != source.switched(p) {
+                    self.flip(p);
+                }
+                if source.permanent_pool(p) {
+                    self.terrain.pools.insert(p);
+                }
+                if self.fitted() && p.z > 0 {
+                    for q in neighbours_on_level(p) {
+                        if source.rail_hp(p, q) < RAIL_HP && source.get(q).is_none() {
+                            self.terrain.rails.insert((p, q), source.rail_hp(p, q));
+                        }
+                    }
+                }
                 self.cells[i] = source.cells[j].clone();
                 self.surfaces[i] = source.surfaces[j];
                 self.clouds[i] = source.clouds[j];
@@ -408,7 +441,18 @@ impl TileGrid {
     }
 
     fn damage_into(&mut self, p: GridPos, amount: u16, out: &mut Damage) {
-        let outcome = self.damage_part(p, amount);
+        let barrel = self.device(p) == Some(Device::Barrel);
+        let mut outcome = self.damage_part(p, amount);
+        if let DamageOutcome::Destroyed { released, .. } = &mut outcome {
+            if self.switched(p)
+                && let Some(line) = released.take()
+            {
+                out.isolated.push(line);
+            }
+            if released.is_some_and(|e| e.system == EmbeddedSystem::PowerConduit) && self.fitted() {
+                self.terrain.tripped.insert(p);
+            }
+        }
         let released = match &outcome {
             DamageOutcome::Destroyed {
                 released: Some(e), ..
@@ -417,7 +461,11 @@ impl TileGrid {
         };
         out.outcomes.push((p, outcome));
         if let Some(system) = released {
-            self.release(p, system, out);
+            if barrel && system == EmbeddedSystem::GasTank {
+                self.explode_into(p, GAS_BARREL_BLAST, out);
+            } else {
+                self.release(p, system, out);
+            }
         }
     }
 

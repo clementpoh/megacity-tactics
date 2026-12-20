@@ -9,21 +9,21 @@ _Draft, first written 2026-12-14, revised 2026-12-17 for the rules in ADRs 0023 
 - **The preview never leaks hidden information.** It shows only what the squad could know. An unturned Window looks and previews exactly like any civilian (ADR 0021), so a preview never says who *would* flee or turn, only who is in range. Enemies out of sight are not counted.
 - **What changed, not how much.** No floating damage numbers (Clement, 2026-12-14). Callouts name changes of state; exact numbers live in the combat log.
 - **Presentation state stays in the game crate** (ADR 0006): hover, selection, the log's page, the camera and settings never touch `sim`.
-- **Keys for everything, clicks for the common case.** Every action has a key and appears in the help panel (H).
+- **Contextual actions.** A plain click handles common actions. Right-click reveals the choices for the tile. The help panel (H) lists current battle shortcuts.
 
 ## Built so far
 
-- **Level controls:** PageUp and PageDown step the viewed level, and so do `,` (up) and `.` (down) for keyboards without them; levels above it are hidden.
+- **Level controls:** Ctrl-wheel, PageUp and PageDown step the viewed level. Comma moves up and period moves down. Levels above the selected floor are hidden.
 - **Reach overlay:** reachable cells outlined by AP left (green 3 or more, yellow 1 to 2, red 0), plus attack, break and evacuate outlines on neighbours.
 - **Move preview on hover** (`hover.rs`): the route and the AP left, checked step by step against the sim.
-- **Shot preview on hover** (ADRs 0023 and 0040). Show hit chance, damage, AP and what a miss can hit. Shift-click shoots an adjacent enemy or a visible wall or prop.
+- **Shot preview on hover** (ADRs 0023 and 0040). Show hit chance, damage, AP and what a miss can hit. Click an enemy to compare actions. Shift-click still acts directly on a visible wall or prop.
 - **Combat log** from the sim's event list (`sim::events`, `combat_log.rs`): the last 6 lines, L to expand, [ and ] to page.
 - **Facing arc** of the active unit (ADR 0019); Q and E turn it for half an AP.
 - **Fog of war** (ADR 0013): enemies out of sight are hidden, seen terrain is remembered.
 - **HUD panels:** turn order, AP, refusal reasons, scrutiny, press clock and witnesses; Delay, End turn, Focus, Help and Log buttons; a legend.
-- **Camera** supports pan, zoom and rotation. Tab focuses the active agent and O cycles the objective markers. Both select the corresponding floor. A resumed squad turn centres on the current agent. Unseen upper floors cannot intercept clicks.
-- **Local controls** have cyan crosses. Hover for the action and AP cost. Use U alongside the control or X on a stair or lift pad. The view follows the agent between floors. Hover over an entrance object or initial objective position in sight to inspect what was left behind.
-- **Paced enemy turns** (350 ms per command) and R to restart.
+- **Camera** supports pan, zoom and rotation. Y focuses the active agent and O cycles the objective markers. Both select the corresponding floor. A resumed squad turn centres on the current agent. Unseen upper floors cannot intercept clicks.
+- **Local controls** have cyan crosses. Hover for the action and AP cost. Use F alongside the control or X on a stair or lift pad. The view follows the agent between floors. Hover over an entrance object or initial objective position in sight to inspect what was left behind.
+- **Paced enemy turns** (350 ms per command) and a confirmed restart in the Esc menu.
 
 ## 1. The hover preview
 
@@ -42,7 +42,7 @@ What the cursor's cell would do if clicked, drawn every frame from the current b
 
 The live panel shows the current modifiers, target HP, damage, AP, the consequences of a miss and the extra scrutiny from gunfire. Green dots mean open, amber dots mean covered. Red dots stop at a visible obstruction. A solid tracer appears only in flight. Dashed blue means the squad has sight but the selected agent cannot take the shot. A legal hover turns the model and raises its arms. Facing in the simulation changes only after a command succeeds.
 
-Select **1 Quick**, **2 Standard** or **3 Aimed** directly, or click the mode button to cycle in that order. Each activation starts in Standard. Hovering a target or holding Alt over a destination updates the cost and chance with the selection. Corner marks flag possible impacts. The longer-term design adds more noise details.
+**Built.** Click a visible enemy or use **Tab** to cycle through enemies in squad sight. The panel compares **1 Quick**, **2 Standard** and **3 Aimed** side by side using the selected agent and target. Each activation starts in Standard. Hover previews a choice without selecting it. Number keys, arrows and clicks select. Enter, the Confirm button or a second click on the chosen option commits it. Esc and right-click cancel. A disabled option explains why it cannot be used. Corner marks flag possible impacts. The longer-term design adds more noise details.
 
 ```text
 Carbine   61%   2 AP
@@ -56,11 +56,11 @@ Carbine   61%   2 AP
 - **Noise and scrutiny** (see section 6).
 - **Target status:** its health and armour pips, and "Down" if it is down (a shot on a down unit kills it, ADR 0028).
 - **Cannot shoot** reasons in the panel before the click: "Out of sight: turn first (0.5 AP)", "Out of range (8)", "Steam in the way".
-- **Next to an enemy**, the panel shows both options: "Click: knife, certain, 4 damage" and "Shift + click: carbine, 70%". A flank in melee says "Flank: ignores armour" (ADR 0028).
+- **Next to an enemy**, melee and shove appear alongside the shot choices when applicable. Selecting the enemy alone never spends AP.
 
 ### Break a wall or prop
 
-**Built.** Shift-hover a visible wall or prop to preview a certain shot, its AP, material, HP before and after, owner and utility. When the part would break, outline observed effects and show the known property loss, releases, people in the area and scrutiny. Shift-click commits the shot. Plain clicks keep their adjacent interaction.
+**Built.** Shift-hover a visible wall or prop to preview the Standard hit chance, AP, material, HP before and after, owner and utility. When the part would break, outline observed effects and show the known property loss, releases, people in the area and scrutiny. Shift-click commits the shot. Plain clicks keep their adjacent interaction.
 
 The full design also includes these details.
 
@@ -69,7 +69,7 @@ The full design also includes these details.
 - any embedded system, and what breaking it releases ("water main: floods 2 cells around"; "gas tank: explodes, radius 2"), with the release area outlined in the world;
 - **chains:** if the release would break another system (a gas tank in a blast), the second area is outlined too, and the panel says "Chain: 2 tanks";
 - the noise it makes and the civilians in range (section 6);
-- shooting a part always hits (ADR 0023), so the panel shows no chance, only "Certain".
+- show Standard hit chance for direct map shots. An adjacent melee strike on a part is certain.
 
 ### Throw or place
 
@@ -118,7 +118,7 @@ Built. It keeps the exact numbers: "S2 shoots E1: 61%, hit, 4 damage (E1 4 HP le
 
 ## 3. Camera follows the action
 
-- **Built:** Tab focuses the active agent.
+- **Built:** Y focuses the active agent.
 - **At the start of each squad turn**, the camera glides to the active unit and its level. The player can pan away; the next turn recentres.
 - **During enemy turns**, the camera follows each action the squad can see. Actions out of sight are not followed (that would leak fog); the log may say "Gunfire to the north" when an unseen act is loud enough for the squad to hear it, using the same hearing radius as civilians and enemies (ADR 0025, 0028).
 - **Watch shots** pause the follow briefly on the shooter and target so the player sees the interrupt.
@@ -137,7 +137,7 @@ ADR 0024: six slots, each attack names the weapon it uses.
 
 - **Loadout strip** beside the active unit's pips: main weapon, secondary, armour points, two belt items with uses left, backpack item.
 - **Choosing a weapon:** the click uses the obvious weapon (main gun to shoot, secondary to strike); the hover panel names it. If both slots hold guns, use the weapon selected on the strip. Its shortcut is undecided.
-- **Belt items:** T arms belt item 1, Y belt item 2. The cursor then previews the throw or placement (section 1). Esc or right click disarms.
+- **Belt items:** Select a belt item on the strip. Shortcuts remain undecided. The cursor then previews the throw or placement (section 1). Esc or right click disarms.
 - **Ammunition** (main game only): a magazine counter on the weapon icon and a Reload button, 1 AP. Nothing in the prototype.
 
 ## 6. Noise, fear and scrutiny
@@ -193,7 +193,7 @@ Hover for half a second over anything to get a tooltip; the same text appears in
 ## 10. Overview and settings
 
 - **Overview** (M): the camera zooms to fit the whole map, top-down, with the viewed level drawn and squad, known enemies, civilians, exits and placed charges marked. Click a spot to move there and close it. A corner minimap waits for bigger maps.
-- **Settings** (Esc when no panel is open; Esc already closes panels): enemy turn speed, edge scrolling, camera speeds, and key rebinding. Rebinding needs the bindings moved from the handlers into one table; `tests/key_bindings.rs` already checks the current ones for clashes.
+- **Settings.** Key rebinding is built. Enemy turn speed, edge scrolling and camera speeds remain proposals.
 
 ## Campaign and objective feedback
 
@@ -201,19 +201,41 @@ The city brief names the objective. The dossier gives the building, neighbourhoo
 
 ## Key map
 
-Keys bound today: WASD and arrows (pan), Z and C (rotate), wheel, - and = (zoom), PageUp and PageDown or , and . (level), Q and E (turn), 1 / 2 / 3 (Quick / Standard / Aimed), G (Guard), Space (end turn), F (delay), R (restart), Tab (focus), O (objective), U (operate), X (cross floors), H (help), V (mute), N (steady lighting), L (log), [ and ] (log pages), Esc (close), Shift + click (shot), Alt (sight preview). The city map uses 1 to 4 for immediate dispatch, I for the selected incident, L for landmarks, M for correspondence and B for headquarters. Left and right page through the active panel. Esc returns to the map. Space waits on the map and Enter debriefs a finished mission. Opening a file allows dispatch only when the active case belongs to that property.
+**Keyboard navigation is built.** Enter starts the tile cursor on the active agent. Arrows take orthogonal steps aligned to the camera, so every tile is reachable even at a diagonal camera angle. Floor keys move the cursor vertically. Enter opens the tile actions, arrows select and Enter confirms. Esc returns to the cursor, then to camera control. Hold Alt on a destination for sight. The binding editor uses up and down to select a row, left and right to change pages and Enter to start capture.
+
+The [binding registry](../../crates/game/src/controls.rs) supplies the defaults, the shortcut labels on the action strip and the H panel. The [mission controls decision](../decisions/0034-section-operations.md) covers the interaction and restart behaviour.
+
+| Action | Default |
+| --- | --- |
+| Move or use the primary action | Left click |
+| Inspect property, compare actions, break a rail or drop | Right click |
+| Operate a fixture / use stairs or a lift | F / X |
+| Shove / direct map shot, including at a rail | R + click / Shift + click |
+| Preview sight | Hold Alt |
+| Quick, Standard, Aimed / Guard | 1, 2, 3 / G |
+| Turn / delay / end turn | Q and E / T / Space |
+| Cycle visible enemies / focus agent / objective | Tab / Y / O |
+| Start tile cursor / open actions / confirm | Enter |
+| Move cursor or select action | Arrows |
+| Pan / rotate / zoom | WASD or arrows / Z and C / wheel or minus and equals |
+| Select floor / automatic cutaway | Ctrl-wheel, PageUp and PageDown or comma and period / Home |
+| Controls / log / log pages | H / L / left and right brackets |
+| Mute / steady lighting | V / N |
+| Close a panel or open the mission menu | Esc |
+| Change keys / restart from the menu | B / R followed by Enter |
+
+The city map uses 1 to 4 for immediate dispatch, I for the selected incident, L for landmarks, M for correspondence and B for headquarters. Left and right page through the active panel. Esc returns to the map. Space waits on the map and Enter debriefs a finished mission. Opening a file allows dispatch only when the active case belongs to that property.
 
 Proposed for the rest:
 
 | Key | Action |
 | --- | --- |
-| T, Y | Arm belt item 1, 2 |
+| Undecided | Arm belt item 1, 2. T now delays a turn. |
 | Undecided | Switch the selected weapon |
-| Shift + click | Shots at units and map parts are built. Finishing a down unit or deliberately attacking a civilian would need a warning. |
+| Shift + click | Direct shots at map parts are built. Finishing a down unit or deliberately attacking a civilian would need a warning. |
 | Undecided | Show all known enemy threat |
 | Backspace | Undo last move |
 | M | Map overview |
-| Esc | Close a panel (built); settings when none is open |
 | Space (hold, enemy turn) | Skip the enemy turn |
 
 ## Still waiting on rules

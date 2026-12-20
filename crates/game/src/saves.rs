@@ -85,7 +85,7 @@ impl Attempt {
         {
             return Err(invalid("campaign assignment changed"));
         }
-        let mut state = plan.start();
+        let mut state = self.layout.start(plan);
         let fingerprint = if legacy {
             sim::replay::legacy_state_hash
         } else {
@@ -258,13 +258,15 @@ pub fn install(app: &mut App, path: PathBuf) -> io::Result<()> {
     if let (Some(plan), Some(attempt)) = (city.campaign.mission(), &journal.active) {
         let mut fog = crate::fog::FogMemory::restore(std::mem::take(&mut journal.terrain));
         let legacy_cells = std::mem::take(&mut journal.explored);
-        app.world_mut()
-            .resource_mut::<BattleSim>()
-            .resume(plan, &attempt.commands);
+        app.world_mut().resource_mut::<BattleSim>().resume(
+            plan,
+            &attempt.layout,
+            &attempt.commands,
+        );
         // Version 2 stored only coordinates. Recover their last observable
         // appearance from the log without revealing additional cells.
         if !legacy_cells.is_empty() {
-            let mut state = plan.start();
+            let mut state = attempt.layout.start(plan);
             let known = legacy_cells
                 .into_iter()
                 .map(|(x, y, z)| sim::grid::GridPos { x, y, z })

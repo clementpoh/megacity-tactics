@@ -102,7 +102,7 @@ Built at Clement's request ("finish scrutiny"). Every number is a placeholder in
 - ~~No city layer owns a `DistrictHeat`~~ and ~~fallout has no effect~~: now built by the minimal city layer (ADR 0015, proposed). Heat carries between missions, days pass on command, an exposé cuts funding and an inquiry closes the district. The clock is still not real time.
 - Missions in hot districts do not yet start with extra crowds: maps have a fixed civilian list.
 - Drones: only crews on foot. Shooting a drone (collateral against Panorama, more scrutiny) needs civilians that can be attacked.
-- Media favors that lower heat, and scrutiny from outages or civilians fleeing.
+- Media favors that lower heat and scrutiny from civilians fleeing remain open. Under [interactive terrain](0036-interactive-terrain-forced-movement-and-falling.md), the first shut-off of each line adds 1 scrutiny. Reopening or cycling that line adds nothing.
 
 ## Review (2026-12-12)
 

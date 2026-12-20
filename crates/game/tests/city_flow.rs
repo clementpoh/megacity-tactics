@@ -106,7 +106,9 @@ fn restarting_at_results_cannot_debrief_or_save_the_previous_attempt() {
     let old = running.world().resource::<MissionResults>().clone();
     assert!(old.0.is_some());
     let before = city(&running).campaign.clone();
+    tap(&mut running, KeyCode::Escape);
     tap(&mut running, KeyCode::KeyR);
+    tap(&mut running, KeyCode::Enter);
     assert!(running.world().resource::<MissionResults>().0.is_none());
     // Even a stale panel cannot authorize a debrief.
     running.insert_resource(old);
@@ -312,7 +314,9 @@ fn a_playtest_recording_replays_after_a_restart() {
         city(&app).campaign.mission().unwrap().task.name()
     );
     assert_eq!(header["site"], site.key());
+    tap(&mut app, KeyCode::Escape);
     tap(&mut app, KeyCode::KeyR);
+    tap(&mut app, KeyCode::Enter);
     assert_eq!(app.world().resource::<BattleSim>().location(), Some(site));
     assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 2);
     // A process interrupted in the middle of a write leaves the complete prefix usable.
@@ -431,7 +435,9 @@ fn reopening_restores_city_then_a_live_mission_and_a_debrief() {
             .world()
             .resource::<megacity_tactics::fog::FogMemory>()
     );
+    tap(&mut live, KeyCode::Escape);
     tap(&mut live, KeyCode::KeyR);
+    tap(&mut live, KeyCode::Enter);
     let mut restarted = reopen();
     assert!(restarted.world().resource::<BattleSim>().log().is_empty());
     finish(&mut restarted);

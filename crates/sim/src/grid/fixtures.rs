@@ -6,6 +6,7 @@ pub enum Fixture {
     Console { door: GridPos },
     Lift,
     Vent,
+    Device(super::Device),
 }
 
 impl TileGridBuilder {
@@ -21,6 +22,9 @@ impl TileGrid {
     pub fn fixture(&self, p: GridPos) -> Option<Fixture> {
         let fixture = self.fixtures.iter().find(|(at, _)| *at == p)?.1;
         let support = match fixture {
+            Fixture::Device(_) => {
+                return (self.get(p)?.kind != PartKind::Rubble).then_some(fixture);
+            }
             Fixture::Door => PartKind::Wall,
             Fixture::Console { .. } | Fixture::Vent => PartKind::Prop,
             Fixture::Lift => PartKind::Floor,

@@ -59,16 +59,13 @@ pub(super) fn mode_name(mode: ShotMode) -> &'static str {
     }
 }
 
-pub(super) fn mode_hint(
-    weapon: ranged::Weapon,
-    next: ShotMode,
-    proficiency: sim::soldiers::Proficiency,
-) -> String {
-    let mut hint = format!("Click for {} · or press 1–3", mode_name(next));
+pub(super) fn mode_hint(weapon: ranged::Weapon, actor: &Unit, keys: &Keyboard) -> String {
+    let proficiency = actor.soldier().map(|s| s.proficiency).unwrap_or_default();
+    let mut hint = format!("{} · Cycle visible enemies", keys.label(Bind::Target));
     for (key, mode) in [
-        (1, ShotMode::Quick),
-        (2, ShotMode::Standard),
-        (3, ShotMode::Aimed),
+        (keys.label(Bind::Quick), ShotMode::Quick),
+        (keys.label(Bind::Standard), ShotMode::Standard),
+        (keys.label(Bind::Aimed), ShotMode::Aimed),
     ] {
         let cost = f32::from(mode.ap_units(weapon)) / f32::from(UNITS_PER_AP);
         hint.push_str(&format!(
@@ -136,7 +133,7 @@ fn aim_line(
                 AimError::Range { distance, limit } => {
                     format!("Out of range · {distance} cells / max {limit}")
                 }
-                AimError::Facing => "Outside facing · Q / E to turn".into(),
+                AimError::Facing => "Outside facing · turn toward the target".into(),
                 AimError::Unarmed => "No ranged attack".into(),
                 AimError::Blocked(block) => {
                     let (label, cells) = match block {
@@ -170,10 +167,7 @@ fn aim_line(
         hover.text = Some(
             if error == BattleError::NotEnoughAp && command.unit_shot().is_some() {
                 let cost = f32::from(hover.mode.ap_units(weapon)) / f32::from(UNITS_PER_AP);
-                format!(
-                    "{} · needs {cost} AP\n1 Quick · 2 Standard · 3 Aimed",
-                    mode_name(hover.mode)
-                )
+                format!("{} · needs {cost} AP", mode_name(hover.mode))
             } else {
                 explain(StepError::Battle(error)).to_owned()
             },
@@ -307,7 +301,7 @@ fn stray_warning(
 
 /// Resolve on a disposable grid to project visible chain reactions and
 /// surface changes. Only count people the squad can currently identify.
-fn consequences(
+pub(super) fn consequences(
     overlay: &mut Overlay,
     sim: &BattleSim,
     memory: &FogMemory,
@@ -324,7 +318,11 @@ fn consequences(
     let mut scratch = grid.observed_terrain(memory.visible.iter().copied());
     let changes = scratch.damage_chain(at, damage);
     let scrutiny = sim.state().impact_scrutiny(&changes);
-    let mut loss = 0u32;
+    let mut loss = changes
+        .isolated
+        .iter()
+        .filter(|e| e.owner.is_some())
+        .fold(0u32, |n, e| n.saturating_add(e.value));
     let mut releases = Vec::new();
     for (cell, outcome) in changes.outcomes {
         if !memory.visible.contains(&cell) {
@@ -361,6 +359,32 @@ fn consequences(
             "\nRelease · {} · +{scrutiny} scrutiny",
             releases.join(" + ")
         ));
+    }
+    if !changes.blasts.is_empty()
+        && let Some(battle) = sim.battle()
+    {
+        for event in battle.blast_motion(&scratch, &changes.blasts) {
+            match event {
+                sim::events::Event::Displaced { from, to, damage }
+                    if memory.visible.contains(&from) && memory.visible.contains(&to) =>
+                {
+                    overlay.risks.insert(to);
+                    text.push_str(&format!(
+                        "\nKnockback → {}, {} · level {}",
+                        to.x,
+                        to.y,
+                        to.z + 1
+                    ));
+                    if damage > 0 {
+                        text.push_str(&format!(" · fall {damage}"))
+                    }
+                }
+                sim::events::Event::Slam { at, damage } if memory.visible.contains(&at) => {
+                    text.push_str(&format!("\nCollision · {damage} damage"))
+                }
+                _ => {}
+            }
+        }
     }
     for blast in changes.blasts {
         overlay.risks.extend(
@@ -403,11 +427,11 @@ pub(super) fn part(
     let grid = sim.state().grid();
     let Some(part) = grid
         .get(at)
-        .filter(|p| p.blocks() && memory.visible.contains(&at))
+        .filter(|_| grid.targetable(at) && memory.visible.contains(&at))
     else {
         return false;
     };
-    let command = Command::ShootPart {
+    let command = Command::TerrainShot {
         unit: agent.id(),
         at,
     };
@@ -426,8 +450,9 @@ pub(super) fn part(
     hover.overlay.lines.push(line);
     hover.cover = Some(at);
     let mut text = format!(
-        "Shoot {} · Certain · {} AP\n{} HP → {} HP · {:?}",
+        "Shoot {} · {}% hit · {} AP\n{} HP → {} HP · {:?}",
         part_name(part.kind),
+        sim::ranged::terrain_chance(agent, at).unwrap_or_default(),
         weapon.ap,
         part.hp,
         part.hp.saturating_sub(weapon.damage),
@@ -520,7 +545,7 @@ impl WalkCache {
         let left = f32::from(units) / f32::from(UNITS_PER_AP);
         let mut hint = format!("{left} AP left");
         if !inspect {
-            return Some(format!("Move · {hint}   /   Alt for sight"));
+            return Some(format!("Move · {hint}"));
         }
         let overlay = &mut self.overlay;
         overlay.inspect = true;
@@ -796,7 +821,7 @@ mod tests {
         let (sim, memory) = scenario(None, Facing::West);
         let (aim, legal) = inspect(&sim, &memory);
         assert!(!legal && aim.overlay.lines[0].dashed);
-        assert!(aim.text.unwrap().contains("Q / E"));
+        assert!(aim.text.unwrap().contains("turn toward"));
         let (sim, memory) = scenario(Some(at(3, 2)), Facing::East);
         let (aim, legal) = inspect(&sim, &memory);
         assert!(!legal);
@@ -954,7 +979,7 @@ mod impact_tests {
         assert!(part(&mut aim, &sim, &memory, &names, me, at));
         let text = aim.text.as_deref().unwrap();
         for label in [
-            "Certain",
+            "% hit",
             "water main",
             "flood · +2 scrutiny",
             "property 250",

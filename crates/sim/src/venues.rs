@@ -132,6 +132,19 @@ impl Location {
         task: crate::objectives::Task,
         team: Option<FactionId>,
     ) -> SimState {
+        let mut state = self.unfitted(city_seed, owner, heat, seed, task, team);
+        state.furnish(self);
+        state
+    }
+    pub(crate) fn unfitted(
+        self,
+        city_seed: u64,
+        owner: FactionId,
+        heat: u32,
+        seed: u64,
+        task: crate::objectives::Task,
+        team: Option<FactionId>,
+    ) -> SimState {
         crate::assembly::assemble(self, city_seed, |rooms| {
             self.build_section(rooms, owner, heat, seed, task, team)
         })

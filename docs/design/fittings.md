@@ -16,7 +16,7 @@ The [material library](../../crates/game/src/city/fittings/materials.rs) shares 
 | Porcelain | 0.25 | 0 | Glaze and recessed grout |
 | Concrete | 0.91 | 0 | Pits and dirt along joints |
 
-Wear gathers around service plates, bolts and the waterline. Lamps under stair landings light the level below and disappear with the landing. Their housings reach −0.109, above the lowest balcony beam. Where two galleries share an exposed edge, the post and its braces fit in the outer 0.09 of the tile, between 0.41 and 0.50 from the centre. They cut away with the upper level. Service cables and hanging fixtures sit beyond the playable grid. These details leave movement and sight rules unchanged.
+Wear gathers around service plates, bolts and the waterline. Lamps under stair landings light the level below and disappear with the landing. Their housings reach −0.109, above the lowest balcony beam. Where two galleries share an exposed edge, the post and its braces fit in the outer 0.09 of the tile, between 0.41 and 0.50 from the centre. They cut away with the upper level. Decorative service cables and hanging fixtures sit beyond the playable grid. Cargo hoists inside the boundary have working controls. These details leave movement and sight rules unchanged.
 
 Run `cargo run --example calyx_landmarks_check -- /tmp/calyx-finishes 1280 720 finishes` to inspect the nine headquarters and four ordinary buildings. The last digit of each PNG name identifies the view. The opening (0) keeps fog of war. The overview (1), upper deck (2) and entry level (3) reveal the terrain for inspection. The preceding digits give the area index printed during capture.
 
@@ -36,11 +36,19 @@ Use the capture command above with one of these final arguments in place of `fin
 - `motion` captures a 30 fps sequence of planting, channels, machinery, seating and windows. This study damages only the displayed grid and runs without a campaign.
 - `profile` prints CSV rows beginning with `profile`, followed by area, level count, view, sample count and mean, median and 95th percentile frame intervals in milliseconds. Each view discards 45 warm-up frames and measures 120 consecutive wall-clock intervals. The opening uses normal fog. The revealed overview draws all levels. Compare the same resolution and build settings with other builds stopped. These offscreen intervals include the app and renderer and do not measure display refresh or GPU time alone.
 
+### Terrain audit, 2026-12-20
+
+The prototype seed generated 958 sections. The [catalogue check](../../crates/sim/tests/terrain.rs) found 958 public address terminals, 466 privacy curtains, 238 sliding shelves, 236 drains and 184 retractable spans. These are fixture counts. A section can contain several spans. The [site tests](../../crates/sim/tests/sites.rs) check access to a neighbouring tile for every fixture, along with exits, occupants and objectives.
+
+The visual sample covers one front and one service section for each of 30 area types. At 1280 × 720, `floors` produced 164 deck views and `readability` produced 30 × 2 × 3 = 180 views with fog. The sample checks framing and cutaways across the area types. It does not cover every address or every interaction state.
+
+Three `profile` runs sampled 5 sections × 2 views × 120 intervals × 3 runs = 3,600 intervals. Taking the middle of the three medians for each view gave 7.62–11.68 ms across the ten views. Pump Street at deployment had 95th percentiles of 7.65, 111.79 and 9.35 ms. A fourth run after the workspace checks added 1,200 intervals. Pump Street at deployment measured 16.96 ms at the 95th percentile, and all ten views measured 16.96–17.52 ms at that percentile. The earlier spike did not recur. The change in pacing between runs makes these observations unsuitable for a frame-rate guarantee.
+
 ## Pools and channels
 
 Built-in pools and the Reservoir ward service channels have a bed at −0.090, water at 0.134 and stone coping at 0.200 with a brass strip reaching 0.204. These heights use the same local origin as the furniture. Only the outer edges of a basin have coping. The ripple pattern repeats every four tiles. Each cell keeps its own visibility and electrical effects. Narrow channels carry moving glints along the banks. Spills and charged water have no glints.
 
-Spilled water uses a thin overlay centred at 0.220. Bursting a main leaves the original paving and banks in place. Water depth is visual and does not affect movement.
+Spilled water uses a thin overlay centred at 0.220. Bursting a main leaves the original paving and banks in place. Walking costs the same at either depth. Only a permanent basin cushions a fall. A drain clears connected spills and leaves the basin intact. The grid records permanent water before applying district flooding.
 
 ## Worktops
 
@@ -89,3 +97,9 @@ The maximum comes from the highest vertex in each [cached fitting](../../crates/
 | Candles | 1.0115 | 0.5925 | Timber |
 | Files | 0.8200 | 0.5925 | Timber |
 | Tea | 0.7775 | 0.5925 | Timber |
+
+## Interactive fittings
+
+[Hardware](../../crates/game/src/city/fittings/hardware.rs) caches the movable furniture, door frames, valves, controls, grate and deck inserts. The map retains the last visible model and rail mask in fog. The cart and shelves use the same caster and tray construction. A trolley reaches 0.735, a rolling shelf 1.255, a folded curtain 1.2225 and a doorway 1.335. Keep controls near the corner of walkable cells. See [interactive terrain](tactical.md#interactive-terrain-pushing-and-falling) for commands.
+
+The entrance desk is reserved for the local clue. Look for matching ticket numbers in the Concourse, red seals in the Archives, crumbs on café plates and an occupancy light over occasional empty ward beds. Lift-bank directories beyond the brass line use the building’s actual floor labels. The exterior walkways cut away with the far facade and never contribute to the pathfinder.

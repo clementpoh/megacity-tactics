@@ -228,7 +228,7 @@ pub struct SiteRecord {
 
 impl MissionPlan {
     pub fn start(self) -> crate::replay::SimState {
-        let mut state = self.location.operation_in(
+        let state = self.location.operation_in(
             self.city_seed,
             self.context.district_owner,
             self.heat,
@@ -236,6 +236,23 @@ impl MissionPlan {
             self.task,
             self.team,
         );
+        self.prepare(state)
+    }
+    /// Playback of layouts recorded before interactive terrain.
+    pub fn start_legacy(self) -> crate::replay::SimState {
+        let mut state = self.location.unfitted(
+            self.city_seed,
+            self.context.district_owner,
+            self.heat,
+            self.seed,
+            self.task,
+            self.team,
+        );
+        state.legacy_terrain();
+        self.prepare(state)
+    }
+    // Install permanent pools and fixtures before district flooding adds spills.
+    fn prepare(self, mut state: crate::replay::SimState) -> crate::replay::SimState {
         if let Some(lineup) = self.lineup {
             state.deploy(lineup)
         }

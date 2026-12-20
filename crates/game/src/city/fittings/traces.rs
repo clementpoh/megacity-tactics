@@ -5,19 +5,10 @@ use Architecture::*;
 use sim::{
     grid::{GridPos, PartKind},
     objectives::Task,
-    sites::Wing,
 };
 
 pub(crate) fn desk(site: Location) -> GridPos {
-    if site.area() == Area::Market && site.wing() == Wing::Front {
-        let (x, y) = sim::prototype_map::STALLS[0];
-        return GridPos { x, y, z: 0 };
-    }
-    GridPos {
-        x: site.entrance() - 1,
-        y: 2,
-        z: 0,
-    }
+    site.reception()
 }
 
 pub(crate) fn call(site: Location) -> &'static str {
@@ -196,6 +187,12 @@ pub(crate) fn inspect(sim: &crate::battle_view::BattleSim, cell: GridPos) -> Opt
     }
     if part.kind == PartKind::Rubble {
         return None;
+    }
+    if part.kind == PartKind::Prop
+        && (cell.x + cell.y * 3).is_multiple_of(7)
+        && work::prop(site, cell, sim.state().grid()) == Some(Ward)
+    {
+        return Some("Ward bed · The occupancy lamp is red. The sheet has no crease.");
     }
     let start = sim.start().battle()?;
     let objective = start.objective();

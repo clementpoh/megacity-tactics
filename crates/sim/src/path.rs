@@ -46,6 +46,9 @@ pub fn is_standable(grid: &TileGrid, p: GridPos) -> bool {
 
 /// The cost of entering `p` on a straight step, if a unit can stand there.
 pub fn entry_cost(grid: &TileGrid, p: GridPos) -> Option<u32> {
+    if grid.walk_door(p) {
+        return Some(STEP_COST + crate::grid::DOOR_STEP_UNITS);
+    }
     let kind = grid.get(p)?.kind;
     match kind {
         PartKind::Floor | PartKind::Stairs => Some(STEP_COST),
@@ -84,6 +87,9 @@ pub fn step_cost(grid: &TileGrid, from: GridPos, to: GridPos) -> Option<u32> {
             _ => return None,
         }
     };
+    if grid.walk_door(to) {
+        return Some(base + crate::grid::DOOR_STEP_UNITS);
+    }
     let factor = match grid.get(to)?.kind {
         PartKind::Rubble => RUBBLE_FACTOR,
         PartKind::Floor | PartKind::Stairs => 1,
@@ -116,7 +122,7 @@ pub fn corner_blocked(grid: &TileGrid, from: GridPos, to: GridPos) -> bool {
 pub fn neighbours(grid: &TileGrid, p: GridPos) -> Vec<GridPos> {
     let mut out = Vec::with_capacity(10);
     let mut push = |q: Option<GridPos>| {
-        if let Some(q) = q.filter(|q| is_standable(grid, *q)) {
+        if let Some(q) = q.filter(|q| is_standable(grid, *q) || grid.walk_door(*q)) {
             out.push(q);
         }
     };
@@ -183,7 +189,7 @@ pub fn find_path_weighted(
             cost: 0,
         });
     }
-    if blocked(to) || !is_standable(grid, to) {
+    if blocked(to) || (!is_standable(grid, to) && !grid.walk_door(to)) {
         return None;
     }
     let mut best: BTreeMap<GridPos, u32> = BTreeMap::new();

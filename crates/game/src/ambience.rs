@@ -12,8 +12,6 @@ use bevy::{
 };
 use synth::Track;
 
-const TOGGLE_SOUND: KeyCode = KeyCode::KeyV;
-
 pub struct AmbiencePlugin;
 
 impl Plugin for AmbiencePlugin {
@@ -32,11 +30,15 @@ struct Layer {
 fn select(
     sim: Res<BattleSim>,
     paused: Option<Res<BattlePaused>>,
-    keys: Res<ButtonInput<KeyCode>>,
+    keys: crate::controls::Keyboard,
+    menu: Option<Res<crate::battle_view::Menu>>,
     mut muted: Local<bool>,
     disturbance: Res<Disturbance>,
 ) -> Option<(Track, f32)> {
-    if paused.is_none() && keys.just_pressed(TOGGLE_SOUND) {
+    if paused.is_none()
+        && crate::battle_view::free(menu)
+        && keys.pressed(crate::controls::Bind::Mute)
+    {
         *muted = !*muted;
     }
     if *muted || paused.is_some() || sim.battle()?.outcome().is_some() {
@@ -123,7 +125,7 @@ mod tests {
         for expected in [0, 2] {
             let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
             keys.reset_all();
-            keys.press(TOGGLE_SOUND);
+            keys.press(crate::controls::Bind::Mute.default_key());
             app.update();
             assert_eq!(layers.iter(app.world()).count(), 2);
             app.world_mut()

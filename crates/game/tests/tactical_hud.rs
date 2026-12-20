@@ -9,6 +9,9 @@ use sim::grid::GridPos;
 use sim::prototype_map::{prototype_map, prototype_state, prototype_units};
 
 fn battle() -> App {
+    battle_with(prototype_state())
+}
+fn battle_with(state: sim::replay::SimState) -> App {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins)
         .init_resource::<ButtonInput<KeyCode>>()
@@ -20,7 +23,7 @@ fn battle() -> App {
             focus: start_focus(&prototype_units()),
         })
         .add_plugins(BattlePlugin {
-            state: prototype_state(),
+            state,
             enemy_delay: std::time::Duration::ZERO,
         });
     app.world_mut().spawn(Window::default());
@@ -85,7 +88,7 @@ fn focus_preserves_zoom_and_restart_resets_the_view_and_history() {
         target.focus = (21., 21.);
     }
     let offset = app.world().resource::<CameraTarget>().rig.offset();
-    press(&mut app, KeyCode::Tab);
+    press(&mut app, KeyCode::KeyY);
     let target = app.world().resource::<CameraTarget>();
     assert_eq!(target.focus, (2.5, 1.5));
     assert_eq!(target.rig.offset(), offset);
@@ -93,7 +96,10 @@ fn focus_preserves_zoom_and_restart_resets_the_view_and_history() {
     assert_ne!(*app.world().resource::<FogMemory>(), opening);
     press(&mut app, KeyCode::PageDown);
     press(&mut app, KeyCode::KeyL);
+    press(&mut app, KeyCode::Escape); // close log
+    press(&mut app, KeyCode::Escape);
     press(&mut app, KeyCode::KeyR);
+    press(&mut app, KeyCode::Enter);
     let target = app.world().resource::<CameraTarget>();
     assert_eq!(target.focus, start_focus(&prototype_units()));
     assert_eq!(target.focus, app.world().resource::<CameraFocus>().0);
@@ -121,7 +127,7 @@ fn hover_button(app: &mut App, name: &str) {
         .query::<(&Text, &ChildOf)>()
         .iter(world)
         .find(|(text, _)| text.0 == name)
-        .unwrap()
+        .unwrap_or_else(|| panic!("missing button {name}"))
         .1
         .parent();
     let panel = world.get::<ChildOf>(button).unwrap().parent();
@@ -139,28 +145,210 @@ fn hover_button(app: &mut App, name: &str) {
         .set_cursor_position(Some(point));
 }
 
-#[test]
-fn mode_button_explains_the_number_keys_and_cycles_without_spending() {
-    let mut app = battle();
-    hover_button(&mut app, "Standard");
+fn exercise(cells: &[GridPos], civilian: bool) -> App {
+    use sim::{
+        battle::{Battle, Side, Unit},
+        civilians::{Affiliation, Civilian, CivilianId},
+        grid::{Device, MapPart, Material, PartKind, TileGridBuilder},
+        turn::UnitId,
+    };
+    let mut grid = TileGridBuilder::new(9, 7, 2);
+    for x in 0..9 {
+        for y in 0..7 {
+            grid.place(
+                pos(x, y),
+                MapPart {
+                    kind: PartKind::Floor,
+                    material: Material::Concrete,
+                    owner: None,
+                    hp: 10,
+                    value: 0,
+                    embedded: None,
+                },
+            );
+        }
+    }
+    grid.device(pos(2, 3), Device::Curtain);
+    let mut units = vec![
+        Unit::new(UnitId(1), Side::Squad, pos(2, 2), 10, 10).with_weapon(sim::ranged::CARBINE),
+    ];
+    for (i, &at) in cells.iter().enumerate() {
+        units.push(Unit::new(UnitId(10 + i as u16), Side::Enemy, at, 1, 4));
+    }
+    let crowd = if civilian {
+        vec![Civilian::new(CivilianId(1), pos(3, 2), Affiliation::Public)]
+    } else {
+        vec![]
+    };
+    let battle = Battle::with_civilians(units, crowd);
+    battle_with(sim::replay::SimState::mission(grid.build(), 1, battle, 0))
+}
+
+fn pos(x: u16, y: u16) -> GridPos {
+    GridPos { x, y, z: 0 }
+}
+
+fn left(app: &mut App) {
     app.world_mut()
         .resource_mut::<ButtonInput<MouseButton>>()
         .press(MouseButton::Left);
     app.update();
-    for hint in [
-        "1  Quick · 1.5 AP · 55% base",
-        "2  Standard · 2 AP · 75% base",
-        "3  Aimed · 3 AP · 90% base",
-    ] {
-        assert!(shows(&mut app, hint), "{hint}");
+    app.world_mut()
+        .resource_mut::<ButtonInput<MouseButton>>()
+        .reset_all();
+}
+
+#[test]
+fn cycling_targets_and_modes_costs_nothing_until_confirmed() {
+    use KeyCode::*;
+    let mut app = exercise(&[pos(5, 2), pos(3, 2), pos(2, 5)], false);
+    press(&mut app, Tab);
+    assert!(shows(&mut app, "Enemy 10"));
+    assert!(shows(&mut app, "Confirm Standard"));
+    let sim = app.world().resource::<BattleSim>();
+    let b = sim.battle().unwrap();
+    let actor = b.unit(b.active().unwrap()).unwrap();
+    let victim = b.unit(sim::turn::UnitId(10)).unwrap();
+    let expected = [
+        sim::ranged::ShotMode::Quick,
+        sim::ranged::ShotMode::Standard,
+        sim::ranged::ShotMode::Aimed,
+    ]
+    .map(|m| {
+        let (p, _) = sim::ranged::shot_details(sim.state().grid(), actor, victim, m).unwrap();
+        format!(
+            "{}%   ·   {} AP",
+            p.chance,
+            f32::from(p.ap_units) / f32::from(sim::ap::UNITS_PER_AP)
+        )
+    });
+    for title in expected {
+        assert!(shows(&mut app, &title), "{title}");
     }
-    assert!(
-        app.world_mut()
-            .query::<&Text>()
-            .iter(app.world())
-            .any(|t| t.as_str() == "Aimed")
-    );
+    press(&mut app, Tab);
+    assert!(shows(&mut app, "Enemy 11"));
+    assert!(shows(&mut app, "Melee"));
+    assert!(shows(&mut app, "Shove"));
+    press(&mut app, Escape);
+    press(&mut app, Tab);
+    press(&mut app, Digit1);
+    assert!(shows(&mut app, "Confirm Quick"));
+    press(&mut app, Digit3);
+    assert!(shows(&mut app, "Confirm Aimed"));
     assert!(app.world().resource::<BattleSim>().log().is_empty());
+    press(&mut app, Enter);
+    assert!(matches!(
+        app.world().resource::<BattleSim>().log(),
+        [sim::replay::Command::Battle(Command::AimedShot { .. })]
+    ));
+}
+
+#[test]
+fn pointer_and_keyboard_share_the_target_panel_and_confirm_once() {
+    let mut app = exercise(&[pos(5, 2)], false);
+    hover_button(&mut app, "Target");
+    app.update();
+    assert!(shows(&mut app, "1  Quick · 1.5 AP · 55% base"));
+    hover_button(&mut app, "Target");
+    left(&mut app);
+    hover_button(&mut app, "1   Quick");
+    left(&mut app);
+    assert!(shows(&mut app, "Confirm Quick"));
+    assert!(app.world().resource::<BattleSim>().log().is_empty());
+    hover_button(&mut app, "Enter    Confirm Quick");
+    left(&mut app);
+    assert!(matches!(
+        app.world().resource::<BattleSim>().log(),
+        [sim::replay::Command::Battle(Command::QuickShot { .. })]
+    ));
+}
+
+#[test]
+fn keyboard_cursor_operates_a_fixture_and_evacuates_without_revealing_hidden_targets() {
+    use KeyCode::*;
+    let mut app = exercise(&[pos(2, 5)], true);
+    for key in [Enter, ArrowRight, Enter, Enter] {
+        press(&mut app, key);
+    }
+    assert!(matches!(
+        app.world().resource::<BattleSim>().log(),
+        [sim::replay::Command::Battle(Command::Interact { .. })]
+    ));
+    press(&mut app, Tab);
+    assert!(shows(&mut app, "No visible enemies"));
+    for key in [Enter, PageUp] {
+        press(&mut app, key);
+    }
+    assert_eq!(app.world().resource::<View>().0.level(), 1);
+    for key in [PageDown, ArrowUp, Enter] {
+        press(&mut app, key);
+    }
+    assert!(shows(&mut app, "Evacuate"));
+    press(&mut app, Escape);
+    press(&mut app, Enter);
+    press(&mut app, Enter);
+    assert!(matches!(
+        app.world().resource::<BattleSim>().log(),
+        [_, sim::replay::Command::Battle(Command::Evacuate { .. })]
+    ));
+}
+
+#[test]
+fn keyboard_only_mission_walks_finishes_and_replays() {
+    use KeyCode::*;
+    let mut app = exercise(&[pos(5, 2)], false);
+    for key in [Enter, ArrowUp, Enter, Enter, Tab, Digit3, Enter] {
+        press(&mut app, key);
+    }
+    let sim = app.world().resource::<BattleSim>();
+    use sim::replay::Command::Battle;
+    use sim::turn::UnitId;
+    let unit = UnitId(1);
+    assert_eq!(
+        sim.log(),
+        &[
+            Battle(Command::Move {
+                unit,
+                to: pos(3, 2)
+            }),
+            Battle(Command::AimedShot {
+                unit,
+                target: UnitId(10)
+            }),
+        ]
+    );
+    assert_eq!(
+        sim.battle().unwrap().outcome(),
+        Some(sim::battle::Outcome::SquadWon)
+    );
+    assert_eq!(
+        sim::replay::state_hash(&sim::replay::replay(sim.start().clone(), sim.log())),
+        sim::replay::state_hash(sim.state())
+    );
+}
+
+#[test]
+fn unaffordable_choice_stays_open_and_respects_remapped_keys() {
+    use KeyCode::*;
+    use megacity_tactics::controls::{Bind, Bindings};
+    let mut app = exercise(&[pos(6, 2)], false);
+    app.world_mut()
+        .resource_mut::<Bindings>()
+        .rebind(Bind::Aimed, KeyJ)
+        .unwrap();
+    for key in [Enter, ArrowUp, ArrowUp, Enter, Enter, Tab, KeyJ, Enter] {
+        press(&mut app, key);
+    }
+    assert!(shows(&mut app, "J   Aimed"));
+    assert!(shows(&mut app, "Aimed unavailable"));
+    assert!(shows(&mut app, "needs 3 AP"));
+    assert_eq!(app.world().resource::<BattleSim>().log().len(), 2);
+    app.world_mut()
+        .resource_mut::<ButtonInput<MouseButton>>()
+        .press(MouseButton::Right);
+    app.update();
+    assert!(!shows(&mut app, "Aimed unavailable"));
+    assert_eq!(app.world().resource::<BattleSim>().log().len(), 2);
 }
 
 #[test]
@@ -192,7 +380,7 @@ fn objective_focus_cycles_levels_without_revealing_terrain() {
     for (key, z) in [
         (KeyCode::KeyO, 0),
         (KeyCode::KeyO, plan.location.levels() - 1),
-        (KeyCode::Tab, 0),
+        (KeyCode::KeyY, 0),
     ] {
         press(&mut app, key);
         assert_eq!(app.world().resource::<View>().0.level(), z);
@@ -505,4 +693,145 @@ fn mode_switches_are_free_and_watch_ends_the_activation() {
     assert!(b.unit(first).unwrap().watching());
     assert_eq!(b.ap_units(first), 8);
     assert_eq!(sim.log().len(), 1);
+}
+
+#[test]
+fn restart_confirmation_and_cancel_own_their_entire_input_frame() {
+    let mut app = battle();
+    press(&mut app, KeyCode::KeyQ);
+    press(&mut app, KeyCode::KeyR);
+    let before = app.world().resource::<BattleSim>().log().to_vec();
+    assert_eq!(before.len(), 1);
+    press(&mut app, KeyCode::Escape);
+    assert!(shows(&mut app, "MISSION MENU"));
+    press(&mut app, KeyCode::KeyR);
+    assert!(shows(&mut app, "Restart this mission?"));
+    press(&mut app, KeyCode::Space);
+    press(&mut app, KeyCode::Escape);
+    press(&mut app, KeyCode::Escape);
+    assert_eq!(app.world().resource::<BattleSim>().log(), before);
+    assert!(!shows(&mut app, "MISSION MENU"));
+}
+
+#[test]
+fn changing_a_binding_in_the_menu_changes_the_hud_and_actual_input() {
+    use megacity_tactics::controls::{Bind, Bindings};
+    let mut app = battle();
+    press(&mut app, KeyCode::Escape);
+    press(&mut app, KeyCode::KeyB);
+    assert!(shows(&mut app, "KEY BINDINGS"));
+    hover_button(&mut app, "Battle   /   Delay turn     ·     T");
+    app.world_mut()
+        .resource_mut::<ButtonInput<MouseButton>>()
+        .press(MouseButton::Left);
+    app.update();
+    app.world_mut()
+        .resource_mut::<ButtonInput<MouseButton>>()
+        .reset_all();
+    assert!(shows(&mut app, "Press a new key"));
+    press(&mut app, KeyCode::Space);
+    assert!(shows(&mut app, "already used"));
+    press(&mut app, KeyCode::KeyJ);
+    assert_eq!(app.world().resource::<Bindings>().label(Bind::Delay), "J");
+    press(&mut app, KeyCode::Escape);
+    press(&mut app, KeyCode::Escape);
+    press(&mut app, KeyCode::KeyH);
+    assert!(shows(&mut app, "Delay turn"));
+    assert!(
+        app.world_mut()
+            .query::<&Text>()
+            .iter(app.world())
+            .filter(|t| t.as_str() == "J")
+            .count()
+            >= 2
+    );
+    press(&mut app, KeyCode::Escape);
+    press(&mut app, KeyCode::KeyT);
+    assert!(app.world().resource::<BattleSim>().log().is_empty());
+    press(&mut app, KeyCode::KeyJ);
+    assert!(matches!(
+        app.world().resource::<BattleSim>().log(),
+        [sim::replay::Command::Battle(Command::Delay { .. })]
+    ));
+}
+
+#[test]
+fn control_wheel_changes_decks_without_zoom_and_accumulates_trackpad_pixels() {
+    use bevy::input::mouse::{AccumulatedMouseScroll, MouseScrollUnit};
+    let mut app = battle();
+    let distance = app.world().resource::<CameraTarget>().rig.distance();
+    app.insert_resource(AccumulatedMouseScroll {
+        unit: MouseScrollUnit::Pixel,
+        delta: Vec2::new(0., -50.),
+    });
+    app.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .press(KeyCode::ControlRight);
+    app.update();
+    assert_eq!(app.world().resource::<View>().0.level(), 1);
+    app.update();
+    assert_eq!(app.world().resource::<View>().0.level(), 0);
+    assert_eq!(
+        app.world().resource::<CameraTarget>().rig.distance(),
+        distance
+    );
+    app.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .reset_all();
+    app.update();
+    assert!(app.world().resource::<CameraTarget>().rig.distance() > distance);
+}
+
+#[test]
+fn keyboard_only_rebinding_controls_the_cursor_and_target_cycle() {
+    use KeyCode::*;
+    let mut app = exercise(&[pos(5, 2)], false);
+    // Target is on the second bindings page. Navigate there and
+    // change a key without needing a pointer or a real window.
+    for key in [
+        Escape, KeyB, ArrowRight, ArrowDown, ArrowDown, ArrowDown, ArrowDown, ArrowDown, Enter,
+    ] {
+        press(&mut app, key);
+    }
+    assert!(shows(&mut app, "Press a new key"));
+    press(&mut app, KeyJ);
+    assert!(shows(&mut app, "Next visible enemy   ·   J"));
+    for key in [Escape, Escape, Tab] {
+        press(&mut app, key);
+    }
+    assert!(!shows(&mut app, "Confirm Standard"));
+    press(&mut app, KeyJ);
+    assert!(shows(&mut app, "Confirm Standard"));
+    press(&mut app, ArrowLeft);
+    assert!(shows(&mut app, "Confirm Quick"));
+    press(&mut app, Escape);
+    assert!(app.world().resource::<BattleSim>().log().is_empty());
+}
+
+#[test]
+fn enemy_selection_is_invalidated_when_the_mission_is_replaced() {
+    let mut app = exercise(&[pos(5, 2)], false);
+    press(&mut app, KeyCode::Tab);
+    app.world_mut().resource_mut::<BattleSim>().restart();
+    press(&mut app, KeyCode::Enter);
+    assert!(!shows(&mut app, "Confirm Standard"));
+    assert!(app.world().resource::<BattleSim>().log().is_empty());
+}
+
+#[test]
+fn previously_selected_mode_needs_a_fresh_click_before_confirmation() {
+    let mut app = exercise(&[pos(5, 2)], false);
+    for key in [KeyCode::Tab, KeyCode::Digit3, KeyCode::Escape, KeyCode::Tab] {
+        press(&mut app, key);
+    }
+    assert!(shows(&mut app, "Confirm Aimed"));
+    hover_button(&mut app, "3   Aimed");
+    left(&mut app);
+    assert!(app.world().resource::<BattleSim>().log().is_empty());
+    hover_button(&mut app, "3   Aimed");
+    left(&mut app);
+    assert!(matches!(
+        app.world().resource::<BattleSim>().log(),
+        [sim::replay::Command::Battle(Command::AimedShot { .. })]
+    ));
 }

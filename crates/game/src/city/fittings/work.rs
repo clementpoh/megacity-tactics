@@ -352,12 +352,24 @@ fn attach(m: &mut Batch, kind: Top, top: Vec3) {
                 m.disk(top + v(-0.16, 0.225, 0.), 0.18, 0.032, STEEL);
                 m.disk(top + v(-0.16, 0.258, 0.), 0.046, 0.05, OAK);
             } else {
-                m.block(
-                    top + v(-0.165, 0.083, 0.),
-                    v(0.19, 0.042, 0.19),
-                    0.38,
-                    OCHRE,
-                );
+                // Three quarters of toast, cutlery and a trail of crumbs.
+                for (x, z) in [(-1., -1.), (1., -1.), (-1., 1.)] {
+                    m.block(
+                        top + v(-0.16 + x * 0.051, 0.083, z * 0.051),
+                        v(0.095, 0.042, 0.095),
+                        0.,
+                        OCHRE,
+                    );
+                }
+                for i in 0..3 {
+                    m.disk(
+                        top + v(-0.116 + i as f32 * 0.027, 0.062, 0.051 + i as f32 * 0.03),
+                        0.012,
+                        0.012,
+                        OAK,
+                    );
+                }
+                m.block(top + v(0.06, 0.036, 0.), v(0.021, 0.019, 0.39), 0., STEEL);
             }
             for z in [-0.15, 0.15] {
                 let cup = top + v(0.21, 0.026, z);

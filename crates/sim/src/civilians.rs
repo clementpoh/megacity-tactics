@@ -334,6 +334,8 @@ pub struct Crowd {
     evacuated: Vec<Civilian>,
     // An injury still made news if the civilian later turned.
     injured_before_turning: usize,
+    // Charge the deliberate increment once, even after evacuation or turning.
+    deliberate: std::collections::BTreeSet<CivilianId>,
 }
 
 impl Crowd {
@@ -362,6 +364,7 @@ impl Crowd {
             present,
             evacuated: Vec::new(),
             injured_before_turning: 0,
+            deliberate: Default::default(),
         }
     }
 
@@ -445,6 +448,14 @@ impl Crowd {
             + self.injured_before_turning
     }
 
+    pub(crate) fn impact(&mut self, at: GridPos, from: GridPos, shoved: Option<CivilianId>) {
+        self.injure(&[at], from);
+        if let Some(id) = shoved
+            && self.present.iter().any(|c| c.id == id && c.pos == at)
+        {
+            self.deliberate.insert(id);
+        }
+    }
     pub(crate) fn injury_weight(&self) -> u32 {
         let extra = self
             .present
@@ -452,7 +463,13 @@ impl Crowd {
             .chain(&self.evacuated)
             .filter(|c| c.hurt && c.role == Role::Press)
             .count();
-        u32::try_from(self.hurt().saturating_add(extra)).unwrap_or(u32::MAX)
+        let press = self
+            .present
+            .iter()
+            .chain(&self.evacuated)
+            .filter(|c| c.role == Role::Press && self.deliberate.contains(&c.id))
+            .count();
+        u32::try_from(self.hurt() + extra + self.deliberate.len() + press).unwrap_or(u32::MAX)
     }
 
     /// Violence and noise frighten staying bystanders (ADR 0025): one who can see an act's
@@ -550,7 +567,7 @@ impl Crowd {
     /// cells units stand on.
     pub(crate) fn civilian_phase(
         &mut self,
-        grid: &TileGrid,
+        grid: &mut TileGrid,
         units: &[GridPos],
         reserved: Option<GridPos>,
         alarmed: bool,
@@ -624,7 +641,7 @@ impl Crowd {
     /// The press walks up to `CIVILIAN_STEPS` tiles toward the nearest chaos and stops
     /// within `PRESS_STANDOFF` of it (ADR 0012). It never enters a hazard or an occupied
     /// cell.
-    fn run_press(&mut self, grid: &TileGrid, units: &[GridPos], reserved: Option<GridPos>) {
+    fn run_press(&mut self, grid: &mut TileGrid, units: &[GridPos], reserved: Option<GridPos>) {
         let chaos = chaos(grid, units);
         let near_chaos = |q: GridPos| {
             chaos
@@ -653,7 +670,12 @@ impl Crowd {
                         && !self.occupies(q)
                 };
                 match step_toward(grid, pos, &open, &near_chaos) {
-                    Some(next) => self.present[i].pos = next,
+                    Some(next) => {
+                        if grid.walk_door(next) {
+                            grid.change_door(next);
+                        }
+                        self.present[i].pos = next;
+                    }
                     None => break,
                 }
             }
@@ -730,7 +752,11 @@ impl Crowd {
         near(self.present[i].pos)
     }
 
-    fn run_fleeing_and_evacuation(&mut self, grid: &TileGrid, unit_at: &impl Fn(GridPos) -> bool) {
+    fn run_fleeing_and_evacuation(
+        &mut self,
+        grid: &mut TileGrid,
+        unit_at: &impl Fn(GridPos) -> bool,
+    ) {
         let hazards: Vec<GridPos> = grid
             .iter()
             .map(|(p, _)| p)
@@ -766,7 +792,12 @@ impl Crowd {
                     .or_else(|| step_toward(grid, pos, &open, &|q| grid.is_exit(q)))
                     .or_else(|| step_from_hazards(grid, pos, &dangers, &open));
                 match next {
-                    Some(next) => self.present[i].pos = next,
+                    Some(next) => {
+                        if grid.walk_door(next) {
+                            grid.change_door(next);
+                        }
+                        self.present[i].pos = next;
+                    }
                     None => break,
                 }
             }
@@ -864,4 +895,19 @@ fn step_from_hazards(
         }
     }
     best.map(|(q, _)| q)
+}
+
+impl Crowd {
+    pub(crate) fn displace(&mut self, from: GridPos, to: GridPos) {
+        if let Some(c) = self.present.iter_mut().find(|c| c.pos == from) {
+            c.pos = to;
+        }
+    }
+    pub(crate) fn announce(&mut self, at: GridPos) {
+        for c in &mut self.present {
+            if c.pos.z == at.z && c.role != Role::Press && distance(c.pos, at) <= 6 {
+                c.movement = Movement::Evacuating;
+            }
+        }
+    }
 }

@@ -33,6 +33,8 @@ pub(crate) struct Observation {
     cell: (u16, u16, u8),
     layers: Vec<(crate::Layer, crate::Look)>,
     hp: Option<u16>,
+    #[serde(default)]
+    detail: crate::city::fittings::Detail,
 }
 
 /// Every cell the squad has ever seen.
@@ -87,6 +89,7 @@ impl FogMemory {
             Observation {
                 cell: (p.x, p.y, p.z),
                 layers: crate::cell_looks(grid, p),
+                detail: crate::city::fittings::Detail::observe(grid, p),
                 hp: grid.get(p).map(|part| part.hp),
             },
         );
@@ -100,6 +103,9 @@ impl FogMemory {
         }
     }
 
+    pub(crate) fn detail(&self, p: GridPos) -> Option<crate::city::fittings::Detail> {
+        self.terrain.get(&p).map(|o| o.detail)
+    }
     pub(crate) fn layers(&self, p: GridPos) -> Option<&[(crate::Layer, crate::Look)]> {
         self.terrain.get(&p).map(|o| o.layers.as_slice())
     }

@@ -60,9 +60,9 @@ Only an uncovered miss takes a second draw.
 
 The preview shows the selected cover or the distinct visible contacts along the eight paths. A contact can be closer to the shooter than the intended target. A civilian struck by a stray is injured and flees, with the same injury accounting as a blast.
 
-### 4. Shooting the map always hits
+### 4. Direct shots at terrain
 
-`Command::ShootPart { unit, at }` requires a wall or prop in the active unit's own sight, arc and range. It spends the normal shot AP and applies fixed damage without a random draw. It shares cover impacts' destruction, ownership, noise and chain reactions. Shift-click issues this command. Ordinary adjacent attacks keep their previous controls.
+Shift-click a visible wall, prop or control in the active agent’s arc and range. A legal shot uses the Standard AP cost and rolls once with the agent’s accuracy and distance modifiers. On a hit it uses the normal damage chain. A miss costs AP and makes noise. Melee against parts remains certain. Old `ShootPart` entries keep their automatic hit for replay. See [interactive terrain](0036-interactive-terrain-forced-movement-and-falling.md).
 
 ### 5. Watch (Guard in the interface)
 
@@ -155,7 +155,7 @@ Clement also accepted these on 2026-12-15:
 
 ## Roll source resolved in ADR 0040
 
-Keep ADR 0019's random draws in replay. An accepted unit shot takes one hit draw and only an uncovered miss takes a direction draw. Direct map shots and refused commands consume neither. Original recordings keep the previous cover and miss rules.
+Keep ADR 0019's random draws in replay. An accepted unit shot takes one hit draw and only an uncovered miss takes a direction draw. New direct map shots take one hit draw. Refused commands and legacy map shots consume neither. Original recordings keep the previous cover and miss rules.
 
 ## Proposed amendment (2026-12-17)
 

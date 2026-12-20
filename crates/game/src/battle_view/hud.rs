@@ -5,7 +5,9 @@ use super::{
     unit_status,
 };
 use crate::View;
+pub(crate) mod menu;
 use crate::camera::{CameraFocus, CameraRig, CameraTarget, squad_centre};
+use crate::controls::{Bind, Bindings, Keyboard, SELECT};
 use crate::results::MissionResults;
 use bevy::prelude::*;
 use sim::ap::{AP_CAP, UNITS_PER_AP};
@@ -57,6 +59,7 @@ pub(super) struct Panel;
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Action {
     Mode(ShotMode),
+    Target,
     Watch,
     Delay,
     End,
@@ -83,26 +86,29 @@ pub struct HudInput {
 
 const PAGE_SIZE: usize = 8;
 
-pub(super) fn shortcut(keys: &ButtonInput<KeyCode>) -> Option<Action> {
+pub(super) fn shortcut(keys: &Keyboard) -> Option<Action> {
+    if keys.back() {
+        return Some(Action::Close);
+    }
     [
-        (KeyCode::Digit1, Action::Mode(ShotMode::Quick)),
-        (KeyCode::Digit2, Action::Mode(ShotMode::Standard)),
-        (KeyCode::Digit3, Action::Mode(ShotMode::Aimed)),
-        (KeyCode::KeyG, Action::Watch),
-        (KeyCode::Escape, Action::Close),
-        (KeyCode::KeyH, Action::Help),
-        (KeyCode::KeyL, Action::Log),
-        (KeyCode::Tab, Action::Focus),
-        (KeyCode::KeyO, Action::Objective),
-        (KeyCode::BracketLeft, Action::Older),
-        (KeyCode::BracketRight, Action::Newer),
+        (Bind::Quick, Action::Mode(ShotMode::Quick)),
+        (Bind::Standard, Action::Mode(ShotMode::Standard)),
+        (Bind::Aimed, Action::Mode(ShotMode::Aimed)),
+        (Bind::Watch, Action::Watch),
+        (Bind::Help, Action::Help),
+        (Bind::Log, Action::Log),
+        (Bind::Target, Action::Target),
+        (Bind::Focus, Action::Focus),
+        (Bind::Objective, Action::Objective),
+        (Bind::Older, Action::Older),
+        (Bind::Newer, Action::Newer),
     ]
     .into_iter()
-    .find_map(|(key, action)| keys.just_pressed(key).then_some(action))
+    .find_map(|(key, action)| keys.pressed(key).then_some(action))
 }
 
 pub(super) fn input(
-    keys: Res<ButtonInput<KeyCode>>,
+    keys: Keyboard,
     mouse: Res<ButtonInput<MouseButton>>,
     windows: Query<&Window>,
     panels: Query<(&ComputedNode, &UiGlobalTransform), With<Panel>>,
@@ -142,7 +148,7 @@ pub(super) fn input(
             state.hovered = Some(*action);
         }
         bg.set_if_neq(BackgroundColor(button_color(*action, hovered)));
-        if hovered && mouse.just_pressed(MouseButton::Left) {
+        if hovered && mouse.just_pressed(SELECT) {
             state.pressed = Some(*action);
         }
     }
@@ -163,13 +169,14 @@ pub(super) fn input(
 }
 
 /// Restore the opening shot on launch/restart. During a turn the player
-/// owns the camera, including zoom and yaw when recentering with Tab.
+/// owns the camera, including zoom and yaw when recentering on the agent.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn frame_squad(
     mut sim: ResMut<BattleSim>,
     input: Res<HudInput>,
     mut seen: Local<u64>,
     mut marker: Local<usize>,
+    menu: Res<menu::Menu>,
     paused: Option<Res<BattlePaused>>,
     target: Option<ResMut<CameraTarget>>,
     rig: Option<ResMut<CameraRig>>,
@@ -220,7 +227,7 @@ pub(super) fn frame_squad(
     } else if paused.is_none()
         && let Some(b) = sim.battle()
     {
-        let pos = match input.pressed {
+        let pos = menu.focus().or_else(|| match input.pressed {
             None => crossing.and_then(|id| b.unit(id)).map(|u| u.pos()),
             Some(Action::Focus) => squad_active(&sim)
                 .and_then(|id| b.unit(id))
@@ -232,7 +239,7 @@ pub(super) fn frame_squad(
                 point
             }
             _ => None,
-        };
+        });
         if let Some(pos) = pos {
             target.focus = centre(pos);
             target.rig.frame_level(sim.storey(), pos.z);
@@ -363,6 +370,7 @@ impl HudAssets {
 /// Render only on a presentation change, including live window resizes.
 #[derive(PartialEq)]
 pub(super) struct Snapshot {
+    keys: Bindings,
     mode: ShotMode,
     version: u64,
     size: Vec2,
@@ -381,9 +389,11 @@ pub(super) fn render(
     windows: Query<&Window>,
     sim: Res<BattleSim>,
     assets: Res<HudAssets>,
+    bindings: Res<Bindings>,
     input: Res<HudInput>,
     expanded: Res<CombatLogExpanded>,
     aim: Res<ShotHover>,
+    menu: Res<menu::Menu>,
     view: Option<Res<View>>,
     paused: Option<Res<BattlePaused>>,
     results: Option<Res<MissionResults>>,
@@ -392,21 +402,26 @@ pub(super) fn render(
     let visible = paused.is_none() && results.is_none_or(|r| r.0.is_none());
     let battle = sim.battle().filter(|_| visible);
     let snapshot = battle.map(|_| Snapshot {
+        keys: bindings.clone(),
         mode: input.mode,
         version: sim.version(),
         size: windows
             .single()
             .map_or(Vec2::new(1280., 720.), Window::size),
         level: view.and_then(|v| v.0.focused_level()),
-        hint_left: windows.single().is_ok_and(|w| {
-            w.cursor_position()
-                .is_some_and(|p| p.x > w.width() * 0.5 && p.y > w.height() * 0.45)
-        }) && !expanded.0,
+        hint_left: menu.inspecting()
+            || windows.single().is_ok_and(|w| {
+                w.cursor_position()
+                    .is_some_and(|p| p.x > w.width() * 0.5 && p.y > w.height() * 0.45)
+            }) && !expanded.0,
         hint: aim
             .text
             .clone()
             .or_else(|| sim.refusal().map(|e| explain(e).to_owned()))
-            .or_else(|| super::cross_level(&sim).map(|_| "X · Change floor here".to_owned())),
+            .or_else(|| {
+                super::cross_level(&sim)
+                    .map(|_| format!("{} · Change floor here", bindings.label(Bind::Cross)))
+            }),
         help: input.help && input.generation == sim.generation,
         log: expanded.0,
         page: input.page,
@@ -429,8 +444,10 @@ pub(super) fn render(
         tight,
         margin,
     };
-    ui.header(&mut commands, battle, sim.location());
-    if !state.help || (state.size.y >= 480. && state.size.x >= 740.) {
+    if !state.help || state.size.y >= 685. {
+        ui.header(&mut commands, battle, sim.location());
+    }
+    if !state.help {
         ui.civic(&mut commands, &sim);
     }
     ui.footer(&mut commands, battle);
@@ -444,6 +461,15 @@ struct Layout<'a> {
     margin: f32,
 }
 
+pub(super) fn floor_label(location: Option<sim::sites::Location>, level: Option<u8>) -> String {
+    match (location, level) {
+        (Some(site), Some(z)) => site.floor_label(z),
+        (Some(site), None) => site.floor_range(),
+        (None, Some(0)) => "Ground".into(),
+        (None, Some(z)) => format!("Level {z}"),
+        (None, None) => "All floors".into(),
+    }
+}
 impl Layout<'_> {
     fn header(
         &self,
@@ -453,13 +479,7 @@ impl Layout<'_> {
     ) {
         let f = self.assets;
         let m = self.margin;
-        let level = match (location, self.state.level) {
-            (Some(site), Some(z)) => site.floor_label(z),
-            (Some(site), None) => site.floor_range(),
-            (None, Some(0)) => "Ground".into(),
-            (None, Some(z)) => format!("Level {z}"),
-            (None, None) => "All floors".into(),
-        };
+        let level = floor_label(location, self.state.level);
         let narrow = self.state.size.x < 740.;
         let available = self.state.size.x
             - 2. * m
@@ -699,7 +719,17 @@ impl Layout<'_> {
                         tint,
                         true,
                     ));
-                    p.spawn(f.label(format!("{} HP", unit.hp()), 14., WHITE, true));
+                    p.spawn(row(7.)).with_children(|p| {
+                        p.spawn(f.label(format!("{} HP", unit.hp()), 14., WHITE, true));
+                        if squad && unit.weapon().is_some() && !narrow {
+                            p.spawn(f.label(
+                                super::targeting::mode_name(self.state.mode),
+                                13.,
+                                MUTED,
+                                false,
+                            ));
+                        }
+                    });
                 });
                 p.spawn(column(5.)).with_children(|p| {
                     p.spawn(f.label(
@@ -737,7 +767,13 @@ impl Layout<'_> {
                     });
                 });
                 if squad && !narrow {
-                    f.button(p, Action::Focus, "Tab", "Focus", t);
+                    f.button(
+                        p,
+                        Action::Focus,
+                        self.state.keys.label(Bind::Focus),
+                        "Focus",
+                        t,
+                    );
                 }
             });
         commands
@@ -751,85 +787,105 @@ impl Layout<'_> {
                 f.button(
                     p,
                     Action::Help,
-                    "H",
+                    self.state.keys.label(Bind::Help),
                     if narrow { "Help" } else { "Controls" },
                     t,
                 );
-                f.button(p, Action::Log, "L", "Log", t);
+                f.button(p, Action::Log, self.state.keys.label(Bind::Log), "Log", t);
                 if squad && battle.outcome().is_none() {
                     if active.is_some_and(|u| u.weapon().is_some()) {
-                        let (number, next) = match self.state.mode {
-                            ShotMode::Quick => ("1", ShotMode::Standard),
-                            ShotMode::Standard => ("2", ShotMode::Aimed),
-                            ShotMode::Aimed => ("3", ShotMode::Quick),
-                        };
                         f.button(
                             p,
-                            Action::Mode(next),
-                            if narrow { number } else { "1–3" },
-                            if narrow {
-                                ""
-                            } else {
-                                super::targeting::mode_name(self.state.mode)
-                            },
+                            Action::Target,
+                            self.state.keys.label(Bind::Target),
+                            if narrow { "" } else { "Target" },
                             t,
                         );
-                        f.button(p, Action::Watch, "G", if narrow { "" } else { "Guard" }, t);
+                        f.button(
+                            p,
+                            Action::Watch,
+                            self.state.keys.label(Bind::Watch),
+                            if narrow { "" } else { "Guard" },
+                            t,
+                        );
                     }
-                    f.button(p, Action::Delay, "F", if narrow { "" } else { "Delay" }, t);
-                    f.button(p, Action::End, "Space", "End turn", t);
+                    f.button(
+                        p,
+                        Action::Delay,
+                        self.state.keys.label(Bind::Delay),
+                        if narrow { "" } else { "Delay" },
+                        t,
+                    );
+                    f.button(
+                        p,
+                        Action::End,
+                        self.state.keys.label(Bind::End),
+                        "End turn",
+                        t,
+                    );
                 }
             });
     }
 
     fn controls(&self, commands: &mut Commands, bottom: f32) {
-        const KEYS: &[(&str, &str)] = &[
-            ("Click", "Move, attack, break or evacuate"),
-            ("X", "Take stairs or lift underfoot"),
-            ("U on cyan +", "Use adjacent fixture · 1 AP"),
-            ("Shift + click", "Shoot enemy, wall or prop"),
-            ("1 / 2 / 3", "Quick / Standard / Aimed"),
-            ("G", "Guard · reserve shot, end turn"),
-            ("Hold Alt", "Preview sight and shots"),
-            ("Q / E", "Turn   ·   0.5 AP"),
-            ("Space / F", "End turn / delay"),
-            ("Tab / O", "Focus agent / cycle objectives"),
-            ("WASD / arrows", "Pan camera"),
-            ("Z / C", "Rotate camera"),
-            ("Wheel / − / =", "Zoom"),
-            ("PgUp / PgDn or , / .", "Change level"),
-            ("Home", "Automatic cutaway"),
-            ("L / R", "Combat log / restart mission"),
-            ("V / N", "Mute / steady lighting"),
-        ];
-        const LEGEND: &str = "Green  3+ AP left     Yellow  1–2     Red  0\n\
-            Blue  water     Orange  power     Yellow  gas\n\
-            White  calm     Green  leaving     Purple  witness";
         let f = self.assets;
+        let keys = &self.state.keys;
+        let actions: Vec<_> = Bind::ALL
+            .iter()
+            .filter(|b| b.scope() == crate::controls::Scope::Battle)
+            .collect();
+        let compact = self.state.size.y < 610. || self.state.size.x < 620.;
+        let font = if compact { 12. } else { 14. };
+        let width = if compact { 512. } else { 600. };
+        let card = Node {
+            position_type: PositionType::Absolute,
+            right: px(self.margin),
+            bottom: px(bottom),
+            width: px(width),
+            padding: UiRect::all(px(12)),
+            border_radius: BorderRadius::all(px(10)),
+            ..column(5.)
+        };
+        let title = format!(
+            "CONTROLS     /     {} to close     ·     Esc for menu and key bindings",
+            keys.label(Bind::Help)
+        );
+        let shortcuts = "Click to move or target   ·   Right-click for actions   ·   Wheel to zoom";
+        let navigation = format!(
+            "Enter   Tile cursor / actions / confirm    ·    {} {} {} {}   Navigate    ·    Esc   Back",
+            keys.label(Bind::WestAlt),
+            keys.label(Bind::NorthAlt),
+            keys.label(Bind::SouthAlt),
+            keys.label(Bind::EastAlt)
+        );
+        let legend = "Blue water    ·    Orange power    ·    Yellow gas    ·    Green leaving    ·    Purple witness";
+        let background = BackgroundColor(Color::srgb(0.04, 0.105, 0.14));
         commands
-            .spawn(plate(Node {
-                right: px(self.margin),
-                bottom: px(bottom),
-                width: px(350.),
-                padding: UiRect::all(px(if self.tight { 10 } else { 16 })),
-                ..column(if self.tight { 1. } else { 6. })
-            }))
+            .spawn((Panel, card, background))
             .with_children(|p| {
-                p.spawn(f.label("CONTROLS    /    H to close", 14., MINT, true));
-                for &(key, label) in KEYS {
-                    p.spawn(row(8.)).with_children(|p| {
-                        p.spawn((
-                            Node {
-                                width: px(100),
-                                ..default()
-                            },
-                            f.label(key, 14., GOLD, true),
-                        ));
-                        p.spawn(f.label(label, 14., WHITE, false));
-                    });
-                }
-                p.spawn(f.label("MAP KEY", 13., MINT, true));
-                p.spawn(f.label(LEGEND, 14., WHITE, false));
+                p.spawn(f.label(title, font, MINT, true));
+                p.spawn(f.label(shortcuts, font, WHITE, false));
+                p.spawn(f.label(navigation, font, MINT, true));
+                p.spawn(row(12.)).with_children(|p| {
+                    for group in actions.chunks(actions.len().div_ceil(2)) {
+                        let stack = column(if compact { 0. } else { 2. });
+                        p.spawn(stack).with_children(|p| {
+                            for &&b in group {
+                                let key = Node {
+                                    width: px(if compact { 77. } else { 90. }),
+                                    ..default()
+                                };
+                                p.spawn(row(4.)).with_children(|p| {
+                                    p.spawn((key, f.label(keys.label(b), font, GOLD, true)));
+                                    p.spawn(f.label(b.title(), font, WHITE, false));
+                                });
+                            }
+                        });
+                    }
+                });
+                let map = "MAP KEY    ·    Green 3+ AP    ·    Yellow 1–2    ·    Red 0";
+                p.spawn(f.label(map, font, MINT, true));
+                p.spawn(f.label(legend, font, WHITE, false));
             });
     }
 
@@ -855,7 +911,11 @@ impl Layout<'_> {
                 }))
                 .with_children(|p| {
                     p.spawn(f.label(
-                        format!("COMBAT LOG     {} / {pages}     L to close", pages - page),
+                        format!(
+                            "COMBAT LOG     {} / {pages}     {} to close",
+                            pages - page,
+                            self.state.keys.label(Bind::Log)
+                        ),
                         14.,
                         MINT,
                         true,
@@ -868,10 +928,22 @@ impl Layout<'_> {
                     p.spawn(f.label(text, 15., WHITE, false));
                     p.spawn(row(6.)).with_children(|p| {
                         if page + 1 < pages {
-                            f.button(p, Action::Older, "[", "Older", true);
+                            f.button(
+                                p,
+                                Action::Older,
+                                self.state.keys.label(Bind::Older),
+                                "Older",
+                                true,
+                            );
                         }
                         if page > 0 {
-                            f.button(p, Action::Newer, "]", "Newer", true);
+                            f.button(
+                                p,
+                                Action::Newer,
+                                self.state.keys.label(Bind::Newer),
+                                "Newer",
+                                true,
+                            );
                         }
                     });
                 });

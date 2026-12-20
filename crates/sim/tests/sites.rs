@@ -58,7 +58,10 @@ fn every_address_round_trips_and_all_mission_occupants_can_reach_an_exit() {
         };
         let pump = site.area() == Area::Market && site.wing() == Wing::Front;
         assert_eq!(
-            grid.fixtures().len(),
+            grid.fixtures()
+                .iter()
+                .filter(|(_, f)| !matches!(f, sim::grid::Fixture::Device(_)))
+                .count(),
             if pump {
                 0
             } else if levels == 1 {

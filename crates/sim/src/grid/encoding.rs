@@ -25,15 +25,47 @@ impl TileGrid {
             for &(p, fixture) in self.fixtures() {
                 h.write_u64(position_code(p));
                 h.write_u64(match fixture {
+                    Fixture::Device(d) => d.code(),
                     Fixture::Door => 1,
                     Fixture::Lift => 2,
                     Fixture::Vent => 3,
                     Fixture::Console { .. } => 4,
                 });
+                if let Fixture::Device(d) = fixture
+                    && let Some(q) = d.link()
+                {
+                    h.write_u64(position_code(q));
+                }
                 if let Fixture::Console { door } = fixture {
                     h.write_u64(position_code(door));
                 }
             }
+        }
+        let t = &self.terrain;
+        if t.enabled {
+            h.write_u64(0x54455252);
+        }
+        for (tag, cells) in [
+            (1, &t.pools),
+            (2, &t.switches),
+            (3, &t.outages),
+            (6, &t.tripped),
+        ] {
+            for &p in cells {
+                h.write_u64(tag);
+                h.write_u64(position_code(p));
+            }
+        }
+        for (&(a, b), &hp) in &t.rails {
+            h.write_u64(4);
+            h.write_u64(position_code(a));
+            h.write_u64(position_code(b));
+            h.write_u64(u64::from(hp));
+        }
+        for (&p, slab) in &t.folded {
+            h.write_u64(5);
+            h.write_u64(position_code(p));
+            write_part(h, slab);
         }
         for (pos, part) in self.iter() {
             h.write_u64(u64::from(pos.x));

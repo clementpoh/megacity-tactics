@@ -187,7 +187,7 @@ impl TileGrid {
     }
 
     /// Flood through floor, stairs and rubble within `radius` steps on the same level.
-    fn flood(&mut self, origin: GridPos, radius: u16) {
+    pub(crate) fn flood(&mut self, origin: GridPos, radius: u16) {
         let mut seen = vec![false; self.cells.len()];
         let mut frontier = VecDeque::from([(origin, 0u16)]);
         let mut added = Vec::new();
@@ -238,7 +238,7 @@ impl TileGrid {
         }
     }
 
-    fn water_body(&self, origin: GridPos, seen: &mut [bool]) -> Vec<usize> {
+    pub(super) fn water_body(&self, origin: GridPos, seen: &mut [bool]) -> Vec<usize> {
         let mut body = Vec::new();
         let mut frontier = VecDeque::from([origin]);
         while let Some(p) = frontier.pop_front() {

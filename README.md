@@ -125,7 +125,7 @@ The Senate’s delegates’ aisle occupies floors 67–70.
 
 Run `cargo run -- --section amarant` for a three-floor investigation. These
 standalone cases record tactical replays and leave campaign saves alone.
-Press **R** to retry. Close the window to leave a standalone session.
+To retry, press **Esc**, choose **Restart mission** and confirm. Close the window to leave a standalone session.
 
 | `--section` | Location | Assignment |
 | --- | --- | --- |
@@ -178,7 +178,7 @@ fails infiltration. Losing the squad fails any objective. See
 [ADR 0034](docs/decisions/0034-section-operations.md).
 
 Hover a visible adjacent enemy to see melee odds. A frontal attack has an 80%
-chance to hit. A flank has 100%. Both cost 2 AP. Shift-click to fire instead.
+chance to hit. A flank has 100%. Both cost 2 AP. Select the enemy to compare melee, shove and ranged options.
 Human patrols can scare bystanders through violence. Only Silt and turned
 Windows create horror witnesses.
 
@@ -191,11 +191,24 @@ protected side. Agents beside walls brace between turns. A wall parallel
 to an open lane can leave the agent exposed. Red marks show what a stray
 could hit, including allies and civilians. A solid tracer shows a shot in flight.
 
-In battle, press **1** for Quick (1.5 AP), **2** for Standard (2 AP) or **3**
-for Aimed (3 AP). Hover the mode button to compare costs and chances,
-or click it to cycle. Switching is free. Each agent starts their turn in
-Standard. The carbine's base
-chances are 55%, 75% and 90% respectively.
+**Select an enemy** by clicking it or pressing **Tab** to cycle through enemies
+the squad can see. Compare **1 Quick**, **2 Standard** and **3 Aimed** side by
+side. Each shows the current chance and AP cost. Hover for details or select
+with a number key or the arrows. Standard is the initial choice each turn.
+An unavailable action stays visible so you can inspect the reason.
+
+**Enter** or **Confirm** commits the selected action. You can also click a
+choice and click it again to confirm. The first click on a mode in a newly
+opened panel only selects it, even if it was highlighted already. **Esc** or
+right-click cancels. Selecting a target or changing modes costs nothing.
+
+**Play without a mouse.** Press **Enter** on the map for a tile cursor at the
+active agent. Move one tile per arrow press. Use **Page Up / Page Down** or
+**comma / period** to change floors. Hold **Alt** to preview sight. Press
+**Enter** on a tile to see the same actions as right-click, use the arrows
+to select a row, then **Enter** to confirm. This includes movement, evacuation,
+fixtures and aid. Move the cursor across a rail to select the edge. **Esc**
+backs out one step. Outside the cursor and menus the arrows pan the camera.
 
 Hover **Guard** to preview the area. Turn with **Q / E** before pressing
 **G**. Guard spends 2 AP and ends the agent's turn. The first visible
@@ -204,11 +217,24 @@ The gold eye disappears when the agent reacts or starts their next turn.
 Unused Guard AP is lost.
 
 Hold **Shift** over a visible wall or prop to preview a direct shot.
-**Shift-click** to fire. A legal map shot always hits. Check both owners
+**Shift-click** to fire. Map shots roll at Standard accuracy. Check both owners
 and the highlighted area before breaking a utility. The preview shows
 gunfire and impact scrutiny separately.
 
-Cyan crosses mark controls. Hover and press **U** alongside a control for 1 AP.
+**Right-click** a visible tile for its actions, AP costs and property details.
+Hover an action to preview it. A grey row marked × is unavailable. Click
+outside the menu, right-click again or press **Esc** to dismiss it.
+
+Hold **R** and click a neighbour to shove for 2 AP. Check the landing first.
+Right-click a rail to break it for 2 AP, or **Shift-click** the edge to shoot it.
+Right-click adjacent open air or an open hatch and choose **Drop** to descend
+for the cost of a step. Dropping and landing in a permanent pool each reduce
+the effective fall by one storey.
+
+Cyan crosses mark controls. Hover and press **F** to operate one underfoot
+or alongside the agent for 1 AP. Press **T** to delay the active agent.
+Try the privacy curtains, sliding shelves, bridge spans, drains and public
+address terminals. An ordinary door opens on entry for an extra 0.5 AP.
 Open the shutter directly or at the console, take a lift or vent steam into
 the lobby. **X** uses the stairs or lift underfoot. The view follows the
 agent across floors. Lobby lifts serve the first two levels. Take the stairs
@@ -220,13 +246,21 @@ the opening to select the lower floor. **Page Up** or **,** steps up one floor.
 **Home** restores automatic cutaways while preserving zoom and rotation.
 Hover over the entrance desk and original objective sites for clues.
 
-Press **Tab** to center the view on the active agent and their floor while keeping the current
+Press **Y** to center the view on the active agent and their floor while keeping the current
 zoom and rotation. The mint ring follows the agent as they move. The lower
 left panel shows remaining AP, including partial points.
 
 Press **H** for controls and the map key. **L** opens the combat log. Browse
 older and newer entries with **[** and **]**, and close either panel with
-**Esc**. **R** restarts the mission and restores the opening view.
+**Esc**. Hold **Ctrl** while scrolling to step between floors without zooming.
+
+With panels closed, press **Esc** for the mission menu. Choose **Restart
+mission** (**R**) and confirm with **Enter**, or cancel with **Esc**.
+Choose **Key bindings** (**B**) to change keyboard shortcuts for missions,
+the city and the menu. Choose an action by clicking it or use left/right to page, up/down to choose and **Enter** to edit. Press the new key. Conflicts
+within the same screen are rejected. **Defaults** resets all bindings.
+The game stores overrides in `saves/controls.json`, separately from campaign
+saves. **Esc**, **Enter** and the mouse gestures stay fixed.
 
 During a mission, **V** toggles ambient sound and **N** toggles steady
 lighting. Both choices last until you quit. When the squad sees a Silt

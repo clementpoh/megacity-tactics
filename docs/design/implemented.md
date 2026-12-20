@@ -40,11 +40,15 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0035.filing | Three filing choices, outside claims and heat fallout | Built | `results.rs` | `disclosure_forecasts_match_payment_heat_and_fallout` | 2026-12-19 |
 | 0035.save | Filing controls and journal replay | Built | `saves.rs` | `disclosure_controls_and_reload_match_the_simulation` | 2026-12-19 |
 | 0035.grant | Daily grant of 5 and 25-day restoration route | Built | `city.rs` | `restoring_the_office_on_grants_alone_takes_twenty_five_days` | 2026-12-20 |
-| 0036.1 | One Interact verb for fixtures: doors, shut-offs, hydrants, hatches, suspended loads | Not built | none | none | 2026-12-19 |
-| 0036.2 | Forced movement step table: move, fall, slam; shove and blast knockback | Not built | none | none | 2026-12-19 |
-| 0036.3 | Falling: landing search, fall table, drops, falling objects | Not built | none | none | 2026-12-19 |
-| 0036.4 | Rails stop forced movement and break | Not built | none | none | 2026-12-19 |
+| 0036.1 | Operable doors, locks, valves, hydrants, hatches and loads | Built | `grid/terrain.rs`, `battle/terrain.rs` | `doors_curtains_and_locks_control_sight_and_routes`, `breaker_clears_charge_and_only_the_first_outage_counts`, `a_mount_releases_once_whether_operated_or_broken` | 2026-12-20 |
+| 0036.2 | Shove, collisions, Guard and ordered blast displacement | Built | `battle/terrain.rs` | `a_guard_fires_once_at_the_shoved_unit`, `blast_order_is_spatial_for_every_roster_order`, `slams_break_glass_and_stop_at_a_solid_wall` | 2026-12-20 |
+| 0036.3 | Drops, pools, landing search and falling objects | Built | `battle/terrain.rs` | `one_level_drop_and_permanent_water_each_absorb_one_storey`, `a_falling_barrel_bursts_below_without_knockback`, `falls_never_overlap_or_land_in_walls`, `a_falling_cart_breaks_a_fragile_obstacle_or_leaves_an_invalid_landing_untouched`, `district_flooding_changes_neither_masonry_nor_installed_controls` | 2026-12-20 |
+| 0036.4 | Rails stop forced movement until broken | Built | `grid/terrain.rs` | `a_second_slam_breaks_the_rail_and_the_fall_costs_two_levels`, `railed_shot_has_a_roll_but_an_adjacent_strike_does_not` | 2026-12-20 |
+| 0036.layout | Replay selects the recorded fixture layout | Built | `playtest.rs` | `layout_version_selects_the_original_grid_for_replay` | 2026-12-20 |
+| 0036.controls-extra | Screens, shelves, bridges, drains and evacuation terminals | Built | `battle/terrain.rs` | `rolling_shelves_and_address_terminals_open_an_evacuation_route`, `folding_deck_refuses_an_occupant_and_recovers_the_same_slab`, `a_drain_clears_the_spill_but_preserves_the_basin`, `doors_curtains_and_locks_control_sight_and_routes` | 2026-12-20 |
+| 0036.harm | Harm to a shoved civilian counts as deliberate | Built | `civilians.rs` | `civilian_shove_alone_is_harmless_and_a_slam_counts_once` | 2026-12-20 |
 | 0040.trace | Report the obstruction nearest the viewer | Built | `los.rs` | `sight_reports_the_first_obstruction_from_each_end` | 2026-12-19 |
+| 0040.selection | Compare target-specific modes and confirm one order with either input method | Built | `battle_view/hud/menu.rs`, `battle_view/terrain.rs` | `cycling_targets_and_modes_costs_nothing_until_confirmed`, `pointer_and_keyboard_share_the_target_panel_and_confirm_once`, `previously_selected_mode_needs_a_fresh_click_before_confirmation`, `unaffordable_choice_stays_open_and_respects_remapped_keys`, `enemy_selection_is_invalidated_when_the_mission_is_replaced` | 2026-12-20 |
 | 0040.aim | Distinguish blocked, squad-only and covered shots | Built | `battle_view/targeting.rs` | `targeting_distinguishes_squad_sight_cover_and_obstruction` | 2026-12-19 |
 | 0040.move | Preview available shots from a destination | Built | `battle_view/targeting.rs` | `destination_sight_uses_arrival_facing_budget_and_current_knowledge` | 2026-12-19 |
 | 0040.brace | Wall brace follows the current map | Built | `battle_view/targeting.rs` | `wall_brace_follows_the_grid_without_a_cover_command` | 2026-12-19 |
@@ -54,6 +58,8 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0034.climb | Spiral stair travel and straight lift travel at every height | Built | `models/motion.rs` | `stair_travel_follows_the_same_flight_in_reverse_and_lifts_stay_centred` | 2026-12-19 |
 | 0034.cutaway | Overhead cuts track rotation, preserve fog and yield to explicit floor selection | Built | `cutaway.rs`, `fog.rs` | `automatic_cut_tracks_the_camera_and_restores_the_deck_without_changing_sight` | 2026-12-19 |
 | 0034.decks | Automatic cuts follow agents between stacked decks | Built | `cutaway.rs` | `automatic_cut_clears_multiple_decks_above_an_upper_agent` | 2026-12-19 |
+| 0034.cursor | Navigate tiles, open actions and finish a replayable mission using the keyboard | Built | `battle_view/hud/menu/navigation.rs` | `keyboard_cursor_operates_a_fixture_and_evacuates_without_revealing_hidden_targets`, `keyboard_only_mission_walks_finishes_and_replays` | 2026-12-20 |
+| 0034.bindings | Remap controls from the mission menu and save only valid overrides | Built | `controls.rs`, `battle_view/hud/menu.rs` | `bindings_round_trip_conflicts_are_atomic_and_reset_persists`, `keyboard_only_rebinding_controls_the_cursor_and_target_cycle`, `changing_a_binding_in_the_menu_changes_the_hud_and_actual_input` | 2026-12-20 |
 | 0034.picking | Pick visible floor planes through a cut | Built | `battle_view.rs` | `oblique_picking_uses_the_deck_height_and_skips_cut_tiles` | 2026-12-19 |
 | 0034.layout | Reject incompatible journals before writing | Built | `saves.rs` | `incompatible_layout_stops_campaign_restore_before_autosave` | 2026-12-19 |
 | 0034.furnishings | Area stories, clinical and factory stations, intact controls and exposed utilities across both wings | Built | `fittings.rs` | `every_section_preserves_its_story_workplaces_and_utilities` | 2026-12-19 |
@@ -85,12 +91,12 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0023.2b | Height does not cancel cover | Built | `ranged.rs` `cover_source` | `height_does_not_cancel_cover` | 2026-12-18 |
 | 0023.3 | A covered miss hits the previewed part | Built | `battle.rs` | `seeded_misses_burst_the_main_and_replay_both_owners_in_the_debrief` | 2026-12-19 |
 | 0023.3b | Uncovered misses hit the first contact including friends and civilians | Built | `ranged.rs`, `replay.rs` | `open_miss_traces_the_first_contact_and_can_hit_either_side`, `a_stray_can_injure_a_civilian_or_burst_the_previewed_main` | 2026-12-19 |
-| 0023.4 | Legal shots at a wall or prop always hit | Built | `battle.rs` | `direct_map_shot_is_certain_and_charges_both_owners_without_rng`, `direct_shots_require_a_visible_in_range_part_and_ap` | 2026-12-19 |
+| 0023.4 | Direct map shots roll once and old journals keep automatic hits | Built | `battle.rs` | `direct_terrain_roll_is_recorded_and_legacy_shots_remain_certain`, `direct_shots_require_a_visible_in_range_part_and_ap` | 2026-12-20 |
 | 0040.fog | Only visible stray contacts show in the forecast, log and tracer | Built | `battle_view/targeting.rs`, `battle_view/feedback.rs` | `a_stray_in_fog_stays_out_of_the_forecast_log_and_tracer` | 2026-12-19 |
 | 0040.effects | Preview surface changes, damage and scrutiny on observed terrain | Built | `battle_view/targeting.rs`, `grid.rs` | `map_preview_marks_the_same_flood_as_the_command_and_preserves_fog`, `shooting_a_prop_forecasts_only_observed_chain_reactions` | 2026-12-19 |
 | 0040.journal | Old and new shots retain their own resolution rules | Built | `playtest.rs`, `replay.rs` | `original_and_new_shots_round_trip_in_one_journal`, `legacy_shots_keep_their_old_cover_and_single_draw` | 2026-12-19 |
 | 0040.modes | Quick, Standard and Aimed use the previewed cost and chance | Built | `ranged.rs`, `battle.rs` | `mode_previews_match_exact_spend_roll_and_replay`, `refused_modes_and_watch_preserve_budget_turn_and_rolls` | 2026-12-20 |
-| 0040.controls | Select modes freely and use Guard to end the activation | Built | `battle_view/hud.rs` | `mode_switches_are_free_and_watch_ends_the_activation`, `district_keys_only_select_shot_modes_after_dispatch`, `mode_button_explains_the_number_keys_and_cycles_without_spending` | 2026-12-20 |
+| 0040.controls | Select modes freely and use Guard to end the activation | Built | `battle_view/hud.rs` | `mode_switches_are_free_and_watch_ends_the_activation`, `district_keys_only_select_shot_modes_after_dispatch`, `cycling_targets_and_modes_costs_nothing_until_confirmed` | 2026-12-20 |
 | 0040.playback | Each reaction waits for the triggering step and shows successive HP | Built | `battle_view/feedback.rs` | `two_guard_reactions_use_the_arrival_cell_and_successive_health` | 2026-12-20 |
 | 0023.5 | Guard prepays one reaction to a visible enemy step in range | Built | `battle.rs`, `ranged.rs` | `watch_prepays_once_and_fires_on_the_first_enemy_step_only`, `blocked_or_distant_steps_keep_watch_and_draw_nothing` | 2026-12-20 |
 | 0023.5b | Resolve reactions in initiative order and replay misses | Built | `battle.rs`, `replay.rs` | `multiple_watchers_resolve_in_initiative_order_and_stop_on_death`, `watch_miss_uses_the_post_step_stray_path_and_replays` | 2026-12-20 |
@@ -141,7 +147,7 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0027.commands | Stabilise for 2 AP, restraint pending | Partly | `battle/casualties.rs` | `adjacent_rescue_costs_two_and_wakes_after_three_skips` | 2026-12-20 |
 | 0027.captives | A restrained captive stays down and no longer wakes | Not built | none | none | 2026-12-19 |
 | 0028.horror | Human opposition and gunfire can scare without creating witnesses | Built | `battle.rs` | `ordinary_gunfire_makes_no_witness` | 2026-12-19 |
-| 0028.harm | Accidental injuries draw scrutiny and cost money, deliberate harm and deaths pending | Partly | `results.rs` | `a_press_injury_counts_twice_and_a_blast_supersedes_a_shot` | 2026-12-19 |
+| 0028.harm | Accidental injuries and harmful shoves cost scrutiny and money, deaths pending | Partly | `results.rs` | `a_press_injury_counts_twice_and_a_blast_supersedes_a_shot` | 2026-12-19 |
 | 0028.civhp | A civilian has HP and can be hurt, then go down | Not built | none: civilians have no HP | none | 2026-12-19 |
 | 0028.hunt | Enemies hear noise and turn to face it | Built | `battle/awareness.rs` | `noise_is_a_place_and_turns_the_listener_once` | 2026-12-20 |
 | 0028.fleeing | Every 2 civilians who flee off the map add one scrutiny | Not built | none | none | 2026-12-19 |

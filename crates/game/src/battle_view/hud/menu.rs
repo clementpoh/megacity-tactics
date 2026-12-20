@@ -1,0 +1,630 @@
+//! A modal owns input through the frame it closes, including on the debrief.
+use super::*;
+mod navigation;
+use crate::battle_view::{CombatPlayback, terrain};
+use crate::controls::{BACK, Bind, Bindings, CONFIRM, CONTEXT, SELECT};
+use crate::fog::FogMemory;
+use navigation::Cursor;
+
+#[derive(Default, Clone, PartialEq)]
+pub(in crate::battle_view) enum Screen {
+    #[default]
+    Closed,
+    Pause,
+    Confirm,
+    Keys {
+        page: usize,
+        row: usize,
+        capture: Option<Bind>,
+        message: String,
+    },
+    Cursor(Cursor),
+    Tile(terrain::Choices),
+}
+
+#[derive(Resource, Default)]
+pub(crate) struct Menu {
+    screen: Screen,
+    consumed: bool,
+    origin: Option<Cursor>,
+    pointer: Option<Vec2>,
+    keyboard: bool,
+}
+impl Menu {
+    pub(crate) fn active(&self) -> bool {
+        self.screen != Screen::Closed
+    }
+    pub(in crate::battle_view) fn show(&mut self, choices: terrain::Choices) {
+        self.origin = None;
+        self.keyboard = choices.cursor.is_none();
+        self.screen = Screen::Tile(choices);
+    }
+}
+pub(crate) fn free(menu: Option<Res<Menu>>) -> bool {
+    menu.is_none_or(|m| !m.active() && !m.consumed)
+}
+
+#[derive(Component)]
+pub(in crate::battle_view) struct Root;
+#[derive(Component, Copy, Clone, PartialEq)]
+pub(in crate::battle_view) enum Pick {
+    Back,
+    Restart,
+    Confirm,
+    Keys,
+    Capture(Bind),
+    Page(usize),
+    Reset,
+    Order(usize),
+}
+const ROWS: usize = 8;
+
+#[allow(clippy::too_many_arguments)]
+pub(in crate::battle_view) fn handle(
+    mut menu: ResMut<Menu>,
+    mut sim: ResMut<BattleSim>,
+    mut bindings: ResMut<Bindings>,
+    keys: Res<ButtonInput<KeyCode>>,
+    mouse: Res<ButtonInput<MouseButton>>,
+    (windows, camera): (Query<&Window>, Option<Res<CameraTarget>>),
+    mut buttons: Query<(
+        &ComputedNode,
+        &UiGlobalTransform,
+        &Pick,
+        &mut BackgroundColor,
+    )>,
+    mut input: ResMut<HudInput>,
+    mut log: ResMut<CombatLogExpanded>,
+    mut aim: ResMut<ShotHover>,
+    memory: Res<FogMemory>,
+    playback: Res<CombatPlayback>,
+    names: Res<crate::results::FactionNames>,
+) {
+    menu.consumed = menu.active();
+    let cursor = windows
+        .single()
+        .ok()
+        .and_then(Window::physical_cursor_position);
+    let moved = cursor != menu.pointer;
+    menu.pointer = cursor;
+    let pressed = |b| bindings.pressed(&keys, b);
+    let ready = !sim.shot_in_progress(Some(&playback)) && !sim.waiting_for_impact(Some(&playback));
+    if !menu.active() {
+        if keys.just_pressed(BACK) && !input.help && !log.0 {
+            menu.screen = Screen::Pause;
+            *aim = default();
+            input.pressed = None;
+            input.hovered = None;
+        } else if keys.just_pressed(CONFIRM) && ready {
+            menu.begin(&sim);
+            if menu.active() {
+                *aim = default();
+                input.pressed = None;
+                input.hovered = None;
+                input.help = false;
+                log.0 = false;
+            }
+        }
+        return;
+    }
+    // Leave a stationary keyboard forecast intact. A route search and a
+    // preview on a copy of the battle only need to run on input changes.
+    if let Screen::Cursor(c) = &menu.screen
+        && c.valid(&sim)
+        && aim.landing.is_some()
+        && keys.get_just_pressed().next().is_none()
+        && keys.get_just_released().next().is_none()
+        && mouse.get_just_pressed().next().is_none()
+    {
+        return;
+    }
+    input.pressed = None;
+    input.hovered = None;
+    if menu.inspecting() {
+        input.help = false;
+        log.0 = false;
+    }
+    *aim = ShotHover {
+        mode: input.mode,
+        ..default()
+    };
+    let click = mouse.just_pressed(SELECT);
+    let back = keys.just_pressed(BACK) || mouse.just_pressed(CONTEXT);
+    if menu.inspecting() {
+        if moved || click {
+            menu.keyboard = false;
+        }
+        if keys.get_just_pressed().next().is_some() {
+            menu.keyboard = true;
+        }
+
+        let stale = match &menu.screen {
+            Screen::Tile(c) => c.revision != (sim.generation(), sim.version()),
+            Screen::Cursor(c) => !c.valid(&sim),
+            _ => false,
+        };
+        if stale || back {
+            menu.screen = if !stale && keys.just_pressed(BACK) {
+                menu.origin.take().map_or(Screen::Closed, Screen::Cursor)
+            } else {
+                Screen::Closed
+            };
+            menu.origin = None;
+            return;
+        }
+        if pressed(Bind::Target) && menu.cycle(&sim, &memory, &names, input.mode) {
+            return;
+        }
+    }
+    let selected = match &menu.screen {
+        Screen::Tile(c) => Some(Pick::Order(c.selected)),
+        _ => None,
+    };
+    let mut hover = None;
+    for (node, transform, &pick, mut bg) in &mut buttons {
+        let over = (!menu.inspecting() || !menu.keyboard)
+            && cursor.is_some_and(|p| node.contains_point(*transform, p));
+        bg.set_if_neq(BackgroundColor(if over {
+            Color::srgb(0.18, 0.38, 0.41)
+        } else if selected == Some(pick) {
+            Color::srgb(0.075, 0.31, 0.33)
+        } else {
+            SLATE
+        }));
+        if over {
+            hover = Some(pick);
+        }
+    }
+    let pick = if back {
+        Some(Pick::Back)
+    } else if click {
+        hover
+    } else {
+        None
+    };
+    match &mut menu.screen {
+        Screen::Closed => (),
+        Screen::Pause => {
+            if pick == Some(Pick::Back) {
+                menu.screen = Screen::Closed;
+            } else if pick == Some(Pick::Keys) || bindings.pressed(&keys, Bind::Settings) {
+                menu.screen = Screen::Keys {
+                    page: 0,
+                    row: 0,
+                    capture: None,
+                    message: String::new(),
+                };
+            } else if pick == Some(Pick::Restart) || bindings.pressed(&keys, Bind::Restart) {
+                menu.screen = Screen::Confirm;
+            }
+        }
+        Screen::Confirm => {
+            if pick == Some(Pick::Back) {
+                menu.screen = Screen::Pause;
+            } else if pick == Some(Pick::Confirm) || keys.just_pressed(CONFIRM) {
+                sim.restart();
+                menu.screen = Screen::Closed;
+            }
+        }
+        Screen::Keys {
+            page,
+            row,
+            capture,
+            message,
+        } => {
+            if let Some(b) = *capture {
+                if pick == Some(Pick::Back) {
+                    *capture = None;
+                    message.clear();
+                } else if let Some(&k) = keys.get_just_pressed().next() {
+                    match bindings.rebind(b, k) {
+                        Ok(()) => {
+                            *capture = None;
+                            *message = format!("{}   ·   {}", b.title(), bindings.label(b));
+                        }
+                        Err(e) => *message = e,
+                    }
+                }
+                return;
+            }
+            let max_page = (Bind::ALL.len() - 1) / ROWS;
+            let last = (Bind::ALL.len() - 1 - *page * ROWS).min(ROWS - 1);
+            let pick = if pressed(Bind::EastAlt) {
+                Some(Pick::Page((*page + 1).min(max_page)))
+            } else if pressed(Bind::WestAlt) {
+                Some(Pick::Page(page.saturating_sub(1)))
+            } else if keys.just_pressed(CONFIRM) {
+                Some(Pick::Capture(Bind::ALL[*page * ROWS + *row]))
+            } else {
+                if pressed(Bind::NorthAlt) {
+                    *row = row.saturating_sub(1);
+                }
+                if pressed(Bind::SouthAlt) {
+                    *row = (*row + 1).min(last);
+                }
+                pick
+            };
+            match pick {
+                Some(Pick::Back) => menu.screen = Screen::Pause,
+                Some(Pick::Capture(b)) => {
+                    *row = Bind::ALL.iter().position(|&key| key == b).unwrap_or(0) % ROWS;
+                    *capture = Some(b);
+                    message.clear();
+                }
+                Some(Pick::Page(n)) => {
+                    *page = n;
+                    *row = 0;
+                    message.clear();
+                }
+                Some(Pick::Reset) => {
+                    *message = bindings
+                        .reset()
+                        .map(|_| "Defaults restored".to_string())
+                        .unwrap_or_else(|e| e)
+                }
+                _ => (),
+            }
+        }
+        Screen::Cursor(c) => {
+            if click {
+                menu.screen = Screen::Closed;
+                return;
+            }
+            let rig = camera.map_or_else(CameraRig::default, |camera| camera.rig);
+            c.step(&sim, &rig, pressed);
+            let choices = c.inspect(
+                &sim,
+                &memory,
+                &names,
+                &mut aim,
+                &bindings,
+                bindings.held(&keys, Bind::Sight),
+            );
+            if keys.just_pressed(CONFIRM)
+                && let Some(choices) = choices
+            {
+                let origin = *c;
+                menu.show(choices);
+                menu.origin = Some(origin);
+            }
+        }
+        Screen::Tile(choices) => {
+            if click && hover.is_none() {
+                menu.screen = Screen::Closed;
+                menu.origin = None;
+                return;
+            }
+            let confirm = navigation::choose(choices, pressed, pick) || keys.just_pressed(CONFIRM);
+            if let Some(mode) = choices
+                .items
+                .get(choices.selected)
+                .and_then(terrain::Item::mode)
+            {
+                input.mode = mode;
+            }
+            aim.landing = Some(choices.at);
+            let preview = match hover {
+                Some(Pick::Order(i)) if !confirm => i,
+                _ => choices.selected,
+            };
+            if let Some(item) = choices.items.get(preview) {
+                item.preview(&sim, &memory, &names, &mut aim);
+                if confirm && item.enabled && ready {
+                    item.issue(&mut sim);
+                    menu.screen = Screen::Closed;
+                    menu.origin = None;
+                }
+            }
+        }
+    }
+}
+
+fn button(
+    f: &HudAssets,
+    p: &mut ChildSpawnerCommands,
+    pick: Pick,
+    title: impl Into<String>,
+    colour: Color,
+) {
+    p.spawn((
+        pick,
+        Node {
+            padding: UiRect::axes(px(12), px(7)),
+            border_radius: BorderRadius::all(px(5)),
+            ..row(4.)
+        },
+        BackgroundColor(SLATE),
+        children![f.label(title, 15., colour, true)],
+    ));
+}
+
+pub(in crate::battle_view) fn draw(
+    mut commands: Commands,
+    (menu, keys): (Res<Menu>, Res<Bindings>),
+    f: Res<HudAssets>,
+    windows: Query<&Window>,
+    roots: Query<Entity, With<Root>>,
+    mut last: Local<Option<(Screen, Vec2)>>,
+    paused: Option<Res<BattlePaused>>,
+) {
+    let size = windows
+        .single()
+        .map_or(Vec2::new(1280., 720.), Window::size);
+    let screen = if paused.is_some() {
+        &Screen::Closed
+    } else {
+        &menu.screen
+    };
+    if last
+        .as_ref()
+        .is_some_and(|(s, v)| s == screen && *v == size)
+        && !keys.is_changed()
+    {
+        return;
+    }
+    *last = Some((screen.clone(), size));
+    for e in &roots {
+        commands.entity(e).despawn();
+    }
+    if matches!(screen, Screen::Closed | Screen::Cursor(_)) {
+        return;
+    }
+    let mut root = Node {
+        position_type: PositionType::Absolute,
+        width: percent(100),
+        height: percent(100),
+        align_items: AlignItems::Center,
+        justify_content: JustifyContent::Center,
+        ..default()
+    };
+    let tile = matches!(screen, Screen::Tile(_));
+    if tile {
+        root.align_items = AlignItems::Start;
+        root.justify_content = JustifyContent::Start;
+    }
+    let width = (if matches!(screen, Screen::Keys { .. }) {
+        440.0_f32
+    } else if matches!(screen, Screen::Tile(c) if c.has_shots()) {
+        400.
+    } else {
+        345.
+    })
+    .min(size.x - 12.);
+    let tint = if tile {
+        Color::NONE
+    } else {
+        Color::srgba(0., 0.03, 0.05, 0.6)
+    };
+    let mut card = Node {
+        width: px(width),
+        padding: UiRect::all(px(14)),
+        border: UiRect::all(px(1)),
+        border_radius: BorderRadius::all(px(10)),
+        ..column(if size.y < 500. { 3. } else { 6. })
+    };
+    if let Screen::Tile(c) = screen {
+        let h = if c.has_shots() {
+            209. + (c.items.len() - 3) as f32 * 40.
+        } else {
+            97. + c.items.len() as f32 * 40.
+        };
+        let cursor = if c.has_shots() { None } else { c.cursor }
+            .unwrap_or(Vec2::new(size.x - width - 28., size.y * 0.43));
+        card.left = px((cursor.x + 10.).min(size.x - width - 6.).max(6.));
+        // Leave the action strip visible when there is room above it.
+        let footer = if size.y >= h + 90. { 84. } else { 6. };
+        card.top = px(cursor.y.min(size.y - h - footer).max(6.));
+    }
+    commands
+        .spawn((Root, GlobalZIndex(200), root, BackgroundColor(tint)))
+        .with_children(|p| {
+            p.spawn((
+                card,
+                BackgroundColor(Color::srgb(0.04, 0.105, 0.14)),
+                BorderColor::all(RIM),
+            ))
+            .with_children(|p| content(p, &f, screen, &keys));
+        });
+}
+
+fn content(p: &mut ChildSpawnerCommands, f: &HudAssets, screen: &Screen, keys: &Bindings) {
+    match screen {
+        Screen::Closed | Screen::Cursor(_) => (),
+        Screen::Pause => {
+            p.spawn(f.label("MISSION MENU", 16., MINT, true));
+            button(f, p, Pick::Back, "Esc    Return", WHITE);
+            for (b, pick) in [(Bind::Settings, Pick::Keys), (Bind::Restart, Pick::Restart)] {
+                button(
+                    f,
+                    p,
+                    pick,
+                    format!("{}    {}", keys.label(b), b.title()),
+                    WHITE,
+                );
+            }
+        }
+        Screen::Confirm => {
+            p.spawn(f.label("Restart this mission?", 19., GOLD, true));
+            p.spawn(f.label(
+                "The squad returns to deployment. All progress in this attempt will be lost.",
+                15.,
+                WHITE,
+                false,
+            ));
+            button(f, p, Pick::Back, "Esc    Cancel", MINT);
+            button(f, p, Pick::Confirm, "Enter    Restart mission", CORAL);
+        }
+        Screen::Keys {
+            page,
+            row,
+            capture,
+            message,
+        } => key_page(p, f, keys, *page, *row, *capture, message),
+        Screen::Tile(c) => {
+            p.spawn(f.label(c.heading.clone(), 16., MINT, true));
+            p.spawn(f.label(c.owner.clone(), 14., MUTED, false));
+            let shots = c.has_shots();
+            if shots {
+                p.spawn(row(6.)).with_children(|p| {
+                    for (i, item) in c.items.iter().enumerate() {
+                        let Some(mode) = item.mode() else { continue };
+                        let key = navigation::MODES
+                            .iter()
+                            .find(|(_, m)| *m == mode)
+                            .unwrap()
+                            .0;
+                        let selected = i == c.selected;
+                        let rim = if selected { MINT } else { RIM };
+                        let color = if item.enabled { WHITE } else { MUTED };
+                        p.spawn((
+                            Pick::Order(i),
+                            Node {
+                                flex_grow: 1.,
+                                flex_basis: px(0),
+                                min_width: px(0),
+                                border: UiRect::all(px(2)),
+                                border_radius: BorderRadius::all(px(6)),
+                                padding: UiRect::axes(px(3), px(9)),
+                                align_items: AlignItems::Center,
+                                ..column(6.)
+                            },
+                            BorderColor::all(rim),
+                            BackgroundColor(SLATE),
+                        ))
+                        .with_children(|p| {
+                            p.spawn(f.label(
+                                format!(
+                                    "{}   {}",
+                                    keys.label(key),
+                                    crate::battle_view::targeting::mode_name(mode)
+                                ),
+                                15.,
+                                if selected { MINT } else { color },
+                                true,
+                            ));
+                            p.spawn(f.label(&item.title, 14., color, true));
+                        });
+                    }
+                });
+            }
+            for (i, item) in c
+                .items
+                .iter()
+                .enumerate()
+                .filter(|(_, item)| item.mode().is_none())
+            {
+                button(
+                    f,
+                    p,
+                    Pick::Order(i),
+                    &item.title,
+                    if !item.enabled {
+                        MUTED
+                    } else if c.selected == i {
+                        MINT
+                    } else {
+                        WHITE
+                    },
+                );
+            }
+            if shots {
+                let item = &c.items[c.selected];
+                let title = item
+                    .mode()
+                    .map(crate::battle_view::targeting::mode_name)
+                    .unwrap_or_else(|| item.title.split("  ·").next().unwrap_or(&item.title));
+                let label = if item.enabled {
+                    format!("Enter    Confirm {title}")
+                } else {
+                    format!("{title} unavailable  ·  See preview")
+                };
+                button(
+                    f,
+                    p,
+                    Pick::Confirm,
+                    label,
+                    if item.enabled { MINT } else { GOLD },
+                );
+            }
+            let hint = if c.items.is_empty() {
+                "No actions here     ·     Esc to close".to_owned()
+            } else if shots {
+                format!(
+                    "{}  Next enemy     ·     {} {}  Choose     ·     Esc  Cancel",
+                    keys.label(Bind::Target),
+                    keys.label(Bind::WestAlt),
+                    keys.label(Bind::EastAlt)
+                )
+            } else {
+                format!(
+                    "{} {}  Choose    ·    Enter  Confirm    ·    Esc  Back",
+                    keys.label(Bind::NorthAlt),
+                    keys.label(Bind::SouthAlt)
+                )
+            };
+            p.spawn(f.label(hint, 13., MUTED, false));
+        }
+    }
+}
+
+fn key_page(
+    p: &mut ChildSpawnerCommands,
+    f: &HudAssets,
+    keys: &Bindings,
+    page: usize,
+    selected: usize,
+    capture: Option<Bind>,
+    message: &str,
+) {
+    let pages = Bind::ALL.len().div_ceil(ROWS);
+    p.spawn(f.label(
+        format!("KEY BINDINGS      {} / {pages}", page + 1),
+        16.,
+        MINT,
+        true,
+    ));
+    let hint = if capture.is_some() {
+        "Press a new key or Esc to cancel".to_owned()
+    } else {
+        format!(
+            "{} {}  Action    {} {}  Page    Enter  Change key",
+            keys.label(Bind::NorthAlt),
+            keys.label(Bind::SouthAlt),
+            keys.label(Bind::WestAlt),
+            keys.label(Bind::EastAlt)
+        )
+    };
+    p.spawn(f.label(hint, 14., MUTED, false));
+    for (i, &b) in Bind::ALL.iter().skip(page * ROWS).take(ROWS).enumerate() {
+        let waiting = capture == Some(b);
+        let k = if waiting { "…" } else { keys.label(b) };
+        button(
+            f,
+            p,
+            Pick::Capture(b),
+            format!("{:?}   /   {}     ·     {k}", b.scope(), b.title()),
+            if waiting {
+                GOLD
+            } else if selected == i {
+                MINT
+            } else {
+                WHITE
+            },
+        );
+    }
+    if !message.is_empty() {
+        p.spawn(f.label(message.to_owned(), 14., GOLD, false));
+    }
+    p.spawn(row(5.)).with_children(|p| {
+        button(f, p, Pick::Back, "Back", WHITE);
+        if capture.is_none() {
+            if page > 0 {
+                button(f, p, Pick::Page(page - 1), "Previous", WHITE);
+            }
+            if page + 1 < pages {
+                button(f, p, Pick::Page(page + 1), "Next", WHITE);
+            }
+            button(f, p, Pick::Reset, "Defaults", GOLD);
+        }
+    });
+}

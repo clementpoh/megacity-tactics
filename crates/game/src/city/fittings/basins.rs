@@ -4,6 +4,10 @@ use super::*;
 use sim::grid::{PartKind, Surface as WaterState};
 
 pub(crate) fn contains(site: Location, grid: &TileGrid, p: GridPos) -> bool {
+    if grid.fitted() {
+        return grid.permanent_pool(p);
+    }
+    // Legacy layouts have no pool metadata.
     // Only the original wet floor can have masonry. The Reservoir ward also
     // has a service channel outside the central plan. Pump Street and the
     // isolated puddle beside the Hub utilities keep their flood overlays.

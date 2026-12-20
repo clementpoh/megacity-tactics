@@ -14,7 +14,7 @@ Squad missions are the core of the game, and they take place in civilian spaces 
 
 - **Action points with carryover**, in the style of Divinity: Original Sin 1. Each soldier has an AP pool (around 4 per turn as a starting point); unspent AP carries over up to a maximum, so a soldier can save up for a big turn.
 - Movement costs AP by distance; shooting, throwing and interacting with objects have varied costs.
-- In the armed prototype, click a visible enemy at range to shoot. Click an adjacent enemy to use melee, or Shift-click to shoot from close range. The shot preview uses the active agent's line of sight and shows the AP cost and the same hit chance used by the seeded roll.
+- Click a visible enemy or press Tab to compare Quick, Standard and Aimed. At close range the same panel also offers melee and shove. Choose an action and confirm it with Enter or the pointer. The [keyboard cursor](ux.md) opens tile actions without the mouse. The shot preview uses the active agent's line of sight and shows the AP cost and the same hit chance used by the seeded roll.
 - **Turn order by initiative**, as in Divinity: each unit acts individually, interleaved with enemies and faction units.
 - **Delay turn:** any unit can move itself later in the round, so the squad can still set up coordinated plays. A delayed unit resumes with its remaining AP. Turn-start effects do not repeat.
 - **Round end.** Witnessing Windows turn, civilians move and spread panic, visiting crews act and surfaces tick. Resolve hazards before scoring the seal. Check squad loss and the objective before starting another round. A round-six finish draws no duration scrutiny.
@@ -37,7 +37,7 @@ The prototype uses the ranged rules in [ADR 0023](../decisions/0023-ranged-comba
 - **The shooter must see the target itself:** its own sight line, front arc and radius. Steam blocks shots as it blocks sight. Damage is fixed per weapon.
 - **Directional cover.** Check the centre and four points around it. A part protecting one point gives half cover. A solid wall protecting at least two gives full cover. Glass, rubble and props give at most half. A wall beside a clear lane can leave a unit exposed.
 - **Misses.** Cover absorbs a miss. In the open a seeded draw selects one of eight paths toward neighbouring cells. The first wall, prop, other unit or civilian on that path can take the hit. A civilian injury adds scrutiny and can send them fleeing. The preview marks visible risks, including friendly fire.
-- **Map shots.** Hold Shift over a visible wall or prop to check the cost, ownership and effects of a hit. Shift-click to fire. A legal shot always hits and uses the same destruction rules as a covered miss. Ordinary adjacent attacks still work.
+- **Map shots.** Hold Shift over a visible wall or prop to check the cost, ownership and effects of a hit. Shift-click to fire. Roll Standard accuracy once. On a hit, apply the same destruction rules as a covered miss. Ordinary adjacent attacks still work.
 - **Guard (G).** The Watch command spends the standard shot cost and ends the turn. The first enemy step in the agent's sight and range triggers a single reaction at −15 percentage points. The whole front arc counts. An unused watch expires at the start of the agent's next turn without a refund.
 - **Noise.** The loudest act each round sets the scrutiny charge. A shot costs 1 and a blast 2. Noise can frighten bystanders but creates no witness.
 - **Shooting a Window before it turns** is proposed, but to onlookers the agency shot a civilian, so it counts as deliberate harm.
@@ -91,29 +91,31 @@ Maps use tile-based destruction on a 3D grid, as in the original X-COM and Apoca
 
 **Pump Street.** Placed with ADR 0026: one gas tank in the market beside the kitchen wall's gas line (at (3,15), so its blast reaches the line), owned by the district with Wellspring gas, and one Watershed water tank in the street between the market and the pump station (at (9,16)), close enough to the market to douse its east end.
 
-**Interactive sections.** A shutter offers a short passage and changes sight when opened. Use it locally or operate the linked reception console. A lobby lift connects the first two floors where installed. Press X on stairs or a lift to change floors. Single-storey sections have neither. Vent machinery briefly fills the approach with steam. Each action costs 1 AP and is recorded for replay. Stairs remain usable without the lift. The worker in the Caisson tunnels has a sheltered duty booth and a fourth stair. Pump Street front keeps its original grid.
+**Interactive sections.** A shutter offers a short passage and changes sight when opened. Use it locally or operate the linked reception console. A lobby lift connects the first two floors where installed. Press X on stairs or a lift to change floors. Single-storey sections have neither. Vent machinery briefly fills the approach with steam. Each action costs 1 AP and is recorded for replay. Stairs remain usable without the lift. The worker in the Caisson tunnels has a sheltered duty booth and a fourth stair. Pump Street front keeps its original floor plan.
 
-**Interactive terrain, pushing and falling.** These rules were decided on 2026-12-20 in [ADR 0036](../decisions/0036-interactive-terrain-forced-movement-and-falling.md) and are not built. The numbers are placeholders.
+### Interactive terrain, pushing and falling
 
-- **Interact.** Every feature is a grid part that one `Interact` (1 AP, on the unit's cell or any of the eight neighbours) changes:
-    - Doors open and close. A closed door blocks sight like a wall.
-    - Locked doors open from their console.
-    - Valves and breakers shut off a line, and a breaker also kills live water.
-    - Hydrants flood one cell around them.
-    - Hatches open into a hole.
-    - Chandeliers and cargo hooks drop their load.
-- **Forced movement.** One step table handles shoves, blast knockback and later creature pulls:
-    - Open cell: the unit moves in and any surface there applies.
-    - Air: the unit falls.
-    - A wall, prop, rail or unit: a slam, 2 lethal damage to both.
-- **Shove.** A shove (2 AP) rolls the melee hit chance and pushes a neighbour one cell straight away. It does no damage itself, so its value comes from the edge, fire, water or glass behind the target. Carts, crates and barrels can be shoved too.
-- **Blasts.** Big blasts (radius 2 or more, such as a gas tank) knock units back one cell. Smaller ones don't.
-- **No roll to use terrain.** Interacting, shoving a prop and a melee attack on a part always succeed. Shots at parts roll like any shot.
-- **Watch.** A unit pushed or knocked into a watcher's arc draws the watch shot.
-- **Falling.** Anything that ends up in air falls to the first floor below. A fall of 1 level deals 2 damage and knocks the unit down. A fall of 2 levels deals 6 and knocks it down. A fall of 3 or more deals 12. Fall damage is lethal and armour does not soak it.
-    - A deliberate drop, or a landing in a pool, counts one level less, so a one-storey drop is free. Dropping is a second way down besides stairs. Going up still needs stairs or a lift.
-    - A falling object takes the same damage and deals it to whatever it lands on.
-- **Rails.** Deck edges are railed by default. A rail stops a shove but breaks to one hit (4 HP), so a gallery shove takes two actions.
+[Interactive terrain](../decisions/0036-interactive-terrain-forced-movement-and-falling.md) extends the section controls. Press F on a control underfoot or one of the eight adjacent tiles on the same floor. A sealed diagonal blocks reach. A refused action costs nothing.
+
+- Walk through a door for an extra half AP or close it for 1 AP. A locked door needs its keypad or destruction. A drawn curtain interrupts sight while permitting passage.
+- Move shelves between bays, fold or extend a bridge span, or open a service hatch. An occupied span stays put. Use a public address terminal to send nearby bystanders toward exits.
+- Isolate a line before breaking it to prevent release. The first outage on each line adds one scrutiny. A breaker can discharge the water touched by its broken conduit. A hydrant floods one step. A drain removes connected spills and leaves permanent basins intact.
+- Hold R and click a neighbour to shove for 2 AP. A unit resists with the normal melee roll. Movable cover always moves if the destination is legal. A missed shove spends AP. A harmless push costs no scrutiny. Injuring the civilian being shoved counts as deliberate harm, worth 2 scrutiny and 20 base cover-up cost, doubled for press. Blasts with radius at least two push survivors farthest first. Forced movement leaves facing unchanged and can trigger Guard.
+- A collision deals 2 damage to each side. A rail has 4 HP and gives no cover. Right-click a nearby rail to strike it, or Shift-click the edge to shoot it. A cargo mount can release from its control or from damage.
+- Right-click adjacent air and choose Drop to descend for the cost of a step. Count one fewer storey for a deliberate drop and one fewer for landing in a built-in pool. Spills offer no cushioning. The first two effective storeys cost 2 or 6 HP respectively and cause knockdown. Three or more cost 12 HP. Landings seek a free cell if the impact tile remains occupied.
+
+### Further prop and terrain proposals
+
+These ideas remain proposals. Each needs a clear preview and a test for changes to civilian routes or sight before adoption.
+
+| Idea | Question to playtest |
+| --- | --- |
+| Service ladders and escalators | Can a slow climb or a powered one-way route justify a second path beside the stairs? |
+| Maintenance passages and freight lifts | Can a service detour carry a team past a public aisle without bypassing an objective? |
+| Sluices and sprinklers | Can the player predict which cells will flood or cool, including charged water? |
+| Emergency lighting and window blinds | Can players read changes to sight in a blackout without losing the grid? |
+| Pneumatic tubes | Could a document travel between rooms while the squad protects both endpoints? |
+| Folding partitions | Would changing a room boundary create interesting choices beyond a curtain or a shelf? |
 
 ## Section objectives
 

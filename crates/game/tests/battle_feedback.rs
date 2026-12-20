@@ -143,12 +143,15 @@ fn the_hud_lists_the_turn_order_with_hp() {
 }
 
 #[test]
-fn r_restarts_from_the_starting_state() {
+fn r_alone_preserves_progress_and_an_explicit_restart_restores_the_start() {
     let mut app = app(None);
     app.update();
     press(&mut app, KeyCode::Space); // the enemy plays its turn too
     assert!(!sim(&app).log().is_empty());
+    let before = state_hash(sim(&app).state());
     press(&mut app, KeyCode::KeyR);
+    assert_eq!(before, state_hash(sim(&app).state()));
+    app.world_mut().resource_mut::<BattleSim>().restart();
     assert!(sim(&app).log().is_empty());
     assert_eq!(state_hash(sim(&app).state()), state_hash(&state()));
 }

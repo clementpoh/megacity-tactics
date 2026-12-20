@@ -43,6 +43,16 @@ pub(crate) fn utility_name(system: EmbeddedSystem) -> &'static str {
 /// One line for an event, in the player's terms.
 pub fn line_for(event: &Event, units: &[Unit]) -> String {
     match event {
+        Event::Slam { damage, .. } => format!("Collision · {damage} damage"),
+        Event::Rail { .. } => "Railing broken".into(),
+        Event::Displaced { from, to, damage } => {
+            if from.z != to.z {
+                format!("Fall · {} levels · {damage} damage", from.z.abs_diff(to.z))
+            } else {
+                "Pushed one tile".into()
+            }
+        }
+        Event::TerrainMiss { unit, .. } => format!("{} missed", tag(units, *unit)),
         Event::Watching { unit } => format!("{} on guard", tag(units, *unit)),
         Event::Reaction {
             unit,

@@ -11,13 +11,19 @@ The simulation supplies the shot modifiers, damage, AP, source of cover and the 
 
 Cover applies immediately and depends on the incoming direction. An idle off-turn agent beside a wall braces automatically. This is a visual cue. The agent keeps the same cell, facing and AP, gains no extra modifier and releases the pose if the wall breaks. Rubble can still grant half cover. Aiming on hover also changes only the pose.
 
+## Target selection and confirmation
+
+Use a shared target panel for pointer and keyboard play. Clicking an enemy selects it. Tab cycles only enemies in current squad sight, and Y returns focus to the active agent. Display all three modes together with their target-specific chance and AP cost, including earned adjustments. Keep unavailable choices visible and explain the refusal. Include adjacent actions when relevant. Hover previews, while shortcuts and clicks select.
+
+Opening a target carries the preferred mode forward as a suggestion. Clicking that mode once still selects it. A repeat click, the confirmation button or Enter commits the selected action. Esc and right-click cancel. Invalidate a stale panel if the mission or command revision changes. This protects against accidental orders and keeps preview, selection and cancellation out of replay. Direct clicks on terrain retain their existing behaviour.
+
 ## Phase two
 
 Keep the centre sight test as the gate for targeting. Once sight is clear, measure how much of the target an adjacent part protects. Use integer rays to the centre and four points one third of a cell away on each axis. A single intersection gives half cover. Two or more give the material's full allowance. A corner touch alone counts for zero. A wall running beside an open lane used to catch misses even when it protected none of those points. This change lets the player see when the angle has opened up. See [ADR 0023](0023-ranged-combat-cover-and-watch.md) for ties and impacts.
 
 Shift-hover a wall or prop to forecast a direct shot. Apply the same damage chain to a copy of observed terrain so a hidden tank cannot disclose itself through a second blast. Show changes to property, utilities, surfaces and people in the area. Separate the gunfire charge from extra scrutiny if the part breaks. For an exposed target, list distinct first contacts visible along the eight possible paths. A forecast ends when the path leaves current sight.
 
-Old recorded `shoot` commands keep the three-neighbour rule and single draw. Standard unit shots use `shoot_exposure`, Quick and Aimed use `quick_shot` and `aimed_shot`, and map shots use `shoot_part`. A resumed journal can mix all of these.
+Old recorded `shoot` commands keep the three-neighbour rule and single draw. Standard unit shots use `shoot_exposure`, Quick and Aimed use `quick_shot` and `aimed_shot`, and new map shots use `terrain_shot` or `shoot_rail`. The [interactive terrain decision](0036-interactive-terrain-forced-movement-and-falling.md) requires one Standard accuracy roll. Recorded `shoot_part` commands remain automatic hits. A resumed journal can mix all of these.
 
 ## Phase three (2026-12-20)
 

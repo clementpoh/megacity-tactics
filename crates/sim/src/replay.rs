@@ -79,6 +79,12 @@ pub struct SimState {
 }
 
 impl SimState {
+    pub(crate) fn legacy_terrain(&mut self) {
+        self.grid.legacy_terrain();
+    }
+    pub(crate) fn furnish(&mut self, site: crate::sites::Location) {
+        self.grid.furnish(site);
+    }
     pub(crate) fn deploy(&mut self, lineup: crate::soldiers::Lineup) {
         if let Some(b) = &mut self.battle {
             b.deploy(lineup)
@@ -100,6 +106,14 @@ impl SimState {
         self.rng.position()
     }
 
+    fn tally_isolated(&mut self, systems: &[crate::grid::Embedded]) {
+        for line in systems {
+            if let Some(owner) = line.owner {
+                let cost = self.collateral.entry(owner).or_default();
+                *cost = cost.saturating_add(line.value);
+            }
+        }
+    }
     pub fn collateral(&self) -> &BTreeMap<FactionId, u32> {
         &self.collateral
     }
@@ -290,7 +304,9 @@ pub(crate) fn apply_recording_effects(
     let result = match command {
         Command::Damage { at, amount } => {
             // A raw map command: it reports every part a chain broke, but touches no units.
-            for (_, outcome) in state.grid.damage_chain(*at, *amount).outcomes {
+            let damage = state.grid.damage_chain(*at, *amount);
+            state.tally_isolated(&damage.isolated);
+            for (_, outcome) in damage.outcomes {
                 tally(&mut state.collateral, &outcome);
                 state.scrutiny = state
                     .scrutiny
@@ -303,7 +319,7 @@ pub(crate) fn apply_recording_effects(
                 let round_before = battle.round_number();
                 let injury_before = battle.crowd().injury_weight();
                 // Only a legal, uncovered miss under the new rules consumes
-                // the extra draw. A map shot is certain and consumes neither.
+                // the extra draw. Legacy map shots consume neither draw.
                 let resolution = if let Some((chance, cover)) =
                     battle.attack_preview(&state.grid, *battle_command)
                     && battle.check(&state.grid, *battle_command).is_ok()
@@ -350,7 +366,10 @@ pub(crate) fn apply_recording_effects(
                         if battle_command.unit_shot().is_some()
                             || matches!(
                                 battle_command,
-                                BattleCommand::LegacyShoot { .. } | BattleCommand::ShootPart { .. }
+                                BattleCommand::ShootRail { .. }
+                                    | BattleCommand::LegacyShoot { .. }
+                                    | BattleCommand::ShootPart { .. }
+                                    | BattleCommand::TerrainShot { .. }
                             )
                             || effects
                                 .events
@@ -359,9 +378,11 @@ pub(crate) fn apply_recording_effects(
                         {
                             state.record_noise(round_before, scrutiny::GUNFIRE_ROUND);
                         }
+                        state.scrutiny = state.scrutiny.saturating_add(effects.outages);
                         for &round in &effects.explosion_rounds {
                             state.record_noise(round, scrutiny::EXPLOSION_ROUND);
                         }
+                        state.tally_isolated(&effects.isolated);
                         for outcome in &effects.damage {
                             tally(&mut state.collateral, outcome);
                             state.scrutiny = state

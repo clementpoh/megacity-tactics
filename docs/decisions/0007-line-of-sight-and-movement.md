@@ -28,7 +28,7 @@ Prototype rules, chosen to get witnesses and movement working, not tuned. Number
 
 - A unit can stand on a floor, rubble or stairs. Walls and props fill their cell; an empty cell is air.
 - Steps go to the four neighbours on the same level. ADR 0011 later added diagonal steps; see there.
-- A new part kind, `Stairs`, connects levels: a unit on stairs steps straight up to the cell above, and back down.
+- A new part kind, `Stairs`, connects levels: a unit on stairs steps straight up to the cell above, and back down. [Interactive terrain](0036-interactive-terrain-forced-movement-and-falling.md) adds deliberate drops and forced falls. Walking routes still use stairs.
 - Entering a cell costs 1 (`path::STEP_COST`), and a step onto rubble costs `path::RUBBLE_FACTOR` = 2 times as much, since the design doc calls rubble rough terrain. (Was 1 plus 1 for rubble until the review below.)
 - `find_path` is A* with a Manhattan heuristic and position tie-breaks; `reachable` lists every cell within a budget, for movement range.
 

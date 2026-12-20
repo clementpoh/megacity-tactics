@@ -123,6 +123,7 @@ fn plate(node: Node) -> impl Bundle {
 }
 
 struct Layout {
+    keys: crate::controls::Bindings,
     size: Vec2,
     margin: f32,
     small: bool,
@@ -230,38 +231,20 @@ impl Layout {
                         true,
                     ));
                 }
-                self.button(
-                    p,
-                    Action::Office,
-                    if self.size.x > 940. { "HQ  [B]" } else { "HQ" },
-                );
-                self.button(
-                    p,
-                    Action::Mail,
-                    if self.size.x > 940. {
-                        "Mail  [M]"
+                use crate::controls::Bind;
+                for (action, key, label, threshold) in [
+                    (Action::Office, Bind::Office, "HQ", 940.),
+                    (Action::Mail, Bind::Mail, "Mail", 940.),
+                    (Action::Landmarks, Bind::Landmarks, "Landmarks", 825.),
+                    (Action::Wait, Bind::Wait, "Wait a day", 740.),
+                ] {
+                    let text = if self.size.x > threshold {
+                        format!("{label}  [{}]", self.keys.label(key))
                     } else {
-                        "Mail"
-                    },
-                );
-                self.button(
-                    p,
-                    Action::Landmarks,
-                    if self.size.x < 825. {
-                        "Landmarks"
-                    } else {
-                        "Landmarks    [L]"
-                    },
-                );
-                self.button(
-                    p,
-                    Action::Wait,
-                    if self.size.x < 740. {
-                        "Wait a day"
-                    } else {
-                        "Wait a day    [Space]"
-                    },
-                );
+                        label.to_string()
+                    };
+                    self.button(p, action, text);
+                }
             });
     }
 
@@ -400,7 +383,12 @@ impl Layout {
                         ..row(0.)
                     },
                     BackgroundColor(if selected { MINT } else { tint }),
-                    children![self.label((i + 1).to_string(), 17., INK, true)],
+                    children![self.label(
+                        self.keys.label(crate::controls::DISTRICTS[i]),
+                        17.,
+                        INK,
+                        true
+                    )],
                 ));
                 p.spawn(column(2.)).with_children(|p| {
                     p.spawn(self.label(d.name, 17., if selected { MINT } else { WHITE }, true));
@@ -450,7 +438,14 @@ impl Layout {
                         self.button(p, Action::File(site), "Dossier");
                     }
                     if c.incident(d.id).is_some() {
-                        self.button(p, Action::Launch(i), format!("Deploy    [{}]", i + 1));
+                        self.button(
+                            p,
+                            Action::Launch(i),
+                            format!(
+                                "Deploy    [{}]",
+                                self.keys.label(crate::controls::DISTRICTS[i])
+                            ),
+                        );
                     }
                 });
             }
@@ -699,7 +694,7 @@ pub(super) fn pointer(
         .single()
         .ok()
         .and_then(Window::physical_cursor_position);
-    let pressed = mouse.is_some_and(|m| m.just_pressed(MouseButton::Left));
+    let pressed = mouse.is_some_and(|m| m.just_pressed(crate::controls::SELECT));
     let mut click = None;
     for (node, transform, &action, mut color) in &mut buttons {
         let hovered = cursor.is_some_and(|p| node.contains_point(*transform, p));
@@ -741,6 +736,7 @@ pub(super) fn show_city(
     mut commands: Commands,
     windows: Query<&Window>,
     city: Res<CityLayer>,
+    bindings: Res<crate::controls::Bindings>,
     results: Res<MissionResults>,
     names: Res<FactionNames>,
     selection: Res<Selection>,
@@ -755,6 +751,7 @@ pub(super) fn show_city(
         .map_or(Vec2::new(1280., 720.), Window::size);
     let state = (size, flight.is_some());
     if *last == Some(state)
+        && !bindings.is_changed()
         && !city.is_changed()
         && !results.is_changed()
         && !names.is_changed()
@@ -778,6 +775,7 @@ pub(super) fn show_city(
             .unwrap_or_default()
     };
     let ui = Layout {
+        keys: bindings.clone(),
         size,
         small,
         margin: if small { 8. } else { 16. },
@@ -798,10 +796,13 @@ pub(super) fn show_city(
                 ..row(4.)
             }))
             .with_children(|p| {
+                let selective =
+                    format!("Selective [{}]", bindings.label(crate::controls::Bind::Two));
+                let publish = format!("Publish [{}]", bindings.label(crate::controls::Bind::Three));
                 let choices = &[
                     (Disclosure::Suppress, "Suppress [Enter]"),
-                    (Disclosure::Selective, "Selective [2]"),
-                    (Disclosure::Publish, "Publish [3]"),
+                    (Disclosure::Selective, selective.as_str()),
+                    (Disclosure::Publish, publish.as_str()),
                 ];
                 let options: &[_] = if report.cover_up_cost == 0 {
                     &[(Disclosure::Suppress, "File report [Enter]")]

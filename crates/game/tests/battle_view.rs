@@ -1004,7 +1004,9 @@ fn standard_issue_and_individual_movement_survive_turns_and_restarts() {
         assert_eq!(app.world().get::<Name>(head).unwrap().as_str(), "head");
     }
 
+    press(&mut app, KeyCode::Escape);
     press(&mut app, KeyCode::KeyR);
+    press(&mut app, KeyCode::Enter);
     for ((agent, (pack, number)), socket) in agents.into_iter().zip(attachments).zip(sockets) {
         assert_eq!(
             named_descendant(&mut app, agent, "helmet_socket"),
@@ -1116,14 +1118,14 @@ fn space_ends_the_squad_units_turn() {
 }
 
 #[test]
-fn f_delays_the_squad_units_turn() {
+fn t_delays_the_squad_units_turn() {
     let mut app = app(vec![
         Unit::new(UnitId(1), Side::Squad, at(0, 0), 10, 9),
         Unit::new(UnitId(2), Side::Squad, at(0, 1), 10, 7),
         Unit::new(UnitId(3), Side::Enemy, at(5, 5), 10, 1),
     ]);
     app.update();
-    press(&mut app, KeyCode::KeyF);
+    press(&mut app, KeyCode::KeyT);
     assert_eq!(battle(&app).active(), Some(UnitId(2)));
     assert_eq!(battle(&app).queue_ids().last(), Some(UnitId(1)));
 }

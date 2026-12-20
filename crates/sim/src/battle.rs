@@ -2,12 +2,14 @@
 //!
 //! Every rule here is a prototype choice, recorded as provisional. Numbers live in
 //! named constants so tuning them is a one-line change (ADR 0003 leaves them open).
-//! Units can target map parts as well as units: walls and props, not floors, since
-//! collapse is out of the prototype's scope. Replay decides hits and stray directions.
+//! Walls, props, edge rails and fitted controls can be targeted. Ordinary
+//! floors stay intact. Replay decides hits and stray directions.
 
 mod awareness;
 mod casualties;
 mod encoding;
+mod terrain;
+pub use terrain::{Landing, SHOVE_AP, fall_damage};
 
 use crate::ap::{Ap, UNITS_PER_AP};
 use crate::civilians::{Act, Civilian, CivilianId, Crowd, EVACUATE_AP, EvacuateError, Noise};
@@ -150,6 +152,9 @@ pub struct CoverImpact {
 /// Transient results of a command, kept outside the battle and replay hash.
 #[derive(Default)]
 pub(crate) struct ActionEffects {
+    shoved: Option<CivilianId>,
+    pub(crate) outages: u32,
+    pub(crate) isolated: Vec<crate::grid::Embedded>,
     pub(crate) damage: Vec<DamageOutcome>,
     pub(crate) burning_rounds: u32,
     pub(crate) events: Vec<Event>,
@@ -173,6 +178,7 @@ impl ActionEffects {
         if !damage.blasts.is_empty() && self.explosion_rounds.last() != Some(&round) {
             self.explosion_rounds.push(round);
         }
+        self.isolated.extend(damage.isolated);
         self.blasts.extend(damage.blasts);
     }
 
@@ -326,6 +332,28 @@ impl Unit {
 /// `EndTurn`, which passes the turn on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
+    Shove {
+        unit: UnitId,
+        at: GridPos,
+    },
+    Drop {
+        unit: UnitId,
+        to: GridPos,
+    },
+    BreakRail {
+        unit: UnitId,
+        deck: GridPos,
+        to: GridPos,
+    },
+    ShootRail {
+        unit: UnitId,
+        deck: GridPos,
+        to: GridPos,
+    },
+    TerrainShot {
+        unit: UnitId,
+        at: GridPos,
+    },
     Stabilise {
         unit: UnitId,
         target: UnitId,
@@ -364,7 +392,7 @@ pub enum Command {
         unit: UnitId,
         target: UnitId,
     },
-    /// Direct, certain ranged damage to a visible wall or prop.
+    /// Legacy journal entry. Live orders use TerrainShot.
     ShootPart {
         unit: UnitId,
         at: GridPos,
@@ -812,7 +840,7 @@ impl Battle {
         // Retain the state reached by the best path. A probe starts where
         // its predecessor actually ended, including objectives and hazards.
         let mut paths = std::collections::BTreeMap::new();
-        paths.insert(start, self.clone());
+        paths.insert(start, (self.clone(), grid.clone()));
         let mut open = std::collections::BinaryHeap::new();
         best.insert(start, (start_pool, None));
         open.push((start_pool, start));
@@ -820,11 +848,12 @@ impl Battle {
             if best.get(&pos).is_some_and(|(b, _)| *b > pool) {
                 continue;
             }
-            let Some(current) = paths.remove(&pos) else {
+            let Some((current, board)) = paths.remove(&pos) else {
                 continue;
             };
             for next in step_cells(pos) {
-                let Some(left) = step_cost(grid, pos, next).and_then(|cost| pool.checked_sub(cost))
+                let Some(left) =
+                    step_cost(&board, pos, next).and_then(|cost| pool.checked_sub(cost))
                 else {
                     continue;
                 };
@@ -833,7 +862,8 @@ impl Battle {
                 }
                 let mut probe = current.clone();
                 let cmd = Command::Move { unit: id, to: next };
-                if probe.apply(&mut grid.clone(), cmd).is_err() {
+                let mut next_board = board.clone();
+                if probe.apply(&mut next_board, cmd).is_err() {
                     continue;
                 }
                 best.insert(next, (left, Some(pos)));
@@ -841,7 +871,7 @@ impl Battle {
                 // ends there. Never use a later activation's AP in this route.
                 if left > 0 && probe.outcome().is_none() && probe.same_turn(self.round_number(), id)
                 {
-                    paths.insert(next, probe);
+                    paths.insert(next, (probe, next_board));
                     open.push((left, next));
                 }
             }
@@ -901,6 +931,17 @@ impl Battle {
         command: Command,
     ) -> Option<(u8, Option<GridPos>)> {
         match command {
+            Command::Shove { unit, at } => {
+                let actor = self.unit(unit)?;
+                if let Some(u) = self.units().find(|u| u.pos() == at) {
+                    Some((hit_chance(actor.pos(), at, u.facing()), None))
+                } else {
+                    self.crowd.occupies(at).then_some((BASE_HIT_CHANCE, None))
+                }
+            }
+            Command::ShootRail { unit, deck: at, .. } | Command::TerrainShot { unit, at } => {
+                Some((crate::ranged::terrain_chance(self.unit(unit)?, at)?, None))
+            }
             Command::Attack { unit, target } => {
                 let victim = self.unit(target)?;
                 Some((
@@ -933,11 +974,33 @@ impl Battle {
         let mut before: Vec<GridPos> = self.units.iter().map(|(u, _)| u.pos).collect();
         let ids: Vec<UnitId> = self.units.iter().map(|(u, _)| u.id).collect();
         let mut effects = ActionEffects::default();
+        // A deliberate drop can itself incapacitate its actor before the
+        // hazard queue runs. Ordinary end-turn commands have already advanced.
+        let initial = self.active();
         self.apply_command(grid, &mut effects, command, roll)?;
-        if let Some(Event::Moved { unit, .. }) = effects.events.first().copied()
-            && self.active() == Some(unit)
-            && self.units().any(Unit::watching)
-        {
+        let actor = if matches!(
+            command,
+            Command::Drop { .. } | Command::Interact { .. } | Command::Shove { .. }
+        ) {
+            initial
+        } else {
+            self.active()
+        };
+        self.resolve_hazards(grid, &mut effects);
+        // New arrivals from a chain reaction join the tail of this queue.
+        // Each reaction spends a charge, so the queue is finite.
+        let mut cursor = 0;
+        while let Some(event) = effects.events.get(cursor).copied() {
+            cursor += 1;
+            let Event::Moved { unit, to } = event else {
+                continue;
+            };
+            if self
+                .unit(unit)
+                .is_none_or(|u| u.pos != to || u.down.is_some())
+            {
+                continue;
+            }
             if let Some(i) = ids.iter().position(|&id| id == unit)
                 && let Some(mover) = self.unit(unit)
             {
@@ -945,7 +1008,6 @@ impl Battle {
             }
             // Resolve each watcher against the terrain left by the previous shot.
             // Defer advancing a killed mover's turn until damage has settled.
-            self.resolve_hazards(grid, &mut effects);
             let mut watchers: Vec<_> = self
                 .units()
                 .filter(|u| u.watching())
@@ -975,13 +1037,19 @@ impl Battle {
                 self.resolve_shot(grid, &mut effects, id, &victim, roll, None)?;
                 self.resolve_hazards(grid, &mut effects);
             }
-            if self.active() != Some(unit) && self.outcome().is_none() {
+        }
+        if self.outcome().is_none() {
+            if let Some(id) = self.active()
+                && self.is_knocked_down(id)
+            {
+                self.skip_active_turn(grid, &mut effects);
+            } else if actor != self.active() {
                 self.advance_turn(grid, &mut effects);
             }
-        } else {
-            self.settle(grid, &mut effects);
         }
-        if let Command::Move { unit, .. } | Command::Interact { unit, .. } = command
+        if let Command::Move { unit, .. }
+        | Command::Interact { unit, .. }
+        | Command::Drop { unit, .. } = command
             && let Some(actor) = self
                 .unit(unit)
                 .filter(|u| u.side() == Side::Squad && u.down.is_none())
@@ -1012,6 +1080,26 @@ impl Battle {
         roll: AttackRoll,
     ) -> Result<(), BattleError> {
         match command {
+            Command::Shove { unit, at } => {
+                self.shove(grid, effects, unit, at, roll == AttackRoll::Hit)
+            }
+            Command::Drop { unit, to } => self.drop_from(grid, effects, unit, to),
+            Command::BreakRail { unit, deck, to } => self.break_rail(grid, effects, unit, deck, to),
+            Command::ShootRail { unit, deck, to } => {
+                self.terrain_actor(unit, 0)?;
+                if grid.rail_hp(deck, to) == 0 {
+                    return Err(BattleError::Unavailable);
+                }
+                let (from, damage) =
+                    self.fire(grid, effects, unit, deck, Some(ShotMode::Standard))?;
+                if roll == AttackRoll::Hit {
+                    effects.part_damage(deck, Some(from), grid.strike_rail(deck, to, damage));
+                    effects.events.push(Event::Rail { at: deck });
+                } else {
+                    effects.events.push(Event::TerrainMiss { unit, at: deck });
+                }
+                Ok(())
+            }
             Command::Interact { unit, at } => self.interact(grid, effects, unit, at),
             Command::Move { unit, to } => {
                 self.require_up(unit)?;
@@ -1056,18 +1144,22 @@ impl Battle {
                 self.end_turn(grid, effects);
                 Ok(())
             }
-            Command::ShootPart { unit, at } => {
+            Command::ShootPart { unit, at } | Command::TerrainShot { unit, at } => {
                 self.require_up(unit)?;
                 self.require_active(unit)?;
                 if !grid.in_bounds(at) {
                     return Err(BattleError::OffMap);
                 }
-                if !grid.get(at).is_some_and(|p| p.blocks()) {
+                if !grid.targetable(at) {
                     return Err(BattleError::NotTargetable);
                 }
                 let (from, damage) =
                     self.fire(grid, effects, unit, at, Some(ShotMode::Standard))?;
-                self.impact(grid, effects, from, at, damage, PartHit::Direct);
+                if roll == AttackRoll::Hit || matches!(command, Command::ShootPart { .. }) {
+                    self.impact(grid, effects, from, at, damage, PartHit::Direct);
+                } else {
+                    effects.events.push(Event::TerrainMiss { unit, at });
+                }
                 Ok(())
             }
             Command::AttackPart { unit, at } => {
@@ -1127,7 +1219,7 @@ impl Battle {
         if !in_melee_reach(grid, from, at) {
             return Err(BattleError::OutOfRange);
         }
-        if !grid.get(at).is_some_and(|part| part.blocks()) {
+        if !grid.targetable(at) {
             return Err(BattleError::NotTargetable);
         }
         let ap = self
@@ -1185,7 +1277,10 @@ impl Battle {
             return Err(BattleError::NotSquad);
         }
         let from = actor.pos();
-        if from.z != at.z || u32::from(from.x.abs_diff(at.x)) + u32::from(from.y.abs_diff(at.y)) > 1
+        let diagonal = from.x != at.x && from.y != at.y;
+        if from.z != at.z
+            || (grid.uses_legacy_terrain() && diagonal)
+            || (from != at && !in_melee_reach(grid, from, at))
         {
             return Err(BattleError::OutOfRange);
         }
@@ -1205,6 +1300,7 @@ impl Battle {
                     return Err(BattleError::Unavailable);
                 }
             }
+            Fixture::Device(d) => self.operate(grid, effects, at, d)?,
             Fixture::Vent => grid.vent(at),
             Fixture::Lift => {
                 let to = GridPos { z: at.z ^ 1, ..at };
@@ -1284,26 +1380,17 @@ impl Battle {
     ///   conduit was cut, or the environment phase spread the charge.
     ///
     /// If the active unit dies, the next unit's turn starts, as after any other ended turn.
-    fn settle(&mut self, grid: &mut TileGrid, effects: &mut ActionEffects) {
-        let active = self.active();
-        self.resolve_hazards(grid, effects);
-        if self.outcome().is_none() && self.active() != active {
-            self.advance_turn(grid, effects);
-        }
-    }
-
-    fn resolve_hazards(&mut self, grid: &TileGrid, effects: &mut ActionEffects) {
-        let mut dead: Vec<UnitId> = Vec::new();
-        let fresh: Vec<Blast> = effects.blasts[effects.blasts_resolved..].to_vec();
-        effects.blasts_resolved = effects.blasts.len();
-        for blast in fresh {
-            for (u, _) in &mut self.units {
-                if blast.area.contains(&u.pos) {
-                    u.hp = u.hp.saturating_sub(blast.profile.unit_damage);
-                    if u.hp == 0 && blast.profile.unit_damage > 0 {
-                        dead.push(u.id);
-                    }
-                }
+    fn resolve_hazards(&mut self, grid: &mut TileGrid, effects: &mut ActionEffects) {
+        self.broken_mounts(grid, effects);
+        while let Some(blast) = effects.blasts.get(effects.blasts_resolved).cloned() {
+            effects.blasts_resolved += 1;
+            let victims: Vec<_> = self
+                .units()
+                .filter(|u| blast.area.contains(&u.pos))
+                .map(Unit::pos)
+                .collect();
+            for p in victims {
+                self.hurt_at(effects, p, blast.profile.unit_damage);
             }
             self.crowd.injure(&blast.area, blast.source);
             effects.acts.push(Act {
@@ -1311,22 +1398,16 @@ impl Battle {
                 noise: Noise::Explosion,
                 seen: Vec::new(),
             });
+            self.knockback(grid, effects, &blast);
+            self.broken_mounts(grid, effects);
         }
-        for (u, _) in &self.units {
-            if u.kind == UnitKind::Silt
-                && crate::silt::is_live(grid, u.pos)
-                && !dead.contains(&u.id)
-            {
-                dead.push(u.id);
-            }
-        }
-        if dead.is_empty() {
-            return;
-        }
+        let dead: Vec<_> = self
+            .units()
+            .filter(|u| u.kind == UnitKind::Silt && crate::silt::is_live(grid, u.pos))
+            .map(Unit::id)
+            .collect();
         for id in dead {
-            if self.unit(id).is_some() {
-                self.lethal(id, effects);
-            }
+            self.lethal(id, effects);
         }
     }
 
@@ -1352,7 +1433,12 @@ impl Battle {
         Ok(())
     }
 
-    fn move_unit(&mut self, grid: &TileGrid, id: UnitId, to: GridPos) -> Result<(), BattleError> {
+    fn move_unit(
+        &mut self,
+        grid: &mut TileGrid,
+        id: UnitId,
+        to: GridPos,
+    ) -> Result<(), BattleError> {
         self.require_active(id)?;
         if !grid.in_bounds(to) {
             return Err(BattleError::OffMap);
@@ -1369,7 +1455,7 @@ impl Battle {
             return Err(BattleError::Occupied);
         }
         // ADR 0007: one walkability rule for movement, shared with pathfinding.
-        if !crate::path::is_standable(grid, to) {
+        if !crate::path::is_standable(grid, to) && !grid.walk_door(to) {
             return Err(BattleError::Blocked);
         }
         // ADR 0020: a Silt steps only into flood water.
@@ -1379,9 +1465,15 @@ impl Battle {
             return Err(BattleError::NeedsWater);
         }
         // ADR 0007: rubble costs double, by the same cost rule as pathfinding.
-        let cost = step_cost(grid, from, to).ok_or(BattleError::Blocked)?;
+        let mut cost = step_cost(grid, from, to).ok_or(BattleError::Blocked)?;
+        if grid.walk_door(to) && self.unit(id).is_some_and(|u| u.side == Side::Enemy) {
+            cost = cost.saturating_sub(crate::grid::DOOR_STEP_UNITS as u16);
+        }
         let ap = self.ap_of(id).spend(cost).ok_or(BattleError::NotEnoughAp)?;
         self.set_ap(id, ap);
+        if grid.walk_door(to) {
+            grid.change_door(to);
+        }
         if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
             u.pos = to;
             // A unit faces the way it moved (ADR 0019): the step's direction, when it is one
@@ -1676,6 +1768,16 @@ impl Battle {
             self.pressure
                 .is_some_and(|c| c.secrecy <= crate::pressure::PANIC_LEVEL),
         );
+        let entered: Vec<_> = self
+            .crowd
+            .present()
+            .iter()
+            .map(Civilian::pos)
+            .filter(|p| grid.walk_door(*p))
+            .collect();
+        for p in entered {
+            grid.change_door(p);
+        }
         if let Some(team) = &mut self.team
             && let Some((lead, _)) = self
                 .units

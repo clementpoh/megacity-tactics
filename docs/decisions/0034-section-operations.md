@@ -33,7 +33,7 @@ At the opening the camera frames the squad with all floors enabled. Cut obstruct
 
 ## Local controls
 
-An active standing squad member spends 1 AP to operate a control on the same floor, one orthogonal step away or underfoot. A shutter opens once, directly or from the reception console. The grid wall becomes floor without a damage charge. Sight and movement use that change immediately. The lobby lift connects only the first two floors. It moves an agent to the other pad, checks both landings and applies destination hazards. Ordinary walking routes still use stairs. A vent places steam on up to three eligible cells in the lobby row in front of it. Steam blocks sight for two environment ticks. A destroyed fixture loses its function. Refused interactions consume no AP. Pump Street front retains its original grid.
+An active standing squad member spends 1 AP to operate a control on the same floor, underfoot or in one of the eight neighbouring cells. A diagonal through a closed corner is out of reach. [Interactive terrain](0036-interactive-terrain-forced-movement-and-falling.md) extends this rule to the new fixtures. Earlier recordings keep orthogonal reach. A shutter opens once, directly or from the reception console. The grid wall becomes floor without a damage charge. Sight and movement use that change immediately. The lobby lift connects only the first two floors. It moves an agent to the other pad, checks both landings and applies destination hazards. Ordinary walking routes still use stairs. A vent places steam on up to three eligible cells in the lobby row in front of it. Steam blocks sight for two environment ticks. A destroyed fixture loses its function. Refused interactions consume no AP. Pump Street front retains its original grid.
 
 ## Faction activity
 
@@ -83,3 +83,11 @@ Tactical JSONL recordings are independent. Version 5 includes facing, status dur
 ## Tradeoffs
 
 Loading cost increases with campaign history. Use one writer per slot and the same game build. Changes to campaign generation will need a migration or a new format version. The save retains mission history while a new incident starts with a fresh grid. The three [city proposals](../design/city-proposals.md) are outside this implementation.
+
+## Mission controls
+
+Right-click a visible cell for a menu of contextual actions. Enter starts a keyboard cursor at the active agent. The camera follows it across tiles and levels without changing squad sight. Enter opens the same actions, arrows select and Enter confirms. The arrows resume camera movement after leaving the cursor. Opening a remembered tile can offer a known route without disclosing its current contents. Property details appear alongside the choices. A plain click walks over a floor control, walks through an ordinary door or operates a blocking fixture where possible. Damaging a fixture requires a deliberate action. A rail is selected near its edge so the centre of the cell remains available. An adjacent opening is picked on the agent’s floor before considering the floor below.
+
+Use the [shared bindings](../design/ux.md) to keep frequent actions within reach of the camera keys. The mission menu requires confirmation before restarting because a stray key press could otherwise discard progress. It owns input until the closing frame finishes, including when results are visible. The city cannot debrief an attempt in response to a restart confirmation.
+
+Keyboard overrides live in `saves/controls.json`. Conflict checks apply within each of the battle, city and mission menu contexts. Escape, Enter, pointer buttons and wheel directions stay fixed. Command logs contain the same simulation orders regardless of the binding or menu path. Opening a menu and previewing actions never issue an order.

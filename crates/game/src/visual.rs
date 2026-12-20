@@ -15,6 +15,7 @@ pub(crate) enum Model {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Visual {
+    pub detail: crate::city::fittings::Detail,
     pub model: Model,
     pub rotation: Quat,
 }
@@ -54,12 +55,14 @@ impl Visual {
                 Quat::IDENTITY
             };
             return Some(Self {
+                detail: default(),
                 model: Model::Built(fit),
                 rotation,
             });
         }
         let scene = Scenery::for_cell(look, pos, grid)?;
         Some(Self {
+            detail: default(),
             model: Model::Scene(scene),
             rotation: scene.rotation_at(pos, grid.dims()),
         })

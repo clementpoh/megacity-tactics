@@ -57,19 +57,22 @@ pub fn command_for_click(grid: &TileGrid, battle: &Battle, cell: GridPos) -> Opt
             civilian: c.id(),
         });
     }
+    // A plain click must never break a control. Walk over floor controls
+    // and through ordinary doors. Operate blocking controls where possible.
     if let Some(fixture) = grid.fixture(cell)
-        && fixture != sim::grid::Fixture::Lift
+        && !grid.walk_door(cell)
+        && !sim::path::is_standable(grid, cell)
     {
-        // A diagonal click should never damage a control the player meant to use.
-        if !orthogonal {
-            return None;
-        }
-        return Some(Command::Interact {
-            unit: me.id(),
-            at: cell,
-        });
+        use sim::grid::{Device, Fixture};
+        return match fixture {
+            Fixture::Device(Device::Cart | Device::Barrel | Device::Locked) => None,
+            _ => Some(Command::Interact {
+                unit: me.id(),
+                at: cell,
+            }),
+        };
     }
-    if grid.get(cell).is_some_and(|part| part.blocks()) {
+    if !grid.walk_door(cell) && grid.get(cell).is_some_and(|part| part.blocks()) {
         return Some(Command::AttackPart {
             unit: me.id(),
             at: cell,

@@ -211,33 +211,36 @@ pub fn pan_focus(focus: (f32, f32), dir: (f32, f32), width: f32, depth: f32) -> 
 /// C turn the camera a step left and right about the focus; the mouse wheel and `-` / `=` zoom.
 /// A tap is one step. Every input updates the rig and the camera's transform together.
 pub fn move_camera(
-    keys: Res<ButtonInput<KeyCode>>,
+    keys: crate::controls::Keyboard,
     scroll: Option<Res<bevy::input::mouse::AccumulatedMouseScroll>>,
     mut target: ResMut<CameraTarget>,
     bounds: Option<Res<crate::MapBounds>>,
     time: Res<Time>,
 ) {
+    use crate::controls::Bind::*;
     let dt = time.delta_secs();
 
     // Rotation: Z turns the view left, C turns it right; a press adds one step to the target.
-    if keys.just_pressed(KeyCode::KeyZ) {
+    if keys.pressed(RotateLeft) {
         target.rig.rotate(-CameraRig::ROTATE_STEP);
     }
-    if keys.just_pressed(KeyCode::KeyC) {
+    if keys.pressed(RotateRight) {
         target.rig.rotate(CameraRig::ROTATE_STEP);
     }
 
     // Zoom: the wheel, or `-` out and `=` in. The wheel is continuous, so it scales by how far
     // it scrolled; the keys are one step per press. A wheel up zooms in.
     let mut zoom = 0.0f32;
-    if let Some(scroll) = scroll {
+    if let Some(scroll) = scroll
+        && !keys.held(Floors)
+    {
         // Up (positive) zooms in, which is a negative change in distance.
         zoom -= wheel_steps(scroll.unit, Vec2::new(scroll.delta.x, scroll.delta.y));
     }
-    if keys.just_pressed(KeyCode::Equal) {
+    if keys.pressed(ZoomIn) {
         zoom -= 1.0;
     }
-    if keys.just_pressed(KeyCode::Minus) {
+    if keys.pressed(ZoomOut) {
         zoom += 1.0;
     }
     if zoom != 0.0 {
@@ -247,17 +250,16 @@ pub fn move_camera(
     // Pan: held keys keep moving the target at a steady speed, so a press is smooth, not a
     // single jump. Screen directions, through the target's yaw.
     let mut screen = (0.0f32, 0.0f32);
-    let held = |a: KeyCode, b: KeyCode| keys.pressed(a) || keys.pressed(b);
-    if held(KeyCode::ArrowLeft, KeyCode::KeyA) {
+    if keys.held(West) || keys.held(WestAlt) {
         screen.0 -= 1.0;
     }
-    if held(KeyCode::ArrowRight, KeyCode::KeyD) {
+    if keys.held(East) || keys.held(EastAlt) {
         screen.0 += 1.0;
     }
-    if held(KeyCode::ArrowUp, KeyCode::KeyW) {
+    if keys.held(North) || keys.held(NorthAlt) {
         screen.1 += 1.0;
     }
-    if held(KeyCode::ArrowDown, KeyCode::KeyS) {
+    if keys.held(South) || keys.held(SouthAlt) {
         screen.1 -= 1.0;
     }
     if screen != (0.0, 0.0) {

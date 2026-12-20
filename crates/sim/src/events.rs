@@ -10,6 +10,22 @@ use crate::turn::UnitId;
 /// One thing a command caused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Event {
+    TerrainMiss {
+        unit: UnitId,
+        at: GridPos,
+    },
+    Displaced {
+        from: GridPos,
+        to: GridPos,
+        damage: u16,
+    },
+    Slam {
+        at: GridPos,
+        damage: u16,
+    },
+    Rail {
+        at: GridPos,
+    },
     Bleeding {
         unit: UnitId,
     },

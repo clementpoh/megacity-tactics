@@ -16,6 +16,7 @@ pub mod battle_view;
 pub mod camera;
 pub mod city;
 pub mod combat_log;
+pub mod controls;
 pub mod cutaway;
 mod destruction;
 pub mod fog;
@@ -130,8 +131,12 @@ impl Plugin for MapViewPlugin {
             .add_systems(
                 Update,
                 (
-                    handle_level_keys.run_if(not(resource_exists::<battle_view::BattlePaused>)),
-                    camera::move_camera.run_if(not(resource_exists::<battle_view::BattlePaused>)),
+                    handle_level_keys
+                        .run_if(battle_view::free)
+                        .run_if(not(resource_exists::<battle_view::BattlePaused>)),
+                    camera::move_camera
+                        .run_if(battle_view::free)
+                        .run_if(not(resource_exists::<battle_view::BattlePaused>)),
                     camera::ease_camera,
                     destruction::observe,
                     sync_map,
@@ -403,10 +408,25 @@ fn sync_map(
             }
         };
         for &(layer, look) in looks {
-            wanted.insert(
-                (pos, layer),
-                (look, Visual::resolve(site, pos, original, look, storey)),
-            );
+            let mut model = Visual::resolve(site, pos, original, look, storey);
+            if let Some(visual) = &mut model
+                && let Some(site) = site
+                && layer == Layer::Part
+                && !matches!(look, Look::Part(Shape::Heap, _))
+            {
+                visual.detail = memory
+                    .as_ref()
+                    .and_then(|m| m.detail(pos))
+                    .unwrap_or_else(|| city::fittings::Detail::observe(&grid.0, pos));
+                if let Model::Built(fit) = visual.model {
+                    visual.detail.story(site, pos, fit);
+                }
+                if visual.detail.replaces() {
+                    visual.model = Model::Built(city::fittings::Fitting::Floor(site));
+                    visual.rotation = Quat::IDENTITY;
+                }
+            }
+            wanted.insert((pos, layer), (look, model));
         }
     }
     let broken: BTreeMap<_, _> = wanted
@@ -474,6 +494,7 @@ fn sync_map(
         ));
         if let Some(Visual {
             model: Model::Built(fit),
+            detail,
             ..
         }) = model
         {
@@ -486,7 +507,7 @@ fn sync_map(
             }
             assets
                 .fittings
-                .install(&mut entity, fit, site, pos, original);
+                .install(&mut entity, fit, site, pos, original, detail);
         } else if let Some(Visual {
             model: Model::Scene(model),
             ..
@@ -565,19 +586,38 @@ fn sync_map(
 /// them (laptops). `,` is the `<` key and `.` the `>` key, the old roguelike signs for up and
 /// down stairs.
 pub fn handle_level_keys(
-    keys: Res<ButtonInput<KeyCode>>,
+    keys: controls::Keyboard,
+    scroll: Option<Res<bevy::input::mouse::AccumulatedMouseScroll>>,
+    mut wheel: Local<f32>,
     mut view: ResMut<View>,
     sim: Option<Res<battle_view::BattleSim>>,
     target: Option<ResMut<camera::CameraTarget>>,
     memory: Option<Res<fog::FogMemory>>,
 ) {
-    // The arrow keys and WASD pan the camera (camera.rs), so levels have their own keys.
-    if keys.just_pressed(KeyCode::Home) {
+    use controls::Bind::*;
+    let delta = scroll.map_or(0., |s| camera::wheel_steps(s.unit, s.delta));
+    if !keys.held(Floors) || *wheel * delta < 0. {
+        *wheel = 0.;
+    }
+    if keys.held(Floors) {
+        *wheel += delta;
+    }
+    let steps = wheel.trunc().clamp(-5., 5.) as i32;
+    *wheel = wheel.fract();
+    if keys.pressed(Auto) {
         view.0 = view.0.automatic();
-    } else if keys.any_just_pressed([KeyCode::PageUp, KeyCode::Comma]) {
+    } else if keys.pressed(Up) || keys.pressed(UpAlt) {
         view.0 = view.0.up();
-    } else if keys.any_just_pressed([KeyCode::PageDown, KeyCode::Period]) {
+    } else if keys.pressed(Down) || keys.pressed(DownAlt) {
         view.0 = view.0.down();
+    } else if steps != 0 {
+        for _ in 0..steps.abs() {
+            view.0 = if steps > 0 {
+                view.0.up()
+            } else {
+                view.0.down()
+            };
+        }
     } else {
         return;
     }

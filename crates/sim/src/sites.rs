@@ -326,6 +326,19 @@ impl Location {
             },
         }
     }
+    /// The reception desk carries a story clue and must stay in place.
+    pub fn reception(self) -> crate::grid::GridPos {
+        use crate::grid::GridPos;
+        if self.area() == Area::Market && self.wing() == Wing::Front {
+            let (x, y) = crate::prototype_map::STALLS[0];
+            return GridPos { x, y, z: 0 };
+        }
+        GridPos {
+            x: self.entrance() - 1,
+            y: 2,
+            z: 0,
+        }
+    }
     /// North threshold. The lift/platform centre is one tile past the west jamb.
     pub fn entrance(self) -> u16 {
         use Architecture::*;

@@ -1,6 +1,6 @@
 # 0036: Interactive terrain, forced movement and falling (provisional)
 
-- Status: accepted, not built (Clement decided every open question on 2026-12-20; see "Review" at the end)
+- Status: accepted, playable with the limits below (Clement decided every open question on 2026-12-20; see "Review" at the end)
 - Date: 2026-12-19
 
 Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
@@ -139,7 +139,7 @@ Galleries, balconies and walkways are drawn with rails (ADR 0032), but the grid 
 - **The generator rails every deck edge by default** (as drawn today). Unrailed edges are deliberate: shafts, roof edges, loading bays, holes left by destruction, and later collapse.
 - How the grid stores a rail is left to the build: an edge flag on the deck cell, or a part in the air cell beside it that only forced movement reads. The floor and content split (ADR 0007) may settle it.
 
-### What to build first
+### Original implementation order
 
 If Clement accepts this, the smallest playable slice is:
 
@@ -196,7 +196,7 @@ Each step can be playtested on its own maps. Shut-offs, hydrants, hatches, suspe
 - Every new feature changes something already modelled (sight, movement, surfaces or levels), so none needs a new subsystem.
 - Rails and the roll keep shoves from becoming the best attack on every gallery, and the preview keeps every outcome visible before the player commits.
 
-## Consequences (when built)
+## Consequences
 
 - `Command` gains `Shove { unit, at }` and `Drop { unit, to }`. `Interact` covers the new fixture kinds. All are refused with a reason the HUD can show.
 - `sim` gains a displacement routine (the step table) and a fall routine (the landing search and the fall table), both integer and ordered by position. They run from `Battle`, which changes the map only through `TileGrid`'s checked methods (ADR 0006): slams and falls on parts go through `damage` or `damage_chain`.
@@ -215,7 +215,7 @@ Each step can be playtested on its own maps. Shut-offs, hydrants, hatches, suspe
   - A property test that displacement never puts two units in one cell or a unit in a wall.
   - A property test that knockback order is the same for every permutation of the unit list.
 
-## Amends (if accepted)
+## Amends
 
 - **ADR 0007:** levels also change by dropping. Going up is unchanged.
 - **ADR 0026:** blasts of radius 2 or more knock units back. The open question on pushing barrels is answered: barrels can be shoved. Carrying and throwing them is still open.
@@ -249,4 +249,22 @@ Clement said the proposal "sounds good" on 2026-12-20 and decided two points:
 - **No roll to hit terrain features.** Interacting, shoving props and attacking parts always succeed (section 2 and "Options considered").
 - **Big blasts knock people back.** Radius 2 or more, one cell (section 2).
 
-Later the same day he accepted the rest, with three changes: shots at parts still roll, forced movement into a watcher's arc draws the watch shot, and heavy armour should resist shoves eventually. See "Decided questions". Nothing is built yet.
+Later the same day he accepted the rest, with three changes: shots at parts still roll, forced movement into a watcher's arc draws the watch shot, and heavy armour should resist shoves eventually. See "Decided questions". Implementation notes follow.
+
+## Playable scope and amendment, 2026-12-20
+
+This record governs terrain. [Targeting](0040-tactical-targeting.md) governs sight, exposure and shot modes. New direct shots roll once with Standard accuracy, range, height and agent modifiers. A miss spends AP and creates noise without dealing part damage. Replaying an older `shoot_part` preserves its guaranteed hit and draw order. Layout 1 rebuilds the old section without the new controls or blast displacement. Layout 2 records the device positions and links.
+
+Clement chose these five additions. All use the same 1 AP interaction, reach and destruction rules. Values are provisional.
+
+| Fixture | Effect | Constraint |
+| --- | --- | --- |
+| Privacy curtain | Toggle an opaque screen across the cell. The tile remains walkable. | A sight trace through the cell fails while drawn. |
+| Sliding shelves | Move the shelf and its cover to the adjacent bay. Operate it there to return it. | The destination must be dry and empty. |
+| Retractable bridge | Remove or restore a single walkway span at the control. | Like the hatch, it refuses an occupied span and stores the original slab. |
+| Drain | Clear connected surface water, including charged spills, touching the grate. | Built-in basins remain. |
+| Public address terminal | Direct bystanders within six orthogonal steps on this floor to evacuate. | Press stay on duty. Normal civilian movement handles the route. |
+
+The current maps use generic cargo hoists, trolleys and small gas barrels. A gas barrel has 4 HP and uses the radius 1, 6 part damage, 4 unit damage profile from ADR 0026. The mount and impact cell are separate. The control highlights the landing when visible. The falling load leaves rubble on an open floor. An intact obstruction takes the fall damage. The prototype stores one part per cell, so movable cover needs a free dry floor or rubble cell. A fall that would have no valid landing cannot be ordered. An opening never has a standing occupant, so the drop order targets adjacent air.
+
+Civilians still use the existing injury and fear model, including the higher cost of hurting the press. Injuring the civilian being shoved costs 2 scrutiny and 20 before the band multiplier, twice the accidental injury rate. Press harm doubles again. Individual civilian HP and bleeding remain part of the proposed casualty rules. Large creatures, collapse, enemy shove decisions, carrying bodies and resistance from heavy armour remain future work.

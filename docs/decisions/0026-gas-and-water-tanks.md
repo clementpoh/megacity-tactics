@@ -120,7 +120,7 @@ Clement agreed all five recommended picks: blast spreads like a flood and walls 
 
 ## Amendment (2026-12-17): oil tanks, barrels and leaks (proposed, after the prototype)
 
-Clement asked on 2026-12-17 for tanks and barrels of oil, and the same for water and gas. This adds to the rules above and changes none of them: gas and water tanks keep their profile, chains, cook-off, cover and levels exactly as decided. The surfaces it uses (oil, burning oil, gas) are in ADR 0010's 2026-12-17 amendment. Nothing here is in the prototype.
+Clement asked on 2026-12-17 for tanks and barrels of oil, and the same for water and gas. This adds to the rules above and changes none of them: gas and water tanks keep their profile, chains, cook-off, cover and levels exactly as decided. The surfaces it uses (oil, burning oil, gas) are in ADR 0010's 2026-12-17 amendment. The [interactive terrain amendment](0036-interactive-terrain-forced-movement-and-falling.md) implements the gas barrel and its radius 1 blast. Only blasts of radius 2 or greater cause knockback. The other containers and leaks remain proposals.
 
 **Contents and sizes.** A stored fluid is gas, water or oil, and each comes in two sizes: a tank (the rules above) and a barrel. Both are props holding an `EmbeddedSystem`, with the part's owner and the contents' owner, as above. Oil's contents belong to the Caisson Syndicate (machine oil) or House Amarant (cooking oil), set on the map.
 
@@ -154,7 +154,7 @@ A barrel is one step smaller than its tank and breaks in one hit from a knife or
 - Scrutiny: every container is a system, so +2 when it goes. A gas barrel, or an oil container bursting in a fireball, is an explosion (+1 gunfire that round). A spill or a flood is not.
 - Noise (ADR 0025): a gas barrel or an oil fireball is an `Explosion`; a spill or a flood is a `Crash`.
 
-**Open.** Whether barrels can be pushed, carried or thrown. That would be the first movable prop, so it is a later rule of its own.
+**Movable barrels.** A shove can move a gas barrel across the floor or over an open edge. Carrying and throwing remain open.
 
 **Consequences (when built).** `EmbeddedSystem` gains `GasBarrel`, `WaterBarrel`, `OilTank` and `OilBarrel` (or a container kind plus a size; the code decides), all refused outside a `Prop`. `BlastProfile` gains the gas barrel and the two oil fireball rows. Whether an oil container was destroyed by fire is read from the `DamageOutcome` cause, so the grid needs to know the cause of the final damage: fire, a fiery blast, or a fiery attack. The spill reuses the flood's walk with oil. Tests: a scenario per container, a shot oil barrel spilling without fire, an incendiary round bursting one, an oil barrel cooking off into a fireball and a burning slick, and a leaking gas tank flashing when fire reaches the cloud.
 

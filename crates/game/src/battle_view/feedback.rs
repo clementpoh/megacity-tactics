@@ -76,7 +76,16 @@ impl Pending {
         let mut destination = None;
         for &event in events {
             match event {
-                Event::Watching { .. } | Event::Reaction { .. } => {}
+                Event::TerrainMiss { at, .. } => {
+                    destination = Some((at, ShotEnd::Miss(UnitKind::Standard)))
+                }
+                Event::Rail { at } => {
+                    destination = Some((at, ShotEnd::Cover(sim::grid::PartKind::Prop)))
+                }
+                Event::Slam { .. }
+                | Event::Displaced { .. }
+                | Event::Watching { .. }
+                | Event::Reaction { .. } => {}
                 Event::Moved { unit, to } => {
                     let Some(actor) = before.actor(unit) else {
                         continue;
@@ -144,7 +153,9 @@ impl Pending {
                 }
                 Some(unit)
             }
-            Command::ShootPart { unit, .. } => {
+            Command::ShootRail { unit, .. }
+            | Command::TerrainShot { unit, .. }
+            | Command::ShootPart { unit, .. } => {
                 if let (Some(actor), Some((to, end))) = (before.actor(unit), destination) {
                     shot = Some(ShotCue {
                         wait_for: reaction.map(|(_, target, _)| target),
@@ -176,7 +187,10 @@ impl Pending {
 /// an occupant, utility or landing cell through the log or a tracer.
 pub(super) fn visible_impact(event: &Event, before: &Before, visible: &BTreeSet<GridPos>) -> bool {
     match event {
-        Event::StrayCivilian { at } | Event::StrayUnit { at, .. } => visible.contains(at),
+        Event::Displaced { from, to, .. } => visible.contains(from) && visible.contains(to),
+        Event::Slam { at, .. } | Event::StrayCivilian { at } | Event::StrayUnit { at, .. } => {
+            visible.contains(at)
+        }
         Event::StrayPart(part) | Event::HitCover(part) => visible.contains(&part.at),
         Event::Killed { unit } => before
             .actor(*unit)

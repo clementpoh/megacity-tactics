@@ -200,20 +200,7 @@ fn threshold(m: &mut Batch, site: Location, owner: sim::grid::FactionId) {
     identity::plaque(m, p + v(-0.86, 0.13, -2.22), owner);
     let label = site.floor_label(0);
     for (k, c) in label.chars().enumerate() {
-        let bits = match c {
-            'F' => 0o74744,
-            'B' => 0o65656,
-            '0' => 0o75557,
-            '1' => 0o26227,
-            '2' => 0o71747,
-            '3' => 0o71717,
-            '4' => 0o55711,
-            '5' => 0o74717,
-            '6' => 0o74757,
-            '7' => 0o71111,
-            '8' => 0o75757,
-            _ => 0o75717,
-        };
+        let bits = glyph(c);
         for j in 0..15 {
             if bits & (1 << (14 - j)) != 0 {
                 let x = (k as f32 * 4. + (j % 3) as f32 - label.len() as f32 * 2. + 1.) * 0.074;
@@ -239,6 +226,85 @@ fn threshold(m: &mut Batch, site: Location, owner: sim::grid::FactionId) {
         }
     }
 }
+pub(super) fn glyph(c: char) -> u16 {
+    match c {
+        'F' => 0o74744,
+        'B' => 0o65656,
+        '0' => 0o75557,
+        '1' => 0o26227,
+        '2' => 0o71747,
+        '3' => 0o71717,
+        '4' => 0o55711,
+        '5' => 0o74717,
+        '6' => 0o74757,
+        '7' => 0o71111,
+        '8' => 0o75757,
+        _ => 0o75717,
+    }
+}
+
+// Keep the far end behind the camera-facing cut. A second bank of lifts
+// continues below the cut floor and serves the lit galleries across the void.
+fn lift_bank(m: &mut Batch, site: Location, gate: f32) {
+    let rise = crate::view::Storey::for_area(site.area()).rise();
+    let hue = tiles::trim(site.area());
+    let back = if site.floor() < 0 { -16.3 } else { -21.6 };
+    let span = -back - 12.;
+    let top = rise * f32::from(site.levels());
+    for x in [-1.43, 1.43] {
+        m.block(
+            v(gate + x, top * 0.5 - 4., back),
+            v(0.24, top + 8., 0.62),
+            0.,
+            IRON,
+        );
+        m.block(
+            v(gate + x, top * 0.5 - 4., back + 0.33),
+            v(0.072, top + 8., 0.063),
+            0.,
+            BRASS,
+        );
+    }
+    for z in 0..site.levels() {
+        let h = f32::from(z) * rise;
+        let q = v(gate, h, back);
+        m.block(q + up(0.69), v(2.68, 1.48, 0.25), 0., DARK);
+        for x in [-0.49, 0.49] {
+            m.block(q + v(x, 0.65, 0.15), v(0.95, 1.31, 0.08), 0., hue);
+        }
+        m.block(q + up(-0.08), v(10., 0.21, 1.86), 0., IRON);
+        let label = site.floor_label(z);
+        for (n, c) in label.chars().enumerate() {
+            for i in 0..15 {
+                if glyph(c) & (1 << (14 - i)) != 0 {
+                    let dx = (4 * n + i % 3) as f32 - 2. * label.len() as f32;
+                    m.block(
+                        q + v(dx * 0.065, 1.23 - (i / 3) as f32 * 0.065, 0.21),
+                        v(0.059, 0.059, 0.021),
+                        0.,
+                        LAMP,
+                    );
+                }
+            }
+        }
+        if z == 0 {
+            continue;
+        }
+        let mid = v(gate, h, -12. - span * 0.5);
+        m.block(mid, v(1.38, 0.12, span), 0., IRON);
+        for x in [-0.64, 0.64] {
+            m.block(mid + v(x, 0.39, 0.), v(0.052, 0.055, span), 0., hue);
+            for i in 0..=4 {
+                m.block(
+                    mid + v(x, 0.21, span * (i as f32 * 0.25 - 0.5)),
+                    v(0.06, 0.42, 0.06),
+                    0.,
+                    BRASS,
+                );
+            }
+        }
+    }
+}
 fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, north: bool, address: u32) {
     let hue = tiles::trim(site.area());
     let wall = if site.floor() < 0 {
@@ -247,6 +313,9 @@ fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, north: bo
         SHADE.tint(0xb6a086)
     };
     base.block(v(0., -0.19, -12.09), v(24., 0.51, 0.18), 0., BRASS);
+    if north {
+        lift_bank(high, site, gate);
+    }
     // Passage out of the section, with a lintel and lamps beyond the exit.
     base.block(v(gate, -0.17, -18.), v(3., 0.52, 12.), 0., wall);
     for sign in [-1., 1.] {

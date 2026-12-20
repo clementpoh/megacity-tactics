@@ -229,7 +229,14 @@ impl CombatPlayback {
 struct Stride {
     to: GridPos,
     length: f32,
-    stairs: bool,
+    path: Travel,
+}
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Travel {
+    Level,
+    Stairs,
+    Lift,
+    Fall,
 }
 
 #[derive(Component)]
@@ -440,11 +447,12 @@ pub(crate) fn play_locomotion(
             }
         }
         // A passenger stands on the moving platform with both feet planted.
-        let blend = if walk.riding_lift() {
-            0.
-        } else {
-            (walk.speed / (0.75 * CRUISE_SPEED)).min(1.)
-        };
+        let blend =
+            if walk.riding_lift() || walk.steps.front().is_some_and(|s| s.path == Travel::Fall) {
+                0.
+            } else {
+                (walk.speed / (0.75 * CRUISE_SPEED)).min(1.)
+            };
         let weight = blend * blend * (3. - 2. * blend);
         if let Some(witness) = clips.witness {
             if let Some((elapsed, reaction_weight)) =
@@ -544,6 +552,15 @@ impl WalkMotion {
             return;
         }
         let stairs = sim::path::stairs_link(grid, from, cell);
+        let path = if stairs {
+            Travel::Stairs
+        } else if cell.z == from.z {
+            Travel::Level
+        } else if cell.z < from.z && grid.fixture(from) != Some(sim::grid::Fixture::Lift) {
+            Travel::Fall
+        } else {
+            Travel::Lift
+        };
         let length = if stairs {
             let arc = Storey::STAIR_RADIUS * Storey::TREAD_ANGLE * self.storey.steps() as f32;
             self.storey.rise().hypot(arc)
@@ -553,14 +570,14 @@ impl WalkMotion {
         self.steps.push_back(Stride {
             to: cell,
             length,
-            stairs,
+            path,
         });
     }
 
     pub(crate) fn riding_lift(&self) -> bool {
         self.steps
             .front()
-            .is_some_and(|step| !step.stairs && step.to.z != self.origin.z)
+            .is_some_and(|step| step.path == Travel::Lift)
     }
 
     pub(crate) fn segment(&self) -> Option<[GridPos; 2]> {
@@ -621,7 +638,16 @@ impl WalkMotion {
             self.storey.centre(step.to),
             self.segment_distance / step.length,
         );
-        if !step.stairs {
+        if step.path == Travel::Fall {
+            // Clear the lip before accelerating vertically into the open shaft.
+            let t = self.segment_distance / step.length;
+            let end = self.storey.centre(step.to);
+            let descent = ((t - 0.22) / 0.78).clamp(0., 1.);
+            return origin
+                .lerp(end, (t / 0.38).min(1.))
+                .with_y(origin.y + (end.y - origin.y) * descent * descent);
+        }
+        if step.path != Travel::Stairs {
             return centre;
         }
         let (angle, radius) = self.stair_angle(step);
@@ -670,7 +696,7 @@ impl WalkMotion {
         self.steps
             .front()
             .and_then(|&next| {
-                if next.stairs {
+                if next.path == Travel::Stairs {
                     let sign = if next.to.z > self.origin.z { 1. } else { -1. };
                     return Some(self.stair_angle(next).0 + sign * std::f32::consts::FRAC_PI_2);
                 }
@@ -689,6 +715,18 @@ mod tests {
         GridPos { x, y, z: 0 }
     }
 
+    #[test]
+    fn a_drop_clears_the_lip_before_descent_and_never_calls_a_lift() {
+        let start = GridPos { z: 2, ..at(1, 1) };
+        let end = at(2, 1);
+        let mut motion = WalkMotion::at(start, 0, Storey::Domestic);
+        motion.push(end, &sim::grid::TileGrid::new(4, 4, 3));
+        assert!(!motion.riding_lift());
+        motion.segment_distance = motion.steps[0].length * 0.5;
+        let position = motion.translation();
+        assert_eq!(position.x, Storey::Domestic.centre(end).x);
+        assert!(position.y > Storey::Domestic.centre(start).y * 0.5);
+    }
     #[test]
     fn stair_travel_follows_the_same_flight_in_reverse_and_lifts_stay_centred() {
         let grid = crate::playtest::sections().next().unwrap().1.start();

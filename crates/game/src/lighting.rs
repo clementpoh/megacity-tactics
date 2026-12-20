@@ -16,8 +16,6 @@ use crate::{
     camera::{CameraFocus, CameraRig},
 };
 
-const TOGGLE_STEADY_LIGHT: KeyCode = KeyCode::KeyN;
-
 /// Shared by the Canopy and the room tone. Only *shown* creatures count.
 /// Fog has already applied the floor cut and checked the whole walk segment.
 #[derive(Resource, Default)]
@@ -91,7 +89,10 @@ fn daylight() -> Transform {
 pub(super) fn section_light(
     sim: Option<Res<BattleSim>>,
     paused: Option<Res<BattlePaused>>,
-    keys: Option<Res<ButtonInput<KeyCode>>>,
+    (keys, menu): (
+        crate::controls::Keyboard,
+        Option<Res<crate::battle_view::Menu>>,
+    ),
     mut steady: Local<bool>,
     disturbance: Res<Disturbance>,
     mut lights: Query<(&mut Transform, &mut DirectionalLight)>,
@@ -102,7 +103,10 @@ pub(super) fn section_light(
     if paused.is_some() && last.is_none() {
         return;
     }
-    if paused.is_none() && keys.is_some_and(|k| k.just_pressed(TOGGLE_STEADY_LIGHT)) {
+    if paused.is_none()
+        && crate::battle_view::free(menu)
+        && keys.pressed(crate::controls::Bind::Steady)
+    {
         *steady = !*steady;
     }
     let site = sim.and_then(|s| s.location());
@@ -325,7 +329,7 @@ mod tests {
             .insert(Visibility::Inherited);
         app.world_mut()
             .resource_mut::<ButtonInput<KeyCode>>()
-            .press(TOGGLE_STEADY_LIGHT);
+            .press(crate::controls::Bind::Steady.default_key());
         app.update();
         assert_eq!(pose(&app), daylight().rotation);
         assert!(strength(&app) > 0.);

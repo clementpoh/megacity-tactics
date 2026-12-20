@@ -5,7 +5,9 @@ use crate::{Look, Shade, Shape};
 use bevy::prelude::*;
 use sim::sites::{Architecture, Area, Location};
 pub(crate) mod basins;
+mod hardware;
 mod identity;
+pub(crate) use hardware::Detail;
 mod materials;
 pub(crate) mod motion;
 use super::texture::Finish as Skin;
@@ -365,6 +367,7 @@ fn mesh(kind: Piece) -> (Mesh, Option<Mesh>) {
     (m.mesh(), moving.surfaces().next().map(|(_, mesh)| mesh))
 }
 pub(crate) struct Fittings {
+    hardware: hardware::Hardware,
     remains: remains::Remains,
     palette: materials::Materials,
     spans: vertical::Spans,
@@ -392,6 +395,7 @@ impl Fittings {
             }
         }
         Self {
+            hardware: hardware::Hardware::new(meshes),
             remains: remains::Remains::new(meshes),
             palette: materials::Materials::new(materials, images),
             spans: vertical::Spans::new(meshes),
@@ -433,8 +437,10 @@ impl Fittings {
         site: Option<Location>,
         pos: GridPos,
         grid: &TileGrid,
+        detail: Detail,
     ) {
-        let (mesh, mut paint) = self.draw(fit, pos, grid);
+        self.hardware.install(entity, detail, self.finish.clone());
+        let (mesh, mut paint) = self.draw(fit, pos, grid, detail.rails);
         if let Fitting::Floor(site) = fit
             && let Some(yaw) = vertical::brace_yaw(grid, pos)
         {
@@ -471,7 +477,7 @@ impl Fittings {
             if pos.z > 0 {
                 // A gallery furnishing replaces the cell's floor part. Keep
                 // its deck and outside railing attached to the same root.
-                entity.with_child(self.draw(Fitting::Floor(site), pos, grid));
+                entity.with_child(self.draw(Fitting::Floor(site), pos, grid, detail.rails));
             }
             paint.0 = match fit {
                 Fitting::Furniture(Column) => self.palette.piece(Skin::Marble),
@@ -516,13 +522,14 @@ impl Fittings {
         fit: Fitting,
         pos: GridPos,
         grid: &TileGrid,
+        rails: Option<u8>,
     ) -> (Mesh3d, MeshMaterial3d<StandardMaterial>) {
         let mesh = match fit {
             Fitting::Foot => self.spans.foot.clone(),
             Fitting::Landing => self.spans.landing.clone(),
             Fitting::Furniture(piece) => self.models[&piece].clone(),
             Fitting::Desk(style) => self.desks[&style].clone(),
-            Fitting::Floor(site) => self.floors.tile(site, pos, grid),
+            Fitting::Floor(site) => self.floors.tile(site, pos, grid, rails),
             Fitting::Basin(edges) => self.floors.basin(edges),
         };
         let material = match fit {
@@ -623,18 +630,26 @@ impl Fitting {
         }
         let site = site?;
         let area = site.area();
+        if matches!(look, Look::Part(Shape::Block | Shape::Low | Shape::Slab, _))
+            && grid.device(pos).is_some()
+        {
+            return Some(Self::Floor(site));
+        }
         if pos == traces::desk(site) && matches!(look, Look::Part(Shape::Low, _)) {
             return Some(
                 traces::desk_model(area).map_or(Self::Desk(area.architecture()), Self::Furniture),
             );
         }
         if matches!(look, Look::Part(Shape::Slab | Shape::Block | Shape::Low, _))
-            && let Some(f) = grid.fixture(pos)
+            && let Some(f) = grid
+                .fixture(pos)
+                .filter(|f| !matches!(f, sim::grid::Fixture::Device(_)))
             && (matches!(look, Look::Part(Shape::Slab, _)) == matches!(f, sim::grid::Fixture::Lift))
         {
             use sim::grid::Fixture;
             let piece = match f {
                 Fixture::Console { .. } => Console,
+                Fixture::Device(_) => return None,
                 Fixture::Door => Shutter,
                 Fixture::Lift => LiftPad,
                 Fixture::Vent => Machine,
@@ -818,13 +833,13 @@ mod tests {
                         Fitting::resolve(Some(site), above, grid, Look::Part(shape, shade)).unwrap()
                     }
                 };
-                let (mesh, _) = assets.draw(fit, above, grid);
+                let (mesh, _) = assets.draw(fit, above, grid, None);
                 let bottom = storey.base(1) + extent(&mesh).0;
                 let clearance = bottom - storey.floor(0);
                 assert!(clearance > helmet + 0.39, "{site:?} {p:?} {clearance}");
                 let (shape, shade) = crate::part_look(part);
                 if let Some(fit) = Fitting::resolve(Some(site), p, grid, Look::Part(shape, shade)) {
-                    let (model, _) = assets.draw(fit, p, grid);
+                    let (model, _) = assets.draw(fit, p, grid, None);
                     assert!(extent(&model).1 <= bottom, "{site:?} {p:?}");
                     if let Fitting::Furniture(piece) = fit
                         && let Some(part) = assets.moving.get(&piece)

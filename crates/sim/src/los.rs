@@ -52,7 +52,8 @@ pub fn trace(grid: &TileGrid, from: GridPos, to: GridPos) -> Result<(), Obstruct
         return Err(Obstruction::Steam(from));
     }
     walk(grid, from, to, |at| {
-        if at != to && grid.get(at).is_some_and(|p| p.kind == PartKind::Wall) {
+        if at != to && (grid.screened(at) || grid.get(at).is_some_and(|p| p.kind == PartKind::Wall))
+        {
             return Err(Obstruction::Wall(at));
         }
         if !neighbours && has_steam(grid, at) {

@@ -70,7 +70,8 @@ impl Plugin for CityPlugin {
         if !app.world().contains_resource::<CityLayer>() {
             app.insert_resource(CityLayer::prototype());
         }
-        app.init_resource::<FactionNames>()
+        app.init_resource::<Bindings>()
+            .init_resource::<FactionNames>()
             .init_resource::<MissionResults>()
             .insert_resource(BattlePaused)
             .init_resource::<Selection>()
@@ -99,18 +100,7 @@ impl Plugin for CityPlugin {
     }
 }
 
-/// Number keys select districts on the map and policies on the results screen.
-const NUMBER_KEYS: [KeyCode; 9] = [
-    KeyCode::Digit1,
-    KeyCode::Digit2,
-    KeyCode::Digit3,
-    KeyCode::Digit4,
-    KeyCode::Digit5,
-    KeyCode::Digit6,
-    KeyCode::Digit7,
-    KeyCode::Digit8,
-    KeyCode::Digit9,
-];
+use crate::controls::{BACK, Bind, Bindings, CONFIRM, DISTRICTS};
 
 /// Key shortcuts and map buttons go through the same campaign commands.
 /// A rendered trip holds BattlePaused until after the final frame. A
@@ -120,6 +110,8 @@ fn city_keys(
     In(click): In<Option<Action>>,
     mut commands: Commands,
     mut keys: ResMut<ButtonInput<KeyCode>>,
+    bindings: Res<Bindings>,
+    menu: Option<Res<crate::battle_view::Menu>>,
     mut selection: ResMut<Selection>,
     mut city: ResMut<CityLayer>,
     sim: Option<ResMut<BattleSim>>,
@@ -128,14 +120,16 @@ fn city_keys(
     roots: Query<(), With<view::CityRoot>>,
     mut save: Option<ResMut<crate::saves::Slot>>,
 ) {
+    if menu.is_some_and(|m| m.active()) {
+        return;
+    }
+    let pressed = |b| bindings.pressed(&keys, b);
     if let Some(plan) = city.campaign.mission() {
         let choice = match click {
             Some(Action::Debrief(policy)) => Some(policy),
-            _ if keys.just_pressed(KeyCode::Enter) || keys.just_pressed(NUMBER_KEYS[0]) => {
-                Some(Disclosure::Suppress)
-            }
-            _ if keys.just_pressed(NUMBER_KEYS[1]) => Some(Disclosure::Selective),
-            _ if keys.just_pressed(NUMBER_KEYS[2]) => Some(Disclosure::Publish),
+            _ if keys.just_pressed(CONFIRM) || pressed(DISTRICTS[0]) => Some(Disclosure::Suppress),
+            _ if pressed(DISTRICTS[1]) => Some(Disclosure::Selective),
+            _ if pressed(DISTRICTS[2]) => Some(Disclosure::Publish),
             _ => None,
         };
         if let Some(policy) = choice
@@ -166,7 +160,7 @@ fn city_keys(
         city.refusal = None;
         return;
     }
-    if keys.just_pressed(KeyCode::KeyB) || click == Some(Action::Office) {
+    if pressed(Bind::Office) || click == Some(Action::Office) {
         selection.screen = if selection.screen == Screen::Office {
             Screen::Map
         } else {
@@ -175,7 +169,7 @@ fn city_keys(
         city.refusal = None;
         return;
     }
-    if keys.just_pressed(KeyCode::KeyM) || click == Some(Action::Mail) {
+    if pressed(Bind::Mail) || click == Some(Action::Mail) {
         selection.screen = if matches!(selection.screen, Screen::Mail(_)) {
             Screen::Map
         } else {
@@ -183,7 +177,7 @@ fn city_keys(
         };
         return;
     }
-    if keys.just_pressed(KeyCode::KeyI) && selection.screen == Screen::Map {
+    if pressed(Bind::Incident) && selection.screen == Screen::Map {
         if let Some(d) = city
             .campaign
             .districts()
@@ -195,13 +189,12 @@ fn city_keys(
         return;
     }
     if selection.screen != Screen::Map {
-        if keys.just_pressed(KeyCode::Escape)
-            || keys.just_pressed(KeyCode::KeyL)
-            || click == Some(Action::Back)
-        {
+        if keys.just_pressed(BACK) || pressed(Bind::Landmarks) || click == Some(Action::Back) {
             selection.screen = Screen::Map;
             return;
         }
+        let next = pressed(Bind::Next) || click == Some(Action::Next);
+        let previous = pressed(Bind::Previous) || click == Some(Action::Previous);
         if selection.screen == Screen::Office {
             let aid = city.campaign.aid_available();
             match click {
@@ -236,8 +229,6 @@ fn city_keys(
             }
             return;
         }
-        let next = keys.just_pressed(KeyCode::ArrowRight) || click == Some(Action::Next);
-        let previous = keys.just_pressed(KeyCode::ArrowLeft) || click == Some(Action::Previous);
         if next || previous {
             let shift = |i: usize, n: usize| if next { (i + 1) % n } else { (i + n - 1) % n };
             selection.screen = match selection.screen {
@@ -270,18 +261,18 @@ fn city_keys(
             return;
         }
     }
-    if keys.just_pressed(KeyCode::KeyL) || click == Some(Action::Landmarks) {
+    if pressed(Bind::Landmarks) || click == Some(Action::Landmarks) {
         selection.screen = Screen::Tour(0);
         return;
     }
     let action = if matches!(click, Some(Action::Launch(_))) {
         click
-    } else if keys.just_pressed(KeyCode::Space) {
+    } else if pressed(Bind::Wait) {
         Some(Action::Wait)
     } else {
-        NUMBER_KEYS
+        DISTRICTS
             .iter()
-            .position(|k| keys.just_pressed(*k))
+            .position(|k| pressed(*k))
             .map(Action::Launch)
             .or(click)
     };
@@ -324,8 +315,8 @@ fn city_keys(
             city.news.clear();
             // Headless dispatch can enable battle input in this same frame.
             // Consume the district shortcut before it can select a shot mode.
-            if let Some(&key) = NUMBER_KEYS.get(index) {
-                keys.clear_just_pressed(key);
+            if let Some(&key) = DISTRICTS.get(index) {
+                keys.clear_just_pressed(bindings.key(key));
             }
             sim.launch(plan);
             if let Some(mut fog) = fog {
@@ -649,7 +640,7 @@ mod tests {
         assert!(app.world().resource::<Selection>().heat);
         app.world_mut()
             .resource_mut::<ButtonInput<KeyCode>>()
-            .press(NUMBER_KEYS[quiet]);
+            .press(DISTRICTS[quiet].default_key());
         app.update();
         let city = app.world().resource::<CityLayer>();
         assert_eq!(city.refusal, Some(CityError::NoIncident));
@@ -850,7 +841,7 @@ mod tests {
         assert!(app.world().contains_resource::<BattlePaused>());
         app.world_mut()
             .resource_mut::<ButtonInput<KeyCode>>()
-            .press(NUMBER_KEYS[1]);
+            .press(DISTRICTS[1].default_key());
         app.update();
         app.world_mut()
             .resource_mut::<ButtonInput<KeyCode>>()

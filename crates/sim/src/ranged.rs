@@ -453,3 +453,19 @@ fn rank(c: Cover) -> u8 {
         Cover::Full => 2,
     }
 }
+
+/// Standard terrain shot, with the acting agent's aim and no unit cover.
+pub fn terrain_chance(actor: &Unit, at: GridPos) -> Option<u8> {
+    let mut m = modifiers(
+        &actor.weapon()?,
+        distance(actor.pos(), at),
+        Cover::None,
+        false,
+        actor.pos().z > at.z,
+    );
+    if let Some(s) = actor.soldier() {
+        m.aim = s.aim;
+        m.proficiency = s.proficiency.bonus(ShotMode::Standard);
+    }
+    Some(m.chance())
+}

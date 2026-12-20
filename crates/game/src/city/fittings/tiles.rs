@@ -261,10 +261,16 @@ impl Floors {
             || self.crests.values().any(|badge| badge == mesh)
     }
 
-    pub(super) fn tile(&self, site: Location, p: GridPos, grid: &TileGrid) -> Handle<Mesh> {
+    pub(super) fn tile(
+        &self,
+        site: Location,
+        p: GridPos,
+        grid: &TileGrid,
+        rails: Option<u8>,
+    ) -> Handle<Mesh> {
         let n = site.entrance();
         let key = if p.z > 0 {
-            4 + edges(p, |q| grid.get(q).is_some())
+            4 + rails.unwrap_or_else(|| edges(p, |q| grid.get(q).is_some()))
         } else if (p.x == n && p.y == 1 || p.x.is_multiple_of(8) && p.y % 5 == 3)
             && let Some(crest) = grid
                 .get(p)

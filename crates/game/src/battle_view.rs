@@ -10,7 +10,10 @@ use std::time::Duration;
 
 mod feedback;
 mod hud;
+use crate::controls::{Bind, Bindings, CONTEXT, Keyboard, SELECT};
+pub(crate) use hud::menu::{Menu, free};
 mod targeting;
+mod terrain;
 use crate::combat_log::{CombatLog, line_for, part_name, utility_name};
 use bevy::gltf::Gltf;
 use bevy::prelude::*;
@@ -161,8 +164,18 @@ impl BattleSim {
     }
 
     // Restore the combat log without playing old animation cues on load.
-    pub(crate) fn resume(&mut self, plan: MissionPlan, entries: &[crate::playtest::Entry]) {
-        self.launch(plan);
+    pub(crate) fn resume(
+        &mut self,
+        plan: MissionPlan,
+        layout: &crate::playtest::Layout,
+        entries: &[crate::playtest::Entry],
+    ) {
+        self.plan = Some(plan);
+        self.start = layout.start(plan);
+        if let Some(recorder) = &mut self.recorder {
+            recorder.set_mission(plan, &self.start);
+        }
+        self.restart();
         for command in entries {
             self.send(command.0);
         }
@@ -232,7 +245,12 @@ impl BattleSim {
                 command.unit_shot().is_some()
                     || matches!(
                         command,
-                        Command::ShootPart { .. } | Command::LegacyShoot { .. }
+                        Command::ShootPart { .. }
+                            | Command::TerrainShot { .. }
+                            | Command::Shove { .. }
+                            | Command::Drop { .. }
+                            | Command::AttackPart { .. }
+                            | Command::LegacyShoot { .. }
                     )
                     || (matches!(command, Command::Move { .. } | Command::Interact { .. })
                         && b.units().any(|u| u.watching()))
@@ -323,38 +341,32 @@ fn cross_level(sim: &BattleSim) -> Option<Command> {
         .map(|to| Command::Move { unit, to })
 }
 
-/// Space ends the active squad unit's turn; F delays it; Q and E turn it left and right
-/// (ADR 0019); R restarts the mission.
+/// Battle shortcuts and HUD buttons share the same commands.
 pub fn end_turn_and_delay_keys(
-    keys: Res<ButtonInput<KeyCode>>,
+    keys: Keyboard,
     mut sim: ResMut<BattleSim>,
     input: Option<Res<hud::HudInput>>,
 ) {
     let pressed = input.as_deref().and_then(|i| i.pressed);
-    if keys.just_pressed(KeyCode::KeyR) {
-        sim.restart();
-        return;
-    }
     let Some(active) = squad_active(&sim) else {
         return;
     };
-    if keys.just_pressed(KeyCode::Space) || pressed == Some(hud::Action::End) {
+    if keys.pressed(Bind::End) || pressed == Some(hud::Action::End) {
         sim.send(Command::EndTurn);
     } else if pressed == Some(hud::Action::Watch) {
         sim.send(Command::Watch { unit: active });
-    } else if keys.just_pressed(KeyCode::KeyX) {
+    } else if keys.pressed(Bind::Cross) {
         if let Some(c) = cross_level(&sim) {
             sim.send(c);
         }
-    } else if keys.just_pressed(KeyCode::KeyF) || pressed == Some(hud::Action::Delay) {
-        // F, not D: D pans the camera right (camera.rs). See tests/key_bindings.rs.
+    } else if keys.pressed(Bind::Delay) || pressed == Some(hud::Action::Delay) {
         sim.send(Command::Delay { unit: active });
-    } else if keys.just_pressed(KeyCode::KeyQ) || keys.just_pressed(KeyCode::KeyE) {
+    } else if keys.pressed(Bind::Left) || keys.pressed(Bind::Right) {
         // Q turns the unit one step left, E one step right (ADR 0019). A turn costs AP and
         // goes through the sim like every command, so it is logged and refused when it
         // cannot be afforded.
         let now = sim.battle().map_or(Facing::All, |b| b.facing(active));
-        let facing = if keys.just_pressed(KeyCode::KeyQ) {
+        let facing = if keys.pressed(Bind::Left) {
             now.turned_left()
         } else {
             now.turned_right()
@@ -476,9 +488,16 @@ fn run_enemy_instantly(sim: &mut BattleSim) {
 /// step, so the HUD shows why.
 pub fn click_cell(sim: &mut BattleSim, cell: GridPos) {
     let Some(battle) = sim.battle() else { return };
+    let commands = commands_for_click(sim.state().grid(), battle, cell);
+    issue_commands(sim, &commands);
+}
+
+/// A menu route can be interrupted by Guard just like a plain walk.
+fn issue_commands(sim: &mut BattleSim, commands: &[Command]) {
+    let Some(battle) = sim.battle() else { return };
     let Some(id) = battle.active() else { return };
     let round = battle.round_number();
-    for c in commands_for_click(sim.state().grid(), battle, cell) {
+    for &c in commands {
         if !sim
             .battle()
             .is_some_and(|b| b.same_turn(round, id) && b.outcome().is_none())
@@ -821,6 +840,7 @@ pub struct ShotHover {
     mode: sim::ranged::ShotMode,
     text: Option<String>,
     cover: Option<GridPos>,
+    landing: Option<GridPos>,
     overlay: targeting::Overlay,
     revision: Option<(u64, u64)>,
 }
@@ -993,7 +1013,7 @@ pub fn explain(refusal: StepError) -> &'static str {
             }
             BattleError::FriendlyFire => "That is one of ours.",
             BattleError::CannotDelay => "Cannot delay: already delayed, or last to act.",
-            BattleError::BattleOver => "The battle is over. Press R to play again.",
+            BattleError::BattleOver => "The battle is over. Open the Esc menu to restart.",
             BattleError::Blocked => "Blocked: units walk on floor or rubble only.",
             BattleError::KnockedDown => "Knocked down: this unit cannot act yet.",
             BattleError::NotTargetable => "Not a target: only walls and props can be attacked.",
@@ -1042,6 +1062,15 @@ impl Plugin for BattlePlugin {
             .init_resource::<FactionNames>()
             .init_resource::<CombatLogExpanded>()
             .init_resource::<hud::HudInput>()
+            .init_resource::<Bindings>()
+            .init_resource::<Menu>()
+            .add_systems(
+                Update,
+                hud::menu::handle
+                    .before(hud::input)
+                    .run_if(not(resource_exists::<BattlePaused>)),
+            )
+            .add_systems(Update, hud::menu::draw.after(hud::render))
             .add_systems(Startup, (hud::load_assets, unit_assets))
             .add_observer(start_figure_player)
             .add_observer(crate::models::people::bind)
@@ -1060,11 +1089,12 @@ impl Plugin for BattlePlugin {
                 Update,
                 (
                     (
-                        hud::input,
-                        mouse_click,
+                        hud::input.run_if(free),
+                        mouse_click.run_if(free),
                         (end_turn_and_delay_keys, run_enemy_turns)
                             .chain()
-                            .run_if(no_shot_in_progress),
+                            .run_if(no_shot_in_progress)
+                            .run_if(free),
                     )
                         .chain()
                         .run_if(not(resource_exists::<BattlePaused>)),
@@ -1088,7 +1118,9 @@ impl Plugin for BattlePlugin {
                     )
                         .chain()
                         .after(crate::MapViewSet::Levels),
-                    combat_log_text.run_if(not(resource_exists::<BattlePaused>)),
+                    combat_log_text
+                        .run_if(free)
+                        .run_if(not(resource_exists::<BattlePaused>)),
                     hud::render,
                 )
                     .chain(),
@@ -1265,7 +1297,7 @@ struct ReachCache {
 }
 
 fn draw_highlights(
-    (mut reach, cut): (Local<ReachCache>, Res<crate::cutaway::Cutaway>),
+    (mut reach, cut, menu): (Local<ReachCache>, Res<crate::cutaway::Cutaway>, Res<Menu>),
     sim: Res<BattleSim>,
     view: Option<Res<View>>,
     aim: Res<ShotHover>,
@@ -1276,6 +1308,12 @@ fn draw_highlights(
     let Some(battle) = sim.battle() else { return };
     let grid = sim.state().grid();
     let storey = sim.storey();
+    if let Some(at) = menu.focus() {
+        targeting::brackets(&mut gizmos, storey, at, hud::MINT);
+    }
+    if let Some(p) = aim.landing {
+        draw_cell(storey, &mut gizmos, p, hud::MINT);
+    }
     for watcher in battle.units().filter(|u| {
         u.side() == Side::Squad
             && (u.watching() || (aim.overlay.watch && Some(u.id()) == battle.active()))
@@ -2023,7 +2061,7 @@ pub struct CombatLogExpanded(pub bool);
 /// Shows the log panel's text: the recent lines, or every line when expanded.
 pub fn combat_log_text(
     sim: Res<BattleSim>,
-    keys: Res<ButtonInput<KeyCode>>,
+    keys: Keyboard,
     mut expanded: ResMut<CombatLogExpanded>,
     mut panel: Query<&mut Text, With<CombatLogPanel>>,
     input: Option<Res<hud::HudInput>>,
@@ -2057,6 +2095,7 @@ pub fn combat_log_text(
 pub(crate) fn fixture_label(f: sim::grid::Fixture) -> &'static str {
     use sim::grid::Fixture::*;
     match f {
+        Device(d) => terrain::label(d),
         Door => "Open shutter",
         Console { .. } => "Console · open east shutter",
         Lift => "Ride lift",
@@ -2069,10 +2108,11 @@ pub(crate) fn fixture_label(f: sim::grid::Fixture) -> &'static str {
 /// maths is `pick_cell`, and `command_for_click` decides the command; both are tested
 /// headless.
 fn mouse_click(
-    (buttons, keys, input): (
+    (buttons, keys, input, mut menu): (
         Res<ButtonInput<MouseButton>>,
-        Res<ButtonInput<KeyCode>>,
+        Keyboard,
         Res<hud::HudInput>,
+        ResMut<Menu>,
     ),
     windows: Query<&Window>,
     cameras: Query<(&Camera, &GlobalTransform)>,
@@ -2089,7 +2129,16 @@ fn mouse_click(
         mode: input.mode,
         ..default()
     };
-    if let Some(action @ (hud::Action::Watch | hud::Action::Mode(_))) = input.hovered
+    if input.pressed == Some(hud::Action::Target)
+        && !sim.shot_in_progress(Some(&playback))
+        && !sim.waiting_for_impact(Some(&playback))
+    {
+        if !menu.cycle(&sim, &memory, &names, input.mode) {
+            aim.text = Some("No visible enemies".into());
+        }
+        return;
+    }
+    if let Some(action @ (hud::Action::Watch | hud::Action::Target)) = input.hovered
         && let Some(unit) = squad_active(&sim)
         && let Some(battle) = sim.battle()
         && let Some(actor) = battle.unit(unit)
@@ -2098,8 +2147,8 @@ fn mouse_click(
         aim.revision = Some((sim.generation(), sim.version()));
         aim.overlay.inspect = true;
         let proficiency = actor.soldier().map(|s| s.proficiency).unwrap_or_default();
-        if let hud::Action::Mode(next) = action {
-            aim.text = Some(targeting::mode_hint(weapon, next, proficiency));
+        if action == hud::Action::Target {
+            aim.text = Some(targeting::mode_hint(weapon, actor, &keys));
             return;
         }
         aim.overlay.watch = true;
@@ -2132,17 +2181,125 @@ fn mouse_click(
     let Ok(ray) = camera.viewport_to_world(camera_transform, cursor) else {
         return;
     };
+    let force_shot = keys.held(Bind::Fire);
+    let alt = keys.held(Bind::Sight);
     let grid = sim.state().grid();
     let top = view.map_or(grid.dims().2.saturating_sub(1), |v| v.0.level());
     aim.revision = Some((sim.generation(), sim.version()));
-    let alt = keys.any_pressed([KeyCode::AltLeft, KeyCode::AltRight]);
-    let Some(cell) = pick_known(sim.storey(), ray, grid, top, |p| cut.selectable(&memory, p))
-    else {
+    let picked = pick_known(sim.storey(), ray, grid, top, |p| cut.selectable(&memory, p));
+    if let Some(unit) = squad_active(&sim)
+        && let Some(actor) = sim.battle().and_then(|b| b.unit(unit))
+    {
+        let from = actor.pos();
+        let context = buttons.just_pressed(CONTEXT);
+        if context || force_shot || keys.held(Bind::Shove) {
+            // An adjacent void has no mesh to pick. Intersect the agent's deck
+            // before falling through to the visible tile on a lower level.
+            let mut at = picked;
+            let mut rail = None;
+            let z = picked.map_or(from.z, |p| p.z.max(from.z)).min(top);
+            if let Some(point) = ray.plane_intersection_point(
+                Vec3::Y * sim.storey().floor(z),
+                InfinitePlane3d::new(Vec3::Y),
+            ) && point.x >= 0.
+                && point.z >= 0.
+            {
+                let tile = GridPos {
+                    x: point.x as u16,
+                    y: point.z as u16,
+                    z,
+                };
+                if grid.in_bounds(tile) && !cut.hides(tile) {
+                    if z == from.z
+                        && grid.get(tile).is_none()
+                        && from.x.abs_diff(tile.x) <= 1
+                        && from.y.abs_diff(tile.y) <= 1
+                    {
+                        at = Some(tile);
+                    }
+                    rail = terrain::edge(grid, tile, point.xz(), |p| {
+                        memory.visible.contains(&p) && !cut.hides(p)
+                    });
+                }
+            }
+            if context {
+                if rail.is_none()
+                    && let Some(air) = at
+                    && air.z == from.z
+                    && grid.get(air).is_none()
+                    && let Some(to) = grid.rail_to(from, air)
+                {
+                    rail = Some((from, to));
+                }
+                if let Some(cell) = rail.map(|r| r.0).or(at)
+                    && let Some(c) = terrain::choices(
+                        &sim,
+                        &memory,
+                        &names,
+                        cell,
+                        Some(cursor),
+                        rail,
+                        input.mode,
+                    )
+                {
+                    menu.show(c);
+                    aim.landing = Some(cell);
+                } else {
+                    aim.text = Some("Choose a visible tile".into());
+                }
+                return;
+            }
+            let click = buttons.just_pressed(SELECT);
+            if keys.held(Bind::Shove) {
+                if let Some(at) = at
+                    && memory.visible.contains(&at)
+                    && at.z == from.z
+                    && in_melee_reach(grid, from, at)
+                {
+                    terrain::shortcut(
+                        &mut sim,
+                        &memory,
+                        &mut aim,
+                        Command::Shove { unit, at },
+                        click,
+                    );
+                } else {
+                    aim.text = Some("Choose a visible neighbour to shove".into());
+                }
+                return;
+            }
+            if force_shot && let Some((deck, to)) = rail {
+                terrain::shortcut(
+                    &mut sim,
+                    &memory,
+                    &mut aim,
+                    Command::ShootRail { unit, deck, to },
+                    click,
+                );
+                return;
+            }
+        }
+    }
+    let Some(cell) = picked else {
         if alt && let Some(me) = squad_active(&sim).and_then(|id| sim.battle()?.unit(id)) {
             cache.preview(&mut aim, &sim, &memory, me.pos(), true);
         }
         return;
     };
+    // Selecting a visible enemy is always a preview, even at melee range.
+    if buttons.just_pressed(SELECT)
+        && memory.visible.contains(&cell)
+        && sim.battle().is_some_and(|b| {
+            b.units()
+                .any(|u| u.pos() == cell && u.side() == Side::Enemy)
+        })
+        && let Some(c) =
+            terrain::choices(&sim, &memory, &names, cell, Some(cursor), None, input.mode)
+    {
+        menu.show(c);
+        aim.landing = Some(cell);
+        return;
+    }
     if memory.visible.contains(&cell) {
         aim.text = crate::city::fittings::traces::inspect(&sim, cell).map(str::to_owned);
     }
@@ -2152,44 +2309,66 @@ fn mouse_click(
     {
         let command = Command::Interact { unit, at: cell };
         let action = fixture_label(fixture);
+        if let sim::grid::Fixture::Device(device) = fixture
+            && let Some(q) = device.link()
+            && memory.visible.contains(&q)
+        {
+            aim.landing = Some(q);
+        }
+        let use_hint = format!("{} · 1 AP", keys.label(Bind::Use));
         let prompt = match sim.battle().map(|b| b.check(grid, command)) {
             Some(Err(BattleError::OutOfRange)) => "Move alongside",
             // A lift preview must not reveal an unseen occupant upstairs.
-            Some(Err(BattleError::Occupied)) if fixture == sim::grid::Fixture::Lift => "U · 1 AP",
+            Some(Err(BattleError::Occupied)) if fixture == sim::grid::Fixture::Lift => {
+                use_hint.as_str()
+            }
             Some(Err(e)) => explain(StepError::Battle(e)),
-            _ => "U · 1 AP",
+            _ => use_hint.as_str(),
         };
-        aim.text = Some(format!("{action}  /  {prompt}"));
-        if keys.just_pressed(KeyCode::KeyU) {
+        aim.text = Some(match fixture {
+            sim::grid::Fixture::Device(sim::grid::Device::Barrel | sim::grid::Device::Cart) => {
+                format!("{action} · hold {} and click", keys.label(Bind::Shove))
+            }
+            sim::grid::Fixture::Device(sim::grid::Device::Locked) => action.to_owned(),
+            sim::grid::Fixture::Device(sim::grid::Device::Load(q))
+                if memory.visible.contains(&q) && !grid.switched(cell) =>
+            {
+                format!(
+                    "{action} / {prompt}\nImpact · {} damage · property loss",
+                    sim::battle::fall_damage(
+                        grid.dims().2.saturating_sub(1 + q.z).max(1),
+                        false,
+                        grid.permanent_pool(q)
+                    )
+                )
+            }
+            _ => format!("{action}  /  {prompt}"),
+        });
+        if keys.pressed(Bind::Use) {
             sim.send(command);
             return;
         }
     }
-    let force_shot = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
     if let Some(battle) = sim.battle()
         && let Some(agent) = battle.active().and_then(|unit| battle.unit(unit))
         && (force_shot || !in_melee_reach(grid, agent.pos(), cell))
         && let Some(Command::Shoot { target, .. }) = shot_for_cell(grid, battle, cell)
         && let Some(victim) = battle.unit(target)
     {
-        let command = input.mode.command(agent.id(), target);
-        let legal = targeting::target(&mut aim, &sim, &memory, &names, agent, victim);
-        if legal && buttons.just_pressed(MouseButton::Left) {
-            sim.send(command);
-        }
+        targeting::target(&mut aim, &sim, &memory, &names, agent, victim);
         return;
     }
     if force_shot
         && memory.visible.contains(&cell)
         && let Some(battle) = sim.battle()
         && let Some(agent) = squad_active(&sim).and_then(|id| battle.unit(id))
-        && grid.get(cell).is_some_and(|p| p.blocks())
+        && grid.targetable(cell)
     {
         if targeting::part(&mut aim, &sim, &memory, &names, agent, cell)
-            && buttons.just_pressed(MouseButton::Left)
+            && buttons.just_pressed(SELECT)
         {
             let unit = agent.id();
-            sim.send(Command::ShootPart { unit, at: cell });
+            sim.send(Command::TerrainShot { unit, at: cell });
         }
         return;
     }
@@ -2234,7 +2413,7 @@ fn mouse_click(
             None => None,
         };
     }
-    if !force_shot && buttons.just_pressed(MouseButton::Left) {
+    if !force_shot && buttons.just_pressed(SELECT) {
         click_cell(&mut sim, cell);
     } else if !force_shot && (aim.text.is_none() || alt) {
         cache.preview(&mut aim, &sim, &memory, cell, alt);

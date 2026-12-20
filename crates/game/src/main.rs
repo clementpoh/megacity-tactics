@@ -54,6 +54,12 @@ fn main() -> std::io::Result<()> {
     }
 
     let mut app = App::new();
+    let keys = megacity_tactics::controls::Bindings::load("saves/controls.json".into())
+        .unwrap_or_else(|err| {
+            eprintln!("Cannot load saves/controls.json ({err}). Using session defaults.");
+            default()
+        });
+    app.insert_resource(keys);
     app.add_plugins(
         DefaultPlugins
             .set(AssetPlugin {
