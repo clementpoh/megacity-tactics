@@ -46,6 +46,7 @@ impl Task {
     }
 }
 
+pub const EVACUATION_TARGET: usize = 3;
 pub const STAFF: CivilianId = CivilianId(20);
 pub const EXIT: GridPos = GridPos { x: 0, y: 12, z: 0 };
 #[derive(Default, Clone, Copy, Debug)]
@@ -165,9 +166,17 @@ impl Objective {
         match self.task {
             Task::Investigation => format!("Evidence  {}/2", self.progress),
             Task::Containment => format!("Seal held  {}/2 rounds", self.progress),
-            Task::Evacuation => format!("Civilians safe  {}/3", Self::evacuated(b)),
+            Task::Evacuation => {
+                format!("Civilians safe  {}/{EVACUATION_TARGET}", Self::evacuated(b))
+            }
             Task::Rescue => b.crowd().get(STAFF).map_or_else(
-                || "Staff safe".into(),
+                || {
+                    if Self::staff_dead(b) {
+                        "Staff member died".into()
+                    } else {
+                        "Staff safe".into()
+                    }
+                },
                 |c| format!("Escort C20 · local level {}", c.pos().z),
             ),
             Task::Infiltration => self.courier.map_or_else(
@@ -194,7 +203,14 @@ impl Objective {
             _ => {}
         }
     }
+    pub fn staff_dead(b: &Battle) -> bool {
+        b.crowd().dead().iter().any(|c| c.id() == STAFF)
+    }
+
     pub(crate) fn result(self, b: &Battle) -> Option<Outcome> {
+        if self.task == Task::Rescue && b.ward().is_none() && Self::staff_dead(b) {
+            return Some(Outcome::EnemyWon);
+        }
         if let Some(w) = b.ward() {
             return (b.living(Side::Squad) == 0).then(|| {
                 if !w.escaped().is_empty() && crate::battle::ward::Ward::nurse_safe(b) {
@@ -217,7 +233,19 @@ impl Objective {
                 self.progress == 1
             }
             Task::Rescue => b.crowd().evacuated().iter().any(|c| c.id() == STAFF),
-            Task::Evacuation => Self::evacuated(b) >= 3,
+            Task::Evacuation => {
+                let safe = Self::evacuated(b);
+                let left = b
+                    .crowd()
+                    .present()
+                    .iter()
+                    .filter(|c| c.role() == Role::Bystander)
+                    .count();
+                if !b.crowd().legacy_injuries && safe + left < EVACUATION_TARGET {
+                    return Some(Outcome::EnemyWon);
+                }
+                safe >= EVACUATION_TARGET
+            }
         };
         complete.then_some(Outcome::SquadWon)
     }

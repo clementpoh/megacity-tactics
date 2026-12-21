@@ -26,6 +26,8 @@ pub const FIRE_ROUND: u32 = 1;
 pub const GUNFIRE_ROUND: u32 = 1;
 pub const EXPLOSION_ROUND: u32 = 2;
 pub const INJURY: u32 = 1;
+pub const DEATH: u32 = 3;
+pub const DEATH_COVER_UP: u32 = 40;
 pub const INJURY_COVER_UP: u32 = 10;
 /// Rounds a mission can run before each further round adds 1.
 pub const GRACE_ROUNDS: u32 = 6;

@@ -163,10 +163,10 @@ pub fn report_lines(report: &MissionReport, names: &FactionNames) -> Vec<String>
         report.press_witnesses
     ));
     lines.push(format!("  Civilians evacuated: {}", report.evacuated));
-    if report.civilians_hurt > 0 {
+    if report.civilians_hurt + report.civilians_dead > 0 {
         lines.push(format!(
-            "  Injuries: {}  /  suppression cost {}",
-            report.civilians_hurt, report.injury_cost
+            "  Injured {}  /  Dead {}  /  suppression cost {}",
+            report.civilians_hurt, report.civilians_dead, report.injury_cost
         ));
     }
     lines.push(String::new());
@@ -203,6 +203,9 @@ pub fn report_lines(report: &MissionReport, names: &FactionNames) -> Vec<String>
         "  Damage to their property: {}",
         signed(s.from_collateral)
     ));
+    if s.from_deaths != 0 {
+        lines.push(format!("  Civilian deaths  {}", signed(s.from_deaths)));
+    }
     lines
 }
 
@@ -333,10 +336,12 @@ mod tests {
             evacuated: 2,
             injury_cost: 0,
             civilians_hurt: 0,
+            civilians_dead: 0,
             standing: StandingChange {
                 faction: FactionId(1),
                 stance: Stance::Uninvited,
                 from_outcome: 10,
+                from_deaths: 0,
                 from_collateral: -10,
             },
             scrutiny: 4,

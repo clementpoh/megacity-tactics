@@ -167,6 +167,9 @@ fn a_stray_can_injure_a_civilian_or_burst_the_previewed_main() {
         if seed == MISS_EAST {
             assert!(matches!(events[1],Event::StrayCivilian{at} if at==civilian));
             assert_eq!(s.battle().unwrap().crowd().hurt(), 1);
+            let person = &s.battle().unwrap().crowd().present()[0];
+            assert_eq!(person.hp(), 0);
+            assert_eq!(person.down(), Some(sim::soldiers::Down::Bleeding(3)));
             assert_eq!(
                 s.event_scrutiny(),
                 scrutiny::INJURY + scrutiny::GUNFIRE_ROUND

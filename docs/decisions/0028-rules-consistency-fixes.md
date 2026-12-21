@@ -1,6 +1,6 @@
 # 0028: Rules consistency fixes (provisional)
 
-- Status: proposed
+- Status: partially adopted, remaining sections proposed. See [Implementation status](#implementation-status) for the current rules.
 - Date: 2026-12-17
 
 Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
@@ -13,7 +13,17 @@ Clement set the guiding principle for resolving them on 2026-12-17: **things sho
 
 ## Implementation status
 
-[ADR 0035](0035-mission-consequences.md) adopts section 1 and the accidental injury row of section 3. The prototype now uses 80% frontal melee and 100% flanks. ADR 0036 also adopts the deliberate harm rate for a shove that injures its civilian target. Armour, civilian HP, death and other deliberate targeting remain proposals.
+[ADR 0035](0035-mission-consequences.md) adopts section 1 and the accidental injury row of section 3. The prototype now uses 80% frontal melee and 100% flanks. ADR 0036 also adopts the deliberate harm rate for a shove that injures its civilian target. The civilian rules below adopt section 2, the costs in section 3, the civilian effects of fire and electricity in sections 5 and 8, and the wake rule in section 9. Armour, direct attacks on civilians and restraint remain proposals.
+
+### Civilian casualties, 2026-12-21
+
+Civilians have 3 HP. Ordinary impact damage applies once, including strays, each blast, falls, slams and dropped loads. A forced landing on fire or live water inflicts at least 1 damage. A down person occupies their tile, cannot be pushed and takes no actions. Another damaging impact kills them. Previous witness testimony remains on record.
+
+At each round boundary resolve civilian health before turning Windows, panic, movement and the environment. Bleeding lasts 3 civilian phases. Fire refreshes burning for 3 phases and deals 2 damage per phase. While down, a burn costs an extra bleed tick or restarts bleeding from unconsciousness. Standing in live water prevents movement for the phase. Stabilising within melee reach costs 2 AP, extinguishes burning and starts 3 phases of unconsciousness. A patient wakes at 1 HP and can act that phase. A previously alerted Window can turn then. A bystander retains an evacuation order or flees. Press resume filming.
+
+Apply only the worst harm row per person. Double both financial and scrutiny amounts for press. Charge 1 host standing per death, a tunable value. Death removes the occupant from play and never adds an evacuation. A dead rescue subject or insufficient survivors for three evacuations ends the ordinary contract in defeat. East Ward still permits individual withdrawal and filing under ADR 0043.
+
+Campaign journal 9 and tactical recording 10 store the health rule per dispatch. A missing field restores the old injury flag, old movement and original hashes, including on restart. Fresh deployments use HP. This amends the earlier injury and surface rules in ADRs 0008, 0010, 0023, 0026, 0027 and 0035.
 
 ## Decision (proposed)
 

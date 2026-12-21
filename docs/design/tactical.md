@@ -50,7 +50,7 @@ The prototype uses the ranged rules in [ADR 0023](../decisions/0023-ranged-comba
 
 Campaign agents now use bleeding and unconsciousness under [ADR 0037](../decisions/0037-campaign-soldiers.md). Click a bleeding ally within melee reach to stabilise. Their tile stays occupied. If nobody is standing the squad loses. A win rescues anyone still down. Every rescued agent misses two city days, even if they woke in the field. Further lethal damage can kill them before the timer runs out.
 
-The wider ADR 0027 proposal below includes civilian HP, non-lethal actions and captives. Those parts are still pending.
+Civilians use the same rescue timers, counted in civilian phases. See [Civilian harm](#civilian-harm). Non-lethal attacks, restraint and captives in the wider ADR 0027 proposal below remain pending.
 
 - **Lethal or non-lethal.** Every hit is one or the other, from the same HP pool. A non-lethal last hit (stun baton, unarmed strike) knocks a human out; a lethal one leaves a soldier or civilian bleeding out and kills a human enemy outright. Creatures and horrors can't be knocked out unless their kind allows it.
 - **Unconscious** units wake after 3 of their turns with 1 HP: their HP was used up, and waking doesn't heal. **Bleeding-out** units die after 3 of their turns unless a squad unit next to them stabilises them (2 AP), which leaves them unconscious.
@@ -123,7 +123,7 @@ These ideas remain proposals. Each needs a clear preview and a test for changes 
 
 The standalone [East Ward trial](east-ward.md) keeps play open after the nurse leaves and tracks each agent’s departure. Its register and private receipts are specific to that case.
 
-Squad elimination loses every ordinary contract, including simultaneous elimination in combat. The assigned objective controls the result. Combat requires clearing the section. Rescue follows one designated staff member all the way to safety. Evacuation counts three bystanders who have left. Investigation requires visiting both evidence sites, at the lowest and highest levels or at distinct points on a single floor. Containment requires holding a seal across two consecutive round ends. Infiltration requires the same agent to reach the terminal and return to the west exit. The press avoids that tile throughout infiltration. Look on the top floor in service sections and on the entry floor in public sections. An agent lost on the return trip fails the operation. All use the same command log and host standing rules. See [ADR 0034](../decisions/0034-section-operations.md).
+Squad elimination loses every ordinary contract, including simultaneous elimination in combat. The assigned objective controls the result. Combat requires clearing the section. Rescue requires the designated staff member to leave alive and fails if they die. Evacuation requires three bystanders to leave alive. It fails when fewer than three can still count, including those already safe. Investigation requires visiting both evidence sites, at the lowest and highest levels or at distinct points on a single floor. Containment requires holding a seal across two consecutive round ends. Infiltration requires the same agent to reach the terminal and return to the west exit. The press avoids that tile throughout infiltration. Look on the top floor in service sections and on the entry floor in public sections. An agent lost on the return trip fails the operation. All use the same command log and host standing rules. See [ADR 0034](../decisions/0034-section-operations.md).
 
 ## Witnesses, collateral and civilians
 
@@ -155,18 +155,27 @@ Provisional (ADR 0012). Scrutiny is how many eyes are on a district, not how muc
 - A faction that requested the mission tolerates more damage than one whose property the agency entered uninvited.
 - Proposed for later campaigns, damage to embedded systems persists after the mission (a burst water main leaves a district dry for days, raising unrest). The prototype only counts it.
 
-**Civilian harm**
+### Civilian harm
 
-In the prototype a blast injures each civilian once for accounting purposes. Add 1 scrutiny and 10 to the base suppression bill, double both for press. The cost survives evacuation or a Window turning. Amarant medics can intercept an injured fleeing resident and give an evacuation order.
+Civilians, including visiting staff, press and unturned Windows, start with **3 HP**. Strays, blasts and impacts deal their actual damage. Injured bystanders who can walk flee or continue evacuating. At zero HP they hold their tile and bleed out over three civilian phases. They cannot move, witness, turn or take evacuation orders while down. Another damaging impact kills them. Fire deals 2 damage per phase and accelerates bleeding. Live water stops movement for the phase.
+
+Click a visible bleeding civilian within melee reach or choose **Stabilise** in the keyboard tile menu for **2 AP**. This puts out burning. After three civilian phases they wake with 1 HP. A fire still on their tile can reignite them. A Window that saw a horror before collapsing can turn on waking. [ADR 0028](../decisions/0028-rules-consistency-fixes.md#implementation-status) records the phase order and compatibility rules.
+
+| Worst harm per person | Scrutiny | Base suppression | Host standing |
+| --- | --- | --- | --- |
+| Injury | 1 | 10 | 0 |
+| Deliberate injury from a shove | 2 | 20 | 0 |
+| Death | 3 | 40 | −1 |
+
+Death replaces any earlier injury charge. Press double scrutiny and suppression. The final band multiplies the bill. Previous sightings still count, and harm survives evacuation or a Window turning. Amarant medics can intercept an injured fleeing resident and give an evacuation order.
 
 The following longer-term consequences remain proposals.
 
-1. **It backfires on the cover-up.** A death is a bigger story than a sighting: the body is evidence and the media gets a story. Harm never makes a witness; it adds scrutiny and its own cover-up cost (ADR 0028, proposed).
-2. **It feeds the horror.** Fear and violent death speed up the "within" face.
-3. **It is politically ruinous.** Large standing losses with the senate and the public, a police investigation into the agency, and charter suspension for repeat incidents.
-4. **It costs the squad.** Orders to harm civilians bring heavy mental exposure; soldiers may refuse or break.
-5. **Better tools exist.** Evacuation, cordons, smoke, and possibly memory-dampening tech from research (horror-derived, with side effects).
+1. **It feeds the horror.** Fear and violent death speed up the "within" face.
+2. **It is politically ruinous.** Large standing losses with the senate and the public, a police investigation into the agency, and charter suspension for repeat incidents.
+3. **It costs the squad.** Orders to harm civilians bring heavy mental exposure; soldiers may refuse or break.
+4. **Better tools exist.** Evacuation, cordons, smoke, and possibly memory-dampening tech from research (horror-derived, with side effects).
 
 Accidental harm costs less than deliberate harm. Directly targeting a civilian counts as deliberate. Area damage counts as accidental, unless the preview listed civilians in the area and the player confirmed, which makes it deliberate (ADR 0028, proposed). Civilians in an area of effect are shown in the targeting preview, and actions that will hit them ask for confirmation.
 
-Proposed under ADR 0028, deliberate harm adds 2 scrutiny and 20 base cost. Death adds 3 and 40 plus a standing penalty. Civilian HP, deaths, deliberate targeting and a charge for flight remain unimplemented.
+Direct targeting, confirmation of deliberate area harm and a charge for flight remain proposals.

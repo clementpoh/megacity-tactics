@@ -3,7 +3,14 @@ use super::{Affiliation, Awareness, Civilian, Crowd, Movement, Nature, Role};
 use crate::replay::Fnv1a;
 
 impl Crowd {
-    pub(crate) fn encode(&self, h: &mut Fnv1a) {
+    pub(crate) fn encode(&self, h: &mut Fnv1a, legacy: bool) {
+        if !legacy && !self.legacy_injuries {
+            h.write_u64(0x4349564850);
+            h.write_u64(self.dead.len() as u64);
+            for person in &self.dead {
+                write_civilian(h, person, legacy);
+            }
+        }
         if self.persistent_exits {
             h.write_u64(0x45584954);
         }
@@ -20,17 +27,17 @@ impl Crowd {
         }
         h.write_u64(self.present().len() as u64);
         for c in self.present() {
-            write_civilian(h, c);
+            write_civilian(h, c, legacy);
         }
         h.write_u64(self.evacuated().len() as u64);
         for c in self.evacuated() {
-            write_civilian(h, c);
+            write_civilian(h, c, legacy);
         }
     }
 }
 /// Hash one civilian. Civilians on the map are already in id order, and the evacuated
 /// list keeps the order they left in, which is itself part of the state.
-fn write_civilian(h: &mut Fnv1a, c: &Civilian) {
+fn write_civilian(h: &mut Fnv1a, c: &Civilian, legacy: bool) {
     h.write_u64(u64::from(c.id().0));
     h.write_u64(u64::from(c.pos().x));
     h.write_u64(u64::from(c.pos().y));
@@ -74,6 +81,20 @@ fn write_civilian(h: &mut Fnv1a, c: &Civilian) {
     // Harm (ADR 0026): only a hurt civilian writes it.
     if c.is_hurt() {
         h.write_u64(HURT_TAG);
+    }
+    use super::Health;
+    use crate::soldiers::Down;
+    if !legacy && c.health != Health::LegacyHurt && (c.is_hurt() || c.burning() != 0) {
+        h.write_u64(0x43415345);
+        let (state, remaining) = match c.health {
+            Health::Active(hp) => (1, hp),
+            Health::Down(Down::Bleeding(n)) => (2, u16::from(n)),
+            Health::Down(Down::Unconscious(n)) => (3, u16::from(n)),
+            Health::Dead | Health::LegacyHurt => (4, 0),
+        };
+        h.write_u64(state);
+        h.write_u64(u64::from(remaining));
+        h.write_u64(u64::from(c.burning()));
     }
     // Fear (ADR 0025): only a frightened civilian writes it, so calm crowds hash as before.
     if let Some(f) = c.fear() {

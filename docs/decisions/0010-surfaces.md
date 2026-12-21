@@ -83,7 +83,7 @@ Clement chose the prototype set on 2026-12-11: water, electricity, fire and stea
   - A fire damages flammable parts in its own cell and in the four cells next to it, once per fire per round, so a wall between two fires takes double damage.
   - Fire spreads from the fires burning at the start of the tick, so it moves one step a round.
   - A surface under a unit when the battle starts takes effect from that unit's next turn.
-  - Surfaces do not affect civilians yet.
+  - Civilian fire damage and live water follow [ADR 0028](0028-rules-consistency-fixes.md#implementation-status).
 - Fixed along the way: a round that ended on a knocked-down unit's skipped turn started the next round without the civilian phase. Every round end now runs the civilian phase and then the surface tick. No golden snapshot changed.
 
 ## Review (2026-12-12)
@@ -192,4 +192,4 @@ The earlier idea of Wellspring power that behaves wrong (current through dry gro
 
 ## Proposed amendment (2026-12-17)
 
-ADR 0028 (proposed) amends this record: section 8 (surfaces affect civilians once they have HP). Until it is accepted, the text above stands.
+[ADR 0028](0028-rules-consistency-fixes.md#implementation-status) applies burning and live water during the civilian phase. Running through hazard cells remains a proposal.

@@ -97,6 +97,10 @@ A click that would be refused shows its reason from `explain` before the click, 
 
 ### Health on the unit
 
+**Civilian rescue is playable.** Hover or use the tile menu to inspect a visible civilian. The person lies down at zero HP. The upper right panel shows the three most urgent visible patients, with bleeding ahead of stable cases and a count of any others. The deadline includes current fire exposure. Click an adjacent bleeding civilian or choose **Stabilise** in the menu for 2 AP. The combat log records visible changes, including stabilisation, waking and death.
+
+The following marker treatments remain proposals.
+
 - Each unit shows health as pips on its marker, with a second row for armour points (ADR 0024). No body diagram: ADR 0024 settled on no location damage.
 - **Down units** (ADR 0027) lie down, and their pips are replaced by a countdown of their own turns: grey pips for an unconscious unit's wake count, red pips for a bleeding-out unit's count. Fire next to a down unit takes a pip off each tick (ADR 0028), so a burning body's pips flash.
 - **Captives** show a restraint icon instead of a countdown.
@@ -114,7 +118,7 @@ A short word or two over the cell where something changed, fading over about a s
 
 ### Combat log
 
-Built. It keeps the exact numbers: "S2 shoots E1: 61%, hit, 4 damage (E1 4 HP left)", "S1 misses: Caisson wall takes 4". Still to add, as the rules are built: blasts and chains, fear and fled counts, harm with its type, stabilise and restrain, and wake or bleed-out results.
+Built. It keeps the exact numbers: "S2 shoots E1: 61%, hit, 4 damage (E1 4 HP left)", "S1 misses: Caisson wall takes 4". Blast chains, fear and flight counts, harm categories and restraint still need log entries.
 
 ## 3. Camera follows the action
 

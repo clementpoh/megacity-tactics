@@ -21,8 +21,8 @@ tracked there or waived, but not that this index is complete: add a row when a p
 | 0023 | Ranged combat | Enemy AI choosing Guard, heavy weapons and bulk | Review separately from implemented Guard, shot modes, cover, strays, map shots and noise |
 | 0025 | Civilians flee | Proposed amendment (Muffled row, ADR 0024) | Accept the Muffled row |
 | 0026 | Tanks and blasts | Oil tanks, barrels, leaks (2026-12-17 amendment) | Decide after the prototype |
-| 0027 | Unconscious and captives | Campaign agents implemented under ADR 0037 | Review civilian HP, non-lethal actions and captives |
-| 0028 | Consistency fixes | Horror classification and accidental injury costs adopted in ADR 0035 | Hearing implemented under ADR 0038. Review civilian HP and the remaining proposals |
+| 0027 | Unconscious and captives | Campaign agents and civilian first aid implemented | Review non-lethal actions and captives |
+| 0028 | Consistency fixes | Horror classification, hearing, civilian HP and casualty costs implemented | Review armour, flight costs, hazard routing and the remaining proposals |
 | 0029 | Soldier progression | Aim, toughness and mode proficiency implemented under ADR 0037 | Playtest growth and recovery before adding reflex and knacks |
 | 0030 | Art direction | Proposed; palette and visual choices | Accept the direction, then the palette |
 | 0040 | Tactical targeting | Phases 4B and 4C | Test earned knacks and research revealing components on large creatures |

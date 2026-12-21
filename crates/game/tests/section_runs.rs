@@ -230,6 +230,46 @@ fn two_level_recording_without_a_floor_count_still_loads() {
 }
 
 #[test]
+fn old_orchard_and_ward_recordings_keep_their_injury_rules_on_load() {
+    for ward in [false, true] {
+        let dir = tempfile::tempdir().unwrap();
+        let mut sim = BattleSim::new(sim::prototype_map::prototype_state());
+        sim.record_to(dir.path().into());
+        if ward {
+            sim.launch_ward(None).unwrap();
+        } else {
+            sim.launch_study(megacity_tactics::playtest::Study::Orchard);
+        }
+        assert!(sim.state().civilian_health());
+        let legacy = sim.start().clone().with_legacy_injuries();
+        let file = std::fs::read_dir(dir.path())
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        let mut header: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+        header["version"] = 9.into();
+        header["layout"]
+            .as_object_mut()
+            .unwrap()
+            .remove("civilian_health");
+        header["start_hash"] = state_hash(&legacy).into();
+        std::fs::write(&file, format!("{header}\n")).unwrap();
+        let loaded = replay_file(&file).unwrap();
+        assert!(!loaded.civilian_health());
+        assert_eq!(state_hash(&loaded), state_hash(&legacy));
+        if ward {
+            sim.launch_ward(Some(&file)).unwrap();
+            assert_eq!(state_hash(sim.state()), state_hash(&legacy));
+            sim.restart();
+            assert!(!sim.state().civilian_health());
+        }
+    }
+}
+
+#[test]
 fn orchard_evacuation_replays_and_restarts_on_the_platform() {
     let dir = tempfile::tempdir().unwrap();
     let mut sim = BattleSim::new(sim::prototype_map::prototype_state());

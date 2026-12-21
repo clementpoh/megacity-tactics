@@ -170,10 +170,9 @@ impl FieldTeam {
                 .min_by_key(|&p| noise_distance(p, origin))
         };
         let people = || {
-            crowd
-                .present()
-                .iter()
-                .filter(|c| !CREW.contains(&c.id()) && c.role() == Role::Bystander)
+            crowd.present().iter().filter(|c| {
+                c.down().is_none() && !CREW.contains(&c.id()) && c.role() == Role::Bystander
+            })
         };
         if self.progress == Progress::Supporting
             || matches!(self.faction, CAISSON | BIOTECH_HOUSE | SKYWARD)
@@ -261,9 +260,11 @@ impl FieldTeam {
             return;
         }
         let on_duty = |id| {
-            crowd
-                .get(id)
-                .filter(|c| c.movement() == Movement::Staying && c.role() == Role::Bystander)
+            crowd.get(id).filter(|c| {
+                c.down().is_none()
+                    && c.movement() == Movement::Staying
+                    && c.role() == Role::Bystander
+            })
         };
         let Some(first) = CREW.into_iter().find_map(on_duty) else {
             self.progress = StoodDown;
@@ -334,7 +335,7 @@ mod tests {
             Civilian::new(CivilianId(1), cell(2, 9), Affiliation::Public),
             Civilian::new(CivilianId(2), cell(2, 10), Affiliation::Public),
         ]);
-        crowd.injure(&[cell(2, 10)], cell(2, 11));
+        crowd.injure(&[cell(2, 10)], cell(2, 11), 1);
         assert_eq!(
             crowd.get(CivilianId(2)).map(|c| c.movement()),
             Some(Movement::Fleeing)

@@ -1,4 +1,6 @@
 //! A downed agent keeps a tile and an initiative entry until death or recovery.
+#[cfg(test)]
+mod tests;
 use super::*;
 use crate::soldiers::{BLEED_OUT_TURNS, Down, Lineup, STABILISE_AP, Soldier, WAKE_HP, WAKE_TURNS};
 
@@ -60,6 +62,35 @@ impl Battle {
         } else {
             self.remove(id, effects)
         }
+    }
+
+    pub(super) fn stabilise_civilian(
+        &mut self,
+        grid: &TileGrid,
+        unit: UnitId,
+        civilian: CivilianId,
+    ) -> Result<(), BattleError> {
+        self.require_active(unit)?;
+        let actor = self.unit(unit).ok_or(BattleError::UnknownUnit)?;
+        if actor.side != Side::Squad {
+            return Err(BattleError::NotSquad);
+        }
+        let patient = self
+            .crowd
+            .get(civilian)
+            .ok_or(BattleError::UnknownCivilian)?;
+        if !in_melee_reach(grid, actor.pos, patient.pos()) {
+            return Err(BattleError::NotAdjacent);
+        }
+        let ap = self
+            .ap_of(unit)
+            .spend(STABILISE_AP * UNITS_PER_AP)
+            .ok_or(BattleError::NotEnoughAp)?;
+        if !self.crowd.stabilise(civilian) {
+            return Err(BattleError::Unavailable);
+        }
+        self.set_ap(unit, ap);
+        Ok(())
     }
 
     pub(super) fn stabilise(

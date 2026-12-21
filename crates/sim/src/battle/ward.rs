@@ -224,7 +224,7 @@ impl Battle {
         if self.outcome().is_none()
             || (choice != Disclosure::Suppress
                 && self.crowd.witnesses().next().is_none()
-                && self.crowd.injury_weight() == 0)
+                && self.crowd.harm_scrutiny() == 0)
         {
             return Err(BattleError::Unavailable);
         }
@@ -266,6 +266,36 @@ mod tests {
         b.set_objective(&grid, crate::objectives::Task::Rescue, None);
         b.open_ward();
         (b, grid)
+    }
+
+    #[test]
+    fn nurse_death_keeps_extraction_open_and_prevents_a_rescue_win() {
+        let (mut b, mut g) = case();
+        b.crowd = Crowd::new([Civilian::new(
+            STAFF,
+            TERMINAL,
+            crate::civilians::Affiliation::Public,
+        )]);
+        for _ in 0..2 {
+            b.crowd.injure(&[TERMINAL], TERMINAL, 4);
+        }
+        assert!(crate::objectives::Objective::staff_dead(&b));
+        assert!(!Ward::nurse_safe(&b));
+        assert_eq!(b.outcome(), None);
+        for id in [FIRST, SECOND] {
+            b.units.iter_mut().find(|(u, _)| u.id == id).unwrap().0.pos = crate::objectives::EXIT;
+            assert!(
+                b.apply(
+                    &mut g,
+                    Command::Ward {
+                        unit: id,
+                        order: WardOrder::Extract
+                    }
+                )
+                .is_ok()
+            );
+        }
+        assert_eq!(b.outcome(), Some(Outcome::EnemyWon));
     }
 
     #[test]

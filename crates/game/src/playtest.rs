@@ -17,7 +17,7 @@ use sim::turn::UnitId;
 
 use sim::{battle::ward::WardOrder, results::Disclosure};
 
-const VERSION: u8 = 9;
+const VERSION: u8 = 10;
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "WardOrder", rename_all = "snake_case")]
 enum WardOrderDef {
@@ -64,6 +64,8 @@ impl Study {
 pub(crate) struct Layout {
     #[serde(default)]
     persistent_exits: bool,
+    #[serde(default)]
+    civilian_health: bool,
     version: u8,
     #[serde(default = "legacy_levels")]
     levels: u8,
@@ -80,7 +82,7 @@ impl Layout {
         self.version == 1
     }
     pub(crate) fn start(&self, plan: MissionPlan) -> SimState {
-        if self.legacy() {
+        let state = if self.legacy() {
             plan.start_legacy()
         } else if self.version == 2 {
             plan.start_layout_two()
@@ -88,6 +90,14 @@ impl Layout {
             plan.start_with_legacy_exits()
         } else {
             plan.start()
+        };
+        self.apply_rules(state)
+    }
+    fn apply_rules(&self, state: SimState) -> SimState {
+        if self.civilian_health {
+            state
+        } else {
+            state.with_legacy_injuries()
         }
     }
     pub(crate) fn capture(city_seed: u64, start: &SimState) -> Self {
@@ -111,6 +121,7 @@ impl Layout {
             .collect();
         Self {
             persistent_exits: start.persistent_exits(),
+            civilian_health: start.civilian_health(),
             version: grid.layout_version(),
             levels: grid.dims().2,
             city_seed,
@@ -299,6 +310,12 @@ enum CommandDef {
         at: GridPos,
     },
 
+    StabiliseCivilian {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "CivilianIdDef")]
+        civilian: CivilianId,
+    },
     Stabilise {
         #[serde(with = "UnitIdDef")]
         unit: UnitId,
@@ -515,13 +532,13 @@ pub fn replay_file(path: &Path) -> io::Result<SimState> {
     read_recording(path, |_| {})
 }
 
-pub(crate) fn ward_commands(path: &Path) -> io::Result<Vec<Command>> {
+pub(crate) fn ward_commands(path: &Path) -> io::Result<(Vec<Command>, bool)> {
     let mut commands = Vec::new();
     let state = read_recording(path, |cmd| commands.push(cmd))?;
     if state.battle().and_then(|b| b.ward()).is_none() {
         return Err(io::Error::other("expected an East Ward recording"));
     }
-    Ok(commands)
+    Ok((commands, state.civilian_health()))
 }
 
 fn read_recording(path: &Path, mut observe: impl FnMut(Command)) -> io::Result<SimState> {
@@ -564,7 +581,10 @@ fn read_recording(path: &Path, mut observe: impl FnMut(Command)) -> io::Result<S
     }
     let mut state = if site.as_deref() == Some(Study::Orchard.key()) {
         let kind = Study::Orchard;
-        let study = kind.start();
+        let study = layout
+            .as_ref()
+            .ok_or_else(|| io::Error::other("missing study layout"))?
+            .apply_rules(kind.start());
         if version < 9
             || east_ward
             || squad.is_some()
@@ -583,7 +603,7 @@ fn read_recording(path: &Path, mut observe: impl FnMut(Command)) -> io::Result<S
         }
         study
     } else if version == 1 && site.is_none() {
-        prototype_mission(FactionId(owner), heat, seed)
+        prototype_mission(FactionId(owner), heat, seed).with_legacy_injuries()
     } else {
         let location = site
             .as_deref()
@@ -663,14 +683,19 @@ fn read_recording(path: &Path, mut observe: impl FnMut(Command)) -> io::Result<S
             district: location.building().district(),
         };
         let state = if east_ward {
-            SimState::east_ward()
+            let ward = SimState::east_ward()
                 .filter(|(expected, _)| plan == *expected)
                 .ok_or_else(|| io::Error::other("East Ward dispatch changed"))?
-                .1
-        } else {
+                .1;
             layout
                 .as_ref()
-                .map_or_else(|| plan.start_legacy(), |l| l.start(plan))
+                .ok_or_else(|| io::Error::other("missing ward layout"))?
+                .apply_rules(ward)
+        } else {
+            layout.as_ref().map_or_else(
+                || plan.start_legacy().with_legacy_injuries(),
+                |l| l.start(plan),
+            )
         };
         if layout.is_some_and(|l| l != Layout::capture(city_seed, &state)) {
             return Err(io::Error::new(
@@ -731,6 +756,10 @@ mod targeting_recordings {
         assert_eq!(old.0, Command::LegacyShoot { unit, target });
         for command in [
             old.0,
+            Command::StabiliseCivilian {
+                unit,
+                civilian: CivilianId(1),
+            },
             Command::Shove {
                 unit,
                 at: sim::prototype_map::WATER_MAIN_AT,

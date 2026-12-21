@@ -90,7 +90,7 @@ impl Battle {
                 self.lethal(id, e);
             }
         } else {
-            self.crowd.impact(at, at, e.shoved);
+            self.crowd.impact(at, at, e.shoved, damage);
         }
     }
     fn landing_effects(&mut self, e: &mut ActionEffects, land: Landing, impact: Damage) {
@@ -138,7 +138,7 @@ impl Battle {
         } else {
             self.crowd.displace(from, to);
             if land.damage > 0 || Self::surface_status(g, to).is_some() {
-                self.crowd.impact(to, from, e.shoved);
+                self.crowd.impact(to, from, e.shoved, land.damage.max(1));
             }
         }
     }
@@ -148,7 +148,11 @@ impl Battle {
                 && u.kind != UnitKind::Silt
                 && u.down.is_none()
                 && !self.is_knocked_down(u.id)
-        }) || self.crowd.occupies(at)
+        }) || self
+            .crowd
+            .present()
+            .iter()
+            .any(|c| c.pos() == at && c.down().is_none())
     }
     fn force(&mut self, g: &mut TileGrid, e: &mut ActionEffects, from: GridPos, to: GridPos) {
         if !self.movable(from) {

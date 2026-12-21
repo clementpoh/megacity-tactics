@@ -101,7 +101,13 @@ pub fn briefing(sim: &BattleSim, b: &Battle, w: &Ward, keys: &Bindings) -> Vec<(
     };
     let mut lines = Vec::new();
     let nurse = b.crowd().get(sim::objectives::STAFF).map_or_else(
-        || "Nurse safe · Leave or stay".into(),
+        || {
+            if sim::objectives::Objective::staff_dead(b) {
+                "Nurse died".into()
+            } else {
+                "Nurse safe · Leave or stay".into()
+            }
+        },
         |c| format!("Rescue nurse C20 · {}", floor(c.pos())),
     );
     lines.push((nurse, GOLD));
@@ -223,6 +229,8 @@ pub fn debrief(sim: &BattleSim, report: &MissionReport, bindings: &Bindings) -> 
         ),
         if Ward::nurse_safe(b) {
             "Nurse safe"
+        } else if sim::objectives::Objective::staff_dead(b) {
+            "Nurse died"
         } else {
             "Nurse last seen inside"
         }
@@ -247,12 +255,13 @@ pub fn debrief(sim: &BattleSim, report: &MissionReport, bindings: &Bindings) -> 
         }
         .into(),
         format!(
-            "Scrutiny {}    ·    Witnesses {}    ·    Injuries {}    ·    Claims {}",
+            "Scrutiny {}    ·    Witnesses {}    ·    Injured {}    ·    Dead {}    ·    Claims {}",
             report.scrutiny,
             report.public_witnesses
                 + report.press_witnesses
                 + report.faction_witnesses.values().sum::<u32>(),
             report.civilians_hurt,
+            report.civilians_dead,
             report.settlement(Disclosure::Suppress).compensation
         ),
         format!(

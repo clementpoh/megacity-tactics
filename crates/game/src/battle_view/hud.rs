@@ -607,6 +607,40 @@ impl Layout<'_> {
                 ..column(4.)
             }))
             .with_children(|p| {
+                if let Some(b) = sim.battle() {
+                    use sim::soldiers::Down;
+                    let grid = sim.state().grid();
+                    let mut patients: Vec<_> = b
+                        .crowd()
+                        .present()
+                        .iter()
+                        .filter_map(|c| {
+                            let timer = c.care_deadline(grid)?;
+                            crate::battle_input::squad_sees(grid, b, c.pos())
+                                .then_some((c.id(), timer))
+                        })
+                        .collect();
+                    patients.sort_by_key(|(_, timer)| match timer {
+                        Down::Bleeding(n) => (0, *n),
+                        Down::Unconscious(n) => (1, *n),
+                    });
+                    for (id, timer) in patients.iter().take(3) {
+                        let (action, color) = match timer {
+                            Down::Bleeding(1) => ("Stabilise now".to_owned(), CORAL),
+                            Down::Bleeding(n) => (format!("Stabilise · {n} rounds"), CORAL),
+                            Down::Unconscious(n) => (format!("Stable · wakes in {n}"), MINT),
+                        };
+                        p.spawn(f.label(format!("C{} · {action}", id.0), 14., color, true));
+                    }
+                    if patients.len() > 3 {
+                        p.spawn(f.label(
+                            format!("+{} more down", patients.len() - 3),
+                            13.,
+                            CORAL,
+                            true,
+                        ));
+                    }
+                }
                 if sim.is_orchard()
                     && let Some(b) = sim.battle()
                 {

@@ -42,7 +42,7 @@ The breaching charge's numbers are the ones ADR 0024 already proposes, so that i
 - **Blast area:** every cell within the radius (2 for a gas tank) steps on its level, spreading through open cells the way a flood does. Walls and props stop the spread, and the blocking parts at its edge take the blast. So a wall shields what is behind it, and cracks doing so.
 - **Parts** in or at the edge of the blast take the area part damage (10 for a gas tank). That breaks system walls (8 HP) and wooden parts (10 HP) but not a plain wall (20 HP).
 - **Units** in the blast area take the unit damage (6 for a gas tank) out of 10 HP, whichever side they are on. Armour, when ADR 0024 lands, soaks it as it soaks any hit.
-- **Civilians** in the blast area are wounded and flee, and count as harm on the results screen, the same minimum ADR 0023 proposes for a stray hitting a civilian.
+- **Civilians** in the blast area take the profile’s unit damage. The results screen separates surviving injuries from deaths.
 - **Fire,** for profiles that light it, on every cell of the blast area, flammable or not, except that water there turns to steam, as a broken gas line does today. A gas tank is a much bigger gas line.
 
 **A water tank bursts when destroyed.** It floods within `TANK_FLOOD_RADIUS` (3) on its level, one step further than a main, using the existing flood. Everything the water table already does follows: it puts out fire and leaves steam, and a cut conduit next to it electrifies the whole pool. No blast and no damage to units.
@@ -160,7 +160,7 @@ A barrel is one step smaller than its tank and breaks in one hit from a knife or
 
 ## Proposed amendment (2026-12-17)
 
-ADR 0028 (proposed) amends this record: section 2 (civilians in a blast go down under ADR 0027) and 3 (harm). Until it is accepted, the text above stands.
+[ADR 0028](0028-rules-consistency-fixes.md#implementation-status) records the adopted civilian damage and harm costs.
 
 ## Built (2026-12-17)
 
@@ -170,6 +170,6 @@ Built in `sim::grid` (`GasTank`, `WaterTank`, `TANK_HP`, `TANK_FLOOD_RADIUS`, `B
 - **Chains are reported through `TileGrid::damage_chain`,** which lists every part damaged (the part hit first) and every blast. `TileGrid::damage` still applies the whole chain to the map but returns only the first part's outcome, for tests and map setup; every path that counts collateral uses `damage_chain`.
 - **Cook-off counts once a round per tank,** however many burning cells touch it, so it always takes two rounds. Flammable parts still take damage once per fire beside them, as before.
 - **Units in the blast take the unit damage after the command,** with the same follow-up as a Silt shorting out: a unit at 0 HP dies, and if it was the active unit the next turn starts. A unit that breaks a tank next to it is in its own blast.
-- **Civilians in the blast are hurt and flee from it,** Windows included (a wound is not fear of human violence). The press are hurt but keep filming. The results screen counts each injured civilian once. ADR 0035 sets the cost.
+- **Civilians in the blast**, including press and unturned Windows, collapse at zero HP. Another impact while down is fatal. The results screen counts each person once at the highest severity.
 - **Scrutiny.** A tank is a burst system (+2), and a blast sets that round’s noise total to 2, including any earlier gunfire.
 - **Drawing.** Until tanks have their own model, the view draws them with their utility's shade (gas or water).

@@ -6,6 +6,27 @@ use sim::{
     grid::{Cloud, Device::*, Fixture, Surface},
 };
 
+pub(super) fn civilian_status(sim: &BattleSim, c: &Civilian) -> String {
+    use sim::soldiers::Down;
+    if !sim.state().civilian_health() {
+        return if c.is_hurt() { "Injured" } else { "Civilian" }.into();
+    }
+    let mut label = match c.care_deadline(sim.state().grid()) {
+        Some(Down::Bleeding(n)) => format!("0 HP · Bleeding {n}"),
+        Some(Down::Unconscious(n)) => format!("Stable · wakes in {n}"),
+        None => format!("{}/{} HP", c.hp(), sim::civilians::CIVILIAN_HP),
+    };
+    if c.burning() > 0
+        || matches!(
+            sim.state().grid().surface(c.pos()),
+            Some(Surface::Fire { .. })
+        )
+    {
+        label.push_str(" · Burning");
+    }
+    label
+}
+
 pub(super) fn describe(
     sim: &BattleSim,
     memory: &FogMemory,
@@ -38,7 +59,19 @@ pub(super) fn describe(
                 Movement::Fleeing => "fleeing",
                 Movement::Evacuating => "evacuating",
             };
-            facts.push(format!("{role} · {state}"));
+            facts.push(format!(
+                "{role} C{} · {}",
+                c.id().0,
+                civilian_status(sim, c)
+            ));
+            match c.down() {
+                Some(sim::soldiers::Down::Bleeding(_)) => facts.push(format!(
+                    "Stabilise adjacent · {} AP",
+                    sim::soldiers::STABILISE_AP
+                )),
+                Some(_) => {}
+                None => facts.push(state.into()),
+            }
             if c.awareness() == Awareness::Witness {
                 facts.push("Witness".into());
             }

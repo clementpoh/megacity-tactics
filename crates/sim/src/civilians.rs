@@ -30,8 +30,7 @@
 //!   the lowest cell (level, then row, then column).
 //! - With no exit reachable, it steps away from the nearest hazard instead, or stays.
 //! - Witnessing is permanent: leaving the map does not unsee anything.
-//! - Civilians cannot be attacked yet. Civilian harm (design doc, "Civilian harm") needs
-//!   area damage, which does not exist yet.
+//! - Casualties keep their tile and skip the civilian phase until they recover or die.
 //!
 //! The press (ADR 0012, provisional): once a mission's scrutiny reaches
 //! `SimState::press_threshold`, a news crew of `PRESS_CREW` civilians is dispatched, and
@@ -42,6 +41,9 @@
 //! times in the cover-up (`Civilian::witness_weight`).
 
 mod encoding;
+mod health;
+pub use health::CIVILIAN_HP;
+use health::Health;
 
 use std::collections::{BTreeSet, VecDeque};
 
@@ -190,8 +192,8 @@ pub struct Civilian {
     destination: Option<GridPos>,
     /// Started fleeing since the last civilian phase, so its panic still spreads.
     spreading: bool,
-    /// Hit by a stray or caught in a blast (ADR 0023, 0026): civilian harm, counted on the results screen.
-    hurt: bool,
+    health: Health,
+    burning: u8,
 }
 
 /// How far a shopper wanders from its home cell, in steps (ADR 0014, provisional).
@@ -211,7 +213,8 @@ impl Civilian {
             fear: None,
             destination: None,
             spreading: false,
-            hurt: false,
+            health: Health::Active(CIVILIAN_HP),
+            burning: 0,
         }
     }
 
@@ -291,11 +294,6 @@ impl Civilian {
         self.fear
     }
 
-    /// Whether it was hurt by a blast (ADR 0026).
-    pub fn is_hurt(&self) -> bool {
-        self.hurt
-    }
-
     /// Whether it started fleeing since the last civilian phase, so its panic will spread.
     pub fn is_spreading_panic(&self) -> bool {
         self.spreading
@@ -304,7 +302,10 @@ impl Civilian {
     /// A staying bystander starts fleeing from `from`. The press never flee, and an
     /// evacuating or already fleeing civilian keeps its course.
     fn take_fright(&mut self, from: GridPos) {
-        if self.role == Role::Bystander && self.movement == Movement::Staying {
+        if self.down().is_none()
+            && self.role == Role::Bystander
+            && self.movement == Movement::Staying
+        {
             self.movement = Movement::Fleeing;
             self.fear = Some(from);
             self.spreading = true;
@@ -314,7 +315,8 @@ impl Civilian {
     /// Whether violence and panic can frighten it: a staying human bystander. An unturned
     /// Window keeps its routine (ADR 0025, section 4).
     fn can_be_frightened(&self) -> bool {
-        self.role == Role::Bystander
+        self.down().is_none()
+            && self.role == Role::Bystander
             && self.movement == Movement::Staying
             && self.nature == Nature::Human
     }
@@ -326,6 +328,7 @@ pub enum EvacuateError {
     /// No civilian with that id is on the map (unknown, or already evacuated).
     NotPresent,
     AlreadyEvacuating,
+    Down,
     /// The press takes no orders from the agency.
     Press,
 }
@@ -339,6 +342,8 @@ pub struct Crowd {
     present: Vec<Civilian>,
     /// Left the map by evacuating, in the order they left.
     evacuated: Vec<Civilian>,
+    dead: Vec<Civilian>,
+    pub(crate) legacy_injuries: bool,
     // An injury still made news if the civilian later turned.
     injured_before_turning: usize,
     // Charge the deliberate increment once, even after evacuation or turning.
@@ -371,6 +376,8 @@ impl Crowd {
             present,
             persistent_exits: false,
             evacuated: Vec::new(),
+            dead: Vec::new(),
+            legacy_injuries: false,
             injured_before_turning: 0,
             deliberate: Default::default(),
         }
@@ -391,6 +398,7 @@ impl Crowd {
         self.present
             .iter()
             .chain(&self.evacuated)
+            .chain(&self.dead)
             .filter(|c| c.awareness == Awareness::Witness)
     }
 
@@ -408,6 +416,9 @@ impl Crowd {
             .iter_mut()
             .find(|c| c.id == id)
             .ok_or(EvacuateError::NotPresent)?;
+        if c.down().is_some() {
+            return Err(EvacuateError::Down);
+        }
         if c.role == Role::Press {
             return Err(EvacuateError::Press);
         }
@@ -423,7 +434,7 @@ impl Crowd {
     /// to an exit (ADR 0008, review); the press stays to film.
     pub(crate) fn notice(&mut self, grid: &TileGrid, horrors: &[GridPos]) {
         for c in &mut self.present {
-            if c.awareness != Awareness::Unaware {
+            if c.down().is_some() || c.awareness != Awareness::Unaware {
                 continue;
             }
             if let Some(h) = horrors.iter().find(|h| sees(grid, c.pos, **h)) {
@@ -432,52 +443,6 @@ impl Crowd {
                 c.take_fright(*h);
             }
         }
-    }
-
-    /// Every civilian on the map within the affected `area` is hurt, and flees from its
-    /// `source` (ADR 0026), Windows included: a wound is not fear of human violence. The
-    /// press are hurt but keep filming.
-    pub(crate) fn injure(&mut self, area: &[GridPos], source: GridPos) {
-        for c in &mut self.present {
-            if area.contains(&c.pos) {
-                c.hurt = true;
-                c.take_fright(source);
-            }
-        }
-    }
-
-    /// How many civilians, on the map or gone, were hurt (ADR 0026).
-    pub fn hurt(&self) -> usize {
-        self.present
-            .iter()
-            .chain(&self.evacuated)
-            .filter(|c| c.hurt)
-            .count()
-            + self.injured_before_turning
-    }
-
-    pub(crate) fn impact(&mut self, at: GridPos, from: GridPos, shoved: Option<CivilianId>) {
-        self.injure(&[at], from);
-        if let Some(id) = shoved
-            && self.present.iter().any(|c| c.id == id && c.pos == at)
-        {
-            self.deliberate.insert(id);
-        }
-    }
-    pub(crate) fn injury_weight(&self) -> u32 {
-        let extra = self
-            .present
-            .iter()
-            .chain(&self.evacuated)
-            .filter(|c| c.hurt && c.role == Role::Press)
-            .count();
-        let press = self
-            .present
-            .iter()
-            .chain(&self.evacuated)
-            .filter(|c| c.role == Role::Press && self.deliberate.contains(&c.id))
-            .count();
-        u32::try_from(self.hurt() + extra + self.deliberate.len() + press).unwrap_or(u32::MAX)
     }
 
     /// Violence and noise frighten staying bystanders (ADR 0025): one who can see an act's
@@ -507,18 +472,20 @@ impl Crowd {
     /// order, so the battle can turn them into enemies (ADR 0021). A Window that left the
     /// map never turns.
     pub(crate) fn take_turning_windows(&mut self) -> Vec<Civilian> {
-        let (turning, staying): (Vec<Civilian>, Vec<Civilian>) = self
-            .present
-            .drain(..)
-            .partition(|c| c.nature == Nature::Window && c.awareness == Awareness::Witness);
-        self.injured_before_turning += turning.iter().filter(|c| c.hurt).count();
+        let (turning, staying): (Vec<Civilian>, Vec<Civilian>) =
+            self.present.drain(..).partition(|c| {
+                c.down().is_none()
+                    && c.nature == Nature::Window
+                    && c.awareness == Awareness::Witness
+            });
+        self.injured_before_turning += turning.iter().filter(|c| c.is_hurt()).count();
         self.present = staying;
         turning
     }
 
     /// Put a civilian back on the map, keeping id order.
     pub(crate) fn return_civilian(&mut self, c: Civilian) {
-        self.injured_before_turning -= usize::from(c.hurt);
+        self.injured_before_turning -= usize::from(c.is_hurt());
         self.present.push(c);
         self.present.sort_by_key(|c| c.id);
     }
@@ -526,7 +493,10 @@ impl Crowd {
     /// Whether a news crew has arrived. The press never leaves the map, so this stays
     /// true once it is.
     pub fn has_press(&self) -> bool {
-        self.present.iter().any(|c| c.role == Role::Press)
+        self.present
+            .iter()
+            .chain(&self.dead)
+            .any(|c| c.role == Role::Press)
     }
 
     /// Bring a news crew onto the map: up to `PRESS_CREW` press civilians, one on each
@@ -659,7 +629,7 @@ impl Crowd {
         let ids: Vec<CivilianId> = self
             .present
             .iter()
-            .filter(|c| c.role == Role::Press)
+            .filter(|c| c.role == Role::Press && (self.legacy_injuries || c.can_act(grid)))
             .map(|c| c.id)
             .collect();
         for id in ids {
@@ -703,7 +673,7 @@ impl Crowd {
         for i in 0..self.present.len() {
             let c = self.present[i];
             let Some(home) = c.home else { continue };
-            if c.movement != Movement::Staying {
+            if !(self.legacy_injuries || c.can_act(grid)) || c.movement != Movement::Staying {
                 continue;
             }
             let others: Vec<GridPos> = self.present.iter().map(|o| o.pos).collect();
@@ -739,7 +709,10 @@ impl Crowd {
         target: GridPos,
     ) -> bool {
         let Some(i) = self.present.iter().position(|c| {
-            c.id == id && c.role == Role::Bystander && c.movement == Movement::Staying
+            c.id == id
+                && (self.legacy_injuries || c.can_act(grid))
+                && c.role == Role::Bystander
+                && c.movement == Movement::Staying
         }) else {
             return false;
         };
@@ -773,7 +746,9 @@ impl Crowd {
         let ids: Vec<CivilianId> = self
             .present
             .iter()
-            .filter(|c| c.movement != Movement::Staying)
+            .filter(|c| {
+                (self.legacy_injuries || c.can_act(grid)) && c.movement != Movement::Staying
+            })
             .map(|c| c.id)
             .collect();
         for id in ids {
@@ -931,7 +906,11 @@ impl Crowd {
     }
     pub(crate) fn announce(&mut self, at: GridPos) {
         for c in &mut self.present {
-            if c.pos.z == at.z && c.role != Role::Press && distance(c.pos, at) <= ADDRESS_RADIUS {
+            if c.down().is_none()
+                && c.pos.z == at.z
+                && c.role != Role::Press
+                && distance(c.pos, at) <= ADDRESS_RADIUS
+            {
                 c.movement = Movement::Evacuating;
             }
         }

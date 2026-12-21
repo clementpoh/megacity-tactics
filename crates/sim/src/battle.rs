@@ -360,6 +360,10 @@ pub enum Command {
         unit: UnitId,
         at: GridPos,
     },
+    StabiliseCivilian {
+        unit: UnitId,
+        civilian: CivilianId,
+    },
     Stabilise {
         unit: UnitId,
         target: UnitId,
@@ -693,6 +697,9 @@ impl Battle {
         self.round.waiting()
     }
 
+    pub(crate) fn use_legacy_injuries(&mut self) {
+        self.crowd.legacy_injuries = true;
+    }
     pub(crate) fn set_persistent_exits(&mut self, enabled: bool) {
         self.crowd.persistent_exits = enabled;
     }
@@ -1196,6 +1203,9 @@ impl Battle {
             }
             Command::Delay { unit } => self.delay(grid, effects, unit),
             Command::Turn { unit, facing } => self.turn(unit, facing),
+            Command::StabiliseCivilian { unit, civilian } => {
+                self.stabilise_civilian(grid, unit, civilian)
+            }
             Command::Stabilise { unit, target } => self.stabilise(grid, effects, unit, target),
             Command::Evacuate { unit, civilian } => self.evacuate(grid, effects, unit, civilian),
             Command::Ignite { unit } => self.add_condition(unit, Status::Burning, BURN_TURNS),
@@ -1382,6 +1392,7 @@ impl Battle {
         self.crowd.order_evacuation(civilian).map_err(|e| match e {
             EvacuateError::NotPresent => BattleError::UnknownCivilian,
             EvacuateError::AlreadyEvacuating => BattleError::AlreadyEvacuating,
+            EvacuateError::Down => BattleError::Unavailable,
             EvacuateError::Press => BattleError::Press,
         })?;
         self.set_ap(id, ap);
@@ -1403,7 +1414,7 @@ impl Battle {
     /// accepted command.
     ///
     /// - Explosions (ADR 0026): every unit in a blast's area takes its unit damage, on
-    ///   either side, and every civilian in it is hurt and flees. The blast is heard.
+    ///   either side, including civilians. The blast is heard.
     /// - Every Silt in electrified water dies (ADR 0020), whether the Silt stepped in, a
     ///   conduit was cut, or the environment phase spread the charge.
     ///
@@ -1420,7 +1431,8 @@ impl Battle {
             for p in victims {
                 self.hurt_at(effects, p, blast.profile.unit_damage);
             }
-            self.crowd.injure(&blast.area, blast.source);
+            self.crowd
+                .injure(&blast.area, blast.source, blast.profile.unit_damage);
             effects.acts.push(Act {
                 at: blast.source,
                 noise: Noise::Explosion,
@@ -1598,7 +1610,7 @@ impl Battle {
                 self.impact(grid, effects, from, at, damage, PartHit::Stray)
             }
             AttackRoll::Stray(Stray::Civilian(at)) => {
-                self.crowd.injure(&[at], from);
+                self.crowd.injure(&[at], from, damage);
                 effects.events.push(Event::StrayCivilian { at });
             }
             AttackRoll::Stray(Stray::Combatant(_, other)) => {
@@ -1785,6 +1797,7 @@ impl Battle {
     /// (ADR 0003): civilians move, then surfaces tick (ADR 0010). Then the next round
     /// starts. Every round ends here, including one that ends on a skipped turn.
     fn start_new_round(&mut self, grid: &mut TileGrid, effects: &mut ActionEffects) {
+        self.crowd.health_phase(grid);
         self.turn_windows();
         // Civilians react to this turn's violence before they move (ADR 0025).
         self.alarm(grid, effects);

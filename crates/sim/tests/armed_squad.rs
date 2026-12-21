@@ -42,6 +42,11 @@ fn golden_armed_prototype_battle_hash() {
         sim::prototype_map::prototype_battle(),
         0,
     );
+    // The version 9 rules have their own fingerprint, even before the first injury.
+    assert_eq!(
+        sim::replay::state_hash(&state.clone().with_legacy_injuries()),
+        0x26ef8cec998d5497
+    );
     // Legacy recordings must still validate against their original encoding.
     assert_eq!(sim::replay::legacy_state_hash(&state), 0xe9d2cd7f0084e63c);
     insta::assert_snapshot!(

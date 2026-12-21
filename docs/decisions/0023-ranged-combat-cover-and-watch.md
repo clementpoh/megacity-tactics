@@ -58,7 +58,7 @@ Only an uncovered miss takes a second draw.
 - A stray that reaches a civilian is accidental harm (tactical.md, "Civilian harm"). A stray that reaches a squad unit is friendly fire.
 - An off-map destination, an intervening floor or a path with no contact loses the shot.
 
-The preview shows the selected cover or the distinct visible contacts along the eight paths. A contact can be closer to the shooter than the intended target. A civilian struck by a stray is injured and flees, with the same injury accounting as a blast.
+The preview shows the selected cover or the distinct visible contacts along the eight paths. A contact can be closer to the shooter than the intended target. A stray deals the shot’s damage to a civilian. A survivor above zero HP can flee. At zero HP the civilian needs first aid.
 
 ### 4. Direct shots at terrain
 
@@ -159,7 +159,7 @@ Keep ADR 0019's random draws in replay. An accepted unit shot takes one hit draw
 
 ## Proposed amendment (2026-12-17)
 
-ADR 0028 (proposed) amends this record: section 2 (a civilian who is hit goes down) and 3 (what civilian harm costs). Until it is accepted, the text above stands.
+[ADR 0028](0028-rules-consistency-fixes.md#implementation-status) records the adopted civilian damage and harm costs.
 
 ## Built (2026-12-17): gunfire scrutiny
 

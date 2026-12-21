@@ -34,10 +34,12 @@ fn report(plan: &sim::city::MissionPlan, heat_added: u32, cover_up_cost: u32) ->
         evacuated: 0,
         injury_cost: 0,
         civilians_hurt: 0,
+        civilians_dead: 0,
         standing: StandingChange {
             faction: plan.context.district_owner,
             stance: plan.context.stance,
             from_outcome: 10,
+            from_deaths: 0,
             from_collateral: -4,
         },
         scrutiny: plan.heat + heat_added,

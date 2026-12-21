@@ -16,7 +16,7 @@ Milestone items 4 and 5 need civilians who become witnesses, a per-faction colla
 - Civilians are not in the initiative round. They act in one civilian phase at the end of each round (ADR 0003).
 - A civilian stands still unless the squad orders it to evacuate. (Replaced: civilians now flee hazards, see the amendment below, and shoppers wander near their stall, ADR 0014.) Evacuating costs 1 AP from an adjacent squad unit (`EVACUATE_AP`); enemies cannot order it.
 - An evacuating civilian walks up to 2 tiles per civilian phase (`CIVILIAN_STEPS`) toward the nearest map edge, in a straight line, and leaves the map from an edge tile. A cell it cannot stand on (ADR 0007) or anyone in the way stops it for that phase. Routing around obstacles with pathfinding comes later.
-- Units cannot walk onto a civilian's tile. Civilians cannot be attacked yet; civilian harm waits for area damage.
+- Units cannot walk onto a civilian's tile. Civilians can suffer accidental injuries, bleed out and receive first aid under [ADR 0028](0028-rules-consistency-fixes.md#implementation-status). They cannot be selected for direct attack.
 
 **Witnesses**
 
@@ -90,4 +90,4 @@ Accepted by Clement on 2026-12-12, with these rulings on the open points:
 
 ## Proposed amendment (2026-12-17)
 
-ADR 0035 adopts ADR 0028 section 1. Its hazard and diagonal evacuation proposals remain open.
+ADR 0035 adopts ADR 0028 section 1. Routing across hazards and diagonal evacuation remain proposals.

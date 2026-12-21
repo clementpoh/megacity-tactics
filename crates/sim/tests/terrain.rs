@@ -443,6 +443,7 @@ fn civilian_shove_alone_is_harmless_and_a_slam_counts_once() {
         run(&mut s, shove(p(2, 0)));
         let c = s.battle().unwrap().crowd();
         assert_eq!(c.hurt(), usize::from(wall));
+        assert_eq!(c.present()[0].hp(), if wall { 1 } else { 3 });
         assert_eq!(c.present()[0].pos(), p(if wall { 2 } else { 3 }, 0));
         assert_eq!(
             s.event_scrutiny(),

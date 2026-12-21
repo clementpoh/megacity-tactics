@@ -26,7 +26,8 @@ hovering or opening the tile menu. The study uses the shared character rigs,
 with changes to clothing and accessories. The tram is scenery.
 
 The ordinary evacuation objective is active from the first turn. Three safe
-bystanders complete it, even if everyone stays upstairs. The five missing
+bystanders complete it, even if everyone stays upstairs. Stabilise a bleeding
+bystander for 2 AP. If fewer than three bystanders survive, the mission fails. The five missing
 workers remain unaccounted for. The case file, dialogue, lift outage,
 individual extraction and campaign handoff remain proposals.
 

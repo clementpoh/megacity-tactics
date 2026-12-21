@@ -99,6 +99,18 @@ impl SimState {
             b.set_persistent_exits(enabled);
         }
     }
+    /// Restore a pre-HP dispatch. Only a starting state can select old rules.
+    pub fn with_legacy_injuries(mut self) -> Self {
+        if self.tick == 0
+            && let Some(b) = &mut self.battle
+        {
+            b.use_legacy_injuries();
+        }
+        self
+    }
+    pub fn civilian_health(&self) -> bool {
+        self.battle().is_some_and(|b| !b.crowd().legacy_injuries)
+    }
     pub fn persistent_exits(&self) -> bool {
         self.battle().is_some_and(|b| b.crowd().persistent_exits)
     }
@@ -157,14 +169,14 @@ impl SimState {
         };
         let mut crowd = battle.crowd().clone();
         for blast in &damage.blasts {
-            crowd.injure(&blast.area, blast.source);
+            crowd.injure(&blast.area, blast.source, blast.profile.unit_damage);
         }
         let injuries = crowd
-            .injury_weight()
-            .saturating_sub(battle.crowd().injury_weight());
+            .harm_scrutiny()
+            .saturating_sub(battle.crowd().harm_scrutiny());
         let noise = self.noise_delta(battle.round_number(), scrutiny::EXPLOSION_ROUND);
         bursts
-            .saturating_add(injuries.saturating_mul(scrutiny::INJURY))
+            .saturating_add(injuries)
             .saturating_add(noise.saturating_sub(self.shot_scrutiny()))
     }
 
@@ -334,7 +346,7 @@ pub(crate) fn apply_recording_effects(
         Command::Battle(battle_command) => match state.battle.as_mut() {
             Some(battle) => {
                 let round_before = battle.round_number();
-                let injury_before = battle.crowd().injury_weight();
+                let injury_before = battle.crowd().harm_scrutiny();
                 // Only a legal, uncovered miss under the new rules consumes
                 // the extra draw. Legacy map shots consume neither draw.
                 let resolution = if let Some((chance, cover)) =
@@ -374,12 +386,10 @@ pub(crate) fn apply_recording_effects(
                         effects.burning_rounds.saturating_mul(scrutiny::FIRE_ROUND),
                     );
                 }
-                let injuries = battle.crowd().injury_weight().saturating_sub(injury_before);
+                let injuries = battle.crowd().harm_scrutiny().saturating_sub(injury_before);
                 result
                     .map(|effects| {
-                        state.scrutiny = state
-                            .scrutiny
-                            .saturating_add(injuries.saturating_mul(scrutiny::INJURY));
+                        state.scrutiny = state.scrutiny.saturating_add(injuries);
                         if battle_command.unit_shot().is_some()
                             || matches!(
                                 battle_command,

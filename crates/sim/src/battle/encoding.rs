@@ -148,7 +148,7 @@ impl Battle {
             h.write_u64(p.heading_index() as u64);
             h.write_u64(u64::from(p.is_forward()));
         }
-        self.crowd.encode(h);
+        self.crowd.encode(h, legacy);
     }
 }
 

@@ -53,7 +53,7 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0036.4 | Rails stop forced movement until broken | Built | `grid/terrain.rs` | `a_second_slam_breaks_the_rail_and_the_fall_costs_two_levels`, `railed_shot_has_a_roll_but_an_adjacent_strike_does_not` | 2026-12-20 |
 | 0036.layout | Replay selects the recorded fixture layout | Built | `playtest.rs` | `layout_version_selects_the_original_grid_for_replay` | 2026-12-20 |
 | 0036.controls-extra | Screens, shelves, bridges, drains and evacuation terminals | Built | `battle/terrain.rs` | `rolling_shelves_and_address_terminals_open_an_evacuation_route`, `folding_deck_refuses_an_occupant_and_recovers_the_same_slab`, `a_drain_clears_the_spill_but_preserves_the_basin`, `doors_curtains_and_locks_control_sight_and_routes` | 2026-12-20 |
-| 0036.harm | Harm to a shoved civilian counts as deliberate | Built | `civilians.rs` | `civilian_shove_alone_is_harmless_and_a_slam_counts_once` | 2026-12-20 |
+| 0036.harm | Harm to a shoved civilian counts as deliberate | Built | `civilians/health.rs` | `civilian_shove_alone_is_harmless_and_a_slam_counts_once` | 2026-12-20 |
 | 0040.trace | Report the obstruction nearest the viewer | Built | `los.rs` | `sight_reports_the_first_obstruction_from_each_end` | 2026-12-19 |
 | 0040.selection | Compare target-specific modes and confirm one order with either input method | Built | `battle_view/hud/menu.rs`, `battle_view/terrain.rs` | `cycling_targets_and_modes_costs_nothing_until_confirmed`, `pointer_and_keyboard_share_the_target_panel_and_confirm_once`, `previously_selected_mode_needs_a_fresh_click_before_confirmation`, `unaffordable_choice_stays_open_and_respects_remapped_keys`, `enemy_selection_is_invalidated_when_the_mission_is_replaced` | 2026-12-20 |
 | 0040.aim | Distinguish blocked, squad-only and covered shots | Built | `battle_view/targeting.rs` | `targeting_distinguishes_squad_sight_cover_and_obstruction` | 2026-12-19 |
@@ -124,8 +124,8 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0008.range | Witnesses see only within SIGHT_RADIUS | Built | `civilians.rs` | `an_enemy_beyond_sight_range_makes_no_witness` | 2026-12-18 |
 | 0008.flee | A witness flees to the nearest exit | Built | `civilians.rs` | `a_civilian_who_sees_a_horror_flees_to_an_exit` | 2026-12-18 |
 | 0008.hazard | A civilian near fire, flood or electrified water flees to an exit | Built | `civilians.rs`, `fleeing.rs` | `a_civilian_near_fire_flees_to_an_exit_and_leaves`, `fleeing_civilians_route_around_hazards` | 2026-12-18 |
-| 0008.damage | Surfaces and fire do not hurt civilians yet | Built | `grid/surfaces.rs` never reads civilians | `a_civilian_near_fire_flees_to_an_exit_and_leaves` (asserts movement, not damage) | 2026-12-18 |
-| 0008.civhp | Civilians have HP and can be hurt by attacks and blasts | Not built | none: civilians have no HP | none | 2026-12-18 |
+| 0008.damage | Fire damages civilians and live water stops movement | Built | `civilians/health.rs` | `fire_and_live_water_affect_only_current_dispatches`, `fire_shortens_the_displayed_rescue_deadline_and_first_aid_puts_out_burning` | 2026-12-21 |
+| 0008.civhp | Strays, impacts and blasts damage civilian HP | Built | `civilians/health.rs` | `a_stray_can_injure_a_civilian_or_burst_the_previewed_main`, `civilian_shove_alone_is_harmless_and_a_slam_counts_once`, `a_blast_hurts_every_unit_and_civilian_in_it_and_counts_as_gunfire` | 2026-12-21 |
 | 0010.fire | Fire damages flammable parts in its cell and the four beside it, once per round | Built | `grid/surfaces.rs` | `a_gas_line_lights_its_cell_and_neighbours_and_boils_water_to_steam` | 2026-12-18 |
 | 0010.water | A cut power conduit electrifies only the connected water | Built | `grid/surfaces.rs` | `a_cut_power_conduit_electrifies_the_connected_water_only` | 2026-12-18 |
 | 0010.steam | Water boiled by fire becomes steam, which blocks sight | Built | `grid/surfaces.rs`, `los.rs` | `steam_blocks_sight_through_it_and_out_of_it_but_not_between_neighbours` | 2026-12-18 |
@@ -158,8 +158,11 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0027.commands | Stabilise for 2 AP, restraint pending | Partly | `battle/casualties.rs` | `adjacent_rescue_costs_two_and_wakes_after_three_skips` | 2026-12-20 |
 | 0027.captives | A restrained captive stays down and no longer wakes | Not built | none | none | 2026-12-19 |
 | 0028.horror | Human opposition and gunfire can scare without creating witnesses | Built | `battle.rs` | `ordinary_gunfire_makes_no_witness` | 2026-12-19 |
-| 0028.harm | Accidental injuries and harmful shoves cost scrutiny and money, deaths pending | Partly | `results.rs` | `a_press_injury_counts_twice_and_a_blast_supersedes_a_shot` | 2026-12-19 |
-| 0028.civhp | A civilian has HP and can be hurt, then go down | Not built | none: civilians have no HP | none | 2026-12-19 |
+| 0028.harm | One worst harm row per person, press double, host standing loss on death | Built | `results.rs` | `civilian_bleedout_replays_and_replaces_the_injury_bill`, `fatal_impact_replaces_injury_and_press_deaths_cost_double` | 2026-12-21 |
+| 0028.civhp | Civilians bleed for three phases, can be stabilised and wake at one HP | Built | `battle/casualties.rs` | `first_aid_costs_two_and_the_nurse_can_escape_only_after_waking`, `click_and_tile_menu_offer_the_same_civilian_first_aid` | 2026-12-21 |
+| 0028.window | Down Windows cannot witness or turn until awake | Built | `civilians.rs` | `down_window_cannot_witness_or_turn_while_unconscious` | 2026-12-21 |
+| 0028.rescue | A lost subject or too few survivors fails a contract. East Ward permits extraction | Built | `objectives.rs` | `lost_staff_or_too_few_survivors_ends_the_contract`, `nurse_death_keeps_extraction_open_and_prevents_a_rescue_win` | 2026-12-21 |
+| 0028.replay | HP and timers are hashed and previous dispatches keep their rules | Built | `civilians/encoding.rs, playtest.rs` | `equal_ticks_with_different_civilian_health_have_distinct_hashes`, `old_orchard_and_ward_recordings_keep_their_injury_rules_on_load` | 2026-12-21 |
 | 0028.hunt | Enemies hear noise and turn to face it | Built | `battle/awareness.rs` | `noise_is_a_place_and_turns_the_listener_once` | 2026-12-20 |
 | 0028.fleeing | Every 2 civilians who flee off the map add one scrutiny | Not built | none | none | 2026-12-19 |
 | 0028.hazard | Civilians caught in a hazard leave by the shortest way out | Not built | none | none | 2026-12-19 |

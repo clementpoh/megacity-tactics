@@ -75,11 +75,14 @@ pub struct StandingChange {
     pub from_outcome: i32,
     /// From damage to the faction's property; never positive.
     pub from_collateral: i32,
+    pub from_deaths: i32,
 }
 
 impl StandingChange {
     pub fn total(&self) -> i32 {
-        self.from_outcome.saturating_add(self.from_collateral)
+        self.from_outcome
+            .saturating_add(self.from_collateral)
+            .saturating_add(self.from_deaths)
     }
 }
 
@@ -101,9 +104,9 @@ pub struct MissionReport {
     pub faction_witnesses: BTreeMap<FactionId, u32>,
     /// Civilians who left the map before the end.
     pub evacuated: u32,
-    /// Civilians hurt in a blast (ADR 0026): accidental civilian harm (`tactical.md`,
-    /// "Civilian harm"). Press injuries count twice.
+    /// Surviving casualties. Counts are people, only costs are weighted.
     pub civilians_hurt: u32,
+    pub civilians_dead: u32,
     pub standing: StandingChange,
     /// The mission's scrutiny (ADR 0012): the district's heat at the start, plus events
     /// and rounds past the grace period.
@@ -171,6 +174,7 @@ impl MissionReport {
     }
 }
 
+pub const STANDING_PER_DEATH: i32 = 1;
 const OLD_WITNESS_PRICE: u32 = 10;
 
 /// Build the report for a mission from its current state.
@@ -181,6 +185,7 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
     let mut faction_witnesses: BTreeMap<FactionId, u32> = BTreeMap::new();
     let mut evacuated = 0u32;
     let mut civilians_hurt = 0u32;
+    let mut civilians_dead = 0u32;
     let mut weighted = 0u32;
     if let Some(battle) = state.battle() {
         for w in battle.crowd().witnesses() {
@@ -197,6 +202,7 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
             }
         }
         evacuated = u32::try_from(battle.crowd().evacuated().len()).unwrap_or(u32::MAX);
+        civilians_dead = u32::try_from(battle.crowd().dead().len()).unwrap_or(u32::MAX);
         civilians_hurt = u32::try_from(battle.crowd().hurt()).unwrap_or(u32::MAX);
     }
     let scrutiny = scrutiny::total(state);
@@ -206,12 +212,7 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
         .get(&mission.district_owner)
         .copied()
         .unwrap_or(0);
-    let injury_cost = scrutiny_band.multiply(
-        state
-            .battle()
-            .map_or(0, |b| b.crowd().injury_weight())
-            .saturating_mul(scrutiny::INJURY_COVER_UP),
-    );
+    let injury_cost = scrutiny_band.multiply(state.battle().map_or(0, |b| b.crowd().harm_cost()));
     MissionReport {
         soldiers: state
             .battle()
@@ -224,7 +225,13 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
         faction_witnesses,
         evacuated,
         civilians_hurt,
-        standing: standing_change(mission, outcome, damage),
+        civilians_dead,
+        standing: StandingChange {
+            from_deaths: i32::try_from(civilians_dead)
+                .unwrap_or(i32::MAX)
+                .saturating_mul(-STANDING_PER_DEATH),
+            ..standing_change(mission, outcome, damage)
+        },
         scrutiny,
         heat_added: scrutiny::drawn(state),
         press_on_site: state.battle().is_some_and(|b| b.crowd().has_press()),
@@ -257,5 +264,6 @@ pub fn standing_change(
         stance: mission.stance,
         from_outcome,
         from_collateral,
+        from_deaths: 0,
     }
 }

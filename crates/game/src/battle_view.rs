@@ -180,13 +180,20 @@ impl BattleSim {
 
     /// Resume into a fresh recording. The source and campaign journal stay untouched.
     pub fn launch_ward(&mut self, file: Option<&std::path::Path>) -> std::io::Result<FogMemory> {
-        let commands = file
+        let (commands, health) = file
             .map(crate::playtest::ward_commands)
             .transpose()?
-            .unwrap_or_default();
+            .unwrap_or((Vec::new(), true));
         let (plan, state) = SimState::east_ward()
             .ok_or_else(|| std::io::Error::other("East Ward is unavailable"))?;
-        self.begin(plan, state);
+        self.begin(
+            plan,
+            if health {
+                state
+            } else {
+                state.with_legacy_injuries()
+            },
+        );
         let mut memory = FogMemory::default();
         memory.refresh(self);
         for cmd in commands {
@@ -323,6 +330,7 @@ impl BattleSim {
                 for event in &events {
                     self.combat_log.push(line_for(event, &before.units));
                 }
+                before.log_casualties(&self.state, &mut self.combat_log);
                 self.pending.process(before, command, &events);
                 None
             }
@@ -761,7 +769,7 @@ fn sync_civilians(
     mut markers: Query<CivilianMarkerParts>,
 ) {
     let Some(battle) = sim.battle() else {
-        for (entity, _, _, _, _, _) in &mut markers {
+        for (entity, _, _, _, _, _, _) in &mut markers {
             commands.entity(entity).despawn();
         }
         return;
@@ -787,7 +795,8 @@ fn sync_civilians(
         ActorLook(actor, accent)
     };
     let mut seen = std::collections::BTreeSet::new();
-    for (entity, mut marker, mut transform, mut walk, mut motion, current) in &mut markers {
+    for (entity, mut marker, mut transform, mut walk, mut motion, mut fall, current) in &mut markers
+    {
         let present = crowd.get(marker.0);
         let evacuee = || crowd.evacuated().iter().find(|c| c.id() == marker.0);
         let Some(c) = present.or_else(evacuee) else {
@@ -801,6 +810,8 @@ fn sync_civilians(
         if restarted {
             *walk = WalkMotion::at(c.pos(), sim.generation, storey);
             *motion = CivilianMotion::default();
+            *fall = UnitFall::default();
+            transform.rotation = Quat::IDENTITY;
         }
         if look.state == CivilianState::Witness
             && (restarted || marker.2.state != CivilianState::Witness)
@@ -821,6 +832,18 @@ fn sync_civilians(
         if marker.1 != c.pos() || outfit_changed {
             *marker = CivilianMarker(c.id(), c.pos(), look);
         }
+        let heading = fall.heading(transform.rotation);
+        fall.advance(
+            time.delta_secs(),
+            c.down().is_some() && walk.segment().is_none(),
+            false,
+        );
+        if fall.is_occupied() {
+            *motion = CivilianMotion::default();
+            *transform = fall.transform(walk.translation(), heading);
+            continue;
+        }
+        transform.rotation = Quat::from_rotation_y(heading);
         motion.fleeing = c.movement() == Movement::Fleeing;
         walk.advance(motion.advance(time.delta_secs()));
         if present.is_none() && walk.segment().is_none() {
@@ -872,6 +895,7 @@ fn sync_civilians(
             Transform::from_translation(storey.centre(c.pos())),
             WalkMotion::at(c.pos(), sim.generation, storey),
             motion,
+            UnitFall::default(),
             CellLevel(c.pos().z),
             Visibility::Inherited,
         ));
@@ -887,6 +911,7 @@ type CivilianMarkerParts = (
     &'static mut Transform,
     &'static mut WalkMotion,
     &'static mut CivilianMotion,
+    &'static mut UnitFall,
     Option<&'static ActorLook>,
 );
 
@@ -1498,7 +1523,9 @@ fn draw_highlights(
             | Command::Shoot { .. } => Color::srgb(1.0, 0.25, 0.2),
             Command::AttackPart { .. } => Color::srgb(1.0, 0.55, 0.1),
             Command::Interact { .. } => hud::MINT,
-            Command::Stabilise { .. } | Command::Evacuate { .. } => Color::srgb(1.0, 1.0, 1.0),
+            Command::Stabilise { .. }
+            | Command::StabiliseCivilian { .. }
+            | Command::Evacuate { .. } => Color::srgb(1.0, 1.0, 1.0),
             _ => continue,
         };
         if battle.check(grid, command).is_ok() {

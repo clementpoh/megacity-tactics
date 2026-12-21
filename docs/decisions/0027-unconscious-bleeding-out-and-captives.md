@@ -5,11 +5,11 @@
 
 Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
 
-The [campaign roster decision](0037-campaign-soldiers.md) records the subset implemented on 2026-12-20. Remaining proposals are tracked in the [rules ledger](../design/implemented.md).
+The [campaign roster decision](0037-campaign-soldiers.md) records the subset implemented on 2026-12-20. The [civilian casualty amendment](0028-rules-consistency-fixes.md#implementation-status) implements HP, stabilisation, wake and death for civilians. Remaining proposals are tracked in the [rules ledger](../design/implemented.md).
 
 ## Context
 
-Today a unit at 0 HP is removed from the battle: it is dead. Civilians have no HP at all. Clement asked on 2026-12-16 for a state between fine and dead: unconscious, like X-COM's stun.
+When this proposal was written, zero HP removed a unit from battle and civilians had no HP. Clement asked on 2026-12-16 for a state between fine and dead: unconscious, like X-COM's stun.
 
 Several parts of the design already lean on it:
 
@@ -167,4 +167,4 @@ Clement chose the stun model on 2026-12-16: one HP pool, with every hit lethal o
 
 ## Proposed amendment (2026-12-17)
 
-ADR 0028 (proposed) amends this record: section 2 (civilians who are hit go down), section 3 (what civilian harm costs) and section 5 (fire and burning worsen a down unit instead of killing it outright; Stabilise puts out Burning). Until it is accepted, the text above stands.
+[ADR 0028](0028-rules-consistency-fixes.md#implementation-status) records the adopted civilian consequences of injury, fire and first aid.

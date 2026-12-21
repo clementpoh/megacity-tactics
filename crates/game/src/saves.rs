@@ -20,7 +20,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 8;
+const VERSION: u8 = 9;
 
 #[derive(Serialize, Deserialize)]
 struct Attempt {

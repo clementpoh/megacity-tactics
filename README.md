@@ -102,7 +102,7 @@ campaign without touching the default one.
 cargo run -- --campaign saves/second.json
 ```
 
-This build writes campaign journal version 8 and tactical recording version 9. In new deployments, civilians stick to a reachable exit. Older recordings and missions already in progress keep their original exit choices. Compatible campaign slots from versions 2 through 7 upgrade on the first successful autosave after validation. Earlier days and any mission already in progress retain their previous schedule and payments. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
+This build writes campaign journal version 9 and tactical recording version 10. Old attempts keep their original injury rules through replay, resume and restart. In new deployments, civilians stick to a reachable exit. Older recordings and missions already in progress keep their original exit choices. Compatible campaign slots from versions 2 through 8 upgrade on the first successful autosave after validation. Earlier days and any mission already in progress retain their previous schedule and payments. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
 and mission commands. A broken file, unsupported version or mission hash
 mismatch stops loading before the game writes to that slot. The tactical
 `--replay` command remains separate. Use one running game per save file.
@@ -186,7 +186,9 @@ the north lift or platform. The brass edge marks the playable boundary.
 | Infiltration | Reach the terminal and bring the same agent to the marked west exit |
 | Evacuation | Get three civilians out. Press do not count. |
 
-Click an adjacent civilian to order evacuation. They travel in the civilian
+**Civilian first aid.** Civilians start with 3 HP. At zero they collapse. Move an agent next to them and click them or choose **Stabilise** in the keyboard tile menu. It costs 2 AP. Bleeding lasts three civilian phases and fire shortens the deadline. Stable patients wake at 1 HP after three phases. Keep the route to an exit clear.
+
+Click an orthogonally adjacent civilian to order evacuation. They travel in the civilian
 phase. A person who gets out independently also counts. Losing the courier
 fails infiltration. Losing the squad fails any objective. See
 [ADR 0034](docs/decisions/0034-section-operations.md).

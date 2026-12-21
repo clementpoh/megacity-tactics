@@ -308,7 +308,7 @@ fn a_playtest_recording_replays_after_a_restart() {
     let site = city(&app).campaign.mission().unwrap().location;
     let data = std::fs::read_to_string(&first).unwrap();
     let header: serde_json::Value = serde_json::from_str(data.lines().next().unwrap()).unwrap();
-    assert_eq!(header["version"], 9);
+    assert_eq!(header["version"], 10);
     assert_eq!(
         header["task"],
         city(&app).campaign.mission().unwrap().task.name()
@@ -349,7 +349,8 @@ fn a_playtest_recording_replays_after_a_restart() {
 #[test]
 fn only_legacy_recordings_default_to_pump_street() {
     let mut file = tempfile::NamedTempFile::new().unwrap();
-    let expected = sim::prototype_map::prototype_mission(sim::grid::FactionId(1), 2, 3);
+    let expected =
+        sim::prototype_map::prototype_mission(sim::grid::FactionId(1), 2, 3).with_legacy_injuries();
     let mut header = serde_json::json!({
         "version":1,"owner":1,"heat":2,"seed":3,"start_hash":sim::replay::legacy_state_hash(&expected)
     });
@@ -711,7 +712,7 @@ fn a_version_two_campaign_migrates_only_after_replay_validation() {
     );
     let mut json: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(json["version"], 8);
+    assert_eq!(json["version"], 9);
     assert_eq!(json["active"]["hash"], state_hash(sim.state()));
     assert!(!json["terrain"].as_array().unwrap().is_empty());
     json["active"]["hash"] = sim::replay::legacy_state_hash(sim.state()).into();
@@ -1108,12 +1109,17 @@ fn old_active_slot_and_recording_retain_stepwise_exit_choices() {
     let key = open_district(&live).0;
     tap(&mut live, key);
     let plan = city(&live).campaign.mission().unwrap();
-    let legacy = plan.start_with_legacy_exits();
+    let legacy = plan.start_with_legacy_exits().with_legacy_injuries();
     let hash = state_hash(&legacy);
     assert_ne!(hash, state_hash(&plan.start()));
     let mut json: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&slot).unwrap()).unwrap();
+    json["version"] = 8.into();
     let active = &mut json["active"];
+    active["layout"]
+        .as_object_mut()
+        .unwrap()
+        .remove("civilian_health");
     active["layout"]
         .as_object_mut()
         .unwrap()
@@ -1133,6 +1139,10 @@ fn old_active_slot_and_recording_retain_stepwise_exit_choices() {
         .as_object_mut()
         .unwrap()
         .remove("persistent_exits");
+    header["layout"]
+        .as_object_mut()
+        .unwrap()
+        .remove("civilian_health");
     header.as_object_mut().unwrap().remove("east_ward");
     header["version"] = 8.into();
     header["start_hash"] = hash.into();
@@ -1145,5 +1155,6 @@ fn old_active_slot_and_recording_retain_stepwise_exit_choices() {
         let sim = restored.world().resource::<BattleSim>();
         assert_eq!(state_hash(sim.state()), hash);
         assert!(!sim.state().persistent_exits());
+        assert!(!sim.state().civilian_health());
     }
 }

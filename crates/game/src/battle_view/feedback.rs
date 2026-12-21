@@ -25,15 +25,53 @@ pub(super) struct Pending {
 /// Keep the roster for labels and poses even when an actor leaves the map.
 pub(super) struct Before {
     pub units: Vec<Unit>,
+    civilians: Vec<sim::civilians::Civilian>,
 }
 
 impl Before {
     pub fn capture(battle: Option<&Battle>) -> Self {
         let Some(battle) = battle else {
-            return Self { units: vec![] };
+            return Self {
+                units: vec![],
+                civilians: vec![],
+            };
         };
         let units = battle.units().cloned().collect();
-        Self { units }
+        Self {
+            units,
+            civilians: battle.crowd().present().to_vec(),
+        }
+    }
+    pub fn log_casualties(
+        &self,
+        state: &sim::replay::SimState,
+        log: &mut crate::combat_log::CombatLog,
+    ) {
+        use sim::soldiers::Down;
+        let Some(b) = state.battle().filter(|_| state.civilian_health()) else {
+            return;
+        };
+        for old in &self.civilians {
+            let id = old.id();
+            let Some(c) = b
+                .crowd()
+                .get(id)
+                .or_else(|| b.crowd().dead().iter().find(|c| c.id() == id))
+            else {
+                continue;
+            };
+            let change = match (old.down(), c.down()) {
+                (_, None) if c.hp() == 0 => "died",
+                (Some(Down::Bleeding(_)), Some(Down::Unconscious(_))) => "stabilised",
+                (Some(Down::Unconscious(_)), None) => "awake",
+                (None | Some(Down::Unconscious(_)), Some(Down::Bleeding(_))) => "bleeding",
+                (_, None) if c.hp() < old.hp() => "injured",
+                _ => continue,
+            };
+            if crate::battle_input::squad_sees(state.grid(), b, c.pos()) {
+                log.push(format!("C{} · {change}", id.0));
+            }
+        }
     }
     fn actor(&self, id: UnitId) -> Option<&Unit> {
         self.units.iter().find(|u| u.id() == id)

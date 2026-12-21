@@ -231,7 +231,9 @@ fn item(sim: &BattleSim, actor: &Unit, cmd: Command, memory: &FogMemory) -> Item
             "Evacuate",
             u16::from(sim::civilians::EVACUATE_AP) * UNITS_PER_AP,
         ),
-        Command::Stabilise { .. } => ("Stabilise", sim::soldiers::STABILISE_AP * UNITS_PER_AP),
+        Command::Stabilise { .. } | Command::StabiliseCivilian { .. } => {
+            ("Stabilise", sim::soldiers::STABILISE_AP * UNITS_PER_AP)
+        }
         Command::Move { to, .. } => (
             "Move",
             sim::battle::step_cost(g, actor.pos(), to).unwrap_or(0),
@@ -370,14 +372,18 @@ pub(super) fn choices(
         let fixture = g.fixture(at);
         let device = g.device(at);
         let occupant = b.units().find(|u| u.pos() == at);
-        let civilian = b.crowd().present().iter().any(|c| c.pos() == at);
+        let person = b.crowd().present().iter().find(|c| c.pos() == at);
+        let civilian = person.is_some();
         if fixture.is_some()
             && !matches!(device, Some(Device::Cart | Device::Barrel | Device::Locked))
         {
             add(Command::Interact { unit, at });
         }
         if let Some(
-            cmd @ (Command::Attack { .. } | Command::Stabilise { .. } | Command::Evacuate { .. }),
+            cmd @ (Command::Attack { .. }
+            | Command::Stabilise { .. }
+            | Command::StabiliseCivilian { .. }
+            | Command::Evacuate { .. }),
         ) = command_for_click(g, b, at)
         {
             add(cmd);
@@ -392,7 +398,7 @@ pub(super) fn choices(
         }
         if near
             && (occupant.is_some()
-                || civilian
+                || person.is_some_and(|c| c.down().is_none())
                 || matches!(device, Some(Device::Cart | Device::Barrel)))
         {
             add(Command::Shove { unit, at });
@@ -460,8 +466,8 @@ pub(super) fn choices(
                 u.id().0,
                 u.hp()
             )
-        } else if civilian {
-            "Civilian".into()
+        } else if let Some(c) = person {
+            format!("C{} · {}", c.id().0, inspection::civilian_status(sim, c))
         } else {
             format!("{heading}  ·  {} HP", part.hp)
         };
@@ -667,6 +673,71 @@ mod tests {
             Unit::new(UnitId(2), Side::Enemy, cell(6, 0), 10, 4),
         ]);
         BattleSim::new(SimState::mission(builder.build(), 1, battle, 0))
+    }
+    #[test]
+    fn click_and_tile_menu_offer_the_same_civilian_first_aid() {
+        let at = cell(2, 0);
+        let unit = UnitId(1);
+        let civilian = CivilianId(1);
+        let mut map = TileGridBuilder::new(7, 4, 1);
+        for x in 0..7 {
+            map.place(
+                cell(x, 0),
+                MapPart {
+                    kind: if x == 3 {
+                        PartKind::Wall
+                    } else {
+                        PartKind::Floor
+                    },
+                    material: Material::Concrete,
+                    hp: 20,
+                    owner: None,
+                    value: 0,
+                    embedded: None,
+                },
+            );
+        }
+        let mut grid = map.build();
+        let mut b = Battle::with_civilians(
+            vec![
+                Unit::new(unit, Side::Squad, cell(1, 0), 10, 9),
+                Unit::new(UnitId(2), Side::Enemy, cell(6, 0), 10, 1),
+            ],
+            vec![Civilian::new(civilian, at, Affiliation::Public)],
+        );
+        for cmd in [
+            Command::Shove { unit, at },
+            Command::Shove { unit, at },
+            Command::EndTurn,
+            Command::EndTurn,
+        ] {
+            b.apply(&mut grid, cmd).unwrap();
+        }
+        let save = Command::StabiliseCivilian { unit, civilian };
+        assert_eq!(command_for_click(&grid, &b, at), Some(save));
+        let mut sim = BattleSim::new(SimState::mission(grid, 0, b, 0));
+        let names = crate::results::prototype_faction_names();
+        let mut memory = FogMemory::default();
+        let menu =
+            |memory: &FogMemory| choices(&sim, memory, &names, at, None, None, ShotMode::Standard);
+        assert!(menu(&memory).is_none());
+        memory.refresh(&sim);
+        let options = menu(&memory).unwrap();
+        assert_eq!(options.items.len(), 1);
+        let item = &options.items[0];
+        assert_eq!(item.commands, vec![save]);
+        assert!(item.title.contains("Stabilise") && item.title.contains("2 AP"));
+        item.issue(&mut sim);
+        assert!(
+            sim.combat_log()
+                .all()
+                .iter()
+                .any(|line| line.contains("stabilised"))
+        );
+        assert!(matches!(
+            sim.battle().unwrap().crowd().get(civilian).unwrap().down(),
+            Some(sim::soldiers::Down::Unconscious(3))
+        ));
     }
     #[test]
     fn shelf_menu_shows_owner_and_separates_movement_from_damage() {

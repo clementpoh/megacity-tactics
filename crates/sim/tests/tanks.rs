@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 use sim::battle::{Battle, Command, Side, Unit};
-use sim::civilians::{Affiliation, Civilian, CivilianId, Movement};
+use sim::civilians::{Affiliation, Civilian, CivilianId};
 use sim::grid::{
     DamageOutcome, Embedded, EmbeddedSystem, FIRE_PART_DAMAGE, FactionId, GAS_TANK_BLAST, GridPos,
     MapPart, Material, PartKind, Surface, TANK_FLOOD_RADIUS, TANK_HP, TileGrid, TileGridBuilder,
@@ -271,7 +271,13 @@ fn a_blast_hurts_every_unit_and_civilian_in_it_and_counts_as_gunfire() {
     assert_eq!(b.unit(UnitId(3)).map(|u| u.hp()), Some(10), "shielded");
     let c = b.crowd().get(CivilianId(1)).copied().unwrap();
     assert!(c.is_hurt());
-    assert_eq!(c.movement(), Movement::Fleeing);
+    assert_eq!(c.hp(), 0);
+    assert_eq!(
+        c.down(),
+        Some(sim::soldiers::Down::Bleeding(
+            sim::soldiers::BLEED_OUT_TURNS
+        ))
+    );
     assert_eq!(b.crowd().witnesses().count(), 0);
     assert_eq!(b.crowd().hurt(), 1);
     assert_eq!(s.event_scrutiny(), BURST + EXPLOSION_ROUND + INJURY);
@@ -382,6 +388,51 @@ fn a_press_injury_counts_twice_and_a_blast_supersedes_a_shot() {
     assert_eq!(summary.civilians_hurt, 1);
     assert_eq!(summary.press_witnesses, 0);
     assert_eq!(summary.injury_cost, 40);
+}
+
+#[test]
+fn civilian_bleedout_replays_and_replaces_the_injury_bill() {
+    let start = tank_fight();
+    let attack = ReplayCommand::Battle(Command::AttackPart {
+        unit: UnitId(1),
+        at: at(2, 2),
+    });
+    let mut commands = vec![attack.clone(), attack];
+    // The civilian is still in the flames, so the timer loses two ticks per phase.
+    commands.extend(vec![ReplayCommand::Battle(Command::EndTurn); 4]);
+    let mut current = start.clone();
+    for order in &commands {
+        apply(&mut current, order).unwrap();
+    }
+    let end = sim::replay::replay(start.clone(), &commands);
+    assert_eq!(
+        sim::replay::state_hash(&current),
+        sim::replay::state_hash(&end)
+    );
+    assert_eq!(end.battle().unwrap().crowd().dead().len(), 1);
+    assert_eq!(
+        end.event_scrutiny(),
+        BURST + EXPLOSION_ROUND + 2 * sim::scrutiny::FIRE_ROUND + sim::scrutiny::DEATH
+    );
+    let report = sim::results::mission_report(
+        &end,
+        sim::results::MissionContext {
+            district_owner: STALL_OWNER,
+            stance: sim::results::Stance::Requested,
+        },
+    );
+    assert_eq!(report.civilians_dead, 1);
+    assert_eq!(report.civilians_hurt, 0);
+    assert_eq!(report.injury_cost, 80);
+    assert_eq!(report.standing.from_deaths, -1);
+    let old = sim::replay::replay(start.with_legacy_injuries(), &commands);
+    let crowd = old.battle().unwrap().crowd();
+    assert!(crowd.dead().is_empty());
+    assert_eq!(crowd.hurt(), 1);
+    assert_eq!(
+        old.event_scrutiny(),
+        BURST + EXPLOSION_ROUND + 2 * sim::scrutiny::FIRE_ROUND + INJURY
+    );
 }
 
 #[test]

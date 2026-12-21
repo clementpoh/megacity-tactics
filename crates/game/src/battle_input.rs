@@ -51,6 +51,14 @@ pub fn command_for_click(grid: &TileGrid, battle: &Battle, cell: GridPos) -> Opt
         });
     }
     if let Some(c) = battle.crowd().present().iter().find(|c| c.pos() == cell) {
+        if let Some(down) = c.down() {
+            return matches!(down, sim::soldiers::Down::Bleeding(_)).then_some(
+                Command::StabiliseCivilian {
+                    unit: me.id(),
+                    civilian: c.id(),
+                },
+            );
+        }
         // Evacuation orders still need an orthogonal neighbour.
         return orthogonal.then_some(Command::Evacuate {
             unit: me.id(),
@@ -84,7 +92,7 @@ pub fn command_for_click(grid: &TileGrid, battle: &Battle, cell: GridPos) -> Opt
     })
 }
 
-fn squad_sees(grid: &TileGrid, battle: &Battle, cell: GridPos) -> bool {
+pub(crate) fn squad_sees(grid: &TileGrid, battle: &Battle, cell: GridPos) -> bool {
     battle.units().any(|unit| {
         unit.side() == Side::Squad
             && unit.down().is_none()
