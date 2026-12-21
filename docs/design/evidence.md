@@ -1,6 +1,8 @@
 # Evidence at headquarters
 
-**Proposal for a paper playtest.** The three standalone missions stop at the morning edition. They create no campaign evidence. This design explores a future campaign version of [East Ward](east-ward.md) using the [research web](story.md#research-structure). The names, clues, costs and times below are examples for testing.
+[Design guide](README.md) · [East Ward](playtests/east-ward.md) · [Standalone trials](campaign.md#standalone-playtests) · [Research](research.md)
+
+**Proposal for a paper playtest.** The three standalone missions stop at the morning edition. They create no campaign evidence. This design explores a future campaign version of [East Ward](playtests/east-ward.md) using the [research web](narrative/story.md#research-structure). The names, clues, costs and times below are examples for testing.
 
 ## What does keeping the register buy me?
 

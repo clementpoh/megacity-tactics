@@ -14,7 +14,7 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 
 | Path | What |
 | --- | --- |
-| `docs/design/` | The design, one file per topic, indexed by `README.md`. Single source of truth for game design. `implemented.md` is the rules ledger: every ADR rule with its status (Built, Partly, Not built) and the test that covers it, checked by `scripts/check_implemented.py`. `campaign-balance.md` records the scripted campaign trials. |
+| `docs/design/` | The design, one file per topic, indexed by `README.md`. Single source of truth for game design. `implemented.md` is the rules ledger: every ADR rule with its status (Built, Partly, Not built) and the test that covers it, checked by `scripts/check_implemented.py`. `playtests/campaign-balance.md` explains the scripted trials and `playtests/campaign-results.md` records the runs. |
 | `docs/decisions/` | Architecture and design decision records (ADRs), one file per decision. |
 | `crates/sim/` | The `sim` crate: every game rule, with no Bevy or other production dependency. `crates/sim/clippy.toml` holds its determinism bans (wall-clock time, std hash collections). |
 | `crates/sim/src/replay.rs` | Seeded RNG, `Command`, `SimState`, `step` (and `apply`, which reports refusals), `replay` and `state_hash` (FNV-1a over a fixed encoding). The `*/encoding.rs` modules hold the fixed field order: preserve it for existing journals. |
@@ -37,7 +37,7 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 | `crates/sim/src/prototype_map.rs` | The original Pump Street mission (with an ASCII plan in its doc comment). Kept as the front section of Market hall and as a regression fixture. |
 | `crates/sim/tests/` | Scenario, property (`proptest`) and golden replay (`insta`, in `tests/snapshots/`) tests, and boundary tests. Snapshot values are pinned, not independently verified: review any change to them. |
 | `crates/sim/tests/compile_fail/` | `trybuild` cases that must not compile: private unit fields, no public grid writes, no battle-owned grid (ADR 0006). Their `.stderr` files are the expected errors. |
-| `crates/sim/examples/` | `campaign_balance` runs scripted campaigns headlessly (see `docs/design/campaign-balance.md`, summarised by `scripts/summarize_campaign.py`); `section_audit` checks the generated sections. |
+| `crates/sim/examples/` | `campaign_balance` runs scripted campaigns headlessly (see `docs/design/playtests/campaign-balance.md`, summarised by `scripts/summarize_campaign.py`); `section_audit` checks the generated sections. |
 | `crates/game/src/main.rs` | Bevy app (the `megacity-tactics` crate): App setup, plugin wiring and the command line (`--campaign`, `--section`, `--replay`). |
 | `crates/game/src/lib.rs` | The tactical map view: draws `MapGrid` and redraws the cells that change. |
 | `crates/game/src/battle_view.rs`, `battle_view/`, `battle_input.rs` | The playable battle: picking, the keyboard cursor and context menu, targeting forecasts (`targeting.rs`), HUD panels, inspection and terrain actions. Every command goes through `BattleSim::send`, which logs it for replay. |
@@ -101,7 +101,7 @@ The prototype mission milestone is done: a 3D grid, a squad of 4 with AP carryov
 4. A persistent roster with recovery and growth, office restoration and campaign saves (ADR 0033, 0034, 0037).
 5. Shot modes, Guard and read-only forecasts for targeting (ADR 0040).
 
-`docs/design/implemented.md` is the authoritative list of what is built. Out of scope for now: research beyond the Stoker heat organ study, equipment and loadouts beyond the prototype carbine and pistol, collapse, civilian HP, mental exposure, real-time city play, outposts and staff, and more than 2 or 3 surface types.
+`docs/design/implemented.md` is the authoritative list of what is built. Out of scope for now: research beyond the Stoker heat organ study, equipment and loadouts beyond the prototype carbine and pistol, collapse, mental exposure, real-time city play, outposts and staff, and more than 2 or 3 surface types.
 
 ## Commands
 

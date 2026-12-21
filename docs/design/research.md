@@ -1,6 +1,10 @@
 # Research web
 
-Draft, 2026-12-17, for Clement's review. This is the content for the structure in [Research structure](story.md#research-structure) (ADR 0016): the projects, what each one needs, and the verb or reveal it gives. It changes no rule. Names, counts and parents are placeholders. The revelation case boards are still only proposed, and they aren't here.
+[Design guide](README.md) · [Heat organ study](#heat-organ-study) · [Gear suppliers](#who-owns-which-gear) · [Project counts](#count)
+
+**Playable today** · [Heat organ study](#heat-organ-study) (U8).
+
+**Wider design** · [ADR 0016](../decisions/0016-research-structure.md) establishes the evidence web, starting projects, sharing and archive. This page owns the draft project list, dependencies and gear suppliers. Names, counts and parents are provisional. [Story](narrative/story.md#research-structure) covers the proposed revelation boards and how research would advance the acts.
 
 ## Heat organ study
 
@@ -12,7 +16,7 @@ One wait or a mission debrief completes the project. All later teams recognise t
 
 ## Count
 
-About 40 projects, as ADR 0016 estimated (41 with Training doctrine, ADR 0029):
+The draft contains 6 + 4 + 13 + 10 + 8 = **41 projects**, including U8. The tables below describe the intended web. Only U8 currently appears as a research order at headquarters.
 
 | Track | Projects | How they appear |
 | --- | --- | --- |

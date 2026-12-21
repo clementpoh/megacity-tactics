@@ -203,7 +203,7 @@ Each step can be playtested on its own maps. Shut-offs, hydrants, hatches, suspe
 - Knockback reads the radius `BlastProfile` already has, against `KNOCKBACK_MIN_RADIUS`.
 - `MapPart` or the fixture data gains door state, line shut-off state, hatch state, the movable flag and suspended loads. Unit kinds gain an "immovable" flag.
 - Golden replays move only when a scenario uses the new commands or a blast with knockback hits a unit. Review any snapshot change.
-- The preview shows the landing cell, slams, the fall and its damage for every shove, drop and blast (ux.md).
+- The preview shows the landing cell, slams, the fall and its damage for every shove, drop and blast ([Tactical UX](../design/interface/tactical-ux.md)).
 - **Tests:**
   - A scenario for each row of the step table.
   - A shove off an unrailed two-level edge.
@@ -253,7 +253,7 @@ Later the same day he accepted the rest, with three changes: shots at parts stil
 
 ## Playable scope and amendment, 2026-12-20
 
-This record governs terrain. [Targeting](0040-tactical-targeting.md) governs sight, exposure and shot modes. New direct shots roll once with Standard accuracy, range, height and agent modifiers. A miss spends AP and creates noise without dealing part damage. Replaying an older `shoot_part` preserves its guaranteed hit and draw order. Layout 1 rebuilds the old section without the new controls or blast displacement. Layout 2 records the device positions and links. Layout 3 ranks sockets by permanent routes through the section and searches for both halves of a movable fitting together. See the [placement audit](../design/fittings.md#where-actions-change-a-route). Campaign saves and standalone recordings select the original generator by layout version before checking the recorded bindings and hashes.
+This record governs terrain. [Targeting](0040-tactical-targeting.md) governs sight, exposure and shot modes. New direct shots roll once with Standard accuracy, range, height and agent modifiers. A miss spends AP and creates noise without dealing part damage. Replaying an older `shoot_part` preserves its guaranteed hit and draw order. Layout 1 rebuilds the old section without the new controls or blast displacement. Layout 2 records the device positions and links. Layout 3 ranks sockets by permanent routes through the section and searches for both halves of a movable fitting together. See the [placement audit](../design/playtests/terrain-audit.md#where-actions-change-a-route). Campaign saves and standalone recordings select the original generator by layout version before checking the recorded bindings and hashes.
 
 Clement chose these five additions. All use the same 1 AP interaction, reach and destruction rules. Values are provisional.
 

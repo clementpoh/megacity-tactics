@@ -6,9 +6,9 @@ The player runs a small agency in one bright, domed megacity, fighting a cosmic-
 
 ## Docs
 
-- [Design](docs/design/README.md): the game design, split by topic; source of truth
-- [Decision records](docs/decisions/): why key technical and design choices were made
-- [AGENTS.md](AGENTS.md): context for AI coding agents
+- [Design guide](docs/design/README.md) · [Playable campaign](docs/design/campaign.md) · [Controls](docs/design/interface/controls.md#key-map)
+- [Decision records by topic](docs/decisions/README.md) · [Rules and tests](docs/design/implemented.md) · [Open questions](docs/design/open-questions.md)
+- [Working in this repository](AGENTS.md)
 
 ## Running
 
@@ -33,9 +33,9 @@ On the city map, click **Playtests** or press **Enter**. Choose a row by clickin
 
 | Mission | Full start | Jump to a decision (default keys) |
 | --- | --- | --- |
-| [East Ward](docs/design/east-ward.md) | **1** | **2** return the sealed register, **3** send a copy, **4** file after the leak |
-| [The Last Tram](docs/design/last-tram.md) | **5** | **6** leave with three safe or stay for Mira |
-| [The Dry Ledger](docs/design/dry-ledger.md) | **7** | **8** send or withhold the shift list, **9** file after withholding |
+| [East Ward](docs/design/playtests/east-ward.md) | **1** | **2** return the sealed register, **3** send a copy, **4** file after the leak |
+| [The Last Tram](docs/design/playtests/last-tram.md) | **5** | **6** leave with three safe or stay for Mira |
+| [The Dry Ledger](docs/design/playtests/dry-ledger.md) | **7** | **8** send or withhold the shift list, **9** file after withholding |
 
 A checkpoint stops **before** the choice. Right-click the active agent to see the order, or press **Enter** twice. To decline, walk away or end the turn. At the report use **1**, **2** or **3** to compare the consequences across attempts.
 
@@ -99,7 +99,7 @@ Open **B** to see the six roster places, who deploys and when wounded agents ret
 
 Returning agents improve through practice. Direct hits on enemies with **Quick**, **Aimed** or **Guard** add one percentage point to that mode at debrief, up to two per mission and ten in total per mode. Check each agent's bonuses at headquarters with **B**. The [soldier rules](docs/design/soldiers.md) explain how these bonuses combine with general Aim and how Toughness grows.
 
-To [compare five campaign strategies](docs/design/campaign-balance.md) without opening a window or touching your save, run the following command for 100 seeds and 25 days starting at seed 1.
+To [compare five campaign strategies](docs/design/playtests/campaign-balance.md) without opening a window or touching your save, run the following command for 100 seeds and 25 days starting at seed 1.
 
 ```sh
 cargo run --release -p sim --example campaign_balance -- 100 25 1 current > balance.csv 2> stalls.log
@@ -199,11 +199,11 @@ Run `cargo run -- --section stoker-large` to try the larger body without changin
 
 Run `cargo run -- --section stoker` to try Spotter and creature anatomy together. Mara starts with Spotter and marks the Stoker for Ivo. With default controls, press **Space** to end Mara's turn, **Q** to turn Ivo left, then **3** for Aimed. Press **Tab** to select the Stoker, inspect the preview, then press **Enter** to confirm. You can also click the Stoker and choose **Confirm Aimed**. A direct hit shuts down healing and steam for the encounter. The mark gives Ivo +10 percentage points before the 95% limit. Orange corners show a visible mark and blue corners show its last observed cell.
 
-In [The Dry Ledger](docs/design/dry-ledger.md), press **O** to locate the evidence and the blue shift desk. Right-click the agent at the desk to send the list for 1 AP. Caisson rewards sending it even if you withdraw. For the Senate, win without sending and file quietly. Resume with `cargo run -- --resume-ledger playtests/<recording>.jsonl`.
+In [The Dry Ledger](docs/design/playtests/dry-ledger.md), press **O** to locate the evidence and the blue shift desk. Right-click the agent at the desk to send the list for 1 AP. Caisson rewards sending it even if you withdraw. For the Senate, win without sending and file quietly. Resume with `cargo run -- --resume-ledger playtests/<recording>.jsonl`.
 
-In [The Last Tram](docs/design/last-tram.md), press **O** to locate Mira and the exits. Caisson rewards getting Mira out. The Senate rewards getting three people out before the press arrives. You can stay after the third departure. Right-click the active agent on a mint exit to leave individually. Resume with `cargo run -- --resume-tram playtests/<recording>.jsonl`.
+In [The Last Tram](docs/design/playtests/last-tram.md), press **O** to locate Mira and the exits. Caisson rewards getting Mira out. The Senate rewards getting three people out before the press arrives. You can stay after the third departure. Right-click the active agent on a mint exit to leave individually. Resume with `cargo run -- --resume-tram playtests/<recording>.jsonl`.
 
-In [East Ward](docs/design/east-ward.md), **O** cycles the markers. Stand on a marker and right-click your agent to act. Collect, return or transmit for 1 AP each. The nurse reaching safety lets you stay or go. Leave individually at mint exits for free, then file with **1**, **2** or **3**. Resume with `cargo run -- --resume-ward playtests/<recording>.jsonl`.
+In [East Ward](docs/design/playtests/east-ward.md), **O** cycles the markers. Stand on a marker and right-click your agent to act. Collect, return or transmit for 1 AP each. The nurse reaching safety lets you stay or go. Leave individually at mint exits for free, then file with **1**, **2** or **3**. Resume with `cargo run -- --resume-ward playtests/<recording>.jsonl`.
 
 The [room kits](docs/decisions/0032-map-generation.md) cover apartments,
 shops, the Market delivery lane, hospitals, factories, administrative offices,
@@ -308,7 +308,7 @@ Cyan crosses mark controls. Hover and press **F** to operate one underfoot
 or alongside the agent for 1 AP. Press **T** to delay the active agent.
 Hover or use the keyboard cursor to inspect properties and status. Green
 brackets show a passage opening, red brackets show one closing and amber
-dashes show how far a noise could carry. See the [section audit](docs/design/fittings.md#scripted-mission-audit)
+dashes show how far a noise could carry. See the [section audit](docs/design/playtests/terrain-audit.md#scripted-mission-audit)
 for the automated playtests across both wings of every area type.
 
 Try the privacy curtains, sliding shelves, bridge spans, drains and public

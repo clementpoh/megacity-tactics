@@ -1,5 +1,7 @@
 # The Morning Shift
 
+[Design guide](README.md) · [Civilian rescue](tactical.md#civilian-harm) · [Evacuation objective](tactical.md#section-objectives)
+
 > **Bureau of Civic Assurance · Incident 001**
 >
 > Orchard Row, Garden District · Irrigation gallery

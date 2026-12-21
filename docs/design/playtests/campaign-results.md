@@ -1,62 +1,11 @@
-# Campaign balance
+# Campaign trial results
 
-Use the same seeds, horizon and five policies for each group. The schedule and fee rules are in [ADR 0038](../decisions/0038-campaign-pressure.md). Run from the repository root. Output goes to the ignored playtest folder. Use new filenames to keep earlier results.
+[Design guide](../README.md) · [Run the comparison](campaign-balance.md#run-the-comparison) · [Reading the figures](campaign-balance.md#reading-the-figures) · [Pacing decision](campaign-balance.md#why-adopt-both-changes)
 
-```sh
-mkdir -p playtests
-cargo build --release -p sim --example campaign_balance
-for group in original overlap current
-do
-  cargo run --quiet --release -p sim --example campaign_balance -- 100 25 1 "$group" > "playtests/$group.csv" 2> "playtests/$group.log" || exit 1
-  python3 scripts/summarize_campaign.py < "playtests/$group.csv" || exit 1
-done
-```
+Read from the latest retest back to the original baseline. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
 
-Arguments are seed count, days, first seed and cohort. The default is `100 25 1 current`. The example runs the simulation without opening a window or accessing campaign saves. It writes one CSV row per seed and policy. The summariser rejects duplicate seeds, incomplete groups, mixed horizons and mixed cohorts.
-
-| Cohort | Calls at day end, subject to capacity | Victory fee before withholding |
-| --- | --- | --- |
-| `original` | One each day | 20 |
-| `overlap` | One each day plus one on even days | 20 |
-| `current` | Same as overlap | 20 above 40 secrecy, otherwise 10 |
-
-All three cohorts use the revised navigation. To reproduce the earlier driver on the same terrain, use revision `332438f` with the three numeric arguments only.
-
-## What the agents do
-
-Every strategy restores Workshop, Quarters, Laboratory, then Containment as funds and the work crew permit. Active strategies first replace permanent losses up to four agents if affordable. After a wipe they take Senate aid when eligible. They use [the campaign roster](soldiers.md) and take one incident per day when possible, choosing the earliest deadline and breaking ties by district ID.
-
-| Policy | Mission behaviour | Debrief |
-| --- | --- | --- |
-| Passive | Wait every day | No missions |
-| Aggressive | Take a legal standard shot before closing or advancing the objective | Suppress |
-| Discreet | Prefer adjacent melee, pursue the objective and use ranged attacks only in combat contracts | Suppress |
-| Transparent | Same tactical orders as Discreet | Publish |
-| Political | Prioritise Watershed Conservancy properties, then use Discreet orders | Selective |
-
-The script attempts adjacent rescues first. It starts with the squad’s visible terrain, updates terrain as scouts explore, remembers last seen enemy positions and searches the edges of known terrain. It uses the squad's sight for people, public objective markers and the cost and legality checks for the next step. It can attempt a stair before seeing the landing. It does not use a complete floor plan to route to the objective. It moves a lead agent for single-person tasks, approaches civilians from an orthogonal neighbour, and uses the normal enemy turn planner. It sends commands through replay, including normal rolls and refusals. A refused order stops the run with the mission and order for diagnosis. The script does not plan specialised actions like Watch or manage reserves proactively.
-
-Each scout remembers occupied cells when turning away and rechecks them when visible or when the search runs dry. It prioritises unexplored stairs toward the goal and avoids repeated searches through disconnected galleries. The named courier returns even if another agent has resumed duty. On infiltrations the lead agent can use a known lift in passing once each way for 1 AP per ride, towards the marked floor. A stranded courier can ask a nearby visitor to evacuate. After giving the rescue order, the lead agent clears the staircase so the escort can descend.
-
-## Diagnosing stalls
-
-If a mission is unresolved after 30 rounds or 1,000 orders, the driver discards the attempted launch and waits a day in the original campaign. A stall is neither a loss nor a win. The wait can let a case expire. A grounded day means nobody was ready. Starting seeds match across policies, but launching draws from campaign randomness and inquiries affect available districts. Later cases can diverge.
-
-At the limit, the driver replays all recorded commands from the original mission plan and verifies the final state hash. A mismatch fails the run. It also continues the attempt separately for up to 60 rounds or 2,000 orders in total. This does not change the scored wait. Standard error contains one line per stall with the campaign seed, policy, day, pacing, continuation outcome, site, mission seed, objective, marker routes, order count, hash and command log. `continuation=None` means the second limit was also reached.
-
-For example, run `cargo run --quiet --release -p sim --example campaign_balance -- 1 4 10 original` and inspect the Aggressive entry on day 4. Use the same build. These are diagnostic logs for the campaign example. The game's `--replay` expects a tactical recording instead.
-
-Route checks run after the scoring deadline. They compare the actual terrain with current occupants and the squad's remembered terrain. They never supply the planner with hidden information. A rescue marker is normally occupied by the person being rescued. An open route to a marker cannot establish whether a civilian can reach a safe exit or whether combat permits the move.
-
-## Reading the figures
-
-- Funding and standing are final values. Standing sums the Bureau's relations across factions. The CSV also reports Watershed standing separately as `water`.
-- Debt days count negative end-of-day balances. Suppression, claims and cuts count funds spent or lost. The grant applies every day, including mission days.
-- Heat sums all districts at the end. Peak heat is the largest single district reading after daily decay. Inquiries and exposés count openings.
-- HQ completion day counts elapsed days, with zero for an incomplete headquarters. Rooms count openings. Damage is property value. Witnesses count people once per mission without the press cost multiplier.
-- Deaths are permanent roster losses. Wounds count recoveries, so one agent can appear several times. The CSV separates hires, days grounded and stalls for each objective.
-- Secrecy is the final city value. Public counts campaigns at zero. Mean spread sums the four districts per campaign, then averages those sums. The three threshold columns count campaigns in which any one district reached the threshold at least once. The CSV includes final worst district, peak district, payments actually received, aid hires and money paid for recruits.
-- A conflict day starts with at least two cases due that day. Expired counts all cases left unanswered. Wins under alarm count victories starting at 40 secrecy or below, including those owed to the Senate.
+- **2026-12-21** · [Rescue and evacuation](#rescue-and-evacuation-retest-on-2026-12-21) · [Infiltration](#infiltration-return-trips-on-2026-12-21) · [Exits and search](#exit-and-search-retest-on-2026-12-21)
+- **2026-12-20** · [Pacing](#campaign-pacing-trials-on-2026-12-20) · [Pressure](#historical-campaign-pressure-run-on-2026-12-20) · [Baseline](#historical-baseline-on-2026-12-20)
 
 ## Rescue and evacuation retest on 2026-12-21
 
@@ -105,7 +54,7 @@ Separately, replaying the original 79 late infiltrations with their original squ
 
 ## Exit and search retest on 2026-12-21
 
-On `a8573f3`, the current cohort reproduced all 11 missions that were still unresolved at the extended deadline. In eight rescues, the civilian changed the preferred exit on successive steps. For example, C20 walked from (17, 4, 1) to (16, 4, 1) and straight back. A safe path was available. [ADR 0025](../decisions/0025-civilians-flee-violence-and-noise.md) now keeps the destination until blocked. This affects civilians in new playable missions too.
+On `a8573f3`, the current cohort reproduced all 11 missions that were still unresolved at the extended deadline. In eight rescues, the civilian changed the preferred exit on successive steps. For example, C20 walked from (17, 4, 1) to (16, 4, 1) and straight back. A safe path was available. [ADR 0025](../../decisions/0025-civilians-flee-violence-and-noise.md) now keeps the destination until blocked. This affects civilians in new playable missions too.
 
 Two hospital infiltrations and one Aqueduct evacuation exposed repeated searches under fog. The automated squad now rechecks previously occupied upper landings across rounds, retries known stairs towards unvisited floors and gives a lower priority to repeating the same search from the same cell. Only the campaign example uses that planner.
 
@@ -161,13 +110,7 @@ Under the original schedule, stalls fell from 195 to 76, a reduction of (195 −
 
 Of the 76 replays, 67 ended in victory during the diagnostic extension. The five unresolved rescues were in the Plaza and its service wing. Four hospital infiltrations in seed 96 remained unresolved before reaching the terminal. No route check found disconnected terrain at the deadline. A blocked corridor, a hazard on the civilian route or an unexplored staircase can still prevent progress.
 
-### Why adopt both changes
-
-**Competing calls made triage matter.** With navigation held constant, 1 day in 10,000 had competing deadlines before the change. With the second opening, 3,775 / 10,000 = 37.75% did. In the latter group, 229 / 400 = 57.25% of active campaigns reached outbreak conditions at least once, up from zero. The schedule also increased expired cases from 167 to 4,249. These are substantial consequences for a squad that wins most missions. Check in play whether a player can protect a chosen district without feeling that the others are predetermined losses.
-
-**The lower fee narrowed the advantage of publishing.** Holding the new schedule fixed, the Transparent policy had 743 victories under alarm. Its payments fell from 48,960 to 41,530, a difference of 7,430 = 743 × 10. Median final funding fell from 155 to 95 and debt rose from 2 to 9 campaigns out of 100. Discreet finished at a median of −100 with 80 in debt in both groups. The median funding gap narrowed from 155 − (−100) = 255 to 95 − (−100) = 195. The cut makes disclosure costlier while leaving a strong financial incentive to publish. No active policy other than Transparent recorded a win under alarm. The comparison measures whole campaigns, including knock-on effects on hiring and later encounters. It cannot predict how often a human will switch filing choices.
-
-**Remaining stalls.** With both changes, 9,833 wins + 118 defeats + 49 stalls = 10,000 active days. All 49 replays matched. In the extension, 37 infiltrations and one rescue finished. Eight rescues, two hospital infiltrations and one evacuation remained unresolved. Six of the eight rescues were at the Plaza or its service wing. No static route check flagged disconnected terrain. The outstanding cases need a closer look at civilian routes and exploration under fog.
+**Remaining stalls.** With both changes, 9,833 wins + 118 defeats + 49 stalls = 10,000 active days. All 49 replays matched. In the extension, 37 infiltrations and one rescue finished. Eight rescues, two hospital infiltrations and one evacuation remained unresolved. Six of the eight rescues were at the Plaza or its service wing. No static route check flagged disconnected terrain. The [exit and search retest](#exit-and-search-retest-on-2026-12-21) revisited these cases under fog.
 
 ### Pacing trial results by policy (2026-12-20)
 
@@ -197,15 +140,9 @@ Each row covers 100 campaigns. Counts of cases, conflict days and payments are t
 | Transparent | 1037 | 1046 | 743 |
 | Political | 680 | 1120 | 0 |
 
-### What to playtest
-
-1. Start a fresh slot. Wait once to see two **Due today** markers. After day 2, look for the next pair and decide which loss of standing or spread you can afford.
-2. Before disclosing witness accounts near 40 secrecy, compare the fee for the completed mission with the warning about the next one. Check that the payment change is understandable before filing.
-3. Try the unresolved cases under player control. Record whether a civilian can take a dry route, whether a visitor blocks the landing, and whether the player can find another staircase. Compare the routes with the campaign logs before changing any maps.
-
 ## Historical campaign pressure run on 2026-12-20
 
-The [new rules](../decisions/0038-campaign-pressure.md) and a squad acting under fog were tested together. Seeds 1–100 with five policies and 25 days each give 500 campaigns and 12,500 campaign days. Each row covers 100 campaigns. Payments, suppression costs, cuts and hires are totals across the row.
+The [new rules](../../decisions/0038-campaign-pressure.md) and a squad acting under fog were tested together. Seeds 1–100 with five policies and 25 days each give 500 campaigns and 12,500 campaign days. Each row covers 100 campaigns. Payments, suppression costs, cuts and hires are totals across the row.
 
 | Policy | Runs | Median funds | In debt | HQ complete | Mean standing | Mean heat | Inquiries | Wins | Defeats | Stalls | Dead | Wounded |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

@@ -2,59 +2,67 @@
 
 ## Open decisions: the index
 
-Every decision record that is still proposed, or accepted with a part still open. The status
-is read from each ADR's own status line; the record stays the authority. Built versus designed
-is tracked in [implemented.md](implemented.md). The gates check that every ADR is either
-tracked there or waived, but not that this index is complete: add a row when a proposal lands.
+[Design guide](README.md) · [Decisions by topic](../decisions/README.md) · [Rules and tests](implemented.md)
+
+This table includes every ADR whose **status line** contains “proposed”, including amendments to accepted records. [The checker](../../scripts/check_implemented.py) compares the two sets in both directions. The questions below also cover work outside those status lines, such as an unresolved amendment in the accepted equipment design.
 
 | ADR | Title | Still open | Needs |
 | --- | --- | --- | --- |
-| 0010 | Surfaces | Oil, foam and gas leaks (2026-12-17 amendment) | Decide after the prototype |
-| 0015 | Minimal city layer | Whole record proposed | Accept or change the placeholder districts and clock |
-| 0016 | Research web | Revelation case boards | Playtest, then decide whether acts are gated by research |
-| 0017 | Bases | Whole record proposed | Accept or change the headquarters and outposts model |
-| 0018 | Non-human enemy roster | Whole record proposed | Accept the roster before any creature is built |
-| 0019 | Facing and sight arcs | Blind reactions and tuning | Playtest 80% front and 100% flank odds |
-| 0020 | Silt | Spawning and swarm pacing | Decide when and how many Silt spawn |
-| 0021 | Windows | Status proposed; keep-what-it-carried amendment | Accept the Window rules and the loadout amendment |
-| 0022 | Enemy gear | Whole record proposed | Accept the gear sources and procurement costs |
-| 0023 | Ranged combat | Enemy AI choosing Guard, heavy weapons and bulk | Review separately from implemented Guard, shot modes, cover, strays, map shots and noise |
-| 0025 | Civilians flee | Proposed amendment (Muffled row, ADR 0024) | Accept the Muffled row |
-| 0026 | Tanks and blasts | Oil tanks, barrels, leaks (2026-12-17 amendment) | Decide after the prototype |
-| 0027 | Unconscious and captives | Campaign agents and civilian first aid implemented | Review non-lethal actions and captives |
-| 0028 | Consistency fixes | Horror classification, hearing, civilian HP and casualty costs implemented | Review armour, flight costs, hazard routing and the remaining proposals |
-| 0029 | Soldier progression | Aim, toughness and mode proficiency implemented under ADR 0037 | Playtest growth and recovery before adding reflex and knacks |
-| 0030 | Art direction | Proposed; palette and visual choices | Accept the direction, then the palette |
-| 0040 | Tactical targeting | Phases 4B and 4C | Test earned knacks and research revealing components on large creatures |
-
-Proposal status and implementation status are tracked separately. See [the rules ledger](implemented.md) for coverage.
+| 0010 | [Surfaces](../decisions/0010-surfaces.md) | Oil, foam and gas leaks (2026-12-17 amendment) | Decide after the prototype |
+| 0015 | [Minimal city layer](../decisions/0015-minimal-city-layer.md) | Original district and clock model | Evaluate the four-district prototype against the longer city plan. The daily clock is playable. |
+| 0016 | [Research web](../decisions/0016-research-structure.md) | Revelation case boards | Decide whether evidence gates the acts. The heat organ study is playable. |
+| 0017 | [Bases](../decisions/0017-headquarters-and-outposts.md) | Expansion, staff and outposts | Room restoration works under ADR 0033. Review the broader base model. |
+| 0018 | [Non-human enemy roster](../decisions/0018-non-human-enemy-roster.md) | Roster and act order | Evaluate the remaining roster alongside Silt, Windows, campaign Stokers and the standalone Bulwark study. |
+| 0019 | [Facing and sight arcs](../decisions/0019-facing-and-sight-arcs.md) | Blind reactions and tuning | Review the current 80% front and 100% flank melee chances. |
+| 0020 | [Silt](../decisions/0020-silt-water-only-movement.md) | Spawning and swarm pacing | Decide how swarms grow beyond placed Silt and spread encounters. |
+| 0021 | [Windows](../decisions/0021-windows-turning-and-shared-sight.md) | Window loadouts | Turning and shared sight work. Review what a Window keeps when it turns. |
+| 0022 | [Enemy gear](../decisions/0022-enemy-gear-and-procurement.md) | Whole record proposed | Accept the gear sources and procurement costs |
+| 0023 | [Ranged combat](../decisions/0023-ranged-combat-cover-and-watch.md) | Enemy AI choosing Guard, heavy weapons and bulk | Review separately from implemented Guard, shot modes, cover, strays, map shots and noise |
+| 0025 | [Civilians flee](../decisions/0025-civilians-flee-violence-and-noise.md) | Fleeing and noise amendments | Test the proposed Muffled row against current fear and exit selection. |
+| 0026 | [Tanks and blasts](../decisions/0026-gas-and-water-tanks.md) | Oil tanks, barrels and leaks | Gas and water tanks already use the shared blast and flooding rules. Review the extensions. |
+| 0027 | [Unconscious and captives](../decisions/0027-unconscious-bleeding-out-and-captives.md) | Campaign agents and civilian first aid implemented | Review non-lethal actions and captives |
+| 0028 | [Consistency fixes](../decisions/0028-rules-consistency-fixes.md) | Horror classification, hearing, civilian HP and casualty costs implemented | Review armour, flight costs, hazard routing and the remaining proposals |
+| 0029 | [Soldier progression](../decisions/0029-soldier-progression.md) | Reflex, backgrounds and training | Test veteran growth and late recruits against the playable stats, proficiency and knacks in ADR 0037. |
+| 0030 | [Art direction](../decisions/0030-art-direction.md) | Palette and individual visual choices | Evaluate the proposed treatments against the agreed overall direction. |
+| 0040 | [Tactical targeting](../decisions/0040-tactical-targeting.md) | Wider phases 4B and 4C | Playtest the implemented knacks, anatomy research and multi-tile encounters before expanding them. |
 
 ## Story and design questions
 
-**Open questions**
+### Playtest priorities
 
+- [Standalone missions](campaign.md#standalone-playtests) test whether a player can explain a faction’s reward, the cost of staying and what survives filing. [Keeping evidence at headquarters](evidence.md) is a paper proposal.
+- [Campaign balance](playtests/campaign-balance.md) compares scripted policies. Can players see the cost of simultaneous deadlines and the effect of secrecy on their next payment?
 - [Campaign pressure](../decisions/0038-campaign-pressure.md) needs human playtests of debt, public knowledge and missed cases. Can players explain why an enemy came looking for them?
 
-- [ ] Working title. Candidates: Borrowed Daylight (no direct match found), Sightline (several existing games use it). City and faction names are agreed for now (see [The city](world.md#the-city) and [Factions](factions.md)).
+### Setting and story
+
+- [ ] Working title. Borrowed Daylight and Sightline are candidates. Availability needs a fresh check. City and faction names are agreed for now (see [The city](world.md#the-city) and [Factions](factions.md)).
 - [ ] Names for the other enclaves, and the faction liaisons.
 - [ ] Whether general AI exists. Option: the founders banned thinking machines, since understanding minds become the sleeper's eyes; tidy, but adds a rule and may feel derivative.
-- [ ] District names and count (about 7 proposed), and which faction owns each.
-- [ ] Whether research or events gate the acts. Leaning toward research: revelation case boards could gate the acts, with calendar anchors dropping key clues so players do not stall (proposed, see [Research structure](story.md#research-structure), ADR 0016). Needs playtesting before it is decided.
+- [ ] How should the [wider city plan](world.md#the-city) grow from four playable districts toward the proposed seven? Which factions would control them?
+- [ ] Whether research or events gate the acts. Leaning toward research: revelation case boards could gate the acts, with calendar anchors dropping key clues so players do not stall (proposed, see [Research structure](narrative/story.md#research-structure), ADR 0016). Needs playtesting before it is decided.
 - [ ] How a case board shows links and limits them, and how many false leads it allows.
 - [ ] Whether the headquarters can be raided, and whether outposts speed response in their districts (ADR 0017).
-- [x] Who controls the dome in act 3: the agency, by its dormant charter (see [Who controls the dome](story.md#who-controls-the-dome)).
-- [x] What powers the Veil: the tap, as a bridge that became permanent; severing it drops the Veil unless it is replaced first (see [What powers the Veil](story.md#what-powers-the-veil)).
-- [ ] Campaign length in in-game days, which sets where the calendar anchors fall and whether a second natural Dimming occurs (see [Station Zero](story.md#station-zero)).
-- [ ] Whether to add a real-time tactical mode later (Apocalypse offered both); missions are turn-based for now.
+- [ ] Campaign length in in-game days, which sets where the [calendar anchors](narrative/campaign-structure.md#calendar-anchors) fall and whether a second natural Dimming occurs (see [Station Zero](narrative/story.md#station-zero)).
 - [ ] What losing looks like: the agency defunded, the cover-up collapsing, or the city falling.
-- [ ] Endings: refine the four ending families and which factions back each.
+- [ ] Refine the four [ending families](narrative/story.md#endings) and which factions back each.
 - [ ] How mental exposure works mechanically.
-- [ ] Soldier progression (ADR 0029, proposed): whether three stats and threshold knacks feel earned in play, whether researched catch-up is enough for late recruits, unlearning knacks, and whether recruit backgrounds carry politics (see [soldiers.md](soldiers.md)).
+
+### Squad and tactical rules
+
+- [ ] Resolve the [interface questions](interface/proposals.md#open-questions) about undo, captive decisions and confirming civilian harm.
+- [ ] Whether to add a real-time tactical mode later. Missions are turn-based for now.
+- [ ] Soldier progression (ADR 0029, proposed): whether to add Reflex to Aim and Toughness, whether the three-knack limit feels right, whether a training project would help late recruits, unlearning knacks, and whether recruit backgrounds carry politics (see [soldiers.md](soldiers.md)).
 - [ ] AP numbers: pool size, recovery per turn and the carryover cap.
 - [ ] Equipment (ADR 0024, accepted): stun and restraint gear for captives, heavy weapons (bulk, loudness and no adjacent shots proposed 2026-12-17 in an ADR 0024 amendment), a cheaper sidearm shot once magazines exist, and what a faction learns from gear the squad left behind (see [equipment.md](equipment.md)).
-- [ ] How the squad withdraws from a mission (ADR 0024 recovery and ADR 0027 downed units depend on it).
+- [ ] How the squad withdraws in an ordinary campaign, beyond the [standalone departure trials](campaign.md#standalone-playtests) (ADR 0024 recovery and ADR 0027 downed units depend on it).
 
-**Risks**
+### Settled story questions
+
+- [x] Who controls the dome in act 3: the agency, by its dormant charter (see [Who controls the dome](narrative/story.md#who-controls-the-dome)).
+- [x] What powers the Veil: the tap, as a bridge that became permanent; severing it drops the Veil unless it is replaced first (see [What powers the Veil](narrative/story.md#what-powers-the-veil)).
+
+### Risks
 
 - **Act 1 pacing.** If early missions run long, they may feel like ordinary police work before the horror arrives. Needs playtesting.
 - **Simulation scope.** A city where factions act on each other and systems have knock-on effects is expensive to build and balance. Decide early how deep the simulation goes.

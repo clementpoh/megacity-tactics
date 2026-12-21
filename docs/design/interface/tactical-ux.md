@@ -1,0 +1,125 @@
+# Tactical UX
+
+[Design guide](../README.md) · [Controls](controls.md) · [Built features](#built-so-far) · [Hover preview](#hover-preview) · [Tactical rules](../tactical.md) · [Interface proposals](proposals.md)
+
+This page covers what the player sees before and after an action. Check the [rules ledger](../implemented.md) for implementation coverage.
+
+## Principles
+
+- **Preview before commit.** Every click should be readable before it is made: where the unit goes, what it costs, what it breaks, and who it frightens. Because every mission is a political act, the preview shows the political cost too: whose property, which city system, which civilians, how much noise.
+- **The sim decides, the UI asks.** Every preview comes from the same sim call the command uses (`Battle::check`, `Battle::reach`, `Battle::route`, `ranged::shot_preview`, and later the blast and noise helpers), never from a separate estimate, so a preview can't disagree with the result. ADR 0023 relies on this: the hit chance shown is the number the roll uses.
+- **The preview never leaks hidden information.** It shows only what the squad could know. An unturned Window looks and previews exactly like any civilian (ADR 0021), so a preview never says who *would* flee or turn, only who is in range. Enemies out of sight are not counted.
+- **What changed, not how much.** No floating damage numbers (Clement, 2026-12-14). Callouts name changes of state; exact numbers live in the combat log.
+- **Presentation state stays in the game crate** (ADR 0006): hover, selection, the log's page, the camera and settings never touch `sim`.
+- **Contextual actions.** A plain click handles common actions. Right-click reveals the choices for the tile. The help panel (H) lists current battle shortcuts.
+
+## Built so far
+
+- **Level controls:** Ctrl-wheel, PageUp and PageDown step the viewed level. Comma moves up and period moves down. Levels above the selected floor are hidden.
+- **Reach overlay:** reachable cells outlined by AP left (green 3 or more, yellow 1 to 2, red 0), plus attack, break and evacuate outlines on neighbours.
+- **Move preview on hover** (`hover.rs`): the route and the AP left, checked step by step against the sim.
+- **Shot preview on hover** (ADRs 0023 and 0040). Show hit chance, damage, AP and what a miss can hit. Click an enemy to compare actions. Shift-click still acts directly on a visible wall or prop.
+- **Combat log** from the sim's event list (`sim::events`, `combat_log.rs`): the last 6 lines, L to expand, [ and ] to page.
+- **Facing arc** of the active unit (ADR 0019); Q and E turn it for half an AP.
+- **Fog of war** (ADR 0013): enemies out of sight are hidden, seen terrain is remembered.
+- **HUD panels:** turn order, AP, refusal reasons, scrutiny, press clock and witnesses; Delay, End turn, Focus, Help and Log buttons; a legend.
+- **Camera** supports pan, zoom and rotation. See [camera focus](#camera-focus) for agents and objectives.
+- **Local controls** have cyan crosses. Hover for the action and AP cost. Use F alongside the control or X on a stair or lift pad. The view follows the agent between floors. Hover over an entrance object or initial objective position in sight to inspect what was left behind.
+- **Paced enemy turns** (350 ms per command) and a confirmed restart in the Esc menu.
+
+### Tactical action icons
+
+The tile menu, targeting panel, footer, controls and battle key bindings share 72 pictograms. Names stay visible alongside the icons. Costs align on the right, and shot choices keep their hit chances and current shortcut. Narrow windows stack footer labels below the icons and shortcuts. The full button accepts a click.
+
+The menu chooses each symbol together with its action. A hidden bridge, hatch or utility line gets a neutral toggle until the squad can see the other end. Evacuating a civilian, handing over a patient and extracting an agent have distinct symbols.
+
+Edit [the SVG sheet](../../../art/ui/tactical.svg) and run `swift scripts/tactical-icons.swift` on macOS to export [the shared white mask](../../../crates/game/assets/ui/tactical.png). The game loads the PNG directly. [The icon tests](../../../crates/game/src/battle_view/icons.rs) check the named cells, transparent margins and battle binding coverage.
+
+## Hover preview
+
+The preview shows what a click would do, using the current battle state each frame. The panel uses a lower corner away from the cursor. The map shows the route and affected areas.
+
+### Move
+
+- **Built** under [ADR 0040](../../decisions/0040-tactical-targeting.md). Hover to preview the route and remaining AP. Hold Alt over the agent or destination for a blue outline of known sight, an arrival arrow, visible civilians and shot chances. A dashed line marks sight alone. One amber bar at an edge indicates a half-cover part, two indicate full cover. The shot preview accounts for corners and adjacent attackers.
+- **Steps past the unit's AP** are drawn red, and the cell shows "Not enough AP".
+
+### Shoot a unit
+
+The live panel shows the current modifiers, target HP, damage, AP, the consequences of a miss and the extra scrutiny from gunfire. Green dots mean open, amber dots mean covered. Red dots stop at a visible obstruction. A solid tracer appears only in flight. Dashed blue means the squad has sight but the selected agent cannot take the shot. A legal hover turns the model and raises its arms. Facing in the simulation changes only after a command succeeds.
+
+**Built.** Click a visible enemy or use **Tab** to cycle through enemies in squad sight. The panel compares **1 Quick**, **2 Standard** and **3 Aimed** side by side using the selected agent and target. Each activation starts in Standard. Hover previews a choice without selecting it. Number keys, arrows and clicks select. Enter, the Confirm button or a second click on the chosen option commits it. Esc and right-click cancel. A disabled option explains why it cannot be used. Corner marks flag possible impacts.
+
+The live [hearing preview](#noise-fear-and-scrutiny) counts visible listeners. This example also shows the proposed noise radius in tiles.
+
+```text
+Carbine   61%   2 AP
+  accuracy 75 | range -10 | half cover -20 | height +10 | aim +6
+  Miss hits: Caisson wall, 12 HP (water main)
+  Noise: gunfire, 8 tiles, 5 civilians in range | +1 scrutiny this round
+```
+
+- Parts come from the sim's shot preview, extended to return the breakdown, not just the total: accuracy, range, cover, the watch penalty, height (ADR 0023) and aim (ADR 0029). A clamped total says so ("clamped to 95").
+- **What a miss could hit (built).** Show the part that absorbs a covered miss. In the open, mark the distinct visible first contacts along eight possible paths. Group them by type, including allies and civilians. Hidden contacts stay out of the log and tracer.
+- **Cannot shoot** reasons in the panel before the click: "Out of sight: turn first (0.5 AP)", "Out of range (8)", "Steam in the way".
+- **Next to an enemy**, melee and shove appear alongside the shot choices when applicable. Selecting the enemy alone never spends AP.
+
+### Break a wall or prop
+
+[ADR 0012](../../decisions/0012-scrutiny.md) settled the political preview. Show owner and value on hover and the exact standing change in the results.
+
+**Built.** Shift-hover a visible wall or prop to preview the Standard hit chance, AP, material, HP before and after, owner and utility. When the part would break, outline observed effects and show the known property loss, releases, people in the area and scrutiny. Shift-click commits the shot. Plain clicks keep their adjacent interaction.
+
+### Civilians and down units
+
+**Built.** Hover or select a civilian for an evacuation order. A bleeding agent shows a countdown and a stabilisation prompt when reachable. A [Medic](../knacks.md#playable) sees the immediate revival effect. See [rescue and recovery](../soldiers.md#in-the-campaign).
+
+**Civilian rescue is playable.** Hover or use the tile menu to inspect a visible civilian. The person lies down at zero HP. The upper right panel shows the three most urgent visible patients, with bleeding ahead of stable cases and a count of any others. The deadline includes current fire exposure. Click an adjacent bleeding civilian or choose **Stabilise** in the menu for 2 AP. The combat log records visible changes, including stabilisation, waking and death.
+
+A coral cross and corner marks flag a bleeding patient. Mint marks a stable patient. Fire danger takes priority over the wake countdown. Open the patient’s menu with right-click or the keyboard cursor to pull them back or pick them up. The carrier’s panel shows the civilian ID and double movement cost. Open the carrier’s menu for treatment or to evacuate the patient on an exit. Select an adjacent free tile to put them down. The last-departure preview includes the passenger.
+
+See [civilian harm and transport](../tactical.md#civilian-harm) for costs and deadlines.
+
+### Refused actions
+
+A click that would be refused shows its reason from `explain` before the click, not after.
+
+## Combat log
+
+**Built.** The [combat log](../../../crates/game/src/combat_log.rs) records numbers and outcomes, including bleeding, stabilisation, revival, waking and death. See [proposed callouts and log entries](proposals.md#callouts).
+
+## Camera focus
+
+Press **Y** to focus the active agent or **O** to cycle objective markers. Both select the corresponding floor. A resumed squad turn centres on the current agent. Unseen upper floors cannot intercept clicks. [Camera follow and speed controls](proposals.md#camera-follow-and-speed) are proposals.
+
+## Guard (Watch in ADR 0023)
+
+- **Built.** Hover Guard to check the AP cost and area. The amber dashed line follows the visible boundary within the agent's front arc and range. Turn with Q or E first.
+- Click Guard or press G to pay for one standard shot and end the activation. A gold eye and boundary show the watch until it runs out, the agent becomes incapacitated or their next turn starts. [Sentinel](../knacks.md#playable) permits a second reaction.
+- Enemy movement pauses at the step that triggers a reaction. The log shows the reacting agent, target, chance and result.
+- Enemy AI choosing Guard and [route warnings for known enemy guards](proposals.md#movement) remain proposals.
+
+## Noise, fear and scrutiny
+
+Gunfire can frighten civilians and draw enemies toward the noise. A scrutiny charge for fleeing remains a proposal under [ADR 0028](../../decisions/0028-rules-consistency-fixes.md).
+
+- **Hearing preview.** Amber dashes mark the possible reach of gunfire, crashes and explosions in the preview. Each floor of separation costs four tiles of hearing distance. Count visible civilians and enemies once across overlapping areas. An unturned Window looks like any other civilian. The preview never predicts who will flee.
+- **Scrutiny change on hover.** The panel shows what the act would add: "+1 gunfire (first shot this round)", or "+0 (already fired this round)", "+2 system burst", "+2 deliberate harm". Civilians who would flee and leave are not counted ahead, since that depends on the civilian phase.
+
+## Mission results
+
+**Built.** The report shows collateral, witnesses, injuries, scrutiny, standing, recovery and losses. It lists Aim and Toughness gains, mode proficiency and [knack progress](../soldiers.md#knacks-phase-4b). The [filing choices](../campaign.md#filing-and-payment) forecast the consequences before commitment. See [proposed debrief additions](proposals.md#mission-results) for captives and recovered gear.
+
+## Tooltips
+
+**Built for map cells.** Hover or move the keyboard cursor to inspect visible people, current conditions, property and utilities. The action menu uses the same fixture preview. Green brackets mark a passage opening and red brackets mark one closing. A cyan boundary shows visible spill tiles a drain can clear or the visible reach of an evacuation announcement. Red marks show tiles affected by a hydrant or vent. Hidden connections do not propagate a forecast. The last observed terrain stays on screen in fog, without a live tooltip.
+
+Doors, curtains, sliding shelves, hatches, bridges and draining spills animate when the squad witnesses the change. Picking and pathfinding use the new grid immediately.
+
+## Campaign and objective feedback
+
+The city brief names the objective. The dossier gives the building, neighbourhood, floors, exact section, invitation, deadline and any visiting faction. Mail links to the same property. In battle, use city floor numbers in the turn strip and put the objective, progress and section name above scrutiny. Gold arrows mark targets and exits. Show the remaining evidence floors, terminal or return floor, and the current floor of a rescue target. Match the lift labels, such as F67 above street level and B26 below it. The results identify the operation. The game resumes the selected campaign automatically. A write failure leaves a visible warning until a save succeeds.
+
+## Earned abilities
+
+[The seven playable knacks](../knacks.md#playable) modify existing actions automatically. Match the icon on the headquarters page to the action preview. Spotter marks new contacts for teammates and leaves a last observed position in fog. The mark alone cannot grant sight.

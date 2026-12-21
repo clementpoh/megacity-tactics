@@ -1,10 +1,12 @@
 # The Dry Ledger
 
+[Design guide](../README.md) · [Compare trials](../campaign.md#standalone-playtests) · [Filing choices](#what-to-file) · [Rules and tests](../implemented.md#standalone-missions)
+
 > **Caisson shift office** · The families are waiting for names. Send us the list from the upper desk.
 >
 > **Senate clerk** · Check both sites, keep the list in the tunnel and leave the inquiry out of the public bulletin.
 
-From the city, open [Playtests](../../README.md#playtests) with **Enter**. Use **7** to start, **8** for the desk or **9** to file after withholding the list.
+From the city, open [Playtests](../../../README.md#playtests) with **Enter**. Use **7** to start, **8** for the desk or **9** to file after withholding the list.
 
 Run `cargo run -- --section dry-ledger`. This standalone investigation leaves the campaign save alone.
 
@@ -31,4 +33,4 @@ After filing, read the public headline and the private reply. Try leaving after 
 
 Use **Esc** for the restart menu. Resume with `cargo run -- --resume-ledger playtests/<recording>.jsonl`. For a headless check use `--replay` with the same file.
 
-See [ADR 0045](../decisions/0045-dry-ledger.md) for the tunable values and [the implementation table](implemented.md) for the tests. The scripted routes know the floor plan and use normal enemy turns. They verify the choices and their consequences. A human playtest is still needed to judge the trip back to the exits.
+See [ADR 0045](../../decisions/0045-dry-ledger.md) for the tunable values and [the implementation table](../implemented.md) for the tests. The scripted routes know the floor plan and use normal enemy turns. They verify the choices and their consequences. A human playtest is still needed to judge the trip back to the exits.

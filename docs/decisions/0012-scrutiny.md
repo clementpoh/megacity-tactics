@@ -10,7 +10,7 @@ Numbers in this record are tunable placeholders in named constants. Changing a n
 ADR 0010 decided that only horror events make witnesses, and that ordinary chaos (fire, floods, electrified streets) should "draw attention" instead, without saying how. The design used "attention" in two senses:
 
 - Public and media interest after visible chaos (ADR 0010, tactical.md).
-- The sleeper's attention: research "draws the horror's attention", energy cells carry an "attention cost", and the earlier civilization's world was hollowed out by it (story.md, world.md).
+- The sleeper's attention: research "draws the horror's attention", energy cells carry an "attention cost", and the earlier civilization's world was hollowed out by it ([Story](../design/narrative/story.md#the-sleeper), world.md).
 
 These need different mechanics. The design also keeps the core resources to four (funding, standing, secrecy, spread) so the game does not become a spreadsheet, and the "fun to the end" principles rule out busywork.
 

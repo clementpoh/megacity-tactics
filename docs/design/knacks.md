@@ -1,5 +1,7 @@
 # Knack catalogue
 
+[Design guide](README.md) · [Progression](soldiers.md) · [Playable knacks](#playable) · [Proposals](#proposed)
+
 Open **B → Knacks** at headquarters to see each agent’s progress. Returning agents keep the first three knacks they earn. Each takes effect automatically on the next deployment. See [soldier progression](soldiers.md#knacks-phase-4b) for credit, restarts and the last slot.
 
 ## Playable

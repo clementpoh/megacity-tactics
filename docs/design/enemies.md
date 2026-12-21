@@ -1,10 +1,22 @@
 # Enemies
 
+[Design guide](README.md) · [Playable encounters](#playable-encounters) · [Roster by act](#shape-of-the-roster) · [Field studies](#stoker-field-study)
+
 Provisional, agreed in principle 2026-12-12 (ADR 0018, proposed). Names and numbers are placeholders. The human enemies (faction security, undercity gangs, Skyward's Lidless) are in [factions.md](factions.md); this file covers what the agency fights that is not a human faction.
+
+## Playable encounters
+
+| Where | What to expect |
+| --- | --- |
+| Campaign sections | [Silt](../decisions/0020-silt-water-only-movement.md) move through water. [Windows](../decisions/0021-windows-turning-and-shared-sight.md) can turn and share sight. [Spread](campaign.md#what-carries-forward) can change the encounter. |
+| Campaign Combat and Investigation | Eligible cases include a [2×2 Stoker](#stoker-field-study). A win can supply tissue for [research](research.md#heat-organ-study). |
+| Standalone field studies | Compare [one-cell and large Stokers](#stoker-field-study) or try the [Bulwark](../decisions/0046-bulwark.md). The Bulwark stays outside the campaign. |
 
 ## Shape of the roster
 
-The sleeper is indifferent, not invading, so there is no alien army. Every non-human enemy is a side effect of the tap, and each act adds the family that matches its face of the horror (see [The threat](story.md#the-threat)):
+The acts below describe the intended roster. Story placement, evidence drops, spawning and equipment can extend beyond the [implemented rules](implemented.md#creatures).
+
+The sleeper is indifferent, not invading, so there is no alien army. Every non-human enemy is a side effect of the tap, and each act adds the family that matches its face of the horror (see [The threat](narrative/story.md#the-threat)):
 
 | Act | Face | Family | Strange ones | Creatures | Large |
 | --- | --- | --- | --- | --- | --- |
@@ -13,11 +25,11 @@ The sleeper is indifferent, not invading, so there is no alien army. Every non-h
 | 3 | Outside | Its attention, and what lives in the hollowed wastes | Folds, the Regard | Husks | Shepherd (set piece) |
 
 - **Creatures are the bulk of most fights.** The strange ones are mixed in and carry the rule-breaking (see [Tactical layer](tactical.md#tactical-layer)).
-- **Escalate by kind, not stats** ([Fun to the end](story.md#fun-to-the-end)). Older families stay beatable in later acts. Enemies do not adapt to the player's tactics.
+- **Escalate by kind, not stats** ([Fun to the end](narrative/campaign-structure.md#fun-to-the-end)). Older families stay beatable in later acts. Enemies do not adapt to the player's tactics.
 - **Every kind has a weakness that is a verb**, mostly from the surface system: fire, flood, electrify, steam, evacuate, flank.
 - **Hordes die fast.** Swarming kinds (Murmurations, Silt) have low HP and resolve their turns as a group, so enemy turns stay short.
 - **The sleeper is never fought.** Showing it fully would shrink it.
-- **Every kind drops evidence** that feeds research (see [How research tells the story](story.md#how-research-tells-the-story)).
+- **Every kind drops evidence** that feeds research (see [How research tells the story](narrative/story.md#how-research-tells-the-story)).
 
 ## Act 1: Within
 
@@ -45,7 +57,7 @@ The sleeper is indifferent, not invading, so there is no alien army. Every non-h
 
 ## Act 2: Below
 
-**Silt.** Small swarmers that rise from flooded cells and move only through water. A horde that dies fast; electrifying the water clears a street. Little research value beyond the first sample.
+**Silt.** Small swarmers that move only through water. They start on the map in the prototype. The proposed swarm would rise from flooded cells. A horde that dies fast; electrifying the water clears a street. Little research value beyond the first sample.
 
 **Seep.** A growth inside walls, a map part rather than a unit.
 - Each environment phase it spreads one tile along connected water mains and conduits.
@@ -56,7 +68,7 @@ The sleeper is indifferent, not invading, so there is no alien army. Every non-h
 - Fire does not harm them; electrified water knocks them down.
 - Evidence: a gut stone of founding-era alloy, a clue toward the Veil facility.
 
-**Stoker (large).** Grows to 2x2 and lives in heat. Fire heals it; it breathes steam around itself, which hides it from the squad but also blocks witnesses. Flooding the fire takes its healing away. Evidence: a heat organ, a lead toward the agency's own power.
+**Stoker (large, longer-term design).** The [playable version](#stoker-field-study) regenerates on dry ground. In the wider design fire would heal it. Steam would hide it from the squad and witnesses alike. Flooding the fire takes its healing away. Evidence: a heat organ, a lead toward the agency's own power.
 
 **Keelworm (act 2 set piece).** One tile wide, three levels tall, living in undercity shafts and moving through floors. Each segment is a target; cutting the middle segment splits it.
 
@@ -68,7 +80,7 @@ The sleeper is indifferent, not invading, so there is no alien army. Every non-h
 
 **Husks.** Animals from the hollowed wastes that come through the ship gates and the mine. At 0 HP a Husk becomes a shell that keeps walking until burnt or electrified. Evidence: tissue that matches what the founders saw outside, a clue for the "what happened outside" revelation.
 
-**Shepherd (act 3 set piece).** A 3x3 thing from the wastes that carries a Fold. It cannot be harmed while the Fold is up; the squad first breaks the anchors growing on its body. Fits the mine or the [Station Zero](story.md#station-zero) defence.
+**Shepherd (act 3 set piece).** A 3x3 thing from the wastes that carries a Fold. It cannot be harmed while the Fold is up; the squad first breaks the anchors growing on its body. Fits the mine or the [Station Zero](narrative/story.md#station-zero) defence.
 
 ## Stoker field study
 
@@ -90,11 +102,11 @@ Provisional, agreed in principle 2026-12-13 (ADR 0022, proposed). Creatures esca
 
 **Where enemy gear comes from**
 
-- **Faction issue.** Pax security, Wellspring grid wardens and Caisson crews carry what their faction can afford and license, so their gear grows with the faction's power. Energy weapons still run on Wellspring cells (see [Technology level](story.md#technology-level)).
-- **The black market.** Gangs and the Lidless buy from the arms manufacturer. Whatever the agency manufactures and sells reaches enemy hands later, so the contaminating economy (see [Research and technology](story.md#research-and-technology)) comes back in the fight.
+- **Faction issue.** Pax security, Wellspring grid wardens and Caisson crews carry what their faction can afford and license, so their gear grows with the faction's power. Energy weapons still run on Wellspring cells (see [Technology level](narrative/story.md#technology-level)).
+- **The black market.** Gangs and the Lidless buy from the arms manufacturer. Whatever the agency manufactures and sells reaches enemy hands later, so the contaminating economy (see [Research and technology](narrative/story.md#research-and-technology)) comes back in the fight.
 - **Horror-derived kit.** In acts 2 and 3, Skyward and House Amarant field hybrid gear: grafts and relics. Each piece is evidence for the research web.
 
-**Every step adds a verb.** A ladder that only adds damage is stat escalation, which [Fun to the end](story.md#fun-to-the-end) rules out. Each new piece of enemy gear brings something to play around, for example smoke that blocks the squad's sight lines, breaching charges that open walls (and cause collateral), cell weapons that electrify water, or a jammer that hides enemies from the squad's view. Better numbers may come with a new verb, never alone.
+**Every step adds a verb.** A ladder that only adds damage is stat escalation, which [Fun to the end](narrative/campaign-structure.md#fun-to-the-end) rules out. Each new piece of enemy gear brings something to play around, for example smoke that blocks the squad's sight lines, breaching charges that open walls (and cause collateral), cell weapons that electrify water, or a jammer that hides enemies from the squad's view. Better numbers may come with a new verb, never alone.
 
 **Turned Windows** carry only what the person carried before turning, so they get more dangerous where faction issue and the black market have armed the district, not on a track of their own (ADR 0021, amended 2026-12-17).
 
@@ -125,7 +137,7 @@ Each needs its own ADR before it is built:
 
 ## Prototype order
 
-Silt and Windows are the first two to build, but neither needed only what was built. Silt needed one new rule and Windows two, each with its own ADR:
+Silt and Windows were the first two creatures built. Each introduced a rule the original prototype lacked.
 
 - **Silt** moves only through water. The battle and `path` treated all floor alike, so water-only movement was a new movement rule.
 - **Windows** need two: turning from civilian into enemy, which nothing in the sim did, and sharing sight, an exception to ADR 0013.

@@ -1,4 +1,4 @@
-//! The hover preview (docs/design/ux.md): what the hovered cell would do if clicked. It is a
+//! The hover preview (docs/design/interface/tactical-ux.md): what the hovered cell would do if clicked. It is a
 //! pure function of the battle, built from the sim's own `route` and `check`, so it cannot
 //! disagree with the click. Presentation only; it never changes the battle.
 

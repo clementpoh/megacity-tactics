@@ -1,11 +1,15 @@
 # Equipment
 
+[Design guide](README.md) · [Current combat](tactical.md#ranged-combat) · [Loadout design](#in-the-fight) · [Candidate items](#prototype-set)
+
 Provisional (ADR 0024, accepted by Clement 2026-12-17). How weapons, armour and items work in a fight and how they move between the city and the battle. Builds on ranged combat (ADR 0023, proposed), enemy gear and procurement (ADR 0022, proposed, see [Enemy gear](enemies.md#enemy-gear)) and the research web (ADR 0016). Every number here is a tunable placeholder.
+
+**Playable scope.** The [current combat rules](tactical.md#ranged-combat) use fixed issue gear. [ADR 0024](../decisions/0024-equipment-and-loadouts.md) describes the intended equipment system. The six slots, armour management, pickups and the [candidate prototype set](#prototype-set) below are design targets. Check the [ledger](implemented.md#squad-and-headquarters) for partial coverage.
 
 ## Principles
 
-- **Loadout is a political choice.** Each gear family belongs to a faction (see [Research structure](story.md#research-structure)), so what a soldier carries says whom the agency depends on.
-- **Every item adds a verb.** Gear that only adds damage is stat escalation, which [Fun to the end](story.md#fun-to-the-end) rules out. A better number may come with a new verb, never alone.
+- **Loadout is a political choice.** Each gear family belongs to a faction (see [Research structure](narrative/story.md#research-structure)), so what a soldier carries says whom the agency depends on.
+- **Every item adds a verb.** Gear that only adds damage is stat escalation, which [Fun to the end](narrative/campaign-structure.md#fun-to-the-end) rules out. A better number may come with a new verb, never alone.
 - **No inventory busywork.** No weight tables and no item tetris. Ammunition is counted in magazines, not rounds. Loadouts persist and refill themselves from the armoury.
 - **The city pays for what the fight uses.** Matter is scarce, so worn armour, spent charges and lost guns cost the agency money and dependence after the mission.
 
@@ -73,7 +77,7 @@ No weapon is best at everything. Each trades killing power against bulk, noise, 
 | Heavy gun | Greaves Ordnance | Heavy | 3 | 12 | 65 | 5 / 8 | Explosion |
 | Launcher (needs magazines) | Caisson Syndicate | Heavy | 3 | A blast (ADR 0026) | Exact, like a throw | 8 | Explosion |
 
-Each one has its own verb, so none is only a bigger number ([Fun to the end](story.md#fun-to-the-end)):
+Each one has its own verb, so none is only a bigger number ([Fun to the end](narrative/campaign-structure.md#fun-to-the-end)):
 
 - **Suppressed pistol:** shooting that does not clear the street or add gunfire scrutiny.
 - **Pistol:** the backup that fits the secondary slot.
@@ -172,7 +176,7 @@ Clement, 2026-12-15: keep it simple for the prototype, not necessarily for the m
 
 ## Prototype set
 
-Enough to test the rules in the prototype mission; names are placeholders.
+A proposed test loadout for the inventory system. Names are placeholders.
 
 | Item | Slot | Owner family | What it does |
 | --- | --- | --- | --- |
@@ -184,7 +188,7 @@ Enough to test the rules in the prototype mission; names are placeholders.
 | Steam canister | Belt | Agency (cordon kit) | Thrown, 2 AP, range 6: releases steam in a radius of 1, which lasts as steam does (2 rounds) and blocks sight and witnessing (ADR 0010). No new cloud type: the prototype stays within its surface limit (Clement, 2026-12-17). |
 | Breaching charge | Belt | Caisson Syndicate | Placed, 1 AP, on an adjacent wall or prop: 20 damage to it at the start of the placer's next turn (enough to break a prototype wall, which has 20 HP), 4 to units next to it |
 
-The squad carries a carbine, a knife, a vest, one steam canister and one breaching charge. With no ammunition in the prototype, a pistol in the secondary slot would only be a worse carbine, so the knife is the useful choice there. The pump-station enemies carry a pistol and a knife, and no armour. Because the knife keeps today's melee numbers, melee-only tests and golden replays do not move.
+In this proposed test, the squad would carry a carbine, a knife, a vest, one steam canister and one breaching charge. With no ammunition in the prototype, a pistol in the secondary slot would only be a worse carbine, so the knife is the useful choice there. The pump-station enemies carry a pistol and a knife, and no armour. Because the knife keeps today's melee numbers, melee-only tests and golden replays do not move.
 
 ## Open
 

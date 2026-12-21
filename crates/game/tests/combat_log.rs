@@ -1,4 +1,4 @@
-//! The combat log (docs/design/ux.md, "Combat log"): one line per event, in the player's terms,
+//! The combat log (docs/design/interface/tactical-ux.md, "Combat log"): one line per event, in the player's terms,
 //! and the last six shown. Built from the sim's event list, so it cannot disagree with it.
 
 use megacity_tactics::combat_log::{CombatLog, line_for};
@@ -161,7 +161,7 @@ fn the_combat_log_panel_system_has_no_conflicting_access() {
 
 #[test]
 fn a_shot_reads_in_the_same_words_as_a_swing() {
-    // A gun and a sword are the same action to the player (ADR 0023, ux.md): the log says
+    // A gun and a sword are the same action to the player (ADR 0023, tactical-ux.md): the log says
     // "hits" and "misses" for both, so a shot needs no wording of its own.
     let hit = line_for(
         &Event::Hit {

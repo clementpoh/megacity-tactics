@@ -82,7 +82,7 @@ Clement (2026-12-17): captives can be sold or traded to factions, for example fo
 - **A sale works like sharing a finished project** (ADR 0016): for funding, standing, or a trade such as a faction's gear or research. The faction knows what it is buying.
 - **Selling a horror** (agreed in principle; the costs below are proposed, following existing rules):
   - The buyer learns part of the truth, as with shared findings, which moves it toward an ending family.
-  - The sleeper gets an eye inside the buyer: a sale raises spread, as selling horror-derived tech does (story.md), and the buyer may start its own unknown research on it.
+  - The sleeper gets an eye inside the buyer: a sale raises spread, as selling horror-derived tech does ([Story](../design/narrative/story.md#research-and-technology)), and the buyer may start its own unknown research on it.
   - A captive sold before its research (interrogation, autopsy) finishes takes those projects with it; selling afterwards costs nothing in research.
   - Buyers differ: Amarant and Panorama pay well, Skyward pays best and does the most harm, Pax would rather seize one than buy it. Prices are faction data.
 - **Human captives** (Clement, 2026-12-17: yes, and they can also be given or sold back to their own faction):

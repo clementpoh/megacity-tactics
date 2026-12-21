@@ -64,7 +64,7 @@ pub struct BattleSim {
     /// Every command sent, in order, so a session can be replayed (AGENTS.md, "Runtime
     /// checks": record every playtest session).
     log: Vec<SimCommand>,
-    /// What happened, one line per event, for the HUD's combat log (ux.md).
+    /// What happened, one line per event, for the HUD's combat log (tactical-ux.md).
     combat_log: CombatLog,
     recorder: Option<Recorder>,
     pending: feedback::Pending,
@@ -125,7 +125,7 @@ impl BattleSim {
         &self.start
     }
 
-    /// Every line of the mission so far (the expanded combat log, ux.md).
+    /// Every line of the mission so far (the expanded combat log, tactical-ux.md).
     pub fn combat_log(&self) -> &CombatLog {
         &self.combat_log
     }

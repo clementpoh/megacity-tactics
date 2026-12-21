@@ -5,7 +5,7 @@
 
 ## Why
 
-In the [first 500 campaigns](../design/campaign-balance.md), waiting paid for the entire office in nine days, suppression routinely bankrupted winning squads and publication carried no lasting citywide cost. In the field, a patrol could immediately forget a person who stepped behind a wall. Reward completing cases, let neglected districts change and give enemies a reason to investigate a disturbance. Preserve a route back after a wipe.
+In the [first 500 campaigns](../design/playtests/campaign-results.md#historical-baseline-on-2026-12-20), waiting paid for the entire office in nine days, suppression routinely bankrupted winning squads and publication carried no lasting citywide cost. In the field, a patrol could immediately forget a person who stepped behind a wall. Reward completing cases, let neglected districts change and give enemies a reason to investigate a disturbance. Preserve a route back after a wipe.
 
 ## Funding and assistance
 
@@ -19,7 +19,7 @@ A single daily call let an active squad prevent almost every outbreak. Start wit
 
 Previously, a player who always published could avoid suppression charges and the hearing deduction altogether. The Senate now reduces all victory fees during public alarm. At 40 secrecy or less the fee is 20 − 10 = 10. At 20 or less a successful suppression of witnesses pays 10 − 5 = 5. A debt to the Senate takes the entire fee first, even when the remaining payment would be small. A defeat pays zero and leaves that debt intact. The 5 daily grant never changes. The dossier and headquarters show the base fee. Debrief previews the actual payment and flags a drop in the next fee.
 
-The [matched trials](../design/campaign-balance.md) test these changes separately. Revisit the frequency of competing cases and the remaining advantage of publication after human playtests.
+The [matched trials](../design/playtests/campaign-results.md#campaign-pacing-trials-on-2026-12-20) test these changes separately. Revisit the frequency of competing cases and the remaining advantage of publication after human playtests.
 
 ## Secrecy in Calyx
 
@@ -55,4 +55,4 @@ Campaign journal v8 stores how many days follow the pre-overlap rules. When impo
 
 Campaign journal v7 identifies modern dispatches, preserves historical waits and distinguishes a paid hire from Senate aid. Compatible earlier decisions retain the previous 15 grant, no victory payment, 10 per witness and previous encounters. Old attempts finish under those rules. Subsequent dispatches use current rules. Tactical recording v8 stores starting secrecy and spread. The state hash includes both, each listener's location of interest, its observation round and whether a free turn is pending. No extra random draw is needed.
 
-Tune `SURGE_INTERVAL` (2 days), `VICTORY_PAYMENT` (20) and `ALARM_CUT` (10) in `city.rs`, prices in `scrutiny.rs`, thresholds and changes in `pressure.rs`, hearing in `civilians.rs` and memory in `battle/awareness.rs`. See the [scenario ledger](../design/implemented.md) and [repeatable comparison](../design/campaign-balance.md). Validate in play whether players can anticipate the press, identify an investigation and decide when a rescue is worth the obligation.
+Tune `SURGE_INTERVAL` (2 days), `VICTORY_PAYMENT` (20) and `ALARM_CUT` (10) in `city.rs`, prices in `scrutiny.rs`, thresholds and changes in `pressure.rs`, hearing in `civilians.rs` and memory in `battle/awareness.rs`. See the [scenario ledger](../design/implemented.md) and [repeatable comparison](../design/playtests/campaign-balance.md). Validate in play whether players can anticipate the press, identify an investigation and decide when a rescue is worth the obligation.

@@ -5,7 +5,7 @@
 
 ## Context
 
-ADR 0018 set the non-human roster: creatures escalate by kind, not stats. Clement pointed out (2026-12-13) that in X-COM enemy equipment changes too, and asked whether the agency can also procure gear legitimately. story.md already says factions own human tech that the agency can license, trade for or steal, and that selling horror-derived tech spreads the horror.
+ADR 0018 set the non-human roster: creatures escalate by kind, not stats. Clement pointed out (2026-12-13) that in X-COM enemy equipment changes too, and asked whether the agency can also procure gear legitimately. [Story](../design/narrative/story.md#research-and-technology) already says factions own human tech that the agency can license, trade for or steal, and that selling horror-derived tech spreads the horror.
 
 ## Decision (proposed)
 

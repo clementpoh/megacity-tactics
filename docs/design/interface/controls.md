@@ -1,0 +1,42 @@
+# Controls and keycaps
+
+[Design guide](../README.md) · [Key map](#key-map) · [City and debrief](#city-and-debrief) · [Keyboard navigation](#keyboard-navigation) · [Keycaps](#keycaps)
+
+These are the default bindings. Press **H** in a mission to check the active shortcuts. See [tactical UX](tactical-ux.md) for previews and feedback. [Proposed shortcuts](proposals.md#proposed-shortcuts) are listed separately.
+
+## Key map
+
+| Action | Default |
+| --- | --- |
+| Move or use the primary action | Left click |
+| Inspect property, compare actions, break a rail or drop | Right click |
+| Operate a fixture / use stairs or a lift | F / X |
+| Shove / direct map shot, including at a rail | R + click / Shift + click |
+| Preview sight | Hold Alt |
+| Quick, Standard, Aimed / Guard | 1, 2, 3 / G |
+| Turn / delay / end turn | Q and E / T / Space |
+| Cycle visible enemies / focus agent / objective | Tab / Y / O |
+| Start tile cursor / open actions / confirm | Enter |
+| Move cursor or select action | Arrows |
+| Pan / rotate / zoom | WASD or arrows / Z and C / wheel or minus and equals |
+| Select floor / automatic cutaway | Ctrl-wheel, PageUp and PageDown or comma and period / Home |
+| Controls / log / log pages | H / L / left and right brackets |
+| Mute / steady lighting | V / N |
+| Close a panel or open the mission menu | Esc |
+| Change keys / restart from the menu | B / R followed by Enter |
+
+## City and debrief
+
+The city map uses 1 to 4 for immediate dispatch, I for the selected incident, L for landmarks, M for correspondence and B for headquarters. Left and right page through the active panel. Esc returns to the map. Space waits on the map. Enter opens [Playtests](../../../README.md#playtests) on the map and files the default report at a campaign debrief. In a trial, Esc then Enter returns to the picker. Opening a file allows dispatch only when the active case belongs to that property.
+
+## Keyboard navigation
+
+Enter starts the tile cursor on the active agent. Arrows take orthogonal steps aligned to the camera, so every tile is reachable even at a diagonal camera angle. Floor keys move the cursor vertically. Enter opens the tile actions, arrows select and Enter confirms. Esc returns to the cursor, then to camera control. Hold Alt on a destination for sight. The binding editor uses up and down to select a row, left and right to change pages and Enter to start capture.
+
+The [mission controls decision](../../decisions/0034-section-operations.md) covers the interaction and restart behaviour.
+
+## Keycaps
+
+City controls, Playtests, mission panels and filing choices use the same [keycap component](../../../crates/game/src/keycap.rs). Each shortcut takes its current key from the [binding registry](../../../crates/game/src/controls.rs). The caption stays separate, so rebinding updates the key and a literal bracket remains a single key. Click-only actions have no keycap.
+
+The ivory Fira Sans Bold label sits on a dark petrol key with a raised lower edge. Wider names such as Backspace expand the key. Arrows and mouse buttons use drawn symbols. A plus sign means hold the key while clicking or scrolling. “Then” means press the keys in sequence. The compact style saves space in help and smaller windows. Hover lights the rim in mint, pressing fills the key, and disabled shortcuts stay dim. The parent button owns the click. Keycaps only display input and add nothing to saves or recordings.

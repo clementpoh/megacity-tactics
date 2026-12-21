@@ -5,7 +5,7 @@
 
 ## Context
 
-story.md already set three research tracks (conventional, the unknown, hybrid), that investigation in the field feeds research through recovered evidence, that the archive opens through a cipher project, and that hybrid tech unlocks endings (memory-dampening for Blind it, a replacement Veil source for Sever). Nothing said how projects connect. Clement asked what the tech tree should look like.
+[Story](../design/narrative/story.md#research-structure) already set three research tracks (conventional, the unknown, hybrid), that investigation in the field feeds research through recovered evidence, that the archive opens through a cipher project, and that hybrid tech unlocks endings (memory-dampening for Blind it, a replacement Veil source for Sever). Nothing said how projects connect. Clement asked what the tech tree should look like.
 
 Three shapes were considered:
 
@@ -22,7 +22,7 @@ Clement chose a middle path on 2026-12-12:
 - **Proposed, not yet decided: the three revelations that gate the acts as case boards (option 3, small).** Not built, and not accepted until playtesting shows they do not stall players. Until then the acts are gated by the research and events that the web already provides (see open-questions.md). The one source, the Wellspring link and what happened outside are each a board of about 5 to 8 slots. Correct links fill it and advance the act; wrong links are false leads that cost time and exposure and can start a bad mission. Each slot accepts 2 or 3 pieces of evidence, and calendar anchors drop key clues as a backstop.
 - **Sharing:** any finished project can be given to a faction for money or standing; the faction learns part of the truth, gains the tech and may sell it on (spread).
 
-The details are in story.md, "Research structure". The project count (about 40), board size, gear families and hybrid examples are placeholders.
+The details are in [Story](../design/narrative/story.md#research-structure), "Research structure". The project count (about 40), board size, gear families and hybrid examples are placeholders.
 
 ## Consequences
 

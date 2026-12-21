@@ -13,7 +13,7 @@ Clement asked on 2026-12-17 for character progression: soldier stats and how the
 
 What it has to fit:
 
-- **Fun to the end** (story.md): escalate by kind, not stats (enemies never scale with the squad); new tech gives new verbs, not bigger numbers; logistics stay abstract; a short campaign (20 to 30 hours, a guess). Phoenix Point's late game felt like a chore.
+- **Fun to the end** ([Campaign structure](../design/narrative/campaign-structure.md#fun-to-the-end)): escalate by kind, not stats (enemies never scale with the squad); new tech gives new verbs, not bigger numbers; logistics stay abstract; a short campaign (20 to 30 hours, a guess). Phoenix Point's late game felt like a chore.
 - **Intuitive and natural** (Clement, 2026-12-17): a rule should be guessable from the fiction.
 - **One roll, shown exactly** (ADR 0023): every part of a hit chance appears in the preview. No hidden bonuses.
 - **Determinism** (AGENTS.md): no randomness outside the seeded roll.
@@ -108,7 +108,7 @@ Every knack's AP cost and any exact numbers are for its own build step.
 
 - One roll, shown exactly (ADR 0023): aim is one more named part of the hit chance.
 - No floating numbers (PR 19): gains appear on the results screen and the soldier card.
-- Enemies do not scale with the squad (story.md).
+- Enemies do not scale with the squad ([Campaign structure](../design/narrative/campaign-structure.md#fun-to-the-end)).
 
 ## Consequences
 

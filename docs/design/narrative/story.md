@@ -1,5 +1,9 @@
 # Story
 
+[Design guide](../README.md) · [Threat](#the-threat) · [Research structure](#research-structure) · [Acts and calendar](campaign-structure.md) · [Endings](#endings)
+
+**Story spoilers.** This is the intended three-act campaign. For the playable day cycle and the limits of the prototype, see [the campaign guide](../campaign.md).
+
 ## The threat
 
 The horror has one source with three faces, revealed in turn so that each discovery reframes the last. Three unrelated threats would muddy the mystery; one source makes every reveal land harder.
@@ -26,7 +30,7 @@ The dome is not a shelter but the Veil, a screen that hides minds from the entit
 
 - An earlier civilization drew on the sleeper too. It stirred, and its attention hollowed out the world, which is why only scattered domed enclaves survive in the hollowed wastes.
 - The founders built the dome to hide the survivors' minds from the entity. When the Veil's own plant began to fail, they tapped the sleeper again to keep the Veil up (see [What powers the Veil](#what-powers-the-veil)). The power utility's deepest secret is that the tap was meant to be temporary.
-- A secret founding-era office maintained the Veil and its cover story, then went dormant during the golden age. The player's agency is that office, revived without knowing it (see [The player](README.md#the-player)).
+- A secret founding-era office maintained the Veil and its cover story, then went dormant during the golden age. The player's agency is that office, revived without knowing it (see [The player](../README.md#the-player)).
 - The founders' guilt stays unresolved. Factions believe different versions of whether they knew they were repeating the disaster, and the game never settles it.
 
 Reveals are staggered so the late game is not an explanation dump: act 1 hints that the official history has gaps, act 2 reveals the tap and the agency's own past, act 3 reveals what happened outside.
@@ -63,7 +67,7 @@ Alternatives considered: the Veil runs on its own pre-collapse plant and the tap
 
 - **Securing the controls** in the Veil facility is a physical act 3 objective.
 - **The senate** finds out what it revived, and can try to revoke or transfer the charter at a budget vote.
-- **Pax Mutual** already wants to absorb the agency (see [Key characters](factions.md#key-characters)); in act 3 it wants the keys.
+- **Pax Mutual** already wants to absorb the agency (see [Key characters](../factions.md#key-characters)); in act 3 it wants the keys.
 - **Act 2's turn pays off:** the player learned they are the cover-up, and now they hold the switch.
 
 **How it ties to the endings.**
@@ -77,10 +81,10 @@ Alternatives considered: the Founders' Reserve holding the Canopy as collateral 
 
 ### Station Zero
 
-Provisional, agreed 2026-12-12. Station Zero, the Wellspring Authority's tap site under the Hub, is the city's weak point: cutting the tap drops the Veil. It gets two missions and no recurring guard duty, in keeping with [Fun to the end](#fun-to-the-end).
+Provisional, agreed 2026-12-12. Station Zero, the Wellspring Authority's tap site under the Hub, is the city's weak point: cutting the tap drops the Veil. It gets two missions and no recurring guard duty, in keeping with [Fun to the end](campaign-structure.md#fun-to-the-end).
 
 - **Why it is hard to reach.** While the tap runs, the tap head is deadly to approach, so the Dimming is normally the only window. This holds for Skyward as much as for the agency. Wellspring grid wardens hold the site the rest of the year.
-- **Act 2, the Dimming expedition.** The first visit and the big reveal (see [Calendar anchors](#calendar-anchors)). How far Mara Vale's grid wardens help depends on standing with the Wellspring Authority.
+- **Act 2, the Dimming expedition.** The first visit and the big reveal (see [Calendar anchors](campaign-structure.md#calendar-anchors)). How far Mara Vale's grid wardens help depends on standing with the Wellspring Authority.
 - **Act 3, the Lamplighter's Dimming.** The campaign may be shorter than a year, so there may be only one natural Dimming. The Lamplighter, a former Wellspring engineer, knows how to trip the throttle: Skyward sabotages distribution in the Hub and forces an unscheduled Dimming. The city goes dark, the Veil thins, Station Zero becomes reachable, and the agency fights one defence at the tap head. This is the act 3 set piece.
 - **Guarding is a choice, not a chore.** Between the two missions, the player picks who holds Station Zero: the grid wardens (default), Pax Mutual (stronger, but hands Pax leverage over the Veil and the agency), or an agency post (costs funding and raises scrutiny). The choice sets the defence's starting conditions: who is on the map and who has already been bought.
 - **Losing is not instant defeat.** If the defence fails, the tap is damaged and the Veil flickers. A short clock starts to repair the tap or restore the old plant; only when it runs out does the campaign end in Wake it. This is the only clock: there is no background timer unless the player loses.
@@ -104,7 +108,7 @@ The ending turns on the tap the city depends on. These four families are a draft
 Research is how the agency learns what the horror is: the lab reveals the sleeper, and every step toward the truth carries a risk. Investigation in the field is a separate activity that feeds it (see How research tells the story).
 
 - **Forbidden knowledge.** Researching the horror gives power but raises risk: scientists' mental state, containment breaches, and drawing the horror's attention. The sleeper's attention is not a separate meter: it is part of what drives spread. Public attention is a different thing, called scrutiny (ADR 0012).
-- **Technology is political.** Factions own human tech, which the agency can license, trade for or steal. Sharing a discovery strengthens that faction's system and tells it part of the truth. The routes and their costs, and how enemy gear changes over the campaign, are in [Enemy gear](enemies.md#enemy-gear).
+- **Technology is political.** Factions own human tech, which the agency can license, trade for or steal. Sharing a discovery strengthens that faction's system and tells it part of the truth. The routes and their costs, and how enemy gear changes over the campaign, are in [Enemy gear](../enemies.md#enemy-gear).
 - **A contaminating economy.** As in Apocalypse, the agency can manufacture and sell gear. Selling horror-derived tech funds the agency but spreads the horror through the city.
 
 | Track | What it covers | Risk |
@@ -132,7 +136,7 @@ Provisional. The city's technology is **near-future plus, energy-rich and matter
 Provisional: agreed in principle, details to refine.
 
 - **Research reveals the sleeper; missions reveal the people.** The lab uncovers how the entity works. Missions, events and faction politics uncover who knew, who lied and who profits.
-- **Investigation feeds research through evidence.** Investigation is field work: missions, witnesses and faction politics answer who knew, lied or profits. What the squad recovers (a cultist's notebook, a Caisson recording, a body) unlocks research projects, as captures did in X-COM, so the field has its own reward and the lab has its inputs. The prototype has a two-site investigation objective. Linking the recovered evidence to research remains a proposal.
+- **Investigation feeds research through evidence.** Investigation is field work: missions, witnesses and faction politics answer who knew, lied or profits. What the squad recovers (a cultist's notebook, a Caisson recording, a body) unlocks research projects, as captures did in X-COM, so the field has its own reward and the lab has its inputs. A successful two-site Stoker investigation already supplies tissue for the [heat organ study](../research.md#heat-organ-study). Broader [evidence custody](../evidence.md) remains a proposal.
 - **The archive is a research project.** Unsealing the agency's archive means breaking a founding-era cipher on the conventional track, so the agency's own history comes out through the lab, when the player chooses.
 - **Every reveal has a price.** The unknown track raises exposure and draws attention, so learning faster feeds the sleeper (as spread).
 - **Sharing is how factions learn.** Each finding handed to a faction tells it part of the truth, which moves it toward one ending family rather than through scripted turns.
@@ -142,17 +146,7 @@ Provisional: agreed in principle, details to refine.
 
 Provisional, agreed 2026-12-12 (ADR 0016). Day-to-day research is an evidence-driven web: beyond a set of human starting projects, projects appear when the agency acquires faction tech or recovers evidence, not from a fixed tree. Proposed: the three revelations that move the acts could be case boards, so the big story moments feel like detective work while the routine lab queue stays a plain list. The boards need playtesting before they are adopted.
 
-**Open from day one.** The lab is never idle at the start. The agency has its own human research, needing no evidence and no faction: a short list of starting projects that grows as they finish. Placeholders:
-
-- **Forensics:** better evidence recovery, so missions yield more clues (and, if the case boards are adopted, flags on some false leads).
-- **Cordon and crowd kit:** barriers, smoke and loudhailers that cut witnesses.
-- **Lean composites:** armour and gear that use less mine metal, the agency's answer to a matter-poor city.
-- **Signals:** listening to Pax and Panorama traffic for earlier incident warnings.
-- **Home-built charges:** breaching kit that doesn't depend on Caisson supply.
-- **Training doctrine:** green soldiers learn faster, so recruits catch up with veterans (ADR 0029, proposed; see [Soldiers](soldiers.md)).
-- **The archive's first cipher stage.**
-
-These are ordinary human tech, so they cost only time and money, and they can be parents of hybrid projects later.
+In the full design the [six starting projects](../research.md#starting-projects-6) and [first archive stage](../research.md#the-archive-4) give the lab work before evidence arrives. These projects would cost time and money. Forensics could also flag false leads if case boards are adopted.
 
 **Four sources of projects.**
 
@@ -163,16 +157,7 @@ These are ordinary human tech, so they cost only time and money, and they can be
 | Hybrid | One finished conventional or starting project plus one finished unknown project | New verbs, not bigger numbers; the ending gates | The strongest and most dangerous tech; factions split on whether it should exist |
 | The archive | A linear spine of 3 or 4 cipher stages on the conventional track | The agency's own history and founding-era tech | Time; each stage tells the player more than they may want to know |
 
-**Faction gear families.** Each faction owns one family of conventional gear, so loadout is a choice of whom to depend on. Placeholders; the draft project list is in [research.md](research.md):
-
-| Owner | Gear family |
-| --- | --- |
-| Pax Mutual | Energy kit (on Wellspring cells) |
-| Greaves Ordnance (arms manufacturer) | Ballistics and standard armour |
-| Caisson Syndicate | Breaching and engineering tools |
-| House Amarant | Medicine and biotech |
-| Panorama | Drones and surveillance |
-| Watershed Conservancy | Pumps and foam for controlling surfaces |
+The [gear ownership table](../research.md#who-owns-which-gear) ties conventional projects to the factions the player depends on. Choosing a loadout also chooses a supplier.
 
 **Hybrid examples.** Placeholders that show the intended verbs: clouding witnesses' memories (the start of memory-dampening, which Blind it needs), seeing through walls, the agency's own power cell (ends the Wellspring dependency), and last a replacement Veil source (one route to Sever). The archive's final stage gives the restored founding plant's schematics, the other route to Sever.
 
@@ -187,59 +172,4 @@ These are ordinary human tech, so they cost only time and money, and they can be
 
 **Sharing.** Any finished project can be given to a faction for money or standing. The faction learns part of the truth and gains the tech, and may sell it on, which spreads the horror.
 
-**Size.** About 40 projects: 6 starting, 10 conventional, 12 to 15 unknown, 8 hybrid, 4 archive stages, plus the 3 boards if they are adopted. A guess scaled to a 20 to 30 hour campaign, not tested.
-
-## Campaign structure
-
-The campaign runs in three acts, one for each face of the horror. Each act changes the mission types and brings a different set of factions to the front.
-
-```mermaid
-flowchart TD
-    A1["<b>Act 1 · Within</b><br/>It looks like crime and political violence<br/>Missions: investigations in civilian spaces, where witnesses matter most<br/>Factions in focus: dome cult, media house, police corporation<br/>Research: the first signs that the strangeness has a single source"]
-    A2["<b>Act 2 · Below</b><br/>The trail leads into the city's foundations<br/>Missions: expeditions into the undercity and its infrastructure<br/>Factions in focus: power utility, water monopoly, labor syndicate<br/>Research: the founding energy source is tied to the horror"]
-    A3["<b>Act 3 · Outside</b><br/>The contact point opens onto something vast<br/>Missions: operations beyond the edges of the dome<br/>Factions in focus: the senate, and whoever controls the agency (it holds the Veil)<br/>Research: what happened outside, and whether to tell the city"]
-    A1 --> A2 --> A3
-```
-
-The length of act 1 is the main pacing risk (see [Open questions and risks](open-questions.md)).
-
-### Story arc
-
-Provisional: the beats below fill in the acts above and are agreed in principle, not final.
-
-| Act | Research reveals | Missions and events reveal |
-| --- | --- | --- |
-| 1 · Within | The strangeness has one source; witnesses and cultists share a pattern, and knowledge spreads it | Skyward's growth, the silent route, and the bicentennial incident |
-| 2 · Below | The Wellspring is tied to the horror; the tap runs both ways and understanding minds become its eyes | The Caisson crews' deep sounds and Foundation Night songs, Mara Vale and the passed sunset clause, Station Zero, and the opened archive |
-| 3 · Outside | The earlier civilization drew on the sleeper too, and what happened outside | The mine going dark, the Lamplighter's Dimming at Station Zero, and the colonies' reports starting to change |
-
-- **Act 1, a city at its brightest.** The new Bureau of Civic Assurance is eager; the Caretaker hints at a past they won't explain. **It opens with missing people** (agreed 2026-12-17): the agency's first incidents are missing-person reports, and the early missions are searches. The player first meets Windows hidden in crowds, and later finds the people they were looking for among the pre-turned Windows the enemy fields as foot soldiers (ADR 0021). The truth is learned by fighting the missing. Each mission teaches that hiding things keeps the peace. The climax is the bicentennial (see [Founding Day](world.md#founding-day)): an incident during the Hush or the Lighting creates the most witnesses of the campaign, and the silent enclave's delegation never lands.
-- **Act 2, the agency's own past.** The archive reveals the Office of Civic Continuity, the Veil and the sister sites. The turn: the player learns that they are the cover-up. Factions learn different amounts of the truth and begin sorting toward the endings.
-- **Act 3, what a failed Veil looks like.** A mission to the silent mine shows Calyx its own future, and changing colony reports show that distance protects no one.
-- **Endings.** Which ending families are open depends on faction standings, how much the city knows, and research: severing the tap needs the Caisson Syndicate and Panorama on side; blinding the city needs Pax Mutual and the Senate.
-
-### Calendar anchors
-
-Provisional proposal. A few fixed events on the city clock pace the campaign whatever the player does; research and incidents fill the time between. Each anchor happens on schedule, and the player's preparation decides how it goes, in the same spirit as triage: what you ignore plays out without you. Day numbers are placeholders counted from the campaign start.
-
-| When | Anchor | What it tests | Story role |
-| --- | --- | --- | --- |
-| Day 30 | **Bicentennial Founding Day** | Secrecy: the most witnesses of the campaign | Act 1 climax; the silent enclave's delegation never lands |
-| Day 60 | **Caisson Syndicate contract expiry** | Standing with labor and the Watershed Conservancy's rations | A strike stops maintenance and pushes the story below; a likely way into act 2 |
-| Day 90, then quarterly | **Senate budget vote** | Standing with the Senate, and secrecy | Sets the agency's funding; repeated failures are a route to losing |
-| Yearly | **The Dimming** | Readiness for a deep expedition | The night the Wellspring is throttled for maintenance and the Canopy goes dark, the city's only true night; the only natural window to reach Station Zero (Skyward forces a second one in act 3; see [Station Zero](#station-zero)) |
-
-- **A short act 1.** Putting the bicentennial about 30 days in caps act 1's length, which answers its pacing risk.
-- **Tension with research gating.** If research gates the acts, a player can reach an anchor before its act. The anchor still happens and plays differently: for example, a Dimming before the Wellspring link is researched is a maintenance night where strange things happen, not an expedition window.
-
-### Fun to the end
-
-Provisional. The campaign must stay fun to the last mission. The warning case is Phoenix Point, whose late game felt like a chore despite better gear: enemies scaled with the player, missions were many and similar, late missions were longer rather than deeper, and logistics added busywork.
-
-- **Escalate by kind, not stats.** Each act brings new enemies and new mission types; old threats stay beatable, so the player feels their growth. Enemies do not adapt to the player's tactics. Old enemies feeling weaker as soldiers grow is fine: it feels earned (Clement, 2026-12-17).
-- **Fewer, distinct missions.** Small incidents can be handed to Pax Mutual or resolved without a battle, at a political cost, so the player fights only what is worth fighting. Calendar anchors are the set pieces.
-- **Budget mission length, not headcount.** Late missions may field more enemies if better gear makes them quick to kill; a horde of weak foes can feel powerful. What must stay short is total mission time, so enemy turns resolve fast (grouped or quick moves) even when many enemies act.
-- **Late difficulty from constraints.** Witnesses, collateral, civilians and fragile infrastructure make missions harder without making turns slower.
-- **New tech gives new verbs.** Hybrid tech changes how the player plays (for example clouding witnesses' memories or seeing through walls), not just bigger numbers.
-- **Logistics stay abstract.** Energy cells and metal are a per-mission budget; no ammo counting between missions.
-- **A short campaign** that ends before the pattern wears out. 20 to 30 hours is a guess, not validated.
+The [project catalogue](../research.md#count) owns the draft counts and dependencies. The three proposed boards sit outside that count. Campaign length and research pacing still need testing.

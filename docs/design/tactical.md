@@ -1,44 +1,37 @@
 # Tactical
 
+[Design guide](README.md) · [Objectives](#section-objectives) · [Terrain](#maps-and-destruction) · [Civilian consequences](#witnesses-collateral-and-civilians) · [Key map](interface/controls.md#key-map)
+
 ## Tactical layer
 
-Squad missions are the core of the game, and they take place in civilian spaces where every choice carries both a political cost and a secrecy cost.
+The squad fights in civilian spaces. A shortcut through a wall can expose a bystander to a horror or break another faction’s utility. [Filing the report](campaign.md#filing-and-payment) makes both consequences matter tomorrow.
 
-- **Witnesses.** Civilians who see something raise panic and weaken the cover-up.
-- **Collateral damage.** The host reacts through standing. Other owners can claim compensation.
-- **Human opposition.** Faction forces can be the enemy too: riots, rogue security units, sabotage.
-- **Rules that break.** Rooms that don't stay mapped, line of sight that can't be trusted, enemies only some soldiers can see, things that don't die the normal way. The non-human enemies that carry these rules are in [enemies.md](enemies.md).
-- **Mental exposure.** Soldiers carry psychological damage between missions, which keeps the roster fragile and gives each soldier a story.
+### Actions
 
-**Actions**
-
-- **Action points with carryover**, in the style of Divinity: Original Sin 1. Each soldier has an AP pool (around 4 per turn as a starting point); unspent AP carries over up to a maximum, so a soldier can save up for a big turn.
-- Movement costs AP by distance; shooting, throwing and interacting with objects have varied costs.
-- Click a visible enemy or press Tab to compare Quick, Standard and Aimed. At close range the same panel also offers melee and shove. Choose an action and confirm it with Enter or the pointer. The [keyboard cursor](ux.md) opens tile actions without the mouse. The shot preview uses the active agent's line of sight and shows the AP cost and the same hit chance used by the seeded roll.
-- **Turn order by initiative**, as in Divinity: each unit acts individually, interleaved with enemies and faction units.
-- **Delay turn:** any unit can move itself later in the round, so the squad can still set up coordinated plays. A delayed unit resumes with its remaining AP. Turn-start effects do not repeat.
+- **Action points.** A fresh turn adds 4 AP up to a cap of 6. Unspent AP carries over. For example, 1 left plus 4 fresh gives 5 AP. [Turn rules](../decisions/0003-ap-carryover-and-initiative.md)
+- Movement costs AP by distance. Interactions, attacks and Guard have their own costs. Throwing inventory items belongs to the [equipment design](equipment.md).
+- Click a visible enemy or press Tab to compare Quick, Standard and Aimed. At close range the same panel also offers melee and shove. Choose an action and confirm it with Enter or the pointer. The [keyboard cursor](interface/controls.md#keyboard-navigation) opens tile actions without the mouse. The shot preview uses the active agent's line of sight and shows the AP cost and the same hit chance used by the seeded roll.
+- **Initiative.** Agents and enemies act individually in initiative order. Visiting crews act during the shared round-end phase.
+- **Delay.** Once per round, a unit with someone still waiting can move to the back of the queue. It resumes with its remaining AP. Turn-start effects do not repeat.
 - **Round end.** Witnessing Windows turn, civilians move and spread panic, visiting crews act and surfaces tick. Resolve hazards before scoring the seal. Check squad loss and the objective before starting another round. A round-six finish draws no duration scrutiny.
 - **Reach.** Melee allows diagonal neighbours past an open corner. Evacuation still requires an orthogonal neighbour. Diagonal evacuation is proposed in ADR 0028.
 
-**Environment**
+### Environment
 
-- Surfaces and elements interact, as in Divinity: water conducts electricity, fire spreads, smoke and steam block sight.
-- The city's essential systems are battlefield hazards: burst a water main, cut a power line, and the street is electrified, while two factions' property is damaged.
-- Environmental chaos is political chaos: spreading fire raises collateral damage and scrutiny (see below). It does not create witnesses; only horror events do.
-- The prototype starts with water, electricity and fire, plus steam as a byproduct, because every added element multiplies the combinations to test (ADR 0010). Each cell has one ground surface and one cloud. Burst water mains flood, cut power conduits electrify connected water, and gas lines ignite. Floodwater that joins a live pool inherits its remaining charge. Fire burns units, electrified water knocks them down, and steam acts like smoke: it blocks sight lines through it, so it can keep civilians from becoming witnesses.
+A burst main floods nearby cells. A broken conduit can electrify connected water, including a spill that joins a live pool. Gas lines ignite, fire burns units and charged water knocks them down. Each cell can have one ground surface and one cloud. Steam blocks sight through the cell and can prevent a sighting. Fire and noise can draw attention without creating a witness. See [surfaces](../decisions/0010-surfaces.md) and [destruction](#maps-and-destruction).
 
-**Ranged combat**
+### Ranged combat
 
 [Targeting and automatic cover](../decisions/0040-tactical-targeting.md). Hold Alt over the agent or a destination to inspect sight and possible shots against currently visible enemies. Aiming on hover leaves the agent's facing unchanged in the simulation. Cover is automatic from the moment an agent arrives. Between turns an agent beside a wall visibly braces without moving or spending AP. An enemy on the open side can still have a clear shot.
 
 The prototype uses the ranged rules in [ADR 0023](../decisions/0023-ranged-combat-cover-and-watch.md) and the exposure test in ADR 0040.
 
-- **One hit roll per unit shot.** The preview uses the same accuracy, range, height and cover calculation as the seeded roll. Chances stay between 5% and 95%. Personal Aim and the matching [mode proficiency](soldiers.md) add to the chance before the final clamp. Press 1 for Quick (1.5 AP, 55% base with a carbine), 2 for Standard (2 AP, 75%) or 3 for Aimed (3 AP, 90%). All three use the same damage and miss rules.
+- **One hit roll per unit shot.** The preview uses the same accuracy, range, height and cover calculation as the seeded roll. Chances stay between 5% and 95%. Personal Aim and the matching [mode proficiency](soldiers.md) add to the chance before the final clamp. With default bindings and before [knack adjustments](knacks.md#playable), press 1 for Quick (1.5 AP, 55% base with a carbine), 2 for Standard (2 AP, 75%) or 3 for Aimed (3 AP, 90%). All three use the same damage and miss rules.
 - **The shooter must see the target itself:** its own sight line, front arc and radius. Steam blocks shots as it blocks sight. Damage is fixed per weapon.
 - **Directional cover.** Check the centre and four points around it. A part protecting one point gives half cover. A solid wall protecting at least two gives full cover. Glass, rubble and props give at most half. A wall beside a clear lane can leave a unit exposed.
 - **Misses.** Cover absorbs a miss. In the open a seeded draw selects one of eight paths toward neighbouring cells. The first wall, prop, other unit or civilian on that path can take the hit. A civilian injury adds scrutiny and can send them fleeing. The preview marks visible risks, including friendly fire.
 - **Map shots.** Hold Shift over a visible wall or prop to check the cost, ownership and effects of a hit. Shift-click to fire. Roll Standard accuracy once. On a hit, apply the same destruction rules as a covered miss. Ordinary adjacent attacks still work.
-- **Guard (G).** The Watch command spends the standard shot cost and ends the turn. The first enemy step in the agent's sight and range triggers a single reaction at −15 percentage points. The whole front arc counts. An unused watch expires at the start of the agent's next turn without a refund.
+- **Guard (G).** The Watch command spends the standard shot cost and ends the turn. The first qualifying enemy step in sight and range triggers a reaction at −15 percentage points. [Sentinel](knacks.md#playable) allows a second reaction on a separate step. The whole front arc counts. An unused watch expires at the start of the agent's next turn without a refund.
 - **Noise.** The loudest act each round sets the scrutiny charge. A shot costs 1 and a blast 2. Noise can frighten bystanders but creates no witness.
 - **Shooting a Window before it turns** is proposed, but to onlookers the agency shot a civilian, so it counts as deliberate harm.
 - **No ammunition or reloading** in the prototype.
@@ -46,9 +39,9 @@ The prototype uses the ranged rules in [ADR 0023](../decisions/0023-ranged-comba
 
 **Investigation.** A patrol remembers the place it last saw someone for three rounds, counting the observation round. Nearby standard enemies exchange fresh sightings within six hearing tiles. A crash, shot or blast can draw an enemy out of position. On its next fresh activation it faces a remembered sound for free. It can walk toward the location and spend half an AP to look around. A report alone cannot authorize an attack. Silt still need water to move. Without fresh evidence the patrol heads back to its route. [ADR 0038](../decisions/0038-campaign-pressure.md) gives the hearing and search rules.
 
-**Unconscious, bleeding out and captives**
+### Downed agents and proposed captives
 
-Campaign agents now use bleeding and unconsciousness under [ADR 0037](../decisions/0037-campaign-soldiers.md). Click a bleeding ally within melee reach to stabilise. Their tile stays occupied. If nobody is standing the squad loses. A win rescues anyone still down. Every rescued agent misses two city days, even if they woke in the field. Further lethal damage can kill them before the timer runs out.
+A downed agent holds their tile. If no squad member remains standing, an ordinary contract fails. See [rescue and recovery](soldiers.md#in-the-campaign) for bleeding, waking, Medic and the consequences at debrief.
 
 Civilians use the same rescue timers, counted in civilian phases. See [Civilian harm](#civilian-harm). Non-lethal attacks, restraint and captives in the wider ADR 0027 proposal below remain pending.
 
@@ -63,25 +56,25 @@ Civilians use the same rescue timers, counted in civilian phases. See [Civilian 
 
 Maps use tile-based destruction on a 3D grid, as in the original X-COM and Apocalypse: floors, wall segments and props are modular parts with hit points that turn to rubble. Full voxel or physics destruction is out of scope.
 
-**What each map part carries**
+### Map parts
 
 - **Material:** wood burns, metal conducts, glass shatters, concrete holds; this drives the environmental interactions.
 - **Owner:** the faction it belongs to, so collateral damage is counted automatically.
 - **Embedded city systems:** water mains, power conduits and gas lines inside walls and floors; breaking them floods, electrifies or ignites the area.
-- **Tanks** (ADR 0026, built): gas and water tanks are props holding a stored system, with two owners like lines (the building's and the utility's). A gas tank explodes when destroyed: a blast of 2 steps on its level that walls stop and absorb, damaging parts and units, wounding civilians and setting fire to the whole area. Parts it breaks release their own systems, so tanks chain. Fire next to a gas tank cooks it off in two rounds. A water tank floods 3 steps, which can put out a fire. Tanks are half cover like any prop, so a miss aimed at a unit behind a gas tank can set it off. Tanks affect only their own level. Every explosion follows the same blast rule, with its own radius and damage: grenades and breaching charges too.
+- **Tanks** (ADR 0026, built): gas and water tanks are props holding a stored system, with two owners like lines (the building's and the utility's). A gas tank explodes when destroyed: a blast of 2 steps on its level that walls stop and absorb, damaging parts and units, wounding civilians and setting fire to the whole area. Parts it breaks release their own systems, so tanks chain. Fire next to a gas tank cooks it off in two rounds. A water tank floods 3 steps, which can put out a fire. Tanks are half cover like any prop, so a miss aimed at a unit behind a gas tank can set it off. Tanks affect only their own level. Future grenades and breaching charges would use this blast rule with their own radius and damage.
 - **After the prototype** (ADR 0010 and ADR 0026 amendments, proposed 2026-12-17): oil, foam and gas leaks. Oil slows movement and is fuel: fire anywhere on a slick lights all of it, burning longer than fire, and only foam puts it out. Foam from Watershed sprinklers puts out fires and doesn't conduct, so it crosses live water. A damaged gas line, tank or barrel leaks a gas cloud that flashes as one blast when fire or a spark reaches it. Oil comes from Caisson machinery lines and from oil tanks and barrels (Caisson machine oil, Amarant cooking oil). Gas, water and oil all come in tanks and smaller barrels; a shot oil container spills a slick, but one destroyed by fire or by incendiary or explosive rounds bursts in a fireball and the slick lands burning. Ice, acid and ichor are listed as later candidates in ADR 0010.
-- **Support:** a floor with nothing holding it up collapses, taking anyone on it down a level. Collapse follows rules, not physics.
+- **Planned support rule.** A floor with nothing holding it up would collapse, taking anyone on it down a level. The prototype already handles [falls through openings](#interactive-terrain-pushing-and-falling).
 - **Targetable parts.** Walls and props can be targeted directly, including those containing city systems.
 - **Rubble stays:** destroyed parts leave rubble that acts as rough terrain or low cover, so destruction reshapes the battlefield (unlike Phoenix Point, where debris vanishes).
 
-**Verticality**
+### Verticality
 
-- The grid is 3D from day one, so pathfinding, line of sight and collapse work on any number of levels.
-- Most maps have 2 to 4 levels, flavored by city layer: spires have terraces, walkways and long drops; mid-levels are dense with 2 to 3 floors; the undercity has shafts and deep levels for act 2's descent.
+- Pathfinding and sight use the 3D grid. Current sections span [one to five floors](../decisions/0032-map-generation.md#playable-floors).
+- The wider design favours two to four levels per map, shaped by city layer. Spires have terraces, walkways and long drops. Mid-levels are dense with two to three floors. The undercity has deep shafts for the act 2 descent.
 - [Storey heights](art-direction.md#vertical-scale) vary by area. Every overhead deck that blocks a squad member cuts away automatically. Page Up and Page Down select a floor and show it and those below. Home resumes automatic cuts. Camera cuts leave sight, path costs and the grid unchanged.
 - The camera and level-switching controls get early attention in the prototype; Phoenix Point's designer flagged verticality's interface as a hard problem.
 
-**Build approach (Bevy)**
+### Building a section
 
 - The grid is the authoritative data; pathfinding, line of sight and destruction read and write it, and the 3D visuals follow. This keeps the simulation deterministic and easy to test.
 - Visuals are modular 3D pieces snapped to the grid, swapped for damaged and destroyed versions rather than physically fractured.
@@ -104,7 +97,7 @@ Maps use tile-based destruction on a 3D grid, as in the original X-COM and Apoca
 - A collision deals 2 damage to each side. A rail has 4 HP and gives no cover. Right-click a nearby rail to strike it, or Shift-click the edge to shoot it. A cargo mount can release from its control or from damage.
 - Right-click adjacent air and choose Drop to descend for the cost of a step. Count one fewer storey for a deliberate drop and one fewer for landing in a built-in pool. Spills offer no cushioning. The first two effective storeys cost 2 or 6 HP respectively and cause knockdown. Three or more cost 12 HP. Landings seek a free cell if the impact tile remains occupied.
 
-See the [placement and mission audit](fittings.md#where-actions-change-a-route) for how the site chooses controls, and the [inspection guide](ux.md#8-tooltips) for preview colours.
+See the [placement and mission audit](playtests/terrain-audit.md#where-actions-change-a-route) for how the site chooses controls, and the [inspection guide](interface/tactical-ux.md#tooltips) for preview colours.
 
 ### Further prop and terrain proposals
 
@@ -121,39 +114,38 @@ These ideas remain proposals. Each needs a clear preview and a test for changes 
 
 ## Section objectives
 
-The standalone [East Ward trial](east-ward.md) keeps play open after the nurse leaves and tracks each agent’s departure. Its sealed register allows only one recipient. [The Last Tram](last-tram.md) uses the same individual departures after an evacuation and lets two factions reward the squad independently. [The Dry Ledger](dry-ledger.md) keeps a shift desk available after collecting the evidence. Withholding the list lets the Senate reward a successful investigation at filing. All three cases allow early withdrawal.
+In an [ordinary campaign](campaign.md) squad elimination loses every contract, including simultaneous elimination in combat. The assigned objective decides the outcome under [ADR 0034](../decisions/0034-section-operations.md).
 
-Squad elimination loses every ordinary contract, including simultaneous elimination in combat. The assigned objective controls the result. Combat requires clearing the section. Rescue requires the designated staff member to leave alive and fails if they die. Evacuation requires three bystanders to leave alive. It fails when fewer than three can still count, including those already safe. Investigation requires visiting both evidence sites, at the lowest and highest levels or at distinct points on a single floor. Containment requires holding a seal across two consecutive round ends. Infiltration requires the same agent to reach the terminal and return to the west exit. The press avoids that tile throughout infiltration. Look on the top floor in service sections and on the entry floor in public sections. An agent lost on the return trip fails the operation. All use the same command log and host standing rules. See [ADR 0034](../decisions/0034-section-operations.md).
+| Contract | Win condition | Detail to watch |
+| --- | --- | --- |
+| Combat | Clear the section. | The squad must survive. |
+| Rescue | Get the designated staff member out alive. | Their death fails the rescue. |
+| Evacuation | Get three bystanders out alive. | The mission fails if fewer than three can still count, including those already safe. |
+| Investigation | Visit both evidence sites. | They occupy the lowest and highest levels or distinct points on one floor. |
+| Containment | Hold the seal through two consecutive round ends. | Hazards resolve before scoring. |
+| Infiltration | Reach the terminal and return to the west exit with the same agent. | Losing the courier fails the mission. Press avoid the exit. The terminal is on the top floor in service sections and the entry floor in public ones. |
+
+The [Orchard Row study](opening-chapter.md) uses the ordinary evacuation objective. The [three political trials](campaign.md#standalone-playtests) add individual departures, optional faction requests and the choice to stay after meeting the main objective. Their own rules determine who must get out.
 
 ## Witnesses, collateral and civilians
 
 Witnesses and collateral damage are what turn a mission into politics: every sighting threatens the cover-up, and every broken wall belongs to someone.
 
-**Witnesses**
+### Witnesses and fear
 
-- **Witnesses.** A visible Silt or turned Window creates a witness on deployment, press arrival or after an accepted action. Human enemies never trigger this. Base sections include a hidden Window only alongside another horror. At 10 spread an additional Window may be dormant until a horror appears. A refused command advances only the replay tick.
-- In the prototype the filing decision determines secrecy loss. A report with witnesses costs 0 secrecy to suppress, 3 to release selectively or 9 to publish. Injury-only reports never disclose a horror.
-- For later playtests, faction witnesses could inform their employers and sightings could accelerate spread directly. Currently spread changes with incident expiry and mission outcomes.
-- During a mission: evacuate civilians (costs AP; they move in the civilian phase), block sightlines with smoke, doors or cordons, or finish fast.
+A civilian who sees a Silt, turned Window, Stoker or Bulwark can become a witness. The simulation [classifies horrors](../../crates/sim/src/battle.rs) and checks sightings at deployment, press arrival and after accepted actions. A refusal advances only the replay tick. A hidden Window turns after witnessing a horror. A Window added by district spread can remain dormant on a quiet map.
+
+- Evacuate civilians, block sight with steam or doors, or finish before more people see a horror. Evacuees move in the civilian phase.
 - On new deployments, fleeing and evacuating civilians remember the chosen exit. They check the path against current hazards and occupants before each step. They select another exit only if the first becomes unreachable ([ADR 0025](../decisions/0025-civilians-flee-violence-and-noise.md)).
 - Civilians flee fire, floods and any horror they witness on their own, heading for the map's exit points; evacuated civilians use the same exits (ADR 0008, amended). Built (ADR 0025): they also flee violence they see and noise they hear (crashes, gunfire, explosions; melee is quiet), run for an exit away from the danger, and panic spreads one ring per round. Fear never makes a witness. Unturned Windows ignore violence and noise, which is their tell. Chaos can clear a street before the horror appears, at a cost in collateral and scrutiny, but a panicking crowd may run into view, and a blocked exit traps people where they can see.
-- After a mission the full suppression price is 5 per witness, double for press, multiplied by the scrutiny band. Selective disclosure halves the bill and adds 1 heat. Publishing costs no suppression money and adds 3 heat. These choices apply only if there is a bill. See [ADR 0035](../decisions/0035-mission-consequences.md).
 
-**Scrutiny**
+### Scrutiny and the press
 
-Provisional (ADR 0012). Scrutiny is how many eyes are on a district, not how much they know. It never reveals the truth by itself; it makes the next leak there costlier.
+Mission scrutiny starts with district heat. Burst systems, fires, outages, noise, injuries and long missions add attention. Reaching the press threshold calls an on-foot crew. If the starting heat already meets the threshold, the crew can be present from deployment. The threshold is 6 normally, 4 at secrecy 70 or below and 0 at public knowledge. Press travel is faster in a hot district. See [press timing](../decisions/0012-scrutiny.md#review-2026-12-12) and [city secrecy](../decisions/0038-campaign-pressure.md#secrecy-in-calyx).
 
-- Raised by visibility, not by value: burst systems, burning fire, outages, gunfire in public and long missions. Who owns the damage stays collateral's job, so nothing is counted twice.
-- During a mission it is a press clock: at a threshold, a Panorama drone or news crew is dispatched, arrives a few rounds later and heads for the chaos, and their sightings count double. Steam blocks them like any civilian.
-- After a mission it adds to the district's scrutiny, which fades as the city clock runs. High scrutiny multiplies witness cover-up costs there, means missions there start with press and crowds, and can trigger a Panorama exposé or a Pax Mutual inquiry into the agency.
-- It falls with time, by staying out of the district, or with a media favor. It is never spent, so it is not a fifth core resource.
-- Built so far: scrutiny bands on the results screen as a multiplier on witness cover-up cost, the news crew (on foot; no drones yet), and district heat, carried between missions by a minimal city layer (proposed ADR 0015: placeholder districts, incidents, days on command, an exposé cuts funding and an inquiry closes the district). A district's heat counts toward the next mission's scrutiny there, so a hot district starts with costlier cover-ups and, past the press threshold, with the press already on site. See ADR 0012, "Implemented", for the numbers and what is stubbed.
+### Collateral
 
-**Collateral**
-
-- The results screen tallies damage by owner. The host loses one point of Bureau standing per full 50 damage when invited or 20 uninvited. Each outside owner with at least 100 damage receives 10% compensation rounded down.
-- A faction that requested the mission tolerates more damage than one whose property the agency entered uninvited.
-- Proposed for later campaigns, damage to embedded systems persists after the mission (a burst water main leaves a district dry for days, raising unrest). The prototype only counts it.
+Each wall, prop and embedded system has an owner. One broken part can damage the host’s property and another faction’s utility. [Filing and payment](campaign.md#filing-and-payment) covers host tolerance, outside claims, the witness bill and disclosure. [District heat](campaign.md#what-carries-forward) persists after the mission. [Damage to the building itself](city-proposals.md) is a proposal for later campaigns.
 
 ### Civilian harm
 
@@ -175,7 +167,11 @@ Click a visible bleeding civilian within melee reach or choose **Stabilise** in 
 
 Death replaces any earlier injury charge. Press double scrutiny and suppression. The final band multiplies the bill. Previous sightings still count, and harm survives evacuation or a Window turning. Amarant medics can intercept an injured fleeing resident and give an evacuation order.
 
-The following longer-term consequences remain proposals.
+### Longer-term proposals
+
+Riots and sabotage could pit the squad against faction security. [Stranger threats](enemies.md) could distort familiar rooms and sight. Mental exposure could follow a soldier home. Faction witnesses could inform their employers, sightings could accelerate spread directly, and drones or media favours could change press coverage.
+
+The following wider consequences of civilian harm remain proposals.
 
 1. **It feeds the horror.** Fear and violent death speed up the "within" face.
 2. **It is politically ruinous.** Large standing losses with the senate and the public, a police investigation into the agency, and charter suspension for repeat incidents.

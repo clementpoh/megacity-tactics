@@ -84,7 +84,7 @@ Consequences: the mission's starting parameters gain turned Windows with loadout
 
 **Missing people (Clement, 2026-12-17: the game opens with "looking for missing people").** Every pre-turned Window was someone, and the city notices.
 
-- **The opening.** Act 1's first incidents are missing-person reports (story.md). Early missions are searches that find hidden Windows in crowds; later, the missing turn up among the pre-turned foot soldiers.
+- **The opening.** Act 1's first incidents are missing-person reports ([Story arc](../design/narrative/campaign-structure.md#story-arc)). Early missions are searches that find hidden Windows in crowds; later, the missing turn up among the pre-turned foot soldiers.
 - **Proposed: a missing count per district.** It rises as the sleeper spreads, and it is what opens Window incidents there. It does not add heat: heat is what the agency does in public (ADR 0012), and the player should not be punished for disappearances it could not stop.
 - **Proposed: what to do with a body.** A dead Window was someone's relative. Returning the body to the family earns standing in that district and closes the case; keeping it for autopsy gives research evidence but leaves the case open. This is the same kind of trade as returning a Vatborn body to Amarant (enemies.md).
 - **A living Window is never returned** (Clement, 2026-12-17). A captive Window (ADR 0027) stays with the agency: it is the best evidence act 1 gives (interrogation as well as autopsy), and the sleeper could still see through it. Its family's case stays open. Whether research can ever cure one, and so allow a return, is left open.

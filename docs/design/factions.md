@@ -1,6 +1,10 @@
 # Factions
 
+[Design guide](README.md) · [Landmarks](#headquarters) · [Visiting crews](#outside-teams-in-the-prototype) · [Relationships](#the-faction-web)
+
 ## Factions
+
+The [campaign](campaign.md) uses faction property, standing, invitations and [outside teams](#outside-teams-in-the-prototype). The web below extends into story and proposed relationships. The Founders’ Reserve already has a landmark and participates in cases. Its wider role as a finance house is provisional.
 
 Factions have agendas toward each other, not just attitudes toward the player. Alliances, rivalries and debts play out whether or not the player gets involved, so every favor ripples through the web.
 
@@ -76,7 +80,7 @@ Relations are tracked between every pair of factions, not only with the agency, 
 - **Knowledge.** Each faction knows a certain amount of the truth, raised by its own witnesses and by research the agency shares. What it knows changes how it behaves (see its response in the roster).
 - **Corruption.** The horror can secretly compromise a faction. Its relations drift in ways that don't fit its agenda, and investigation can reveal why.
 
-**Gaps in the roster.** Finance and transit are essential systems with no faction. A finance house that holds the senate's debt would make the senate's bankruptcy political, so it is proposed below. Proposed 2026-12-17: transit stays a minor organization (the Span Consortium), not a major faction, because every major faction adds a relationship with each of the others (9 majors make 36 pairs; 11 would make 55). Gas has no faction of its own: the Wellspring Authority runs gas with power, as ADR 0026's tanks already assume.
+**Gaps in the roster.** The Reserve’s proposed control of Senate debt would turn bankruptcy into a political problem. Transit still lacks a major faction. Proposed 2026-12-17: transit stays a minor organization (the Span Consortium), not a major faction, because every major faction adds a relationship with each of the others (9 majors make 36 pairs; 11 would make 55). Gas has no faction of its own: the Wellspring Authority runs gas with power, as ADR 0026's tanks already assume.
 
 ### Agendas and leverage
 

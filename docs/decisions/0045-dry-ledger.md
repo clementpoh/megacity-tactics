@@ -25,4 +25,4 @@ Each receipt adds +2 (`FAVOUR`, shared with the other trials). The three tunable
 
 Tactical recording version 11 adds the trial and its send order. The state hash includes the desk position, transmission flag, evidence progress, departures and filing. Earlier recordings retain their hashes. The campaign journal stays at version 8. Ordinary investigations and generated campaign requests are unchanged.
 
-The [playtest guide](../design/dry-ledger.md) gives the controls. Run `cargo test -p megacity-tactics --test dry_ledger` for four routes, including a zero-bill win and a failed investigation with a receipt. Run `cargo test -p sim --lib battle::trial` for refusal, AP and filing checks.
+The [playtest guide](../design/playtests/dry-ledger.md) gives the controls. Run `cargo test -p megacity-tactics --test dry_ledger` for four routes, including a zero-bill win and a failed investigation with a receipt. Run `cargo test -p sim --lib battle::trial` for refusal, AP and filing checks.

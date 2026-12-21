@@ -1,5 +1,7 @@
 # Art direction
 
+[Design guide](README.md) · [Strata](#strata-the-order-gets-older-as-you-go-down) · [Palette](#palette) · [Interfaces](#interface-as-paperwork) · [Concept briefs](#concept-art-briefs)
+
 _Draft, 2026-12-18, for Clement's review. Proposed in ADR 0030. Names, colours and references are placeholders to react to. The concept studies already picked are in [art/concepts](../../art/concepts/README.md); this file sets the direction they follow, and [Picked art this changes](#picked-art-this-changes) lists where they differ._
 
 ## The idea in one line

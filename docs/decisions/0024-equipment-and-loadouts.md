@@ -7,7 +7,7 @@ Numbers in this record are tunable placeholders in named constants. Changing a n
 
 ## Context
 
-ADR 0022 says people escalate by gear and the agency gets gear by license, trade or theft, but nothing says what gear is. Its consequences note that units need loadouts first: today every unit has the same melee attack. ADR 0023 (proposed, PR 20) gives units a placeholder weapon and settles shooting, with no ammunition in the prototype. ADR 0016 says acquired faction gear opens conventional research. The UX draft (PR 19) shows health as pips and leaves location damage undecided. story.md fixes the tech level: matter-poor, ballistics and charges are common, energy weapons run on metered Wellspring cells, and loadout is a political choice. "Fun to the end" warns against logistics busywork and damage-only upgrades.
+ADR 0022 says people escalate by gear and the agency gets gear by license, trade or theft, but nothing says what gear is. Its consequences note that units need loadouts first: today every unit has the same melee attack. ADR 0023 (proposed, PR 20) gives units a placeholder weapon and settles shooting, with no ammunition in the prototype. ADR 0016 says acquired faction gear opens conventional research. The UX draft (PR 19) shows health as pips and leaves location damage undecided. [Story](../design/narrative/story.md#technology-level) fixes the tech level: matter-poor, ballistics and charges are common, energy weapons run on metered Wellspring cells, and loadout is a political choice. [Fun to the end](../design/narrative/campaign-structure.md#fun-to-the-end) warns against logistics busywork and damage-only upgrades.
 
 Clement asked on 2026-12-15 how equipment should work. The full design is in `docs/design/equipment.md`.
 
@@ -27,7 +27,7 @@ Clement asked on 2026-12-15 how equipment should work. The full design is in `do
 **Carrying**
 
 1. **Fixed slots, no weight** (recommended). Readable, quick to edit, and leaves AP as the only budget in the fight.
-2. **Weight against a strength stat,** with overload cutting AP, as in the 1990s X-COM games. Rich, but it is the inventory management "Fun to the end" warns about, and with 4 AP a turn every point of overload is a large penalty.
+2. **Weight against a strength stat,** with overload cutting AP, as in the 1990s X-COM games. Rich, but it is the inventory management [Fun to the end](../design/narrative/campaign-structure.md#fun-to-the-end) warns about, and with 4 AP a turn every point of overload is a large penalty.
 3. **A free grid inventory** (item tetris). Most flexible, most busywork.
 4. **Separate sidearm and melee slots.** Considered on 2026-12-15 and dropped: nothing in them competes, so every soldier would carry both, and the slot choice would mean nothing.
 

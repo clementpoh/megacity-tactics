@@ -1,4 +1,4 @@
-//! The combat log (docs/design/ux.md): one line per event, in the player's terms. The lines
+//! The combat log (docs/design/interface/tactical-ux.md): one line per event, in the player's terms. The lines
 //! come from the sim's event list, so the log cannot disagree with what happened. Presentation
 //! only: wording and the number of lines shown are the game's choice.
 

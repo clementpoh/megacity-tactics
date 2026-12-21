@@ -1,8 +1,10 @@
 # East Ward — The missing night shift
 
+[Design guide](../README.md) · [Compare trials](../campaign.md#standalone-playtests) · [Evidence proposal](../evidence.md) · [Rules and tests](../implemented.md#standalone-missions)
+
 Three people failed to clock out. You have one confirmed survivor, the charge nurse. Amarant wants the patient register back sealed. Panorama wants the entries for the night shift. Two missing contractors give you a reason to check the sign-in sheet at reception.
 
-From the city, open [Playtests](../../README.md#playtests) with **Enter**. Use **1** to start, **2** for the return chute, **3** for the terminal or **4** to file after the leak.
+From the city, open [Playtests](../../../README.md#playtests) with **Enter**. Use **1** to start, **2** for the return chute, **3** for the terminal or **4** to file after the leak.
 
 Run `cargo run -- --section east-ward`. This standalone hospital uses the same map each time and leaves campaign saves alone.
 
@@ -24,4 +26,4 @@ Run `cargo run -- --section east-ward`. This standalone hospital uses the same m
 
 Use **Esc** to restart. To continue an attempt, run `cargo run -- --resume-ward playtests/<recording>.jsonl`. To check it headlessly, use `cargo run -- --replay playtests/<recording>.jsonl`.
 
-The [decision record](../decisions/0043-east-ward-trial.md) covers the tunable values, loss of the carrier and settlement. Run `cargo test -p megacity-tactics --test east_ward` to check the four rescue routes and early withdrawal. The driver knows the floor plan and plays against normal enemy turns. A human playtest still needs to establish whether players understand both offers and feel a reason to stay.
+The [decision record](../../decisions/0043-east-ward-trial.md) covers the tunable values, loss of the carrier and settlement. Run `cargo test -p megacity-tactics --test east_ward` to check the four rescue routes and early withdrawal. The driver knows the floor plan and plays against normal enemy turns. A human playtest still needs to establish whether players understand both offers and feel a reason to stay.

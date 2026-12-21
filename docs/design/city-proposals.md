@@ -1,5 +1,7 @@
 # City systems for later playtests
 
+[Design guide](README.md) · [Playable city](campaign.md) · [Open questions](open-questions.md)
+
 **Status — proposals only.** These three features are deferred. The current campaign saves decisions and mission reports. It rebuilds fresh terrain on each deployment, resolves utilities within one mission and has no new campaign infection simulation.
 
 ## Persistent building damage

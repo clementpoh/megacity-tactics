@@ -1,12 +1,14 @@
 # The Last Tram
 
+[Design guide](../README.md) · [Compare trials](../campaign.md#standalone-playtests) · [Evacuation rules](../tactical.md#section-objectives) · [Rules and tests](../implemented.md#standalone-missions)
+
 The Market owner wants three people out of the South arcade. A maintenance worker is still upstairs, and a crew from Panorama is on its way once the disruption attracts enough attention.
 
 > **Caisson dispatch** · Mira Vey missed the last check-in. Someone saw her by the upper walkway. Let us know when she's clear.
 >
 > **Senate duty desk** · Get three people off the concourse before the cameras get there.
 
-From the city, open [Playtests](../../README.md#playtests) with **Enter**. Use **5** to start or **6** for the final agent at the exit while Mira is still inside.
+From the city, open [Playtests](../../../README.md#playtests) with **Enter**. Use **5** to start or **6** for the final agent at the exit while Mira is still inside.
 
 Run `cargo run -- --section last-tram`. This standalone case leaves campaign saves alone.
 
@@ -25,4 +27,4 @@ Press **Esc**, select **Restart mission** and confirm. Resume with `cargo run --
 
 Try leaving as soon as the third shopper reaches safety, then replay the same dispatch with one agent upstairs. Can you tell whether Mira is still moving, who has already paid and what the final departure will cost? Would you split the squad before seeing the first threat?
 
-The [decision record](../decisions/0044-last-tram.md) covers the timing and tunable values. The scripted test `cargo test -p megacity-tactics --test last_tram` uses full map knowledge and normal enemy turns. It exercises five routes, including withdrawal and a rescue after the press arrives. Human playtesting is still needed.
+The [decision record](../../decisions/0044-last-tram.md) covers the timing and tunable values. The scripted test `cargo test -p megacity-tactics --test last_tram` uses full map knowledge and normal enemy turns. It exercises five routes, including withdrawal and a rescue after the press arrives. Human playtesting is still needed.

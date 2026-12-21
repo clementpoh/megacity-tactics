@@ -1,4 +1,4 @@
-//! The hover preview (docs/design/ux.md, "Hover preview"): what a hovered cell would do, from
+//! The hover preview (docs/design/interface/tactical-ux.md, "Hover preview"): what a hovered cell would do, from
 //! the same sim calls the click uses. It must agree with the click cell for cell.
 
 use megacity_tactics::hover::{HoverPreview, preview_for_cell};
