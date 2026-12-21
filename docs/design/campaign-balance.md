@@ -58,6 +58,26 @@ Route checks run after the scoring deadline. They compare the actual terrain wit
 - Secrecy is the final city value. Public counts campaigns at zero. Mean spread sums the four districts per campaign, then averages those sums. The three threshold columns count campaigns in which any one district reached the threshold at least once. The CSV includes final worst district, peak district, payments actually received, aid hires and money paid for recruits.
 - A conflict day starts with at least two cases due that day. Expired counts all cases left unanswered. Wins under alarm count victories starting at 40 secrecy or below, including those owed to the Senate.
 
+## Rescue and evacuation retest on 2026-12-21
+
+Two dispatches at `4eda983` still failed to finish in the 60-round extension. The scripted squad now changes how it handles stairs. The simulation, civilian movement, player controls, scoring deadline and fog rules are unchanged.
+
+- **Residence, seed 109, Political, day 7.** With two of three people safe, the last 48 recorded moves by S2 alternated between (13, 4, 1) and (14, 4, 1). An agent without a target stepped off the landing to clear it, then went straight back to explore. The squad now makes that automatic sidestep only once per landing. On returning it resumes exploration.
+- **Treatment, seed 183, Aggressive, day 4.** The fleeing staff member crossed floors as the scout approached. Chasing the changing marker kept reversing the scout's route. If the squad sees the fleeing worker on another floor and the scout cannot give the order, the scout waits one phase at a new sighting. An unchanged sighting allows the scout to advance again.
+
+Both original missions now finish as wins within 30 rounds. `cargo test -p sim --test stalled` uses their original rosters and 14 other frozen dispatches. An earlier experiment waited for fleeing workers on the same floor too and cleared landings only for visible traffic. Both original cases passed, but three other missions stayed unresolved in the campaign run. The narrower approach below passed both checks.
+
+Run the current cohort with `100 25 1 current` and `100 25 101 current` on each revision. Each row covers 500 campaigns and 100 seeds × 4 active policies × 25 days = 10,000 active days. The fifth policy waits every day.
+
+| Seeds | Planner | Wins | Defeats | Waits at normal limit | Unresolved after extension |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1–100 | Previous | 9867 | 109 | 24 | 0 |
+| 1–100 | Revised | 9870 | 109 | 21 | 0 |
+| 101–200 | Previous | 9894 | 82 | 24 | 2 |
+| 101–200 | Revised | 9902 | 81 | 17 | 0 |
+
+Scored waits fell from 24 + 24 = 48 to 21 + 17 = 38. All 31 infiltrations, six rescues and one combat that ran late ended in wins during the separate extension. They still count as waits. Both 500-campaign CSVs matched on repeat. Earlier outcomes can change later dispatches. These figures measure the scripted squad and do not establish player difficulty.
+
 ## Infiltration return trips on 2026-12-21
 
 The baseline at `6a455f2` reproduced the previous 500 campaigns byte for byte. Of the 34 late infiltrations, 31 couriers had reached the terminal and three were still searching for it. Ten returns were in Assembly service sections and six in Nave service sections. The courier retraced a long stair route even when passing a working lift.

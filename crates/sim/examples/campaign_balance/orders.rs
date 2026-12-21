@@ -17,6 +17,8 @@ struct Memory {
     map: TileGrid,
     seen: BTreeSet<GridPos>,
     escort_sent: bool,
+    cleared_landings: BTreeSet<GridPos>,
+    waited_for: Option<GridPos>,
     used_lift: [bool; 2],
     searches: BTreeMap<(GridPos, GridPos), u32>,
     occupied: BTreeSet<GridPos>,
@@ -147,6 +149,17 @@ fn order(grid: &TileGrid, b: &Battle, actor: &Unit, loud: bool, memory: &mut Mem
                     memory.escort_sent = task == Task::Rescue;
                     return c;
                 }
+                // A fleeing worker spotted across floors may be coming
+                // down the same stairs. Wait a phase at a new sighting
+                // instead of chasing them across the landing.
+                if task == Task::Rescue
+                    && person.movement() == Movement::Fleeing
+                    && memory.waited_for != Some(person.pos())
+                    && from.z != person.pos().z
+                {
+                    memory.waited_for = Some(person.pos());
+                    return Command::EndTurn;
+                }
                 // A diagonal approach ends out of reach. Find an actual place
                 // to give the order and keep the civilian's tile blocked.
                 targets.extend(neighbours_on_level(person.pos()).filter(|&p| !blocked(p)));
@@ -174,6 +187,9 @@ fn order(grid: &TileGrid, b: &Battle, actor: &Unit, loud: bool, memory: &mut Mem
                         ..from
                     },
                 )
+                // Give way once. On returning to this landing, let the
+                // frontier search continue through the stair.
+                && memory.cleared_landings.insert(from)
             {
                 targets.extend(neighbours_on_level(from).filter(|&p| !blocked(p)));
             }
@@ -435,6 +451,8 @@ pub(super) fn run(
         map: state.grid().observed_terrain([]),
         seen: BTreeSet::new(),
         escort_sent: false,
+        cleared_landings: BTreeSet::new(),
+        waited_for: None,
         used_lift: [false; 2],
         searches: BTreeMap::new(),
         occupied: BTreeSet::new(),
