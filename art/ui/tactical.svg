@@ -1,0 +1,324 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="352" height="396" viewBox="0 0 352 396" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round">
+  <g id="Quick" transform="translate(2 2) scale(1.66666667)">
+    <path stroke-width="2.25" d="M5 5A10 10 0 0 0 5 19M19 5A10 10 0 0 1 19 19"/>
+    <path stroke="none" fill="white" fill-rule="evenodd" d="M14.8 1L5.8 13.1H11L9.1 23L18.3 10.6H13Z"/>
+  </g>
+  <g id="Standard" transform="translate(46 2) scale(1.66666667)">
+    <circle cx="12" cy="12" r="7.8" stroke-width="2.25"/>
+    <path stroke-width="2.25" d="M12 1.5V7M12 17V22.5M1.5 12H7M17 12H22.5"/>
+    <circle cx="12" cy="12" r="1.6" fill="white" stroke="none"/>
+  </g>
+  <g id="Aimed" transform="translate(90 2) scale(1.66666667)">
+    <circle cx="12" cy="12" r="9.8" stroke-width="2.25"/>
+    <circle cx="12" cy="12" r="5.45" stroke-width="2"/>
+    <circle cx="12" cy="12" r="1.75" fill="white" stroke="none"/>
+  </g>
+  <g id="Guard" transform="translate(134 2) scale(1.66666667)">
+    <path stroke-width="2.25" d="M12 2L21 5V10Q21 17 12 22Q3 17 3 10V5Z"/>
+    <path stroke="none" fill="white" fill-rule="evenodd" d="M5.5 10.8Q12 2.3 18.5 10.8Q12 19.3 5.5 10.8ZM10 10.8a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z"/>
+  </g>
+  <g id="NextTarget" transform="translate(178 2) scale(1.66666667)">
+    <circle cx="8.5" cy="12" r="6.5" stroke-width="2.25"/>
+    <circle cx="8.5" cy="12" r="2.2" fill="white" stroke="none"/>
+    <path stroke-width="2.7" d="M17 6L22 12L17 18"/>
+  </g>
+  <g id="PreviewSight" transform="translate(222 2) scale(1.66666667)">
+    <path stroke-width="2.25" d="M1.7 12Q12 -3 22.3 12Q12 27 1.7 12Z"/>
+    <circle cx="12" cy="12" r="3.7" fill="white" stroke="none"/>
+  </g>
+  <g id="DelayTurn" transform="translate(266 2) scale(1.66666667)">
+    <path stroke-width="2.25" d="M5 2.7H19M5 21.3H19M6 3V6Q6 9 11 12Q6 15 6 18V21M18 3V6Q18 9 13 12Q18 15 18 18V21"/>
+    <path stroke="none" fill="white" fill-rule="evenodd" d="M8 20L12 15L16 20Z"/>
+  </g>
+  <g id="EndTurn" transform="translate(310 2) scale(1.66666667)">
+    <path stroke-width="2.9" d="M2 5L8 12L2 19M10 5L16 12L10 19M21 4V20"/>
+  </g>
+  <g id="Move" transform="translate(2 46) scale(1.66666667)">
+    <path stroke="none" fill="white" fill-rule="evenodd" d="M3 15Q.2 6 5 6Q10 6 10 15ZM3.5 17H10Q10 22.6 6.8 22.6Q3.5 22.6 3.5 17ZM14 10Q14 1 19 1Q23.8 1 21 10ZM14 12H20.5Q20.5 17.6 17.2 17.6Q14 17.6 14 12Z"/>
+  </g>
+  <g id="FaceLeft" transform="translate(46 46) scale(1.66666667)">
+    <path stroke-width="2.7" d="M9 2L3 7L9 12M3 7H13Q20 7 20 14V17"/>
+    <circle cx="20" cy="21" r="1.65" fill="white" stroke="none"/>
+  </g>
+  <g id="FaceRight" transform="translate(90 46) scale(1.66666667)">
+    <g transform="translate(24 0) scale(-1 1)">
+    <path stroke-width="2.7" d="M9 2L3 7L9 12M3 7H13Q20 7 20 14V17"/>
+    <circle cx="20" cy="21" r="1.65" fill="white" stroke="none"/>
+    </g>
+  </g>
+  <g id="Stairs" transform="translate(134 46) scale(1.66666667)">
+    <path stroke-width="2.35" d="M2 21H7V15H13V9H19V3H22M3 10L10 3M4 3H10V9"/>
+  </g>
+  <g id="RideLift" transform="translate(178 46) scale(1.66666667)">
+    <rect x="3" y="2" width="18" height="20" rx="2.5" stroke-width="2.3"/>
+    <path stroke-width="2.35" d="M8 9L12 5.5L16 9M8 15L12 18.5L16 15"/>
+  </g>
+  <g id="Drop" transform="translate(222 46) scale(1.66666667)">
+    <path stroke-width="2.4" d="M2 11H9V21H22M16 5V16M12.5 12.5L16 16L19.5 12.5"/>
+    <circle cx="5" cy="5.5" r="3" fill="white" stroke="none"/>
+  </g>
+  <g id="Shove" transform="translate(266 46) scale(1.66666667)">
+    <path stroke="none" fill="white" fill-rule="evenodd" d="M3 21V17L.8 11Q.8 9 2.8 10L4.4 12V5Q5.6 3 6.8 5V10H8V3Q9.2 1 10.4 3V10H11.6V5Q12.8 3 14 5V14L11 18V21Z"/>
+    <path stroke-width="2.1" d="M16.5 8H22M19 5L22 8L19 11"/>
+  </g>
+  <g id="Melee" transform="translate(310 46) scale(1.66666667)">
+    <rect x="3" y="5" width="3.7" height="6" rx="1.3" fill="white" stroke="none"/>
+    <rect x="8" y="2.5" width="3.7" height="8.5" rx="1.3" fill="white" stroke="none"/>
+    <rect x="13" y="3.5" width="3.7" height="7.5" rx="1.3" fill="white" stroke="none"/>
+    <rect x="18" y="6" width="3.7" height="5" rx="1.3" fill="white" stroke="none"/>
+    <path stroke="none" fill="white" fill-rule="evenodd" d="M3 10L8 12.5H15L12 15H18V12H21V15L18 19V22H7V19L2 14Z"/>
+  </g>
+  <g id="Stabilise" transform="translate(2 90) scale(1.66666667)">
+    <path stroke-width="2.25" d="M8 7V4L9 3H15L16 4V7"/>
+    <path stroke="none" fill="white" fill-rule="evenodd" d="M4 6.5H20Q22.5 6.5 22.5 9V18.5Q22.5 21 20 21H4Q1.5 21 1.5 18.5V9Q1.5 6.5 4 6.5ZM8 12.4H10.6V9.8H13.4V12.4H16V15.2H13.4V17.8H10.6V15.2H8Z"/>
+  </g>
+  <g id="PullBack" transform="translate(46 90) scale(1.66666667)">
+    <path stroke-width="2.6" d="M20.6 7H3.4M7.6 2.9L3.4 7L7.6 11.1"/>
+    <circle cx="3.9" cy="17.8" r="2.5" fill="white" stroke="none"/>
+    <path stroke-width="3.15" d="M9.7 19.3H13.2L16.6 16.9L21.3 19.3"/>
+  </g>
+  <g id="PickUp" transform="translate(90 90) scale(1.66666667)">
+    <path stroke-width="2.6" d="M12 12.2V2.6M7.3 7.3L12 2.6L16.7 7.3"/>
+    <circle cx="3.9" cy="17.8" r="2.5" fill="white" stroke="none"/>
+    <path stroke-width="3.15" d="M9.7 19.3H13.2L16.6 16.9L21.3 19.3"/>
+  </g>
+  <g id="SetDown" transform="translate(134 90) scale(1.66666667)">
+    <path stroke-width="2.6" d="M12 2V11.1M7.3 6.4L12 11.1L16.7 6.4"/>
+    <g transform="translate(0 -2.1)">
+    <circle cx="3.9" cy="17.8" r="2.5" fill="white" stroke="none"/>
+    <path stroke-width="3.15" d="M9.7 19.3H13.2L16.6 16.9L21.3 19.3"/>
+    </g>
+    <path stroke-width="1.9" d="M2.6 21.6H21.4"/>
+  </g>
+  <g id="EvacuatePatient" transform="translate(178 90) scale(1.66666667)">
+    <path stroke-width="2.25" d="M14 6V2.6H2.2V21.4H14V18M14.7 12H22M18.6 8.5L22 12L18.6 15.5"/>
+    <g transform="translate(8.2 12)">
+    <path stroke="none" fill="white" fill-rule="evenodd" d="M-4 -1.35H-1.35V-4H1.35V-1.35H4V1.35H1.35V4H-1.35V1.35H-4Z"/>
+    </g>
+  </g>
+  <g id="Evacuate" transform="translate(222 90) scale(1.66666667)">
+    <circle cx="6.7" cy="5.1" r="3" fill="white" stroke="none"/>
+    <path stroke="none" fill="white" fill-rule="evenodd" d="M1 17V13Q1 10 4 10H9Q12 10 12 13V17H9.8V22H3.2V17Z"/>
+    <path stroke-width="2.5" d="M15 13H22M18 9L22 13L18 17"/>
+  </g>
+  <g id="DirectCivilians" transform="translate(266 90) scale(1.66666667)">
+    <path stroke-width="2.25" d="M4 14H2V8H7L16 3V19L7 14H4L6 21H9L7 14M20 7Q24 11 20 15M7 8V14"/>
+  </g>
+  <g id="ExtractAgent" transform="translate(310 90) scale(1.66666667)">
+    <path stroke-width="2.6" d="M13 6V2.5H3V21.5H13V18M8 12H22M17 7L22 12L17 17"/>
+  </g>
+  <g id="StrikeCover" transform="translate(2 134) scale(1.66666667)">
+    <path stroke-width="2.35" d="M3 7L6 9M9 2L10 6M16 3L14 6"/>
+    <path stroke="none" fill="white" fill-rule="evenodd" d="M2 12H9L8 16H12L9 22H2ZM12 10H22V22H12L16 14H11Z"/>
+  </g>
+  <g id="StrikeFixture" transform="translate(46 134) scale(1.66666667)">
+    <path stroke-width="2.35" d="M3 7L6 9M9 2L10 6M16 3L14 6"/>
+    <rect x="3" y="10" width="18" height="12" rx="2" stroke-width="2.2"/>
+    <path stroke-width="1.85" d="M7 16H10M15 14V18M18 14V18"/>
+  </g>
+  <g id="ShootPart" transform="translate(90 134) scale(1.66666667)">
+    <circle cx="8" cy="8" r="5" stroke-width="2.1"/>
+    <path stroke-width="2" d="M8 1V5M8 11V15M1 8H5M11 8H15"/>
+    <path stroke-width="2.6" d="M17.5 8H21V21H8V17.5"/>
+    <path stroke="none" fill="white" fill-rule="evenodd" d="M12 17L17 12V17Z"/>
+  </g>
+  <g id="BreakRail" transform="translate(134 134) scale(1.66666667)">
+    <path stroke-width="2.35" d="M2 21V6H8L6 12L10 16L8 21M22 21V6H16L14 11L18 14L14 21M2 14H7M18 14H22"/>
+  </g>
+  <g id="ShootRail" transform="translate(178 134) scale(1.66666667)">
+    <circle cx="8" cy="8" r="5" stroke-width="2.1"/>
+    <path stroke-width="2" d="M8 1V5M8 11V15M1 8H5M11 8H15"/>
+    <path stroke-width="2.4" d="M17.5 8H21V21M3 16V21M3 18H21M13 18V21"/>
+  </g>
+  <g id="ForceShot" transform="translate(222 134) scale(1.66666667)">
+    <path stroke-width="2.65" d="M2 12H12M8 8L12 12L8 16M16 4H21V20H16"/>
+  </g>
+  <g id="UseFixture" transform="translate(266 134) scale(1.66666667)">
+    <path stroke-width="2.25" d="M3 11V5Q3 3 5 3H16Q18 3 18 5V9M7 7H14"/>
+    <path stroke="none" fill="white" fill-rule="evenodd" d="M9 22L4 16Q3 13 6 14L9 16V9.8Q10.6 7.7 12.2 9.8V13L20 14Q22 14.5 21 18L19 22Z"/>
+  </g>
+  <g id="UseConsole" transform="translate(310 134) scale(1.66666667)">
+    <rect x="2" y="3" width="20" height="14" rx="2.4" stroke-width="2.3"/>
+    <path stroke-width="2.1" d="M7 7L10 10L7 13M13 13H17M12 17V21M7 21H17"/>
+  </g>
+  <g id="OpenDoor" transform="translate(2 178) scale(1.66666667)">
+    <path stroke-width="2.25" d="M2 21V3H14V6M14 18V21"/>
+    <path stroke="none" fill="white" fill-rule="evenodd" d="M2 2L9 5V19L2 22ZM5 11H7V13H5Z"/>
+    <path stroke-width="2.4" d="M12 12H22M18 8L22 12L18 16"/>
+  </g>
+  <g id="CloseDoor" transform="translate(46 178) scale(1.66666667)">
+    <path stroke="none" fill="white" fill-rule="evenodd" d="M2 3H14V6H9V18H14V21H2ZM4.5 10.8H7V13.2H4.5Z"/>
+    <path stroke-width="2.4" d="M22 12H12M16 8L12 12L16 16"/>
+  </g>
+  <g id="OpenShutter" transform="translate(90 178) scale(1.66666667)">
+    <path stroke-width="2.3" d="M2 21V4H22V21M3 8H21M12 21V12M8 16L12 12L16 16"/>
+  </g>
+  <g id="UseKeypad" transform="translate(134 178) scale(1.66666667)">
+    <rect x="4" y="2" width="16" height="20" rx="2.3" stroke-width="2.15"/>
+    <path stroke-width="2" d="M8 6H16"/>
+    <circle cx="8" cy="10.5" r="1.22" fill="white" stroke="none"/>
+    <circle cx="8" cy="14.5" r="1.22" fill="white" stroke="none"/>
+    <circle cx="8" cy="18.5" r="1.22" fill="white" stroke="none"/>
+    <circle cx="12" cy="10.5" r="1.22" fill="white" stroke="none"/>
+    <circle cx="12" cy="14.5" r="1.22" fill="white" stroke="none"/>
+    <circle cx="12" cy="18.5" r="1.22" fill="white" stroke="none"/>
+    <circle cx="16" cy="10.5" r="1.22" fill="white" stroke="none"/>
+    <circle cx="16" cy="14.5" r="1.22" fill="white" stroke="none"/>
+    <circle cx="16" cy="18.5" r="1.22" fill="white" stroke="none"/>
+  </g>
+  <g id="OpenCurtain" transform="translate(178 178) scale(1.66666667)">
+    <path stroke-width="2.35" d="M2 3H22M4 3V21M8 3V21"/>
+    <path stroke-width="2.4" d="M22 12H10M14 8L10 12L14 16"/>
+  </g>
+  <g id="DrawCurtain" transform="translate(222 178) scale(1.66666667)">
+    <path stroke-width="2.35" d="M2 3H22M4 3V21M8 3V21"/>
+    <path stroke-width="2.4" d="M10 12H22M18 8L22 12L18 16"/>
+    <path stroke-width="2" d="M12 3V6M12 18V21M16 3V6M16 18V21"/>
+  </g>
+  <g id="OpenHatch" transform="translate(266 178) scale(1.66666667)">
+    <path stroke-width="2.3" d="M2 14V21H22V14M3 15H21"/>
+    <path stroke-width="2.25" d="M3 15L10 3M17 11V3M13.5 6.5L17 3L20.5 6.5"/>
+  </g>
+  <g id="CloseHatch" transform="translate(310 178) scale(1.66666667)">
+    <path stroke-width="2.3" d="M2 14V21H22V14M3 15H21"/>
+    <path stroke-width="2.25" d="M3 15L10 3M17 3V11M13.5 7.5L17 11L20.5 7.5"/>
+  </g>
+  <g id="ExtendBridge" transform="translate(2 222) scale(1.66666667)">
+    <path stroke="none" fill="white" fill-rule="evenodd" d="M1 13H7V22H1ZM17 13H23V22H17Z"/>
+    <path stroke-width="2.4" d="M3 7H21M17 3L21 7L17 11M7 15H17"/>
+  </g>
+  <g id="RetractBridge" transform="translate(46 222) scale(1.66666667)">
+    <path stroke="none" fill="white" fill-rule="evenodd" d="M1 13H7V22H1ZM17 13H23V22H17Z"/>
+    <path stroke-width="2.4" d="M21 7H3M7 3L3 7L7 11M7 15H11"/>
+  </g>
+  <g id="SlideShelves" transform="translate(90 222) scale(1.66666667)">
+    <rect x="2" y="3" width="11" height="18" rx="1.4" stroke-width="2.1"/>
+    <path stroke-width="2.25" d="M2 9H13M2 15H13M16 12H22M18.5 8.5L22 12L18.5 15.5"/>
+  </g>
+  <g id="ReleaseLoad" transform="translate(134 222) scale(1.66666667)">
+    <path stroke-width="2.1" d="M3 2H14M8.5 2V6L3 11H14L8.5 6M19.5 6V16M16.8 13L19.5 16L22.2 13"/>
+    <rect x="2" y="13" width="13" height="9" rx="1.25" fill="white" stroke="none"/>
+  </g>
+  <g id="PurgeSteam" transform="translate(178 222) scale(1.66666667)">
+    <path stroke-width="2.5" d="M2 20H22M5 15C0 10 10 9 5 4M12 15C7 9 17 8 12 2M19 15C14 10 24 9 19 4"/>
+  </g>
+  <g id="OpenHydrant" transform="translate(222 222) scale(1.66666667)">
+    <path stroke-width="2.45" d="M6 21H18M8 21V8H16V21M6 8H18M10 4H14M3 11V16M21 11V16M4 13H8M16 13H20"/>
+  </g>
+  <g id="DrainSpills" transform="translate(266 222) scale(1.66666667)">
+    <path stroke-width="2.2" d="M2 16H22M4 20H5M9 20H10M14 20H15M19 20H20"/>
+    <path stroke="none" fill="white" fill-rule="evenodd" d="M12 1Q7 7 7 9A5 5 0 0 0 17 9Q17 7 12 1Z"/>
+  </g>
+  <g id="IsolateLine" transform="translate(310 222) scale(1.66666667)">
+    <path stroke-width="2.6" d="M2 17H6M18 17H22M7 14L16 5"/>
+    <circle cx="6" cy="17" r="2.8" fill="white" stroke="none"/>
+    <circle cx="18" cy="17" r="2.8" fill="white" stroke="none"/>
+  </g>
+  <g id="RestoreLine" transform="translate(2 266) scale(1.66666667)">
+    <path stroke-width="2.45" d="M2 16H22M12 3V11M8.5 7.5L12 11L15.5 7.5"/>
+    <circle cx="6" cy="16" r="2.85" fill="white" stroke="none"/>
+    <circle cx="18" cy="16" r="2.85" fill="white" stroke="none"/>
+  </g>
+  <g id="ToggleLine" transform="translate(46 266) scale(1.66666667)">
+    <path stroke-width="2.4" d="M2 12H6M18 12H22M12 3V7M12 17V21M6 5L8 7M16 17L18 19"/>
+    <circle cx="6" cy="12" r="2.8" fill="white" stroke="none"/>
+    <circle cx="18" cy="12" r="2.8" fill="white" stroke="none"/>
+  </g>
+  <g id="ToggleBridge" transform="translate(90 266) scale(1.66666667)">
+    <path stroke="none" fill="white" fill-rule="evenodd" d="M1 13H7V22H1ZM17 13H23V22H17Z"/>
+    <path stroke-width="2.2" d="M3 7H21M17.5 3.5L21 7L17.5 10.5M6.5 3.5L3 7L6.5 10.5"/>
+  </g>
+  <g id="ToggleHatch" transform="translate(134 266) scale(1.66666667)">
+    <path stroke-width="2.3" d="M2 14V21H22V14M3 15H21"/>
+    <path stroke-width="2" d="M3 15L10 3M13 5L16.5 2L20 5M13 9L16.5 12L20 9"/>
+  </g>
+  <g id="CollectRegister" transform="translate(178 266) scale(1.66666667)">
+    <path stroke-width="2.1" d="M15 21H3V3H15V6M7 7H10M7 11H10M7 15H10"/>
+    <path stroke-width="2.45" d="M18 8V17M14 13L18 17L22 13"/>
+  </g>
+  <g id="ToAmarant" transform="translate(222 266) scale(1.66666667)">
+    <path stroke-width="2.1" d="M15 21H3V3H15V6M7 7H10M7 11H10M7 15H10"/>
+    <path stroke-width="2.3" d="M22 19V13Q22 10 19 10H14M17 7L14 10L17 13"/>
+  </g>
+  <g id="ToPanorama" transform="translate(266 266) scale(1.66666667)">
+    <path stroke-width="2.1" d="M15 21H3V3H15V6M7 7H10M7 11H10M7 15H10"/>
+    <path stroke-width="2.4" d="M14 15L22 7M15 7H22V14"/>
+  </g>
+  <g id="NextObjective" transform="translate(310 266) scale(1.66666667)">
+    <path stroke-width="2.3" d="M4 22V3M4 4Q8 1 13 4T21 4V14Q17 17 13 14T4 14"/>
+  </g>
+  <g id="FocusAgent" transform="translate(2 310) scale(1.66666667)">
+    <path stroke-width="2.3" d="M2 8V3H7M17 3H22V8M22 16V21H17M7 21H2V16"/>
+    <circle cx="12" cy="9" r="3.1" fill="white" stroke="none"/>
+    <path stroke="none" fill="white" fill-rule="evenodd" d="M6.7 18V16Q6.7 13.5 12 13.5Q17.3 13.5 17.3 16V18Z"/>
+  </g>
+  <g id="FloorUp" transform="translate(46 310) scale(1.66666667)">
+    <path stroke-width="2.25" d="M2 14L12 18L22 14M2 18.5L12 22L22 18.5"/>
+    <path stroke-width="2.55" d="M12 13V2M7 7L12 2L17 7"/>
+  </g>
+  <g id="FloorDown" transform="translate(90 310) scale(1.66666667)">
+    <path stroke-width="2.25" d="M2 14L12 18L22 14M2 18.5L12 22L22 18.5"/>
+    <path stroke-width="2.55" d="M12 2V13M7 8L12 13L17 8"/>
+  </g>
+  <g id="AutoCutaway" transform="translate(134 310) scale(1.66666667)">
+    <path stroke-width="2.15" d="M2 9L12 3L22 9V16L12 22L2 16ZM2 9L12 15L22 9M12 15V22M12 3V8M9 10L12 8L15 10"/>
+  </g>
+  <g id="Pan" transform="translate(178 310) scale(1.66666667)">
+    <path stroke-width="2.25" d="M2 12H22M12 2V22M5 9L2 12L5 15M9 5L12 2L15 5M19 9L22 12L19 15M9 19L12 22L15 19"/>
+  </g>
+  <g id="RotateLeft" transform="translate(222 310) scale(1.66666667)">
+    <path stroke-width="2.5" d="M3 4V10H9M3 10C6 0 21 2 21 12A9 9 0 0 1 5 18"/>
+    <circle cx="12" cy="12" r="2.4" fill="white" stroke="none"/>
+  </g>
+  <g id="RotateRight" transform="translate(266 310) scale(1.66666667)">
+    <g transform="translate(24 0) scale(-1 1)">
+    <path stroke-width="2.5" d="M3 4V10H9M3 10C6 0 21 2 21 12A9 9 0 0 1 5 18"/>
+    </g>
+    <circle cx="12" cy="12" r="2.4" fill="white" stroke="none"/>
+  </g>
+  <g id="SteadyLight" transform="translate(310 310) scale(1.66666667)">
+    <circle cx="12" cy="12" r="4.7" stroke-width="2.25"/>
+    <path stroke-width="2.4" d="M12 2V4M12 20V22M2 12H4M20 12H22M5 5L6.3 6.3M17.7 17.7L19 19M19 5L17.7 6.3M6.3 17.7L5 19"/>
+  </g>
+  <g id="ZoomIn" transform="translate(2 354) scale(1.66666667)">
+    <circle cx="10" cy="10" r="7.5" stroke-width="2.45"/>
+    <path stroke-width="3" d="M15.5 15.5L21.5 21.5"/>
+    <path stroke-width="2.25" d="M6.7 10H13.3M10 6.7V13.3"/>
+  </g>
+  <g id="ZoomOut" transform="translate(46 354) scale(1.66666667)">
+    <circle cx="10" cy="10" r="7.5" stroke-width="2.45"/>
+    <path stroke-width="3" d="M15.5 15.5L21.5 21.5"/>
+    <path stroke-width="2.25" d="M6.7 10H13.3"/>
+  </g>
+  <g id="Controls" transform="translate(90 354) scale(1.66666667)">
+    <rect x="1.5" y="4.5" width="21" height="15" rx="2" stroke-width="2.15"/>
+    <circle cx="5.5" cy="9" r="1.18" fill="white" stroke="none"/>
+    <circle cx="9.8" cy="9" r="1.18" fill="white" stroke="none"/>
+    <circle cx="14.1" cy="9" r="1.18" fill="white" stroke="none"/>
+    <circle cx="18.4" cy="9" r="1.18" fill="white" stroke="none"/>
+    <circle cx="5.5" cy="12.5" r="1.18" fill="white" stroke="none"/>
+    <circle cx="9.8" cy="12.5" r="1.18" fill="white" stroke="none"/>
+    <circle cx="14.1" cy="12.5" r="1.18" fill="white" stroke="none"/>
+    <circle cx="18.4" cy="12.5" r="1.18" fill="white" stroke="none"/>
+    <path stroke-width="1.85" d="M8 16H16"/>
+  </g>
+  <g id="CombatLog" transform="translate(134 354) scale(1.66666667)">
+    <rect x="4" y="2.4" width="16" height="19.2" rx="1.8" stroke-width="2.2"/>
+    <path stroke-width="2" d="M8.5 7.5H15.5M8.5 12H15.5M8.5 16.5H13"/>
+  </g>
+  <g id="OlderEntries" transform="translate(178 354) scale(1.66666667)">
+    <path stroke-width="2.35" d="M7 7L2 12L7 17M11 5H21M11 12H19M11 19H21"/>
+  </g>
+  <g id="NewerEntries" transform="translate(222 354) scale(1.66666667)">
+    <g transform="translate(24 0) scale(-1 1)">
+    <path stroke-width="2.35" d="M7 7L2 12L7 17M11 5H21M11 12H19M11 19H21"/>
+    </g>
+  </g>
+  <g id="Mute" transform="translate(266 354) scale(1.66666667)">
+    <path stroke="none" fill="white" fill-rule="evenodd" d="M2 8H6L12 3V21L6 16H2Z"/>
+    <path stroke-width="2.4" d="M16 9L22 15M16 15L22 9"/>
+  </g>
+  <g id="Confirm" transform="translate(310 354) scale(1.66666667)">
+    <path stroke-width="3.2" d="M3 12L9 18L21 5"/>
+  </g>
+</svg>

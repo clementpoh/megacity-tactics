@@ -25,6 +25,14 @@ _Draft, first written 2026-12-14, revised 2026-12-17 for the rules in ADRs 0023 
 - **Local controls** have cyan crosses. Hover for the action and AP cost. Use F alongside the control or X on a stair or lift pad. The view follows the agent between floors. Hover over an entrance object or initial objective position in sight to inspect what was left behind.
 - **Paced enemy turns** (350 ms per command) and a confirmed restart in the Esc menu.
 
+### Tactical action icons
+
+The tile menu, targeting panel, footer, controls and battle key bindings share 72 pictograms. Names stay visible alongside the icons. Costs align on the right, and shot choices keep their hit chances and current shortcut. Narrow windows stack footer labels below the icons and shortcuts. The full button accepts a click.
+
+The menu chooses each symbol together with its action. A hidden bridge, hatch or utility line gets a neutral toggle until the squad can see the other end. Evacuating a civilian, handing over a patient and extracting an agent have distinct symbols.
+
+Edit [the SVG sheet](../../art/ui/tactical.svg) and run `swift scripts/tactical-icons.swift` on macOS to export [the shared white mask](../../crates/game/assets/ui/tactical.png). The game loads the PNG directly. [The icon tests](../../crates/game/src/battle_view/icons.rs) check the named cells, transparent margins and battle binding coverage.
+
 ## 1. The hover preview
 
 What the cursor's cell would do if clicked, drawn every frame from the current battle state. The panel uses a lower corner away from the cursor and the route, ghost and areas are drawn in the world.

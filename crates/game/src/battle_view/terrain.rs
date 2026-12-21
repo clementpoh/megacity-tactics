@@ -1,4 +1,5 @@
 //! Actions on a deck edge pick the plane the agent stands on, even over air.
+use super::icons::Icon;
 use super::*;
 use sim::grid::Device;
 
@@ -40,7 +41,9 @@ pub(super) struct Choices {
 }
 #[derive(Clone, PartialEq)]
 pub(super) struct Item {
-    pub title: String,
+    pub icon: Icon,
+    pub name: &'static str,
+    pub detail: String,
     pub enabled: bool,
     commands: Vec<Command>,
 }
@@ -52,6 +55,10 @@ impl Choices {
 }
 
 impl Item {
+    fn title(&self) -> String {
+        format!("{}  ·  {}", self.name, self.detail)
+    }
+
     pub fn mode(&self) -> Option<ShotMode> {
         self.commands[0].unit_shot().map(|(_, _, mode)| mode)
     }
@@ -75,7 +82,7 @@ impl Item {
         let g = sim.state().grid();
         let cmd = self.commands[0];
         aim.revision = Some((sim.generation(), sim.version()));
-        aim.text = Some(self.title.clone());
+        aim.text = Some(self.title());
         if let Some((_, id, mode)) = cmd.unit_shot()
             && let Some(target) = b.unit(id)
         {
@@ -90,7 +97,7 @@ impl Item {
                 {
                     aim.text = Some(format!(
                         "{} · Tile on fire · Move patient to prevent relapse",
-                        self.title
+                        self.title()
                     ));
                 }
                 Command::PullCivilian { unit, civilian } if self.enabled => {
@@ -101,7 +108,8 @@ impl Item {
                     }
                     aim.text = Some(format!(
                         "{} · Step back and pull C{} onto your tile",
-                        self.title, civilian.0
+                        self.title(),
+                        civilian.0
                     ));
                 }
                 Command::CarryCivilian { civilian, .. } => {
@@ -115,12 +123,13 @@ impl Item {
                         };
                     aim.text = Some(format!(
                         "{} · C{} · Double move cost · {hint}",
-                        self.title, civilian.0
+                        self.title(),
+                        civilian.0
                     ));
                 }
                 Command::SetDownCivilian { to, .. } if self.enabled && to != actor.pos() => {
                     aim.landing = Some(to);
-                    aim.text = Some(format!("{} · Patient stays on this tile", self.title));
+                    aim.text = Some(format!("{} · Patient stays on this tile", self.title()));
                 }
                 Command::Trial { order, .. } => {
                     aim.text = Some(crate::trial::warning(sim, actor, order));
@@ -128,7 +137,7 @@ impl Item {
                 Command::Watch { .. } => {
                     aim.overlay.inspect = true;
                     aim.overlay.watch = true;
-                    aim.text = Some(format!("{} · ends turn", self.title));
+                    aim.text = Some(format!("{} · ends turn", self.title()));
                 }
                 Command::Delay { .. } => {
                     aim.text = Some("Move to the back of this round’s queue".to_string())
@@ -137,7 +146,7 @@ impl Item {
                     targeting::part(aim, sim, memory, names, actor, at);
                 }
                 Command::AttackPart { at, .. } if self.enabled => {
-                    let mut text = self.title.clone();
+                    let mut text = self.title();
                     targeting::consequences(
                         &mut aim.overlay,
                         sim,
@@ -161,11 +170,11 @@ impl Item {
                 Command::Attack { target, .. } => {
                     if let Some(t) = b.unit(target) {
                         let chance = sim::battle::hit_chance(actor.pos(), t.pos(), t.facing());
-                        aim.text = Some(format!("{} · {chance}% hit", self.title));
+                        aim.text = Some(format!("{} · {chance}% hit", self.title()));
                     }
                 }
                 _ => {
-                    forecast(sim, memory, aim, cmd, &self.title);
+                    forecast(sim, memory, aim, cmd, &self.title());
                 }
             }
         }
@@ -173,7 +182,11 @@ impl Item {
             && self.mode().is_none()
             && let Err(e) = b.check(g, cmd)
         {
-            aim.text = Some(format!("{}\n{}", self.title, explain(StepError::Battle(e))));
+            aim.text = Some(format!(
+                "{}\n{}",
+                self.title(),
+                explain(StepError::Battle(e))
+            ));
         }
     }
 }
@@ -182,13 +195,83 @@ fn ap(units: u16) -> String {
     format!("{} AP", f32::from(units) / f32::from(UNITS_PER_AP))
 }
 
+// Never inspect the far end of a hidden link, even just to choose a glyph.
+fn fixture_action(
+    g: &TileGrid,
+    memory: &FogMemory,
+    at: GridPos,
+    fixture: Fixture,
+) -> (Icon, &'static str) {
+    let hidden = inspection::hidden_link(g, memory, at);
+    let icon = match fixture {
+        Fixture::Door => Icon::OpenShutter,
+        Fixture::Console { .. } => Icon::UseConsole,
+        Fixture::Lift => Icon::RideLift,
+        Fixture::Vent => Icon::PurgeSteam,
+        Fixture::Device(device) => match device {
+            Device::Door => {
+                return if g.walk_door(at) {
+                    (Icon::OpenDoor, "Open door")
+                } else {
+                    (Icon::CloseDoor, "Close door")
+                };
+            }
+            Device::Curtain => {
+                return if g.screened(at) {
+                    (Icon::OpenCurtain, "Open curtain")
+                } else {
+                    (Icon::DrawCurtain, "Draw curtain")
+                };
+            }
+            Device::Bridge(_) if hidden => Icon::ToggleBridge,
+            Device::Bridge(q) => {
+                return if g.folded(q) {
+                    (Icon::ExtendBridge, "Extend bridge")
+                } else {
+                    (Icon::RetractBridge, "Retract bridge")
+                };
+            }
+            Device::Hatch(_) if hidden => Icon::ToggleHatch,
+            Device::Hatch(q) => {
+                return if g.folded(q) {
+                    (Icon::CloseHatch, "Close hatch")
+                } else {
+                    (Icon::OpenHatch, "Open hatch")
+                };
+            }
+            Device::Shutoff(_) if hidden => Icon::ToggleLine,
+            Device::Shutoff(q) => {
+                return if g.switched(q) {
+                    (Icon::RestoreLine, "Restore line")
+                } else {
+                    (Icon::IsolateLine, "Isolate line")
+                };
+            }
+            Device::Keypad(_) | Device::Locked => Icon::UseKeypad,
+            Device::Hydrant => Icon::OpenHydrant,
+            Device::Load(_) => Icon::ReleaseLoad,
+            Device::Barrel | Device::Cart => Icon::Shove,
+            Device::Shelf(_) => Icon::SlideShelves,
+            Device::Drain => Icon::DrainSpills,
+            Device::Address => Icon::DirectCivilians,
+        },
+    };
+    (icon, fixture_label(fixture))
+}
+
 fn item(sim: &BattleSim, actor: &Unit, cmd: Command, memory: &FogMemory) -> Item {
     let g = sim.state().grid();
     let b = sim.battle().unwrap();
     let attack = u16::from(ATTACK_AP) * UNITS_PER_AP;
     let shot = |mode: ShotMode| actor.weapon().map_or(0, |w| mode.ap_units(w));
-    let (name, cost) = match cmd {
+    let (icon, name, cost) = match cmd {
         Command::Trial { order, .. } => (
+            match order {
+                sim::battle::trial::TrialOrder::Collect => Icon::CollectRegister,
+                sim::battle::trial::TrialOrder::Return => Icon::ToAmarant,
+                sim::battle::trial::TrialOrder::Transmit => Icon::ToPanorama,
+                sim::battle::trial::TrialOrder::Extract => Icon::ExtractAgent,
+            },
             crate::trial::label(b.ward().is_some(), order),
             order.ap_units(),
         ),
@@ -197,7 +280,9 @@ fn item(sim: &BattleSim, actor: &Unit, cmd: Command, memory: &FogMemory) -> Item
                 .is_some_and(|to| g.in_bounds(to) && !memory.visible.contains(&to))
             {
                 return Item {
-                    title: "Pull back · Unseen step".into(),
+                    icon: Icon::PullBack,
+                    name: "Pull back",
+                    detail: "Unseen step".into(),
                     enabled: true,
                     commands: vec![cmd],
                 };
@@ -207,15 +292,28 @@ fn item(sim: &BattleSim, actor: &Unit, cmd: Command, memory: &FogMemory) -> Item
                 .ok()
                 .and_then(|to| sim::battle::step_cost(g, actor.pos(), to))
                 .unwrap_or(STRAIGHT_STEP_UNITS);
-            ("Pull back", step + rescue::PULL_EXTRA_AP * UNITS_PER_AP)
+            (
+                Icon::PullBack,
+                "Pull back",
+                step + rescue::PULL_EXTRA_AP * UNITS_PER_AP,
+            )
         }
-        Command::CarryCivilian { .. } => ("Pick up", rescue::PICK_UP_AP * UNITS_PER_AP),
-        Command::SetDownCivilian { to, .. } if to == actor.pos() => ("Evacuate patient", 0),
-        Command::SetDownCivilian { .. } => ("Set down", rescue::SET_DOWN_AP * UNITS_PER_AP),
-        Command::Shove { .. } => ("Shove", SHOVE_AP * UNITS_PER_AP),
-        Command::BreakRail { .. } => ("Break rail", attack),
-        Command::ShootRail { .. } => ("Shoot rail", shot(ShotMode::Standard)),
+        Command::CarryCivilian { .. } => {
+            (Icon::PickUp, "Pick up", rescue::PICK_UP_AP * UNITS_PER_AP)
+        }
+        Command::SetDownCivilian { to, .. } if to == actor.pos() => {
+            (Icon::EvacuatePatient, "Evacuate patient", 0)
+        }
+        Command::SetDownCivilian { .. } => (
+            Icon::SetDown,
+            "Set down",
+            rescue::SET_DOWN_AP * UNITS_PER_AP,
+        ),
+        Command::Shove { .. } => (Icon::Shove, "Shove", SHOVE_AP * UNITS_PER_AP),
+        Command::BreakRail { .. } => (Icon::BreakRail, "Break rail", attack),
+        Command::ShootRail { .. } => (Icon::ShootRail, "Shoot rail", shot(ShotMode::Standard)),
         Command::Drop { to, .. } => (
+            Icon::Drop,
             "Drop",
             if actor.pos().x != to.x && actor.pos().y != to.y {
                 DIAGONAL_STEP_UNITS
@@ -224,76 +322,40 @@ fn item(sim: &BattleSim, actor: &Unit, cmd: Command, memory: &FogMemory) -> Item
             },
         ),
         Command::Interact { at, .. } => {
-            let name = if inspection::hidden_link(g, memory, at) {
-                fixture_label(g.fixture(at).unwrap())
-            } else {
-                match g.device(at) {
-                    Some(Device::Door) => {
-                        if g.walk_door(at) {
-                            "Open door"
-                        } else {
-                            "Close door"
-                        }
-                    }
-                    Some(Device::Curtain) => {
-                        if g.screened(at) {
-                            "Open curtain"
-                        } else {
-                            "Draw curtain"
-                        }
-                    }
-                    Some(Device::Bridge(q)) => {
-                        if g.folded(q) {
-                            "Extend bridge"
-                        } else {
-                            "Retract bridge"
-                        }
-                    }
-                    Some(Device::Hatch(q)) => {
-                        if g.folded(q) {
-                            "Close hatch"
-                        } else {
-                            "Open hatch"
-                        }
-                    }
-                    Some(Device::Shutoff(q)) => {
-                        if g.switched(q) {
-                            "Restore line"
-                        } else {
-                            "Isolate line"
-                        }
-                    }
-                    _ => fixture_label(g.fixture(at).unwrap()),
-                }
-            };
-            (name, b.interaction_cost(actor.id(), g.fixture(at).unwrap()))
+            let fixture = g.fixture(at).unwrap();
+            let (icon, name) = fixture_action(g, memory, at, fixture);
+            (icon, name, b.interaction_cost(actor.id(), fixture))
         }
-        Command::Watch { .. } => ("Guard", shot(ShotMode::Standard)),
-        Command::Delay { .. } => ("Delay turn", 0),
-        Command::AttackPart { at, .. } => (
-            if g.device(at).is_some() {
-                "Strike fixture"
-            } else {
-                "Strike cover"
-            },
-            attack,
-        ),
-        Command::TerrainShot { .. } => ("Shoot part", shot(ShotMode::Standard)),
-        Command::Attack { .. } => ("Melee", attack),
+        Command::Watch { .. } => (Icon::Guard, "Guard", shot(ShotMode::Standard)),
+        Command::Delay { .. } => (Icon::DelayTurn, "Delay turn", 0),
+        Command::AttackPart { at, .. } if g.device(at).is_some() => {
+            (Icon::StrikeFixture, "Strike fixture", attack)
+        }
+        Command::AttackPart { .. } => (Icon::StrikeCover, "Strike cover", attack),
+        Command::TerrainShot { .. } => (Icon::ShootPart, "Shoot part", shot(ShotMode::Standard)),
+        Command::Attack { .. } => (Icon::Melee, "Melee", attack),
         Command::Evacuate { .. } => (
+            Icon::Evacuate,
             "Evacuate",
             u16::from(sim::civilians::EVACUATE_AP) * UNITS_PER_AP,
         ),
-        Command::Stabilise { .. } | Command::StabiliseCivilian { .. } => {
-            ("Stabilise", sim::soldiers::STABILISE_AP * UNITS_PER_AP)
-        }
+        Command::Stabilise { .. } | Command::StabiliseCivilian { .. } => (
+            Icon::Stabilise,
+            "Stabilise",
+            sim::soldiers::STABILISE_AP * UNITS_PER_AP,
+        ),
         Command::Move { to, .. } => (
+            if actor.pos().z == to.z {
+                Icon::Move
+            } else {
+                Icon::Stairs
+            },
             "Move",
             b.movement_cost(g, actor.id(), actor.pos(), to).unwrap_or(0),
         ),
         _ => {
             let (_, _, mode) = cmd.unit_shot().expect("context action");
-            (targeting::mode_name(mode), shot(mode))
+            (Icon::mode(mode), targeting::mode_name(mode), shot(mode))
         }
     };
     // Like the F shortcut, let the simulation resolve a blocked lift on
@@ -308,7 +370,7 @@ fn item(sim: &BattleSim, actor: &Unit, cmd: Command, memory: &FogMemory) -> Item
         }
         Err(_) => false,
     };
-    let title = if let Some((_, id, mode)) = cmd.unit_shot() {
+    let detail = if let Some((_, id, mode)) = cmd.unit_shot() {
         let target = b.unit(id).expect("visible target");
         let chance = sim::ranged::shot_details(g, actor, target, mode)
             .filter(|_| sim::ranged::sight(g, actor, target.pos()).is_ok())
@@ -318,14 +380,12 @@ fn item(sim: &BattleSim, actor: &Unit, cmd: Command, memory: &FogMemory) -> Item
             );
         format!("{chance}   ·   {}", ap(cost))
     } else {
-        format!(
-            "{name}  ·  {}{}",
-            ap(cost),
-            if enabled { "" } else { "  ×" }
-        )
+        format!("{}{}", ap(cost), if enabled { "" } else { "  ×" })
     };
     Item {
-        title,
+        icon,
+        name,
+        detail,
         enabled,
         commands: vec![cmd],
     }
@@ -391,7 +451,9 @@ pub(super) fn choices(
             })
             .sum::<Option<u16>>()?;
         Some(Item {
-            title: format!("Move here  ·  {}", ap(cost)),
+            icon: Icon::Move,
+            name: "Move here",
+            detail: ap(cost),
             enabled: true,
             commands: path
                 .into_iter()
@@ -623,7 +685,7 @@ pub(super) fn shortcut(
         return;
     };
     let i = item(sim, actor, cmd, memory);
-    if forecast(sim, memory, aim, cmd, &i.title) && click {
+    if forecast(sim, memory, aim, cmd, &i.title()) && click {
         i.issue(sim);
     }
 }
@@ -763,6 +825,47 @@ mod tests {
         BattleSim::new(SimState::mission(builder.build(), 1, battle, 0))
     }
     #[test]
+    fn hidden_controls_do_not_reveal_the_remote_state_through_their_icons() {
+        let control = cell(1, 0);
+        let remote = cell(2, 0);
+        for (device, neutral, visible) in [
+            (Device::Hatch(remote), Icon::ToggleHatch, Icon::OpenHatch),
+            (
+                Device::Bridge(remote),
+                Icon::ToggleBridge,
+                Icon::RetractBridge,
+            ),
+            (Device::Shutoff(remote), Icon::ToggleLine, Icon::IsolateLine),
+        ] {
+            let mut builder = TileGridBuilder::new(4, 4, 1);
+            for at in [control, remote] {
+                builder.place(
+                    at,
+                    MapPart {
+                        kind: PartKind::Floor,
+                        material: Material::Metal,
+                        hp: 8,
+                        owner: None,
+                        value: 0,
+                        embedded: None,
+                    },
+                );
+            }
+            builder.device(control, device);
+            let grid = builder.build();
+            let fixture = grid.fixture(control).unwrap();
+            let mut memory = FogMemory::default();
+            memory.visible.insert(control);
+            assert_eq!(
+                fixture_action(&grid, &memory, control, fixture),
+                (neutral, fixture_label(fixture))
+            );
+            memory.visible.insert(remote);
+            assert_eq!(fixture_action(&grid, &memory, control, fixture).0, visible);
+        }
+    }
+
+    #[test]
     fn click_and_tile_menu_offer_the_same_civilian_first_aid() {
         let at = cell(2, 0);
         let unit = UnitId(1);
@@ -811,12 +914,15 @@ mod tests {
         assert!(menu(&memory).is_none());
         memory.refresh(&sim);
         let options = menu(&memory).unwrap();
-        assert_eq!(options.items.len(), 3);
-        assert!(options.items[1].enabled && options.items[1].title.contains("Pull back"));
-        assert!(options.items[2].enabled && options.items[2].title.contains("Pick up"));
+        assert_eq!(
+            options.items.iter().map(|i| i.icon).collect::<Vec<_>>(),
+            [Icon::Stabilise, Icon::PullBack, Icon::PickUp]
+        );
+        assert!(options.items[1].enabled && options.items[1].title().contains("Pull back"));
+        assert!(options.items[2].enabled && options.items[2].title().contains("Pick up"));
         let item = &options.items[0];
         assert_eq!(item.commands, vec![save]);
-        assert!(item.title.contains("Stabilise") && item.title.contains("2 AP"));
+        assert!(item.title().contains("Stabilise") && item.title().contains("2 AP"));
         item.issue(&mut sim);
         assert!(
             sim.combat_log()
@@ -835,7 +941,7 @@ mod tests {
         let pick = options
             .items
             .iter()
-            .find(|i| i.title.contains("Pick up"))
+            .find(|i| i.title().contains("Pick up"))
             .unwrap();
         pick.issue(&mut sim);
         assert_eq!(
@@ -846,7 +952,7 @@ mod tests {
         let drop = options
             .items
             .iter()
-            .find(|i| i.title.contains("Set down"))
+            .find(|i| i.title().contains("Set down"))
             .unwrap();
         drop.issue(&mut sim);
         assert_eq!(
@@ -878,7 +984,8 @@ mod tests {
                 .any(|i| matches!(i.commands[0], Command::AttackPart { .. }))
         );
         let slide = &c.items[0];
-        assert!(slide.title.contains("1 AP"));
+        assert_eq!(slide.icon, Icon::SlideShelves);
+        assert_eq!(slide.detail, "1 AP");
         let mut aim = ShotHover::default();
         slide.preview(&sim, &memory, &names, &mut aim);
         assert_eq!(aim.landing, Some(cell(1, 1)));

@@ -31,6 +31,18 @@ pub(crate) struct Menu {
     keyboard: bool,
 }
 impl Menu {
+    // Keep a column for the forecast even when the cursor is on the far left.
+    pub(super) fn tile_bounds(&self, window: f32) -> Option<(f32, f32)> {
+        let Screen::Tile(c) = &self.screen else {
+            return None;
+        };
+        let shots = c.has_shots();
+        let width = (if shots { 400_f32 } else { 345. }).min(window - 12.);
+        let cursor = c.cursor.filter(|_| !shots);
+        let left = cursor.map_or(window - width - 18., |p| p.x + 10.);
+        Some((left.max(220.).min(window - width - 6.), width))
+    }
+
     pub(crate) fn active(&self) -> bool {
         self.screen != Screen::Closed
     }
@@ -352,8 +364,58 @@ fn button(
             ..row(4.)
         },
         BackgroundColor(SLATE),
-        children![f.label(title, 15., colour, true)],
-    ));
+    ))
+    .with_children(|p| {
+        if let Pick::Capture(b) = pick
+            && let Some(icon) = Icon::binding(b)
+        {
+            f.icon(p, icon, 18., colour);
+        }
+        p.spawn(f.label(title, 15., colour, true));
+    });
+}
+
+// The whole row remains the hit target, including the icon and cost.
+fn order_row(
+    f: &HudAssets,
+    p: &mut ChildSpawnerCommands,
+    pick: Pick,
+    icon: Icon,
+    name: &str,
+    detail: &str,
+    color: Color,
+) {
+    p.spawn((
+        pick,
+        Node {
+            padding: UiRect::axes(px(10), px(6.5)),
+            border_radius: BorderRadius::all(px(5)),
+            ..row(8.)
+        },
+        BackgroundColor(SLATE),
+    ))
+    .with_children(|p| {
+        f.icon(p, icon, 20., color);
+        p.spawn((
+            Node {
+                flex_grow: 1.,
+                min_width: px(0),
+                ..default()
+            },
+            f.label(name, 15., color, true),
+        ));
+        if pick == Pick::Confirm {
+            f.keycap(p, detail, false);
+        } else {
+            p.spawn((
+                Node {
+                    flex_shrink: 0.,
+                    ..default()
+                },
+                f.label(detail, 15., color, true),
+            ));
+        }
+    });
 }
 
 pub(in crate::battle_view) fn draw(
@@ -400,14 +462,12 @@ pub(in crate::battle_view) fn draw(
         root.align_items = AlignItems::Start;
         root.justify_content = JustifyContent::Start;
     }
-    let width = (if matches!(screen, Screen::Keys { .. }) {
-        440.0_f32
-    } else if matches!(screen, Screen::Tile(c) if c.has_shots()) {
-        400.
-    } else {
-        345.
-    })
-    .min(size.x - 12.);
+    let bounds = menu.tile_bounds(size.x);
+    let width = match bounds {
+        Some((_, width)) => width,
+        None if matches!(screen, Screen::Keys { .. }) => 440_f32.min(size.x - 12.),
+        None => 345_f32.min(size.x - 12.),
+    };
     let tint = if tile {
         Color::NONE
     } else {
@@ -420,18 +480,26 @@ pub(in crate::battle_view) fn draw(
         border_radius: BorderRadius::all(px(10)),
         ..column(if size.y < 500. { 3. } else { 6. })
     };
-    if let Screen::Tile(c) = screen {
+    if let (Screen::Tile(c), Some((left, _))) = (screen, bounds) {
         let h = if c.has_shots() {
             209. + (c.items.len() - 3) as f32 * 40.
         } else {
             97. + c.items.len() as f32 * 40.
         };
-        let cursor = if c.has_shots() { None } else { c.cursor }
-            .unwrap_or(Vec2::new(size.x - width - 28., size.y * 0.43));
-        card.left = px((cursor.x + 10.).min(size.x - width - 6.).max(6.));
+        let cursor_y = c
+            .cursor
+            .filter(|_| !c.has_shots())
+            .map_or(size.y * 0.43, |p| p.y);
+        card.left = px(left);
         // Leave the action strip visible when there is room above it.
-        let footer = if size.y >= h + 90. { 84. } else { 6. };
-        card.top = px(cursor.y.min(size.y - h - footer).max(6.));
+        let footer = if size.y < h + 86. {
+            6.
+        } else if size.x < 1020. {
+            76.
+        } else {
+            102.
+        };
+        card.top = px(cursor_y.min(size.y - h - footer).max(6.));
     }
     commands
         .spawn((Root, GlobalZIndex(200), root, BackgroundColor(tint)))
@@ -441,11 +509,17 @@ pub(in crate::battle_view) fn draw(
                 BackgroundColor(Color::srgb(0.04, 0.105, 0.14)),
                 BorderColor::all(RIM),
             ))
-            .with_children(|p| content(p, &f, screen, &keys));
+            .with_children(|p| content(p, &f, screen, &keys, width));
         });
 }
 
-fn content(p: &mut ChildSpawnerCommands, f: &HudAssets, screen: &Screen, keys: &Bindings) {
+fn content(
+    p: &mut ChildSpawnerCommands,
+    f: &HudAssets,
+    screen: &Screen,
+    keys: &Bindings,
+    width: f32,
+) {
     match screen {
         Screen::Closed | Screen::Cursor(_) => (),
         Screen::Pause => {
@@ -510,17 +584,24 @@ fn content(p: &mut ChildSpawnerCommands, f: &HudAssets, screen: &Screen, keys: &
                             BackgroundColor(SLATE),
                         ))
                         .with_children(|p| {
-                            p.spawn(f.label(
-                                format!(
-                                    "{}   {}",
-                                    keys.label(key),
-                                    crate::battle_view::targeting::mode_name(mode)
-                                ),
-                                15.,
-                                if selected { MINT } else { color },
-                                true,
-                            ));
-                            p.spawn(f.label(&item.title, 14., color, true));
+                            let tint = if selected && item.enabled {
+                                MINT
+                            } else {
+                                color
+                            };
+                            let key = keys.label(key);
+                            let small = width < 380. || key.chars().count() > 2;
+                            p.spawn(row(4.)).with_children(|p| {
+                                f.icon(p, item.icon, if small { 16. } else { 20. }, tint);
+                                p.spawn(f.label(
+                                    item.name,
+                                    if small { 12. } else { 14. },
+                                    tint,
+                                    true,
+                                ));
+                                f.keycap(p, key, false);
+                            });
+                            p.spawn(f.label(&item.detail, 14., color, true));
                         });
                     }
                 });
@@ -531,38 +612,44 @@ fn content(p: &mut ChildSpawnerCommands, f: &HudAssets, screen: &Screen, keys: &
                 .enumerate()
                 .filter(|(_, item)| item.mode().is_none())
             {
-                button(
+                let color = if !item.enabled {
+                    MUTED
+                } else if c.selected == i {
+                    MINT
+                } else {
+                    WHITE
+                };
+                order_row(
                     f,
                     p,
                     Pick::Order(i),
-                    &item.title,
-                    if !item.enabled {
-                        MUTED
-                    } else if c.selected == i {
-                        MINT
-                    } else {
-                        WHITE
-                    },
+                    item.icon,
+                    item.name,
+                    &item.detail,
+                    color,
                 );
             }
             if shots {
                 let item = &c.items[c.selected];
-                let title = item
-                    .mode()
-                    .map(crate::battle_view::targeting::mode_name)
-                    .unwrap_or_else(|| item.title.split("  ·").next().unwrap_or(&item.title));
-                let label = if item.enabled {
-                    format!("Enter    Confirm {title}")
+                if item.enabled {
+                    order_row(
+                        f,
+                        p,
+                        Pick::Confirm,
+                        Icon::Confirm,
+                        &format!("Confirm {}", item.name),
+                        "Enter",
+                        MINT,
+                    );
                 } else {
-                    format!("{title} unavailable  ·  See preview")
-                };
-                button(
-                    f,
-                    p,
-                    Pick::Confirm,
-                    label,
-                    if item.enabled { MINT } else { GOLD },
-                );
+                    button(
+                        f,
+                        p,
+                        Pick::Confirm,
+                        format!("{} unavailable  ·  See preview", item.name),
+                        GOLD,
+                    );
+                }
             }
             let hint = if c.items.is_empty() {
                 "No actions here     ·     Esc to close".to_owned()

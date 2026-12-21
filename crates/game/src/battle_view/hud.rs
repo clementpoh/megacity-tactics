@@ -1,5 +1,6 @@
 //! Tactical panels. Hit-test the same physical rectangles Bevy rendered, so
 //! clicking a control never also selects a tile behind it.
+use super::icons::Icon;
 use super::{
     BattlePaused, BattleSim, CombatLogExpanded, ShotHover, civic_status, explain, squad_active,
     unit_status,
@@ -27,6 +28,7 @@ pub(super) const CORAL: Color = Color::srgb(1., 0.57, 0.49);
 
 #[derive(Resource, Default)]
 pub(super) struct HudAssets {
+    icons: Handle<Image>,
     regular: Handle<Font>,
     bold: Handle<Font>,
     portraits: Option<[Handle<Image>; super::SERVICE_NUMBERS.len()]>,
@@ -45,6 +47,7 @@ pub(super) fn load_assets(
             assets.bold = server.load("fonts/FiraSans-Bold.ttf");
         }
         if images.is_some() {
+            assets.icons = server.load("ui/tactical.png");
             assets.portraits = Some(std::array::from_fn(|i| {
                 server.load(format!("portraits/{:02}.png", i + 1))
             }));
@@ -72,6 +75,34 @@ pub(super) enum Action {
     Close,
 }
 
+impl Action {
+    fn binding(self) -> Option<Bind> {
+        Some(match self {
+            Self::Mode(ShotMode::Quick) => Bind::Quick,
+            Self::Mode(ShotMode::Standard) => Bind::Standard,
+            Self::Mode(ShotMode::Aimed) => Bind::Aimed,
+            Self::Focus => Bind::Focus,
+            Self::Help => Bind::Help,
+            Self::Log => Bind::Log,
+            Self::Target => Bind::Target,
+            Self::Watch => Bind::Watch,
+            Self::Delay => Bind::Delay,
+            Self::End => Bind::End,
+            Self::Objective => Bind::Objective,
+            Self::Older => Bind::Older,
+            Self::Newer => Bind::Newer,
+            Self::Close => return None,
+        })
+    }
+}
+
+#[derive(Clone, Copy)]
+enum ButtonLayout {
+    Full,
+    Tight,
+    Stacked,
+}
+
 #[derive(Resource, Default)]
 pub struct HudInput {
     pub(super) pressed: Option<Action>,
@@ -91,20 +122,20 @@ pub(super) fn shortcut(keys: &Keyboard) -> Option<Action> {
         return Some(Action::Close);
     }
     [
-        (Bind::Quick, Action::Mode(ShotMode::Quick)),
-        (Bind::Standard, Action::Mode(ShotMode::Standard)),
-        (Bind::Aimed, Action::Mode(ShotMode::Aimed)),
-        (Bind::Watch, Action::Watch),
-        (Bind::Help, Action::Help),
-        (Bind::Log, Action::Log),
-        (Bind::Target, Action::Target),
-        (Bind::Focus, Action::Focus),
-        (Bind::Objective, Action::Objective),
-        (Bind::Older, Action::Older),
-        (Bind::Newer, Action::Newer),
+        Action::Mode(ShotMode::Quick),
+        Action::Mode(ShotMode::Standard),
+        Action::Mode(ShotMode::Aimed),
+        Action::Watch,
+        Action::Help,
+        Action::Log,
+        Action::Target,
+        Action::Focus,
+        Action::Objective,
+        Action::Older,
+        Action::Newer,
     ]
     .into_iter()
-    .find_map(|(key, action)| keys.pressed(key).then_some(action))
+    .find(|action| action.binding().is_some_and(|b| keys.pressed(b)))
 }
 
 pub(super) fn input(
@@ -300,6 +331,23 @@ fn button_color(action: Action, hovered: bool) -> Color {
 }
 
 impl HudAssets {
+    fn icon(&self, p: &mut ChildSpawnerCommands, icon: Icon, size: f32, color: Color) {
+        p.spawn((
+            ImageNode {
+                image: self.icons.clone(),
+                rect: Some(icon.rect()),
+                color,
+                ..default()
+            },
+            Node {
+                width: px(size),
+                height: px(size),
+                flex_shrink: 0.,
+                ..default()
+            },
+        ));
+    }
+
     fn portrait(&self, parent: &mut ChildSpawnerCommands, unit: &sim::battle::Unit, size: f32) {
         if unit.side() == Side::Squad
             && let Some(set) = self.portraits.as_ref()
@@ -331,43 +379,69 @@ impl HudAssets {
         )
     }
 
+    fn keycap(&self, p: &mut ChildSpawnerCommands, key: &str, primary: bool) {
+        p.spawn((
+            Node {
+                padding: UiRect::axes(px(4), px(2)),
+                border_radius: BorderRadius::all(px(4)),
+                ..default()
+            },
+            BackgroundColor(if primary {
+                Color::srgba(0., 0., 0., 0.12)
+            } else {
+                INK
+            }),
+            children![self.label(key, 12., if primary { INK } else { MINT }, true)],
+        ));
+    }
+
     fn button(
         &self,
         parent: &mut ChildSpawnerCommands,
         action: Action,
-        key: &str,
+        keys: &Bindings,
         title: &str,
-        tight: bool,
+        layout: ButtonLayout,
     ) {
+        let Some(binding) = action.binding() else {
+            return;
+        };
         let primary = action == Action::End;
         let color = if primary { INK } else { WHITE };
+        let (height, padding, font, size, gap) = match layout {
+            ButtonLayout::Full => (42, 8, 15., 20., 6.),
+            ButtonLayout::Tight => (34, 5, 14., 16., 4.),
+            ButtonLayout::Stacked => (46, 7, 13., 16., 4.),
+        };
+        let stacked = matches!(layout, ButtonLayout::Stacked);
         parent
             .spawn((
                 action,
                 Node {
-                    height: px(if tight { 34 } else { 42 }),
-                    padding: UiRect::horizontal(px(if tight { 8 } else { 13 })),
+                    height: px(height),
+                    padding: UiRect::horizontal(px(padding)),
                     border_radius: BorderRadius::all(px(7)),
-                    ..row(7.)
+                    justify_content: JustifyContent::Center,
+                    align_items: AlignItems::Center,
+                    ..if stacked { column(2.) } else { row(gap) }
                 },
                 BackgroundColor(button_color(action, false)),
             ))
             .with_children(|p| {
-                p.spawn((
-                    Node {
-                        padding: UiRect::axes(px(5), px(2)),
-                        border_radius: BorderRadius::all(px(4)),
-                        ..default()
-                    },
-                    BackgroundColor(if primary {
-                        Color::srgba(0., 0., 0., 0.12)
-                    } else {
-                        INK
-                    }),
-                    children![self.label(key, 12., if primary { INK } else { MINT }, true)],
-                ));
-                if !title.is_empty() {
-                    p.spawn(self.label(title, if tight { 14. } else { 16. }, color, true));
+                let contents = |p: &mut ChildSpawnerCommands| {
+                    if let Some(icon) = Icon::binding(binding) {
+                        self.icon(p, icon, size, color);
+                    }
+                    if !stacked {
+                        p.spawn(self.label(title, font, color, true));
+                    }
+                    self.keycap(p, keys.label(binding), primary);
+                };
+                if stacked {
+                    p.spawn(row(gap)).with_children(contents);
+                    p.spawn(self.label(title, font, color, true));
+                } else {
+                    contents(p);
                 }
             });
     }
@@ -383,6 +457,7 @@ pub(super) struct Snapshot {
     level: Option<u8>,
     hint: Option<String>,
     hint_left: bool,
+    tile_left: Option<f32>,
     help: bool,
     log: bool,
     page: usize,
@@ -407,13 +482,15 @@ pub(super) fn render(
 ) {
     let visible = paused.is_none() && results.is_none_or(|r| r.0.is_none());
     let battle = sim.battle().filter(|_| visible);
+    let size = windows
+        .single()
+        .map_or(Vec2::new(1280., 720.), Window::size);
     let snapshot = battle.map(|_| Snapshot {
         keys: bindings.clone(),
         mode: input.mode,
         version: sim.version(),
-        size: windows
-            .single()
-            .map_or(Vec2::new(1280., 720.), Window::size),
+        size,
+        tile_left: menu.tile_bounds(size.x).map(|(left, _)| left),
         level: view.and_then(|v| v.0.focused_level()),
         hint_left: menu.inspecting()
             || windows.single().is_ok_and(|w| {
@@ -778,8 +855,37 @@ impl Layout<'_> {
         let f = self.assets;
         let m = self.margin;
         // Leave room for the agent panel and all six action buttons.
-        let t = self.tight || self.state.size.x < 1240.;
-        let narrow = self.state.size.x < 1040.;
+        // Long rebound shortcuts need more space than single-letter defaults.
+        let defaults = Bindings::default();
+        let extra: usize = [
+            Bind::Help,
+            Bind::Log,
+            Bind::Target,
+            Bind::Watch,
+            Bind::Delay,
+            Bind::End,
+            Bind::Focus,
+        ]
+        .into_iter()
+        .map(|b| {
+            self.state
+                .keys
+                .label(b)
+                .chars()
+                .count()
+                .saturating_sub(defaults.label(b).chars().count())
+        })
+        .sum();
+        let available = self.state.size.x - extra as f32 * 8.;
+        let t = self.tight || available < 1280.;
+        let narrow = available < 1060.;
+        let layout = if narrow {
+            ButtonLayout::Stacked
+        } else if t {
+            ButtonLayout::Tight
+        } else {
+            ButtonLayout::Full
+        };
         let active = battle.active().and_then(|id| battle.unit(id));
         let squad = active.is_some_and(|unit| unit.side() == Side::Squad);
         let tint = if squad { MINT } else { CORAL };
@@ -788,7 +894,7 @@ impl Layout<'_> {
                 bottom: px(m),
                 left: px(m),
                 padding: UiRect::axes(px(if t { 10 } else { 15 }), px(10)),
-                ..row(if t { 10. } else { 18. })
+                ..row(if t { 8. } else { 13. })
             }))
             .with_children(|p| {
                 if let Some(outcome) = battle.outcome() {
@@ -869,13 +975,7 @@ impl Layout<'_> {
                     });
                 });
                 if squad && !narrow {
-                    f.button(
-                        p,
-                        Action::Focus,
-                        self.state.keys.label(Bind::Focus),
-                        "Focus",
-                        t,
-                    );
+                    f.button(p, Action::Focus, &self.state.keys, "Focus", layout);
                 }
             });
         commands
@@ -889,44 +989,20 @@ impl Layout<'_> {
                 f.button(
                     p,
                     Action::Help,
-                    self.state.keys.label(Bind::Help),
+                    &self.state.keys,
                     if narrow { "Help" } else { "Controls" },
-                    t,
+                    layout,
                 );
-                f.button(p, Action::Log, self.state.keys.label(Bind::Log), "Log", t);
+                f.button(p, Action::Log, &self.state.keys, "Log", layout);
                 if squad && battle.outcome().is_none() {
                     if active.is_some_and(|u| {
                         u.weapon().is_some() && battle.crowd().passenger(u.id()).is_none()
                     }) {
-                        f.button(
-                            p,
-                            Action::Target,
-                            self.state.keys.label(Bind::Target),
-                            if narrow { "" } else { "Target" },
-                            t,
-                        );
-                        f.button(
-                            p,
-                            Action::Watch,
-                            self.state.keys.label(Bind::Watch),
-                            if narrow { "" } else { "Guard" },
-                            t,
-                        );
+                        f.button(p, Action::Target, &self.state.keys, "Target", layout);
+                        f.button(p, Action::Watch, &self.state.keys, "Guard", layout);
                     }
-                    f.button(
-                        p,
-                        Action::Delay,
-                        self.state.keys.label(Bind::Delay),
-                        if narrow { "" } else { "Delay" },
-                        t,
-                    );
-                    f.button(
-                        p,
-                        Action::End,
-                        self.state.keys.label(Bind::End),
-                        "End turn",
-                        t,
-                    );
+                    f.button(p, Action::Delay, &self.state.keys, "Delay", layout);
+                    f.button(p, Action::End, &self.state.keys, "End turn", layout);
                 }
             });
     }
@@ -940,12 +1016,12 @@ impl Layout<'_> {
             .collect();
         let compact = self.state.size.y < 610. || self.state.size.x < 620.;
         let font = if compact { 12. } else { 14. };
-        let width = if compact { 512. } else { 600. };
+        let width: f32 = if compact { 530. } else { 620. };
         let card = Node {
             position_type: PositionType::Absolute,
             right: px(self.margin),
             bottom: px(bottom),
-            width: px(width),
+            width: px(width.min(self.state.size.x - 2. * self.margin)),
             padding: UiRect::all(px(12)),
             border_radius: BorderRadius::all(px(10)),
             ..column(5.)
@@ -981,6 +1057,9 @@ impl Layout<'_> {
                                 };
                                 p.spawn(row(4.)).with_children(|p| {
                                     p.spawn((key, f.label(keys.label(b), font, GOLD, true)));
+                                    if let Some(icon) = Icon::binding(b) {
+                                        f.icon(p, icon, font, WHITE);
+                                    }
                                     p.spawn(f.label(b.title(), font, WHITE, false));
                                 });
                             }
@@ -1035,18 +1114,18 @@ impl Layout<'_> {
                             f.button(
                                 p,
                                 Action::Older,
-                                self.state.keys.label(Bind::Older),
+                                &self.state.keys,
                                 "Older",
-                                true,
+                                ButtonLayout::Tight,
                             );
                         }
                         if page > 0 {
                             f.button(
                                 p,
                                 Action::Newer,
-                                self.state.keys.label(Bind::Newer),
+                                &self.state.keys,
                                 "Newer",
-                                true,
+                                ButtonLayout::Tight,
                             );
                         }
                     });
@@ -1070,6 +1149,15 @@ impl Layout<'_> {
             if let Some(text) = message
                 && (!self.state.log || self.state.size.x >= 760.)
             {
+                // Give Bevy a definite text width when the tile card narrows
+                // the preview, so wrapped lines contribute their full height.
+                let limit = self.state.size.x * 0.48;
+                let width = self
+                    .state
+                    .tile_left
+                    .map(|left| (left - m - 6.).max(160.))
+                    .filter(|&width| width < limit)
+                    .map_or(Val::Auto, px);
                 commands
                     .spawn(plate(Node {
                         bottom: px(bottom),
@@ -1083,7 +1171,8 @@ impl Layout<'_> {
                         } else {
                             Val::Auto
                         },
-                        max_width: percent(48),
+                        width,
+                        max_width: px(limit),
                         padding: UiRect::axes(px(13), px(9)),
                         ..column(3.)
                     }))

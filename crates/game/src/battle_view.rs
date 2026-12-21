@@ -10,6 +10,7 @@ use std::time::Duration;
 
 mod feedback;
 mod hud;
+mod icons;
 mod inspection;
 use crate::controls::{Bind, Bindings, CONTEXT, Keyboard, SELECT};
 pub(crate) use hud::menu::{Menu, free};

@@ -120,16 +120,27 @@ fn focus_preserves_zoom_and_restart_resets_the_view_and_history() {
     assert!(!app.world().resource::<CombatLogExpanded>().0);
 }
 
+// Mode names also appear as passive status text on the agent panel.
+fn icon_row(world: &mut World, name: &str) -> Entity {
+    world
+        .query::<(&Text, &ChildOf)>()
+        .iter(world)
+        .filter(|(text, _)| text.0 == name)
+        .map(|(_, parent)| parent.parent())
+        .find(|&row| {
+            world.get::<Children>(row).is_some_and(|children| {
+                children
+                    .iter()
+                    .any(|e| world.get::<ImageNode>(e).is_some_and(|i| i.rect.is_some()))
+            })
+        })
+        .unwrap_or_else(|| panic!("missing icon beside {name}"))
+}
+
 fn hover_button(app: &mut App, name: &str) {
     let world = app.world_mut();
     // Supply the physical rectangles normally computed by the UI layout pass.
-    let button = world
-        .query::<(&Text, &ChildOf)>()
-        .iter(world)
-        .find(|(text, _)| text.0 == name)
-        .unwrap_or_else(|| panic!("missing button {name}"))
-        .1
-        .parent();
+    let button = icon_row(world, name);
     let panel = world.get::<ChildOf>(button).unwrap().parent();
     let point = Vec2::new(430., 340.);
     for entity in [button, panel] {
@@ -252,11 +263,11 @@ fn pointer_and_keyboard_share_the_target_panel_and_confirm_once() {
     assert!(shows(&mut app, "1  Quick · 1.5 AP · 55% base"));
     hover_button(&mut app, "Target");
     left(&mut app);
-    hover_button(&mut app, "1   Quick");
+    hover_button(&mut app, "Quick");
     left(&mut app);
     assert!(shows(&mut app, "Confirm Quick"));
     assert!(app.world().resource::<BattleSim>().log().is_empty());
-    hover_button(&mut app, "Enter    Confirm Quick");
+    hover_button(&mut app, "Confirm Quick");
     left(&mut app);
     assert!(matches!(
         app.world().resource::<BattleSim>().log(),
@@ -345,7 +356,17 @@ fn unaffordable_choice_stays_open_and_respects_remapped_keys() {
     for key in [Enter, ArrowUp, ArrowUp, Enter, Enter, Tab, KeyJ, Enter] {
         press(&mut app, key);
     }
-    assert!(shows(&mut app, "J   Aimed"));
+    // The remapped key and pictogram must belong to this same mode card.
+    let world = app.world_mut();
+    let aimed = icon_row(world, "Aimed");
+    let children = world.get::<Children>(aimed).unwrap();
+    assert!(
+        children
+            .iter()
+            .filter_map(|e| world.get::<Children>(e))
+            .flatten()
+            .any(|&e| world.get::<Text>(e).is_some_and(|t| t.0 == "J"))
+    );
     assert!(shows(&mut app, "Aimed unavailable"));
     assert!(shows(&mut app, "needs 3 AP"));
     assert_eq!(app.world().resource::<BattleSim>().log().len(), 2);
@@ -831,10 +852,10 @@ fn previously_selected_mode_needs_a_fresh_click_before_confirmation() {
         press(&mut app, key);
     }
     assert!(shows(&mut app, "Confirm Aimed"));
-    hover_button(&mut app, "3   Aimed");
+    hover_button(&mut app, "Aimed");
     left(&mut app);
     assert!(app.world().resource::<BattleSim>().log().is_empty());
-    hover_button(&mut app, "3   Aimed");
+    hover_button(&mut app, "Aimed");
     left(&mut app);
     assert!(matches!(
         app.world().resource::<BattleSim>().log(),
