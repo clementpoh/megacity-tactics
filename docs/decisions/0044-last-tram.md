@@ -29,3 +29,7 @@ Both receipts can pay. Each adds +2 standing (`FAVOUR`, shared with East Ward) w
 Use the same isolated day, disclosure, compensation, and morning settlement as East Ward. Show the status of both offers before filing and the final balances, headline and reply afterwards. No second reward or heat charge comes from the headline. The register and its actions stay in the hospital.
 
 Tactical recording version 10 introduced the trial name, shared orders and filing. [Version 11](0045-dry-ledger.md) retains support for these recordings. Version 9 hospital recordings retain their original command names on input and their state hashes. The campaign journal stays at version 8. Resuming checks the requested case and starts a fresh recording. The missing-worker and press-at-deployment variants are simulation fixtures. The separate proposal for a downed veteran and outside medical help remains a later playtest.
+
+## Playtests menu
+
+The [city picker](../../README.md#playtests) launches each of the three standalone cases from deployment or from a recorded decision. Each checkpoint is a command log ending immediately before the choice. Check its mission, layout, starting hash and final hash before opening a fresh attempt. Restore fog and the combat log through the same path as a resumed recording. Keep the campaign idle and return to the list when the player ends the attempt. The menu changes no mission rules or file formats.

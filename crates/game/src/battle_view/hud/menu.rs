@@ -68,6 +68,7 @@ pub(in crate::battle_view) struct Root;
 pub(in crate::battle_view) enum Pick {
     Back,
     Restart,
+    LeaveTrial,
     Confirm,
     Keys,
     Capture(Bind),
@@ -80,6 +81,8 @@ const ROWS: usize = 8;
 #[allow(clippy::too_many_arguments)]
 pub(in crate::battle_view) fn handle(
     mut menu: ResMut<Menu>,
+    mut commands: Commands,
+    trial: Option<Res<crate::city::PlayingTrial>>,
     mut sim: ResMut<BattleSim>,
     mut bindings: ResMut<Bindings>,
     keys: Res<ButtonInput<KeyCode>>,
@@ -205,6 +208,13 @@ pub(in crate::battle_view) fn handle(
         Screen::Pause => {
             if pick == Some(Pick::Back) {
                 menu.screen = Screen::Closed;
+            } else if trial.is_some()
+                && (pick == Some(Pick::LeaveTrial) || keys.just_pressed(CONFIRM))
+            {
+                menu.screen = Screen::Closed;
+                commands.remove_resource::<crate::city::PlayingTrial>();
+                commands.insert_resource(BattlePaused);
+                commands.insert_resource(MissionResults::default());
             } else if pick == Some(Pick::Keys) || bindings.pressed(&keys, Bind::Settings) {
                 menu.screen = Screen::Keys {
                     page: 0,
@@ -363,7 +373,10 @@ pub(in crate::battle_view) fn draw(
     windows: Query<&Window>,
     roots: Query<Entity, With<Root>>,
     mut last: Local<Option<(Screen, Vec2)>>,
-    paused: Option<Res<BattlePaused>>,
+    (paused, trial): (
+        Option<Res<BattlePaused>>,
+        Option<Res<crate::city::PlayingTrial>>,
+    ),
 ) {
     let size = windows
         .single()
@@ -441,16 +454,31 @@ pub(in crate::battle_view) fn draw(
                 BackgroundColor(Color::srgb(0.04, 0.105, 0.14)),
                 BorderColor::all(RIM),
             ))
-            .with_children(|p| content(p, &f, screen, &keys));
+            .with_children(|p| content(p, &f, screen, &keys, trial.is_some()));
         });
 }
 
-fn content(p: &mut ChildSpawnerCommands, f: &HudAssets, screen: &Screen, keys: &Bindings) {
+fn content(
+    p: &mut ChildSpawnerCommands,
+    f: &HudAssets,
+    screen: &Screen,
+    keys: &Bindings,
+    trial: bool,
+) {
     match screen {
         Screen::Closed | Screen::Cursor(_) => (),
         Screen::Pause => {
             p.spawn(f.label("MISSION MENU", 16., MINT, true));
             button(f, p, Pick::Back, "Esc    Return", WHITE);
+            if trial {
+                button(
+                    f,
+                    p,
+                    Pick::LeaveTrial,
+                    "Enter    End attempt · Playtests",
+                    GOLD,
+                );
+            }
             for (b, pick) in [(Bind::Settings, Pick::Keys), (Bind::Restart, Pick::Restart)] {
                 button(
                     f,

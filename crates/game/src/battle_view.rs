@@ -166,9 +166,20 @@ impl BattleSim {
         file: Option<&std::path::Path>,
     ) -> std::io::Result<FogMemory> {
         let commands = file
-            .map(|path| crate::playtest::trial_commands(path, kind))
+            .map(|path| {
+                let reader = std::io::BufReader::new(std::fs::File::open(path)?);
+                crate::playtest::trial_commands(reader, kind, None)
+            })
             .transpose()?
             .unwrap_or_default();
+        self.start_trial(kind, commands)
+    }
+
+    pub(crate) fn start_trial(
+        &mut self,
+        kind: sim::battle::trial::TrialKind,
+        commands: Vec<Command>,
+    ) -> std::io::Result<FogMemory> {
         let (plan, state) = SimState::trial(kind)
             .ok_or_else(|| std::io::Error::other("Standalone mission is unavailable"))?;
         self.begin(plan, state);

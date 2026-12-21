@@ -564,6 +564,7 @@ impl Layout<'_> {
 
     fn civic(&self, commands: &mut Commands, sim: &BattleSim) {
         let f = self.assets;
+        let compact_trial = self.tight && sim.battle().is_some_and(|b| b.trial().is_some());
         let (report, band, witnesses, press) = civic_status(sim.state(), sim.context());
         let color = match report.scrutiny_band {
             Band::Low => MINT,
@@ -575,17 +576,25 @@ impl Layout<'_> {
             .spawn(plate(Node {
                 right: px(m),
                 top: px(if self.state.size.x < 740. { 78. } else { m }),
-                width: px(if self.tight { 203 } else { 248 }),
+                width: px(if compact_trial {
+                    246
+                } else if self.tight {
+                    203
+                } else {
+                    248
+                }),
                 padding: UiRect::axes(
                     px(if self.tight { 10 } else { 15 }),
                     px(if self.tight { 7 } else { 12 }),
                 ),
-                ..column(4.)
+                ..column(if compact_trial { 2. } else { 4. })
             }))
             .with_children(|p| {
                 if let Some(location) = sim.location() {
-                    p.spawn(f.label(location.title(), 14., GOLD, true));
-                    p.spawn(f.label(location.section(), 14., MUTED, false));
+                    if !compact_trial {
+                        p.spawn(f.label(location.title(), 14., GOLD, true));
+                        p.spawn(f.label(location.section(), 14., MUTED, false));
+                    }
                     if !self.tight && sim.battle().is_none_or(|b| b.trial().is_none()) {
                         p.spawn(f.label(
                             crate::city::fittings::traces::call(location),
@@ -619,7 +628,12 @@ impl Layout<'_> {
                             for (text, colour) in
                                 crate::trial::briefing(sim, b, w, &self.state.keys)
                             {
-                                p.spawn(f.label(text, 13., colour, true));
+                                p.spawn(f.label(
+                                    text,
+                                    if compact_trial { 12. } else { 13. },
+                                    colour,
+                                    true,
+                                ));
                             }
                         } else {
                             p.spawn(f.label(obj.task().brief(), 14., WHITE, true));

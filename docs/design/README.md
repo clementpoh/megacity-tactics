@@ -9,6 +9,8 @@ The design is split by topic:
 | [README.md](README.md) | Vision and pillars, tone, art direction, the player, the core loop |
 | [world.md](world.md) | The city, world and history, the enclaves, Founding Day, off-world colonies |
 | [factions.md](factions.md) | Factions, key characters, relationships, agendas, the faction web, minor organizations |
+| [Playtests](../../README.md#playtests) | Full standalone missions, decision checkpoints and how to switch between them |
+| [evidence.md](evidence.md) | Proposal for retaining, inspecting, researching and sharing evidence at headquarters |
 | [dry-ledger.md](dry-ledger.md) | Tunnel investigation, a private shift list and a reward decided at filing |
 | [last-tram.md](last-tram.md) | Standalone arcade evacuation, a named worker and a press deadline |
 | [east-ward.md](east-ward.md) | Standalone hospital rescue, competing requests, individual departures and the morning edition |

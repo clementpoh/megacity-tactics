@@ -1,6 +1,7 @@
 //! Capture Calyx, the tour, an incident file, mail, the headquarters and a Hub deployment.
 //! Run with `cargo run --example calyx_landmarks_check -- <directory> [width height]`.
 //! Append `sections` after the dimensions for six sets of tactical views.
+//! Use `playtests` for the city, checkpoint picker, shift desk and filing screen.
 //! Use `areas` instead for one front section per area in registry order.
 //! Frame 0 of each set uses normal fog. Frames 1 and 2 are terrain studies.
 //! Use `cutaways` for the six studies with fog on throughout. Compare
@@ -147,6 +148,13 @@ fn main() {
                 Update,
                 study.after(megacity_tactics::fog::apply_terrain_fog),
             );
+    } else if mode.as_deref() == Some("playtests") {
+        app.add_plugins(CityPlugin).add_systems(
+            PreUpdate,
+            playtests
+                .after(bevy::input::InputSystems)
+                .before(bevy::ui::UiSystems::Focus),
+        );
     } else {
         app.add_plugins(CityPlugin).add_systems(
             PreUpdate,
@@ -323,6 +331,29 @@ fn setup(
         IsDefaultUiCamera,
         ShadowLodOrigin,
     ));
+}
+
+fn playtests(
+    mut frame: Local<usize>,
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    mut commands: Commands,
+    camera: Single<&RenderTarget, With<Camera3d>>,
+    out: Res<Output>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    *frame += 1;
+    keys.reset_all();
+    match *frame {
+        50 | 116 => keys.press(KeyCode::Enter),
+        65 => keys.press(KeyCode::Digit8),
+        104 => keys.press(KeyCode::Escape),
+        130 => keys.press(KeyCode::Digit9),
+        45 | 60 | 100 | 111 | 125 | 155 => capture(&mut commands, &camera, &out, *frame),
+        175 => {
+            exit.write(AppExit::Success);
+        }
+        _ => {}
+    }
 }
 
 fn drive(

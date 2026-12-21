@@ -251,8 +251,8 @@ pub fn show_results(
     mut commands: Commands,
     results: Res<MissionResults>,
     (names, bindings): (Res<FactionNames>, Res<crate::controls::Bindings>),
-    panels: Query<Entity, With<ResultsPanel>>,
-    windows: Query<&Window>,
+    (panels, windows): (Query<Entity, With<ResultsPanel>>, Query<&Window>),
+    (server, fonts): (Option<Res<AssetServer>>, Option<Res<Assets<Font>>>),
     mut last: Local<Option<(Vec2, Option<u64>)>>,
 ) {
     let size = windows
@@ -309,6 +309,10 @@ pub fn show_results(
         children![(
             Text::new(lines.join("\n")),
             TextFont {
+                font: server
+                    .filter(|_| trial.is_some() && fonts.is_some())
+                    .map(|s| s.load::<Font>("fonts/FiraSans-Regular.ttf").into())
+                    .unwrap_or_default(),
                 font_size: FontSize::Px(font_size),
                 ..default()
             },

@@ -1147,3 +1147,116 @@ fn old_active_slot_and_recording_retain_stepwise_exit_choices() {
         assert!(!sim.state().persistent_exits());
     }
 }
+
+#[test]
+fn playtest_picker_reaches_each_decision_and_leaves_the_campaign_untouched() {
+    use sim::battle::trial::{Case, Request, TrialKind::*, TrialOrder::*};
+    use sim::results::Disclosure;
+    let mut game = app();
+    let dir = tempfile::tempdir().unwrap();
+    let save = dir.path().join("campaign.json");
+    megacity_tactics::saves::install(&mut game, save.clone()).unwrap();
+    tap(&mut game, KeyCode::Space);
+    let before = city(&game).clone();
+    let journal = std::fs::read(&save).unwrap();
+    tap(&mut game, KeyCode::Enter);
+    tap(&mut game, KeyCode::Space);
+    for (key, kind, order, count) in [
+        (KeyCode::Digit1, EastWard, None, 0),
+        (KeyCode::Digit2, EastWard, Some(Return), 348),
+        (KeyCode::Digit3, EastWard, Some(Transmit), 354),
+        (KeyCode::Digit4, EastWard, None, 367),
+        (KeyCode::Digit5, LastTram, None, 0),
+        (KeyCode::Digit6, LastTram, Some(Extract), 178),
+        (KeyCode::Digit7, DryLedger, None, 0),
+        (KeyCode::Digit8, DryLedger, Some(SendList), 126),
+        (KeyCode::Digit9, DryLedger, None, 338),
+    ] {
+        tap(&mut game, key);
+        assert!(!paused(&game), "{key:?}");
+        let sim = game.world().resource::<BattleSim>();
+        assert_eq!(sim.log().len(), count);
+        let b = sim.battle().unwrap();
+        let trial = b.trial().unwrap();
+        assert_eq!(trial.kind(), kind);
+        assert_eq!(trial.filing(), None);
+        if let Some(order) = order {
+            let unit = b.active().unwrap();
+            let actor = b.unit(unit).unwrap();
+            assert!(trial.actions(sim.state().grid(), actor).any(|a| a == order));
+            if let Case::LastTram(t) = trial.case() {
+                assert_eq!(t.worker(), Request::Open);
+                assert_eq!(t.senate(), Request::Earned);
+                assert_eq!(trial.escaped().len(), 3);
+            }
+            let mut sim = game.world_mut().resource_mut::<BattleSim>();
+            sim.send(Command::Trial { unit, order });
+            assert_eq!(sim.refusal(), None, "{key:?}");
+        } else if count > 0 {
+            let results = game.world().resource::<MissionResults>();
+            assert!(results.0.as_ref().unwrap().cover_up_cost > 0);
+            tap(&mut game, KeyCode::Digit3);
+            let b = game.world().resource::<BattleSim>().battle().unwrap();
+            assert_eq!(b.trial().unwrap().filing(), Some(Disclosure::Publish));
+        } else {
+            assert_eq!(state_hash(sim.state()), state_hash(sim.start()));
+        }
+        tap(&mut game, KeyCode::Escape);
+        tap(&mut game, KeyCode::Enter);
+        assert!(paused(&game));
+        game.update();
+        assert!(game.world().resource::<MissionResults>().0.is_none());
+        assert_eq!(city(&game).campaign, before.campaign);
+        assert_eq!(city(&game).news, before.news);
+        assert_eq!(std::fs::read(&save).unwrap(), journal);
+    }
+    tap(&mut game, KeyCode::Escape);
+    let key = open_district(&game).0;
+    tap(&mut game, key);
+    assert!(city(&game).campaign.mission().is_some());
+    assert!(
+        game.world()
+            .resource::<BattleSim>()
+            .battle()
+            .unwrap()
+            .trial()
+            .is_none()
+    );
+}
+
+#[test]
+fn replaying_a_checkpoint_restores_fog_and_records_a_complete_new_attempt() {
+    use megacity_tactics::fog::FogMemory;
+    let mut game = app();
+    let dir = tempfile::tempdir().unwrap();
+    game.world_mut()
+        .resource_mut::<BattleSim>()
+        .record_to(dir.path().to_owned());
+    tap(&mut game, KeyCode::Enter);
+    tap(&mut game, KeyCode::Digit8);
+    let fog = game.world().resource::<FogMemory>().clone();
+    let at_desk = state_hash(game.world().resource::<BattleSim>().state());
+    tap(&mut game, KeyCode::Space);
+    let after = state_hash(game.world().resource::<BattleSim>().state());
+    assert_ne!(at_desk, after);
+    tap(&mut game, KeyCode::Escape);
+    tap(&mut game, KeyCode::Enter);
+    tap(&mut game, KeyCode::Digit8);
+    assert_eq!(game.world().resource::<FogMemory>(), &fog);
+    assert_eq!(
+        state_hash(game.world().resource::<BattleSim>().state()),
+        at_desk
+    );
+    let mut recorded = std::fs::read_dir(dir.path())
+        .unwrap()
+        .map(|e| state_hash(&replay_file(&e.unwrap().path()).unwrap()))
+        .collect::<Vec<_>>();
+    recorded.sort();
+    let mut expected = [at_desk, after];
+    expected.sort();
+    assert_eq!(recorded, expected);
+    tap(&mut game, KeyCode::Escape);
+    tap(&mut game, KeyCode::KeyR);
+    tap(&mut game, KeyCode::Enter);
+    assert!(game.world().resource::<BattleSim>().log().is_empty());
+}

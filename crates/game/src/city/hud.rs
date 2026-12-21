@@ -27,6 +27,9 @@ const CORAL: Color = Color::srgb(1., 0.57, 0.49);
 pub(super) enum Screen {
     #[default]
     Map,
+    Playtests {
+        failed: bool,
+    },
     Office,
     Mail(usize),
     Tour(usize),
@@ -61,6 +64,8 @@ impl Selection {
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Action {
     Select(usize),
+    Playtests,
+    Play(usize),
     Landmarks,
     Office,
     Mail,
@@ -220,10 +225,10 @@ impl Layout {
                 top: px(m),
                 right: px(m),
                 padding: pad,
-                ..row(m)
+                ..row(8.)
             }))
             .with_children(|p| {
-                if self.size.x > 1090. {
+                if self.size.x > 1270. {
                     p.spawn(self.label(
                         format!("{count} open incident{}", if count == 1 { "" } else { "s" }),
                         16.,
@@ -231,12 +236,21 @@ impl Layout {
                         true,
                     ));
                 }
+                self.button(
+                    p,
+                    Action::Playtests,
+                    if self.size.x > 1080. {
+                        "Playtests  [Enter]"
+                    } else {
+                        "Playtests"
+                    },
+                );
                 use crate::controls::Bind;
                 for (action, key, label, threshold) in [
-                    (Action::Office, Bind::Office, "HQ", 940.),
-                    (Action::Mail, Bind::Mail, "Mail", 940.),
-                    (Action::Landmarks, Bind::Landmarks, "Landmarks", 825.),
-                    (Action::Wait, Bind::Wait, "Wait a day", 740.),
+                    (Action::Office, Bind::Office, "HQ", 1140.),
+                    (Action::Mail, Bind::Mail, "Mail", 1140.),
+                    (Action::Landmarks, Bind::Landmarks, "Landmarks", 1020.),
+                    (Action::Wait, Bind::Wait, "Wait a day", 815.),
                 ] {
                     let text = if self.size.x > threshold {
                         format!("{label}  [{}]", self.keys.label(key))
@@ -244,6 +258,68 @@ impl Layout {
                         label.to_string()
                     };
                     self.button(p, action, text);
+                }
+            });
+    }
+
+    fn playtests(&self, commands: &mut Commands, failed: bool) {
+        use crate::{controls::DISTRICTS, playtest::checkpoints::STARTS};
+        use sim::battle::trial::TrialKind::*;
+        let width = (self.size.x - self.margin * 2.).min(540.);
+        commands
+            .spawn(plate(Node {
+                width: px(width),
+                left: px((self.size.x - width) / 2.),
+                top: px(((self.size.y - if self.small { 458. } else { 588. }) / 2.).max(4.)),
+                padding: UiRect::all(px(self.margin)),
+                ..column(if self.small { 3. } else { 5. })
+            }))
+            .with_children(|p| {
+                p.spawn(Node {
+                    justify_content: JustifyContent::SpaceBetween,
+                    ..row(5.)
+                })
+                .with_children(|p| {
+                    p.spawn(self.label("PLAYTESTS", 21., MINT, true));
+                    self.button(p, Action::Back, "City map  [Esc]");
+                });
+                p.spawn(self.label(
+                    "Campaign paused    ·    Each choice starts a new attempt",
+                    15.,
+                    MUTED,
+                    false,
+                ));
+                let mut previous = None;
+                for (i, start) in STARTS.iter().enumerate() {
+                    if previous != Some(start.kind) {
+                        previous = Some(start.kind);
+                        let title = match start.kind {
+                            EastWard => "EAST WARD    /    Rescue the nurse",
+                            LastTram => "THE LAST TRAM    /    Evacuate three people",
+                            DryLedger => "THE DRY LEDGER    /    Investigate both sites",
+                        };
+                        p.spawn(self.label(title, 16., GOLD, true));
+                    }
+                    self.button(
+                        p,
+                        Action::Play(i),
+                        format!("[{}]     {}", self.keys.label(DISTRICTS[i]), start.label),
+                    );
+                }
+                if failed {
+                    p.spawn(self.label(
+                        "Could not load this start. Try another.",
+                        15.,
+                        CORAL,
+                        true,
+                    ));
+                } else {
+                    p.spawn(self.label(
+                        "Esc then Enter returns here from a playtest.",
+                        15.,
+                        MUTED,
+                        false,
+                    ));
                 }
             });
     }
@@ -746,6 +822,7 @@ pub(super) fn show_city(
     names: Res<FactionNames>,
     selection: Res<Selection>,
     flight: Option<Res<view::Flight>>,
+    trial: Option<Res<super::PlayingTrial>>,
     panels: Query<Entity, With<CityPanel>>,
     server: Option<Res<AssetServer>>,
     fonts: Option<Res<Assets<Font>>>,
@@ -754,7 +831,7 @@ pub(super) fn show_city(
     let size = windows
         .single()
         .map_or(Vec2::new(1280., 720.), Window::size);
-    let state = (size, flight.is_some());
+    let state = (size, flight.is_some() || trial.is_some());
     if *last == Some(state)
         && !bindings.is_changed()
         && !city.is_changed()
@@ -768,7 +845,10 @@ pub(super) fn show_city(
     for panel in &panels {
         commands.entity(panel).despawn();
     }
-    if flight.is_some() || (city.campaign.mission().is_some() && results.0.is_none()) {
+    if trial.is_some()
+        || flight.is_some()
+        || (city.campaign.mission().is_some() && results.0.is_none())
+    {
         return;
     }
     let small = size.x < 985. || size.y < 625.;
@@ -886,6 +966,10 @@ pub(super) fn show_city(
                     });
                 }
             });
+        return;
+    }
+    if let Screen::Playtests { failed } = selection.screen {
+        ui.playtests(&mut commands, failed);
         return;
     }
     if selection.screen == Screen::Office {

@@ -9,7 +9,7 @@ Once the nurse is safe, will the player risk another trip upstairs for someone e
 
 ## Dispatch
 
-Only `--section east-ward` and its recordings opt in. Use the front of `lot-0-3-Hospital`, city seed 1 and mission seed 17. House Amarant has asked for help. Four agents enter with a live civilian crowd, the normal press clock and a Silt in water at (6, 12, 0). Witnesses and their costs come from the simulation. The paper exercise's round and witness count are not fixed events.
+The [Playtests menu](../../README.md#playtests), `--section east-ward` and its recordings opt in. Use the front of `lot-0-3-Hospital`, city seed 1 and mission seed 17. House Amarant has asked for help. Four agents enter with a live civilian crowd, the normal press clock and a Silt in water at (6, 12, 0). Witnesses and their costs come from the simulation. The paper exercise's round and witness count are not fixed events.
 
 The charge nurse C20 is the sole rescue target. Amarant denies that contractors entered. Visiting reception reveals two Caisson signatures. They establish that the contractors arrived. Their fate remains unknown. Reading the sheet is free and does not decide custody or eligibility for a reward.
 
@@ -30,7 +30,7 @@ Use local zero-based grid coordinates. The acting agent must stand on the cell a
 
 Only the carrier can return or transmit. A lost carrier drops the original. A second agent can recover it. Neither dropping it nor recovering it restores the seal. There is at most one receipt. It survives withdrawal, loss of the carrier and failure of the rescue. Leaving the original behind or keeping it sealed earns no favour. No automatic field recovery, later investigation or roster progression is part of this trial.
 
-The tunable values in `battle/ward.rs` are `REGISTER_AP` (1 AP per collection, return or transmission) and `START_HEAT` (5 district heat). Both trials use the tunable `FAVOUR` in `battle/trial.rs` (+2 standing once with the issuer). The receipt is separate from the host's rescue and damage score. For example, a requested rescue worth +10 with no damage and a sealed return gives Amarant +10 + 2 = +12. A failed rescue with no damage and a transmission gives Amarant −10 and Panorama +2.
+The tunable values in `battle/ward.rs` are `REGISTER_AP` (1 AP per collection, return or transmission) and `START_HEAT` (5 district heat). All three trials use the tunable `FAVOUR` in `battle/trial.rs` (+2 standing once with the issuer). The receipt is separate from the host's rescue and damage score. For example, a requested rescue worth +10 with no damage and a sealed return gives Amarant +10 + 2 = +12. A failed rescue with no damage and a transmission gives Amarant −10 and Panorama +2.
 
 ## Filing and the morning edition
 

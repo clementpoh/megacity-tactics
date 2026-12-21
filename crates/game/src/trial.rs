@@ -589,6 +589,6 @@ pub fn debrief(sim: &BattleSim, report: &MissionReport, bindings: &Bindings) -> 
             lines.extend([headline.into(), reply.into()]);
         }
     }
-    lines.push("Esc · Mission menu    /    Close window to leave".into());
+    lines.push("Esc · Mission menu".into());
     lines
 }
