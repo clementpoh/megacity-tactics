@@ -37,6 +37,7 @@ impl Battle {
             };
             unit.hp += u16::from(soldier.toughness);
             unit.soldier = Some(soldier);
+            unit.deeds = lineup.tracks_knacks().then_some(soldier.knacks);
             true
         });
     }
@@ -49,7 +50,7 @@ impl Battle {
         {
             *ap = Ap::empty();
             u.hp = 0;
-            u.watching = false;
+            u.reactions = 0;
             u.wounded = true;
             u.conditions.retain(|c| c.status != Status::KnockedDown);
             u.down = Some(Down::Bleeding(BLEED_OUT_TURNS));
@@ -81,15 +82,25 @@ impl Battle {
         if !in_melee_reach(grid, actor.pos, patient.pos) {
             return Err(BattleError::NotAdjacent);
         }
+        let medic = actor.has_knack(Knack::Medic);
         let ap = self
             .ap_of(unit)
             .spend(STABILISE_AP * UNITS_PER_AP)
             .ok_or(BattleError::NotEnoughAp)?;
         self.set_ap(unit, ap);
-        if let Some((p, _)) = self.units.iter_mut().find(|(u, _)| u.id == target) {
-            p.down = Some(Down::Unconscious(WAKE_TURNS));
+        if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == unit) {
+            u.record_deed(Knack::Medic);
         }
         effects.events.push(Event::Stabilised { unit, target });
+        if let Some((p, _)) = self.units.iter_mut().find(|(u, _)| u.id == target) {
+            if medic {
+                p.down = None;
+                p.hp = WAKE_HP;
+                effects.events.push(Event::Woke { unit: target });
+            } else {
+                p.down = Some(Down::Unconscious(WAKE_TURNS));
+            }
+        }
         Ok(())
     }
 

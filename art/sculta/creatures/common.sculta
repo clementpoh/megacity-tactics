@@ -1,0 +1,6 @@
+units("m")
+# Front is -Y, floor at -0.40. Named limb groups are the moving joints.
+def ring(x,y,w,d) = [(x+w*cos(2*pi*i/10),y+d*sin(2*pi*i/10)) for i in range(10)]
+def carving(rows) = loft(rows,segs=10) | smooth(42)
+# Run a stack of sections from tail to snout.
+def axial(rows) = carving(rows) | rot(90,0,0)

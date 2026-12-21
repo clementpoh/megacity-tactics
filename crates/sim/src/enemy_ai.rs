@@ -27,6 +27,7 @@
 //!
 //! No randomness and no clock, so the same battle always gets the same plan.
 
+mod large;
 use crate::ap::UNITS_PER_AP;
 use crate::battle::{
     ATTACK_AP, Battle, Command, MOVE_AP, STRAIGHT_STEP_UNITS, Side, Unit, UnitKind, in_melee_reach,
@@ -57,6 +58,12 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
     let Some(me_id) = battle.active() else {
         return plan;
     };
+    if battle
+        .unit(me_id)
+        .is_some_and(|u| u.footprint() == crate::battle::Footprint::Square)
+    {
+        return large::plan(grid, battle, me_id);
+    }
     let mut work = battle.clone();
     // `apply` takes the grid mutably (a part attack damages it). The plan never attacks
     // parts, but it plays on a scratch copy so the caller's grid is never touched.
@@ -169,8 +176,7 @@ fn visible_enemies<'a>(
         u.side() != me_side
             && u.down().is_none()
             && observer.is_some_and(|actor| {
-                crate::fog::sees_from_facing(grid, actor.pos(), u.pos(), actor.facing())
-                    || crate::windows::window_sees(grid, battle, u.pos())
+                actor.sees_unit(grid, u) || crate::windows::window_sees(grid, battle, u.pos())
             })
     })
 }
@@ -183,9 +189,9 @@ fn adjacent_enemy(
     me: crate::turn::UnitId,
     me_side: Side,
 ) -> Option<crate::turn::UnitId> {
-    let pos = battle.unit(me)?.pos();
+    let actor = battle.unit(me)?;
     visible_enemies(grid, battle, me, me_side)
-        .filter(|u| in_melee_reach(grid, pos, u.pos()))
+        .filter(|u| actor.contact(grid, u).is_some())
         .min_by_key(|u| u.id())
         .map(|u| u.id())
 }
@@ -198,9 +204,9 @@ pub(crate) fn nearest_enemy(
     me: crate::turn::UnitId,
     me_side: Side,
 ) -> Option<GridPos> {
-    let pos = battle.unit(me)?.pos();
+    let actor = battle.unit(me)?;
     visible_enemies(grid, battle, me, me_side)
-        .min_by_key(|u| (distance(u.pos(), pos), u.id()))
+        .min_by_key(|u| (actor.cells().map(|p| distance(u.pos(), p)).min(), u.id()))
         .map(|u| u.pos())
 }
 

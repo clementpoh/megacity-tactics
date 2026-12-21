@@ -22,6 +22,7 @@ The design is split by topic:
 | [equipment.md](equipment.md) | Weapons, armour and items: slots, wear, throwing, ammunition, the armoury and recovery |
 | [research.md](research.md) | The research web: projects, what each needs, gear owners (draft) |
 | [story.md](story.md) | The threat, research and technology, campaign structure, story arc, pacing |
+| [knacks.md](knacks.md) | Earned abilities, milestones and proposed knacks |
 | [soldiers.md](soldiers.md) | Campaign roster, rescue, recovery and progression, plus proposed knacks |
 | [campaign-balance.md](campaign-balance.md) | Headless campaign comparison, measured results and limitations |
 | [city-proposals.md](city-proposals.md) | Deferred proposals for damage, infrastructure and horror progression |

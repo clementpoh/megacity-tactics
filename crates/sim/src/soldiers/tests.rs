@@ -316,6 +316,11 @@ fn quick_and_guard_train_independently_at_debrief_and_follow_the_person() {
         (veteran.id, veteran.aim, veteran.proficiency),
         (person.id, 1, gains)
     );
+    assert_eq!(person.knacks, Knacks::default());
+    assert_eq!(
+        veteran.knacks,
+        Knacks::checked([1, 1, 0, 0, 0, 0, 0]).unwrap()
+    );
     let mut next = field(next);
     send(&mut next, Command::EndTurn);
     send(&mut next, Command::EndTurn);
@@ -422,6 +427,7 @@ fn a_stray_enemy_hit_only_trains_general_aim() {
     let actor = s.battle().unwrap().unit(LEAD).unwrap();
     assert_eq!(actor.hits(), 1);
     assert_eq!(actor.practice(), Proficiency::default());
+    assert_eq!(actor.pending_knacks(), Knacks::default());
 }
 
 #[test]
@@ -557,3 +563,5 @@ fn senate_aid_after_a_wipe_costs_standing_and_the_next_win() {
         assert_eq!(c.aid_due(), due);
     }
 }
+
+mod knack_cases;

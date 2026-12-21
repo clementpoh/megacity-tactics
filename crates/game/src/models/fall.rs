@@ -98,6 +98,15 @@ impl UnitFall {
     pub(crate) fn collapse(&mut self, elapsed: f32) {
         let start = *self.defeat_start.get_or_insert(self.pose);
         let progress = smooth(elapsed / COLLAPSE_SECONDS);
+        // The four-legged rigs collapse at their own joints, keeping
+        // the footprint upright so the knees can fold toward the floor.
+        if matches!(self.kind, UnitKind::Stoker(_) | UnitKind::Bulwark) {
+            self.pose = Pose {
+                limp: progress,
+                ..Pose::default()
+            };
+            return;
+        }
         let end_roll = if start.roll > 0.2 { 1.48 } else { -1.48 };
         self.pose = Pose {
             roll: start.roll + (end_roll - start.roll) * progress,

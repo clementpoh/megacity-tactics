@@ -115,7 +115,9 @@ impl SimState {
     }
     pub(crate) fn deploy(&mut self, lineup: crate::soldiers::Lineup) {
         if let Some(b) = &mut self.battle {
-            b.deploy(lineup)
+            b.deploy(lineup);
+            // City missions install their roster after the map's anonymous battle.
+            b.scout(&self.grid, None);
         }
     }
     pub fn grid(&self) -> &TileGrid {
@@ -206,13 +208,26 @@ impl SimState {
         )
     }
 
-    pub(crate) fn prepare(&mut self, conditions: Option<crate::pressure::Conditions>) {
+    pub(crate) fn prepare(
+        &mut self,
+        conditions: Option<crate::pressure::Conditions>,
+        stoker: Option<(crate::city::StokerIntel, bool)>,
+    ) {
         let Some(c) = conditions else {
             self.legacy_prices = true;
             return;
         };
         if let Some(b) = &mut self.battle {
+            if let Some((intel, large)) = stoker {
+                b.field_stoker(intel);
+                if large {
+                    b.expand_stoker(&self.grid);
+                }
+            }
             b.prepare(&mut self.grid, c);
+            b.observe_organ(&self.grid);
+            // District flooding can add a new contact before the first order.
+            b.scout(&self.grid, None);
             if self.district_heat >= c.press_at() {
                 self.press_due = Some(b.round_number())
             }
@@ -245,6 +260,8 @@ impl SimState {
         let mut state = Self::new(grid, seed);
         let mut battle = battle;
         battle.notice_horrors(&state.grid);
+        battle.scout(&state.grid, None);
+        battle.observe_organ(&state.grid);
         state.battle = Some(battle);
         state.district_heat = district_heat;
         // A district already past the threshold has the press waiting: no travel.
@@ -356,7 +373,11 @@ pub(crate) fn apply_recording_effects(
                         roll.unwrap_or_else(|| state.rng.next_u64() % 100 < u64::from(chance));
                     decided = Some(hits);
                     let path = battle_command.unit_shot().and_then(|(id, target, _)| {
-                        Some((battle.unit(id)?.pos(), battle.unit(target)?.pos()))
+                        let actor = battle.unit(id)?;
+                        Some((
+                            actor.pos(),
+                            crate::ranged::target_cell(&state.grid, actor, battle.unit(target)?),
+                        ))
                     });
                     resolve_roll(&mut state.rng, &state.grid, battle, hits, cover, path)
                 } else {
@@ -376,7 +397,7 @@ pub(crate) fn apply_recording_effects(
                             battle,
                             hits,
                             preview.cover,
-                            Some((actor.pos(), mover.pos())),
+                            Some((actor.pos(), crate::ranged::target_cell(grid, actor, mover))),
                         )
                     },
                 );
@@ -411,6 +432,13 @@ pub(crate) fn apply_recording_effects(
                             state.record_noise(round, scrutiny::EXPLOSION_ROUND);
                         }
                         state.tally_isolated(&effects.isolated);
+                        if effects.amarant_loss > 0 {
+                            let loss = state
+                                .collateral
+                                .entry(crate::prototype_map::BIOTECH_HOUSE)
+                                .or_default();
+                            *loss = loss.saturating_add(effects.amarant_loss);
+                        }
                         for outcome in &effects.damage {
                             tally(&mut state.collateral, outcome);
                             state.scrutiny = state

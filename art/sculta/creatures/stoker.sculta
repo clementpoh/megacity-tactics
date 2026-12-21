@@ -1,0 +1,90 @@
+# Stoker B. The ribs carry most of the silhouette. Their keystones rise
+# above an unbroken heat organ, with daylight between the individual bays.
+def basalt(m) = m | mat("basalt",color=(0.21,0.20,0.22),metallic=0.24,roughness=0.51)
+def ash(m) = m | mat("split slate",color=(0.35,0.34,0.36),metallic=0.26,roughness=0.47)
+def hinge(m) = m | mat("clinker",color=(0.13,0.095,0.092),roughness=0.72)
+def oxide(m) = m | mat("oxidised seam",color=(0.54,0.29,0.16),metallic=0.34,roughness=0.53)
+keel = hinge(axial([
+    (-0.46,ring(0,0.12,0.05,0.05)),(-0.31,ring(0,0.075,0.21,0.13)),
+    (-0.08,ring(0,0.04,0.255,0.16)),(0.21,ring(0,0.022,0.23,0.14)),
+    (0.36,ring(0,0.025,0.145,0.095)),(0.45,ring(0,0.04,0.06,0.045))
+]))
+organ = axial([
+    (-0.40,ring(0,0.21,0.052,0.06)),(-0.32,ring(0,0.235,0.124,0.142)),
+    (-0.18,ring(0,0.24,0.182,0.205)),(0.035,ring(0,0.208,0.19,0.20)),
+    (0.20,ring(0,0.16,0.155,0.154)),(0.31,ring(0,0.127,0.074,0.077))
+]) | mat("heat organ",color=(1,0.30,0.04),emissive=(1,0.13,0.01)) | group("torso/bellows")
+
+def arch(y,z,w,h) = basalt(sweep([(0.034,0),(0.019,0.026),(-0.018,0.026),(-0.034,0),(-0.016,-0.026),(0.019,-0.026)],[(w*cos(pi*i/16),y+0.035*sin(pi*i/16),z+h*sin(pi*i/16)) for i in range(17)]) | smooth(38))
+def tooth(y,z,h) = ash(carving([
+    (z-0.048,ring(0,y,0.04,0.044)),(z,ring(0,y+0.006,0.072,0.052)),
+    (z+0.044,ring(0,y+0.009,0.038,0.037)),(z+h,ring(0,y+0.041,0.009,0.019))
+]))
+rib1 = arch(-0.266,0.062,0.203,0.250)
+rib2 = arch(-0.147,0.070,0.245,0.33)
+rib3 = arch(-0.019,0.071,0.26,0.403)
+rib4 = arch(0.115,0.084,0.255,0.416)
+rib5 = arch(0.247,0.098,0.232,0.386)
+rib6 = arch(0.367,0.108,0.174,0.287)
+fin1 = tooth(-0.231,0.312,0.074)
+fin2 = tooth(-0.112,0.400,0.085)
+fin3 = tooth(0.016,0.474,0.099)
+fin4 = tooth(0.150,0.500,0.113)
+fin5 = tooth(0.282,0.484,0.10)
+fin6 = tooth(0.402,0.395,0.077)
+def rail(s) = basalt(sweep(ring(0,0,0.042,0.048),[(0.13*s,-0.34,0.045),(0.213*s,-0.25,0.06),(0.257*s,-0.05,0.068),(0.247*s,0.17,0.08),(0.21*s,0.31,0.095),(0.15*s,0.39,0.105),(0.03*s,0.45,0.14)]) | smooth(48))
+rail_l = rail(-1)
+rail_r = rail(1)
+# Low pointed mask and recurved mouth hooks.
+mask = ash(axial([
+    (0.242,ring(0,0.098,0.132,0.116)),(0.333,ring(0,0.073,0.147,0.133)),
+    (0.423,ring(0,0.03,0.125,0.107)),(0.513,ring(0,-0.024,0.071,0.075)),
+    (0.554,ring(0,-0.079,0.02,0.025))
+]))
+brow = basalt(axial([(0.218,ring(0,0.153,0.125,0.085)),(0.305,ring(0,0.138,0.172,0.107)),(0.385,ring(0,0.133,0.041,0.039))]))
+def hook(s) = hinge(carving([(-0.169,ring(s*0.044,-0.526,0.006,0.007)),(-0.105,ring(s*0.085,-0.49,0.025,0.03)),(-0.053,ring(s*0.112,-0.444,0.029,0.049)),(0.044,ring(s*0.094,-0.385,0.044,0.059))]))
+hook_l = hook(-1)
+hook_r = hook(1)
+
+# Rear knees reach back. The shorter middle link folds up and out.
+def root(s,f) = hinge(carving([
+    (-0.16,ring(0.305*s,0.277*f,0.026,0.034)),(-0.119,ring(0.303*s,0.265*f,0.046,0.062)),
+    (0.014,ring(0.204*s,0.202*f,0.064,0.071)),(0.085,ring(0.165*s,0.17*f,0.052,0.052))
+]))
+def rise(s,f) = basalt(carving([
+    (-0.153,ring(0.31*s,0.277*f,0.028,0.032)),(-0.099,ring(0.327*s,0.292*f,0.046,0.042)),
+    (0.041,ring(0.393*s,0.333*f,0.038,0.053)),(0.121,ring(0.42*s,0.348*f,0.052,0.058)),
+    (0.184,ring(0.425*s,0.353*f,0.015,0.026))
+]))
+def shank(s,f) = ash(carving([
+    (-0.23,ring(0.529*s,0.416*f,0.023,0.032)),(-0.193,ring(0.528*s,0.415*f,0.045,0.049)),
+    (-0.104,ring(0.494*s,0.392*f,0.039,0.043)),(0.055,ring(0.462*s,0.365*f,0.06,0.073)),
+    (0.125,ring(0.449*s,0.36*f,0.046,0.057)),(0.224,ring(0.433*s,0.353*f,0.01,0.014))
+]))
+def ankle(s,f) = oxide(carving([(-0.244,ring(0.53*s,0.418*f,0.032,0.033)),(-0.214,ring(0.53*s,0.416*f,0.039,0.042)),(-0.196,ring(0.53*s,0.413*f,0.031,0.031))]))
+def spike(s,f) = basalt(carving([(-0.40,ring(0.548*s,0.44*f,0.009,0.011)),(-0.347,ring(0.55*s,0.44*f,0.022,0.024)),(-0.247,ring(0.536*s,0.42*f,0.038,0.04)),(-0.218,ring(0.531*s,0.417*f,0.029,0.027))]))
+front_l_root = root(-1,-1) | group("torso")
+front_l_rise = rise(-1,-1) | group("front_l")
+front_l_shank = shank(-1,-1) | group("front_l_lower")
+front_l_ankle = ankle(-1,-1) | group("front_l_lower")
+front_l_spike = spike(-1,-1) | group("front_l_foot")
+front_r_root = root(1,-1) | group("torso")
+front_r_rise = rise(1,-1) | group("front_r")
+front_r_shank = shank(1,-1) | group("front_r_lower")
+front_r_ankle = ankle(1,-1) | group("front_r_lower")
+front_r_spike = spike(1,-1) | group("front_r_foot")
+back_l_root = root(-1,1) | group("torso")
+back_l_rise = rise(-1,1) | group("back_l")
+back_l_shank = shank(-1,1) | group("back_l_lower")
+back_l_ankle = ankle(-1,1) | group("back_l_lower")
+back_l_spike = spike(-1,1) | group("back_l_foot")
+back_r_root = root(1,1) | group("torso")
+back_r_rise = rise(1,1) | group("back_r")
+back_r_shank = shank(1,1) | group("back_r_lower")
+back_r_ankle = ankle(1,1) | group("back_r_lower")
+back_r_spike = spike(1,1) | group("back_r_foot")
+
+# Rigid pieces share a bind space, with the head moving relative to the chest.
+group("torso/head", ["mask", "brow", "hook_l", "hook_r"])
+group("torso", ["keel", "rail_l", "rail_r"])
+group("torso/cage", ["rib1", "rib2", "rib3", "rib4", "rib5", "rib6", "fin1", "fin2", "fin3", "fin4", "fin5", "fin6"])

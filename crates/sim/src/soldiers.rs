@@ -1,8 +1,10 @@
 //! Persistent identities and debrief accounting (ADR 0037). UnitId is a seat on one sortie.
+mod knacks;
 use crate::{
     battle::{Battle, Outcome},
     turn::UnitId,
 };
+pub use knacks::{KNACK_CAP, Knack, Knacks};
 
 pub const FIELD_SIZE: usize = 4;
 pub const ROSTER_LIMIT: usize = 6;
@@ -92,6 +94,7 @@ pub struct Soldier {
     pub aim: u8,
     pub toughness: u8,
     pub proficiency: Proficiency,
+    pub knacks: Knacks,
     /// A qualifying hit toward the next point carries across debriefs.
     pub credit: u8,
 }
@@ -102,6 +105,7 @@ impl Soldier {
             aim: 0,
             toughness: 0,
             proficiency: Proficiency::default(),
+            knacks: Knacks::default(),
             credit: 0,
         }
     }
@@ -119,11 +123,31 @@ impl Soldier {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Growth {
+    Original,
+    Proficiency,
+    Knacks,
+    Spotting,
+    Specialists,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Lineup {
     slots: [Option<Soldier>; FIELD_SIZE],
-    tracks_proficiency: bool,
+    growth: Growth,
 }
 impl Lineup {
+    pub(crate) fn study() -> Self {
+        let mut scout = Soldier::green(1);
+        for _ in 0..Knack::Spotter.threshold() {
+            scout.knacks.record(Knack::Spotter);
+        }
+        Self {
+            slots: [Some(scout), Some(Soldier::green(2)), None, None],
+            growth: Growth::Spotting,
+        }
+    }
+
     pub fn checked(slots: [Option<Soldier>; FIELD_SIZE]) -> Option<Self> {
         let n = slots.iter().flatten().count();
         if n == 0 {
@@ -147,11 +171,48 @@ impl Lineup {
         }
         Some(Self {
             slots,
-            tracks_proficiency: true,
+            growth: Growth::Specialists,
         })
     }
     pub fn tracks_proficiency(self) -> bool {
-        self.tracks_proficiency
+        self.growth != Growth::Original
+    }
+    pub fn tracks_knacks(self) -> bool {
+        matches!(
+            self.growth,
+            Growth::Knacks | Growth::Spotting | Growth::Specialists
+        )
+    }
+    pub fn tracks_spotting(self) -> bool {
+        matches!(self.growth, Growth::Spotting | Growth::Specialists)
+    }
+    pub fn tracks_specialists(self) -> bool {
+        self.growth == Growth::Specialists
+    }
+    pub fn pre_specialists(mut self) -> Option<Self> {
+        if self
+            .members()
+            .any(|s| s.knacks.count(Knack::Deadeye) != 0 || s.knacks.count(Knack::Anatomist) != 0)
+        {
+            return None;
+        }
+        self.growth = Growth::Spotting;
+        Some(self)
+    }
+    pub fn pre_spotting(mut self) -> Option<Self> {
+        self = self.pre_specialists()?;
+        if self.members().any(|s| s.knacks.count(Knack::Spotter) != 0) {
+            return None;
+        }
+        self.growth = Growth::Knacks;
+        Some(self)
+    }
+    pub fn pre_knacks(mut self) -> Option<Self> {
+        if self.members().any(|s| s.knacks != Knacks::default()) {
+            return None;
+        }
+        self.growth = Growth::Proficiency;
+        Some(self)
     }
     /// Original staffed attempts keep their hash and never earn retroactive bonuses.
     pub fn pre_proficiency(mut self) -> Option<Self> {
@@ -161,7 +222,8 @@ impl Lineup {
         {
             return None;
         }
-        self.tracks_proficiency = false;
+        self = self.pre_knacks()?;
+        self.growth = Growth::Original;
         Some(self)
     }
     pub fn members(self) -> impl Iterator<Item = Soldier> {
@@ -288,7 +350,16 @@ pub(crate) fn report(b: &Battle) -> Vec<Service> {
                 .filter(|u| u.down().is_none() || outcome == Outcome::SquadWon);
             match returning {
                 Some(u) => {
-                    Service::returned_with_practice(before, u.hits(), u.was_downed(), u.practice())
+                    let mut service = Service::returned_with_practice(
+                        before,
+                        u.hits(),
+                        u.was_downed(),
+                        u.practice(),
+                    );
+                    if let Some(after) = &mut service.after {
+                        after.knacks = u.pending_knacks();
+                    }
+                    service
                 }
                 None => Service {
                     before,

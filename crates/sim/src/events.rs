@@ -41,6 +41,10 @@ pub enum Event {
         unit: UnitId,
         to: GridPos,
     },
+    /// A working Stoker released steam at the end of the round.
+    Vented {
+        unit: UnitId,
+    },
     Watching {
         unit: UnitId,
     },

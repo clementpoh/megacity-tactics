@@ -168,6 +168,8 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
         GrantPaid { amount } => format!(
             "The Senate has released your daily appropriation of {amount}. The credit is available immediately."
         ),
+        HeatOrganRecovered(_) => "The recovery team sealed a sample of heat organ tissue. It is still warm. Open HQ to commission a laboratory study. Until then, two agents must see a Stoker together to identify the organ.".into(),
+        HeatOrganCatalogued => "The organ generates heat without fuel. We have circulated its anatomy to every team. One observer can now identify it. The engineers are looking into a power source of our own.".into(),
         RoomOpened(room) => format!(
             "{} is ready for use. We have returned the keys to Dispatch and await your next order.",
             room.name()
@@ -315,6 +317,14 @@ impl Layout {
                         INK,
                         true,
                     ));
+                    if let Some(intel) = c.stoker_intel(d.id) {
+                        let note = match intel {
+                            sim::city::StokerIntel::Unstudied if a.task == sim::objectives::Task::Investigation => "Stoker · Recover shed tissue at the evidence sites. No kill required.",
+                            sim::city::StokerIntel::Unstudied => "Stoker · Two observers reveal the organ. Win to recover tissue.",
+                            sim::city::StokerIntel::Catalogued => "Stoker · Heat organ identified on sight.",
+                        };
+                        p.spawn(self.label(note, 14., SEAL, true));
+                    }
                     if let Some(team) = a.team {
                         p.spawn(self.label(
                             format!(
@@ -373,7 +383,7 @@ impl Layout {
 }
 
 impl Layout {
-    fn roster(&self, commands: &mut Commands, c: &Campaign) {
+    fn roster(&self, commands: &mut Commands, c: &Campaign, knacks: bool) {
         use sim::soldiers::{PROFICIENCY_CAP, PROFICIENCY_PER_MISSION, RECRUIT_COST, ROSTER_LIMIT};
         let roster = c.roster();
         let ready = roster.lineup(c.day());
@@ -381,10 +391,14 @@ impl Layout {
             position_type: PositionType::Absolute,
             top: px(self.margin),
             right: px(self.margin),
-            width: px((self.size.x * 0.32).clamp(278., 352.)),
+            width: px(if knacks {
+                (self.size.x - (self.size.x * 0.31).clamp(265., 372.) - 3. * self.margin).min(506.)
+            } else {
+                (self.size.x * 0.32).clamp(278., 352.)
+            }),
             padding: UiRect::all(px(if self.size.y < 640. { 9 } else { 14 })),
             border: UiRect::top(px(6)),
-            ..column(if self.size.y < 640. { 3. } else { 6. })
+            ..column(if knacks || self.size.y < 640. { 3. } else { 6. })
         };
         let mut window = commands.spawn((
             CityPanel,
@@ -397,8 +411,21 @@ impl Layout {
         window.with_children(|p| {
             let total = roster.members().len();
             let losses = roster.losses();
-            let heading = format!("FIELD STAFF   {total}/{ROSTER_LIMIT}    ·    Lost {losses}");
-            p.spawn(self.label(heading, 15., GREEN, true));
+            let heading = format!("FIELD STAFF   {total}/{ROSTER_LIMIT} · {losses} lost");
+            p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..row(5.) })
+                .with_children(|p| {
+                    if knacks {
+                        p.spawn(self.label("FIELD KNACKS", 16., GREEN, true));
+                        self.button(p, Action::Previous, "‹  Roster");
+                    } else {
+                        p.spawn(self.label(heading, 15., GREEN, true));
+                        self.button(p, Action::Next, "Knacks  ›");
+                    }
+                });
+            if knacks {
+                self.knack_profiles(p, roster);
+                return;
+            }
             for member in roster.members() {
                 let soldier = member.soldier;
                 let slot = ready.and_then(|l| l.members().position(|s| s.id == soldier.id));
@@ -443,11 +470,179 @@ impl Layout {
         });
     }
 
-    pub(super) fn office(&self, commands: &mut Commands, city: &CityLayer) {
+    fn knack_profiles(&self, p: &mut ChildSpawnerCommands, roster: &sim::soldiers::Roster) {
+        use sim::soldiers::{KNACK_CAP, Knack};
+        let short = self.size.y < 620.;
+        let compact = self.size.x < 815.;
+        let name_width = if compact { 95. } else { 136. };
+        let name = || Node {
+            width: px(name_width),
+            flex_shrink: 0.,
+            ..row(if compact { 4. } else { 9. })
+        };
+        let cell = || Node {
+            flex_basis: px(0),
+            flex_grow: 1.,
+            justify_content: JustifyContent::Center,
+            ..row(0.)
+        };
+        p.spawn(self.label(
+            format!("Each agent keeps the first {KNACK_CAP} earned at debrief."),
+            14.,
+            INK,
+            false,
+        ));
+        rule(p);
+        p.spawn(row(0.)).with_children(|p| {
+            p.spawn(name()).with_children(|p| {
+                p.spawn(self.label("SLOTS USED", 13., GREEN, true));
+            });
+            for member in roster.members() {
+                let s = member.soldier;
+                p.spawn(Node {
+                    flex_direction: FlexDirection::Column,
+                    ..cell()
+                })
+                .with_children(|p| {
+                    p.spawn(self.label(s.id.name(), if compact { 13. } else { 15. }, INK, true));
+                    p.spawn(self.label(
+                        format!("{} / {KNACK_CAP}", s.knacks.earned()),
+                        13.,
+                        GREEN,
+                        false,
+                    ));
+                });
+            }
+        });
+        for k in Knack::ALL {
+            rule(p);
+            p.spawn(row(0.)).with_children(|p| {
+                p.spawn(name()).with_children(|p| {
+                    p.spawn(
+                        self.icons
+                            .icon(k, if short || compact { 18. } else { 25. }, GREEN),
+                    );
+                    p.spawn(self.label(k.name(), 16., INK, true));
+                });
+                for member in roster.members() {
+                    let progress = member.soldier.knacks;
+                    let (label, color, filled) = if progress.has(k) {
+                        (
+                            if compact { "Yes" } else { "Earned" }.to_string(),
+                            STOCK,
+                            true,
+                        )
+                    } else if progress.earned() == KNACK_CAP {
+                        (
+                            if compact { "—" } else { "Closed" }.to_string(),
+                            RULE,
+                            false,
+                        )
+                    } else {
+                        (
+                            format!("{}/{}", progress.count(k), k.threshold()),
+                            INK,
+                            false,
+                        )
+                    };
+                    p.spawn(cell()).with_children(|p| {
+                        p.spawn((
+                            Node {
+                                padding: UiRect::axes(px(if compact { 1. } else { 5. }), px(1)),
+                                border_radius: BorderRadius::all(px(4)),
+                                ..default()
+                            },
+                            BackgroundColor(if filled { GREEN } else { Color::NONE }),
+                            children![self.label(label, 14., color, filled)],
+                        ));
+                    });
+                }
+            });
+            let description = match k {
+                Knack::Quickdraw => "Quick hits · First Quick each turn costs 0.5 AP less.",
+                Knack::Sentinel => "Guard hits · React twice on one Guard order.",
+                Knack::Medic => "Stabilisations · Revive patients immediately at 1 HP.",
+                Knack::Usher => "Evacuations · One order also directs nearby civilians.",
+                Knack::Spotter => "Spotting assists · New contacts give allies +10% to hit.",
+                Knack::Deadeye => "Aimed hits · Halve the cover penalty when aiming.",
+                Knack::Anatomist => "Aimed organ hits · Standard disables exposed organs.",
+            };
+            p.spawn(self.label(description, 14., GREEN, false));
+        }
+    }
+
+    fn heat_project(&self, p: &mut ChildSpawnerCommands, c: &Campaign) {
+        use sim::city::{HEAT_ORGAN_COST, HEAT_ORGAN_DAYS, HeatResearch};
+        match c.heat_research() {
+            HeatResearch::Missing => return,
+            HeatResearch::Recovered(source) => {
+                p.spawn(self.label("Heat organ · Identify on first sight", 15., INK, true));
+                let mut after = c.clone();
+                match after.study_heat_organ() {
+                    Ok(()) => {
+                        let name = c.district(source).map_or("Source district", |d| d.name);
+                        let spread = c.conditions(source).spread;
+                        let next = after.conditions(source).spread;
+                        let risk = after.researcher_exposure() - c.researcher_exposure();
+                        p.spawn(self.label(
+                            format!("{name} spread {spread} → {next} · Lab exposure +{risk}"),
+                            14.,
+                            SEAL,
+                            true,
+                        ));
+                        self.button(p, Action::StudyHeatOrgan,
+                            format!("Study heat organ  /  {HEAT_ORGAN_COST} funds  /  {HEAT_ORGAN_DAYS}d"));
+                    }
+                    Err(sim::city::CityError::InsufficientFunds) => {
+                        p.spawn(self.label(
+                            format!("Study requires {HEAT_ORGAN_COST} funds."),
+                            14.,
+                            SEAL,
+                            true,
+                        ));
+                    }
+                    Err(e) => {
+                        p.spawn(self.label(
+                            format!("Sample stored · {}", explain(e)),
+                            14.,
+                            SEAL,
+                            false,
+                        ));
+                    }
+                }
+            }
+            HeatResearch::Studying { ready_day, .. } => {
+                p.spawn(self.label(
+                    format!(
+                        "Heat organ · Report due day {ready_day} · Lab exposure {}",
+                        c.researcher_exposure()
+                    ),
+                    14.,
+                    GREEN,
+                    true,
+                ));
+            }
+            HeatResearch::Complete(_) => {
+                p.spawn(self.label(
+                    format!(
+                        "Heat organ · Filed · Lab exposure {}",
+                        c.researcher_exposure()
+                    ),
+                    15.,
+                    GREEN,
+                    true,
+                ));
+                p.spawn(self.label("All teams identify the organ on sight.", 14., INK, false));
+            }
+        }
+        rule(p);
+    }
+
+    pub(super) fn office(&self, commands: &mut Commands, city: &CityLayer, knacks: bool) {
         use sim::headquarters::{Room, RoomStatus};
         let c = &city.campaign;
         let hq = c.headquarters();
-        self.roster(commands, c);
+        self.roster(commands, c, knacks);
         let m = self.margin;
         let short = self.size.y < 640.;
         commands
@@ -462,7 +657,13 @@ impl Layout {
                     width: px((self.size.x * 0.31).clamp(265., 372.)),
                     padding: UiRect::all(px(if short { 10. } else { 18. })),
                     border: UiRect::top(px(6)),
-                    ..column(if short { 5. } else { 11. })
+                    ..column(if short {
+                        5.
+                    } else if c.heat_research() != sim::city::HeatResearch::Missing {
+                        7.
+                    } else {
+                        11.
+                    })
                 },
                 BorderColor::all(SEAL),
                 BackgroundColor(STOCK),
@@ -533,6 +734,7 @@ impl Layout {
                     });
                     rule(p);
                 }
+                self.heat_project(p, c);
                 let message = if let Some(e) = city.refusal {
                     explain(e).to_string()
                 } else if let Some(r) = hq.project() {
@@ -589,6 +791,8 @@ impl Layout {
             Some(Expose { .. }) => ("Panorama".into(), "PRESS"),
             Some(InquiryOpened { .. } | InquiryClosed { .. }) => ("Pax Mutual".into(), "INQUIRY"),
             Some(GrantPaid { .. }) => ("Senate of Calyx".into(), "PAID"),
+            Some(HeatOrganRecovered(_)) => ("Field recovery".into(), "RECEIVED"),
+            Some(HeatOrganCatalogued) => ("Laboratory".into(), "FILED"),
             Some(RoomOpened(_)) => ("Office of Works".into(), "COMPLETE"),
             None => ("Registry".into(), "CLEAR"),
         };

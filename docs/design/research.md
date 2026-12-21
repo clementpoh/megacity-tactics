@@ -2,6 +2,14 @@
 
 Draft, 2026-12-17, for Clement's review. This is the content for the structure in [Research structure](story.md#research-structure) (ADR 0016): the projects, what each one needs, and the verb or reveal it gives. It changes no rule. Names, counts and parents are placeholders. The revelation case boards are still only proposed, and they aren't here.
 
+## Heat organ study
+
+**U8 is playable in Phase 4C.2.** The Bureau recovers its first sample after a successful Stoker case. A cleared Combat site yields tissue from the remains. On an Investigation the evidence sites contain shed tissue, so the squad can leave the creature alive. Recovery still works if the organ was disabled. The sample stays in storage until the player commissions the study.
+
+At headquarters, restore Quarters and the Laboratory. **Study heat organ** spends 10 funds, adds 1 researcher exposure and raises the source district’s spread by 5, capped at 100. The preview shows the resulting spread before commitment. Exposure is recorded on the lab file. Staff illness and breaches remain future work.
+
+One wait or a mission debrief completes the project. All later teams recognise the organ with a single observer, including new hires. The file takes no Knack slot. The discovery of heat without fuel is a lead for future power research. [ADR 0016](../decisions/0016-research-structure.md)
+
 ## Count
 
 About 40 projects, as ADR 0016 estimated (41 with Training doctrine, ADR 0029):
@@ -89,7 +97,7 @@ Each needs a recovered item, and costs researcher exposure and the sleeper's att
 | U5 | Silt sample | The first Silt killed | Silt die faster in electrified water |
 | U6 | Seep sample | A contained Seep sample | Seep shows on the map along mains and conduits |
 | U7 | Gut stone | A Borer's gut stone | Founding-era alloy: a lead to the Veil facility |
-| U8 | Heat organ | A Stoker's heat organ | Heat without fuel: a lead to the agency's own power |
+| U8 | [Heat organ](#heat-organ-study) | Recovered Stoker tissue | All teams recognise the organ on sight. Heat without fuel points toward independent power. |
 | U9 | Fold survey | Survey data that doesn't match the map | Folds have anchors, and anchors can be found |
 | U10 | Husk tissue | Husk tissue | What the founders saw outside: a clue to the third revelation |
 

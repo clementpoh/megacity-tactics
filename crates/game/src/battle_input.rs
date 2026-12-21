@@ -32,7 +32,7 @@ pub fn command_for_click(grid: &TileGrid, battle: &Battle, cell: GridPos) -> Opt
     // must never select a hidden occupant or operate an unseen fixture.
     if let Some(patient) = battle
         .units()
-        .find(|u| u.pos() == cell && matches!(u.down(), Some(sim::soldiers::Down::Bleeding(_))))
+        .find(|u| u.occupies(cell) && matches!(u.down(), Some(sim::soldiers::Down::Bleeding(_))))
     {
         return Some(Command::Stabilise {
             unit: me.id(),
@@ -43,7 +43,7 @@ pub fn command_for_click(grid: &TileGrid, battle: &Battle, cell: GridPos) -> Opt
         return None;
     }
     let orthogonal = distance(me.pos(), cell) == 1;
-    let occupant = battle.units().find(|u| u.pos() == cell);
+    let occupant = battle.units().find(|u| u.occupies(cell));
     if let Some(u) = occupant {
         return (u.side() != me.side()).then_some(Command::Attack {
             unit: me.id(),
@@ -101,7 +101,7 @@ pub(crate) fn shot_for_cell(grid: &TileGrid, battle: &Battle, cell: GridPos) -> 
     }
     let target = battle
         .units()
-        .find(|unit| unit.side() == Side::Enemy && unit.pos() == cell)?;
+        .find(|unit| unit.side() == Side::Enemy && unit.occupies(cell))?;
     squad_sees(grid, battle, cell).then_some(Command::Shoot {
         unit: me.id(),
         target: target.id(),

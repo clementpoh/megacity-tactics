@@ -59,7 +59,19 @@ pub(crate) struct ShotCue {
     pub(crate) end: ShotEnd,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CreatureAction {
+    Strike,
+    Breach,
+    Vent(UnitId),
+    Block,
+}
+
+const VENT_SECONDS: f32 = 0.68;
+
+#[derive(Default)]
 pub(crate) struct CombatCue {
+    pub(crate) creature: Option<CreatureAction>,
     pub(crate) swing: Option<UnitId>,
     /// Victim and HP immediately before this impact.
     pub(crate) recoil: Option<(UnitId, u16)>,
@@ -69,7 +81,9 @@ pub(crate) struct CombatCue {
 
 impl CombatCue {
     fn contact(&self) -> f32 {
-        if self.shot.is_some() {
+        if matches!(self.creature, Some(CreatureAction::Vent(_))) {
+            VENT_SECONDS * 0.56
+        } else if self.shot.is_some() {
             FIRE_SECONDS + SHOT_FLIGHT
         } else if self.swing.is_some() {
             CONTACT_SECONDS
@@ -79,7 +93,9 @@ impl CombatCue {
     }
 
     fn duration(&self) -> f32 {
-        let strike = if self.shot.is_some() {
+        let strike = if matches!(self.creature, Some(CreatureAction::Vent(_))) {
+            VENT_SECONDS
+        } else if self.shot.is_some() {
             SHOT_SECONDS
         } else if self.swing.is_some() {
             ATTACK_SECONDS
@@ -136,7 +152,8 @@ impl CombatPlayback {
         }
         // A swing waits for the unit to finish its displayed walk into reach.
         if self.pending.front().is_some_and(|cue| {
-            !cue.swing.is_some_and(&walking)
+            !matches!(cue.creature, Some(CreatureAction::Vent(id)) if walking(id))
+                && !cue.swing.is_some_and(&walking)
                 && !cue.shot.and_then(|s| s.wait_for).is_some_and(walking)
         }) {
             self.current = self.pending.pop_front().map(|cue| (cue, 0.));
@@ -181,6 +198,52 @@ impl CombatPlayback {
         Some(elapsed / ATTACK_SECONDS)
     }
 
+    pub(crate) fn creature_busy(&self) -> bool {
+        self.current.iter().any(|(cue, _)| cue.creature.is_some())
+            || self.pending.iter().any(|cue| cue.creature.is_some())
+    }
+
+    pub(crate) fn vent_phase(&self, unit: UnitId) -> Option<f32> {
+        let (cue, elapsed) = self.current.as_ref()?;
+        (cue.creature == Some(CreatureAction::Vent(unit))).then_some(*elapsed / VENT_SECONDS)
+    }
+
+    pub(crate) fn breaching(&self, unit: UnitId) -> bool {
+        self.current.as_ref().is_some_and(|(cue, _)| {
+            cue.swing == Some(unit) && cue.creature == Some(CreatureAction::Breach)
+        })
+    }
+
+    /// Reaction progress from contact, with a separate plate deflection.
+    pub(crate) fn impact(&self, unit: UnitId) -> Option<(f32, bool)> {
+        let (CombatPose::Hit, elapsed) = self.pose(unit)? else {
+            return None;
+        };
+        let (cue, _) = self.current.as_ref()?;
+        Some((
+            elapsed / HIT_SECONDS,
+            cue.creature == Some(CreatureAction::Block),
+        ))
+    }
+
+    /// Preserve the old heat state until the projectile reaches this unit.
+    pub(crate) fn organ_before_impact(&self, unit: UnitId) -> Option<sim::battle::HeatOrgan> {
+        self.current
+            .iter()
+            .filter(|(cue, t)| *t < cue.contact())
+            .map(|(cue, _)| cue)
+            .chain(&self.pending)
+            .find_map(|cue| {
+                let (target, _) = cue.recoil?;
+                if let ShotEnd::Unit(UnitKind::Stoker(heat)) = cue.shot?.end
+                    && target == unit
+                {
+                    return Some(heat);
+                }
+                None
+            })
+    }
+
     pub(crate) fn shot(&self) -> Option<(UnitId, ShotCue, f32)> {
         let (cue, elapsed) = self.current.as_ref()?;
         (*elapsed < SHOT_SECONDS).then_some((cue.swing?, cue.shot?, *elapsed))
@@ -192,8 +255,13 @@ impl CombatPlayback {
 
     /// Keep the old scenery visible until the tracer reaches the cover.
     pub(crate) fn awaiting_cover_impact(&self) -> bool {
-        let strikes_cover =
-            |cue: &CombatCue| matches!(cue.shot.map(|shot| shot.end), Some(ShotEnd::Cover(_)));
+        let strikes_cover = |cue: &CombatCue| {
+            matches!(cue.shot.map(|shot| shot.end), Some(ShotEnd::Cover(_)))
+                || matches!(
+                    cue.creature,
+                    Some(CreatureAction::Breach | CreatureAction::Vent(_))
+                )
+        };
         self.pending.iter().any(strikes_cover)
             || self
                 .current
@@ -580,6 +648,13 @@ impl WalkMotion {
             .is_some_and(|step| step.path == Travel::Lift)
     }
 
+    /// Fraction and length of the displayed step, including diagonal travel.
+    pub(crate) fn step_progress(&self) -> (f32, f32) {
+        self.steps.front().map_or((0., 0.), |step| {
+            (self.segment_distance / step.length, step.length)
+        })
+    }
+
     pub(crate) fn segment(&self) -> Option<[GridPos; 2]> {
         Some([self.origin, self.steps.front()?.to])
     }
@@ -769,6 +844,7 @@ mod tests {
 
     fn shot_cue(shooter: UnitId, target: UnitId) -> CombatCue {
         CombatCue {
+            creature: None,
             swing: Some(shooter),
             recoil: Some((target, 10)),
             shot: Some(ShotCue {
@@ -815,6 +891,7 @@ mod tests {
     #[test]
     fn a_melee_cue_still_plays_the_swing() {
         let playback = playing(CombatCue {
+            creature: None,
             swing: Some(UnitId(1)),
             recoil: Some((UnitId(2), 10)),
             shot: None,

@@ -43,19 +43,13 @@ Three, each shown on the soldier's card:
 
 With the same carbine, a capped veteran hits a target in half cover 85% of the time where a recruit hits 55%, takes 7 pistol hits to go down instead of 4 (20 HP against 10), and acts before every prototype enemy. In the open both are near the 95% clamp (95% against 75%), so no shot is ever certain. Working in ADR 0029.
 
-## Knacks
+## Knacks (Phase 4B)
 
-A knack is a verb earned by repeating a deed. It arrives automatically when the soldier's career count reaches its threshold, and the card shows the progress. A soldier holds at most 3, so no one becomes everything.
+Open **B → Knacks** or press **Right** at headquarters to see progress. **Left** returns to the roster. Each agent keeps the first three knacks they earn. The deed that reaches its threshold first takes the last slot, even if two milestones occur on the same mission. If the same hit completes both Deadeye and Anatomist with one slot left, the rarer Anatomist milestone takes priority. A returning agent gets the new ability at debrief and uses it automatically on their next deployment.
 
-| Knack | Earned by | Lets the soldier |
-| --- | --- | --- |
-| Medic | Stabilising 3 bleeding-out units | Stabilise someone back onto their feet with 1 HP |
-| Usher | Evacuating 6 civilians | Evacuate every civilian within 2 cells at once |
-| Breacher | Setting off 3 breaching charges | Set a shaped charge that harms only the part it sits on |
-| Quiet hands | Restraining 3 captives | Knock out an unaware enemy from behind in one blow |
-| Spotter | 4 watch hits | Let a squadmate shoot a target only the spotter can see |
+The [knack catalogue](knacks.md) lists each playable ability, its milestone and effect, followed by proposals and early ideas.
 
-The list is a placeholder to show the shape: each knack is a verb, and several of them are political (fewer witnesses, less collateral, more captives).
+Deeds keep counting beyond the mode proficiency limits. If an agent starts a mission with three Quick hits and scores three more, they reach 3 + 3 = 6 for Quickdraw while gaining at most two Quick percentage points. Strays and independent evacuations give no knack credit. A restart discards pending deeds.
 
 ## Recruits, wounds and death
 

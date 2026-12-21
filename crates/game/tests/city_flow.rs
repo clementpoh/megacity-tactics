@@ -310,7 +310,7 @@ fn a_playtest_recording_replays_after_a_restart() {
     let site = city(&app).campaign.mission().unwrap().location;
     let data = std::fs::read_to_string(&first).unwrap();
     let header: serde_json::Value = serde_json::from_str(data.lines().next().unwrap()).unwrap();
-    assert_eq!(header["version"], 11);
+    assert_eq!(header["version"], 15);
     assert_eq!(
         header["task"],
         city(&app).campaign.mission().unwrap().task.name()
@@ -685,15 +685,32 @@ fn a_version_two_campaign_migrates_only_after_replay_validation() {
     let path = dir.path().join("campaign.json");
     let mut live = app();
     megacity_tactics::saves::install(&mut live, path.clone()).unwrap();
-    let key = open_district(&live).0;
+    let (key, district) = open_district(&live);
+    let old_start = city(&live)
+        .campaign
+        .clone()
+        .launch_legacy(district)
+        .unwrap()
+        .start();
     tap(&mut live, key);
     tap(&mut live, KeyCode::KeyQ);
     let sim = live.world().resource::<BattleSim>();
     let mut json: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
     json["version"] = 2.into();
-    json["active"]["start_hash"] = sim::replay::legacy_state_hash(sim.start()).into();
-    json["active"]["hash"] = sim::replay::legacy_state_hash(sim.state()).into();
+    let old_end = sim::replay::replay(old_start.clone(), sim.log());
+    for field in [
+        "staffed",
+        "proficiency",
+        "pressure",
+        "knacks",
+        "spotting",
+        "specialists",
+    ] {
+        json["active"].as_object_mut().unwrap().remove(field);
+    }
+    json["active"]["start_hash"] = sim::replay::legacy_state_hash(&old_start).into();
+    json["active"]["hash"] = sim::replay::legacy_state_hash(&old_end).into();
     json["explored"] = json["terrain"]
         .as_array()
         .unwrap()
@@ -713,10 +730,10 @@ fn a_version_two_campaign_migrates_only_after_replay_validation() {
     );
     let mut json: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(json["version"], 8);
-    assert_eq!(json["active"]["hash"], state_hash(sim.state()));
+    assert_eq!(json["version"], 13);
+    assert_eq!(json["active"]["hash"], state_hash(&old_end));
     assert!(!json["terrain"].as_array().unwrap().is_empty());
-    json["active"]["hash"] = sim::replay::legacy_state_hash(sim.state()).into();
+    json["active"]["hash"] = sim::replay::legacy_state_hash(&old_end).into();
     std::fs::write(&path, serde_json::to_vec(&json).unwrap()).unwrap();
     assert!(megacity_tactics::saves::install(&mut app(), path).is_err());
 }
@@ -869,7 +886,16 @@ fn anonymous_v4_attempt_keeps_its_original_squad_on_upgrade() {
     file["version"] = 4.into();
     let start = state_hash(&old.start());
     let attempt = &mut file["active"];
-    attempt.as_object_mut().unwrap().remove("staffed");
+    for field in [
+        "staffed",
+        "proficiency",
+        "pressure",
+        "knacks",
+        "spotting",
+        "specialists",
+    ] {
+        attempt.as_object_mut().unwrap().remove(field);
+    }
     attempt["start_hash"] = start.into();
     attempt["hash"] = start.into();
     std::fs::write(&path, serde_json::to_vec(&file).unwrap()).unwrap();
@@ -909,8 +935,15 @@ fn v5_campaign_and_v6_recording_keep_the_original_staffed_lineup() {
     let mut journal = read(&path);
     journal["version"] = 5.into();
     let attempt = &mut journal["active"];
-    attempt.as_object_mut().unwrap().remove("proficiency");
-    attempt.as_object_mut().unwrap().remove("pressure");
+    for field in [
+        "proficiency",
+        "pressure",
+        "knacks",
+        "spotting",
+        "specialists",
+    ] {
+        attempt.as_object_mut().unwrap().remove(field);
+    }
     attempt["start_hash"] = start.into();
     attempt["hash"] = start.into();
     std::fs::write(&path, serde_json::to_vec(&journal).unwrap()).unwrap();
@@ -939,6 +972,46 @@ fn v5_campaign_and_v6_recording_keep_the_original_staffed_lineup() {
     }
     std::fs::write(&file, format!("{header}\n")).unwrap();
     assert_eq!(state_hash(&replay_file(&file).unwrap()), start);
+}
+
+#[test]
+fn recordings_preserve_earned_knacks_and_partial_progress() {
+    use sim::soldiers::{Knacks, Lineup};
+    let game = app();
+    let (_, district) = open_district(&game);
+    let mut plan = city(&game).campaign.clone().launch(district).unwrap();
+    let mut veteran = plan.lineup.unwrap().at(UnitId(1)).unwrap();
+
+    veteran.knacks = Knacks::checked([6, 3, 2, 0, 5, 6, 2]).unwrap();
+    plan.lineup = Lineup::checked([Some(veteran), None, None, None]);
+    let dir = tempfile::tempdir().unwrap();
+    let mut sim = BattleSim::new(prototype_state());
+    sim.record_to(dir.path().into());
+    sim.launch(plan);
+    sim.send(Command::EndTurn);
+    let path = std::fs::read_dir(dir.path())
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let restored = replay_file(&path).unwrap();
+    assert_eq!(state_hash(&restored), state_hash(sim.state()));
+    assert_eq!(
+        restored
+            .battle()
+            .unwrap()
+            .unit(UnitId(1))
+            .unwrap()
+            .soldier(),
+        Some(veteran)
+    );
+    let original = std::fs::read_to_string(&path).unwrap();
+    let (first, commands) = original.split_once('\n').unwrap();
+    let mut header: serde_json::Value = serde_json::from_str(first).unwrap();
+    header["squad"][0][5] = serde_json::json!([6, 4, 3, 6]);
+    std::fs::write(&path, format!("{header}\n{commands}")).unwrap();
+    assert!(replay_file(&path).is_err());
 }
 
 #[test]
@@ -1043,13 +1116,27 @@ fn v7_active_mission_keeps_its_original_day_until_settled() {
     let mut game = app();
     megacity_tactics::saves::install(&mut game, path.clone()).unwrap();
     tap(&mut game, KeyCode::Space);
-    let key = open_district(&game).0;
+    let (key, district) = open_district(&game);
+    let start = city(&game)
+        .campaign
+        .clone()
+        .launch_pre_knacks(district)
+        .unwrap()
+        .start();
     tap(&mut game, key);
     tap(&mut game, KeyCode::KeyQ);
-    let hash = state_hash(game.world().resource::<BattleSim>().state());
+    let hash = state_hash(&sim::replay::replay(
+        start.clone(),
+        game.world().resource::<BattleSim>().log(),
+    ));
     let mut json: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
     json["version"] = 7.into();
+    json["active"]["start_hash"] = state_hash(&start).into();
+    json["active"]["hash"] = hash.into();
+    for field in ["knacks", "spotting", "specialists"] {
+        json["active"].as_object_mut().unwrap().remove(field);
+    }
     json.as_object_mut().unwrap().remove("original_days");
     std::fs::write(&path, serde_json::to_vec(&json).unwrap()).unwrap();
     for _ in 0..2 {
@@ -1107,15 +1194,23 @@ fn old_active_slot_and_recording_retain_stepwise_exit_choices() {
     live.world_mut()
         .resource_mut::<BattleSim>()
         .record_to(log.clone());
-    let key = open_district(&live).0;
+    let (key, district) = open_district(&live);
+    let plan = city(&live)
+        .campaign
+        .clone()
+        .launch_pre_knacks(district)
+        .unwrap();
     tap(&mut live, key);
-    let plan = city(&live).campaign.mission().unwrap();
+
     let legacy = plan.start_with_legacy_exits();
     let hash = state_hash(&legacy);
     assert_ne!(hash, state_hash(&plan.start()));
     let mut json: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&slot).unwrap()).unwrap();
     let active = &mut json["active"];
+    for field in ["knacks", "spotting", "specialists"] {
+        active.as_object_mut().unwrap().remove(field);
+    }
     active["layout"]
         .as_object_mut()
         .unwrap()
@@ -1137,6 +1232,9 @@ fn old_active_slot_and_recording_retain_stepwise_exit_choices() {
         .remove("persistent_exits");
     header.as_object_mut().unwrap().remove("east_ward");
     header["version"] = 8.into();
+    for record in header["squad"].as_array_mut().unwrap() {
+        record.as_array_mut().unwrap().truncate(5);
+    }
     header["start_hash"] = hash.into();
     std::fs::write(&file, format!("{header}\n")).unwrap();
     assert_eq!(state_hash(&replay_file(&file).unwrap()), hash);

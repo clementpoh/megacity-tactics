@@ -101,7 +101,7 @@ The prototype mission milestone is done: a 3D grid, a squad of 4 with AP carryov
 4. A persistent roster with recovery and growth, office restoration and campaign saves (ADR 0033, 0034, 0037).
 5. Shot modes, Guard and read-only forecasts for targeting (ADR 0040).
 
-`docs/design/implemented.md` is the authoritative list of what is built. Out of scope for now: research, equipment and loadouts beyond the prototype carbine and pistol, collapse, civilian HP, mental exposure, real-time city play, outposts and staff, and more than 2 or 3 surface types.
+`docs/design/implemented.md` is the authoritative list of what is built. Out of scope for now: research beyond the Stoker heat organ study, equipment and loadouts beyond the prototype carbine and pistol, collapse, civilian HP, mental exposure, real-time city play, outposts and staff, and more than 2 or 3 surface types.
 
 ## Commands
 

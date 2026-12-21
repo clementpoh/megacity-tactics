@@ -13,6 +13,7 @@ mod hud;
 mod inspection;
 use crate::controls::{Bind, Bindings, CONTEXT, Keyboard, SELECT};
 pub(crate) use hud::menu::{Menu, free};
+mod creatures;
 mod targeting;
 mod terrain;
 use crate::combat_log::{CombatLog, line_for, part_name, utility_name};
@@ -45,7 +46,7 @@ use crate::models::motion::{
 };
 use crate::models::silt::{bind_silt_body, pose_silt_bodies};
 use crate::models::window::{WindowReveal, bind_window_reveal, play_window_reveals, pose_windows};
-use crate::playtest::Recorder;
+use crate::playtest::{Recorder, Study};
 use crate::results::{FactionNames, PROTOTYPE_CONTEXT};
 use crate::{CellLevel, MapGrid, View};
 
@@ -152,6 +153,24 @@ impl BattleSim {
 
     pub(crate) fn dispatch(&self, plan: MissionPlan) -> Option<Dispatch<'_>> {
         (self.plan == Some(plan)).then_some(Dispatch { plan, sim: self })
+    }
+
+    /// Isolated Stoker encounter with its own recording and no campaign journal.
+    pub fn launch_stoker(&mut self) {
+        self.launch_study(Study::Stoker);
+    }
+
+    pub fn launch_large_stoker(&mut self) {
+        self.launch_study(Study::LargeStoker);
+    }
+
+    pub fn launch_study(&mut self, study: Study) {
+        self.plan = None;
+        self.start = study.start();
+        if let Some(recorder) = &mut self.recorder {
+            recorder.set_study(study, &self.start);
+        }
+        self.restart();
     }
 
     /// Start a campaign dispatch or standalone section preview.
@@ -277,7 +296,7 @@ impl BattleSim {
         if let Some(recorder) = &mut self.recorder {
             recorder.append(command);
         }
-        let before = feedback::Before::capture(self.battle());
+        let before = feedback::Before::capture(self.battle(), self.state.grid(), command);
         let visible = self
             .battle()
             .filter(|b| {
@@ -320,6 +339,7 @@ impl BattleSim {
                         )
                     ));
                 }
+                events.retain(|event| !matches!(event, sim::events::Event::Vented { unit } if !before.saw_vent(*unit)));
                 for event in &events {
                     self.combat_log.push(line_for(event, &before.units));
                 }
@@ -337,7 +357,13 @@ fn advance_combat_playback(
     mut sim: ResMut<BattleSim>,
     mut playback: ResMut<CombatPlayback>,
     time: Res<Time>,
-    units: Query<(&UnitMarker, &WalkMotion, &UnitFall, Has<WindowReveal>)>,
+    units: Query<(
+        &UnitMarker,
+        &WalkMotion,
+        &UnitFall,
+        &Transform,
+        Has<WindowReveal>,
+    )>,
 ) {
     if playback.generation != sim.generation {
         *playback = CombatPlayback::default();
@@ -349,18 +375,17 @@ fn advance_combat_playback(
             .extend(std::mem::take(&mut sim.pending.combat_cues));
     }
     playback.advance(time.delta_secs(), |actor| {
-        sim.battle()
-            .is_some_and(|battle| battle.unit(actor).is_some())
-            && units.iter().any(|(marker, walk, fall, revealing)| {
-                marker.0 == actor
-                    && (revealing
-                        || walk.segment().is_some()
-                        || ((fall.is_occupied() || sim.pending.knockdowns.contains(&actor))
-                            && sim
-                                .battle()
-                                .and_then(|b| b.unit(actor))
-                                .is_some_and(|u| u.down().is_none())))
-            })
+        let Some(unit) = sim.battle().and_then(|battle| battle.unit(actor)) else {
+            return false;
+        };
+        units.iter().any(|(marker, walk, fall, pose, revealing)| {
+            marker.0 == actor
+                && (revealing
+                    || walk.segment().is_some()
+                    || creatures::pivoting(unit, pose.rotation)
+                    || ((fall.is_occupied() || sim.pending.knockdowns.contains(&actor))
+                        && unit.down().is_none()))
+        })
     });
 }
 
@@ -451,11 +476,37 @@ impl EnemyPace {
 pub fn run_enemy_turns(
     mut sim: ResMut<BattleSim>,
     pace: Option<ResMut<EnemyPace>>,
+    mut instant: Local<Option<EnemyPace>>,
     time: Res<Time>,
+    assets: Option<Res<UnitAssets>>,
+    playback: Option<Res<CombatPlayback>>,
 ) {
+    // Finish a visible breach before accepting the walk through the opening.
+    let animated = assets.is_some() && playback.is_some();
+    if animated
+        && (sim.pending.combat_cues.iter().any(|c| c.creature.is_some())
+            || playback.is_some_and(|p| p.generation == sim.generation && p.creature_busy()))
+    {
+        return;
+    }
     match pace {
         Some(pace) => run_enemy_paced(&mut sim, pace.into_inner(), time.delta()),
-        None => run_enemy_instantly(&mut sim),
+        None => {
+            // Keep the same plan across animation pauses. Replanning after a
+            // strike could spend leftover AP on an extra attack.
+            let pace = instant.get_or_insert_with(|| EnemyPace::new(Duration::ZERO));
+            for _ in 0..64 {
+                if !enemy_active(&sim) {
+                    break;
+                }
+                run_enemy_paced(&mut sim, pace, Duration::ZERO);
+                if sim.shot_in_progress(None)
+                    || (animated && sim.pending.combat_cues.iter().any(|c| c.creature.is_some()))
+                {
+                    break;
+                }
+            }
+        }
     }
 }
 
@@ -499,39 +550,6 @@ fn run_enemy_paced(sim: &mut BattleSim, pace: &mut EnemyPace, delta: Duration) {
     }
 }
 
-/// Bounded so a stuck plan can't hang the frame.
-fn run_enemy_instantly(sim: &mut BattleSim) {
-    for _ in 0..64 {
-        let Some(battle) = sim.battle() else { return };
-        if battle.outcome().is_some() {
-            return;
-        }
-        let Some(active) = battle.active() else {
-            return;
-        };
-        if battle.unit(active).map(|u| u.side()) != Some(Side::Enemy) {
-            return;
-        }
-        let plan = plan_turn(sim.state().grid(), battle);
-        if plan.is_empty() {
-            return;
-        }
-        let round = battle.round_number();
-        for c in plan {
-            if !sim
-                .battle()
-                .is_some_and(|b| b.same_turn(round, active) && b.outcome().is_none())
-            {
-                break;
-            }
-            sim.send(c);
-            if sim.shot_in_progress(None) {
-                return;
-            }
-        }
-    }
-}
-
 /// Turn a click on `cell` into commands for the active squad unit, and send them in
 /// order: one action, or one move per step of a walk. A walk stops at the first refused
 /// step, so the HUD shows why.
@@ -565,6 +583,7 @@ fn issue_commands(sim: &mut BattleSim, commands: &[Command]) {
 pub fn publish_grid(
     sim: Res<BattleSim>,
     grid: Option<ResMut<MapGrid>>,
+    bounds: Option<ResMut<crate::MapBounds>>,
     playback: Option<Res<CombatPlayback>>,
     mut seen: Local<Option<u64>>,
     memory: Option<ResMut<FogMemory>>,
@@ -576,6 +595,11 @@ pub fn publish_grid(
     *seen = Some(sim.version());
     if let Some(mut memory) = memory {
         memory.refresh(&sim);
+    }
+    if let Some(mut bounds) = bounds {
+        let (width, depth, _) = sim.state().grid().dims();
+        bounds.width = f32::from(width);
+        bounds.depth = f32::from(depth);
     }
     grid.0 = sim.state().grid().clone();
 }
@@ -631,6 +655,19 @@ pub fn sync_units(
             commands.entity(entity).despawn();
             continue;
         };
+        // A study or mission restart can reuse an ID for another body.
+        // Rebind the joints and initialise the new creature's facing at spawn.
+        if walk
+            .as_ref()
+            .is_some_and(|w| w.generation != sim.generation)
+            && (matches!(unit.kind(), UnitKind::Stoker(_) | UnitKind::Bulwark)
+                || fall
+                    .as_ref()
+                    .is_some_and(|f| matches!(f.kind, UnitKind::Stoker(_) | UnitKind::Bulwark)))
+        {
+            commands.entity(entity).despawn();
+            continue;
+        }
         seen.insert(marker.0);
         let position = unit.pos();
         let moved = marker.1 != position;
@@ -662,10 +699,12 @@ pub fn sync_units(
                     UnitKind::Silt => walk.advance_skitter(time.delta_secs()),
                     UnitKind::Window if !revealing => walk.advance_window(time.delta_secs()),
                     UnitKind::Window => {}
-                    UnitKind::Standard => walk.advance(time.delta_secs()),
+                    UnitKind::Bulwark => walk.advance(0.72 * time.delta_secs()),
+                    UnitKind::Standard | UnitKind::Stoker(_) => walk.advance(time.delta_secs()),
                 }
             }
-            let translation = walk.translation();
+            let translation =
+                creatures::body(Transform::from_translation(walk.translation()), unit).translation;
             if transform.translation != translation {
                 transform.translation = translation;
             }
@@ -686,9 +725,15 @@ pub fn sync_units(
                         walk.push(step, sim.state().grid());
                     }
                 }
+                let mut pose =
+                    creatures::body(Transform::from_translation(storey.centre(origin)), unit);
+                if matches!(unit.kind(), UnitKind::Stoker(_) | UnitKind::Bulwark) {
+                    let (x, z) = unit.facing().step().unwrap_or((-1, 0));
+                    pose.rotation = Quat::from_rotation_y((x as f32).atan2(z as f32));
+                }
                 let mut entity = commands.spawn((
                     UnitMarker(id, unit.pos()),
-                    Transform::from_translation(storey.centre(origin)),
+                    pose,
                     walk,
                     UnitFall::new(unit.kind(), unit.side() == Side::Squad),
                     CellLevel(unit.pos().z),
@@ -892,6 +937,7 @@ enum Prompt {
 
 #[derive(Default, Resource)]
 pub struct ShotHover {
+    knacks: Vec<sim::soldiers::Knack>,
     mode: sim::ranged::ShotMode,
     text: Option<String>,
     prompts: Vec<(Prompt, String)>,
@@ -963,8 +1009,11 @@ fn unit_condition(battle: &Battle, u: &sim::battle::Unit) -> String {
 
 fn unit_status(battle: &Battle, u: &sim::battle::Unit) -> String {
     let mut parts = Vec::new();
+    if u.mark().is_some() {
+        parts.push("Marked".into());
+    }
     if u.watching() {
-        parts.push("Guarding".to_owned());
+        parts.push(format!("Guarding ×{}", u.reactions_left()));
     }
     match u.down() {
         Some(sim::soldiers::Down::Bleeding(n)) => parts.push(format!("Bleed {n}")),
@@ -1118,6 +1167,7 @@ impl Plugin for BattlePlugin {
             .init_resource::<crate::cutaway::Cutaway>()
             .init_resource::<CombatPlayback>()
             .init_resource::<ShotHover>()
+            .init_resource::<crate::knack_icons::KnackIcons>()
             .init_resource::<FactionNames>()
             .init_resource::<CombatLogExpanded>()
             .init_resource::<hud::HudInput>()
@@ -1135,6 +1185,7 @@ impl Plugin for BattlePlugin {
             .add_observer(crate::models::people::bind)
             .add_observer(bind_actor_finishes)
             .add_observer(bind_silt_body)
+            .add_observer(creatures::bind)
             .add_observer(bind_window_reveal)
             .add_systems(
                 PostUpdate,
@@ -1163,6 +1214,11 @@ impl Plugin for BattlePlugin {
                     resolve_figure_assets,
                     advance_combat_playback,
                     dress_markers,
+                    (
+                        creatures::stride,
+                        creatures::animate_organ,
+                        creatures::flash,
+                    ),
                     sync_kits,
                     sync_civilians,
                     play_locomotion,
@@ -1368,8 +1424,75 @@ fn draw_highlights(
     let Some(battle) = sim.battle() else { return };
     let grid = sim.state().grid();
     let storey = sim.storey();
+    // The outline describes the observed body. It never changes terrain memory.
+    for u in battle
+        .units()
+        .filter(|u| u.footprint() == sim::battle::Footprint::Square)
+    {
+        if view.as_ref().is_some_and(|v| !v.0.shows(u.pos().z))
+            || !u
+                .cells()
+                .any(|p| memory.visible.contains(&p) && !cut.hides(p))
+        {
+            continue;
+        }
+        if let Some((_, walk, _)) = markers.iter().find(|(marker, _, visibility)| {
+            marker.0 == u.id() && **visibility != Visibility::Hidden
+        }) {
+            let centre =
+                walk.translation().with_y(storey.floor(u.pos().z) + 0.04) + Vec3::new(0.5, 0., 0.5);
+            let plane = Isometry3d::new(centre, Quat::from_rotation_x(std::f32::consts::FRAC_PI_2));
+            gizmos.rect(plane, Vec2::splat(1.91), Color::srgb(0.15, 0.09, 0.12));
+            gizmos.rect(plane, Vec2::splat(1.95), hud::CORAL);
+            if u.kind() == UnitKind::Bulwark
+                && let Some((x, z)) = u.facing().step()
+            {
+                let forward = Vec3::new(x as f32, 0., z as f32).normalize();
+                let side = forward.cross(Vec3::Y);
+                let tip = centre + forward * 1.34;
+                for sign in [-1., 1.] {
+                    gizmos.line(
+                        tip,
+                        centre + forward * 1.03 + side * sign * 0.46,
+                        Color::srgb(1., 0.8, 0.26),
+                    );
+                }
+            }
+            for axis in [Vec3::X, Vec3::Z, Vec3::NEG_X, Vec3::NEG_Z] {
+                gizmos.line(centre + axis * 0.84, centre + axis * 0.98, hud::CORAL);
+            }
+        }
+    }
+    for enemy in battle.units().filter(|u| u.mark().is_some()) {
+        if let Some(at) = enemy.mark()
+            && view.as_ref().is_none_or(|v| v.0.shows(at.z))
+            && !cut.hides(at)
+        {
+            if memory.visible.contains(&at) {
+                if enemy.occupies(at) {
+                    targeting::body_brackets(
+                        &mut gizmos,
+                        storey,
+                        enemy.pos(),
+                        Color::srgb(1., 0.48, 0.16),
+                        enemy.footprint() == sim::battle::Footprint::Square,
+                    );
+                }
+            } else if memory.knows(at) {
+                targeting::brackets(&mut gizmos, storey, at, Color::srgb(0.51, 0.76, 0.94));
+            }
+        }
+    }
     if let Some(at) = menu.focus() {
-        targeting::brackets(&mut gizmos, storey, at, hud::MINT);
+        if let Some(u) = battle.units().find(|u| {
+            u.footprint() == sim::battle::Footprint::Square
+                && u.occupies(at)
+                && memory.visible.contains(&at)
+        }) {
+            targeting::body_brackets(&mut gizmos, storey, u.pos(), hud::MINT, true);
+        } else {
+            targeting::brackets(&mut gizmos, storey, at, hud::MINT);
+        }
     }
     if let Some(p) = aim.landing {
         draw_cell(storey, &mut gizmos, p, hud::MINT);
@@ -1478,13 +1601,20 @@ fn draw_highlights(
         .unit_ids()
         .into_iter()
         .filter_map(|id| battle.unit(id))
-        .filter(|unit| unit.side() == Side::Enemy && !in_melee_reach(grid, me.pos(), unit.pos()))
-        .map(|unit| unit.pos());
+        .filter(|unit| unit.side() == Side::Enemy)
+        .flat_map(|unit| unit.cells())
+        .filter(|&at| !in_melee_reach(grid, me.pos(), at));
     for cell in neighbours(me.pos()).chain(distant_enemies) {
         if cut.hides(cell) || !memory.visible.contains(&cell) {
             continue;
         }
         if view.as_ref().is_some_and(|v| !v.0.shows(cell.z)) {
+            continue;
+        }
+        if battle
+            .units()
+            .any(|u| u.footprint() == sim::battle::Footprint::Square && u.occupies(cell))
+        {
             continue;
         }
         let Some(command) = command_for_click(grid, battle, cell) else {
@@ -2010,7 +2140,12 @@ fn dress_markers(
             {
                 let heading = fall.heading(transform.rotation);
                 fall.collapse(elapsed);
-                *transform = fall.transform(walk.translation(), heading);
+                let pose = fall.transform(walk.translation(), heading);
+                *transform = sim
+                    .start()
+                    .battle()
+                    .and_then(|b| b.unit(marker.0))
+                    .map_or(pose, |unit| creatures::body(pose, unit));
             }
             continue;
         };
@@ -2021,6 +2156,8 @@ fn dress_markers(
             unit.down().is_some() || battle.has_status(marker.0, Status::KnockedDown),
         );
         let actor = match (unit.kind(), unit.side()) {
+            (UnitKind::Stoker(_), _) => Actor::Stoker,
+            (UnitKind::Bulwark, _) => Actor::Bulwark,
             (UnitKind::Silt, _) => Actor::Silt,
             (UnitKind::Window, _) => Actor::Window,
             (UnitKind::Standard, Side::Squad) => Actor::Squad,
@@ -2042,9 +2179,13 @@ fn dress_markers(
             let current_yaw = fall.heading(t.rotation);
             let yaw = unit.facing().step().map_or_else(
                 || {
-                    // All-round sight has no gameplay heading. Show the face to the player,
-                    // wherever the camera has been rotated to.
-                    rig.face_camera_yaw()
+                    // An all-round Stoker keeps its last heading so orbiting
+                    // the board doesn't drag the planted feet across tile edges.
+                    if matches!(unit.kind(), UnitKind::Stoker(_)) {
+                        current_yaw
+                    } else {
+                        rig.face_camera_yaw()
+                    }
                 },
                 |(x, z)| (x as f32).atan2(z as f32),
             );
@@ -2075,6 +2216,15 @@ fn dress_markers(
             let target = walk.yaw().unwrap_or(yaw);
             let heading = if fall.is_occupied() {
                 current_yaw
+            } else if matches!(unit.kind(), UnitKind::Stoker(_) | UnitKind::Bulwark) {
+                let speed = if unit.kind() == UnitKind::Bulwark {
+                    6.5
+                } else {
+                    10.5
+                };
+                let delta = target - current_yaw;
+                let limit = speed * time.delta_secs();
+                current_yaw + delta.sin().atan2(delta.cos()).clamp(-limit, limit)
             } else {
                 let turned = crate::camera::ease_rotation(
                     Quat::from_rotation_y(current_yaw),
@@ -2098,7 +2248,7 @@ fn dress_markers(
                     && targeting::beside_wall(sim.state().grid(), unit.pos());
                 stance.ready(idle && aiming.is_some(), brace, time.delta_secs());
             }
-            let pose = fall.transform(walk.translation(), heading);
+            let pose = creatures::body(fall.transform(walk.translation(), heading), unit);
             if *t != pose {
                 *t = pose;
             }
@@ -2208,14 +2358,23 @@ fn mouse_click(
         aim.overlay.inspect = true;
         let proficiency = actor.soldier().map(|s| s.proficiency).unwrap_or_default();
         if action == hud::Action::Target {
+            if actor.quickdraw_ready() {
+                aim.knacks.push(sim::soldiers::Knack::Quickdraw);
+            }
             aim.prompts = targeting::mode_hint(weapon, actor);
             return;
         }
         aim.overlay.watch = true;
         aim.text = Some(
             if battle.ap_units(unit) >= sim::ranged::ShotMode::Standard.ap_units(weapon) {
+                let steps = if actor.has_knack(sim::soldiers::Knack::Sentinel) {
+                    aim.knacks.push(sim::soldiers::Knack::Sentinel);
+                    "Sentinel · first two enemy steps in sight and range"
+                } else {
+                    "First enemy step in sight and range"
+                };
                 format!(
-                    "Guard · {} AP · ends turn\nFirst enemy step in sight and range\nReaction −{} · Guard +{}\nExpires at your next turn",
+                    "Guard · {} AP · ends turn\n{steps}\nReaction −{} · Guard +{}\nExpires at your next turn",
                     weapon.ap,
                     sim::ranged::REACTION_PENALTY,
                     proficiency.guard
@@ -2246,7 +2405,22 @@ fn mouse_click(
     let grid = sim.state().grid();
     let top = view.map_or(grid.dims().2.saturating_sub(1), |v| v.0.level());
     aim.revision = Some((sim.generation(), sim.version()));
-    let picked = pick_known(sim.storey(), ray, grid, top, |p| cut.selectable(&memory, p));
+    let picked = sim
+        .battle()
+        .and_then(|b| {
+            b.units().find_map(|u| {
+                let at = u.pos();
+                if !matches!(u.kind(), UnitKind::Stoker(_) | UnitKind::Bulwark)
+                    || at.z > top
+                    || !creatures::under_cursor(ray, sim.storey().centre(at), u)
+                {
+                    return None;
+                }
+                u.cells()
+                    .find(|p| memory.visible.contains(p) && !cut.hides(*p))
+            })
+        })
+        .or_else(|| pick_known(sim.storey(), ray, grid, top, |p| cut.selectable(&memory, p)));
     if let Some(unit) = squad_active(&sim)
         && let Some(actor) = sim.battle().and_then(|b| b.unit(unit))
     {
@@ -2350,7 +2524,7 @@ fn mouse_click(
         && memory.visible.contains(&cell)
         && sim.battle().is_some_and(|b| {
             b.units()
-                .any(|u| u.pos() == cell && u.side() == Side::Enemy)
+                .any(|u| u.occupies(cell) && u.side() == Side::Enemy)
         })
         && let Some(c) =
             terrain::choices(&sim, &memory, &names, cell, Some(cursor), None, input.mode)
@@ -2438,8 +2612,11 @@ fn mouse_click(
             command_for_click(grid, battle, cell)
         && let Some(victim) = battle.unit(target)
     {
-        let chance = sim::battle::hit_chance(agent.pos(), cell, victim.facing());
-        let style = if sim::fog::in_front_arc(cell, agent.pos(), victim.facing()) {
+        let (_, cell) = agent.contact(grid, victim).unwrap_or((agent.pos(), cell));
+        let chance = victim.melee_chance(agent.pos(), cell);
+        let style = if victim.plated_from(agent.pos()) {
+            "Front plate · 0 damage"
+        } else if chance == sim::battle::BASE_HIT_CHANCE {
             "Melee"
         } else {
             "Flank"
@@ -2464,6 +2641,20 @@ fn mouse_click(
         aim.text = match patient.down() {
             Some(Down::Unconscious(n)) => Some(format!("Stable · wakes in {n} turns")),
             Some(Down::Bleeding(n)) => Some(match b.check(grid, save) {
+                Ok(())
+                    if b.unit(agent)
+                        .is_some_and(|u| u.has_knack(sim::soldiers::Knack::Medic)) =>
+                {
+                    aim.knacks.push(sim::soldiers::Knack::Medic);
+                    aim.prompts.push((
+                        Prompt::Click,
+                        format!(
+                            "Revive at {} HP · {STABILISE_AP} AP",
+                            sim::soldiers::WAKE_HP
+                        ),
+                    ));
+                    format!("Medic · {n} turns left")
+                }
                 Ok(()) => {
                     aim.prompts
                         .push((Prompt::Click, format!("Stabilise · {STABILISE_AP} AP")));
