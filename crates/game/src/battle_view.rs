@@ -884,10 +884,17 @@ type CivilianMarkerParts = (
     Option<&'static ActorLook>,
 );
 
+#[derive(Clone, Copy, PartialEq)]
+enum Prompt {
+    Action(Bind),
+    Click,
+}
+
 #[derive(Default, Resource)]
 pub struct ShotHover {
     mode: sim::ranged::ShotMode,
     text: Option<String>,
+    prompts: Vec<(Prompt, String)>,
     cover: Option<GridPos>,
     landing: Option<GridPos>,
     overlay: targeting::Overlay,
@@ -1062,7 +1069,7 @@ pub fn explain(refusal: StepError) -> &'static str {
             }
             BattleError::FriendlyFire => "That is one of ours.",
             BattleError::CannotDelay => "Cannot delay: already delayed, or last to act.",
-            BattleError::BattleOver => "The battle is over. Open the Esc menu to restart.",
+            BattleError::BattleOver => "The battle is over. Open the mission menu to restart.",
             BattleError::Blocked => "Blocked: units walk on floor or rubble only.",
             BattleError::KnockedDown => "Knocked down: this unit cannot act yet.",
             BattleError::NotTargetable => "Not a target: only walls and props can be attacked.",
@@ -1100,6 +1107,9 @@ pub struct BattlePlugin {
 
 impl Plugin for BattlePlugin {
     fn build(&self, app: &mut App) {
+        if !app.is_plugin_added::<crate::keycap::KeycapPlugin>() {
+            app.add_plugins(crate::keycap::KeycapPlugin);
+        }
         if !self.enemy_delay.is_zero() {
             app.insert_resource(EnemyPace::new(self.enemy_delay));
         }
@@ -2198,7 +2208,7 @@ fn mouse_click(
         aim.overlay.inspect = true;
         let proficiency = actor.soldier().map(|s| s.proficiency).unwrap_or_default();
         if action == hud::Action::Target {
-            aim.text = Some(targeting::mode_hint(weapon, actor, &keys));
+            aim.prompts = targeting::mode_hint(weapon, actor);
             return;
         }
         aim.overlay.watch = true;
@@ -2357,30 +2367,39 @@ fn mouse_click(
     {
         let command = Command::Interact { unit, at: cell };
         let action = fixture_label(fixture);
-        let use_hint = format!("{} · 1 AP", keys.label(Bind::Use));
         let prompt = match sim.battle().map(|b| b.check(grid, command)) {
-            Some(Err(BattleError::OutOfRange)) => "Move alongside",
+            Some(Err(BattleError::OutOfRange)) => Some("Move alongside"),
             Some(Err(BattleError::Occupied | BattleError::Unavailable))
                 if inspection::hidden_link(grid, &memory, cell) =>
             {
-                use_hint.as_str()
+                None
             }
             // A lift preview must not reveal an unseen occupant upstairs.
-            Some(Err(BattleError::Occupied)) if fixture == sim::grid::Fixture::Lift => {
-                use_hint.as_str()
-            }
-            Some(Err(e)) => explain(StepError::Battle(e)),
-            _ => use_hint.as_str(),
+            Some(Err(BattleError::Occupied)) if fixture == sim::grid::Fixture::Lift => None,
+            Some(Err(e)) => Some(explain(StepError::Battle(e))),
+            _ => None,
         };
         aim.text = Some(match fixture {
             sim::grid::Fixture::Device(sim::grid::Device::Barrel | sim::grid::Device::Cart) => {
-                format!("{action} · hold {} and click", keys.label(Bind::Shove))
+                aim.prompts
+                    .push((Prompt::Action(Bind::Shove), "Shove".into()));
+                action.to_owned()
             }
             sim::grid::Fixture::Device(sim::grid::Device::Locked) => action.to_owned(),
-            _ => format!("{action}  /  {prompt}"),
+            _ => {
+                if let Some(reason) = prompt {
+                    format!("{action}  /  {reason}")
+                } else {
+                    aim.prompts
+                        .push((Prompt::Action(Bind::Use), "Use · 1 AP".into()));
+                    action.to_owned()
+                }
+            }
         });
         if !force_shot && !alt {
             inspection::fixture(grid, &memory, cell, &mut aim);
+        } else {
+            aim.prompts.clear();
         }
         if keys.pressed(Bind::Use) {
             sim.send(command);
@@ -2393,6 +2412,7 @@ fn mouse_click(
         && let Some(Command::Shoot { target, .. }) = shot_for_cell(grid, battle, cell)
         && let Some(victim) = battle.unit(target)
     {
+        aim.prompts.clear();
         targeting::target(&mut aim, &sim, &memory, &names, agent, victim);
         return;
     }
@@ -2424,6 +2444,7 @@ fn mouse_click(
         } else {
             "Flank"
         };
+        aim.prompts.clear();
         aim.text = Some(match battle.check(grid, command) {
             Ok(()) => format!("{style} | {chance}% hit | {} AP", sim::battle::ATTACK_AP),
             Err(error) => explain(StepError::Battle(error)).to_string(),
@@ -2439,10 +2460,15 @@ fn mouse_click(
             unit: agent,
             target: patient.id(),
         };
+        aim.prompts.clear();
         aim.text = match patient.down() {
             Some(Down::Unconscious(n)) => Some(format!("Stable · wakes in {n} turns")),
             Some(Down::Bleeding(n)) => Some(match b.check(grid, save) {
-                Ok(()) => format!("Click to stabilise · {STABILISE_AP} AP · {n} turns left"),
+                Ok(()) => {
+                    aim.prompts
+                        .push((Prompt::Click, format!("Stabilise · {STABILISE_AP} AP")));
+                    format!("Bleeding · {n} turns left")
+                }
                 Err(BattleError::NotAdjacent) => {
                     format!("Move alongside to stabilise · {n} turns left")
                 }

@@ -1,7 +1,7 @@
 //! Capture Calyx, the tour, an incident file, mail, the headquarters and a Hub deployment.
 //! Run with `cargo run --example calyx_landmarks_check -- <directory> [width height]`.
 //! Append `sections` after the dimensions for six sets of tactical views.
-//! Use `playtests` for the city, checkpoint picker, shift desk and filing screen.
+//! Use `playtests` for city and trial controls, including a remapped shortcut.
 //! Use `areas` instead for one front section per area in registry order.
 //! Frame 0 of each set uses normal fog. Frames 1 and 2 are terrain studies.
 //! Use `cutaways` for the six studies with fog on throughout. Compare
@@ -337,6 +337,7 @@ fn playtests(
     mut frame: Local<usize>,
     mut keys: ResMut<ButtonInput<KeyCode>>,
     mut commands: Commands,
+    mut bindings: ResMut<megacity_tactics::controls::Bindings>,
     camera: Single<&RenderTarget, With<Camera3d>>,
     out: Res<Output>,
     mut exit: MessageWriter<AppExit>,
@@ -344,12 +345,21 @@ fn playtests(
     *frame += 1;
     keys.reset_all();
     match *frame {
-        50 | 116 => keys.press(KeyCode::Enter),
+        50 | 115 | 124 | 159 => keys.press(KeyCode::Enter),
         65 => keys.press(KeyCode::Digit8),
-        104 => keys.press(KeyCode::Escape),
-        130 => keys.press(KeyCode::Digit9),
-        45 | 60 | 100 | 111 | 125 | 155 => capture(&mut commands, &camera, &out, *frame),
-        175 => {
+        102 => keys.press(KeyCode::KeyH),
+        113 | 132 | 135 | 138 | 155 => keys.press(KeyCode::Escape),
+        144 => keys.press(KeyCode::KeyB),
+        162 => {
+            use megacity_tactics::controls::Bind;
+            bindings.rebind(Bind::One, KeyCode::KeyJ).unwrap();
+            bindings.rebind(Bind::Two, KeyCode::Backspace).unwrap();
+        }
+        175 => keys.press(KeyCode::Digit9),
+        45 | 60 | 100 | 110 | 121 | 129 | 141 | 153 | 169 | 195 => {
+            capture(&mut commands, &camera, &out, *frame)
+        }
+        210 => {
             exit.write(AppExit::Success);
         }
         _ => {}

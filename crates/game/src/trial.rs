@@ -1,4 +1,5 @@
 //! Briefing, extraction and filing for the standalone political missions.
+use crate::keycap::{ESC, Keycap};
 use crate::{
     battle_view::BattleSim,
     controls::{Bind, Bindings},
@@ -157,7 +158,7 @@ pub fn briefing(
     b: &Battle,
     trial: &Trial,
     keys: &Bindings,
-) -> Vec<(String, Color)> {
+) -> Vec<(Option<Keycap>, String, Color)> {
     let floor = |p: GridPos| {
         sim.location()
             .map(|s| s.floor_label(p.z))
@@ -275,20 +276,27 @@ pub fn briefing(
         ),
         MINT,
     ));
+    let mut lines: Vec<_> = lines
+        .into_iter()
+        .map(|(text, color)| (None, text, color))
+        .collect();
     lines.push((
-        format!("{} · Cycle markers", keys.label(Bind::Objective)),
+        Some(keys.key(Bind::Objective).into()),
+        "Cycle markers".into(),
         PAPER,
     ));
+    let right = Some(Keycap::RightClick);
     if let Some(actor) = b.active().and_then(|id| b.unit(id))
         && let Some(order) = trial.actions(sim.state().grid(), actor).next()
     {
         lines.push((
-            format!("Right-click agent · {}", label(Some(trial.kind()), order)),
+            right,
+            format!("Agent · {}", label(Some(trial.kind()), order)),
             GOLD,
         ));
-        lines.push((warning(b, actor, order), PAPER));
+        lines.push((None, warning(b, actor, order), PAPER));
     } else {
-        lines.push(("Stand on marker · Right-click agent".into(), PAPER));
+        lines.push((right, "Agent on marker · Actions".into(), PAPER));
     }
     lines
 }
@@ -378,7 +386,11 @@ fn bulletin(report: &MissionReport, choice: Disclosure, case: &Case) -> &'static
         Disclosure::Publish => "The Bureau released the hospital injury report.",
     }
 }
-pub fn debrief(sim: &BattleSim, report: &MissionReport, bindings: &Bindings) -> Vec<String> {
+pub fn debrief(
+    sim: &BattleSim,
+    report: &MissionReport,
+    bindings: &Bindings,
+) -> Vec<(Option<Keycap>, String)> {
     let b = sim.battle().expect("trial battle");
     let trial = b.trial().expect("trial case");
     let district = sim.location().expect("trial address").building().district();
@@ -481,6 +493,7 @@ pub fn debrief(sim: &BattleSim, report: &MissionReport, bindings: &Bindings) -> 
         ),
         String::new(),
     ]);
+    let mut rows: Vec<_> = lines.into_iter().map(|line| (None, line)).collect();
     for (bind, choice, name) in CHOICES {
         let Some(city) = Campaign::trial_morning(sim.state(), choice) else {
             continue;
@@ -490,13 +503,11 @@ pub fn debrief(sim: &BattleSim, report: &MissionReport, bindings: &Bindings) -> 
         } else {
             name
         };
-        let key = if trial.filing().is_none() {
-            format!("[{}]", bindings.label(bind))
-        } else {
-            "FILED".into()
-        };
+        let key = trial.filing().is_none().then(|| bindings.key(bind).into());
+        let status = if key.is_some() { "" } else { "FILED  " };
         let cost = report.settlement(choice).cover_up_paid;
-        lines.push(format!("{key}  {title}   ·   Cost {cost}   ·   Morning funds {}   ·   Heat {}   ·   Secrecy {}",city.funding(),city.heat(district),city.secrecy()));
+        rows.push((key,format!("{status}{title}   ·   Cost {cost}   ·   Morning funds {}   ·   Heat {}   ·   Secrecy {}",city.funding(),city.heat(district),city.secrecy())));
+        let mut lines = Vec::<String>::new();
         if matches!(trial.case(), Case::DryLedger(_)) {
             lines.push(format!(
                 "     Standing   /   Caisson {:+}   ·   Senate {:+}",
@@ -588,7 +599,8 @@ pub fn debrief(sim: &BattleSim, report: &MissionReport, bindings: &Bindings) -> 
             lines.push("MORNING EDITION".into());
             lines.extend([headline.into(), reply.into()]);
         }
+        rows.extend(lines.into_iter().map(|line| (None, line)));
     }
-    lines.push("Esc · Mission menu".into());
-    lines
+    rows.push((Some(ESC), "Mission menu".into()));
+    rows
 }

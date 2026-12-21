@@ -1,7 +1,9 @@
 //! The city map wired to the battle (ADR 0015): choosing a district launches its mission
 //! with the district's heat, Enter on the results debriefs it, and heat carries over.
 
+mod support;
 use std::io::Write;
+use support::shortcut;
 
 use bevy::prelude::*;
 use megacity_tactics::MapViewPlugin;
@@ -1259,4 +1261,41 @@ fn replaying_a_checkpoint_restores_fog_and_records_a_complete_new_attempt() {
     tap(&mut game, KeyCode::KeyR);
     tap(&mut game, KeyCode::Enter);
     assert!(game.world().resource::<BattleSim>().log().is_empty());
+}
+
+#[test]
+fn city_and_trial_shortcuts_use_live_bindings_even_for_literal_brackets() {
+    use megacity_tactics::controls::{Bind, Bindings};
+    let mut game = app();
+    assert!(shortcut(&mut game, KeyCode::Enter, "Playtests").is_some());
+    tap(&mut game, KeyCode::Enter);
+    let mut bindings = game.world_mut().resource_mut::<Bindings>();
+    bindings.rebind(Bind::Nine, KeyCode::BracketLeft).unwrap();
+    bindings.rebind(Bind::Two, KeyCode::Backspace).unwrap();
+    game.update();
+    assert!(
+        shortcut(
+            &mut game,
+            KeyCode::BracketLeft,
+            "File with the list withheld"
+        )
+        .is_some()
+    );
+    assert!(shortcut(&mut game, KeyCode::Digit9, "File with the list withheld").is_none());
+    tap(&mut game, KeyCode::BracketLeft);
+    assert!(shortcut(&mut game, KeyCode::Backspace, "Selective").is_some());
+    assert!(shortcut(&mut game, KeyCode::Digit2, "Selective").is_none());
+    tap(&mut game, KeyCode::Backspace);
+    assert_eq!(
+        game.world()
+            .resource::<BattleSim>()
+            .battle()
+            .unwrap()
+            .trial()
+            .unwrap()
+            .filing(),
+        Some(sim::results::Disclosure::Selective)
+    );
+    assert!(shortcut(&mut game, KeyCode::Backspace, "Selective").is_none());
+    assert!(shortcut(&mut game, KeyCode::Escape, "Mission menu").is_some());
 }

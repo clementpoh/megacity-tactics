@@ -68,6 +68,9 @@ pub struct ResultsPlugin;
 
 impl Plugin for ResultsPlugin {
     fn build(&self, app: &mut App) {
+        if !app.is_plugin_added::<crate::keycap::KeycapPlugin>() {
+            app.add_plugins(crate::keycap::KeycapPlugin);
+        }
         app.init_resource::<MissionResults>()
             .init_resource::<FactionNames>()
             .init_resource::<crate::controls::Bindings>()
@@ -288,37 +291,74 @@ pub fn show_results(
             }
             lines[1] = format!("{} / {}", location.title(), location.address());
         }
-        lines
+        lines.into_iter().map(|line| (None, line)).collect()
     };
     if size.y < 740. {
-        lines.retain(|s| !s.is_empty());
+        lines.retain(|(_, s)| !s.is_empty());
     }
     let font_size = ((size.y - 148.) / (lines.len() as f32 * 1.35)).clamp(11., 18.);
-    commands.spawn((
-        ResultsPanel,
-        GlobalZIndex(9),
-        Node {
-            position_type: PositionType::Absolute,
-            left: px(12),
-            top: px(12),
-            max_width: px(size.x - 24.),
-            padding: UiRect::all(px(10)),
-            ..default()
-        },
-        BackgroundColor(Color::srgba(0.05, 0.07, 0.1, 0.85)),
-        children![(
-            Text::new(lines.join("\n")),
-            TextFont {
-                font: server
-                    .filter(|_| trial.is_some() && fonts.is_some())
-                    .map(|s| s.load::<Font>("fonts/FiraSans-Regular.ttf").into())
-                    .unwrap_or_default(),
-                font_size: FontSize::Px(font_size),
+    let font = |path: &'static str| {
+        server
+            .as_ref()
+            .filter(|_| trial.is_some() && fonts.is_some())
+            .map(|s| s.load::<Font>(path))
+            .unwrap_or_default()
+    };
+    let regular = font("fonts/FiraSans-Regular.ttf");
+    let bold = font("fonts/FiraSans-Bold.ttf");
+    let label = |text| {
+        (
+            Text::new(text),
+            TextFont::from_font_size(font_size).with_font(regular.clone()),
+            TextColor(Color::srgb(0.92, 0.94, 0.9)),
+        )
+    };
+    commands
+        .spawn((
+            ResultsPanel,
+            GlobalZIndex(9),
+            Node {
+                position_type: PositionType::Absolute,
+                left: px(12),
+                top: px(12),
+                max_width: px(size.x - 24.),
+                padding: UiRect::all(px(10)),
+                flex_direction: FlexDirection::Column,
                 ..default()
             },
-            TextColor(Color::srgb(0.92, 0.94, 0.9)),
-        )],
-    ));
+            BackgroundColor(Color::srgba(0.05, 0.07, 0.1, 0.85)),
+        ))
+        .with_children(|p| {
+            if trial.is_none() {
+                p.spawn(label(
+                    lines
+                        .into_iter()
+                        .map(|(_, line)| line)
+                        .collect::<Vec<_>>()
+                        .join("\n"),
+                ));
+                return;
+            }
+            for (key, line) in lines {
+                if let Some(key) = key {
+                    p.spawn(Node {
+                        align_items: AlignItems::Center,
+                        column_gap: px(7),
+                        ..default()
+                    })
+                    .with_children(|p| {
+                        if size.y < 610. {
+                            crate::keycap::compact(p, &bold, key);
+                        } else {
+                            crate::keycap::cap(p, &bold, key);
+                        }
+                        p.spawn(label(line));
+                    });
+                } else {
+                    p.spawn(label(line));
+                }
+            }
+        });
 }
 
 #[cfg(test)]

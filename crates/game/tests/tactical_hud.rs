@@ -1,4 +1,5 @@
 //! Exercise the actual panel tree and camera resources without a renderer.
+mod support;
 use bevy::prelude::*;
 use megacity_tactics::battle_view::{BattlePaused, BattlePlugin, BattleSim, CombatLogExpanded};
 use megacity_tactics::camera::{CameraFocus, CameraRig, CameraTarget, start_focus};
@@ -7,6 +8,7 @@ use megacity_tactics::{MapViewPlugin, View};
 use sim::battle::Command;
 use sim::grid::GridPos;
 use sim::prototype_map::{prototype_map, prototype_state, prototype_units};
+use support::shortcut;
 
 fn battle() -> App {
     battle_with(prototype_state())
@@ -126,7 +128,16 @@ fn hover_button(app: &mut App, name: &str) {
     let button = world
         .query::<(&Text, &ChildOf)>()
         .iter(world)
-        .find(|(text, _)| text.0 == name)
+        .find(|(text, parent)| {
+            text.0 == name
+                && world
+                    .get::<Children>(parent.parent())
+                    .is_some_and(|siblings| {
+                        siblings
+                            .iter()
+                            .any(|e| world.get::<megacity_tactics::keycap::Keycap>(e).is_some())
+                    })
+        })
         .unwrap_or_else(|| panic!("missing button {name}"))
         .1
         .parent();
@@ -249,14 +260,14 @@ fn pointer_and_keyboard_share_the_target_panel_and_confirm_once() {
     let mut app = exercise(&[pos(5, 2)], false);
     hover_button(&mut app, "Target");
     app.update();
-    assert!(shows(&mut app, "1  Quick · 1.5 AP · 55% base"));
+    assert!(shortcut(&mut app, KeyCode::Digit1, "Quick · 1.5 AP · 55% base").is_some());
     hover_button(&mut app, "Target");
     left(&mut app);
-    hover_button(&mut app, "1   Quick");
+    hover_button(&mut app, "Quick");
     left(&mut app);
     assert!(shows(&mut app, "Confirm Quick"));
     assert!(app.world().resource::<BattleSim>().log().is_empty());
-    hover_button(&mut app, "Enter    Confirm Quick");
+    hover_button(&mut app, "Confirm Quick");
     left(&mut app);
     assert!(matches!(
         app.world().resource::<BattleSim>().log(),
@@ -345,7 +356,7 @@ fn unaffordable_choice_stays_open_and_respects_remapped_keys() {
     for key in [Enter, ArrowUp, ArrowUp, Enter, Enter, Tab, KeyJ, Enter] {
         press(&mut app, key);
     }
-    assert!(shows(&mut app, "J   Aimed"));
+    assert!(shortcut(&mut app, KeyJ, "Aimed").is_some());
     assert!(shows(&mut app, "Aimed unavailable"));
     assert!(shows(&mut app, "needs 3 AP"));
     assert_eq!(app.world().resource::<BattleSim>().log().len(), 2);
@@ -726,7 +737,7 @@ fn changing_a_binding_in_the_menu_changes_the_hud_and_actual_input() {
     press(&mut app, KeyCode::Escape);
     press(&mut app, KeyCode::KeyB);
     assert!(shows(&mut app, "KEY BINDINGS"));
-    hover_button(&mut app, "Battle   /   Delay turn     ·     T");
+    hover_button(&mut app, "Battle   /   Delay turn");
     app.world_mut()
         .resource_mut::<ButtonInput<MouseButton>>()
         .press(MouseButton::Left);
@@ -801,7 +812,7 @@ fn keyboard_only_rebinding_controls_the_cursor_and_target_cycle() {
     }
     assert!(shows(&mut app, "Press a new key"));
     press(&mut app, KeyJ);
-    assert!(shows(&mut app, "Next visible enemy   ·   J"));
+    assert!(shortcut(&mut app, KeyJ, "Battle   /   Next visible enemy").is_some());
     for key in [Escape, Escape, Tab] {
         press(&mut app, key);
     }
@@ -831,10 +842,10 @@ fn previously_selected_mode_needs_a_fresh_click_before_confirmation() {
         press(&mut app, key);
     }
     assert!(shows(&mut app, "Confirm Aimed"));
-    hover_button(&mut app, "3   Aimed");
+    hover_button(&mut app, "Aimed");
     left(&mut app);
     assert!(app.world().resource::<BattleSim>().log().is_empty());
-    hover_button(&mut app, "3   Aimed");
+    hover_button(&mut app, "Aimed");
     left(&mut app);
     assert!(matches!(
         app.world().resource::<BattleSim>().log(),

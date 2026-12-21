@@ -207,7 +207,11 @@ The city brief names the objective. The dossier gives the building, neighbourhoo
 
 **Keyboard navigation is built.** Enter starts the tile cursor on the active agent. Arrows take orthogonal steps aligned to the camera, so every tile is reachable even at a diagonal camera angle. Floor keys move the cursor vertically. Enter opens the tile actions, arrows select and Enter confirms. Esc returns to the cursor, then to camera control. Hold Alt on a destination for sight. The binding editor uses up and down to select a row, left and right to change pages and Enter to start capture.
 
-The [binding registry](../../crates/game/src/controls.rs) supplies the defaults, the shortcut labels on the action strip and the H panel. The [mission controls decision](../decisions/0034-section-operations.md) covers the interaction and restart behaviour.
+**Shortcut keycaps are built.** City controls, Playtests, mission panels and filing choices use the same [keycap component](../../crates/game/src/keycap.rs). Each shortcut takes its current key from the [binding registry](../../crates/game/src/controls.rs). The caption stays separate, so rebinding updates the key and a literal bracket remains a single key. Click-only actions have no keycap.
+
+The ivory Fira Sans Bold label sits on a dark petrol key with a raised lower edge. Wider names such as Backspace expand the key. Arrows and mouse buttons use drawn symbols. A plus sign means hold the key while clicking or scrolling. “Then” means press the keys in sequence. The compact style saves space in help and smaller windows. Hover lights the rim in mint, pressing fills the key, and disabled shortcuts stay dim. The parent button owns the click. Keycaps only display input and add nothing to saves or recordings.
+
+The [mission controls decision](../decisions/0034-section-operations.md) covers the interaction and restart behaviour.
 
 | Action | Default |
 | --- | --- |

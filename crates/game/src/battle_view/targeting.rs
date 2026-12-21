@@ -63,26 +63,29 @@ pub(super) fn mode_name(mode: ShotMode) -> &'static str {
     }
 }
 
-pub(super) fn mode_hint(weapon: ranged::Weapon, actor: &Unit, keys: &Keyboard) -> String {
+pub(in crate::battle_view) const MODES: [(Bind, ShotMode); 3] = [
+    (Bind::Quick, ShotMode::Quick),
+    (Bind::Standard, ShotMode::Standard),
+    (Bind::Aimed, ShotMode::Aimed),
+];
+
+pub(super) fn mode_hint(weapon: ranged::Weapon, actor: &Unit) -> Vec<(Prompt, String)> {
     let proficiency = actor.soldier().map(|s| s.proficiency).unwrap_or_default();
-    let mut hint = format!("{} · Cycle visible enemies", keys.label(Bind::Target));
-    for (key, mode) in [
-        (keys.label(Bind::Quick), ShotMode::Quick),
-        (keys.label(Bind::Standard), ShotMode::Standard),
-        (keys.label(Bind::Aimed), ShotMode::Aimed),
-    ] {
+    let mut lines = vec![(Prompt::Action(Bind::Target), "Cycle visible enemies".into())];
+    for (key, mode) in MODES {
         let cost = f32::from(mode.ap_units(weapon)) / f32::from(UNITS_PER_AP);
-        hint.push_str(&format!(
-            "\n{key}  {} · {cost} AP · {}% base",
+        let mut hint = format!(
+            "{} · {cost} AP · {}% base",
             mode_name(mode),
             mode.base_accuracy(weapon)
-        ));
+        );
         let bonus = proficiency.bonus(mode);
         if bonus > 0 {
             hint.push_str(&format!(" · +{bonus} practice"));
         }
+        lines.push((Prompt::Action(key), hint));
     }
-    hint
+    lines
 }
 
 pub(super) fn watch_field(

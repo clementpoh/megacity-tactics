@@ -21,6 +21,7 @@ pub mod cutaway;
 mod destruction;
 pub mod fog;
 pub mod hover;
+pub mod keycap;
 mod lighting;
 mod mechanisms;
 mod models;

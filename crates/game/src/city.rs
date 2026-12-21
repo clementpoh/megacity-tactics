@@ -73,6 +73,9 @@ pub struct CityPlugin;
 
 impl Plugin for CityPlugin {
     fn build(&self, app: &mut App) {
+        if !app.is_plugin_added::<crate::keycap::KeycapPlugin>() {
+            app.add_plugins(crate::keycap::KeycapPlugin);
+        }
         if !app.world().contains_resource::<CityLayer>() {
             app.insert_resource(CityLayer::prototype());
         }

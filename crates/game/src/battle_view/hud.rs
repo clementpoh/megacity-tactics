@@ -1,10 +1,11 @@
 //! Tactical panels. Hit-test the same physical rectangles Bevy rendered, so
 //! clicking a control never also selects a tile behind it.
 use super::{
-    BattlePaused, BattleSim, CombatLogExpanded, ShotHover, civic_status, explain, squad_active,
-    unit_status,
+    BattlePaused, BattleSim, CombatLogExpanded, Prompt, ShotHover, civic_status, explain,
+    squad_active, unit_status,
 };
 use crate::View;
+use crate::keycap::{self, ENTER, ESC, KeyButton, Keycap, cap, compact};
 pub(crate) mod menu;
 use crate::camera::{CameraFocus, CameraRig, CameraTarget, squad_centre};
 use crate::controls::{Bind, Bindings, Keyboard, SELECT};
@@ -262,6 +263,14 @@ fn row(gap: f32) -> Node {
     }
 }
 
+fn hint_row() -> Node {
+    Node {
+        flex_wrap: FlexWrap::Wrap,
+        row_gap: px(3),
+        ..row(11.)
+    }
+}
+
 fn column(gap: f32) -> Node {
     Node {
         flex_direction: FlexDirection::Column,
@@ -294,6 +303,32 @@ fn button_color(action: Action, hovered: bool) -> Color {
 }
 
 impl HudAssets {
+    fn hint(&self, p: &mut ChildSpawnerCommands, keys: &[Keycap], title: &str) {
+        p.spawn(row(4.)).with_children(|p| {
+            for &key in keys {
+                compact(p, &self.bold, key);
+            }
+            p.spawn(self.label(title, 13., MUTED, false));
+        });
+    }
+
+    fn navigation(&self, p: &mut ChildSpawnerCommands, keys: &Bindings, title: &str) {
+        let arrows = [Bind::WestAlt, Bind::NorthAlt, Bind::SouthAlt, Bind::EastAlt]
+            .map(|b| keys.key(b).into());
+        self.hint(p, &arrows, title);
+    }
+
+    fn chord(&self, p: &mut ChildSpawnerCommands, keys: &Bindings, b: Bind) {
+        compact(p, &self.bold, keys.key(b));
+        let mouse = match b {
+            Bind::Fire | Bind::Shove => Keycap::LeftClick,
+            Bind::Floors => Keycap::Wheel,
+            _ => return,
+        };
+        p.spawn(self.label("+", 12., MUTED, true));
+        compact(p, &self.bold, mouse);
+    }
+
     fn portrait(&self, parent: &mut ChildSpawnerCommands, unit: &sim::battle::Unit, size: f32) {
         if unit.side() == Side::Squad
             && let Some(set) = self.portraits.as_ref()
@@ -329,7 +364,7 @@ impl HudAssets {
         &self,
         parent: &mut ChildSpawnerCommands,
         action: Action,
-        key: &str,
+        key: KeyCode,
         title: &str,
         tight: bool,
     ) {
@@ -337,29 +372,22 @@ impl HudAssets {
         let color = if primary { INK } else { WHITE };
         parent
             .spawn((
+                KeyButton,
                 action,
                 Node {
                     height: px(if tight { 34 } else { 42 }),
-                    padding: UiRect::horizontal(px(if tight { 8 } else { 13 })),
+                    padding: UiRect::horizontal(px(if tight { 5 } else { 13 })),
                     border_radius: BorderRadius::all(px(7)),
                     ..row(7.)
                 },
                 BackgroundColor(button_color(action, false)),
             ))
             .with_children(|p| {
-                p.spawn((
-                    Node {
-                        padding: UiRect::axes(px(5), px(2)),
-                        border_radius: BorderRadius::all(px(4)),
-                        ..default()
-                    },
-                    BackgroundColor(if primary {
-                        Color::srgba(0., 0., 0., 0.12)
-                    } else {
-                        INK
-                    }),
-                    children![self.label(key, 12., if primary { INK } else { MINT }, true)],
-                ));
+                if tight {
+                    compact(p, &self.bold, key);
+                } else {
+                    cap(p, &self.bold, key);
+                }
                 if !title.is_empty() {
                     p.spawn(self.label(title, if tight { 14. } else { 16. }, color, true));
                 }
@@ -376,7 +404,10 @@ pub(super) struct Snapshot {
     size: Vec2,
     level: Option<u8>,
     hint: Option<String>,
+    prompts: Vec<(Prompt, String)>,
+    cursor: bool,
     hint_left: bool,
+    docked_width: f32,
     help: bool,
     log: bool,
     page: usize,
@@ -409,19 +440,28 @@ pub(super) fn render(
             .single()
             .map_or(Vec2::new(1280., 720.), Window::size),
         level: view.and_then(|v| v.0.focused_level()),
+        docked_width: menu.docked_width(),
         hint_left: menu.inspecting()
             || windows.single().is_ok_and(|w| {
                 w.cursor_position()
                     .is_some_and(|p| p.x > w.width() * 0.5 && p.y > w.height() * 0.45)
             }) && !expanded.0,
-        hint: aim
-            .text
-            .clone()
-            .or_else(|| sim.refusal().map(|e| explain(e).to_owned()))
-            .or_else(|| {
-                super::cross_level(&sim)
-                    .map(|_| format!("{} · Change floor here", bindings.label(Bind::Cross)))
-            }),
+        hint: aim.text.clone().or_else(|| {
+            aim.prompts
+                .is_empty()
+                .then(|| sim.refusal().map(|e| explain(e).to_owned()))
+                .flatten()
+        }),
+        prompts: if aim.text.is_none()
+            && aim.prompts.is_empty()
+            && sim.refusal().is_none()
+            && super::cross_level(&sim).is_some()
+        {
+            vec![(Prompt::Action(Bind::Cross), "Change floor here".into())]
+        } else {
+            aim.prompts.clone()
+        },
+        cursor: menu.cursor(),
         help: input.help && input.generation == sim.generation,
         log: expanded.0,
         page: input.page,
@@ -625,15 +665,23 @@ impl Layout<'_> {
                         }
                         let obj = b.objective();
                         if let Some(w) = b.trial() {
-                            for (text, colour) in
+                            for (key, text, colour) in
                                 crate::trial::briefing(sim, b, w, &self.state.keys)
                             {
-                                p.spawn(f.label(
+                                let text = f.label(
                                     text,
                                     if compact_trial { 12. } else { 13. },
                                     colour,
                                     true,
-                                ));
+                                );
+                                if let Some(key) = key {
+                                    p.spawn(row(5.)).with_children(|p| {
+                                        compact(p, &f.bold, key);
+                                        p.spawn(text);
+                                    });
+                                } else {
+                                    p.spawn(text);
+                                }
                             }
                         } else {
                             p.spawn(f.label(obj.task().brief(), 14., WHITE, true));
@@ -792,7 +840,7 @@ impl Layout<'_> {
                     f.button(
                         p,
                         Action::Focus,
-                        self.state.keys.label(Bind::Focus),
+                        self.state.keys.key(Bind::Focus),
                         "Focus",
                         t,
                     );
@@ -809,24 +857,24 @@ impl Layout<'_> {
                 f.button(
                     p,
                     Action::Help,
-                    self.state.keys.label(Bind::Help),
+                    self.state.keys.key(Bind::Help),
                     if narrow { "Help" } else { "Controls" },
                     t,
                 );
-                f.button(p, Action::Log, self.state.keys.label(Bind::Log), "Log", t);
+                f.button(p, Action::Log, self.state.keys.key(Bind::Log), "Log", t);
                 if squad && battle.outcome().is_none() {
                     if active.is_some_and(|u| u.weapon().is_some()) {
                         f.button(
                             p,
                             Action::Target,
-                            self.state.keys.label(Bind::Target),
+                            self.state.keys.key(Bind::Target),
                             if narrow { "" } else { "Target" },
                             t,
                         );
                         f.button(
                             p,
                             Action::Watch,
-                            self.state.keys.label(Bind::Watch),
+                            self.state.keys.key(Bind::Watch),
                             if narrow { "" } else { "Guard" },
                             t,
                         );
@@ -834,14 +882,14 @@ impl Layout<'_> {
                     f.button(
                         p,
                         Action::Delay,
-                        self.state.keys.label(Bind::Delay),
+                        self.state.keys.key(Bind::Delay),
                         if narrow { "" } else { "Delay" },
                         t,
                     );
                     f.button(
                         p,
                         Action::End,
-                        self.state.keys.label(Bind::End),
+                        self.state.keys.key(Bind::End),
                         "End turn",
                         t,
                     );
@@ -856,58 +904,67 @@ impl Layout<'_> {
             .iter()
             .filter(|b| b.scope() == crate::controls::Scope::Battle)
             .collect();
-        let compact = self.state.size.y < 610. || self.state.size.x < 620.;
-        let font = if compact { 12. } else { 14. };
-        let width = if compact { 512. } else { 600. };
+        let short = self.state.size.y < 640.;
+        let columns = if short { 3 } else { 2 };
+        let font = if short { 12. } else { 14. };
+        let width: f32 = if short { 700. } else { 628. };
         let card = Node {
             position_type: PositionType::Absolute,
             right: px(self.margin),
             bottom: px(bottom),
-            width: px(width),
-            padding: UiRect::all(px(12)),
+            width: px(width.min(self.state.size.x - 2. * self.margin)),
+            padding: UiRect::all(px(if short { 8. } else { 12. })),
             border_radius: BorderRadius::all(px(10)),
-            ..column(5.)
+            ..column(if short { 3. } else { 6. })
         };
-        let title = format!(
-            "CONTROLS     /     {} to close     ·     Esc for menu and key bindings",
-            keys.label(Bind::Help)
-        );
-        let shortcuts = "Click to move or target   ·   Right-click for actions   ·   Wheel to zoom";
-        let navigation = format!(
-            "Enter   Tile cursor / actions / confirm    ·    {} {} {} {}   Navigate    ·    Esc   Back",
-            keys.label(Bind::WestAlt),
-            keys.label(Bind::NorthAlt),
-            keys.label(Bind::SouthAlt),
-            keys.label(Bind::EastAlt)
-        );
-        let legend = "Blue water    ·    Orange power    ·    Yellow gas    ·    Green leaving    ·    Purple witness";
         let background = BackgroundColor(Color::srgb(0.04, 0.105, 0.14));
+        let legend = "MAP KEY    ·    Green 3+ AP    ·    Yellow 1–2    ·    Red 0";
+        let map = "Blue water    ·    Orange power    ·    Yellow gas    ·    Green leaving    ·    Purple witness";
         commands
             .spawn((Panel, card, background))
             .with_children(|p| {
-                p.spawn(f.label(title, font, MINT, true));
-                p.spawn(f.label(shortcuts, font, WHITE, false));
-                p.spawn(f.label(navigation, font, MINT, true));
-                p.spawn(row(12.)).with_children(|p| {
-                    for group in actions.chunks(actions.len().div_ceil(2)) {
-                        let stack = column(if compact { 0. } else { 2. });
-                        p.spawn(stack).with_children(|p| {
+                p.spawn(hint_row()).with_children(|p| {
+                    p.spawn(f.label("CONTROLS", 14., MINT, true));
+                    f.hint(p, &[keys.key(Bind::Help).into()], "Close");
+                    f.hint(p, &[ESC], "Back");
+                    p.spawn(f.label("Hold the key for combined actions", 12., MUTED, false));
+                });
+                p.spawn(hint_row()).with_children(|p| {
+                    f.hint(p, &[Keycap::LeftClick], "Left · Move or target");
+                    f.hint(p, &[Keycap::RightClick], "Right · Actions");
+                    f.hint(p, &[Keycap::Wheel], "Wheel · Zoom");
+                    f.hint(p, &[ENTER], "Cursor / confirm");
+                    f.navigation(p, keys, "Navigate");
+                });
+                p.spawn(row(8.)).with_children(|p| {
+                    for group in actions.chunks(actions.len().div_ceil(columns)) {
+                        p.spawn(Node {
+                            flex_basis: px(0),
+                            flex_grow: 1.,
+                            ..column(if short { 1. } else { 3. })
+                        })
+                        .with_children(|p| {
                             for &&b in group {
-                                let key = Node {
-                                    width: px(if compact { 77. } else { 90. }),
-                                    ..default()
-                                };
                                 p.spawn(row(4.)).with_children(|p| {
-                                    p.spawn((key, f.label(keys.label(b), font, GOLD, true)));
-                                    p.spawn(f.label(b.title(), font, WHITE, false));
+                                    p.spawn(Node {
+                                        min_width: px(if short { 71. } else { 88. }),
+                                        ..row(4.)
+                                    })
+                                    .with_children(|p| f.chord(p, keys, b));
+                                    let title = match b {
+                                        Bind::Fire => "Force shot",
+                                        Bind::Shove => "Shove",
+                                        Bind::Floors => "Change floor",
+                                        _ => b.title(),
+                                    };
+                                    p.spawn(f.label(title, font, WHITE, false));
                                 });
                             }
                         });
                     }
                 });
-                let map = "MAP KEY    ·    Green 3+ AP    ·    Yellow 1–2    ·    Red 0";
-                p.spawn(f.label(map, font, MINT, true));
-                p.spawn(f.label(legend, font, WHITE, false));
+                p.spawn(f.label(legend, font, MINT, true));
+                p.spawn(f.label(map, font, WHITE, false));
             });
     }
 
@@ -932,16 +989,16 @@ impl Layout<'_> {
                     ..column(8.)
                 }))
                 .with_children(|p| {
-                    p.spawn(f.label(
-                        format!(
-                            "COMBAT LOG     {} / {pages}     {} to close",
-                            pages - page,
-                            self.state.keys.label(Bind::Log)
-                        ),
-                        14.,
-                        MINT,
-                        true,
-                    ));
+                    p.spawn(row(6.)).with_children(|p| {
+                        p.spawn(f.label(
+                            format!("COMBAT LOG     {} / {pages}", pages - page),
+                            14.,
+                            MINT,
+                            true,
+                        ));
+                        compact(p, &f.bold, self.state.keys.key(Bind::Log));
+                        p.spawn(f.label("Close", 13., MUTED, false));
+                    });
                     let text = if lines.is_empty() {
                         "No events yet".into()
                     } else {
@@ -953,7 +1010,7 @@ impl Layout<'_> {
                             f.button(
                                 p,
                                 Action::Older,
-                                self.state.keys.label(Bind::Older),
+                                self.state.keys.key(Bind::Older),
                                 "Older",
                                 true,
                             );
@@ -962,14 +1019,17 @@ impl Layout<'_> {
                             f.button(
                                 p,
                                 Action::Newer,
-                                self.state.keys.label(Bind::Newer),
+                                self.state.keys.key(Bind::Newer),
                                 "Newer",
                                 true,
                             );
                         }
                     });
                 });
-        } else if !lines.is_empty() && !(self.state.hint_left && self.state.hint.is_some()) {
+        } else if !lines.is_empty()
+            && !(self.state.hint_left
+                && (self.state.hint.is_some() || !self.state.prompts.is_empty()))
+        {
             commands
                 .spawn(plate(Node {
                     bottom: px(bottom),
@@ -984,8 +1044,8 @@ impl Layout<'_> {
                 });
         }
         if !self.state.help {
-            let message = self.state.hint.as_deref();
-            if let Some(text) = message
+            let text = self.state.hint.as_deref().unwrap_or_default();
+            if (!text.is_empty() || !self.state.prompts.is_empty())
                 && (!self.state.log || self.state.size.x >= 760.)
             {
                 commands
@@ -1001,8 +1061,14 @@ impl Layout<'_> {
                         } else {
                             Val::Auto
                         },
+                        width: if self.tight {
+                            let available = self.state.size.x - self.state.docked_width - 2. * m;
+                            px((self.state.size.x * 0.48).min(available.max(160.)))
+                        } else {
+                            Val::Auto
+                        },
                         max_width: percent(48),
-                        padding: UiRect::axes(px(13), px(9)),
+                        padding: UiRect::axes(px(if self.tight { 7 } else { 13 }), px(9)),
                         ..column(3.)
                     }))
                     .with_children(|p| {
@@ -1026,6 +1092,22 @@ impl Layout<'_> {
                                 colour,
                                 i == 0,
                             ));
+                        }
+                        for (prompt, label) in &self.state.prompts {
+                            p.spawn(row(5.)).with_children(|p| {
+                                match *prompt {
+                                    Prompt::Action(b) => f.chord(p, &self.state.keys, b),
+                                    Prompt::Click => compact(p, &f.bold, Keycap::LeftClick),
+                                }
+                                p.spawn(f.label(label, 14., WHITE, true));
+                            });
+                        }
+                        if self.state.cursor {
+                            p.spawn(hint_row()).with_children(|p| {
+                                f.navigation(p, &self.state.keys, "Move");
+                                f.hint(p, &[ENTER], "Actions");
+                                f.hint(p, &[ESC], "Back");
+                            });
                         }
                     });
             }

@@ -11,11 +11,7 @@ pub(in crate::battle_view) struct Cursor {
     revision: (u64, u64),
 }
 
-pub(super) const MODES: [(Bind, ShotMode); 3] = [
-    (Bind::Quick, ShotMode::Quick),
-    (Bind::Standard, ShotMode::Standard),
-    (Bind::Aimed, ShotMode::Aimed),
-];
+use crate::battle_view::targeting::MODES;
 
 impl Menu {
     pub(in crate::battle_view) fn cycle(
@@ -125,7 +121,6 @@ impl Cursor {
         memory: &FogMemory,
         names: &crate::results::FactionNames,
         aim: &mut ShotHover,
-        bindings: &Bindings,
         inspect: bool,
     ) -> Option<terrain::Choices> {
         let from = sim.battle()?.unit(squad_active(sim)?)?.pos();
@@ -160,9 +155,6 @@ impl Cursor {
             },
             |c| c.heading.as_str(),
         );
-        let arrows = [Bind::WestAlt, Bind::NorthAlt, Bind::SouthAlt, Bind::EastAlt]
-            .map(|b| bindings.label(b))
-            .join(" ");
         if memory.knows(at) {
             targeting::WalkCache::default().preview(aim, sim, memory, at, inspect);
         }
@@ -176,7 +168,7 @@ impl Cursor {
             .take()
             .map_or_else(String::new, |s| format!("\n{s}"));
         aim.text = Some(format!(
-            "{}   ·   {}, {}   ·   {name}\n{arrows}  Move cursor    Enter  Actions    Esc  Back{extra}",
+            "{}   ·   {}, {}   ·   {name}{extra}",
             super::super::floor_label(sim.location(), Some(at.z)),
             at.x,
             at.y

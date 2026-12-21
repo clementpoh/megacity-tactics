@@ -30,7 +30,24 @@ pub(crate) struct Menu {
     pointer: Option<Vec2>,
     keyboard: bool,
 }
+const TILE_MARGIN: f32 = 18.;
+
+fn tile_width(choices: &terrain::Choices) -> f32 {
+    if choices.has_shots() { 400. } else { 345. }
+}
+
 impl Menu {
+    // Keyboard and targeting menus sit on the right, beside the preview.
+    pub(super) fn docked_width(&self) -> f32 {
+        match &self.screen {
+            Screen::Tile(c) if c.cursor.is_none() || c.has_shots() => tile_width(c) + TILE_MARGIN,
+            _ => 0.,
+        }
+    }
+
+    pub(super) fn cursor(&self) -> bool {
+        matches!(self.screen, Screen::Cursor(_))
+    }
     pub(crate) fn active(&self) -> bool {
         self.screen != Screen::Closed
     }
@@ -248,7 +265,7 @@ pub(in crate::battle_view) fn handle(
                     match bindings.rebind(b, k) {
                         Ok(()) => {
                             *capture = None;
-                            *message = format!("{}   ·   {}", b.title(), bindings.label(b));
+                            *message = format!("{} updated", b.title());
                         }
                         Err(e) => *message = e,
                     }
@@ -305,7 +322,6 @@ pub(in crate::battle_view) fn handle(
                 &memory,
                 &names,
                 &mut aim,
-                &bindings,
                 bindings.held(&keys, Bind::Sight),
             );
             if keys.just_pressed(CONFIRM)
@@ -351,19 +367,26 @@ fn button(
     f: &HudAssets,
     p: &mut ChildSpawnerCommands,
     pick: Pick,
+    key: Option<Keycap>,
     title: impl Into<String>,
     colour: Color,
 ) {
     p.spawn((
         pick,
+        KeyButton,
         Node {
-            padding: UiRect::axes(px(12), px(7)),
+            padding: UiRect::axes(px(10), px(5)),
             border_radius: BorderRadius::all(px(5)),
-            ..row(4.)
+            ..row(8.)
         },
         BackgroundColor(SLATE),
-        children![f.label(title, 15., colour, true)],
-    ));
+    ))
+    .with_children(|p| {
+        if let Some(key) = key {
+            cap(p, &f.bold, key);
+        }
+        p.spawn(f.label(title, 15., colour, true));
+    });
 }
 
 pub(in crate::battle_view) fn draw(
@@ -413,13 +436,11 @@ pub(in crate::battle_view) fn draw(
         root.align_items = AlignItems::Start;
         root.justify_content = JustifyContent::Start;
     }
-    let width = (if matches!(screen, Screen::Keys { .. }) {
-        440.0_f32
-    } else if matches!(screen, Screen::Tile(c) if c.has_shots()) {
-        400.
-    } else {
-        345.
-    })
+    let width = match screen {
+        Screen::Keys { .. } => 440.,
+        Screen::Tile(c) => tile_width(c),
+        _ => 345.,
+    }
     .min(size.x - 12.);
     let tint = if tile {
         Color::NONE
@@ -435,16 +456,18 @@ pub(in crate::battle_view) fn draw(
     };
     if let Screen::Tile(c) = screen {
         let h = if c.has_shots() {
-            209. + (c.items.len() - 3) as f32 * 40.
+            234. + (c.items.len() - 3) as f32 * 40.
         } else {
             97. + c.items.len() as f32 * 40.
         };
-        let cursor = if c.has_shots() { None } else { c.cursor }
-            .unwrap_or(Vec2::new(size.x - width - 28., size.y * 0.43));
-        card.left = px((cursor.x + 10.).min(size.x - width - 6.).max(6.));
+        let (left, top) = match c.cursor {
+            Some(point) if !c.has_shots() => (point.x + 10., point.y),
+            _ => (size.x - width - TILE_MARGIN, size.y * 0.43),
+        };
+        card.left = px(left.min(size.x - width - 6.).max(6.));
         // Leave the action strip visible when there is room above it.
         let footer = if size.y >= h + 90. { 84. } else { 6. };
-        card.top = px(cursor.y.min(size.y - h - footer).max(6.));
+        card.top = px(top.min(size.y - h - footer).max(6.));
     }
     commands
         .spawn((Root, GlobalZIndex(200), root, BackgroundColor(tint)))
@@ -469,24 +492,19 @@ fn content(
         Screen::Closed | Screen::Cursor(_) => (),
         Screen::Pause => {
             p.spawn(f.label("MISSION MENU", 16., MINT, true));
-            button(f, p, Pick::Back, "Esc    Return", WHITE);
+            button(f, p, Pick::Back, Some(ESC), "Return", WHITE);
             if trial {
                 button(
                     f,
                     p,
                     Pick::LeaveTrial,
-                    "Enter    End attempt · Playtests",
+                    Some(ENTER),
+                    "End attempt · Playtests",
                     GOLD,
                 );
             }
             for (b, pick) in [(Bind::Settings, Pick::Keys), (Bind::Restart, Pick::Restart)] {
-                button(
-                    f,
-                    p,
-                    pick,
-                    format!("{}    {}", keys.label(b), b.title()),
-                    WHITE,
-                );
+                button(f, p, pick, Some(keys.key(b).into()), b.title(), WHITE);
             }
         }
         Screen::Confirm => {
@@ -497,8 +515,8 @@ fn content(
                 WHITE,
                 false,
             ));
-            button(f, p, Pick::Back, "Esc    Cancel", MINT);
-            button(f, p, Pick::Confirm, "Enter    Restart mission", CORAL);
+            button(f, p, Pick::Back, Some(ESC), "Cancel", MINT);
+            button(f, p, Pick::Confirm, Some(ENTER), "Restart mission", CORAL);
         }
         Screen::Keys {
             page,
@@ -514,7 +532,7 @@ fn content(
                 p.spawn(row(6.)).with_children(|p| {
                     for (i, item) in c.items.iter().enumerate() {
                         let Some(mode) = item.mode() else { continue };
-                        let key = navigation::MODES
+                        let key = crate::battle_view::targeting::MODES
                             .iter()
                             .find(|(_, m)| *m == mode)
                             .unwrap()
@@ -524,6 +542,7 @@ fn content(
                         let color = if item.enabled { WHITE } else { MUTED };
                         p.spawn((
                             Pick::Order(i),
+                            KeyButton,
                             Node {
                                 flex_grow: 1.,
                                 flex_basis: px(0),
@@ -538,14 +557,24 @@ fn content(
                             BackgroundColor(SLATE),
                         ))
                         .with_children(|p| {
+                            keycap::draw(
+                                p,
+                                &f.bold,
+                                keys.key(key).into(),
+                                if item.enabled {
+                                    keycap::Style::Regular
+                                } else {
+                                    keycap::Style::Disabled
+                                },
+                            );
                             p.spawn(f.label(
-                                format!(
-                                    "{}   {}",
-                                    keys.label(key),
-                                    crate::battle_view::targeting::mode_name(mode)
-                                ),
+                                crate::battle_view::targeting::mode_name(mode),
                                 15.,
-                                if selected { MINT } else { color },
+                                if selected && item.enabled {
+                                    MINT
+                                } else {
+                                    color
+                                },
                                 true,
                             ));
                             p.spawn(f.label(&item.title, 14., color, true));
@@ -563,6 +592,7 @@ fn content(
                     f,
                     p,
                     Pick::Order(i),
+                    None,
                     &item.title,
                     if !item.enabled {
                         MUTED
@@ -580,7 +610,7 @@ fn content(
                     .map(crate::battle_view::targeting::mode_name)
                     .unwrap_or_else(|| item.title.split("  ·").next().unwrap_or(&item.title));
                 let label = if item.enabled {
-                    format!("Enter    Confirm {title}")
+                    format!("Confirm {title}")
                 } else {
                     format!("{title} unavailable  ·  See preview")
                 };
@@ -588,27 +618,37 @@ fn content(
                     f,
                     p,
                     Pick::Confirm,
+                    item.enabled.then_some(ENTER),
                     label,
                     if item.enabled { MINT } else { GOLD },
                 );
             }
-            let hint = if c.items.is_empty() {
-                "No actions here     ·     Esc to close".to_owned()
-            } else if shots {
-                format!(
-                    "{}  Next enemy     ·     {} {}  Choose     ·     Esc  Cancel",
-                    keys.label(Bind::Target),
-                    keys.label(Bind::WestAlt),
-                    keys.label(Bind::EastAlt)
-                )
-            } else {
-                format!(
-                    "{} {}  Choose    ·    Enter  Confirm    ·    Esc  Back",
-                    keys.label(Bind::NorthAlt),
-                    keys.label(Bind::SouthAlt)
-                )
-            };
-            p.spawn(f.label(hint, 13., MUTED, false));
+            p.spawn(hint_row()).with_children(|p| {
+                if c.items.is_empty() {
+                    p.spawn(f.label("No actions here", 13., MUTED, false));
+                } else if shots {
+                    f.hint(p, &[keys.key(Bind::Target).into()], "Next enemy");
+                    f.hint(
+                        p,
+                        &[
+                            keys.key(Bind::WestAlt).into(),
+                            keys.key(Bind::EastAlt).into(),
+                        ],
+                        "Choose",
+                    );
+                } else {
+                    f.hint(
+                        p,
+                        &[
+                            keys.key(Bind::NorthAlt).into(),
+                            keys.key(Bind::SouthAlt).into(),
+                        ],
+                        "Choose",
+                    );
+                    f.hint(p, &[ENTER], "Confirm");
+                }
+                f.hint(p, &[ESC], if shots { "Cancel" } else { "Back" });
+            });
         }
     }
 }
@@ -629,26 +669,43 @@ fn key_page(
         MINT,
         true,
     ));
-    let hint = if capture.is_some() {
-        "Press a new key or Esc to cancel".to_owned()
-    } else {
-        format!(
-            "{} {}  Action    {} {}  Page    Enter  Change key",
-            keys.label(Bind::NorthAlt),
-            keys.label(Bind::SouthAlt),
-            keys.label(Bind::WestAlt),
-            keys.label(Bind::EastAlt)
-        )
-    };
-    p.spawn(f.label(hint, 14., MUTED, false));
+    p.spawn(hint_row()).with_children(|p| {
+        if capture.is_some() {
+            p.spawn(f.label("Press a new key", 14., MUTED, false));
+            f.hint(p, &[ESC], "Cancel");
+        } else {
+            f.hint(
+                p,
+                &[
+                    keys.key(Bind::NorthAlt).into(),
+                    keys.key(Bind::SouthAlt).into(),
+                ],
+                "Action",
+            );
+            f.hint(
+                p,
+                &[
+                    keys.key(Bind::WestAlt).into(),
+                    keys.key(Bind::EastAlt).into(),
+                ],
+                "Page",
+            );
+            f.hint(p, &[ENTER], "Change key");
+        }
+    });
     for (i, &b) in Bind::ALL.iter().skip(page * ROWS).take(ROWS).enumerate() {
         let waiting = capture == Some(b);
-        let k = if waiting { "…" } else { keys.label(b) };
         button(
             f,
             p,
             Pick::Capture(b),
-            format!("{:?}   /   {}     ·     {k}", b.scope(), b.title()),
+            (!waiting).then(|| keys.key(b).into()),
+            format!(
+                "{}{:?}   /   {}",
+                if waiting { "…   " } else { "" },
+                b.scope(),
+                b.title()
+            ),
             if waiting {
                 GOLD
             } else if selected == i {
@@ -662,15 +719,15 @@ fn key_page(
         p.spawn(f.label(message.to_owned(), 14., GOLD, false));
     }
     p.spawn(row(5.)).with_children(|p| {
-        button(f, p, Pick::Back, "Back", WHITE);
+        button(f, p, Pick::Back, Some(ESC), "Back", WHITE);
         if capture.is_none() {
             if page > 0 {
-                button(f, p, Pick::Page(page - 1), "Previous", WHITE);
+                button(f, p, Pick::Page(page - 1), None, "Previous", WHITE);
             }
             if page + 1 < pages {
-                button(f, p, Pick::Page(page + 1), "Next", WHITE);
+                button(f, p, Pick::Page(page + 1), None, "Next", WHITE);
             }
-            button(f, p, Pick::Reset, "Defaults", GOLD);
+            button(f, p, Pick::Reset, None, "Defaults", GOLD);
         }
     });
 }
