@@ -15,7 +15,7 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 | Path | What |
 | --- | --- |
 | `docs/design/` | The design, one file per topic, indexed by `README.md`. Single source of truth for game design. `implemented.md` is the rules ledger: every ADR rule with its status (Built, Partly, Not built) and the test that covers it, checked by `scripts/check_implemented.py`. `playtests/campaign-balance.md` explains the scripted trials and `playtests/campaign-results.md` records the runs. |
-| `docs/decisions/` | Architecture and design decision records (ADRs), one file per decision. |
+| `docs/decisions/` | Architecture and design decision records (ADRs), one file per decision, indexed by `docs/decisions/README.md`. |
 | `crates/sim/` | The `sim` crate: every game rule, with no Bevy or other production dependency. `crates/sim/clippy.toml` holds its determinism bans (wall-clock time, std hash collections). |
 | `crates/sim/src/replay.rs` | Seeded RNG, `Command`, `SimState`, `step` (and `apply`, which reports refusals), `replay` and `state_hash` (FNV-1a over a fixed encoding). The `*/encoding.rs` modules hold the fixed field order: preserve it for existing journals. |
 | `crates/sim/src/grid.rs`, `grid/` | The tactical map grid: authoritative map data (parts, owners, city systems), destruction and flooding. `surfaces.rs` is ADR 0010's element table and environment tick, `blast.rs` the one explosion rule (ADR 0026), `fixtures.rs` and `terrain.rs` the installed controls and interactive fittings (ADR 0034, 0036). |
@@ -84,7 +84,7 @@ Prefer mechanisms that decide deterministically over instructions that rely on j
     - Debug checks verify the battle AP cap and press schedule after every replay command and rubble invariants after destruction.
     - The game records each tactical mission attempt to `playtests/` as its starting parameters and command log. Run `cargo run -- --replay <file>` to replay it headlessly.
 5. **Feedback loop.**
-    - The pre-push hook checks ancestry against the latest `origin/main`, then runs `scripts/check.sh`: the rules ledger check, workspace formatting, the sim dependency check, Clippy with warnings denied, and workspace tests. After each change, run `scripts/check.sh --quick` (ledger, formatting, dependency boundary, and sim tests). Each clone enables the hook once with `git config core.hooksPath .githooks`.
+    - The pre-push hook checks ancestry against the latest `origin/main`, then runs `scripts/check.sh`: documentation links and indexes, the rules ledger check, workspace formatting, the sim dependency check, Clippy with warnings denied, and workspace tests. After each change, run `scripts/check.sh --quick` (documentation, ledger, formatting, dependency boundary, and sim tests). Each clone enables the hook once with `git config core.hooksPath .githooks`.
     - Hosted CI runs `scripts/check.sh --sim` on pushes to `main` and on pull requests. It uses a pinned Rust version and the checked-in lockfile. This mode adds sim Clippy to the quick checks. The local hook covers the game crate.
     - Keep `cargo test -p sim` fast (target: under 10 seconds) and headless, so it can run after every change.
 6. **Agent judgment** (this file, reviews) only for what none of the above can decide: game feel, design intent, naming.
@@ -114,8 +114,19 @@ cargo test --workspace # run tests (simulation logic must be covered)
 cargo clippy --workspace -- -D warnings
 cargo fmt
 scripts/check.sh          # all gates: fmt, clippy, tests
-scripts/check.sh --quick  # formatting, sim dependency boundary, sim tests
+scripts/check.sh --quick  # documentation, ledger, formatting, sim dependency boundary, sim tests
 ```
+
+## Working across threads
+
+- Use a separate Git worktree for independent changes when another thread is editing the same checkout. Preserve its uncommitted work. Give concurrent Rust builds separate `CARGO_TARGET_DIR` paths.
+- Before integrating older work, reread `AGENTS.md` and the [design guide](docs/design/README.md) on the new base. Follow the topic links when moving edits across a split. Preserve the rule IDs in `implemented.md` and reconcile rows by ID.
+- Use the [decision index](docs/decisions/README.md) to find an existing decision by subject. Before numbering a new ADR, check the latest `origin/main` and concurrent work for collisions. When numbers conflict, keep the published decision and update references to the incoming decision by subject, including ledger IDs and the proposed decision index.
+
+## Updating the design
+
+- Use `docs/design/narrative/` for story and pacing, `interface/` for controls, tactical feedback and proposals, and `playtests/` for trial guides, methods and dated results. Keep playable behaviour, agreed future design and proposals clearly labelled. A standalone study can be playable outside the campaign.
+- Link new pages from their topic index and design pages back to the guide. Update incoming links after moving a page or renaming a heading. Run `python3 scripts/check_docs.py` to check local links, both indexes and duplicate decision numbers.
 
 ## Conventions
 

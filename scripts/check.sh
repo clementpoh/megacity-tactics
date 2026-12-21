@@ -20,6 +20,10 @@ esac
 
 step() { printf '\n==> %s\n' "$1"; }
 
+step "documentation links and indexes"
+python3 scripts/test_check_docs.py
+python3 scripts/check_docs.py
+
 step "implemented rules table"
 python3 scripts/check_implemented.py
 
