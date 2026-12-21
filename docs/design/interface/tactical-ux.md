@@ -86,7 +86,7 @@ A click that would be refused shows its reason from `explain` before the click, 
 
 ## Combat log
 
-**Built.** The [combat log](../../../crates/game/src/combat_log.rs) records numbers and outcomes, including bleeding, stabilisation, revival, waking and death. See [proposed callouts and log entries](proposals.md#callouts).
+**Built.** The [combat log](../../../crates/game/src/combat_log.rs) records numbers and outcomes, including bleeding, stabilisation, revival, waking and death. See [proposed callouts and log entries](proposals.md#callouts). [The event cue tests](../../../crates/game/tests/event_cues.rs) check that every sim event the squad can see adds exactly one line and that no line appears without an event, apart from the civilian and trial lines the game still reads from the state.
 
 ## Camera focus
 
