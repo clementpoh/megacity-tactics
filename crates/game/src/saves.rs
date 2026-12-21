@@ -20,16 +20,26 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 10;
+const VERSION: u8 = 14;
 
 #[derive(Serialize, Deserialize)]
 struct Attempt {
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    stoker: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    large_stoker: bool,
     #[serde(default)]
     pressure: bool,
     #[serde(default)]
     staffed: bool,
     #[serde(default)]
     proficiency: bool,
+    #[serde(default)]
+    knacks: bool,
+    #[serde(default)]
+    spotting: bool,
+    #[serde(default)]
+    specialists: bool,
     layout: Layout,
     start_hash: u64,
     district: u8,
@@ -43,9 +53,14 @@ impl Attempt {
     fn capture(dispatch: Dispatch<'_>) -> Self {
         let (plan, sim) = dispatch.parts();
         Self {
+            stoker: plan.stoker.is_some(),
+            large_stoker: plan.large_stoker,
             pressure: plan.conditions.is_some(),
             staffed: plan.lineup.is_some(),
             proficiency: plan.lineup.is_some_and(|l| l.tracks_proficiency()),
+            specialists: plan.lineup.is_some_and(|l| l.tracks_specialists()),
+            spotting: plan.lineup.is_some_and(|l| l.tracks_spotting()),
+            knacks: plan.lineup.is_some_and(|l| l.tracks_knacks()),
             layout: Layout::capture(plan.city_seed, sim.start()),
             start_hash: state_hash(sim.start()),
             district: plan.district.0,
@@ -66,20 +81,44 @@ impl Attempt {
     fn replay(
         &mut self,
         city: &mut CityLayer,
-        legacy: bool,
+        version: u8,
     ) -> io::Result<(MissionPlan, sim::replay::SimState)> {
+        let legacy = version == 2;
+        if self.large_stoker && (version < 13 || !self.stoker || !self.specialists) {
+            return Err(invalid("inconsistent large Stoker"));
+        }
+        if self.specialists && (version < 11 || !self.spotting) {
+            return Err(invalid("inconsistent specialist rules"));
+        }
+        if self.stoker && (version < 10 || !self.spotting) {
+            return Err(invalid("inconsistent Stoker campaign rules"));
+        }
         let district = DistrictId(self.district);
+        if self.spotting && !(self.staffed && self.proficiency && self.pressure && self.knacks) {
+            return Err(invalid("inconsistent spotting rules"));
+        }
         let plan = if !self.staffed {
             city.campaign.launch_legacy(district)
-        } else if self.proficiency && self.pressure {
+        } else if self.large_stoker {
             city.campaign.launch(district)
+        } else if self.specialists {
+            city.campaign.launch_pre_large(district)
+        } else if self.stoker {
+            city.campaign.launch_pre_specialists(district)
+        } else if self.spotting {
+            city.campaign.launch_pre_research(district)
+        } else if self.proficiency && self.pressure && self.knacks {
+            city.campaign.launch_pre_spotting(district)
+        } else if self.proficiency && self.pressure {
+            city.campaign.launch_pre_knacks(district)
         } else if self.proficiency {
             city.campaign.launch_pre_pressure(district)
         } else {
             city.campaign.launch_pre_proficiency(district)
         }
         .map_err(|_| invalid("invalid dispatch"))?;
-        if plan.location.key() != self.site
+        if plan.stoker.is_some() != self.stoker
+            || plan.location.key() != self.site
             || plan.task.name() != self.task
             || plan.team.map(|f| f.0) != self.team
         {
@@ -114,6 +153,7 @@ impl Attempt {
 
 #[derive(Serialize, Deserialize)]
 enum Decision {
+    StudyHeatOrgan,
     Recruit(u64),
     SenateAid(u64),
     LegacyWait,
@@ -139,7 +179,6 @@ struct Journal {
 }
 impl Journal {
     fn restore(&mut self) -> io::Result<CityLayer> {
-        let legacy = self.version == 2;
         if !(2..=VERSION).contains(&self.version) {
             return Err(invalid("unsupported campaign version"));
         }
@@ -176,6 +215,12 @@ impl Journal {
             }
             let aid = matches!(action, Decision::SenateAid(_));
             let (attempt, policy) = match action {
+                Decision::StudyHeatOrgan => {
+                    if self.version < 10 || city.campaign.study_heat_organ().is_err() {
+                        return Err(invalid("invalid heat organ order"));
+                    }
+                    continue;
+                }
                 Decision::LegacyWait => {
                     city.news = city
                         .campaign
@@ -212,7 +257,7 @@ impl Journal {
                 Decision::Selective(a) => (a, Disclosure::Selective),
                 Decision::Publish(a) => (a, Disclosure::Publish),
             };
-            let (plan, state) = attempt.replay(&mut city, legacy)?;
+            let (plan, state) = attempt.replay(&mut city, self.version)?;
             let report = mission_report(&state, plan.context);
             if policy != Disclosure::Suppress && (self.version < 4 || report.cover_up_cost == 0) {
                 return Err(invalid("invalid disclosure decision"));
@@ -223,7 +268,7 @@ impl Journal {
                 .map_err(|_| invalid("unfinished debrief"))?;
         }
         if let Some(attempt) = &mut self.active {
-            attempt.replay(&mut city, legacy)?;
+            attempt.replay(&mut city, self.version)?;
             city.news.clear();
         }
         self.version = VERSION;
@@ -253,6 +298,9 @@ impl Slot {
     }
     pub fn wait(&mut self) {
         self.journal.history.push(Decision::Wait);
+    }
+    pub fn study_heat_organ(&mut self) {
+        self.journal.history.push(Decision::StudyHeatOrgan);
     }
     pub fn order(&mut self, room: Room) {
         self.journal

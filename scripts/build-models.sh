@@ -4,7 +4,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 command -v sculta >/dev/null || { echo 'Install the Sculta CLI to rebuild the models.' >&2; exit 1; }
-[[ "${1:-}" == --kits || "${1:-}" == --district || "${1:-}" == --scenery ]] || command -v "${BONEDRY:-bonedry}" >/dev/null || {
+[[ "${1:-}" == --creatures || "${1:-}" == --kits || "${1:-}" == --district || "${1:-}" == --scenery ]] || command -v "${BONEDRY:-bonedry}" >/dev/null || {
     echo 'Set BONEDRY to the BoneDry executable, or put bonedry on your path.' >&2
     exit 1
 }
@@ -140,7 +140,21 @@ squad_kits() {
     python3 scripts/texture_figures.py "$staging"/{helmet,pack}-*.glb
 }
 
+creatures() {
+    local name
+    for name in bulwark stoker; do
+        cat art/sculta/creatures/{common,"$name"}.sculta >"$staging/$name.sculta"
+        export_scene "$name"
+    done
+    python3 scripts/texture_creatures.py "$staging"/{bulwark,stoker}.glb
+}
+
 mkdir -p crates/game/assets/models
+if [[ "${1:-}" == --creatures ]]; then
+    creatures
+    mv "$staging"/*.glb crates/game/assets/models/
+    exit 0
+fi
 if [[ "${1:-}" == --kits ]]; then
     squad_kits
     mv "$staging"/*.glb crates/game/assets/models/
@@ -213,6 +227,7 @@ figure staff '0.26 0.49 0.43' '0.26 0.33 0.33' '0.92 0.87 0.74' common body civi
 figure press '0.28 0.43 0.55' '0.21 0.27 0.33' '0.92 0.87 0.74' common body civilian jacket press hands
 squad_kits
 gear carbine
+creatures
 
 # UVs use the exported bind-pose positions. Keep the maps inside each figure.
 python3 scripts/texture_figures.py "$staging"/{squad,enemy,window,silt,public,staff,press}.glb

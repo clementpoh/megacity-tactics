@@ -1,0 +1,66 @@
+{
+  "created": "2026-12-21T03:48:42+00:00",
+  "status": "Comparison sheet for review",
+  "generator": "Pillow",
+  "tool": "local layout",
+  "edit": "Cropped the top and bottom margins of three paintings and added headings and A, B, C captions outside the illustrations.",
+  "repo": {
+    "commit": "f4a8740bdf8424b69e4ef6e745fe168319379e19",
+    "branch": "codex/calyx-sections",
+    "dirty": true
+  },
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/creatures/vatborn-v1-agy.jpg",
+      "role": "vatborn options",
+      "sha256": "82e420738eb337c3e119ce2d6f86134ff252b345ab9c4fa02c3ed2f46f496f51",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG",
+      "crop": [
+        0,
+        47,
+        1344,
+        720
+      ]
+    },
+    {
+      "image": 2,
+      "path": "art/concepts/creatures/bulwark-v1-agy.jpg",
+      "role": "bulwark options",
+      "sha256": "872368e377753cd869a58c6c69aff74f300380dddcc4465011238777c4ec90ec",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG",
+      "crop": [
+        0,
+        80,
+        1344,
+        717
+      ]
+    },
+    {
+      "image": 3,
+      "path": "art/concepts/creatures/stoker-v1-agy.jpg",
+      "role": "stoker options",
+      "sha256": "2410488b50555103b7ea95c6d45ae322b8b5bad1ed55cd225bf30861f6dc3920",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG",
+      "crop": [
+        0,
+        99,
+        1344,
+        656
+      ]
+    }
+  ],
+  "output": {
+    "path": "art/concepts/creatures/lineup-v1-local.jpg",
+    "sha256": "38996470fab10d1bad9476d2251a0bf93f2bda3e86cc28a701b3b268f71569fb",
+    "width": 1440,
+    "height": 2569,
+    "format": "JPEG"
+  }
+}

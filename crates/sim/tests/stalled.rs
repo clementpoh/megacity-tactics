@@ -15,6 +15,32 @@ use sim::{
 #[test]
 fn stalled_dispatches_finish_with_fog_and_real_enemy_turns() {
     let cases = [
+        // The scout chased the fleeing worker back and forth between floors.
+        (
+            183,
+            "Treatment",
+            10555726575973590371,
+            Rescue,
+            Some(FactionId(7)),
+            FactionId(2),
+            Uninvited,
+            0,
+            100,
+            &[(1, 0, 3, 0), (2, 0, 3, 1), (3, 3, 3, 1), (4, 0, 3, 0)][..],
+        ),
+        // One scout repeatedly stepped off the landing and straight back.
+        (
+            109,
+            "lot-9-69-Residence",
+            13034172231949589396,
+            Evacuation,
+            None,
+            FactionId(3),
+            Requested,
+            11,
+            94,
+            &[(2, 1, 6, 0), (3, 0, 6, 1)][..],
+        ),
         // The search for this upper terminal exceeded even 60 rounds
         // when the scout only considered a lift on the return trip.
         (
@@ -196,11 +222,14 @@ fn stalled_dispatches_finish_with_fog_and_real_enemy_turns() {
                 aim,
                 toughness,
                 credit,
+                knacks: Default::default(),
                 proficiency: Default::default(),
             })
         }))
         .unwrap();
         let plan = MissionPlan {
+            stoker: None,
+            large_stoker: false,
             city_seed,
             seed,
             location,
@@ -215,7 +244,7 @@ fn stalled_dispatches_finish_with_fog_and_real_enemy_turns() {
                 stance,
             },
         };
-        let loud = matches!(city_seed, 7 | 16 | 23 | 28 | 36 | 80 | 88);
+        let loud = matches!(city_seed, 7 | 16 | 23 | 28 | 36 | 80 | 88 | 183);
         let result = orders::run(plan, loud, site)
             .unwrap()
             .and_then(|r| r.outcome);

@@ -20,12 +20,13 @@ use sim::{
     results::Disclosure,
 };
 
-const VERSION: u8 = 12;
+const VERSION: u8 = 16;
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "TrialKind", rename_all = "snake_case")]
 enum TrialKindDef {
     EastWard,
     LastTram,
+    DryLedger,
 }
 #[derive(Serialize, Deserialize)]
 struct RecordedTrial(#[serde(with = "TrialKindDef")] TrialKind);
@@ -37,6 +38,7 @@ enum TrialOrderDef {
     Return,
     Transmit,
     Extract,
+    SendList,
 }
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "Disclosure", rename_all = "snake_case")]
@@ -46,9 +48,12 @@ enum DisclosureDef {
     Publish,
 }
 
-/// Hand-authored missions launched outside campaign saves.
+/// Standalone studies share the battle UI and replay log, outside campaign saves.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Study {
+    Stoker,
+    LargeStoker,
+    Bulwark,
     Orchard,
 }
 
@@ -56,16 +61,16 @@ impl Study {
     pub(crate) fn start(self) -> SimState {
         match self {
             Self::Orchard => sim::orchard::mission(),
-        }
-    }
-    fn key(self) -> &'static str {
-        match self {
-            Self::Orchard => "orchard",
+            Self::Bulwark => sim::battle::bulwark_study(),
+            Self::Stoker => sim::battle::stoker_study(),
+            Self::LargeStoker => sim::battle::large_stoker_study(),
         }
     }
     fn seed(self) -> u64 {
         match self {
             Self::Orchard => sim::orchard::SEED,
+            Self::Bulwark => sim::battle::BULWARK_SEED,
+            _ => sim::battle::STUDY_SEED,
         }
     }
 }
@@ -202,6 +207,8 @@ fn preview(location: sim::sites::Location, task: sim::objectives::Task) -> Missi
         .find(|d| d.id == host.district())
         .expect("site district");
     MissionPlan {
+        stoker: None,
+        large_stoker: false,
         conditions: Some(Default::default()),
         lineup: None,
         city_seed: sim::city::PROTOTYPE_SEED,
@@ -218,13 +225,25 @@ fn preview(location: sim::sites::Location, task: sim::objectives::Task) -> Missi
     }
 }
 
-// The four original fields retain their order for v6. The final three
-// counters follow Quick, Aimed, Guard order and belong to the same agent.
+// Keep the v6 prefix intact. Later versions append fields in recording order.
 #[derive(Serialize, Deserialize)]
-struct RecordedSoldier(u64, u8, u8, u8, #[serde(default)] Option<[u8; 3]>);
+struct RecordedSoldier(
+    u64,
+    u8,
+    u8,
+    u8,
+    #[serde(default)] Option<[u8; 3]>, // Quick, Aimed, Guard since v7
+    #[serde(default)] Option<[u8; 4]>, // Quickdraw, Sentinel, Medic, Usher since v9
+    #[serde(default)] Option<u8>,      // Spotter since v10
+    #[serde(default)] Option<[u8; 2]>, // Deadeye, Anatomist since v12
+);
 
 #[derive(Serialize, Deserialize)]
 struct Header {
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    large_stoker: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    stoker_known: Option<bool>,
     #[serde(default)]
     east_ward: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -466,11 +485,20 @@ impl Recorder {
         self.header = Some(Header {
             east_ward: false,
             trial: None,
+            large_stoker: study == Study::LargeStoker,
+            stoker_known: None,
             conditions: None,
             squad: None,
             layout: Some(Layout::capture(0, start)),
             version: VERSION,
-            site: Some(study.key().into()),
+            site: Some(
+                match study {
+                    Study::Orchard => "orchard",
+                    Study::Bulwark => "bulwark",
+                    Study::Stoker | Study::LargeStoker => "stoker",
+                }
+                .into(),
+            ),
             task: None,
             team: None,
             owner: 0,
@@ -488,6 +516,10 @@ impl Recorder {
         self.header = Some(Header {
             east_ward: false,
             trial,
+            large_stoker: mission.large_stoker,
+            stoker_known: mission
+                .stoker
+                .map(|s| s == sim::city::StokerIntel::Catalogued),
             conditions: mission.conditions.map(|c| (c.secrecy, c.spread)),
             squad: mission.lineup.map(|l| {
                 l.members()
@@ -500,6 +532,17 @@ impl Recorder {
                             s.credit,
                             l.tracks_proficiency()
                                 .then_some([p.quick, p.aimed, p.guard]),
+                            l.tracks_knacks().then(|| {
+                                std::array::from_fn(|i| {
+                                    s.knacks.count(sim::soldiers::Knack::ALL[i])
+                                })
+                            }),
+                            l.tracks_spotting()
+                                .then(|| s.knacks.count(sim::soldiers::Knack::Spotter)),
+                            l.tracks_specialists().then(|| {
+                                use sim::soldiers::Knack::{Anatomist, Deadeye};
+                                [s.knacks.count(Deadeye), s.knacks.count(Anatomist)]
+                            }),
                         )
                     })
                     .collect()
@@ -593,6 +636,8 @@ fn read_recording(path: &Path, mut observe: impl FnMut(Command)) -> io::Result<S
     let Header {
         east_ward,
         trial,
+        large_stoker,
+        stoker_known,
         conditions,
         squad,
         layout,
@@ -608,6 +653,10 @@ fn read_recording(path: &Path, mut observe: impl FnMut(Command)) -> io::Result<S
     if !(1..=VERSION).contains(&version)
         || (east_ward && version != 9)
         || (trial.is_some() && version < 10)
+        || (matches!(trial, Some(RecordedTrial(TrialKind::DryLedger))) && version < 11)
+        || (large_stoker
+            && (version < 14 || (site.as_deref() != Some("stoker") && stoker_known.is_none())))
+        || (stoker_known.is_some() && (version < 11 || squad.is_none()))
         || conditions.is_some_and(|(a, b)| {
             version < 8 || a > sim::pressure::MAX_LEVEL || b > sim::pressure::MAX_LEVEL
         })
@@ -620,15 +669,23 @@ fn read_recording(path: &Path, mut observe: impl FnMut(Command)) -> io::Result<S
             format!("unsupported replay version {version}"),
         ));
     }
-    let mut state = if site.as_deref() == Some(Study::Orchard.key()) {
-        let kind = Study::Orchard;
+    let standalone = match site.as_deref() {
+        Some("orchard") => Some(Study::Orchard),
+        Some("bulwark") => Some(Study::Bulwark),
+        Some("stoker") if large_stoker => Some(Study::LargeStoker),
+        Some("stoker") => Some(Study::Stoker),
+        _ => None,
+    };
+    let mut state = if let Some(kind) = standalone {
         let study = layout
             .as_ref()
             .ok_or_else(|| io::Error::other("missing study layout"))?
             .apply_rules(kind.start());
-        if version < 9
-            || east_ward
+        if east_ward
             || trial.is_some()
+            || version < 9
+            || (kind != Study::Orchard && version < 10)
+            || (kind == Study::Bulwark && version < 15)
             || squad.is_some()
             || conditions.is_some()
             || task.is_some()
@@ -665,6 +722,14 @@ fn read_recording(path: &Path, mut observe: impl FnMut(Command)) -> io::Result<S
                 .find(|k| Some(k.name()) == task.as_deref())
                 .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "unknown objective"))?
         };
+        if stoker_known.is_some()
+            && !conditions.is_some_and(|(_, spread)| sim::city::StokerIntel::eligible(kind, spread))
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "unexpected Stoker",
+            ));
+        }
         let faction = team.map(FactionId);
         if faction.is_some_and(|f| !sim::factions::TEAMS.contains(&f)) {
             return Err(io::Error::new(
@@ -681,18 +746,49 @@ fn read_recording(path: &Path, mut observe: impl FnMut(Command)) -> io::Result<S
                 let mut slots = [None; FIELD_SIZE];
                 let invalid = || io::Error::new(io::ErrorKind::InvalidData, "invalid squad");
                 let trained = entries.first().is_some_and(|s| s.4.is_some());
-                for (i, RecordedSoldier(id, aim, toughness, credit, points)) in
-                    entries.into_iter().enumerate()
+                let has_deeds = entries.first().is_some_and(|s| s.5.is_some());
+                let spotting = entries.first().is_some_and(|s| s.6.is_some());
+                let specialists = entries.first().is_some_and(|s| s.7.is_some());
+                if specialists && (!spotting || version < 12) {
+                    return Err(invalid());
+                }
+                if spotting && (!has_deeds || version < 10) {
+                    return Err(invalid());
+                }
+                if has_deeds && (!trained || version < 9) {
+                    return Err(invalid());
+                }
+                for (
+                    i,
+                    RecordedSoldier(id, aim, toughness, credit, points, deeds, assists, extra),
+                ) in entries.into_iter().enumerate()
                 {
-                    if points.is_some() != trained || (version < 7 && trained) {
+                    if extra.is_some() != specialists
+                        || assists.is_some() != spotting
+                        || points.is_some() != trained
+                        || deeds.is_some() != has_deeds
+                        || (version < 7 && trained)
+                    {
                         return Err(invalid());
                     }
+                    let [a, b, c, d] = deeds.unwrap_or_default();
+                    let [deadeye, anatomist] = extra.unwrap_or_default();
                     let [quick, aimed, guard] = points.unwrap_or_default();
                     *slots.get_mut(i).ok_or_else(invalid)? = Some(Soldier {
                         id: SoldierId(id),
                         aim,
                         toughness,
                         credit,
+                        knacks: sim::soldiers::Knacks::checked([
+                            a,
+                            b,
+                            c,
+                            d,
+                            assists.unwrap_or_default(),
+                            deadeye,
+                            anatomist,
+                        ])
+                        .ok_or_else(invalid)?,
                         proficiency: sim::soldiers::Proficiency {
                             quick,
                             aimed,
@@ -701,14 +797,28 @@ fn read_recording(path: &Path, mut observe: impl FnMut(Command)) -> io::Result<S
                     });
                 }
                 let lineup = Lineup::checked(slots).ok_or_else(invalid)?;
-                if trained {
+                if specialists {
                     Ok(lineup)
+                } else if spotting {
+                    lineup.pre_specialists().ok_or_else(invalid)
+                } else if has_deeds {
+                    lineup.pre_spotting().ok_or_else(invalid)
+                } else if trained {
+                    lineup.pre_knacks().ok_or_else(invalid)
                 } else {
                     lineup.pre_proficiency().ok_or_else(invalid)
                 }
             })
             .transpose()?;
         let plan = MissionPlan {
+            large_stoker,
+            stoker: stoker_known.map(|known| {
+                if known {
+                    sim::city::StokerIntel::Catalogued
+                } else {
+                    sim::city::StokerIntel::Unstudied
+                }
+            }),
             conditions: conditions
                 .map(|(secrecy, spread)| sim::pressure::Conditions { secrecy, spread }),
             lineup,

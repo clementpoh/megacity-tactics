@@ -133,6 +133,9 @@ pub fn report_lines(report: &MissionReport, names: &FactionNames) -> Vec<String>
             if !gains.is_empty() {
                 lines.push(format!("    {}", gains.join("   /   ")));
             }
+            if let Some(line) = knack_gains(r.before().knacks, after.knacks) {
+                lines.push(line);
+            }
         }
     }
     lines.push("Collateral damage by faction".to_string());
@@ -207,6 +210,21 @@ pub fn report_lines(report: &MissionReport, names: &FactionNames) -> Vec<String>
         lines.push(format!("  Civilian deaths  {}", signed(s.from_deaths)));
     }
     lines
+}
+
+fn knack_gains(before: sim::soldiers::Knacks, after: sim::soldiers::Knacks) -> Option<String> {
+    let progress = sim::soldiers::Knack::ALL
+        .into_iter()
+        .filter(|&k| after.count(k) > before.count(k))
+        .map(|k| {
+            if after.has(k) {
+                format!("{} earned", k.name())
+            } else {
+                format!("{} {}/{}", k.name(), after.count(k), k.threshold())
+            }
+        })
+        .collect::<Vec<_>>();
+    (!progress.is_empty()).then(|| format!("    Knacks    {}", progress.join("   /   ")))
 }
 
 fn signed(n: i32) -> String {
@@ -350,6 +368,18 @@ mod tests {
             scrutiny_band: Band::Medium,
             cover_up_cost: 60,
         }
+    }
+
+    #[test]
+    fn debrief_distinguishes_new_knacks_from_partial_progress() {
+        use sim::soldiers::Knacks;
+        let before = Knacks::checked([5, 4, 0, 1, 0, 0, 0]).unwrap();
+        let after = Knacks::checked([6, 4, 0, 2, 0, 0, 0]).unwrap();
+        assert_eq!(
+            knack_gains(before, after).unwrap().trim(),
+            "Knacks    Quickdraw earned   /   Usher 2/6"
+        );
+        assert_eq!(knack_gains(after, after), None);
     }
 
     #[test]

@@ -19,13 +19,18 @@ const MINT: Color = Color::srgb(0.43, 0.94, 0.78);
 const BLUE: Color = Color::srgb(0.48, 0.81, 1.);
 const PAPER: Color = Color::srgb(0.98, 0.99, 0.95);
 
-pub fn label(hospital: bool, order: TrialOrder) -> &'static str {
+pub fn label(kind: Option<TrialKind>, order: TrialOrder) -> &'static str {
     match order {
         TrialOrder::Collect => "Collect register",
         TrialOrder::Return => "Return to Amarant",
         TrialOrder::Transmit => "Send to Panorama",
-        TrialOrder::Extract if hospital => "Leave the hospital",
-        TrialOrder::Extract => "Leave the arcade",
+        TrialOrder::SendList => "Send list to Caisson",
+        TrialOrder::Extract => match kind {
+            Some(TrialKind::EastWard) => "Leave the hospital",
+            Some(TrialKind::LastTram) => "Leave the arcade",
+            Some(TrialKind::DryLedger) => "Leave the tunnels",
+            None => "Leave",
+        },
     }
 }
 pub fn warning(sim: &BattleSim, actor: &Unit, order: TrialOrder) -> String {
@@ -37,6 +42,9 @@ pub fn warning(sim: &BattleSim, actor: &Unit, order: TrialOrder) -> String {
         TrialOrder::Transmit => {
             format!("Panorama +{FAVOUR} · Breaks the seal. Suppression cannot silence the copy.")
         }
+        TrialOrder::SendList => format!(
+            "Send once · {LIST_AP} AP · Caisson +{FAVOUR} · Senate offer lost even if suppressed"
+        ),
         TrialOrder::Extract => {
             let mut lines = vec![format!("S{} leaves permanently", actor.id().0)];
             let Some(b) = sim.battle() else {
@@ -62,17 +70,17 @@ pub fn warning(sim: &BattleSim, actor: &Unit, order: TrialOrder) -> String {
                 && let Some(outcome) = after.outcome()
                 && let Some(trial) = after.trial()
             {
-                let case = if after.ward().is_some() {
-                    "rescue"
-                } else {
-                    "evacuation"
+                let mission = match trial.kind() {
+                    TrialKind::EastWard => "rescue",
+                    TrialKind::LastTram => "evacuation",
+                    TrialKind::DryLedger => "investigation",
                 };
                 let result = if outcome == Outcome::SquadWon {
                     "won"
                 } else {
                     "fails"
                 };
-                lines.push(format!("Last departure · {case} {result}"));
+                lines.push(format!("Last departure · {mission} {result}"));
                 match trial.case() {
                     Case::EastWard(w) if w.recipient().is_none() => {
                         lines.push("No favour earned".into())
@@ -85,6 +93,16 @@ pub fn warning(sim: &BattleSim, actor: &Unit, order: TrialOrder) -> String {
                             lines.push("Senate request unfinished".into());
                         }
                     }
+                    Case::DryLedger(ledger) => lines.push(
+                        if ledger.sent() {
+                            "Caisson keeps the list"
+                        } else if trial.complete(after) {
+                            "List withheld · File quietly for Senate"
+                        } else {
+                            "Neither request earned"
+                        }
+                        .into(),
+                    ),
                     _ => {}
                 }
             }
@@ -94,6 +112,21 @@ pub fn warning(sim: &BattleSim, actor: &Unit, order: TrialOrder) -> String {
 }
 
 pub fn station(b: &Battle, at: GridPos) -> Option<&'static str> {
+    if let Case::DryLedger(l) = b.trial()?.case() {
+        return if l.desk() == at {
+            Some(if l.sent() {
+                "Shift desk · List sent"
+            } else {
+                "Shift desk · Caisson"
+            })
+        } else if EXITS.contains(&at) {
+            Some("Tunnel exit")
+        } else if b.objective().markers(b).contains(&at) {
+            Some("Investigation site")
+        } else {
+            None
+        };
+    }
     if let Case::LastTram(t) = b.trial()?.case() {
         return if t.worker_pos(b) == Some(at) {
             Some("Mira Vey · maintenance")
@@ -123,6 +156,9 @@ pub fn marker_colour(b: &Battle, at: GridPos) -> Color {
     if EXITS.contains(&at) {
         return MINT;
     }
+    if matches!(b.trial().map(Trial::case), Some(Case::DryLedger(l)) if l.desk() == at) {
+        return BLUE;
+    }
     if b.ward().is_some() && (at == TERMINAL || at == CHUTE) {
         return BLUE;
     }
@@ -147,6 +183,34 @@ pub fn briefing(
     };
     let mut lines = Vec::new();
     match trial.case() {
+        Case::DryLedger(l) => {
+            lines.push(("THE DRY LEDGER".into(), GOLD));
+            lines.push((
+                if trial.complete(b) {
+                    "Both sites checked · Stay or leave".into()
+                } else {
+                    format!("{} · Visit both sites", b.objective().status(b))
+                },
+                MINT,
+            ));
+            if l.sent() {
+                lines.push((format!("Caisson +{FAVOUR} · Shift list sent"), BLUE));
+                lines.push(("Senate closed · Copy cannot be recalled".into(), PAPER));
+            } else {
+                lines.push((
+                    format!(
+                        "{} · Shift desk · Send for Caisson +{FAVOUR}",
+                        floor(l.desk())
+                    ),
+                    BLUE,
+                ));
+                lines.push((
+                    format!("Senate +{FAVOUR} · Win, no list, file quietly"),
+                    PAPER,
+                ));
+                lines.push(("Selective or Publish closes the Senate offer".into(), PAPER));
+            }
+        }
         Case::LastTram(t) => {
             lines.push(("THE LAST TRAM".into(), GOLD));
             let safe = sim::objectives::Objective::evacuated(b);
@@ -245,7 +309,7 @@ pub fn briefing(
         })
     {
         lines.push((
-            format!("Right-click agent · {}", label(b.ward().is_some(), order)),
+            format!("Right-click agent · {}", label(Some(trial.kind()), order)),
             GOLD,
         ));
         lines.push((warning(sim, actor, order), PAPER));
@@ -310,6 +374,18 @@ fn tram_requests(t: &Tram, closed: bool) -> Vec<String> {
     lines
 }
 fn bulletin(report: &MissionReport, choice: Disclosure, case: &Case) -> &'static str {
+    if let Case::DryLedger(_) = case {
+        return match choice {
+            Disclosure::Suppress => "Routine maintenance in the Foundation Cut.",
+            Disclosure::Selective => "The Bureau investigated a tunnel incident.",
+            Disclosure::Publish if report.cover_up_cost > report.injury_cost => {
+                "Tunnel investigation confirms witness accounts of an inhuman presence."
+            }
+            Disclosure::Publish => {
+                "The Bureau released the tunnel investigation and injury report."
+            }
+        };
+    }
     if let Case::LastTram(_) = case {
         return match choice {
             _ if report.cover_up_cost == 0 => "Routine assistance at the tram stop.",
@@ -339,6 +415,7 @@ pub fn debrief(sim: &BattleSim, report: &MissionReport, bindings: &Bindings) -> 
     let district = sim.location().expect("trial address").building().district();
     let won = report.outcome == Some(Outcome::SquadWon);
     let (title, mission) = match trial.case() {
+        Case::DryLedger(_) => ("THE DRY LEDGER     /     FOUNDATION CUT", "Investigation"),
         Case::EastWard(_) => ("EAST WARD     /     THE MISSING NIGHT SHIFT", "Rescue"),
         Case::LastTram(_) => ("THE LAST TRAM     /     SOUTH ARCADE", "Evacuation"),
     };
@@ -353,6 +430,20 @@ pub fn debrief(sim: &BattleSim, report: &MissionReport, bindings: &Bindings) -> 
         ),
     ];
     match trial.case() {
+        Case::DryLedger(l) => {
+            lines.push(format!(
+                "{}    ·    Caisson {:+} for the investigation and damage",
+                b.objective().status(b),
+                report.standing.total()
+            ));
+            lines.push(if l.sent() {
+                format!("Shift list sent · Caisson +{FAVOUR} even on withdrawal · Senate closed")
+            } else if won {
+                "List withheld · The Senate requires a quiet filing".into()
+            } else {
+                "List withheld · Investigation failed · Neither request earned".into()
+            });
+        }
         Case::EastWard(w) => lines.extend([
             if Ward::nurse_safe(b) {
                 "Nurse safe"
@@ -442,6 +533,13 @@ pub fn debrief(sim: &BattleSim, report: &MissionReport, bindings: &Bindings) -> 
         };
         let cost = report.settlement(choice).cover_up_paid;
         lines.push(format!("{key}  {title}   ·   Cost {cost}   ·   Morning funds {}   ·   Heat {}   ·   Secrecy {}",city.funding(),city.heat(district),city.secrecy()));
+        if matches!(trial.case(), Case::DryLedger(_)) {
+            lines.push(format!(
+                "     Standing   /   Caisson {:+}   ·   Senate {:+}",
+                city.standing(CAISSON),
+                city.standing(SENATE)
+            ));
+        }
         let rescue = if b.ward().is_some() && Ward::nurse_safe(b) && choice != Disclosure::Suppress
         {
             " Nurse evacuated."
@@ -454,6 +552,28 @@ pub fn debrief(sim: &BattleSim, report: &MissionReport, bindings: &Bindings) -> 
         ));
         if trial.filing().is_some() {
             let (headline, reply) = match trial.case() {
+                Case::DryLedger(l) => {
+                    let reply = if l.sent() {
+                        "Caisson · The shift list arrived. We can start calling the families."
+                    } else if city.standing(SENATE) > 0 {
+                        "Senate · The inquiry stays on file. Thank you for your discretion."
+                    } else {
+                        "Caisson · We are still waiting for the shift list."
+                    };
+                    let headline = match choice {
+                        Disclosure::Suppress => {
+                            "Night crews report routine checks beneath the city."
+                        }
+                        Disclosure::Selective => {
+                            "Bureau confirms an investigation at Foundation Cut."
+                        }
+                        Disclosure::Publish if report.cover_up_cost > report.injury_cost => {
+                            "Bureau releases witness accounts from the tunnels."
+                        }
+                        Disclosure::Publish => "Tunnel injuries reported in the Foundation Cut.",
+                    };
+                    (headline, reply)
+                }
                 Case::LastTram(t) => {
                     lines.push(format!(
                         "Standing   /   Market owner {:+}   ·   Caisson {:+}   ·   Senate {:+}",

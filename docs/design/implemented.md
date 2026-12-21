@@ -8,6 +8,34 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 
 | ID | Rule | Status | Code | Test | Checked |
 | --- | --- | --- | --- | --- | --- |
+| 0046.plate | A Bulwark’s front plate turns with its 2×2 body, preventing frontal melee damage | Built | `battle/bulwark.rs`, `battle.rs` | `bulwark_plate_stops_melee_before_damage_and_flank_bypasses_it`, `bulwark_plate_turns_with_the_body_and_has_no_seam` | 2026-12-21 |
+| 0046.ranged | Only Bulwark plating stops frontal hits in every shot mode, on Guard and from strays | Built | `battle/bulwark.rs`, `ranged.rs`, `battle.rs` | `all_bulwark_shot_previews_match_damage_on_both_sides`, `bulwark_guard_uses_the_facing_after_the_step`, `a_stray_reaching_a_bulwark_checks_its_own_front_plate` | 2026-12-21 |
+| 0046.water | Electrified water defeats the graft. Neither flooding alone nor a dry discharge does | Built | `battle.rs` | `flooding_then_charging_a_bulwark_corner_costs_amarant_once_and_replays`, `a_dry_conduit_does_not_disable_a_bulwark` | 2026-12-21 |
+| 0046.loss | One Amarant loss per destroyed body, including ordinary ranged hits from the flank | Built | `battle.rs`, `replay.rs` | `ordinary_hits_on_a_bulwark_use_one_pool_and_one_property_charge`, `flooding_then_charging_a_bulwark_corner_costs_amarant_once_and_replays` | 2026-12-21 |
+| 0046.study | The study previews plating, adjacent melee and property loss and replays after restart | Built | `battle_view/hud.rs`, `battle_view/terrain.rs`, `playtest.rs` | `bulwark_study_previews_both_sides_and_preserves_the_recording`, `every_bulwark_corner_offers_the_same_adjacent_melee_action` | 2026-12-21 |
+| 0041.placement | The Stoker fits a 2×2 square without displacing other occupants | Built | `battle/footprint.rs` | `new_dispatches_fit_the_large_stoker_across_campaign_sections` | 2026-12-20 |
+| 0041.movement | The whole leading edge must fit, with detours and wall breaking on pursuit | Built | `enemy_ai/large.rs`, `battle/footprint.rs` | `a_wide_detour_preserves_walls_and_charges_for_the_rubble_edge`, `large_study_breaks_a_narrow_passage_and_replays_as_one_creature` | 2026-12-20 |
+| 0041.contact | All four cells share contact, body and health | Built | `battle/footprint.rs`, `ranged.rs` | `a_visible_edge_is_one_contact_even_with_a_hidden_anchor`, `far_corner_blocks_steps_resists_shoves_and_allows_melee`, `one_blast_one_body_and_water_under_any_corner_cools_it`, `one_step_across_two_visible_cells_triggers_one_reaction` | 2026-12-20 |
+| 0041.replay | Size survives selection, restart, campaign reload and replay | Built | `playtest.rs`, `saves.rs` | `large_stoker_is_one_selectable_contact_and_restarts_at_full_size`, `laboratory_order_survives_reload_and_briefs_the_next_dispatch` | 2026-12-20 |
+| 0037.spotter | First sightings earn one assist for timely teammate damage | Built | `battle/spotting.rs` | `spotting_assist_requires_a_teammate_and_counts_each_enemy_once`, `sixth_assist_unlocks_at_debrief_and_a_legacy_lineup_cannot_earn_it` | 2026-12-20 |
+| 0037.deadeye | Deadeye halves the Aimed cover penalty and preserves the protecting part | Built | `ranged.rs` | `deadeye_changes_only_aimed_cover_and_replays_the_forecast` | 2026-12-20 |
+| 0037.anatomist | Anatomist allows Standard to disable exposed organs and takes precedence on a simultaneous final slot | Built | `battle.rs`, `battle/stoker.rs` | `anatomist_needs_a_functioning_exposed_organ_and_legacy_attempts_keep_old_deeds`, `specialist_deeds_unlock_on_return_and_anatomist_wins_a_simultaneous_last_slot` | 2026-12-20 |
+| 0037.icons | Headquarters and forecasts share the seven Knack symbols | Built | `knack_icons.rs`, `battle_view/targeting.rs` | `each_knack_has_a_distinct_png_in_the_asset_root`, `specialist_icons_follow_mode_cover_and_exposure`, `spotter_icon_matches_target_and_cached_destination_then_clears` | 2026-12-20 |
+| 0037.mark | Ally bonus requires independent sight and hidden movement stays hidden | Built | `ranged.rs`, `battle/spotting.rs` | `mark_helps_only_allies_and_never_tracks_hidden_movement`, `campaign_deployment_marks_before_the_first_order_and_changes_the_roll` | 2026-12-20 |
+| 0040.stoker | Two observers expose the organ and shutdown stops regeneration and steam | Built | `battle/stoker.rs` | `two_views_expose_the_organ_and_only_a_direct_aimed_hit_disables_it`, `flooding_cools_the_stoker_and_steam_clears_between_pulses` | 2026-12-20 |
+| 0040.study | Standalone discovery and shutdown survive tactical replay | Built | `playtest.rs`, `battle_view/hud.rs` | `stoker_replay_reproduces_discovery_and_shutdown`, `stoker_study_shows_discovery_and_records_the_same_encounter_after_restart` | 2026-12-20 |
+| 0037.quickdraw | First Quick per activation costs half an AP less | Built | `battle.rs`, `ranged.rs` | `quickdraw_is_once_per_activation_even_after_delay_and_a_miss`, `quickdraw_accumulates_over_missions_and_ignores_pre_knack_attempts` | 2026-12-20 |
+| 0037.sentinel | Sentinel can react to two distinct steps for one payment | Built | `battle.rs`, `battle/knacks.rs` | `sentinel_charges_once_and_reacts_on_two_distinct_steps` | 2026-12-20 |
+| 0037.medic | Medic revives immediately with recovery still due | Built | `battle/casualties.rs` | `medic_revives_immediately_without_erasing_recovery` | 2026-12-20 |
+| 0037.usher | Only completed evacuations earn Usher and the group order respects sight | Built | `battle/knacks.rs` | `usher_needs_real_exits_and_groups_only_visible_neighbours_for_one_ap` | 2026-12-20 |
+| 0037.usher-patients | Usher excludes downed civilians from the group order and preview | Built | `battle/knacks.rs` | `usher_group_excludes_patients_who_cannot_follow_the_order` | 2026-12-21 |
+| 0037.knacks | Roster and debrief distinguish earned and pending knacks | Built | `city/hud/files.rs`, `results.rs` | `earned_knacks_update_existing_action_previews_without_spending`, `knack_profiles_show_progress_without_changing_the_campaign`, `debrief_distinguishes_new_knacks_from_partial_progress` | 2026-12-20 |
+| 0037.deeds | Recordings retain partial and completed milestones | Built | `playtest.rs` | `recordings_preserve_earned_knacks_and_partial_progress` | 2026-12-20 |
+| 0016.heat | Heat organ study spends funding, raises exposure and spread and briefs future squads | Built | `city/research.rs`, `battle/stoker.rs` | `a_paid_study_takes_one_city_day_and_briefs_every_later_squad` | 2026-12-20 |
+| 0040.lab | Replay recovered tissue, the HQ order and the next Stoker dispatch | Built | `saves.rs`, `playtest.rs` | `laboratory_order_survives_reload_and_briefs_the_next_dispatch` | 2026-12-20 |
+| 0045.desk | Visiting the upper site leaves the private list available for one paid transmission | Built | `battle/trial.rs`, `objectives.rs` | `desk_visit_keeps_the_list_private_until_one_paid_transmission`, `ledger_briefing_shows_both_exclusions_before_transmission` | 2026-12-21 |
+| 0045.receipts | Transmission survives failure and excludes the Senate. Only a quiet win without sending pays the Senate | Built | `battle/trial.rs`, `city.rs` | `ledger_filing_preview_and_settlement_agree_for_each_disclosure`, `ledger_routes_settle_only_the_matching_request_and_replay_filing` | 2026-12-21 |
+| 0045.filing | Remain after collecting evidence, resume at the desk and replay the final filing, including zero-cost File | Built | `trial.rs`, `playtest.rs` | `ledger_routes_settle_only_the_matching_request_and_replay_filing` | 2026-12-21 |
 | 0044.departures | Stay after three departures, leave individually, or withdraw early | Built | `battle/trial.rs`, `objectives.rs` | `tram_routes_record_independent_receipts_and_resume_through_filing` | 2026-12-21 |
 | 0044.deadline | Count actual departures before press admission, even with every exit blocked when the press is due | Built | `battle.rs`, `battle/trial.rs` | `third_departure_precedes_press_admission_even_when_travel_is_over`, `tram_routes_record_independent_receipts_and_resume_through_filing` | 2026-12-21 |
 | 0044.offers | Omit unavailable requests and show both available requests in the arcade | Built | `battle/trial.rs`, `trial.rs` | `missing_worker_and_press_at_deployment_remove_their_requests`, `tram_briefing_tracks_the_worker_and_two_offers_without_hospital_orders` | 2026-12-21 |
@@ -181,7 +209,7 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0029.toughness | Toughness adds one HP per survival up to ten extra | Built | `soldiers.rs` | `aim_credit_and_stat_caps_hold_across_missions` | 2026-12-20 |
 | 0029.reflex | Reflex grows initiative, so veterans act before every prototype enemy | Not built | none | none | 2026-12-19 |
 | 0029.gains | Gains take effect once at debrief | Built | `city.rs` | `debrief_recovers_agents_promotes_reserves_and_applies_real_hits_once` | 2026-12-20 |
-| 0029.knacks | At most KNACK_CAP knacks per soldier, earned by deeds | Not built | none | none | 2026-12-19 |
+| 0029.knacks | At most KNACK_CAP knacks per soldier, earned by deeds | Built | `soldiers/knacks.rs` | `last_slot_follows_the_first_completed_deed_and_unlocks_only_on_return` | 2026-12-20 |
 | 0003.ap | A unit spends AP on each action, and fresh AP each turn | Built | `battle.rs` | `attacking_an_adjacent_enemy_costs_ap_and_deals_damage`, `a_unit_cannot_move_once_its_ap_is_spent` | 2026-12-19 |
 | 0003.carry | Unspent AP carries over to the next turn, up to a cap | Built | `ap.rs` | `a_round_ends_when_everyone_has_acted_and_a_new_round_begins_with_fresh_ap` | 2026-12-19 |
 | 0003.init | Units act in initiative order, the highest first | Built | `battle.rs` | `a_new_battle_starts_with_the_highest_initiative_unit_to_act` | 2026-12-19 |
@@ -210,8 +238,8 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0018.kinds | Enemies have kinds, and creatures are the bulk of fights | Partly | `battle.rs` `UnitKind`: Standard, Silt, Window only | `a_silt_hashes_differently_from_an_ordinary_enemy` | 2026-12-19 |
 | 0018.roster | The creature roster: strange kinds with a verb weakness each | Not built | none | none | 2026-12-19 |
 | 0018.swarm | Swarms that die fast and act as one group | Not built | none (silt swarm pacing is ADR 0020's) | none | 2026-12-19 |
-| 0018.large | Large enemies, tough by mechanic, with weak points | Not built | none | none | 2026-12-19 |
-| 0018.evidence | Every kind drops evidence for the research web | Not built | none | none | 2026-12-19 |
+| 0018.large | Large enemies with weak points | Partly | Stoker in `battle/stoker.rs` | `large_study_breaks_a_narrow_passage_and_replays_as_one_creature` | 2026-12-20 |
+| 0018.evidence | Every kind drops evidence for the research web | Partly | Stoker tissue in `city/research.rs` | `stoker_samples_require_a_successful_case_and_a_restored_lab` | 2026-12-20 |
 | 0018.sleeper | The sleeper is never fought | Not built | none | none | 2026-12-19 |
 | 0009.burn | Burning: BURN_DAMAGE a turn for BURN_TURNS turns; a new burn refreshes it | Built | `battle.rs` `Status::Burning` | `a_burn_can_kill_and_then_the_battle_is_decided` | 2026-12-19 |
 | 0009.knock | A knocked-down unit skips its turns and stands up after its fixed count | Built | `battle.rs` `KnockedDown` | `a_knocked_down_unit_skips_its_turn`, `a_knocked_down_unit_stands_up_after_its_fixed_skipped_turns` | 2026-12-19 |
@@ -235,7 +263,7 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0015.expose | An exposé cuts funding | Built | `city.rs` | `an_expose_cuts_funding` | 2026-12-19 |
 | 0015.inquiry | An inquiry closes the district until it ends | Built | `city.rs` | `an_inquiry_closes_the_district_until_it_ends` | 2026-12-19 |
 | 0015.triage | An incident left too long goes to its owner, at a cost in standing | Built | `city.rs` | `an_incident_left_too_long_goes_to_its_owner_at_a_cost_in_standing` | 2026-12-19 |
-| 0016.web | Research is an evidence-driven web, open from day one | Not built | none: no research code in the sim | none | 2026-12-19 |
+| 0016.web | Research is an evidence-driven web, open from day one | Partly | U8 only in `city/research.rs` | `stoker_samples_require_a_successful_case_and_a_restored_lab` | 2026-12-20 |
 | 0016.custody | Inspection, research, sharing and preservation respect condition, custody and who knows each fact | Not built | none | none | 2026-12-20 |
 | 0016.enquiries | Routine leads proceed together until a cost, risk, disclosure or irreversible step requires a decision | Not built | none | none | 2026-12-20 |
 | 0016.sharing | A finished project can be given to a faction for money or standing | Not built | none | none | 2026-12-19 |

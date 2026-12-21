@@ -91,6 +91,32 @@ To [compare five campaign strategies](docs/design/campaign-balance.md) without o
 cargo run --release -p sim --example campaign_balance -- 100 25 1 current > balance.csv 2> stalls.log
 ```
 
+Open **B → Knacks** to check each agent's progress. Use **Right** and **Left** to switch between Knacks and the roster. Look for the same icons in action previews to see which abilities apply. The first three milestones each agent reaches become permanent at debrief. Their effects apply automatically from the next mission. See the [knack catalogue](docs/design/knacks.md) for the full list and proposed additions.
+
+| Knack | Earn it with | Effect |
+| --- | --- | --- |
+| Quickdraw | 6 direct Quick hits | Save 0.5 AP on the first Quick of each activation |
+| Sentinel | 4 direct Guard hits | React to two separate steps with one Guard order |
+| Medic | 3 stabilisations | Revive the patient immediately at 1 HP |
+| Usher | 6 people reaching exits on that agent's orders | Direct nearby visible civilians with the same evacuation order |
+| Spotter | 6 first sightings followed by a teammate damaging that enemy | Mark new contacts for allies and remember the last observed cell |
+| Deadeye | 6 direct Aimed hits | Halve the Aimed cover penalty from 20 to 10 or 40 to 20 percentage points. |
+| Anatomist | 2 direct Aimed hits on exposed, working Stoker heat organs | Standard hits can also disable an exposed organ. |
+
+### Stoker research
+
+Look for **Stoker** on a district card. Win the Combat or Investigation case to recover tissue. An investigation only requires the two evidence sites. Restore Quarters and the Laboratory, then open **B → Study heat organ**. The order costs 10 funds, adds 1 lab exposure and raises spread in the sample’s district by up to 5. After one day, every team identifies the organ on sight. [Research rules](docs/design/research.md#heat-organ-study)
+
+For a short playtest, copy the recorded investigation into a separate slot. Use a fresh destination if this one already exists.
+
+```sh
+mkdir -p saves
+cp -n crates/game/tests/fixtures/stoker-lab.json saves/stoker-lab.json
+cargo run -- --campaign saves/stoker-lab.json
+```
+
+On day 26, open **B**, commission the study, click **Wait a day**, then **City map**. Press **2** for Reservoir ward. To compare, play a second copy and skip the order.
+
 ### Saving and resuming
 
 The game automatically saves strategic decisions and the active mission to
@@ -102,7 +128,7 @@ campaign without touching the default one.
 cargo run -- --campaign saves/second.json
 ```
 
-This build writes campaign journal version 10 and tactical recording version 12. Version 9 East Ward and version 10 trial recordings still resume. Old attempts keep their original injury rules through replay, resume and restart. In new deployments, civilians stick to a reachable exit. Older recordings and missions already in progress keep their original exit choices. Compatible campaign slots from versions 2 through 9 upgrade on the first successful autosave after validation. Earlier days and any mission already in progress retain their previous schedule and payments. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
+This build writes campaign journal version 14 and tactical recording version 16. Version 9 East Ward and version 10 trial recordings still resume. Old attempts keep their original injury rules through replay, resume and restart. In new deployments, civilians stick to a reachable exit. Older recordings and missions already in progress keep their original exit choices. Compatible campaign slots from versions 2 through 13 upgrade on the first successful autosave after validation. Earlier days and any mission already in progress retain their previous schedule and payments. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
 and mission commands. A broken file, unsupported version or mission hash
 mismatch stops loading before the game writes to that slot. The tactical
 `--replay` command remains separate. Use one running game per save file.
@@ -131,7 +157,11 @@ To retry, press **Esc**, choose **Restart mission** and confirm. Close the windo
 
 | `--section` | Location | Assignment |
 | --- | --- | --- |
+| `dry-ledger` | Caisson maintenance tunnels | Visit two sites and decide whether to send the shift list or file quietly |
 | `last-tram` | South arcade | Evacuate three people, find Mira and beat the press to earn both rewards |
+| `stoker` | Field study | Discover the heat organ and defeat the Stoker |
+| `stoker-large` | Large field study | Watch a 2×2 Stoker break through a narrow opening |
+| `bulwark` | Amarant field study | Compare the plated front and exposed flank of a 2×2 war-graft |
 | `east-ward` | East Ward hospital | Rescue the nurse and decide who gets the patient register |
 | `senate` | Delegates’ aisle and private box | Evacuate three people |
 | `amarant` | Seedling walk and overhead path | Visit both evidence markers |
@@ -148,6 +178,14 @@ beside the lift or the radio downstairs for clues. Use **F** over the lift
 when adjacent, or **X** while standing on the lift or a stair. **Enter** opens
 the keyboard cursor and tile actions. The steam below the queue clears after
 two rounds. The console next to the water releases more.
+
+Run `cargo run -- --section bulwark`. Press **Space** to switch from Mara at the plated front to Ivo at the exposed flank. Press **Tab** with each agent to compare previews. The front plate stops melee and ranged hits, including Guard and strays. An exposed flank takes normal damage. To try the water route from a fresh start, hold **Shift** and click the blue tank, then the orange conduit. The preview shows the affected cells and the 50 collateral charged to House Amarant if the graft dies.
+
+Run `cargo run -- --section stoker-large` to try the larger body without changing a campaign. Press **Space** twice to pass both agents’ turns. The Stoker breaks through the wall and comes into view of both agents, revealing its heat organ. The coral outline shows all four occupied cells. Click a visible part or press **Tab** to select the creature. New campaign Stoker cases use this size when there is room on the patrol deck.
+
+Run `cargo run -- --section stoker` to try Spotter and creature anatomy together. Mara starts with Spotter and marks the Stoker for Ivo. With default controls, press **Space** to end Mara's turn, **Q** to turn Ivo left, then **3** for Aimed. Press **Tab** to select the Stoker, inspect the preview, then press **Enter** to confirm. You can also click the Stoker and choose **Confirm Aimed**. A direct hit shuts down healing and steam for the encounter. The mark gives Ivo +10 percentage points before the 95% limit. Orange corners show a visible mark and blue corners show its last observed cell.
+
+In [The Dry Ledger](docs/design/dry-ledger.md), press **O** to locate the evidence and the blue shift desk. Right-click the agent at the desk to send the list for 1 AP. Caisson rewards sending it even if you withdraw. For the Senate, win without sending and file quietly. Resume with `cargo run -- --resume-ledger playtests/<recording>.jsonl`.
 
 In [The Last Tram](docs/design/last-tram.md), press **O** to locate Mira and the exits. Caisson rewards getting Mira out. The Senate rewards getting three people out before the press arrives. You can stay after the third departure. Right-click the active agent on a mint exit to leave individually. Resume with `cargo run -- --resume-tram playtests/<recording>.jsonl`.
 

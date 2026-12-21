@@ -25,6 +25,8 @@ fn main() -> Result<(), String> {
             .ok_or("missing district")?;
         for task in Task::ALL {
             let plan = MissionPlan {
+                stoker: None,
+                large_stoker: false,
                 conditions: Some(Default::default()),
                 lineup: None,
                 city_seed: PROTOTYPE_SEED,

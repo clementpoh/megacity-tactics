@@ -379,6 +379,36 @@ fn unaffordable_choice_stays_open_and_respects_remapped_keys() {
 }
 
 #[test]
+fn earned_knacks_update_existing_action_previews_without_spending() {
+    use sim::soldiers::{Knacks, Lineup, Roster};
+    let mut plan = megacity_tactics::playtest::areas().next().unwrap();
+    let mut agent = Roster::default().members()[0].soldier;
+    agent.knacks = Knacks::checked([6, 4, 0, 0, 0, 0, 0]).unwrap();
+    plan.lineup = Lineup::checked([Some(agent), None, None, None]);
+    for (button, hint, icon) in [
+        ("Target", "Quick · 1 AP · 55% base · Quickdraw", "Quickdraw"),
+        ("Guard", "Sentinel · first two enemy steps", "Sentinel"),
+    ] {
+        let mut app = battle();
+        app.world_mut().resource_mut::<BattleSim>().launch(plan);
+        app.update();
+        hover_button(&mut app, button);
+        app.update();
+        assert!(shows(&mut app, hint), "{hint}");
+        let world = app.world_mut();
+        assert_eq!(
+            world
+                .query_filtered::<&Name, With<ImageNode>>()
+                .iter(world)
+                .filter(|n| n.as_str() == icon)
+                .count(),
+            1
+        );
+        assert!(app.world().resource::<BattleSim>().log().is_empty());
+    }
+}
+
+#[test]
 fn clicking_end_turn_sends_one_command_even_when_held() {
     let mut app = battle();
     hover_button(&mut app, "End turn");
@@ -723,6 +753,58 @@ fn mode_switches_are_free_and_watch_ends_the_activation() {
 }
 
 #[test]
+fn stoker_study_shows_discovery_and_records_the_same_encounter_after_restart() {
+    use sim::{
+        battle::{HeatOrgan, UnitKind},
+        replay::state_hash,
+        turn::UnitId,
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = battle();
+    {
+        let mut sim = app.world_mut().resource_mut::<BattleSim>();
+        sim.record_to(dir.path().into());
+        sim.launch_stoker();
+    }
+    app.update();
+    assert!(shows(&mut app, "Anatomy unknown"));
+    assert!(shows(&mut app, "Marked"));
+    press(&mut app, KeyCode::Space);
+    press(&mut app, KeyCode::KeyQ);
+    assert!(shows(&mut app, "Heat organ exposed"));
+    app.world_mut()
+        .resource_mut::<BattleSim>()
+        .send(Command::AimedShot {
+            unit: UnitId(2),
+            target: UnitId(10),
+        });
+    app.update();
+    assert!(shows(&mut app, "Heat organ disabled"));
+    let sim = app.world().resource::<BattleSim>();
+    let after = state_hash(sim.state());
+    let start = state_hash(sim.start());
+    assert_eq!(
+        sim.battle().unwrap().unit(UnitId(10)).unwrap().kind(),
+        UnitKind::Stoker(HeatOrgan::Disabled)
+    );
+    app.world_mut().resource_mut::<BattleSim>().restart();
+    assert_eq!(
+        state_hash(app.world().resource::<BattleSim>().state()),
+        start
+    );
+    let mut actual = std::fs::read_dir(dir.path())
+        .unwrap()
+        .map(|entry| {
+            state_hash(&megacity_tactics::playtest::replay_file(&entry.unwrap().path()).unwrap())
+        })
+        .collect::<Vec<_>>();
+    actual.sort_unstable();
+    let mut expected = [start, after];
+    expected.sort_unstable();
+    assert_eq!(actual, expected);
+}
+
+#[test]
 fn restart_confirmation_and_cancel_own_their_entire_input_frame() {
     let mut app = battle();
     press(&mut app, KeyCode::KeyQ);
@@ -947,4 +1029,126 @@ fn tram_briefing_tracks_the_worker_and_two_offers_without_hospital_orders() {
     }
     assert!(!shows(&mut app, "Return sealed"));
     assert!(!shows(&mut app, "Nurse safe"));
+}
+
+#[test]
+fn ledger_briefing_shows_both_exclusions_before_transmission() {
+    let mut app = battle();
+    app.world_mut()
+        .resource_mut::<BattleSim>()
+        .launch_trial(sim::battle::trial::TrialKind::DryLedger, None)
+        .unwrap();
+    app.update();
+    for text in [
+        "THE DRY LEDGER",
+        "Evidence  0/2",
+        "Shift desk",
+        "Caisson +2",
+        "Senate +2",
+        "no list",
+        "Selective or Publish",
+    ] {
+        assert!(shows(&mut app, text), "{text}");
+    }
+}
+
+#[test]
+fn large_stoker_is_one_selectable_contact_and_restarts_at_full_size() {
+    use KeyCode::*;
+    use sim::replay::state_hash;
+    use sim::turn::UnitId;
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = battle();
+    {
+        let mut sim = app.world_mut().resource_mut::<BattleSim>();
+        sim.record_to(dir.path().into());
+        sim.launch_large_stoker();
+    }
+    app.update();
+    let start = state_hash(app.world().resource::<BattleSim>().state());
+    assert!(shows(&mut app, "2×2 body"));
+    press(&mut app, Space);
+    press(&mut app, KeyQ);
+    press(&mut app, Digit3);
+    for _ in 0..2 {
+        press(&mut app, Tab);
+        assert!(shows(&mut app, "Stoker 2×2"));
+        assert!(shows(&mut app, "Confirm Aimed"));
+    }
+    assert_eq!(app.world().resource::<BattleSim>().log().len(), 2);
+    press(&mut app, Enter);
+    app.update();
+    assert!(shows(&mut app, "Heat organ disabled"));
+    let sim = app.world().resource::<BattleSim>();
+    let after = state_hash(sim.state());
+    assert_ne!(after, start);
+    assert_eq!(
+        sim.battle()
+            .unwrap()
+            .unit(UnitId(10))
+            .unwrap()
+            .cells()
+            .count(),
+        4
+    );
+    app.world_mut().resource_mut::<BattleSim>().restart();
+    assert_eq!(
+        state_hash(app.world().resource::<BattleSim>().state()),
+        start
+    );
+    let mut hashes: Vec<_> = std::fs::read_dir(dir.path())
+        .unwrap()
+        .map(|f| state_hash(&megacity_tactics::playtest::replay_file(&f.unwrap().path()).unwrap()))
+        .collect();
+    hashes.sort_unstable();
+    let mut expected = [start, after];
+    expected.sort_unstable();
+    assert_eq!(hashes, expected);
+}
+
+#[test]
+fn bulwark_study_previews_both_sides_and_preserves_the_recording() {
+    use KeyCode::*;
+    use megacity_tactics::playtest::{Study, replay_file};
+    use sim::replay::state_hash;
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = battle();
+    {
+        let mut sim = app.world_mut().resource_mut::<BattleSim>();
+        sim.record_to(dir.path().into());
+        sim.launch_study(Study::Bulwark);
+    }
+    app.update();
+    let start = state_hash(app.world().resource::<BattleSim>().state());
+    press(&mut app, Tab);
+    // Tab opens the menu. Its selected order previews on the next frame.
+    app.update();
+    assert!(shows(&mut app, "Bulwark 2×2"));
+    assert!(shows(&mut app, "Front plate · 0 damage"));
+    assert!(shows(&mut app, "2 AP · 0 damage"));
+    assert!(shows(&mut app, "Plate   ·   2 AP"));
+    assert!(shows(&mut app, "50 collateral"));
+    press(&mut app, Escape);
+    press(&mut app, Space);
+    press(&mut app, Tab);
+    app.update();
+    assert!(shows(&mut app, "Flank exposed"));
+    assert!(shows(&mut app, "2 AP · 4 damage"));
+    press(&mut app, Enter);
+    app.update();
+    let after = state_hash(app.world().resource::<BattleSim>().state());
+    assert_ne!(after, start);
+    app.world_mut().resource_mut::<BattleSim>().restart();
+    assert_eq!(
+        state_hash(app.world().resource::<BattleSim>().state()),
+        start
+    );
+    let mut hashes: Vec<_> = std::fs::read_dir(dir.path())
+        .unwrap()
+        .map(|f| state_hash(&replay_file(&f.unwrap().path()).unwrap()))
+        .collect();
+    hashes.sort_unstable();
+    let mut expected = [start, after];
+    expected.sort_unstable();
+    assert_eq!(hashes, expected);
 }

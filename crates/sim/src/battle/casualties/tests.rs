@@ -503,3 +503,18 @@ fn rescuing_press_does_not_replace_the_crew_or_count_as_a_bystander() {
     assert_eq!(b.crowd.bystanders_safe(), 0);
     assert!(!b.admit_press(&g));
 }
+
+#[test]
+fn usher_group_excludes_patients_who_cannot_follow_the_order() {
+    let (mut battle, grid) = scene(Task::Rescue);
+    let mut agent = Lineup::study().at(AGENT).unwrap();
+    for _ in 0..Knack::Usher.threshold() {
+        agent.knacks.record(Knack::Usher);
+    }
+    battle.deploy(Lineup::checked([Some(agent), None, None, None]).unwrap());
+    let neighbour = CivilianId(21);
+    assert_eq!(battle.usher_group(&grid, AGENT, STAFF), [neighbour]);
+    battle.crowd.injure(&[cell(3, 1)], PATIENT, CIVILIAN_HP);
+    assert!(battle.crowd.get(neighbour).unwrap().down().is_some());
+    assert!(battle.usher_group(&grid, AGENT, STAFF).is_empty());
+}

@@ -49,6 +49,7 @@ fn seeded_misses_burst_the_main_and_replay_both_owners_in_the_debrief() {
         assert_eq!(
             preview(&s),
             Some(ShotPreview {
+                damage: CARBINE.damage,
                 chance: 35,
                 ap_units: 8,
                 cover: Some(WATER_MAIN_AT)

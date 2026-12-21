@@ -9,6 +9,7 @@ The design is split by topic:
 | [README.md](README.md) | Vision and pillars, tone, art direction, the player, the core loop |
 | [world.md](world.md) | The city, world and history, the enclaves, Founding Day, off-world colonies |
 | [factions.md](factions.md) | Factions, key characters, relationships, agendas, the faction web, minor organizations |
+| [dry-ledger.md](dry-ledger.md) | Tunnel investigation, a private shift list and a reward decided at filing |
 | [last-tram.md](last-tram.md) | Standalone arcade evacuation, a named worker and a press deadline |
 | [east-ward.md](east-ward.md) | Standalone hospital rescue, competing requests, individual departures and the morning edition |
 | [tactical.md](tactical.md) | Tactical layer, maps and destruction, witnesses, collateral and civilians |
@@ -20,6 +21,7 @@ The design is split by topic:
 | [research.md](research.md) | The research web: projects, what each needs, gear owners (draft) |
 | [opening-chapter.md](opening-chapter.md) | The Morning Shift, a standalone evacuation at Orchard Row |
 | [story.md](story.md) | The threat, research and technology, campaign structure, story arc, pacing |
+| [knacks.md](knacks.md) | Earned abilities, milestones and proposed knacks |
 | [soldiers.md](soldiers.md) | Campaign roster, rescue, recovery and progression, plus proposed knacks |
 | [campaign-balance.md](campaign-balance.md) | Headless campaign comparison, measured results and limitations |
 | [city-proposals.md](city-proposals.md) | Deferred proposals for damage, infrastructure and horror progression |

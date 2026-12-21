@@ -1,5 +1,7 @@
 # Concept art
 
+The [creature studies](creatures/README.md) select Vatborn C, Bulwark B and Stoker B. Compare the Bulwark and Stoker paintings with their [models in the tactical camera](creatures/models-v1-local.jpg). The other studies remain available for possible variants.
+
 Concept images made to settle shapes, colours and mood before they are modelled in Sculta or built in the game. They are for decisions, not for shipping.
 
 ## Making one

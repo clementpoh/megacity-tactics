@@ -6,6 +6,7 @@ use sim::battle::Unit;
 use sim::civilians::{Noise, noise_distance};
 use sim::los::Obstruction;
 use sim::ranged::{self, AimError, Cover, ShotMode};
+use sim::soldiers::Knack;
 use std::collections::BTreeSet;
 
 const CLEAR: Color = Color::srgb(0.3, 1., 0.55);
@@ -71,12 +72,15 @@ pub(super) fn mode_hint(weapon: ranged::Weapon, actor: &Unit, keys: &Keyboard) -
         (keys.label(Bind::Standard), ShotMode::Standard),
         (keys.label(Bind::Aimed), ShotMode::Aimed),
     ] {
-        let cost = f32::from(mode.ap_units(weapon)) / f32::from(UNITS_PER_AP);
+        let cost = f32::from(mode.cost_for(weapon, actor)) / f32::from(UNITS_PER_AP);
         hint.push_str(&format!(
             "\n{key}  {} · {cost} AP · {}% base",
             mode_name(mode),
             mode.base_accuracy(weapon)
         ));
+        if mode == ShotMode::Quick && actor.quickdraw_ready() {
+            hint.push_str(" · Quickdraw");
+        }
         let bonus = proficiency.bonus(mode);
         if bonus > 0 {
             hint.push_str(&format!(" · +{bonus} practice"));
@@ -170,7 +174,7 @@ fn aim_line(
         overlay.lines.push(line);
         hover.text = Some(
             if error == BattleError::NotEnoughAp && command.unit_shot().is_some() {
-                let cost = f32::from(hover.mode.ap_units(weapon)) / f32::from(UNITS_PER_AP);
+                let cost = f32::from(hover.mode.cost_for(weapon, agent)) / f32::from(UNITS_PER_AP);
                 format!("{} · needs {cost} AP", mode_name(hover.mode))
             } else {
                 explain(StepError::Battle(error)).to_owned()
@@ -182,6 +186,23 @@ fn aim_line(
     overlay.sound(from, Noise::Gunfire);
     overlay.aim = Some((agent.id(), to));
     Some((line, weapon))
+}
+
+fn shot_knacks(
+    agent: &Unit,
+    victim: &Unit,
+    mode: ShotMode,
+    parts: &ranged::Modifiers,
+) -> impl Iterator<Item = Knack> {
+    [
+        (mode == ShotMode::Quick && agent.quickdraw_ready()).then_some(Knack::Quickdraw),
+        (mode == ShotMode::Standard && agent.targets_heat_organ(victim, mode))
+            .then_some(Knack::Anatomist),
+        (parts.deadeye > 0).then_some(Knack::Deadeye),
+        (parts.spotting > 0).then_some(Knack::Spotter),
+    ]
+    .into_iter()
+    .flatten()
 }
 
 pub(super) fn target(
@@ -197,7 +218,7 @@ pub(super) fn target(
         return false;
     };
     let from = agent.pos();
-    let to = victim.pos();
+    let to = ranged::target_cell(grid, agent, victim);
     let command = hover.mode.command(agent.id(), victim.id());
     let Some((mut line, weapon)) = aim_line(
         hover,
@@ -214,7 +235,9 @@ pub(super) fn target(
     let Some((mut preview, parts)) = ranged::shot_details(grid, agent, victim, hover.mode) else {
         return false;
     };
-    line.colour = if preview.cover.is_some() {
+    line.colour = if preview.damage == 0 {
+        STOP
+    } else if preview.cover.is_some() {
         COVERED
     } else {
         CLEAR
@@ -224,7 +247,32 @@ pub(super) fn target(
     hover.cover = preview.cover;
     let hint = shot_hint(preview, grid, names);
     let (title, risk) = hint.split_once('\n').unwrap_or((&hint, ""));
-    let title = title.replacen("Shoot", mode_name(hover.mode), 1);
+    hover
+        .knacks
+        .extend(shot_knacks(agent, victim, hover.mode, &parts));
+    let label = if hover.knacks.contains(&Knack::Quickdraw) {
+        "Quickdraw"
+    } else {
+        mode_name(hover.mode)
+    };
+    let label = if agent.targets_heat_organ(victim, hover.mode) {
+        if hover.mode == ShotMode::Standard {
+            "Anatomist · Heat organ"
+        } else {
+            "Heat organ"
+        }
+    } else {
+        label
+    };
+    let title = title.replacen(
+        "Shoot",
+        if preview.damage == 0 {
+            "Front plate"
+        } else {
+            label
+        },
+        1,
+    );
     let label = match parts.cover {
         Cover::None => "In the open".to_string(),
         Cover::Half => format!("Half cover −{}", parts.cover.penalty()),
@@ -246,14 +294,20 @@ pub(super) fn target(
     } else {
         "Cover outside view".to_owned()
     };
-    let practice = if parts.proficiency > 0 {
+    let mut practice = if parts.proficiency > 0 {
         format!("   {} +{}", mode_name(hover.mode), parts.proficiency)
     } else {
         String::new()
     };
+    if parts.deadeye > 0 {
+        practice.push_str(&format!("   Deadeye +{}", parts.deadeye));
+    }
+    if parts.spotting > 0 {
+        practice.push_str(&format!("   Spotter +{}", parts.spotting));
+    }
     hover.text = Some(format!(
         "{title} · {} damage\nBase {}   Aim +{}{practice}   Range −{}   Height +{}\n{label}{clamp}   ·   Target {}\n{risk}\nGunfire +{} scrutiny",
-        weapon.damage,
+        preview.damage,
         parts.accuracy,
         parts.aim,
         parts.range_cost,
@@ -274,6 +328,7 @@ fn stray_warning(
 ) -> String {
     use ranged::Stray;
     let mut risks = BTreeMap::new();
+    let mut units = BTreeSet::new();
     for contact in ranged::strays(grid, battle, from, to, |p| memory.visible.contains(&p)) {
         let Some(at) = contact.at() else { continue };
         if !overlay.risks.insert(at) {
@@ -281,6 +336,7 @@ fn stray_warning(
         }
         let label = match contact {
             Stray::Lost => continue,
+            Stray::Combatant(_, id) if !units.insert(id) => continue,
             Stray::Combatant(_, id) if battle.unit(id).is_some_and(|u| u.side() == Side::Squad) => {
                 "ally"
             }
@@ -493,6 +549,7 @@ pub(super) fn part(
 pub(super) struct WalkCache {
     key: Option<(u64, u64, GridPos, bool, ShotMode)>,
     overlay: Overlay,
+    knacks: Vec<Knack>,
     text: Option<String>,
 }
 
@@ -509,10 +566,12 @@ impl WalkCache {
         if self.key != Some(key) {
             self.key = Some(key);
             self.overlay = default();
+            self.knacks.clear();
             self.text = self.forecast(sim, memory, cell, inspect, hover.mode);
         }
         if self.text.is_some() {
             hover.text.clone_from(&self.text);
+            hover.knacks.clone_from(&self.knacks);
             hover.overlay.clone_from(&self.overlay);
         }
     }
@@ -574,15 +633,17 @@ impl WalkCache {
         let mut shots = Vec::new();
         for enemy in battle
             .units()
-            .filter(|u| u.side() == Side::Enemy && overlay.field.contains(&u.pos()))
+            .filter(|u| u.side() == Side::Enemy && u.cells().any(|p| overlay.field.contains(&p)))
         {
             let shot = mode.command(id, enemy.id());
             let legal = units > 0 && battle.check(grid, shot).is_ok();
-            let Some((preview, _)) = ranged::shot_details(grid, agent, enemy, mode) else {
+            let Some((preview, parts)) = ranged::shot_details(grid, agent, enemy, mode) else {
                 continue;
             };
             let colour = if !legal {
                 SIGHT
+            } else if preview.damage == 0 {
+                STOP
             } else if preview.cover.is_some() {
                 COVERED
             } else {
@@ -590,13 +651,22 @@ impl WalkCache {
             };
             overlay.lines.push(Line {
                 from: cell,
-                to: enemy.pos(),
+                to: ranged::target_cell(grid, agent, enemy),
                 colour,
                 dashed: !legal,
                 end: ShotEnd::Unit(enemy.kind()),
             });
-            let result = if legal {
-                format!("{}%", preview.chance)
+            let result = if legal && preview.damage == 0 {
+                "plate · 0 damage".to_owned()
+            } else if legal {
+                let mut result = format!("{}%", preview.chance);
+                for k in shot_knacks(agent, enemy, mode, &parts) {
+                    if !self.knacks.contains(&k) {
+                        self.knacks.push(k);
+                    }
+                    result.push_str(&format!(" · {}", k.name()));
+                }
+                result
             } else {
                 "sight only".to_owned()
             };
@@ -653,11 +723,33 @@ pub(super) fn draw_cover(
 
 /// Short corners leave adjacent risks visually separate and keep the model visible.
 pub(super) fn brackets(g: &mut Gizmos, storey: Storey, p: GridPos, colour: Color) {
-    let centre = storey.centre(p).with_y(storey.floor(p.z) + 0.55);
+    body_brackets(g, storey, p, colour, false);
+}
+
+pub(super) fn body_brackets(
+    g: &mut Gizmos,
+    storey: Storey,
+    p: GridPos,
+    colour: Color,
+    large: bool,
+) {
+    let (centre, r, h) = if large {
+        (
+            storey.centre(p).with_y(storey.floor(p.z) + 0.95) + Vec3::new(0.5, 0., 0.5),
+            0.98,
+            0.90,
+        )
+    } else {
+        (
+            storey.centre(p).with_y(storey.floor(p.z) + 0.55),
+            0.485,
+            0.5,
+        )
+    };
     for x in [-1., 1.] {
         for z in [-1., 1.] {
             for y in [-1., 1.] {
-                let corner = centre + Vec3::new(x * 0.485, y * 0.5, z * 0.485);
+                let corner = centre + Vec3::new(x * r, y * h, z * r);
                 for axis in [Vec3::X * x, Vec3::Y * y, Vec3::Z * z] {
                     g.line(corner, corner - axis * 0.18, colour);
                 }
@@ -956,6 +1048,69 @@ mod tests {
         memory.visible.remove(&at(7, 2));
         assert!(aim.overlay.hearing(b, &memory).contains("1 enemy"));
         assert!(sim.log().is_empty());
+    }
+
+    #[test]
+    fn specialist_icons_follow_mode_cover_and_exposure() {
+        use sim::battle::{HeatOrgan, UnitKind};
+        use sim::soldiers::{Knacks, Lineup, Roster};
+        let mut plan = crate::playtest::areas().next().unwrap();
+        let mut veteran = Roster::default().members()[0].soldier;
+        veteran.knacks = Knacks::checked([6, 0, 0, 0, 0, 6, 2]).unwrap();
+        plan.lineup = Lineup::checked([Some(veteran), None, None, None]);
+        let state = plan.start();
+        let actor = state.battle().unwrap().unit(UnitId(1)).unwrap();
+        let target = |organ| {
+            Unit::new(UnitId(10), Side::Enemy, at(3, 2), 20, 5).with_kind(UnitKind::Stoker(organ))
+        };
+        let check = |mode, organ, cover| {
+            let enemy = target(organ);
+            let mut parts = ranged::shot_details(state.grid(), actor, &enemy, mode)
+                .unwrap()
+                .1;
+            parts.deadeye = cover;
+            shot_knacks(actor, &enemy, mode, &parts).collect::<Vec<_>>()
+        };
+        use HeatOrgan::{Disabled, Exposed, Unknown};
+        use ShotMode::{Aimed, Quick, Standard};
+        assert_eq!(check(Quick, Exposed, 0), [Knack::Quickdraw]);
+        assert_eq!(check(Standard, Exposed, 0), [Knack::Anatomist]);
+        assert!(check(Standard, Unknown, 0).is_empty());
+        assert!(check(Standard, Disabled, 0).is_empty());
+        assert!(check(Aimed, Exposed, 0).is_empty());
+        assert_eq!(check(Aimed, Exposed, 20), [Knack::Deadeye]);
+    }
+
+    #[test]
+    fn spotter_icon_matches_target_and_cached_destination_then_clears() {
+        let mut sim = BattleSim::new(sim::battle::stoker_study());
+        sim.send(Command::EndTurn);
+        sim.send(Command::Turn {
+            unit: UnitId(2),
+            facing: Facing::SouthEast,
+        });
+        let mut memory = FogMemory::default();
+        memory.refresh(&sim);
+        let b = sim.battle().unwrap();
+        let agent = b.unit(UnitId(2)).unwrap();
+        let mut aim = ShotHover::default();
+        assert!(target(
+            &mut aim,
+            &sim,
+            &memory,
+            &FactionNames::default(),
+            agent,
+            b.unit(UnitId(10)).unwrap()
+        ));
+        assert_eq!(aim.knacks, [Knack::Spotter]);
+        let mut cache = WalkCache::default();
+        for _ in 0..2 {
+            aim.knacks.clear();
+            cache.preview(&mut aim, &sim, &memory, agent.pos(), true);
+            assert_eq!(aim.knacks, [Knack::Spotter]);
+        }
+        cache.preview(&mut aim, &sim, &memory, at(4, 6), false);
+        assert!(aim.knacks.is_empty());
     }
 
     #[test]

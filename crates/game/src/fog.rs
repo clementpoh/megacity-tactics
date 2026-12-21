@@ -209,13 +209,18 @@ pub fn apply_fog(
         memory.refresh(&sim);
     }
     let squad = &memory.visible;
-    let shown = |position: GridPos, is_squad, motion: Option<&WalkMotion>| {
+    let shown = |position: GridPos,
+                 is_squad,
+                 motion: Option<&WalkMotion>,
+                 footprint: sim::battle::Footprint| {
         let cell_shown = |p: GridPos| {
-            shown_with_level(
-                on_viewed_level(&view, p),
-                fog_look(&memory, squad, p),
-                is_squad,
-            )
+            footprint.cells(p).any(|cell| {
+                shown_with_level(
+                    on_viewed_level(&view, cell),
+                    fog_look(&memory, squad, cell),
+                    is_squad,
+                )
+            })
         };
         // A model can still be on an earlier segment when the battle already has it at
         // its destination. Don't draw any part of that walk across a hidden cell.
@@ -233,10 +238,25 @@ pub fn apply_fog(
             || fallen.is_some_and(|fall| fall.squad),
             |u| u.side() == Side::Squad,
         );
-        set_visibility(&mut visibility, shown(marker.1, is_squad, motion));
+        set_visibility(
+            &mut visibility,
+            shown(
+                marker.1,
+                is_squad,
+                motion,
+                battle
+                    .unit(marker.0)
+                    .or_else(|| sim.start().battle()?.unit(marker.0))
+                    .map(|u| u.footprint())
+                    .unwrap_or_default(),
+            ),
+        );
     }
     for (marker, mut visibility, motion) in &mut civilians {
-        set_visibility(&mut visibility, shown(marker.1, false, motion));
+        set_visibility(
+            &mut visibility,
+            shown(marker.1, false, motion, sim::battle::Footprint::Single),
+        );
     }
 }
 

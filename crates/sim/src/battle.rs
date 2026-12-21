@@ -6,9 +6,20 @@
 //! floors stay intact. Replay decides hits and stray directions.
 
 mod awareness;
+mod bulwark;
+pub use bulwark::{BULWARK_HP, BULWARK_SEED, BULWARK_VALUE, bulwark_study};
 mod casualties;
 mod encoding;
+mod footprint;
 pub mod rescue;
+pub use footprint::Footprint;
+mod knacks;
+mod spotting;
+mod stoker;
+pub use spotting::SPOTTER_BONUS;
+pub use stoker::{
+    HeatOrgan, STOKER_HP, STOKER_REGEN, STUDY_SEED, large_stoker_study, stoker_study,
+};
 mod terrain;
 pub mod trial;
 pub mod ward;
@@ -21,6 +32,7 @@ use crate::grid::{
     Blast, Damage, DamageOutcome, EmbeddedSystem, GridPos, PartKind, Surface, TileGrid,
 };
 use crate::ranged::{ShotMode, ShotPreview};
+use crate::soldiers::Knack;
 use crate::turn::{Entry, Round, UnitId};
 
 enum Contact {
@@ -58,11 +70,16 @@ pub enum UnitKind {
     /// A civilian the sleeper sees through, turned (ADR 0021). Shares its sight with every
     /// enemy.
     Window,
+    Stoker(HeatOrgan),
+    Bulwark,
 }
 
 impl UnitKind {
     pub fn is_horror(self) -> bool {
-        matches!(self, Self::Silt | Self::Window)
+        matches!(
+            self,
+            Self::Silt | Self::Window | Self::Stoker(_) | Self::Bulwark
+        )
     }
 }
 
@@ -157,6 +174,7 @@ pub struct CoverImpact {
 pub(crate) struct ActionEffects {
     shoved: Option<CivilianId>,
     pub(crate) outages: u32,
+    pub(crate) amarant_loss: u32,
     pub(crate) isolated: Vec<crate::grid::Embedded>,
     pub(crate) damage: Vec<DamageOutcome>,
     pub(crate) burning_rounds: u32,
@@ -227,6 +245,7 @@ pub struct Unit {
     id: UnitId,
     side: Side,
     pos: GridPos,
+    footprint: Footprint,
     hp: u16,
     initiative: u8,
     kind: UnitKind,
@@ -235,7 +254,11 @@ pub struct Unit {
     facing: crate::fog::Facing,
     /// The unit's gun, if it has one (ADR 0023). `None` by default: melee only.
     weapon: Option<crate::ranged::Weapon>,
-    watching: bool,
+    sighting: Option<spotting::Sighting>,
+    reactions: u8,
+    quickdraw_used: bool,
+    deeds: Option<crate::soldiers::Knacks>,
+    evacuation_orders: Vec<CivilianId>,
     soldier: Option<crate::soldiers::Soldier>,
     hits: u8,
     practice: crate::soldiers::Proficiency,
@@ -251,11 +274,16 @@ impl Unit {
             pos,
             hp,
             initiative,
+            footprint: Footprint::Single,
             kind: UnitKind::Standard,
             conditions: Vec::new(),
             facing: crate::fog::Facing::All,
             weapon: None,
-            watching: false,
+            sighting: None,
+            reactions: 0,
+            quickdraw_used: false,
+            deeds: None,
+            evacuation_orders: Vec::new(),
             soldier: None,
             hits: 0,
             practice: crate::soldiers::Proficiency::default(),
@@ -265,7 +293,7 @@ impl Unit {
     }
 
     pub fn watching(&self) -> bool {
-        self.watching
+        self.reactions > 0
     }
 
     /// The same unit, armed with `weapon` (ADR 0023).
@@ -281,6 +309,10 @@ impl Unit {
 
     /// The same unit, of another kind.
     pub fn with_kind(mut self, kind: UnitKind) -> Self {
+        self.footprint = match kind {
+            UnitKind::Bulwark => Footprint::Square,
+            _ => Footprint::Single,
+        };
         self.kind = kind;
         self
     }
@@ -598,7 +630,7 @@ impl Battle {
         let crowd = Crowd::new(
             civilians
                 .into_iter()
-                .filter(|c| !units.iter().any(|u| u.pos == c.pos())),
+                .filter(|c| !units.iter().any(|u| u.occupies(c.pos()))),
         );
         let round = Round::new(units.iter().map(|u| Entry {
             unit: u.id,
@@ -738,7 +770,7 @@ impl Battle {
         if self.crowd.has_press() || self.outcome().is_some() {
             return false;
         }
-        let units: Vec<GridPos> = self.units.iter().map(|(u, _)| u.pos).collect();
+        let units: Vec<GridPos> = self.units().flat_map(Unit::cells).collect();
         let arrived = self.crowd.admit_press(grid, &units, self.reserved_exit()) > 0;
         if arrived {
             self.tram_press_arrived();
@@ -899,10 +931,15 @@ impl Battle {
                 continue;
             };
             for next in step_cells(pos) {
-                let Some(left) = current
-                    .movement_cost(&board, id, pos, next)
-                    .and_then(|cost| pool.checked_sub(cost))
-                else {
+                let cost = if current
+                    .unit(id)
+                    .is_some_and(|u| u.footprint == Footprint::Square)
+                {
+                    current.square_step(&board, id, pos, next).ok()
+                } else {
+                    current.movement_cost(&board, id, pos, next)
+                };
+                let Some(left) = cost.and_then(|cost| pool.checked_sub(cost)) else {
                     continue;
                 };
                 if best.get(&next).is_some_and(|(b, _)| *b >= left) {
@@ -981,7 +1018,7 @@ impl Battle {
         match command {
             Command::Shove { unit, at } => {
                 let actor = self.unit(unit)?;
-                if let Some(u) = self.units().find(|u| u.pos() == at) {
+                if let Some(u) = self.units().find(|u| u.occupies(at)) {
                     Some((hit_chance(actor.pos(), at, u.facing()), None))
                 } else {
                     self.crowd.occupies(at).then_some((BASE_HIT_CHANCE, None))
@@ -992,10 +1029,8 @@ impl Battle {
             }
             Command::Attack { unit, target } => {
                 let victim = self.unit(target)?;
-                Some((
-                    hit_chance(self.unit(unit)?.pos, victim.pos, victim.facing),
-                    None,
-                ))
+                let (from, at) = self.unit(unit)?.contact(grid, victim)?;
+                Some((victim.melee_chance(from, at), None))
             }
             Command::LegacyShoot { unit, target } => {
                 crate::ranged::legacy_shot(grid, self.unit(unit)?, self.unit(target)?)
@@ -1063,6 +1098,7 @@ impl Battle {
             {
                 before[i] = mover.pos;
             }
+            self.scout(grid, initial);
             // Resolve each watcher against the terrain left by the previous shot.
             // Defer advancing a killed mover's turn until damage has settled.
             let mut watchers: Vec<_> = self
@@ -1083,12 +1119,14 @@ impl Battle {
                     continue;
                 };
                 let roll = reaction(self, grid, watcher, mover, preview);
+                let impact_cell = crate::ranged::target_cell(grid, watcher, mover);
                 let victim = mover.clone();
-                self.set_watch(id, false);
+                let remaining = watcher.reactions.saturating_sub(1);
+                self.set_watch(id, remaining);
                 effects.events.push(Event::Reaction {
                     unit: id,
                     target: unit,
-                    at: victim.pos,
+                    at: impact_cell,
                     chance: preview.chance,
                 });
                 self.resolve_shot(grid, &mut effects, id, &victim, roll, None)?;
@@ -1130,6 +1168,8 @@ impl Battle {
         self.notice_horrors(grid);
         self.tram_casualties();
         self.observe(grid);
+        self.scout(grid, initial);
+        self.observe_organ(grid);
         Ok(effects)
     }
 
@@ -1193,16 +1233,15 @@ impl Battle {
             Command::Watch { unit } => {
                 self.require_up(unit)?;
                 self.require_active(unit)?;
-                let weapon = self
-                    .unit(unit)
-                    .and_then(Unit::weapon)
-                    .ok_or(BattleError::Unavailable)?;
+                let actor = self.unit(unit).ok_or(BattleError::UnknownUnit)?;
+                let weapon = actor.weapon().ok_or(BattleError::Unavailable)?;
+                let capacity = actor.guard_capacity();
                 let ap = self
                     .ap_of(unit)
                     .spend(ShotMode::Standard.ap_units(weapon))
                     .ok_or(BattleError::NotEnoughAp)?;
                 self.set_ap(unit, ap);
-                self.set_watch(unit, true);
+                self.set_watch(unit, capacity);
                 effects.events.push(Event::Watching { unit });
                 self.end_turn(grid, effects);
                 Ok(())
@@ -1260,10 +1299,7 @@ impl Battle {
     }
 
     fn step_onto_surface(&mut self, grid: &mut TileGrid, effects: &mut ActionEffects, id: UnitId) {
-        let Some(pos) = self.unit(id).map(Unit::pos) else {
-            return;
-        };
-        match Self::surface_status(grid, pos) {
+        match self.unit(id).and_then(|u| u.floor_status(grid)) {
             Some(Status::Burning) => {
                 let _ = self.add_condition(id, Status::Burning, BURN_TURNS);
             }
@@ -1281,13 +1317,13 @@ impl Battle {
         at: GridPos,
     ) -> Result<Damage, BattleError> {
         self.require_active(id)?;
-        let from = self.unit(id).ok_or(BattleError::UnknownUnit)?.pos;
         if !grid.in_bounds(at) {
             return Err(BattleError::OffMap);
         }
-        if !in_melee_reach(grid, from, at) {
-            return Err(BattleError::OutOfRange);
-        }
+        let from = self
+            .unit(id)
+            .and_then(|u| u.cells().find(|&p| in_melee_reach(grid, p, at)))
+            .ok_or(BattleError::OutOfRange)?;
         if !grid.targetable(at) {
             return Err(BattleError::NotTargetable);
         }
@@ -1326,7 +1362,7 @@ impl Battle {
             .units
             .iter()
             .filter(|(u, _)| u.kind.is_horror())
-            .map(|(u, _)| u.pos)
+            .flat_map(|(u, _)| u.cells())
             .collect();
         self.crowd.notice(grid, &horrors);
     }
@@ -1428,7 +1464,18 @@ impl Battle {
             EvacuateError::Press => BattleError::Press,
         })?;
         self.set_ap(id, ap);
-        if !crate::factions::CREW.contains(&civilian)
+        let group = self.usher_group(grid, id, civilian);
+        for &other in &group {
+            let _ = self.crowd.order_evacuation(other);
+        }
+        if let Some((agent, _)) = self.units.iter_mut().find(|(u, _)| u.id == id)
+            && agent.deeds.is_some()
+            && !agent.has_knack(Knack::Usher)
+        {
+            agent.evacuation_orders.push(civilian);
+        }
+        if (!crate::factions::CREW.contains(&civilian)
+            || group.iter().any(|c| !crate::factions::CREW.contains(c)))
             && let Some(team) = &mut self.team
         {
             let before = *team;
@@ -1447,7 +1494,7 @@ impl Battle {
     ///
     /// - Explosions (ADR 0026): every unit in a blast's area takes its unit damage, on
     ///   either side, including civilians. The blast is heard.
-    /// - Every Silt in electrified water dies (ADR 0020), whether the Silt stepped in, a
+    /// - Every Silt or Bulwark touching electrified water dies (ADR 0020), whether the Silt stepped in, a
     ///   conduit was cut, or the environment phase spread the charge.
     ///
     /// If the active unit dies, the next unit's turn starts, as after any other ended turn.
@@ -1457,7 +1504,7 @@ impl Battle {
             effects.blasts_resolved += 1;
             let victims: Vec<_> = self
                 .units()
-                .filter(|u| blast.area.contains(&u.pos))
+                .filter(|u| u.cells().any(|p| blast.area.contains(&p)))
                 .map(Unit::pos)
                 .collect();
             for p in victims {
@@ -1475,7 +1522,10 @@ impl Battle {
         }
         let dead: Vec<_> = self
             .units()
-            .filter(|u| u.kind == UnitKind::Silt && crate::silt::is_live(grid, u.pos))
+            .filter(|u| {
+                matches!(u.kind, UnitKind::Silt | UnitKind::Bulwark)
+                    && u.cells().any(|p| crate::silt::is_live(grid, p))
+            })
             .map(Unit::id)
             .collect();
         for id in dead {
@@ -1524,27 +1574,34 @@ impl Battle {
         if crate::path::corner_blocked(grid, from, to) {
             return Err(BattleError::Blocked);
         }
-        if self.occupied(to) {
-            return Err(BattleError::Occupied);
-        }
-        // ADR 0007: one walkability rule for movement, shared with pathfinding.
-        if !crate::path::is_standable(grid, to) && !grid.walk_door(to) {
-            return Err(BattleError::Blocked);
-        }
-        // ADR 0020: a Silt steps only into flood water.
-        if self.unit(id).is_some_and(|u| u.kind == UnitKind::Silt)
-            && !crate::silt::is_water(grid, to)
+        let cost = if self
+            .unit(id)
+            .is_some_and(|u| u.footprint == Footprint::Square)
         {
-            return Err(BattleError::NeedsWater);
-        }
-        // ADR 0007: rubble costs double, by the same cost rule as pathfinding.
-        let mut cost = self
-            .movement_cost(grid, id, from, to)
-            .ok_or(BattleError::Blocked)?
-            + extra;
-        if grid.walk_door(to) && self.unit(id).is_some_and(|u| u.side == Side::Enemy) {
-            cost = cost.saturating_sub(crate::grid::DOOR_STEP_UNITS as u16);
-        }
+            self.square_step(grid, id, from, to)?
+        } else {
+            if self.occupied(to) {
+                return Err(BattleError::Occupied);
+            }
+            // ADR 0007: one walkability rule for movement, shared with pathfinding.
+            if !crate::path::is_standable(grid, to) && !grid.walk_door(to) {
+                return Err(BattleError::Blocked);
+            }
+            // ADR 0020: a Silt steps only into flood water.
+            if self.unit(id).is_some_and(|u| u.kind == UnitKind::Silt)
+                && !crate::silt::is_water(grid, to)
+            {
+                return Err(BattleError::NeedsWater);
+            }
+            // ADR 0007: rubble costs double, by the same cost rule as pathfinding.
+            let mut cost = self
+                .movement_cost(grid, id, from, to)
+                .ok_or(BattleError::Blocked)?;
+            if grid.walk_door(to) && self.unit(id).is_some_and(|u| u.side == Side::Enemy) {
+                cost = cost.saturating_sub(crate::grid::DOOR_STEP_UNITS as u16);
+            }
+            cost
+        } + extra;
         let ap = self.ap_of(id).spend(cost).ok_or(BattleError::NotEnoughAp)?;
         self.set_ap(id, ap);
         if grid.walk_door(to) {
@@ -1577,20 +1634,20 @@ impl Battle {
         if attacker.side == victim.side {
             return Err(BattleError::FriendlyFire);
         }
-        if !in_melee_reach(grid, attacker.pos, victim.pos) {
-            return Err(BattleError::OutOfRange);
-        }
+        let (from, at) = attacker
+            .contact(grid, &victim)
+            .ok_or(BattleError::OutOfRange)?;
         let ap = self
             .ap_of(id)
             .spend(u16::from(ATTACK_AP) * UNITS_PER_AP)
             .ok_or(BattleError::NotEnoughAp)?;
         self.set_ap(id, ap);
-        face_target(&mut self.units, id, attacker.pos, victim.pos);
+        face_target(&mut self.units, id, from, at);
         // Melee is quiet, but seen, hit or miss (ADR 0025).
         effects.acts.push(Act {
-            at: victim.pos,
+            at,
             noise: Noise::Quiet,
-            seen: vec![attacker.pos, victim.pos],
+            seen: vec![from, at],
         });
         // A miss spends the AP and deals nothing (ADR 0019): the roll is made by the caller.
         if !hits {
@@ -1600,7 +1657,11 @@ impl Battle {
             });
             return Ok(());
         }
-        let remaining = victim.hp.saturating_sub(ATTACK_DAMAGE);
+        let damage = victim.impact_damage(from, ATTACK_DAMAGE);
+        if damage > 0 && attacker.side == Side::Squad && victim.hp > 0 {
+            self.assist(id, target);
+        }
+        let remaining = victim.hp.saturating_sub(damage);
         effects.events.push(Event::Hit {
             attacker: id,
             target,
@@ -1614,9 +1675,9 @@ impl Battle {
         Ok(())
     }
 
-    fn set_watch(&mut self, id: UnitId, watching: bool) {
+    fn set_watch(&mut self, id: UnitId, reactions: u8) {
         if let Some((unit, _)) = self.units.iter_mut().find(|(unit, _)| unit.id == id) {
-            unit.watching = watching;
+            unit.reactions = reactions;
         }
     }
 
@@ -1630,7 +1691,12 @@ impl Battle {
         mode: Option<ShotMode>,
     ) -> Result<(), BattleError> {
         let target = victim.id;
-        let (from, damage) = self.fire(grid, effects, id, victim.pos, mode)?;
+        let at = crate::ranged::target_cell(
+            grid,
+            self.unit(id).ok_or(BattleError::UnknownUnit)?,
+            victim,
+        );
+        let (from, damage) = self.fire(grid, effects, id, at, mode)?;
         if roll != AttackRoll::Hit {
             effects.events.push(Event::Missed {
                 attacker: id,
@@ -1675,8 +1741,14 @@ impl Battle {
         if let Some(mode) = mode {
             let ap = self
                 .ap_of(id)
-                .spend(mode.ap_units(weapon))
+                .spend(mode.cost_for(weapon, actor))
                 .ok_or(BattleError::NotEnoughAp)?;
+            if mode == ShotMode::Quick
+                && actor.quickdraw_ready()
+                && let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id)
+            {
+                u.quickdraw_used = true;
+            }
             self.set_ap(id, ap);
         }
         face_target(&mut self.units, id, from, to);
@@ -1730,7 +1802,13 @@ impl Battle {
         contact: Contact,
     ) {
         let target = victim.id;
-        let damage = victim.hp.min(amount);
+        let damage = victim.hp.min(
+            self.unit(attacker)
+                .map_or(amount, |actor| victim.impact_damage(actor.pos, amount)),
+        );
+        let organ_hit = damage > 0
+            && matches!(contact, Contact::Direct(Some(mode))
+            if self.unit(attacker).is_some_and(|u| u.targets_heat_organ(victim, mode)));
         if victim.side == Side::Enemy
             && damage > 0
             && let Some((shooter, _)) = self
@@ -1743,7 +1821,24 @@ impl Battle {
                 && self.lineup.is_some_and(|l| l.tracks_proficiency())
             {
                 shooter.practice.record(mode);
+                match mode {
+                    Some(ShotMode::Aimed)
+                        if self.lineup.is_some_and(|l| l.tracks_specialists()) =>
+                    {
+                        // Give the rarer deed priority if both complete the last slot.
+                        if organ_hit {
+                            shooter.record_deed(Knack::Anatomist);
+                        }
+                        shooter.record_deed(Knack::Deadeye);
+                    }
+                    Some(ShotMode::Quick) => shooter.record_deed(Knack::Quickdraw),
+                    None => shooter.record_deed(Knack::Sentinel),
+                    _ => {}
+                }
             }
+        }
+        if damage > 0 && self.unit(attacker).is_some_and(|u| u.side == Side::Squad) {
+            self.assist(attacker, target);
         }
         effects.events.push(if matches!(contact, Contact::Stray) {
             Event::StrayUnit {
@@ -1763,6 +1858,9 @@ impl Battle {
             self.lethal(target, effects);
         } else if let Some((unit, _)) = self.units.iter_mut().find(|(u, _)| u.id == target) {
             unit.hp -= damage;
+            if organ_hit {
+                unit.kind = UnitKind::Stoker(HeatOrgan::Disabled);
+            }
         }
     }
 
@@ -1794,14 +1892,15 @@ impl Battle {
                 }
             }
             let Some(id) = self.active() else { return };
-            self.set_watch(id, false);
+            self.set_watch(id, 0);
             let resume = self.round.has_delayed(id);
             if !resume {
+                self.expire_marks(id);
+                if let Some((unit, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+                    unit.quickdraw_used = false;
+                }
                 self.listen(id);
-                match self
-                    .unit(id)
-                    .and_then(|u| Self::surface_status(grid, u.pos))
-                {
+                match self.unit(id).and_then(|u| u.floor_status(grid)) {
                     Some(Status::Burning) => {
                         let _ = self.add_condition(id, Status::Burning, BURN_TURNS);
                     }
@@ -1838,7 +1937,8 @@ impl Battle {
         self.turn_windows();
         // Civilians react to this turn's violence before they move (ADR 0025).
         self.alarm(grid, effects);
-        let units: Vec<GridPos> = self.units.iter().map(|(u, _)| u.pos).collect();
+        let units: Vec<GridPos> = self.units().flat_map(Unit::cells).collect();
+        let previous_exits = self.crowd.evacuated().len();
         self.crowd.civilian_phase(
             grid,
             &units,
@@ -1847,6 +1947,7 @@ impl Battle {
                 .is_some_and(|c| c.secrecy <= crate::pressure::PANIC_LEVEL),
         );
         self.tram_departures();
+        self.credit_evacuations(previous_exits);
         let entered: Vec<_> = self
             .crowd
             .present()
@@ -1875,6 +1976,7 @@ impl Battle {
         };
         let before = burning(grid);
         effects.record(self.round_number, None, grid.tick_surfaces());
+        self.pulse(grid, &mut effects.events);
         if before || burning(grid) {
             effects.burning_rounds += 1;
         }
@@ -1948,7 +2050,7 @@ impl Battle {
         effects: &mut ActionEffects,
         id: UnitId,
     ) -> Result<(), BattleError> {
-        self.set_watch(id, false);
+        self.set_watch(id, 0);
         let was_down = self.is_knocked_down(id);
         self.add_condition(id, Status::KnockedDown, KNOCKDOWN_TURNS)?;
         if !was_down {
@@ -2036,7 +2138,7 @@ impl Battle {
     }
 
     fn occupied(&self, pos: GridPos) -> bool {
-        self.units.iter().any(|(u, _)| u.pos == pos) || self.crowd.occupies(pos)
+        self.units.iter().any(|(u, _)| u.occupies(pos)) || self.crowd.occupies(pos)
     }
 
     fn remove(&mut self, id: UnitId, effects: &mut ActionEffects) {
@@ -2044,6 +2146,9 @@ impl Battle {
             self.crowd.unload(id, pos, false);
         }
         self.drop_register(id);
+        if self.unit(id).is_some_and(|u| u.kind == UnitKind::Bulwark) {
+            effects.amarant_loss = effects.amarant_loss.saturating_add(BULWARK_VALUE);
+        }
         effects.events.push(Event::Killed { unit: id });
         self.units.retain(|(u, _)| u.id != id);
         self.round.remove(id);

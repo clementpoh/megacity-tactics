@@ -741,3 +741,140 @@ fn alarm_uses_starting_secrecy_and_only_reduces_the_victory_fee() {
         assert_eq!(loss.funding() - before, DAILY_GRANT);
     }
 }
+
+fn next_stoker(c: &mut Campaign) -> DistrictId {
+    for _ in 0..100 {
+        if let Some(d) = c
+            .districts()
+            .iter()
+            .find(|d| c.stoker_intel(d.id).is_some())
+        {
+            return d.id;
+        }
+        c.wait().expect("waiting between cases");
+    }
+    panic!("no Stoker case in the prototype campaign")
+}
+
+#[test]
+fn stoker_samples_require_a_successful_case_and_a_restored_lab() {
+    use sim::city::{HeatResearch, StokerIntel};
+    use sim::objectives::Task;
+    for task in Task::ALL {
+        assert!(!StokerIntel::eligible(task, 9));
+        assert_eq!(
+            StokerIntel::eligible(task, 10),
+            matches!(task, Task::Combat | Task::Investigation)
+        );
+    }
+    let (mut c, _) = Campaign::prototype();
+    let d = next_stoker(&mut c);
+    let mut old = c.clone();
+    let legacy = old.launch_pre_research(d).unwrap();
+    assert_eq!(legacy.stoker, None);
+    old.debrief(&report(&legacy, 0, 0)).unwrap();
+    assert_eq!(old.heat_research(), HeatResearch::Missing);
+    let earlier = c.clone().launch_pre_large(d).unwrap();
+    assert!(!earlier.large_stoker);
+    assert!(earlier.start().battle().unwrap().units().any(|u| matches!(
+        u.kind(),
+        sim::battle::UnitKind::Stoker(_)
+    ) && u.footprint()
+        == sim::battle::Footprint::Single));
+    let plan = c.launch(d).unwrap();
+    assert_eq!(plan.stoker, Some(StokerIntel::Unstudied));
+    assert!(plan.large_stoker);
+    let mut loss = c.clone();
+    let mut r = report(&plan, 0, 0);
+    r.outcome = Some(Outcome::EnemyWon);
+    loss.debrief(&r).unwrap();
+    assert_eq!(loss.heat_research(), HeatResearch::Missing);
+    assert_eq!(loss.study_heat_organ(), Err(CityError::NoSample));
+    assert_eq!(c.study_heat_organ(), Err(CityError::MissionUnderway));
+    let events = c.debrief(&report(&plan, 0, 0)).unwrap();
+    assert!(events.contains(&CityEvent::HeatOrganRecovered(d)));
+    let before = c.clone();
+    assert_eq!(c.study_heat_organ(), Err(CityError::LabClosed));
+    assert_eq!(c, before);
+    let next = next_stoker(&mut c);
+    let second = c.launch(next).unwrap();
+    assert_eq!(second.stoker, Some(StokerIntel::Unstudied));
+    let events = c.debrief(&report(&second, 0, 0)).unwrap();
+    assert!(
+        !events
+            .iter()
+            .any(|e| matches!(e, CityEvent::HeatOrganRecovered(_)))
+    );
+    assert_eq!(c.heat_research(), HeatResearch::Recovered(d));
+}
+
+#[test]
+fn a_paid_study_takes_one_city_day_and_briefs_every_later_squad() {
+    use sim::battle::{HeatOrgan, UnitKind};
+    use sim::city::{HeatResearch, StokerIntel};
+    use sim::headquarters::Room;
+    let (mut c, _) = Campaign::prototype();
+    c.restore(Room::Quarters).unwrap();
+    c.wait().unwrap();
+    c.restore(Room::Laboratory).unwrap();
+    let source = next_stoker(&mut c);
+    let plan = c.launch(source).unwrap();
+    let kind = |plan: sim::city::MissionPlan| {
+        let s = plan.start();
+        let mut organs = s.battle().unwrap().units().filter_map(|u| match u.kind() {
+            UnitKind::Stoker(organ) => Some(organ),
+            _ => None,
+        });
+        let organ = organs.next();
+        assert!(organs.next().is_none());
+        organ
+    };
+    assert_eq!(kind(plan), Some(HeatOrgan::Unknown));
+    c.debrief(&report(&plan, 0, 0)).unwrap();
+    let day = c.day();
+    let funds = c.funding();
+    let spread = c.conditions(source).spread;
+    let mut poor = c.clone();
+    let d = open(&poor);
+    let costly = poor.launch(d).unwrap();
+    poor.debrief(&report(&costly, 0, 500)).unwrap();
+    let before = poor.clone();
+    assert_eq!(poor.study_heat_organ(), Err(CityError::InsufficientFunds));
+    assert_eq!(poor, before);
+    c.study_heat_organ().unwrap();
+    assert_eq!(c.funding(), funds - 10);
+    assert_eq!(c.conditions(source).spread, spread + 5);
+    assert_eq!(c.researcher_exposure(), 1);
+    assert_eq!(
+        c.heat_research(),
+        HeatResearch::Studying {
+            source,
+            ready_day: day + 1
+        }
+    );
+    let ordered = c.clone();
+    assert_eq!(c.study_heat_organ(), Err(CityError::NoSample));
+    assert_eq!(c, ordered);
+    for mission in [false, true] {
+        let mut trial = ordered.clone();
+        let news = if mission {
+            let p = trial.launch(open(&trial)).unwrap();
+            trial.debrief(&report(&p, 0, 0)).unwrap()
+        } else {
+            trial.wait().unwrap()
+        };
+        assert!(news.contains(&CityEvent::HeatOrganCatalogued));
+        assert_eq!(trial.heat_research(), HeatResearch::Complete(source));
+        assert!(
+            !trial
+                .wait()
+                .unwrap()
+                .contains(&CityEvent::HeatOrganCatalogued)
+        );
+        let d = next_stoker(&mut trial);
+        let later = trial.launch(d).unwrap();
+        assert_eq!(later.stoker, Some(StokerIntel::Catalogued));
+        assert_eq!(kind(later), Some(HeatOrgan::Exposed));
+        assert_eq!(kind(plan), Some(HeatOrgan::Unknown));
+    }
+}

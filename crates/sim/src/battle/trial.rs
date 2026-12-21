@@ -12,12 +12,14 @@ pub const FAVOUR: i32 = 2;
 pub enum TrialKind {
     EastWard,
     LastTram,
+    DryLedger,
 }
 
 #[derive(Clone, Debug)]
 pub enum Case {
     EastWard(Ward),
     LastTram(Tram),
+    DryLedger(Ledger),
 }
 
 #[derive(Clone, Debug)]
@@ -32,12 +34,14 @@ pub enum TrialOrder {
     Return,
     Transmit,
     Extract,
+    SendList,
 }
 
 impl TrialOrder {
     pub fn ap_units(self) -> u16 {
         match self {
             Self::Extract => 0,
+            Self::SendList => LIST_AP * UNITS_PER_AP,
             Self::Collect | Self::Return | Self::Transmit => REGISTER_AP * UNITS_PER_AP,
         }
     }
@@ -58,6 +62,7 @@ impl Trial {
         match self.case {
             Case::EastWard(_) => TrialKind::EastWard,
             Case::LastTram(_) => TrialKind::LastTram,
+            Case::DryLedger(_) => TrialKind::DryLedger,
         }
     }
     pub(super) fn ward(&self) -> Option<&Ward> {
@@ -75,12 +80,18 @@ impl Trial {
     pub fn complete(&self, b: &Battle) -> bool {
         match self.case {
             Case::EastWard(_) => Ward::nurse_safe(b),
+            Case::DryLedger(_) => b.objective().investigated(),
             Case::LastTram(_) => crate::objectives::Objective::evacuated(b) >= TRAM_GOAL,
         }
     }
-    pub fn recipients(&self) -> impl Iterator<Item = FactionId> {
+    pub(crate) fn recipients(
+        &self,
+        outcome: Option<Outcome>,
+        choice: Disclosure,
+    ) -> impl Iterator<Item = FactionId> {
         match &self.case {
             Case::EastWard(w) => [w.recipient(), None],
+            Case::DryLedger(l) => [l.recipient(outcome, choice), None],
             Case::LastTram(t) => [
                 (t.worker == Request::Earned).then_some(CAISSON),
                 (t.senate == Request::Earned).then_some(SENATE),
@@ -99,15 +110,33 @@ impl Trial {
         let leave =
             (actor.side() == Side::Squad && actor.down().is_none() && grid.is_exit(actor.pos()))
                 .then_some(TrialOrder::Extract);
-        self.ward()
-            .and_then(|w| w.register_order(actor))
-            .into_iter()
-            .chain(leave)
+        let action = match &self.case {
+            Case::EastWard(w) => w.register_order(actor),
+            Case::DryLedger(l)
+                if !l.sent
+                    && actor.pos() == l.desk
+                    && actor.side() == Side::Squad
+                    && actor.down().is_none() =>
+            {
+                Some(TrialOrder::SendList)
+            }
+            _ => None,
+        };
+        action.into_iter().chain(leave)
     }
 
     pub(crate) fn markers(&self, b: &Battle) -> Vec<GridPos> {
         match &self.case {
             Case::EastWard(w) => w.markers(b),
+            Case::DryLedger(l) => {
+                let mut points: Vec<_> = b.objective().points.into_iter().flatten().collect();
+                // Keep the desk available after collecting its evidence.
+                if !l.sent && !points.contains(&l.desk) {
+                    points.push(l.desk);
+                }
+                points.extend(crate::prototype_map::EXITS);
+                points
+            }
             Case::LastTram(t) => t
                 .worker_pos(b)
                 .into_iter()
@@ -118,6 +147,13 @@ impl Trial {
     pub(super) fn encode(&self, h: &mut Fnv1a) {
         match &self.case {
             Case::EastWard(w) => w.encode(h),
+            Case::DryLedger(l) => {
+                h.write_u64(0x4c454447);
+                h.write_u64(
+                    u64::from(l.desk.x) | u64::from(l.desk.y) << 16 | u64::from(l.desk.z) << 32,
+                );
+                h.write_u64(u64::from(l.sent));
+            }
             Case::LastTram(t) => {
                 h.write_u64(0x5452414d);
                 h.write_u64(t.worker as u64);
@@ -129,6 +165,36 @@ impl Trial {
             h.write_u64(id.0.into())
         }
         h.write_u64(self.filing.map_or(0, |d| d as u64 + 1));
+    }
+}
+
+pub const LIST_AP: u16 = 1;
+pub const LEDGER_HEAT: u32 = 0;
+
+#[derive(Clone, Debug)]
+pub struct Ledger {
+    desk: GridPos,
+    sent: bool,
+}
+
+impl Ledger {
+    pub fn desk(&self) -> GridPos {
+        self.desk
+    }
+    pub fn sent(&self) -> bool {
+        self.sent
+    }
+
+    // The desk can settle Caisson immediately. Only a successful, quiet
+    // filing can settle the Senate request, including the zero-bill File.
+    fn recipient(&self, outcome: Option<Outcome>, choice: Disclosure) -> Option<FactionId> {
+        if self.sent {
+            Some(CAISSON)
+        } else if outcome == Some(Outcome::SquadWon) && choice == Disclosure::Suppress {
+            Some(SENATE)
+        } else {
+            None
+        }
     }
 }
 
@@ -163,6 +229,14 @@ impl Battle {
     pub fn trial(&self) -> Option<&Trial> {
         self.trial.as_ref()
     }
+    pub(crate) fn start_ledger(&mut self) -> Option<()> {
+        let [Some(_), Some(desk)] = self.objective().points else {
+            return None;
+        };
+        self.trial = Some(Trial::new(Case::DryLedger(Ledger { desk, sent: false })));
+        Some(())
+    }
+
     pub(crate) fn start_tram(&mut self) {
         self.trial = Some(Trial::new(Case::LastTram(Tram {
             worker: if self.crowd.get(WORKER).is_some() {
@@ -250,6 +324,12 @@ impl Battle {
                 self.round.remove(unit);
                 return Ok(());
             }
+            TrialOrder::SendList => {
+                let Case::DryLedger(ledger) = &mut trial.case else {
+                    return Err(BattleError::Unavailable);
+                };
+                ledger.sent = true;
+            }
             TrialOrder::Collect => {
                 trial.ward_mut().ok_or(BattleError::Unavailable)?.register = Register::Carried(unit)
             }
@@ -327,13 +407,22 @@ mod tests {
         assert!(state.press_due().is_some());
         let b = state.battle().unwrap();
         assert!(!b.crowd().has_press());
-        assert_eq!(b.trial().unwrap().recipients().count(), 0);
+        assert_eq!(
+            b.trial()
+                .unwrap()
+                .recipients(b.outcome(), Disclosure::Suppress)
+                .count(),
+            0
+        );
         apply(&mut state, &Input::Battle(Command::EndTurn)).unwrap();
         let b = state.battle().unwrap();
         assert!(b.crowd().has_press());
         assert_eq!(Objective::evacuated(b), TRAM_GOAL);
         assert_eq!(
-            b.trial().unwrap().recipients().collect::<Vec<_>>(),
+            b.trial()
+                .unwrap()
+                .recipients(b.outcome(), Disclosure::Suppress)
+                .collect::<Vec<_>>(),
             [CAISSON, SENATE]
         );
         assert_eq!(b.outcome(), None);
@@ -368,7 +457,13 @@ mod tests {
             },
         )
         .unwrap();
-        assert_eq!(b.trial().unwrap().recipients().count(), 0);
+        assert_eq!(
+            b.trial()
+                .unwrap()
+                .recipients(b.outcome(), Disclosure::Suppress)
+                .count(),
+            0
+        );
         b.apply(
             &mut g,
             Command::Trial {
@@ -379,7 +474,10 @@ mod tests {
         .unwrap();
         assert_eq!(b.crowd.evacuated().len(), 1);
         assert_eq!(
-            b.trial().unwrap().recipients().collect::<Vec<_>>(),
+            b.trial()
+                .unwrap()
+                .recipients(b.outcome(), Disclosure::Suppress)
+                .collect::<Vec<_>>(),
             [CAISSON]
         );
         assert_eq!(b.outcome(), Some(Outcome::EnemyWon));
@@ -400,7 +498,10 @@ mod tests {
         assert_eq!(b.outcome(), None);
         b.apply(&mut g, Command::EndTurn).unwrap();
         assert_eq!(
-            b.trial().unwrap().recipients().collect::<Vec<_>>(),
+            b.trial()
+                .unwrap()
+                .recipients(b.outcome(), Disclosure::Suppress)
+                .collect::<Vec<_>>(),
             [SENATE]
         );
         b.apply(
@@ -438,5 +539,122 @@ mod tests {
         let city = crate::city::Campaign::trial_morning(&state, Disclosure::Suppress).unwrap();
         assert_eq!(city.standing(CAISSON), FAVOUR);
         assert_eq!(city.standing(SENATE), 0);
+    }
+    fn desk_case() -> (Battle, TileGrid) {
+        let (mut b, g) = platform(&[CivilianId(7)]);
+        b.objective = Objective {
+            task: Task::Investigation,
+            points: [Some(at(2)), Some(at(3))],
+            ..Default::default()
+        };
+        b.start_ledger().unwrap();
+        (b, g)
+    }
+
+    #[test]
+    fn desk_visit_keeps_the_list_private_until_one_paid_transmission() {
+        let (mut b, mut g) = desk_case();
+        let unit = UnitId(1);
+        let send = Command::Trial {
+            unit,
+            order: TrialOrder::SendList,
+        };
+        assert_eq!(b.check(&g, send), Err(BattleError::Unavailable));
+        b.apply(&mut g, Command::Move { unit, to: at(3) }).unwrap();
+        assert_eq!(b.objective.progress, 1);
+        assert!(b.objective().markers(&b).contains(&at(3)));
+        let pool = b.ap_of(unit);
+        b.set_ap(unit, Ap::empty());
+        assert_eq!(b.apply(&mut g, send), Err(BattleError::NotEnoughAp));
+        b.set_ap(unit, pool);
+        assert!(
+            b.apply(
+                &mut g,
+                Command::Trial {
+                    unit,
+                    order: TrialOrder::Transmit
+                }
+            )
+            .is_err()
+        );
+        b.apply(&mut g, send).unwrap();
+        assert_eq!(b.ap_of(unit).units(), pool.units() - LIST_AP * UNITS_PER_AP);
+        assert!(!b.objective().markers(&b).contains(&at(3)));
+        assert_eq!(b.check(&g, send), Err(BattleError::Unavailable));
+        assert!(
+            b.trial()
+                .unwrap()
+                .recipients(None, Disclosure::Suppress)
+                .eq([CAISSON])
+        );
+    }
+
+    #[test]
+    fn ledger_filing_preview_and_settlement_agree_for_each_disclosure() {
+        use crate::{city::Campaign, results::mission_report};
+        for send in [false, true] {
+            for choice in [
+                Disclosure::Suppress,
+                Disclosure::Selective,
+                Disclosure::Publish,
+            ] {
+                let (mut b, mut g) = desk_case();
+                let unit = UnitId(1);
+                // A nonzero injury bill makes all three filings available.
+                b.crowd.injure(&[at(0)], at(1), 1);
+                b.apply(&mut g, Command::Move { unit, to: at(3) }).unwrap();
+                if send {
+                    b.apply(
+                        &mut g,
+                        Command::Trial {
+                            unit,
+                            order: TrialOrder::SendList,
+                        },
+                    )
+                    .unwrap();
+                }
+                b.apply(&mut g, Command::Move { unit, to: at(2) }).unwrap();
+                assert_eq!(b.outcome(), None);
+                assert!(b.apply(&mut g, Command::FileTrial(choice)).is_err());
+                b.apply(
+                    &mut g,
+                    Command::Trial {
+                        unit,
+                        order: TrialOrder::Extract,
+                    },
+                )
+                .unwrap();
+                assert_eq!(b.outcome(), Some(Outcome::SquadWon));
+                let mut state = SimState::mission(g, 17, b, LEDGER_HEAT);
+                let report = mission_report(&state, TrialKind::DryLedger.plan().unwrap().context);
+                assert!(report.cover_up_cost > 0);
+                let morning = Campaign::trial_morning(&state, choice).unwrap();
+                assert_eq!(
+                    morning.standing(CAISSON),
+                    report.standing.total() + if send { FAVOUR } else { 0 }
+                );
+                assert_eq!(
+                    morning.standing(SENATE),
+                    if !send && choice == Disclosure::Suppress {
+                        FAVOUR
+                    } else {
+                        0
+                    }
+                );
+                let file = Input::Battle(Command::FileTrial(choice));
+                apply(&mut state, &file).unwrap();
+                assert_eq!(Campaign::trial_morning(&state, choice), Some(morning));
+                assert!(apply(&mut state, &file).is_err());
+                for other in [
+                    Disclosure::Suppress,
+                    Disclosure::Selective,
+                    Disclosure::Publish,
+                ] {
+                    if choice != other {
+                        assert!(Campaign::trial_morning(&state, other).is_none());
+                    }
+                }
+            }
+        }
     }
 }

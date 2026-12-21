@@ -14,8 +14,26 @@ fn encode_proficiency(h: &mut Fnv1a, p: crate::soldiers::Proficiency) {
     }
 }
 
+fn encode_knacks(
+    h: &mut Fnv1a,
+    progress: crate::soldiers::Knacks,
+    lineup: crate::soldiers::Lineup,
+) {
+    use crate::soldiers::Knack;
+    for k in Knack::ALL {
+        let included = match k {
+            Knack::Deadeye | Knack::Anatomist => lineup.tracks_specialists(),
+            Knack::Spotter => lineup.tracks_spotting(),
+            _ => true,
+        };
+        if included {
+            h.write_u64(u64::from(progress.count(k)));
+        }
+    }
+}
+
 impl Unit {
-    fn encode(&self, h: &mut Fnv1a, legacy: bool) {
+    fn encode(&self, h: &mut Fnv1a, legacy: bool, lineup: Option<crate::soldiers::Lineup>) {
         h.write_u64(match self.side() {
             Side::Squad => 0,
             Side::Enemy => 1,
@@ -27,8 +45,28 @@ impl Unit {
         h.write_u64(u64::from(self.initiative()));
         // Only an armed unit writes its weapon, so battles without weapons hash as they did
         // before weapons existed (ADR 0023).
+        if lineup.is_some_and(|l| l.tracks_spotting()) && self.side() == Side::Enemy {
+            h.write_u64(u64::from(self.sighting.is_some()));
+            if let Some(s) = self.sighting {
+                h.write_u64(u64::from(s.scout.0));
+                h.write_u64(u64::from(s.round));
+                h.write_u64(u64::from(s.assisted));
+                h.write_u64(s.mark.map_or(u64::MAX, |p| {
+                    u64::from(p.x) | u64::from(p.y) << 16 | u64::from(p.z) << 32
+                }));
+            }
+        }
         if self.soldier.is_some() {
             use crate::soldiers::Down;
+            if let (Some(deeds), Some(lineup)) = (self.deeds, lineup) {
+                encode_knacks(h, deeds, lineup);
+                h.write_u64(u64::from(self.quickdraw_used));
+                h.write_u64(u64::from(self.reactions));
+                h.write_u64(self.evacuation_orders.len() as u64);
+                for id in &self.evacuation_orders {
+                    h.write_u64(u64::from(id.0));
+                }
+            }
             h.write_u64(u64::from(self.hits));
             if self.practice != crate::soldiers::Proficiency::default() {
                 h.write_u64(0x50524143);
@@ -52,15 +90,22 @@ impl Unit {
         // Only kinds other than standard are written, so battles without them hash
         // as they did before kinds existed. The tag keeps it apart from the AP after.
         if self.kind() != UnitKind::Standard {
+            if self.footprint() == super::Footprint::Square {
+                h.write_u64(0x325832);
+            }
             h.write_u64(KIND_TAG);
             h.write_u64(match self.kind() {
                 UnitKind::Standard => 0,
                 UnitKind::Silt => 1,
                 UnitKind::Window => 2,
+                UnitKind::Stoker(super::HeatOrgan::Unknown) => 3,
+                UnitKind::Stoker(super::HeatOrgan::Exposed) => 4,
+                UnitKind::Stoker(super::HeatOrgan::Disabled) => 5,
+                UnitKind::Bulwark => 6,
             });
         }
         if !legacy {
-            if self.watching() {
+            if self.deeds.is_none() && self.watching() {
                 h.write_u64(0x57415443);
             }
             if self.facing != crate::fog::Facing::All {
@@ -88,7 +133,13 @@ impl Battle {
             trial.encode(h);
         }
         if let Some(lineup) = self.lineup() {
-            h.write_u64(if lineup.tracks_proficiency() {
+            h.write_u64(if lineup.tracks_specialists() {
+                0x524f5335
+            } else if lineup.tracks_spotting() {
+                0x524f5334
+            } else if lineup.tracks_knacks() {
+                0x524f5333
+            } else if lineup.tracks_proficiency() {
                 0x524f5332
             } else {
                 0x524f5354
@@ -101,6 +152,9 @@ impl Battle {
                 h.write_u64(u64::from(s.credit));
                 if lineup.tracks_proficiency() {
                     encode_proficiency(h, s.proficiency);
+                }
+                if lineup.tracks_knacks() {
+                    encode_knacks(h, s.knacks, lineup);
                 }
             }
         }
@@ -128,7 +182,7 @@ impl Battle {
         h.write_u64(roster.len() as u64);
         for (unit, ap) in roster {
             h.write_u64(u64::from(unit.id().0));
-            unit.encode(h, legacy);
+            unit.encode(h, legacy, self.lineup());
             h.write_u64(u64::from(ap.units()));
         }
         self.round.encode(h, legacy);
@@ -166,10 +220,10 @@ mod tests {
         let mut unit = Unit::new(UnitId(1), Side::Squad, GridPos { x: 0, y: 0, z: 0 }, 10, 1)
             .with_weapon(crate::ranged::CARBINE);
         let mut plain = Fnv1a::new();
-        unit.encode(&mut plain, false);
-        unit.watching = true;
+        unit.encode(&mut plain, false, None);
+        unit.reactions = 1;
         let mut waiting = Fnv1a::new();
-        unit.encode(&mut waiting, false);
+        unit.encode(&mut waiting, false, None);
         assert_ne!(plain.finish(), waiting.finish());
     }
 
@@ -182,7 +236,7 @@ mod tests {
                 turns,
             });
             let mut h = Fnv1a::new();
-            unit.encode(&mut h, legacy);
+            unit.encode(&mut h, legacy, None);
             h.finish()
         };
         assert_ne!(hash(1, false), hash(2, false));

@@ -1,6 +1,10 @@
 //! Renders the prototype battle after the squad's second unit fires at the enemy it can see
 //! from the start, so the frame shows the shot and the log shows its line.
-//!   cargo run -p megacity-tactics --example shot_check -- <output-dir> [cover|watch]
+//!   cargo run -p megacity-tactics --example shot_check -- <output-dir> [cover|watch|stoker|stoker-large|bulwark]
+//! Append `walk` after bulwark or stoker-large to capture a moving creature,
+//! one frame per file. Disable the Stoker organ first so steam cannot hide it.
+//! Append `actions` to capture plate deflection and collapse, or a live breach and vent.
+//! Use `stoker-large defeat` for the disabled Stoker’s final collapse.
 //! The optional Pump Street duel covers a blocked shot, stray risks and a direct map shot.
 
 use bevy::camera::{RenderTarget, ShadowLodOrigin};
@@ -17,11 +21,68 @@ use sim::turn::UnitId;
 #[derive(Resource)]
 struct Out(String, bool, bool);
 
+#[derive(Resource)]
+enum CreatureCapture {
+    Bulwark,
+    Stoker,
+    Deflect,
+    Vent,
+    Defeat,
+}
+
+impl CreatureCapture {
+    fn drive(&self, frame: u32, sim: &mut BattleSim, keys: &mut ButtonInput<KeyCode>) {
+        let id = UnitId(10);
+        match (self, frame) {
+            (Self::Bulwark | Self::Deflect, 1) => {
+                sim.launch_study(megacity_tactics::playtest::Study::Bulwark)
+            }
+            (_, 1) => sim.launch_large_stoker(),
+            (Self::Deflect, 14) => sim.send(Command::AimedShot {
+                unit: UnitId(1),
+                target: id,
+            }),
+            (Self::Deflect, 44) => sim.restart(),
+            (Self::Deflect, 55 | 85) => sim.send(Command::TerrainShot {
+                unit: UnitId(1),
+                at: sim::grid::GridPos {
+                    x: if frame == 55 { 7 } else { 5 },
+                    y: 3,
+                    z: 0,
+                },
+            }),
+            (Self::Deflect, _) => {}
+            (_, 14 | 60) | (Self::Defeat, 178) => keys.press(KeyCode::Space),
+            (Self::Stoker | Self::Defeat, 18) => keys.press(KeyCode::KeyQ),
+            (Self::Stoker | Self::Defeat, 23) => sim.send(Command::AimedShot {
+                unit: UnitId(2),
+                target: id,
+            }),
+            (Self::Defeat, 97 | 124 | 151 | 181) => sim.send(Command::Shoot {
+                unit: if frame == 181 { UnitId(2) } else { UnitId(1) },
+                target: id,
+            }),
+            _ => {}
+        }
+        assert!(
+            sim.refusal().is_none(),
+            "frame {frame}: {:?}",
+            sim.refusal()
+        );
+    }
+}
+
 fn main() {
     let out = std::env::args().nth(1).unwrap_or_else(|| ".".to_string());
     let watch = std::env::args().nth(2).as_deref() == Some("watch");
     let cover = watch || std::env::args().nth(2).as_deref() == Some("cover");
-    let state = if cover {
+    let state = if std::env::args().nth(2).as_deref() == Some("bulwark") {
+        sim::battle::bulwark_study()
+    } else if std::env::args().nth(2).as_deref() == Some("stoker-large") {
+        sim::battle::large_stoker_study()
+    } else if std::env::args().nth(2).as_deref() == Some("stoker") {
+        sim::battle::stoker_study()
+    } else if cover {
         use sim::battle::{Battle, Side, Unit};
         use sim::ranged::CARBINE;
         let at = |x, y| sim::grid::GridPos { x, y, z: 0 };
@@ -52,39 +113,51 @@ fn main() {
     } else {
         prototype_mission(FactionId(1), 0, 0)
     };
-    App::new()
-        .add_plugins(
-            DefaultPlugins
-                .set(WindowPlugin {
-                    // Match physical HUD hit tests to the offscreen image on HiDPI displays.
-                    primary_window: Some(Window {
-                        resolution: bevy::window::WindowResolution::new(1280, 720)
-                            .with_scale_factor_override(1.0),
-                        ..default()
-                    }),
-                    ..default()
-                })
-                .set(AssetPlugin {
-                    file_path: megacity_tactics::asset_root().display().to_string(),
+    let mut app = App::new();
+    if let Some(mode) = std::env::args().nth(3) {
+        app.insert_resource(match (std::env::args().nth(2).as_deref(), mode.as_str()) {
+            (Some("bulwark"), "walk") => CreatureCapture::Bulwark,
+            (Some("stoker-large"), "walk") => CreatureCapture::Stoker,
+            (Some("bulwark"), "actions") => CreatureCapture::Deflect,
+            (Some("stoker-large"), "actions") => CreatureCapture::Vent,
+            (Some("stoker-large"), "defeat") => CreatureCapture::Defeat,
+            _ => panic!(
+                "expected bulwark or stoker-large with walk or actions, or stoker-large defeat"
+            ),
+        });
+    }
+    app.add_plugins(
+        DefaultPlugins
+            .set(WindowPlugin {
+                // Match physical HUD hit tests to the offscreen image on HiDPI displays.
+                primary_window: Some(Window {
+                    resolution: bevy::window::WindowResolution::new(1280, 720)
+                        .with_scale_factor_override(1.0),
                     ..default()
                 }),
-        )
-        .add_plugins(MapViewPlugin {
-            grid: prototype_map(),
-            focus: megacity_tactics::camera::start_focus(&prototype_units()),
-        })
-        .add_plugins(BattlePlugin {
-            state,
-            enemy_delay: std::time::Duration::ZERO,
-        })
-        .insert_resource(Out(out, cover, watch))
-        .insert_resource(megacity_tactics::results::prototype_faction_names())
-        .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
-            std::time::Duration::from_secs_f32(1. / 30.),
-        ))
-        .add_systems(PostStartup, setup)
-        .add_systems(PreUpdate, drive.after(bevy::input::InputSystems))
-        .run();
+                ..default()
+            })
+            .set(AssetPlugin {
+                file_path: megacity_tactics::asset_root().display().to_string(),
+                ..default()
+            }),
+    )
+    .add_plugins(MapViewPlugin {
+        grid: prototype_map(),
+        focus: megacity_tactics::camera::start_focus(&prototype_units()),
+    })
+    .add_plugins(BattlePlugin {
+        state,
+        enemy_delay: std::time::Duration::ZERO,
+    })
+    .insert_resource(Out(out, cover, watch))
+    .insert_resource(megacity_tactics::results::prototype_faction_names())
+    .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
+        std::time::Duration::from_secs_f32(1. / 30.),
+    ))
+    .add_systems(PostStartup, setup)
+    .add_systems(PreUpdate, drive.after(bevy::input::InputSystems))
+    .run();
 }
 
 fn setup(
@@ -109,7 +182,7 @@ fn setup(
 
 /// Exercise the live picker and HUD without committing the forecast.
 fn drive(
-    (mut frame, out): (Local<u32>, Res<Out>),
+    (mut frame, out, capture): (Local<u32>, Res<Out>, Option<Res<CreatureCapture>>),
     mut commands: Commands,
     mut sim: ResMut<BattleSim>,
     mut window: Single<&mut Window>,
@@ -124,6 +197,139 @@ fn drive(
     ),
 ) {
     *frame += 1;
+    if let Some(study) = capture {
+        keys.reset_all();
+        mouse.reset_all();
+        study.drive(*frame, &mut sim, &mut keys);
+        let (name, frames) = match *study {
+            CreatureCapture::Defeat => ("defeat", 179..=220),
+            CreatureCapture::Deflect | CreatureCapture::Vent => ("actions", 12..=124),
+            _ => ("walk", 12..=124),
+        };
+        if frames.contains(&*frame)
+            && let RenderTarget::Image(image) = camera.2
+        {
+            commands
+                .spawn(Screenshot::image(image.handle.clone()))
+                .observe(save_to_disk(format!("{}/{name}-{:03}.png", out.0, *frame)));
+        }
+        if *frame == frames.end() + 11 {
+            let id = UnitId(10);
+            if matches!(*study, CreatureCapture::Deflect | CreatureCapture::Defeat) {
+                assert_eq!(
+                    sim.battle().unwrap().outcome(),
+                    Some(sim::battle::Outcome::SquadWon)
+                );
+            } else {
+                assert_ne!(
+                    sim.start().battle().unwrap().unit(id).unwrap().pos(),
+                    sim.battle().unwrap().unit(id).unwrap().pos()
+                );
+            }
+            exit.write(AppExit::Success);
+        }
+        return;
+    }
+    if sim.start().battle().is_some_and(|b| {
+        b.units()
+            .any(|u| u.kind() == sim::battle::UnitKind::Bulwark)
+    }) {
+        keys.reset_all();
+        mouse.reset_all();
+        if (132..=202).contains(&*frame) {
+            keys.press(KeyCode::ShiftLeft);
+            let at = sim::grid::GridPos {
+                x: if *frame < 163 { 7 } else { 5 },
+                y: 3,
+                z: 0,
+            };
+            let point = sim.storey().centre(at);
+            window.set_cursor_position(camera.0.world_to_viewport(camera.1, point).ok());
+        }
+        match *frame {
+            1 => sim.launch_study(megacity_tactics::playtest::Study::Bulwark),
+            45 | 87 => keys.press(KeyCode::Tab),
+            64 => keys.press(KeyCode::Escape),
+            69 => keys.press(KeyCode::Space),
+            38 | 58 | 100 | 146 | 192 => {
+                if let RenderTarget::Image(image) = camera.2 {
+                    commands
+                        .spawn(Screenshot::image(image.handle.clone()))
+                        .observe(save_to_disk(format!("{}/bulwark-{}.png", out.0, *frame)));
+                }
+            }
+            115 => {
+                assert_eq!(sim.battle().unwrap().active(), Some(UnitId(2)));
+                sim.restart();
+            }
+            150 | 198 => mouse.press(MouseButton::Left),
+            220 => {
+                assert_eq!(
+                    sim.battle().unwrap().outcome(),
+                    Some(sim::battle::Outcome::SquadWon),
+                    "{:?}",
+                    sim.log()
+                );
+                exit.write(AppExit::Success);
+            }
+            _ => {}
+        }
+        return;
+    }
+    if sim.start().battle().is_some_and(|b| {
+        b.units()
+            .any(|u| matches!(u.kind(), sim::battle::UnitKind::Stoker(_)))
+    }) {
+        if *frame == 1 {
+            if std::env::args().nth(2).as_deref() == Some("stoker-large") {
+                sim.launch_large_stoker();
+            } else {
+                sim.launch_stoker();
+            }
+        }
+        keys.reset_all();
+        mouse.reset_all();
+        if *frame > 55 {
+            let at = sim::grid::GridPos { x: 9, y: 5, z: 0 };
+            let point = sim.storey().centre(at) + Vec3::Y * 0.61;
+            window.set_cursor_position(camera.0.world_to_viewport(camera.1, point).ok());
+        }
+        match *frame {
+            48 => keys.press(KeyCode::Space),
+            52 => keys.press(KeyCode::KeyQ),
+            56 => keys.press(KeyCode::Digit3),
+            72 => mouse.press(MouseButton::Left),
+            84 => keys.press(KeyCode::Enter),
+            116 if std::env::args().nth(2).as_deref() == Some("stoker-large") => {
+                keys.press(KeyCode::Space)
+            }
+            42 | 68 | 80 | 110 | 169 => {
+                if let RenderTarget::Image(image) = camera.2 {
+                    commands
+                        .spawn(Screenshot::image(image.handle.clone()))
+                        .observe(save_to_disk(format!("{}/stoker-{}.png", out.0, *frame)));
+                }
+            }
+            125 if std::env::args().nth(2).as_deref() != Some("stoker-large") => {
+                assert_eq!(
+                    sim.battle().unwrap().unit(UnitId(10)).unwrap().kind(),
+                    sim::battle::UnitKind::Stoker(sim::battle::HeatOrgan::Disabled)
+                );
+                exit.write(AppExit::Success);
+            }
+            186 => {
+                let monster = sim.battle().unwrap().unit(UnitId(10)).unwrap();
+                assert_eq!(
+                    monster.kind(),
+                    sim::battle::UnitKind::Stoker(sim::battle::HeatOrgan::Disabled)
+                );
+                assert!(monster.pos().x < 9);
+                exit.write(AppExit::Success);
+            }
+            _ => {}
+        }
+        return;
+    }
     if *frame > 10 && *frame < 60 && sim.battle().and_then(|b| b.active()) != Some(UnitId(2)) {
         sim.send(Command::EndTurn);
     }

@@ -17,7 +17,8 @@ fn main() -> std::io::Result<()> {
     let mut args = std::env::args_os().skip(1);
     let mut section = None;
     let mut trial = None;
-    let mut orchard = false;
+    use megacity_tactics::playtest::Study;
+    let mut study = None;
     let mut path = std::path::PathBuf::from("saves/campaign.json");
     if let Some(flag) = args.next() {
         if flag == "--replay"
@@ -36,29 +37,39 @@ fn main() -> std::io::Result<()> {
             && let Some(id) = args.next()
             && args.next().is_none()
         {
-            if id == "east-ward" {
+            if id == "stoker" {
+                study = Some(Study::Stoker);
+            } else if id == "stoker-large" {
+                study = Some(Study::LargeStoker);
+            } else if id == "bulwark" {
+                study = Some(Study::Bulwark);
+            } else if id == "east-ward" {
                 trial = Some((TrialKind::EastWard, None));
             } else if id == "last-tram" {
                 trial = Some((TrialKind::LastTram, None));
             } else if id == "orchard" {
-                orchard = true;
+                study = Some(Study::Orchard);
+            } else if id == "dry-ledger" {
+                trial = Some((TrialKind::DryLedger, None));
             } else {
                 let (_, plan) = megacity_tactics::playtest::sections()
                     .find(|(name, _)| id == *name)
                     .ok_or_else(|| {
                         std::io::Error::other(concat!(
                             "choose a section with --section ",
-                            "senate|amarant|caisson|residence|market|excavation|east-ward|last-tram|orchard"
+                            "senate|amarant|caisson|residence|market|excavation|stoker|stoker-large|bulwark|east-ward|last-tram|dry-ledger|orchard"
                         ))
                     })?;
                 section = Some(plan);
             }
-        } else if (flag == "--resume-ward" || flag == "--resume-tram")
+        } else if (flag == "--resume-ward" || flag == "--resume-tram" || flag == "--resume-ledger")
             && let Some(file) = args.next()
             && args.next().is_none()
         {
             let kind = if flag == "--resume-ward" {
                 TrialKind::EastWard
+            } else if flag == "--resume-ledger" {
+                TrialKind::DryLedger
             } else {
                 TrialKind::LastTram
             };
@@ -70,7 +81,7 @@ fn main() -> std::io::Result<()> {
             path = file.into();
         } else {
             return Err(std::io::Error::other(
-                "usage: megacity-tactics [--replay <file> | --campaign <save-file> | --section <name> | --resume-ward <recording> | --resume-tram <recording>]",
+                "usage: megacity-tactics [--replay <file> | --campaign <save-file> | --section <name> | --resume-ward <recording> | --resume-tram <recording> | --resume-ledger <recording>]",
             ));
         }
     }
@@ -119,10 +130,10 @@ fn main() -> std::io::Result<()> {
             .resource_mut::<BattleSim>()
             .launch_trial(kind, file.as_deref())?;
         app.insert_resource(fog);
-    } else if orchard {
+    } else if let Some(study) = study {
         app.world_mut()
             .resource_mut::<BattleSim>()
-            .launch_study(megacity_tactics::playtest::Study::Orchard);
+            .launch_study(study);
     } else if let Some(plan) = section {
         app.world_mut().resource_mut::<BattleSim>().launch(plan);
     } else {

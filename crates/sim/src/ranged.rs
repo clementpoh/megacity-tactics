@@ -49,6 +49,7 @@ pub enum ShotMode {
     Aimed,
 }
 
+pub const QUICKDRAW_DISCOUNT: u16 = crate::ap::UNITS_PER_AP / 2;
 pub const QUICK_PENALTY: u8 = 20;
 pub const AIMED_BONUS: u8 = 15;
 
@@ -68,6 +69,15 @@ impl ShotMode {
             Self::Quick => base.saturating_sub(UNITS_PER_AP / 2),
             Self::Standard => base,
             Self::Aimed => base + UNITS_PER_AP,
+        }
+    }
+
+    pub fn cost_for(self, weapon: Weapon, actor: &Unit) -> u16 {
+        let base = self.ap_units(weapon);
+        if self == Self::Quick && actor.quickdraw_ready() {
+            base.saturating_sub(QUICKDRAW_DISCOUNT)
+        } else {
+            base
         }
     }
 
@@ -111,6 +121,8 @@ pub fn hit_chance(weapon: &Weapon, range: u16, cover: Cover, watch: bool, higher
 pub struct Modifiers {
     pub aim: u8,
     pub proficiency: u8,
+    pub spotting: u8,
+    pub deadeye: u8,
     pub accuracy: u8,
     pub range_cost: u16,
     pub cover: Cover,
@@ -120,7 +132,11 @@ pub struct Modifiers {
 
 impl Modifiers {
     pub fn raw(self) -> i32 {
-        i32::from(self.accuracy) + i32::from(self.aim) + i32::from(self.proficiency)
+        i32::from(self.accuracy)
+            + i32::from(self.aim)
+            + i32::from(self.proficiency)
+            + i32::from(self.spotting)
+            + i32::from(self.deadeye)
             - i32::from(self.range_cost)
             - i32::from(self.cover.penalty())
             - i32::from(self.reaction)
@@ -137,6 +153,8 @@ fn modifiers(weapon: &Weapon, range: u16, cover: Cover, watch: bool, higher: boo
     Modifiers {
         aim: 0,
         proficiency: 0,
+        spotting: 0,
+        deadeye: 0,
         accuracy: weapon.accuracy,
         range_cost,
         cover,
@@ -176,6 +194,8 @@ pub fn sight(grid: &TileGrid, attacker: &Unit, to: GridPos) -> Result<Weapon, Ai
 /// The hit roll and the destination of a covered miss come from the same part.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ShotPreview {
+    /// Damage on a hit, before capping at remaining HP. Misses still use full part damage.
+    pub damage: u16,
     pub chance: u8,
     pub ap_units: u16,
     pub cover: Option<GridPos>,
@@ -183,6 +203,25 @@ pub struct ShotPreview {
 
 pub fn shot_preview(grid: &TileGrid, attacker: &Unit, target: &Unit) -> Option<ShotPreview> {
     shot_details(grid, attacker, target, ShotMode::Standard).map(|(preview, _)| preview)
+}
+
+/// One deterministic contact per action. A blocked preview can explain the nearest cell.
+pub fn target_cell(grid: &TileGrid, actor: &Unit, target: &Unit) -> GridPos {
+    if target.footprint() == crate::battle::Footprint::Single {
+        return target.pos();
+    }
+    let from = actor.pos();
+    target
+        .cells()
+        .min_by_key(|&p| {
+            (
+                sight(grid, actor, p).is_err(),
+                distance(from, p),
+                from.x.abs_diff(p.x).saturating_add(from.y.abs_diff(p.y)),
+                p,
+            )
+        })
+        .unwrap_or(target.pos())
 }
 
 pub fn shot_details(
@@ -194,18 +233,26 @@ pub fn shot_details(
     let mut weapon = attacker.weapon()?;
     weapon.accuracy = mode.base_accuracy(weapon);
     let from = attacker.pos();
-    let to = target.pos();
+    let to = target_cell(grid, attacker, target);
     let range = distance(from, to);
     let (cover, at) = cover_source(grid, to, from);
     let mut parts = modifiers(&weapon, range, cover, false, from.z > to.z);
+    // Keep the protecting part intact for the miss and collateral forecast.
+    if mode == ShotMode::Aimed && attacker.has_knack(crate::soldiers::Knack::Deadeye) {
+        parts.deadeye = cover.penalty() / 2;
+    }
+    if target.marked_for(attacker) {
+        parts.spotting = crate::battle::SPOTTER_BONUS;
+    }
     if let Some(soldier) = attacker.soldier() {
         parts.aim = soldier.aim;
         parts.proficiency = soldier.proficiency.bonus(mode);
     }
     Some((
         ShotPreview {
+            damage: target.impact_damage(from, weapon.damage),
             chance: parts.chance(),
-            ap_units: mode.ap_units(weapon),
+            ap_units: mode.cost_for(weapon, attacker),
             cover: at,
         },
         parts,
@@ -217,7 +264,7 @@ pub fn reaction(grid: &TileGrid, watcher: &Unit, mover: &Unit) -> Option<ShotPre
     if !watcher.watching() || mover.down().is_some() || watcher.side() == mover.side() {
         return None;
     }
-    sight(grid, watcher, mover.pos()).ok()?;
+    sight(grid, watcher, target_cell(grid, watcher, mover)).ok()?;
     let (mut preview, mut parts) = shot_details(grid, watcher, mover, ShotMode::Standard)?;
     parts.reaction = REACTION_PENALTY;
     parts.proficiency = watcher.soldier().map_or(0, |s| s.proficiency.guard);
@@ -361,7 +408,7 @@ pub fn strays(
             if grid.get(at).is_some_and(|part| part.blocks()) {
                 return Err(Stray::Part(at));
             }
-            if let Some(unit) = battle.units().find(|u| u.pos() == at) {
+            if let Some(unit) = battle.units().find(|u| u.occupies(at) && !u.occupies(to)) {
                 return Err(Stray::Combatant(at, unit.id()));
             }
             if battle.crowd().present().iter().any(|c| c.pos() == at) {

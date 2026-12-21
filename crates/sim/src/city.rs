@@ -29,6 +29,8 @@
 //! (`prototype_districts`) is a placeholder too: names, count and owners are open in the
 //! design.
 
+mod research;
+pub use research::*;
 use std::collections::BTreeMap;
 
 use crate::factions::{Deployment, Politics};
@@ -148,6 +150,8 @@ pub struct Incident {
 /// A mission the player has launched and not yet debriefed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MissionPlan {
+    pub stoker: Option<StokerIntel>,
+    pub large_stoker: bool,
     pub conditions: Option<Conditions>,
     pub lineup: Option<Lineup>,
     pub city_seed: u64,
@@ -167,6 +171,8 @@ pub struct MissionPlan {
 /// What happened in the city, for the player to read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CityEvent {
+    HeatOrganRecovered(DistrictId),
+    HeatOrganCatalogued,
     TeamSent(Deployment),
     RoomOpened(Room),
     /// A new incident needs the agency.
@@ -217,6 +223,8 @@ pub enum CityEvent {
 /// Why the campaign refused a command. A refused command changes nothing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CityError {
+    LabClosed,
+    NoSample,
     RosterFull,
     NoReadySoldiers,
     WrongSquad,
@@ -297,7 +305,10 @@ impl MissionPlan {
         if let Some(lineup) = self.lineup {
             state.deploy(lineup)
         }
-        state.prepare(self.conditions);
+        state.prepare(
+            self.conditions,
+            self.stoker.map(|intel| (intel, self.large_stoker)),
+        );
         state
     }
 }
@@ -309,6 +320,7 @@ pub struct Campaign {
     headquarters: Headquarters,
     roster: Roster,
     pressure: Pressure,
+    heat_research: HeatResearch,
     districts: Vec<District>,
     heat: DistrictHeat,
     funding: i32,
@@ -340,6 +352,7 @@ impl Campaign {
             headquarters: Headquarters::default(),
             roster: Roster::default(),
             pressure: Pressure::default(),
+            heat_research: HeatResearch::Missing,
             districts,
             heat: DistrictHeat::new(),
             funding: START_FUNDING,
@@ -510,11 +523,56 @@ impl Campaign {
     /// Send the squad to answer the incident in `district`. The incident is taken; the
     /// mission runs until `debrief`.
     pub fn launch(&mut self, district: DistrictId) -> Result<MissionPlan, CityError> {
-        self.dispatch(district, Some, true)
+        self.launch_current(district, Some)
     }
+
+    fn launch_current(
+        &mut self,
+        district: DistrictId,
+        prepare: impl FnOnce(Lineup) -> Option<Lineup>,
+    ) -> Result<MissionPlan, CityError> {
+        let mut plan = self.dispatch(district, prepare, true, self.stoker_intel(district))?;
+        if plan.stoker.is_some() {
+            plan.large_stoker = true;
+            self.mission = Some(plan);
+        }
+        Ok(plan)
+    }
+
+    /// Recorded dispatches through v12 keep the original single-cell patrol.
+    pub fn launch_pre_large(&mut self, district: DistrictId) -> Result<MissionPlan, CityError> {
+        self.dispatch(district, Some, true, self.stoker_intel(district))
+    }
+
+    /// v10 fielded Stokers without specialist milestones.
+    pub fn launch_pre_specialists(
+        &mut self,
+        district: DistrictId,
+    ) -> Result<MissionPlan, CityError> {
+        self.dispatch(
+            district,
+            |l| l.pre_specialists(),
+            true,
+            self.stoker_intel(district),
+        )
+    }
+
+    /// Campaign v9 and earlier never fielded a Stoker.
+    pub fn launch_pre_research(&mut self, district: DistrictId) -> Result<MissionPlan, CityError> {
+        self.dispatch(district, |l| l.pre_specialists(), true, None)
+    }
+    /// Campaign v8 tracked the original four knacks only.
+    pub fn launch_pre_spotting(&mut self, district: DistrictId) -> Result<MissionPlan, CityError> {
+        self.dispatch(district, |l| l.pre_spotting(), true, None)
+    }
+    /// Campaign v7 has pressure and proficiency, but no knack milestones.
+    pub fn launch_pre_knacks(&mut self, district: DistrictId) -> Result<MissionPlan, CityError> {
+        self.dispatch(district, |l| l.pre_knacks(), true, None)
+    }
+
     /// Restore staffed campaign v6 attempts without adding investigation or pressure.
     pub fn launch_pre_pressure(&mut self, district: DistrictId) -> Result<MissionPlan, CityError> {
-        self.dispatch(district, Some, false)
+        self.dispatch(district, |l| l.pre_knacks(), false, None)
     }
 
     /// Staffed attempts from campaign v5 predate mode-specific growth.
@@ -522,14 +580,15 @@ impl Campaign {
         &mut self,
         district: DistrictId,
     ) -> Result<MissionPlan, CityError> {
-        self.dispatch(district, Lineup::pre_proficiency, false)
+        self.dispatch(district, |l| l.pre_proficiency(), false, None)
     }
 
     fn dispatch(
         &mut self,
         district: DistrictId,
-        prepare: fn(Lineup) -> Option<Lineup>,
+        prepare: impl FnOnce(Lineup) -> Option<Lineup>,
         modern: bool,
+        stoker: Option<StokerIntel>,
     ) -> Result<MissionPlan, CityError> {
         if self.mission.is_some() {
             return Err(CityError::MissionUnderway);
@@ -551,6 +610,8 @@ impl Campaign {
             .remove(&district)
             .ok_or(CityError::NoIncident)?;
         let plan = MissionPlan {
+            stoker,
+            large_stoker: false,
             conditions: modern.then(|| self.conditions(district)),
             lineup: Some(lineup),
             city_seed: self.city_seed,
@@ -602,6 +663,13 @@ impl Campaign {
         self.roster.settle(&report.soldiers, self.day());
         self.mission = None;
         let mut events = Vec::new();
+        if plan.stoker.is_some()
+            && outcome == crate::battle::Outcome::SquadWon
+            && self.heat_research == HeatResearch::Missing
+        {
+            self.heat_research = HeatResearch::Recovered(plan.district);
+            events.push(CityEvent::HeatOrganRecovered(plan.district));
+        }
         let crate::results::Settlement {
             cover_up_paid,
             compensation,
@@ -681,6 +749,7 @@ impl Campaign {
         let surge =
             modern && self.pacing.overlap(self.day()) && self.day().is_multiple_of(SURGE_INTERVAL);
         self.heat.advance(hours);
+        self.advance_research(&mut events);
         let amount = if modern { DAILY_GRANT } else { OLD_GRANT };
         self.funding = self.funding.saturating_add(amount);
         events.push(CityEvent::GrantPaid { amount });
@@ -833,6 +902,11 @@ impl crate::battle::trial::TrialKind {
                 Task::Rescue,
                 crate::battle::ward::START_HEAT,
             ),
+            Self::DryLedger => (
+                "Tunnels",
+                Task::Investigation,
+                crate::battle::trial::LEDGER_HEAT,
+            ),
             Self::LastTram => (
                 "lot-1-4-Shop",
                 Task::Evacuation,
@@ -846,6 +920,8 @@ impl crate::battle::trial::TrialKind {
             .find(|d| d.id == host.district())?;
 
         Some(MissionPlan {
+            stoker: None,
+            large_stoker: false,
             conditions: Some(Default::default()),
             lineup: None,
             city_seed: PROTOTYPE_SEED,
@@ -879,7 +955,7 @@ impl Campaign {
         city.incidents.clear();
         city.heat.record_mission(plan.district, plan.heat);
         city.mission = Some(plan);
-        for issuer in trial.recipients() {
+        for issuer in trial.recipients(report.outcome, choice) {
             city.add_standing(issuer, crate::battle::trial::FAVOUR);
         }
         city.debrief_with(&report, choice).ok()?;

@@ -144,7 +144,7 @@ impl Battle {
             return Err(BattleError::Blocked);
         }
         self.crowd.place_patient(civilian, Some(unit), from);
-        self.set_watch(unit, false);
+        self.set_watch(unit, 0);
         self.set_ap(unit, left);
         Ok(())
     }

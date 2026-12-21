@@ -1,0 +1,46 @@
+{
+  "created": "2026-12-21T03:43:06+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.1",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/creatures/bulwark.txt",
+  "prompt_sha256": "f5af5f4f115545e161e91fdf8bd47c8c331ef86e273f2e88e02b601d6a12d3dd",
+  "prompt": "Use: Production shape exploration for an original game. Three different Bulwarks, the massive armoured relatives of the same cultivated brute. A single creature should occupy a two-by-two square at tactical camera height. Its plated front stops incoming hits. Its unplated side must be absolutely obvious from above.\nRequest: Image 1 is the smaller ancestral species. Use the left animal's sloping neck, amber slit eyes and weight on planted knuckles, the right animal's angular finger bones and the family's dark plum folded hide. Match the illustration technique. Show three radically larger, lower, more quadrupedal descendants. Each grew a shield across the entire FRONT half of its body. Bone is warm antique GOLD with pale ivory worn edges and small natural growth lines. Keep back half plum from last rib to rump, clearly visible and intact. Grown plates stop abruptly halfway along the animal. Let the knuckles carry the armour through a visible wrist joint. Small low head integrated in the front.\nComposition: Three whole animals side by side, one per equal third of a single wide image. All face diagonally toward lower left in the same high three-quarter view, 30 degrees above, revealing the wide plated front as well as one deep plum flank. All feet and the full outline of every plate comfortably inside the image. Leave gaps. Single small, fully clothed adult attendant at far left for scale, reaching midway up the tallest shoulder plate. No other figures.\nSubject: Left is a broad low bastion with a nearly continuous crescent of three interlocking curved gold scutes across its brow and reinforced forearms, a narrow shadowed eye gap. Centre is a high fan of five tapering, angular, overlapping golden blades growing out of the shoulder girdle, recalling the precise folded petals of a closed flower. Stepped ridgeline, obvious thickness and chamfered edges. Right is a split wedge with two enormously built squared-off golden shoulders thrust forward like twin prow shapes on the two forelegs and the little face deep between them. Unique silhouettes even in monochrome. Powerful, grounded, unnervingly purposeful.\nFinish: Refined naturalistic painted figure studies, clean pale warm grey ground and short daylight contact shadows like the reference. Faceted hard surfaces and continuous muscular anatomy. No separate handheld objects.\nExclude: toy or balloon shapes, tubes, bead joints, rounded discs, literal flowers, machinery, weapons, clothes on creatures, gore, horns, scenery, text, letters, numbers, annotation, dividers, logos or watermarks.\nOutput: 16:9 landscape.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/creatures/vatborn-v1-agy.jpg",
+      "role": "creature appearance reference",
+      "sha256": "82e420738eb337c3e119ce2d6f86134ff252b345ab9c4fa02c3ed2f46f496f51",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "f4a8740bdf8424b69e4ef6e745fe168319379e19",
+    "branch": "codex/calyx-sections",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/creatures/bulwark-v1-agy.jpg",
+    "sha256": "872368e377753cd869a58c6c69aff74f300380dddcc4465011238777c4ec90ec",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "denied_actions": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

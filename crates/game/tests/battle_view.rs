@@ -1548,3 +1548,413 @@ fn a_lift_carries_its_passenger_only_during_vertical_travel() {
         assert!(named_descendant(&mut app, rider, "Lift carriage").is_none());
     }
 }
+
+#[test]
+fn creature_scenes_have_four_limbs_and_the_stoker_organ_tracks_discovery_and_shutdown() {
+    use sim::battle::{bulwark_study, large_stoker_study, stoker_study};
+    let id = UnitId(10);
+    for study in [bulwark_study(), large_stoker_study(), stoker_study()] {
+        let unit = study.battle().unwrap().unit(id).unwrap();
+        let bulwark = unit.kind() == UnitKind::Bulwark;
+        let mut app = app_with_models(study);
+        app.update();
+        let root = marker(&mut app, id);
+        for joint in ["front_l", "front_r", "back_l", "back_r"] {
+            wait_for_descendant(&mut app, root, joint);
+        }
+        if bulwark {
+            wait_for_descendant(&mut app, root, "keystone");
+            continue;
+        }
+        let bellows = wait_for_descendant(&mut app, root, "bellows");
+        let glow = |app: &mut App| {
+            let world = app.world_mut();
+            let material = world
+                .query::<(&GltfMaterialName, &MeshMaterial3d<StandardMaterial>)>()
+                .iter(world)
+                .find(|(name, _)| name.0 == "heat organ")
+                .unwrap()
+                .1;
+            let finish = world
+                .resource::<Assets<StandardMaterial>>()
+                .get(&material.0)
+                .unwrap();
+            assert!(finish.base_color_texture.is_some());
+            assert!(finish.metallic_roughness_texture.is_some());
+            assert_eq!(finish.emissive_texture, finish.base_color_texture);
+            finish.emissive
+        };
+        app.update();
+        let hot = glow(&mut app);
+        assert!(hot.red > hot.green && hot.green > 0.);
+        press(&mut app, KeyCode::Space);
+        press(&mut app, KeyCode::KeyQ);
+        let exposed = glow(&mut app);
+        assert!(exposed.green > hot.green && exposed.red > hot.red);
+        app.world_mut()
+            .resource_mut::<BattleSim>()
+            .send(Command::AimedShot {
+                unit: UnitId(2),
+                target: id,
+            });
+        advance_frames(&mut app, 21);
+        assert_eq!(glow(&mut app), exposed);
+        advance_frames(&mut app, 2);
+        assert_eq!(glow(&mut app), LinearRgba::BLACK);
+        let contracting = app.world().get::<Transform>(bellows).unwrap().scale;
+        advance_frames(&mut app, 32);
+        let cold = app.world().get::<Transform>(bellows).unwrap().scale;
+        app.update();
+        assert!(cold.x < contracting.x && cold.x == 0.76);
+        assert_eq!(app.world().get::<Transform>(bellows).unwrap().scale, cold);
+    }
+}
+
+#[test]
+fn creature_feet_alternate_support_and_settle_after_an_accepted_move() {
+    use sim::battle::{bulwark_study, large_stoker_study, stoker_study};
+    let id = UnitId(10);
+    for study in [bulwark_study(), large_stoker_study(), stoker_study()] {
+        let mut app = app_with_models(study);
+        app.update();
+        let root = marker(&mut app, id);
+        let feet = ["front_l_foot", "front_r_foot", "back_l_foot", "back_r_foot"]
+            .map(|name| wait_for_descendant(&mut app, root, name));
+        let upper = wait_for_descendant(&mut app, root, "front_l");
+        let lower = wait_for_descendant(&mut app, root, "front_l_lower");
+        let torso = wait_for_descendant(&mut app, root, "torso");
+        let pose = |app: &App, joint| *app.world().get::<Transform>(joint).unwrap();
+        let rest = pose(&app, torso);
+        for _ in 0..8 {
+            app.update();
+        }
+        assert_ne!(pose(&app, torso), rest);
+        assert!(
+            feet.iter()
+                .all(|&foot| pose(&app, foot).translation == Vec3::ZERO)
+        );
+
+        let mut sim = app.world_mut().resource_mut::<BattleSim>();
+        sim.send(Command::EndTurn);
+        sim.send(Command::EndTurn);
+        let mut moved = false;
+        for command in sim::enemy_ai::plan_turn(sim.state().grid(), sim.battle().unwrap()) {
+            send_accepted(&mut app, command);
+            if matches!(command, Command::AttackPart { .. }) {
+                advance_frames(&mut app, 23);
+            }
+            if matches!(command, Command::Move { .. }) {
+                moved = true;
+                break;
+            }
+        }
+        assert!(moved);
+        let mut lifted = [false; 4];
+        let mut bent = false;
+        for _ in 0..60 {
+            app.update();
+            let heights = feet.map(|foot| pose(&app, foot).translation.y);
+            assert!(heights.iter().all(|&h| h >= 0.));
+            assert_eq!(heights[0], heights[3]);
+            assert_eq!(heights[1], heights[2]);
+            assert!(heights[0] == 0. || heights[1] == 0.);
+            for (seen, h) in lifted.iter_mut().zip(heights) {
+                *seen |= h > 0.025;
+            }
+            bent |= pose(&app, upper)
+                .rotation
+                .angle_between(pose(&app, lower).rotation)
+                > 0.15;
+        }
+        assert!(lifted.into_iter().all(|seen| seen) && bent);
+        assert!(
+            feet.iter()
+                .all(|&foot| pose(&app, foot) == Transform::IDENTITY)
+        );
+    }
+}
+
+fn advance_frames(app: &mut App, frames: usize) {
+    for _ in 0..frames {
+        app.update();
+    }
+}
+
+fn send_accepted(app: &mut App, command: Command) {
+    let mut sim = app.world_mut().resource_mut::<BattleSim>();
+    sim.send(command);
+    assert_eq!(sim.refusal(), None, "{command:?}");
+}
+
+#[test]
+fn creature_plates_flash_only_on_a_block_and_only_at_contact() {
+    let id = UnitId(10);
+    for blocked in [true, false] {
+        let mut app = app_with_models(sim::battle::bulwark_study());
+        app.update();
+        let root = marker(&mut app, id);
+        wait_for_descendant(&mut app, root, "keystone");
+        let torso = wait_for_descendant(&mut app, root, "torso");
+        let plate = |app: &mut App| {
+            let world = app.world_mut();
+            world
+                .query::<(&GltfMaterialName, &MeshMaterial3d<StandardMaterial>)>()
+                .iter(world)
+                .find(|(name, _)| name.0 == "honey scute")
+                .unwrap()
+                .1
+                .0
+                .clone()
+        };
+        let gold = plate(&mut app);
+        if !blocked {
+            send_accepted(&mut app, Command::EndTurn);
+        }
+        send_accepted(
+            &mut app,
+            Command::AimedShot {
+                unit: if blocked { UnitId(1) } else { UnitId(2) },
+                target: id,
+            },
+        );
+        assert_eq!(
+            battle(&app).unit(id).unwrap().hp() == sim::battle::BULWARK_HP,
+            blocked
+        );
+        advance_frames(&mut app, 22);
+        assert_eq!(plate(&mut app), gold);
+        assert_eq!(
+            app.world().get::<Transform>(torso).unwrap().translation.z,
+            0.
+        );
+        advance_frames(&mut app, 3);
+        assert_eq!(plate(&mut app) != gold, blocked);
+        let pose = app.world().get::<Transform>(torso).unwrap();
+        assert!(pose.translation.z < -0.02);
+        assert_eq!(pose.rotation == Quat::IDENTITY, blocked);
+        advance_frames(&mut app, 18);
+        assert_eq!(plate(&mut app), gold);
+        assert_eq!(
+            app.world().get::<Transform>(torso).unwrap().translation.z,
+            0.
+        );
+    }
+}
+
+#[test]
+fn creature_breach_and_vent_reveal_rubble_and_steam_at_contact() {
+    use megacity_tactics::MapGrid;
+    let mut app = model_app(sim::battle::large_stoker_study(), true);
+    app.update();
+    let id = UnitId(10);
+    let root = marker(&mut app, id);
+    let torso = wait_for_descendant(&mut app, root, "torso");
+    let cage = wait_for_descendant(&mut app, root, "cage");
+    let wall = at(8, 6);
+    let drawn = |app: &App| app.world().resource::<MapGrid>().0.get(wall).unwrap().kind;
+    send_accepted(&mut app, Command::EndTurn);
+    send_accepted(&mut app, Command::EndTurn);
+    send_accepted(&mut app, Command::AttackPart { unit: id, at: wall });
+    advance_frames(&mut app, 6);
+    assert_eq!(drawn(&app), PartKind::Wall);
+    assert!(app.world().get::<Transform>(torso).unwrap().translation.z < 0.);
+    advance_frames(&mut app, 4);
+    assert_eq!(drawn(&app), PartKind::Rubble);
+    assert!(app.world().get::<Transform>(torso).unwrap().translation.z > 0.20);
+    advance_frames(&mut app, 12);
+    send_accepted(&mut app, Command::EndTurn);
+    let steam = |app: &App| app.world().resource::<MapGrid>().0.cloud(at(8, 5));
+    advance_frames(&mut app, 18);
+    assert_eq!(steam(&app), None);
+    assert!(app.world().get::<Transform>(cage).unwrap().scale.x > 1.16);
+    advance_frames(&mut app, 4);
+    assert!(steam(&app).is_some());
+    advance_frames(&mut app, 16);
+    assert!(app.world().get::<Transform>(cage).unwrap().scale.x < 1.03);
+}
+
+fn creature_kinds() -> [UnitKind; 2] {
+    [
+        UnitKind::Bulwark,
+        UnitKind::Stoker(sim::battle::HeatOrgan::Exposed),
+    ]
+}
+
+#[test]
+fn creature_pivot_lifts_feet_and_strike_recovers_to_rest() {
+    let id = UnitId(10);
+    for kind in creature_kinds() {
+        let mut app = app_with_models(state(vec![
+            Unit::new(UnitId(1), Side::Squad, at(1, 2), 10, 1),
+            Unit::with_facing(id, Side::Enemy, at(2, 2), 10, 9, Facing::South).with_kind(kind),
+        ]));
+        app.update();
+        let root = marker(&mut app, id);
+        let torso = wait_for_descendant(&mut app, root, "torso");
+        let feet =
+            ["front_l_foot", "front_r_foot"].map(|name| wait_for_descendant(&mut app, root, name));
+        let pose = |app: &App, part| *app.world().get::<Transform>(part).unwrap();
+        advance_frames(&mut app, 2);
+        send_accepted(
+            &mut app,
+            Command::Turn {
+                unit: id,
+                facing: Facing::West,
+            },
+        );
+        let mut lifts = [false; 2];
+        for _ in 0..36 {
+            app.update();
+            for (index, foot) in feet.iter().enumerate() {
+                lifts[index] |= pose(&app, *foot).translation.y > 0.01;
+            }
+        }
+        assert_eq!(lifts, [true; 2]);
+        assert!((pose(&app, root).rotation * Vec3::Z).x < -0.99);
+        send_accepted(
+            &mut app,
+            Command::Attack {
+                unit: id,
+                target: UnitId(1),
+            },
+        );
+        advance_frames(&mut app, 5);
+        assert!(pose(&app, torso).translation.z < 0.);
+        advance_frames(&mut app, 5);
+        assert!(pose(&app, torso).translation.z > 0.14);
+        advance_frames(&mut app, 17);
+        assert_eq!(pose(&app, torso).translation.z, 0.);
+        for foot in feet {
+            assert_eq!(pose(&app, foot), Transform::IDENTITY);
+        }
+    }
+}
+
+#[test]
+fn creature_deaths_fold_the_limbs_before_despawn() {
+    let id = UnitId(10);
+    for kind in creature_kinds() {
+        let mut app = app_with_models(state(vec![
+            Unit::new(UnitId(1), Side::Squad, at(1, 2), 10, 9),
+            Unit::with_facing(id, Side::Enemy, at(2, 2), 4, 1, Facing::East).with_kind(kind),
+        ]));
+        app.update();
+        let root = marker(&mut app, id);
+        let torso = wait_for_descendant(&mut app, root, "torso");
+        let foot = wait_for_descendant(&mut app, root, "front_l_foot");
+        let pose = |app: &App, part| *app.world().get::<Transform>(part).unwrap();
+        send_accepted(
+            &mut app,
+            Command::Attack {
+                unit: UnitId(1),
+                target: id,
+            },
+        );
+        assert!(battle(&app).unit(id).is_none());
+        advance_frames(&mut app, 8);
+        assert!(pose(&app, torso).translation.y > -0.02);
+        advance_frames(&mut app, 26);
+        assert!(pose(&app, torso).translation.y < -0.20);
+        assert!((pose(&app, root).rotation * Vec3::Y).y > 0.99);
+        let step = pose(&app, foot).translation;
+        assert_eq!(step.y, 0.);
+        if kind == UnitKind::Bulwark {
+            assert!(step.z > 0.1);
+        } else {
+            assert!(step.x > 0.15);
+        }
+        advance_frames(&mut app, 16);
+        assert!(app.world().get_entity(root).is_err());
+    }
+}
+
+#[test]
+fn creature_turns_to_face_a_rear_target_before_contact() {
+    let id = UnitId(10);
+    for kind in creature_kinds() {
+        let mut app = app_with_models(state(vec![
+            Unit::new(UnitId(1), Side::Squad, at(1, 2), 10, 1),
+            Unit::with_facing(id, Side::Enemy, at(2, 2), 10, 9, Facing::East).with_kind(kind),
+        ]));
+        app.update();
+        let root = marker(&mut app, id);
+        let torso = wait_for_descendant(&mut app, root, "torso");
+        send_accepted(
+            &mut app,
+            Command::Attack {
+                unit: id,
+                target: UnitId(1),
+            },
+        );
+        let mut struck = false;
+        for _ in 0..40 {
+            app.update();
+            if app.world().get::<Transform>(torso).unwrap().translation.z > 0.14 {
+                let forward = app.world().get::<Transform>(root).unwrap().rotation * Vec3::Z;
+                assert!(forward.x < -0.99);
+                struck = true;
+                break;
+            }
+        }
+        assert!(struck);
+        app.world_mut().resource_mut::<BattleSim>().restart();
+        app.update();
+        let rebound = marker(&mut app, id);
+        assert!((app.world().get::<Transform>(rebound).unwrap().rotation * Vec3::Z).x > 0.99);
+        let torso = wait_for_descendant(&mut app, rebound, "torso");
+        assert_eq!(
+            app.world().get::<Transform>(torso).unwrap().translation.z,
+            0.
+        );
+    }
+}
+
+#[test]
+fn creature_vent_hidden_from_the_squad_stays_out_of_the_log() {
+    for (facing, visible) in [(Facing::East, true), (Facing::West, false)] {
+        let mut sim = BattleSim::new(state(vec![
+            Unit::with_facing(UnitId(1), Side::Squad, at(1, 2), 10, 9, facing),
+            Unit::new(UnitId(10), Side::Enemy, at(4, 2), 10, 1)
+                .with_kind(UnitKind::Stoker(sim::battle::HeatOrgan::Unknown)),
+        ]));
+        sim.send(Command::EndTurn);
+        sim.send(Command::EndTurn);
+        assert!(sim.state().grid().cloud(at(3, 2)).is_some());
+        assert_eq!(
+            sim.combat_log()
+                .all()
+                .iter()
+                .any(|line| line.contains("vents steam")),
+            visible
+        );
+    }
+}
+
+#[test]
+fn creature_animation_pauses_preserve_the_enemy_plan_with_zero_delay() {
+    let id = UnitId(10);
+    let start = state(vec![
+        Unit::new(UnitId(1), Side::Squad, at(1, 2), 10, 9),
+        Unit::with_facing(id, Side::Enemy, at(2, 2), 10, 1, Facing::West)
+            .with_kind(UnitKind::Bulwark),
+    ]);
+    let mut app = app_with_models(start);
+    app.update();
+    let root = marker(&mut app, id);
+    wait_for_descendant(&mut app, root, "torso");
+    app.world_mut()
+        .remove_resource::<megacity_tactics::battle_view::EnemyPace>();
+    send_accepted(&mut app, Command::EndTurn);
+    let sim = app.world().resource::<BattleSim>();
+    let plan = sim::enemy_ai::plan_turn(sim.state().grid(), battle(&app));
+    assert!(matches!(plan.first(), Some(Command::Attack { .. })));
+    app.update();
+    assert_eq!(battle(&app).active(), Some(id));
+    advance_frames(&mut app, 40);
+    let sim = app.world().resource::<BattleSim>();
+    let expected = plan
+        .into_iter()
+        .map(sim::replay::Command::Battle)
+        .collect::<Vec<_>>();
+    assert_eq!(&sim.log()[1..], expected);
+}

@@ -25,6 +25,31 @@ Credit the agent who directly damages a standing enemy with Quick, Aimed or a Gu
 
 The preview and roll use the current deployment's bonuses. They add the matching proficiency before the final clamp. Cost, damage, miss resolution, reaction penalty and initiative are unchanged. The roster shows the three individual totals and the report shows each increase and the resulting total.
 
+## Phase 4B. Knacks
+
+Keep career deed counts per agent. Each milestone automatically fills one of three permanent slots. Process deeds in simulation order so the first completed milestone takes the last slot. Stop counting when all three are filled. Count every qualifying deed independently of the mode proficiency limits. The deployment snapshot supplies abilities throughout a mission. Only returning agents keep their new counts at debrief. Restarting restores the snapshot. This keeps the existing controls and lets an agent's role emerge from play.
+
+- **Quickdraw** takes six direct Quick hits. Discount the first Quick of each activation by 0.5 AP. A miss consumes it, a refusal preserves it and Delay resumes the same activation.
+- **Sentinel** takes four direct Guard hits. One Guard payment allows two reactions before the next activation. Each consumes one charge even on a miss. Each qualifying step can trigger at most one reaction per watcher.
+- **Medic** takes three successful stabilisations. The same rescue immediately wakes the patient at 1 HP. The wound still requires recovery.
+- **Usher** takes six civilians reaching an exit after the agent personally ordered them out. Independent departures and issuing an order alone give no credit. A valid adjacent order for 1 AP also directs eligible civilians within two cells of the agent, including diagonals, on the same level and visible before turning. Press and people already evacuating are excluded.
+
+The [deed thresholds](../../crates/sim/src/soldiers/knacks.rs) double as the earned state. Headquarters shows progress and closed slots. Debrief lists new counts and unlocks. Tactical previews reflect the actual effects.
+
+## Phase 4B.1. Spotter
+
+Six spotting assists unlock Spotter. This separates reconnaissance from Sentinel's Guard practice. Record the first standing agent who sees each enemy, including deployment. Prefer the acting observer when several see it at once, then the lowest unit ID. Use facing, range and unobstructed sight. A teammate dealing damage through a melee or ranged hit, including a reaction or stray, by the end of the following round earns the observer one assist per enemy. The observer's own hits, environmental damage and repeated discoveries give no credit.
+
+A trained Spotter automatically marks each new contact. Other agents add ten percentage points to the chance of a legal shot or reaction against that contact before the usual clamp. No mark grants sight. While the squad sees the enemy, update its observed cell. When sight breaks, leave the marker there. Expire it on the scout's first activation in a later round or at the end of the following round if the scout is gone. The assist deadline is independent of the mark. The three-slot rule is unchanged.
+
+## Phase 4C.3. Specialists
+
+Six direct Aimed hits on standing enemies unlock **Deadeye**. Halve the Aimed cover penalty before the chance cap. Half cover costs 20 ÷ 2 = 10 points and full cover costs 40 ÷ 2 = 20. Open targets, AP and the part protecting the target stay unchanged.
+
+Two direct Aimed hits on exposed, functioning Stoker heat organs unlock **Anatomist**. Include a lethal hit. An Anatomist can also disable an exposed organ with a direct Standard hit. Discovery still requires two observers or completed research. Quick, reactions and strays never disable an organ.
+
+An Aimed organ hit qualifies for both milestones. Count Anatomist first because it requires a rarer encounter. With one open slot and both thresholds reached, the agent keeps Anatomist. As with the other knacks the agent must return and deploy again to use it.
+
 ## Prototype values
 
 All values live in [soldiers.rs](../../crates/sim/src/soldiers.rs) except starting HP in [prototype_map.rs](../../crates/sim/src/prototype_map.rs).
@@ -50,4 +75,10 @@ All values live in [soldiers.rs](../../crates/sim/src/soldiers.rs) except starti
 
 Campaign journal v6 records whether each staffed attempt tracks proficiency. Replaying the decisions rebuilds the roster. Tactical recording v7 stores the starting Quick, Aimed and Guard values with each agent. The state hash covers the starting bonuses, pending mode credit, identity, growth, general hit credit, wounds and countdowns. Staffed v5 campaign attempts and v6 tactical recordings keep their original hashes and growth rules. New dispatches after an upgrade earn proficiency. A restart repeats the original deployment.
 
-Compatible older attempts keep anonymous units and do not grant retroactive growth or losses. A successful load upgrades the journal on save. Standalone section previews still use anonymous squads. [ADR 0028](0028-rules-consistency-fixes.md#implementation-status) records civilian HP and first aid. Captives, non-lethal actions, reflex progression, backgrounds, knacks and training remain separate proposals.
+Campaign journal v8 records whether each attempt tracks knacks. Tactical recording v9 stores the four starting counts in Quickdraw, Sentinel, Medic and Usher order. The hash covers starting and pending counts, evacuation orders awaiting exits, Quickdraw use and remaining reactions. Earlier staffed attempts preserve their original progression on reload and restart. Fresh dispatches enable knacks.
+
+Journal v9 records whether a dispatch tracks spotting. Recording v10 appends an optional assist count after the original four counts. Hash the first observer, discovery round, credit and remembered cell. Older attempts keep their original growth model and encoding through restart.
+
+Journal v11 records whether the dispatch tracks specialists. Tactical recording v12 appends the pair of Deadeye and Anatomist counts after Spotter. Include both starting and pending counts in the new hash. Older attempts retain their previous growth rules and encoding, including campaign Stokers from journal v10.
+
+Compatible older attempts keep anonymous units and do not grant retroactive growth or losses. A successful load upgrades the journal on save. Standalone section previews still use anonymous squads. [ADR 0028](0028-rules-consistency-fixes.md#implementation-status) records civilian HP and first aid. Captives, non-lethal actions, reflex progression, backgrounds and training remain separate proposals.

@@ -183,9 +183,12 @@ fn tram_routes_record_independent_receipts_and_resume_through_filing() {
         );
         sim.restart();
         assert_eq!(Objective::evacuated(sim.battle().unwrap()), 0);
+        let Case::LastTram(fresh) = sim.battle().unwrap().trial().unwrap().case() else {
+            unreachable!()
+        };
         assert_eq!(
-            sim.battle().unwrap().trial().unwrap().recipients().count(),
-            0
+            (fresh.worker(), fresh.senate()),
+            (Request::Open, Request::Open)
         );
     }
 }

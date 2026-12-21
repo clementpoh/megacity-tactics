@@ -21,6 +21,7 @@ pub mod cutaway;
 mod destruction;
 pub mod fog;
 pub mod hover;
+mod knack_icons;
 mod lighting;
 mod mechanisms;
 mod models;

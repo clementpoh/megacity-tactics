@@ -30,6 +30,15 @@ pub enum Element {
 }
 
 impl TileGrid {
+    pub(crate) fn vent_steam(&mut self, p: GridPos) {
+        if let Some(i) = self.index(p)
+            && self.holds_surface(i)
+            && self.clouds[i].is_none()
+        {
+            self.clouds[i] = Some(Cloud::Steam { rounds: 1 });
+        }
+    }
+
     /// Apply `element` to the cell at `p`, following ADR 0010's table:
     ///
     /// | Element     | Water / electrified water          | Fire                  | Nothing                  |

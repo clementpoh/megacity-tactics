@@ -159,7 +159,7 @@ An agent can reach someone in time to stop bleeding but leave them on a burning 
 - **Pick up** costs 1 AP. A single downed civilian shares the carrier’s position and remains exposed to blasts and fire. A carrier can move, use doors and lifts, turn, delay, stabilise their passenger, hand them over or extract. Carrying doubles step and lift costs. A teammate can still give first aid. A passenger who bleeds out frees the carrier’s hands.
 - **Set down** costs 1 AP and requires a free, safe, reachable adjacent tile on the same floor. A stabilised passenger counts down to one phase remaining, then wakes on the ground at the next civilian phase. If the carrier falls, another agent can take or pull the patient. If the carrier dies, the patient stays on the vacated tile.
 - **Evacuate patient** hands the passenger over for free when the agent stands on an exit. A trial departure includes that handover. A passenger can still be bleeding. Only bystanders count toward the evacuation objective. A carried press member stays on the witness roll and the crew cannot be dispatched again. The Last Tram settles receipts at handover.
-- The rules amend ADRs 0008, 0012, 0028, 0043 and 0044. Campaign journal 10 and tactical recording 12 share the new commands. A passenger records the carrier ID in the state hash only while attached. Previous recordings have no passengers and retain their original hashes.
+- The rules amend ADRs 0008, 0012, 0028, 0043 and 0044. Campaign journal 14 and tactical recording 16 share the new commands. A passenger records the carrier ID in the state hash only while attached. Previous recordings have no passengers and retain their original hashes.
 
 ## Consequences
 

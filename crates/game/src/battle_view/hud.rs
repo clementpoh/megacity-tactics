@@ -243,6 +243,17 @@ pub(super) fn frame_squad(
             rig.rotate(-2.65);
             rig.zoom(2.3);
             focus.0 = (5.6, 4.7);
+        } else if sim.location().is_none()
+            && start.units().any(|u| {
+                matches!(
+                    u.kind(),
+                    sim::battle::UnitKind::Stoker(_) | sim::battle::UnitKind::Bulwark
+                )
+            })
+        {
+            // Keep both observers and the creature clear of the turn strip.
+            let (w, h, _) = sim.state().grid().dims();
+            focus.0 = (f32::from(w) * 0.5, f32::from(h) * 0.5);
         }
         let restored = (!sim.log().is_empty())
             .then(|| squad_active(&sim).and_then(|id| start.unit(id)))
@@ -456,6 +467,7 @@ pub(super) struct Snapshot {
     size: Vec2,
     level: Option<u8>,
     hint: Option<String>,
+    knacks: Vec<sim::soldiers::Knack>,
     hint_left: bool,
     tile_left: Option<f32>,
     help: bool,
@@ -470,6 +482,7 @@ pub(super) fn render(
     windows: Query<&Window>,
     sim: Res<BattleSim>,
     assets: Res<HudAssets>,
+    icons: Res<crate::knack_icons::KnackIcons>,
     bindings: Res<Bindings>,
     input: Res<HudInput>,
     expanded: Res<CombatLogExpanded>,
@@ -497,6 +510,7 @@ pub(super) fn render(
                 w.cursor_position()
                     .is_some_and(|p| p.x > w.width() * 0.5 && p.y > w.height() * 0.45)
             }) && !expanded.0,
+        knacks: aim.knacks.clone(),
         hint: aim
             .text
             .clone()
@@ -523,6 +537,7 @@ pub(super) fn render(
     let margin = if tight { 8. } else { 18. };
     let ui = Layout {
         orchard: sim.is_orchard(),
+        icons: &icons,
         assets: &assets,
         state,
         tight,
@@ -540,6 +555,7 @@ pub(super) fn render(
 
 struct Layout<'a> {
     orchard: bool,
+    icons: &'a crate::knack_icons::KnackIcons,
     assets: &'a HudAssets,
     state: &'a Snapshot,
     tight: bool,
@@ -631,7 +647,13 @@ impl Layout<'_> {
                         BackgroundColor(if active { tint } else { SLATE }),
                     ))
                     .with_children(|p| {
-                        if !self.tight && !self.orchard {
+                        if !self.tight
+                            && !self.orchard
+                            && !matches!(
+                                unit.kind(),
+                                sim::battle::UnitKind::Stoker(_) | sim::battle::UnitKind::Bulwark
+                            )
+                        {
                             f.portrait(p, unit, 38.);
                         }
                         p.spawn(Node {
@@ -744,6 +766,122 @@ impl Layout<'_> {
                             "Tram and market above · Pump gallery below",
                             13.,
                             MUTED,
+                            false,
+                        ));
+                    }
+                }
+                if let Some(battle) = sim.battle() {
+                    use sim::battle::{HeatOrgan, UnitKind};
+                    for u in battle.units() {
+                        if u.kind() == UnitKind::Bulwark
+                            && battle.units().any(|a| {
+                                a.side() == Side::Squad
+                                    && a.down().is_none()
+                                    && a.sees_unit(sim.state().grid(), u)
+                            })
+                        {
+                            p.spawn(f.label("BULWARK   /   Field study", 16., GOLD, true));
+                            p.spawn(f.label("2×2 · House Amarant", 14., WHITE, true));
+                            if let Some(agent) = squad_active(sim).and_then(|id| battle.unit(id)) {
+                                let (label, colour) = if u.plated_from(agent.pos()) {
+                                    ("Front plate · 0 damage", CORAL)
+                                } else {
+                                    ("Flank exposed", MINT)
+                                };
+                                p.spawn(f.label(label, 15., colour, true));
+                            }
+                            p.spawn(f.label(
+                                "Get behind the plates or break the blue tank, then the orange conduit.",
+                                14.,
+                                WHITE,
+                                false,
+                            ));
+                            p.spawn(f.label(
+                                format!(
+                                    "Graft loss · {} collateral",
+                                    sim::battle::BULWARK_VALUE
+                                ),
+                                13.,
+                                GOLD,
+                                false,
+                            ));
+                        }
+                        if let UnitKind::Stoker(organ) = u.kind() {
+                            let study = sim.location().is_none();
+                            if !study
+                                && !battle.units().any(|agent| {
+                                    agent.side() == Side::Squad
+                                        && agent.down().is_none()
+                                        && agent.sees_unit(sim.state().grid(), u)
+                                })
+                            {
+                                continue;
+                            }
+                            let title = if study {
+                                "STOKER   /   Field study"
+                            } else if sim.plan.and_then(|p| p.stoker)
+                                == Some(sim::city::StokerIntel::Catalogued)
+                            {
+                                "STOKER   /   Lab file"
+                            } else {
+                                "STOKER   /   Contact"
+                            };
+                            p.spawn(f.label(title, 16., GOLD, true));
+                            if u.footprint() == sim::battle::Footprint::Square {
+                                p.spawn(f.label("2×2 body · Breaks walls", 14., CORAL, true));
+                            }
+                            let (state, hint) = match organ {
+                                HeatOrgan::Unknown => {
+                                    ("Anatomy unknown", "Two agents must see the Stoker at once.")
+                                }
+                                HeatOrgan::Exposed => (
+                                    "Heat organ exposed",
+                                    if battle.active().and_then(|id| battle.unit(id)).is_some_and(
+                                        |actor| actor.has_knack(sim::soldiers::Knack::Anatomist),
+                                    ) {
+                                        "Anatomist · Standard or Aimed stops healing and steam."
+                                    } else {
+                                        "An Aimed hit disables healing and steam."
+                                    },
+                                ),
+                                HeatOrgan::Disabled => (
+                                    "Heat organ disabled",
+                                    if study {
+                                        "Healing and steam stopped. Defeat the Stoker."
+                                    } else {
+                                        "Healing and steam stopped."
+                                    },
+                                ),
+                            };
+                            p.spawn(f.label(state, 14., MINT, true));
+                            p.spawn(f.label(hint, 14., WHITE, false));
+                            if organ != HeatOrgan::Disabled {
+                                p.spawn(f.label(
+                                    format!(
+                                        "+{} HP each dry round. Steam on odd rounds.",
+                                        sim::battle::STOKER_REGEN
+                                    ),
+                                    13.,
+                                    MUTED,
+                                    false,
+                                ));
+                            }
+                            if study && u.mark().is_some() {
+                                p.spawn(f.label("S1 marked the Stoker for S2.", 13., GOLD, false));
+                            }
+                        }
+                    }
+                    if battle.units().any(|u| u.mark().is_some()) {
+                        p.spawn(f.label(
+                            format!("Marked · allies +{}%", sim::battle::SPOTTER_BONUS),
+                            14.,
+                            GOLD,
+                            true,
+                        ));
+                        p.spawn(f.label(
+                            "Orange corners · in view\nBlue corners · last seen",
+                            13.,
+                            WHITE,
                             false,
                         ));
                     }
@@ -1185,18 +1323,23 @@ impl Layout<'_> {
                             } else {
                                 WHITE
                             };
-                            p.spawn(f.label(
-                                line,
-                                if self.tight {
-                                    13.
-                                } else if i == 0 {
-                                    16.
-                                } else {
-                                    14.
-                                },
-                                colour,
-                                i == 0,
-                            ));
+                            let size = if self.tight {
+                                13.
+                            } else if i == 0 {
+                                16.
+                            } else {
+                                14.
+                            };
+                            if i == 0 && !self.state.knacks.is_empty() {
+                                p.spawn(row(6.)).with_children(|p| {
+                                    for &k in &self.state.knacks {
+                                        p.spawn(self.icons.icon(k, size + 4., GOLD));
+                                    }
+                                    p.spawn(f.label(line, size, colour, true));
+                                });
+                            } else {
+                                p.spawn(f.label(line, size, colour, i == 0));
+                            }
                         }
                     });
             }
