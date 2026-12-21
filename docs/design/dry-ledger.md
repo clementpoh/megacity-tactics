@@ -4,6 +4,8 @@
 >
 > **Senate clerk** · Check both sites, keep the list in the tunnel and leave the inquiry out of the public bulletin.
 
+From the city, open [Playtests](../../README.md#playtests) with **Enter**. Use **7** to start, **8** for the desk or **9** to file after withholding the list.
+
 Run `cargo run -- --section dry-ledger`. This standalone investigation leaves the campaign save alone.
 
 ## In the tunnels

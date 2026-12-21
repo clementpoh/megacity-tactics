@@ -1,4 +1,5 @@
 //! Map traversal uses full terrain for a reproducible route, with normal enemy turns.
+mod support;
 use megacity_tactics::{battle_view::BattleSim, playtest::replay_file};
 use sim::{
     battle::{Command, Outcome, Side, trial::*, ward::*},
@@ -14,6 +15,7 @@ use sim::{
     sites::PANORAMA,
     turn::UnitId,
 };
+use support::shortcut;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Route {
@@ -266,19 +268,21 @@ fn check_bulletin(path: &std::path::Path, funds: i32) {
         app.world_mut()
             .query::<&Text>()
             .iter(app.world())
-            .next()
-            .unwrap()
-            .0
-            .clone()
+            .map(|t| t.as_str())
+            .collect::<Vec<_>>()
+            .join("\n")
     };
     let preview = text(&mut app);
-    assert!(preview.contains("Panorama holds a copy") && preview.contains("[1]  Suppress"));
+    assert!(
+        preview.contains("Panorama holds a copy")
+            && shortcut(&mut app, KeyCode::Digit1, "Suppress").is_some()
+    );
     use megacity_tactics::controls::{Bind, Bindings};
     let mut bindings = Bindings::load(path.with_extension("bindings.json")).unwrap();
     bindings.rebind(Bind::One, KeyCode::KeyJ).unwrap();
     app.insert_resource(bindings);
     app.update();
-    assert!(text(&mut app).contains("[J]  Suppress"));
+    assert!(shortcut(&mut app, KeyCode::KeyJ, "Suppress").is_some());
     app.world_mut()
         .resource_mut::<ButtonInput<KeyCode>>()
         .press(KeyCode::KeyJ);
@@ -287,5 +291,5 @@ fn check_bulletin(path: &std::path::Path, funds: i32) {
     assert!(morning.contains("A lift fault"));
     assert!(morning.contains("Hospital listed two contractors"));
     assert!(morning.contains(&format!("Morning funds {funds}")));
-    assert!(!morning.contains("[2]"));
+    assert!(shortcut(&mut app, KeyCode::Digit2, "Selective").is_none());
 }

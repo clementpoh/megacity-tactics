@@ -5,6 +5,7 @@
 //!
 //! - On the city map, 1 to 9 answer the incident in that district, and Space waits a day.
 //! - I inspects the active case, M opens correspondence, and B opens the office.
+//! - Enter opens the standalone playtest list from the map.
 //! - L opens the landmark tour. Left and right change views and Esc returns to the map.
 //! - In a mission, once the results are up, Enter debriefs it and returns to the city.
 //!
@@ -62,11 +63,19 @@ impl CityLayer {
 #[derive(Component, Clone, Copy, Debug)]
 pub struct CityPanel;
 
+/// The map stays on the picker while a standalone mission owns the window.
+/// No campaign dispatch is created, so autosave has no active attempt to capture.
+#[derive(Resource)]
+pub(crate) struct PlayingTrial(sim::sites::Location);
+
 /// The city map: a campaign between missions, shown over the battle.
 pub struct CityPlugin;
 
 impl Plugin for CityPlugin {
     fn build(&self, app: &mut App) {
+        if !app.is_plugin_added::<crate::keycap::KeycapPlugin>() {
+            app.add_plugins(crate::keycap::KeycapPlugin);
+        }
         if !app.world().contains_resource::<CityLayer>() {
             app.insert_resource(CityLayer::prototype());
         }
@@ -82,7 +91,8 @@ impl Plugin for CityPlugin {
                     .pipe(city_keys)
                     .after(bevy::input::InputSystems)
                     .after(bevy::ui::UiSystems::Focus)
-                    .run_if(not(resource_exists::<view::Flight>)),
+                    .run_if(not(resource_exists::<view::Flight>))
+                    .run_if(not(resource_exists::<PlayingTrial>)),
             )
             .add_systems(
                 Update,
@@ -111,6 +121,7 @@ fn city_keys(
     In(click): In<Option<Action>>,
     mut commands: Commands,
     mut keys: ResMut<ButtonInput<KeyCode>>,
+    mouse: Option<ResMut<ButtonInput<MouseButton>>>,
     bindings: Res<Bindings>,
     menu: Option<Res<crate::battle_view::Menu>>,
     mut selection: ResMut<Selection>,
@@ -154,6 +165,46 @@ fn city_keys(
                 }
             }
         }
+        return;
+    }
+    if matches!(selection.screen, Screen::Playtests { .. }) {
+        if keys.just_pressed(BACK) || click == Some(Action::Back) {
+            selection.screen = Screen::Map;
+            return;
+        }
+        let index = match click {
+            Some(Action::Play(i)) => Some(i),
+            _ => DISTRICTS.iter().position(|&b| pressed(b)),
+        };
+        if let Some(start) = index.and_then(|i| crate::playtest::checkpoints::STARTS.get(i))
+            && let Some(mut sim) = sim
+        {
+            match start.launch(&mut sim) {
+                Ok(memory) => {
+                    // Neither a key nor the click that chose a checkpoint may
+                    // also issue an order or file a report on the first frame.
+                    keys.clear();
+                    if let Some(mut mouse) = mouse {
+                        mouse.clear();
+                    }
+                    results.0 = None;
+                    selection.screen = Screen::Playtests { failed: false };
+                    commands.insert_resource(memory);
+                    commands.insert_resource(PlayingTrial(sim.location().expect("trial dispatch")));
+                    commands.remove_resource::<BattlePaused>();
+                }
+                Err(error) => {
+                    warn!("Cannot open {}: {error}", start.label);
+                    selection.screen = Screen::Playtests { failed: true };
+                }
+            }
+        }
+        return;
+    }
+    if selection.screen == Screen::Map
+        && (keys.just_pressed(CONFIRM) || click == Some(Action::Playtests))
+    {
+        selection.screen = Screen::Playtests { failed: false };
         return;
     }
     if let Some(Action::File(site)) = click {
@@ -258,7 +309,7 @@ fn city_keys(
                     Screen::File(sites[shift(index, sites.len())])
                 }
                 Screen::Mail(i) => Screen::Mail(shift(i, city.news.len().max(1))),
-                Screen::Map | Screen::Office => Screen::Map,
+                Screen::Map | Screen::Office | Screen::Playtests { .. } => Screen::Map,
             };
             return;
         }
@@ -613,6 +664,29 @@ mod tests {
         app.world_mut()
             .resource_mut::<ButtonInput<MouseButton>>()
             .reset_all();
+    }
+
+    #[test]
+    fn playtest_buttons_cancel_and_launch_without_a_campaign_dispatch() {
+        let mut app = city_app();
+        let before = app.world().resource::<CityLayer>().campaign.clone();
+        click(&mut app, Action::Playtests);
+        click(&mut app, Action::Back);
+        assert_eq!(app.world().resource::<Selection>().screen, Screen::Map);
+        click(&mut app, Action::Playtests);
+        click(&mut app, Action::Play(5));
+        assert_eq!(app.world().resource::<CityLayer>().campaign, before);
+        assert!(app.world().contains_resource::<PlayingTrial>());
+        assert!(!app.world().contains_resource::<view::Flight>());
+        assert!(!app.world().contains_resource::<BattlePaused>());
+        assert_eq!(app.world().resource::<BattleSim>().log().len(), 178);
+        assert_eq!(
+            app.world_mut()
+                .query::<&CityPanel>()
+                .iter(app.world())
+                .count(),
+            0
+        );
     }
 
     #[test]

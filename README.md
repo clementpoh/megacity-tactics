@@ -27,6 +27,20 @@ headlessly with the same build to print its final simulation hash.
 cargo run -- --replay playtests/<recording>.jsonl
 ```
 
+## Playtests
+
+On the city map, click **Playtests** or press **Enter**. Choose a row by clicking it or pressing its displayed key. If your campaign opens mid-mission, start a separate slot with `cargo run -- --campaign saves/practice.json` to reach the city without touching that mission.
+
+| Mission | Full start | Jump to a decision (default keys) |
+| --- | --- | --- |
+| [East Ward](docs/design/east-ward.md) | **1** | **2** return the sealed register, **3** send a copy, **4** file after the leak |
+| [The Last Tram](docs/design/last-tram.md) | **5** | **6** leave with three safe or stay for Mira |
+| [The Dry Ledger](docs/design/dry-ledger.md) | **7** | **8** send or withhold the shift list, **9** file after withholding |
+
+A checkpoint stops **before** the choice. Right-click the active agent to see the order, or press **Enter** twice. To decline, walk away or end the turn. At the report use **1**, **2** or **3** to compare the consequences across attempts.
+
+**Esc** then **Enter** ends the attempt and returns to Playtests. Pick the same row to try the other choice. **Restart mission** starts from deployment. **Esc** from the list returns to the city. The campaign stays paused, including when you file. Each run records the complete attempt, including the commands that reached the checkpoint. The checkpoints ship inside the game.
+
 ## City view
 
 Click a district label to see its incident and deadline. **Deploy** or **1–4**

@@ -2,6 +2,8 @@
 
 Three people failed to clock out. You have one confirmed survivor, the charge nurse. Amarant wants the patient register back sealed. Panorama wants the entries for the night shift. Two missing contractors give you a reason to check the sign-in sheet at reception.
 
+From the city, open [Playtests](../../README.md#playtests) with **Enter**. Use **1** to start, **2** for the return chute, **3** for the terminal or **4** to file after the leak.
+
 Run `cargo run -- --section east-ward`. This standalone hospital uses the same map each time and leaves campaign saves alone.
 
 1. Press **O** to cycle the markers. Find the **gold nurse** on the middle floor. Give the usual evacuation order from an orthogonally adjacent tile. Keep the route clear until the nurse is safe. If she collapses, use **Stabilise** within melee reach for 2 AP. You can also pull her clear or pick her up. Hand her over on an exit or leave with her. If she dies, the rescue fails. You can still extract the squad and file the report.

@@ -4,6 +4,8 @@ use super::{
     landmarks::{HOUSE, PALACE, SITES},
     signed, view,
 };
+use crate::controls::{Bind, DISTRICTS};
+use crate::keycap::{self, ENTER, ESC, KeyButton, Keycap};
 use crate::results::{FactionNames, MissionResults};
 use bevy::prelude::*;
 use sim::sites::Building;
@@ -27,6 +29,9 @@ const CORAL: Color = Color::srgb(1., 0.57, 0.49);
 pub(super) enum Screen {
     #[default]
     Map,
+    Playtests {
+        failed: bool,
+    },
     Office,
     Mail(usize),
     Tour(usize),
@@ -62,6 +67,8 @@ impl Selection {
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Action {
     Select(usize),
+    Playtests,
+    Play(usize),
     Landmarks,
     Office,
     Mail,
@@ -149,24 +156,58 @@ impl Layout {
         )
     }
     fn button(&self, parent: &mut ChildSpawnerCommands, action: Action, text: impl Into<String>) {
+        let key = match action {
+            Action::Playtests if self.size.x > 1080. => Some(ENTER),
+            Action::Office if self.size.x > 1140. => Some(self.keys.key(Bind::Office).into()),
+            Action::Mail if self.size.x > 1140. => Some(self.keys.key(Bind::Mail).into()),
+            Action::Landmarks if self.size.x > 1020. => Some(self.keys.key(Bind::Landmarks).into()),
+            Action::Wait if self.size.x > 815. => Some(self.keys.key(Bind::Wait).into()),
+            Action::Back => Some(ESC),
+            Action::Play(i) | Action::Launch(i) => Some(self.keys.key(DISTRICTS[i]).into()),
+            Action::Debrief(Disclosure::Suppress) => Some(ENTER),
+            Action::Debrief(Disclosure::Selective) => Some(self.keys.key(Bind::Two).into()),
+            Action::Debrief(Disclosure::Publish) => Some(self.keys.key(Bind::Three).into()),
+            _ => None,
+        };
+        self.control(parent, action, text, key);
+    }
+
+    fn control(
+        &self,
+        parent: &mut ChildSpawnerCommands,
+        action: Action,
+        text: impl Into<String>,
+        key: Option<Keycap>,
+    ) {
         let primary = matches!(action, Action::Launch(_) | Action::Debrief(_));
         let pad = if self.small { 7. } else { 13. };
-        parent.spawn((
-            action,
-            Node {
-                flex_shrink: 0.,
-                padding: UiRect::axes(px(pad), px(if primary { pad } else { pad * 0.65 })),
-                border_radius: BorderRadius::all(px(7)),
-                ..row(0.)
-            },
-            BackgroundColor(action.background(false)),
-            children![self.label(
-                text,
-                if primary { 17. } else { 15. },
-                if primary { INK } else { WHITE },
-                true
-            )],
-        ));
+        parent
+            .spawn((
+                action,
+                KeyButton,
+                Node {
+                    flex_shrink: 0.,
+                    padding: UiRect::axes(px(pad), px(if primary { pad } else { pad * 0.65 })),
+                    border_radius: BorderRadius::all(px(7)),
+                    ..row(if self.small { 5. } else { 7. })
+                },
+                BackgroundColor(action.background(false)),
+            ))
+            .with_children(|p| {
+                if let Some(key) = key {
+                    if self.small {
+                        keycap::compact(p, &self.bold, key);
+                    } else {
+                        keycap::cap(p, &self.bold, key);
+                    }
+                }
+                p.spawn(self.label(
+                    text,
+                    if primary { 17. } else { 15. },
+                    if primary { INK } else { WHITE },
+                    true,
+                ));
+            });
     }
 
     fn header(&self, commands: &mut Commands, c: &Campaign) {
@@ -223,10 +264,10 @@ impl Layout {
                 top: px(m),
                 right: px(m),
                 padding: pad,
-                ..row(m)
+                ..row(8.)
             }))
             .with_children(|p| {
-                if self.size.x > 1090. {
+                if self.size.x > 1270. {
                     p.spawn(self.label(
                         format!("{count} open incident{}", if count == 1 { "" } else { "s" }),
                         16.,
@@ -234,19 +275,72 @@ impl Layout {
                         true,
                     ));
                 }
-                use crate::controls::Bind;
-                for (action, key, label, threshold) in [
-                    (Action::Office, Bind::Office, "HQ", 940.),
-                    (Action::Mail, Bind::Mail, "Mail", 940.),
-                    (Action::Landmarks, Bind::Landmarks, "Landmarks", 825.),
-                    (Action::Wait, Bind::Wait, "Wait a day", 740.),
+                for (action, label) in [
+                    (Action::Playtests, "Playtests"),
+                    (Action::Office, "HQ"),
+                    (Action::Mail, "Mail"),
+                    (Action::Landmarks, "Landmarks"),
+                    (Action::Wait, "Wait a day"),
                 ] {
-                    let text = if self.size.x > threshold {
-                        format!("{label}  [{}]", self.keys.label(key))
-                    } else {
-                        label.to_string()
-                    };
-                    self.button(p, action, text);
+                    self.button(p, action, label);
+                }
+            });
+    }
+
+    fn playtests(&self, commands: &mut Commands, failed: bool) {
+        use crate::playtest::checkpoints::STARTS;
+        use sim::battle::trial::TrialKind::*;
+        let width = (self.size.x - self.margin * 2.).min(540.);
+        commands
+            .spawn(plate(Node {
+                width: px(width),
+                left: px((self.size.x - width) / 2.),
+                top: px(((self.size.y - if self.small { 458. } else { 588. }) / 2.).max(4.)),
+                padding: UiRect::all(px(self.margin)),
+                ..column(if self.small { 3. } else { 5. })
+            }))
+            .with_children(|p| {
+                p.spawn(Node {
+                    justify_content: JustifyContent::SpaceBetween,
+                    ..row(5.)
+                })
+                .with_children(|p| {
+                    p.spawn(self.label("PLAYTESTS", 21., MINT, true));
+                    self.button(p, Action::Back, "City map");
+                });
+                p.spawn(self.label(
+                    "Campaign paused    ·    Each choice starts a new attempt",
+                    15.,
+                    MUTED,
+                    false,
+                ));
+                let mut previous = None;
+                for (i, start) in STARTS.iter().enumerate() {
+                    if previous != Some(start.kind) {
+                        previous = Some(start.kind);
+                        let title = match start.kind {
+                            EastWard => "EAST WARD    /    Rescue the nurse",
+                            LastTram => "THE LAST TRAM    /    Evacuate three people",
+                            DryLedger => "THE DRY LEDGER    /    Investigate both sites",
+                        };
+                        p.spawn(self.label(title, 16., GOLD, true));
+                    }
+                    self.button(p, Action::Play(i), start.label);
+                }
+                if failed {
+                    p.spawn(self.label(
+                        "Could not load this start. Try another.",
+                        15.,
+                        CORAL,
+                        true,
+                    ));
+                } else {
+                    p.spawn(row(6.)).with_children(|p| {
+                        keycap::compact(p, &self.bold, ESC);
+                        p.spawn(self.label("then", 14., MUTED, false));
+                        keycap::compact(p, &self.bold, ENTER);
+                        p.spawn(self.label("Return here from a playtest", 14., MUTED, false));
+                    });
                 }
             });
     }
@@ -280,15 +374,7 @@ impl Layout {
                     self.button(p, Action::File(Building::LANDMARKS[index]), "File");
                     self.button(p, Action::Previous, "Previous");
                     self.button(p, Action::Next, "Next");
-                    self.button(
-                        p,
-                        Action::Back,
-                        if self.small {
-                            "Map"
-                        } else {
-                            "City map    [Esc]"
-                        },
-                    );
+                    self.button(p, Action::Back, if self.small { "Map" } else { "City map" });
                 });
             });
     }
@@ -372,6 +458,7 @@ impl Layout {
                 CityPanel,
                 GlobalZIndex(9),
                 action,
+                KeyButton,
                 Node {
                     position_type: PositionType::Absolute,
                     left: px(pos.x),
@@ -387,23 +474,7 @@ impl Layout {
                 BorderColor::all(border),
             ))
             .with_children(|p| {
-                let n = if self.small { 22. } else { 28. };
-                p.spawn((
-                    Node {
-                        width: px(n),
-                        height: px(n),
-                        justify_content: JustifyContent::Center,
-                        border_radius: BorderRadius::all(px(n)),
-                        ..row(0.)
-                    },
-                    BackgroundColor(if selected { MINT } else { tint }),
-                    children![self.label(
-                        self.keys.label(crate::controls::DISTRICTS[i]),
-                        17.,
-                        INK,
-                        true
-                    )],
-                ));
+                keycap::cap(p, &self.bold, self.keys.key(DISTRICTS[i]));
                 p.spawn(column(2.)).with_children(|p| {
                     p.spawn(self.label(d.name, 17., if selected { MINT } else { WHITE }, true));
                     p.spawn(row(9.)).with_children(|p| {
@@ -452,14 +523,7 @@ impl Layout {
                         self.button(p, Action::File(site), "Dossier");
                     }
                     if c.incident(d.id).is_some() {
-                        self.button(
-                            p,
-                            Action::Launch(i),
-                            format!(
-                                "Deploy    [{}]",
-                                self.keys.label(crate::controls::DISTRICTS[i])
-                            ),
-                        );
+                        self.button(p, Action::Launch(i), "Deploy");
                     }
                 });
             }
@@ -758,6 +822,7 @@ pub(super) fn show_city(
     names: Res<FactionNames>,
     selection: Res<Selection>,
     flight: Option<Res<view::Flight>>,
+    trial: Option<Res<super::PlayingTrial>>,
     panels: Query<Entity, With<CityPanel>>,
     icons: Res<crate::knack_icons::KnackIcons>,
     server: Option<Res<AssetServer>>,
@@ -767,7 +832,7 @@ pub(super) fn show_city(
     let size = windows
         .single()
         .map_or(Vec2::new(1280., 720.), Window::size);
-    let state = (size, flight.is_some());
+    let state = (size, flight.is_some() || trial.is_some());
     if *last == Some(state)
         && !bindings.is_changed()
         && !city.is_changed()
@@ -781,7 +846,10 @@ pub(super) fn show_city(
     for panel in &panels {
         commands.entity(panel).despawn();
     }
-    if flight.is_some() || (city.campaign.mission().is_some() && results.0.is_none()) {
+    if trial.is_some()
+        || flight.is_some()
+        || (city.campaign.mission().is_some() && results.0.is_none())
+    {
         return;
     }
     let small = size.x < 985. || size.y < 625.;
@@ -815,16 +883,13 @@ pub(super) fn show_city(
                 ..row(4.)
             }))
             .with_children(|p| {
-                let selective =
-                    format!("Selective [{}]", bindings.label(crate::controls::Bind::Two));
-                let publish = format!("Publish [{}]", bindings.label(crate::controls::Bind::Three));
                 let choices = &[
-                    (Disclosure::Suppress, "Suppress [Enter]"),
-                    (Disclosure::Selective, selective.as_str()),
-                    (Disclosure::Publish, publish.as_str()),
+                    (Disclosure::Suppress, "Suppress"),
+                    (Disclosure::Selective, "Selective"),
+                    (Disclosure::Publish, "Publish"),
                 ];
                 let options: &[_] = if report.cover_up_cost == 0 {
-                    &[(Disclosure::Suppress, "File report [Enter]")]
+                    &[(Disclosure::Suppress, "File report")]
                 } else {
                     choices
                 };
@@ -900,6 +965,10 @@ pub(super) fn show_city(
                     });
                 }
             });
+        return;
+    }
+    if let Screen::Playtests { failed } = selection.screen {
+        ui.playtests(&mut commands, failed);
         return;
     }
     if selection.screen == Screen::Office {

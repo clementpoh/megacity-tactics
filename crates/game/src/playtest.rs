@@ -20,6 +20,8 @@ use sim::{
     results::Disclosure,
 };
 
+pub(crate) mod checkpoints;
+
 const VERSION: u8 = 16;
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "TrialKind", rename_all = "snake_case")]
@@ -611,20 +613,31 @@ fn write_line(file: &mut File, value: &impl Serialize) -> io::Result<()> {
 
 /// Replay a battle recording using its site and the current rules.
 pub fn replay_file(path: &Path) -> io::Result<SimState> {
-    read_recording(path, |_| {})
+    read_recording(BufReader::new(File::open(path)?), |_| {})
 }
 
-pub(crate) fn trial_commands(path: &Path, kind: TrialKind) -> io::Result<(Vec<Command>, bool)> {
+pub(crate) fn trial_commands(
+    reader: impl BufRead,
+    kind: TrialKind,
+    expected: Option<u64>,
+) -> io::Result<(Vec<Command>, bool)> {
     let mut commands = Vec::new();
-    let state = read_recording(path, |cmd| commands.push(cmd))?;
+    let state = read_recording(reader, |cmd| commands.push(cmd))?;
     if state.battle().and_then(|b| b.trial()).map(|t| t.kind()) != Some(kind) {
         return Err(io::Error::other("recording belongs to another mission"));
+    }
+    if expected.is_some_and(|hash| state_hash(&state) != hash) {
+        return Err(io::Error::other(
+            "checkpoint no longer reaches its decision",
+        ));
     }
     Ok((commands, state.civilian_health()))
 }
 
-fn read_recording(path: &Path, mut observe: impl FnMut(Command)) -> io::Result<SimState> {
-    let mut reader = BufReader::new(File::open(path)?);
+fn read_recording(
+    mut reader: impl BufRead,
+    mut observe: impl FnMut(Command),
+) -> io::Result<SimState> {
     let mut line = Vec::new();
     reader.read_until(b'\n', &mut line)?;
     if !line.ends_with(b"\n") {

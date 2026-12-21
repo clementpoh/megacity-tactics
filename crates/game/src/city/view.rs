@@ -152,6 +152,7 @@ pub(super) struct Street {
 pub(super) fn frame(
     flight: Option<Res<Flight>>,
     selection: Res<super::Selection>,
+    trial: Option<Res<super::PlayingTrial>>,
     mut veil: Query<&mut BackgroundColor, With<Haze>>,
     time: Res<Time>,
     city: Res<CityLayer>,
@@ -166,7 +167,10 @@ pub(super) fn frame(
     else {
         return;
     };
-    let inbound = city.campaign.mission().is_some();
+    let site = trial
+        .map(|t| t.0)
+        .or_else(|| city.campaign.mission().map(|plan| plan.location));
+    let inbound = site.is_some();
     let t = flight
         .as_ref()
         .map_or(if inbound { 1. } else { 0. }, |f| f.progress(inbound));
@@ -231,10 +235,7 @@ pub(super) fn frame(
         if let Some((f, t, c, i)) = street.saved.take() {
             *fog = f;
             *sun = t;
-            (light.color, light.illuminance) = city
-                .campaign
-                .mission()
-                .map_or((c, i), |plan| crate::lighting::section_sun(plan.location));
+            (light.color, light.illuminance) = site.map_or((c, i), crate::lighting::section_sun);
         }
     }
 }

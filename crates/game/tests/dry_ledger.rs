@@ -1,4 +1,5 @@
 //! Scripted routes use full terrain knowledge and normal enemy turns.
+mod support;
 use megacity_tactics::{battle_view::BattleSim, playtest::replay_file};
 use sim::{
     battle::{Command, Outcome, Side, trial::*},
@@ -11,6 +12,7 @@ use sim::{
     results::{Disclosure, mission_report},
     sites::{CAISSON, SENATE},
 };
+use support::shortcut;
 
 fn ledger(sim: &BattleSim) -> &Ledger {
     let Case::DryLedger(l) = sim.battle().unwrap().trial().unwrap().case() else {
@@ -224,20 +226,25 @@ fn check_preview(path: &std::path::Path, route: Route) {
         app.world_mut()
             .query::<&Text>()
             .iter(app.world())
-            .next()
-            .unwrap()
-            .0
-            .clone()
+            .map(|t| t.as_str())
+            .collect::<Vec<_>>()
+            .join("\n")
     };
     let preview = panel(&mut app);
     assert!(preview.contains("THE DRY LEDGER"));
     assert_eq!(preview.contains("Senate +2"), !route.sends());
     let key = if route == Route::Quiet {
-        assert!(preview.contains("[1]  File") && !preview.contains("[2]"));
+        assert!(
+            shortcut(&mut app, KeyCode::Digit1, "File").is_some()
+                && shortcut(&mut app, KeyCode::Digit2, "Selective").is_none()
+        );
         assert!(preview.contains("Cost 0"));
         KeyCode::Digit1
     } else {
-        assert!(preview.contains("[2]  Selective") && preview.contains("[3]  Publish"));
+        assert!(
+            shortcut(&mut app, KeyCode::Digit2, "Selective").is_some()
+                && shortcut(&mut app, KeyCode::Digit3, "Publish").is_some()
+        );
         KeyCode::Digit3
     };
     app.world_mut()

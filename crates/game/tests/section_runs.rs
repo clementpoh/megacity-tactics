@@ -230,15 +230,30 @@ fn two_level_recording_without_a_floor_count_still_loads() {
 }
 
 #[test]
-fn old_orchard_and_ward_recordings_keep_their_injury_rules_on_load() {
-    for trial in [None, Some(TrialKind::EastWard), Some(TrialKind::LastTram)] {
+fn pre_health_studies_and_trials_keep_their_injury_rules_on_load() {
+    use megacity_tactics::playtest::Study;
+    #[derive(Clone, Copy, PartialEq)]
+    enum Mission {
+        Study(Study),
+        Trial(TrialKind),
+    }
+    for (mission, version) in [
+        (Mission::Study(Study::Orchard), 9),
+        (Mission::Study(Study::Stoker), 10),
+        (Mission::Study(Study::LargeStoker), 14),
+        (Mission::Study(Study::Bulwark), 15),
+        (Mission::Trial(TrialKind::EastWard), 9),
+        (Mission::Trial(TrialKind::LastTram), 10),
+        (Mission::Trial(TrialKind::DryLedger), 11),
+    ] {
         let dir = tempfile::tempdir().unwrap();
         let mut sim = BattleSim::new(sim::prototype_map::prototype_state());
         sim.record_to(dir.path().into());
-        if let Some(kind) = trial {
-            sim.launch_trial(kind, None).unwrap();
-        } else {
-            sim.launch_study(megacity_tactics::playtest::Study::Orchard);
+        match mission {
+            Mission::Study(study) => sim.launch_study(study),
+            Mission::Trial(kind) => {
+                sim.launch_trial(kind, None).unwrap();
+            }
         }
         assert!(sim.state().civilian_health());
         let legacy = sim.start().clone().with_legacy_injuries();
@@ -250,13 +265,8 @@ fn old_orchard_and_ward_recordings_keep_their_injury_rules_on_load() {
             .path();
         let mut header: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
-        header["version"] = if trial == Some(TrialKind::LastTram) {
-            10
-        } else {
-            9
-        }
-        .into();
-        if trial == Some(TrialKind::EastWard) {
+        header["version"] = version.into();
+        if mission == Mission::Trial(TrialKind::EastWard) {
             header["east_ward"] = true.into();
             header.as_object_mut().unwrap().remove("trial");
         }
@@ -269,7 +279,7 @@ fn old_orchard_and_ward_recordings_keep_their_injury_rules_on_load() {
         let loaded = replay_file(&file).unwrap();
         assert!(!loaded.civilian_health());
         assert_eq!(state_hash(&loaded), state_hash(&legacy));
-        if let Some(kind) = trial {
+        if let Mission::Trial(kind) = mission {
             sim.launch_trial(kind, Some(&file)).unwrap();
             assert_eq!(state_hash(sim.state()), state_hash(&legacy));
             sim.restart();

@@ -224,7 +224,7 @@ impl Item {
     }
 }
 
-fn ap(units: u16) -> String {
+pub(super) fn ap(units: u16) -> String {
     format!("{} AP", f32::from(units) / f32::from(UNITS_PER_AP))
 }
 

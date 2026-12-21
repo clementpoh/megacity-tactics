@@ -2,10 +2,11 @@
 //! clicking a control never also selects a tile behind it.
 use super::icons::Icon;
 use super::{
-    BattlePaused, BattleSim, CombatLogExpanded, ShotHover, civic_status, explain, squad_active,
-    unit_status,
+    BattlePaused, BattleSim, CombatLogExpanded, Prompt, ShotHover, civic_status, explain,
+    squad_active, unit_status,
 };
 use crate::View;
+use crate::keycap::{self, ENTER, ESC, KeyButton, Keycap, cap, compact};
 pub(crate) mod menu;
 use crate::camera::{CameraFocus, CameraRig, CameraTarget, squad_centre};
 use crate::controls::{Bind, Bindings, Keyboard, SELECT};
@@ -310,6 +311,14 @@ fn row(gap: f32) -> Node {
     }
 }
 
+fn hint_row() -> Node {
+    Node {
+        flex_wrap: FlexWrap::Wrap,
+        row_gap: px(3),
+        ..row(11.)
+    }
+}
+
 fn column(gap: f32) -> Node {
     Node {
         flex_direction: FlexDirection::Column,
@@ -359,6 +368,32 @@ impl HudAssets {
         ));
     }
 
+    fn hint(&self, p: &mut ChildSpawnerCommands, keys: &[Keycap], title: &str) {
+        p.spawn(row(4.)).with_children(|p| {
+            for &key in keys {
+                compact(p, &self.bold, key);
+            }
+            p.spawn(self.label(title, 13., MUTED, false));
+        });
+    }
+
+    fn navigation(&self, p: &mut ChildSpawnerCommands, keys: &Bindings, title: &str) {
+        let arrows = [Bind::WestAlt, Bind::NorthAlt, Bind::SouthAlt, Bind::EastAlt]
+            .map(|b| keys.key(b).into());
+        self.hint(p, &arrows, title);
+    }
+
+    fn chord(&self, p: &mut ChildSpawnerCommands, keys: &Bindings, b: Bind) {
+        compact(p, &self.bold, keys.key(b));
+        let mouse = match b {
+            Bind::Fire | Bind::Shove => Keycap::LeftClick,
+            Bind::Floors => Keycap::Wheel,
+            _ => return,
+        };
+        p.spawn(self.label("+", 12., MUTED, true));
+        compact(p, &self.bold, mouse);
+    }
+
     fn portrait(&self, parent: &mut ChildSpawnerCommands, unit: &sim::battle::Unit, size: f32) {
         if unit.side() == Side::Squad
             && let Some(set) = self.portraits.as_ref()
@@ -390,22 +425,6 @@ impl HudAssets {
         )
     }
 
-    fn keycap(&self, p: &mut ChildSpawnerCommands, key: &str, primary: bool) {
-        p.spawn((
-            Node {
-                padding: UiRect::axes(px(4), px(2)),
-                border_radius: BorderRadius::all(px(4)),
-                ..default()
-            },
-            BackgroundColor(if primary {
-                Color::srgba(0., 0., 0., 0.12)
-            } else {
-                INK
-            }),
-            children![self.label(key, 12., if primary { INK } else { MINT }, true)],
-        ));
-    }
-
     fn button(
         &self,
         parent: &mut ChildSpawnerCommands,
@@ -427,6 +446,7 @@ impl HudAssets {
         let stacked = matches!(layout, ButtonLayout::Stacked);
         parent
             .spawn((
+                KeyButton,
                 action,
                 Node {
                     height: px(height),
@@ -446,7 +466,11 @@ impl HudAssets {
                     if !stacked {
                         p.spawn(self.label(title, font, color, true));
                     }
-                    self.keycap(p, keys.label(binding), primary);
+                    if matches!(layout, ButtonLayout::Full) {
+                        cap(p, &self.bold, keys.key(binding));
+                    } else {
+                        compact(p, &self.bold, keys.key(binding));
+                    }
                 };
                 if stacked {
                     p.spawn(row(gap)).with_children(contents);
@@ -467,6 +491,8 @@ pub(super) struct Snapshot {
     size: Vec2,
     level: Option<u8>,
     hint: Option<String>,
+    prompts: Vec<(Prompt, String)>,
+    cursor: bool,
     knacks: Vec<sim::soldiers::Knack>,
     hint_left: bool,
     tile_left: Option<f32>,
@@ -511,14 +537,22 @@ pub(super) fn render(
                     .is_some_and(|p| p.x > w.width() * 0.5 && p.y > w.height() * 0.45)
             }) && !expanded.0,
         knacks: aim.knacks.clone(),
-        hint: aim
-            .text
-            .clone()
-            .or_else(|| sim.refusal().map(|e| explain(e).to_owned()))
-            .or_else(|| {
-                super::cross_level(&sim)
-                    .map(|_| format!("{} · Change floor here", bindings.label(Bind::Cross)))
-            }),
+        hint: aim.text.clone().or_else(|| {
+            aim.prompts
+                .is_empty()
+                .then(|| sim.refusal().map(|e| explain(e).to_owned()))
+                .flatten()
+        }),
+        prompts: if aim.text.is_none()
+            && aim.prompts.is_empty()
+            && sim.refusal().is_none()
+            && super::cross_level(&sim).is_some()
+        {
+            vec![(Prompt::Action(Bind::Cross), "Change floor here".into())]
+        } else {
+            aim.prompts.clone()
+        },
+        cursor: menu.cursor(),
         help: input.help && input.generation == sim.generation,
         log: expanded.0,
         page: input.page,
@@ -687,6 +721,7 @@ impl Layout<'_> {
 
     fn civic(&self, commands: &mut Commands, sim: &BattleSim) {
         let f = self.assets;
+        let compact_trial = self.tight && sim.battle().is_some_and(|b| b.trial().is_some());
         let (report, band, witnesses, press) = civic_status(sim.state(), sim.context());
         let color = match report.scrutiny_band {
             Band::Low => MINT,
@@ -698,12 +733,18 @@ impl Layout<'_> {
             .spawn(plate(Node {
                 right: px(m),
                 top: px(if self.state.size.x < 740. { 78. } else { m }),
-                width: px(if self.tight { 203 } else { 248 }),
+                width: px(if compact_trial {
+                    246
+                } else if self.tight {
+                    203
+                } else {
+                    248
+                }),
                 padding: UiRect::axes(
                     px(if self.tight { 10 } else { 15 }),
                     px(if self.tight { 7 } else { 12 }),
                 ),
-                ..column(4.)
+                ..column(if compact_trial { 2. } else { 4. })
             }))
             .with_children(|p| {
                 if let Some(b) = sim.battle() {
@@ -887,8 +928,10 @@ impl Layout<'_> {
                     }
                 }
                 if let Some(location) = sim.location() {
-                    p.spawn(f.label(location.title(), 14., GOLD, true));
-                    p.spawn(f.label(location.section(), 14., MUTED, false));
+                    if !compact_trial {
+                        p.spawn(f.label(location.title(), 14., GOLD, true));
+                        p.spawn(f.label(location.section(), 14., MUTED, false));
+                    }
                     if !self.tight && sim.battle().is_none_or(|b| b.trial().is_none()) {
                         p.spawn(f.label(
                             crate::city::fittings::traces::call(location),
@@ -919,10 +962,23 @@ impl Layout<'_> {
                         }
                         let obj = b.objective();
                         if let Some(w) = b.trial() {
-                            for (text, colour) in
+                            for (key, text, colour) in
                                 crate::trial::briefing(sim, b, w, &self.state.keys)
                             {
-                                p.spawn(f.label(text, 13., colour, true));
+                                let text = f.label(
+                                    text,
+                                    if compact_trial { 12. } else { 13. },
+                                    colour,
+                                    true,
+                                );
+                                if let Some(key) = key {
+                                    p.spawn(row(5.)).with_children(|p| {
+                                        compact(p, &f.bold, key);
+                                        p.spawn(text);
+                                    });
+                                } else {
+                                    p.spawn(text);
+                                }
                             }
                         } else {
                             p.spawn(f.label(obj.task().brief(), 14., WHITE, true));
@@ -1152,61 +1208,70 @@ impl Layout<'_> {
             .iter()
             .filter(|b| b.scope() == crate::controls::Scope::Battle)
             .collect();
-        let compact = self.state.size.y < 610. || self.state.size.x < 620.;
-        let font = if compact { 12. } else { 14. };
-        let width: f32 = if compact { 530. } else { 620. };
+        let short = self.state.size.y < 640.;
+        let columns = if short { 3 } else { 2 };
+        let font = if short { 12. } else { 14. };
+        let width: f32 = if short { 700. } else { 628. };
         let card = Node {
             position_type: PositionType::Absolute,
             right: px(self.margin),
             bottom: px(bottom),
             width: px(width.min(self.state.size.x - 2. * self.margin)),
-            padding: UiRect::all(px(12)),
+            padding: UiRect::all(px(if short { 8. } else { 12. })),
             border_radius: BorderRadius::all(px(10)),
-            ..column(5.)
+            ..column(if short { 3. } else { 6. })
         };
-        let title = format!(
-            "CONTROLS     /     {} to close     ·     Esc for menu and key bindings",
-            keys.label(Bind::Help)
-        );
-        let shortcuts = "Click to move or target   ·   Right-click for actions   ·   Wheel to zoom";
-        let navigation = format!(
-            "Enter   Tile cursor / actions / confirm    ·    {} {} {} {}   Navigate    ·    Esc   Back",
-            keys.label(Bind::WestAlt),
-            keys.label(Bind::NorthAlt),
-            keys.label(Bind::SouthAlt),
-            keys.label(Bind::EastAlt)
-        );
-        let legend = "Blue water    ·    Orange power    ·    Yellow gas    ·    Green leaving    ·    Purple witness";
         let background = BackgroundColor(Color::srgb(0.04, 0.105, 0.14));
+        let legend = "MAP KEY    ·    Green 3+ AP    ·    Yellow 1–2    ·    Red 0";
+        let map = "Blue water    ·    Orange power    ·    Yellow gas    ·    Green leaving    ·    Purple witness";
         commands
             .spawn((Panel, card, background))
             .with_children(|p| {
-                p.spawn(f.label(title, font, MINT, true));
-                p.spawn(f.label(shortcuts, font, WHITE, false));
-                p.spawn(f.label(navigation, font, MINT, true));
-                p.spawn(row(12.)).with_children(|p| {
-                    for group in actions.chunks(actions.len().div_ceil(2)) {
-                        let stack = column(if compact { 0. } else { 2. });
-                        p.spawn(stack).with_children(|p| {
+                p.spawn(hint_row()).with_children(|p| {
+                    p.spawn(f.label("CONTROLS", 14., MINT, true));
+                    f.hint(p, &[keys.key(Bind::Help).into()], "Close");
+                    f.hint(p, &[ESC], "Back");
+                    p.spawn(f.label("Hold the key for combined actions", 12., MUTED, false));
+                });
+                p.spawn(hint_row()).with_children(|p| {
+                    f.hint(p, &[Keycap::LeftClick], "Left · Move or target");
+                    f.hint(p, &[Keycap::RightClick], "Right · Actions");
+                    f.hint(p, &[Keycap::Wheel], "Wheel · Zoom");
+                    f.hint(p, &[ENTER], "Cursor / confirm");
+                    f.navigation(p, keys, "Navigate");
+                });
+                p.spawn(row(8.)).with_children(|p| {
+                    for group in actions.chunks(actions.len().div_ceil(columns)) {
+                        p.spawn(Node {
+                            flex_basis: px(0),
+                            flex_grow: 1.,
+                            ..column(if short { 1. } else { 3. })
+                        })
+                        .with_children(|p| {
                             for &&b in group {
-                                let key = Node {
-                                    width: px(if compact { 77. } else { 90. }),
-                                    ..default()
-                                };
                                 p.spawn(row(4.)).with_children(|p| {
-                                    p.spawn((key, f.label(keys.label(b), font, GOLD, true)));
+                                    p.spawn(Node {
+                                        min_width: px(if short { 71. } else { 88. }),
+                                        ..row(4.)
+                                    })
+                                    .with_children(|p| f.chord(p, keys, b));
                                     if let Some(icon) = Icon::binding(b) {
                                         f.icon(p, icon, font, WHITE);
                                     }
-                                    p.spawn(f.label(b.title(), font, WHITE, false));
+                                    let title = match b {
+                                        Bind::Fire => "Force shot",
+                                        Bind::Shove => "Shove",
+                                        Bind::Floors => "Change floor",
+                                        _ => b.title(),
+                                    };
+                                    p.spawn(f.label(title, font, WHITE, false));
                                 });
                             }
                         });
                     }
                 });
-                let map = "MAP KEY    ·    Green 3+ AP    ·    Yellow 1–2    ·    Red 0";
-                p.spawn(f.label(map, font, MINT, true));
-                p.spawn(f.label(legend, font, WHITE, false));
+                p.spawn(f.label(legend, font, MINT, true));
+                p.spawn(f.label(map, font, WHITE, false));
             });
     }
 
@@ -1231,16 +1296,16 @@ impl Layout<'_> {
                     ..column(8.)
                 }))
                 .with_children(|p| {
-                    p.spawn(f.label(
-                        format!(
-                            "COMBAT LOG     {} / {pages}     {} to close",
-                            pages - page,
-                            self.state.keys.label(Bind::Log)
-                        ),
-                        14.,
-                        MINT,
-                        true,
-                    ));
+                    p.spawn(row(6.)).with_children(|p| {
+                        p.spawn(f.label(
+                            format!("COMBAT LOG     {} / {pages}", pages - page),
+                            14.,
+                            MINT,
+                            true,
+                        ));
+                        compact(p, &f.bold, self.state.keys.key(Bind::Log));
+                        p.spawn(f.label("Close", 13., MUTED, false));
+                    });
                     let text = if lines.is_empty() {
                         "No events yet".into()
                     } else {
@@ -1268,7 +1333,10 @@ impl Layout<'_> {
                         }
                     });
                 });
-        } else if !lines.is_empty() && !(self.state.hint_left && self.state.hint.is_some()) {
+        } else if !lines.is_empty()
+            && !(self.state.hint_left
+                && (self.state.hint.is_some() || !self.state.prompts.is_empty()))
+        {
             commands
                 .spawn(plate(Node {
                     bottom: px(bottom),
@@ -1283,8 +1351,8 @@ impl Layout<'_> {
                 });
         }
         if !self.state.help {
-            let message = self.state.hint.as_deref();
-            if let Some(text) = message
+            let text = self.state.hint.as_deref().unwrap_or_default();
+            if (!text.is_empty() || !self.state.prompts.is_empty())
                 && (!self.state.log || self.state.size.x >= 760.)
             {
                 // Give Bevy a definite text width when the tile card narrows
@@ -1340,6 +1408,31 @@ impl Layout<'_> {
                             } else {
                                 p.spawn(f.label(line, size, colour, i == 0));
                             }
+                        }
+                        for (prompt, label) in &self.state.prompts {
+                            p.spawn(row(5.)).with_children(|p| {
+                                match *prompt {
+                                    Prompt::Action(b) => f.chord(p, &self.state.keys, b),
+                                    Prompt::Click => compact(p, &f.bold, Keycap::LeftClick),
+                                }
+                                if *prompt == Prompt::Action(Bind::Quick)
+                                    && self.state.knacks.contains(&sim::soldiers::Knack::Quickdraw)
+                                {
+                                    p.spawn(self.icons.icon(
+                                        sim::soldiers::Knack::Quickdraw,
+                                        18.,
+                                        GOLD,
+                                    ));
+                                }
+                                p.spawn(f.label(label, 14., WHITE, true));
+                            });
+                        }
+                        if self.state.cursor {
+                            p.spawn(hint_row()).with_children(|p| {
+                                f.navigation(p, &self.state.keys, "Move");
+                                f.hint(p, &[ENTER], "Actions");
+                                f.hint(p, &[ESC], "Back");
+                            });
                         }
                     });
             }

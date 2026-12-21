@@ -6,6 +6,8 @@ The Market owner wants three people out of the South arcade. A maintenance worke
 >
 > **Senate duty desk** · Get three people off the concourse before the cameras get there.
 
+From the city, open [Playtests](../../README.md#playtests) with **Enter**. Use **5** to start or **6** for the final agent at the exit while Mira is still inside.
+
 Run `cargo run -- --section last-tram`. This standalone case leaves campaign saves alone.
 
 ## How to play

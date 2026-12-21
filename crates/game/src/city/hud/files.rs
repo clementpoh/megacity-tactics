@@ -339,7 +339,8 @@ impl Layout {
                     } else {
                         p.spawn(self.label(dispatch_note(site), 15., INK, false));
                     }
-                    self.button(p, Action::Launch(i), "Deploy squad");
+                    // The dossier accepts only a click to dispatch.
+                    self.control(p, Action::Launch(i), "Deploy squad", None);
                 } else if let Some(a) = c.incident(d.id) {
                     self.button(
                         p,
@@ -753,7 +754,7 @@ impl Layout {
                 p.spawn(self.label(message, 15., INK, false));
                 p.spawn(self.label("Waiting advances all incident deadlines.", 14., SEAL, true));
                 p.spawn(row(6.)).with_children(|p| {
-                    self.button(p, Action::Wait, "Wait a day");
+                    self.control(p, Action::Wait, "Wait a day", None);
                     self.button(p, Action::Back, "City map");
                 });
             });

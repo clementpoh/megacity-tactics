@@ -188,7 +188,7 @@ names!(
     Numpad9
 );
 
-fn pair(key: KeyCode) -> [KeyCode; 2] {
+pub(crate) fn pair(key: KeyCode) -> [KeyCode; 2] {
     use KeyCode::*;
     match key {
         ShiftLeft | ShiftRight => [ShiftLeft, ShiftRight],
@@ -200,9 +200,29 @@ fn pair(key: KeyCode) -> [KeyCode; 2] {
 fn code(key: KeyCode) -> Option<&'static str> {
     KEYS.iter().find(|(k, _)| *k == key).map(|(_, name)| *name)
 }
-fn label(key: KeyCode) -> &'static str {
+pub(crate) fn arrow_rotation(key: KeyCode) -> Option<f32> {
     use KeyCode::*;
     match key {
+        ArrowRight => Some(0.),
+        ArrowDown => Some(90.),
+        ArrowLeft => Some(180.),
+        ArrowUp => Some(-90.),
+        _ => None,
+    }
+}
+
+pub(crate) fn label(key: KeyCode) -> &'static str {
+    use KeyCode::*;
+    match key {
+        Escape => "Esc",
+        Enter => "Enter",
+        Backquote => "`",
+        Backslash => "\\",
+        Slash => "/",
+        Quote => "'",
+        Semicolon => ";",
+        PageUp => "PgUp",
+        PageDown => "PgDn",
         Comma => ",",
         Period => ".",
         BracketLeft => "[",
@@ -347,9 +367,6 @@ impl Keyboard<'_> {
         self.map
             .as_ref()
             .map_or_else(|| b.default_key(), |m| m.key(b))
-    }
-    pub fn label(&self, b: Bind) -> &'static str {
-        label(self.key(b))
     }
     pub fn back(&self) -> bool {
         self.keys.as_ref().is_some_and(|k| k.just_pressed(BACK))
