@@ -16,6 +16,7 @@ use sim::replay::state_hash;
 fn main() -> std::io::Result<()> {
     let mut args = std::env::args_os().skip(1);
     let mut section = None;
+    let mut morning = false;
     let mut trial = None;
     use megacity_tactics::playtest::Study;
     let mut study = None;
@@ -37,7 +38,9 @@ fn main() -> std::io::Result<()> {
             && let Some(id) = args.next()
             && args.next().is_none()
         {
-            if id == "stoker" {
+            if id == "morning-shift" {
+                morning = true;
+            } else if id == "stoker" {
                 study = Some(Study::Stoker);
             } else if id == "stoker-large" {
                 study = Some(Study::LargeStoker);
@@ -57,7 +60,7 @@ fn main() -> std::io::Result<()> {
                     .ok_or_else(|| {
                         std::io::Error::other(concat!(
                             "choose a section with --section ",
-                            "senate|amarant|caisson|residence|market|excavation|stoker|stoker-large|bulwark|east-ward|last-tram|dry-ledger|orchard"
+                            "senate|amarant|caisson|residence|market|excavation|stoker|stoker-large|bulwark|east-ward|last-tram|dry-ledger|orchard|morning-shift"
                         ))
                     })?;
                 section = Some(plan);
@@ -124,7 +127,9 @@ fn main() -> std::io::Result<()> {
     app.world_mut()
         .resource_mut::<BattleSim>()
         .record_to("playtests".into());
-    if let Some((kind, file)) = trial {
+    if morning {
+        app.add_plugins(megacity_tactics::battle_view::MorningShiftPlugin);
+    } else if let Some((kind, file)) = trial {
         let fog = app
             .world_mut()
             .resource_mut::<BattleSim>()

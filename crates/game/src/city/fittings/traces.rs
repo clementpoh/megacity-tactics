@@ -182,6 +182,20 @@ pub(super) fn desk_model(area: Area) -> Option<Piece> {
 pub(crate) fn inspect(sim: &crate::battle_view::BattleSim, cell: GridPos) -> Option<&'static str> {
     let part = sim.state().grid().get(cell)?;
     if sim.is_orchard() && part.kind != PartKind::Rubble {
+        if cell.x == sim::orchard::LIFT.x
+            && cell.y == sim::orchard::LIFT.y
+            && sim.state().grid().fixture(cell).is_none()
+        {
+            return Some("Inspection lift offline · Use the stairs at either end of the arcade.");
+        }
+        if cell == sim::orchard::RADIO
+            && sim
+                .battle()
+                .and_then(|b| b.objective().search())
+                .is_some_and(|s| !s.radio)
+        {
+            return Some("Duty radio · Move beside the desk to log the transmission.");
+        }
         return super::orchard::inspect(cell);
     }
     let site = sim.location()?;

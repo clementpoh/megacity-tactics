@@ -1,6 +1,7 @@
 //! Capture Calyx, the tour, an incident file, mail, the headquarters and a Hub deployment.
 //! Run with `cargo run --example calyx_landmarks_check -- <directory> [width height]`.
 //! Append `orchard` for the opening, both decks, four details and a live descent.
+//! Use "morning-shift" for the investigation and search, or "personnel" for hiring and squad review.
 //! Append `sections` after the dimensions for six sets of tactical views.
 //! Use `playtests` for city and trial controls, including a remapped shortcut.
 //! Use `areas` instead for one front section per area in registry order.
@@ -90,7 +91,10 @@ fn main() {
     })
     .add_plugins(ResultsPlugin)
     .insert_resource(prototype_faction_names());
-    if mode.as_deref() == Some("orchard") {
+    if mode.as_deref() == Some("morning-shift") {
+        app.add_plugins(megacity_tactics::battle_view::MorningShiftPlugin)
+            .add_systems(PreUpdate, morning_shift.after(bevy::input::InputSystems));
+    } else if mode.as_deref() == Some("orchard") {
         app.world_mut()
             .resource_mut::<megacity_tactics::battle_view::BattleSim>()
             .launch_study(megacity_tactics::playtest::Study::Orchard);
@@ -100,6 +104,13 @@ fn main() {
                 Update,
                 study.after(megacity_tactics::fog::apply_terrain_fog),
             );
+    } else if mode.as_deref() == Some("personnel") {
+        app.add_plugins(CityPlugin).add_systems(
+            PreUpdate,
+            personnel
+                .after(bevy::input::InputSystems)
+                .before(bevy::ui::UiSystems::Focus),
+        );
     } else if mode.as_deref() == Some("profile") {
         profile::setup(&mut app);
     } else if matches!(
@@ -535,4 +546,109 @@ fn capture(commands: &mut Commands, camera: &RenderTarget, out: &Output, n: usiz
             camera.as_image().expect("offscreen camera").clone(),
         ))
         .observe(save_to_disk(out.0.join(format!("{n:04}.png"))));
+}
+
+fn morning_shift(
+    mut sim: ResMut<megacity_tactics::battle_view::BattleSim>,
+    mut frame: Local<usize>,
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    mut commands: Commands,
+    camera: Single<&RenderTarget, With<Camera3d>>,
+    out: Res<Output>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    *frame += 1;
+    keys.reset_all();
+    match *frame {
+        50 | 90 | 130 | 170 | 210 | 250 | 415 => keys.press(KeyCode::Enter),
+        45 | 85 | 125 | 165 | 205 | 245 => {
+            capture(&mut commands, &camera, &out, (*frame - 45) / 40)
+        }
+        300 => capture(&mut commands, &camera, &out, 6),
+        343 => capture(&mut commands, &camera, &out, 7),
+        405 => capture(&mut commands, &camera, &out, 8),
+        455 => capture(&mut commands, &camera, &out, 9),
+        460 => {
+            use sim::{battle::Command, civilians::CivilianId, grid::GridPos, turn::UnitId};
+            let unit = UnitId(1);
+            for (x, y) in [(6, 4), (7, 3)] {
+                sim.send(Command::Move {
+                    unit,
+                    to: GridPos { x, y, z: 1 },
+                });
+            }
+            sim.send(Command::Evacuate {
+                unit,
+                civilian: CivilianId(1),
+            });
+            assert_eq!(sim.refusal(), None);
+            sim.send(Command::EndTurn);
+        }
+        490 | 615 => {
+            use sim::{battle::Command, grid::GridPos, turn::UnitId};
+            let route = if *frame == 490 {
+                [(2, 6, 1), (1, 7, 1)]
+            } else {
+                [(1, 7, 0), (2, 7, 0)]
+            };
+            for (x, y, z) in route {
+                sim.send(Command::Move {
+                    unit: UnitId(3),
+                    to: GridPos { x, y, z },
+                });
+                assert_eq!(sim.refusal(), None);
+            }
+        }
+        525 | 665 => {
+            for _ in 0..4 {
+                sim.send(sim::battle::Command::EndTurn);
+            }
+        }
+        610 => sim.send(sim::battle::Command::EndTurn),
+        650 => capture(&mut commands, &camera, &out, 10),
+        750 => {
+            assert!(sim.battle().unwrap().objective().search().unwrap().contact);
+            capture(&mut commands, &camera, &out, 11);
+        }
+        770 => {
+            exit.write(AppExit::Success);
+        }
+        _ => {}
+    }
+}
+
+fn personnel(
+    mut frame: Local<usize>,
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    mut city: ResMut<CityLayer>,
+    mut commands: Commands,
+    camera: Single<&RenderTarget, With<Camera3d>>,
+    out: Res<Output>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    *frame += 1;
+    keys.reset_all();
+    match *frame {
+        45 => keys.press(KeyCode::KeyB),
+        47 => keys.press(KeyCode::ArrowLeft),
+        53 => keys.press(KeyCode::Escape),
+        55 => {
+            city.campaign.recruit().expect("day one application");
+            city.campaign.recruit().expect("sixth field agent");
+            city.news = city.campaign.wait().expect("next day");
+            keys.press(KeyCode::Escape);
+        }
+        60 | 64 | 71 => keys.press(KeyCode::Digit4),
+        72 => keys.press(KeyCode::Enter),
+        51 | 58 | 62 | 70 | 145 => capture(&mut commands, &camera, &out, *frame),
+        160 => {
+            let plan = city.campaign.mission().expect("rescue");
+            let contact = plan.contact.expect("named contact");
+            let lineup = plan.lineup.expect("staffed rescue");
+            assert_eq!(lineup.members().count(), 6);
+            assert!(lineup.members().any(|s| s.id == contact.agent));
+            exit.write(AppExit::Success);
+        }
+        _ => {}
+    }
 }

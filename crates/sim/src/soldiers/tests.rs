@@ -24,6 +24,46 @@ fn launch(c: &mut Campaign) -> MissionPlan {
     c.launch(d).unwrap()
 }
 
+#[test]
+fn ordinary_dispatch_grows_from_four_to_six_without_changing_old_assignments() {
+    let (mut c, _) = Campaign::prototype();
+    let four = launch(&mut c.clone());
+    assert_eq!(four.lineup.unwrap().members().count(), 4);
+    let fifth = c.recruit().unwrap();
+    assert_eq!(fifth.id, SoldierId(5));
+    let five = launch(&mut c.clone());
+    assert_eq!(five.lineup.unwrap().members().count(), 5);
+    let state = five.start();
+    let battle = state.battle().unwrap();
+    assert_eq!(battle.unit(UnitId(5)).unwrap().soldier(), Some(fifth));
+    assert!(battle.unit(UnitId(6)).is_none());
+    let sixth = c.recruit().unwrap();
+    assert_eq!(sixth.id, SoldierId(6));
+    let six = launch(&mut c.clone());
+    assert_eq!(six.lineup.unwrap().at(UnitId(6)), Some(sixth));
+    assert_eq!(c.clone().launch_pre_selection(four.district).unwrap(), four);
+    assert_eq!(
+        c.clone()
+            .launch_pre_proficiency(four.district)
+            .unwrap()
+            .lineup
+            .unwrap()
+            .members()
+            .count(),
+        4
+    );
+    let before = c.clone();
+    assert_eq!(
+        c.launch_with_squad(four.district, &[1, 2, 3, 4, 5, 6, 1].map(SoldierId)),
+        Err(CityError::WrongSquad)
+    );
+    assert_eq!(c, before);
+    let small = c
+        .launch_with_squad(four.district, &[1, 2, 3, 4].map(SoldierId))
+        .unwrap();
+    assert_eq!(state_hash(&small.start()), state_hash(&four.start()));
+}
+
 // The same deployment and report path as a campaign, on a tiny deterministic floor.
 fn field(plan: MissionPlan) -> SimState {
     let mut grid = TileGridBuilder::new(6, 6, 1);
@@ -123,7 +163,10 @@ fn bleeding_expires_and_a_second_hit_is_fatal() {
 fn debrief_recovers_agents_promotes_reserves_and_applies_real_hits_once() {
     let (mut c, _) = Campaign::prototype();
     let reserve = c.recruit().unwrap();
-    let plan = launch(&mut c);
+    let district = launch(&mut c.clone()).district;
+    let plan = c
+        .launch_with_squad(district, &[1, 2, 3, 4].map(SoldierId))
+        .unwrap();
     let mut s = field(plan);
     fall(&mut s);
     send(&mut s, Command::EndTurn);
@@ -140,6 +183,8 @@ fn debrief_recovers_agents_promotes_reserves_and_applies_real_hits_once() {
     assert_eq!(b.outcome(), Some(Outcome::SquadWon));
     assert_eq!(b.unit(MEDIC).unwrap().soldier().unwrap().aim, 0);
     let report = mission_report(&s, plan.context);
+    // Victory alone recovered the patient. The adjacent agent didn't intervene.
+    assert!(report.assistance.is_empty());
     let mut wrong = report.clone();
     wrong.soldiers.swap(0, 1);
     assert_eq!(c.debrief(&wrong), Err(CityError::WrongSquad));
@@ -200,6 +245,7 @@ fn losing_the_squad_requires_new_people_and_never_reuses_an_identity() {
     assert_eq!(r.outcome, Some(Outcome::EnemyWon));
     c.debrief(&r).unwrap();
     assert_eq!(c.roster().losses(), 4);
+    assert_eq!(c.memorial().count(), 4);
     let d = c
         .districts()
         .iter()
@@ -211,6 +257,7 @@ fn losing_the_squad_requires_new_people_and_never_reuses_an_identity() {
     assert_eq!(c, before);
     let hire = c.recruit().unwrap();
     assert!(hire.id.0 > 4);
+    assert!(c.memorial().all(|loss| loss.agent != hire.id));
     assert_eq!(c.funding(), before.funding() - 40);
     let start = launch(&mut c).start();
     let b = start.battle().unwrap();
@@ -410,7 +457,7 @@ fn a_stray_enemy_hit_only_trains_general_aim() {
         Unit::new(ENEMY, Side::Enemy, at(5, 5), 12, 5),
         Unit::new(UnitId(11), Side::Enemy, at(6, 5), 12, 4),
     ]);
-    b.deploy(plan.lineup.unwrap());
+    b.deploy(Lineup::checked([plan.lineup.unwrap().at(LEAD)]).unwrap());
     let mut s = SimState::mission(crate::prototype_map::prototype_map(), 4, b, 0);
     let order = replay::Command::Battle(Command::QuickShot {
         unit: LEAD,
@@ -565,3 +612,166 @@ fn senate_aid_after_a_wipe_costs_standing_and_the_next_win() {
 }
 
 mod knack_cases;
+
+#[test]
+fn reflex_can_change_the_opening_actor_without_creating_extra_ap() {
+    let roster = Roster::default();
+    let recruit = (1..=128)
+        .filter_map(|day| roster.candidate(day))
+        .find(|s| s.reflex == 1)
+        .unwrap();
+    let mut battle = Battle::new(vec![
+        Unit::new(LEAD, Side::Squad, at(1, 1), 10, 9),
+        Unit::new(ENEMY, Side::Enemy, at(2, 1), 8, 10),
+    ]);
+    let opening_ap = battle.ap(ENEMY);
+    assert!(opening_ap > 0);
+    battle.deploy(Lineup::checked([Some(recruit), None, None, None]).unwrap());
+    assert_eq!(battle.unit(LEAD).unwrap().initiative(), 10);
+    assert_eq!(battle.active(), Some(LEAD));
+    assert_eq!((battle.ap(LEAD), battle.ap(ENEMY)), (opening_ap, 0));
+    let invalid = Soldier {
+        reflex: REFLEX_CAP + 1,
+        ..recruit
+    };
+    assert!(Lineup::checked([Some(invalid), None, None, None]).is_none());
+}
+
+#[test]
+fn shared_rescue_uses_permanent_ids_and_a_volunteer_waits_for_recovery() {
+    use crate::{
+        city::{Helped, ServiceEvent},
+        results::Assistance,
+    };
+    let (mut c, _) = Campaign::prototype();
+    let rin = c.recruit().unwrap().id;
+    let district = launch(&mut c.clone()).district;
+    let (sol, mara) = (SoldierId(4), SoldierId(1));
+    // Slot one is Sol. Slot two is a new hire, already able to earn trust.
+    let plan = c.launch_with_squad(district, &[sol, rin, mara]).unwrap();
+    let mut s = field(plan);
+    fall(&mut s);
+    send(&mut s, Command::EndTurn);
+    let order = Command::Stabilise {
+        unit: MEDIC,
+        target: LEAD,
+    };
+    let mut declined = s.clone();
+    assert!(
+        replay::apply(
+            &mut declined,
+            &replay::Command::Battle(Command::Stabilise {
+                unit: MEDIC,
+                target: UnitId(3)
+            })
+        )
+        .is_err()
+    );
+    assert!(declined.battle().unwrap().stabilisations.is_empty());
+    send(&mut s, order);
+    assert_ne!(state_hash(&s), replay::pre_assistance_state_hash(&s));
+    assert!(replay::apply(&mut s, &replay::Command::Battle(order)).is_err());
+    assert!(mission_report(&s, plan.context).assistance.is_empty());
+    assert!(c.volunteer(c.reference(rin)).is_none());
+    for round in 2..=3 {
+        send(
+            &mut s,
+            Command::Shoot {
+                unit: MEDIC,
+                target: ENEMY,
+            },
+        );
+        if s.battle().unwrap().outcome().is_some() {
+            break;
+        }
+        pass_to_round(&mut s, round);
+        send(&mut s, Command::EndTurn);
+    }
+    let report = mission_report(&s, plan.context);
+    assert_eq!(
+        report.assistance,
+        [Assistance::Stabilised {
+            helper: rin,
+            patient: sol
+        }]
+    );
+    let before = c.clone();
+    for action in [
+        Assistance::Stabilised {
+            helper: SoldierId(2),
+            patient: sol,
+        },
+        Assistance::Stabilised {
+            helper: rin,
+            patient: rin,
+        },
+        report.assistance[0],
+    ] {
+        let mut invalid = report.clone();
+        invalid.assistance.push(action);
+        assert_eq!(c.debrief(&invalid), Err(CityError::WrongSquad));
+        assert_eq!(c, before);
+    }
+    c.debrief(&report).unwrap();
+    assert_eq!(c.debrief(&report), Err(CityError::NoMission));
+    let memory = c.history(sol).next_back().unwrap();
+    assert_eq!(Some(memory), c.history(rin).next_back());
+    assert!(matches!(memory.event, ServiceEvent::Help {
+        helped: Helped::Colleague(id), earned_trust: true, ..
+    } if id == sol));
+    assert_eq!(c.history(mara).count(), 2);
+    assert_eq!(
+        report.soldiers[1]
+            .after()
+            .unwrap()
+            .knacks
+            .count(Knack::Medic),
+        1
+    );
+    for _ in 0..RECOVERY_DAYS {
+        assert!(c.volunteer(c.reference(rin)).is_none());
+        c.wait().unwrap();
+    }
+    assert_eq!(c.volunteer(c.reference(rin)).unwrap().agent, sol);
+    assert!(c.volunteer(c.reference(sol)).is_none());
+}
+
+#[test]
+fn later_death_preserves_the_intervention_without_creating_trust() {
+    use crate::city::ServiceEvent;
+    let (mut c, _) = Campaign::prototype();
+    let plan = launch(&mut c);
+    let mut s = field(plan);
+    fall(&mut s);
+    send(&mut s, Command::EndTurn);
+    send(
+        &mut s,
+        Command::Stabilise {
+            unit: MEDIC,
+            target: LEAD,
+        },
+    );
+    pass_to_round(&mut s, 2);
+    fall(&mut s);
+    send(&mut s, Command::EndTurn);
+    for _ in 0..2 {
+        send(
+            &mut s,
+            Command::Shoot {
+                unit: MEDIC,
+                target: ENEMY,
+            },
+        );
+    }
+    c.debrief(&mission_report(&s, plan.context)).unwrap();
+    let patient = SoldierId(1);
+    assert_eq!(c.memorial().next().unwrap().agent, patient);
+    assert!(matches!(
+        c.history(patient).next_back().unwrap().event,
+        ServiceEvent::Help {
+            earned_trust: false,
+            ..
+        }
+    ));
+    assert!(c.volunteer(c.reference(SoldierId(2))).is_none());
+}

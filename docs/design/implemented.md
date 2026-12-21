@@ -65,7 +65,7 @@ Each row tracks one rule from a decision record. **Built** means implemented wit
 
 ## Squad and headquarters
 
-Coverage refers to this build. The [chapter](opening-chapter.md#playable-investigation) and [personnel](personnel.md#playable-files) experiments have separate implementations. The current [Orchard Row evacuation](opening-chapter.md#playable-orchard-row-study) is covered under 0034.
+Coverage refers to this build. The [chapter](opening-chapter.md#playable-investigation) and [personnel](personnel.md#playable-files) rows cover the standalone opening and campaign roster respectively. The current [Orchard Row evacuation](opening-chapter.md#playable-orchard-row-study) is covered under 0034.
 
 [Decisions and context](../decisions/README.md#squad-and-headquarters)
 
@@ -85,7 +85,7 @@ Coverage refers to this build. The [chapter](opening-chapter.md#playable-investi
 | 0029.use | Ranged hits on enemies give credit, misses and melee do not | Built | `battle.rs` | `missed_shots_and_melee_give_no_aim_credit` | 2026-12-20 |
 | 0029.aim | Aim gains one per two hits up to four per mission and thirty overall | Built | `soldiers.rs` | `aim_credit_and_stat_caps_hold_across_missions` | 2026-12-20 |
 | 0029.toughness | Toughness adds one HP per survival up to ten extra | Built | `soldiers.rs` | `aim_credit_and_stat_caps_hold_across_missions` | 2026-12-20 |
-| 0029.reflex | Reflex grows initiative, so veterans act before every prototype enemy | Not built | none | none | 2026-12-19 |
+| 0029.reflex | Reflex grows initiative, so veterans act before every prototype enemy | Partly | `battle/casualties.rs` | `reflex_can_change_the_opening_actor_without_creating_extra_ap` | 2026-12-20 |
 | 0029.gains | Gains take effect once at debrief | Built | `city.rs` | `debrief_recovers_agents_promotes_reserves_and_applies_real_hits_once` | 2026-12-20 |
 | 0029.knacks | At most KNACK_CAP knacks per soldier, earned by deeds | Built | `soldiers/knacks.rs` | `last_slot_follows_the_first_completed_deed_and_unlocks_only_on_return` | 2026-12-20 |
 | 0037.usher-patients | Usher excludes downed civilians from the group order and preview | Built | `battle/knacks.rs` | `usher_group_excludes_patients_who_cannot_follow_the_order` | 2026-12-21 |
@@ -104,6 +104,7 @@ Coverage refers to this build. The [chapter](opening-chapter.md#playable-investi
 | 0037.caps | Proficiency has separate mission and career caps per mode | Built | `soldiers.rs` | `aimed_improves_only_its_own_mode_and_respects_both_caps` | 2026-12-20 |
 | 0037.profile | The roster lists each bonus and debrief reports actual gains | Built | `city/hud/files.rs`, `results.rs` | `recruitment_at_hq_survives_autosave_and_charges_once`, `debrief_shows_actual_mode_gains_and_progress_after_caps` | 2026-12-20 |
 | 0037.compatibility | Staffed attempts retain their original growth rules on upgrade | Built | `saves.rs`, `playtest.rs`, `city.rs` | `v5_campaign_and_v6_recording_keep_the_original_staffed_lineup`, `old_staffed_missions_do_not_grant_retroactive_practice` | 2026-12-20 |
+| 0037.deployment | Four prototype starters can grow to six on ordinary missions while older deployments retain their original seats | Built | `soldiers.rs`, `battle/casualties.rs`, `city.rs`, `saves.rs`, `playtest.rs` | `ordinary_dispatch_grows_from_four_to_six_without_changing_old_assignments`, `six_agents_have_clear_starting_positions_in_every_section`, `six_agent_dispatch_keeps_seat_order_through_recording_restart_reload_and_debrief` | 2026-12-21 |
 | 0037.roster | Hiring spends funds once and survives reload | Built | `city.rs` | `recruitment_at_hq_survives_autosave_and_charges_once` | 2026-12-20 |
 | 0037.recovery | Reserves replace recovering agents for two days | Built | `soldiers.rs` | `debrief_recovers_agents_promotes_reserves_and_applies_real_hits_once` | 2026-12-20 |
 | 0037.defeat | Defeat follows when no agent stands and down agents have no sight | Built | `battle/casualties.rs` | `losing_every_standing_agent_ends_combat_before_the_timer_expires` | 2026-12-20 |
@@ -116,24 +117,24 @@ Coverage refers to this build. The [chapter](opening-chapter.md#playable-investi
 | 0039.finale | Tomas can oppose the player in the finale if his circumstances and the chosen ending allow it. Treatment and allegiance are separate | Not built | none | none | 2026-12-21 |
 | 0039.help | Concurrent requests respect each faction's availability, obligations and independent control | Not built | none | none | 2026-12-20 |
 | 0039.inspector | One of the five missing inspectors can be rescued in a later case independently of Tomas | Not built | none | none | 2026-12-21 |
-| 0039.investigation | Either lead order reveals the key and departure anomaly before Tomas shares the lift recording | Not built | none | none | 2026-12-21 |
+| 0039.investigation | Either lead order reveals the key and departure anomaly before Tomas shares the lift recording | Built | `battle_view/hud/morning.rs`, `orchard.rs`, `ambience/synth.rs` | `both_orchard_leads_reveal_the_same_case_and_replay_the_founders_walk`, `restarting_the_investigation_clears_the_evidence_and_restores_the_party`, `orchard_clues_use_the_displayed_shortcuts_and_accept_map_clicks`, `lift_recording_has_two_distinct_taps_then_stops` | 2026-12-21 |
 | 0039.large | Major operations admit eight and exceptional operations admit two squads of six | Not built | none | none | 2026-12-21 |
 | 0039.missing | A missing person's identity persists through recovery or recurring encounters | Not built | none | none | 2026-12-20 |
-| 0039.opening | One of six founders disappears in the standalone investigation. Further losses are avoidable. | Not built | none | none | 2026-12-21 |
-| 0039.search | The first squad sighting starts evacuation. Early rescues count and the radio is optional | Not built | none | none | 2026-12-21 |
-| 0048.assistance | Debrief identifies direct help from deployment records and replay preserves attribution across journal upgrades | Not built | none | none | 2026-12-21 |
-| 0048.attributes | Five attributes vary at recruitment with shared ceilings and discipline-specific expertise | Not built | none | none | 2026-12-20 |
+| 0039.opening | One of six founders disappears in the standalone opening. Further losses are avoidable. Later encounters are pending | Partly | `battle_view/hud/morning.rs`, `orchard.rs` | `empty_lift_keeps_both_stairs_and_the_other_five_badges`, `restarting_during_the_ride_or_from_the_file_restores_six`, `five_founders_can_finish_the_search_and_replay_the_evacuation` | 2026-12-21 |
+| 0039.search | The first squad sighting starts evacuation. Early rescues count and the radio is optional | Built | `orchard.rs`, `objectives.rs`, `battle/encoding.rs`, `playtest.rs` | `early_evacuation_counts_but_cannot_skip_contact`, `the_duty_desk_is_optional_and_the_first_sighting_sticks`, `five_founders_can_finish_the_search_and_replay_the_evacuation` | 2026-12-21 |
+| 0048.assistance | Debrief identifies direct help from deployment records and replay preserves attribution across journal upgrades | Built | `battle/casualties.rs`, `battle.rs`, `results.rs`, `replay.rs`, `saves.rs` | `only_a_direct_order_and_a_confirmed_exit_name_the_staff_guide`, `clicking_a_bleeding_ally_and_reloading_preserves_the_wake_clock`, `shared_rescue_uses_permanent_ids_and_a_volunteer_waits_for_recovery` | 2026-12-21 |
+| 0048.attributes | Five attributes vary at recruitment with shared ceilings and discipline-specific expertise | Partly | `soldiers/personnel.rs`, `saves.rs` | `applicants_trade_starting_bonuses_and_share_growth_limits`, `old_hires_keep_zero_bonuses_after_upgrading_the_journal` | 2026-12-20 |
 | 0048.career | Individual terms, payroll, training and transfers retain earned qualifications and service | Not built | none | none | 2026-12-20 |
-| 0048.contacts | References and friends can become rescue targets with distinct dispositions and dated service entries | Not built | none | none | 2026-12-20 |
+| 0048.contacts | References and friends can become rescue targets with distinct dispositions and dated service entries | Built | `city/service.rs`, `city/hud/files/squad.rs` | `a_reference_waits_for_a_free_ward_and_local_handling_is_not_a_rescue`, `an_absent_agent_gets_the_contact_outcome_without_mission_credit`, `other_applicants_use_their_own_workplace_and_earlier_hires_preserve_the_schedule`, `rin_and_elias_survive_squad_review_restart_reload_and_debrief` | 2026-12-20 |
 | 0048.duty | Certified specialists deploy in ordinary places and cannot also work at headquarters | Not built | none | none | 2026-12-20 |
 | 0048.exposure | Field and lab personnel distinguish stress, persistent exposure and active compromise | Not built | none | none | 2026-12-20 |
-| 0048.memorial | Headquarters opens original service records for confirmed deaths and shows verified contributions | Not built | none | none | 2026-12-21 |
+| 0048.memorial | Headquarters opens original service records for confirmed deaths and shows verified contributions | Built | `city/service.rs`, `city/hud/files/squad.rs` | `memorial_opens_the_original_file_after_a_wipe_and_reload`, `losing_the_squad_requires_new_people_and_never_reuses_an_identity` | 2026-12-21 |
 | 0048.mentors | Course records identify instructors and preserve progress through staff changes | Not built | none | none | 2026-12-21 |
-| 0048.person | Founders and later hires share persistent identities, personal connections and event histories | Not built | none | none | 2026-12-20 |
+| 0048.person | Founders and later hires share persistent identities, personal connections and event histories | Partly | `soldiers/personnel.rs`, `city/hud/files/personnel.rs` | `applications_have_plausible_dates_homes_and_distinct_values`, `personnel_files_preview_and_restore_the_same_application` | 2026-12-20 |
 | 0048.replacements | Experienced referrals and continued access to teaching help rebuild after losing the field team | Not built | none | none | 2026-12-21 |
-| 0048.selection | Review and validate a squad before using the case, persist the chosen order | Not built | none | none | 2026-12-20 |
+| 0048.selection | Review and validate a squad before using the case, persist the chosen order | Built | `soldiers.rs`, `city.rs`, `saves.rs` | `chosen_squad_rejects_invalid_or_recovering_agents_without_taking_the_case`, `rin_and_elias_survive_squad_review_restart_reload_and_debrief` | 2026-12-20 |
 | 0048.strength | Strength mitigates burdens with fixed equipment slots and carrying open to all field staff | Not built | none | none | 2026-12-20 |
-| 0048.trust | Attributed help creates shared memories, directional trust and voluntary offers on later calls | Not built | none | none | 2026-12-21 |
+| 0048.trust | Attributed help creates shared memories, directional trust and voluntary offers on later calls | Built | `city/service.rs`, `city/hud/files/squad.rs` | `shared_rescue_uses_permanent_ids_and_a_volunteer_waits_for_recovery`, `later_death_preserves_the_intervention_without_creating_trust`, `a_later_call_prioritises_the_latest_help_then_the_lowest_service_id`, `the_report_can_earn_trust_at_headquarters_but_never_self_trust`, `rin_and_elias_survive_squad_review_restart_reload_and_debrief` | 2026-12-21 |
 | 0016.heat | Heat organ study spends funding, raises exposure and spread and briefs future squads | Built | `city/research.rs`, `battle/stoker.rs` | `a_paid_study_takes_one_city_day_and_briefs_every_later_squad` | 2026-12-20 |
 | 0016.web | Research is an evidence-driven web, open from day one | Partly | U8 only in `city/research.rs` | `stoker_samples_require_a_successful_case_and_a_restored_lab` | 2026-12-20 |
 | 0016.custody | Inspection, research, sharing and preservation respect condition, custody and who knows each fact | Not built | none | none | 2026-12-20 |

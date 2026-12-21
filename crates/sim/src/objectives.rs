@@ -55,6 +55,7 @@ pub struct Objective {
     pub(crate) points: [Option<GridPos>; 2],
     pub(crate) progress: u8,
     pub(crate) courier: Option<UnitId>,
+    pub(crate) search: Option<crate::orchard::Search>,
 }
 /// Fixed reference positions shared with furnishing. Actual objectives
 /// snap to the nearest free, reachable cell when the contract starts.
@@ -139,6 +140,12 @@ impl Objective {
     pub fn courier(self) -> Option<UnitId> {
         self.courier
     }
+    pub fn search(self) -> Option<crate::orchard::Search> {
+        self.search
+    }
+    pub fn searching(self) -> bool {
+        self.search.is_some_and(|s| !s.contact)
+    }
     pub fn markers(self, battle: &Battle) -> Vec<GridPos> {
         if let Some(w) = battle.trial() {
             return w.markers(battle);
@@ -151,6 +158,7 @@ impl Objective {
                 .into_iter()
                 .collect(),
             Task::Infiltration if self.courier.is_some() => vec![EXIT],
+            Task::Evacuation if self.searching() => crate::orchard::Search::markers(battle),
             Task::Evacuation => battle.evacuation_exits.clone(),
             _ => self.points.into_iter().flatten().collect(),
         }
@@ -245,7 +253,7 @@ impl Objective {
                 if !b.crowd().legacy_injuries && safe + left < EVACUATION_TARGET {
                     return Some(Outcome::EnemyWon);
                 }
-                safe >= EVACUATION_TARGET
+                !self.searching() && safe >= EVACUATION_TARGET
             }
         };
         complete.then_some(Outcome::SquadWon)
@@ -385,6 +393,52 @@ mod tests {
         walk(&mut b, &mut g, EXIT);
         assert_eq!(b.outcome(), Some(Outcome::SquadWon));
     }
+    #[test]
+    fn only_a_direct_order_and_a_confirmed_exit_name_the_staff_guide() {
+        use crate::{
+            replay::SimState,
+            results::{Assistance, MissionContext, Stance, mission_report},
+            soldiers::{Knacks, Lineup, Roster, SoldierId},
+        };
+        let context = MissionContext {
+            district_owner: crate::prototype_map::DISTRICT_OWNER,
+            stance: Stance::Requested,
+        };
+        for direct in [false, true] {
+            let (mut b, mut grid) = scenario(Task::Rescue, cell(2, if direct { 11 } else { 12 }));
+            let mut usher = Roster::default().members()[3].soldier;
+            usher.knacks = Knacks::checked([0, 0, 0, 6, 0, 0, 0]).unwrap();
+            b.deploy(Lineup::checked([Some(usher), None, None, None]).unwrap());
+            let order = Command::Evacuate {
+                unit: UnitId(1),
+                civilian: if direct { STAFF } else { CivilianId(21) },
+            };
+            assert!(b.apply(&mut grid, order).is_ok());
+            assert!(b.apply(&mut grid, order).is_err());
+            let before = SimState::mission(grid.clone(), 42, b.clone(), 0);
+            assert!(mission_report(&before, context).assistance.is_empty());
+            for _ in 0..5 {
+                if b.outcome().is_some() {
+                    break;
+                }
+                round(&mut b, &mut grid);
+            }
+            assert_eq!(b.outcome(), Some(Outcome::SquadWon));
+            let after = SimState::mission(grid, 42, b, 0);
+            let report = mission_report(&after, context);
+            if direct {
+                assert_eq!(
+                    report.assistance,
+                    [Assistance::EvacuatedStaff {
+                        helper: SoldierId(4)
+                    }]
+                );
+            } else {
+                assert!(report.assistance.is_empty());
+            }
+        }
+    }
+
     #[test]
     fn rescuing_the_designated_person_and_evacuating_three_are_different() {
         for task in [Task::Rescue, Task::Evacuation] {

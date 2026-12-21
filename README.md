@@ -95,7 +95,13 @@ A missed case adds 5 spread in that district and defeat adds 10. Win an investig
 
 ### Agents and rescue
 
-Open **B** to see the six roster places, who deploys and when wounded agents return. The first four ready agents deploy automatically. On a mission, **click a bleeding ally next to the active agent** to stabilise them for 2 AP. Three of their own skipped turns exhaust the rescue window. A stable agent wakes after three more skipped turns with 1 HP. Winning saves anyone still down. Rescued agents miss two days. Losses are permanent. With nobody left and less than 40 funding, **B** offers a Senate recruit for −3 standing and the next victory payment. You can also wait for the grant.
+Open **B** to see the six roster places, who deploys and when wounded agents return. You start with four agents. Hire two for 2 × 40 = 80 funding to deploy six immediately. The game suggests all ready agents in joining order. Review opens automatically with more than four ready or when a contact needs help. **Dossier → Choose squad** also opens review on an ordinary case. Use the numbered controls to remove or add agents, **Enter** to deploy and **Esc** to cancel. On a mission, **click a bleeding ally next to the active agent** to stabilise them for 2 AP. Three of their own skipped turns exhaust the rescue window. A stable agent wakes after three more skipped turns with 1 HP. Winning saves anyone still down. Rescued agents miss two days. Losses are permanent. With nobody left and less than 40 funding, **B** offers a Senate recruit for −3 standing and the next victory payment. You can also wait for the grant.
+
+Choose **File** beside an agent or applicant to read their background and see all five attributes before hiring. **Left** from the roster opens the applicant when available. Use the arrows to browse files and **Esc** to return to the roster. Aim, Toughness and Reflex affect missions. Strength and Resolve are shown for future carrying and stress rules.
+
+To play the first personal rescue, hire Rin on day one, wait one day and open Market ward with **4**. Rin is already selected. Press **Enter** to send all five, or press **4** again to leave Sol behind before confirming. Have Mara direct Elias Tan (C20) to an exit. Once he gets out, debrief and open **B → File → Service record** beside Rin. Both files record what Mara did. If a later rescue concerns someone Mara knows, Rin can volunteer in squad review. You still choose who goes.
+
+Stabilising a colleague also appears in both files. After a permanent loss, open **B → Memorial** and choose a file to read the agent's service record. [How personal cases work](docs/design/personnel.md#a-call-from-the-tunnels).
 
 Returning agents improve through practice. Direct hits on enemies with **Quick**, **Aimed** or **Guard** add one percentage point to that mode at debrief, up to two per mission and ten in total per mode. Check each agent's bonuses at headquarters with **B**. The [soldier rules](docs/design/soldiers.md) explain how these bonuses combine with general Aim and how Toughness grows.
 
@@ -183,9 +189,21 @@ To retry, press **Esc**, choose **Restart mission** and confirm. Close the windo
 | `residence` | Apartments and shared landing | Visit the terminal and return to the west exit |
 | `market` | Single-storey Pump Street delivery lane | Hold the seal through two round ends |
 | `excavation` | Caisson shaft from B42 to B38 | Collect evidence at the bottom and top |
+| `morning-shift` | Orchard Row investigation | Investigate the empty lift, search the gallery and evacuate three bystanders |
 | `orchard` | Orchard Row tram platform and irrigation gallery | Get three bystanders to safety |
 
-Run `cargo run -- --section orchard` for [The Morning Shift](docs/design/opening-chapter.md#playable-orchard-row-study).
+Run `cargo run -- --section morning-shift` for [The Morning Shift](docs/design/opening-chapter.md#playable-investigation).
+Click a numbered marker or choose **1** or **2**. **Enter** takes the first
+option. **Esc** restarts the investigation. At the lift, **2** replays the
+recording. After the empty car arrives, choose **Take command** to lead the
+remaining five. **O** points to the stairs, then the flooded room. Use **X**
+on a stair to change floors. Move beside the duty radio for an optional lead.
+The first sighting switches **O** to the exits. **Y** returns to the active
+agent. Move alongside bystanders and click to send them to safety. Anyone
+already safe counts toward the three needed. Restarting the search returns
+to the five-person checkpoint. Neither Orchard Row section changes your campaign save.
+
+Run `cargo run -- --section orchard` to go straight to the [evacuation](docs/design/opening-chapter.md#playable-orchard-row-study).
 The six agents start by the tram. Move alongside a bystander and click them to
 order an evacuation. **O** cycles through the three exits. Hover over the log
 beside the lift or the radio downstairs for clues. Use **F** over the lift

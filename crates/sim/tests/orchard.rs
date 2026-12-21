@@ -136,3 +136,157 @@ fn clearing_the_queue_before_the_steam_lifts_prevents_a_turn() {
     );
     assert_eq!(b.living(Side::Enemy), 1);
 }
+
+#[test]
+fn empty_lift_keeps_both_stairs_and_the_other_five_badges() {
+    let state = sim::orchard::search();
+    let b = state.battle().unwrap();
+    assert_eq!(b.living(Side::Squad), 5);
+    for i in [1, 3, 4, 5, 6] {
+        assert!(b.unit(UnitId(i)).is_some());
+    }
+    assert!(b.unit(UnitId(2)).is_none());
+    assert_eq!(b.unit(UnitId(1)).unwrap().pos(), at(7, 5, 1));
+    assert_eq!(b.crowd().witnesses().count(), 0);
+    assert_eq!(b.living(Side::Enemy), 1);
+    assert!(b.objective().searching());
+    assert_eq!(
+        b.objective().markers(b),
+        STAIRS.map(|p| GridPos { z: 1, ..p })
+    );
+    for z in 0..2 {
+        assert_eq!(state.grid().fixture(GridPos { z, ..LIFT }), None);
+    }
+    for p in STAIRS {
+        assert!(stairs_link(state.grid(), p, GridPos { z: 1, ..p }));
+    }
+    assert!(
+        b.check(
+            state.grid(),
+            Command::Interact {
+                unit: UnitId(1),
+                at: LIFT
+            }
+        )
+        .is_err()
+    );
+}
+
+fn steps(s: &mut SimState, id: u16, route: &[GridPos]) {
+    for &to in route {
+        send(
+            s,
+            Command::Move {
+                unit: UnitId(id),
+                to,
+            },
+        );
+    }
+}
+
+#[test]
+fn the_duty_desk_is_optional_and_the_first_sighting_sticks() {
+    let mut s = sim::orchard::search();
+    send(&mut s, Command::EndTurn);
+    steps(&mut s, 3, &[at(2, 6, 1), at(1, 7, 1)]);
+    send(&mut s, Command::EndTurn);
+    send(
+        &mut s,
+        Command::Turn {
+            unit: UnitId(4),
+            facing: sim::fog::Facing::North,
+        },
+    );
+    next_round(&mut s);
+    send(&mut s, Command::EndTurn);
+    steps(&mut s, 3, &[STAIRS[0], at(2, 7, 0)]);
+    let b = s.battle().unwrap();
+    assert!(b.objective().search().unwrap().radio);
+    assert!(b.objective().searching());
+    assert_eq!(b.objective().markers(b), [at(10, 9, 0)]);
+    next_round(&mut s);
+    send(&mut s, Command::EndTurn);
+    steps(
+        &mut s,
+        3,
+        &[at(3, 7, 0), at(4, 7, 0), at(5, 7, 0), at(6, 7, 0)],
+    );
+    let b = s.battle().unwrap();
+    assert!(squad_view(s.grid(), b).contains(&b.unit(UnitId(13)).unwrap().pos()));
+    assert!(!b.objective().searching());
+    assert_eq!(b.objective().markers(b), EXITS);
+    send(
+        &mut s,
+        Command::Turn {
+            unit: UnitId(3),
+            facing: sim::fog::Facing::West,
+        },
+    );
+    let b = s.battle().unwrap();
+    assert!(!squad_view(s.grid(), b).contains(&b.unit(UnitId(13)).unwrap().pos()));
+    assert!(b.objective().search().unwrap().contact);
+    assert!(b.outcome().is_none());
+}
+
+#[test]
+fn early_evacuation_counts_but_cannot_skip_contact() {
+    use sim::objectives::Objective;
+    let mut s = sim::orchard::search();
+    steps(&mut s, 1, &[at(6, 4, 1), at(7, 3, 1)]);
+    send(
+        &mut s,
+        Command::Evacuate {
+            unit: UnitId(1),
+            civilian: CivilianId(1),
+        },
+    );
+    next_round(&mut s);
+    send(
+        &mut s,
+        Command::Turn {
+            unit: UnitId(1),
+            facing: sim::fog::Facing::North,
+        },
+    );
+    send(&mut s, Command::EndTurn);
+    for (id, route, person) in [
+        (3, [at(4, 5, 1), at(4, 4, 1)], 4),
+        (4, [at(3, 3, 1), at(3, 2, 1)], 21),
+    ] {
+        steps(&mut s, id, &route);
+        send(
+            &mut s,
+            Command::Evacuate {
+                unit: UnitId(id),
+                civilian: CivilianId(person),
+            },
+        );
+        if id == 3 {
+            send(
+                &mut s,
+                Command::Turn {
+                    unit: UnitId(id),
+                    facing: sim::fog::Facing::North,
+                },
+            );
+        }
+        send(&mut s, Command::EndTurn);
+    }
+    for _ in 0..10 {
+        if Objective::evacuated(s.battle().unwrap()) >= 3 {
+            break;
+        }
+        next_round(&mut s);
+    }
+    let b = s.battle().unwrap();
+    assert!(Objective::evacuated(b) >= 3);
+    assert!(b.objective().searching());
+    assert_eq!(b.outcome(), None);
+    assert_eq!(b.living(Side::Enemy), 1);
+    steps(&mut s, 1, &[at(8, 3, 1)]);
+
+    let b = s.battle().unwrap();
+    assert_eq!(b.outcome(), Some(sim::battle::Outcome::SquadWon));
+    assert_eq!(b.living(Side::Squad), 5);
+    assert!(!b.objective().search().unwrap().radio);
+}

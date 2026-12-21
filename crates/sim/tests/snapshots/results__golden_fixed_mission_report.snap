@@ -5,6 +5,7 @@ expression: "mission_report(&end, mission(Stance::Uninvited))"
 ---
 MissionReport {
     soldiers: [],
+    assistance: [],
     outcome: Some(
         SquadWon,
     ),

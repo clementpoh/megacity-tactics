@@ -6,7 +6,7 @@ The roster, rescue, Aim, Toughness, mode proficiency and earned knacks are playa
 
 ## In the campaign
 
-**B** opens the roster. Hire a green agent for 40 funding without spending the day. Four agents start ready, with space for two more. S1 to S4 identify today's first four ready agents in joining order. A smaller squad can still answer a case. With an empty roster and less than 40 funding, headquarters offers [Senate aid](../decisions/0038-campaign-pressure.md). Accept one rookie immediately for −3 Senate standing and the next victory payment, or wait for a regular hire.
+**B** opens the roster. Hire a green agent for 40 funding without spending the day. Four agents start ready, with space for two more. S1 to S6 show the ready agents in joining order. Squad review opens when more than four are ready or a personal rescue comes in. Use **Dossier → Choose squad** to review any ordinary case. Select one to six ready people in deployment order. See [A call from the tunnels](personnel.md#a-call-from-the-tunnels). With an empty roster and less than 40 funding, headquarters offers [Senate aid](../decisions/0038-campaign-pressure.md). Accept one rookie immediately for −3 Senate standing and the next victory payment, or wait for a regular hire.
 
 A downed agent holds their cell but cannot see or complete objectives. They bleed out after three of their own skipped turns. Further lethal damage can kill them sooner. Stabilising from melee reach costs 2 AP. Normally the patient wakes at 1 HP after three more skipped turns. A [Medic](knacks.md#playable) wakes them immediately.
 
@@ -16,7 +16,7 @@ Debrief awards growth once to returning agents and reports gains after caps, alo
 
 ## Stats
 
-Recruits start at zero. These two stats grow through field work. AP and initiative stay fixed.
+New applicants start with +3 Aim, +1 Toughness or +1 Reflex. Reflex adds to initiative. Aim and Toughness grow through field work. AP stays fixed. Open **File** to see all [five attributes](personnel.md#playable-files).
 
 | Stat | Does | Grows from | Cap |
 | --- | --- | --- | --- |
@@ -25,11 +25,11 @@ Recruits start at zero. These two stats grow through field work. AP and initiati
 
 A qualifying hit damages a standing enemy. Reactions and strays count toward Aim. One unpaired hit carries forward until a mission or career cap discards excess credit. Melee, misses and damage to civilians, allies or property earn nothing.
 
-With the same carbine in half cover, a recruit’s Standard chance is 75 − 20 = 55%. A veteran at the Aim cap reaches 75 − 20 + 30 = 85%. Full Toughness raises starting HP from 10 to 10 + 10 = 20.
+With the same carbine in half cover, a recruit with zero Aim has a Standard chance that is 75 − 20 = 55%. A veteran at the Aim cap reaches 75 − 20 + 30 = 85%. Full Toughness raises starting HP from 10 to 10 + 10 = 20.
 
 ## Deployment size
 
-**Agreed direction for the future campaign.** The current campaign still deploys up to four. The mission sets how many can go. The roster tells you who can go today. Show both at dispatch. Count a field-certified specialist in the same way as any other agent.
+**Ordinary cases allow six.** Larger operations remain proposals. The mission sets how many can go. The roster tells you who can go today. Show both at dispatch. Count a field-certified specialist in the same way as any other agent.
 
 | Operation | Places | What the player decides |
 | --- | ---: | --- |
@@ -74,7 +74,7 @@ These goals include the wider design for staff and mental exposure.
 The [campaign rules above](#in-the-campaign) cover hiring, recovery and permanent loss. The following extensions remain proposals.
 
 - **Backgrounds.** A former Pax Mutual officer, Caisson diver, Amarant orderly or garden-district marshal could start closer to a relevant knack.
-- **Reflex.** The proposed third stat adds initiative for Guard hits at one point per two hits, up to two per mission and six over a career. The comparison with veteran initiative in [ADR 0029](../decisions/0029-soldier-progression.md) assumes this change. The [personnel experiment](personnel.md) tests a starting Reflex bonus separately.
+- **Reflex.** The proposed training rule adds initiative for Guard hits at one point per two hits, up to two per mission and six over a career. The comparison with veteran initiative in [ADR 0029](../decisions/0029-soldier-progression.md) assumes this change. The [starting Reflex bonus](personnel.md) already affects initiative.
 
 ### Training doctrine
 

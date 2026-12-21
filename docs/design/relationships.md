@@ -2,7 +2,7 @@
 
 [Design guide](README.md) · [Personnel](personnel.md) · [Training](recruitment.md#training-and-transfer)
 
-**Separate personnel prototype.** The [tunnel rescue experiment](personnel.md#a-call-from-the-tunnels) records who helped, shows the same event in both files and lets a colleague volunteer. Mentorship, experienced referrals and training doctrine are [proposals](personnel.md#personnel-roadmap).
+**In the campaign.** The [tunnel rescue experiment](personnel.md#a-call-from-the-tunnels) records who helped, shows the same event in both files and lets a colleague volunteer. Mentorship, experienced referrals and training doctrine are [proposals](personnel.md#personnel-roadmap).
 
 ## What the player sees
 

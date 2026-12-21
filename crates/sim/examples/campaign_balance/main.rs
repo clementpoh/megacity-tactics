@@ -83,7 +83,7 @@ fn trial(
     let mut m = Metrics::default();
     for day in 1..=days {
         while policy != Policy::Passive
-            && city.roster().members().len() < sim::soldiers::FIELD_SIZE
+            && city.roster().members().len() < sim::soldiers::STARTING_AGENTS
             && (city.funding() >= sim::soldiers::RECRUIT_COST || city.aid_available())
         {
             m.aid += u32::from(city.aid_available());

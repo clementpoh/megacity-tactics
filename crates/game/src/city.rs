@@ -22,7 +22,7 @@ mod skyline;
 mod texture;
 mod view;
 use bevy::prelude::*;
-use hud::{Action, Screen, Selection};
+use hud::{Action, OfficePage, Screen, Selection};
 use sim::city::{Campaign, CityError, CityEvent};
 use sim::heat::{EXPOSE_AT, INQUIRY_AT};
 use sim::results::{Disclosure, Stance};
@@ -213,7 +213,7 @@ fn city_keys(
         return;
     }
     if pressed(Bind::Office) || click == Some(Action::Office) {
-        selection.knacks = false;
+        selection.office = OfficePage::Roster;
         selection.screen = if selection.screen == Screen::Office {
             Screen::Map
         } else {
@@ -241,22 +241,125 @@ fn city_keys(
         }
         return;
     }
+    let mut chosen = None;
+    let mut click = click;
+    if let Screen::Squad(index) = selection.screen {
+        if keys.just_pressed(BACK) || click == Some(Action::Back) {
+            selection.screen = Screen::Map;
+            city.refusal = None;
+            return;
+        }
+        let roster = city.campaign.roster();
+        let toggle = match click {
+            Some(Action::Toggle(id)) => Some(id),
+            _ => DISTRICTS
+                .iter()
+                .position(|&key| pressed(key))
+                .and_then(|i| roster.members().get(i))
+                .map(|m| m.soldier.id),
+        };
+        if let Some(id) = toggle {
+            if let Some(slot) = selection.squad.iter().position(|&s| s == id) {
+                selection.squad.remove(slot);
+            } else if selection.squad.len() < sim::soldiers::FIELD_SIZE
+                && roster
+                    .members()
+                    .iter()
+                    .any(|m| m.soldier.id == id && m.ready_day <= city.campaign.day())
+            {
+                selection.squad.push(id);
+            }
+            return;
+        }
+        if selection.squad.is_empty()
+            || !(keys.just_pressed(CONFIRM) || click == Some(Action::Deploy))
+        {
+            return;
+        }
+        chosen = Some(std::mem::take(&mut selection.squad));
+        selection.screen = Screen::Map;
+        click = Some(Action::Launch(index));
+    }
     if selection.screen != Screen::Map {
         if keys.just_pressed(BACK) || pressed(Bind::Landmarks) || click == Some(Action::Back) {
-            selection.screen = Screen::Map;
+            match (selection.screen, selection.office) {
+                (Screen::Office, OfficePage::History(id, _)) => {
+                    selection.office = city
+                        .campaign
+                        .memorial()
+                        .position(|entry| entry.agent == id)
+                        .map_or(OfficePage::Person(id), |i| {
+                            OfficePage::Memorial(i / hud::MEMORIAL_PAGE)
+                        })
+                }
+                (Screen::Office, OfficePage::Memorial(_)) => selection.office = OfficePage::Roster,
+                (Screen::Office, OfficePage::Person(_)) => selection.office = OfficePage::Roster,
+                _ => selection.screen = Screen::Map,
+            }
             return;
         }
         let next = pressed(Bind::Next) || click == Some(Action::Next);
         let previous = pressed(Bind::Previous) || click == Some(Action::Previous);
         if selection.screen == Screen::Office {
+            if click == Some(Action::Memorial) {
+                selection.office = OfficePage::Memorial(0);
+                return;
+            }
+            if let Some(Action::History(id, page)) = click {
+                selection.office = OfficePage::History(id, page);
+                return;
+            }
+            if let Some(Action::Personnel(id)) = click {
+                selection.office = OfficePage::Person(id);
+                return;
+            }
+            if click == Some(Action::Roster) {
+                selection.office = OfficePage::Roster;
+                return;
+            }
             if next || previous {
-                selection.knacks = next;
+                selection.office = match selection.office {
+                    OfficePage::Memorial(page) => {
+                        let pages = city
+                            .campaign
+                            .memorial()
+                            .count()
+                            .div_ceil(hud::MEMORIAL_PAGE)
+                            .max(1);
+                        OfficePage::Memorial((page + if next { 1 } else { pages - 1 }) % pages)
+                    }
+                    OfficePage::Knacks if next && city.campaign.roster().losses() > 0 => {
+                        OfficePage::Memorial(0)
+                    }
+                    OfficePage::History(id, page) => {
+                        let pages = city
+                            .campaign
+                            .history(id)
+                            .count()
+                            .div_ceil(hud::HISTORY_PAGE)
+                            .max(1);
+                        let step = if next { 1 } else { pages - 1 };
+                        OfficePage::History(id, (page + step) % pages)
+                    }
+                    OfficePage::Person(id) => hud::adjacent_file(&city.campaign, id, next),
+                    OfficePage::Roster if previous => {
+                        let c = &city.campaign;
+                        let roster = c.roster();
+                        roster
+                            .candidate(c.day())
+                            .or_else(|| roster.members().first().map(|m| m.soldier))
+                            .map_or(OfficePage::Roster, |s| OfficePage::Person(s.id))
+                    }
+                    _ if next => OfficePage::Knacks,
+                    _ => OfficePage::Roster,
+                };
                 return;
             }
             let aid = city.campaign.aid_available();
             match click {
                 Some(Action::Recruit) => match city.campaign.recruit() {
                     Ok(soldier) => {
+                        selection.office = OfficePage::Roster;
                         city.refusal = None;
                         if let Some(slot) = save.as_mut() {
                             slot.recruit(soldier.id, aid)
@@ -309,12 +412,15 @@ fn city_keys(
                     Screen::File(sites[shift(index, sites.len())])
                 }
                 Screen::Mail(i) => Screen::Mail(shift(i, city.news.len().max(1))),
-                Screen::Map | Screen::Office | Screen::Playtests { .. } => Screen::Map,
+                Screen::Map | Screen::Office | Screen::Squad(_) | Screen::Playtests { .. } => {
+                    Screen::Map
+                }
             };
             return;
         }
         // Dossiers can only dispatch to the incident shown on the open file.
-        if let (Screen::File(site), Some(Action::Launch(index))) = (selection.screen, click)
+        if let (Screen::File(site), Some(Action::Launch(index) | Action::Review(index))) =
+            (selection.screen, click)
             && let Some(d) = city.campaign.districts().get(index)
             && city
                 .campaign
@@ -330,7 +436,7 @@ fn city_keys(
         selection.screen = Screen::Tour(0);
         return;
     }
-    let action = if matches!(click, Some(Action::Launch(_))) {
+    let action = if matches!(click, Some(Action::Launch(_) | Action::Review(_))) {
         click
     } else if pressed(Bind::Wait) {
         Some(Action::Wait)
@@ -366,7 +472,7 @@ fn city_keys(
             selection.heat = !selection.heat;
             return;
         }
-        Some(Action::Launch(i)) => i,
+        Some(Action::Launch(i) | Action::Review(i)) => i,
         _ => return,
     };
     let Some(district) = city.campaign.districts().get(index).map(|d| d.id) else {
@@ -374,7 +480,25 @@ fn city_keys(
     };
     selection.index = Some(index);
     let Some(mut sim) = sim else { return };
-    match city.campaign.launch(district) {
+    let c = &city.campaign;
+    if chosen.is_none()
+        && let Some(case) = c.incident(district)
+        && let Some(lineup) = c.roster().lineup(c.day())
+        && (case.contact.is_some()
+            || matches!(action, Some(Action::Review(_)))
+            // Keep the opportunity to hold back a reserve on larger teams.
+            || lineup.members().count() > sim::soldiers::STARTING_AGENTS)
+    {
+        selection.squad = lineup.members().map(|s| s.id).collect();
+        selection.screen = Screen::Squad(index);
+        city.refusal = None;
+        return;
+    }
+    let plan = match chosen {
+        Some(ids) => city.campaign.launch_with_squad(district, &ids),
+        None => city.campaign.launch(district),
+    };
+    match plan {
         Ok(plan) => {
             city.refusal = None;
             city.news.clear();
@@ -500,17 +624,31 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
             signed(i32::from(order.relation))
         ),
         CityEvent::IncidentOpened {
+            district,
             location,
-            district: _,
             stance,
-        } => format!(
-            "New incident in {}{}",
-            location.title(),
-            match stance {
-                Stance::Requested => ", at the owner's request",
-                Stance::Uninvited => "",
+        } => {
+            if let Some(person) = c
+                .incident(district)
+                .filter(|a| a.location == location)
+                .and_then(|a| a.contact)
+            {
+                format!(
+                    "Rescue {} at {} · {}’s {}",
+                    person.name(),
+                    location.title(),
+                    person.agent.name(),
+                    person.relationship.to_lowercase()
+                )
+            } else {
+                let invitation = if stance == Stance::Requested {
+                    ", at the owner's request"
+                } else {
+                    ""
+                };
+                format!("New incident in {}{invitation}", location.title())
             }
-        ),
+        }
         CityEvent::IncidentIgnored {
             location,
             district: _,
@@ -570,7 +708,7 @@ pub fn explain(e: CityError) -> &'static str {
         CityError::NoSample => "no unstudied sample available",
         CityError::RosterFull => "all six places filled",
         CityError::NoReadySoldiers => "no agents ready · open HQ to hire or wait",
-        CityError::WrongSquad => "report does not match deployed agents",
+        CityError::WrongSquad => "check the deployed agents and their availability",
         CityError::RoomUnavailable => "room already open or still sealed",
         CityError::InsufficientFunds => "insufficient funding",
         CityError::CrewBusy => "the restoration crew is already assigned",
@@ -729,6 +867,231 @@ mod tests {
                 .any(|a| *a == Action::Recruit)
         );
         assert_eq!(app.world().resource::<CityLayer>().campaign, before);
+    }
+
+    #[test]
+    fn personnel_files_preview_and_restore_the_same_application() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("files.json");
+        let mut app = city_app();
+        crate::saves::install(&mut app, path.clone()).unwrap();
+        app.update();
+        let before = app.world().resource::<CityLayer>().campaign.clone();
+        let offer = before.roster().candidate(before.day()).unwrap();
+        let bio = before.roster().biography(offer.id);
+        let visible = |app: &mut App, part: &str| {
+            let world = app.world_mut();
+            world
+                .query::<&Text>()
+                .iter(world)
+                .any(|line| line.contains(part))
+        };
+        click(&mut app, Action::Office);
+        click(&mut app, Action::Personnel(offer.id));
+        assert!(visible(&mut app, "APPLICATION"));
+        assert!(visible(&mut app, bio.career.motive));
+        assert!(visible(&mut app, "Strength +1"));
+        assert!(visible(&mut app, "Resolve +1"));
+        assert!(visible(&mut app, "Aim +0     Reflex +0     Toughness +1"));
+        click(&mut app, Action::Next);
+        assert!(visible(&mut app, "Mara Venn"));
+        click(&mut app, Action::Previous);
+        assert!(visible(&mut app, "Rin Aziz"));
+        assert_eq!(before, app.world().resource::<CityLayer>().campaign);
+        click(&mut app, Action::Recruit);
+        let mut restored = city_app();
+        crate::saves::install(&mut restored, path).unwrap();
+        restored.update();
+        click(&mut restored, Action::Office);
+        click(&mut restored, Action::Personnel(offer.id));
+        assert!(visible(&mut restored, "FIELD STAFF"));
+        assert!(visible(&mut restored, bio.interest));
+        let c = &restored.world().resource::<CityLayer>().campaign;
+        assert_eq!(c.roster().members().last().unwrap().soldier, offer);
+        assert_eq!(c.roster().biography(offer.id), bio);
+    }
+
+    #[test]
+    fn rin_and_elias_survive_squad_review_restart_reload_and_debrief() {
+        use sim::{
+            battle::{Command, Outcome},
+            grid::GridPos,
+            soldiers::SoldierId,
+            turn::UnitId,
+        };
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("rescue.json");
+        let load = || {
+            let mut app = city_app();
+            crate::saves::install(&mut app, path.clone()).unwrap();
+            app.update();
+            app
+        };
+        let mut app = load();
+        click(&mut app, Action::Office);
+        click(&mut app, Action::Recruit);
+        click(&mut app, Action::Wait);
+        click(&mut app, Action::Back);
+        let rin = SoldierId(5);
+        let before = app.world().resource::<CityLayer>().campaign.clone();
+        let district = Building::Caisson.district();
+        let i = before
+            .districts()
+            .iter()
+            .position(|d| d.id == district)
+            .unwrap();
+        click(&mut app, Action::Select(i));
+        click(&mut app, Action::Launch(i));
+        assert!(
+            app.world_mut()
+                .query::<&Text>()
+                .iter(app.world())
+                .any(|t| t.contains("Elias Tan"))
+        );
+        click(&mut app, Action::Toggle(SoldierId(4)));
+        click(&mut app, Action::Toggle(rin));
+        click(&mut app, Action::Back);
+        assert_eq!(app.world().resource::<CityLayer>().campaign, before);
+        click(&mut app, Action::Launch(i));
+        click(&mut app, Action::Toggle(SoldierId(4)));
+        click(&mut app, Action::Deploy);
+        let plan = app
+            .world()
+            .resource::<CityLayer>()
+            .campaign
+            .mission()
+            .unwrap();
+        assert_eq!(plan.lineup.unwrap().at(UnitId(4)).unwrap().id, rin);
+        let mut ordinary = BattleSim::new(sim::prototype_map::prototype_state());
+        ordinary.launch(
+            before
+                .clone()
+                .launch_with_squad(district, &[1, 2, 3, 4].map(SoldierId))
+                .unwrap(),
+        );
+        assert_eq!(ordinary.remembered_lift(), None);
+        assert_eq!(ordinary.contact(), plan.contact);
+        let mut app = load();
+        assert_eq!(
+            app.world().resource::<CityLayer>().campaign.mission(),
+            Some(plan)
+        );
+        let mut battle = app.world_mut().resource_mut::<BattleSim>();
+        battle.restart();
+        assert!(battle.remembered_lift().is_some());
+        // Walk the existing stairs and direct C20 out. Rin is on the team,
+        // while Mara actually gives the order. No story-specific battle command.
+        let lead = UnitId(1);
+        for steps in [
+            &[(7, 1, 0), (6, 2, 0), (7, 3, 0)][..],
+            &[(8, 3, 0), (9, 3, 0), (10, 4, 0)],
+            &[(10, 5, 0), (10, 6, 0), (9, 7, 0)],
+            &[(10, 8, 0), (11, 8, 0), (12, 8, 0), (12, 8, 1)],
+        ] {
+            for &(x, y, z) in steps {
+                battle.send(Command::Move {
+                    unit: lead,
+                    to: GridPos { x, y, z },
+                });
+                assert_eq!(battle.refusal(), None);
+            }
+            for _ in 0..15 {
+                battle.send(Command::EndTurn);
+                if battle.battle().unwrap().active() == Some(lead) {
+                    break;
+                }
+            }
+        }
+        battle.send(Command::Evacuate {
+            unit: lead,
+            civilian: sim::objectives::STAFF,
+        });
+        assert_eq!(battle.refusal(), None);
+        app.update();
+        let mut app = load();
+        let mut battle = app.world_mut().resource_mut::<BattleSim>();
+        for _ in 0..180 {
+            if battle.battle().unwrap().outcome().is_some() {
+                break;
+            }
+            battle.send(Command::EndTurn);
+        }
+        let report = battle.dispatch(plan).unwrap().report().unwrap();
+        assert_eq!(report.outcome, Some(Outcome::SquadWon));
+        let old_hash = sim::replay::pre_assistance_state_hash(battle.state());
+        app.world_mut().resource_mut::<MissionResults>().0 = Some(report);
+        app.update();
+        click(&mut app, Action::Debrief(Disclosure::Suppress));
+        // A current debrief must reject a hash that omits the recorded guide.
+        let mut previous: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        previous["history"][2]["Debrief"]["hash"] = old_hash.into();
+        let altered = folder.path().join("altered.json");
+        std::fs::write(&altered, previous.to_string()).unwrap();
+        assert!(crate::saves::install(&mut city_app(), altered).is_err());
+        let mut restored = load();
+        let c = &restored.world().resource::<CityLayer>().campaign;
+        assert_eq!(*c, app.world().resource::<CityLayer>().campaign);
+        assert_eq!(c.history(rin).count(), 4);
+        assert_eq!(c.volunteer(c.reference(SoldierId(1))).unwrap().agent, rin);
+        assert_eq!(c.volunteer(c.reference(rin)), None);
+        assert_eq!(c.history(SoldierId(4)).count(), 1);
+        click(&mut restored, Action::Office);
+        click(&mut restored, Action::Personnel(rin));
+        click(&mut restored, Action::History(rin, 0));
+        for phrase in [
+            "Elias Tan",
+            "Mara directed Elias Tan to safety",
+            "Rin trusts Mara",
+            "Served on the rescue team",
+            "Joined the Bureau",
+        ] {
+            assert!(
+                restored
+                    .world_mut()
+                    .query::<&Text>()
+                    .iter(restored.world())
+                    .any(|t| t.contains(phrase))
+            );
+        }
+        // Keep the normal incident schedule. A later call for Mara's contact
+        // should elicit an offer without replacing anyone in the suggested team.
+        click(&mut restored, Action::Back);
+        click(&mut restored, Action::Roster);
+        click(&mut restored, Action::Back);
+        for _ in 0..100 {
+            let c = &restored.world().resource::<CityLayer>().campaign;
+            if let Some(index) = c.districts().iter().position(|d| {
+                c.incident(d.id)
+                    .and_then(|i| i.contact)
+                    .is_some_and(|p| p.agent == SoldierId(1))
+            }) {
+                let before = c.clone();
+                let suggested: Vec<_> = c
+                    .roster()
+                    .lineup(c.day())
+                    .unwrap()
+                    .members()
+                    .map(|s| s.id)
+                    .collect();
+                let mut resumed = load();
+                click(&mut resumed, Action::Select(index));
+                click(&mut resumed, Action::Launch(index));
+                assert_eq!(resumed.world().resource::<Selection>().squad, suggested);
+                assert!(
+                    resumed
+                        .world_mut()
+                        .query::<&Text>()
+                        .iter(resumed.world())
+                        .any(|s| s.contains("Mara helped Elias Tan get out"))
+                );
+                click(&mut resumed, Action::Back);
+                assert_eq!(resumed.world().resource::<CityLayer>().campaign, before);
+                return;
+            }
+            click(&mut restored, Action::Wait);
+        }
+        panic!("expected a follow-up call in the prototype campaign");
     }
 
     #[test]
@@ -1065,5 +1428,67 @@ mod tests {
         assert_eq!(city.campaign.heat(district), heat);
         assert!(app.world().contains_resource::<BattlePaused>());
         assert!(!app.world().contains_resource::<view::Flight>());
+    }
+
+    #[test]
+    fn memorial_opens_the_original_file_after_a_wipe_and_reload() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("memorial.json");
+        let mut app = city_app();
+        crate::saves::install(&mut app, path.clone()).unwrap();
+        app.update();
+        let c = &app.world().resource::<CityLayer>().campaign;
+        let i = c
+            .districts()
+            .iter()
+            .position(|d| c.incident(d.id).is_some())
+            .unwrap();
+        click(&mut app, Action::Select(i));
+        click(&mut app, Action::Launch(i));
+        let plan = app
+            .world()
+            .resource::<CityLayer>()
+            .campaign
+            .mission()
+            .unwrap();
+        let mut battle = app.world_mut().resource_mut::<BattleSim>();
+        for _ in 0..150 {
+            let b = battle.battle().unwrap();
+            if b.outcome().is_some() {
+                break;
+            }
+            let unit = b.active().unwrap();
+            if b.unit(unit).unwrap().side() == sim::battle::Side::Squad {
+                battle.send(sim::battle::Command::Ignite { unit });
+            }
+            battle.send(sim::battle::Command::EndTurn);
+        }
+        let report = battle.dispatch(plan).unwrap().report().unwrap();
+        app.world_mut().resource_mut::<MissionResults>().0 = Some(report);
+        for _ in 0..20 {
+            app.update();
+        }
+        click(&mut app, Action::Debrief(Disclosure::Suppress));
+        let mut restored = city_app();
+        crate::saves::install(&mut restored, path).unwrap();
+        restored.update();
+        let c = restored.world().resource::<CityLayer>().campaign.clone();
+        assert_eq!(c.memorial().count(), 4);
+        let id = c.memorial().next().unwrap().agent;
+        click(&mut restored, Action::Office);
+        click(&mut restored, Action::Memorial);
+        click(&mut restored, Action::History(id, 0));
+        for line in ["Joined the Bureau", "Lost", "Back to memorial"] {
+            assert!(
+                restored
+                    .world_mut()
+                    .query::<&Text>()
+                    .iter(restored.world())
+                    .any(|s| s.contains(line))
+            );
+        }
+        click(&mut restored, Action::Back);
+        click(&mut restored, Action::Roster);
+        assert_eq!(restored.world().resource::<CityLayer>().campaign, c);
     }
 }

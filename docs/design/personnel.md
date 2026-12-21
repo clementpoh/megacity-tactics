@@ -6,13 +6,13 @@
 
 When a transit dispatcher joins after a rescue, the player should recognise the person who kept the platform clear. If she later leads an evacuation herself, both events belong in the same file. A founder's advantage is time with the player.
 
-**Separate prototype.** The files, hiring offers, contacts, squad review and memorial below describe the personnel experiment. See [the playable roster](soldiers.md#in-the-campaign) for this build.
+**In the campaign.** Open [the roster](soldiers.md#in-the-campaign) to browse personnel files, hiring offers and the memorial. Personal calls open squad review before dispatch.
 
 ## Personnel roadmap
 
 **A late recruit should have a reason to take a place on today's team.** Veterans keep the advantages they earned. The Bureau can still rebuild if every veteran is lost. Use one service identity from application through changes of duty, injury and return.
 
-| Progression | In the personnel prototype | Proposed next |
+| Progression | In the campaign | Proposed next |
 | --- | --- | --- |
 | Individual skills | [Field practice](soldiers.md#in-the-campaign) improves Aim, Toughness and mode proficiency. Starting Reflex affects initiative. Each agent can earn three of the [seven field knacks](knacks.md#playable). | Test Reflex training, Strength for carrying and Resolve under stress. Keep common ceilings for founders and later hires. |
 | Personal history | [Files and contacts](#playable-files) connect applicants to the city. [Shared memories](relationships.md#what-counts-as-evidence) explain trust and volunteer offers. The [HQ memorial](#recognition-and-the-memorial) preserves service records. | Check whether players remember the help when the next personal call arrives. |

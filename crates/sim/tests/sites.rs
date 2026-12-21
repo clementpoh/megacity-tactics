@@ -12,6 +12,48 @@ use sim::{
 use std::collections::BTreeSet;
 
 #[test]
+fn six_agents_have_clear_starting_positions_in_every_section() {
+    let (mut campaign, _) = Campaign::prototype();
+    campaign.recruit().expect("fifth");
+    campaign.recruit().expect("sixth");
+    let district = campaign
+        .districts()
+        .iter()
+        .find(|d| campaign.incident(d.id).is_some())
+        .expect("case")
+        .id;
+    let mut plan = campaign.launch(district).expect("six ready");
+    plan.task = sim::objectives::Task::Investigation;
+    plan.team = Some(sim::sites::PAX);
+    for site in Building::all().flat_map(Building::locations) {
+        plan.location = site;
+        plan.district = site.building().district();
+        let state = plan.start();
+        let b = state.battle().expect("mission");
+        let grid = state.grid();
+        let mut taken: BTreeSet<_> = b.crowd().present().iter().map(|c| c.pos()).collect();
+        for u in b.units() {
+            for p in u.cells() {
+                assert!(taken.insert(p), "{site:?} overlap at {p:?}");
+            }
+        }
+        for seat in 1..=6 {
+            let id = UnitId(seat);
+            let agent = b.unit(id).expect("all six seats occupied");
+            assert_eq!(agent.soldier(), plan.lineup.expect("selected").at(id));
+            let p = agent.pos();
+            assert!(is_standable(grid, p), "{site:?} blocked {p:?}");
+            if seat > 4 {
+                let ahead = b.unit(UnitId(seat - 4)).expect("first row").pos();
+                assert_eq!(GridPos { y: p.y + 1, ..p }, ahead);
+                assert!(!grid.is_exit(p) && grid.surface(p).is_none() && grid.fixture(p).is_none());
+                assert!(!b.objective().markers(b).contains(&p));
+            }
+        }
+    }
+}
+
+#[test]
 fn every_address_round_trips_and_all_mission_occupants_can_reach_an_exit() {
     let mut ids = BTreeSet::new();
     let mut geography = Vec::new();

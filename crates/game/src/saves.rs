@@ -20,10 +20,14 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 14;
+const VERSION: u8 = 15;
 
 #[derive(Serialize, Deserialize)]
 struct Attempt {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    chosen: Option<Vec<u64>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    reference: Option<u64>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     stoker: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -53,6 +57,11 @@ impl Attempt {
     fn capture(dispatch: Dispatch<'_>) -> Self {
         let (plan, sim) = dispatch.parts();
         Self {
+            chosen: plan
+                .lineup
+                .filter(|l| l.tracks_specialists() && (plan.stoker.is_none() || plan.large_stoker))
+                .map(|l| l.members().map(|s| s.id.0).collect()),
+            reference: plan.contact.map(|contact| contact.agent.0),
             stoker: plan.stoker.is_some(),
             large_stoker: plan.large_stoker,
             pressure: plan.conditions.is_some(),
@@ -97,10 +106,20 @@ impl Attempt {
         if self.spotting && !(self.staffed && self.proficiency && self.pressure && self.knacks) {
             return Err(invalid("inconsistent spotting rules"));
         }
-        let plan = if !self.staffed {
+        let plan = if let Some(chosen) = &self.chosen {
+            if version < 15 || !self.specialists || self.stoker != self.large_stoker {
+                return Err(invalid("inconsistent squad selection"));
+            }
+            let ids: Vec<_> = chosen
+                .iter()
+                .copied()
+                .map(sim::soldiers::SoldierId)
+                .collect();
+            city.campaign.launch_with_squad(district, &ids)
+        } else if !self.staffed {
             city.campaign.launch_legacy(district)
         } else if self.large_stoker {
-            city.campaign.launch(district)
+            city.campaign.launch_pre_selection(district)
         } else if self.specialists {
             city.campaign.launch_pre_large(district)
         } else if self.stoker {
@@ -117,7 +136,8 @@ impl Attempt {
             city.campaign.launch_pre_proficiency(district)
         }
         .map_err(|_| invalid("invalid dispatch"))?;
-        if plan.stoker.is_some() != self.stoker
+        if plan.contact.map(|person| person.agent.0) != self.reference
+            || plan.stoker.is_some() != self.stoker
             || plan.location.key() != self.site
             || plan.task.name() != self.task
             || plan.team.map(|f| f.0) != self.team
@@ -125,10 +145,10 @@ impl Attempt {
             return Err(invalid("campaign assignment changed"));
         }
         let mut state = self.layout.start(plan);
-        let fingerprint = if legacy {
-            sim::replay::legacy_state_hash
-        } else {
-            state_hash
+        let fingerprint = match version {
+            2 => sim::replay::legacy_state_hash,
+            3..=14 => sim::replay::pre_assistance_state_hash,
+            _ => state_hash,
         };
         if Layout::capture(plan.city_seed, &state) != self.layout
             || fingerprint(&state) != self.start_hash
@@ -144,7 +164,7 @@ impl Attempt {
         if fingerprint(&state) != self.hash {
             return Err(invalid("campaign battle differs from this build"));
         }
-        if legacy {
+        if version < 15 {
             self.hash = state_hash(&state);
         }
         Ok((plan, state))
@@ -154,6 +174,7 @@ impl Attempt {
 #[derive(Serialize, Deserialize)]
 enum Decision {
     StudyHeatOrgan,
+    Appoint { id: u64, aid: bool },
     Recruit(u64),
     SenateAid(u64),
     LegacyWait,
@@ -229,11 +250,21 @@ impl Journal {
                     continue;
                 }
 
+                Decision::Appoint { id, aid } => {
+                    if self.version < 15 || *aid != city.campaign.aid_available() {
+                        return Err(invalid("invalid appointment terms"));
+                    }
+                    let hired = city.campaign.recruit();
+                    if hired.map(|s| s.id.0) != Ok(*id) {
+                        return Err(invalid("invalid appointment"));
+                    }
+                    continue;
+                }
                 Decision::Recruit(id) | Decision::SenateAid(id) => {
                     if aid != city.campaign.aid_available()
                         || (aid && self.version < 7)
                         || self.version < 5
-                        || city.campaign.recruit().map(|s| s.id.0) != Ok(*id)
+                        || city.campaign.recruit_legacy().map(|s| s.id.0) != Ok(*id)
                     {
                         return Err(invalid("invalid recruitment"));
                     }
@@ -290,11 +321,9 @@ pub(crate) struct Slot {
 
 impl Slot {
     pub fn recruit(&mut self, id: sim::soldiers::SoldierId, aid: bool) {
-        self.journal.history.push(if aid {
-            Decision::SenateAid(id.0)
-        } else {
-            Decision::Recruit(id.0)
-        })
+        self.journal
+            .history
+            .push(Decision::Appoint { id: id.0, aid });
     }
     pub fn wait(&mut self) {
         self.journal.history.push(Decision::Wait);

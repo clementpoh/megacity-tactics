@@ -1,5 +1,7 @@
 //! Paper records are views of the same addresses and cases used by dispatch.
 use super::*;
+mod personnel;
+mod squad;
 use crate::city::{landmarks, skyline};
 use sim::{battle::Outcome, sites::Area};
 
@@ -111,6 +113,9 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
         } => {
             let address = format!("{} · {}", location.title(), location.section());
             let interruption = crate::city::fittings::traces::call(location);
+            if let Some(person) = c.incident(district).filter(|a| a.location == location).and_then(|a| a.contact) {
+                return format!("{address}. The shift register identifies {} as the missing staff member. {} lists them as a {}. Review the squad before deployment.", person.name(), person.agent.name(), person.relationship.to_lowercase());
+            }
             let request = c.incident(district).map_or("", |a| a.task.brief());
             if stance == Stance::Uninvited {
                 return format!(
@@ -339,8 +344,15 @@ impl Layout {
                     } else {
                         p.spawn(self.label(dispatch_note(site), 15., INK, false));
                     }
-                    // The dossier accepts only a click to dispatch.
-                    self.control(p, Action::Launch(i), "Deploy squad", None);
+                    if let Some(person) = a.contact {
+                        p.spawn(self.label(format!("{} · {}’s {}", person.name(), person.agent.name(), person.relationship.to_lowercase()), 15., SEAL, true));
+                    }
+                    p.spawn(row(6.)).with_children(|p| {
+                        self.control(p, Action::Launch(i), if a.contact.is_some() { "Review rescue" } else { "Deploy squad" }, None);
+                        if a.contact.is_none() {
+                            self.button(p, Action::Review(i), "Choose squad");
+                        }
+                    });
                 } else if let Some(a) = c.incident(d.id) {
                     self.button(
                         p,
@@ -384,7 +396,7 @@ impl Layout {
 
 impl Layout {
     fn roster(&self, commands: &mut Commands, c: &Campaign, knacks: bool) {
-        use sim::soldiers::{PROFICIENCY_CAP, PROFICIENCY_PER_MISSION, RECRUIT_COST, ROSTER_LIMIT};
+        use sim::soldiers::{PROFICIENCY_CAP, PROFICIENCY_PER_MISSION, ROSTER_LIMIT};
         let roster = c.roster();
         let ready = roster.lineup(c.day());
         let panel = Node {
@@ -411,7 +423,7 @@ impl Layout {
         window.with_children(|p| {
             let total = roster.members().len();
             let losses = roster.losses();
-            let heading = format!("FIELD STAFF   {total}/{ROSTER_LIMIT} · {losses} lost");
+            let heading = format!("FIELD STAFF   {total}/{ROSTER_LIMIT}");
             p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..row(5.) })
                 .with_children(|p| {
                     if knacks {
@@ -419,6 +431,9 @@ impl Layout {
                         self.button(p, Action::Previous, "‹  Roster");
                     } else {
                         p.spawn(self.label(heading, 15., GREEN, true));
+                        if losses > 0 {
+                            self.button(p, Action::Memorial, format!("Memorial · {losses}"));
+                        }
                         self.button(p, Action::Next, "Knacks  ›");
                     }
                 });
@@ -440,8 +455,14 @@ impl Layout {
                 let stats = format!("Aim +{}    Toughness +{}", soldier.aim, soldier.toughness);
                 let skill = soldier.proficiency;
                 p.spawn(column(1.)).with_children(|p| {
-                    p.spawn(self.label(name, 16., INK, true));
-                    p.spawn(self.label(stats, 14., GREEN, false));
+                    p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..row(4.) })
+                        .with_children(|p| {
+                            p.spawn(column(1.)).with_children(|p| {
+                                p.spawn(self.label(name, 16., INK, true));
+                                p.spawn(self.label(stats, 14., GREEN, false));
+                            });
+                            self.button(p, Action::Personnel(soldier.id), "File");
+                        });
                     p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..row(4.) })
                         .with_children(|p| {
                             for (label, value) in [("Quick", skill.quick), ("Aimed", skill.aimed), ("Guard", skill.guard)] {
@@ -453,16 +474,12 @@ impl Layout {
                 rule(p);
             }
             if let Some(candidate) = roster.candidate(c.day()) {
-                let hire = if c.aid_available(){
-                    p.spawn(self.label(format!("Senate standing {}. The Senate keeps the next victory payment.",sim::pressure::AID_STANDING),14.,CORAL,false));
-                    format!("Accept Senate aid · {}",candidate.id.name())
-                }else{format!("Hire {}   /   {RECRUIT_COST}", candidate.id.name())};
-                self.button(p, Action::Recruit, hire);
+                self.offer(p, c, candidate.id, true);
             }
             if c.aid_due(){p.spawn(self.label("Next victory payment owed to the Senate.",14.,CORAL,true));}
             p.spawn(self.label(format!("Mode accuracy · +1 per direct hit, up to +{PROFICIENCY_PER_MISSION} per mission and +{PROFICIENCY_CAP} overall."), 14., GREEN, false));
             let help = format!(
-                "First {} ready agents deploy. Click a bleeding ally to stabilise for {} AP.",
+                "First {} ready agents suggested. Click a bleeding ally to stabilise for {} AP.",
                 sim::soldiers::FIELD_SIZE,
                 sim::soldiers::STABILISE_AP
             );

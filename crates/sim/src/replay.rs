@@ -531,16 +531,25 @@ pub fn replay(start: SimState, log: &[Command]) -> SimState {
 /// FNV-1a 64-bit over a fixed byte encoding of the state. Covers map dimensions,
 /// every cell with its part and surface, the RNG position, the tick and the collateral tally.
 pub fn state_hash(state: &SimState) -> u64 {
-    encode_state(state, false)
+    let mut h = encode_state(state, false);
+    if let Some(battle) = &state.battle {
+        battle.encode_assistance(&mut h);
+    }
+    h.finish()
+}
+
+/// Validate campaign journals from versions 3–14 before upgrading their hashes.
+pub fn pre_assistance_state_hash(state: &SimState) -> u64 {
+    encode_state(state, false).finish()
 }
 
 /// Only for validating existing version 2 campaigns and pre-v5 recordings.
 /// New files always use the complete state encoding.
 pub fn legacy_state_hash(state: &SimState) -> u64 {
-    encode_state(state, true)
+    encode_state(state, true).finish()
 }
 
-fn encode_state(state: &SimState, legacy: bool) -> u64 {
+fn encode_state(state: &SimState, legacy: bool) -> Fnv1a {
     let mut h = Fnv1a::new();
     state.grid.encode(&mut h);
     h.write_u64(state.rng.position());
@@ -580,7 +589,7 @@ fn encode_state(state: &SimState, legacy: bool) -> u64 {
             b.encode(&mut h, legacy);
         }
     }
-    h.finish()
+    h
 }
 
 /// Marks the scrutiny field in the hash encoding.

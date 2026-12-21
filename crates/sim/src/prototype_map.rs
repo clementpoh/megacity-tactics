@@ -250,23 +250,24 @@ fn pump_street(owner: FactionId, gap: Option<u16>) -> TileGrid {
     grid.build()
 }
 
-/// The four agents shared by all sites.
+pub(crate) fn field_agent(id: UnitId, pos: GridPos, initiative: u8, facing: Facing) -> Unit {
+    Unit::with_facing(id, Side::Squad, pos, 10, initiative, facing)
+        .with_weapon(crate::ranged::CARBINE)
+}
+
+/// The original four positions shared by all sites. Campaign dispatch can
+/// add a third row behind the entrance without changing anonymous scenarios.
 pub(crate) fn squad_units(x: u16, y: u16, facing: [Facing; 4]) -> Vec<Unit> {
     let squad = [(x, y, 9), (x + 1, y, 8), (x, y + 1, 7), (x + 1, y + 1, 6)];
 
     let mut units = Vec::new();
     for (i, (x, y, init)) in squad.into_iter().enumerate() {
-        units.push(
-            Unit::with_facing(
-                UnitId(1 + i as u16),
-                Side::Squad,
-                GridPos { x, y, z: 0 },
-                10,
-                init,
-                facing[i],
-            )
-            .with_weapon(crate::ranged::CARBINE),
-        );
+        units.push(field_agent(
+            UnitId(1 + i as u16),
+            GridPos { x, y, z: 0 },
+            init,
+            facing[i],
+        ));
     }
     units
 }

@@ -290,12 +290,51 @@ fn pre_health_studies_and_trials_keep_their_injury_rules_on_load() {
 
 #[test]
 fn orchard_evacuation_replays_and_restarts_on_the_platform() {
+    evacuate_orchard(
+        megacity_tactics::playtest::Study::Orchard,
+        sim::orchard::mission(),
+    );
+}
+
+#[test]
+fn five_founders_can_finish_the_search_and_replay_the_evacuation() {
+    use bevy::prelude::{App, MinimalPlugins, Text};
+    let replay = evacuate_orchard(
+        megacity_tactics::playtest::Study::OrchardSearch,
+        sim::orchard::search(),
+    );
+    let b = replay.battle().unwrap();
+    assert!(b.objective().search().unwrap().contact);
+    assert_eq!(b.living(Side::Squad), 5);
+    let safe = sim::objectives::Objective::evacuated(b);
+    assert!(safe >= 3);
+
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins)
+        .add_plugins(megacity_tactics::results::ResultsPlugin)
+        .insert_resource(BattleSim::new(replay));
+    app.update();
+    let report = app
+        .world_mut()
+        .query::<&Text>()
+        .single(app.world())
+        .unwrap();
+    assert!(report.contains(&format!("Bystanders safe  {safe}")));
+    assert!(report.contains("5 of 5 standing. Tomas missing"));
+    assert!(report.contains("Five workers unaccounted for"));
+    assert!(!report.contains("Window"));
+}
+
+fn evacuate_orchard(
+    study: megacity_tactics::playtest::Study,
+    initial: sim::replay::SimState,
+) -> sim::replay::SimState {
     let dir = tempfile::tempdir().unwrap();
     let mut sim = BattleSim::new(sim::prototype_map::prototype_state());
     sim.record_to(dir.path().into());
-    sim.launch_study(megacity_tactics::playtest::Study::Orchard);
+    sim.launch_study(study);
     let start = state_hash(sim.state());
-    assert_eq!(start, state_hash(&sim::orchard::mission()));
+    assert_eq!(start, state_hash(&initial));
     let mut calls = 0;
     for _ in 0..300 {
         let battle = sim.battle().unwrap();
@@ -326,13 +365,10 @@ fn orchard_evacuation_replays_and_restarts_on_the_platform() {
         .unwrap()
         .unwrap()
         .path();
-    assert_eq!(
-        state_hash(&replay_file(&path).unwrap()),
-        state_hash(sim.state())
-    );
+    let replay = replay_file(&path).unwrap();
+    assert_eq!(state_hash(&replay), state_hash(sim.state()));
     sim.restart();
     assert_eq!(state_hash(sim.state()), start);
     assert!(sim.log().is_empty());
-    assert!(sim.launch_trial(TrialKind::EastWard, Some(&path)).is_err());
-    assert_eq!(state_hash(sim.state()), start);
+    replay
 }

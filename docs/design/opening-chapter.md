@@ -18,7 +18,7 @@ By the end of the chapter the player should know a place in Calyx, recognise som
 
 ## Which opening can I play?
 
-The [Orchard Row study](#playable-orchard-row-study) ships with this build. The [investigation](#playable-investigation) runs only in the separate chapter prototype. The [campaign sequence](#incident-001) is a design for later playtesting.
+The [investigation](#playable-investigation) and [Orchard Row study](#playable-orchard-row-study) are standalone sections. Neither changes your campaign. The [campaign sequence](#incident-001) is a design for later playtesting.
 
 ## Playable Orchard Row study
 
@@ -52,7 +52,7 @@ hidden people and creatures under the ordinary visibility rules.
 
 ## Playable investigation
 
-In the chapter prototype, run `cargo run -- --section morning-shift`. Meet the six founders on the
+Run `cargo run -- --section morning-shift`. Meet the six founders on the
 concourse. Click a numbered marker or an action, or use **1** and **2**.
 **Enter** takes the first option. **Esc** restarts the introduction.
 

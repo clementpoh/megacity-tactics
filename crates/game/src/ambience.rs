@@ -14,6 +14,10 @@ use synth::Track;
 
 pub struct AmbiencePlugin;
 
+/// A single playback of the inspection lift's service recording.
+#[derive(Resource)]
+pub(crate) struct LiftCall;
+
 impl Plugin for AmbiencePlugin {
     fn build(&self, app: &mut App) {
         app.add_audio_source::<Track>()
@@ -50,10 +54,20 @@ fn select(
 fn mix(
     In(selection): In<Option<(Track, f32)>>,
     mut commands: Commands,
+    call: Option<Res<LiftCall>>,
     mut assets: ResMut<Assets<Track>>,
     time: Res<Time>,
     mut playing: Query<(Entity, &mut Layer, Option<&mut AudioSink>)>,
 ) {
+    if call.is_some() {
+        commands.remove_resource::<LiftCall>();
+        if selection.is_some() {
+            commands.spawn((
+                AudioPlayer(assets.add(Track::LiftCall)),
+                PlaybackSettings::DESPAWN,
+            ));
+        }
+    }
     let mut wanted =
         selection.map(|(room, amount)| [(room, 1. - 0.64 * amount), (Track::Chorus, amount)]);
     for (entity, mut layer, sink) in &mut playing {

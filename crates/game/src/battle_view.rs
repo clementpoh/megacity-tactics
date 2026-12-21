@@ -153,6 +153,28 @@ impl BattleSim {
         self.plan.map(|p| p.location)
     }
 
+    pub(crate) fn contact(&self) -> Option<sim::city::Contact> {
+        self.plan?.contact
+    }
+
+    // Recall only the original survey. No live terrain or occupants behind fog.
+    pub(crate) fn remembered_lift(&self) -> Option<GridPos> {
+        let plan = self.plan?;
+        let contact = plan.contact?;
+        if plan.location.area() != sim::sites::Area::Tunnels
+            || !plan.lineup?.members().any(|s| s.id == contact.agent)
+        {
+            return None;
+        }
+        self.start
+            .grid()
+            .fixtures()
+            .iter()
+            .find_map(|&(pos, fixture)| {
+                (fixture == sim::grid::Fixture::Lift && pos.z == 0).then_some(pos)
+            })
+    }
+
     pub(crate) fn context(&self) -> MissionContext {
         self.plan.map_or(PROTOTYPE_CONTEXT, |plan| plan.context)
     }
@@ -162,7 +184,7 @@ impl BattleSim {
     }
 
     pub(crate) fn is_orchard(&self) -> bool {
-        self.study == Some(Study::Orchard)
+        matches!(self.study, Some(Study::Orchard | Study::OrchardSearch))
     }
 
     /// Isolated Stoker encounter with its own recording and no campaign journal.
@@ -436,6 +458,12 @@ pub struct Hud;
 /// city map is on screen (`city::CityPlugin`).
 #[derive(Resource, Clone, Copy, Debug, Default)]
 pub struct BattlePaused;
+
+pub use hud::morning::MorningShiftPlugin;
+
+/// Normal orders and camera controls yield to the guided Orchard Row introduction.
+#[derive(SystemSet, Clone, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct TacticalControls;
 
 /// A landing above the stairs can still be hidden by fog.
 fn cross_level(sim: &BattleSim) -> Option<Command> {
@@ -1247,6 +1275,7 @@ impl Plugin for BattlePlugin {
             .add_systems(
                 Update,
                 hud::menu::handle
+                    .in_set(TacticalControls)
                     .before(hud::input)
                     .run_if(not(resource_exists::<BattlePaused>)),
             )
@@ -1278,6 +1307,7 @@ impl Plugin for BattlePlugin {
                             .run_if(free),
                     )
                         .chain()
+                        .in_set(TacticalControls)
                         .run_if(not(resource_exists::<BattlePaused>)),
                     targeting::clear_stale,
                     targeting::sound_hint,
@@ -1306,9 +1336,10 @@ impl Plugin for BattlePlugin {
                         .chain()
                         .after(crate::MapViewSet::Levels),
                     combat_log_text
+                        .in_set(TacticalControls)
                         .run_if(free)
                         .run_if(not(resource_exists::<BattlePaused>)),
-                    hud::render,
+                    hud::render.in_set(TacticalControls),
                 )
                     .chain(),
             )
@@ -1334,6 +1365,7 @@ impl Plugin for BattlePlugin {
             app.add_systems(
                 Update,
                 (draw_highlights, draw_pins)
+                    .in_set(TacticalControls)
                     .after(crate::cutaway::update)
                     .run_if(not(resource_exists::<BattlePaused>)),
             );
@@ -1495,6 +1527,12 @@ fn draw_highlights(
     let Some(battle) = sim.battle() else { return };
     let grid = sim.state().grid();
     let storey = sim.storey();
+    if let Some(at) = sim.remembered_lift()
+        && view.as_ref().is_none_or(|v| v.0.shows(at.z))
+        && !cut.hides(at)
+    {
+        targeting::brackets(&mut gizmos, storey, at, hud::MINT);
+    }
     // The outline describes the observed body. It never changes terrain memory.
     for u in battle
         .units()

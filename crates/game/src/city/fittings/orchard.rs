@@ -7,7 +7,7 @@ use crate::{
     visual::{Model, Visual},
 };
 use sim::{
-    grid::{Fixture, PartKind},
+    grid::PartKind,
     orchard::{self as plan, Fitting as Object},
 };
 use std::f32::consts::{PI, TAU};
@@ -52,7 +52,7 @@ pub(crate) fn visual(g: &TileGrid, p: GridPos, storey: Storey) -> Visual {
         Fitting::Foot
     } else if p.z == 1 && plan::STAIRS.contains(&GridPos { z: 0, ..p }) {
         Fitting::Landing
-    } else if g.fixture(p) == Some(Fixture::Lift) {
+    } else if p.x == plan::LIFT.x && p.y == plan::LIFT.y {
         Fitting::Furniture(LiftPad)
     } else {
         match plan::fitting(p) {

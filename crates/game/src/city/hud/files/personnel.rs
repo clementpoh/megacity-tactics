@@ -1,0 +1,197 @@
+//! Bureau personnel files. Preview and service use one view of the campaign.
+use super::*;
+use sim::soldiers::RECRUIT_COST;
+
+impl Layout {
+    pub(super) fn offer(
+        &self,
+        p: &mut ChildSpawnerCommands,
+        c: &Campaign,
+        id: SoldierId,
+        preview: bool,
+    ) {
+        let hire = if c.aid_available() {
+            p.spawn(self.label(
+                format!(
+                    "Senate standing {}. The Senate keeps the next victory payment.",
+                    sim::pressure::AID_STANDING
+                ),
+                14.,
+                SEAL,
+                false,
+            ));
+            format!("Accept Senate aid · {}", id.name())
+        } else {
+            format!("Hire {}   /   {RECRUIT_COST}", id.name())
+        };
+        p.spawn(row(6.)).with_children(|p| {
+            self.button(p, Action::Recruit, hire);
+            if preview {
+                self.button(p, Action::Personnel(id), "File");
+            }
+        });
+    }
+
+    pub(in crate::city::hud) fn personnel(
+        &self,
+        commands: &mut Commands,
+        city: &CityLayer,
+        id: SoldierId,
+    ) -> bool {
+        let c = &city.campaign;
+        let roster = c.roster();
+        let member = roster.members().iter().find(|m| m.soldier.id == id);
+        let Some(s) = member
+            .map(|m| m.soldier)
+            .or_else(|| roster.candidate(c.day()).filter(|s| s.id == id))
+        else {
+            return false;
+        };
+        let bio = roster.biography(id);
+        let job = bio.career;
+        let status = match member {
+            None => "APPLICATION".to_owned(),
+            Some(m) if m.ready_day > c.day() => format!("RECOVERY UNTIL DAY {}", m.ready_day),
+            Some(_) => "FIELD STAFF".to_owned(),
+        };
+        let address = bio.home().map_or_else(
+            || "Calyx".to_string(),
+            |home| {
+                let ward = c.district(home.district()).map_or("Calyx", |d| d.name);
+                format!("{}    /    {ward}", home.name())
+            },
+        );
+        let width = (self.size.x - self.margin * 2.).min(620.);
+        commands
+            .spawn((
+                CityPanel,
+                BlocksMap,
+                GlobalZIndex(10),
+                Node {
+                    position_type: PositionType::Absolute,
+                    top: px(self.margin),
+                    left: px((self.size.x - width) * 0.5),
+                    width: px(width),
+                    padding: UiRect::all(px(if self.small { 12. } else { 22. })),
+                    border: UiRect::top(px(6)),
+                    ..column(if self.small { 5. } else { 9. })
+                },
+                BorderColor::all(GREEN),
+                BackgroundColor(STOCK),
+            ))
+            .with_children(|p| {
+                p.spawn(row(8.)).with_children(|p| {
+                    self.button(p, Action::Roster, "Roster");
+                    self.button(p, Action::Previous, "‹ Prev");
+                    self.button(p, Action::Next, "Next ›");
+                    if member.is_some() {
+                        self.button(p, Action::History(id, 0), "Service record");
+                    }
+                });
+                p.spawn(self.label(
+                    format!("{status}    /    FILE {:04}    ·    Day {}", id.0, c.day()),
+                    14.,
+                    GREEN,
+                    true,
+                ));
+                p.spawn(self.label(
+                    format!("{} {}    ·    {}", id.given_name(), bio.surname, bio.age),
+                    25.,
+                    INK,
+                    true,
+                ));
+                p.spawn(self.label(
+                    format!(
+                        "{}    /    {} years at {}",
+                        job.occupation,
+                        bio.years,
+                        job.employer.name()
+                    ),
+                    18.,
+                    GREEN,
+                    true,
+                ));
+                p.spawn(self.label(
+                    format!(
+                        "{}    ·    {}    /    {}",
+                        job.training,
+                        bio.contact,
+                        c.reference(id).name()
+                    ),
+                    15.,
+                    INK,
+                    false,
+                ));
+                p.spawn(self.label(
+                    format!("“{} {}”", job.recollection, job.motive),
+                    17.,
+                    INK,
+                    false,
+                ));
+                rule(p);
+                p.spawn(self.label(address, 16., GREEN, true));
+                p.spawn(self.label(
+                    format!("{} {}", bio.household, bio.interest),
+                    16.,
+                    INK,
+                    false,
+                ));
+                let friend = c.friend(id);
+                p.spawn(self.label(
+                    format!(
+                        "{}    /    {}    ·    {} at {}",
+                        friend.relationship,
+                        friend.name(),
+                        friend.occupation,
+                        friend.workplace.name()
+                    ),
+                    15.,
+                    GREEN,
+                    true,
+                ));
+                let [first, second] = bio.values;
+                p.spawn(self.label(
+                    format!(
+                        "{}    ·    Values {first} and {second}. {}",
+                        bio.temperament,
+                        bio.flaw.unwrap_or_default()
+                    ),
+                    15.,
+                    INK,
+                    false,
+                ));
+                rule(p);
+                p.spawn(self.label(
+                    format!(
+                        "Aim +{}     Reflex +{}     Toughness +{}",
+                        s.aim, s.reflex, s.toughness
+                    ),
+                    17.,
+                    GREEN,
+                    true,
+                ));
+                p.spawn(self.label(
+                    format!(
+                        "Strength +{}     Resolve +{}    ·    No field effect yet",
+                        bio.strength, bio.resolve
+                    ),
+                    15.,
+                    INK,
+                    false,
+                ));
+                if member.is_none() {
+                    p.spawn(self.label(
+                        format!("Funding {}    ·    Available immediately", c.funding()),
+                        15.,
+                        SEAL,
+                        true,
+                    ));
+                    self.offer(p, c, id, false);
+                    if let Some(error) = city.refusal {
+                        p.spawn(self.label(explain(error), 14., SEAL, true));
+                    }
+                }
+            });
+        true
+    }
+}

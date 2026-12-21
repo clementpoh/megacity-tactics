@@ -216,9 +216,10 @@ fn stalled_dispatches_finish_with_fog_and_real_enemy_turns() {
     ];
     for (city_seed, site, seed, task, team, district_owner, stance, heat, secrecy, slots) in cases {
         let location = Location::from_key(site).unwrap();
-        let lineup = Lineup::checked(std::array::from_fn(|i| {
+        let lineup = Lineup::checked::<4>(std::array::from_fn(|i| {
             slots.get(i).map(|&(id, aim, toughness, credit)| Soldier {
                 id: SoldierId(id),
+                reflex: 0,
                 aim,
                 toughness,
                 credit,
@@ -228,6 +229,7 @@ fn stalled_dispatches_finish_with_fog_and_real_enemy_turns() {
         }))
         .unwrap();
         let plan = MissionPlan {
+            contact: None,
             stoker: None,
             large_stoker: false,
             city_seed,

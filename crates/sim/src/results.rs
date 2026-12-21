@@ -28,6 +28,7 @@ use crate::civilians::{Affiliation, Role};
 use crate::grid::FactionId;
 use crate::replay::SimState;
 use crate::scrutiny::{self, Band};
+use crate::soldiers::SoldierId;
 
 /// Standing gained with the district's faction when the squad wins.
 pub const VICTORY_STANDING: i32 = 10;
@@ -87,9 +88,52 @@ impl StandingChange {
 }
 
 /// Everything the results screen shows.
+/// Confirmed actions, attributed using the original deployment seats.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Assistance {
+    Stabilised {
+        helper: SoldierId,
+        patient: SoldierId,
+    },
+    EvacuatedStaff {
+        helper: SoldierId,
+    },
+}
+
+fn assistance(state: &SimState) -> Vec<Assistance> {
+    let Some(b) = state.battle().filter(|b| b.outcome().is_some()) else {
+        return Vec::new();
+    };
+    let Some(lineup) = b.lineup() else {
+        return Vec::new();
+    };
+    let mut actions: Vec<_> = b
+        .stabilisations
+        .iter()
+        .filter_map(|&(helper, patient)| {
+            Some(Assistance::Stabilised {
+                helper: lineup.at(helper)?.id,
+                patient: lineup.at(patient)?.id,
+            })
+        })
+        .collect();
+    if b.outcome() == Some(Outcome::SquadWon)
+        && let Some(guide) = b.staff_guide.and_then(|id| lineup.at(id))
+        && b.crowd()
+            .evacuated()
+            .iter()
+            .any(|c| c.id() == crate::objectives::STAFF)
+    {
+        actions.push(Assistance::EvacuatedStaff { helper: guide.id });
+    }
+    actions
+}
+
+/// Everything the results screen shows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MissionReport {
     pub soldiers: Vec<crate::soldiers::Service>,
+    pub assistance: Vec<Assistance>,
     /// `None` when there is no battle, or it has not ended.
     pub outcome: Option<Outcome>,
     /// Value of destroyed property, per owning faction.
@@ -214,6 +258,7 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
         .unwrap_or(0);
     let injury_cost = scrutiny_band.multiply(state.battle().map_or(0, |b| b.crowd().harm_cost()));
     MissionReport {
+        assistance: assistance(state),
         soldiers: state
             .battle()
             .map(crate::soldiers::report)

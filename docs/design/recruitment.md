@@ -2,7 +2,7 @@
 
 [Design guide](README.md) · [Personnel](personnel.md) · [Deployment](soldiers.md#deployment-size)
 
-**Design proposal for playtesting.** [ADR 0048](../decisions/0048-bureau-personnel.md) establishes the shared personnel model. Prices, schedules, grades, vacancies and the rescue plan below are trial values. The [playable campaign](soldiers.md#in-the-campaign) still hires a green agent for 40, automatically deploys up to four ready agents and has no payroll or courses.
+**Design proposal for playtesting.** [ADR 0048](../decisions/0048-bureau-personnel.md) establishes the shared personnel model. Prices, schedules, grades, vacancies and the rescue plan below are trial values. The [playable campaign](soldiers.md#in-the-campaign) still hires a green agent for 40, allows one to six ready agents on a case and has no payroll or courses.
 
 ## The decision at dispatch
 

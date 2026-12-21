@@ -18,7 +18,7 @@ flowchart LR
 ```
 
 1. **Triage.** Check the property, host, contract, invitation and deadline. The Hub, Reservoir, Terrace and Market districts share a [property registry](../decisions/0033-city-sites-and-restoration.md). A district can contain several owners. A [visiting faction](factions.md#outside-teams-in-the-prototype) may arrive with its own priorities.
-2. **Prepare.** Check [who is ready](soldiers.md#in-the-campaign), spend available funding at headquarters or keep it for claims and suppression. The first four ready agents deploy in joining order. One can go alone.
+2. **Prepare.** Check [who is ready](soldiers.md#in-the-campaign), spend available funding at headquarters or keep it for claims and suppression. Review the suggested team or select one to six ready agents in deployment order.
 3. **Deploy.** Each case uses one [section of a property](tactical.md#maps-and-destruction). The [contract](tactical.md#section-objectives) sets the win condition. Squad elimination loses the case. The report records what happened even if the objective failed.
 4. **File.** Compare the projected balance, standing, district heat and secrecy. Debrief settles the case and advances recovery, work and other deadlines. A building keeps its case history. A return visit rebuilds the terrain.
 

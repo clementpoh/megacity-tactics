@@ -22,7 +22,7 @@ use sim::{
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 16;
+const VERSION: u8 = 17;
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "TrialKind", rename_all = "snake_case")]
 enum TrialKindDef {
@@ -57,12 +57,14 @@ pub enum Study {
     LargeStoker,
     Bulwark,
     Orchard,
+    OrchardSearch,
 }
 
 impl Study {
     pub(crate) fn start(self) -> SimState {
         match self {
             Self::Orchard => sim::orchard::mission(),
+            Self::OrchardSearch => sim::orchard::search(),
             Self::Bulwark => sim::battle::bulwark_study(),
             Self::Stoker => sim::battle::stoker_study(),
             Self::LargeStoker => sim::battle::large_stoker_study(),
@@ -70,7 +72,7 @@ impl Study {
     }
     fn seed(self) -> u64 {
         match self {
-            Self::Orchard => sim::orchard::SEED,
+            Self::Orchard | Self::OrchardSearch => sim::orchard::SEED,
             Self::Bulwark => sim::battle::BULWARK_SEED,
             _ => sim::battle::STUDY_SEED,
         }
@@ -209,6 +211,7 @@ fn preview(location: sim::sites::Location, task: sim::objectives::Task) -> Missi
         .find(|d| d.id == host.district())
         .expect("site district");
     MissionPlan {
+        contact: None,
         stoker: None,
         large_stoker: false,
         conditions: Some(Default::default()),
@@ -238,6 +241,7 @@ struct RecordedSoldier(
     #[serde(default)] Option<[u8; 4]>, // Quickdraw, Sentinel, Medic, Usher since v9
     #[serde(default)] Option<u8>,      // Spotter since v10
     #[serde(default)] Option<[u8; 2]>, // Deadeye, Anatomist since v12
+    #[serde(default)] Option<u8>,      // Reflex since v17
 );
 
 #[derive(Serialize, Deserialize)]
@@ -496,6 +500,7 @@ impl Recorder {
             site: Some(
                 match study {
                     Study::Orchard => "orchard",
+                    Study::OrchardSearch => "orchard-search",
                     Study::Bulwark => "bulwark",
                     Study::Stoker | Study::LargeStoker => "stoker",
                 }
@@ -545,6 +550,7 @@ impl Recorder {
                                 use sim::soldiers::Knack::{Anatomist, Deadeye};
                                 [s.knacks.count(Deadeye), s.knacks.count(Anatomist)]
                             }),
+                            Some(s.reflex),
                         )
                     })
                     .collect()
@@ -684,6 +690,7 @@ fn read_recording(
     }
     let standalone = match site.as_deref() {
         Some("orchard") => Some(Study::Orchard),
+        Some("orchard-search") => Some(Study::OrchardSearch),
         Some("bulwark") => Some(Study::Bulwark),
         Some("stoker") if large_stoker => Some(Study::LargeStoker),
         Some("stoker") => Some(Study::Stoker),
@@ -698,6 +705,7 @@ fn read_recording(
             || trial.is_some()
             || version < 9
             || (kind != Study::Orchard && version < 10)
+            || (kind == Study::OrchardSearch && version < 17)
             || (kind == Study::Bulwark && version < 15)
             || squad.is_some()
             || conditions.is_some()
@@ -758,6 +766,9 @@ fn read_recording(
                 use sim::soldiers::{FIELD_SIZE, Lineup, Soldier, SoldierId};
                 let mut slots = [None; FIELD_SIZE];
                 let invalid = || io::Error::new(io::ErrorKind::InvalidData, "invalid squad");
+                if version < 17 && entries.len() > sim::soldiers::LEGACY_FIELD_SIZE {
+                    return Err(invalid());
+                }
                 let trained = entries.first().is_some_and(|s| s.4.is_some());
                 let has_deeds = entries.first().is_some_and(|s| s.5.is_some());
                 let spotting = entries.first().is_some_and(|s| s.6.is_some());
@@ -773,10 +784,21 @@ fn read_recording(
                 }
                 for (
                     i,
-                    RecordedSoldier(id, aim, toughness, credit, points, deeds, assists, extra),
+                    RecordedSoldier(
+                        id,
+                        aim,
+                        toughness,
+                        credit,
+                        points,
+                        deeds,
+                        assists,
+                        extra,
+                        reflex,
+                    ),
                 ) in entries.into_iter().enumerate()
                 {
-                    if extra.is_some() != specialists
+                    if reflex.is_some() != (version >= 17)
+                        || extra.is_some() != specialists
                         || assists.is_some() != spotting
                         || points.is_some() != trained
                         || deeds.is_some() != has_deeds
@@ -789,6 +811,7 @@ fn read_recording(
                     let [quick, aimed, guard] = points.unwrap_or_default();
                     *slots.get_mut(i).ok_or_else(invalid)? = Some(Soldier {
                         id: SoldierId(id),
+                        reflex: reflex.unwrap_or_default(),
                         aim,
                         toughness,
                         credit,
@@ -824,6 +847,7 @@ fn read_recording(
             })
             .transpose()?;
         let plan = MissionPlan {
+            contact: None,
             large_stoker,
             stoker: stoker_known.map(|known| {
                 if known {

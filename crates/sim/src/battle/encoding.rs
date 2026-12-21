@@ -124,6 +124,19 @@ impl Unit {
     }
 }
 impl Battle {
+    pub(crate) fn encode_assistance(&self, h: &mut Fnv1a) {
+        if self.stabilisations.is_empty() && self.staff_guide.is_none() {
+            return;
+        }
+        h.write_u64(0x48454c50);
+        h.write_u64(self.staff_guide.map_or(u64::MAX, |id| u64::from(id.0)));
+        h.write_u64(self.stabilisations.len() as u64);
+        for (helper, patient) in &self.stabilisations {
+            h.write_u64(u64::from(helper.0));
+            h.write_u64(u64::from(patient.0));
+        }
+    }
+
     /// Hash a battle in a fixed order: round, active unit, every unit with its AP, and the
     /// queue order. Units are written sorted by id so the encoding does not depend on the
     /// order they were added.
@@ -149,7 +162,8 @@ impl Battle {
                 h.write_u64(s.id.0);
                 h.write_u64(u64::from(s.aim));
                 h.write_u64(u64::from(s.toughness));
-                h.write_u64(u64::from(s.credit));
+                // Old lineups encode zero Reflex exactly as before. Credit is 0 or 1.
+                h.write_u64(u64::from(s.credit) | (u64::from(s.reflex) << 8));
                 if lineup.tracks_proficiency() {
                     encode_proficiency(h, s.proficiency);
                 }
@@ -169,6 +183,11 @@ impl Battle {
             h.write_u64(objective.task() as u64);
             h.write_u64(u64::from(objective.progress));
             h.write_u64(objective.courier.map_or(u64::MAX, |id| u64::from(id.0)));
+            if let Some(search) = objective.search() {
+                h.write_u64(0x4f524348);
+                h.write_u64(u64::from(search.contact));
+                h.write_u64(u64::from(search.radio));
+            }
             for p in objective.points {
                 h.write_u64(p.map_or(u64::MAX, |p| {
                     u64::from(p.x) | u64::from(p.y) << 16 | u64::from(p.z) << 32

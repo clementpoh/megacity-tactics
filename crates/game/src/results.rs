@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use bevy::prelude::*;
 use sim::battle::Outcome;
 use sim::grid::FactionId;
-use sim::results::{MissionContext, MissionReport, Stance, mission_report};
+use sim::results::{Assistance, MissionContext, MissionReport, Stance, mission_report};
 use sim::scrutiny::Band;
 
 use crate::battle_view::{BattlePaused, BattleSim, UnitAssets};
@@ -139,6 +139,11 @@ pub fn report_lines(report: &MissionReport, names: &FactionNames) -> Vec<String>
             if let Some(line) = knack_gains(r.before().knacks, after.knacks) {
                 lines.push(line);
             }
+        }
+    }
+    for action in &report.assistance {
+        if let Assistance::Stabilised { helper, patient } = action {
+            lines.push(format!("{} stabilised {}", helper.name(), patient.name()));
         }
     }
     lines.push("Collateral damage by faction".to_string());
@@ -304,6 +309,34 @@ pub fn show_results(
         crate::trial::debrief(sim, report, &bindings)
     } else {
         let mut lines = report_lines(report, &names);
+        if let Some(b) = sim.as_deref().and_then(BattleSim::battle)
+            && let Some(search) = b.objective().search()
+        {
+            let safe = sim::objectives::Objective::evacuated(b);
+            let standing = b.living(sim::battle::Side::Squad);
+            lines[0] = "THE MORNING SHIFT  /  INCIDENT 001".into();
+            lines[1] = if search.contact {
+                "Gallery searched  ·  Evacuation ordered"
+            } else {
+                "Gallery search incomplete"
+            }
+            .into();
+            lines.splice(
+                3..3,
+                [
+                    format!("Arcade  ·  Bystanders safe  {safe}"),
+                    format!("Bureau  ·  {standing} of 5 standing. Tomas missing at the lift."),
+                    "Caisson  ·  Five workers unaccounted for. Departure log disputed.".into(),
+                ],
+            );
+            if search.radio {
+                lines.insert(
+                    6,
+                    "Duty radio  ·  Supervisor recognised a retired colleague.".into(),
+                );
+            }
+        }
+
         if let Some(sim) = sim.as_deref()
             && let Some(location) = sim.location()
         {
@@ -311,6 +344,28 @@ pub fn show_results(
                 lines[0] = format!("MISSION RESULTS  /  {}", b.objective().task().name());
             }
             lines[1] = format!("{} / {}", location.title(), location.address());
+            if let Some(contact) = sim.contact() {
+                let result = if report.outcome == Some(Outcome::SquadWon) {
+                    "Rescued"
+                } else {
+                    "Whereabouts unconfirmed"
+                };
+                lines[3] = format!(
+                    "{} · {result} · {}’s {}",
+                    contact.name(),
+                    contact.agent.name(),
+                    contact.relationship.to_lowercase()
+                );
+                if let Some(guide) = report.assistance.iter().find_map(|a| match a {
+                    Assistance::EvacuatedStaff { helper } => Some(helper),
+                    _ => None,
+                }) {
+                    lines.insert(
+                        4,
+                        format!("{} directed {} to safety", guide.name(), contact.name()),
+                    );
+                }
+            }
         }
         lines.into_iter().map(|line| (None, line)).collect()
     };
@@ -389,6 +444,7 @@ mod tests {
 
     fn report() -> MissionReport {
         MissionReport {
+            assistance: vec![],
             soldiers: vec![],
             outcome: Some(Outcome::SquadWon),
             collateral: BTreeMap::from([(FactionId(1), 200), (FactionId(2), 300)]),

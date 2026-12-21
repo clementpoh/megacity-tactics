@@ -1,10 +1,10 @@
-//! The Morning Shift. A standalone evacuation at Orchard Row, Garden District.
+//! The Morning Shift and the standalone evacuation at Orchard Row, Garden District.
 //! Only the concourse and the irrigation gallery directly beneath it are playable.
 use crate::{
     battle::{Battle, Side, Unit},
     civilians::{Affiliation, Civilian, CivilianId, Nature},
     fog::Facing,
-    grid::{Device, Fixture, GridPos, Material, PartKind, TileGridBuilder},
+    grid::{Device, Fixture, GridPos, Material, PartKind, TileGrid, TileGridBuilder},
     objectives::Task,
     prototype_map::{BIOTECH_HOUSE, WATER_MONOPOLY, part},
     replay::SimState,
@@ -15,7 +15,12 @@ use crate::{
 pub const SEED: u64 = 642;
 pub const WIDTH: u16 = 18;
 pub const DEPTH: u16 = 14;
+pub const SUPERVISOR: GridPos = at(4, 2, 1);
+pub const REGISTER: GridPos = at(7, 4, 1);
 pub const LIFT: GridPos = at(8, 5, 1);
+pub const RADIO: GridPos = at(3, 8, 0);
+const SILT: UnitId = UnitId(13);
+const POOL: GridPos = at(10, 9, 0);
 pub const VENT: GridPos = at(11, 10, 0);
 pub const STAIRS: [GridPos; 2] = [at(1, 7, 0), at(16, 7, 0)];
 pub const EXITS: [GridPos; 3] = [at(0, 4, 1), at(17, 4, 1), at(17, 11, 0)];
@@ -49,15 +54,70 @@ pub fn fitting(p: GridPos) -> Option<Fitting> {
         (14 | 16, 2 | 6, 1) | (6, 2, 1) => Tree,
         (5, 5, 1) => Trolley,
         (9 | 10 | 12 | 13, 2, 1) | (13, 6, 1) => Stall,
-        (7, 4, 1) => Register,
-        (3, 8, 0) => Radio,
+        _ if p == REGISTER => Register,
+        _ if p == RADIO => Radio,
         (12, 10, 0) | (12, 11, 0) | (5, 10, 0) => Pump,
         _ if p == VENT => Valve,
         _ => return None,
     })
 }
 
+/// Only the post-lift checkpoint has an investigation before evacuation.
+#[derive(Clone, Copy, Default, Debug)]
+pub struct Search {
+    pub contact: bool,
+    pub radio: bool,
+}
+
+impl Search {
+    pub(crate) fn visit(&mut self, grid: &TileGrid, pos: GridPos) {
+        if pos.z == RADIO.z
+            && pos.x.abs_diff(RADIO.x).max(pos.y.abs_diff(RADIO.y)) == 1
+            && grid
+                .get(RADIO)
+                .is_some_and(|part| part.kind == PartKind::Prop)
+        {
+            self.radio = true;
+        }
+    }
+
+    pub(crate) fn observe(&mut self, grid: &TileGrid, battle: &Battle) {
+        if self.contact {
+            return;
+        }
+        let silt = battle.unit(SILT);
+        // If the pool was cleared out of sight, inspecting it still resolves the search.
+        self.contact = battle.units().any(|u| {
+            u.side() == Side::Squad
+                && u.down().is_none()
+                && match silt {
+                    Some(target) => u.sees_unit(grid, target),
+                    None => crate::fog::sees_from_facing(grid, u.pos(), POOL, u.facing()),
+                }
+        });
+    }
+
+    pub(crate) fn markers(battle: &Battle) -> Vec<GridPos> {
+        if battle
+            .units()
+            .any(|u| u.side() == Side::Squad && u.down().is_none() && u.pos().z == 0)
+        {
+            vec![POOL]
+        } else {
+            STAIRS.map(|p| GridPos { z: 1, ..p }).to_vec()
+        }
+    }
+}
+
 pub fn mission() -> SimState {
+    build(None)
+}
+
+pub fn search() -> SimState {
+    build(Some(Search::default()))
+}
+
+fn build(search: Option<Search>) -> SimState {
     use Fitting::*;
     let mut map = TileGridBuilder::new(WIDTH, DEPTH, 2);
     map.railings();
@@ -96,7 +156,9 @@ pub fn mission() -> SimState {
                 }
             }
         }
-        map.install(GridPos { z, ..LIFT }, Fixture::Lift);
+        if search.is_none() {
+            map.install(GridPos { z, ..LIFT }, Fixture::Lift);
+        }
     }
     map.install(VENT, Fixture::Vent);
     map.device(at(14, 4, 1), Device::Address);
@@ -108,7 +170,11 @@ pub fn mission() -> SimState {
     // screen later, using the ordinary two-round cloud lifetime.
     grid.vent(VENT);
     let mut agents = [
-        (4, 3, Facing::East),
+        if search.is_some() {
+            (7, 5, Facing::North)
+        } else {
+            (4, 3, Facing::East)
+        },
         (3, 3, Facing::North),
         (3, 5, Facing::SouthEast),
         (2, 4, Facing::East),
@@ -117,6 +183,8 @@ pub fn mission() -> SimState {
     ]
     .into_iter()
     .zip(1_u8..)
+    // Keep the founder numbers on their original badges after Tomas disappears.
+    .filter(|(_, id)| search.is_none() || *id != 2)
     .map(|((x, y, facing), i)| {
         Unit::with_facing(
             UnitId(u16::from(i)),
@@ -129,7 +197,7 @@ pub fn mission() -> SimState {
         .with_weapon(crate::ranged::CARBINE)
     })
     .collect::<Vec<_>>();
-    agents.push(crate::silt::silt(UnitId(13), at(10, 9, 0), 3));
+    agents.push(crate::silt::silt(SILT, POOL, 3));
     let mut people = [
         (8, 3),
         (11, 3),
@@ -154,10 +222,13 @@ pub fn mission() -> SimState {
     .collect::<Vec<_>>();
     people.push(Civilian::new(
         CivilianId(21),
-        at(4, 2, 1),
+        SUPERVISOR,
         Affiliation::Faction(CAISSON),
     ));
     let mut battle = Battle::with_civilians(agents, people);
     battle.set_objective(&grid, Task::Evacuation, None);
+    if let Some(search) = search {
+        battle.begin_search(search);
+    }
     SimState::mission(grid, SEED, battle, 0)
 }

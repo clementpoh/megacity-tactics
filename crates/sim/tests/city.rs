@@ -20,6 +20,7 @@ use sim::scrutiny::{Band, PRESS_ARRIVES};
 /// A finished mission's report, with only the numbers the city reads.
 fn report(plan: &sim::city::MissionPlan, heat_added: u32, cover_up_cost: u32) -> MissionReport {
     MissionReport {
+        assistance: vec![],
         soldiers: plan
             .lineup
             .into_iter()

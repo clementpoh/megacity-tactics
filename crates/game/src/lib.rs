@@ -138,9 +138,11 @@ impl Plugin for MapViewPlugin {
                 Update,
                 (
                     handle_level_keys
+                        .in_set(battle_view::TacticalControls)
                         .run_if(battle_view::free)
                         .run_if(not(resource_exists::<battle_view::BattlePaused>)),
                     camera::move_camera
+                        .in_set(battle_view::TacticalControls)
                         .run_if(battle_view::free)
                         .run_if(not(resource_exists::<battle_view::BattlePaused>)),
                     camera::ease_camera,

@@ -29,6 +29,10 @@
 //! (`prototype_districts`) is a placeholder too: names, count and owners are open in the
 //! design.
 
+mod service;
+pub use service::{
+    Connection, Contact, Disposition, Helped, ServiceEntry, ServiceEvent, Volunteer,
+};
 mod research;
 pub use research::*;
 use std::collections::BTreeMap;
@@ -138,6 +142,7 @@ pub fn prototype_districts() -> Vec<District> {
 /// Something that needs the agency in a district.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Incident {
+    pub contact: Option<Contact>,
     pub task: Task,
     pub team: Option<FactionId>,
     pub location: Location,
@@ -150,6 +155,7 @@ pub struct Incident {
 /// A mission the player has launched and not yet debriefed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MissionPlan {
+    pub contact: Option<Contact>,
     pub stoker: Option<StokerIntel>,
     pub large_stoker: bool,
     pub conditions: Option<Conditions>,
@@ -319,6 +325,7 @@ pub struct Campaign {
     politics: Politics,
     headquarters: Headquarters,
     roster: Roster,
+    casebook: service::Casebook,
     pressure: Pressure,
     heat_research: HeatResearch,
     districts: Vec<District>,
@@ -345,12 +352,14 @@ impl Campaign {
         seed: u64,
         pacing: Pacing,
     ) -> (Self, Vec<CityEvent>) {
+        let roster = Roster::new(seed);
         let mut campaign = Self {
             pacing,
             city_seed: seed,
             politics: Politics::default(),
             headquarters: Headquarters::default(),
-            roster: Roster::default(),
+            casebook: service::Casebook::new(&roster),
+            roster,
             pressure: Pressure::default(),
             heat_research: HeatResearch::Missing,
             districts,
@@ -432,13 +441,19 @@ impl Campaign {
         &self.roster
     }
     pub fn recruit(&mut self) -> Result<Soldier, CityError> {
+        self.hire(self.roster.candidate(self.day()), true)
+    }
+
+    /// Reconstruct hires recorded before the introduction of starting bonuses.
+    pub fn recruit_legacy(&mut self) -> Result<Soldier, CityError> {
+        self.hire(self.roster.legacy_candidate(self.day()), false)
+    }
+
+    fn hire(&mut self, offer: Option<Soldier>, introduce: bool) -> Result<Soldier, CityError> {
         if self.mission.is_some() {
             return Err(CityError::MissionUnderway);
         }
-        let candidate = self
-            .roster
-            .candidate(self.day())
-            .ok_or(CityError::RosterFull)?;
+        let candidate = offer.ok_or(CityError::RosterFull)?;
         if self.aid_available() {
             self.pressure.aid_due = true;
             self.add_standing(crate::sites::SENATE, pressure::AID_STANDING);
@@ -447,6 +462,7 @@ impl Campaign {
         } else {
             self.funding -= RECRUIT_COST;
         }
+        self.casebook.join(candidate.id, self.day(), introduce);
         self.roster.enlist(candidate, self.day());
         Ok(candidate)
     }
@@ -526,6 +542,16 @@ impl Campaign {
         self.launch_current(district, Some)
     }
 
+    /// Resolve IDs against the live roster, never accepting stats from a caller.
+    pub fn launch_with_squad(
+        &mut self,
+        district: DistrictId,
+        ids: &[crate::soldiers::SoldierId],
+    ) -> Result<MissionPlan, CityError> {
+        let chosen = self.roster.selected(self.day(), ids);
+        self.launch_current(district, |_| chosen)
+    }
+
     fn launch_current(
         &mut self,
         district: DistrictId,
@@ -539,9 +565,19 @@ impl Campaign {
         Ok(plan)
     }
 
+    /// Unselected v13 and v14 dispatches could include a large Stoker, but only four agents.
+    pub fn launch_pre_selection(&mut self, district: DistrictId) -> Result<MissionPlan, CityError> {
+        self.launch_current(district, |l| Some(l.pre_selection()))
+    }
+
     /// Recorded dispatches through v12 keep the original single-cell patrol.
     pub fn launch_pre_large(&mut self, district: DistrictId) -> Result<MissionPlan, CityError> {
-        self.dispatch(district, Some, true, self.stoker_intel(district))
+        self.dispatch(
+            district,
+            |l| Some(l.pre_selection()),
+            true,
+            self.stoker_intel(district),
+        )
     }
 
     /// v10 fielded Stokers without specialist milestones.
@@ -551,7 +587,7 @@ impl Campaign {
     ) -> Result<MissionPlan, CityError> {
         self.dispatch(
             district,
-            |l| l.pre_specialists(),
+            |l| l.pre_selection().pre_specialists(),
             true,
             self.stoker_intel(district),
         )
@@ -559,20 +595,25 @@ impl Campaign {
 
     /// Campaign v9 and earlier never fielded a Stoker.
     pub fn launch_pre_research(&mut self, district: DistrictId) -> Result<MissionPlan, CityError> {
-        self.dispatch(district, |l| l.pre_specialists(), true, None)
+        self.dispatch(
+            district,
+            |l| l.pre_selection().pre_specialists(),
+            true,
+            None,
+        )
     }
     /// Campaign v8 tracked the original four knacks only.
     pub fn launch_pre_spotting(&mut self, district: DistrictId) -> Result<MissionPlan, CityError> {
-        self.dispatch(district, |l| l.pre_spotting(), true, None)
+        self.dispatch(district, |l| l.pre_selection().pre_spotting(), true, None)
     }
     /// Campaign v7 has pressure and proficiency, but no knack milestones.
     pub fn launch_pre_knacks(&mut self, district: DistrictId) -> Result<MissionPlan, CityError> {
-        self.dispatch(district, |l| l.pre_knacks(), true, None)
+        self.dispatch(district, |l| l.pre_selection().pre_knacks(), true, None)
     }
 
     /// Restore staffed campaign v6 attempts without adding investigation or pressure.
     pub fn launch_pre_pressure(&mut self, district: DistrictId) -> Result<MissionPlan, CityError> {
-        self.dispatch(district, |l| l.pre_knacks(), false, None)
+        self.dispatch(district, |l| l.pre_selection().pre_knacks(), false, None)
     }
 
     /// Staffed attempts from campaign v5 predate mode-specific growth.
@@ -580,7 +621,12 @@ impl Campaign {
         &mut self,
         district: DistrictId,
     ) -> Result<MissionPlan, CityError> {
-        self.dispatch(district, |l| l.pre_proficiency(), false, None)
+        self.dispatch(
+            district,
+            |l| l.pre_selection().pre_proficiency(),
+            false,
+            None,
+        )
     }
 
     fn dispatch(
@@ -610,6 +656,7 @@ impl Campaign {
             .remove(&district)
             .ok_or(CityError::NoIncident)?;
         let plan = MissionPlan {
+            contact: incident.contact,
             stoker,
             large_stoker: false,
             conditions: modern.then(|| self.conditions(district)),
@@ -657,10 +704,13 @@ impl Campaign {
             .into_iter()
             .flat_map(Lineup::members)
             .eq(report.soldiers.iter().map(|r| r.before()))
+            || !plan.valid_assistance(report)
         {
             return Err(CityError::WrongSquad);
         }
         self.roster.settle(&report.soldiers, self.day());
+        self.casebook
+            .finish(self.day(), plan, report, outcome, &self.roster);
         self.mission = None;
         let mut events = Vec::new();
         if plan.stoker.is_some()
@@ -779,6 +829,15 @@ impl Campaign {
         for (district, incident) in ignored {
             let location = incident.location;
             self.incidents.remove(&district);
+            if let Some(contact) = incident.contact {
+                self.casebook.contact_event(
+                    self.day().saturating_sub(1),
+                    contact,
+                    location,
+                    Disposition::HandledLocally,
+                    false,
+                );
+            }
             if let Some(d) = self.district(district) {
                 let owner = location.building().owner(d.owner);
                 self.records.insert(
@@ -849,7 +908,11 @@ impl Campaign {
         }
         let roll = self.rng.next_u64();
         let index = usize::try_from(roll % count).unwrap_or(0);
-        let Some(&district) = free.get(index) else {
+        let introduction = self.introduction(&free);
+        let Some(district) = introduction
+            .map(|(contact, _)| contact.workplace.district())
+            .or_else(|| free.get(index).copied())
+        else {
             return;
         };
         let stance = if (roll / count).is_multiple_of(2) {
@@ -857,7 +920,10 @@ impl Campaign {
         } else {
             Stance::Uninvited
         };
-        let Some(location) = Location::choose(district, roll >> 4) else {
+        let Some(location) = introduction
+            .map(|(_, site)| site)
+            .or_else(|| Location::choose(district, roll >> 4))
+        else {
             return;
         };
         let Some(d) = self.district(district) else {
@@ -865,16 +931,23 @@ impl Campaign {
         };
         let host = location.building().owner(d.owner);
         let stance = invitation(self.standing(host)).unwrap_or(stance);
+        let task = if introduction.is_some() {
+            Task::Rescue
+        } else if self.conditions(district).spread >= pressure::OUTBREAK
+            && (roll >> 32).is_multiple_of(pressure::OUTBREAK_INTERVAL)
+        {
+            Task::Containment
+        } else {
+            Task::ALL[((roll >> 24) % 6) as usize]
+        };
+        let contact = introduction
+            .map(|(contact, _)| contact)
+            .or_else(|| self.matching_contact(task, location));
         self.incidents.insert(
             district,
             Incident {
-                task: if self.conditions(district).spread >= pressure::OUTBREAK
-                    && (roll >> 32).is_multiple_of(pressure::OUTBREAK_INTERVAL)
-                {
-                    Task::Containment
-                } else {
-                    Task::ALL[((roll >> 24) % 6) as usize]
-                },
+                contact,
+                task,
                 team: None,
                 location,
                 stance,
@@ -920,6 +993,7 @@ impl crate::battle::trial::TrialKind {
             .find(|d| d.id == host.district())?;
 
         Some(MissionPlan {
+            contact: None,
             stoker: None,
             large_stoker: false,
             conditions: Some(Default::default()),

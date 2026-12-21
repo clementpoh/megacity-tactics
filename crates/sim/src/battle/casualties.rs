@@ -28,20 +28,57 @@ impl Battle {
     }
     pub(crate) fn deploy(&mut self, lineup: Lineup) {
         self.lineup = Some(lineup);
-        // The lead slot always exists and starts first. Keep the map's spawn order.
+        let opening = self.active();
+        // All campaign sections reserve two floor cells just north of S1/S2.
+        // S3/S4 face into the site, including where S2 watches the entrance.
+        for (seat, column, initiative) in [(5, 1, 5), (6, 2, 4)] {
+            let id = UnitId(seat);
+            if lineup.at(id).is_none() {
+                break;
+            }
+            if let (Some(entry), Some(front)) =
+                (self.unit(UnitId(column)), self.unit(UnitId(column + 2)))
+            {
+                let pos = GridPos {
+                    y: entry.pos.y - 1,
+                    ..entry.pos
+                };
+                debug_assert!(self.grid_free(pos));
+                let agent = crate::prototype_map::field_agent(id, pos, initiative, front.facing);
+                self.units
+                    .insert(usize::from(seat - 1), (agent, Ap::empty()));
+            }
+        }
         self.units.retain_mut(|(unit, _)| {
             if unit.side != Side::Squad {
                 return true;
             }
             let Some(soldier) = lineup.at(unit.id) else {
-                self.round.remove(unit.id);
                 return false;
             };
             unit.hp += u16::from(soldier.toughness);
+            unit.initiative = unit.initiative.saturating_add(soldier.reflex);
             unit.soldier = Some(soldier);
             unit.deeds = lineup.tracks_knacks().then_some(soldier.knacks);
             true
         });
+        // Deployment happens after the anonymous map has granted its opening AP.
+        debug_assert_eq!(
+            self.units().filter(|u| u.side == Side::Squad).count(),
+            lineup.members().count()
+        );
+        self.round = Round::new(self.units.iter().map(|(u, _)| Entry {
+            unit: u.id,
+            initiative: u.initiative,
+        }));
+        if opening != self.active() {
+            if let Some(old) = opening {
+                self.set_ap(old, Ap::empty());
+            }
+            if let Some(first) = self.active() {
+                self.set_ap(first, Ap::empty().begin_turn());
+            }
+        }
     }
 
     pub(super) fn lethal(&mut self, id: UnitId, effects: &mut ActionEffects) {
@@ -123,6 +160,10 @@ impl Battle {
             u.record_deed(Knack::Medic);
         }
         effects.events.push(Event::Stabilised { unit, target });
+        // One shared memory per pair and case, independent of Medic progress.
+        if !self.stabilisations.contains(&(unit, target)) {
+            self.stabilisations.push((unit, target));
+        }
         if let Some((p, _)) = self.units.iter_mut().find(|(u, _)| u.id == target) {
             if medic {
                 p.down = None;

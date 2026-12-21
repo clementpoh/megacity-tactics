@@ -1,15 +1,22 @@
 //! Persistent identities and debrief accounting (ADR 0037). UnitId is a seat on one sortie.
-mod knacks;
 use crate::{
     battle::{Battle, Outcome},
     turn::UnitId,
 };
-pub use knacks::{KNACK_CAP, Knack, Knacks};
 
-pub const FIELD_SIZE: usize = 4;
+mod knacks;
+mod personnel;
+pub use knacks::{KNACK_CAP, Knack, Knacks};
+pub use personnel::{Biography, Career};
+
+/// Starter identities are part of the campaign journal, independent of dispatch capacity.
+pub const STARTING_AGENTS: usize = 4;
+pub const FIELD_SIZE: usize = 6;
+pub const LEGACY_FIELD_SIZE: usize = 4;
 pub const ROSTER_LIMIT: usize = 6;
 pub const RECRUIT_COST: i32 = 40;
 pub const RECOVERY_DAYS: u64 = 2;
+pub const REFLEX_CAP: u8 = 6;
 pub const AIM_CAP: u8 = 30;
 pub const PROFICIENCY_CAP: u8 = 10;
 pub const PROFICIENCY_PER_MISSION: u8 = 2;
@@ -30,14 +37,15 @@ pub enum Down {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SoldierId(pub u64);
 impl SoldierId {
+    const NAMES: [&str; 12] = [
+        "Mara", "Ivo", "Nell", "Sol", "Rin", "Tavi", "Ada", "Kit", "Juno", "Basil", "Uma", "Teo",
+    ];
+    pub fn given_name(self) -> &'static str {
+        Self::NAMES[(self.0.saturating_sub(1) % Self::NAMES.len() as u64) as usize]
+    }
     pub fn name(self) -> String {
-        const NAMES: [&str; 12] = [
-            "Mara", "Ivo", "Nell", "Sol", "Rin", "Tavi", "Ada", "Kit", "Juno", "Basil", "Uma",
-            "Teo",
-        ];
-        let index = self.0.saturating_sub(1);
-        let name = NAMES[(index % NAMES.len() as u64) as usize];
-        if index < NAMES.len() as u64 {
+        let name = self.given_name();
+        if self.0 <= Self::NAMES.len() as u64 {
             name.into()
         } else {
             format!("{name} {}", self.0)
@@ -92,6 +100,7 @@ impl Proficiency {
 pub struct Soldier {
     pub id: SoldierId,
     pub aim: u8,
+    pub reflex: u8,
     pub toughness: u8,
     pub proficiency: Proficiency,
     pub knacks: Knacks,
@@ -103,6 +112,7 @@ impl Soldier {
         Self {
             id: SoldierId(id),
             aim: 0,
+            reflex: 0,
             toughness: 0,
             proficiency: Proficiency::default(),
             knacks: Knacks::default(),
@@ -143,12 +153,14 @@ impl Lineup {
             scout.knacks.record(Knack::Spotter);
         }
         Self {
-            slots: [Some(scout), Some(Soldier::green(2)), None, None],
+            slots: [Some(scout), Some(Soldier::green(2)), None, None, None, None],
             growth: Growth::Spotting,
         }
     }
 
-    pub fn checked(slots: [Option<Soldier>; FIELD_SIZE]) -> Option<Self> {
+    pub fn checked<const N: usize>(entries: [Option<Soldier>; N]) -> Option<Self> {
+        let mut slots = [None; FIELD_SIZE];
+        slots.get_mut(..N)?.copy_from_slice(&entries);
         let n = slots.iter().flatten().count();
         if n == 0 {
             return None;
@@ -157,6 +169,7 @@ impl Lineup {
             let s = (*slot)?;
             if s.id.0 == 0
                 || s.aim > AIM_CAP
+                || s.reflex > REFLEX_CAP
                 || s.toughness > TOUGHNESS_CAP
                 || s.proficiency
                     .quick
@@ -176,6 +189,11 @@ impl Lineup {
     }
     pub fn tracks_proficiency(self) -> bool {
         self.growth != Growth::Original
+    }
+    /// Before explicit squad selection, dispatch took the first four ready agents.
+    pub(crate) fn pre_selection(mut self) -> Self {
+        self.slots[LEGACY_FIELD_SIZE..].fill(None);
+        self
     }
     pub fn tracks_knacks(self) -> bool {
         matches!(
@@ -242,26 +260,35 @@ pub struct Member {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Roster {
+    seed: u64,
     members: Vec<Member>,
     losses: u64,
     next: u64,
 }
 impl Default for Roster {
     fn default() -> Self {
-        let members = (1..=FIELD_SIZE as u64)
+        Self::new(crate::city::PROTOTYPE_SEED)
+    }
+}
+impl Roster {
+    pub(crate) fn new(seed: u64) -> Self {
+        let members = (1..=STARTING_AGENTS as u64)
             .map(|id| Member {
                 soldier: Soldier::green(id),
                 ready_day: 1,
             })
             .collect();
         Self {
+            seed,
             members,
             losses: 0,
-            next: FIELD_SIZE as u64 + 1,
+            next: STARTING_AGENTS as u64 + 1,
         }
     }
-}
-impl Roster {
+    /// Fixed pre-service facts, independent of dispatch position and growth.
+    pub fn biography(&self, id: SoldierId) -> Biography {
+        personnel::biography(self.seed, id)
+    }
     pub fn members(&self) -> &[Member] {
         &self.members
     }
@@ -274,11 +301,29 @@ impl Roster {
             .iter()
             .filter(|m| m.ready_day <= day)
             .map(|m| m.soldier);
-        Lineup::checked(std::array::from_fn(|_| ready.next()))
+        Lineup::checked::<FIELD_SIZE>(std::array::from_fn(|_| ready.next()))
+    }
+    pub(crate) fn selected(&self, day: u64, ids: &[SoldierId]) -> Option<Lineup> {
+        let mut slots = [None; FIELD_SIZE];
+        for (i, &id) in ids.iter().enumerate() {
+            let member = self
+                .members
+                .iter()
+                .find(|m| m.soldier.id == id && m.ready_day <= day)?;
+            *slots.get_mut(i)? = Some(member.soldier);
+        }
+        Lineup::checked(slots)
     }
     pub fn candidate(&self, day: u64) -> Option<Soldier> {
-        (self.members.len() < ROSTER_LIMIT)
-            .then(|| Soldier::green(self.next.max(day.saturating_add(FIELD_SIZE as u64))))
+        self.candidate_id(day)
+            .map(|id| personnel::applicant(self.seed, id))
+    }
+    pub(crate) fn legacy_candidate(&self, day: u64) -> Option<Soldier> {
+        self.candidate_id(day).map(|id| Soldier::green(id.0))
+    }
+    fn candidate_id(&self, day: u64) -> Option<SoldierId> {
+        let id = self.next.max(day.checked_add(STARTING_AGENTS as u64)?);
+        (id < u64::MAX && self.members.len() < ROSTER_LIMIT).then_some(SoldierId(id))
     }
     pub(crate) fn enlist(&mut self, soldier: Soldier, day: u64) {
         self.next = soldier.id.0 + 1;

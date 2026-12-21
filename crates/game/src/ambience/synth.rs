@@ -13,10 +13,12 @@ const RATE: usize = 24000;
 pub(super) enum Track {
     Room(Option<Location>),
     Chorus,
+    LiftCall,
 }
 
 #[derive(Clone, Copy)]
 enum Voice {
+    LiftCall,
     Bell,
     Paper,
     Rail,
@@ -34,8 +36,10 @@ impl Track {
     fn score(self) -> (Voice, f64, f64) {
         use Area::*;
         use Voice::*;
-        let Track::Room(site) = self else {
-            return (Chorus, 73.42, 7.3);
+        let site = match self {
+            Track::Room(site) => site,
+            Track::Chorus => return (Chorus, 73.42, 7.3),
+            Track::LiftCall => return (LiftCall, 384., 0.245),
         };
         match site.map_or(Market, Location::area) {
             Assembly => (Bell, 220., 9.2),
@@ -163,6 +167,18 @@ impl Stream {
         let sweep = (0.5 - 0.5 * wave(0.25 + progress)).powi(3);
         let bed = (0.011 * rumble + 0.004 * wind) * breath;
         let sound = match self.voice {
+            LiftCall => {
+                // A short metal click and the lower resonance of the button housing.
+                let tap = |age: f64| {
+                    if age < 0. {
+                        return 0.;
+                    }
+                    let phase = age * self.hz;
+                    (0.09 * wave(phase) + 0.055 * wave(phase * 2.73)) * (-age * 39.).exp() as f32
+                        + 0.095 * hiss * (-age * 190.).exp() as f32
+                };
+                return self.echo(tap(t - 0.10) + 0.84 * tap(t - 0.10 - self.interval));
+            }
             Bell => {
                 decay(0.93)
                     * (0.043 * wave(phase)
@@ -240,6 +256,9 @@ impl Iterator for Stream {
         if let Some(right) = self.right.take() {
             return Some(right);
         }
+        if matches!(self.voice, Voice::LiftCall) && self.frame >= RATE {
+            return None;
+        }
         let (left, right) = self.stereo();
         self.frame += 1;
         self.right = Some(right);
@@ -258,13 +277,33 @@ impl Source for Stream {
         SampleRate::new(RATE as u32).unwrap()
     }
     fn total_duration(&self) -> Option<Duration> {
-        None
+        matches!(self.voice, Voice::LiftCall).then_some(Duration::from_secs(1))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lift_recording_has_two_distinct_taps_then_stops() {
+        let samples: Vec<_> = Track::LiftCall.decoder().take(2 * RATE + 1).collect();
+        assert_eq!(samples.len(), 2 * RATE);
+        let peaks: Vec<_> = samples
+            .chunks(RATE / 10)
+            .map(|chunk| chunk.iter().map(|x| x.abs()).fold(0., f32::max))
+            .collect();
+        assert!(peaks.iter().all(|&peak| peak < 1.));
+        assert_eq!(
+            // Count onsets. The second tap starts 5 ms before a bin boundary.
+            peaks
+                .windows(2)
+                .enumerate()
+                .filter_map(|(i, pair)| (pair[0] <= 0.17 && pair[1] > 0.17).then_some(i + 1))
+                .collect::<Vec<_>>(),
+            [2, 6]
+        );
+    }
 
     #[test]
     fn every_room_and_the_chorus_produce_distinct_bounded_stereo() {

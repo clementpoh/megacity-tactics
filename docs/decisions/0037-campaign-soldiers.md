@@ -5,19 +5,19 @@
 
 ## Why keep a roster?
 
-A mission can finish with the Bureau ahead politically and short of people for tomorrow. An agent's identity must survive a change of deployment slot, a restart and a save. This implements the squad rescue rules in [0027](0027-unconscious-bleeding-out-and-captives.md) and the first two growth paths in [0029](0029-soldier-progression.md).
+A mission can finish with the Bureau ahead politically and short of people for tomorrow. An agent's identity must survive a change of deployment slot, a restart and a save. This implements the squad rescue rules in [0027](0027-unconscious-bleeding-out-and-captives.md) and the first growth paths in [0029](0029-soldier-progression.md).
 
 ## Decision
 
 The campaign owns the roster in joining order. Mara, Ivo, Nell and Sol start ready. Headquarters offers the next green recruit. A hire costs funding immediately and spends no day. The candidate advances after hiring, and the daily rotation skips unclaimed earlier candidates. Names are placeholders. A permanent service ID distinguishes names when the pool repeats.
 
-Launch takes the first ready agents up to field strength. One ready agent is enough. A refusal leaves the incident, clock and seed intact. Replacements can deploy immediately. A ready starter returning from recovery regains their place in joining order. There is no room prerequisite for hiring, so a wiped team can rebuild from daily grants. [ADR 0038](0038-campaign-pressure.md) also lets a wiped team with less than 40 accept a Senate recruit in return for standing and the next victory payment.
+Launch suggests the first ready agents up to field strength. [ADR 0048](0048-bureau-personnel.md) allows the player to change that lineup before deployment. One ready agent is enough. A refusal leaves the incident, clock and seed intact. Replacements can deploy immediately. A ready starter returning from recovery regains their place in joining order. There is no room prerequisite for hiring, so a wiped team can rebuild from daily grants. [ADR 0038](0038-campaign-pressure.md) also lets a wiped team with less than 40 accept a Senate recruit in return for standing and the next victory payment.
 
 A lethal hit drops a deployed agent to zero HP, clears AP and Watch, and ends their current activation if active. The body holds its cell. A down agent cannot see, hold the seal, visit an objective or keep a battle running. Enemies seek standing agents. Further lethal damage, including continued burning, kills a down agent. Adjacent rescue uses the same open-corner rule as melee. Stabilising switches the timer to unconsciousness. The agent stands at the end of the last skipped activation and acts on their next turn.
 
 A win brings down agents home. A defeat loses them. A standing survivor returns even if a contract fails. Everyone brought home after going down needs recovery, including an agent who woke during the mission. Death permanently removes a soldier. Other survivors are ready next day. HP resets at deployment.
 
-Only a completed debrief awards growth, exactly once. Surviving deployed agents gain toughness. Ranged hits that damage standing enemies count toward aim, including reactions and stray hits on enemies. Melee, misses and damage to friends, civilians or property give no credit. One unpaired hit carries forward until the mission or career cap is reached. Extra hits at the cap are discarded. Aim enters the preview and roll before the final probability clamp. AP and initiative are unchanged.
+Only a completed debrief awards growth, exactly once. Surviving deployed agents gain toughness. Ranged hits that damage standing enemies count toward aim, including reactions and stray hits on enemies. Melee, misses and damage to friends, civilians or property give no credit. One unpaired hit carries forward until the mission or career cap is reached. Extra hits at the cap are discarded. Aim enters the preview and roll before the final probability clamp. Growth leaves AP and initiative unchanged. Starting Reflex now adds to initiative under ADR 0048.
 
 ## Phase 4A. Mode proficiency
 
@@ -50,13 +50,21 @@ Two direct Aimed hits on exposed, functioning Stoker heat organs unlock **Anatom
 
 An Aimed organ hit qualifies for both milestones. Count Anatomist first because it requires a rarer encounter. With one open slot and both thresholds reached, the agent keeps Anatomist. As with the other knacks the agent must return and deploy again to use it.
 
+## Ordinary deployments (2026-12-21)
+
+Start the prototype with four agents and keep six funded places. Allow up to six on an ordinary case. Review opens automatically above four ready agents or for a personal rescue. Keep the original four positions. Place S5 and S6 one cell north of S1 and S2, facing into the site like S3 and S4, with base initiative 5 and 4. Service IDs follow the people when seats change. The [matched trial](../design/playtests/campaign-results.md#four-five-or-six-agents) found that extra turns can add work, so allow smaller teams. [ADR 0039](0039-founding-squad-and-recovery.md) covers the future opening and larger cases.
+
+Campaign journal v15 and tactical recording v17 support six. Earlier journals take at most the first four ready agents for staffed dispatches. Earlier tactical recordings retain their four-agent limit. Keep existing attempts intact on restart and offer six on the next fresh dispatch.
+
 ## Prototype values
 
-All values live in [soldiers.rs](../../crates/sim/src/soldiers.rs) except starting HP in [prototype_map.rs](../../crates/sim/src/prototype_map.rs).
+The following values live in [soldiers.rs](../../crates/sim/src/soldiers.rs) except starting HP in [prototype_map.rs](../../crates/sim/src/prototype_map.rs).
 
 | Constant | Value | Meaning |
 | --- | ---: | --- |
-| FIELD_SIZE | 4 | Starting agents and deployment limit |
+| STARTING_AGENTS | 4 | Prototype starters |
+| FIELD_SIZE | 6 | Ordinary deployment limit |
+| LEGACY_FIELD_SIZE | 4 | Limit when replaying earlier deployments |
 | ROSTER_LIMIT | 6 | Total places including recovering agents |
 | RECRUIT_COST | 40 | Funding per hire |
 | BLEED_OUT_TURNS | 3 | Own skipped turns before death |
@@ -81,4 +89,6 @@ Journal v9 records whether a dispatch tracks spotting. Recording v10 appends an 
 
 Journal v11 records whether the dispatch tracks specialists. Tactical recording v12 appends the pair of Deadeye and Anatomist counts after Spotter. Include both starting and pending counts in the new hash. Older attempts retain their previous growth rules and encoding, including campaign Stokers from journal v10.
 
-Compatible older attempts keep anonymous units and do not grant retroactive growth or losses. A successful load upgrades the journal on save. Standalone section previews still use anonymous squads. [ADR 0028](0028-rules-consistency-fixes.md#implementation-status) records civilian HP and first aid. Captives, non-lethal actions, reflex progression, backgrounds and training remain separate proposals.
+Journal v15 records new hires as appointments with a service ID and the source of funding. Replay earlier Recruit and SenateAid decisions with zero tactical bonuses even after upgrading. Tactical recording v17 appends Reflex. Earlier recordings default to zero. Rebuild opening order after deployment and grant the normal opening AP to the first actor only. See [0048](0048-bureau-personnel.md) for personnel files.
+
+Compatible pre-roster attempts keep anonymous units and do not grant retroactive growth or losses. A successful load upgrades the journal on save. Standalone section previews still use anonymous squads. [ADR 0028](0028-rules-consistency-fixes.md#implementation-status) records civilian HP and first aid. Captives, non-lethal actions, Reflex training and professional courses remain separate proposals.

@@ -19,11 +19,9 @@ A scientist can be the most exposed person in the Bureau. An engineer may be the
 
 This replaces the anonymous professional pools in [0017](0017-headquarters-and-outposts.md) and [0029](0029-soldier-progression.md), the latter's identical starts and field-only development, and the assumption in [0024](0024-equipment-and-loadouts.md) that bulk costs are identical for everyone. Keep the fixed slots, growth by use and the authored six-person opening. Each recruit can reach the same ceilings through the same opportunities. No private potential rolls.
 
-The [current campaign](0037-campaign-soldiers.md) still uses its soldier roster, automatic deployment of up to four ready agents, training by deeds and [Senate aid](0038-campaign-pressure.md). The existing [heat organ study](../design/research.md#heat-organ-study) still records laboratory exposure. Preserve the rules of earlier journals. Do not invent a patient for a legacy lab entry.
+The [current campaign](0037-campaign-soldiers.md) still uses its soldier roster, deployment of up to six ready agents, training by deeds and [Senate aid](0038-campaign-pressure.md). The existing [heat organ study](../design/research.md#heat-organ-study) still records laboratory exposure. Preserve the rules of earlier journals. Do not invent a patient for a legacy lab entry.
 
-## Separate personnel prototype
-
-The following implementation notes apply to the personnel experiment. The released campaign still uses [the four-agent deployment rules](../design/soldiers.md#in-the-campaign).
+## Campaign personnel
 
 Keep the four prototype starters and current offer rotation. [Personnel files](../design/personnel.md#playable-files) reconstruct pre-service facts from the campaign seed and service ID. Treat the v1 tables, draw order, residential address order and prototype seed as journal data. Preserve the old generator if a future version changes established facts. Keep personnel draws independent of city and battle rolls.
 
@@ -33,11 +31,11 @@ Each new applicant splits two points between Strength and Resolve and receives o
 
 A procedural recruit should be able to change who matters on a mission. Use one introductory call to make that visible early. The first new hire queues a rescue at the previous employer. Use the next daily incident slot when that ward is free, with the ordinary deadline, stance, outside response and political consequences. Keep existing incidents and closures intact. The Caisson call uses the maintenance tunnels. Later rescue calls can name a matching employee's reference or childhood friend without changing where the case occurs. Keep one target per call and retire the individual connection from this selection after resolution or expiry.
 
-Open squad review when more than four agents are ready, on explicit request or for a named rescue. Commit one to six distinct, ready service IDs in deployment order under the [planned deployment limits](../design/soldiers.md#deployment-size). Validate the entire choice before spending the incident or drawing a mission seed. Cancelling leaves the campaign unchanged. In the tunnels a deployed former employee can identify the service lift from the opening plan. This marker grants no sight, access privilege or change to movement.
+Open squad review when more than four agents are ready, on explicit request or for a named rescue. Commit one to six distinct, ready service IDs in deployment order under the [deployment limits](../design/soldiers.md#deployment-size). Validate the entire choice before spending the incident or drawing a mission seed. Cancelling leaves the campaign unchanged. In the tunnels a deployed former employee can identify the service lift from the opening plan. This marker grants no sight, access privilege or change to movement.
 
 Use the ordinary staff rescue objective. Credit the outcome to the team and record whether the linked employee was deployed. Record unconfirmed and locally handled outcomes separately. Keep the dated service entries even after roster loss. Keep each employee’s original service ID when the same deployment slot passes to someone else.
 
-In the personnel experiment, journal v14 introduced the distinction between new appointments and v12–13 hires, which retain their old incident schedule. This version number is local to that experiment. The main campaign uses [v14 for civilian health](0028-rules-consistency-fixes.md#implementation-status). Cross-build compatibility requires separate verification. Record the chosen service IDs and the linked employee on current dispatches. Reconstruct contact names, cases and service entries from the campaign and validate the assignment and tactical hashes on restore. Standalone tactical recordings carry the deployed soldiers. The names of their contacts are campaign information.
+Journal v15 adds appointments to the [v14 civilian health rules](0028-rules-consistency-fixes.md#implementation-status). Older hires keep zero tactical bonuses and their original incident schedule. Record the chosen service IDs and the linked employee on current dispatches. Reconstruct contact names, cases and service entries from the campaign and validate the assignment and tactical hashes on restore. Standalone tactical recordings carry the deployed soldiers. The names of their contacts are campaign information.
 
 ## Institutional progression and relationships
 
@@ -51,7 +49,7 @@ At debrief, record each successful stabilisation once per helper and patient pai
 
 The [HQ memorial](../design/personnel.md#recognition-and-the-memorial) opens the original service record for each permanent loss. Show the last verified act of help when one exists. Under [0039](0039-founding-squad-and-recovery.md), keep missing and recovering employees in their own cases. A failed civilian rescue cannot establish a death.
 
-Campaign journal v16 includes assistance in battle hashes. Validate v2–15 attempts against their original hashes before upgrading. Reconstruct help only where replayed orders and identities establish it. That change kept standalone tactical recordings at v15 because they store the starting hash and orders, and no assistance has occurred at dispatch.
+Campaign journal v15 includes assistance in battle hashes. Validate v2–14 attempts against their original hashes before upgrading. Reconstruct help only where replayed orders and identities establish it. Standalone tactical recordings store the starting hash and orders. Assistance begins after dispatch.
 
 ## Still to test
 

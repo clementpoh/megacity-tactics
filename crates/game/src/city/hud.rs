@@ -10,6 +10,7 @@ use crate::results::{FactionNames, MissionResults};
 use bevy::prelude::*;
 use sim::sites::Building;
 mod files;
+use sim::soldiers::SoldierId;
 use sim::{
     city::{Campaign, District},
     heat::{DECAY_PER_DAY, EXPOSE_AT, INQUIRY_AT},
@@ -29,6 +30,7 @@ const CORAL: Color = Color::srgb(1., 0.57, 0.49);
 pub(super) enum Screen {
     #[default]
     Map,
+    Squad(usize),
     Playtests {
         failed: bool,
     },
@@ -38,12 +40,41 @@ pub(super) enum Screen {
     File(Building),
 }
 
+#[derive(Default, Copy, Clone, PartialEq, Eq)]
+pub(super) enum OfficePage {
+    #[default]
+    Roster,
+    Knacks,
+    Memorial(usize),
+    Person(SoldierId),
+    History(SoldierId, usize),
+}
+
+pub(super) const HISTORY_PAGE: usize = 5;
+pub(super) const MEMORIAL_PAGE: usize = 4;
+
+pub(super) fn adjacent_file(c: &Campaign, id: SoldierId, next: bool) -> OfficePage {
+    let roster = c.roster();
+    let ids: Vec<_> = roster
+        .members()
+        .iter()
+        .map(|m| m.soldier.id)
+        .chain(roster.candidate(c.day()).map(|s| s.id))
+        .collect();
+    let Some(i) = ids.iter().position(|other| *other == id) else {
+        return OfficePage::Roster;
+    };
+    let step = if next { 1 } else { ids.len() - 1 };
+    OfficePage::Person(ids[(i + step) % ids.len()])
+}
+
 #[derive(Resource, Default)]
 pub(super) struct Selection {
     pub index: Option<usize>,
     pub news: usize,
     pub heat: bool,
-    pub knacks: bool,
+    pub office: OfficePage,
+    pub squad: Vec<SoldierId>,
     pub screen: Screen,
 }
 
@@ -73,6 +104,13 @@ pub(super) enum Action {
     Office,
     Mail,
     Recruit,
+    Review(usize),
+    Toggle(SoldierId),
+    Deploy,
+    Memorial,
+    History(SoldierId, usize),
+    Personnel(SoldierId),
+    Roster,
     StudyHeatOrgan,
     Restore(sim::headquarters::Room),
     File(Building),
@@ -164,7 +202,7 @@ impl Layout {
             Action::Wait if self.size.x > 815. => Some(self.keys.key(Bind::Wait).into()),
             Action::Back => Some(ESC),
             Action::Play(i) | Action::Launch(i) => Some(self.keys.key(DISTRICTS[i]).into()),
-            Action::Debrief(Disclosure::Suppress) => Some(ENTER),
+            Action::Deploy | Action::Debrief(Disclosure::Suppress) => Some(ENTER),
             Action::Debrief(Disclosure::Selective) => Some(self.keys.key(Bind::Two).into()),
             Action::Debrief(Disclosure::Publish) => Some(self.keys.key(Bind::Three).into()),
             _ => None,
@@ -392,7 +430,9 @@ impl Layout {
         let (status, tint) = if let Some(days) = closed {
             (format!("Closed  {days}d"), CORAL)
         } else if let Some(a) = incident {
-            if c.stoker_intel(d.id).is_some() {
+            if let Some(contact) = a.contact {
+                (format!("{} · {}d", contact.name(), a.days_left), MINT)
+            } else if c.stoker_intel(d.id).is_some() {
                 let label = if a.days_left == 1 {
                     "Stoker today".into()
                 } else {
@@ -561,7 +601,13 @@ impl Layout {
             };
             format!(
                 "{}   /   {} left",
-                if c.stoker_intel(d.id).is_some() {
+                if let Some(contact) = a.contact {
+                    format!(
+                        "Rescue {} · {}’s contact",
+                        contact.name(),
+                        contact.agent.name()
+                    )
+                } else if c.stoker_intel(d.id).is_some() {
                     format!("{} · Stoker", a.task.name())
                 } else if self.size.x < 720. {
                     stance.into()
@@ -967,12 +1013,29 @@ pub(super) fn show_city(
             });
         return;
     }
+    if let Screen::Squad(i) = selection.screen {
+        ui.squad(&mut commands, &city, i, &selection.squad);
+        return;
+    }
     if let Screen::Playtests { failed } = selection.screen {
         ui.playtests(&mut commands, failed);
         return;
     }
     if selection.screen == Screen::Office {
-        ui.office(&mut commands, &city, selection.knacks);
+        if let OfficePage::Memorial(page) = selection.office {
+            ui.memorial(&mut commands, &city.campaign, page);
+            return;
+        }
+        if let OfficePage::History(id, page) = selection.office {
+            ui.history(&mut commands, &city.campaign, id, page);
+            return;
+        }
+        if let OfficePage::Person(id) = selection.office
+            && ui.personnel(&mut commands, &city, id)
+        {
+            return;
+        }
+        ui.office(&mut commands, &city, selection.office == OfficePage::Knacks);
         return;
     }
     if let Screen::Mail(index) = selection.screen {

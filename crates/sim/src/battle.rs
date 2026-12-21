@@ -586,6 +586,9 @@ pub struct Battle {
     pub(crate) pressure: Option<crate::pressure::Conditions>,
     leads: std::collections::BTreeMap<UnitId, awareness::Lead>,
     lineup: Option<crate::soldiers::Lineup>,
+    // Keep the seats even if a participant is later removed from the map.
+    pub(crate) stabilisations: Vec<(UnitId, UnitId)>,
+    pub(crate) staff_guide: Option<UnitId>,
     team: Option<crate::factions::FieldTeam>,
     objective: crate::objectives::Objective,
     // Immutable exit markers copied at dispatch for the objective display.
@@ -642,6 +645,8 @@ impl Battle {
             pressure: None,
             leads: Default::default(),
             lineup: None,
+            stabilisations: Vec::new(),
+            staff_guide: None,
             team: None,
             objective: Default::default(),
             evacuation_exits: Vec::new(),
@@ -844,6 +849,17 @@ impl Battle {
     pub fn objective(&self) -> crate::objectives::Objective {
         self.objective
     }
+    pub(crate) fn begin_search(&mut self, search: crate::orchard::Search) {
+        self.objective.search = Some(search);
+    }
+
+    fn observe_search(&mut self, grid: &TileGrid) {
+        if let Some(mut search) = self.objective.search {
+            search.observe(grid, self);
+            self.objective.search = Some(search);
+        }
+    }
+
     pub(crate) fn set_objective(
         &mut self,
         grid: &TileGrid,
@@ -1079,6 +1095,8 @@ impl Battle {
             self.active()
         };
         self.resolve_hazards(grid, &mut effects);
+        // A reaction may remove the creature the moment it enters view.
+        self.observe_search(grid);
         // New arrivals from a chain reaction join the tail of this queue.
         // Each reaction spends a charge, so the queue is finite.
         let mut cursor = 0;
@@ -1152,6 +1170,9 @@ impl Battle {
         {
             let at = actor.pos();
             self.objective.visit(unit, at);
+            if let Some(search) = &mut self.objective.search {
+                search.visit(grid, at);
+            }
             self.visit_reception(at);
         }
         // A unit dying is violence to anyone who sees where it fell (ADR 0025).
@@ -1358,6 +1379,7 @@ impl Battle {
     }
 
     pub(crate) fn notice_horrors(&mut self, grid: &TileGrid) {
+        self.observe_search(grid);
         let horrors: Vec<GridPos> = self
             .units
             .iter()
@@ -1464,6 +1486,14 @@ impl Battle {
             EvacuateError::Press => BattleError::Press,
         })?;
         self.set_ap(id, ap);
+        // Only the primary recipient of an accepted order has a known guide.
+        // This also applies to an experienced Usher with no further deed credit.
+        if self.lineup.is_some()
+            && self.objective.task() == crate::objectives::Task::Rescue
+            && civilian == crate::objectives::STAFF
+        {
+            self.staff_guide = Some(id);
+        }
         let group = self.usher_group(grid, id, civilian);
         for &other in &group {
             let _ = self.crowd.order_evacuation(other);

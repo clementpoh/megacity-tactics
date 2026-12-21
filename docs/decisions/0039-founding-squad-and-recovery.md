@@ -1,7 +1,7 @@
 # 0039. The founding squad, withdrawal and reclamation
 
 - Date: 2026-12-20
-- Status: Accepted design direction. The investigation and disappearance are playable in the separate chapter prototype. This build includes the standalone Orchard Row evacuation. The campaign handoff and recovery arc remain unbuilt. Chapter pacing, examples and tuning remain open for playtesting.
+- Status: Accepted design direction. The investigation and disappearance are playable in the standalone Morning Shift section. The Orchard Row evacuation remains available separately. The campaign handoff and recovery arc remain unbuilt. Chapter pacing, examples and tuning remain open for playtesting.
 
 ## Context
 
@@ -33,7 +33,7 @@ One of the five inspectors is beyond reach before the tutorial starts. Offer a [
 
 ## Scope and consequences
 
-In the chapter prototype the [investigation](../design/opening-chapter.md#playable-investigation) shares the Orchard Row map and tactical recording format. The conversation guides ordinary moves. Lead order and case notes are local to the introduction and confer no campaign knowledge. The lift scene separates the six-person investigation recording from a five-person search recording. The checkpoint keeps founder numbers stable and both stairs open. It disables the lift. Squad sight starts the evacuation order and earlier rescues count. The duty radio is optional. The report counts standing agents until individual extraction is available. The separate evacuation exercise starts from its original state.
+The [investigation](../design/opening-chapter.md#playable-investigation) shares the Orchard Row map and tactical recording format. The conversation guides ordinary moves. Lead order and case notes are local to the introduction and confer no campaign knowledge. The lift scene separates the six-person investigation recording from a five-person search recording. The checkpoint keeps founder numbers stable and both stairs open. It disables the lift. Squad sight starts the evacuation order and earlier rescues count. The duty radio is optional. The report counts standing agents until individual extraction is available. The separate evacuation exercise starts from its original state.
 
 The playable baseline remains [0037](0037-campaign-soldiers.md) and [0038](0038-campaign-pressure.md). In particular, the current four starters, automatic battle endings, winner-based recovery, roster and emergency hire remain in force until implementation.
 

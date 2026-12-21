@@ -8,6 +8,7 @@ use super::{
 use crate::View;
 use crate::keycap::{self, ENTER, ESC, KeyButton, Keycap, cap, compact};
 pub(crate) mod menu;
+pub(crate) mod morning;
 use crate::camera::{CameraFocus, CameraRig, CameraTarget, squad_centre};
 use crate::controls::{Bind, Bindings, Keyboard, SELECT};
 use crate::results::MissionResults;
@@ -208,6 +209,7 @@ pub(super) fn frame_squad(
     input: Res<HudInput>,
     mut seen: Local<u64>,
     mut marker: Local<usize>,
+    mut searching: Local<bool>,
     menu: Res<menu::Menu>,
     paused: Option<Res<BattlePaused>>,
     target: Option<ResMut<CameraTarget>>,
@@ -225,6 +227,7 @@ pub(super) fn frame_squad(
         let Some(start) = sim.battle() else {
             return;
         };
+        *searching = start.objective().searching();
         focus.0 = squad_centre(start.unit_ids().into_iter().filter_map(|id| start.unit(id)));
         *rig = CameraRig::default();
         if let Some(site) = sim.location() {
@@ -276,7 +279,25 @@ pub(super) fn frame_squad(
     } else if paused.is_none()
         && let Some(b) = sim.battle()
     {
-        let pos = menu.focus().or_else(|| match input.pressed {
+        // A first sighting through the grille can be a whole floor offscreen.
+        // Frame it once, without tracking anything that has slipped out of view.
+        let mut contact = None;
+        if *searching && !b.objective().searching() {
+            *searching = false;
+            *marker = 0;
+            contact = b
+                .units()
+                .find(|u| {
+                    u.kind() == sim::battle::UnitKind::Silt
+                        && b.units().any(|a| {
+                            a.side() == Side::Squad
+                                && a.down().is_none()
+                                && a.sees_unit(sim.state().grid(), u)
+                        })
+                })
+                .map(|u| u.pos());
+        }
+        let pos = menu.focus().or(contact).or_else(|| match input.pressed {
             None => crossing.and_then(|id| b.unit(id)).map(|u| u.pos()),
             Some(Action::Focus) => squad_active(&sim)
                 .and_then(|id| b.unit(id))
@@ -663,6 +684,10 @@ impl Layout<'_> {
                     p.spawn(f.label(level, 13., MUTED, false));
                 });
                 for unit in battle.queue_ids().filter_map(|id| battle.unit(id)) {
+                    if battle.objective().searching() && unit.kind() == sim::battle::UnitKind::Silt
+                    {
+                        continue;
+                    }
                     let squad = unit.side() == Side::Squad;
                     let active = battle.active() == Some(unit.id());
                     let tint = if squad { MINT } else { CORAL };
@@ -795,14 +820,29 @@ impl Layout<'_> {
                 {
                     p.spawn(f.label("ORCHARD ROW  /  001", 14., GOLD, true));
                     p.spawn(f.label("The Morning Shift", 16., WHITE, true));
-                    p.spawn(f.label(
-                        "Five workers missing. Escort three bystanders to safety.",
-                        14.,
-                        WHITE,
-                        false,
-                    ));
-                    p.spawn(f.label(b.objective().status(b), 14., MINT, true));
-                    if !self.tight {
+                    let obj = b.objective();
+                    if let Some(search) = obj.search() {
+                        p.spawn(f.label("Tomas missing  ·  Lift offline", 14., CORAL, true));
+                        let (order, hint) = if search.contact {
+                            ("Evacuate three bystanders from the arcade.", "Silt can’t follow you onto dry ground.")
+                        } else {
+                            ("Search the flooded gallery. Use either stair.", "You can clear the queue now.")
+                        };
+                        p.spawn(f.label(order, 15., WHITE, true));
+                        p.spawn(f.label(hint, 13., MUTED, false));
+                        let target = if search.contact { "Exits" } else { "Search area" };
+                        p.spawn(f.label(format!("[{}]  {target}    [{}]  Agent", self.state.keys.label(Bind::Objective), self.state.keys.label(Bind::Focus)), 13., GOLD, true));
+                        if search.radio {
+                            p.spawn(f.label("DUTY RADIO  /  Logged", 13., GOLD, true));
+                            p.spawn(f.label("“Stand by.” A cough. “Stand by.” The same cough.", 13., MUTED, false));
+                            p.spawn(f.label("“We’re almost finished. We’ll be up shortly.”", 14., WHITE, false));
+                            p.spawn(f.label("Supervisor  ·  I trained under that man. He retired twelve years ago.", 13., MINT, false));
+                        }
+                    } else {
+                        p.spawn(f.label("Five workers missing. Escort three bystanders to safety.", 14., WHITE, false));
+                    }
+                    p.spawn(f.label(obj.status(b), 14., MINT, true));
+                    if !self.tight && obj.search().is_none() {
                         p.spawn(f.label(
                             "Tram and market above · Pump gallery below",
                             13.,
@@ -981,7 +1021,23 @@ impl Layout<'_> {
                                 }
                             }
                         } else {
-                            p.spawn(f.label(obj.task().brief(), 14., WHITE, true));
+                            if let Some(contact) = sim.contact() {
+                                p.spawn(f.label(format!("C20 · {}", contact.name()), 15., WHITE, true));
+                                if sim.remembered_lift().is_some() {
+                                    p.spawn(f.label(
+                                        format!(
+                                            "{} · Lift marked in mint on {}",
+                                            contact.agent.name(),
+                                            location.floor_label(0)
+                                        ),
+                                        13.,
+                                        MINT,
+                                        true,
+                                    ));
+                                }
+                            } else {
+                                p.spawn(f.label(obj.task().brief(), 14., WHITE, true));
+                            }
                             let status = if obj.task() == sim::objectives::Task::Rescue
                                 && let Some(person) = b.crowd().get(sim::objectives::STAFF)
                             {
