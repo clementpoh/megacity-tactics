@@ -1,7 +1,7 @@
 //! Objectives advance through accepted battle commands and civilian phases.
 use crate::{
     battle::{Battle, Outcome, Side},
-    civilians::{CivilianId, Role},
+    civilians::CivilianId,
     grid::{GridPos, TileGrid},
     turn::UnitId,
 };
@@ -139,7 +139,7 @@ impl Objective {
         self.courier
     }
     pub fn markers(self, battle: &Battle) -> Vec<GridPos> {
-        if let Some(w) = battle.ward() {
+        if let Some(w) = battle.trial() {
             return w.markers(battle);
         }
         match self.task {
@@ -155,11 +155,7 @@ impl Objective {
         }
     }
     pub fn evacuated(b: &Battle) -> usize {
-        b.crowd()
-            .evacuated()
-            .iter()
-            .filter(|c| c.role() == Role::Bystander)
-            .count()
+        b.crowd().bystanders_safe()
     }
     pub fn status(self, b: &Battle) -> String {
         match self.task {
@@ -195,9 +191,9 @@ impl Objective {
         }
     }
     pub(crate) fn result(self, b: &Battle) -> Option<Outcome> {
-        if let Some(w) = b.ward() {
+        if let Some(w) = b.trial() {
             return (b.living(Side::Squad) == 0).then(|| {
-                if !w.escaped().is_empty() && crate::battle::ward::Ward::nurse_safe(b) {
+                if !w.escaped().is_empty() && w.complete(b) {
                     Outcome::SquadWon
                 } else {
                     Outcome::EnemyWon

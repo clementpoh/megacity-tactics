@@ -9,13 +9,14 @@ use megacity_tactics::battle_view::{BattlePlugin, BattleSim};
 use megacity_tactics::city::CityPlugin;
 use megacity_tactics::playtest::replay_file;
 use megacity_tactics::results::{ResultsPlugin, prototype_faction_names};
+use sim::battle::trial::TrialKind;
 use sim::prototype_map::{prototype_map, prototype_state};
 use sim::replay::state_hash;
 
 fn main() -> std::io::Result<()> {
     let mut args = std::env::args_os().skip(1);
     let mut section = None;
-    let mut ward = None;
+    let mut trial = None;
     let mut path = std::path::PathBuf::from("saves/campaign.json");
     if let Some(flag) = args.next() {
         if flag == "--replay"
@@ -35,23 +36,30 @@ fn main() -> std::io::Result<()> {
             && args.next().is_none()
         {
             if id == "east-ward" {
-                ward = Some(None);
+                trial = Some((TrialKind::EastWard, None));
+            } else if id == "last-tram" {
+                trial = Some((TrialKind::LastTram, None));
             } else {
                 let (_, plan) = megacity_tactics::playtest::sections()
                     .find(|(name, _)| id == *name)
                     .ok_or_else(|| {
                         std::io::Error::other(concat!(
                             "choose a section with --section ",
-                            "senate|amarant|caisson|residence|market|excavation|east-ward"
+                            "senate|amarant|caisson|residence|market|excavation|east-ward|last-tram"
                         ))
                     })?;
                 section = Some(plan);
             }
-        } else if flag == "--resume-ward"
+        } else if (flag == "--resume-ward" || flag == "--resume-tram")
             && let Some(file) = args.next()
             && args.next().is_none()
         {
-            ward = Some(Some(std::path::PathBuf::from(file)));
+            let kind = if flag == "--resume-ward" {
+                TrialKind::EastWard
+            } else {
+                TrialKind::LastTram
+            };
+            trial = Some((kind, Some(std::path::PathBuf::from(file))));
         } else if flag == "--campaign"
             && let Some(file) = args.next()
             && args.next().is_none()
@@ -59,7 +67,7 @@ fn main() -> std::io::Result<()> {
             path = file.into();
         } else {
             return Err(std::io::Error::other(
-                "usage: megacity-tactics [--replay <file> | --campaign <save-file> | --section <name> | --resume-ward <recording>]",
+                "usage: megacity-tactics [--replay <file> | --campaign <save-file> | --section <name> | --resume-ward <recording> | --resume-tram <recording>]",
             ));
         }
     }
@@ -102,11 +110,11 @@ fn main() -> std::io::Result<()> {
     app.world_mut()
         .resource_mut::<BattleSim>()
         .record_to("playtests".into());
-    if let Some(file) = ward {
+    if let Some((kind, file)) = trial {
         let fog = app
             .world_mut()
             .resource_mut::<BattleSim>()
-            .launch_ward(file.as_deref())?;
+            .launch_trial(kind, file.as_deref())?;
         app.insert_resource(fog);
     } else if let Some(plan) = section {
         app.world_mut().resource_mut::<BattleSim>().launch(plan);

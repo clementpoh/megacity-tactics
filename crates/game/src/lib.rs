@@ -25,7 +25,7 @@ mod lighting;
 mod mechanisms;
 mod models;
 pub mod playtest;
-mod ward;
+mod trial;
 pub use models::{required_models, scenery_finish::scenery_textures};
 pub mod results;
 pub mod saves;

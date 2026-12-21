@@ -386,6 +386,13 @@ impl Crowd {
         &self.evacuated
     }
 
+    pub(crate) fn bystanders_safe(&self) -> usize {
+        self.evacuated
+            .iter()
+            .filter(|c| c.role() == Role::Bystander)
+            .count()
+    }
+
     /// Every civilian, on the map or not, who has seen a horror event.
     pub fn witnesses(&self) -> impl Iterator<Item = &Civilian> + '_ {
         self.present

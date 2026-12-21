@@ -75,7 +75,7 @@ impl Plugin for ResultsPlugin {
                 Update,
                 (
                     publish_results.after(crate::battle_view::end_turn_and_delay_keys),
-                    crate::ward::file.run_if(crate::battle_view::free),
+                    crate::trial::file.run_if(crate::battle_view::free),
                     show_results,
                 )
                     .chain(),
@@ -258,10 +258,10 @@ pub fn show_results(
     let size = windows
         .single()
         .map_or(Vec2::new(1280., 720.), Window::size);
-    let ward = sim
+    let trial = sim
         .as_deref()
-        .filter(|s| s.battle().is_some_and(|b| b.ward().is_some()));
-    let revision = (size, ward.map(BattleSim::version));
+        .filter(|s| s.battle().is_some_and(|b| b.trial().is_some()));
+    let revision = (size, trial.map(BattleSim::version));
     if !results.is_changed()
         && !names.is_changed()
         && !bindings.is_changed()
@@ -276,8 +276,8 @@ pub fn show_results(
     let Some(report) = &results.0 else {
         return;
     };
-    let mut lines = if let Some(sim) = ward {
-        crate::ward::debrief(sim, report, &bindings)
+    let mut lines = if let Some(sim) = trial {
+        crate::trial::debrief(sim, report, &bindings)
     } else {
         let mut lines = report_lines(report, &names);
         if let Some(sim) = sim.as_deref()

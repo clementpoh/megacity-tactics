@@ -15,12 +15,24 @@ use sim::prototype_map::prototype_mission;
 use sim::replay::{Command as SimCommand, SimState, apply, state_hash};
 use sim::turn::UnitId;
 
-use sim::{battle::ward::WardOrder, results::Disclosure};
+use sim::{
+    battle::trial::{TrialKind, TrialOrder},
+    results::Disclosure,
+};
 
-const VERSION: u8 = 9;
+const VERSION: u8 = 10;
 #[derive(Serialize, Deserialize)]
-#[serde(remote = "WardOrder", rename_all = "snake_case")]
-enum WardOrderDef {
+#[serde(remote = "TrialKind", rename_all = "snake_case")]
+enum TrialKindDef {
+    EastWard,
+    LastTram,
+}
+#[derive(Serialize, Deserialize)]
+struct RecordedTrial(#[serde(with = "TrialKindDef")] TrialKind);
+
+#[derive(Serialize, Deserialize)]
+#[serde(remote = "TrialOrder", rename_all = "snake_case")]
+enum TrialOrderDef {
     Collect,
     Return,
     Transmit,
@@ -180,6 +192,8 @@ struct RecordedSoldier(u64, u8, u8, u8, #[serde(default)] Option<[u8; 3]>);
 struct Header {
     #[serde(default)]
     east_ward: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    trial: Option<RecordedTrial>,
     #[serde(default)]
     conditions: Option<(u8, u8)>,
     #[serde(default)]
@@ -233,13 +247,15 @@ enum FacingDef {
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "Command", rename_all = "snake_case")]
 enum CommandDef {
-    Ward {
+    #[serde(alias = "ward")]
+    Trial {
         #[serde(with = "UnitIdDef")]
         unit: UnitId,
-        #[serde(with = "WardOrderDef")]
-        order: WardOrder,
+        #[serde(with = "TrialOrderDef")]
+        order: TrialOrder,
     },
-    FileWard(#[serde(with = "DisclosureDef")] Disclosure),
+    #[serde(alias = "file_ward")]
+    FileTrial(#[serde(with = "DisclosureDef")] Disclosure),
     Shove {
         #[serde(with = "UnitIdDef")]
         unit: UnitId,
@@ -388,9 +404,13 @@ impl Recorder {
     }
 
     pub(crate) fn set_mission(&mut self, mission: MissionPlan, start: &SimState) {
-        let east_ward = start.battle().is_some_and(|b| b.ward().is_some());
+        let trial = start
+            .battle()
+            .and_then(|b| b.trial())
+            .map(|t| RecordedTrial(t.kind()));
         self.header = Some(Header {
-            east_ward,
+            east_ward: false,
+            trial,
             conditions: mission.conditions.map(|c| (c.secrecy, c.spread)),
             squad: mission.lineup.map(|l| {
                 l.members()
@@ -474,11 +494,11 @@ pub fn replay_file(path: &Path) -> io::Result<SimState> {
     read_recording(path, |_| {})
 }
 
-pub(crate) fn ward_commands(path: &Path) -> io::Result<Vec<Command>> {
+pub(crate) fn trial_commands(path: &Path, kind: TrialKind) -> io::Result<Vec<Command>> {
     let mut commands = Vec::new();
     let state = read_recording(path, |cmd| commands.push(cmd))?;
-    if state.battle().and_then(|b| b.ward()).is_none() {
-        return Err(io::Error::other("expected an East Ward recording"));
+    if state.battle().and_then(|b| b.trial()).map(|t| t.kind()) != Some(kind) {
+        return Err(io::Error::other("recording belongs to another mission"));
     }
     Ok(commands)
 }
@@ -495,6 +515,7 @@ fn read_recording(path: &Path, mut observe: impl FnMut(Command)) -> io::Result<S
     }
     let Header {
         east_ward,
+        trial,
         conditions,
         squad,
         layout,
@@ -508,7 +529,8 @@ fn read_recording(path: &Path, mut observe: impl FnMut(Command)) -> io::Result<S
         start_hash,
     } = serde_json::from_slice(&line)?;
     if !(1..=VERSION).contains(&version)
-        || (east_ward && version < 9)
+        || (east_ward && version != 9)
+        || (trial.is_some() && version < 10)
         || conditions.is_some_and(|(a, b)| {
             version < 8 || a > sim::pressure::MAX_LEVEL || b > sim::pressure::MAX_LEVEL
         })
@@ -601,10 +623,13 @@ fn read_recording(path: &Path, mut observe: impl FnMut(Command)) -> io::Result<S
             },
             district: location.building().district(),
         };
-        let state = if east_ward {
-            SimState::east_ward()
+        let kind = trial
+            .map(|t| t.0)
+            .or(east_ward.then_some(TrialKind::EastWard));
+        let state = if let Some(kind) = kind {
+            SimState::trial(kind)
                 .filter(|(expected, _)| plan == *expected)
-                .ok_or_else(|| io::Error::other("East Ward dispatch changed"))?
+                .ok_or_else(|| io::Error::other("standalone dispatch changed"))?
                 .1
         } else {
             layout

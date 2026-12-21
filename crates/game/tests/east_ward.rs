@@ -1,7 +1,7 @@
 //! Map traversal uses full terrain for a reproducible route, with normal enemy turns.
 use megacity_tactics::{battle_view::BattleSim, playtest::replay_file};
 use sim::{
-    battle::{Command, Outcome, Side, ward::*},
+    battle::{Command, Outcome, Side, trial::*, ward::*},
     city::Campaign,
     civilians::Movement,
     enemy_ai::plan_turn,
@@ -60,9 +60,9 @@ fn order(sim: &BattleSim, route: Route) -> Command {
             if unit == UnitId(1) && route != Route::Withdraw && !Ward::nurse_safe(b) {
                 return Command::EndTurn;
             }
-            return Command::Ward {
+            return Command::Trial {
                 unit,
-                order: WardOrder::Extract,
+                order: TrialOrder::Extract,
             };
         }
         goals.extend(EXITS);
@@ -82,15 +82,15 @@ fn order(sim: &BattleSim, route: Route) -> Command {
     } else {
         let (goal, order) = match (route, ward.register()) {
             (Route::NurseOnly, _) => return Command::EndTurn,
-            (_, Register::OnFloor(p)) => (p, WardOrder::Collect),
-            (Route::Return, Register::Carried(_)) => (CHUTE, WardOrder::Return),
+            (_, Register::OnFloor(p)) => (p, TrialOrder::Collect),
+            (Route::Return, Register::Carried(_)) => (CHUTE, TrialOrder::Return),
             (Route::Transmit, Register::Carried(_)) if !ward.copied() => {
-                (TERMINAL, WardOrder::Transmit)
+                (TERMINAL, TrialOrder::Transmit)
             }
             _ => return Command::EndTurn,
         };
         if actor.pos() == goal {
-            let cmd = Command::Ward { unit, order };
+            let cmd = Command::Trial { unit, order };
             return if b.check(grid, cmd).is_ok() {
                 cmd
             } else {
@@ -121,7 +121,8 @@ fn four_ward_routes_and_early_departure_replay_through_filing() {
         let dir = tempfile::tempdir().unwrap();
         let mut sim = BattleSim::new(prototype_state());
         sim.record_to(dir.path().into());
-        sim.launch_ward(None).unwrap();
+        sim.launch_trial(sim::battle::trial::TrialKind::EastWard, None)
+            .unwrap();
         let path = std::fs::read_dir(dir.path())
             .unwrap()
             .next()
@@ -147,13 +148,15 @@ fn four_ward_routes_and_early_departure_replay_through_filing() {
                 assert_eq!(sim.refusal(), None, "{route:?} {c:?}");
                 if matches!(
                     c,
-                    Command::Ward {
-                        order: WardOrder::Transmit,
+                    Command::Trial {
+                        order: TrialOrder::Transmit,
                         ..
                     }
                 ) {
                     let mut resume = BattleSim::new(prototype_state());
-                    resume.launch_ward(Some(&path)).unwrap();
+                    resume
+                        .launch_trial(sim::battle::trial::TrialKind::EastWard, Some(&path))
+                        .unwrap();
                     assert_eq!(state_hash(resume.state()), state_hash(sim.state()));
                     assert_eq!(resume.log(), sim.log());
                 }
@@ -172,12 +175,12 @@ fn four_ward_routes_and_early_departure_replay_through_filing() {
             b.units().map(|u| (u.id(), u.pos())).collect::<Vec<_>>(),
             b.crowd().get(STAFF)
         );
-        assert_eq!(w.escaped().len(), 4);
+        assert_eq!(b.trial().unwrap().escaped().len(), 4);
         assert!(b.crowd().witnesses().next().is_some());
         let (plan, _) = sim::replay::SimState::east_ward().unwrap();
         let report = sim::results::mission_report(sim.state(), plan.context);
-        let selective = Campaign::ward_morning(sim.state(), Disclosure::Selective).unwrap();
-        let public = Campaign::ward_morning(sim.state(), Disclosure::Publish).unwrap();
+        let selective = Campaign::trial_morning(sim.state(), Disclosure::Selective).unwrap();
+        let public = Campaign::trial_morning(sim.state(), Disclosure::Publish).unwrap();
         assert!(public.secrecy() < selective.secrecy());
         assert_eq!(
             selective.standing(BIOTECH_HOUSE),
@@ -206,21 +209,39 @@ fn four_ward_routes_and_early_departure_replay_through_filing() {
             Route::NurseOnly => Disclosure::Publish,
             _ => Disclosure::Suppress,
         };
-        let before = Campaign::ward_morning(sim.state(), choice).unwrap();
+        let before = Campaign::trial_morning(sim.state(), choice).unwrap();
         if route == Route::Transmit {
             check_bulletin(&path, before.funding());
         }
-        sim.send(Command::FileWard(choice));
+        sim.send(Command::FileTrial(choice));
         assert_eq!(sim.refusal(), None);
-        sim.send(Command::FileWard(Disclosure::Suppress));
+        sim.send(Command::FileTrial(Disclosure::Suppress));
         assert!(sim.refusal().is_some());
         let replayed = replay_file(&path).unwrap();
         assert_eq!(state_hash(&replayed), state_hash(sim.state()));
-        assert_eq!(Campaign::ward_morning(&replayed, choice), Some(before));
+        assert_eq!(Campaign::trial_morning(&replayed, choice), Some(before));
         assert_eq!(
             replayed.battle().unwrap().ward().unwrap().copied(),
             route == Route::Transmit
         );
+        if route == Route::Transmit {
+            // Version 9 used a boolean case flag and dedicated command tags.
+            let text = std::fs::read_to_string(&path).unwrap();
+            let (header, orders) = text.split_once('\n').unwrap();
+            let mut h: serde_json::Value = serde_json::from_str(header).unwrap();
+            h["version"] = 9.into();
+            h["east_ward"] = true.into();
+            h.as_object_mut().unwrap().remove("trial");
+            let old = dir.path().join("v9.jsonl");
+            let orders = orders
+                .replace(r#""trial":"#, r#""ward":"#)
+                .replace(r#""file_trial":"#, r#""file_ward":"#);
+            std::fs::write(&old, format!("{h}\n{orders}")).unwrap();
+            assert_eq!(
+                state_hash(&replay_file(&old).unwrap()),
+                state_hash(sim.state())
+            );
+        }
         sim.restart();
         assert_eq!(
             sim.battle().unwrap().ward().unwrap().register(),
@@ -233,7 +254,8 @@ fn check_bulletin(path: &std::path::Path, funds: i32) {
     use bevy::prelude::*;
     use megacity_tactics::results::ResultsPlugin;
     let mut sim = BattleSim::new(prototype_state());
-    sim.launch_ward(Some(path)).unwrap();
+    sim.launch_trial(sim::battle::trial::TrialKind::EastWard, Some(path))
+        .unwrap();
     let mut app = App::new();
     app.add_plugins(MinimalPlugins)
         .add_plugins(ResultsPlugin)

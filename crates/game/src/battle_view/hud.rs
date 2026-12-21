@@ -586,7 +586,7 @@ impl Layout<'_> {
                 if let Some(location) = sim.location() {
                     p.spawn(f.label(location.title(), 14., GOLD, true));
                     p.spawn(f.label(location.section(), 14., MUTED, false));
-                    if !self.tight && sim.battle().is_none_or(|b| b.ward().is_none()) {
+                    if !self.tight && sim.battle().is_none_or(|b| b.trial().is_none()) {
                         p.spawn(f.label(
                             crate::city::fittings::traces::call(location),
                             13.,
@@ -615,8 +615,9 @@ impl Layout<'_> {
                             ));
                         }
                         let obj = b.objective();
-                        if let Some(w) = b.ward() {
-                            for (text, colour) in crate::ward::briefing(sim, b, w, &self.state.keys)
+                        if let Some(w) = b.trial() {
+                            for (text, colour) in
+                                crate::trial::briefing(sim, b, w, &self.state.keys)
                             {
                                 p.spawn(f.label(text, 13., colour, true));
                             }
