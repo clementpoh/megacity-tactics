@@ -93,6 +93,7 @@ impl SimState {
         match kind {
             TrialKind::EastWard => b.start_ward(&mut state.grid)?,
             TrialKind::LastTram => b.start_tram(),
+            TrialKind::DryLedger => b.start_ledger()?,
         }
         Some((plan, state))
     }

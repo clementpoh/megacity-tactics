@@ -8,6 +8,9 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 
 | ID | Rule | Status | Code | Test | Checked |
 | --- | --- | --- | --- | --- | --- |
+| 0045.desk | Visiting the upper site leaves the private list available for one paid transmission | Built | `battle/trial.rs`, `objectives.rs` | `desk_visit_keeps_the_list_private_until_one_paid_transmission`, `ledger_briefing_shows_both_exclusions_before_transmission` | 2026-12-21 |
+| 0045.receipts | Transmission survives failure and excludes the Senate. Only a quiet win without sending pays the Senate | Built | `battle/trial.rs`, `city.rs` | `ledger_filing_preview_and_settlement_agree_for_each_disclosure`, `ledger_routes_settle_only_the_matching_request_and_replay_filing` | 2026-12-21 |
+| 0045.filing | Remain after collecting evidence, resume at the desk and replay the final filing, including zero-cost File | Built | `trial.rs`, `playtest.rs` | `ledger_routes_settle_only_the_matching_request_and_replay_filing` | 2026-12-21 |
 | 0044.departures | Stay after three departures, leave individually, or withdraw early | Built | `battle/trial.rs`, `objectives.rs` | `tram_routes_record_independent_receipts_and_resume_through_filing` | 2026-12-21 |
 | 0044.deadline | Count actual departures before press admission, even with every exit blocked when the press is due | Built | `battle.rs`, `battle/trial.rs` | `third_departure_precedes_press_admission_even_when_travel_is_over`, `tram_routes_record_independent_receipts_and_resume_through_filing` | 2026-12-21 |
 | 0044.offers | Omit unavailable requests and show both available requests in the arcade | Built | `battle/trial.rs`, `trial.rs` | `missing_worker_and_press_at_deployment_remove_their_requests`, `tram_briefing_tracks_the_worker_and_two_offers_without_hospital_orders` | 2026-12-21 |

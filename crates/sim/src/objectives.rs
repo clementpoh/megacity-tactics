@@ -190,6 +190,10 @@ impl Objective {
             _ => {}
         }
     }
+    pub(crate) fn investigated(self) -> bool {
+        self.task == Task::Investigation && self.progress >= 2
+    }
+
     pub(crate) fn result(self, b: &Battle) -> Option<Outcome> {
         if let Some(w) = b.trial() {
             return (b.living(Side::Squad) == 0).then(|| {
@@ -205,7 +209,8 @@ impl Objective {
         }
         let complete = match self.task {
             Task::Combat => b.living(Side::Enemy) == 0,
-            Task::Investigation | Task::Containment => self.progress >= 2,
+            Task::Investigation => self.investigated(),
+            Task::Containment => self.progress >= 2,
             Task::Infiltration => {
                 if self.courier.is_some_and(|id| b.unit(id).is_none()) {
                     return Some(Outcome::EnemyWon);

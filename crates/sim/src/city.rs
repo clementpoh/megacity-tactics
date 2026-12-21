@@ -833,6 +833,11 @@ impl crate::battle::trial::TrialKind {
                 Task::Rescue,
                 crate::battle::ward::START_HEAT,
             ),
+            Self::DryLedger => (
+                "Tunnels",
+                Task::Investigation,
+                crate::battle::trial::LEDGER_HEAT,
+            ),
             Self::LastTram => (
                 "lot-1-4-Shop",
                 Task::Evacuation,
@@ -879,7 +884,7 @@ impl Campaign {
         city.incidents.clear();
         city.heat.record_mission(plan.district, plan.heat);
         city.mission = Some(plan);
-        for issuer in trial.recipients() {
+        for issuer in trial.recipients(report.outcome, choice) {
             city.add_standing(issuer, crate::battle::trial::FAVOUR);
         }
         city.debrief_with(&report, choice).ok()?;

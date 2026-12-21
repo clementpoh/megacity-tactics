@@ -152,7 +152,7 @@ fn item(sim: &BattleSim, actor: &Unit, cmd: Command, memory: &FogMemory) -> Item
     let shot = |mode: ShotMode| actor.weapon().map_or(0, |w| mode.ap_units(w));
     let (name, cost) = match cmd {
         Command::Trial { order, .. } => (
-            crate::trial::label(b.ward().is_some(), order),
+            crate::trial::label(b.trial().map(|t| t.kind()), order),
             order.ap_units(),
         ),
         Command::Shove { .. } => ("Shove", SHOVE_AP * UNITS_PER_AP),

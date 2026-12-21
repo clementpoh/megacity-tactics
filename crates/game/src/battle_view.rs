@@ -303,7 +303,10 @@ impl BattleSim {
                     self.combat_log.push(format!(
                         "S{} · {}",
                         unit.0,
-                        crate::trial::label(self.battle().and_then(|b| b.ward()).is_some(), order)
+                        crate::trial::label(
+                            self.battle().and_then(|b| b.trial()).map(|t| t.kind()),
+                            order
+                        )
                     ));
                 }
                 for event in &events {

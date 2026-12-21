@@ -20,12 +20,13 @@ use sim::{
     results::Disclosure,
 };
 
-const VERSION: u8 = 10;
+const VERSION: u8 = 11;
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "TrialKind", rename_all = "snake_case")]
 enum TrialKindDef {
     EastWard,
     LastTram,
+    DryLedger,
 }
 #[derive(Serialize, Deserialize)]
 struct RecordedTrial(#[serde(with = "TrialKindDef")] TrialKind);
@@ -37,6 +38,7 @@ enum TrialOrderDef {
     Return,
     Transmit,
     Extract,
+    SendList,
 }
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "Disclosure", rename_all = "snake_case")]
@@ -531,6 +533,7 @@ fn read_recording(path: &Path, mut observe: impl FnMut(Command)) -> io::Result<S
     if !(1..=VERSION).contains(&version)
         || (east_ward && version != 9)
         || (trial.is_some() && version < 10)
+        || (matches!(trial, Some(RecordedTrial(TrialKind::DryLedger))) && version < 11)
         || conditions.is_some_and(|(a, b)| {
             version < 8 || a > sim::pressure::MAX_LEVEL || b > sim::pressure::MAX_LEVEL
         })

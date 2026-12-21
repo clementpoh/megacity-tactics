@@ -39,23 +39,27 @@ fn main() -> std::io::Result<()> {
                 trial = Some((TrialKind::EastWard, None));
             } else if id == "last-tram" {
                 trial = Some((TrialKind::LastTram, None));
+            } else if id == "dry-ledger" {
+                trial = Some((TrialKind::DryLedger, None));
             } else {
                 let (_, plan) = megacity_tactics::playtest::sections()
                     .find(|(name, _)| id == *name)
                     .ok_or_else(|| {
                         std::io::Error::other(concat!(
                             "choose a section with --section ",
-                            "senate|amarant|caisson|residence|market|excavation|east-ward|last-tram"
+                            "senate|amarant|caisson|residence|market|excavation|east-ward|last-tram|dry-ledger"
                         ))
                     })?;
                 section = Some(plan);
             }
-        } else if (flag == "--resume-ward" || flag == "--resume-tram")
+        } else if (flag == "--resume-ward" || flag == "--resume-tram" || flag == "--resume-ledger")
             && let Some(file) = args.next()
             && args.next().is_none()
         {
             let kind = if flag == "--resume-ward" {
                 TrialKind::EastWard
+            } else if flag == "--resume-ledger" {
+                TrialKind::DryLedger
             } else {
                 TrialKind::LastTram
             };
@@ -67,7 +71,7 @@ fn main() -> std::io::Result<()> {
             path = file.into();
         } else {
             return Err(std::io::Error::other(
-                "usage: megacity-tactics [--replay <file> | --campaign <save-file> | --section <name> | --resume-ward <recording> | --resume-tram <recording>]",
+                "usage: megacity-tactics [--replay <file> | --campaign <save-file> | --section <name> | --resume-ward <recording> | --resume-tram <recording> | --resume-ledger <recording>]",
             ));
         }
     }

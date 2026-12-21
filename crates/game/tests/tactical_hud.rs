@@ -927,3 +927,24 @@ fn tram_briefing_tracks_the_worker_and_two_offers_without_hospital_orders() {
     assert!(!shows(&mut app, "Return sealed"));
     assert!(!shows(&mut app, "Nurse safe"));
 }
+
+#[test]
+fn ledger_briefing_shows_both_exclusions_before_transmission() {
+    let mut app = battle();
+    app.world_mut()
+        .resource_mut::<BattleSim>()
+        .launch_trial(sim::battle::trial::TrialKind::DryLedger, None)
+        .unwrap();
+    app.update();
+    for text in [
+        "THE DRY LEDGER",
+        "Evidence  0/2",
+        "Shift desk",
+        "Caisson +2",
+        "Senate +2",
+        "no list",
+        "Selective or Publish",
+    ] {
+        assert!(shows(&mut app, text), "{text}");
+    }
+}

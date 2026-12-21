@@ -102,7 +102,7 @@ campaign without touching the default one.
 cargo run -- --campaign saves/second.json
 ```
 
-This build writes campaign journal version 8 and tactical recording version 10. Version 9 East Ward recordings can still be resumed. In new deployments, civilians stick to a reachable exit. Older recordings and missions already in progress keep their original exit choices. Compatible campaign slots from versions 2 through 7 upgrade on the first successful autosave after validation. Earlier days and any mission already in progress retain their previous schedule and payments. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
+This build writes campaign journal version 8 and tactical recording version 11. Version 9 East Ward and version 10 trial recordings can still be resumed. In new deployments, civilians stick to a reachable exit. Older recordings and missions already in progress keep their original exit choices. Compatible campaign slots from versions 2 through 7 upgrade on the first successful autosave after validation. Earlier days and any mission already in progress retain their previous schedule and payments. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
 and mission commands. A broken file, unsupported version or mission hash
 mismatch stops loading before the game writes to that slot. The tactical
 `--replay` command remains separate. Use one running game per save file.
@@ -131,6 +131,7 @@ To retry, press **Esc**, choose **Restart mission** and confirm. Close the windo
 
 | `--section` | Location | Assignment |
 | --- | --- | --- |
+| `dry-ledger` | Caisson maintenance tunnels | Visit two sites and decide whether to send the shift list or file quietly |
 | `last-tram` | South arcade | Evacuate three people, find Mira and beat the press to earn both rewards |
 | `east-ward` | East Ward hospital | Rescue the nurse and decide who gets the patient register |
 | `senate` | Delegates’ aisle and private box | Evacuate three people |
@@ -139,6 +140,8 @@ To retry, press **Esc**, choose **Restart mission** and confirm. Close the windo
 | `residence` | Apartments and shared landing | Visit the terminal and return to the west exit |
 | `market` | Single-storey Pump Street delivery lane | Hold the seal through two round ends |
 | `excavation` | Caisson shaft from B42 to B38 | Collect evidence at the bottom and top |
+
+In [The Dry Ledger](docs/design/dry-ledger.md), press **O** to locate the evidence and the blue shift desk. Right-click the agent at the desk to send the list for 1 AP. Caisson rewards sending it even if you withdraw. For the Senate, win without sending and file quietly. Resume with `cargo run -- --resume-ledger playtests/<recording>.jsonl`.
 
 In [The Last Tram](docs/design/last-tram.md), press **O** to locate Mira and the exits. Caisson rewards getting Mira out. The Senate rewards getting three people out before the press arrives. You can stay after the third departure. Right-click the active agent on a mint exit to leave individually. Resume with `cargo run -- --resume-tram playtests/<recording>.jsonl`.
 
