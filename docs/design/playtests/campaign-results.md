@@ -2,9 +2,9 @@
 
 [Design guide](../README.md) · [Run the comparison](campaign-balance.md#run-the-comparison) · [Reading the figures](campaign-balance.md#reading-the-figures) · [Pacing decision](campaign-balance.md#why-adopt-both-changes)
 
-Read from the latest retest back to the original baseline. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
+The navigation and economy reports run from the latest retest back to the original baseline. The separate [squad size study](#four-five-or-six-agents) follows those reports. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
 
-- **2026-12-21** · [Rescue and evacuation](#rescue-and-evacuation-retest-on-2026-12-21) · [Infiltration](#infiltration-return-trips-on-2026-12-21) · [Exits and search](#exit-and-search-retest-on-2026-12-21)
+- **2026-12-21** · [Squad size study](#four-five-or-six-agents) · [Rescue and evacuation](#rescue-and-evacuation-retest-on-2026-12-21) · [Infiltration](#infiltration-return-trips-on-2026-12-21) · [Exits and search](#exit-and-search-retest-on-2026-12-21)
 - **2026-12-20** · [Pacing](#campaign-pacing-trials-on-2026-12-20) · [Pressure](#historical-campaign-pressure-run-on-2026-12-20) · [Baseline](#historical-baseline-on-2026-12-20)
 
 ## Rescue and evacuation retest on 2026-12-21
@@ -193,3 +193,21 @@ Seeds 1 through 100, five policies and 25 days give 100 × 5 × 25 = 12,500 camp
 **Favouring a host has a small measured effect here.** Political averaged 3,274 / 100 = 32.74 Watershed standing against Discreet's 3,147 / 100 = 31.47. The filing policy also differs, so a comparison with identical disclosure would help isolate the effect of case selection.
 
 The run measures this prototype and this script. It does not establish an optimal human strategy. The two runs used different economies and different scouting policies.
+
+## Four, five or six agents
+
+**21 December 2026, isolated personnel trial. This experiment used selectable squads outside the current campaign.** A sixth agent helped on some missions and added turns on almost every kind of assignment. Keep [six as the ordinary limit](../soldiers.md#deployment-size) and let the player take fewer.
+
+| Agents | Wins | Defeats | Unresolved | Mean rounds | Mean player turns |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 | 589 | 9 | 2 | 10.42 | 40.46 |
+| 5 | 591 | 8 | 1 | 10.26 | 49.66 |
+| 6 | 596 | 3 | 1 | 10.10 | 58.57 |
+
+Starting at seed 1, take the first 50 opening incidents per contract in seed and district order. Six contracts × 50 incidents × two policies (Discreet and Aggressive) × three squad sizes gave 1,800 runs. Each comparison used the same mission, map, objectives, civilians, opposition and first four agents. Hire the same two applicants on day one and send the first four, five or six. The additional agents started near the entrance with base initiative 5 and 4. All 600 four-agent runs matched the original simulation, including the initial and final state hashes. Repeating all 1,800 runs with the playable deployment rules reproduced every result and both hashes.
+
+Count unresolved attempts at 30 rounds or 1,000 commands. The means use only the 598 comparisons that resolved at all three sizes. Moving from four to six increased player turns by (35,026 − 24,198) ÷ 24,198 = 44.75%. A turn includes passing immediately. The trial did not measure real playing time.
+
+All seven additional wins came from infiltration. The other five contracts already had 100 wins each with four. The script assigns a single lead to infiltration, rescue and containment. In 97 + 97 + 98 = 292 of the 298 matched cases in those categories, both extra agents only passed. A player could divide the work differently.
+
+For the next human test, replay an investigation and an evacuation with four and six agents each. The script cut investigations from 12.49 to 11.30 rounds, while evacuations barely changed (8.39 to 8.37). Ask what each additional agent did and whether managing their turns was worthwhile. Larger operations and late campaigns remain untested.

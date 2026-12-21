@@ -5,6 +5,8 @@
 
 Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
 
+See [ADR 0048](0048-bureau-personnel.md#what-this-changes) for the later Strength and carrying design. Equipment slots remain fixed.
+
 ## Context
 
 ADR 0022 says people escalate by gear and the agency gets gear by license, trade or theft, but nothing says what gear is. Its consequences note that units need loadouts first: today every unit has the same melee attack. ADR 0023 (proposed, PR 20) gives units a placeholder weapon and settles shooting, with no ammunition in the prototype. ADR 0016 says acquired faction gear opens conventional research. The UX draft (PR 19) shows health as pips and leaves location damage undecided. [Story](../design/narrative/story.md#technology-level) fixes the tech level: matter-poor, ballistics and charges are common, energy weapons run on metered Wellspring cells, and loadout is a political choice. [Fun to the end](../design/narrative/campaign-structure.md#fun-to-the-end) warns against logistics busywork and damage-only upgrades.

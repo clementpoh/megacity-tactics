@@ -1,0 +1,42 @@
+# 0039. The founding squad, withdrawal and reclamation
+
+- Date: 2026-12-20
+- Status: Accepted design direction. The investigation and disappearance are playable in the separate chapter prototype. This build includes the standalone Orchard Row evacuation. The campaign handoff and recovery arc remain unbuilt. Chapter pacing, examples and tuning remain open for playtesting.
+
+## Context
+
+During the hospital and tram exercises, the player wanted to secure evidence, send a wounded agent home, attempt two rescues and ask two institutions for help. A single order to leave the map makes those decisions mutually exclusive. Using victory alone to decide who comes home also loses the difference between a completed evacuation and control of the site.
+
+The campaign opens with a search for five workers. Seeing a colleague return as an antagonist gives the squad a personal reason to keep looking. Establish the disappearance before the rescue order so every rescue the player attempts can succeed. A permanent, unknowable penalty for bringing someone back would encourage abandoning veterans.
+
+## Decision
+
+1. Open with [The Morning Shift](../design/opening-chapter.md). Six authored colleagues deploy together. One disappears during the tutorial and later opposes the squad. Their allegiance and ultimate fate remain open. Any further losses are avoidable. Preserve their service identities while letting the player rename them and shape their skills, relationships and fates. The five missing workers remain an independent lead.
+2. Resolve the contract, the people who reached safety and control of the field separately. Allow [individual extraction](../design/recovery.md#leaving-the-section), carrying a downed colleague at a movement cost, and automatic recovery on a held field. A confirmed death is permanent. Keep a missing person's case open.
+3. Several factions can assist concurrently under their own orders. Check availability, access, standing, interests and prior commitments for each. Disclose costs and conflicts before acceptance. Extra Bureau deployments require exceptional prior arrangements.
+4. Keep one history for each missing person across later sightings, rescues, captivity and return. A compromised former agent can recur as an antagonist. Genuine survivors can also return. Show observations and allow investigation. Never announce a hidden diagnosis through the roster.
+5. Make [reclamation](../design/recovery.md#reclamation) reliable once the necessary research, care and recovery are complete. A restored person keeps their career. A distinct creature wearing someone's appearance cannot establish what happened to the original. The distinction gives no licence to undo a successful cure.
+
+## Opening and deployment sizes (2026-12-21)
+
+This replaces the fully avoidable opening loss and the four-person limit after the tutorial. Script one disappearance before the player can attempt a rescue. Keep the founder missing and preserve their history. Tomas is the working name for the missing technician. A successful rescue or treatment stands, even if it changes the finale. No forced death, escape or second disappearance.
+
+Six is the [ordinary limit](../design/soldiers.md#deployment-size). Five can return from the opening, with four ready if one needs treatment. A new hire can fill the sixth place while Tomas’s case remains open. Plan for up to eight on major operations and up to twelve in two squads of six on exceptional operations. Both larger formats need separate trials.
+
+## Tomas and the inspection crew (2026-12-21)
+
+Tomas can be the [final opponent](../design/narrative/campaign-structure.md#tomas-and-the-finale) if he is free to act and opposes the player’s chosen resolution. The sleeper remains the underlying threat. Preserve alternate confrontations and acknowledge which founders survived. His motives and the possibility of reconciliation are open.
+
+This revises the earlier promise that all six could reunite through treatment. Reclamation still reliably restores a compromised person’s independent judgement. Ordinary recovered agents can return to service. Tomas may exercise that judgement by refusing to rejoin. Give the player evidence of his intentions before asking them to commit scarce resources on the assumption that he will return.
+
+One of the five inspectors is beyond reach before the tutorial starts. Offer a [later rescue](../design/opening-chapter.md#the-missing-inspector) with its own outcome. The identity, testimony and timing in the chapter outline are trial material. Neither this rescue nor capturing Tomas is required for an ending.
+
+## Scope and consequences
+
+In the chapter prototype the [investigation](../design/opening-chapter.md#playable-investigation) shares the Orchard Row map and tactical recording format. The conversation guides ordinary moves. Lead order and case notes are local to the introduction and confer no campaign knowledge. The lift scene separates the six-person investigation recording from a five-person search recording. The checkpoint keeps founder numbers stable and both stairs open. It disables the lift. Squad sight starts the evacuation order and earlier rescues count. The duty radio is optional. The report counts standing agents until individual extraction is available. The separate evacuation exercise starts from its original state.
+
+The playable baseline remains [0037](0037-campaign-soldiers.md) and [0038](0038-campaign-pressure.md). In particular, the current four starters, automatic battle endings, winner-based recovery, roster and emergency hire remain in force until implementation.
+
+For the future campaign this decision replaces the group rally proposal and the assumption in [0027](0027-unconscious-bleeding-out-and-captives.md) that every downed agent left behind is permanently lost. It retains [0024](0024-equipment-and-loadouts.md)'s distinction between carried items and a recovered field. It settles the cure question in [0021](0021-windows-turning-and-shared-sight.md) for recoverable humans. While the sleeper's link remains active, the person cannot safely return to a family or squad.
+
+Do not infer that every missing person becomes a Window, or that every recurring opponent follows ordinary Window behaviour. The [chapter trials](../design/opening-chapter.md#playtest-the-chapter) should work with only the scripted disappearance, with additional losses and after a wipe. Preserve the actual actor, carrier, item and recipient in replays and saves. A reload cannot duplicate an evacuee, collect a second favour or change someone's fate.

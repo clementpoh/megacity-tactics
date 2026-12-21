@@ -11,7 +11,7 @@ This table includes every ADR whose **status line** contains “proposed”, inc
 | 0010 | [Surfaces](../decisions/0010-surfaces.md) | Oil, foam and gas leaks (2026-12-17 amendment) | Decide after the prototype |
 | 0015 | [Minimal city layer](../decisions/0015-minimal-city-layer.md) | Original district and clock model | Evaluate the four-district prototype against the longer city plan. The daily clock is playable. |
 | 0016 | [Research web](../decisions/0016-research-structure.md) | Revelation case boards | Decide whether evidence gates the acts. The heat organ study is playable. |
-| 0017 | [Bases](../decisions/0017-headquarters-and-outposts.md) | Expansion, staff and outposts | Room restoration works under ADR 0033. Review the broader base model. |
+| 0017 | [Bases](../decisions/0017-headquarters-and-outposts.md) | Expansion and outposts | Room restoration works under ADR 0033. Evaluate staffing against [individual personnel](personnel.md). |
 | 0018 | [Non-human enemy roster](../decisions/0018-non-human-enemy-roster.md) | Roster and act order | Evaluate the remaining roster alongside Silt, Windows, campaign Stokers and the standalone Bulwark study. |
 | 0019 | [Facing and sight arcs](../decisions/0019-facing-and-sight-arcs.md) | Blind reactions and tuning | Review the current 80% front and 100% flank melee chances. |
 | 0020 | [Silt](../decisions/0020-silt-water-only-movement.md) | Spawning and swarm pacing | Decide how swarms grow beyond placed Silt and spread encounters. |
@@ -25,6 +25,7 @@ This table includes every ADR whose **status line** contains “proposed”, inc
 | 0029 | [Soldier progression](../decisions/0029-soldier-progression.md) | Reflex, backgrounds and training | Test veteran growth and late recruits against the playable stats, proficiency and knacks in ADR 0037. |
 | 0030 | [Art direction](../decisions/0030-art-direction.md) | Palette and individual visual choices | Evaluate the proposed treatments against the agreed overall direction. |
 | 0040 | [Tactical targeting](../decisions/0040-tactical-targeting.md) | Wider phases 4B and 4C | Playtest the implemented knacks, anatomy research and multi-tile encounters before expanding them. |
+| 0048 | [Bureau personnel](../decisions/0048-bureau-personnel.md) | Hiring, training and treatment trials | Test the cost and timing of replacing veterans and retaining expertise. |
 
 ## Story and design questions
 
@@ -33,6 +34,7 @@ This table includes every ADR whose **status line** contains “proposed”, inc
 - [Standalone missions](campaign.md#standalone-playtests) test whether a player can explain a faction’s reward, the cost of staying and what survives filing. [Keeping evidence at headquarters](evidence.md) is a paper proposal.
 - [Campaign balance](playtests/campaign-balance.md) compares scripted policies. Can players see the cost of simultaneous deadlines and the effect of secrecy on their next payment?
 - [Campaign pressure](../decisions/0038-campaign-pressure.md) needs human playtests of debt, public knowledge and missed cases. Can players explain why an enemy came looking for them?
+- [The opening chapter](opening-chapter.md#playtest-the-chapter) tests whether players can distinguish the missing founder from the five inspectors and follow each lead separately.
 
 ### Setting and story
 
@@ -55,7 +57,7 @@ This table includes every ADR whose **status line** contains “proposed”, inc
 - [ ] Soldier progression (ADR 0029, proposed): whether to add Reflex to Aim and Toughness, whether the three-knack limit feels right, whether a training project would help late recruits, unlearning knacks, and whether recruit backgrounds carry politics (see [soldiers.md](soldiers.md)).
 - [ ] AP numbers: pool size, recovery per turn and the carryover cap.
 - [ ] Equipment (ADR 0024, accepted): stun and restraint gear for captives, heavy weapons (bulk, loudness and no adjacent shots proposed 2026-12-17 in an ADR 0024 amendment), a cheaper sidearm shot once magazines exist, and what a faction learns from gear the squad left behind (see [equipment.md](equipment.md)).
-- [ ] How the squad withdraws in an ordinary campaign, beyond the [standalone departure trials](campaign.md#standalone-playtests) (ADR 0024 recovery and ADR 0027 downed units depend on it).
+- [ ] Test the [withdrawal and recovery design](recovery.md) beyond the [standalone departure trials](campaign.md#standalone-playtests). Can players explain who controls the site and what happens to missing agents?
 
 ### Settled story questions
 

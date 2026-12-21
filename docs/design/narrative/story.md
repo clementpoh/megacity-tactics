@@ -103,6 +103,8 @@ The ending turns on the tap the city depends on. These four families are a draft
 | Keep drawing | Prosperity continues at a managed cost that someone pays | Finance house, biotech house, power utility |
 | Wake it | The cult gets its wish; the bad ending | Dome cult |
 
+The [confrontation with Tomas](campaign-structure.md#tomas-and-the-finale) depends on his fate and the squad’s choice. The outcome of that encounter alone never selects an ending.
+
 ## Research and technology
 
 Research is how the agency learns what the horror is: the lab reveals the sleeper, and every step toward the truth carries a risk. Investigation in the field is a separate activity that feeds it (see How research tells the story).

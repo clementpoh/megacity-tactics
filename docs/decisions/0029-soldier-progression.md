@@ -7,6 +7,8 @@ Numbers in this record are tunable placeholders in named constants. Changing a n
 
 The [campaign roster decision](0037-campaign-soldiers.md) records the subset implemented on 2026-12-20. The playable knacks are Quickdraw, Sentinel, Medic, Usher, Spotter, Deadeye and Anatomist. ADR 0037 defines their effects and takes precedence over the example list below. Remaining proposals are tracked in the [rules ledger](../design/implemented.md).
 
+The [later personnel design](0048-bureau-personnel.md#what-this-changes) revises individual starting attributes, professional training and staff pools. [ADR 0037](0037-campaign-soldiers.md) describes progression in the current campaign.
+
 ## Context
 
 Clement asked on 2026-12-17 for character progression: soldier stats and how they improve. The rules audit of the same day lists soldier stats as a missing tactical rule. Today a squad unit has HP (10) and initiative (9) set by the prototype map, and a shot's hit chance is the weapon's accuracy alone (ADR 0023). Nothing about a soldier persists between missions.

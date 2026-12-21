@@ -7,6 +7,8 @@ Numbers in this record are tunable placeholders in named constants. Changing a n
 
 The [campaign roster decision](0037-campaign-soldiers.md) records the subset implemented on 2026-12-20. The [civilian casualty amendment](0028-rules-consistency-fixes.md#implementation-status) implements HP, stabilisation, wake and death for civilians. Remaining proposals are tracked in the [rules ledger](../design/implemented.md).
 
+[ADR 0039](0039-founding-squad-and-recovery.md#scope-and-consequences) covers the future recovery of missing agents. The playable roster still uses [ADR 0037](0037-campaign-soldiers.md).
+
 ## Context
 
 When this proposal was written, zero HP removed a unit from battle and civilians had no HP. Clement asked on 2026-12-16 for a state between fine and dead: unconscious, like X-COM's stun.

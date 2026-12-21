@@ -15,9 +15,12 @@ You run the Bureau of Civic Assurance in Calyx. Saving a district can cost you t
 | What ends a mission? | [Six contracts](tactical.md#section-objectives) | [Tactical rules](tactical.md) |
 | How do I control the squad? | [Controls and keycaps](interface/controls.md) | [Tactical previews and feedback](interface/tactical-ux.md) · [Interface proposals](interface/proposals.md) |
 | Who comes back stronger? | [Soldiers and recovery](soldiers.md) | [Knacks](knacks.md) · [Equipment design](equipment.md) |
+| Who founded the Bureau? | [The founding squad](opening-chapter.md#the-founding-squad) | [Recovery and reclamation](recovery.md) · [Tomas and the finale](narrative/campaign-structure.md#tomas-and-the-finale) **(spoilers)** |
+| How would the Bureau grow? | [Personnel roadmap](personnel.md) | [Recruitment and careers](recruitment.md) · [Shared memories](relationships.md) |
 | What can we learn from a creature? | [Enemies and field studies](enemies.md) | [Heat organ study](research.md#heat-organ-study) · [Research web](research.md#count) |
 | How does the Orchard Row evacuation work? | [The Morning Shift](opening-chapter.md#playable-orchard-row-study) | [Civilian rescue](tactical.md#civilian-harm) |
 | Which political choices can I try? | [Playtests and checkpoints](../../README.md#playtests) | [East Ward](playtests/east-ward.md) · [The Last Tram](playtests/last-tram.md) · [The Dry Ledger](playtests/dry-ledger.md) |
+| What did the paper trials explore? | [Political missions](political-missions.md) | [Tactics references](tactics-inspirations.md) |
 | What if we kept the evidence? | [Headquarters evidence proposal](evidence.md) | [Research and story](narrative/story.md#research-structure) |
 | Who runs Calyx and what are they hiding? | [World](world.md) · [Factions](factions.md) | [Story and endings](narrative/story.md) · [Acts and calendar](narrative/campaign-structure.md) **(spoilers)** |
 | How should a place look and read? | [Art direction](art-direction.md) | [Landmarks](factions.md#headquarters) · [Fitting dimensions](fittings.md) · [Terrain audit](playtests/terrain-audit.md) |

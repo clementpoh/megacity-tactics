@@ -2,7 +2,7 @@
 
 [Design guide](README.md) · [East Ward](playtests/east-ward.md) · [Standalone trials](campaign.md#standalone-playtests) · [Research](research.md)
 
-**Proposal for a paper playtest.** The three standalone missions stop at the morning edition. They create no campaign evidence. This design explores a future campaign version of [East Ward](playtests/east-ward.md) using the [research web](narrative/story.md#research-structure). The names, clues, costs and times below are examples for testing.
+**Agreed investigation principles, proposed paper exercise.** [ADR 0016](../decisions/0016-research-structure.md#amendment--bureau-investigations) records the direction from the [hospital exercise](political-missions.md#the-register-in-bureau-custody). The three standalone missions stop at the morning edition. They create no campaign evidence. This design explores a future campaign version of [East Ward](playtests/east-ward.md) using the [research web](narrative/story.md#research-structure). The names, clues, costs and times below are examples for testing.
 
 ## What does keeping the register buy me?
 

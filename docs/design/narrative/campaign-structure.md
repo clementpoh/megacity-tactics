@@ -1,6 +1,6 @@
 # Campaign structure
 
-[Design guide](../README.md) · [Story and endings](story.md) · [Story arc](#story-arc) · [Calendar anchors](#calendar-anchors) · [Fun to the end](#fun-to-the-end)
+[Design guide](../README.md) · [Story and endings](story.md) · [Story arc](#story-arc) · [Tomas](#tomas-and-the-finale) · [Calendar anchors](#calendar-anchors) · [Fun to the end](#fun-to-the-end)
 
 **Story spoilers.** This is the intended three-act campaign. For the playable day cycle and the limits of the prototype, see [the campaign guide](../campaign.md).
 
@@ -26,10 +26,24 @@ Provisional: the beats below fill in the acts above and are agreed in principle,
 | 2 · Below | The Wellspring is tied to the horror; the tap runs both ways and understanding minds become its eyes | The Caisson crews' deep sounds and Foundation Night songs, Mara Vale and the passed sunset clause, Station Zero, and the opened archive |
 | 3 · Outside | The earlier civilization drew on the sleeper too, and what happened outside | The mine going dark, the Lamplighter's Dimming at Station Zero, and the colonies' reports starting to change |
 
+Start with [The Morning Shift](../opening-chapter.md). Six founders search for five missing workers. One founder disappears during the tutorial before the rescue order. The other five can all return. A [later rescue](../opening-chapter.md#the-missing-inspector) can bring back one of the five workers and shed light on the missing colleague’s actions. Each case can progress independently. [ADR 0039](../../decisions/0039-founding-squad-and-recovery.md) separates these decisions from the chapter's trial pacing.
+
 - **Act 1, a city at its brightest.** The new Bureau of Civic Assurance is eager; the Caretaker hints at a past they won't explain. **It opens with missing people** (agreed 2026-12-17): the agency's first incidents are missing-person reports, and the early missions are searches. The player first meets Windows hidden in crowds, and later finds the people they were looking for among the pre-turned Windows the enemy fields as foot soldiers (ADR 0021). The truth is learned by fighting the missing. Each mission teaches that hiding things keeps the peace. The climax is the bicentennial (see [Founding Day](../world.md#founding-day)): an incident during the Hush or the Lighting creates the most witnesses of the campaign, and the silent enclave's delegation never lands.
 - **Act 2, the agency's own past.** The archive reveals the Office of Civic Continuity, the Veil and the sister sites. The turn: the player learns that they are the cover-up. Factions learn different amounts of the truth and begin sorting toward the endings.
 - **Act 3, what a failed Veil looks like.** A mission to the silent mine shows Calyx its own future, and changing colony reports show that distance protects no one.
 - **Endings.** Which ending families are open depends on faction standings, how much the city knows, and research: severing the tap needs the Caisson Syndicate and Panorama on side; blinding the city needs Pax Mutual and the Senate.
+
+## Tomas and the finale
+
+**Agreed direction.** Tomas returns as a recurring antagonist and can be the final opponent. The sleeper remains the threat behind the crisis. Whether Tomas speaks for it, understands something the Bureau has missed or has chosen a course of his own remains open. His role depends on what happened to him and which future the player chooses for Calyx.
+
+**Draft beats to test**
+
+- **Within.** Two taps on a service recording precede the first sighting. A rescued inspector remembers something Tomas did for the crew that the Bureau’s account leaves out.
+- **Below.** He knows the service passages and Bureau procedures. On one search he opens a way out for a stranded team, then takes the evidence they came for. Let the squad intervene. What he manages to do becomes part of the case.
+- **Outside.** Give him a position on the player’s proposed ending. For example, if the Bureau plans to **Blind it**, he could fight to keep the city from forgetting the missing. At the Veil facility the squad hears two taps. The lift opens and Tomas reads out the five names from the Orchard Row register. If the other five founders are all there, he addresses each in turn. If some are absent, let the encounter reflect who survived and who actually deployed. A squad of later hires can finish the operation.
+
+Use that confrontation only if Tomas is free, alive and opposed to the plan. If he remains in care, died or agrees with the squad, let the factions contest the operation on their own terms. The [ending](story.md#endings) still depends on what happens to the tap, the Veil and the city. Defeating Tomas alone settles none of those questions.
 
 ## Calendar anchors
 

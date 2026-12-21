@@ -3,6 +3,8 @@
 - Status: proposed
 - Date: 2026-12-12
 
+For the later staffing direction, see [ADR 0048](0048-bureau-personnel.md#what-this-changes). It replaces professional staff pools while leaving base expansion open.
+
 ## Context
 
 Research costs money and staff, so it ties to the economy (ADR 0016). Clement asked whether the agency builds bases and whether staff live in them. The design only said the agency inherits an undercity headquarters and a sealed archive. The "fun to the end" principles warn against logistics busywork, and open-questions.md names "two games in one" as a risk.

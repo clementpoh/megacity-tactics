@@ -27,6 +27,22 @@ A qualifying hit damages a standing enemy. Reactions and strays count toward Aim
 
 With the same carbine in half cover, a recruit’s Standard chance is 75 − 20 = 55%. A veteran at the Aim cap reaches 75 − 20 + 30 = 85%. Full Toughness raises starting HP from 10 to 10 + 10 = 20.
 
+## Deployment size
+
+**Agreed direction for the future campaign.** The current campaign still deploys up to four. The mission sets how many can go. The roster tells you who can go today. Show both at dispatch. Count a field-certified specialist in the same way as any other agent.
+
+| Operation | Places | What the player decides |
+| --- | ---: | --- |
+| Ordinary case | Up to 6 | Take the available team or hold people back for other duties. Keep early cases viable with four. |
+| Major operation | Up to 8 | Use extra hands where the site has simultaneous demands, such as two evacuation routes. |
+| Exceptional operation | Up to 12 | Plan for two squads of up to six on one map, with separate entry points and responsibilities. |
+
+An operation can proceed below capacity. The Bureau still needs to employ the people it sends. [Hiring and funded posts](recruitment.md#growing-the-bureau) determine how large a roster the player can sustain. The [matched trial](playtests/campaign-results.md#four-five-or-six-agents) covered four through six only. The larger operations need their own maps and playtests.
+
+## Founders and missing agents
+
+The future campaign opens with [six founding colleagues](opening-chapter.md#the-founding-squad) on one search. Their backgrounds are authored. Names, appearance, skills, relationships and outcomes can vary. One founder disappears during the tutorial and returns as an antagonist. The player can bring the other five home. Tomas may [oppose the squad in the finale](narrative/campaign-structure.md#tomas-and-the-finale) even after successful treatment. His return to service is uncertain. [ADR 0039](../decisions/0039-founding-squad-and-recovery.md) retains individual service records through [absence, capture, rehabilitation and return](recovery.md#a-missing-persons-case). Ordinary recovered agents can return to duty. A confirmed death is permanent. The disappearance is playable in the separate chapter prototype. The campaign consequences remain unbuilt.
+
 ## Mode proficiency (Phase 4A)
 
 Every agent starts with zero in Quick, Aimed and Guard. A direct hit that damages a standing enemy earns one percentage point in the mode used. Guard earns credit when the reaction hits. Standard shots improve general Aim alone. A stray that hits another enemy still counts toward Aim but gives no mode credit.
@@ -50,7 +66,7 @@ These goals include the wider design for staff and mental exposure.
 - **You get better at what you do,** as in X-COM: Apocalypse. No menus and no class picker: a soldier's role comes from how the player used them.
 - **Veterans clearly outgrow the enemies they started against.** Clement, 2026-12-17: enemies feeling weaker over time is fine, because it feels earned. New threats stay hard because they come as new kinds with new rules, not as bigger numbers (see [Fun to the end](narrative/campaign-structure.md#fun-to-the-end)).
 - **Growth also comes as verbs.** Besides stats, soldiers earn knacks: new things they can do.
-- **Personal histories.** Follow individual soldiers across deployments. The [original headquarters proposal](../decisions/0017-headquarters-and-outposts.md) models scientists and engineers as salaried pools.
+- **Personal histories.** Follow individual soldiers across deployments. The [original headquarters proposal](../decisions/0017-headquarters-and-outposts.md) modelled scientists and engineers as salaried pools. [ADR 0048](../decisions/0048-bureau-personnel.md) replaces those pools with individual staff in the future design.
 - **The veteran is the most capable and the most fragile.** Contact with the horror teaches fastest and wears soldiers down (mental exposure, its own ADR later).
 
 ## Recruits, wounds and death
@@ -58,8 +74,13 @@ These goals include the wider design for staff and mental exposure.
 The [campaign rules above](#in-the-campaign) cover hiring, recovery and permanent loss. The following extensions remain proposals.
 
 - **Backgrounds.** A former Pax Mutual officer, Caisson diver, Amarant orderly or garden-district marshal could start closer to a relevant knack.
-- **Reflex.** The proposed third stat adds initiative for Guard hits at one point per two hits, up to two per mission and six over a career. The comparison with veteran initiative in [ADR 0029](../decisions/0029-soldier-progression.md) assumes this change.
-- **Catch-up through research.** The proposed [Training doctrine project](research.md#starting-projects-6) doubles credit below half a stat’s cap. For Aim, 15 points would take 15 qualifying hits instead of 30. At an assumed four hits per mission that is four missions instead of eight. The design keeps training in the field.
+- **Reflex.** The proposed third stat adds initiative for Guard hits at one point per two hits, up to two per mission and six over a career. The comparison with veteran initiative in [ADR 0029](../decisions/0029-soldier-progression.md) assumes this change. The [personnel experiment](personnel.md) tests a starting Reflex bonus separately.
+
+### Training doctrine
+
+The proposed starting project S6 in the [research web](research.md#starting-projects-6) follows [ADR 0029](../decisions/0029-soldier-progression.md). After completion, each qualifying deed counts double towards a stat while it is below half its ceiling. Keep the mission limits. The Bureau retains the project after staff losses. It grants no qualification, extra course credit or second knack deed. Mentorship cannot multiply the award again.
+
+For Aim, the accelerated rate ends at +30 ÷ 2 = +15. Starting at zero, two qualifying hits give 2 × 2 ÷ 2 = +2 Aim with doctrine or 2 ÷ 2 = +1 without it. At an assumed four hits each mission, the +4 mission limit permits reaching +15 in four missions with doctrine or eight without it. The [replacement trials](relationships.md#playtest-the-replacement-squad) should measure actual progress.
 
 ## Open
 

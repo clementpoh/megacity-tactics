@@ -9,7 +9,7 @@ Each row tracks one rule from a decision record. **Built** means implemented wit
 | Jump to tests | Decision records |
 | --- | --- |
 | [Campaign and consequences](#campaign-and-consequences) | [0002](../decisions/0002-real-time-city-on-fixed-ticks.md) · [0015](../decisions/0015-minimal-city-layer.md) · [0033](../decisions/0033-city-sites-and-restoration.md) · [0012](../decisions/0012-scrutiny.md) · [0035](../decisions/0035-mission-consequences.md) · [0038](../decisions/0038-campaign-pressure.md) |
-| [Squad and headquarters](#squad-and-headquarters) | [0017](../decisions/0017-headquarters-and-outposts.md) · [0027](../decisions/0027-unconscious-bleeding-out-and-captives.md) · [0029](../decisions/0029-soldier-progression.md) · [0037](../decisions/0037-campaign-soldiers.md) · [0016](../decisions/0016-research-structure.md) · [0024](../decisions/0024-equipment-and-loadouts.md) · [0022](../decisions/0022-enemy-gear-and-procurement.md) |
+| [Squad and headquarters](#squad-and-headquarters) | [0017](../decisions/0017-headquarters-and-outposts.md) · [0027](../decisions/0027-unconscious-bleeding-out-and-captives.md) · [0029](../decisions/0029-soldier-progression.md) · [0037](../decisions/0037-campaign-soldiers.md) · [0039](../decisions/0039-founding-squad-and-recovery.md) · [0048](../decisions/0048-bureau-personnel.md) · [0016](../decisions/0016-research-structure.md) · [0024](../decisions/0024-equipment-and-loadouts.md) · [0022](../decisions/0022-enemy-gear-and-procurement.md) |
 | [Turns and perception](#turns-and-perception) | [0003](../decisions/0003-ap-carryover-and-initiative.md) · [0007](../decisions/0007-line-of-sight-and-movement.md) · [0011](../decisions/0011-diagonal-movement.md) · [0019](../decisions/0019-facing-and-sight-arcs.md) · [0013](../decisions/0013-fog-of-war-and-enemy-sight.md) · [0014](../decisions/0014-idle-civilians-and-patrolling-enemies.md) · [0009](../decisions/0009-statuses.md) |
 | [Combat and civilians](#combat-and-civilians) | [0023](../decisions/0023-ranged-combat-cover-and-watch.md) · [0040](../decisions/0040-tactical-targeting.md) · [0008](../decisions/0008-prototype-civilians-witnesses-and-standing.md) · [0025](../decisions/0025-civilians-flee-violence-and-noise.md) · [0028](../decisions/0028-rules-consistency-fixes.md) |
 | [Maps and terrain](#maps-and-terrain) | [0032](../decisions/0032-map-generation.md) · [0034](../decisions/0034-section-operations.md) · [0004](../decisions/0004-tile-destruction-on-3d-grid.md) · [0010](../decisions/0010-surfaces.md) · [0026](../decisions/0026-gas-and-water-tanks.md) · [0036](../decisions/0036-interactive-terrain-forced-movement-and-falling.md) |
@@ -65,6 +65,8 @@ Each row tracks one rule from a decision record. **Built** means implemented wit
 
 ## Squad and headquarters
 
+Coverage refers to this build. The [chapter](opening-chapter.md#playable-investigation) and [personnel](personnel.md#playable-files) experiments have separate implementations. The current [Orchard Row evacuation](opening-chapter.md#playable-orchard-row-study) is covered under 0034.
+
 [Decisions and context](../decisions/README.md#squad-and-headquarters)
 
 | ID | Rule | Status | Code | Test | Checked |
@@ -109,6 +111,29 @@ Each row tracks one rule from a decision record. **Built** means implemented wit
 | 0037.save | Rescue timers persist through both replay formats | Built | `playtest.rs` | `clicking_a_bleeding_ally_and_reloading_preserves_the_wake_clock` | 2026-12-20 |
 | 0037.legacy | Compatible older battles retain anonymous units | Built | `saves.rs` | `anonymous_v4_attempt_keeps_its_original_squad_on_upgrade` | 2026-12-20 |
 | 0037.replay | Veteran stats persist into the next journal and tactical replay | Built | `saves.rs` | `containment_can_finish_after_reopening_halfway_through_the_hold` | 2026-12-20 |
+| 0039.cure | Diagnosis, isolation and reliable reclamation preserve the survivor's career | Not built | none | none | 2026-12-20 |
+| 0039.extract | Individual departures, carrying and field recovery settle separately from the objective | Not built | none | none | 2026-12-20 |
+| 0039.finale | Tomas can oppose the player in the finale if his circumstances and the chosen ending allow it. Treatment and allegiance are separate | Not built | none | none | 2026-12-21 |
+| 0039.help | Concurrent requests respect each faction's availability, obligations and independent control | Not built | none | none | 2026-12-20 |
+| 0039.inspector | One of the five missing inspectors can be rescued in a later case independently of Tomas | Not built | none | none | 2026-12-21 |
+| 0039.investigation | Either lead order reveals the key and departure anomaly before Tomas shares the lift recording | Not built | none | none | 2026-12-21 |
+| 0039.large | Major operations admit eight and exceptional operations admit two squads of six | Not built | none | none | 2026-12-21 |
+| 0039.missing | A missing person's identity persists through recovery or recurring encounters | Not built | none | none | 2026-12-20 |
+| 0039.opening | One of six founders disappears in the standalone investigation. Further losses are avoidable. | Not built | none | none | 2026-12-21 |
+| 0039.search | The first squad sighting starts evacuation. Early rescues count and the radio is optional | Not built | none | none | 2026-12-21 |
+| 0048.assistance | Debrief identifies direct help from deployment records and replay preserves attribution across journal upgrades | Not built | none | none | 2026-12-21 |
+| 0048.attributes | Five attributes vary at recruitment with shared ceilings and discipline-specific expertise | Not built | none | none | 2026-12-20 |
+| 0048.career | Individual terms, payroll, training and transfers retain earned qualifications and service | Not built | none | none | 2026-12-20 |
+| 0048.contacts | References and friends can become rescue targets with distinct dispositions and dated service entries | Not built | none | none | 2026-12-20 |
+| 0048.duty | Certified specialists deploy in ordinary places and cannot also work at headquarters | Not built | none | none | 2026-12-20 |
+| 0048.exposure | Field and lab personnel distinguish stress, persistent exposure and active compromise | Not built | none | none | 2026-12-20 |
+| 0048.memorial | Headquarters opens original service records for confirmed deaths and shows verified contributions | Not built | none | none | 2026-12-21 |
+| 0048.mentors | Course records identify instructors and preserve progress through staff changes | Not built | none | none | 2026-12-21 |
+| 0048.person | Founders and later hires share persistent identities, personal connections and event histories | Not built | none | none | 2026-12-20 |
+| 0048.replacements | Experienced referrals and continued access to teaching help rebuild after losing the field team | Not built | none | none | 2026-12-21 |
+| 0048.selection | Review and validate a squad before using the case, persist the chosen order | Not built | none | none | 2026-12-20 |
+| 0048.strength | Strength mitigates burdens with fixed equipment slots and carrying open to all field staff | Not built | none | none | 2026-12-20 |
+| 0048.trust | Attributed help creates shared memories, directional trust and voluntary offers on later calls | Not built | none | none | 2026-12-21 |
 | 0016.heat | Heat organ study spends funding, raises exposure and spread and briefs future squads | Built | `city/research.rs`, `battle/stoker.rs` | `a_paid_study_takes_one_city_day_and_briefs_every_later_squad` | 2026-12-20 |
 | 0016.web | Research is an evidence-driven web, open from day one | Partly | U8 only in `city/research.rs` | `stoker_samples_require_a_successful_case_and_a_restored_lab` | 2026-12-20 |
 | 0016.custody | Inspection, research, sharing and preservation respect condition, custody and who knows each fact | Not built | none | none | 2026-12-20 |

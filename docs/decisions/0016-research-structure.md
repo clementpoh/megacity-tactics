@@ -24,6 +24,16 @@ Clement chose a middle path on 2026-12-12:
 
 The details are in [Story](../design/narrative/story.md#research-structure), "Research structure". The project count (about 40), board size, gear families and hybrid examples are placeholders.
 
+## Amendment — Bureau investigations
+
+Accepted 2026-12-20 as design direction. The first sample and lab order are playable.
+
+The [hospital paper playtest](../design/political-missions.md#the-register-in-bureau-custody) exposed two choices with an obvious answer. The Bureau could pursue every free lead at once. Making personal inspection a shortcut around laboratory work also assumed a director with a personal exposure risk.
+
+Keep the [director undefined](../design/README.md#the-player). Staff carry out investigations and report through the case file. Automatically pursue independent routine leads using information the Bureau already has. Reserve orders for resource commitments, risk, disclosure and irreversible changes.
+
+Adopt [Inspect, Research, Share and Preserve](../design/evidence.md#actions-can-follow-one-another) as compatible actions over time. Track the original, its condition and recipients' knowledge independently. Sharing evidence is possible before a project is complete. Rewards for sharing completed research remain separate. The proposed case boards and the archive cipher retain their existing status.
+
 ## Consequences
 
 - If the case boards are adopted, most of their flavour lands on the story moments, for a fraction of their design work (a rough guess, not measured).
