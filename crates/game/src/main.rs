@@ -1,4 +1,4 @@
-//! Megacity Tactics: app entry point.
+//! App entry point for Daymark: The Slumbering City.
 //!
 //! Wires plugins together. Game rules live in `sim`; the map view lives in the
 //! `megacity_tactics` library (see AGENTS.md, "Architecture principles").
@@ -106,7 +106,7 @@ fn main() -> std::io::Result<()> {
             })
             .set(WindowPlugin {
                 primary_window: Some(Window {
-                    title: "Megacity Tactics".into(),
+                    title: "Daymark: The Slumbering City".into(),
                     ..default()
                 }),
                 ..default()

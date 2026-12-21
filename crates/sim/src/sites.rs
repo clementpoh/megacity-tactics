@@ -227,7 +227,7 @@ impl Building {
     }
     pub fn name(self) -> String {
         match self {
-            Self::Senate => "Senate of Calyx",
+            Self::Senate => "Senate of Daymark",
             Self::Wellspring => "Wellspring Authority",
             Self::Reserve => "Founders' Reserve",
             Self::Palace => "Watershed Conservancy",

@@ -21,7 +21,7 @@ Previously, a player who always published could avoid suppression charges and th
 
 The [matched trials](../design/playtests/campaign-results.md#campaign-pacing-trials-on-2026-12-20) test these changes separately. Revisit the frequency of competing cases and the remaining advantage of publication after human playtests.
 
-## Secrecy in Calyx
+## Secrecy in Daymark
 
 Secrecy starts at 100. When the bill includes witness accounts, Suppress leaves secrecy unchanged, Selective subtracts 3 and Publish subtracts 9. Apply the loss once per filing, including on defeat, with a floor of zero. An injury alone can generate a bill and disclosure heat. It reveals no horror. Heat, scrutiny and exposés by themselves never move secrecy. The debrief previews actual outcomes for each choice by settling a copy.
 

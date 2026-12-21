@@ -45,7 +45,7 @@ From left to right, the porter, fruit seller, commuter, passenger, tram conducto
 
 | From left | Role | Shape to retain |
 | --- | --- | --- |
-| 1 · Senate of Calyx | Clerk | Long ivory drape and green folio |
+| 1 · Senate of Daymark | Clerk | Long ivory drape and green folio |
 | 2 · Pax Mutual | Concierge | Tapered navy jacket and diagonal bronze stripe |
 | 3 · Wellspring Authority | Engineer | Short amber mantle and round meter |
 | 4 · Watershed Conservancy | Inspector | Long pale coat and dark shoulder yoke |

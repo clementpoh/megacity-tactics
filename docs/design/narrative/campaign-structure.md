@@ -29,13 +29,13 @@ Provisional: the beats below fill in the acts above and are agreed in principle,
 Start with [The Morning Shift](../opening-chapter.md). Six founders search for five missing workers. One founder disappears during the tutorial before the rescue order. The other five can all return. A [later rescue](../opening-chapter.md#the-missing-inspector) can bring back one of the five workers and shed light on the missing colleague’s actions. Each case can progress independently. [ADR 0039](../../decisions/0039-founding-squad-and-recovery.md) separates these decisions from the chapter's trial pacing.
 
 - **Act 1, a city at its brightest.** The new Bureau of Civic Assurance is eager; the Caretaker hints at a past they won't explain. **It opens with missing people** (agreed 2026-12-17): the agency's first incidents are missing-person reports, and the early missions are searches. The player first meets Windows hidden in crowds, and later finds the people they were looking for among the pre-turned Windows the enemy fields as foot soldiers (ADR 0021). The truth is learned by fighting the missing. Each mission teaches that hiding things keeps the peace. The climax is the bicentennial (see [Founding Day](../world.md#founding-day)): an incident during the Hush or the Lighting creates the most witnesses of the campaign, and the silent enclave's delegation never lands.
-- **Act 2, the agency's own past.** The archive reveals the Office of Civic Continuity, the Veil and the sister sites. The turn: the player learns that they are the cover-up. Factions learn different amounts of the truth and begin sorting toward the endings.
-- **Act 3, what a failed Veil looks like.** A mission to the silent mine shows Calyx its own future, and changing colony reports show that distance protects no one.
+- **Act 2, the agency's own past.** The Project CALYX files reveal the Office of Civic Continuity, the Veil and the sister sites. The turn: the player learns that they are the cover-up. Factions learn different amounts of the truth and begin sorting toward the endings.
+- **Act 3, what a failed Veil looks like.** A mission to the silent mine shows Daymark its own future, and changing colony reports show that distance protects no one.
 - **Endings.** Which ending families are open depends on faction standings, how much the city knows, and research: severing the tap needs the Caisson Syndicate and Panorama on side; blinding the city needs Pax Mutual and the Senate.
 
 ## Tomas and the finale
 
-**Agreed direction.** Tomas returns as a recurring antagonist and can be the final opponent. The sleeper remains the threat behind the crisis. Whether Tomas speaks for it, understands something the Bureau has missed or has chosen a course of his own remains open. His role depends on what happened to him and which future the player chooses for Calyx.
+**Agreed direction.** Tomas returns as a recurring antagonist and can be the final opponent. The sleeper remains the threat behind the crisis. Whether Tomas speaks for it, understands something the Bureau has missed or has chosen a course of his own remains open. His role depends on what happened to him and which future the player chooses for Daymark.
 
 **Draft beats to test**
 

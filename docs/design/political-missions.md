@@ -75,7 +75,7 @@ Use [individual extraction and field recovery](recovery.md#leaving-the-section).
 
 A civilian on the way out is still inside. Record their last known status. Evacuation never removes an existing injury or testimony. Preview what remains undone before the last departure and close the case once. If the Bureau controls the field, recover the original wherever it lies unless it was already handed over.
 
-## 5. What does Calyx learn?
+## 5. What does Daymark learn?
 
 Keep one account of the incident and limit what each reader can see.
 

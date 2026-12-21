@@ -1,4 +1,4 @@
-//! Capture Calyx, the tour, an incident file, mail, the headquarters and a Hub deployment.
+//! Capture Daymark, the tour, an incident file, mail, the headquarters and a Hub deployment.
 //! Run with `cargo run --example calyx_landmarks_check -- <directory> [width height]`.
 //! Append `orchard` for the opening, both decks, four details and a live descent.
 //! Use "morning-shift" for the investigation and search, or "personnel" for hiring and squad review.

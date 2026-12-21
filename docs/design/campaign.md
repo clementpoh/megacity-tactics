@@ -2,7 +2,7 @@
 
 [Design guide](README.md) · [Rules and tests](implemented.md#campaign-and-consequences) · [Balance trials](playtests/campaign-balance.md)
 
-## A day in Calyx
+## A day in Daymark
 
 The player has time to read files, plan and order work. **Wait a day** and **file a mission report** are the two ways to advance the day. Time spent looking around the city or taking tactical turns does not run down another case’s deadline. The schedule below describes a fresh campaign. [Earlier saves](../decisions/0038-campaign-pressure.md) can preserve an older schedule through an active mission.
 

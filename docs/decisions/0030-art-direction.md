@@ -16,8 +16,16 @@ The design had a short art direction section in `docs/design/README.md` (referen
 
 Details, palette, faction looks and concept briefs are in `docs/design/art-direction.md`.
 
+## Names and lettering (agreed 2026-12-21)
+
+The working title is **Daymark: The Slumbering City**. The subtitle echoes VIGIL’s promise to let the city sleep and takes on a second meaning when the player discovers the sleeper.
+
+Public signs and the Senate use **Daymark**. Residents call the dome the **Canopy**. Correspondence goes to the **Bureau of Civic Assurance**. Its staff and authorised contacts use the operational codename **VIGIL** and its motto *So that the city may sleep.*
+
+The player sees the city’s pride in its daylight long before learning where it comes from. Keep **Project CALYX**, the **Office of Civic Continuity** and the **Veil** in the founding records for the [Act 2 reveal](../design/narrative/story.md#the-founding-secret). The old crest can appear earlier without the office’s name.
+
 ## Consequences
 
-- No rule or code changes. The picked Strata v3 study needs a retake for the founding band (see `docs/design/art-direction.md`).
+- The picked Strata v3 study needs a retake for the founding band (see `docs/design/art-direction.md`).
 - Faction colours become a shared contract between the collateral preview, owner tints and the results screen, once art exists.
 - Colour choices need a colour-vision check before they are fixed.

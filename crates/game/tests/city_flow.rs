@@ -139,6 +139,37 @@ fn space_on_the_city_map_waits_a_day_instead_of_ending_a_turn() {
 }
 
 #[test]
+fn daymark_headquarters_uses_the_operational_name_while_the_archive_is_sealed() {
+    let mut app = app();
+    let texts = |app: &mut App| {
+        app.world_mut()
+            .query::<&Text>()
+            .iter(app.world())
+            .map(|text| text.as_str().to_uppercase())
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let map = texts(&mut app);
+    assert!(map.contains("DAYMARK"));
+    tap(&mut app, KeyCode::KeyI);
+    let file = texts(&mut app);
+    assert!(file.contains("VIGIL"));
+    tap(&mut app, KeyCode::KeyB);
+    let office = texts(&mut app);
+    assert!(office.contains("VIGIL"));
+    assert!(office.contains("SO THAT THE CITY MAY SLEEP."));
+    assert!(office.contains("ARCHIVE SEALED"));
+    tap(&mut app, KeyCode::KeyM);
+    let mail = texts(&mut app);
+    assert!(mail.contains("BUREAU OF CIVIC ASSURANCE"));
+    assert!(!mail.contains("VIGIL"));
+    for screen in [map, file, office, mail] {
+        assert!(!screen.contains("CALYX"));
+        assert!(!screen.contains("OFFICE OF CIVIC CONTINUITY"));
+    }
+}
+
+#[test]
 fn landmark_keys_only_control_the_active_screen() {
     let mut app = app();
     let (launch, district) = open_district(&app);
@@ -151,13 +182,13 @@ fn landmark_keys_only_control_the_active_screen() {
             .any(|t| t.as_str() == name)
     };
     tap(&mut app, KeyCode::KeyL);
-    assert!(shows(&mut app, "Senate of Calyx"));
+    assert!(shows(&mut app, "Senate of Daymark"));
     assert!(!app.world().resource::<CombatLogExpanded>().0);
     tap(&mut app, KeyCode::ArrowRight);
     assert!(shows(&mut app, "Wellspring Authority"));
     assert_eq!(app.world().resource::<CameraTarget>().focus, focus);
     tap(&mut app, KeyCode::ArrowLeft);
-    assert!(shows(&mut app, "Senate of Calyx"));
+    assert!(shows(&mut app, "Senate of Daymark"));
     assert_eq!(app.world().resource::<CameraTarget>().focus, focus);
     tap(&mut app, KeyCode::Space);
     tap(&mut app, launch);
@@ -173,7 +204,7 @@ fn landmark_keys_only_control_the_active_screen() {
     );
     tap(&mut app, KeyCode::KeyL);
     assert!(app.world().resource::<CombatLogExpanded>().0);
-    assert!(!shows(&mut app, "Senate of Calyx"));
+    assert!(!shows(&mut app, "Senate of Daymark"));
     tap(&mut app, KeyCode::Escape);
     assert!(!app.world().resource::<CombatLogExpanded>().0);
 }
