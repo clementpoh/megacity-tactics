@@ -682,6 +682,9 @@ impl Battle {
         self.round.waiting()
     }
 
+    pub(crate) fn set_persistent_exits(&mut self, enabled: bool) {
+        self.crowd.persistent_exits = enabled;
+    }
     /// The civilians, on the map and evacuated, with what they have seen.
     pub fn crowd(&self) -> &Crowd {
         &self.crowd

@@ -17,7 +17,10 @@ struct Memory {
     map: TileGrid,
     seen: BTreeSet<GridPos>,
     escort_sent: bool,
+    searches: BTreeMap<(GridPos, GridPos), u32>,
     occupied: BTreeSet<GridPos>,
+    explored_height: u8,
+    observed_round: u32,
     last: BTreeMap<sim::turn::UnitId, GridPos>,
 }
 
@@ -35,6 +38,13 @@ fn order(grid: &TileGrid, b: &Battle, actor: &Unit, loud: bool, memory: &mut Mem
     };
     // A turn away from a bystander must not immediately reopen the same
     // blocked route. Forget the obstruction once the cell looks clear.
+    memory.explored_height = memory.explored_height.max(actor.pos().z);
+    if memory.observed_round != b.round_number() {
+        // Visitors move between rounds. Recheck landings above us before
+        // writing off an entire floor on the strength of an old sighting.
+        memory.occupied.retain(|p| p.z <= memory.explored_height);
+        memory.observed_round = b.round_number();
+    }
     memory.occupied.retain(|&p| !visible(p));
     memory.occupied.extend(
         b.units()
@@ -250,7 +260,10 @@ fn order(grid: &TileGrid, b: &Battle, actor: &Unit, loud: bool, memory: &mut Mem
     {
         if p.z + 1 < levels
             && stairs_link(map, p, GridPos { z: p.z + 1, ..p })
-            && !memory.seen.contains(&GridPos { z: p.z + 1, ..p })
+            && (!memory.seen.contains(&GridPos { z: p.z + 1, ..p })
+                || (targets.first().is_some_and(|goal| goal.z > p.z)
+                    && p.z >= memory.explored_height
+                    && !blocked(GridPos { z: p.z + 1, ..p })))
         {
             let top = GridPos { z: p.z + 1, ..p };
             let penalty = targets
@@ -273,6 +286,11 @@ fn order(grid: &TileGrid, b: &Battle, actor: &Unit, loud: bool, memory: &mut Mem
             ));
         }
     }
+    // An unseen target can pull scouts back and forth across an aisle.
+    // If a search brings us back to the same cell, try a different frontier.
+    for (score, _, goal) in &mut frontier {
+        *score += memory.searches.get(&(from, *goal)).copied().unwrap_or(0) * LEVEL_PENALTY;
+    }
     frontier.sort_unstable();
     // Many upper galleries have frontiers in disconnected rooms.
     // After the first failed searches, reject unreachable candidates in bulk.
@@ -288,21 +306,23 @@ fn order(grid: &TileGrid, b: &Battle, actor: &Unit, loud: bool, memory: &mut Mem
         {
             continue;
         }
-        if p == from {
-            let c = step(q);
-            if legal(c) {
+        let to = if p == from {
+            q
+        } else if let Some(to) = route(p).and_then(|path| path.steps.first().copied()) {
+            to
+        } else {
+            continue;
+        };
+        let c = step(to);
+        match b.check(grid, c) {
+            Ok(()) => {
+                if matches!(c, Command::Move { .. }) {
+                    *memory.searches.entry((from, q)).or_default() += 1;
+                }
                 return c;
             }
-        } else if let Some(path) = route(p)
-            && let Some(&to) = path.steps.first()
-        {
-            let c = step(to);
-            if legal(c) {
-                return c;
-            }
-            if b.check(grid, c) == Err(sim::battle::BattleError::NotEnoughAp) {
-                return Command::EndTurn;
-            }
+            Err(sim::battle::BattleError::NotEnoughAp) if p != from => return Command::EndTurn,
+            _ => {}
         }
     }
     // A visitor can be standing in the only way out of a narrow
@@ -396,7 +416,10 @@ pub(super) fn run(
         map: state.grid().observed_terrain([]),
         seen: BTreeSet::new(),
         escort_sent: false,
+        searches: BTreeMap::new(),
         occupied: BTreeSet::new(),
+        explored_height: 0,
+        observed_round: 0,
         last: BTreeMap::new(),
     };
     if let Some(b) = state.battle() {

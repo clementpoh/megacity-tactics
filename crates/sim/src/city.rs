@@ -260,6 +260,12 @@ impl MissionPlan {
         );
         self.prepare(state)
     }
+    /// Layout 3 recordings made before civilians committed to an exit.
+    pub fn start_with_legacy_exits(self) -> crate::replay::SimState {
+        let mut state = self.start();
+        state.set_persistent_exits(false);
+        state
+    }
     /// Replay the original interactive layouts before route-based placement.
     pub fn start_layout_two(self) -> crate::replay::SimState {
         let mut state = self.location.unfitted(

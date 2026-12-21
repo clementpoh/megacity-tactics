@@ -258,6 +258,8 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0024.6 | Armoury with provenance; loadouts refill from stock | Not built | none | none | 2026-12-18 |
 | 0024.7 | Recovery depends on holding the field | Not built | none | none | 2026-12-18 |
 | 0024.8 | Prototype set: carbine, pistol, knife, unarmed strike, vest, canister, charge | Partly | `ranged.rs` `CARBINE`; melee constants in `battle.rs` | `weapon_is_a_plain_value`, `a_diagonal_attack_lands_and_keeps_its_whole_ap_cost` | 2026-12-18 |
-| 0025.3 | Being afraid makes civilians flee and panic spreads | Not built | none | none | 2026-12-18 |
+| 0025.3 | Being afraid makes civilians flee and panic spreads | Built | `civilians.rs` | `a_frightened_civilian_runs_for_the_exit_away_from_the_danger`, `panic_spreads_one_ring_per_round_within_its_radius` | 2026-12-21 |
+| 0025.exit | Keep a reachable exit and replace a blocked one on current deployments | Built | `civilians.rs`, `replay.rs` | `blocked_exit_is_replaced_and_reopening_it_does_not_reverse_the_route`, `stalled_dispatches_finish_with_fog_and_real_enemy_turns` | 2026-12-21 |
+| 0025.legacy | Earlier recordings and in-progress missions retain stepwise exit selection | Built | `playtest.rs`, `city.rs` | `old_active_slot_and_recording_retain_stepwise_exit_choices` | 2026-12-21 |
 
 Note on 0025.1: violence seen (a hit, even one that breaks nothing) and noise heard (crashes, shots, explosions) both frighten civilians, each with its own test. Built 2026-12-19 when ADR 0025 was amended.

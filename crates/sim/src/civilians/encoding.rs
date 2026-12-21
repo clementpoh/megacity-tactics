@@ -4,6 +4,9 @@ use crate::replay::Fnv1a;
 
 impl Crowd {
     pub(crate) fn encode(&self, h: &mut Fnv1a) {
+        if self.persistent_exits {
+            h.write_u64(0x45584954);
+        }
         if !self.deliberate.is_empty() {
             h.write_u64(0x53484f5645);
             h.write_u64(self.deliberate.len() as u64);
@@ -32,6 +35,10 @@ fn write_civilian(h: &mut Fnv1a, c: &Civilian) {
     h.write_u64(u64::from(c.pos().x));
     h.write_u64(u64::from(c.pos().y));
     h.write_u64(u64::from(c.pos().z));
+    if let Some(p) = c.destination {
+        h.write_u64(0x474f414c);
+        h.write_u64(u64::from(p.x) | u64::from(p.y) << 16 | u64::from(p.z) << 32);
+    }
     match c.affiliation() {
         Affiliation::Public => h.write_u64(0),
         Affiliation::Faction(f) => {

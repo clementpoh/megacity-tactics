@@ -84,6 +84,15 @@ impl SimState {
     }
     pub(crate) fn furnish(&mut self, site: crate::sites::Location, routed: bool) {
         self.grid.furnish(site, routed);
+        self.set_persistent_exits(routed);
+    }
+    pub(crate) fn set_persistent_exits(&mut self, enabled: bool) {
+        if let Some(b) = &mut self.battle {
+            b.set_persistent_exits(enabled);
+        }
+    }
+    pub fn persistent_exits(&self) -> bool {
+        self.battle().is_some_and(|b| b.crowd().persistent_exits)
     }
     pub(crate) fn deploy(&mut self, lineup: crate::soldiers::Lineup) {
         if let Some(b) = &mut self.battle {

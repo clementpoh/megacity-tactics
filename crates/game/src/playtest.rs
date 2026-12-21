@@ -15,12 +15,14 @@ use sim::prototype_map::prototype_mission;
 use sim::replay::{Command as SimCommand, SimState, apply, state_hash};
 use sim::turn::UnitId;
 
-const VERSION: u8 = 8;
+const VERSION: u8 = 9;
 
 /// Slot order and room sockets are defined by the piece version. Preserve
 /// installed controls separately so a wiring change cannot silently replay.
 #[derive(Serialize, Deserialize, PartialEq)]
 pub(crate) struct Layout {
+    #[serde(default)]
+    persistent_exits: bool,
     version: u8,
     #[serde(default = "legacy_levels")]
     levels: u8,
@@ -41,6 +43,8 @@ impl Layout {
             plan.start_legacy()
         } else if self.version == 2 {
             plan.start_layout_two()
+        } else if !self.persistent_exits {
+            plan.start_with_legacy_exits()
         } else {
             plan.start()
         }
@@ -65,6 +69,7 @@ impl Layout {
             })
             .collect();
         Self {
+            persistent_exits: start.persistent_exits(),
             version: grid.layout_version(),
             levels: grid.dims().2,
             city_seed,

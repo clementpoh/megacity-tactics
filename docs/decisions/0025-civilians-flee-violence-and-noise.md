@@ -1,7 +1,7 @@
 # 0025: Civilians flee violence and noise (provisional)
 
 - Status: proposed
-- Built so far: see the rows for 0025 in [implemented.md](../design/implemented.md). Fleeing exists; violence and noise do not yet make civilians afraid.
+- Built so far: see the rows for 0025 in [implemented.md](../design/implemented.md). Violence, noise, panic and exit selection are implemented.
 - Date: 2026-12-15
 
 Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
@@ -41,6 +41,7 @@ On the 24 by 24 prototype map, gunfire on the utility spine is heard by most of 
 - A staying bystander who becomes afraid starts fleeing (`Movement::Fleeing`) to an exit and keeps fleeing until it leaves, exactly as for hazards today. Evacuating civilians keep evacuating. The press never flee (ADR 0012); they still head for the chaos.
 - **Timing.** Civilians notice violence and noise when the act happens, by the map as it is then (the same moment they already look for horrors, before and after every command). They move in the civilian phase, as now. A gunfight in a unit's turn empties the street at the end of the round, not mid-turn.
 - **Fleeing away from danger.** A frightened civilian remembers the cell it fled from: the act it noticed, or the nearest hazard. It heads for the nearest reachable exit that is not closer to that cell than the civilian already is. If every exit is closer, it takes the nearest exit as today. Breadth-first, ties on the lowest cell, no randomness. This also changes fleeing from hazards, which today can run past the fire toward a nearer exit.
+- **Keep the destination (2026-12-21).** Fleeing and evacuating civilians keep the selected exit while it remains reachable. Before every step, find a path using current terrain, hazards and occupants. If all paths to that exit are blocked, forget it and choose again using the same rules. Reopening an old exit does not undo a replacement. This prevents a change in distance from the danger reversing the destination on each step. Older recordings and already deployed missions without the layout flag `persistent_exits` retain the former stepwise choice. Store the rule and any remembered destination in the deterministic state hash for new deployments.
 - **Panic spreads.** A staying bystander who sees another civilian start fleeing, within `PANIC_RADIUS` (3) tiles, becomes afraid of the same cell. It starts in the next civilian phase, so a scare spreads one ring per round. The press and evacuees never spread panic. Panic is never a witness.
 - With no exit reachable, a frightened civilian steps away from the cell it fled from, or stays put (today's hazard fallback).
 
@@ -110,7 +111,7 @@ Built in `sim::civilians` (`Act`, `Noise`, `Crowd::alarm`, panic in the civilian
 - **A part broken by fire is heard but not seen as violence.** No one attacked it.
 - **A dying unit** is violence seen at the cell where it stood, whatever killed it.
 - **Witnesses run away from the horror they saw,** with the same exit rule as fear: the horror's cell is the cell they fled from. Before, they ran for the nearest exit, which could be past the horror.
-- **"Not closer to that cell"** uses the hearing distance (x and y steps, plus `LEVEL_NOISE` per level), checked at each step from where the civilian stands. If no such exit is reachable, it takes the nearest exit; with none, it steps away from that cell.
+- **"Not closer to that cell"** uses the hearing distance (x and y steps, plus `LEVEL_NOISE` per level), checked when choosing an exit from where the civilian stands (at every step in legacy missions). If no such exit is reachable, it takes the nearest exit; with none, it steps away from that cell.
 - **When fear lands.** Acts in a unit's turn reach the crowd when the command ends. Acts in the environment phase (a fire bringing a stall down) reach it after civilians have moved, so those civilians start running in the next phase.
 - **Panic spreads from the cell where the civilian started fleeing,** which is where it stands when the next civilian phase begins, before anyone moves. Staying bystanders within `PANIC_RADIUS` on that level who can see that cell become afraid of the same cell at the end of that phase, and run from the next one.
 

@@ -58,6 +58,47 @@ Route checks run after the scoring deadline. They compare the actual terrain wit
 - Secrecy is the final city value. Public counts campaigns at zero. Mean spread sums the four districts per campaign, then averages those sums. The three threshold columns count campaigns in which any one district reached the threshold at least once. The CSV includes final worst district, peak district, payments actually received, aid hires and money paid for recruits.
 - A conflict day starts with at least two cases due that day. Expired counts all cases left unanswered. Wins under alarm count victories starting at 40 secrecy or below, including those owed to the Senate.
 
+## Exit and search retest on 2026-12-21
+
+On `a8573f3`, the current cohort reproduced all 11 missions that were still unresolved at the extended deadline. In eight rescues, the civilian changed the preferred exit on successive steps. For example, C20 walked from (17, 4, 1) to (16, 4, 1) and straight back. A safe path was available. [ADR 0025](../decisions/0025-civilians-flee-violence-and-noise.md) now keeps the destination until blocked. This affects civilians in new playable missions too.
+
+Two hospital infiltrations and one Aqueduct evacuation exposed repeated searches under fog. The automated squad now rechecks previously occupied upper landings across rounds, retries known stairs towards unvisited floors and gives a lower priority to repeating the same search from the same cell. Only the campaign example uses that planner.
+
+Run `cargo test -p sim --test stalled` to retry the original dispatches with their original squads. All 8 + 2 + 1 = 11 won within 30 rounds and 1,000 orders. Freezing these cases matters because winning an earlier mission can change a later dispatch.
+
+The separate full rerun used `100 25 1 current` on both builds. Each run covers 100 seeds × 5 policies = 500 campaigns. The four active policies account for 4 × 100 × 25 = 10,000 days.
+
+| Build | Wins | Defeats | Waits at the normal limit | Of those, unresolved at the extended limit |
+| --- | ---: | ---: | ---: | ---: |
+| a8573f3 | 9833 | 118 | 49 | 11 |
+| Persistent exits and revised search | 9844 | 114 | 42 | 0 |
+
+All 34 infiltrations, 7 rescues and 1 combat mission that ran over the normal limit won during the diagnostic extension. These 34 + 7 + 1 = 42 days remain scored as waits. A repeat run produced byte-identical CSV output. The remaining delays concentrate in infiltration. The economy was unchanged and the difference in debt between Transparent (14 of 100) and Discreet (76 of 100) remains substantial. Scripted outcomes measure these policies and seeds only.
+
+| Policy | Runs | Median funds | In debt | HQ complete | Mean standing | Mean heat | Inquiries | Wins | Defeats | Stalls | Dead | Wounded |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Passive | 100 | 5 | 0 | 100 | -108.00 | 0.00 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Aggressive | 100 | -35 | 64 | 24 | 217.90 | 105.70 | 534 | 2487 | 3 | 10 | 7 | 1 |
+| Discreet | 100 | -105 | 76 | 35 | 209.41 | 57.37 | 385 | 2451 | 38 | 11 | 74 | 27 |
+| Transparent | 100 | 85 | 14 | 79 | 210.19 | 84.39 | 472 | 2451 | 39 | 10 | 85 | 25 |
+| Political | 100 | 19.5 | 41 | 50 | 208.46 | 70.59 | 389 | 2455 | 34 | 11 | 78 | 29 |
+
+| Policy | Mean secrecy | Public | Mean spread | Reached 10 | Reached 20 | Reached 30 | Payments | Suppression | Cuts | Paid hires | Aid hires |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Passive | 100.00 | 0 | 180.00 | 100 | 100 | 100 | 0 | 0 | 0 | 0 | 0 |
+| Aggressive | 100.00 | 0 | 36.50 | 100 | 94 | 59 | 49740 | 35115 | 29880 | 6 | 0 |
+| Discreet | 100.00 | 0 | 40.05 | 100 | 98 | 64 | 49000 | 38865 | 29280 | 34 | 1 |
+| Transparent | 10.55 | 35 | 38.85 | 100 | 93 | 73 | 41400 | 0 | 31980 | 72 | 0 |
+| Political | 63.88 | 0 | 39.65 | 100 | 95 | 49 | 49080 | 24351 | 28920 | 39 | 1 |
+
+| Policy | Days with competing deadlines | Expired | Wins under alarm |
+| --- | ---: | ---: | ---: |
+| Passive | 1200 | 3600 | 0 |
+| Aggressive | 998 | 1006 | 0 |
+| Discreet | 1049 | 1059 | 0 |
+| Transparent | 1020 | 1030 | 762 |
+| Political | 697 | 1118 | 0 |
+
 ## Campaign pacing trials on 2026-12-20
 
 The old 214-stall comparison predates interactive terrain. Rerunning the earlier planner on `332438f` gave 195 stalls. Use that as the navigation baseline. The next three groups use the same revised planner and build. Each group covers 100 seeds × 5 policies × 25 days = 12,500 days. The table below excludes the passive policy, leaving 400 active campaigns and 10,000 days per row. Threshold columns count campaigns where at least one district reached the given spread.
@@ -83,7 +124,7 @@ Of the 76 replays, 67 ended in victory during the diagnostic extension. The five
 
 **Remaining stalls.** With both changes, 9,833 wins + 118 defeats + 49 stalls = 10,000 active days. All 49 replays matched. In the extension, 37 infiltrations and one rescue finished. Eight rescues, two hospital infiltrations and one evacuation remained unresolved. Six of the eight rescues were at the Plaza or its service wing. No static route check flagged disconnected terrain. The outstanding cases need a closer look at civilian routes and exploration under fog.
 
-### Current results by policy
+### Pacing trial results by policy (2026-12-20)
 
 Each row covers 100 campaigns. Counts of cases, conflict days and payments are totals across those campaigns.
 

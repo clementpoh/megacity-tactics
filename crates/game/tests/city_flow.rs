@@ -308,7 +308,7 @@ fn a_playtest_recording_replays_after_a_restart() {
     let site = city(&app).campaign.mission().unwrap().location;
     let data = std::fs::read_to_string(&first).unwrap();
     let header: serde_json::Value = serde_json::from_str(data.lines().next().unwrap()).unwrap();
-    assert_eq!(header["version"], 8);
+    assert_eq!(header["version"], 9);
     assert_eq!(
         header["task"],
         city(&app).campaign.mission().unwrap().task.name()
@@ -1093,4 +1093,56 @@ fn both_expiring_cases_are_marked_on_the_city_map() {
         .filter(|t| t.as_str() == "Due today")
         .count();
     assert_eq!(due, 2);
+}
+
+#[test]
+fn old_active_slot_and_recording_retain_stepwise_exit_choices() {
+    let dir = tempfile::tempdir().unwrap();
+    let slot = dir.path().join("campaign.json");
+    let log = dir.path().join("attempts");
+    let mut live = app();
+    megacity_tactics::saves::install(&mut live, slot.clone()).unwrap();
+    live.world_mut()
+        .resource_mut::<BattleSim>()
+        .record_to(log.clone());
+    let key = open_district(&live).0;
+    tap(&mut live, key);
+    let plan = city(&live).campaign.mission().unwrap();
+    let legacy = plan.start_with_legacy_exits();
+    let hash = state_hash(&legacy);
+    assert_ne!(hash, state_hash(&plan.start()));
+    let mut json: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&slot).unwrap()).unwrap();
+    let active = &mut json["active"];
+    active["layout"]
+        .as_object_mut()
+        .unwrap()
+        .remove("persistent_exits");
+    active["start_hash"] = hash.into();
+    active["hash"] = hash.into();
+    std::fs::write(&slot, serde_json::to_vec(&json).unwrap()).unwrap();
+    let file = std::fs::read_dir(log)
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let mut header: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    header["layout"]
+        .as_object_mut()
+        .unwrap()
+        .remove("persistent_exits");
+    header["version"] = 8.into();
+    header["start_hash"] = hash.into();
+    std::fs::write(&file, format!("{header}\n")).unwrap();
+    assert_eq!(state_hash(&replay_file(&file).unwrap()), hash);
+    for _ in 0..2 {
+        let mut restored = app();
+        megacity_tactics::saves::install(&mut restored, slot.clone()).unwrap();
+        restored.update();
+        let sim = restored.world().resource::<BattleSim>();
+        assert_eq!(state_hash(sim.state()), hash);
+        assert!(!sim.state().persistent_exits());
+    }
 }

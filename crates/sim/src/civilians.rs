@@ -186,6 +186,8 @@ pub struct Civilian {
     /// The cell a fleeing civilian ran from (ADR 0025): the act it noticed, the horror it
     /// saw, the nearest hazard, or the cell another fleeing civilian ran from.
     fear: Option<GridPos>,
+    // Keep the selected destination, never a path through stale terrain.
+    destination: Option<GridPos>,
     /// Started fleeing since the last civilian phase, so its panic still spreads.
     spreading: bool,
     /// Hit by a stray or caught in a blast (ADR 0023, 0026): civilian harm, counted on the results screen.
@@ -207,6 +209,7 @@ impl Civilian {
             movement: Movement::Staying,
             home: None,
             fear: None,
+            destination: None,
             spreading: false,
             hurt: false,
         }
@@ -330,6 +333,8 @@ pub enum EvacuateError {
 /// Every civilian in a battle: those still on the map, and those who have left it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Crowd {
+    // Older dispatches reconsidered the exit at every step.
+    pub(crate) persistent_exits: bool,
     /// On the map, sorted by id so every phase processes them in the same order.
     present: Vec<Civilian>,
     /// Left the map by evacuating, in the order they left.
@@ -364,6 +369,7 @@ impl Crowd {
         present.sort_by_key(|c| c.id);
         Self {
             present,
+            persistent_exits: false,
             evacuated: Vec::new(),
             injured_before_turning: 0,
             deliberate: Default::default(),
@@ -790,9 +796,17 @@ impl Crowd {
                     fear.is_none_or(|f| noise_distance(f, q) >= noise_distance(f, pos))
                 };
                 let dangers = fear.map_or(hazards.clone(), |f| vec![f]);
-                let next = step_toward(grid, pos, &open, &|q| grid.is_exit(q) && away(q))
-                    .or_else(|| step_toward(grid, pos, &open, &|q| grid.is_exit(q)))
+                let route = self.present[i]
+                    .destination
+                    .and_then(|exit| route_to(grid, pos, &open, &|q| q == exit))
+                    .or_else(|| route_to(grid, pos, &open, &|q| grid.is_exit(q) && away(q)))
+                    .or_else(|| route_to(grid, pos, &open, &|q| grid.is_exit(q)));
+                let next = route
+                    .map(|(_, step)| step)
                     .or_else(|| step_from_hazards(grid, pos, &dangers, &open));
+                if self.persistent_exits {
+                    self.present[i].destination = route.map(|(exit, _)| exit);
+                }
                 match next {
                     Some(next) => {
                         if grid.walk_door(next) {
@@ -839,6 +853,16 @@ fn step_toward(
     goal: &impl Fn(GridPos) -> bool,
 ) -> Option<GridPos> {
     // Each entry: a cell, and the first step taken from `from` to reach it.
+    route_to(grid, from, open, goal).map(|(_, step)| step)
+}
+
+/// Return the chosen destination with the first legal step toward it.
+fn route_to(
+    grid: &TileGrid,
+    from: GridPos,
+    open: &impl Fn(GridPos) -> bool,
+    goal: &impl Fn(GridPos) -> bool,
+) -> Option<(GridPos, GridPos)> {
     let mut seen = BTreeSet::from([from]);
     // The first step obeys the corner rule too: a diagonal out of `from` cannot cut a
     // sealed corner into an exit (the bug this line fixes was checking it only from layer 2).
@@ -852,8 +876,8 @@ fn step_toward(
         let layer: Vec<(GridPos, GridPos)> = frontier.drain(..).collect();
         let goals: Vec<(GridPos, GridPos)> =
             layer.iter().copied().filter(|(q, _)| goal(*q)).collect();
-        if let Some((_, step)) = goals.into_iter().min_by_key(|(q, _)| (q.z, q.y, q.x)) {
-            return Some(step);
+        if let Some(route) = goals.into_iter().min_by_key(|(q, _)| (q.z, q.y, q.x)) {
+            return Some(route);
         }
         for (q, step) in layer {
             for n in neighbours(grid, q) {
@@ -911,5 +935,38 @@ impl Crowd {
                 c.movement = Movement::Evacuating;
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod destination_tests {
+    use super::*;
+    use crate::grid::{Material, PartKind, TileGridBuilder};
+    fn at(x: u16) -> GridPos {
+        GridPos { x, y: 0, z: 0 }
+    }
+    #[test]
+    fn blocked_exit_is_replaced_and_reopening_it_does_not_reverse_the_route() {
+        let mut builder = TileGridBuilder::new(12, 1, 1);
+        for x in 0..12 {
+            builder.place(
+                at(x),
+                crate::prototype_map::part(PartKind::Floor, Material::Concrete, None, 0),
+            );
+        }
+        builder.exit(at(0)).exit(at(11));
+        let mut grid = builder.build();
+        let id = CivilianId(20);
+        let mut crowd = Crowd::new([Civilian::new(id, at(4), Affiliation::Public)]);
+        crowd.persistent_exits = true;
+        assert_eq!(crowd.order_evacuation(id), Ok(()));
+        crowd.run_fleeing_and_evacuation(&mut grid, &|_| false);
+        assert_eq!(crowd.get(id).and_then(|c| c.destination), Some(at(0)));
+        crowd.run_fleeing_and_evacuation(&mut grid, &|p| p == at(1));
+        assert_eq!(crowd.get(id).and_then(|c| c.destination), Some(at(11)));
+        for _ in 0..6 {
+            crowd.run_fleeing_and_evacuation(&mut grid, &|_| false);
+        }
+        assert_eq!(crowd.evacuated().first().map(Civilian::pos), Some(at(11)));
     }
 }
