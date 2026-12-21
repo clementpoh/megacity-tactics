@@ -179,13 +179,17 @@ impl BattleSim {
     }
 
     /// Resume into a fresh recording. The source and campaign journal stay untouched.
-    pub fn launch_ward(&mut self, file: Option<&std::path::Path>) -> std::io::Result<FogMemory> {
+    pub fn launch_trial(
+        &mut self,
+        kind: sim::battle::trial::TrialKind,
+        file: Option<&std::path::Path>,
+    ) -> std::io::Result<FogMemory> {
         let (commands, health) = file
-            .map(crate::playtest::ward_commands)
+            .map(|path| crate::playtest::trial_commands(path, kind))
             .transpose()?
             .unwrap_or((Vec::new(), true));
-        let (plan, state) = SimState::east_ward()
-            .ok_or_else(|| std::io::Error::other("East Ward is unavailable"))?;
+        let (plan, state) = SimState::trial(kind)
+            .ok_or_else(|| std::io::Error::other("Standalone mission is unavailable"))?;
         self.begin(
             plan,
             if health {
@@ -323,9 +327,12 @@ impl BattleSim {
                             || feedback::visible_impact(event, &before, &visible)
                     });
                 }
-                if let Command::Ward { unit, order } = command {
-                    self.combat_log
-                        .push(format!("S{} · {}", unit.0, crate::ward::label(order)));
+                if let Command::Trial { unit, order } = command {
+                    self.combat_log.push(format!(
+                        "S{} · {}",
+                        unit.0,
+                        crate::trial::label(self.battle().and_then(|b| b.ward()).is_some(), order)
+                    ));
                 }
                 for event in &events {
                     self.combat_log.push(line_for(event, &before.units));
@@ -1456,7 +1463,7 @@ fn draw_highlights(
     for point in battle.objective().markers(battle) {
         if !cut.hides(point) && view.as_ref().is_none_or(|v| v.0.shows(point.z)) {
             let p = storey.centre(point).with_y(storey.floor(point.z) + 0.14);
-            let colour = crate::ward::marker_colour(battle, point);
+            let colour = crate::trial::marker_colour(battle, point);
             gizmos.circle(
                 Isometry3d::new(p, Quat::from_rotation_x(std::f32::consts::FRAC_PI_2)),
                 0.47,

@@ -140,7 +140,7 @@ impl Objective {
         self.courier
     }
     pub fn markers(self, battle: &Battle) -> Vec<GridPos> {
-        if let Some(w) = battle.ward() {
+        if let Some(w) = battle.trial() {
             return w.markers(battle);
         }
         match self.task {
@@ -156,11 +156,7 @@ impl Objective {
         }
     }
     pub fn evacuated(b: &Battle) -> usize {
-        b.crowd()
-            .evacuated()
-            .iter()
-            .filter(|c| c.role() == Role::Bystander)
-            .count()
+        b.crowd().bystanders_safe()
     }
     pub fn status(self, b: &Battle) -> String {
         match self.task {
@@ -208,17 +204,17 @@ impl Objective {
     }
 
     pub(crate) fn result(self, b: &Battle) -> Option<Outcome> {
-        if self.task == Task::Rescue && b.ward().is_none() && Self::staff_dead(b) {
-            return Some(Outcome::EnemyWon);
-        }
-        if let Some(w) = b.ward() {
+        if let Some(w) = b.trial() {
             return (b.living(Side::Squad) == 0).then(|| {
-                if !w.escaped().is_empty() && crate::battle::ward::Ward::nurse_safe(b) {
+                if !w.escaped().is_empty() && w.complete(b) {
                     Outcome::SquadWon
                 } else {
                     Outcome::EnemyWon
                 }
             });
+        }
+        if self.task == Task::Rescue && Self::staff_dead(b) {
+            return Some(Outcome::EnemyWon);
         }
         if b.living(Side::Squad) == 0 {
             return Some(Outcome::EnemyWon);

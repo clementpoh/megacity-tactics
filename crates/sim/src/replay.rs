@@ -81,9 +81,19 @@ pub struct SimState {
 impl SimState {
     /// Fixed dispatch, separate from campaign case generation and journal replay.
     pub fn east_ward() -> Option<(crate::city::MissionPlan, Self)> {
-        let plan = crate::city::east_ward_plan()?;
+        Self::trial(crate::battle::trial::TrialKind::EastWard)
+    }
+    pub fn trial(
+        kind: crate::battle::trial::TrialKind,
+    ) -> Option<(crate::city::MissionPlan, Self)> {
+        use crate::battle::trial::TrialKind;
+        let plan = kind.plan()?;
         let mut state = plan.start();
-        state.battle.as_mut()?.start_ward(&mut state.grid)?;
+        let b = state.battle.as_mut()?;
+        match kind {
+            TrialKind::EastWard => b.start_ward(&mut state.grid)?,
+            TrialKind::LastTram => b.start_tram(),
+        }
         Some((plan, state))
     }
 

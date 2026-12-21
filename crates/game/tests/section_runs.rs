@@ -5,7 +5,7 @@ use megacity_tactics::{
     playtest::{replay_file, sections},
 };
 use sim::{
-    battle::{Battle, Command, Outcome, Side},
+    battle::{Battle, Command, Outcome, Side, trial::TrialKind},
     civilians::Movement,
     enemy_ai::plan_turn,
     grid::{TileGrid, neighbours_on_level},
@@ -231,12 +231,12 @@ fn two_level_recording_without_a_floor_count_still_loads() {
 
 #[test]
 fn old_orchard_and_ward_recordings_keep_their_injury_rules_on_load() {
-    for ward in [false, true] {
+    for trial in [None, Some(TrialKind::EastWard), Some(TrialKind::LastTram)] {
         let dir = tempfile::tempdir().unwrap();
         let mut sim = BattleSim::new(sim::prototype_map::prototype_state());
         sim.record_to(dir.path().into());
-        if ward {
-            sim.launch_ward(None).unwrap();
+        if let Some(kind) = trial {
+            sim.launch_trial(kind, None).unwrap();
         } else {
             sim.launch_study(megacity_tactics::playtest::Study::Orchard);
         }
@@ -250,7 +250,16 @@ fn old_orchard_and_ward_recordings_keep_their_injury_rules_on_load() {
             .path();
         let mut header: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
-        header["version"] = 9.into();
+        header["version"] = if trial == Some(TrialKind::LastTram) {
+            10
+        } else {
+            9
+        }
+        .into();
+        if trial == Some(TrialKind::EastWard) {
+            header["east_ward"] = true.into();
+            header.as_object_mut().unwrap().remove("trial");
+        }
         header["layout"]
             .as_object_mut()
             .unwrap()
@@ -260,8 +269,8 @@ fn old_orchard_and_ward_recordings_keep_their_injury_rules_on_load() {
         let loaded = replay_file(&file).unwrap();
         assert!(!loaded.civilian_health());
         assert_eq!(state_hash(&loaded), state_hash(&legacy));
-        if ward {
-            sim.launch_ward(Some(&file)).unwrap();
+        if let Some(kind) = trial {
+            sim.launch_trial(kind, Some(&file)).unwrap();
             assert_eq!(state_hash(sim.state()), state_hash(&legacy));
             sim.restart();
             assert!(!sim.state().civilian_health());
@@ -314,6 +323,6 @@ fn orchard_evacuation_replays_and_restarts_on_the_platform() {
     sim.restart();
     assert_eq!(state_hash(sim.state()), start);
     assert!(sim.log().is_empty());
-    assert!(sim.launch_ward(Some(&path)).is_err());
+    assert!(sim.launch_trial(TrialKind::EastWard, Some(&path)).is_err());
     assert_eq!(state_hash(sim.state()), start);
 }

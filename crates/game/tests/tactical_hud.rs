@@ -844,11 +844,11 @@ fn previously_selected_mode_needs_a_fresh_click_before_confirmation() {
 
 #[test]
 fn east_ward_menu_previews_and_cancels_an_individual_departure() {
-    use sim::battle::ward::WardOrder;
+    use sim::battle::trial::TrialOrder;
     let mut app = battle();
     app.world_mut()
         .resource_mut::<BattleSim>()
-        .launch_ward(None)
+        .launch_trial(sim::battle::trial::TrialKind::EastWard, None)
         .unwrap();
     app.update();
     assert!(shows(&mut app, "Rescue nurse C20"));
@@ -898,10 +898,32 @@ fn east_ward_menu_previews_and_cancels_an_individual_departure() {
     let sim = app.world().resource::<BattleSim>();
     assert!(matches!(
         sim.log().last(),
-        Some(sim::replay::Command::Battle(Command::Ward {
-            order: WardOrder::Extract,
+        Some(sim::replay::Command::Battle(Command::Trial {
+            order: TrialOrder::Extract,
             ..
         }))
     ));
     assert!(sim.battle().unwrap().unit(sim::turn::UnitId(1)).is_none());
+}
+
+#[test]
+fn tram_briefing_tracks_the_worker_and_two_offers_without_hospital_orders() {
+    let mut app = battle();
+    app.world_mut()
+        .resource_mut::<BattleSim>()
+        .launch_trial(sim::battle::trial::TrialKind::LastTram, None)
+        .unwrap();
+    app.update();
+    for label in [
+        "THE LAST TRAM",
+        "Evacuate 0/3",
+        "Mira Vey",
+        "Caisson +2",
+        "Senate +2",
+        "before press",
+    ] {
+        assert!(shows(&mut app, label), "{label}");
+    }
+    assert!(!shows(&mut app, "Return sealed"));
+    assert!(!shows(&mut app, "Nurse safe"));
 }

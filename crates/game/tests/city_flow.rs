@@ -308,7 +308,7 @@ fn a_playtest_recording_replays_after_a_restart() {
     let site = city(&app).campaign.mission().unwrap().location;
     let data = std::fs::read_to_string(&first).unwrap();
     let header: serde_json::Value = serde_json::from_str(data.lines().next().unwrap()).unwrap();
-    assert_eq!(header["version"], 10);
+    assert_eq!(header["version"], 11);
     assert_eq!(
         header["task"],
         city(&app).campaign.mission().unwrap().task.name()

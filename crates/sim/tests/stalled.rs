@@ -15,6 +15,46 @@ use sim::{
 #[test]
 fn stalled_dispatches_finish_with_fog_and_real_enemy_turns() {
     let cases = [
+        // The search for this upper terminal exceeded even 60 rounds
+        // when the scout only considered a lift on the return trip.
+        (
+            189,
+            "lot-2-43-Hospital-service",
+            14263317527427902949,
+            Infiltration,
+            Some(FactionId(7)),
+            FactionId(4),
+            Requested,
+            38,
+            79,
+            &[(1, 2, 10, 1), (2, 2, 10, 1), (3, 1, 10, 1), (4, 2, 10, 1)][..],
+        ),
+        // On the long return from the gallery, the courier passes the lift.
+        // Neither dispatch finished in 30 rounds using only stairs.
+        (
+            13,
+            "Assembly-service",
+            15080027998780055037,
+            Infiltration,
+            Some(FactionId(8)),
+            FactionId(5),
+            Requested,
+            10,
+            100,
+            &[(1, 0, 7, 0), (2, 1, 7, 0), (3, 1, 7, 0), (4, 1, 7, 0)][..],
+        ),
+        (
+            5,
+            "Nave-service",
+            8262079123043837679,
+            Infiltration,
+            Some(FactionId(7)),
+            FactionId(9),
+            Uninvited,
+            14,
+            46,
+            &[(4, 5, 10, 1), (15, 2, 6, 0), (17, 0, 4, 0), (21, 0, 0, 0)][..],
+        ),
         (
             4,
             "Plaza",

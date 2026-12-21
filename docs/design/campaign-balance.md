@@ -36,7 +36,7 @@ Every strategy restores Workshop, Quarters, Laboratory, then Containment as fund
 
 The script attempts adjacent rescues first. It starts with the squad’s visible terrain, updates terrain as scouts explore, remembers last seen enemy positions and searches the edges of known terrain. It uses the squad's sight for people, public objective markers and the cost and legality checks for the next step. It can attempt a stair before seeing the landing. It does not use a complete floor plan to route to the objective. It moves a lead agent for single-person tasks, approaches civilians from an orthogonal neighbour, and uses the normal enemy turn planner. It sends commands through replay, including normal rolls and refusals. A refused order stops the run with the mission and order for diagnosis. The script does not plan specialised actions like Watch or manage reserves proactively.
 
-Each scout remembers occupied cells when turning away and rechecks them when visible or when the search runs dry. It prioritises unexplored stairs toward the goal and avoids repeated searches through disconnected galleries. The named courier returns even if another agent has resumed duty. A stranded courier can ask a nearby visitor to evacuate. After giving the rescue order, the lead agent clears the staircase so the escort can descend.
+Each scout remembers occupied cells when turning away and rechecks them when visible or when the search runs dry. It prioritises unexplored stairs toward the goal and avoids repeated searches through disconnected galleries. The named courier returns even if another agent has resumed duty. On infiltrations the lead agent can use a known lift in passing once each way for 1 AP per ride, towards the marked floor. A stranded courier can ask a nearby visitor to evacuate. After giving the rescue order, the lead agent clears the staircase so the escort can descend.
 
 ## Diagnosing stalls
 
@@ -57,6 +57,31 @@ Route checks run after the scoring deadline. They compare the actual terrain wit
 - Deaths are permanent roster losses. Wounds count recoveries, so one agent can appear several times. The CSV separates hires, days grounded and stalls for each objective.
 - Secrecy is the final city value. Public counts campaigns at zero. Mean spread sums the four districts per campaign, then averages those sums. The three threshold columns count campaigns in which any one district reached the threshold at least once. The CSV includes final worst district, peak district, payments actually received, aid hires and money paid for recruits.
 - A conflict day starts with at least two cases due that day. Expired counts all cases left unanswered. Wins under alarm count victories starting at 40 secrecy or below, including those owed to the Senate.
+
+## Infiltration return trips on 2026-12-21
+
+The baseline at `6a455f2` reproduced the previous 500 campaigns byte for byte. Of the 34 late infiltrations, 31 couriers had reached the terminal and three were still searching for it. Ten returns were in Assembly service sections and six in Nave service sections. The courier retraced a long stair route even when passing a working lift.
+
+The automated squad now takes a legal ride towards the marked floor when passing a remembered lift. The lobby lift connects levels 0 and 1. One ride per direction per infiltration prevents a repeated loop. There is no extra map reveal. Player movement, enemy behaviour, mission deadlines and campaign payments are unchanged.
+
+Use `100 25 1 current` and `100 25 101 current` to repeat the two groups. Each row covers 100 seeds × 5 policies and 100 × 4 active policies × 25 days = 10,000 active days. The extended check cannot convert a scored wait into a victory.
+
+| Seeds | Automated squad | Wins | Defeats | Waits at normal limit | Infiltration waits | Unresolved after extension |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 1–100 | Stairs only | 9844 | 114 | 42 | 34 | 0 |
+| 1–100 | Detour towards a known lift | 9861 | 112 | 27 | 17 | 2 |
+| 1–100 | Passing lift on the return only | 9864 | 111 | 25 | 17 | 0 |
+| 1–100 | Also clear old sightings on the current floor each round | 9876 | 97 | 27 | 20 | 1 |
+| 1–100 | Passing lift once each way (adopted) | 9867 | 109 | 24 | 16 | 0 |
+| 101–200 | Stairs only | 9865 | 82 | 53 | 45 | 5 |
+| 101–200 | Passing lift on the return only | 9892 | 82 | 26 | 17 | 5 |
+| 101–200 | Passing lift once each way (adopted) | 9894 | 82 | 24 | 15 | 2 |
+
+The detour could send the courier upstairs after a ride and back down in the same lift. Clearing sightings every round left a hospital search unresolved. The second group exposed three hospital searches that still failed with return trips alone. Allowing a ride up solved those dispatches, so both groups informed the final choice.
+
+Across 1,000 automated campaigns, infiltration waits fell from 34 + 45 = 79 to 16 + 15 = 31, a reduction of 48 / 79 ≈ 61%. Total waits fell from 42 + 53 = 95 to 24 + 24 = 48. Of these, 27 were returns, four terminal searches, 15 rescues, one combat and one evacuation. All but two ended in a win during the diagnostic extension. The Treatment rescue (seed 183, Aggressive, day 4) and Residence evacuation (seed 109, Political, day 7) also remained unresolved on the baseline.
+
+Separately, replaying the original 79 late infiltrations with their original squads brought 19 + 33 = 52 under the normal limit. These include all 10 Assembly and six Nave cases in the first group and all three unresolved hospital searches in the second. The other 27 differ from the 31 waits in the full rerun because earlier wins change subsequent calls and rosters. `cargo test -p sim --test stalled` pins one dispatch each from Assembly, Nave and Hospital alongside the 11 earlier regressions. These results describe automated play only.
 
 ## Exit and search retest on 2026-12-21
 

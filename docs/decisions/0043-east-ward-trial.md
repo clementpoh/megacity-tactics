@@ -30,7 +30,7 @@ Use local zero-based grid coordinates. The acting agent must stand on the cell a
 
 Only the carrier can return or transmit. A lost carrier drops the original. A second agent can recover it. Neither dropping it nor recovering it restores the seal. There is at most one receipt. It survives withdrawal, loss of the carrier and failure of the rescue. Leaving the original behind or keeping it sealed earns no favour. No automatic field recovery, later investigation or roster progression is part of this trial.
 
-The tunable values in `battle/ward.rs` are `REGISTER_AP` (1 AP per collection, return or transmission), `FAVOUR` (+2 standing once with the issuer) and `START_HEAT` (5 district heat). The receipt is separate from the host's rescue and damage score. For example, a requested rescue worth +10 with no damage and a sealed return gives Amarant +10 + 2 = +12. A failed rescue with no damage and a transmission gives Amarant −10 and Panorama +2.
+The tunable values in `battle/ward.rs` are `REGISTER_AP` (1 AP per collection, return or transmission) and `START_HEAT` (5 district heat). Both trials use the tunable `FAVOUR` in `battle/trial.rs` (+2 standing once with the issuer). The receipt is separate from the host's rescue and damage score. For example, a requested rescue worth +10 with no damage and a sealed return gives Amarant +10 + 2 = +12. A failed rescue with no damage and a transmission gives Amarant −10 and Panorama +2.
 
 ## Filing and the morning edition
 
@@ -44,4 +44,4 @@ Preview each available filing by settling a fresh, isolated day with the existin
 
 With a zero bill, offer only File and give a routine notice. Filing commits once. A copy lets Panorama report on the entries even after suppression. Otherwise the morning edition reports the sealed return or the missing workers. The headline and private reply add no second charge. Nothing is written into a campaign slot.
 
-Tactical recording version 9 identifies the trial and records custody orders, departures and filing. Replaying the commands rebuilds the clue, seal, receipt, extracted agents and outcome. Resuming starts a new recording. See the [playtest guide](../design/east-ward.md).
+Version 10 shares departure and filing commands with [The Last Tram](0044-last-tram.md) and accepts the earlier hospital recordings. Tactical recording version 9 identifies the trial and records custody orders, departures and filing. Replaying the commands rebuilds the clue, seal, receipt, extracted agents and outcome. Resuming starts a new recording. See the [playtest guide](../design/east-ward.md).

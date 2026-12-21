@@ -85,8 +85,8 @@ impl Item {
             targeting::target(aim, sim, memory, names, actor, target);
         } else {
             match cmd {
-                Command::Ward { order, .. } => {
-                    aim.text = Some(crate::ward::warning(b, actor, order));
+                Command::Trial { order, .. } => {
+                    aim.text = Some(crate::trial::warning(b, actor, order));
                 }
                 Command::Watch { .. } => {
                     aim.overlay.inspect = true;
@@ -151,13 +151,9 @@ fn item(sim: &BattleSim, actor: &Unit, cmd: Command, memory: &FogMemory) -> Item
     let attack = u16::from(ATTACK_AP) * UNITS_PER_AP;
     let shot = |mode: ShotMode| actor.weapon().map_or(0, |w| mode.ap_units(w));
     let (name, cost) = match cmd {
-        Command::Ward { order, .. } => (
-            crate::ward::label(order),
-            if order == sim::battle::ward::WardOrder::Extract {
-                0
-            } else {
-                sim::battle::ward::REGISTER_AP * UNITS_PER_AP
-            },
+        Command::Trial { order, .. } => (
+            crate::trial::label(b.ward().is_some(), order),
+            order.ap_units(),
         ),
         Command::Shove { .. } => ("Shove", SHOVE_AP * UNITS_PER_AP),
         Command::BreakRail { .. } => ("Break rail", attack),
@@ -404,8 +400,8 @@ pub(super) fn choices(
             add(Command::Shove { unit, at });
         }
         if at == from {
-            for order in b.ward().into_iter().flat_map(|w| w.actions(g, actor)) {
-                add(Command::Ward { unit, order });
+            for order in b.trial().into_iter().flat_map(|w| w.actions(g, actor)) {
+                add(Command::Trial { unit, order });
             }
             if actor.weapon().is_some() {
                 add(Command::Watch { unit });
@@ -453,7 +449,7 @@ pub(super) fn choices(
             Some(Fixture::Device(Device::Address)) => "Public address terminal",
             None => part_name(part.kind),
         };
-        let title = if let Some(station) = crate::ward::station(b, at) {
+        let title = if let Some(station) = crate::trial::station(b, at) {
             station.into()
         } else if let Some(u) = occupant {
             format!(

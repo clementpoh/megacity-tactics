@@ -23,7 +23,7 @@ At each round boundary resolve civilian health before turning Windows, panic, mo
 
 Apply only the worst harm row per person. Double both financial and scrutiny amounts for press. Charge 1 host standing per death, a tunable value. Death removes the occupant from play and never adds an evacuation. A dead rescue subject or insufficient survivors for three evacuations ends the ordinary contract in defeat. East Ward still permits individual withdrawal and filing under ADR 0043.
 
-Campaign journal 9 and tactical recording 10 store the health rule per dispatch. A missing field restores the old injury flag, old movement and original hashes, including on restart. Fresh deployments use HP. This amends the earlier injury and surface rules in ADRs 0008, 0010, 0023, 0026, 0027 and 0035.
+Campaign journal 9 and tactical recording 11 store the health rule per dispatch. A missing field restores the old injury flag, old movement and original hashes, including on restart. Fresh deployments use HP. This amends the earlier injury and surface rules in ADRs 0008, 0010, 0023, 0026, 0027 and 0035.
 
 ## Decision (proposed)
 

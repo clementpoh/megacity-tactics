@@ -121,7 +121,7 @@ These ideas remain proposals. Each needs a clear preview and a test for changes 
 
 ## Section objectives
 
-The standalone [East Ward trial](east-ward.md) keeps play open after the nurse leaves and tracks each agent’s departure. Its register and private receipts are specific to that case.
+The standalone [East Ward trial](east-ward.md) keeps play open after the nurse leaves and tracks each agent’s departure. Its sealed register allows only one recipient. [The Last Tram](last-tram.md) uses the same individual departures after an evacuation and lets two factions reward the squad independently. Both cases also allow early withdrawal.
 
 Squad elimination loses every ordinary contract, including simultaneous elimination in combat. The assigned objective controls the result. Combat requires clearing the section. Rescue requires the designated staff member to leave alive and fails if they die. Evacuation requires three bystanders to leave alive. It fails when fewer than three can still count, including those already safe. Investigation requires visiting both evidence sites, at the lowest and highest levels or at distinct points on a single floor. Containment requires holding a seal across two consecutive round ends. Infiltration requires the same agent to reach the terminal and return to the west exit. The press avoids that tile throughout infiltration. Look on the top floor in service sections and on the entry floor in public sections. An agent lost on the return trip fails the operation. All use the same command log and host standing rules. See [ADR 0034](../decisions/0034-section-operations.md).
 
