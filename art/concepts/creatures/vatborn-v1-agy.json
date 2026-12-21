@@ -1,0 +1,36 @@
+{
+  "created": "2026-12-21T03:41:36+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.1",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/creatures/vatborn.txt",
+  "prompt_sha256": "cd00ca5e5b0f2c042dd6742f860c1017634a2af613327d2f99ad8ffba0dedc63",
+  "prompt": "Use: First-round creature design exploration for an original isometric game. Paint three competing designs of the Vatborn, a heavy biped cultivated as municipal labour by an elegant biotech house. The horror is the unnatural precision of the growth.\nComposition: A clean landscape lineup of three different full-body creatures, side by side, occupying three equal columns on a continuous warm light grey ground. One creature per column, same height, all facing three quarters toward the left, slightly elevated view. Breathing space between silhouettes. Large, fill the height, feet and head entirely in frame. One much smaller fully clothed adult lab attendant in a simple plum coverall standing by the left edge establishes roughly 2.4 metre creatures.\nSubject: Shared lineage of opaque, folded dark aubergine hide, chalk ivory keratin along the shoulder ridges and tiny paired amber sensory slits. Unsettling, tightly closed faces. Short broad feet firmly planted, bent knees, tapered distal limbs, weight visibly transmitted through hips and tendons. Keep negative space between limbs. Left individual is stooped, wide and low, long forearms like a knuckle walker, a tiny head tucked under a single shelf of ivory bone across its shoulders. Middle individual is upright with an impossibly precise vertical seam down a tall ivory bud-shaped face, sweeping high scapulae, narrow waist, long hanging three-fingered hands and powerful digitigrade legs. Right individual has dramatic asymmetry, one enormous load-bearing arm planted on the ground with an ivory shovel of a forearm, the other small and folded against its body. Make each outline unmistakably different.\nFinish: Museum-quality gouache and digital creature production painting, confident broken brush edges, anatomical draftsmanship, large decisive planes, fibrous folds under compression and hard bevels in the bone. Matte textures. Cool light from upper left, soft floor shadows. Pale civic science fiction, elegant and deeply strange.\nExclude: balloons, inflated forms, beads, segmented balls, shiny plastic, toys, comedy, superhero poses, human nudity, gore, wounds, teeth, machinery, clothing on creatures, weapons, text, letters, numbers, logos, dividers, annotations, watermarks or scenery.\nOutput: 16:9 landscape.\n",
+  "inputs": [],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "f4a8740bdf8424b69e4ef6e745fe168319379e19",
+    "branch": "codex/calyx-sections",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/creatures/vatborn-v1-agy.jpg",
+    "sha256": "82e420738eb337c3e119ce2d6f86134ff252b345ab9c4fa02c3ed2f46f496f51",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "denied_actions": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

@@ -1,0 +1,149 @@
+# Bulwark B. A broad weight-bearing chest narrows to a high waist.
+def plum(m) = m | mat("plum hide",color=(0.365,0.262,0.33),roughness=0.69)
+def sinew(m) = m | mat("sinew",color=(0.255,0.167,0.22),roughness=0.73)
+def gold(m) = m | mat("honey scute",color=(0.975,0.705,0.265),metallic=0.32,roughness=0.4)
+def amber(m) = m | mat("amber edge",color=(0.73,0.424,0.14),metallic=0.28,roughness=0.45)
+def seam(m) = m | mat("plate recess",color=(0.205,0.117,0.148),roughness=0.72)
+chest = plum(axial([
+    (-0.526,ring(0,0.112,0.089,0.077)),(-0.454,ring(0,0.137,0.214,0.158)),
+    (-0.322,ring(0,0.148,0.246,0.179)),(-0.183,ring(0,0.143,0.221,0.214)),
+    (-0.01,ring(0,0.156,0.287,0.268)),(0.185,ring(0,0.202,0.32,0.267)),
+    (0.311,ring(0,0.202,0.225,0.211)),(0.397,ring(0,0.237,0.119,0.114))
+]))
+throat = amber(axial([(0.16,ring(0,0.13,0.209,0.142)),(0.27,ring(0,0.126,0.233,0.161)),(0.37,ring(0,0.143,0.131,0.103))]))
+skull = seam(axial([
+    (0.055,ring(0,0.345,0.166,0.14)),(0.178,ring(0,0.351,0.275,0.197)),
+    (0.32,ring(0,0.298,0.259,0.185)),(0.436,ring(0,0.22,0.178,0.122)),
+    (0.532,ring(0,0.161,0.083,0.085)),(0.578,ring(0,0.102,0.012,0.031))
+]))
+# Ridged scutes, narrow at the nose, sweep out over the temples. Dark
+# undersides separate each layer when viewed from high above the board.
+def blade(x,y,w,d) = [(x-w,y),(x-w*0.77,y-d*0.46),(x,y-d),(x+w*0.77,y-d*0.46),(x+w,y),(x+w*0.89,y+d*0.37),(x,y+d*0.51),(x-w*0.89,y+d*0.37)]
+def crest(s,x,y,z,w,h,l) = loft([
+    (z,blade(x*s,y,w*0.21,0.022)),
+    (z+0.16*h,blade((x+0.033)*s,y+l*0.09,w*0.68,0.061)),
+    (z+0.36*h,blade((x+0.083)*s,y+l*0.25,w*0.93,0.076)),
+    (z+0.65*h,blade((x+0.156)*s,y+l*0.62,w,0.081)),
+    (z+0.8*h,blade((x+0.18)*s,y+l*0.82,w*0.79,0.075)),
+    (z+h,blade((x+0.224)*s,y+l,w*0.075,0.009))
+],segs=8) | smooth(24)
+def fan_top(s) = crest(s,0.039,-0.492,0.246,0.113,0.422,0.438)
+def fan_mid(s) = crest(s,0.097,-0.465,0.193,0.099,0.34,0.427)
+def fan_low(s) = crest(s,0.144,-0.422,0.143,0.086,0.241,0.357)
+def lining(m) = seam(m | move(0,0.023,-0.029))
+crown_l = gold(fan_top(-1))
+crown_r = gold(fan_top(1))
+crest_l = gold(fan_mid(-1))
+crest_r = gold(fan_mid(1))
+cheek_l = gold(fan_low(-1))
+cheek_r = gold(fan_low(1))
+rim_top_l = lining(fan_top(-1))
+rim_top_r = lining(fan_top(1))
+rim_mid_l = lining(fan_mid(-1))
+rim_mid_r = lining(fan_mid(1))
+rim_low_l = lining(fan_low(-1))
+rim_low_r = lining(fan_low(1))
+keystone = gold(loft([
+    (0.222,blade(0,-0.492,0.031,0.038)),(0.352,blade(0,-0.42,0.109,0.094)),
+    (0.492,blade(0,-0.298,0.137,0.114)),(0.604,blade(0,-0.16,0.128,0.10)),
+    (0.684,blade(0,-0.089,0.082,0.066)),(0.764,blade(0,-0.037,0.012,0.021))
+],segs=8) | smooth(20))
+beak = gold(loft([
+    (0.098,blade(0,-0.575,0.012,0.016)),(0.199,blade(0,-0.541,0.072,0.061)),
+    (0.269,blade(0,-0.503,0.087,0.063)),(0.337,blade(0,-0.477,0.048,0.034)),
+    (0.412,blade(0,-0.459,0.005,0.011))
+],segs=8))
+def jaw(s) = amber(carving([(0.058,ring(0.024*s,-0.559,0.01,0.014)),(0.126,ring(0.06*s,-0.506,0.037,0.046)),(0.181,ring(0.143*s,-0.427,0.04,0.064)),(0.245,ring(0.167*s,-0.385,0.01,0.02))]))
+jaw_l = jaw(-1)
+jaw_r = jaw(1)
+def eye(s) = carving([(0.162,ring(0.062*s,-0.546,0.007,0.009)),(0.191,ring(0.086*s,-0.519,0.021,0.024)),(0.226,ring(0.12*s,-0.472,0.009,0.011))]) | mat("eye",color=(1,0.67,0.16),emissive=(1,0.34,0.04))
+eye_l = eye(-1)
+eye_r = eye(1)
+
+# Short overlapping saddles stop above the waist.
+def saddle(y,z,w) = carving([
+    (z-0.149,ring(0,y-0.04,w*0.96,0.078)),(z-0.106,ring(0,y,w,0.118)),
+    (z-0.037,ring(0,y+0.018,w*0.68,0.134)),(z,ring(0,y+0.037,w*0.21,0.099))
+])
+scute1 = gold(saddle(-0.039,0.532,0.307))
+scute2 = amber(saddle(0.082,0.468,0.266))
+scute3 = gold(saddle(0.186,0.401,0.205))
+scute4 = amber(saddle(0.272,0.355,0.123))
+
+# The elbows sit behind the wrists. Three armoured fingers fold down
+# around each fist, carrying the weight on the front knuckles.
+def arm(s) = plum(carving([
+    (-0.091,ring(0.339*s,-0.165,0.068,0.078)),(0.009,ring(0.368*s,-0.118,0.104,0.111)),
+    (0.141,ring(0.339*s,-0.173,0.132,0.121)),(0.251,ring(0.294*s,-0.155,0.135,0.134)),
+    (0.322,ring(0.249*s,-0.126,0.079,0.076))
+]))
+def shoulder(s) = gold(carving([
+    (0.061,ring(0.398*s,-0.216,0.041,0.029)),(0.148,ring(0.368*s,-0.209,0.122,0.115)),
+    (0.239,ring(0.331*s,-0.176,0.154,0.155)),(0.32,ring(0.299*s,-0.122,0.126,0.127)),
+    (0.393,ring(0.259*s,-0.048,0.046,0.053))
+]))
+def bracer(s) = gold(carving([
+    (-0.274,ring(0.319*s,-0.345,0.079,0.084)),(-0.221,ring(0.326*s,-0.312,0.099,0.11)),
+    (-0.142,ring(0.356*s,-0.247,0.108,0.131)),(-0.043,ring(0.388*s,-0.164,0.125,0.139)),
+    (0.026,ring(0.43*s,-0.12,0.085,0.098)),(0.113,ring(0.494*s,-0.045,0.012,0.018))
+]))
+def spur(s) = amber(carving([
+    (-0.227,ring(0.386*s,-0.311,0.024,0.044)),(-0.102,ring(0.462*s,-0.20,0.045,0.082)),
+    (-0.02,ring(0.488*s,-0.093,0.042,0.078)),(0.047,ring(0.511*s,0.012,0.008,0.016))
+]))
+def wrist(s) = seam(carving([(-0.353,ring(0.32*s,-0.385,0.093,0.063)),(-0.274,ring(0.315*s,-0.349,0.094,0.084)),(-0.209,ring(0.332*s,-0.316,0.083,0.066))]))
+def digit(s,i) = gold(carving([
+    (-0.4,ring((0.32+0.067*i)*s,-0.406+0.011*i*i,0.032,0.059)),
+    (-0.374,ring((0.32+0.068*i)*s,-0.412+0.011*i*i,0.038,0.072)),
+    (-0.320,ring((0.32+0.064*i)*s,-0.396+0.011*i*i,0.033,0.065)),
+    (-0.281,ring((0.314+0.056*i)*s,-0.369+0.011*i*i,0.036,0.055))
+]))
+# Raised heels and forward knees keep the rear outline bent.
+def haunch(s) = plum(carving([
+    (-0.192,ring(0.267*s,0.333,0.061,0.05)),(-0.108,ring(0.267*s,0.282,0.109,0.103)),
+    (0.013,ring(0.254*s,0.319,0.134,0.139)),(0.131,ring(0.206*s,0.36,0.15,0.16)),
+    (0.233,ring(0.177*s,0.356,0.119,0.134)),(0.295,ring(0.142*s,0.337,0.061,0.092))
+]))
+def hock(s) = sinew(carving([
+    (-0.369,ring(0.262*s,0.41,0.072,0.074)),(-0.255,ring(0.278*s,0.469,0.059,0.068)),
+    (-0.193,ring(0.279*s,0.455,0.078,0.083)),(-0.115,ring(0.259*s,0.35,0.09,0.114)),
+    (-0.056,ring(0.232*s,0.318,0.078,0.069))
+]))
+def paw(s) = plum(carving([(-0.40,ring(0.265*s,0.394,0.103,0.105)),(-0.353,ring(0.267*s,0.394,0.093,0.104)),(-0.301,ring(0.271*s,0.429,0.062,0.067))]))
+def toe(s,i) = sinew(carving([(-0.40,ring((0.265+0.069*i)*s,0.311+0.021*i*i,0.04,0.063)),(-0.368,ring((0.265+0.065*i)*s,0.329+0.021*i*i,0.037,0.057)),(-0.334,ring((0.265+0.05*i)*s,0.391,0.029,0.042))]))
+
+front_l_arm = arm(-1) | group("front_l")
+front_l_shoulder = shoulder(-1) | group("front_l")
+front_l_bracer = bracer(-1) | group("front_l_lower")
+front_l_spur = spur(-1) | group("front_l_lower")
+front_l_wrist = wrist(-1) | group("front_l_foot")
+front_l_digit1 = digit(-1,-1) | group("front_l_foot")
+front_l_digit2 = digit(-1,0) | group("front_l_foot")
+front_l_digit3 = digit(-1,1) | group("front_l_foot")
+
+front_r_arm = arm(1) | group("front_r")
+front_r_shoulder = shoulder(1) | group("front_r")
+front_r_bracer = bracer(1) | group("front_r_lower")
+front_r_spur = spur(1) | group("front_r_lower")
+front_r_wrist = wrist(1) | group("front_r_foot")
+front_r_digit1 = digit(1,-1) | group("front_r_foot")
+front_r_digit2 = digit(1,0) | group("front_r_foot")
+front_r_digit3 = digit(1,1) | group("front_r_foot")
+
+back_l_haunch = haunch(-1) | group("back_l")
+back_l_hock = hock(-1) | group("back_l_lower")
+back_l_paw = paw(-1) | group("back_l_foot")
+back_l_toe1 = toe(-1,-1) | group("back_l_foot")
+back_l_toe2 = toe(-1,0) | group("back_l_foot")
+back_l_toe3 = toe(-1,1) | group("back_l_foot")
+
+back_r_haunch = haunch(1) | group("back_r")
+back_r_hock = hock(1) | group("back_r_lower")
+back_r_paw = paw(1) | group("back_r_foot")
+back_r_toe1 = toe(1,-1) | group("back_r_foot")
+back_r_toe2 = toe(1,0) | group("back_r_foot")
+back_r_toe3 = toe(1,1) | group("back_r_foot")
+
+# Rigid pieces share a bind space, with the head moving relative to the chest.
+group("torso/head", ["skull", "beak", "keystone", "eye_l", "eye_r", "jaw_l", "jaw_r", "crown_l", "crown_r", "crest_l", "crest_r", "cheek_l", "cheek_r", "rim_top_l", "rim_top_r", "rim_mid_l", "rim_mid_r", "rim_low_l", "rim_low_r"])
+group("torso", ["chest", "throat", "scute1", "scute2", "scute3", "scute4"])

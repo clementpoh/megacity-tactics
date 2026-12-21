@@ -41,7 +41,7 @@ The sleeper is indifferent, not invading, so there is no alien army. Every non-h
 - Their bodies are Amarant property: killing one counts as collateral against Amarant, and returning a body earns Amarant standing instead of research. A political choice over loot.
 - Evidence: the body, or Amarant's lab records.
 
-**Bulwark (large).** An Amarant war-graft, 2x2, armoured in front. Flank it, or flood and electrify its cell. Also Amarant property.
+**Bulwark (large).** An Amarant war-graft, 2×2, with a fan of gold plates. The plates stop frontal hits in melee and at range, including Guard and strays. Get behind the fan to bypass it. Shots use the usual accuracy and cover rules. Electrified water touching any one cell kills it, and its destruction costs House Amarant 50 in property. Try the [standalone field study](../decisions/0046-bulwark.md) with `cargo run -- --section bulwark`.
 
 ## Act 2: Below
 
@@ -70,11 +70,19 @@ The sleeper is indifferent, not invading, so there is no alien army. Every non-h
 
 **Shepherd (act 3 set piece).** A 3x3 thing from the wastes that carries a Fold. It cannot be harmed while the Fold is up; the squad first breaks the anchors growing on its body. Fits the mine or the [Station Zero](story.md#station-zero) defence.
 
+## Stoker field study
+
+Run `cargo run -- --section stoker`. The standalone prototype uses a **single cell** to test anatomy with two agents. A second agent seeing the creature at the same time reveals its heat organ for the rest of that attempt. A direct Aimed hit after discovery disables it. The glow changes from orange to gold on discovery, then fades to blue on shutdown.
+
+The study Stoker starts with 20 HP. A working organ restores 4 HP at the end of each dry round, up to 20. On odd rounds it also vents one round of steam into neighbouring floor cells. Flooding the creature's tile suppresses both effects while it stands in water. Victory still requires defeating the creature. [ADR 0040](../decisions/0040-tactical-targeting.md) describes the limits of this experiment. Run `cargo run -- --section stoker-large` to compare the [2×2 Stoker](../decisions/0041-multi-tile-creatures.md). The narrow opening lets the agents see the creature. It has to widen the gap to reach them.
+
+In the campaign, Combat and Investigation cases at spread 10 or higher replace one patrol member with a 2×2 Stoker on the same deck. Earlier deployments keep the smaller body. A win recovers evidence for the [heat organ study](research.md#heat-organ-study). The mission objective stays the same. A campaign agent with [Anatomist](knacks.md) can also disable an exposed organ with a direct Standard hit. The standalone study remains independent of the campaign.
+
 ## Large enemies
 
 - **Tough by mechanic, not HP:** multi-tile bodies that cannot pass one-wide doors and break walls instead, separate weak points, and at most one per ordinary mission.
 - **2x2 at most for regular enemies;** larger bodies only for the unique set pieces.
-- Multi-tile units are a new sim rule (today one unit fills one cell); pathing, collision and line of sight need their own ADR before any is built.
+- One Stoker has one turn and 20 HP across all four cells. It moves one cardinal step at a time and cannot be shoved. Any visible cell reveals the body. Water under one corner cools the organ. Steam vents around the perimeter. See [ADR 0041](../decisions/0041-multi-tile-creatures.md).
 
 ## Enemy gear
 
@@ -108,7 +116,7 @@ Each needs its own ADR before it is built:
 - **Afterimages need per-soldier visibility,** where ADR 0013 has one squad-wide visible set.
 - **Folds make remembered cells lie,** against ADR 0013's terrain memory.
 - **Flying** (Murmurations) is not covered by ADR 0007's movement. A jetpack in the agency's backpack slot (ADR 0024) would need the same rule.
-- **Multi-tile bodies** (large enemies).
+- **Multi-tile bodies** are playable for the Stoker and Bulwark under ADRs 0041 and 0046.
 - **Water-only movement** (Silt): a creature that moves only through flooded cells. Built in ADR 0020 (proposed): Silt step only into water and die in electrified water. Spawning is not built yet.
 - **Civilians turning into enemies** (Windows): built in ADR 0021 (proposed). A hidden Window turns at the end of the round after it first witnesses a horror.
 - **Unit loadouts** (ADR 0022): units carry a gear loadout. Nothing in the sim has one yet: every unit has the same melee attack and no gear. Needed before any enemy gear, or any agency gear, can be built. Accepted in ADR 0024 (2026-12-17): six slots (main weapon, a secondary sidearm or melee weapon, armour, two belt, backpack), wearing armour, see [equipment.md](equipment.md).

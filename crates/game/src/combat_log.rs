@@ -53,6 +53,7 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
             }
         }
         Event::TerrainMiss { unit, .. } => format!("{} missed", tag(units, *unit)),
+        Event::Vented { unit } => format!("{} vents steam", tag(units, *unit)),
         Event::Watching { unit } => format!("{} on guard", tag(units, *unit)),
         Event::Reaction {
             unit,
@@ -71,6 +72,17 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
             crate::battle_view::fixture_label(*fixture)
         ),
         Event::Moved { unit, .. } => format!("{} moves", tag(units, *unit)),
+        Event::Hit {
+            target, damage: 0, ..
+        }
+        | Event::StrayUnit {
+            target, damage: 0, ..
+        } if units
+            .iter()
+            .any(|u| u.id() == *target && u.kind() == sim::battle::UnitKind::Bulwark) =>
+        {
+            "Bulwark · plate blocked hit".into()
+        }
         Event::Hit {
             attacker,
             target,
@@ -123,6 +135,17 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
             tag(units, *unit),
             sim::soldiers::BLEED_OUT_TURNS
         ),
+        Event::Stabilised { unit, target }
+            if units
+                .iter()
+                .any(|u| u.id() == *unit && u.has_knack(sim::soldiers::Knack::Medic)) =>
+        {
+            format!(
+                "Medic · {} revived {}",
+                tag(units, *unit),
+                tag(units, *target)
+            )
+        }
         Event::Stabilised { unit, target } => format!(
             "{} stabilised {} · wakes in {} turns",
             tag(units, *unit),

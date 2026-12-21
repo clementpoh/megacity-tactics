@@ -17,6 +17,8 @@ fn main() -> std::io::Result<()> {
     let mut args = std::env::args_os().skip(1);
     let mut section = None;
     let mut trial = None;
+    use megacity_tactics::playtest::Study;
+    let mut study = None;
     let mut path = std::path::PathBuf::from("saves/campaign.json");
     if let Some(flag) = args.next() {
         if flag == "--replay"
@@ -35,7 +37,13 @@ fn main() -> std::io::Result<()> {
             && let Some(id) = args.next()
             && args.next().is_none()
         {
-            if id == "east-ward" {
+            if id == "stoker" {
+                study = Some(Study::Stoker);
+            } else if id == "stoker-large" {
+                study = Some(Study::LargeStoker);
+            } else if id == "bulwark" {
+                study = Some(Study::Bulwark);
+            } else if id == "east-ward" {
                 trial = Some((TrialKind::EastWard, None));
             } else if id == "last-tram" {
                 trial = Some((TrialKind::LastTram, None));
@@ -47,7 +55,7 @@ fn main() -> std::io::Result<()> {
                     .ok_or_else(|| {
                         std::io::Error::other(concat!(
                             "choose a section with --section ",
-                            "senate|amarant|caisson|residence|market|excavation|east-ward|last-tram|dry-ledger"
+                            "senate|amarant|caisson|residence|market|excavation|stoker|stoker-large|bulwark|east-ward|last-tram|dry-ledger"
                         ))
                     })?;
                 section = Some(plan);
@@ -120,6 +128,10 @@ fn main() -> std::io::Result<()> {
             .resource_mut::<BattleSim>()
             .launch_trial(kind, file.as_deref())?;
         app.insert_resource(fog);
+    } else if let Some(study) = study {
+        app.world_mut()
+            .resource_mut::<BattleSim>()
+            .launch_study(study);
     } else if let Some(plan) = section {
         app.world_mut().resource_mut::<BattleSim>().launch(plan);
     } else {

@@ -38,6 +38,7 @@ pub(super) struct Selection {
     pub index: Option<usize>,
     pub news: usize,
     pub heat: bool,
+    pub knacks: bool,
     pub screen: Screen,
 }
 
@@ -65,6 +66,7 @@ pub(super) enum Action {
     Office,
     Mail,
     Recruit,
+    StudyHeatOrgan,
     Restore(sim::headquarters::Room),
     File(Building),
     Previous,
@@ -123,6 +125,7 @@ fn plate(node: Node) -> impl Bundle {
 }
 
 struct Layout {
+    icons: crate::knack_icons::KnackIcons,
     keys: crate::controls::Bindings,
     size: Vec2,
     margin: f32,
@@ -303,7 +306,14 @@ impl Layout {
         let (status, tint) = if let Some(days) = closed {
             (format!("Closed  {days}d"), CORAL)
         } else if let Some(a) = incident {
-            if a.days_left == 1 {
+            if c.stoker_intel(d.id).is_some() {
+                let label = if a.days_left == 1 {
+                    "Stoker today".into()
+                } else {
+                    format!("Stoker  {}d", a.days_left)
+                };
+                (label, CORAL)
+            } else if a.days_left == 1 {
                 ("Due today".to_owned(), CORAL)
             } else {
                 (format!("Incident  {}d", a.days_left), GOLD)
@@ -487,10 +497,12 @@ impl Layout {
             };
             format!(
                 "{}   /   {} left",
-                if self.size.x < 720. {
-                    stance
+                if c.stoker_intel(d.id).is_some() {
+                    format!("{} · Stoker", a.task.name())
+                } else if self.size.x < 720. {
+                    stance.into()
                 } else {
-                    a.task.name()
+                    a.task.name().into()
                 },
                 days_text(a.days_left)
             )
@@ -747,6 +759,7 @@ pub(super) fn show_city(
     selection: Res<Selection>,
     flight: Option<Res<view::Flight>>,
     panels: Query<Entity, With<CityPanel>>,
+    icons: Res<crate::knack_icons::KnackIcons>,
     server: Option<Res<AssetServer>>,
     fonts: Option<Res<Assets<Font>>>,
     mut last: Local<Option<(Vec2, bool)>>,
@@ -780,6 +793,7 @@ pub(super) fn show_city(
             .unwrap_or_default()
     };
     let ui = Layout {
+        icons: icons.clone(),
         keys: bindings.clone(),
         size,
         small,
@@ -889,7 +903,7 @@ pub(super) fn show_city(
         return;
     }
     if selection.screen == Screen::Office {
-        ui.office(&mut commands, &city);
+        ui.office(&mut commands, &city, selection.knacks);
         return;
     }
     if let Screen::Mail(index) = selection.screen {

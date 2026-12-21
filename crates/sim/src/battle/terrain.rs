@@ -83,7 +83,7 @@ impl Battle {
         if damage == 0 {
             return;
         }
-        if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.pos == at) {
+        if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.occupies(at)) {
             let id = u.id;
             u.hp = u.hp.saturating_sub(damage);
             if u.hp == 0 {
@@ -145,6 +145,7 @@ impl Battle {
     fn movable(&self, at: GridPos) -> bool {
         self.units().any(|u| {
             u.pos == at
+                && u.footprint == Footprint::Single
                 && u.kind != UnitKind::Silt
                 && u.down.is_none()
                 && !self.is_knocked_down(u.id)

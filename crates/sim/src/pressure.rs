@@ -87,8 +87,11 @@ impl Pressure {
         }
     }
     pub fn ignore(&mut self, id: DistrictId) {
+        self.add_spread(id, IGNORED_SPREAD);
+    }
+    pub(crate) fn add_spread(&mut self, id: DistrictId, amount: u8) {
         let spread = self.spread.entry(id).or_default();
-        *spread = spread.saturating_add(IGNORED_SPREAD).min(MAX_LEVEL);
+        *spread = spread.saturating_add(amount).min(MAX_LEVEL);
     }
     pub fn resolve(
         &mut self,

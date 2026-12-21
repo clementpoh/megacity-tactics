@@ -70,7 +70,8 @@ impl Plugin for CityPlugin {
         if !app.world().contains_resource::<CityLayer>() {
             app.insert_resource(CityLayer::prototype());
         }
-        app.init_resource::<Bindings>()
+        app.init_resource::<crate::knack_icons::KnackIcons>()
+            .init_resource::<Bindings>()
             .init_resource::<FactionNames>()
             .init_resource::<MissionResults>()
             .insert_resource(BattlePaused)
@@ -161,6 +162,7 @@ fn city_keys(
         return;
     }
     if pressed(Bind::Office) || click == Some(Action::Office) {
+        selection.knacks = false;
         selection.screen = if selection.screen == Screen::Office {
             Screen::Map
         } else {
@@ -196,6 +198,10 @@ fn city_keys(
         let next = pressed(Bind::Next) || click == Some(Action::Next);
         let previous = pressed(Bind::Previous) || click == Some(Action::Previous);
         if selection.screen == Screen::Office {
+            if next || previous {
+                selection.knacks = next;
+                return;
+            }
             let aid = city.campaign.aid_available();
             match click {
                 Some(Action::Recruit) => match city.campaign.recruit() {
@@ -207,6 +213,14 @@ fn city_keys(
                     }
                     Err(error) => city.refusal = Some(error),
                 },
+                Some(Action::StudyHeatOrgan) => {
+                    city.refusal = city.campaign.study_heat_organ().err();
+                    if city.refusal.is_none()
+                        && let Some(slot) = save.as_mut()
+                    {
+                        slot.study_heat_organ();
+                    }
+                }
                 Some(Action::Restore(room)) => {
                     city.refusal = city.campaign.restore(room).err();
                     if city.refusal.is_none()
@@ -419,6 +433,13 @@ pub fn city_lines(city: &CityLayer, names: &FactionNames) -> Vec<String> {
 pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
     let district = |id| c.district(id).map_or("Unknown district", |d| d.name);
     match *e {
+        CityEvent::HeatOrganRecovered(id) => format!(
+            "Stoker sample recovered in {}. Open HQ to study the heat organ.",
+            district(id)
+        ),
+        CityEvent::HeatOrganCatalogued => {
+            "Stoker anatomy filed. Every squad can now identify the heat organ on sight.".into()
+        }
         CityEvent::TeamSent(order) => format!(
             "{} sent {} to {}. Relations with {} {}.",
             names.name(order.faction),
@@ -494,6 +515,8 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
 /// Why the campaign refused a command, in a few words.
 pub fn explain(e: CityError) -> &'static str {
     match e {
+        CityError::LabClosed => "restore the laboratory first",
+        CityError::NoSample => "no unstudied sample available",
         CityError::RosterFull => "all six places filled",
         CityError::NoReadySoldiers => "no agents ready · open HQ to hire or wait",
         CityError::WrongSquad => "report does not match deployed agents",
@@ -590,6 +613,48 @@ mod tests {
         app.world_mut()
             .resource_mut::<ButtonInput<MouseButton>>()
             .reset_all();
+    }
+
+    #[test]
+    fn knack_profiles_show_progress_without_changing_the_campaign() {
+        let mut app = city_app();
+        let before = app.world().resource::<CityLayer>().campaign.clone();
+        click(&mut app, Action::Office);
+        click(&mut app, Action::Next);
+        for knack in sim::soldiers::Knack::ALL {
+            let world = app.world_mut();
+            let count = world
+                .query_filtered::<&Name, With<ImageNode>>()
+                .iter(world)
+                .filter(|icon| icon.as_str() == knack.name())
+                .count();
+            assert_eq!(count, 1, "{knack:?}");
+            assert!(
+                world
+                    .query::<&Text>()
+                    .iter(world)
+                    .any(|text| text.as_str() == knack.name())
+            );
+            let progress = format!("0/{}", knack.threshold());
+            let shared = sim::soldiers::Knack::ALL
+                .into_iter()
+                .filter(|k| k.threshold() == knack.threshold())
+                .count();
+            let shown = world
+                .query::<&Text>()
+                .iter(world)
+                .filter(|t| t.as_str() == progress)
+                .count();
+            assert_eq!(shown, shared * before.roster().members().len());
+        }
+        click(&mut app, Action::Previous);
+        assert!(
+            app.world_mut()
+                .query::<&Action>()
+                .iter(app.world())
+                .any(|a| *a == Action::Recruit)
+        );
+        assert_eq!(app.world().resource::<CityLayer>().campaign, before);
     }
 
     #[test]
@@ -744,6 +809,77 @@ mod tests {
         assert_eq!(
             sim::replay::state_hash(battle.state()),
             sim::replay::state_hash(&plan.start())
+        );
+    }
+
+    #[test]
+    fn laboratory_order_survives_reload_and_briefs_the_next_dispatch() {
+        use sim::city::{HeatResearch, StokerIntel};
+        use sim::heat::DistrictId;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("lab.json");
+        // A completed investigation recorded through BattleSim, followed by
+        // waits up to the eve of the next Stoker incident.
+        std::fs::write(&path, include_bytes!("../tests/fixtures/stoker-lab.json")).unwrap();
+        let load = || {
+            let mut app = city_app();
+            crate::saves::install(&mut app, path.clone()).unwrap();
+            app.update();
+            app
+        };
+        let mut app = load();
+        let campaign = |game: &App| game.world().resource::<CityLayer>().campaign.clone();
+        let source = DistrictId(1);
+        assert_eq!(
+            campaign(&app).heat_research(),
+            HeatResearch::Recovered(source)
+        );
+        click(&mut app, Action::Office);
+        click(&mut app, Action::StudyHeatOrgan);
+        let mut resumed = load();
+        assert_eq!(campaign(&app), campaign(&resumed));
+        assert!(matches!(
+            campaign(&resumed).heat_research(),
+            HeatResearch::Studying { .. }
+        ));
+        click(&mut resumed, Action::Office);
+        click(&mut resumed, Action::Wait);
+        let mut finished = load();
+        assert_eq!(campaign(&resumed), campaign(&finished));
+        assert_eq!(
+            campaign(&finished).heat_research(),
+            HeatResearch::Complete(source)
+        );
+        assert_eq!(
+            campaign(&finished).stoker_intel(source),
+            Some(StokerIntel::Catalogued)
+        );
+        let records = dir.path().join("records");
+        finished
+            .world_mut()
+            .resource_mut::<BattleSim>()
+            .record_to(records.clone());
+        click(&mut finished, Action::Select(1));
+        click(&mut finished, Action::Launch(1));
+        let start = finished.world().resource::<BattleSim>().state();
+        assert!(start.battle().unwrap().units().any(|u| u.kind()
+            == sim::battle::UnitKind::Stoker(sim::battle::HeatOrgan::Exposed)
+            && u.footprint() == sim::battle::Footprint::Square));
+        let hash = sim::replay::state_hash(start);
+        let replay = std::fs::read_dir(records)
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        assert_eq!(
+            hash,
+            sim::replay::state_hash(&crate::playtest::replay_file(&replay).unwrap())
+        );
+        let restored = load();
+        assert_eq!(
+            hash,
+            sim::replay::state_hash(restored.world().resource::<BattleSim>().state())
         );
     }
 

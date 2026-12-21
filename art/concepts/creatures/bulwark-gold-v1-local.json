@@ -1,0 +1,30 @@
+{
+  "created": "2026-12-21T03:50:02+00:00",
+  "status": "Colour option for review",
+  "generator": "Pillow and NumPy",
+  "tool": "local retouch",
+  "edit": "Masked the warm plates on the head, shoulders and forelimbs in all three views. Recoloured from ivory to honey gold while preserving the plum hide and highlights.",
+  "repo": {
+    "commit": "f4a8740bdf8424b69e4ef6e745fe168319379e19",
+    "branch": "codex/calyx-sections",
+    "dirty": true
+  },
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/creatures/bulwark-angles-v1-agy.jpg",
+      "role": "original painting",
+      "sha256": "23ad37ac814560e26532bdffcaff5b0e109b14c3942d29cf7f60d3fa99416485",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "output": {
+    "path": "art/concepts/creatures/bulwark-gold-v1-local.png",
+    "sha256": "209aa7519b68b809d48fd675bd22dafcd46e44c64709118b7edfac11d0a27f79",
+    "width": 1344,
+    "height": 756,
+    "format": "PNG"
+  }
+}

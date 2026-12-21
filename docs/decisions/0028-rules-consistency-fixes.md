@@ -57,7 +57,7 @@ The original melee base of 100 left the flank bonus ineffective. ADR 0035 reduce
 
 - A melee attack from outside the target's front arc ignores the target's armour points: the blow comes where the target cannot brace. The +20 to hit stays in the formula, so Clement's ruling is kept, not removed.
 - A kind with front plating (the Bulwark) can only be hurt in melee from outside its front arc, or by its stated weaknesses. That is a kind rule, written when the Bulwark is built.
-- Amends ADR 0019 ("Flanking") and ADR 0024 (armour). Shots still ignore facing (ADR 0023); ranged flanking stays about cover.
+- Amends ADR 0019 ("Flanking") and ADR 0024 (armour). Shot accuracy ignores target facing (ADR 0023). [ADR 0046](0046-bulwark.md) gives only the Bulwark directional protection against ranged damage.
 
 ### 5. Down bodies in fire and blasts
 

@@ -1,6 +1,7 @@
 //! Translate the simulation's event stream into presentation work. Commands
 //! can arrive in batches, including several moves before the next frame.
 use super::{CombatCue, ShotCue, ShotEnd};
+use crate::models::motion::CreatureAction;
 use sim::{
     battle::{Battle, Command, Side, Unit, UnitKind},
     events::Event,
@@ -25,15 +26,49 @@ pub(super) struct Pending {
 /// Keep the roster for labels and poses even when an actor leaves the map.
 pub(super) struct Before {
     pub units: Vec<Unit>,
+    contact: Option<GridPos>,
+    visible_stokers: Vec<UnitId>,
 }
 
 impl Before {
-    pub fn capture(battle: Option<&Battle>) -> Self {
+    pub fn capture(battle: Option<&Battle>, grid: &sim::grid::TileGrid, command: Command) -> Self {
         let Some(battle) = battle else {
-            return Self { units: vec![] };
+            return Self {
+                units: vec![],
+                contact: None,
+                visible_stokers: vec![],
+            };
         };
         let units = battle.units().cloned().collect();
-        Self { units }
+        let contact = command.unit_shot().and_then(|(id, target, _)| {
+            Some(sim::ranged::target_cell(
+                grid,
+                battle.unit(id)?,
+                battle.unit(target)?,
+            ))
+        });
+        // Steam can obscure its own source. Record who could see it before the pulse.
+        let visible_stokers = battle
+            .units()
+            .filter(|u| matches!(u.kind(), UnitKind::Stoker(_)))
+            .filter(|u| {
+                battle.units().any(|observer| {
+                    observer.side() == Side::Squad
+                        && observer.down().is_none()
+                        && observer.sees_unit(grid, u)
+                })
+            })
+            .map(Unit::id)
+            .collect();
+        Self {
+            units,
+            contact,
+            visible_stokers,
+        }
+    }
+
+    pub(super) fn saw_vent(&self, unit: UnitId) -> bool {
+        self.visible_stokers.contains(&unit)
     }
     fn actor(&self, id: UnitId) -> Option<&Unit> {
         self.units.iter().find(|u| u.id() == id)
@@ -61,6 +96,14 @@ impl Pending {
             rest = &rest[i + 1..];
         }
         self.cue(&before, command, reaction, rest, &mut health);
+        for event in events {
+            if let Event::Vented { unit } = *event {
+                self.combat_cues.push(CombatCue {
+                    creature: Some(CreatureAction::Vent(unit)),
+                    ..Default::default()
+                });
+            }
+        }
     }
 
     fn cue(
@@ -71,6 +114,7 @@ impl Pending {
         events: &[Event],
         health: &mut BTreeMap<UnitId, u16>,
     ) {
+        let mut creature = None;
         let mut defeated = Vec::new();
         let mut recoil = None;
         let mut destination = None;
@@ -82,7 +126,8 @@ impl Pending {
                 Event::Rail { at } => {
                     destination = Some((at, ShotEnd::Cover(sim::grid::PartKind::Prop)))
                 }
-                Event::Slam { .. }
+                Event::Vented { .. }
+                | Event::Slam { .. }
                 | Event::Displaced { .. }
                 | Event::Watching { .. }
                 | Event::Reaction { .. } => {}
@@ -120,8 +165,16 @@ impl Pending {
                         .map(|u| (u.pos(), ShotEnd::Unit(u.kind())));
                     recoil = before
                         .actor(target)
-                        .filter(|u| u.kind() == UnitKind::Standard)
+                        .filter(|u| {
+                            matches!(
+                                u.kind(),
+                                UnitKind::Standard | UnitKind::Stoker(_) | UnitKind::Bulwark
+                            )
+                        })
                         .map(|u| {
+                            if damage == 0 && u.kind() == UnitKind::Bulwark {
+                                creature = Some(CreatureAction::Block);
+                            }
                             let current = health.entry(target).or_insert(u.hp());
                             let hp = *current;
                             *current = hp.saturating_sub(damage);
@@ -139,8 +192,9 @@ impl Pending {
             | Command::Shoot { unit, target }
             | Command::LegacyShoot { unit, target } => {
                 if let (Some(actor), Some(victim)) = (before.actor(unit), before.actor(target)) {
-                    let position = reaction.map_or(victim.pos(), |(_, _, at)| at);
-                    if reaction.is_some() && events.iter().any(|e| matches!(e, Event::Hit { .. })) {
+                    let position =
+                        reaction.map_or(before.contact.unwrap_or(victim.pos()), |(_, _, at)| at);
+                    if events.iter().any(|e| matches!(e, Event::Hit { .. })) {
                         destination = Some((position, ShotEnd::Unit(victim.kind())));
                     }
                     let (to, end) = destination.unwrap_or((position, ShotEnd::Miss(victim.kind())));
@@ -166,14 +220,25 @@ impl Pending {
                 }
                 Some(unit)
             }
-            Command::Attack { unit, .. } | Command::AttackPart { unit, .. } => before
-                .actor(unit)
-                .filter(|u| matches!(u.kind(), UnitKind::Standard | UnitKind::Window))
-                .map(|_| unit),
+            Command::Attack { unit, .. } | Command::AttackPart { unit, .. } => {
+                match before.actor(unit).map(Unit::kind) {
+                    Some(UnitKind::Bulwark | UnitKind::Stoker(_)) => {
+                        creature = Some(if matches!(action, Command::AttackPart { .. }) {
+                            CreatureAction::Breach
+                        } else {
+                            CreatureAction::Strike
+                        });
+                        Some(unit)
+                    }
+                    Some(UnitKind::Standard | UnitKind::Window) => Some(unit),
+                    _ => None,
+                }
+            }
             _ => None,
         };
         if swing.is_some() || recoil.is_some() || !defeated.is_empty() {
             self.combat_cues.push(CombatCue {
+                creature,
                 swing,
                 recoil,
                 shot,
@@ -194,7 +259,7 @@ pub(super) fn visible_impact(event: &Event, before: &Before, visible: &BTreeSet<
         Event::StrayPart(part) | Event::HitCover(part) => visible.contains(&part.at),
         Event::Killed { unit } => before
             .actor(*unit)
-            .is_some_and(|u| u.side() == Side::Squad || visible.contains(&u.pos())),
+            .is_some_and(|u| u.side() == Side::Squad || u.cells().any(|p| visible.contains(&p))),
         _ => true,
     }
 }

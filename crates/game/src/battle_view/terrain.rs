@@ -123,13 +123,46 @@ impl Item {
                 }
                 Command::Attack { target, .. } => {
                     if let Some(t) = b.unit(target) {
-                        let chance = sim::battle::hit_chance(actor.pos(), t.pos(), t.facing());
-                        aim.text = Some(format!("{} · {chance}% hit", self.title));
+                        let (from, at) = actor.contact(g, t).unwrap_or((actor.pos(), t.pos()));
+                        let chance = t.melee_chance(from, at);
+                        aim.text = Some(if t.plated_from(from) {
+                            format!("{} · Front plate · 0 damage", self.title)
+                        } else {
+                            format!("{} · {chance}% hit", self.title)
+                        });
                     }
                 }
                 _ => {
                     forecast(sim, memory, aim, cmd, &self.title);
                 }
+            }
+        }
+        if self.enabled {
+            use sim::soldiers::Knack;
+            match cmd {
+                Command::Watch { .. } if actor.has_knack(Knack::Sentinel) => {
+                    aim.knacks.push(Knack::Sentinel);
+                    aim.text = Some(format!(
+                        "{} · Sentinel · two reactions · ends turn",
+                        self.title
+                    ));
+                }
+                Command::Stabilise { .. } if actor.has_knack(Knack::Medic) => {
+                    aim.knacks.push(Knack::Medic);
+                    aim.text = Some(format!(
+                        "{} · Medic · revive at {} HP",
+                        self.title,
+                        sim::soldiers::WAKE_HP
+                    ));
+                }
+                Command::Evacuate { unit, civilian } => {
+                    let count = 1 + b.usher_group(g, unit, civilian).len();
+                    if count > 1 {
+                        aim.knacks.push(Knack::Usher);
+                        aim.text = Some(format!("{} · Usher · {count} civilians", self.title));
+                    }
+                }
+                _ => {}
             }
         }
         if !self.enabled
@@ -145,11 +178,11 @@ fn ap(units: u16) -> String {
     format!("{} AP", f32::from(units) / f32::from(UNITS_PER_AP))
 }
 
-fn item(sim: &BattleSim, actor: &Unit, cmd: Command, memory: &FogMemory) -> Item {
+fn item(sim: &BattleSim, memory: &FogMemory, actor: &Unit, cmd: Command) -> Item {
     let g = sim.state().grid();
     let b = sim.battle().unwrap();
     let attack = u16::from(ATTACK_AP) * UNITS_PER_AP;
-    let shot = |mode: ShotMode| actor.weapon().map_or(0, |w| mode.ap_units(w));
+    let shot = |mode: ShotMode| actor.weapon().map_or(0, |w| mode.cost_for(w, actor));
     let (name, cost) = match cmd {
         Command::Trial { order, .. } => (
             crate::trial::label(b.trial().map(|t| t.kind()), order),
@@ -252,10 +285,18 @@ fn item(sim: &BattleSim, actor: &Unit, cmd: Command, memory: &FogMemory) -> Item
     let title = if let Some((_, id, mode)) = cmd.unit_shot() {
         let target = b.unit(id).expect("visible target");
         let chance = sim::ranged::shot_details(g, actor, target, mode)
-            .filter(|_| sim::ranged::sight(g, actor, target.pos()).is_ok())
+            .filter(|_| {
+                sim::ranged::sight(g, actor, sim::ranged::target_cell(g, actor, target)).is_ok()
+            })
             .map_or_else(
                 || "—".to_owned(),
-                |(preview, _)| format!("{}%", preview.chance),
+                |(preview, _)| {
+                    if preview.damage == 0 {
+                        "Plate".to_owned()
+                    } else {
+                        format!("{}%", preview.chance)
+                    }
+                },
             );
         format!("{chance}   ·   {}", ap(cost))
     } else {
@@ -341,7 +382,7 @@ pub(super) fn choices(
         })
     };
     let mut items = vec![];
-    let mut add = |cmd| items.push(item(sim, actor, cmd, memory));
+    let mut add = |cmd| items.push(item(sim, memory, actor, cmd));
     let (heading, owner) = if let Some((deck, to)) = rail {
         if !memory.visible.contains(&deck) {
             return None;
@@ -365,16 +406,23 @@ pub(super) fn choices(
         }
         let fixture = g.fixture(at);
         let device = g.device(at);
-        let occupant = b.units().find(|u| u.pos() == at);
+        let occupant = b.units().find(|u| u.occupies(at));
         let civilian = b.crowd().present().iter().any(|c| c.pos() == at);
         if fixture.is_some()
             && !matches!(device, Some(Device::Cart | Device::Barrel | Device::Locked))
         {
             add(Command::Interact { unit, at });
         }
-        if let Some(
-            cmd @ (Command::Attack { .. } | Command::Stabilise { .. } | Command::Evacuate { .. }),
-        ) = command_for_click(g, b, at)
+        // Tab and model picking can focus a distant corner of an adjacent body.
+        if let Some(enemy) = occupant.filter(|u| u.side() != actor.side())
+            && actor.contact(g, enemy).is_some()
+        {
+            add(Command::Attack {
+                unit,
+                target: enemy.id(),
+            });
+        } else if let Some(cmd @ (Command::Stabilise { .. } | Command::Evacuate { .. })) =
+            command_for_click(g, b, at)
         {
             add(cmd);
         }
@@ -387,6 +435,7 @@ pub(super) fn choices(
             }
         }
         if near
+            && occupant.is_none_or(|u| u.footprint() == sim::battle::Footprint::Single)
             && (occupant.is_some()
                 || civilian
                 || matches!(device, Some(Device::Cart | Device::Barrel)))
@@ -448,7 +497,11 @@ pub(super) fn choices(
         } else if let Some(u) = occupant {
             format!(
                 "{} {}  ·  {} HP",
-                if u.side() == Side::Squad {
+                if u.kind() == sim::battle::UnitKind::Bulwark {
+                    "Bulwark 2×2   ·   E"
+                } else if u.footprint() == sim::battle::Footprint::Square {
+                    "Stoker 2×2   ·   E"
+                } else if u.side() == Side::Squad {
                     "Agent"
                 } else {
                     "Enemy"
@@ -516,7 +569,7 @@ pub(super) fn shortcut(
     let Some(actor) = squad_active(sim).and_then(|u| sim.battle()?.unit(u)) else {
         return;
     };
-    let i = item(sim, actor, cmd, memory);
+    let i = item(sim, memory, actor, cmd);
     if forecast(sim, memory, aim, cmd, &i.title) && click {
         i.issue(sim);
     }
@@ -543,7 +596,7 @@ fn forecast(
     if let Command::Shove { unit, at } = command
         && let Some(actor) = b.unit(unit)
     {
-        let suffix = if let Some(target) = b.units().find(|u| u.pos() == at) {
+        let suffix = if let Some(target) = b.units().find(|u| u.occupies(at)) {
             format!(
                 "{}%",
                 sim::battle::hit_chance(actor.pos(), at, target.facing())
@@ -656,6 +709,32 @@ mod tests {
         ]);
         BattleSim::new(SimState::mission(builder.build(), 1, battle, 0))
     }
+    #[test]
+    fn every_bulwark_corner_offers_the_same_adjacent_melee_action() {
+        let names = crate::results::prototype_faction_names();
+        let mut sim = BattleSim::new(sim::battle::bulwark_study());
+        sim.send(Command::EndTurn);
+        sim.send(Command::Move {
+            unit: UnitId(2),
+            to: GridPos { x: 9, y: 5, z: 0 },
+        });
+        let body = sim.battle().unwrap().unit(UnitId(10)).unwrap();
+        let mut memory = FogMemory::default();
+        memory.visible.extend(body.cells());
+        for at in body.cells() {
+            let menu = choices(&sim, &memory, &names, at, None, None, ShotMode::Standard).unwrap();
+            let mut attacks = menu
+                .items
+                .iter()
+                .filter(|i| matches!(i.commands[0], Command::Attack { .. }));
+            let melee = attacks.next().unwrap();
+            assert!(melee.enabled && attacks.next().is_none());
+            let mut aim = ShotHover::default();
+            melee.preview(&sim, &memory, &names, &mut aim);
+            assert!(aim.text.unwrap().contains("100% hit"));
+        }
+    }
+
     #[test]
     fn shelf_menu_shows_owner_and_separates_movement_from_damage() {
         let mut sim = scene();

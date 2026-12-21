@@ -28,6 +28,12 @@ The details are in story.md, "Research structure". The project count (about 40),
 
 - If the case boards are adopted, most of their flavour lands on the story moments, for a fraction of their design work (a rough guess, not measured).
 - The open question of what gates the acts leans further toward research; the anchors' clue drops are what stop stalling, and need playtesting.
-- Missions need loot that is evidence, not only gear, so investigation needs a mechanic before research can be built. None exists yet.
+- Investigation sites now supply evidence for the first study.
 - If the case boards are adopted, they need their own UI (slots, links, half-finished threads) and rules for limiting links.
-- Nothing here is built; research is out of scope for the prototype milestone.
+- The wider research web remains a proposal.
+
+## Phase 4C.2 — heat organ study
+
+The [first project](../design/research.md#heat-organ-study) tests whether paying for knowledge changes the next encounter. A successful [Stoker case](0040-tactical-targeting.md) supplies one sample automatically. Keep the first source district. Further samples never replace the original or restart work. A defeat, a restarted attempt and the standalone arena grant no sample.
+
+Order the study once in the restored Laboratory. Immediately charge 10 funds, record 1 lab exposure and add 5 spread in the source district, up to 100. A refused order changes nothing. One day of work completes on a wait or debrief. Send the finding through Bureau mail and brief all future dispatches. Existing assignments retain their original intelligence. Exposure has no further effect until staff rules arrive. Starting projects, sharing and the rest of the web are still proposals for implementation.

@@ -222,11 +222,14 @@ fn stalled_dispatches_finish_with_fog_and_real_enemy_turns() {
                 aim,
                 toughness,
                 credit,
+                knacks: Default::default(),
                 proficiency: Default::default(),
             })
         }))
         .unwrap();
         let plan = MissionPlan {
+            stoker: None,
+            large_stoker: false,
             city_seed,
             seed,
             location,

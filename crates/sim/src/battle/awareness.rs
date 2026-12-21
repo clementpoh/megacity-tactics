@@ -85,7 +85,7 @@ impl Battle {
             if let Some(act) = acts.iter().rev().find(|a| {
                 a.noise
                     .radius()
-                    .is_some_and(|r| noise_distance(a.at, u.pos) <= r)
+                    .is_some_and(|r| u.cells().any(|p| noise_distance(a.at, p) <= r))
             }) {
                 self.leads.insert(
                     u.id,
@@ -222,7 +222,7 @@ mod tests {
         wall.hp = 100;
         g.place(at(4, 1), wall);
         let mut start = SimState::mission(g.build(), 1, Battle::new(vec![scout(1), guard(7)]), 0);
-        start.prepare(Some(Conditions::default()));
+        start.prepare(Some(Conditions::default()), None);
         let shot = replay::Command::Battle(Command::ShootPart {
             unit: SCOUT,
             at: at(4, 1),

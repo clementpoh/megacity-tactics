@@ -1,0 +1,46 @@
+{
+  "created": "2026-12-21T03:47:38+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.1",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/creatures/bulwark-angles.txt",
+  "prompt_sha256": "4bd7eb954c4285f87d5fc8ce47b4651eba5dca4289974f1d3a1a24329293fd93",
+  "prompt": "Use: A three-view character study for modelling a colossal quadrupedal creature in an isometric game. Choose ONLY the middle creature in Image 1, the one with the high fan. Show that same animal from three different viewpoints. Maintain its head, eye slits, muscular anatomy, knuckle stance, brow and distinctive fluted crown.\nRequest: Check what the player can see of its armour as the animal turns. Repaint the fan in strong honey gold with ivory bevels and ochre shadows. Trim its height by a quarter so that the animal still carries its head low. Only the front half is plated. Preserve uninterrupted, dark plum leathery skin and tendon folds from the middle of its back over both heavy hind legs. Shoulder plates end at a precise diagonal seam across each flank. A short compact square build. Convey bulk through the musculature bearing down on broad planted feet.\nComposition: Asymmetric landscape design sheet. Left 55 percent of the canvas is one LARGE, perfectly lateral side elevation of the creature in profile, head to the left, horizontal spine, the whole rump visible to the right. The fan rises only over the forelegs. A small fully clothed adult worker in plum stands beside its foreleg for scale, roughly the height of its elbow. Right 45 percent has TWO smaller views, one ABOVE the other, from a steep 45-degree tactical camera angle. Upper right shows the golden forehead and both forearms approaching the camera. Lower right shows the UNARMOURED rump as it walks away, looking down onto the animal's back with the distant crest beyond it. Keep all three animals separate, whole and grounded.\nFinish: Follow the crisp weighty painted study in Image 1. Pale warm grey seamless page, subtle short contact shadows, no panel dividers. Angular grown bone, dull gold ochre stain, fine fibrous striations. Clear light on exposed tissue.\nExclude: three frontal variants, repeated view, long tails, back armour, shiny metal, mechanical parts, balloons, gore, weapons, text, letters, numbers, logos, arrows, borders, annotations or watermarks.\nOutput: landscape 16:9.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/creatures/bulwark-v1-agy.jpg",
+      "role": "creature appearance reference",
+      "sha256": "872368e377753cd869a58c6c69aff74f300380dddcc4465011238777c4ec90ec",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "f4a8740bdf8424b69e4ef6e745fe168319379e19",
+    "branch": "codex/calyx-sections",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/creatures/bulwark-angles-v1-agy.jpg",
+    "sha256": "23ad37ac814560e26532bdffcaff5b0e109b14c3942d29cf7f60d3fa99416485",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "denied_actions": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

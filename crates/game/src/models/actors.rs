@@ -12,6 +12,8 @@ pub(crate) enum Actor {
     Squad,
     Enemy,
     Silt,
+    Bulwark,
+    Stoker,
     Window,
     Public,
     Staff,
@@ -29,10 +31,12 @@ pub(crate) enum Accent {
 }
 
 impl Actor {
-    pub(crate) const ALL: [Self; 7] = [
+    pub(crate) const ALL: [Self; 9] = [
         Self::Squad,
         Self::Enemy,
         Self::Silt,
+        Self::Bulwark,
+        Self::Stoker,
         Self::Window,
         Self::Public,
         Self::Staff,
@@ -48,6 +52,8 @@ impl Actor {
             Self::Squad => "squad",
             Self::Enemy => "enemy",
             Self::Silt => "silt",
+            Self::Bulwark => "bulwark",
+            Self::Stoker => "stoker",
             Self::Window => "window",
             Self::Public => "public",
             Self::Staff => "staff",
