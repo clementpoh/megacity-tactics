@@ -6,7 +6,7 @@
 //! `sim::events::apply_with_events`, which gives the raw event list, and once through
 //! `BattleSim::send`, the game's only command path. The lines `send` adds must be the raw events'
 //! lines, in order, with nothing extra. An event may go without a line only when the squad could
-//! not see where it happened.
+//! not see it, and then it must go without one, so the log never gives away an enemy out of sight.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -180,14 +180,22 @@ fn known_non_event_line(line: &str, command: Command) -> bool {
     }
 }
 
-/// Whether the squad could not see where `event` happened, judged on the view before the command.
-/// Only such an event may go without a line.
-fn hidden(event: &Event, view: &BTreeSet<GridPos>, units: &[Unit]) -> bool {
-    let unseen_unit = |id: UnitId| {
-        units
+/// Whether the squad could not see `event`, judged on the view before the command. Such an event
+/// gets no line, so the log never gives away an enemy out of sight; any other event must get one.
+/// An enemy that steps into view during the command counts as seen for the rest of it, so a guard
+/// shot that kills it as it appears is reported.
+fn hidden(event: &Event, view: &BTreeSet<GridPos>, units: &[Unit], events: &[Event]) -> bool {
+    let stepped_into_view = |id: UnitId| {
+        events
             .iter()
-            .find(|u| u.id() == id)
-            .is_some_and(|u| u.side() == Side::Enemy && !u.cells().all(|p| view.contains(&p)))
+            .any(|e| matches!(e, Event::Moved { unit, to } if *unit == id && view.contains(to)))
+    };
+    let unseen_unit = |id: UnitId| {
+        units.iter().find(|u| u.id() == id).is_some_and(|u| {
+            u.side() == Side::Enemy
+                && !u.cells().any(|p| view.contains(&p))
+                && !stepped_into_view(id)
+        })
     };
     match event {
         Event::Displaced { from, to, .. } => !view.contains(from) || !view.contains(to),
@@ -195,8 +203,16 @@ fn hidden(event: &Event, view: &BTreeSet<GridPos>, units: &[Unit]) -> bool {
             !view.contains(at)
         }
         Event::StrayPart(part) | Event::HitCover(part) => !view.contains(&part.at),
-        Event::Killed { unit } | Event::Vented { unit } => unseen_unit(*unit),
         Event::Moved { unit, to } => unseen_unit(*unit) && !view.contains(to),
+        Event::Hit {
+            attacker, target, ..
+        }
+        | Event::Missed { attacker, target } => unseen_unit(*attacker) && unseen_unit(*target),
+        Event::Killed { unit }
+        | Event::Vented { unit }
+        | Event::KnockedDown { unit }
+        | Event::Watching { unit }
+        | Event::TerrainMiss { unit, .. } => unseen_unit(*unit),
         _ => false,
     }
 }
@@ -205,8 +221,6 @@ fn hidden(event: &Event, view: &BTreeSet<GridPos>, units: &[Unit]) -> bool {
 struct Tally {
     /// Event kinds that reached the log at least once.
     shown: BTreeSet<&'static str>,
-    /// Events that reached the log although the squad could not see where they happened.
-    shown_unseen: BTreeMap<&'static str, usize>,
     /// Lines from `known_non_event_line`.
     non_event: usize,
     accepted: usize,
@@ -255,12 +269,13 @@ fn send_and_check(sim: &mut BattleSim, command: Command, tally: &mut Tally) -> b
         let name = variant(event).1;
         if shown {
             tally.shown.insert(name);
-            if hidden(event, &view, &units) {
-                *tally.shown_unseen.entry(name).or_default() += 1;
-            }
+            assert!(
+                !hidden(event, &view, &units, &raw),
+                "{event:?} from {command:?} was out of sight but has a cue: {new:?}"
+            );
         } else {
             assert!(
-                hidden(event, &view, &units),
+                hidden(event, &view, &units, &raw),
                 "{event:?} from {command:?} was in view but has no cue\nlog: {new:?}"
             );
         }
@@ -310,8 +325,8 @@ fn every_seen_event_in_a_played_mission_gets_exactly_one_line() {
     }
     // Shown so the run reports its coverage with `--nocapture`.
     println!(
-        "accepted {} commands; logged kinds {:?}; non-event lines {}; logged though unseen {:?}",
-        tally.accepted, tally.shown, tally.non_event, tally.shown_unseen
+        "accepted {} commands; logged kinds {:?}; non-event lines {}",
+        tally.accepted, tally.shown, tally.non_event
     );
 }
 
@@ -541,8 +556,8 @@ fn every_seen_event_in_random_play_gets_exactly_one_line() {
         }
     }
     println!(
-        "accepted {} commands; logged kinds {:?}; non-event lines {}; logged though unseen {:?}",
-        tally.accepted, tally.shown, tally.non_event, tally.shown_unseen
+        "accepted {} commands; logged kinds {:?}; non-event lines {}",
+        tally.accepted, tally.shown, tally.non_event
     );
 }
 

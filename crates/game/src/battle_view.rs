@@ -340,26 +340,10 @@ impl BattleSim {
             recorder.append(command);
         }
         let before = feedback::Before::capture(self.battle(), self.state.grid(), command);
+        // What the squad could see before the command: the log and the tracers never
+        // report an event it could not.
         let visible = self
             .battle()
-            .filter(|b| {
-                command.unit_shot().is_some()
-                    || matches!(
-                        command,
-                        Command::ShootPart { .. }
-                            | Command::TerrainShot { .. }
-                            | Command::Shove { .. }
-                            | Command::Drop { .. }
-                            | Command::AttackPart { .. }
-                            | Command::LegacyShoot { .. }
-                    )
-                    || (matches!(
-                        command,
-                        Command::Move { .. }
-                            | Command::Interact { .. }
-                            | Command::PullCivilian { .. }
-                    ) && b.units().any(|u| u.watching()))
-            })
             .map(|b| sim::fog::squad_view(self.state.grid(), b));
         let c = SimCommand::Battle(command);
         self.refusal = match apply_with_events(&mut self.state, &c) {
