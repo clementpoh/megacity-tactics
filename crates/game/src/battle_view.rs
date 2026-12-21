@@ -45,13 +45,14 @@ use crate::models::motion::{
 };
 use crate::models::silt::{bind_silt_body, pose_silt_bodies};
 use crate::models::window::{WindowReveal, bind_window_reveal, play_window_reveals, pose_windows};
-use crate::playtest::Recorder;
+use crate::playtest::{Recorder, Study};
 use crate::results::{FactionNames, PROTOTYPE_CONTEXT};
 use crate::{CellLevel, MapGrid, View};
 
 /// The running battle. Read with `state`; change only with `send`.
 #[derive(Resource)]
 pub struct BattleSim {
+    study: Option<Study>,
     plan: Option<MissionPlan>,
     state: SimState,
     /// The state the session started from, for restarts and replays.
@@ -93,6 +94,7 @@ impl<'a> Dispatch<'a> {
 impl BattleSim {
     pub fn new(state: SimState) -> Self {
         Self {
+            study: None,
             plan: None,
             start: state.clone(),
             state,
@@ -137,6 +139,9 @@ impl BattleSim {
     }
 
     pub fn storey(&self) -> crate::view::Storey {
+        if self.is_orchard() {
+            return crate::view::Storey::Hall;
+        }
         self.location()
             .map(|s| crate::view::Storey::for_area(s.area()))
             .unwrap_or_default()
@@ -152,6 +157,20 @@ impl BattleSim {
 
     pub(crate) fn dispatch(&self, plan: MissionPlan) -> Option<Dispatch<'_>> {
         (self.plan == Some(plan)).then_some(Dispatch { plan, sim: self })
+    }
+
+    pub(crate) fn is_orchard(&self) -> bool {
+        self.study == Some(Study::Orchard)
+    }
+
+    pub fn launch_study(&mut self, study: Study) {
+        self.plan = None;
+        self.study = Some(study);
+        self.start = study.start();
+        if let Some(recorder) = &mut self.recorder {
+            recorder.set_study(study, &self.start);
+        }
+        self.restart();
     }
 
     /// Start a campaign dispatch or standalone section preview.
@@ -179,6 +198,7 @@ impl BattleSim {
     }
 
     fn begin(&mut self, mission: MissionPlan, state: SimState) {
+        self.study = None;
         self.plan = Some(mission);
         self.start = state;
         if let Some(recorder) = &mut self.recorder {
@@ -194,6 +214,7 @@ impl BattleSim {
         layout: &crate::playtest::Layout,
         entries: &[crate::playtest::Entry],
     ) {
+        self.study = None;
         self.plan = Some(plan);
         self.start = layout.start(plan);
         if let Some(recorder) = &mut self.recorder {
@@ -544,6 +565,7 @@ fn issue_commands(sim: &mut BattleSim, commands: &[Command]) {
 pub fn publish_grid(
     sim: Res<BattleSim>,
     grid: Option<ResMut<MapGrid>>,
+    bounds: Option<ResMut<crate::MapBounds>>,
     playback: Option<Res<CombatPlayback>>,
     mut seen: Local<Option<u64>>,
     memory: Option<ResMut<FogMemory>>,
@@ -555,6 +577,11 @@ pub fn publish_grid(
     *seen = Some(sim.version());
     if let Some(mut memory) = memory {
         memory.refresh(&sim);
+    }
+    if let Some(mut bounds) = bounds {
+        let (width, depth, _) = sim.state().grid().dims();
+        bounds.width = f32::from(width);
+        bounds.depth = f32::from(depth);
     }
     grid.0 = sim.state().grid().clone();
 }
@@ -2356,7 +2383,10 @@ fn mouse_click(
                 format!("{action} · hold {} and click", keys.label(Bind::Shove))
             }
             sim::grid::Fixture::Device(sim::grid::Device::Locked) => action.to_owned(),
-            _ => format!("{action}  /  {prompt}"),
+            _ => match aim.text.as_deref() {
+                Some(trace) if sim.is_orchard() => format!("{action}  /  {prompt}\n{trace}"),
+                _ => format!("{action}  /  {prompt}"),
+            },
         });
         if !force_shot && !alt {
             inspection::fixture(grid, &memory, cell, &mut aim);

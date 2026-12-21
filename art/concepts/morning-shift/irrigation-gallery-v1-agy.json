@@ -1,0 +1,56 @@
+{
+  "created": "2026-12-20T23:37:12+00:00",
+  "status": "approved reference study",
+  "generator": "Antigravity CLI 1.6.1",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/morning-shift/irrigation-gallery.txt",
+  "prompt_sha256": "2a40b38fe30dad0ace4717521d5bd35104f0317e7e8e35b86e81e4c551734b56",
+  "prompt": "Use: companion environment painting, seconds after descending one flight from the commuter arcade in Image 1. Repeat its bronze lift with three glowing fan lamps and ribbed green glass on the lower landing. Image 2 gives proportions and the warm concrete of the older infrastructure immediately beneath the gardens.\nScene: a municipal pump gallery just after opening time. Camera knee high on a dry tiled maintenance ledge, looking along the waterline. The focal detail in the foreground is a row of exactly FIVE PAIRS of empty, completely dry brown work shoes. Show ten shoes as five natural pairs with air between pairs, in one receding diagonal, every pair entirely in frame, all on the dry lip facing the water. Ordinary human sized low work shoes with creases, dark soles and scuffs. Reflections start just beyond the toe line. Nobody has returned.\nComposition: left, a dry desk with a bakelite duty radio, key hook and abandoned mug. Centre middle distance, the green and bronze lift, at human scale. Right, a rectangular flooded floor beside the pump housings, standing blue-green water, a strip of dry path and a return stair beyond. Enormous sleeved irrigation pipes overhead vanish through square piers into the distance. Narrow bars of warm morning light fall through the concourse grille onto shoes and water. One small fallen orange floats beyond the shoes. Just a hint of mist escaping from a joint.\nFinish: hand-painted narrative production art, precise perspective, clear hierarchy and quiet shadow. Damp dark teal against warm mineral concrete and the amber lamps. Workable civic engineering. The quiet empty shoes should be the unsettling thing.\nExclude: people, body parts, monsters, gore, abandoned ruins, additional footwear anywhere, swimming pool, lettering, logos, numerals, captions, watermark, border.\nOutput: one wide landscape painting, 16:9.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/morning-shift/orchard-row-v1-agy.jpg",
+      "role": "Same lift and architectural continuity",
+      "sha256": "6cfe42331fe05f5ae26f70f20053e0c818ce0dc6bea8b78ea8f64e72718b78cc",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    },
+    {
+      "image": 2,
+      "path": "art/concepts/strata-v3-local.png",
+      "role": "Upper undercity construction and lighting",
+      "sha256": "cdaa56ec33e259103bd58c8e2808279ff8737b8019642e20f384783122ebad29",
+      "width": 756,
+      "height": 1344,
+      "format": "PNG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "f4a8740bdf8424b69e4ef6e745fe168319379e19",
+    "branch": "codex/calyx-sections",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/morning-shift/irrigation-gallery-v1-agy.jpg",
+    "sha256": "75caff4eca29376e2f3c71181d0449fbfc968fbac1028aa8ede3df3713d96c90",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "denied_actions": null,
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

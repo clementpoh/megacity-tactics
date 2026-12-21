@@ -17,6 +17,7 @@ The design is split by topic:
 | [fittings.md](fittings.md) | Measured furniture dimensions, worktop sockets and wear surfaces |
 | [equipment.md](equipment.md) | Weapons, armour and items: slots, wear, throwing, ammunition, the armoury and recovery |
 | [research.md](research.md) | The research web: projects, what each needs, gear owners (draft) |
+| [opening-chapter.md](opening-chapter.md) | The Morning Shift, a standalone evacuation at Orchard Row |
 | [story.md](story.md) | The threat, research and technology, campaign structure, story arc, pacing |
 | [soldiers.md](soldiers.md) | Campaign roster, rescue, recovery and progression, plus proposed knacks |
 | [campaign-balance.md](campaign-balance.md) | Headless campaign comparison, measured results and limitations |

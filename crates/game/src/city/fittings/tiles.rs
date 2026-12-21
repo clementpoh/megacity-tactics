@@ -199,6 +199,18 @@ impl Floors {
                 models.insert((style, key), meshes.add(m.mesh()));
             }
         }
+        // Limestone coping runs around the pool and along the service walk.
+        for (key, stone) in [(20, 0xb8ac92), (21, 0xc2b698)] {
+            let mut m = Batch::enamel();
+            m.block(up(0.055), Vec3::new(1., 0.15, 1.), 0., NAVY);
+            m.block(
+                up(0.142),
+                Vec3::new(0.989, 0.036, 0.989),
+                0.,
+                STONE.tint(stone),
+            );
+            models.insert((Works, key), meshes.add(m.mesh()));
+        }
         let mut runners = BTreeMap::new();
         for area in sim::sites::Building::all().flat_map(|b| b.areas().iter().copied()) {
             runners.entry(runner(area)).or_insert_with(|| {
@@ -250,6 +262,20 @@ impl Floors {
     }
     pub(super) fn crest(&self, owner: sim::grid::FactionId) -> Option<Mesh3d> {
         self.crests.get(&owner).cloned().map(Mesh3d)
+    }
+
+    pub(super) fn orchard(&self, p: GridPos, rails: Option<u8>) -> Handle<Mesh> {
+        let key = if p.z == 1 {
+            (Civic, 4 + rails.unwrap_or(0))
+        } else {
+            let base = if matches!(p.y, 4 | 13) || matches!(p.x, 0 | 17) {
+                0
+            } else {
+                20
+            };
+            (Works, base + ((p.x + p.y) % 2) as u8)
+        };
+        self.tiles[&key].clone()
     }
 
     pub(super) fn basin(&self, mask: u8) -> Handle<Mesh> {

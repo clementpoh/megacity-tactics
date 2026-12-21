@@ -1,0 +1,56 @@
+{
+  "created": "2026-12-20T23:35:26+00:00",
+  "status": "approved reference study",
+  "generator": "Antigravity CLI 1.6.1",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/morning-shift/orchard-row.txt",
+  "prompt_sha256": "5cbef1472f8cb9ad28fcf776936ec1131d308010d3e84e351bc9514696c00125",
+  "prompt": "Use: environment concept for the opening of an original tactical game. A working morning at Orchard Row, one small public arcade high inside a much larger city. Use Image 1 for the city, light and silhouette of the distant terraces, Image 2 for civic materials and street furniture.\nScene: from the west tram platform, look along a busy planted concourse at human eye level. On the left an ivory tram with a turquoise waist band is cropped by the frame, doors open. In the near foreground a porter in a rust apron leans into a two-wheeled trolley carrying a tub with a fruiting orange tree. Beyond him a short queue at a central, chamfered inspection lift in reeded bronze and bottle-green glass, with a distinctive fan of three amber lamps above the doors. A flat brass ventilation grille abuts its threshold. Wide stairs descend at both ends of the arcade. On the right, striped canvas produce stalls and a sunlit orange grove. People have individual errands. Leave generous navigable paving between them.\nComposition: a low diagonal of long morning shadows leads from the trolley to the glowing lift. The giant fluted columns and decks extend off both edges. Through their gaps glimpse receding terraces and the opaque honeycomb Canopy. A little bunting overhead. Keep the lift architectural and buildable.\nFinish: cinematic environment painting, clear large shapes, beautifully observed small gestures, brushed gouache edges, warm pale stone, vert-de-gris, orange peel, raking golden light and cool turquoise reflected shadow. Lived in and welcoming.\nExclude: text, lettering, numerals, logos, signatures, watermarks, monsters, riot, dramatic fog, empty plaza, full city panorama, neon, interface.\nOutput: one wide landscape painting, 16:9.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/calyx-eve-v3-local.png",
+      "role": "Calyx architecture and daylight",
+      "sha256": "c90839c7466236c7c82dcd6837698547804584fac6970cc3a6baf8beb77618a4",
+      "width": 1344,
+      "height": 756,
+      "format": "PNG"
+    },
+    {
+      "image": 2,
+      "path": "art/concepts/pump-street-v1-agy.jpg",
+      "role": "Street materials and furnishings",
+      "sha256": "2672b82ba56e66753acc504f6ee9aea8b9bd46998b86726e5ae6c4c5f0776157",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "f4a8740bdf8424b69e4ef6e745fe168319379e19",
+    "branch": "codex/calyx-sections",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/morning-shift/orchard-row-v1-agy.jpg",
+    "sha256": "6cfe42331fe05f5ae26f70f20053e0c818ce0dc6bea8b78ea8f64e72718b78cc",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "denied_actions": null,
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

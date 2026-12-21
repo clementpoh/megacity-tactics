@@ -40,6 +40,10 @@ The prompts, the `.json` records and only the images that were picked. Takes tha
 | [Strata](strata.txt) | [v3 local retouch](strata-v3-local.png) | Four layers, intact opaque Canopy, clean plaques and terrace farms. |
 | [Calyx Eve](calyx-eve.txt) | [v3 local retouch](calyx-eve-v3-local.png) | Title-screen reference with the hairline inside one panel and the departing liner framed by storm sky. |
 
+## The Morning Shift
+
+The [Orchard Row studies](morning-shift/README.md) follow a passenger from the tram to the inspection lift, show the irrigation gallery below and test the two floors together. Two costume sheets cover six residents and staff from all nine factions. See the [playable study](../../docs/design/opening-chapter.md).
+
 ## Faction headquarters
 
 Start with the Hub. The three institutions share a plaza, so compare them in one view. The other groups are visual comparisons. Their pairings do not assign districts or imply that both buildings share a site. The [landmark designs](../../docs/design/factions.md#headquarters) and [ADR 0031](../../docs/decisions/0031-faction-landmarks.md) describe what each shape should communicate.

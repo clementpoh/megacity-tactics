@@ -83,6 +83,10 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 | 0034.routes | Five circulation plans with distinct entries, decks, patrols and evidence, stable on revisit | Built | `venues.rs`, `objectives.rs` | `five_sections_have_distinct_entrances_upper_routes_and_evidence_pairs` | 2026-12-19 |
 | 0034.playtest | Launch and replay six standalone cases outside the campaign | Built | `playtest.rs` | `standalone_sections_launch_and_replay_without_a_campaign` | 2026-12-19 |
 | 0034.dispatch | Crews have agendas, limited availability and political effects | Built | `factions.rs` | `outside_crews_follow_their_interests_and_act_without_dispatch` | 2026-12-19 |
+| 0034.orchard | Orchard Row records and replays a three-person evacuation outside the campaign | Built | `playtest.rs` | `orchard_evacuation_replays_and_restarts_on_the_platform` | 2026-12-21 |
+| 0034.orchard-routes | Each stair independently connects both public exits to the service exit on dry ground | Built | `orchard.rs` | `both_stairs_reach_the_service_exit_on_dry_ground_without_the_lift` | 2026-12-21 |
+| 0034.orchard-steam | The gallery vent screens the lift queue across floors | Built | `orchard.rs` | `steam_delays_the_sighting_and_can_be_renewed_after_riding_the_lift` | 2026-12-21 |
+| 0034.orchard-queue | Early evacuation can prevent a Window turning | Built | `orchard.rs` | `clearing_the_queue_before_the_steam_lifts_prevents_a_turn` | 2026-12-21 |
 | 0034.sections | Each objective has valid targets with visiting staff | Built | `venues.rs` | `every_section_can_host_each_objective_and_a_visiting_team` | 2026-12-19 |
 | 0034.evidence | Two evidence sites | Built | `objectives.rs` | `investigate_two_distinct_sites_without_clearing_the_battle` | 2026-12-19 |
 | 0034.seal | Two consecutive round ends | Built | `battle.rs` | `hold_requires_consecutive_rounds` | 2026-12-19 |

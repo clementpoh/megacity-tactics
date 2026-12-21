@@ -34,6 +34,30 @@ enum DisclosureDef {
     Publish,
 }
 
+/// Hand-authored missions launched outside campaign saves.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Study {
+    Orchard,
+}
+
+impl Study {
+    pub(crate) fn start(self) -> SimState {
+        match self {
+            Self::Orchard => sim::orchard::mission(),
+        }
+    }
+    fn key(self) -> &'static str {
+        match self {
+            Self::Orchard => "orchard",
+        }
+    }
+    fn seed(self) -> u64 {
+        match self {
+            Self::Orchard => sim::orchard::SEED,
+        }
+    }
+}
+
 /// Slot order and room sockets are defined by the piece version. Preserve
 /// installed controls separately so a wiring change cannot silently replay.
 #[derive(Serialize, Deserialize, PartialEq)]
@@ -387,6 +411,23 @@ impl Recorder {
         }
     }
 
+    pub(crate) fn set_study(&mut self, study: Study, start: &SimState) {
+        self.header = Some(Header {
+            east_ward: false,
+            conditions: None,
+            squad: None,
+            layout: Some(Layout::capture(0, start)),
+            version: VERSION,
+            site: Some(study.key().into()),
+            task: None,
+            team: None,
+            owner: 0,
+            heat: 0,
+            seed: study.seed(),
+            start_hash: state_hash(start),
+        });
+    }
+
     pub(crate) fn set_mission(&mut self, mission: MissionPlan, start: &SimState) {
         let east_ward = start.battle().is_some_and(|b| b.ward().is_some());
         self.header = Some(Header {
@@ -521,7 +562,27 @@ fn read_recording(path: &Path, mut observe: impl FnMut(Command)) -> io::Result<S
             format!("unsupported replay version {version}"),
         ));
     }
-    let mut state = if version == 1 && site.is_none() {
+    let mut state = if site.as_deref() == Some(Study::Orchard.key()) {
+        let kind = Study::Orchard;
+        let study = kind.start();
+        if version < 9
+            || east_ward
+            || squad.is_some()
+            || conditions.is_some()
+            || task.is_some()
+            || team.is_some()
+            || owner != 0
+            || heat != 0
+            || seed != kind.seed()
+            || layout != Some(Layout::capture(0, &study))
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "invalid standalone study",
+            ));
+        }
+        study
+    } else if version == 1 && site.is_none() {
         prototype_mission(FactionId(owner), heat, seed)
     } else {
         let location = site

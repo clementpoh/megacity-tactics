@@ -207,6 +207,12 @@ pub(super) fn frame_squad(
             focus.0 = (focus.0.0 + dx * 1.35, focus.0.1 + dy * 1.35);
             rig.zoom(0.8);
         }
+        if sim.is_orchard() {
+            rig.frame_level(sim.storey(), 1);
+            rig.rotate(-2.65);
+            rig.zoom(2.3);
+            focus.0 = (5.6, 4.7);
+        }
         let restored = (!sim.log().is_empty())
             .then(|| squad_active(&sim).and_then(|id| start.unit(id)))
             .flatten();
@@ -439,6 +445,7 @@ pub(super) fn render(
     let tight = state.size.x < 1020. || state.size.y < 570.;
     let margin = if tight { 8. } else { 18. };
     let ui = Layout {
+        orchard: sim.is_orchard(),
         assets: &assets,
         state,
         tight,
@@ -455,6 +462,7 @@ pub(super) fn render(
 }
 
 struct Layout<'a> {
+    orchard: bool,
     assets: &'a HudAssets,
     state: &'a Snapshot,
     tight: bool,
@@ -471,6 +479,15 @@ pub(super) fn floor_label(location: Option<sim::sites::Location>, level: Option<
     }
 }
 impl Layout<'_> {
+    fn founder(&self, unit: &sim::battle::Unit) -> Option<&'static str> {
+        if !self.orchard || unit.side() != Side::Squad {
+            return None;
+        }
+        ["Sera", "Tomas", "Imani", "Ren", "Cass", "Vale"]
+            .get(usize::from(unit.id().0.checked_sub(1)?))
+            .copied()
+    }
+
     fn header(
         &self,
         commands: &mut Commands,
@@ -479,7 +496,11 @@ impl Layout<'_> {
     ) {
         let f = self.assets;
         let m = self.margin;
-        let level = floor_label(location, self.state.level);
+        let level = match (self.orchard, self.state.level) {
+            (true, Some(0)) => "Gallery".to_string(),
+            (true, Some(1)) => "Concourse".to_string(),
+            _ => floor_label(location, self.state.level),
+        };
         let narrow = self.state.size.x < 740.;
         let available = self.state.size.x
             - 2. * m
@@ -533,7 +554,7 @@ impl Layout<'_> {
                         BackgroundColor(if active { tint } else { SLATE }),
                     ))
                     .with_children(|p| {
-                        if !self.tight {
+                        if !self.tight && !self.orchard {
                             f.portrait(p, unit, 38.);
                         }
                         p.spawn(Node {
@@ -542,7 +563,10 @@ impl Layout<'_> {
                         })
                         .with_children(|p| {
                             p.spawn(f.label(
-                                format!("{tag}{}", unit.id().0),
+                                match self.founder(unit) {
+                                    Some(name) if !self.tight => format!("S{} {name}", unit.id().0),
+                                    _ => format!("{tag}{}", unit.id().0),
+                                },
                                 if self.tight { 14. } else { 17. },
                                 if active { INK } else { tint },
                                 true,
@@ -583,6 +607,27 @@ impl Layout<'_> {
                 ..column(4.)
             }))
             .with_children(|p| {
+                if sim.is_orchard()
+                    && let Some(b) = sim.battle()
+                {
+                    p.spawn(f.label("ORCHARD ROW  /  001", 14., GOLD, true));
+                    p.spawn(f.label("The Morning Shift", 16., WHITE, true));
+                    p.spawn(f.label(
+                        "Five workers missing. Escort three bystanders to safety.",
+                        14.,
+                        WHITE,
+                        false,
+                    ));
+                    p.spawn(f.label(b.objective().status(b), 14., MINT, true));
+                    if !self.tight {
+                        p.spawn(f.label(
+                            "Tram and market above · Pump gallery below",
+                            13.,
+                            MUTED,
+                            false,
+                        ));
+                    }
+                }
                 if let Some(location) = sim.location() {
                     p.spawn(f.label(location.title(), 14., GOLD, true));
                     p.spawn(f.label(location.section(), 14., MUTED, false));
@@ -711,16 +756,20 @@ impl Layout<'_> {
                     return;
                 }
                 let Some(unit) = active else { return };
-                if self.state.size.x >= 760. {
+                if !self.orchard && self.state.size.x >= 760. {
                     f.portrait(p, unit, if t { 40. } else { 58. });
                 }
                 let who = if squad { "AGENT" } else { "ENEMY" };
+                let name = unit
+                    .soldier()
+                    .map(|s| s.id.name())
+                    .or_else(|| self.founder(unit).map(str::to_owned));
                 let ap = battle.ap_units(unit.id());
                 p.spawn(column(0.)).with_children(|p| {
                     p.spawn(f.label(
-                        unit.soldier().map_or_else(
+                        name.map_or_else(
                             || format!("{who}  {:02}", unit.id().0),
-                            |s| format!("S{}  {}", unit.id().0, s.id.name()),
+                            |name| format!("S{}  {name}", unit.id().0),
                         ),
                         if t { 16. } else { 20. },
                         tint,

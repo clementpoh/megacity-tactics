@@ -1,0 +1,65 @@
+{
+  "created": "2026-12-20T23:39:36+00:00",
+  "status": "approved reference study",
+  "generator": "Antigravity CLI 1.6.1",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/morning-shift/tactical-cutaway.txt",
+  "prompt_sha256": "2a7a60fb941568780e7c4af6ecd5339672159e2b76af6c27e045fda6821fb70b",
+  "prompt": "Use: production concept for a playable two-storey encounter in one small section of a vast building. Reconstruct Image 1 on the upper deck, Image 2 on the lower, both in one connected physical structure. Image 3 supplies the distinct navy and ivory squad armour with blue and green helmets.\nComposition: one high oblique orthographic three-quarter tactical camera, looking down about 40 degrees. Cropped city block with NO roof, NO horizon. A single connected cutaway, the upper concourse occupying the back half and the exposed gallery the front half. Continuous columns, pipes and corridors vanish beyond the frame edges. Slab thickness, stair runs and headroom are clear. A standing person is a little shorter than one paving slab is wide. Leave at least twice human height between storeys.\nUpper level, left to right: cropped turquoise tram at the west platform, rust-apron porter with orange tree trolley, small queue and cream market awnings around the ribbed green glass lift with three amber fan lights, a brass floor grille next to it, eastern garden with orange trees. Clear walking lanes.\nTwo independent long straight stair flights, one at the far left edge and one at the far right edge, connect the upper level down to the near lower level. Show every tread and both landings. The same central lift shaft continues through the floor.\nLower level: left dry desk and radio at foot of the west stair, central pump room with a rectangular pool of shallow still water, huge pipe elbows, right steam valve and an open service passage beyond the east stair. One dry continuous walk around the water.\nAction: exactly six small human-scale Bureau agents from Image 4. Three on the busy upper deck and three on the lower dry route. Some looking ahead, one crouching. No combat. Clear silhouettes against the paving.\nFinish: coherent painted tactical game art with fine edges, clean pale modular surfaces, consistent perspective, soft contact shadows, warm garden light and cooler gallery. Crisp at thumbnail size.\nExclude: letters, numerals, logos, captions, instructions, interface, watermarks, diagrams, arrows, split panels, floating storeys, detached islands, exterior skyline, monsters.\nOutput: a single wide landscape cutaway, 16:9.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/morning-shift/orchard-row-v1-agy.jpg",
+      "role": "Upper level",
+      "sha256": "6cfe42331fe05f5ae26f70f20053e0c818ce0dc6bea8b78ea8f64e72718b78cc",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    },
+    {
+      "image": 2,
+      "path": "art/concepts/morning-shift/irrigation-gallery-v1-agy.jpg",
+      "role": "Lower level",
+      "sha256": "75caff4eca29376e2f3c71181d0449fbfc968fbac1028aa8ede3df3713d96c90",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    },
+    {
+      "image": 3,
+      "path": "art/concepts/squad-sheet-v1-agy.jpg",
+      "role": "Agent silhouettes and costume",
+      "sha256": "df5349839980a13e93893387dba1f69371e8200f8f829502f53d3c8ebd4852a4",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "f4a8740bdf8424b69e4ef6e745fe168319379e19",
+    "branch": "codex/calyx-sections",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/morning-shift/tactical-cutaway-v1-agy.jpg",
+    "sha256": "594d2a295370e82d8913f6d1389d9c696d3218b708d23222017fdbc6150be7bf",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "denied_actions": null,
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

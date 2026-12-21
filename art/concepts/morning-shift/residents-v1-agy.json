@@ -1,0 +1,56 @@
+{
+  "created": "2026-12-20T23:36:10+00:00",
+  "status": "approved reference study",
+  "generator": "Antigravity CLI 1.6.1",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/morning-shift/residents.txt",
+  "prompt_sha256": "a83ce099c0a4c7896bba4c210968bdd3250dcc02023ee0fd5087993294f0f4c0",
+  "prompt": "Use: civilian costume and silhouette development for the public arcade at Orchard Row. Use Image 1 for finish, anatomy and the ordinary commuter on its left. Use Image 2 for the setting's palette. Every person here is an ordinary adult resident.\nComposition: exactly six full-length adults standing side by side in ONE horizontal row, all at the same ground scale on a pale warm grey field with soft contact shadows. Separate every outline with negative space, show every shoe, give each person a relaxed weight shift and a different angle. Six distinct builds and ages. Clear light from high left. Readable shapes even from far away.\nFrom left to right: a short broad older male porter with brown skin in a brick apron over rolled ecru sleeves, curved hand trolley handle beside one hip. A tall dark-skinned fruit seller with a saffron wrap, wide teal skirt and a shallow wicker tray of oranges. The exact unturned commuter from the left of Image 1 in his sage jacket, sand trousers and diagonal brown satchel, standing naturally. A stout elderly woman with a silver bob and short plum cape clasping a folded parasol. A lanky young tram conductor with a blue pillbox cap, cropped blue jacket and waist ticket box. A middle-aged woman in an olive work smock, hair tied up, carrying a stack of square cream lunch tins by their loop. A shared family of civic work clothes, simple seams, repeated brass studs, minimal ornament.\nFinish: hand-painted full-colour character development, realistic stylised proportions, clean contour, warm natural skin tones. Accessories face the viewer and sit clear of hands.\nExclude: lettering, labels, digits, logos, watermark, footers, borders, scenic background, armed figures, extra poses, transformations, monsters, repeated faces.\nOutput: a single landscape lineup, 16:9.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/window-turn-v1-agy.jpg",
+      "role": "Character finish and everyday commuter on left only",
+      "sha256": "df622b3c843ffb2a3c5bf1217587c5ea9220f735dbd79c70f8377c4221c86ab6",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    },
+    {
+      "image": 2,
+      "path": "art/concepts/pump-street-v1-agy.jpg",
+      "role": "Civic materials and colours",
+      "sha256": "2672b82ba56e66753acc504f6ee9aea8b9bd46998b86726e5ae6c4c5f0776157",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "f4a8740bdf8424b69e4ef6e745fe168319379e19",
+    "branch": "codex/calyx-sections",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/morning-shift/residents-v1-agy.jpg",
+    "sha256": "21b2bd0ebd9d9d022baafc4a1714658922f8029c2fe4c36aff9cc4787d4e977f",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "denied_actions": null,
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

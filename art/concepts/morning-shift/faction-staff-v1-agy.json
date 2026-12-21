@@ -1,0 +1,56 @@
+{
+  "created": "2026-12-20T23:36:44+00:00",
+  "status": "approved reference study",
+  "generator": "Antigravity CLI 1.6.1",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/morning-shift/faction-staff.txt",
+  "prompt_sha256": "f95fc00ef644193b698fd5ce32248c4dc60ced86579d65966ba1edccc0258c9e",
+  "prompt": "Use: costume design lineup for nine civilian institutions in the same optimistic, bureaucratic megacity. Use Image 1 for human proportions and painterly finish, Image 2 for the civic materials. These are working representatives on an ordinary morning. Show clothes a modeller can build in sections.\nComposition: exactly NINE adult staff, one complete head-to-toe figure per institution, EVERYONE in a single evenly spaced horizontal line with all shoes visible. Each silhouette stands separately. Warm grey paper background with soft shadows below feet. Balanced mix of ages, builds and complexions. Quiet, natural three-quarter poses. Distinct colour blocks, a strong hem and one recognisable accessory apiece. The figures have the same scale and share simple brass fasteners.\nLeft to right in this precise order:\n1. Senate clerk, older woman with silver hair in a worn ivory long draped robe over trousers, flat green document folio.\n2. Pax Mutual concierge, tall dark man, angular navy suit with a single bronze shoulder stripe, boxy tablet.\n3. Wellspring engineer, petite woman wearing amber on slate, cropped insulating shoulder mantle and a round meter at belt.\n4. Watershed inspector, large man, pale blue long raincoat with navy yoke, ledger on short chain.\n5. Caisson shift supervisor, broad older woman at centre, hazard ochre overalls tied at waist, dark shirt, brass lift key, yellow hard hat.\n6. Amarant orderly, tall young man with dark curls, plum tabard and ivory sleeves, small white case.\n7. Panorama sound reporter, brown woman, bright cyan short cape jacket, studio headphones over ears and shoulder recorder.\n8. Skyward steward, wiry mature man, chalk white windproof hood folded at neck, long grey scarf, rolled white cloth.\n9. Reserve custodian, stocky woman with hair in braids, formal black high collar, thin gold piping, heavy rectangular bond box.\nFinish: painterly character sheet, crisp value design. Use stance and the outer contour of clothes to make all nine recognisable even in grey.\nExclude: text, lettering, digits, logos, watermark, captions, uniforms with armour, extra people, scenery, overlaps, duplicate poses, cut-off feet.\nOutput: one panoramic sheet in landscape orientation, 16:9.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/window-turn-v1-agy.jpg",
+      "role": "Proportions and painting style of the ordinary commuter",
+      "sha256": "df622b3c843ffb2a3c5bf1217587c5ea9220f735dbd79c70f8377c4221c86ab6",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    },
+    {
+      "image": 2,
+      "path": "art/concepts/calyx-eve-v3-local.png",
+      "role": "Civic material palette",
+      "sha256": "c90839c7466236c7c82dcd6837698547804584fac6970cc3a6baf8beb77618a4",
+      "width": 1344,
+      "height": 756,
+      "format": "PNG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "f4a8740bdf8424b69e4ef6e745fe168319379e19",
+    "branch": "codex/calyx-sections",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/morning-shift/faction-staff-v1-agy.jpg",
+    "sha256": "0cea0280624950c4098d2a240155cd2cc51ab298a8db7510eaf399dde4dd83e8",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "denied_actions": null,
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

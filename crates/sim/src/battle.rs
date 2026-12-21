@@ -537,6 +537,8 @@ pub struct Battle {
     lineup: Option<crate::soldiers::Lineup>,
     team: Option<crate::factions::FieldTeam>,
     objective: crate::objectives::Objective,
+    // Immutable exit markers copied at dispatch for the objective display.
+    pub(crate) evacuation_exits: Vec<GridPos>,
     units: Vec<(Unit, Ap)>,
     crowd: Crowd,
     round: Round,
@@ -584,6 +586,7 @@ impl Battle {
             lineup: None,
             team: None,
             objective: Default::default(),
+            evacuation_exits: Vec::new(),
             units,
             crowd,
             round,
@@ -786,6 +789,9 @@ impl Battle {
         site: Option<crate::sites::Location>,
     ) {
         self.objective = crate::objectives::Objective::new(task, grid, self, site);
+        if task == crate::objectives::Task::Evacuation {
+            self.evacuation_exits = grid.exits().to_vec();
+        }
     }
     pub fn outcome(&self) -> Option<Outcome> {
         self.objective.result(self)

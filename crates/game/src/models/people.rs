@@ -185,7 +185,10 @@ pub(crate) struct Accessories {
 pub(crate) fn bind(
     event: On<WorldInstanceReady>,
     mut commands: Commands,
-    people: Query<&CivilianMarker>,
+    (people, sim): (
+        Query<&CivilianMarker>,
+        Option<Res<crate::battle_view::BattleSim>>,
+    ),
     children: Query<&Children>,
     names: Query<&Name>,
     surfaces: Query<(&GltfMaterialName, &ChildOf)>,
@@ -205,7 +208,32 @@ pub(crate) fn bind(
     let Some((root, bones)) = rig(actor, &children, &names) else {
         return;
     };
-    let p = Profile::for_person(marker);
+    let mut p = Profile::for_person(marker);
+    let orchard = sim.is_some_and(|s| s.is_orchard());
+    let supervisor = orchard && marker.2.staff;
+    if orchard && !marker.2.staff {
+        // Wardrobe follows public roles only. A commuter's nature is private.
+        match marker.0.0 {
+            2 => {
+                p.coat = 0xd99234;
+                p.pants = 0x306c62;
+            }
+            3 => {
+                p.coat = 0x803e55;
+                p.hair = 0xc6b6a4;
+            }
+            4 => {
+                p.coat = 0xb5593c;
+                p.hair = 0xa09385;
+            }
+            5 => p.coat = 0x899066,
+            6 => {
+                p.coat = 0x324764;
+                p.pants = 0x384155;
+            }
+            _ => {}
+        }
+    }
     let free_hand = matches!(p.style, Hair::Curls | Hair::Crop | Hair::Brim);
     Bystander::bind(&mut commands, actor, root, bones, &names, free_hand);
     let scale = Vec3::new(1., p.height, p.width);
@@ -263,6 +291,8 @@ pub(crate) fn bind(
             "skin" => p.skin,
             "lips" => u32::from_be_bytes(color(p.skin).darker(0.12).to_srgba().to_u8_array()) >> 8,
             "hair" if !name.ends_with("_eye") && !name.ends_with("_lid") => p.hair,
+            "uniform" if supervisor => 0xc88930,
+            "trousers" if supervisor => 0x95632e,
             "uniform" if !marker.2.staff => p.coat,
             "trousers" if !marker.2.staff => p.pants,
             _ => continue,
@@ -297,6 +327,44 @@ pub(crate) fn bind(
     };
     let v = Vec3::new;
     let straight = Quat::IDENTITY;
+    if supervisor {
+        add(
+            face,
+            "Helmet brim",
+            &oval,
+            0xe6a329,
+            v(0.006, 0.13, 0.),
+            v(0.099, 0.009, 0.084),
+            straight,
+        );
+        add(
+            face,
+            "Hard hat",
+            &oval,
+            0xf8bc38,
+            v(0., 0.135, 0.),
+            v(0.073, 0.049, 0.067),
+            straight,
+        );
+        add(
+            chest,
+            "Lift key bow",
+            &ring,
+            0xffb32d,
+            v(0.069, 0.059, 0.042),
+            v(0.017, 0.015, 0.017),
+            Quat::from_rotation_z(std::f32::consts::FRAC_PI_2),
+        );
+        add(
+            chest,
+            "Lift key",
+            &disc,
+            0xffb32d,
+            v(0.069, 0.026, 0.042),
+            v(0.005, 0.026, 0.005),
+            straight,
+        );
+    }
     match p.style {
         Hair::Curls => {
             for i in 0..11 {

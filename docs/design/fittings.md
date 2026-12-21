@@ -133,6 +133,11 @@ The maximum comes from the highest vertex in each [cached fitting](../../crates/
 | Candles | 1.0115 | 0.5925 | Timber |
 | Files | 0.8200 | 0.5925 | Timber |
 | Tea | 0.7775 | 0.5925 | Timber |
+| Citrus | 1.7126 | 0.5400 | Timber |
+| CitrusCart | 1.3728 | 0.5400 | Metal |
+| DutyDesk | 1.2941 | 0.6700 | Metal |
+
+[Orchard Row](opening-chapter.md#playable-orchard-row-study) uses the Hall rise of 2.5. The lift surround is a separate fitting over the walkable LiftPad on each floor. Its brass roof ring reaches 1.726. The taller tree sits on the open platform. The trolley uses a shorter tree to keep the queue visible.
 
 ## Interactive fittings
 

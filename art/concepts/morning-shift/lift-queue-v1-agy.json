@@ -1,0 +1,65 @@
+{
+  "created": "2026-12-20T23:37:34+00:00",
+  "status": "approved reference study",
+  "generator": "Antigravity CLI 1.6.1",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/morning-shift/lift-queue.txt",
+  "prompt_sha256": "9f255d81a1a9ae3cfea3f34725fc00771a9e3e1eb0f23b920d6efeb0d513038e",
+  "prompt": "Use: a single narrative keyframe for a possible event after a commuter witnesses something through the floor grille. Use Image 1 for the exact location, props and sunny palette. Use Image 2 for the queue, particularly its third figure in sage with a cross-body satchel. Image 3 sets his appearance and the direction of the head tilt. Show the ordinary clothed man at the instant the posture starts to change.\nScene: the bronze lift with green ribbed glass has just opened. Its three lamps glow in a fan. In an ordinary rush-hour queue the other commuters have taken a step towards the doors. The man in sage has remained exactly where he was. A very visible single person's gap has opened ahead of him. Feet planted towards the lift, shoulders still square to it, arms hanging slack, chin low. His head alone is tilted too far towards his right shoulder, turned across the flow, his eyes fixed quietly on us. Completely human features. The unease comes from timing and posture. The people around him carry on. No one has noticed.\nComposition: view obliquely back along the queue at chest height. Lift left, brass grille below it. Our man just right of centre, visible from head to shoes against a light pillar, isolated by the gap. Older woman in plum and conductor ahead, fruit seller with oranges a little out of focus in the right foreground. A sunlit tram passing between columns in the distance. Alternate long column shadows and warm sunlight, leave his face legible.\nFinish: intimate, observant painted cinematic frame with the light, fine contours and colours of Image 1. Beautiful clear morning.\nExclude: monster stage of Image 3, anatomical mutation, feelers, wounds, glowing eyes, blank white eyes, dramatic horror lighting, sinister grin, highlighted suspect, framing devices, letters, numbers, logos, captions, watermark.\nOutput: one wide landscape painting, 16:9.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/morning-shift/orchard-row-v1-agy.jpg",
+      "role": "Inspection lift and light",
+      "sha256": "6cfe42331fe05f5ae26f70f20053e0c818ce0dc6bea8b78ea8f64e72718b78cc",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    },
+    {
+      "image": 2,
+      "path": "art/concepts/morning-shift/residents-v1-agy.jpg",
+      "role": "Residents and clothing",
+      "sha256": "21b2bd0ebd9d9d022baafc4a1714658922f8029c2fe4c36aff9cc4787d4e977f",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    },
+    {
+      "image": 3,
+      "path": "art/concepts/window-turn-v1-agy.jpg",
+      "role": "Unturned commuter and head tilt reference",
+      "sha256": "df622b3c843ffb2a3c5bf1217587c5ea9220f735dbd79c70f8377c4221c86ab6",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "f4a8740bdf8424b69e4ef6e745fe168319379e19",
+    "branch": "codex/calyx-sections",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/morning-shift/lift-queue-v1-agy.jpg",
+    "sha256": "faa726e05810b3dbf1ae023294e50299522a9f33610e4f13b35fd9350cac8bd9",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "denied_actions": null,
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

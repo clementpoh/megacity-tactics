@@ -10,6 +10,7 @@ mod identity;
 pub(crate) use hardware::Detail;
 mod materials;
 pub(crate) mod motion;
+pub(crate) mod orchard;
 use super::texture::Finish as Skin;
 mod remains;
 mod surround;
@@ -79,6 +80,9 @@ catalogue! {
     Candles => (work::TOP, Timber),
     Files => (work::TOP, Timber),
     Tea => (work::TOP, Timber),
+    Citrus => (0.54, Timber),
+    CitrusCart => (0.54, Metal),
+    DutyDesk => (0.67, Metal),
 }
 use Piece::*;
 fn livery(id: sim::grid::FactionId) -> Paint {
@@ -121,6 +125,8 @@ fn mesh(kind: Piece) -> (Mesh, Option<Mesh>) {
         Baking => work::bench(&mut m, work::Top::Bread, OAK),
         Cloth => work::bench(&mut m, work::Top::Bolts, OAK),
         Kitchen => work::bench(&mut m, work::Top::Kitchen, OAK),
+        Citrus | CitrusCart => orchard::citrus(&mut m, kind == CitrusCart),
+        DutyDesk => orchard::radio(&mut m),
         Tea => work::bench(&mut m, work::Top::Tea, OAK),
         Dial => work::bench(&mut m, work::Top::Dial, work::OCHRE),
         Orrery => work::bench(&mut m, work::Top::Orrery, OAK),
@@ -531,11 +537,13 @@ impl Fittings {
             Fitting::Desk(style) => self.desks[&style].clone(),
             Fitting::Floor(site) => self.floors.tile(site, pos, grid, rails),
             Fitting::Basin(edges) => self.floors.basin(edges),
+            Fitting::OrchardFloor => self.floors.orchard(pos, rails),
         };
         let material = match fit {
             Fitting::Floor(site) if self.floors.is_inlay(site, &mesh) => self.polished.clone(),
             Fitting::Floor(site) => self.palette.floor(site, pos),
-            Fitting::Basin(_) => self.palette.piece(Skin::Concrete),
+            Fitting::OrchardFloor if pos.z == 1 => self.palette.piece(Skin::Marble),
+            Fitting::OrchardFloor | Fitting::Basin(_) => self.palette.piece(Skin::Concrete),
             Fitting::Foot | Fitting::Landing => self.palette.piece(Skin::Steel),
             _ => self.finish.clone(),
         };
@@ -575,6 +583,7 @@ pub(crate) enum Fitting {
     Desk(Architecture),
     Floor(Location),
     Basin(u8),
+    OrchardFloor,
 }
 impl Fitting {
     pub(crate) fn name(self) -> &'static str {
@@ -585,6 +594,7 @@ impl Fitting {
             Self::Desk(_) => "desk",
             Self::Floor(_) => "floor",
             Self::Basin(_) => "basin",
+            Self::OrchardFloor => "orchard paving",
         }
     }
 
@@ -594,6 +604,7 @@ impl Fitting {
             Self::Furniture(piece) => return piece.surface(),
             Self::Desk(_) => (0.67, Debris::Timber),
             Self::Basin(_) => (basins::BED, Debris::Chips),
+            Self::OrchardFloor => (0.165, Debris::Chips),
             Self::Floor(site) => (
                 0.165,
                 if site.area() == Area::Residence {
@@ -983,6 +994,21 @@ mod tests {
                 panic!("standalone prop")
             };
             scenes.insert(scene);
+        }
+        // Standalone studies use the same catalogue but have no campaign address.
+        let orchard = sim::orchard::mission();
+        let grid = orchard.grid();
+        for (p, part) in grid.iter() {
+            let Some(part) = part else { continue };
+            let visual = orchard::visual(grid, p, crate::view::Storey::Hall);
+            if let crate::Model::Built(Fitting::Furniture(piece)) = visual.model {
+                used.insert(piece);
+            } else {
+                assert!(
+                    !matches!(part.kind, PartKind::Prop | PartKind::Wall),
+                    "{p:?}"
+                );
+            }
         }
         assert_eq!(used, Piece::ALL.iter().copied().collect());
         assert_eq!(scenes, crate::Scenery::ALL.into_iter().collect());

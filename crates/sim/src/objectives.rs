@@ -150,7 +150,7 @@ impl Objective {
                 .into_iter()
                 .collect(),
             Task::Infiltration if self.courier.is_some() => vec![EXIT],
-            Task::Evacuation => crate::prototype_map::EXITS.to_vec(),
+            Task::Evacuation => battle.evacuation_exits.clone(),
             _ => self.points.into_iter().flatten().collect(),
         }
     }

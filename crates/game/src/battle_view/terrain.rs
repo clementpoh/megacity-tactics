@@ -472,7 +472,7 @@ pub(super) fn choices(
     } else {
         return None;
     };
-    let owner = owner.map_or_else(
+    let mut owner = owner.map_or_else(
         || {
             format!(
                 "{}  ·  {}, {}",
@@ -493,6 +493,14 @@ pub(super) fn choices(
             )
         },
     );
+    if sim.is_orchard()
+        && rail.is_none()
+        && memory.visible.contains(&at)
+        && let Some(trace) = crate::city::fittings::traces::inspect(sim, at)
+    {
+        owner.push('\n');
+        owner.push_str(trace);
+    }
     let selected = items
         .iter()
         .position(|item| item.mode() == Some(mode))

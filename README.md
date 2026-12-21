@@ -138,6 +138,15 @@ To retry, press **Esc**, choose **Restart mission** and confirm. Close the windo
 | `residence` | Apartments and shared landing | Visit the terminal and return to the west exit |
 | `market` | Single-storey Pump Street delivery lane | Hold the seal through two round ends |
 | `excavation` | Caisson shaft from B42 to B38 | Collect evidence at the bottom and top |
+| `orchard` | Orchard Row tram platform and irrigation gallery | Get three bystanders to safety |
+
+Run `cargo run -- --section orchard` for [The Morning Shift](docs/design/opening-chapter.md#playable-orchard-row-study).
+The six agents start by the tram. Move alongside a bystander and click them to
+order an evacuation. **O** cycles through the three exits. Hover over the log
+beside the lift or the radio downstairs for clues. Use **F** over the lift
+when adjacent, or **X** while standing on the lift or a stair. **Enter** opens
+the keyboard cursor and tile actions. The steam below the queue clears after
+two rounds. The console next to the water releases more.
 
 In [East Ward](docs/design/east-ward.md), **O** cycles the markers. Stand on a marker and right-click your agent to act. Collect, return or transmit for 1 AP each. The nurse reaching safety lets you stay or go. Leave individually at mint exits for free, then file with **1**, **2** or **3**. Resume with `cargo run -- --resume-ward playtests/<recording>.jsonl`.
 

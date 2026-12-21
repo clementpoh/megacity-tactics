@@ -105,6 +105,7 @@ impl Plugin for MapViewPlugin {
                             city::fittings::motion::animate,
                             city::fittings::motion::lifts,
                             water::flow,
+                            city::fittings::orchard::drift,
                             mechanisms::animate,
                         )
                             .run_if(not(resource_exists::<battle_view::BattlePaused>)),
@@ -144,6 +145,7 @@ impl Plugin for MapViewPlugin {
                     destruction::observe,
                     sync_map,
                     city::fittings::show_surround,
+                    city::fittings::orchard::backdrop,
                     city::fittings::pass_trams
                         .run_if(not(resource_exists::<battle_view::BattlePaused>)),
                     animate_utilities,
@@ -367,20 +369,19 @@ fn map_assets(
     });
 }
 
+type DispatchKey = (Option<sim::sites::Location>, u64);
+
 /// Redraw the map from `MapGrid` whenever it changes: destroyed parts become rubble,
 /// and water, live wires, fire and steam appear and clear. Only cells whose look
 /// changed are respawned.
 fn sync_map(
     mut commands: Commands,
     (grid, memory): (Res<MapGrid>, Option<Res<fog::FogMemory>>),
-    blueprint: Res<MapBlueprint>,
-    sim: Option<Res<battle_view::BattleSim>>,
+    (blueprint, sim): (Res<MapBlueprint>, Option<Res<battle_view::BattleSim>>),
     assets: Option<ResMut<MapAssets>>,
     mut drawn: ResMut<DrawnCells>,
-    (mut last_site, mut history): (
-        Local<Option<(sim::sites::Location, u64)>>,
-        Local<mechanisms::History>,
-    ),
+    (mut last_site, mut history): (Local<Option<DispatchKey>>, Local<mechanisms::History>),
+    (mut orchard, mut meshes): (Local<city::fittings::orchard::Kit>, ResMut<Assets<Mesh>>),
 ) {
     let Some(mut assets) = assets else { return };
     if !drawn.0.is_empty() && !grid.is_changed() {
@@ -392,7 +393,11 @@ fn sync_map(
         .map(|battle| battle.storey())
         .unwrap_or_default();
     // Cells with identical collision properties can carry different furnishings.
-    let dispatch = sim.as_ref().and_then(|s| site.map(|a| (a, s.generation())));
+    let is_orchard = sim.as_ref().is_some_and(|s| s.is_orchard());
+    let dispatch = sim
+        .as_ref()
+        .filter(|_| site.is_some() || is_orchard)
+        .map(|s| (site, s.generation()));
     if *last_site != dispatch {
         for (_, _, entity) in drawn.0.values() {
             commands.entity(*entity).despawn();
@@ -403,6 +408,13 @@ fn sync_map(
     let original = sim
         .as_ref()
         .map_or(&blueprint.0, |battle| battle.start().grid());
+    let resolve = |pos, look| {
+        if is_orchard && matches!(look, Look::Part(Shape::Slab | Shape::Block | Shape::Low, _)) {
+            Some(city::fittings::orchard::visual(original, pos, storey))
+        } else {
+            Visual::resolve(site, pos, original, look, storey)
+        }
+    };
     let mut wanted = BTreeMap::new();
     for (pos, _) in grid.0.iter() {
         let live;
@@ -414,9 +426,9 @@ fn sync_map(
             }
         };
         for &(layer, look) in looks {
-            let mut model = Visual::resolve(site, pos, original, look, storey);
+            let mut model = resolve(pos, look);
             if let Some(visual) = &mut model
-                && let Some(site) = site
+                && (is_orchard || site.is_some())
                 && layer == Layer::Part
                 && !matches!(look, Look::Part(Shape::Heap, _))
             {
@@ -424,12 +436,14 @@ fn sync_map(
                     .as_ref()
                     .and_then(|m| m.detail(pos))
                     .unwrap_or_else(|| city::fittings::Detail::observe(&grid.0, pos));
-                if let Model::Built(fit) = visual.model {
-                    visual.detail.story(site, pos, fit);
-                }
-                if visual.detail.replaces() {
-                    visual.model = Model::Built(city::fittings::Fitting::Floor(site));
-                    visual.rotation = Quat::IDENTITY;
+                if let Some(site) = site {
+                    if let Model::Built(fit) = visual.model {
+                        visual.detail.story(site, pos, fit);
+                    }
+                    if visual.detail.replaces() {
+                        visual.model = Model::Built(city::fittings::Fitting::Floor(site));
+                        visual.rotation = Quat::IDENTITY;
+                    }
                 }
             }
             wanted.insert((pos, layer), (look, model));
@@ -490,7 +504,8 @@ fn sync_map(
         let pool = matches!(
             look,
             Look::Surface(SurfaceShade::Water | SurfaceShade::Electrified)
-        ) && site.is_some_and(|s| city::fittings::basins::contains(s, original, pos));
+        ) && (is_orchard && original.permanent_pool(pos)
+            || site.is_some_and(|s| city::fittings::basins::contains(s, original, pos)));
         let height = storey.base(pos.z)
             + match look {
                 Look::Part(_, _) => 0.0,
@@ -526,6 +541,9 @@ fn sync_map(
             assets
                 .fittings
                 .install(&mut entity, fit, site, pos, original, detail);
+            if is_orchard {
+                orchard.install(&mut entity, &assets.fittings, &mut meshes, pos, fit, detail);
+            }
         } else if let Some(Visual {
             model: Model::Scene(model),
             ..
@@ -536,9 +554,7 @@ fn sync_map(
                 && part.kind != PartKind::Rubble
             {
                 let (shape, shade) = part_look(part);
-                if let Some(intact) =
-                    Visual::resolve(site, pos, original, Look::Part(shape, shade), storey)
-                {
+                if let Some(intact) = resolve(pos, Look::Part(shape, shade)) {
                     assets
                         .fittings
                         .ruins(&mut entity, intact, transform.rotation);
@@ -555,6 +571,8 @@ fn sync_map(
                 }
                 assets.atmosphere.dress(&mut entity, model, transform);
             }
+        } else if is_orchard && look == Look::Steam {
+            orchard.steam(&mut entity, &mut meshes, &assets.effects[&look], pos);
         } else {
             let mesh = match look {
                 _ if pool => assets.pools.sheet(pos),

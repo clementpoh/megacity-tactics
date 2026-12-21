@@ -16,6 +16,7 @@ fn main() -> std::io::Result<()> {
     let mut args = std::env::args_os().skip(1);
     let mut section = None;
     let mut ward = None;
+    let mut orchard = false;
     let mut path = std::path::PathBuf::from("saves/campaign.json");
     if let Some(flag) = args.next() {
         if flag == "--replay"
@@ -36,13 +37,15 @@ fn main() -> std::io::Result<()> {
         {
             if id == "east-ward" {
                 ward = Some(None);
+            } else if id == "orchard" {
+                orchard = true;
             } else {
                 let (_, plan) = megacity_tactics::playtest::sections()
                     .find(|(name, _)| id == *name)
                     .ok_or_else(|| {
                         std::io::Error::other(concat!(
                             "choose a section with --section ",
-                            "senate|amarant|caisson|residence|market|excavation|east-ward"
+                            "senate|amarant|caisson|residence|market|excavation|east-ward|orchard"
                         ))
                     })?;
                 section = Some(plan);
@@ -108,6 +111,10 @@ fn main() -> std::io::Result<()> {
             .resource_mut::<BattleSim>()
             .launch_ward(file.as_deref())?;
         app.insert_resource(fog);
+    } else if orchard {
+        app.world_mut()
+            .resource_mut::<BattleSim>()
+            .launch_study(megacity_tactics::playtest::Study::Orchard);
     } else if let Some(plan) = section {
         app.world_mut().resource_mut::<BattleSim>().launch(plan);
     } else {

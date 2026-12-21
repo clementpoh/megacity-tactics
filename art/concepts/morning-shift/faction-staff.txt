@@ -1,0 +1,15 @@
+Use: costume design lineup for nine civilian institutions in the same optimistic, bureaucratic megacity. Use Image 1 for human proportions and painterly finish, Image 2 for the civic materials. These are working representatives on an ordinary morning. Show clothes a modeller can build in sections.
+Composition: exactly NINE adult staff, one complete head-to-toe figure per institution, EVERYONE in a single evenly spaced horizontal line with all shoes visible. Each silhouette stands separately. Warm grey paper background with soft shadows below feet. Balanced mix of ages, builds and complexions. Quiet, natural three-quarter poses. Distinct colour blocks, a strong hem and one recognisable accessory apiece. The figures have the same scale and share simple brass fasteners.
+Left to right in this precise order:
+1. Senate clerk, older woman with silver hair in a worn ivory long draped robe over trousers, flat green document folio.
+2. Pax Mutual concierge, tall dark man, angular navy suit with a single bronze shoulder stripe, boxy tablet.
+3. Wellspring engineer, petite woman wearing amber on slate, cropped insulating shoulder mantle and a round meter at belt.
+4. Watershed inspector, large man, pale blue long raincoat with navy yoke, ledger on short chain.
+5. Caisson shift supervisor, broad older woman at centre, hazard ochre overalls tied at waist, dark shirt, brass lift key, yellow hard hat.
+6. Amarant orderly, tall young man with dark curls, plum tabard and ivory sleeves, small white case.
+7. Panorama sound reporter, brown woman, bright cyan short cape jacket, studio headphones over ears and shoulder recorder.
+8. Skyward steward, wiry mature man, chalk white windproof hood folded at neck, long grey scarf, rolled white cloth.
+9. Reserve custodian, stocky woman with hair in braids, formal black high collar, thin gold piping, heavy rectangular bond box.
+Finish: painterly character sheet, crisp value design. Use stance and the outer contour of clothes to make all nine recognisable even in grey.
+Exclude: text, lettering, digits, logos, watermark, captions, uniforms with armour, extra people, scenery, overlaps, duplicate poses, cut-off feet.
+Output: one panoramic sheet in landscape orientation, 16:9.

@@ -89,14 +89,15 @@ fn daylight() -> Transform {
 pub(super) fn section_light(
     sim: Option<Res<BattleSim>>,
     paused: Option<Res<BattlePaused>>,
-    (keys, menu): (
+    (keys, menu, view): (
         crate::controls::Keyboard,
         Option<Res<crate::battle_view::Menu>>,
+        Option<Res<crate::View>>,
     ),
     mut steady: Local<bool>,
     disturbance: Res<Disturbance>,
     mut lights: Query<(&mut Transform, &mut DirectionalLight)>,
-    mut last: Local<Option<(Option<sim::sites::Location>, f32)>>,
+    mut last: Local<Option<(Option<sim::sites::Location>, bool, f32)>>,
 ) {
     // Restore ordinary daylight before the outbound flight saves this
     // transform. Leave the city rig alone on subsequent frames.
@@ -109,16 +110,22 @@ pub(super) fn section_light(
     {
         *steady = !*steady;
     }
+    let gallery =
+        sim.as_ref().is_some_and(|s| s.is_orchard()) && view.is_some_and(|v| !v.0.shows(1));
     let site = sim.and_then(|s| s.location());
     let amount = if *steady { 0. } else { disturbance.amount() };
-    let previous = last.replace((site, amount));
+    let previous = last.replace((site, gallery, amount));
     if paused.is_some() {
         *last = None;
     }
-    if previous == Some((site, amount)) {
+    if previous == Some((site, gallery, amount)) {
         return;
     }
-    let (tint, lux) = site.map_or((Color::srgb(1., 0.93, 0.81), 10500.), section_sun);
+    let (tint, lux) = if gallery {
+        (Color::srgb(0.64, 0.82, 0.95), 1450.)
+    } else {
+        site.map_or((Color::srgb(1., 0.93, 0.81), 10500.), section_sun)
+    };
     for (mut pose, mut sun) in &mut lights {
         pose.rotation = Quat::from_rotation_y(-0.48 * amount) * daylight().rotation;
         sun.color = tint.mix(&Color::srgb(0.57, 0.77, 1.), amount);

@@ -12,6 +12,7 @@ pub mod headquarters;
 pub mod heat;
 pub mod los;
 pub mod objectives;
+pub mod orchard;
 pub mod path;
 pub mod pressure;
 pub mod prototype_map;

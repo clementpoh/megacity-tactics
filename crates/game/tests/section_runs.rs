@@ -228,3 +228,52 @@ fn two_level_recording_without_a_floor_count_still_loads() {
         state_hash(sim.state())
     );
 }
+
+#[test]
+fn orchard_evacuation_replays_and_restarts_on_the_platform() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut sim = BattleSim::new(sim::prototype_map::prototype_state());
+    sim.record_to(dir.path().into());
+    sim.launch_study(megacity_tactics::playtest::Study::Orchard);
+    let start = state_hash(sim.state());
+    assert_eq!(start, state_hash(&sim::orchard::mission()));
+    let mut calls = 0;
+    for _ in 0..300 {
+        let battle = sim.battle().unwrap();
+        if battle.outcome().is_some() {
+            break;
+        }
+        let unit = battle.active().unwrap();
+        let grid = sim.state().grid();
+        let orders = if battle.unit(unit).unwrap().side() == Side::Enemy {
+            plan_turn(grid, battle)
+        } else {
+            vec![order(grid, battle, unit)]
+        };
+        for command in orders {
+            if sim.battle().unwrap().outcome().is_some() {
+                break;
+            }
+            sim.send(command);
+            assert_eq!(sim.refusal(), None, "{command:?}");
+            calls += usize::from(matches!(command, Command::Evacuate { .. }));
+        }
+    }
+    assert!(calls > 0);
+    assert_eq!(sim.battle().unwrap().outcome(), Some(Outcome::SquadWon));
+    let path = std::fs::read_dir(dir.path())
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    assert_eq!(
+        state_hash(&replay_file(&path).unwrap()),
+        state_hash(sim.state())
+    );
+    sim.restart();
+    assert_eq!(state_hash(sim.state()), start);
+    assert!(sim.log().is_empty());
+    assert!(sim.launch_ward(Some(&path)).is_err());
+    assert_eq!(state_hash(sim.state()), start);
+}

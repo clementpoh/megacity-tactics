@@ -1,5 +1,6 @@
 //! Capture Calyx, the tour, an incident file, mail, the headquarters and a Hub deployment.
 //! Run with `cargo run --example calyx_landmarks_check -- <directory> [width height]`.
+//! Append `orchard` for the opening, both decks, four details and a live descent.
 //! Append `sections` after the dimensions for six sets of tactical views.
 //! Use `areas` instead for one front section per area in registry order.
 //! Frame 0 of each set uses normal fog. Frames 1 and 2 are terrain studies.
@@ -88,7 +89,17 @@ fn main() {
     })
     .add_plugins(ResultsPlugin)
     .insert_resource(prototype_faction_names());
-    if mode.as_deref() == Some("profile") {
+    if mode.as_deref() == Some("orchard") {
+        app.world_mut()
+            .resource_mut::<megacity_tactics::battle_view::BattleSim>()
+            .launch_study(megacity_tactics::playtest::Study::Orchard);
+        app.init_resource::<Study>()
+            .add_systems(PreUpdate, orchard_tour.after(bevy::input::InputSystems))
+            .add_systems(
+                Update,
+                study.after(megacity_tactics::fog::apply_terrain_fog),
+            );
+    } else if mode.as_deref() == Some("profile") {
         profile::setup(&mut app);
     } else if matches!(
         mode.as_deref(),
@@ -301,6 +312,86 @@ fn tour(
             target.rig.zoom(-3.);
         }
         99 => capture(&mut commands, &camera, &out, index * 10 + 2),
+        _ => {}
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn orchard_tour(
+    mut frame: Local<usize>,
+    pending: Query<(), With<Screenshot>>,
+    mut commands: Commands,
+    mut target: ResMut<megacity_tactics::camera::CameraTarget>,
+    mut view: ResMut<megacity_tactics::View>,
+    mut reveal: ResMut<Study>,
+    mut gizmos: ResMut<GizmoConfigStore>,
+    mut sim: ResMut<megacity_tactics::battle_view::BattleSim>,
+    mut hud: Query<&mut Visibility, (With<Node>, Without<ChildOf>)>,
+    camera: Single<&RenderTarget, With<Camera3d>>,
+    out: Res<Output>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    let n = *frame;
+    *frame += 1;
+    // Leave the ordinary controls and visibility intact for both live frames.
+    if matches!(n, 46 | 226) {
+        for (_, config, _) in gizmos.iter_mut() {
+            config.enabled = n == 226;
+        }
+    }
+    if (46..=225).contains(&n) {
+        for mut vis in &mut hud {
+            *vis = Visibility::Hidden;
+        }
+    }
+    match n {
+        45 | 75 | 105 | 135 | 165 | 195 | 225 => {
+            capture(&mut commands, &camera, &out, (n - 45) / 30)
+        }
+        46 | 76 | 106 | 136 | 166 | 196 => {
+            reveal.0 = true;
+            let (level, focus, yaw, zoom) = match n {
+                46 => (1, (9., 6.8), -2.68, 7.1),
+                76 => (0, (8.7, 8.3), -2.45, 3.8),
+                106 => (1, (9.9, 1.7), -2.14, 0.),
+                136 => (0, (8.7, 11.5), -2.68, -1.),
+                166 => (1, (3.3, -0.05), -2.75, -1.5),
+                _ => (1, (8.95, 2.56), -2.81, -0.65),
+            };
+            view.0 = view.0.at(level);
+            target.focus = focus;
+            target.rig = default();
+            target.rig.rotate(yaw);
+            target.rig.zoom(zoom);
+        }
+        226 => {
+            reveal.0 = false;
+            sim.restart();
+        }
+        228 => {
+            for (x, y) in [(5, 3), (6, 4), (7, 5)] {
+                sim.send(sim::battle::Command::Move {
+                    unit: sim::turn::UnitId(1),
+                    to: sim::grid::GridPos { x, y, z: 1 },
+                });
+                assert_eq!(sim.refusal(), None);
+            }
+        }
+        260..=265 => sim.send(sim::battle::Command::EndTurn),
+        300 => {
+            sim.send(sim::battle::Command::Interact {
+                unit: sim::turn::UnitId(1),
+                at: sim::orchard::LIFT,
+            });
+            assert_eq!(sim.refusal(), None);
+        }
+        343 => {
+            assert_eq!(view.0.focused_level(), Some(0));
+            capture(&mut commands, &camera, &out, 7);
+        }
+        _ if n > 343 && pending.is_empty() => {
+            exit.write(AppExit::Success);
+        }
         _ => {}
     }
 }

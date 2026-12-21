@@ -180,8 +180,11 @@ pub(super) fn desk_model(area: Area) -> Option<Piece> {
 }
 
 pub(crate) fn inspect(sim: &crate::battle_view::BattleSim, cell: GridPos) -> Option<&'static str> {
-    let site = sim.location()?;
     let part = sim.state().grid().get(cell)?;
+    if sim.is_orchard() && part.kind != PartKind::Rubble {
+        return super::orchard::inspect(cell);
+    }
+    let site = sim.location()?;
     if cell == desk(site) && part.kind == PartKind::Prop {
         return Some(detail(site));
     }
