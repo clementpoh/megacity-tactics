@@ -308,7 +308,7 @@ fn a_playtest_recording_replays_after_a_restart() {
     let site = city(&app).campaign.mission().unwrap().location;
     let data = std::fs::read_to_string(&first).unwrap();
     let header: serde_json::Value = serde_json::from_str(data.lines().next().unwrap()).unwrap();
-    assert_eq!(header["version"], 11);
+    assert_eq!(header["version"], 12);
     assert_eq!(
         header["task"],
         city(&app).campaign.mission().unwrap().task.name()
@@ -712,7 +712,7 @@ fn a_version_two_campaign_migrates_only_after_replay_validation() {
     );
     let mut json: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(json["version"], 9);
+    assert_eq!(json["version"], 10);
     assert_eq!(json["active"]["hash"], state_hash(sim.state()));
     assert!(!json["terrain"].as_array().unwrap().is_empty());
     json["active"]["hash"] = sim::replay::legacy_state_hash(sim.state()).into();

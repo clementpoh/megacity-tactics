@@ -159,7 +159,13 @@ Provisional (ADR 0012). Scrutiny is how many eyes are on a district, not how muc
 
 Civilians, including visiting staff, press and unturned Windows, start with **3 HP**. Strays, blasts and impacts deal their actual damage. Injured bystanders who can walk flee or continue evacuating. At zero HP they hold their tile and bleed out over three civilian phases. They cannot move, witness, turn or take evacuation orders while down. Another damaging impact kills them. Fire deals 2 damage per phase and accelerates bleeding. Live water stops movement for the phase.
 
-Click a visible bleeding civilian within melee reach or choose **Stabilise** in the keyboard tile menu for **2 AP**. This puts out burning. After three civilian phases they wake with 1 HP. A fire still on their tile can reignite them. A Window that saw a horror before collapsing can turn on waking. [ADR 0028](../decisions/0028-rules-consistency-fixes.md#implementation-status) records the phase order and compatibility rules.
+Click a visible bleeding civilian within melee reach or choose **Stabilise** in the keyboard tile menu for **2 AP**. This puts out burning. After three civilian phases they wake with 1 HP. A fire still on their tile can reignite them. A Window that saw a horror before collapsing can turn on waking.
+
+**Moving casualties.** Open the tile menu on a downed civilian. **Pull back** moves the agent one step away and the patient into the space the agent left. Budget the step plus 1 AP. **Pick up** costs 1 AP and doubles movement costs, including lifts. Bleeding continues. Use the carrier’s menu to stabilise the passenger or hand them over on an exit for free. **Set down** on a clear adjacent tile costs 1 AP. A stable passenger waits to wake until they are back on the ground. [ADR 0027](../decisions/0027-unconscious-bleeding-out-and-captives.md#civilian-transport-2026-12-21) covers transfer, loss of the carrier and extraction.
+
+**Timing check.** Run `cargo run -p sim --example rescue_audit` for the deployment snapshot. Each person is a separate hypothetical collapse. The audit freezes occupants and prices a route into first-aid reach, including stairs, a lift where useful and 2 AP for treatment. With three full turns at 4 AP, one agent has at most 12 AP. A late collapse or fire reduces that budget. In Orchard Row 8 of 9 starting positions fit within 12 AP, in East Ward 4 of 9 and in The Last Tram 1 of 9. The nurse costs 24 AP and Mira costs 14 AP from the entrance. These figures measure the need to position rescuers in advance. They do not measure how often someone actually collapses, how well players notice them or how often a rescue succeeds.
+
+[ADR 0028](../decisions/0028-rules-consistency-fixes.md#implementation-status) records the phase order and compatibility rules.
 
 | Worst harm per person | Scrutiny | Base suppression | Host standing |
 | --- | --- | --- | --- |

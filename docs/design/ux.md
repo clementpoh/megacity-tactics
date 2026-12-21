@@ -99,6 +99,8 @@ A click that would be refused shows its reason from `explain` before the click, 
 
 **Civilian rescue is playable.** Hover or use the tile menu to inspect a visible civilian. The person lies down at zero HP. The upper right panel shows the three most urgent visible patients, with bleeding ahead of stable cases and a count of any others. The deadline includes current fire exposure. Click an adjacent bleeding civilian or choose **Stabilise** in the menu for 2 AP. The combat log records visible changes, including stabilisation, waking and death.
 
+A coral cross and corner marks flag a bleeding patient. Mint marks a stable patient. Fire danger takes priority over the wake countdown. Open the patient’s menu with right-click or the keyboard cursor to pull them back or pick them up. The carrier’s panel shows the civilian ID and double movement cost. Open the carrier’s menu for treatment or to evacuate the patient on an exit. Select an adjacent free tile to put them down. The last-departure preview includes the passenger.
+
 The following marker treatments remain proposals.
 
 - Each unit shows health as pips on its marker, with a second row for armour points (ADR 0024). No body diagram: ADR 0024 settled on no location damage.

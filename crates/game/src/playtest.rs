@@ -20,7 +20,7 @@ use sim::{
     results::Disclosure,
 };
 
-const VERSION: u8 = 11;
+const VERSION: u8 = 12;
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "TrialKind", rename_all = "snake_case")]
 enum TrialKindDef {
@@ -326,6 +326,24 @@ enum CommandDef {
         at: GridPos,
     },
 
+    PullCivilian {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "CivilianIdDef")]
+        civilian: CivilianId,
+    },
+    CarryCivilian {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "CivilianIdDef")]
+        civilian: CivilianId,
+    },
+    SetDownCivilian {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "GridPosDef")]
+        to: GridPos,
+    },
     StabiliseCivilian {
         #[serde(with = "UnitIdDef")]
         unit: UnitId,
@@ -783,6 +801,18 @@ mod targeting_recordings {
         assert_eq!(old.0, Command::LegacyShoot { unit, target });
         for command in [
             old.0,
+            Command::PullCivilian {
+                unit,
+                civilian: CivilianId(1),
+            },
+            Command::CarryCivilian {
+                unit,
+                civilian: CivilianId(1),
+            },
+            Command::SetDownCivilian {
+                unit,
+                to: sim::prototype_map::WATER_MAIN_AT,
+            },
             Command::StabiliseCivilian {
                 unit,
                 civilian: CivilianId(1),

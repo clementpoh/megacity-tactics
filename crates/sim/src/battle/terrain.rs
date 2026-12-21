@@ -123,6 +123,7 @@ impl Battle {
             if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
                 u.pos = to;
             }
+            self.crowd.follow(id, to);
             e.events.push(Event::Moved { unit: id, to });
             self.hurt_at(e, to, land.damage);
             if self.unit(id).is_some_and(|u| u.down.is_none()) {

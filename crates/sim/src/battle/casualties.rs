@@ -79,7 +79,7 @@ impl Battle {
             .crowd
             .get(civilian)
             .ok_or(BattleError::UnknownCivilian)?;
-        if !in_melee_reach(grid, actor.pos, patient.pos()) {
+        if patient.carrier() != Some(unit) && !in_melee_reach(grid, actor.pos, patient.pos()) {
             return Err(BattleError::NotAdjacent);
         }
         let ap = self

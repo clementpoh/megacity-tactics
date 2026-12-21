@@ -8,6 +8,7 @@
 mod awareness;
 mod casualties;
 mod encoding;
+pub mod rescue;
 mod terrain;
 pub mod trial;
 pub mod ward;
@@ -361,6 +362,18 @@ pub enum Command {
         unit: UnitId,
         at: GridPos,
     },
+    PullCivilian {
+        unit: UnitId,
+        civilian: CivilianId,
+    },
+    CarryCivilian {
+        unit: UnitId,
+        civilian: CivilianId,
+    },
+    SetDownCivilian {
+        unit: UnitId,
+        to: GridPos,
+    },
     StabiliseCivilian {
         unit: UnitId,
         civilian: CivilianId,
@@ -453,6 +466,7 @@ impl Command {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BattleError {
+    HandsFull,
     Unavailable,
     NotActive,
     UnknownUnit,
@@ -557,6 +571,13 @@ impl Battle {
     #[cfg(debug_assertions)]
     pub(crate) fn assert_invariants(&self) {
         use crate::ap::AP_CAP;
+        for c in self.crowd.present() {
+            if let Some(id) = c.carrier() {
+                debug_assert!(c.down().is_some());
+                debug_assert_eq!(self.unit(id).map(Unit::pos), Some(c.pos()));
+                debug_assert_eq!(self.crowd.passenger(id).map(Civilian::id), Some(c.id()));
+            }
+        }
 
         debug_assert!(
             self.units
@@ -878,8 +899,9 @@ impl Battle {
                 continue;
             };
             for next in step_cells(pos) {
-                let Some(left) =
-                    step_cost(&board, pos, next).and_then(|cost| pool.checked_sub(cost))
+                let Some(left) = current
+                    .movement_cost(&board, id, pos, next)
+                    .and_then(|cost| pool.checked_sub(cost))
                 else {
                     continue;
                 };
@@ -1007,10 +1029,12 @@ impl Battle {
         // A deliberate drop can itself incapacitate its actor before the
         // hazard queue runs. Ordinary end-turn commands have already advanced.
         let initial = self.active();
+        self.check_hands(grid, command)?;
         self.apply_command(grid, &mut effects, command, roll)?;
         let actor = if matches!(
             command,
-            Command::Drop { .. }
+            Command::PullCivilian { .. }
+                | Command::Drop { .. }
                 | Command::Interact { .. }
                 | Command::Shove { .. }
                 | Command::Trial { .. }
@@ -1081,6 +1105,7 @@ impl Battle {
             }
         }
         if let Command::Move { unit, .. }
+        | Command::PullCivilian { unit, .. }
         | Command::Interact { unit, .. }
         | Command::Drop { unit, .. } = command
             && let Some(actor) = self
@@ -1141,7 +1166,7 @@ impl Battle {
             Command::Interact { unit, at } => self.interact(grid, effects, unit, at),
             Command::Move { unit, to } => {
                 self.require_up(unit)?;
-                self.move_unit(grid, unit, to)?;
+                self.move_unit(grid, unit, to, 0)?;
                 effects.events.push(Event::Moved { unit, to });
                 self.step_onto_surface(grid, effects, unit);
                 Ok(())
@@ -1206,6 +1231,9 @@ impl Battle {
             }
             Command::Delay { unit } => self.delay(grid, effects, unit),
             Command::Turn { unit, facing } => self.turn(unit, facing),
+            Command::PullCivilian { unit, civilian } => self.pull(grid, effects, unit, civilian),
+            Command::CarryCivilian { unit, civilian } => self.pick_up(grid, unit, civilian),
+            Command::SetDownCivilian { unit, to } => self.set_down(grid, unit, to),
             Command::StabiliseCivilian { unit, civilian } => {
                 self.stabilise_civilian(grid, unit, civilian)
             }
@@ -1328,7 +1356,7 @@ impl Battle {
         let fixture = grid.fixture(at).ok_or(BattleError::Unavailable)?;
         let ap = self
             .ap_of(id)
-            .spend(INTERACT_AP * UNITS_PER_AP)
+            .spend(self.interaction_cost(id, fixture))
             .ok_or(BattleError::NotEnoughAp)?;
         match fixture {
             Fixture::Door | Fixture::Console { .. } => {
@@ -1357,6 +1385,7 @@ impl Battle {
                     .find(|(actor, _)| actor.id == id)
                     .ok_or(BattleError::UnknownUnit)?;
                 actor.pos = to;
+                self.crowd.follow(id, to);
                 effects.events.push(Event::Moved { unit: id, to });
             }
         }
@@ -1481,6 +1510,7 @@ impl Battle {
         grid: &mut TileGrid,
         id: UnitId,
         to: GridPos,
+        extra: u16,
     ) -> Result<(), BattleError> {
         self.require_active(id)?;
         if !grid.in_bounds(to) {
@@ -1508,7 +1538,10 @@ impl Battle {
             return Err(BattleError::NeedsWater);
         }
         // ADR 0007: rubble costs double, by the same cost rule as pathfinding.
-        let mut cost = step_cost(grid, from, to).ok_or(BattleError::Blocked)?;
+        let mut cost = self
+            .movement_cost(grid, id, from, to)
+            .ok_or(BattleError::Blocked)?
+            + extra;
         if grid.walk_door(to) && self.unit(id).is_some_and(|u| u.side == Side::Enemy) {
             cost = cost.saturating_sub(crate::grid::DOOR_STEP_UNITS as u16);
         }
@@ -1525,6 +1558,7 @@ impl Battle {
                 u.facing = dir;
             }
         }
+        self.crowd.follow(id, to);
         self.advance_patrol(id, to);
         Ok(())
     }
@@ -2006,6 +2040,9 @@ impl Battle {
     }
 
     fn remove(&mut self, id: UnitId, effects: &mut ActionEffects) {
+        if let Some(pos) = self.unit(id).map(Unit::pos) {
+            self.crowd.unload(id, pos, false);
+        }
         self.drop_register(id);
         effects.events.push(Event::Killed { unit: id });
         self.units.retain(|(u, _)| u.id != id);

@@ -17,7 +17,7 @@ Clement set the guiding principle for resolving them on 2026-12-17: **things sho
 
 ### Civilian casualties, 2026-12-21
 
-Civilians have 3 HP. Ordinary impact damage applies once, including strays, each blast, falls, slams and dropped loads. A forced landing on fire or live water inflicts at least 1 damage. A down person occupies their tile, cannot be pushed and takes no actions. Another damaging impact kills them. Previous witness testimony remains on record.
+Civilians have 3 HP. Ordinary impact damage applies once, including strays, each blast, falls, slams and dropped loads. A forced landing on fire or live water inflicts at least 1 damage. A down person occupies their tile, cannot be pushed and takes no actions. [Civilian transport](0027-unconscious-bleeding-out-and-captives.md#civilian-transport-2026-12-21) lets an agent pull or carry them and delays waking until set down. Another damaging impact kills them. Previous witness testimony remains on record.
 
 At each round boundary resolve civilian health before turning Windows, panic, movement and the environment. Bleeding lasts 3 civilian phases. Fire refreshes burning for 3 phases and deals 2 damage per phase. While down, a burn costs an extra bleed tick or restarts bleeding from unconsciousness. Standing in live water prevents movement for the phase. Stabilising within melee reach costs 2 AP, extinguishes burning and starts 3 phases of unconsciousness. A patient wakes at 1 HP and can act that phase. A previously alerted Window can turn then. A bystander retains an evacuation order or flees. Press resume filming.
 

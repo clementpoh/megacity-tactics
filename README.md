@@ -102,7 +102,7 @@ campaign without touching the default one.
 cargo run -- --campaign saves/second.json
 ```
 
-This build writes campaign journal version 9 and tactical recording version 11. Version 9 East Ward and version 10 trial recordings still resume. Old attempts keep their original injury rules through replay, resume and restart. In new deployments, civilians stick to a reachable exit. Older recordings and missions already in progress keep their original exit choices. Compatible campaign slots from versions 2 through 8 upgrade on the first successful autosave after validation. Earlier days and any mission already in progress retain their previous schedule and payments. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
+This build writes campaign journal version 10 and tactical recording version 12. Version 9 East Ward and version 10 trial recordings still resume. Old attempts keep their original injury rules through replay, resume and restart. In new deployments, civilians stick to a reachable exit. Older recordings and missions already in progress keep their original exit choices. Compatible campaign slots from versions 2 through 9 upgrade on the first successful autosave after validation. Earlier days and any mission already in progress retain their previous schedule and payments. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
 and mission commands. A broken file, unsupported version or mission hash
 mismatch stops loading before the game writes to that slot. The tactical
 `--replay` command remains separate. Use one running game per save file.
@@ -190,6 +190,8 @@ the north lift or platform. The brass edge marks the playable boundary.
 | Evacuation | Get three civilians out. Press do not count. |
 
 **Civilian first aid.** Civilians start with 3 HP. At zero they collapse. Move an agent next to them and click them or choose **Stabilise** in the keyboard tile menu. It costs 2 AP. Bleeding lasts three civilian phases and fire shortens the deadline. Stable patients wake at 1 HP after three phases. Keep the route to an exit clear.
+
+**Move a casualty.** Right-click a downed civilian or use **Enter** on their tile with the keyboard cursor. **Pull back** steps away and slides them onto your old tile for the step cost plus 1 AP. **Pick up** costs 1 AP and doubles movement costs. Bleeding continues. Open the carrier’s tile menu to stabilise the patient or, on an exit, **Evacuate patient** for free. To put them down for 1 AP, open an adjacent clear tile’s menu. In East Ward and The Last Tram, leaving with a patient rescues them too.
 
 Click an orthogonally adjacent civilian to order evacuation. They travel in the civilian
 phase. A person who gets out independently also counts. Losing the courier

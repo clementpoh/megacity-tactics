@@ -1,0 +1,194 @@
+//! Moving downed civilians. A passenger stays in the crowd, sharing the
+//! carrier's position for sight, hazards, objectives and recorded consequences.
+use super::*;
+use crate::grid::Fixture;
+
+pub const PICK_UP_AP: u16 = 1;
+pub const SET_DOWN_AP: u16 = 1;
+pub const PULL_EXTRA_AP: u16 = 1;
+pub const CARRY_FACTOR: u16 = 2;
+
+impl Battle {
+    fn load_factor(&self, unit: UnitId) -> u16 {
+        if self.crowd.passenger(unit).is_some() {
+            CARRY_FACTOR
+        } else {
+            1
+        }
+    }
+
+    pub fn movement_cost(
+        &self,
+        grid: &TileGrid,
+        unit: UnitId,
+        from: GridPos,
+        to: GridPos,
+    ) -> Option<u16> {
+        step_cost(grid, from, to).map(|cost| cost * self.load_factor(unit))
+    }
+
+    pub fn interaction_cost(&self, unit: UnitId, fixture: Fixture) -> u16 {
+        let factor = if fixture == Fixture::Lift {
+            self.load_factor(unit)
+        } else {
+            1
+        };
+        INTERACT_AP * UNITS_PER_AP * factor
+    }
+
+    pub(super) fn check_hands(&self, grid: &TileGrid, command: Command) -> Result<(), BattleError> {
+        let Some(patient) = self.active().and_then(|id| self.crowd.passenger(id)) else {
+            return Ok(());
+        };
+        match command {
+            Command::Move { .. }
+            | Command::Turn { .. }
+            | Command::Delay { .. }
+            | Command::EndTurn
+            | Command::Ignite { .. }
+            | Command::KnockDown { .. }
+            | Command::SetDownCivilian { .. }
+            | Command::Trial {
+                order: trial::TrialOrder::Extract,
+                ..
+            } => Ok(()),
+            Command::StabiliseCivilian { civilian, .. } if civilian == patient.id() => Ok(()),
+            Command::Interact { at, .. }
+                if matches!(
+                    grid.fixture(at),
+                    Some(
+                        Fixture::Door | Fixture::Lift | Fixture::Device(crate::grid::Device::Door)
+                    )
+                ) =>
+            {
+                Ok(())
+            }
+            _ => Err(BattleError::HandsFull),
+        }
+    }
+
+    fn patient_at(
+        &self,
+        grid: &TileGrid,
+        from: GridPos,
+        id: CivilianId,
+    ) -> Result<(), BattleError> {
+        let c = self.crowd.get(id).ok_or(BattleError::UnknownCivilian)?;
+        let at = c.pos();
+        if from.z != at.z || !in_melee_reach(grid, from, at) || grid.rail_to(from, at).is_some() {
+            return Err(BattleError::NotAdjacent);
+        }
+        if c.down().is_none()
+            || c.carrier().is_some_and(|id| {
+                self.unit(id)
+                    .is_some_and(|u| u.down().is_none() && !self.is_knocked_down(id))
+            })
+        {
+            return Err(BattleError::Unavailable);
+        }
+        Ok(())
+    }
+
+    /// Pure geometry for a preview that cannot inspect a hidden landing.
+    pub fn pull_step(&self, unit: UnitId, civilian: CivilianId) -> Option<GridPos> {
+        terrain::beyond(self.crowd.get(civilian)?.pos(), self.unit(unit)?.pos())
+    }
+
+    pub fn pull_destination(
+        &self,
+        grid: &TileGrid,
+        unit: UnitId,
+        civilian: CivilianId,
+    ) -> Result<GridPos, BattleError> {
+        let from = self.unit(unit).ok_or(BattleError::UnknownUnit)?.pos;
+        self.patient_at(grid, from, civilian)?;
+        let to = self
+            .pull_step(unit, civilian)
+            .filter(|p| grid.in_bounds(*p))
+            .ok_or(BattleError::OffMap)?;
+        if grid.rail_to(from, to).is_some()
+            || Self::surface_status(grid, from).is_some()
+            || Self::surface_status(grid, to).is_some()
+        {
+            return Err(BattleError::Blocked);
+        }
+        Ok(to)
+    }
+
+    pub(super) fn pull(
+        &mut self,
+        grid: &mut TileGrid,
+        effects: &mut ActionEffects,
+        unit: UnitId,
+        civilian: CivilianId,
+    ) -> Result<(), BattleError> {
+        let (from, _) = self.terrain_actor(unit, 0)?;
+        let to = self.pull_destination(grid, unit, civilian)?;
+        self.move_unit(grid, unit, to, PULL_EXTRA_AP * UNITS_PER_AP)?;
+        // Step backwards, keeping the patient in view for immediate aid.
+        face_target(&mut self.units, unit, to, from);
+        self.crowd.place_patient(civilian, None, from);
+        effects.events.push(Event::Moved { unit, to });
+        Ok(())
+    }
+
+    pub(super) fn pick_up(
+        &mut self,
+        grid: &TileGrid,
+        unit: UnitId,
+        civilian: CivilianId,
+    ) -> Result<(), BattleError> {
+        let (from, left) = self.terrain_actor(unit, PICK_UP_AP * UNITS_PER_AP)?;
+        self.patient_at(grid, from, civilian)?;
+        if Self::surface_status(grid, from).is_some() {
+            return Err(BattleError::Blocked);
+        }
+        self.crowd.place_patient(civilian, Some(unit), from);
+        self.set_watch(unit, false);
+        self.set_ap(unit, left);
+        Ok(())
+    }
+
+    pub(super) fn deliver_passenger(&mut self, unit: UnitId, at: GridPos) {
+        if self.crowd.passenger(unit).is_some() {
+            self.crowd.unload(unit, at, true);
+            self.tram_departures();
+        }
+    }
+
+    pub(super) fn set_down(
+        &mut self,
+        grid: &TileGrid,
+        unit: UnitId,
+        to: GridPos,
+    ) -> Result<(), BattleError> {
+        let (from, _) = self.terrain_actor(unit, 0)?;
+        if self.crowd.passenger(unit).is_none() {
+            return Err(BattleError::Unavailable);
+        }
+        if from == to && grid.is_exit(from) {
+            self.deliver_passenger(unit, from);
+            return Ok(());
+        }
+        if !grid.in_bounds(to) || from.z != to.z || !in_melee_reach(grid, from, to) {
+            return Err(BattleError::NotAdjacent);
+        }
+        if self.occupied(to) {
+            return Err(BattleError::Occupied);
+        }
+        if !crate::path::is_standable(grid, to)
+            || grid.rail_to(from, to).is_some()
+            || Self::surface_status(grid, to).is_some()
+        {
+            return Err(BattleError::Blocked);
+        }
+        let left = self
+            .ap_of(unit)
+            .spend(SET_DOWN_AP * UNITS_PER_AP)
+            .ok_or(BattleError::NotEnoughAp)?;
+        self.crowd.unload(unit, to, false);
+        face_target(&mut self.units, unit, from, to);
+        self.set_ap(unit, left);
+        Ok(())
+    }
+}

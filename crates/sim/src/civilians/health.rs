@@ -16,6 +16,14 @@ pub(super) enum Health {
 }
 
 impl Civilian {
+    pub fn carrier(&self) -> Option<UnitId> {
+        self.carrier
+    }
+
+    pub fn threatened_by_fire(&self, grid: &TileGrid) -> bool {
+        self.fire_turns(grid) > 0
+    }
+
     pub fn hp(&self) -> u16 {
         match self.health {
             Health::Active(hp) => hp,
@@ -96,6 +104,8 @@ impl Civilian {
             Some(Down::Unconscious(_)) if burns => {
                 self.health = Health::Down(Down::Bleeding(BLEED_OUT_TURNS));
             }
+            // A passenger cannot stand up on the carrier's occupied tile.
+            Some(Down::Unconscious(1)) if self.carrier.is_some() => {}
             Some(Down::Unconscious(1)) => {
                 self.health = Health::Active(WAKE_HP);
                 self.take_fright(self.pos);
@@ -108,6 +118,33 @@ impl Civilian {
 }
 
 impl Crowd {
+    pub fn passenger(&self, unit: UnitId) -> Option<&Civilian> {
+        self.present.iter().find(|c| c.carrier == Some(unit))
+    }
+
+    pub(crate) fn place_patient(&mut self, id: CivilianId, carrier: Option<UnitId>, pos: GridPos) {
+        if let Some(c) = self.present.iter_mut().find(|c| c.id == id) {
+            c.carrier = carrier;
+            c.pos = pos;
+        }
+    }
+
+    pub(crate) fn follow(&mut self, unit: UnitId, pos: GridPos) {
+        if let Some(c) = self.present.iter_mut().find(|c| c.carrier == Some(unit)) {
+            c.pos = pos;
+        }
+    }
+
+    pub(crate) fn unload(&mut self, unit: UnitId, to: GridPos, evacuate: bool) {
+        if let Some(i) = self.present.iter().position(|c| c.carrier == Some(unit)) {
+            self.present[i].carrier = None;
+            self.present[i].pos = to;
+            if evacuate {
+                self.evacuated.push(self.present.remove(i));
+            }
+        }
+    }
+
     pub fn dead(&self) -> &[Civilian] {
         &self.dead
     }
@@ -131,7 +168,10 @@ impl Crowd {
                 return true;
             }
             self.deliberate.remove(&c.id);
-            self.dead.push(*c);
+            self.dead.push(Civilian {
+                carrier: None,
+                ..*c
+            });
             false
         });
     }

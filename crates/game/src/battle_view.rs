@@ -308,8 +308,12 @@ impl BattleSim {
                             | Command::AttackPart { .. }
                             | Command::LegacyShoot { .. }
                     )
-                    || (matches!(command, Command::Move { .. } | Command::Interact { .. })
-                        && b.units().any(|u| u.watching()))
+                    || (matches!(
+                        command,
+                        Command::Move { .. }
+                            | Command::Interact { .. }
+                            | Command::PullCivilian { .. }
+                    ) && b.units().any(|u| u.watching()))
             })
             .map(|b| sim::fog::squad_view(self.state.grid(), b));
         let c = SimCommand::Battle(command);
@@ -336,6 +340,15 @@ impl BattleSim {
                 }
                 for event in &events {
                     self.combat_log.push(line_for(event, &before.units));
+                }
+                match command {
+                    Command::PullCivilian { unit, civilian } => self
+                        .combat_log
+                        .push(format!("S{} pulled C{} back", unit.0, civilian.0)),
+                    Command::CarryCivilian { unit, civilian } => self
+                        .combat_log
+                        .push(format!("S{} picked up C{}", unit.0, civilian.0)),
+                    _ => {}
                 }
                 before.log_casualties(&self.state, &mut self.combat_log);
                 self.pending.process(before, command, &events);
@@ -774,6 +787,7 @@ fn sync_civilians(
     time: Res<Time>,
     assets: Option<Res<UnitAssets>>,
     mut markers: Query<CivilianMarkerParts>,
+    carriers: Query<(&UnitMarker, &Transform), Without<CivilianMarker>>,
 ) {
     let Some(battle) = sim.battle() else {
         for (entity, _, _, _, _, _, _) in &mut markers {
@@ -839,12 +853,29 @@ fn sync_civilians(
         if marker.1 != c.pos() || outfit_changed {
             *marker = CivilianMarker(c.id(), c.pos(), look);
         }
+        if c.down().is_some() && present.is_none() {
+            commands.entity(entity).despawn();
+            continue;
+        }
+        if let Some(id) = c.carrier()
+            && let Some((_, carrier)) = carriers.iter().find(|(m, _)| m.0 == id)
+        {
+            *walk = WalkMotion::at(c.pos(), sim.generation, storey);
+            *motion = CivilianMotion::default();
+            fall.advance(time.delta_secs(), true, false);
+            // Lie across the shoulders and follow the carrier's animated path.
+            *transform =
+                carrier.mul_transform(Transform::from_xyz(0.04, 0.27, -0.15).with_rotation(
+                    Quat::from_rotation_z(1.48)
+                        * Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
+                ));
+            continue;
+        }
         let heading = fall.heading(transform.rotation);
-        fall.advance(
-            time.delta_secs(),
-            c.down().is_some() && walk.segment().is_none(),
-            false,
-        );
+        if c.down().is_some() && walk.segment().is_some() {
+            walk.advance(time.delta_secs());
+        }
+        fall.advance(time.delta_secs(), c.down().is_some(), false);
         if fall.is_occupied() {
             *motion = CivilianMotion::default();
             *transform = fall.transform(walk.translation(), heading);
@@ -1089,6 +1120,7 @@ pub fn explain(refusal: StepError) -> &'static str {
         StepError::NoBattle => "No battle is running.",
         StepError::Battle(e) => match e {
             BattleError::Unavailable => "Control unavailable or door already open.",
+            BattleError::HandsFull => "Set the civilian down first.",
             BattleError::NotActive => "It is not that unit's turn.",
             BattleError::UnknownUnit => "That unit is not in the battle.",
             BattleError::NotEnoughAp => "Not enough AP.",
@@ -1458,6 +1490,29 @@ fn draw_highlights(
             gizmos.line(p - Vec3::X * 0.13, p + Vec3::X * 0.13, tint);
             gizmos.line(p - Vec3::Y * 0.13, p + Vec3::Y * 0.13, tint);
             gizmos.line(p - Vec3::Z * 0.13, p + Vec3::Z * 0.13, tint);
+        }
+    }
+    for c in battle.crowd().present() {
+        let at = c.pos();
+        if let Some(timer) = c.care_deadline(grid)
+            && !cut.hides(at)
+            && memory.visible.contains(&at)
+            && view.as_ref().is_none_or(|v| v.0.shows(at.z))
+        {
+            let tint = if matches!(timer, sim::soldiers::Down::Bleeding(_))
+                || c.threatened_by_fire(grid)
+            {
+                hud::CORAL
+            } else {
+                hud::MINT
+            };
+            let centre = storey
+                .centre(at)
+                .with_y(storey.floor(at.z) + if c.carrier().is_some() { 1.18 } else { 0.68 });
+            for axis in [Vec3::Y, Vec3::X, Vec3::Z] {
+                gizmos.line(centre - axis * 0.14, centre + axis * 0.14, tint);
+            }
+            targeting::brackets(&mut gizmos, storey, at, tint);
         }
     }
     for point in battle.objective().markers(battle) {
@@ -2223,7 +2278,12 @@ fn mouse_click(
         && !sim.shot_in_progress(Some(&playback))
         && !sim.waiting_for_impact(Some(&playback))
     {
-        if !menu.cycle(&sim, &memory, &names, &mut aim) {
+        if sim
+            .battle()
+            .is_some_and(|b| b.active().and_then(|id| b.crowd().passenger(id)).is_some())
+        {
+            aim.text = Some(explain(StepError::Battle(BattleError::HandsFull)).into());
+        } else if !menu.cycle(&sim, &memory, &names, &mut aim) {
             aim.text = Some("No visible enemies".into());
         }
         return;

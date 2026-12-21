@@ -23,9 +23,7 @@ pub(super) fn label(d: Device) -> &'static str {
 }
 
 use sim::ap::UNITS_PER_AP;
-use sim::battle::{
-    ATTACK_AP, DIAGONAL_STEP_UNITS, INTERACT_AP, SHOVE_AP, STRAIGHT_STEP_UNITS, Unit,
-};
+use sim::battle::{ATTACK_AP, DIAGONAL_STEP_UNITS, SHOVE_AP, STRAIGHT_STEP_UNITS, Unit, rescue};
 use sim::grid::Fixture;
 use sim::ranged::ShotMode;
 
@@ -85,8 +83,47 @@ impl Item {
             targeting::target(aim, sim, memory, names, actor, target);
         } else {
             match cmd {
+                Command::StabiliseCivilian { civilian, .. }
+                    if b.crowd().get(civilian).is_some_and(|c| {
+                        matches!(g.surface(c.pos()), Some(sim::grid::Surface::Fire { .. }))
+                    }) =>
+                {
+                    aim.text = Some(format!(
+                        "{} · Tile on fire · Move patient to prevent relapse",
+                        self.title
+                    ));
+                }
+                Command::PullCivilian { unit, civilian } if self.enabled => {
+                    if let Ok(to) = b.pull_destination(g, unit, civilian)
+                        && memory.visible.contains(&to)
+                    {
+                        aim.landing = Some(to);
+                    }
+                    aim.text = Some(format!(
+                        "{} · Step back and pull C{} onto your tile",
+                        self.title, civilian.0
+                    ));
+                }
+                Command::CarryCivilian { civilian, .. } => {
+                    let hint =
+                        if b.crowd().get(civilian).is_some_and(|c| {
+                            matches!(c.down(), Some(sim::soldiers::Down::Bleeding(_)))
+                        }) {
+                            "Bleeding continues"
+                        } else {
+                            "Set down to wake"
+                        };
+                    aim.text = Some(format!(
+                        "{} · C{} · Double move cost · {hint}",
+                        self.title, civilian.0
+                    ));
+                }
+                Command::SetDownCivilian { to, .. } if self.enabled && to != actor.pos() => {
+                    aim.landing = Some(to);
+                    aim.text = Some(format!("{} · Patient stays on this tile", self.title));
+                }
                 Command::Trial { order, .. } => {
-                    aim.text = Some(crate::trial::warning(b, actor, order));
+                    aim.text = Some(crate::trial::warning(sim, actor, order));
                 }
                 Command::Watch { .. } => {
                     aim.overlay.inspect = true;
@@ -155,6 +192,26 @@ fn item(sim: &BattleSim, actor: &Unit, cmd: Command, memory: &FogMemory) -> Item
             crate::trial::label(b.ward().is_some(), order),
             order.ap_units(),
         ),
+        Command::PullCivilian { unit, civilian } => {
+            if b.pull_step(unit, civilian)
+                .is_some_and(|to| g.in_bounds(to) && !memory.visible.contains(&to))
+            {
+                return Item {
+                    title: "Pull back · Unseen step".into(),
+                    enabled: true,
+                    commands: vec![cmd],
+                };
+            }
+            let step = b
+                .pull_destination(g, unit, civilian)
+                .ok()
+                .and_then(|to| sim::battle::step_cost(g, actor.pos(), to))
+                .unwrap_or(STRAIGHT_STEP_UNITS);
+            ("Pull back", step + rescue::PULL_EXTRA_AP * UNITS_PER_AP)
+        }
+        Command::CarryCivilian { .. } => ("Pick up", rescue::PICK_UP_AP * UNITS_PER_AP),
+        Command::SetDownCivilian { to, .. } if to == actor.pos() => ("Evacuate patient", 0),
+        Command::SetDownCivilian { .. } => ("Set down", rescue::SET_DOWN_AP * UNITS_PER_AP),
         Command::Shove { .. } => ("Shove", SHOVE_AP * UNITS_PER_AP),
         Command::BreakRail { .. } => ("Break rail", attack),
         Command::ShootRail { .. } => ("Shoot rail", shot(ShotMode::Standard)),
@@ -209,7 +266,7 @@ fn item(sim: &BattleSim, actor: &Unit, cmd: Command, memory: &FogMemory) -> Item
                     _ => fixture_label(g.fixture(at).unwrap()),
                 }
             };
-            (name, INTERACT_AP * UNITS_PER_AP)
+            (name, b.interaction_cost(actor.id(), g.fixture(at).unwrap()))
         }
         Command::Watch { .. } => ("Guard", shot(ShotMode::Standard)),
         Command::Delay { .. } => ("Delay turn", 0),
@@ -232,7 +289,7 @@ fn item(sim: &BattleSim, actor: &Unit, cmd: Command, memory: &FogMemory) -> Item
         }
         Command::Move { to, .. } => (
             "Move",
-            sim::battle::step_cost(g, actor.pos(), to).unwrap_or(0),
+            b.movement_cost(g, actor.id(), actor.pos(), to).unwrap_or(0),
         ),
         _ => {
             let (_, _, mode) = cmd.unit_shot().expect("context action");
@@ -328,7 +385,7 @@ pub(super) fn choices(
         let cost = path
             .iter()
             .map(|&to| {
-                let cost = sim::battle::step_cost(g, prev, to)?;
+                let cost = b.movement_cost(g, unit, prev, to)?;
                 prev = to;
                 Some(cost)
             })
@@ -370,6 +427,22 @@ pub(super) fn choices(
         let occupant = b.units().find(|u| u.pos() == at);
         let person = b.crowd().present().iter().find(|c| c.pos() == at);
         let civilian = person.is_some();
+        let carrying = b.crowd().passenger(unit);
+        if let Some(c) = carrying {
+            if at == from {
+                if g.is_exit(from) {
+                    add(Command::SetDownCivilian { unit, to: from });
+                }
+                if matches!(c.down(), Some(sim::soldiers::Down::Bleeding(_))) {
+                    add(Command::StabiliseCivilian {
+                        unit,
+                        civilian: c.id(),
+                    });
+                }
+            } else if near && !civilian && occupant.is_none() && sim::path::is_standable(g, at) {
+                add(Command::SetDownCivilian { unit, to: at });
+            }
+        }
         if fixture.is_some()
             && !matches!(device, Some(Device::Cart | Device::Barrel | Device::Locked))
         {
@@ -384,7 +457,25 @@ pub(super) fn choices(
         {
             add(cmd);
         }
+        if near
+            && carrying.is_none()
+            && let Some(c) = person.filter(|c| c.down().is_some())
+        {
+            let civilian = c.id();
+            if c.carrier().is_some() && matches!(c.down(), Some(sim::soldiers::Down::Bleeding(_))) {
+                add(Command::StabiliseCivilian { unit, civilian });
+            }
+            if c.carrier().is_none()
+                || occupant.is_some_and(|u| {
+                    u.down().is_some() || b.has_status(u.id(), sim::battle::Status::KnockedDown)
+                })
+            {
+                add(Command::PullCivilian { unit, civilian });
+                add(Command::CarryCivilian { unit, civilian });
+            }
+        }
         if let Some(u) = occupant
+            && carrying.is_none()
             && u.side() != Side::Squad
             && actor.weapon().is_some()
         {
@@ -393,6 +484,7 @@ pub(super) fn choices(
             }
         }
         if near
+            && carrying.is_none()
             && (occupant.is_some()
                 || person.is_some_and(|c| c.down().is_none())
                 || matches!(device, Some(Device::Cart | Device::Barrel)))
@@ -403,7 +495,7 @@ pub(super) fn choices(
             for order in b.trial().into_iter().flat_map(|w| w.actions(g, actor)) {
                 add(Command::Trial { unit, order });
             }
-            if actor.weapon().is_some() {
+            if carrying.is_none() && actor.weapon().is_some() {
                 add(Command::Watch { unit });
             }
             add(Command::Delay { unit });
@@ -414,7 +506,7 @@ pub(super) fn choices(
         {
             add(c);
         }
-        if g.targetable(at) && occupant.is_none() && !civilian {
+        if carrying.is_none() && g.targetable(at) && occupant.is_none() && !civilian {
             if near {
                 add(Command::AttackPart { unit, at });
             }
@@ -719,7 +811,9 @@ mod tests {
         assert!(menu(&memory).is_none());
         memory.refresh(&sim);
         let options = menu(&memory).unwrap();
-        assert_eq!(options.items.len(), 1);
+        assert_eq!(options.items.len(), 3);
+        assert!(options.items[1].enabled && options.items[1].title.contains("Pull back"));
+        assert!(options.items[2].enabled && options.items[2].title.contains("Pick up"));
         let item = &options.items[0];
         assert_eq!(item.commands, vec![save]);
         assert!(item.title.contains("Stabilise") && item.title.contains("2 AP"));
@@ -734,6 +828,32 @@ mod tests {
             sim.battle().unwrap().crowd().get(civilian).unwrap().down(),
             Some(sim::soldiers::Down::Unconscious(3))
         ));
+        let menu_at = |sim: &BattleSim, at| {
+            choices(sim, &memory, &names, at, None, None, ShotMode::Standard).unwrap()
+        };
+        let options = menu_at(&sim, at);
+        let pick = options
+            .items
+            .iter()
+            .find(|i| i.title.contains("Pick up"))
+            .unwrap();
+        pick.issue(&mut sim);
+        assert_eq!(
+            sim.battle().unwrap().crowd().passenger(unit).unwrap().id(),
+            civilian
+        );
+        let options = menu_at(&sim, at);
+        let drop = options
+            .items
+            .iter()
+            .find(|i| i.title.contains("Set down"))
+            .unwrap();
+        drop.issue(&mut sim);
+        assert_eq!(
+            sim.battle().unwrap().crowd().get(civilian).unwrap().pos(),
+            at
+        );
+        assert_eq!(sim.battle().unwrap().ap(unit), 0);
     }
     #[test]
     fn shelf_menu_shows_owner_and_separates_movement_from_damage() {

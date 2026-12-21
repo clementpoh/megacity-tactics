@@ -28,7 +28,7 @@ pub fn label(hospital: bool, order: TrialOrder) -> &'static str {
         TrialOrder::Extract => "Leave the arcade",
     }
 }
-pub fn warning(b: &Battle, actor: &Unit, order: TrialOrder) -> String {
+pub fn warning(sim: &BattleSim, actor: &Unit, order: TrialOrder) -> String {
     match order {
         TrialOrder::Collect => format!("Collect · {REGISTER_AP} AP · Choose a recipient later"),
         TrialOrder::Return => {
@@ -39,41 +39,53 @@ pub fn warning(b: &Battle, actor: &Unit, order: TrialOrder) -> String {
         }
         TrialOrder::Extract => {
             let mut lines = vec![format!("S{} leaves permanently", actor.id().0)];
-            if let Some(w) = b.ward() {
-                if w.register() == Register::Carried(actor.id()) {
-                    lines.push("Register leaves with you. No more handovers.".into())
-                }
-                if b.living(sim::battle::Side::Squad) == 1 {
-                    lines.push(
-                        if Ward::nurse_safe(b) {
-                            "Last departure · rescue won"
-                        } else {
-                            "Last departure · rescue fails"
-                        }
-                        .into(),
-                    );
-                    if w.recipient().is_none() {
+            let Some(b) = sim.battle() else {
+                return String::new();
+            };
+            if let Some(c) = b.crowd().passenger(actor.id()) {
+                lines.push(format!("C{} leaves with you", c.id().0));
+            }
+            if b.ward()
+                .is_some_and(|w| w.register() == Register::Carried(actor.id()))
+            {
+                lines.push("Register leaves with you. No more handovers.".into())
+            }
+            // Forecast through the actual handover and extraction, including
+            // the last bystander and both independent Tram receipts.
+            let mut preview = sim.state().clone();
+            let extract = Command::Trial {
+                unit: actor.id(),
+                order,
+            };
+            if sim::replay::apply(&mut preview, &sim::replay::Command::Battle(extract)).is_ok()
+                && let Some(after) = preview.battle()
+                && let Some(outcome) = after.outcome()
+                && let Some(trial) = after.trial()
+            {
+                let case = if after.ward().is_some() {
+                    "rescue"
+                } else {
+                    "evacuation"
+                };
+                let result = if outcome == Outcome::SquadWon {
+                    "won"
+                } else {
+                    "fails"
+                };
+                lines.push(format!("Last departure · {case} {result}"));
+                match trial.case() {
+                    Case::EastWard(w) if w.recipient().is_none() => {
                         lines.push("No favour earned".into())
                     }
-                }
-            }
-            if let Some(t) = b.trial()
-                && let Case::LastTram(tram) = t.case()
-                && b.living(sim::battle::Side::Squad) == 1
-            {
-                lines.push(
-                    if t.complete(b) {
-                        "Last departure · evacuation won"
-                    } else {
-                        "Last departure · evacuation fails"
+                    Case::LastTram(t) => {
+                        if t.worker() == Request::Open {
+                            lines.push("Worker still inside".into());
+                        }
+                        if t.senate() == Request::Open {
+                            lines.push("Senate request unfinished".into());
+                        }
                     }
-                    .into(),
-                );
-                if tram.worker() == Request::Open {
-                    lines.push("Worker still inside".into());
-                }
-                if tram.senate() == Request::Open {
-                    lines.push("Senate request unfinished".into());
+                    _ => {}
                 }
             }
             lines.join(" · ")
@@ -228,13 +240,15 @@ pub fn briefing(
         PAPER,
     ));
     if let Some(actor) = b.active().and_then(|id| b.unit(id))
-        && let Some(order) = trial.actions(sim.state().grid(), actor).next()
+        && let Some(order) = trial.actions(sim.state().grid(), actor).find(|&order| {
+            order == TrialOrder::Extract || b.crowd().passenger(actor.id()).is_none()
+        })
     {
         lines.push((
             format!("Right-click agent · {}", label(b.ward().is_some(), order)),
             GOLD,
         ));
-        lines.push((warning(b, actor, order), PAPER));
+        lines.push((warning(sim, actor, order), PAPER));
     } else {
         lines.push(("Stand on marker · Right-click agent".into(), PAPER));
     }

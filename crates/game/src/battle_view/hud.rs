@@ -23,7 +23,7 @@ const WHITE: Color = Color::srgb(0.98, 0.99, 0.95);
 const MUTED: Color = Color::srgb(0.69, 0.80, 0.82);
 pub(super) const MINT: Color = Color::srgb(0.43, 0.94, 0.78);
 const GOLD: Color = Color::srgb(1., 0.79, 0.39);
-const CORAL: Color = Color::srgb(1., 0.57, 0.49);
+pub(super) const CORAL: Color = Color::srgb(1., 0.57, 0.49);
 
 #[derive(Resource, Default)]
 pub(super) struct HudAssets {
@@ -616,21 +616,30 @@ impl Layout<'_> {
                         .iter()
                         .filter_map(|c| {
                             let timer = c.care_deadline(grid)?;
-                            crate::battle_input::squad_sees(grid, b, c.pos())
-                                .then_some((c.id(), timer))
+                            crate::battle_input::squad_sees(grid, b, c.pos()).then_some((c, timer))
                         })
                         .collect();
                     patients.sort_by_key(|(_, timer)| match timer {
                         Down::Bleeding(n) => (0, *n),
                         Down::Unconscious(n) => (1, *n),
                     });
-                    for (id, timer) in patients.iter().take(3) {
+                    for (c, timer) in patients.iter().take(3) {
                         let (action, color) = match timer {
                             Down::Bleeding(1) => ("Stabilise now".to_owned(), CORAL),
                             Down::Bleeding(n) => (format!("Stabilise · {n} rounds"), CORAL),
+                            Down::Unconscious(_) if c.threatened_by_fire(grid) => {
+                                ("Move out of fire".to_owned(), CORAL)
+                            }
+                            Down::Unconscious(_) if c.carrier().is_some() => {
+                                ("Stable · carried".to_owned(), MINT)
+                            }
                             Down::Unconscious(n) => (format!("Stable · wakes in {n}"), MINT),
                         };
-                        p.spawn(f.label(format!("C{} · {action}", id.0), 14., color, true));
+                        let who = c.carrier().map_or_else(
+                            || format!("C{}", c.id().0),
+                            |u| format!("S{} / C{}", u.0, c.id().0),
+                        );
+                        p.spawn(f.label(format!("{who} · {action}"), 14., color, true));
                     }
                     if patients.len() > 3 {
                         p.spawn(f.label(
@@ -812,7 +821,9 @@ impl Layout<'_> {
                     ));
                     p.spawn(row(7.)).with_children(|p| {
                         p.spawn(f.label(format!("{} HP", unit.hp()), 14., WHITE, true));
-                        if squad && unit.weapon().is_some() && !narrow {
+                        if let Some(c) = battle.crowd().passenger(unit.id()) {
+                            p.spawn(f.label(format!("C{} · 2× move", c.id().0), 13., GOLD, true));
+                        } else if squad && unit.weapon().is_some() && !narrow {
                             p.spawn(f.label(
                                 super::targeting::mode_name(self.state.mode),
                                 13.,
@@ -884,7 +895,9 @@ impl Layout<'_> {
                 );
                 f.button(p, Action::Log, self.state.keys.label(Bind::Log), "Log", t);
                 if squad && battle.outcome().is_none() {
-                    if active.is_some_and(|u| u.weapon().is_some()) {
+                    if active.is_some_and(|u| {
+                        u.weapon().is_some() && battle.crowd().passenger(u.id()).is_none()
+                    }) {
                         f.button(
                             p,
                             Action::Target,

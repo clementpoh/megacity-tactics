@@ -53,6 +53,15 @@ impl Before {
         };
         for old in &self.civilians {
             let id = old.id();
+            if old.carrier().is_some() {
+                if b.crowd().evacuated().iter().any(|c| c.id() == id) {
+                    log.push(format!("C{} · evacuated", id.0));
+                    continue;
+                }
+                if b.crowd().get(id).is_some_and(|c| c.carrier().is_none()) {
+                    log.push(format!("C{} · set down", id.0));
+                }
+            }
             let Some(c) = b
                 .crowd()
                 .get(id)

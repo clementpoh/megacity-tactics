@@ -234,6 +234,9 @@ impl Battle {
             .ap_of(unit)
             .spend(order.ap_units())
             .ok_or(BattleError::NotEnoughAp)?;
+        if order == TrialOrder::Extract {
+            self.deliver_passenger(unit, actor.pos());
+        }
         let trial = self.trial.as_mut().ok_or(BattleError::Unavailable)?;
         match order {
             TrialOrder::Extract => {
@@ -349,6 +352,37 @@ mod tests {
         assert_eq!(t.worker(), Request::Absent);
         assert_eq!(t.senate(), Request::Absent);
         assert_eq!(t.worker_pos(&b), None);
+    }
+
+    #[test]
+    fn carrying_mira_through_extraction_earns_caisson_once() {
+        let (mut b, mut g) = platform(&[CivilianId(1), CivilianId(2), CivilianId(3), WORKER]);
+        b.start_tram();
+        b.crowd.injure(&[at(3)], at(3), 4);
+        let unit = UnitId(1);
+        b.apply(
+            &mut g,
+            Command::CarryCivilian {
+                unit,
+                civilian: WORKER,
+            },
+        )
+        .unwrap();
+        assert_eq!(b.trial().unwrap().recipients().count(), 0);
+        b.apply(
+            &mut g,
+            Command::Trial {
+                unit,
+                order: TrialOrder::Extract,
+            },
+        )
+        .unwrap();
+        assert_eq!(b.crowd.evacuated().len(), 1);
+        assert_eq!(
+            b.trial().unwrap().recipients().collect::<Vec<_>>(),
+            [CAISSON]
+        );
+        assert_eq!(b.outcome(), Some(Outcome::EnemyWon));
     }
 
     #[test]

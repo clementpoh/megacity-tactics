@@ -145,11 +145,21 @@ Clement's answers, all taking the recommended pick:
 3. **Who bleeds out:** squad units and civilians; human enemies hit lethally die (2026-12-17).
 4. **Waking:** after 3 turns with 1 HP (2026-12-17).
 5. **Restraint:** a 1 AP command, no item needed in the prototype (2026-12-17).
-6. **Carrying:** not in the prototype (2026-12-17).
+6. **Carrying** was deferred on 2026-12-17. The civilian exception below was adopted on 2026-12-21.
 7. **Knocking out civilians:** allowed; it stops them witnessing and counts as deliberate harm (2026-12-17).
 8. **Creatures and horrors:** immune unless their kind allows it; turned Windows can be knocked out (2026-12-17).
 
 **Why 1 HP on waking.** With one HP pool, an unconscious unit is at 0 HP: the hits that put it down used up all its HP. Waking does not heal it, so it gets back only `WAKE_HP` (1) to be standing at all. That keeps the rule simple and means a captive left unrestrained wakes one hit from going down again. A soldier who was knocked out comes back fragile too; healing is for medkits (later) or the city layer between missions.
+
+## Civilian transport (2026-12-21)
+
+An agent can reach someone in time to stop bleeding but leave them on a burning tile. First aid extinguishes the person. The floor can reignite them on the next civilian phase. Two actions give the squad a way to change that outcome. Squad casualties and captives still stay in place.
+
+- **Pull back** moves an agent one step directly away from an adjacent downed civilian on the same floor and moves the patient onto the vacated tile. Charge the normal step plus 1 AP. Both destinations must be clear of fire and live water. Normal corner, rail, obstruction, movement and reaction rules apply. Neither pulling nor lifting stops bleeding.
+- **Pick up** costs 1 AP. A single downed civilian shares the carrier’s position and remains exposed to blasts and fire. A carrier can move, use doors and lifts, turn, delay, stabilise their passenger, hand them over or extract. Carrying doubles step and lift costs. A teammate can still give first aid. A passenger who bleeds out frees the carrier’s hands.
+- **Set down** costs 1 AP and requires a free, safe, reachable adjacent tile on the same floor. A stabilised passenger counts down to one phase remaining, then wakes on the ground at the next civilian phase. If the carrier falls, another agent can take or pull the patient. If the carrier dies, the patient stays on the vacated tile.
+- **Evacuate patient** hands the passenger over for free when the agent stands on an exit. A trial departure includes that handover. A passenger can still be bleeding. Only bystanders count toward the evacuation objective. A carried press member stays on the witness roll and the crew cannot be dispatched again. The Last Tram settles receipts at handover.
+- The rules amend ADRs 0008, 0012, 0028, 0043 and 0044. Campaign journal 10 and tactical recording 12 share the new commands. A passenger records the carrier ID in the state hash only while attached. Previous recordings have no passengers and retain their original hashes.
 
 ## Consequences
 

@@ -13,15 +13,14 @@ pub(super) fn civilian_status(sim: &BattleSim, c: &Civilian) -> String {
     }
     let mut label = match c.care_deadline(sim.state().grid()) {
         Some(Down::Bleeding(n)) => format!("0 HP · Bleeding {n}"),
+        Some(Down::Unconscious(_)) if c.threatened_by_fire(sim.state().grid()) => {
+            "Move out of fire".into()
+        }
+        Some(Down::Unconscious(_)) if c.carrier().is_some() => "Stable · set down to wake".into(),
         Some(Down::Unconscious(n)) => format!("Stable · wakes in {n}"),
         None => format!("{}/{} HP", c.hp(), sim::civilians::CIVILIAN_HP),
     };
-    if c.burning() > 0
-        || matches!(
-            sim.state().grid().surface(c.pos()),
-            Some(Surface::Fire { .. })
-        )
-    {
+    if c.threatened_by_fire(sim.state().grid()) && !matches!(c.down(), Some(Down::Unconscious(_))) {
         label.push_str(" · Burning");
     }
     label
@@ -48,6 +47,17 @@ pub(super) fn describe(
                 "Enemy"
             };
             facts.push(format!("{who} {} · {}", u.id().0, unit_condition(b, u)));
+            if let Some(c) = b.crowd().passenger(u.id()) {
+                facts.push(format!("C{} · {}", c.id().0, civilian_status(sim, c)));
+                facts.push(
+                    if g.is_exit(p) {
+                        "Evacuate patient here"
+                    } else {
+                        "Set down beside agent"
+                    }
+                    .into(),
+                );
+            }
         } else if let Some(c) = b.crowd().present().iter().find(|c| c.pos() == p) {
             let role = if c.role() == Role::Press {
                 "Press"
@@ -69,7 +79,7 @@ pub(super) fn describe(
                     "Stabilise adjacent · {} AP",
                     sim::soldiers::STABILISE_AP
                 )),
-                Some(_) => {}
+                Some(_) => facts.push("Pull or pick up".into()),
                 None => facts.push(state.into()),
             }
             if c.awareness() == Awareness::Witness {

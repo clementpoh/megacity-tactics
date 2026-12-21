@@ -50,6 +50,7 @@ use std::collections::{BTreeSet, VecDeque};
 use crate::fog::sees;
 use crate::grid::{FactionId, GridPos, Surface, TileGrid};
 use crate::path::{corner_blocked, neighbours};
+use crate::turn::UnitId;
 
 /// Reach of a public address terminal on its floor.
 pub const ADDRESS_RADIUS: u16 = 6;
@@ -192,6 +193,7 @@ pub struct Civilian {
     destination: Option<GridPos>,
     /// Started fleeing since the last civilian phase, so its panic still spreads.
     spreading: bool,
+    carrier: Option<UnitId>,
     health: Health,
     burning: u8,
 }
@@ -213,6 +215,7 @@ impl Civilian {
             fear: None,
             destination: None,
             spreading: false,
+            carrier: None,
             health: Health::Active(CIVILIAN_HP),
             burning: 0,
         }
@@ -497,11 +500,11 @@ impl Crowd {
         self.present.sort_by_key(|c| c.id);
     }
 
-    /// Whether a news crew has arrived. The press never leaves the map, so this stays
-    /// true once it is.
+    /// An evacuated or lost press crew has already arrived.
     pub fn has_press(&self) -> bool {
         self.present
             .iter()
+            .chain(&self.evacuated)
             .chain(&self.dead)
             .any(|c| c.role == Role::Press)
     }

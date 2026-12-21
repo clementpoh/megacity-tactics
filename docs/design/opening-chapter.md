@@ -27,7 +27,9 @@ with changes to clothing and accessories. The tram is scenery.
 
 The ordinary evacuation objective is active from the first turn. Three safe
 bystanders complete it, even if everyone stays upstairs. Stabilise a bleeding
-bystander for 2 AP. If fewer than three bystanders survive, the mission fails. The five missing
+bystander for 2 AP. Use the patient’s menu to pull them back or pick them up.
+A carrier can hand a patient over on any of the three exits. If fewer than
+three bystanders survive, the mission fails. The five missing
 workers remain unaccounted for. The case file, dialogue, lift outage,
 individual extraction and campaign handoff remain proposals.
 
