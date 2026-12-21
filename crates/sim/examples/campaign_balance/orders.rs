@@ -17,6 +17,7 @@ struct Memory {
     map: TileGrid,
     seen: BTreeSet<GridPos>,
     escort_sent: bool,
+    used_lift: [bool; 2],
     searches: BTreeMap<(GridPos, GridPos), u32>,
     occupied: BTreeSet<GridPos>,
     explored_height: u8,
@@ -218,6 +219,24 @@ fn order(grid: &TileGrid, b: &Battle, actor: &Unit, loud: bool, memory: &mut Mem
         }
         Command::Move { unit, to }
     };
+    // Use a remembered lift only in passing, towards the marked floor.
+    // Try each direction once so a search cannot cycle through the lift.
+    if task == Task::Infiltration
+        && let Some(goal) = targets.first()
+        && matches!((from.z, goal.z), (0, 1..) | (1, 0))
+        && !memory.used_lift[usize::from(from.z)]
+    {
+        for &(at, fixture) in map.fixtures() {
+            if fixture != sim::grid::Fixture::Lift || at.z != from.z {
+                continue;
+            }
+            let ride = Command::Interact { unit, at };
+            if legal(ride) {
+                memory.used_lift[usize::from(from.z)] = true;
+                return ride;
+            }
+        }
+    }
     // Like the player's cross-floor action, a return trip can take
     // stairs underfoot without having seen the floor below.
     if from.z > 0 && targets.iter().any(|p| p.z < from.z) {
@@ -416,6 +435,7 @@ pub(super) fn run(
         map: state.grid().observed_terrain([]),
         seen: BTreeSet::new(),
         escort_sent: false,
+        used_lift: [false; 2],
         searches: BTreeMap::new(),
         occupied: BTreeSet::new(),
         explored_height: 0,
