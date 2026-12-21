@@ -84,6 +84,9 @@ impl Battle {
     /// order they were added.
     pub(crate) fn encode(&self, h: &mut Fnv1a, legacy: bool) {
         self.encode_awareness(h);
+        if let Some(ward) = self.ward() {
+            ward.encode(h);
+        }
         if let Some(lineup) = self.lineup() {
             h.write_u64(if lineup.tracks_proficiency() {
                 0x524f5332

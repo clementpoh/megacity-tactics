@@ -79,6 +79,14 @@ pub struct SimState {
 }
 
 impl SimState {
+    /// Fixed dispatch, separate from campaign case generation and journal replay.
+    pub fn east_ward() -> Option<(crate::city::MissionPlan, Self)> {
+        let plan = crate::city::east_ward_plan()?;
+        let mut state = plan.start();
+        state.battle.as_mut()?.start_ward(&mut state.grid)?;
+        Some((plan, state))
+    }
+
     pub(crate) fn legacy_terrain(&mut self) {
         self.grid.legacy_terrain();
     }

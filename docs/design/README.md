@@ -1,6 +1,6 @@
 # Megacity Tactics — design
 
-_Last updated 2026-12-20. These files are the source of truth for game design; edit them here._
+_Last updated 2026-12-21. These files are the source of truth for game design; edit them here._
 
 The design is split by topic:
 
@@ -9,6 +9,7 @@ The design is split by topic:
 | [README.md](README.md) | Vision and pillars, tone, art direction, the player, the core loop |
 | [world.md](world.md) | The city, world and history, the enclaves, Founding Day, off-world colonies |
 | [factions.md](factions.md) | Factions, key characters, relationships, agendas, the faction web, minor organizations |
+| [east-ward.md](east-ward.md) | Standalone hospital rescue, competing requests, individual departures and the morning edition |
 | [tactical.md](tactical.md) | Tactical layer, maps and destruction, witnesses, collateral and civilians |
 | [ux.md](ux.md) | Tactical UX: hover previews (hits, blasts, noise), health and callouts, watch, captives, undo, tooltips (draft) |
 | [art-direction.md](art-direction.md) | Art direction (draft): civic neoclassical futurism and bureaucracy, strata, palette, paperwork UI, how the horror breaks the order |

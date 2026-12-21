@@ -1133,6 +1133,7 @@ fn old_active_slot_and_recording_retain_stepwise_exit_choices() {
         .as_object_mut()
         .unwrap()
         .remove("persistent_exits");
+    header.as_object_mut().unwrap().remove("east_ward");
     header["version"] = 8.into();
     header["start_hash"] = hash.into();
     std::fs::write(&file, format!("{header}\n")).unwrap();

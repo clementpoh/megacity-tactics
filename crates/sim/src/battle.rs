@@ -9,6 +9,7 @@ mod awareness;
 mod casualties;
 mod encoding;
 mod terrain;
+pub mod ward;
 pub use terrain::{Landing, SHOVE_AP, fall_damage};
 
 use crate::ap::{Ap, UNITS_PER_AP};
@@ -332,6 +333,11 @@ impl Unit {
 /// `EndTurn`, which passes the turn on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
+    Ward {
+        unit: UnitId,
+        order: ward::WardOrder,
+    },
+    FileWard(crate::results::Disclosure),
     Shove {
         unit: UnitId,
         at: GridPos,
@@ -525,6 +531,7 @@ impl Patrol {
 
 #[derive(Clone, Debug)]
 pub struct Battle {
+    ward: Option<ward::Ward>,
     pub(crate) pressure: Option<crate::pressure::Conditions>,
     leads: std::collections::BTreeMap<UnitId, awareness::Lead>,
     lineup: Option<crate::soldiers::Lineup>,
@@ -571,6 +578,7 @@ impl Battle {
         }));
         let units = units.into_iter().map(|u| (u, Ap::empty())).collect();
         let mut battle = Self {
+            ward: None,
             pressure: None,
             leads: Default::default(),
             lineup: None,
@@ -971,6 +979,10 @@ impl Battle {
         roll: AttackRoll,
         mut reaction: impl FnMut(&Battle, &TileGrid, &Unit, &Unit, ShotPreview) -> AttackRoll,
     ) -> Result<ActionEffects, BattleError> {
+        if let Command::FileWard(choice) = command {
+            self.file_ward(choice)?;
+            return Ok(ActionEffects::default());
+        }
         if self.outcome().is_some() {
             return Err(BattleError::BattleOver);
         }
@@ -983,7 +995,10 @@ impl Battle {
         self.apply_command(grid, &mut effects, command, roll)?;
         let actor = if matches!(
             command,
-            Command::Drop { .. } | Command::Interact { .. } | Command::Shove { .. }
+            Command::Drop { .. }
+                | Command::Interact { .. }
+                | Command::Shove { .. }
+                | Command::Ward { .. }
         ) {
             initial
         } else {
@@ -1057,11 +1072,13 @@ impl Battle {
                 .unit(unit)
                 .filter(|u| u.side() == Side::Squad && u.down.is_none())
         {
-            self.objective.visit(unit, actor.pos());
+            let at = actor.pos();
+            self.objective.visit(unit, at);
+            self.visit_reception(at);
         }
         // A unit dying is violence to anyone who sees where it fell (ADR 0025).
         for (id, pos) in ids.into_iter().zip(before) {
-            if self.unit(id).is_none() {
+            if self.unit(id).is_none() && !self.ward().is_some_and(|w| w.escaped().contains(&id)) {
                 effects.acts.push(Act {
                     at: pos,
                     noise: Noise::Quiet,
@@ -1083,6 +1100,8 @@ impl Battle {
         roll: AttackRoll,
     ) -> Result<(), BattleError> {
         match command {
+            Command::Ward { unit, order } => self.ward_order(grid, unit, order),
+            Command::FileWard(_) => Err(BattleError::Unavailable),
             Command::Shove { unit, at } => {
                 self.shove(grid, effects, unit, at, roll == AttackRoll::Hit)
             }
@@ -1964,6 +1983,7 @@ impl Battle {
     }
 
     fn remove(&mut self, id: UnitId, effects: &mut ActionEffects) {
+        self.drop_register(id);
         effects.events.push(Event::Killed { unit: id });
         self.units.retain(|(u, _)| u.id != id);
         self.round.remove(id);

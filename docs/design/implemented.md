@@ -8,6 +8,10 @@ Status: **Built** (code and a test that exercises it), **Partly** (some of the r
 
 | ID | Rule | Status | Code | Test | Checked |
 | --- | --- | --- | --- | --- | --- |
+| 0043.departure | Individual extraction, last departure and rescue result | Built | `battle/ward.rs`, `objectives.rs`, `ward.rs` | `east_ward_menu_previews_and_cancels_an_individual_departure`, `four_ward_routes_and_early_departure_replay_through_filing` | 2026-12-21 |
+| 0043.custody | The active carrier must pay at the correct station, with one mutually exclusive receipt | Built | `battle/ward.rs` | `ward_orders_require_the_carrier_station_and_ap`, `a_lost_carrier_drops_the_open_original_and_the_receipt_survives_defeat` | 2026-12-21 |
+| 0043.receipt | A dropped register retains its seal status and the receipt pays even in defeat | Built | `battle/ward.rs`, `city.rs` | `a_lost_carrier_drops_the_open_original_and_the_receipt_survives_defeat` | 2026-12-21 |
+| 0043.filing | Visiting reception reveals signatures, the independent copy survives suppression and filing settles once | Built | `ward.rs`, `city.rs`, `playtest.rs` | `four_ward_routes_and_early_departure_replay_through_filing` | 2026-12-21 |
 | 0038.deadlines | Two eligible openings on even days, expiry and the map warning | Built | `city.rs`, `city/hud.rs` | `competing_cases_share_a_deadline_and_respect_district_capacity`, `both_expiring_cases_are_marked_on_the_city_map` | 2026-12-20 |
 | 0038.fee | Alarm changes subsequent victory payments, including at the threshold | Built | `city.rs`, `pressure.rs` | `alarm_uses_starting_secrecy_and_only_reduces_the_victory_fee`, `secrecy_changes_the_press_clock_and_hearings_keep_the_campaign_playable` | 2026-12-20 |
 | 0038.pacing | Older journals preserve the schedule through unfinished missions | Built | `saves.rs` | `v7_waits_keep_their_case_sequence_across_reloads`, `v7_active_mission_keeps_its_original_day_until_settled` | 2026-12-20 |

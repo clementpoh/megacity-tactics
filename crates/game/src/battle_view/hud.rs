@@ -586,7 +586,7 @@ impl Layout<'_> {
                 if let Some(location) = sim.location() {
                     p.spawn(f.label(location.title(), 14., GOLD, true));
                     p.spawn(f.label(location.section(), 14., MUTED, false));
-                    if !self.tight {
+                    if !self.tight && sim.battle().is_none_or(|b| b.ward().is_none()) {
                         p.spawn(f.label(
                             crate::city::fittings::traces::call(location),
                             13.,
@@ -615,28 +615,35 @@ impl Layout<'_> {
                             ));
                         }
                         let obj = b.objective();
-                        p.spawn(f.label(obj.task().brief(), 14., WHITE, true));
-                        let status = if obj.task() == sim::objectives::Task::Rescue
-                            && let Some(person) = b.crowd().get(sim::objectives::STAFF)
-                        {
-                            format!("Escort C20 · {}", location.floor_label(person.pos().z))
-                        } else if matches!(
-                            obj.task(),
-                            sim::objectives::Task::Investigation
-                                | sim::objectives::Task::Infiltration
-                        ) {
-                            let floors: std::collections::BTreeSet<_> =
-                                obj.markers(b).iter().map(|p| p.z).collect();
-                            let floors = floors
-                                .into_iter()
-                                .map(|z| location.floor_label(z))
-                                .collect::<Vec<_>>()
-                                .join(" / ");
-                            format!("{} · {floors}", obj.status(b))
+                        if let Some(w) = b.ward() {
+                            for (text, colour) in crate::ward::briefing(sim, b, w, &self.state.keys)
+                            {
+                                p.spawn(f.label(text, 13., colour, true));
+                            }
                         } else {
-                            obj.status(b)
-                        };
-                        p.spawn(f.label(status, 14., GOLD, true));
+                            p.spawn(f.label(obj.task().brief(), 14., WHITE, true));
+                            let status = if obj.task() == sim::objectives::Task::Rescue
+                                && let Some(person) = b.crowd().get(sim::objectives::STAFF)
+                            {
+                                format!("Escort C20 · {}", location.floor_label(person.pos().z))
+                            } else if matches!(
+                                obj.task(),
+                                sim::objectives::Task::Investigation
+                                    | sim::objectives::Task::Infiltration
+                            ) {
+                                let floors: std::collections::BTreeSet<_> =
+                                    obj.markers(b).iter().map(|p| p.z).collect();
+                                let floors = floors
+                                    .into_iter()
+                                    .map(|z| location.floor_label(z))
+                                    .collect::<Vec<_>>()
+                                    .join(" / ");
+                                format!("{} · {floors}", obj.status(b))
+                            } else {
+                                obj.status(b)
+                            };
+                            p.spawn(f.label(status, 14., GOLD, true));
+                        }
                         if let Some(team) = b.team() {
                             let name = crate::results::prototype_faction_names().name(team.faction);
                             p.spawn(f.label(

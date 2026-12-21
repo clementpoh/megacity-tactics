@@ -85,6 +85,9 @@ impl Item {
             targeting::target(aim, sim, memory, names, actor, target);
         } else {
             match cmd {
+                Command::Ward { order, .. } => {
+                    aim.text = Some(crate::ward::warning(b, actor, order));
+                }
                 Command::Watch { .. } => {
                     aim.overlay.inspect = true;
                     aim.overlay.watch = true;
@@ -148,6 +151,14 @@ fn item(sim: &BattleSim, actor: &Unit, cmd: Command, memory: &FogMemory) -> Item
     let attack = u16::from(ATTACK_AP) * UNITS_PER_AP;
     let shot = |mode: ShotMode| actor.weapon().map_or(0, |w| mode.ap_units(w));
     let (name, cost) = match cmd {
+        Command::Ward { order, .. } => (
+            crate::ward::label(order),
+            if order == sim::battle::ward::WardOrder::Extract {
+                0
+            } else {
+                sim::battle::ward::REGISTER_AP * UNITS_PER_AP
+            },
+        ),
         Command::Shove { .. } => ("Shove", SHOVE_AP * UNITS_PER_AP),
         Command::BreakRail { .. } => ("Break rail", attack),
         Command::ShootRail { .. } => ("Shoot rail", shot(ShotMode::Standard)),
@@ -387,6 +398,9 @@ pub(super) fn choices(
             add(Command::Shove { unit, at });
         }
         if at == from {
+            for order in b.ward().into_iter().flat_map(|w| w.actions(g, actor)) {
+                add(Command::Ward { unit, order });
+            }
             if actor.weapon().is_some() {
                 add(Command::Watch { unit });
             }
@@ -433,7 +447,9 @@ pub(super) fn choices(
             Some(Fixture::Device(Device::Address)) => "Public address terminal",
             None => part_name(part.kind),
         };
-        let title = if let Some(u) = occupant {
+        let title = if let Some(station) = crate::ward::station(b, at) {
+            station.into()
+        } else if let Some(u) = occupant {
             format!(
                 "{} {}  ·  {} HP",
                 if u.side() == Side::Squad {

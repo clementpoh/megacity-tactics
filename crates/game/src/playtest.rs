@@ -15,7 +15,24 @@ use sim::prototype_map::prototype_mission;
 use sim::replay::{Command as SimCommand, SimState, apply, state_hash};
 use sim::turn::UnitId;
 
+use sim::{battle::ward::WardOrder, results::Disclosure};
+
 const VERSION: u8 = 9;
+#[derive(Serialize, Deserialize)]
+#[serde(remote = "WardOrder", rename_all = "snake_case")]
+enum WardOrderDef {
+    Collect,
+    Return,
+    Transmit,
+    Extract,
+}
+#[derive(Serialize, Deserialize)]
+#[serde(remote = "Disclosure", rename_all = "snake_case")]
+enum DisclosureDef {
+    Suppress,
+    Selective,
+    Publish,
+}
 
 /// Slot order and room sockets are defined by the piece version. Preserve
 /// installed controls separately so a wiring change cannot silently replay.
@@ -162,6 +179,8 @@ struct RecordedSoldier(u64, u8, u8, u8, #[serde(default)] Option<[u8; 3]>);
 #[derive(Serialize, Deserialize)]
 struct Header {
     #[serde(default)]
+    east_ward: bool,
+    #[serde(default)]
     conditions: Option<(u8, u8)>,
     #[serde(default)]
     squad: Option<Vec<RecordedSoldier>>,
@@ -214,6 +233,13 @@ enum FacingDef {
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "Command", rename_all = "snake_case")]
 enum CommandDef {
+    Ward {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "WardOrderDef")]
+        order: WardOrder,
+    },
+    FileWard(#[serde(with = "DisclosureDef")] Disclosure),
     Shove {
         #[serde(with = "UnitIdDef")]
         unit: UnitId,
@@ -362,7 +388,9 @@ impl Recorder {
     }
 
     pub(crate) fn set_mission(&mut self, mission: MissionPlan, start: &SimState) {
+        let east_ward = start.battle().is_some_and(|b| b.ward().is_some());
         self.header = Some(Header {
+            east_ward,
             conditions: mission.conditions.map(|c| (c.secrecy, c.spread)),
             squad: mission.lineup.map(|l| {
                 l.members()
@@ -443,6 +471,19 @@ fn write_line(file: &mut File, value: &impl Serialize) -> io::Result<()> {
 
 /// Replay a battle recording using its site and the current rules.
 pub fn replay_file(path: &Path) -> io::Result<SimState> {
+    read_recording(path, |_| {})
+}
+
+pub(crate) fn ward_commands(path: &Path) -> io::Result<Vec<Command>> {
+    let mut commands = Vec::new();
+    let state = read_recording(path, |cmd| commands.push(cmd))?;
+    if state.battle().and_then(|b| b.ward()).is_none() {
+        return Err(io::Error::other("expected an East Ward recording"));
+    }
+    Ok(commands)
+}
+
+fn read_recording(path: &Path, mut observe: impl FnMut(Command)) -> io::Result<SimState> {
     let mut reader = BufReader::new(File::open(path)?);
     let mut line = Vec::new();
     reader.read_until(b'\n', &mut line)?;
@@ -453,6 +494,7 @@ pub fn replay_file(path: &Path) -> io::Result<SimState> {
         ));
     }
     let Header {
+        east_ward,
         conditions,
         squad,
         layout,
@@ -466,6 +508,7 @@ pub fn replay_file(path: &Path) -> io::Result<SimState> {
         start_hash,
     } = serde_json::from_slice(&line)?;
     if !(1..=VERSION).contains(&version)
+        || (east_ward && version < 9)
         || conditions.is_some_and(|(a, b)| {
             version < 8 || a > sim::pressure::MAX_LEVEL || b > sim::pressure::MAX_LEVEL
         })
@@ -558,9 +601,16 @@ pub fn replay_file(path: &Path) -> io::Result<SimState> {
             },
             district: location.building().district(),
         };
-        let state = layout
-            .as_ref()
-            .map_or_else(|| plan.start_legacy(), |l| l.start(plan));
+        let state = if east_ward {
+            SimState::east_ward()
+                .filter(|(expected, _)| plan == *expected)
+                .ok_or_else(|| io::Error::other("East Ward dispatch changed"))?
+                .1
+        } else {
+            layout
+                .as_ref()
+                .map_or_else(|| plan.start_legacy(), |l| l.start(plan))
+        };
         if layout.is_some_and(|l| l != Layout::capture(city_seed, &state)) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
@@ -588,6 +638,7 @@ pub fn replay_file(path: &Path) -> io::Result<SimState> {
             return Ok(state);
         }
         let Entry(command) = serde_json::from_slice(&line)?;
+        observe(command);
         let _ = apply(&mut state, &SimCommand::Battle(command));
     }
 }

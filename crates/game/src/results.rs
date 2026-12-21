@@ -70,10 +70,12 @@ impl Plugin for ResultsPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<MissionResults>()
             .init_resource::<FactionNames>()
+            .init_resource::<crate::controls::Bindings>()
             .add_systems(
                 Update,
                 (
                     publish_results.after(crate::battle_view::end_turn_and_delay_keys),
+                    crate::ward::file.run_if(crate::battle_view::free),
                     show_results,
                 )
                     .chain(),
@@ -243,38 +245,51 @@ pub fn publish_results(
     }
 }
 
-/// Rebuild the panel whenever the results or the names change.
+/// Refresh the report when the outcome, filing, labels or window size change.
 pub fn show_results(
     sim: Option<Res<BattleSim>>,
     mut commands: Commands,
     results: Res<MissionResults>,
-    names: Res<FactionNames>,
+    (names, bindings): (Res<FactionNames>, Res<crate::controls::Bindings>),
     panels: Query<Entity, With<ResultsPanel>>,
     windows: Query<&Window>,
-    mut last: Local<Option<Vec2>>,
+    mut last: Local<Option<(Vec2, Option<u64>)>>,
 ) {
     let size = windows
         .single()
         .map_or(Vec2::new(1280., 720.), Window::size);
-    if !results.is_changed() && !names.is_changed() && *last == Some(size) {
+    let ward = sim
+        .as_deref()
+        .filter(|s| s.battle().is_some_and(|b| b.ward().is_some()));
+    let revision = (size, ward.map(BattleSim::version));
+    if !results.is_changed()
+        && !names.is_changed()
+        && !bindings.is_changed()
+        && *last == Some(revision)
+    {
         return;
     }
-    *last = Some(size);
+    *last = Some(revision);
     for panel in &panels {
         commands.entity(panel).despawn();
     }
     let Some(report) = &results.0 else {
         return;
     };
-    let mut lines = report_lines(report, &names);
-    if let Some(sim) = sim
-        && let Some(location) = sim.location()
-    {
-        if let Some(b) = sim.battle() {
-            lines[0] = format!("MISSION RESULTS  /  {}", b.objective().task().name());
+    let mut lines = if let Some(sim) = ward {
+        crate::ward::debrief(sim, report, &bindings)
+    } else {
+        let mut lines = report_lines(report, &names);
+        if let Some(sim) = sim.as_deref()
+            && let Some(location) = sim.location()
+        {
+            if let Some(b) = sim.battle() {
+                lines[0] = format!("MISSION RESULTS  /  {}", b.objective().task().name());
+            }
+            lines[1] = format!("{} / {}", location.title(), location.address());
         }
-        lines[1] = format!("{} / {}", location.title(), location.address());
-    }
+        lines
+    };
     if size.y < 740. {
         lines.retain(|s| !s.is_empty());
     }

@@ -131,12 +131,15 @@ To retry, press **Esc**, choose **Restart mission** and confirm. Close the windo
 
 | `--section` | Location | Assignment |
 | --- | --- | --- |
+| `east-ward` | East Ward hospital | Rescue the nurse and decide who gets the patient register |
 | `senate` | Delegates’ aisle and private box | Evacuate three people |
 | `amarant` | Seedling walk and overhead path | Visit both evidence markers |
 | `caisson` | Underground lift junction and gantry | Escort the marked worker to safety |
 | `residence` | Apartments and shared landing | Visit the terminal and return to the west exit |
 | `market` | Single-storey Pump Street delivery lane | Hold the seal through two round ends |
 | `excavation` | Caisson shaft from B42 to B38 | Collect evidence at the bottom and top |
+
+In [East Ward](docs/design/east-ward.md), **O** cycles the markers. Stand on a marker and right-click your agent to act. Collect, return or transmit for 1 AP each. The nurse reaching safety lets you stay or go. Leave individually at mint exits for free, then file with **1**, **2** or **3**. Resume with `cargo run -- --resume-ward playtests/<recording>.jsonl`.
 
 The [room kits](docs/decisions/0032-map-generation.md) cover apartments,
 shops, the Market delivery lane, hospitals, factories, administrative offices,

@@ -824,3 +824,49 @@ impl Campaign {
         *s = s.saturating_add(change);
     }
 }
+
+/// The standalone trial uses the first numbered Amarant hospital.
+pub(crate) fn east_ward_plan() -> Option<MissionPlan> {
+    use crate::prototype_map::BIOTECH_HOUSE;
+    // Station positions belong to this specific floor plan.
+    let location = Location::from_key("lot-0-3-Hospital")?;
+    Some(MissionPlan {
+        conditions: Some(Default::default()),
+        lineup: None,
+        city_seed: PROTOTYPE_SEED,
+        task: Task::Rescue,
+        team: None,
+        location,
+        district: location.building().district(),
+        context: MissionContext {
+            district_owner: BIOTECH_HOUSE,
+            stance: Stance::Requested,
+        },
+        heat: crate::battle::ward::START_HEAT,
+        seed: 17,
+    })
+}
+
+impl Campaign {
+    /// Preview and read back the same one-day settlement. The sandbox has no pending calls.
+    pub fn ward_morning(state: &crate::replay::SimState, choice: Disclosure) -> Option<Self> {
+        let ward = state.battle()?.ward()?;
+        if ward.filing().is_some_and(|filed| filed != choice) {
+            return None;
+        }
+        let plan = east_ward_plan()?;
+        let report = crate::results::mission_report(state, plan.context);
+        if choice != Disclosure::Suppress && report.cover_up_cost == 0 {
+            return None;
+        }
+        let (mut city, _) = Self::prototype();
+        city.incidents.clear();
+        city.heat.record_mission(plan.district, plan.heat);
+        city.mission = Some(plan);
+        if let Some(issuer) = ward.recipient() {
+            city.add_standing(issuer, crate::battle::ward::FAVOUR);
+        }
+        city.debrief_with(&report, choice).ok()?;
+        Some(city)
+    }
+}

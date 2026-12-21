@@ -139,6 +139,9 @@ impl Objective {
         self.courier
     }
     pub fn markers(self, battle: &Battle) -> Vec<GridPos> {
+        if let Some(w) = battle.ward() {
+            return w.markers(battle);
+        }
         match self.task {
             Task::Rescue => battle
                 .crowd()
@@ -192,6 +195,15 @@ impl Objective {
         }
     }
     pub(crate) fn result(self, b: &Battle) -> Option<Outcome> {
+        if let Some(w) = b.ward() {
+            return (b.living(Side::Squad) == 0).then(|| {
+                if !w.escaped().is_empty() && crate::battle::ward::Ward::nurse_safe(b) {
+                    Outcome::SquadWon
+                } else {
+                    Outcome::EnemyWon
+                }
+            });
+        }
         if b.living(Side::Squad) == 0 {
             return Some(Outcome::EnemyWon);
         }

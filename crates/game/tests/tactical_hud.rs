@@ -841,3 +841,67 @@ fn previously_selected_mode_needs_a_fresh_click_before_confirmation() {
         [sim::replay::Command::Battle(Command::AimedShot { .. })]
     ));
 }
+
+#[test]
+fn east_ward_menu_previews_and_cancels_an_individual_departure() {
+    use sim::battle::ward::WardOrder;
+    let mut app = battle();
+    app.world_mut()
+        .resource_mut::<BattleSim>()
+        .launch_ward(None)
+        .unwrap();
+    app.update();
+    assert!(shows(&mut app, "Rescue nurse C20"));
+    assert!(shows(&mut app, "Return sealed"));
+    assert!(shows(&mut app, "Leak copy"));
+    for _ in 0..70 {
+        let mut sim = app.world_mut().resource_mut::<BattleSim>();
+        let b = sim.battle().unwrap();
+        let id = b.active().unwrap();
+        let grid = sim.state().grid();
+        let pos = b.unit(id).unwrap().pos();
+        if id == sim::turn::UnitId(1) && grid.is_exit(pos) {
+            break;
+        }
+        let cmd = if id == sim::turn::UnitId(1) {
+            let path =
+                sim::path::find_path(grid, pos, sim::prototype_map::EXITS[0], |p| !b.grid_free(p))
+                    .unwrap();
+            let step = Command::Move {
+                unit: id,
+                to: path.steps[0],
+            };
+            if b.check(grid, step).is_ok() {
+                step
+            } else {
+                Command::EndTurn
+            }
+        } else {
+            Command::EndTurn
+        };
+        sim.send(cmd);
+    }
+    app.update();
+    let tick = app.world().resource::<BattleSim>().state().tick();
+    for key in [KeyCode::Enter, KeyCode::Enter] {
+        press(&mut app, key);
+    }
+    assert!(shows(&mut app, "Leave the hospital"));
+    assert!(shows(&mut app, "leaves permanently"));
+    for key in [KeyCode::Escape, KeyCode::Escape] {
+        press(&mut app, key);
+    }
+    assert_eq!(app.world().resource::<BattleSim>().state().tick(), tick);
+    for key in [KeyCode::Enter, KeyCode::Enter, KeyCode::Enter] {
+        press(&mut app, key);
+    }
+    let sim = app.world().resource::<BattleSim>();
+    assert!(matches!(
+        sim.log().last(),
+        Some(sim::replay::Command::Battle(Command::Ward {
+            order: WardOrder::Extract,
+            ..
+        }))
+    ));
+    assert!(sim.battle().unwrap().unit(sim::turn::UnitId(1)).is_none());
+}
