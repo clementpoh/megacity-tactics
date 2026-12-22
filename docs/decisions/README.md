@@ -20,6 +20,8 @@ Use 0037 for the playable roster and earned knacks. See 0033 for room restoratio
 
 [0039 Founders and recovery](0039-founding-squad-and-recovery.md) · [0048 Bureau personnel](0048-bureau-personnel.md) cover the standalone opening, current roster and future campaign.
 
+[0049 The Catalogue](0049-catalogue.md) proposes one set of facts for an in-game encyclopedia and a generated rules reference.
+
 [Design](../design/soldiers.md) · [Rules and tests](../design/implemented.md#squad-and-headquarters)
 
 ## Turns and perception

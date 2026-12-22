@@ -19,6 +19,7 @@ You run the Bureau of Civic Assurance in Daymark. Saving a district can cost you
 | Who comes back stronger? | [Soldiers and recovery](soldiers.md) | [Knacks](knacks.md) · [Equipment design](equipment.md) |
 | Who founded the Bureau? | [The founding squad](opening-chapter.md#the-founding-squad) | [Recovery and reclamation](recovery.md) · [Tomas and the finale](narrative/campaign-structure.md#tomas-and-the-finale) **(spoilers)** |
 | How would the Bureau grow? | [Personnel roadmap](personnel.md) | [Recruitment and careers](recruitment.md) · [Shared memories](relationships.md) |
+| Where would players look up a rule? | [The Catalogue](interface/catalogue.md) (proposal) | [Tactical previews](interface/tactical-ux.md) |
 | What can we learn from a creature? | [Enemies and field studies](enemies.md) | [Heat organ study](research.md#heat-organ-study) · [Research web](research.md#count) |
 | How do I start with the founders? | [The Morning Shift campaign](opening-chapter.md#play-the-connected-campaign) | [Standalone Orchard Row](opening-chapter.md#playable-orchard-row-study) · [Civilian rescue](tactical.md#civilian-harm) |
 | Which political choices can I try? | [Playtests and checkpoints](../../README.md#playtests) | [East Ward](playtests/east-ward.md) · [The Last Tram](playtests/last-tram.md) · [The Dry Ledger](playtests/dry-ledger.md) |

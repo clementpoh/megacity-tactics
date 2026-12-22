@@ -26,6 +26,7 @@ This table includes every ADR whose **status line** contains “proposed”, inc
 | 0030 | [Art direction](../decisions/0030-art-direction.md) | Palette and individual visual choices | Evaluate the proposed treatments against the agreed overall direction. |
 | 0040 | [Tactical targeting](../decisions/0040-tactical-targeting.md) | Wider phases 4B and 4C | Playtest the implemented knacks, anatomy research and multi-tile encounters before expanding them. |
 | 0048 | [Bureau personnel](../decisions/0048-bureau-personnel.md) | Hiring, training and treatment trials | Test the cost and timing of replacing veterans and retaining expertise. |
+| 0049 | [The Catalogue](../decisions/0049-catalogue.md) | Whole record proposed | Decide whether a creature's weakness is known on sight or earned. |
 
 ## Story and design questions
 
