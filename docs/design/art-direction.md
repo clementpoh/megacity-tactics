@@ -6,7 +6,7 @@ _Draft, 2026-12-18, for Clement's review. Proposed in ADR 0030. Names, colours a
 
 ## The idea in one line
 
-**A civic monument that turned into an office.** The founders built Calyx as a temple to survival: columns, domes, colossal stairs and inscriptions, in a futurist neoclassical style. Two centuries of government, utilities and monopolies then filled it with counters, queues, forms, meters and stamps. The city's beauty is classical and its daily life is paperwork, and both are sincere: citizens are proud of the halls and patient in the queues.
+**A civic monument that turned into an office.** The founders built Daymark as a temple to survival: columns, domes, colossal stairs and inscriptions, in a futurist neoclassical style. Two centuries of government, utilities and monopolies then filled it with counters, queues, forms, meters and stamps. The city's beauty is classical and its daily life is paperwork, and both are sincere: citizens are proud of the halls and patient in the queues.
 
 The horror breaks this order. Cosmic horror reads best against a world that is symmetrical, filed and stamped, because a column with one capital too many or a form filled in by no one is already wrong before anything moves.
 
@@ -56,7 +56,7 @@ Each faction has a building style, an emblem and a form colour, so its property 
 
 | Faction | Building style | Emblem idea | Form colour |
 | --- | --- | --- | --- |
-| Senate of Calyx | The grandest colonnades in the Hub; worn, unpainted, mended with plywood where money ran out | A laurel round the dome | Ivory, frayed edges |
+| Senate of Daymark | The grandest colonnades in the Hub; worn, unpainted, mended with plywood where money ran out | A laurel round the dome | Ivory, frayed edges |
 | Pax Mutual | Polished service fronts on old civic buildings: help desks, tier plaques, glass booths | A shield with a tier ribbon (bronze, silver, gold) | Navy, tier-coloured stripe |
 | Wellspring Authority | Temple-like substations, fluted cooling towers, meter halls with giant dials | A spring rising in a ring | Amber on slate |
 | Watershed Conservancy | Fountains, reservoirs and baths in marble; ration offices with ledgers chained to desks | A drop inside a ledger | Pale blue and navy |
@@ -109,7 +109,7 @@ Use the [fitting dimensions](fittings.md) when composing an interior. Pick a bas
 
 ## Interface as paperwork
 
-The prototype keeps immediate dispatch on the miniature. A numbered cream dossier sits next to the building, and incoming letters carry a sender and a tilted stamp. The restoration ledger sits beside a cutaway of the Office of Civic Continuity. An open room shows its fittings where a shutter used to be. The sealed archive retains its red seal.
+The prototype keeps immediate dispatch on the miniature. A numbered cream dossier sits next to the building, and incoming letters carry a sender and a tilted stamp. Internal case files and the restoration ledger carry VIGIL. The ledger sits beside a cutaway of headquarters. Incoming letters address the Bureau of Civic Assurance. Keep the old office’s full name and Project CALYX for the archive reveal. An open room shows its fittings where a shutter used to be. The sealed archive retains its red seal.
 
 Pedestrians circle the Hub promenade and taxis take the next ring. Water moves down the Conservancy steps and three bands turn around Panorama. These are visual cues that the city is occupied, independent of the campaign clock.
 
@@ -117,7 +117,7 @@ The city layer and the screens between missions are the agency's desk; the battl
 
 | Screen | Paperwork form | What it shows |
 | --- | --- | --- |
-| City map | The built 3D miniature of Calyx, read as an architect's model on the planning office table; the HUD panels beside it carry the paperwork | Districts on the model, incidents as dockets in the panel, heat as press clippings piling up |
+| City map | The built 3D miniature of Daymark, read as an architect's model on the planning office table; the HUD panels beside it carry the paperwork | Districts on the model, incidents as dockets in the panel, heat as press clippings piling up |
 | Incident | A docket: case number, district, reporting faction, a stamp for priority | What happened, who asked, how long it waits |
 | Squad prep | Personnel files and an equipment requisition slip | Soldiers' stats, knacks and wounds; the loadout as a signed slip |
 | Research | Case files in a cabinet; the archive as locked drawers with founding-era seals | Projects and their evidence; the archive's cipher stages as seals that break one by one |
@@ -180,7 +180,7 @@ My picks, to discuss: these say what each reference is for, not that the game sh
 - **The Moscow Metro and Soviet civic grandeur:** classical halls built underground for ordinary commuters, the closest real model for the founding city.
 - **Étienne-Louis Boullée's** unbuilt monuments (the Cenotaph for Newton): classical form at an impossible scale, for the deep.
 - **Gattaca** (1997): clean, quiet, monumental modernism where order itself is the threat.
-- **Control** (Remedy, 2019): a brutalist government bureau facing the paranormal. Closest in theme, so the game should differ visibly: Calyx is bright, green and public where Control's Oldest House is dark and closed.
+- **Control** (Remedy, 2019): a brutalist government bureau facing the paranormal. Closest in theme, so the game should differ visibly: Daymark is bright, green and public where Control's Oldest House is dark and closed.
 - **Papers, Please** and **Disco Elysium:** paperwork and case files as an interface that carries the story.
 - **X-COM: Apocalypse** and **Phoenix Point** stay the references for the city's civic future, the squad's gear and the creatures (see [Art direction](README.md#art-direction)).
 
@@ -201,11 +201,10 @@ Short briefs for new studies. Each names what the image must prove. Write each a
 
 - **Strata v3.** Its founding band was prompted as raw-concrete brutalist. It needs a retake with stripped classical concrete: colossal plain pillars, coffered vaults, giant stairs and blank inscription bands. The other three bands stand.
 - **Headquarters** (next study) uses Strata v3 as its founding-city reference, so retake Strata first.
-- **Pump Street, Squad, Window, Silt and Calyx Eve** fit this direction as they are. The garden city can gain colonnades and counters in later studies without a retake.
+- **Pump Street, Squad, Window, Silt and Daymark Eve** fit this direction as they are. The garden city can gain colonnades and counters in later studies without a retake.
 
 ## Open
 
 - The faction colours above are guesses; they need a check that all of them, plus the squad and the UX overlays, stay distinct for common colour-vision deficiencies.
 - How much paperwork the city map can take before it slows triage: a readable map comes first.
 - Whether the stamp callouts in battle feel right in motion, or read as a joke. Needs a test in the prototype.
-- The working title. "Borrowed Daylight" (favoured so far) fits this style; a bureaucratic title is another direction.

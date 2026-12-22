@@ -4,13 +4,13 @@
 
 *Design notes and proposed playtest order. The existing topic files and decision records still govern play.*
 
-What would make someone replay an incident they already won? In Calyx, getting everyone out alive could cost the Bureau its best source inside a hospital. The public might remember the incident as a lift failure. The next time the squad visits, someone on the ward might remember it differently.
+What would make someone replay an incident they already won? In Daymark, getting everyone out alive could cost the Bureau its best source inside a hospital. The public might remember the incident as a lift failure. The next time the squad visits, someone on the ward might remember it differently.
 
 Use that test when borrowing a mechanic. What decision does it give the player in the section, and who in the city will care afterwards?
 
 ## Ideas to try
 
-| Reference | What to study | An experiment in Calyx |
+| Reference | What to study | An experiment in Daymark |
 | --- | --- | --- |
 | [Into the Breach](https://store.steampowered.com/app/590380/) | Visible threats to civilian buildings make several emergencies compete for one turn. | Show the consequences the squad can predict, such as when steam will clear from a sightline or a visible crew intends to open a shutter. Preserve fog, uncertain hits and the disguise of an unturned Window. |
 | [Invisible, Inc.](https://store.steampowered.com/app/243970/) | As the alarm rises, one more room becomes a harder sell. | Let the player withdraw with a witness safe and records still upstairs. Use scrutiny, incoming press and local teams to put a price on staying. Avoid a universal countdown. |

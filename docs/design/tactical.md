@@ -143,7 +143,7 @@ A civilian who sees a Silt, turned Window, Stoker or Bulwark can become a witnes
 
 ### Scrutiny and the press
 
-Mission scrutiny starts with district heat. Burst systems, fires, outages, noise, injuries and long missions add attention. Reaching the press threshold calls an on-foot crew. If the starting heat already meets the threshold, the crew can be present from deployment. The threshold is 6 normally, 4 at secrecy 70 or below and 0 at public knowledge. Press travel is faster in a hot district. See [press timing](../decisions/0012-scrutiny.md#review-2026-12-12) and [city secrecy](../decisions/0038-campaign-pressure.md#secrecy-in-calyx).
+Mission scrutiny starts with district heat. Burst systems, fires, outages, noise, injuries and long missions add attention. Reaching the press threshold calls an on-foot crew. If the starting heat already meets the threshold, the crew can be present from deployment. The threshold is 6 normally, 4 at secrecy 70 or below and 0 at public knowledge. Press travel is faster in a hot district. See [press timing](../decisions/0012-scrutiny.md#review-2026-12-12) and [city secrecy](../decisions/0038-campaign-pressure.md#secrecy-in-daymark).
 
 ### Collateral
 

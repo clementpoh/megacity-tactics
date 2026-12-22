@@ -28,7 +28,7 @@ fn main() {
                 })
                 .set(WindowPlugin {
                     primary_window: Some(Window {
-                        title: "Megacity Tactics · Ranged preview".into(),
+                        title: "Daymark: The Slumbering City · Ranged preview".into(),
                         ..default()
                     }),
                     ..default()

@@ -14,7 +14,7 @@
 >
 > They signed out my lift key. I collected it from the hook myself this morning. The key was still warm.
 
-By the end of the chapter the player should know a place in Calyx, recognise someone who is missing and have made a decision about who gets to know what happened. Leave the explanation of the sleeper and the Bureau's old charter for later.
+By the end of the chapter the player should know a place in Daymark, recognise someone who is missing and have made a decision about who gets to know what happened. Leave the explanation of the sleeper and the Bureau's old charter for later.
 
 ## Which opening can I play?
 
@@ -179,7 +179,7 @@ Show what actually happened in three short lines before the costs. For example, 
 
 Offer the existing filing choices only when a bill exists. Give a quiet completion the ordinary File action. Apply [funding, secrecy and spread](../decisions/0038-campaign-pressure.md) once. Correspondence reflects the selected account. The log alone cannot prove what happened to anyone.
 
-## First hours in Calyx
+## First hours in Daymark
 
 Use these as paper-test time budgets, not measured completion times or timers in play. The proposed path totals 40 + 15 + 35 + 15 + 40 + 35 = **180 minutes**. Let events determine what the player sees. A long rescue never causes a tutorial deadline to expire.
 

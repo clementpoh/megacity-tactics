@@ -101,7 +101,7 @@ pub(super) fn build(
     let root = commands
         .spawn((
             CityRoot,
-            Name::new("Calyx"),
+            Name::new("Daymark"),
             Transform::from_translation(ORIGIN),
             Visibility::Inherited,
         ))

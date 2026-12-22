@@ -1,6 +1,6 @@
 //! The city map between missions (ADR 0015).
 //!
-//! `sim::city::Campaign` holds the rules; this module draws Calyx and turns map clicks
+//! `sim::city::Campaign` holds the rules; this module draws Daymark and turns map clicks
 //! and keys into campaign commands:
 //!
 //! - On the city map, 1 to 9 answer the incident in that district, and Space waits a day.
@@ -557,7 +557,7 @@ impl CityLayer {
 pub fn city_lines(city: &CityLayer, names: &FactionNames) -> Vec<String> {
     let c = &city.campaign;
     let mut lines = vec![
-        format!("CALYX, day {}", c.day()),
+        format!("DAYMARK, day {}", c.day()),
         String::new(),
         format!("Funding: {}", c.funding()),
         format!("City secrecy {} / 100", c.secrecy()),
@@ -766,7 +766,7 @@ mod tests {
     fn the_map_lists_every_district_with_its_owner_heat_and_incident() {
         let city = CityLayer::prototype();
         let lines = city_lines(&city, &prototype_faction_names());
-        assert_eq!(lines[0], "CALYX, day 1");
+        assert_eq!(lines[0], "DAYMARK, day 1");
         let rows: Vec<_> = lines.iter().filter(|l| l.contains(": heat ")).collect();
         assert_eq!(rows.len(), 4);
         assert!(rows[0].starts_with("  1  Hub (Wellspring Authority): heat 0"));

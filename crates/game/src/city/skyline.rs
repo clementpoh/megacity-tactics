@@ -1,4 +1,4 @@
-//! Calyx, from the ring wall down to individual rooftop gardens.
+//! Daymark, from the ring wall down to individual rooftop gardens.
 use super::{geometry::*, landmarks, texture::Finish};
 use bevy::prelude::*;
 use sim::sites::{Lot, RINGS, lots};

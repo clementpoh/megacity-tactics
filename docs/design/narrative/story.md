@@ -26,6 +26,8 @@ Research reveals how the entity works, never fully what it is or what it wants. 
 
 ### The founding secret
 
+In Act 2 the player opens the sealed archive and finds **Project CALYX**, the classified project behind Daymark’s Veil. A calyx is the protective cup around a flower bud. The founders chose the name for what the dome protected. The charter bears the seal of the **Office of Civic Continuity**. For the first time the player can read VIGIL’s motto, *So that the city may sleep*, knowing what must stay asleep below it.
+
 The dome is not a shelter but the Veil, a screen that hides minds from the entity: the city was founded on a cover-up, mirroring the player's own dilemma.
 
 - An earlier civilization drew on the sleeper too. It stirred, and its attention hollowed out the world, which is why only scattered domed enclaves survive in the hollowed wastes.

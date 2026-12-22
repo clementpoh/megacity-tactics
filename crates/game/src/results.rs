@@ -46,7 +46,7 @@ pub fn prototype_faction_names() -> FactionNames {
     use sim::prototype_map::{BIOTECH_HOUSE, DISTRICT_OWNER, POWER_UTILITY, WATER_MONOPOLY};
     use sim::sites::*;
     FactionNames(BTreeMap::from([
-        (SENATE, "Senate of Calyx".into()),
+        (SENATE, Building::Senate.name()),
         (RESERVE, "Founders' Reserve".into()),
         (PAX, "Pax Mutual".into()),
         (PANORAMA, "Panorama".into()),

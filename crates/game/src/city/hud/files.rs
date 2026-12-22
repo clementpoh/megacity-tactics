@@ -228,7 +228,7 @@ impl Layout {
                     .expect("registered property")
                     + 1;
                 p.spawn(self.label(
-                    format!("CIVIC ASSURANCE     /     FILE   {number:03}"),
+                    format!("VIGIL     /     FILE   {number:03}"),
                     14.,
                     GREEN,
                     true,
@@ -723,7 +723,7 @@ impl Layout {
                 BackgroundColor(STOCK),
             ))
             .with_children(|p| {
-                p.spawn(self.label("OFFICE OF CIVIC CONTINUITY", 14., SEAL, true));
+                p.spawn(self.label("VIGIL  /  So that the city may sleep.", 14., SEAL, true));
                 p.spawn(self.label("Restoration ledger", 24., INK, true));
                 p.spawn(self.label(
                     format!(
@@ -844,7 +844,7 @@ impl Layout {
             Some(MissionDebriefed { faction, .. }) => (names.name(*faction), "FILED"),
             Some(Expose { .. }) => ("Panorama".into(), "PRESS"),
             Some(InquiryOpened { .. } | InquiryClosed { .. }) => ("Pax Mutual".into(), "INQUIRY"),
-            Some(GrantPaid { .. }) => ("Senate of Calyx".into(), "PAID"),
+            Some(GrantPaid { .. }) => (Building::Senate.name(), "PAID"),
             Some(HeatOrganRecovered(_)) => ("Field recovery".into(), "RECEIVED"),
             Some(HeatOrganCatalogued) => ("Laboratory".into(), "FILED"),
             Some(RoomOpened(_)) => ("Office of Works".into(), "COMPLETE"),

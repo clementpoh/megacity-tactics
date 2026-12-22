@@ -1,8 +1,10 @@
-# Megacity Tactics
+# Daymark: The Slumbering City
 
-*Working title.* A squad-based tactical game in the spirit of X-COM: Apocalypse, built in Rust with Bevy.
+*Working title*
 
-The player runs a small agency in one bright, domed megacity, fighting a cosmic-horror threat while depending on rival factions that run the city. Every mission is also a political act: where you fight, what you break and who sees it all move faction relations.
+A squad-based tactical game in the spirit of X-COM: Apocalypse, built in Rust with Bevy.
+
+You direct the Bureau of Civic Assurance in **Daymark**, a domed city that makes its own daylight. Your teams use the codename **VIGIL**. To confront the horror spreading through the city, you depend on the rival factions that run it. Where you fight, what you break and who sees it all shape those alliances.
 
 ## Docs
 

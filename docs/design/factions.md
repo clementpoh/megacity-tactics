@@ -12,7 +12,7 @@ Names follow the era they come from: founding-era and undercity groups have heav
 
 | Faction | Name | Controls | Response to the horror |
 | --- | --- | --- | --- |
-| Senate (legitimate, bankrupt) | The Senate of Calyx | Government, agency funding | Torn over whether to tell the city |
+| Senate (legitimate, bankrupt) | The Senate of Daymark | Government, agency funding | Torn over whether to tell the city |
 | Privatized police corporation | Pax Mutual (tiers such as "Pax Silver") | Policing, sold by tier | Contain it quietly |
 | Power utility | Wellspring Authority; the tap site is Station Zero | Energy and gas, including the city's founding energy source | Knew more than it admits |
 | Water monopoly | Watershed Conservancy, run by the Calder family | Water, rationed to keep control | Protects its supply at any cost |
@@ -28,11 +28,11 @@ The responses are starting points to shape act structure.
 
 ### Headquarters
 
-Players should be able to pick out who runs a part of Calyx from the shape of the building, even with the city labels hidden. The garden city shares pale stone, weathered copper, shaded arcades and planted terraces. Give each faction a different roofline and a different way of meeting the street.
+Players should be able to pick out who runs a part of Daymark from the shape of the building, even with the city labels hidden. The garden city shares pale stone, weathered copper, shaded arcades and planted terraces. Give each faction a different roofline and a different way of meeting the street.
 
 | Faction | Landmark | What to look for from the city camera |
 | --- | --- | --- |
-| Senate of Calyx | Circular assembly hall in the Hub | A wide, low drum. People can walk the full ring of monumental columns around the chamber. |
+| Senate of Daymark | Circular assembly hall in the Hub | A wide, low drum. People can walk the full ring of monumental columns around the chamber. |
 | Wellspring Authority | The tallest spire in the Hub | A narrow shaft opens into a luminous gold crown. It catches the eye even as the city's made daylight fades. |
 | Founders' Reserve | Neoclassical bank in the Hub | Two heavy square wings flank a deep, recessed portico. The Senate owes money to a building bigger than its own. |
 | Watershed Conservancy | Water palace in the reservoir ward | Long aqueducts feed a staircase of broad cascades. The family that rations water puts it on lavish public display. |

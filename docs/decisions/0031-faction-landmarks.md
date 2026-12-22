@@ -9,7 +9,7 @@ The prototype Hub groups several similar spires on a circular terrace. Height al
 
 ## Decision
 
-Give each of the [nine headquarters](../design/factions.md#headquarters) a distinctive silhouette within its own [part of Calyx](../design/world.md#the-city). In the Hub, the Senate has the broadest circle, Wellspring has the highest point and the Reserve has the heaviest block. Keep the city's shared materials and use colour and signage for detail.
+Give each of the [nine headquarters](../design/factions.md#headquarters) a distinctive silhouette within its own [part of Daymark](../design/world.md#the-city). In the Hub, the Senate has the broadest circle, Wellspring has the highest point and the Reserve has the heaviest block. Keep the city's shared materials and use colour and signage for detail.
 
 ## Consequences
 
