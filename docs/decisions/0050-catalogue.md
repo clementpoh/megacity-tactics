@@ -30,5 +30,5 @@ Option 3.
 
 - Changing a tunable number also means regenerating the reference.
 - Design pages can link to the reference instead of repeating built values. Existing pages change only when someone edits them for another reason.
-- Rules that are behaviour rather than numbers, such as Silt keeping to water, become named facts. The compiler cannot prove those match the rules, so each needs an existing rule test behind it.
+- Rules that are behaviour rather than numbers, such as live water killing Silt, become named facts. The compiler cannot prove those match the rules, so each needs an existing rule test behind it.
 - Weapons get no compile-time check until they have an identity, which [loadouts](0024-equipment-and-loadouts.md) will need anyway.

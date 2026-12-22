@@ -21,9 +21,9 @@ A card in the game might read:
 
 > **SILT** · Sighted, day 6
 >
-> It came at us through the flood water and would not follow us onto the dry steps.
+> It came at us through the flood water. On the dry steps it slowed to a crawl and kept turning back.
 >
-> 4 HP · Moves only through water · Dies in live water
+> 4 HP · Double AP on dry ground · Dies after 2 turns out of water · Dies in live water
 
 ## When a card appears
 
