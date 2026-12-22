@@ -642,3 +642,53 @@ fn caisson_clock_and_lamps_follow_their_cells_in_both_wings() {
     }
     assert_eq!(wings, 2);
 }
+
+#[test]
+fn residence_key_stays_on_the_tray_and_leaves_with_the_shelf_in_both_wings() {
+    use megacity_tactics::{
+        CellPos,
+        battle_view::BattleSim,
+        playtest::{self, FlatKey},
+    };
+    let (_, mut plan) = playtest::sections()
+        .find(|(name, _)| *name == "residence")
+        .unwrap();
+    let mut wings = 0;
+    for site in plan
+        .location
+        .building()
+        .locations()
+        .filter(|s| s.area() == sim::sites::Area::Residence)
+    {
+        wings += 1;
+        plan.location = site;
+        let mut sim = BattleSim::new(plan.start());
+        sim.launch(plan);
+        let grid = sim.start().grid().clone();
+        let mut app = map_app(grid.clone());
+        app.register_required_components::<Mesh3d, Visibility>();
+        app.insert_resource(sim);
+        let keys = |world: &mut World| {
+            world
+                .query_filtered::<(&ChildOf, &Transform), With<FlatKey>>()
+                .iter(world)
+                .map(|(parent, pose)| {
+                    assert_eq!(*pose, FlatKey::rest());
+                    world.get::<CellPos>(parent.parent()).unwrap().0
+                })
+                .collect::<Vec<_>>()
+        };
+        app.update();
+        assert_eq!(keys(app.world_mut()), [site.reception()]);
+        app.world_mut()
+            .resource_mut::<MapGrid>()
+            .0
+            .damage(site.reception(), 100);
+        app.update();
+        assert!(keys(app.world_mut()).is_empty());
+        app.world_mut().resource_mut::<MapGrid>().0 = grid;
+        app.update();
+        assert_eq!(keys(app.world_mut()), [site.reception()]);
+    }
+    assert_eq!(wings, 2);
+}

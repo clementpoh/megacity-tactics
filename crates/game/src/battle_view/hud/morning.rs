@@ -621,7 +621,7 @@ impl SheetLayout<'_> {
                         p.spawn(fonts.label("Radio live    ·    Lift offline", small, TEAL, true));
                     } else if log {
                         p.spawn(fonts.label("CAISSON    /    DEPARTURES", small, TEAL, true));
-                        for name in ["A. Silva", "J. Okoro", "P. Das", "L. Yip", "M. Bell"] {
+                        for name in sim::city::INSPECTORS.map(sim::city::Inspector::name) {
                             p.spawn(Node {
                                 justify_content: JustifyContent::SpaceBetween,
                                 ..row(4.)

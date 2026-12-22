@@ -16,10 +16,10 @@ You run the Bureau of Civic Assurance in Daymark. Saving a district can cost you
 | How did the campaign perform in trials? | [Balance and methods](playtests/campaign-balance.md) | [Dated results](playtests/campaign-results.md) |
 | What ends a mission? | [Six contracts](tactical.md#section-objectives) | [Tactical rules](tactical.md) |
 | How do I control the squad? | [Controls and keycaps](interface/controls.md) | [Tactical previews and feedback](interface/tactical-ux.md) · [Interface proposals](interface/proposals.md) |
+| Where would players look up a rule? | [The Catalogue](interface/catalogue.md) (proposal) | [Tactical previews](interface/tactical-ux.md) |
 | Who comes back stronger? | [Soldiers and recovery](soldiers.md) | [Knacks](knacks.md) · [Equipment design](equipment.md) |
 | Who founded the Bureau? | [The founding squad](opening-chapter.md#the-founding-squad) | [Recovery and reclamation](recovery.md) · [Tomas and the finale](narrative/campaign-structure.md#tomas-and-the-finale) **(spoilers)** |
 | How would the Bureau grow? | [Personnel roadmap](personnel.md) | [Recruitment and careers](recruitment.md) · [Shared memories](relationships.md) |
-| Where would players look up a rule? | [The Catalogue](interface/catalogue.md) (proposal) | [Tactical previews](interface/tactical-ux.md) |
 | What can we learn from a creature? | [Enemies and field studies](enemies.md) | [Heat organ study](research.md#heat-organ-study) · [Research web](research.md#count) |
 | How do I start with the founders? | [The Morning Shift campaign](opening-chapter.md#play-the-connected-campaign) | [Standalone Orchard Row](opening-chapter.md#playable-orchard-row-study) · [Civilian rescue](tactical.md#civilian-harm) |
 | Which political choices can I try? | [Playtests and checkpoints](../../README.md#playtests) | [East Ward](playtests/east-ward.md) · [The Last Tram](playtests/last-tram.md) · [The Dry Ledger](playtests/dry-ledger.md) |
@@ -27,7 +27,7 @@ You run the Bureau of Civic Assurance in Daymark. Saving a district can cost you
 | What did the paper trials explore? | [Political missions](political-missions.md) | [Tactics references](tactics-inspirations.md) |
 | What if we kept the evidence? | [Headquarters evidence proposal](evidence.md) | [Research and story](narrative/story.md#research-structure) |
 | Who runs Daymark and what are they hiding? | [World](world.md) · [Factions](factions.md) | [Story and endings](narrative/story.md) · [Acts and calendar](narrative/campaign-structure.md) **(spoilers)** |
-| How should a place look and read? | [Art direction](art-direction.md) · [Reviewing a location](art-direction.md#reviewing-a-location) | [Glasshouse study](fittings.md#glasshouse-visual-study) · [Senate study](fittings.md#senate-visual-study) · [Caisson study](fittings.md#caisson-visual-study) · [Landmarks](factions.md#headquarters) · [Fitting dimensions](fittings.md) · [Terrain audit](playtests/terrain-audit.md) |
+| How should a place look and read? | [Art direction](art-direction.md) · [Reviewing a location](art-direction.md#reviewing-a-location) | [Glasshouse study](fittings.md#glasshouse-visual-study) · [Senate study](fittings.md#senate-visual-study) · [Caisson study](fittings.md#caisson-visual-study) · [East apartments study](fittings.md#east-apartments-visual-study) · [Landmarks](factions.md#headquarters) · [Fitting dimensions](fittings.md) · [Terrain audit](playtests/terrain-audit.md) |
 
 ## How to read the design
 

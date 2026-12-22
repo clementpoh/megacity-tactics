@@ -67,13 +67,13 @@ pub(crate) fn show_surround(
         .bytes()
         .fold(0_u32, |a, b| a.wrapping_mul(31).wrapping_add(u32::from(b)));
     let palette = &assets.fittings.palette;
-    let mat = palette.piece(match site.area().architecture() {
-        Works if site.area() == Area::Tunnels => Skin::Marble,
-        Works => Skin::Concrete,
-        Residential => Skin::Oak,
-        Garden | Arcade => Skin::Porcelain,
-        Civic => Skin::Marble,
-    });
+    let mat = match site.area().architecture() {
+        Works if site.area() == Area::Tunnels => palette.piece(Skin::Marble),
+        Works => palette.piece(Skin::Concrete),
+        Residential => assets.fittings.finish.clone(),
+        Garden | Arcade => palette.piece(Skin::Porcelain),
+        Civic => palette.piece(Skin::Marble),
+    };
     // Work lamps mark the depth of the shafts. The garden has a cool
     // daylight wash and the flats are lit by amber stairwell lamps.
     let (tint, power) = if site.floor() < 0 {
@@ -144,8 +144,18 @@ pub(crate) fn show_surround(
             bevy::camera::visibility::RenderLayers::layer(crate::lighting::ROOF_LAYER),
         ));
     }
+    // Keep the line clear of the upper balconies across the court.
+    let track = v(
+        0.,
+        if site.area() == Area::Residence {
+            5.8
+        } else {
+            3.36
+        },
+        -16.46,
+    );
     let car = (!matches!(site.area(), Area::Assembly | Area::Tunnels))
-        .then(|| meshes.add(tram(site.floor() < 0, livery(owner))));
+        .then(|| meshes.add(tram(track, site.floor() < 0, livery(owner))));
     let lamps = (site.area() == Area::Tunnels).then(|| meshes.add(caisson::shaft::lamps()));
     for i in 0..4 {
         let yaw = FRAC_PI_2 * i as f32;
@@ -197,7 +207,7 @@ pub(crate) fn show_surround(
         {
             // Across the light well, above the connecting bridge. The car cuts
             // away with the far wall and never casts shadows onto hidden cells.
-            rails(&mut high);
+            rails(&mut high, track);
             let n = Some(radial(yaw));
             commands.spawn((
                 Mesh3d(car.clone()),
@@ -404,6 +414,9 @@ fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, quarter: 
         SHADE.tint(0xb6a086)
     };
     base.block(v(0., -0.19, -12.09), v(24., 0.51, 0.18), 0., BRASS);
+    if site.area() == Area::Residence {
+        residence::skyline(high);
+    }
     if north {
         lift_bank(high, site, gate);
     }
@@ -458,8 +471,12 @@ fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, quarter: 
             if site.area() == Area::Glasshouse {
                 glasshouse::bay(base, high, p, j);
             } else {
-                bay(base, high, p, site.area(), j);
+                bay(base, high, p, site.area(), j, quarter);
             }
+        }
+        if site.area() == Area::Residence {
+            residence::opposite(high, p, j);
+            continue;
         }
         let distance = if site.floor() < 0 {
             5.5
@@ -592,13 +609,13 @@ fn cornice(roof: &mut Batch, sill: Vec3, area: Area) {
     }
 }
 
-fn bay(m: &mut Batch, roof: &mut Batch, p: Vec3, area: Area, j: i32) {
+fn bay(m: &mut Batch, roof: &mut Batch, p: Vec3, area: Area, j: i32, quarter: u32) {
     let style = area.architecture();
     let hue = tiles::trim(area);
     let wall = match style {
         Works => IRON,
         Garden => COPPER,
-        Residential => OAK,
+        Residential => return residence::landing(m, roof, p, j, quarter == 2 && j == 2),
         _ => STONE,
     };
     let q = p - v(0., 0., 3.8);
@@ -781,30 +798,7 @@ fn bay(m: &mut Batch, roof: &mut Batch, p: Vec3, area: Area, j: i32) {
             }
             roof.block(a + up(4.69), v(3.46, 0.49, 0.49), 0., hue);
         }
-        Residential => {
-            m.block(p + v(0., 0.11, -2.35), v(2.37, 0.04, 2.28), 0., hue);
-            m.block(p + v(-0.79, 0.31, -2.13), v(0.94, 0.47, 1.83), 0., OAK);
-            m.block(
-                p + v(-0.79, 0.57, -2.13),
-                v(0.93, 0.19, 1.78),
-                0.,
-                if j % 2 == 0 { GLASS } else { CLAY },
-            );
-            m.block(p + v(-0.79, 0.71, -2.77), v(0.79, 0.21, 0.43), 0., IVORY);
-            m.disk(p + v(0.65, 0.1, -1.84), 0.13, 0.46, OAK);
-            m.disk(p + v(0.65, 0.56, -1.84), 0.53, 0.09, STONE);
-            m.disk(p + v(0.46, 0.65, -1.84), 0.075, 0.14, RED);
-            m.tree(p + v(1.14, 0.08, -3.), 1.21, j.unsigned_abs() as usize);
-            roof.block(q + v(0., 2.31, 1.51), v(3.07, 0.032, 0.035), 0., OAK);
-            for k in 0..4 {
-                roof.block(
-                    q + v(k as f32 * 0.57 - 0.82, 2.03, 1.51),
-                    v(0.49, 0.59, 0.04),
-                    0.,
-                    [CLAY, IVORY, COPPER, SUN][k],
-                );
-            }
-        }
+        Residential => unreachable!("residential bays have their own shell"),
         Arcade => {
             let fabric = if j % 2 == 0 { CLAY } else { COPPER };
             for i in 0..11 {
@@ -889,16 +883,14 @@ fn work_bay(m: &mut Batch, roof: &mut Batch, p: Vec3, area: Area, j: i32) {
     }
 }
 
-fn rails(rail: &mut Batch) {
-    let p = v(0., 3.36, -16.46);
+fn rails(rail: &mut Batch, p: Vec3) {
     rail.block(p, v(64., 0.36, 1.24), 0., IRON);
     for x in [-11., -4., 4., 11.] {
         rail.block(p + v(x, -6., 0.), v(0.28, 12., 0.43), 0., IRON);
     }
 }
-fn tram(underground: bool, stripe: Paint) -> Mesh {
+fn tram(p: Vec3, underground: bool, stripe: Paint) -> Mesh {
     let mut m = Batch::enamel();
-    let p = v(0., 3.36, -16.46);
     for x in [-2.72, 0., 2.72] {
         let a = p + v(x, 0.91, 0.);
         m.block(

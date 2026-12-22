@@ -59,6 +59,7 @@ struct Developer(Menu);
 enum Scenario {
     Checkpoints,
     Morning,
+    TwoTaps,
     Study(Study),
     Section(&'static str),
 }
@@ -68,6 +69,7 @@ fn scenarios() -> Vec<(&'static str, Scenario)> {
         ("Political missions", Scenario::Checkpoints),
         ("The Morning Shift", Scenario::Morning),
         ("Orchard Row", Scenario::Study(Study::Orchard)),
+        ("Two Taps", Scenario::TwoTaps),
         ("Stoker", Scenario::Study(Study::Stoker)),
         ("Large Stoker", Scenario::Study(Study::LargeStoker)),
         ("Bulwark", Scenario::Study(Study::Bulwark)),
@@ -80,6 +82,9 @@ fn scenarios() -> Vec<(&'static str, Scenario)> {
 fn start_scenario(world: &mut World, scenario: Scenario) {
     match scenario {
         Scenario::Morning => crate::battle_view::morning::start(world),
+        Scenario::TwoTaps => world
+            .resource_mut::<BattleSim>()
+            .launch(playtest::two_taps()),
         Scenario::Study(study) => world.resource_mut::<BattleSim>().launch_study(study),
         Scenario::Section(key) => {
             let (_, plan) = playtest::sections()

@@ -21,12 +21,12 @@ use sim::{
 };
 
 mod visitors;
-pub use crate::city::fittings::{caisson::ClockPart, senate::VotingLight};
+pub use crate::city::fittings::{caisson::ClockPart, residence::FlatKey, senate::VotingLight};
 pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 22;
+const VERSION: u8 = 23;
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "TrialKind", rename_all = "snake_case")]
 enum TrialKindDef {
@@ -92,6 +92,8 @@ impl Study {
 /// installed controls separately so a wiring change cannot silently replay.
 #[derive(Serialize, Deserialize, PartialEq)]
 pub(crate) struct Layout {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    okoro_lead: Option<bool>,
     // Keep the rule set per attempt when an older journal is saved again.
     #[serde(default)]
     prone_landings: bool,
@@ -123,7 +125,7 @@ impl Layout {
         self.version == 1
     }
     pub(crate) fn start(&self, plan: MissionPlan) -> SimState {
-        let state = if plan.is_opening() {
+        let state = if plan.is_opening() || plan.two_taps.is_some() {
             plan.start()
         } else if self.legacy() {
             plan.start_legacy()
@@ -183,6 +185,10 @@ impl Layout {
             prone_landings: rules != ImpactRules::Original,
             haymakers: rules == ImpactRules::Current,
             amphibious_silt: start.amphibious_silt(),
+            okoro_lead: start
+                .battle()
+                .and_then(|b| b.two_taps())
+                .map(|t| t.lead == sim::battle::taps::Lead::Okoro),
             persistent_exits: start.persistent_exits(),
             civilian_health: start.civilian_health(),
             extraction: start.battle().is_some_and(|b| b.extraction_enabled()),
@@ -252,6 +258,17 @@ pub fn areas() -> impl Iterator<Item = MissionPlan> {
         })
 }
 
+/// Standalone service concourse with a replacement squad and the manifest lead.
+pub fn two_taps() -> MissionPlan {
+    let mut mission = preview(
+        sim::sites::Location::CONCOURSE,
+        sim::objectives::Task::Evacuation,
+    );
+    mission.two_taps = Some(sim::battle::taps::Lead::Manifest);
+    mission.lineup = sim::city::Campaign::prototype().0.roster().lineup(1);
+    mission
+}
+
 fn preview(location: sim::sites::Location, task: sim::objectives::Task) -> MissionPlan {
     use sim::results::{MissionContext, Stance};
     let host = location.building();
@@ -261,6 +278,7 @@ fn preview(location: sim::sites::Location, task: sim::objectives::Task) -> Missi
         .expect("site district");
     MissionPlan {
         response: sim::city::ResponseRules::CURRENT,
+        two_taps: None,
         contact: None,
         stoker: None,
         large_stoker: false,
@@ -356,9 +374,24 @@ enum FacingDef {
     NorthWest,
 }
 
+use sim::battle::taps::Order as PassageOrder;
+#[derive(Serialize, Deserialize)]
+#[serde(remote = "PassageOrder", rename_all = "snake_case")]
+enum PassageOrderDef {
+    Follow,
+    Copy,
+    Hold,
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "Command", rename_all = "snake_case")]
 enum CommandDef {
+    Passage {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "PassageOrderDef")]
+        order: PassageOrder,
+    },
     CarryAgent {
         #[serde(with = "UnitIdDef")]
         unit: UnitId,
@@ -793,13 +826,22 @@ fn read_recording(
     let search = matches!(site.as_deref(), Some("orchard-search" | "orchard-founders"));
     if !(1..=VERSION).contains(&version)
         || layout.as_ref().is_some_and(|l| {
-            l.extraction
-                && (version < 18
-                    || !l.civilian_health
-                    || (!l.persistent_exits && !search)
-                    || !(squad.is_some()
-                        || matches!(trial, Some(RecordedTrial(TrialKind::LastTram)))
-                        || search))
+            (l.okoro_lead.is_some()
+                && (version < 23
+                    || !l.extraction
+                    || squad.is_none()
+                    || trial.is_some()
+                    || site.as_ref() != Some(&sim::sites::Location::CONCOURSE.key())
+                    || task.as_deref() != Some(sim::objectives::Task::Evacuation.name())
+                    || team.is_some()
+                    || stoker_known.is_some()))
+                || l.extraction
+                    && (version < 18
+                        || !l.civilian_health
+                        || (!l.persistent_exits && !search)
+                        || !(squad.is_some()
+                            || matches!(trial, Some(RecordedTrial(TrialKind::LastTram)))
+                            || search))
                 || l.survivor.is_some() && (!l.extraction || squad.is_none())
         })
         || (east_ward && version != 9)
@@ -997,6 +1039,13 @@ fn read_recording(
                     .map(|r| if r { Reserved } else { Open });
                 sim::city::ResponseRules::Teams { visitor, host }
             },
+            two_taps: layout.as_ref().and_then(|l| l.okoro_lead).map(|okoro| {
+                if okoro {
+                    sim::battle::taps::Lead::Okoro
+                } else {
+                    sim::battle::taps::Lead::Manifest
+                }
+            }),
             contact: None,
             large_stoker,
             stoker: stoker_known.map(|known| {
@@ -1086,14 +1135,14 @@ mod targeting_recordings {
         for (version, response) in [
             (20, ResponseRules::Coverage),
             (
-                22,
+                23,
                 ResponseRules::Teams {
                     visitor: Reserved,
                     host: Open,
                 },
             ),
             (
-                22,
+                23,
                 ResponseRules::Teams {
                     visitor: Open,
                     host: Reserved,

@@ -20,7 +20,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 21;
+const VERSION: u8 = 22;
 /// The first version to store the campaign seed. Earlier saves all used `PROTOTYPE_SEED`.
 const SEEDED: u8 = 19;
 
@@ -233,6 +233,9 @@ struct Journal {
     // silently replay new days under the single-incident schedule.
     #[serde(default)]
     original_days: u64,
+    // Replay these completed dispatches before offering the new investigation.
+    #[serde(default)]
+    pre_taps_days: u64,
     // The old bid and escort rules apply to this many regular dispatch days.
     #[serde(default)]
     pre_contract_days: Option<u64>,
@@ -300,6 +303,16 @@ impl Journal {
             .pre_contract_days
             .filter(|&n| n <= days)
             .ok_or_else(|| invalid("invalid protection rules boundary"))?;
+        if self.morning_shift {
+            if self.version < 22 {
+                self.pre_taps_days = days;
+            }
+            if self.pre_taps_days > days {
+                return Err(invalid("invalid investigation boundary"));
+            }
+            city.campaign
+                .defer_passage_until(self.pre_taps_days.saturating_add(2));
+        }
         city.campaign.preserve_pre_contract_days(prefix);
         if self.version < 20 {
             self.pre_team_days = Some(days);
@@ -455,6 +468,7 @@ fn fresh(opening: bool, seed: u64) -> Journal {
         morning_shift: opening,
         seed: Some(seed),
         original_days: 0,
+        pre_taps_days: 0,
         pre_contract_days: Some(0),
         pre_team_days: Some(0),
         history: vec![],

@@ -117,6 +117,33 @@ cargo run --example calyx_landmarks_check -- /tmp/caisson-shift 1440 810 caisson
 ffmpeg -framerate 30 -i /tmp/caisson-shift/%04d.png -frames:v 390 -c:v libx264 -pix_fmt yuv420p -crf 16 /tmp/caisson-shift.mp4
 ```
 
+### East apartments visual study
+
+The [three paintings](../../art/concepts/east-apartments/README.md) follow a breakfast delivery on F42 of residential tower 1-13. In the playable infiltration (`cargo run -- --section residence`), four flats open onto a central hall. The upper galleries return over the hall. The teal inlay runs along the floor regardless of the route to the terminal or the west exit.
+
+The [balconies and blue doors](../../crates/game/src/city/fittings/residence.rs) sit outside the playable floor. The near wall cuts away above the seats. Inside, the [beds, kitchens, sofas and pictures](../../crates/game/src/city/fittings/residence/rooms.rs) follow the existing furniture and partition cells. In both wings the [tray, key and steam](../../crates/game/src/city/fittings/residence/breakfast.rs) belong to the entrance desk. Steam stops moving in fog memory.
+
+Use a fresh directory for each capture. The study hides the actors, fog and HUD. The live capture starts at deployment with all three visible, then reveals the terrain for a full overview and a rotated view of F42.
+
+```sh
+cargo run --example calyx_landmarks_check -- /tmp/east-study 1440 810 residence
+cargo run --example calyx_landmarks_check -- /tmp/east-live 1440 810 residence-live
+```
+
+| Study frames | What to check |
+| --- | --- |
+| 0000–0001 | Compare the bare nameplate and empty mat with the occupied balconies opposite. |
+| 0002 | Find the brass key between the saucers and the edge of the tray. |
+| 0003–0005 | Inspect a furnished flat, the galleries above it and the inlay down the hall. |
+| 0006–0007 | Breaking the shelf in the display copy removes the entire breakfast. The adjacent fittings remain. |
+
+The key moves once in the [13-second film](../../crates/game/examples/calyx_landmarks_check/residence.rs). It stays still during play. These commands reproduce the silent picture.
+
+```sh
+cargo run --example calyx_landmarks_check -- /tmp/east-breakfast 1440 810 residence-breakfast
+ffmpeg -framerate 30 -i /tmp/east-breakfast/%04d.png -frames:v 390 -c:v libx264 -pix_fmt yuv420p -crf 16 /tmp/east-breakfast.mp4
+```
+
 ## Pools and channels
 
 Built-in pools and the Reservoir ward service channels have a bed at −0.090, water at 0.134 and stone coping at 0.200 with a brass strip reaching 0.204. These heights use the same local origin as the furniture. Only the outer edges of a basin have coping. The ripple pattern repeats every four tiles. Each cell keeps its own visibility and electrical effects. Narrow channels carry moving glints along the banks. Spills and charged water have no glints.

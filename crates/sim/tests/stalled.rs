@@ -244,6 +244,7 @@ fn stalled_dispatches_finish_with_fog_and_real_enemy_turns() {
         .unwrap();
         let plan = MissionPlan {
             response: sim::city::ResponseRules::CURRENT,
+            two_taps: None,
             contact: None,
             stoker: None,
             large_stoker: false,

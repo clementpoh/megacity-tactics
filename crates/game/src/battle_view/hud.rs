@@ -218,6 +218,7 @@ pub(super) fn frame_squad(
     input: Res<HudInput>,
     mut seen: Local<u64>,
     mut marker: Local<usize>,
+    mut passage: Local<Option<sim::battle::taps::Passage>>,
     mut searching: Local<bool>,
     menu: Res<menu::Menu>,
     paused: Option<Res<BattlePaused>>,
@@ -237,6 +238,7 @@ pub(super) fn frame_squad(
             return;
         };
         *searching = start.objective().searching();
+        *passage = start.two_taps().map(|t| t.passage);
         focus.0 = squad_centre(start.unit_ids().into_iter().filter_map(|id| start.unit(id)));
         *rig = CameraRig::default();
         if let Some(site) = sim.location() {
@@ -268,7 +270,13 @@ pub(super) fn frame_squad(
                 rig.zoom(zoom);
             }
         }
-        if sim.is_orchard() {
+        if start.two_taps().is_some() {
+            // Look through the glass from the public floor, with the lift and
+            // the squad together and Tomas moving toward screen right.
+            rig.rotate(-1.91);
+            rig.zoom(1.2);
+            focus.0 = (5.85, 2.85);
+        } else if sim.is_orchard() {
             rig.frame_level(sim.storey(), 1);
             rig.rotate(-2.65);
             rig.zoom(2.3);
@@ -307,6 +315,14 @@ pub(super) fn frame_squad(
     } else if paused.is_none()
         && let Some(b) = sim.battle()
     {
+        // A moving lift signal becomes the first focus again each round.
+        // Leave the player's camera alone until they request a marker.
+        if let Some(t) = b.two_taps()
+            && *passage != Some(t.passage)
+        {
+            *passage = Some(t.passage);
+            *marker = 0;
+        }
         // A first sighting through the grille can be a whole floor offscreen.
         // Frame it once, without tracking anything that has slipped out of view.
         let mut contact = None;
@@ -855,6 +871,104 @@ impl Layout<'_> {
         }
     }
 
+    fn passage(
+        &self,
+        p: &mut ChildSpawnerCommands,
+        sim: &BattleSim,
+        b: &Battle,
+        t: sim::battle::taps::Encounter,
+    ) {
+        use super::passage::{identification, outcome};
+        use sim::battle::taps::{ARCHIVE, LAST, Ledger, Order, Passage};
+        let f = self.assets;
+        let key = self.state.keys.label(Bind::Objective);
+        p.spawn(f.label(format!("TWO TAPS   /   [{key}] Markers"), 14., GOLD, true));
+        p.spawn(f.label(
+            format!(
+                "Evacuate 3 · {} safe",
+                sim::objectives::Objective::evacuated(b)
+            ),
+            15.,
+            MINT,
+            true,
+        ));
+        match t.passage {
+            Passage::Waiting => {
+                p.spawn(f.label(
+                    "Step onto the gold lift bay to check Tomas’s badge.",
+                    14.,
+                    WHITE,
+                    true,
+                ));
+                p.spawn(f.label("Passengers east · Green exits", 13., MUTED, false));
+            }
+            Passage::Walking(x) => {
+                p.spawn(f.label(identification(t), 14., WHITE, true));
+                p.spawn(f.label("Tomas opened the east gate.", 13., MINT, false));
+                if x == LAST {
+                    p.spawn(f.label("Last chance · Hold the lift now", 14., CORAL, true));
+                } else {
+                    p.spawn(f.label(
+                        format!(
+                            "Red lift · Arrives in {} {}",
+                            LAST - x,
+                            if LAST - x == 1 { "round" } else { "rounds" }
+                        ),
+                        14.,
+                        CORAL,
+                        true,
+                    ));
+                }
+                if t.ledger == Ledger::Archive {
+                    p.spawn(f.label(
+                        format!(
+                            "Blue archive · {} to copy",
+                            if ARCHIVE - x == 1 {
+                                "Last round".to_owned()
+                            } else {
+                                format!("{} rounds", ARCHIVE - x)
+                            }
+                        ),
+                        13.,
+                        WHITE,
+                        false,
+                    ));
+                } else {
+                    p.spawn(f.label(
+                        if t.ledger == Ledger::Secured {
+                            "Ledger secured"
+                        } else {
+                            "Tomas has the ledger"
+                        },
+                        13.,
+                        WHITE,
+                        false,
+                    ));
+                }
+                if !t.traced {
+                    p.spawn(f.label("Gold bay · Trace the signal", 13., GOLD, false));
+                } else {
+                    p.spawn(f.label("Signal traced to B42", 13., MINT, true));
+                }
+                let mut hint = "Right-click your agent on a bay";
+                if let Some(u) = squad_active(sim).and_then(|id| b.unit(id))
+                    && let Some(order) = t.actions(u.pos()).next()
+                {
+                    hint = match order {
+                        Order::Follow => "Agent menu · Follow signal",
+                        Order::Hold => "Agent menu · Hold lift",
+                        Order::Copy => "Agent menu · Secure ledger",
+                    };
+                }
+                p.spawn(f.label(hint, 13., WHITE, true));
+            }
+            _ => {
+                p.spawn(f.label(outcome(t), 14., GOLD, true));
+                p.spawn(f.label(super::passage::evidence(t), 13., WHITE, false));
+            }
+        }
+    }
+
     fn civic(&self, commands: &mut ChildSpawnerCommands, sim: &BattleSim) {
         let f = self.assets;
         let compact_trial = self.tight && sim.battle().is_some_and(|b| b.trial().is_some());
@@ -927,6 +1041,7 @@ impl Layout<'_> {
                 }
                 if let Some(b) = sim.battle().filter(|b| b.extraction_enabled()) {
                     self.departures(p, sim, b);
+                    if let Some(t)=b.two_taps(){self.passage(p,sim,b,t);}
                 }
                 if sim.is_orchard()
                     && let Some(b) = sim.battle()

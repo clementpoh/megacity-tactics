@@ -1,9 +1,14 @@
 //! The Morning Shift precedes the ordinary day clock (ADR 0039).
 use super::*;
-use crate::{orchard, soldiers::TOMAS};
+use crate::{
+    battle::taps::{Ledger, Passage},
+    orchard,
+    soldiers::TOMAS,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OpeningFile {
+    pub encounter: Option<crate::battle::taps::Encounter>,
     pub search: orchard::Search,
     pub disclosure: Disclosure,
 }
@@ -31,6 +36,7 @@ impl Campaign {
         let district = location.building().district();
         city.mission = Some(MissionPlan {
             response: crate::city::ResponseRules::Original,
+            two_taps: None,
             contact: None,
             stoker: None,
             large_stoker: false,
@@ -65,5 +71,109 @@ impl Campaign {
             } if contact.connection == Connection::InspectionCrew => Some(disposition),
             _ => None,
         })
+    }
+}
+
+pub const FIRST_LEAD_DAY: u64 = 4;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Inspector {
+    Silva,
+    Okoro,
+    Das,
+    Yip,
+    Bell,
+}
+pub const INSPECTORS: [Inspector; 5] = [
+    Inspector::Silva,
+    Inspector::Okoro,
+    Inspector::Das,
+    Inspector::Yip,
+    Inspector::Bell,
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Finding {
+    Missing,
+    MealSlip,
+    Unconfirmed,
+    LocalSearch,
+    Safe,
+    LowerRegister,
+}
+
+impl Inspector {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Silva => "A. Silva",
+            Self::Okoro => "J. Okoro",
+            Self::Das => "P. Das",
+            Self::Yip => "L. Yip",
+            Self::Bell => "M. Bell",
+        }
+    }
+}
+impl Campaign {
+    /// The opening report and service history are the authoritative case records.
+    pub fn inspector_file(&self, who: Inspector) -> Option<Finding> {
+        let file = self.opening?;
+        Some(match who {
+            Inspector::Okoro => match self.inspector_disposition() {
+                None => Finding::MealSlip,
+                Some(Disposition::Rescued) => Finding::Safe,
+                Some(Disposition::HandledLocally) => Finding::LocalSearch,
+                Some(_) => Finding::Unconfirmed,
+            },
+            Inspector::Das if file.encounter.is_some_and(|e| e.ledger == Ledger::Secured) => {
+                Finding::LowerRegister
+            }
+            _ => Finding::Missing,
+        })
+    }
+    /// Older journals must generate their original incidents before the first new call.
+    pub fn defer_passage_until(&mut self, day: u64) {
+        self.next_lead = day.max(FIRST_LEAD_DAY);
+    }
+    pub(super) fn offer_passage(
+        &mut self,
+        free: &[DistrictId],
+        events: &mut Vec<CityEvent>,
+    ) -> bool {
+        let Some(file) = self.opening else {
+            return false;
+        };
+        let district = Building::Caisson.district();
+        if self.day() < self.next_lead
+            || !free.contains(&district)
+            || file
+                .encounter
+                .is_some_and(|t| t.passage != Passage::Waiting)
+        {
+            return false;
+        }
+        let location = Location::CONCOURSE;
+        let lead = if self.inspector_disposition() == Some(Disposition::Rescued) {
+            Lead::Okoro
+        } else {
+            Lead::Manifest
+        };
+        let stance = invitation(self.standing(crate::sites::CAISSON)).unwrap_or(Stance::Requested);
+        self.incidents.insert(
+            district,
+            Incident {
+                task: Task::Evacuation,
+                two_taps: Some(lead),
+                location,
+                stance,
+                contact: None,
+                team: None,
+                days_left: INCIDENT_DAYS,
+            },
+        );
+        events.push(CityEvent::IncidentOpened {
+            location,
+            district,
+            stance,
+        });
+        true
     }
 }

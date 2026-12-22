@@ -101,6 +101,17 @@ fn dispatch_note(site: Building) -> &'static str {
         _ => "Crowded approaches and gas lines. Keep the edge exits clear.",
     }
 }
+fn passage_brief(lead: sim::battle::taps::Lead) -> &'static str {
+    match lead {
+        sim::battle::taps::Lead::Okoro => {
+            "Okoro says Tomas went back for four others. His badge just opened a service lift."
+        }
+        sim::battle::taps::Lead::Manifest => {
+            "The meal manifest led us to a service lift. Someone just used Tomas’s badge."
+        }
+    }
+}
+
 fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> String {
     use sim::city::CityEvent::*;
     use sim::prototype_map::{BIOTECH_HOUSE, POWER_UTILITY, WATER_MONOPOLY};
@@ -112,6 +123,9 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
             stance,
         } => {
             let address = format!("{} · {}", location.title(), location.section());
+            if let Some(lead)=c.incident(district).filter(|a|a.location==location).and_then(|a|a.two_taps){
+                return format!("Two Taps · {address}. {} Evacuate three passengers.",passage_brief(lead));
+            }
             let interruption = crate::city::fittings::traces::call(location);
             if let Some(person) = c.incident(district).filter(|a| a.location == location).and_then(|a| a.contact) {
                 return format!("{address}. The shift register identifies {} as the missing staff member. {} lists them as a {}. Review the squad before deployment.", person.name(), person.agent.name(), person.relationship.to_lowercase());
@@ -321,7 +335,7 @@ impl Layout {
                         true,
                     ));
                     p.spawn(self.label(
-                        format!("{} · {}", a.task.name(), a.task.brief()),
+                        a.two_taps.map_or_else(||format!("{} · {}", a.task.name(), a.task.brief()),|l|format!("Two Taps · {}",passage_brief(l))),
                         15.,
                         INK,
                         true,
@@ -449,7 +463,8 @@ impl Layout {
                 use sim::city::Disposition;
                 p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..row(4.) })
                     .with_children(|p| {
-                        p.spawn(self.label("Tomas missing · Orchard Row lift",14.,CORAL,true));
+                        let title = file.encounter.map_or("Tomas missing · Orchard Row lift", crate::battle_view::passage::outcome);
+                        p.spawn(self.label(title,14.,CORAL,true));
                         self.button(p, Action::History(sim::soldiers::TOMAS,0), "Record");
                     });
                 let finding = match (file.search.radio,file.search.contact) {
@@ -469,7 +484,11 @@ impl Layout {
                     Some(Disposition::Rescued) => "J. Okoro safe · Four inspectors missing. “Tomas held the door for me.”",
                     Some(_) => "Five inspectors missing · J. Okoro’s signature is still our last lead.",
                 };
-                p.spawn(self.label(lead,14.,GREEN,true));
+                if let Some(e)=file.encounter.filter(|t| t.identified.is_some()){
+                    p.spawn(self.label(crate::battle_view::passage::evidence(e),14.,GREEN,true));
+                }else{
+                    p.spawn(self.label(lead,14.,GREEN,true));
+                }
             }
             for (person,district) in roster.missing() {
                 let area=c.district(*district).map_or("Unknown district",|d|d.name);

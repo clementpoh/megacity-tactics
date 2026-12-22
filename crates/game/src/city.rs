@@ -19,6 +19,7 @@ mod landmarks;
 mod motion;
 mod office;
 mod skyline;
+mod stations;
 mod texture;
 pub(crate) mod title;
 pub use title::TitlePlugin;
@@ -508,7 +509,7 @@ fn city_keys(
     if chosen.is_none()
         && let Some(case) = c.incident(district)
         && let Some(lineup) = c.roster().lineup(c.day())
-        && (case.contact.is_some()
+        && (case.two_taps.is_some() || case.contact.is_some()
             || matches!(action, Some(Action::Review(_)))
             // Keep the opportunity to hold back a reserve on larger teams.
             || lineup.members().count() > sim::soldiers::STARTING_AGENTS)

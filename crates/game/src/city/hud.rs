@@ -435,7 +435,9 @@ impl Layout {
         let (status, tint) = if let Some(days) = closed {
             (format!("Closed  {days}d"), CORAL)
         } else if let Some(a) = incident {
-            if let Some(contact) = a.contact {
+            if a.two_taps.is_some() {
+                (format!("Two Taps · {}d", a.days_left), MINT)
+            } else if let Some(contact) = a.contact {
                 (format!("{} · {}d", contact.name(), a.days_left), MINT)
             } else if c.stoker_intel(d.id).is_some() {
                 let label = if a.days_left == 1 {
@@ -606,7 +608,9 @@ impl Layout {
             };
             format!(
                 "{}   /   {} left",
-                if let Some(contact) = a.contact {
+                if a.two_taps.is_some() {
+                    "Two Taps · Caisson".into()
+                } else if let Some(contact) = a.contact {
                     format!(
                         "Rescue {} · {}’s contact",
                         contact.name(),
@@ -792,7 +796,7 @@ fn label_position(size: Vec2, label: Vec2, d: &District) -> Vec2 {
     let max = (size - label - Vec2::new(7., if size.x < 720. { 147. } else { 124. })).max(min);
     // Reserve two rows above the palace and glasshouse so the Hub
     // card can share their horizontal space even in square windows.
-    let hub_y = (size.y * 0.14)
+    let hub_y = (size.y * 0.115)
         .min(size.y * 0.35 - 2. * label.y - 13.)
         .max(min.y);
     let pos = if target.x == 0. {
@@ -803,7 +807,7 @@ fn label_position(size: Vec2, label: Vec2, d: &District) -> Vec2 {
         };
         Vec2::new(center.x + size.y * 0.105, y)
     } else {
-        let row = (size.y * 0.34 - label.y).max(hub_y + label.y + 7.);
+        let row = (size.y * 0.285 - label.y).max(hub_y + label.y + 7.);
         Vec2::new(center.x - label.x * 0.5, row)
     };
     pos.clamp(min, max)
@@ -1071,6 +1075,22 @@ pub(super) fn show_city(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_overview_keeps_ward_cards_above_the_palace_and_glasshouse_roofs() {
+        let (campaign, _) = Campaign::prototype();
+        for (w, h) in [(1280., 720.), (1440., 810.), (1920., 1080.)] {
+            let size = Vec2::new(w, h);
+            let label = marker_size(false);
+            for (index, roof) in [(1, PALACE + Vec3::Y * 6.1), (2, HOUSE + Vec3::Y * 5.42)] {
+                let card = label_position(size, label, &campaign.districts()[index]);
+                assert!(
+                    card.y + label.y < projected(size, roof).y,
+                    "{w} x {h}: {roof}"
+                );
+            }
+        }
+    }
 
     #[test]
     fn the_four_districts_are_selectable_and_their_controls_do_not_overlap() {
