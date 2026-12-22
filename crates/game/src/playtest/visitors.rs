@@ -9,7 +9,7 @@ use crate::{
         actors::{Accent, Actor, ActorLook},
         fall::UnitFall,
         motion::{CombatPlayback, WalkMotion},
-        scene,
+        people, scene,
         window::{self, WindowBody, WindowReveal},
     },
 };
@@ -25,6 +25,8 @@ impl Visitors {
         app.init_resource::<Self>()
             .init_resource::<CombatPlayback>()
             .add_observer(window::bind_window_reveal)
+            // Without the battle plugin nothing else puts the spare hair away.
+            .add_observer(people::bind)
             .add_systems(Startup, cast)
             .add_systems(
                 Update,

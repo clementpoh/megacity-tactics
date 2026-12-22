@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Bake base color and roughness atlases for the Sculta cast, after rigging."""
 
+from copy import deepcopy
 from math import atan2, cos, hypot, sin, tau
 from pathlib import Path
 import sys
@@ -58,32 +59,35 @@ def visor(u, v, g):
 
 
 def eye(u, v, g):
-    # Recess the iris under the upper lid and fade the sclera at the corners.
-    radius = hypot(2.55*(u-0.5), v-0.45)
-    if hypot(2.55*(u-0.45), v-0.34) < 0.080:
+    # Set the iris a little high, half under the lid. Shade the sclera towards
+    # the corners. The eyeball is 1.64 times as wide as it is tall.
+    x, y = 1.64*(u-0.5), v-0.47
+    radius = hypot(x, y)
+    if hypot(x+0.105, y+0.115) < 0.060:
         return 1., 1., 0.98, 0.5
-    if radius < 0.24 or v < 0.15:
-        return 0.075, 0.051, 0.042, 0.67
-    if radius < 0.48:
-        value = 0.52*v
-        return value, value*0.65, value*0.40, 0.70
-    light = 0.72 - 0.42*abs(u-0.5) - 0.32*abs(v-0.62)
-    return light, light*0.94, light*0.88, 0.81
+    if radius < 0.155:
+        return 0.070, 0.050, 0.042, 0.67
+    if radius < 0.335:
+        value = 0.34 + 0.42*(v-0.30) - 0.20*line(radius, 0.335, 0.06)
+        return value, value*0.66, value*0.42, 0.70
+    light = 0.97 - 0.42*abs(u-0.5) - 0.40*max(0., 0.42-v)
+    return light, light*0.965, light*0.92, 0.81
 
 
 def lips(u, v, g):
-    crease = 0.53 + 0.035*cos(4*tau*u) - 0.15*abs(2*u-1)
-    value = 0.94 - 0.41*line(v, crease, 0.13) - 0.14*line(v, 0.2, 0.23)
+    # The mouth line follows the upturned corners of the lofted lips.
+    crease = 0.60 - 0.50*(2*u-1)**2
+    value = 0.98 - 0.42*line(v, crease, 0.10) - 0.08*max(0., crease-v)
     return value, value, value, 0.91
 
 
 def face(u, v, g):
     # Bind-space landmarks, measured up from the chin to the hairline.
-    cheek = line(abs(u-0.50), 0.29, 0.20)*line(v, 0.60, 0.16)
+    cheek = line(abs(u-0.50), 0.27, 0.19)*line(v, 0.61, 0.15)
     orbit = line(abs(u-0.50), 0.21, 0.17)*line(v, 0.47, 0.095)
     under_nose = line(u, 0.50, 0.105)*line(v, 0.65, 0.041)
-    value = 0.98 - 0.18*v**3 - 0.16*orbit - 0.10*under_nose + 0.04*g
-    return value+0.03*cheek, value-0.105*cheek, value-0.09*cheek, 0.99
+    value = 0.99 - 0.15*v**3 - 0.06*orbit - 0.10*under_nose + 0.03*g
+    return value+0.03*cheek, value-0.085*cheek, value-0.075*cheek, 0.99
 
 
 def canvas(u, v, g):
@@ -171,9 +175,16 @@ def complexion(u, v, g):
     return value + 0.06*cheek, value-0.16*cheek, value-0.12*cheek, 0.97
 
 
+def bare_skin(u, v, g):
+    # Neck, ears, lids and hands take no blush. Only the cheeks do.
+    value = 0.97 - 0.07*v*v + 0.026*g
+    return value, value-0.012, value-0.012, 0.97
+
+
 def hair(u, v, g):
-    lock = u + 0.18*v*v + 0.018*sin(15*u+4*v)
-    value = 0.81 + 0.10*sin(tau*9*lock) + 0.08*sin(tau*32*lock) + 0.06*g
+    # Soft, uneven locks. Regular stripes read as corduroy up close.
+    lock = u + 0.22*v*v + 0.05*noise(4*u, 3*v)
+    value = 0.90 + 0.11*noise(17*lock, 2.2*v) + 0.09*noise(43*lock, 3*v) + 0.04*g
     return value, value, value, 0.92
 
 
@@ -241,7 +252,7 @@ FINISHES = {
              "salvaged shoulder plating", "worn ceramic respirator"),
     visor: ("pale face shield", "smoked visor", "lens"),
     trousers: ("trousers",),
-    twill: ("uniform", "jacket lining", "field webbing", "canvas webbing", "role and status"),
+    twill: ("uniform", "jacket lining", "field webbing", "canvas webbing", "role and status", "scarf wool"),
     leather: ("boot leather", "satchel", "satchel flap"),
     gasket: ("dark composite", "rubber sole"),
     complexion: ("skin",),
@@ -286,6 +297,15 @@ def abraded(recipe):
 
 def bake(path, wear_only=False):
     doc, data = read_glb(path)
+    civilian = any(mesh["name"] == "mouth" for mesh in doc["meshes"])
+    if civilian:
+        # BoneDry gives each part its own material, but Sculta shares them. Split
+        # them, or the Window's hair would take the finish of its eyes.
+        paints = doc["materials"]
+        parts = [part for mesh in doc["meshes"] for part in mesh["primitives"]]
+        doc["materials"] = [deepcopy(paints[part["material"]]) for part in parts]
+        for index, part in enumerate(parts):
+            part["material"] = index
     recipes = [SURFACES.get(m["name"]) for m in doc["materials"]]
     # BoneDry gives the eyes the same pigment as the brows and the enemy
     # goggles the same pigment as the boots. Use their own glass finishes.
@@ -310,6 +330,8 @@ def bake(path, wear_only=False):
                 pbr.update(baseColorFactor=[1., 1., 1., 1.], roughnessFactor=0.35)
             elif mesh["name"] == "head" and recipes[index] == complexion:
                 recipes[index] = face
+            elif recipes[index] == complexion and civilian:
+                recipes[index] = bare_skin
             elif mesh["name"] in ("left_pack", "right_pack", "pack"):
                 recipes[index] = canvas
             elif mesh["name"] == "lenses":
