@@ -7,12 +7,38 @@ import sys
 POLICIES = ("Passive", "Aggressive", "Discreet", "Transparent", "Political")
 
 
+def check_field(row):
+    seed = row["seed"]
+    settled = row["wins"] + row["losses"]
+    if settled + row["stalls"] + row["grounded"] + row["skipped"] > row["days"]:
+        raise ValueError(f"more orders than days at seed {seed}")
+    if not (
+        0 <= row["returned"] <= row["returned"] + row["patient_deaths"] <= row["found"] <= settled
+        and 0 <= row["patient_deaths"] <= row["dead"]
+        and 0 <= row["missing"] == row["left"] - row["returned"] - row["patient_deaths"]
+        and 0 <= row["roster"]
+        and row["roster"] + row["missing"] + row["dead"] == 4 + row["recruits"]
+    ):
+        raise ValueError(f"inconsistent roster at seed {seed}")
+    other_listed = row["listed"] - row["pax_listed"]
+    other_fulfilled = row["fulfilled"] - row["pax_fulfilled"]
+    if not (
+        0 <= row["pax_present"] <= min(row["pax_sent"], settled)
+        and 0 <= row["pax_fulfilled"] <= row["pax_listed"] <= row["pax_present"]
+        and 0 <= other_fulfilled <= other_listed <= settled - row["pax_present"]
+    ):
+        raise ValueError(f"inconsistent cover at seed {seed}")
+
+
 def cohorts(stream):
     groups = {name: {} for name in POLICIES}
     days = set()
     schedules = set()
+    variants = set()
     for row in csv.DictReader(stream):
         schedules.add(row.pop("cohort", "historical"))
+        variant = row.pop("variant", None)
+        variants.add(variant)
         group = groups[row.pop("policy")]
         numbers = {key: int(value) for key, value in row.items()}
         seed = numbers["seed"]
@@ -32,8 +58,14 @@ def cohorts(stream):
             and 0 <= numbers["alarm_wins"] <= numbers["wins"]
         ):
             raise ValueError(f"invalid deadline or payment counts at seed {seed}")
+        if variant is not None or "missing" in numbers:
+            if variant not in ("team", "first-out", "skip-fourth", "pre-cover", "pre-teams"):
+                raise ValueError(f"unknown variant {variant}")
+            check_field(numbers)
         days.add(numbers["days"])
         group[seed] = numbers
+    if len(variants) > 1:
+        raise ValueError("expected one trial variant")
     if len(schedules) > 1:
         raise ValueError("expected one pacing cohort")
     if len(days) != 1 or any(g.keys() != groups["Passive"].keys() for g in groups.values()):
@@ -84,6 +116,19 @@ def summary(groups):
         for policy, group in groups.items():
             totals = [sum(r[k] for r in group.values()) for k in ("conflicts", "ignored", "alarm_wins")]
             print("| " + " | ".join(map(str, [policy, *totals])) + " |")
+
+    if "missing" in next(iter(groups["Passive"].values())):
+        for columns in [
+            ("extracted", "secured", "left", "found", "returned", "patient_deaths", "missing", "grounded"),
+            ("pax_sent", "pax_present", "listed", "fulfilled", "pax_listed", "pax_fulfilled"),
+            ("skipped", "witness_filings", "hire_cost", "construction", "debt_days"),
+        ]:
+            print()
+            print("| Policy | " + " | ".join(k.replace("_", " ").capitalize() for k in columns) + " |")
+            print("| --- |" + " ---: |" * len(columns))
+            for policy, group in groups.items():
+                totals = [sum(r[k] for r in group.values()) for k in columns]
+                print("| " + " | ".join(map(str, [policy, *totals])) + " |")
 
 
 if __name__ == "__main__":

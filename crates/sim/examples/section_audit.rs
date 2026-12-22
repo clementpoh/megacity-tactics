@@ -44,7 +44,8 @@ fn main() -> Result<(), String> {
                 seed: 17,
             };
             let hash = sim::replay::state_hash(&plan.start());
-            let result = orders::run(plan, true, "policy=Aggressive")?.and_then(|r| r.outcome);
+            let result = orders::run(plan, plan.start(), true, false, "policy=Aggressive")?
+                .and_then(|r| r.outcome);
             println!(
                 "{area:?},{wing:?},{},{},{task:?},{hash},{}",
                 location.key(),
