@@ -1421,3 +1421,35 @@ fn a_haymaker_warns_for_the_whole_response_and_survives_replay() {
         sim::replay::state_hash(&replay_file(&path).unwrap())
     );
 }
+
+#[test]
+fn pax_starts_in_the_field_without_an_extra_decision() {
+    let mut app = battle();
+    let plan = megacity_tactics::playtest::sections()
+        .find(|(name, _)| *name == "pax")
+        .unwrap()
+        .1;
+    app.world_mut().resource_mut::<BattleSim>().launch(plan);
+    app.update();
+    assert!(shows(&mut app, "Pax Silver"));
+    assert!(shows(&mut app, "Silver takes priority"));
+    assert!(shows(&mut app, "Civilians safe  0/3"));
+    let wide = *app.world().resource::<CameraTarget>();
+    let world = app.world_mut();
+    world
+        .query::<&mut Window>()
+        .single_mut(world)
+        .unwrap()
+        .resolution
+        .set(640., 480.);
+    world.resource_mut::<BattleSim>().launch(plan);
+    app.update();
+    let compact = app.world().resource::<CameraTarget>();
+    assert!(compact.rig.distance() > wide.rig.distance());
+    assert!(shows(&mut app, "Silver takes priority"));
+    press(&mut app, KeyCode::Space);
+    assert_eq!(
+        app.world().resource::<BattleSim>().log(),
+        &[sim::replay::Command::Battle(Command::EndTurn)]
+    );
+}

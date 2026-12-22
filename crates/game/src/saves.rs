@@ -20,7 +20,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 17;
+const VERSION: u8 = 18;
 
 #[derive(Serialize, Deserialize)]
 struct Attempt {
@@ -228,6 +228,9 @@ struct Journal {
     // silently replay new days under the single-incident schedule.
     #[serde(default)]
     original_days: u64,
+    // The old bid and escort rules apply to this many regular dispatch days.
+    #[serde(default)]
+    pre_contract_days: Option<u64>,
     history: Vec<Decision>,
     active: Option<Attempt>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -274,6 +277,16 @@ impl Journal {
             )
         };
         let mut city = CityLayer::new(campaign, news);
+        // The opening precedes day one and has no outside dispatch.
+        let days = recorded_days.saturating_sub(u64::from(self.morning_shift));
+        if self.version < 18 {
+            self.pre_contract_days = Some(days);
+        }
+        let prefix = self
+            .pre_contract_days
+            .filter(|&n| n <= days)
+            .ok_or_else(|| invalid("invalid protection rules boundary"))?;
+        city.campaign.preserve_pre_contract_days(prefix);
         for action in &mut self.history {
             if self.version < 7 && matches!(action, Decision::Wait) {
                 *action = Decision::LegacyWait;
@@ -408,6 +421,7 @@ fn install_campaign(app: &mut App, path: PathBuf, opening: bool) -> io::Result<(
             version: VERSION,
             morning_shift: opening,
             original_days: 0,
+            pre_contract_days: Some(0),
             history: vec![],
             active: None,
             explored: Vec::new(),

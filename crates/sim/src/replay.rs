@@ -141,6 +141,12 @@ impl SimState {
     pub fn persistent_exits(&self) -> bool {
         self.battle().is_some_and(|b| b.crowd().persistent_exits)
     }
+    pub(crate) fn protect(&mut self, site: crate::sites::Location, seed: u64) {
+        if let Some(b) = &mut self.battle {
+            let cover = crate::policing::Protection::for_site(site, b.crowd(), seed);
+            b.install_protection(cover);
+        }
+    }
     pub(crate) fn deploy(&mut self, lineup: crate::soldiers::Lineup) {
         if let Some(b) = &mut self.battle {
             b.deploy(lineup);

@@ -218,6 +218,11 @@ pub(crate) fn bind(
         return;
     }
     let mut p = Profile::for_person(&marker);
+    let marshal = sim.as_ref().and_then(|s| s.battle()).and_then(|b| {
+        b.team()?
+            .is_pax_officer(marker.0)
+            .then_some(b.protection()?.tier)
+    });
     let orchard = sim.is_some_and(|s| s.is_orchard());
     let supervisor = orchard && marker.2.staff;
     if orchard && !marker.2.staff {
@@ -339,6 +344,8 @@ pub(crate) fn bind(
             "skin" => p.skin,
             "lips" => u32::from_be_bytes(color(p.skin).darker(0.12).to_srgba().to_u8_array()) >> 8,
             "hair" if !name.ends_with("_eye") && !name.ends_with("_lid") => p.hair,
+            "uniform" if marshal.is_some() => 0x18374d,
+            "trousers" if marshal.is_some() => 0x122838,
             "uniform" if supervisor => 0xc88930,
             "trousers" if supervisor => 0x95632e,
             "uniform" if !marker.2.staff => p.coat,
@@ -375,6 +382,29 @@ pub(crate) fn bind(
     };
     let v = Vec3::new;
     let straight = Quat::IDENTITY;
+    if let Some(tier) = marshal {
+        let stripe = crate::city::fittings::ribbon(tier);
+        add(
+            face,
+            "Pax service band",
+            &disc,
+            stripe,
+            v(0., 0.114, 0.),
+            v(0.082, 0.013, 0.079),
+            straight,
+        );
+        for side in [-1., 1.] {
+            add(
+                chest,
+                "Pax epaulette",
+                &oval,
+                stripe,
+                v(0., 0.098, side * 0.107),
+                v(0.061, 0.021, 0.047),
+                straight,
+            );
+        }
+    }
     if supervisor {
         add(
             face,

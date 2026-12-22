@@ -40,7 +40,7 @@ The rings put the three acts on the map: act 1 happens everywhere, act 2 goes do
 **Daily life:** provisional. Each visible detail of ordinary life ties to a mechanic.
 
 - **Water meters and Conservancy fountains** on every street: water is rationed, and the Watershed Conservancy decides how much.
-- **Pax tier plaques** on doors: whether Pax Mutual answers a call depends on the tier paid.
+- **[Pax tier plaques](policing.md)** on doors show the service that influences dispatch and evacuation priority.
 - **Panorama feeds** on every surface: news spreads fast, which is why witnesses matter.
 - **Allotment gardening as a civic duty:** civilians are out in open, shared spaces.
 - **Lifts** are the only way between layers, so they are chokepoints; this is the case for promoting the Span Consortium to a major faction.

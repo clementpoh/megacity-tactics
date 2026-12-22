@@ -953,6 +953,12 @@ fn sync_civilians(
             commands.entity(entity).despawn();
             continue;
         };
+        // Visiting officers share IDs across sites. Rebind their uniform
+        // when the next dispatch reuses an actor with a different contract.
+        if walk.generation != sim.generation && marker.2.staff {
+            commands.entity(entity).despawn();
+            continue;
+        }
         seen.insert(marker.0);
         let look = civilian_look(c);
         let outfit_changed = marker.2 != look;
@@ -1422,7 +1428,7 @@ impl Plugin for BattlePlugin {
             pins.line.width = 2.5;
             app.add_systems(
                 Update,
-                (draw_highlights, draw_pins)
+                (draw_highlights, draw_pins, draw_contract)
                     .in_set(TacticalControls)
                     .after(crate::cutaway::update)
                     .run_if(not(resource_exists::<BattlePaused>)),
@@ -1496,6 +1502,41 @@ fn tier_colour(tier: ReachTier) -> Color {
 
 #[derive(Default, Reflect, GizmoConfigGroup)]
 struct SquadPins;
+
+// A shield marks the listed occupant when Pax is present. Use the marker’s
+// actual visibility and animated position, like other tactical overlays.
+fn draw_contract(
+    sim: Res<BattleSim>,
+    markers: Query<(&CivilianMarker, &WalkMotion, &Visibility)>,
+    cameras: Query<&Transform, With<Camera3d>>,
+    mut pins: Gizmos,
+) {
+    let Some(b) = sim.battle() else { return };
+    let Some(cover) = b.protection() else { return };
+    let Some(team) = b.team().filter(|t| t.faction == sim::sites::PAX) else {
+        return;
+    };
+    let Ok(camera) = cameras.single() else { return };
+    let Some((marker, motion, _)) = markers.iter().find(|(m, _, v)| {
+        **v != Visibility::Hidden && cover.covers(m.0) && b.crowd().get(m.0).is_some()
+    }) else {
+        return;
+    };
+    let x = camera.right().as_vec3() * 0.135;
+    let y = camera.up().as_vec3() * 0.135;
+    let c = motion.translation() + Vec3::Y * 0.75;
+    let [_, r, g, blue] = crate::city::fittings::ribbon(cover.tier).to_be_bytes();
+    let ink = Color::srgb_u8(r, g, blue);
+    for (p, color) in [(c - y * 0.21, Color::srgb(0.02, 0.08, 0.14)), (c, ink)] {
+        pins.linestrip(
+            [p - x + y, p + x + y, p + x, p - y * 1.22, p - x, p - x + y],
+            color,
+        );
+    }
+    if team.pax_target(sim.state().grid(), b) == Some(marker.0) {
+        pins.line(c - x * 0.6 + y * 0.25, c + x * 0.6 + y * 0.25, ink);
+    }
+}
 
 fn draw_pins(
     sim: Res<BattleSim>,
@@ -2535,6 +2576,54 @@ pub(crate) fn fixture_label(f: sim::grid::Fixture) -> &'static str {
     }
 }
 
+fn protection_hint(sim: &BattleSim, memory: &FogMemory, cell: GridPos) -> Option<String> {
+    if !memory.visible.contains(&cell) {
+        return None;
+    }
+    let b = sim.battle()?;
+    let protection = b.protection()?;
+    let c = b
+        .crowd()
+        .present()
+        .iter()
+        .find(|c| c.pos() == cell && c.role() == Role::Bystander)?;
+    let tier = protection.tier.name();
+    let target = b.team().and_then(|t| t.pax_target(sim.state().grid(), b));
+    if let Some(team) = b.team().filter(|t| t.is_pax_officer(c.id())) {
+        let job = if c.movement() != Movement::Staying {
+            "leaving".to_owned()
+        } else if let Some(id) = target.filter(|id| {
+            b.crowd()
+                .get(*id)
+                .is_some_and(|p| memory.visible.contains(&p.pos()))
+        }) {
+            let why = if protection.covers(id) {
+                "contract priority"
+            } else {
+                "general assistance"
+            };
+            format!("helping C{} · {why}", id.0)
+        } else {
+            team.status().to_owned()
+        };
+        return Some(format!("Pax {tier} · {job}"));
+    }
+    if matches!(c.affiliation(), Affiliation::Faction(_)) {
+        return None;
+    }
+    let label = if protection.covers(c.id()) {
+        tier
+    } else {
+        "Civic Minimum"
+    };
+    let help = if target == Some(c.id()) {
+        " · Pax approaching"
+    } else {
+        ""
+    };
+    Some(format!("{label}{help}"))
+}
+
 /// Left click: pick the cell under the cursor on the viewed level (or the first level
 /// below it with something there) and send the command that click means. The cell
 /// maths is `pick_cell`, and `command_for_click` decides the command; both are tested
@@ -2916,6 +3005,38 @@ mod tests {
     use sim::battle::Unit;
     use sim::prototype_map::{WATER_MAIN_AT, prototype_map};
     use sim::ranged::{CARBINE, shot_preview};
+
+    #[test]
+    fn pax_hover_only_names_visible_people_and_uses_the_live_plan() {
+        let plan = crate::playtest::sections()
+            .find(|(name, _)| *name == "pax")
+            .unwrap()
+            .1;
+        let sim = BattleSim::new(plan.start());
+        let b = sim.battle().unwrap();
+        let officer = b.crowd().get(CivilianId(90)).unwrap().pos();
+        let id = b.protection().unwrap().occupant.unwrap();
+        let target = b.crowd().get(id).unwrap().pos();
+        let mut memory = FogMemory::default();
+        memory.visible.insert(officer);
+        assert!(protection_hint(&sim, &memory, target).is_none());
+        assert!(
+            !protection_hint(&sim, &memory, officer)
+                .unwrap()
+                .contains(&format!("C{}", id.0))
+        );
+        memory.visible.insert(target);
+        assert!(
+            protection_hint(&sim, &memory, officer)
+                .unwrap()
+                .contains("contract priority")
+        );
+        assert!(
+            protection_hint(&sim, &memory, target)
+                .unwrap()
+                .contains("Pax approaching")
+        );
+    }
 
     #[test]
     fn oblique_picking_uses_the_deck_height_and_skips_cut_tiles() {

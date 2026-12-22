@@ -25,7 +25,7 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 19;
+const VERSION: u8 = 20;
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "TrialKind", rename_all = "snake_case")]
 enum TrialKindDef {
@@ -204,6 +204,7 @@ pub fn sections() -> impl Iterator<Item = (&'static str, MissionPlan)> {
         ("residence", Residence, Wing::Front, Task::Infiltration),
         ("market", Market, Wing::Service, Task::Containment),
         ("excavation", Excavation, Wing::Front, Task::Investigation),
+        ("pax", Glasshouse, Wing::Front, Task::Evacuation),
     ]
     .into_iter()
     .map(|(name, area, wing, task)| {
@@ -211,7 +212,11 @@ pub fn sections() -> impl Iterator<Item = (&'static str, MissionPlan)> {
             .flat_map(Building::locations)
             .find(|s| s.area() == area && s.wing() == wing)
             .expect("playtest site");
-        (name, preview(location, task))
+        let mut plan = preview(location, task);
+        if name == "pax" {
+            plan.team = Some(sim::sites::PAX);
+        }
+        (name, plan)
     })
 }
 
@@ -249,6 +254,7 @@ fn preview(location: sim::sites::Location, task: sim::objectives::Task) -> Missi
         .find(|d| d.id == host.district())
         .expect("site district");
     MissionPlan {
+        tiered_policing: true,
         contact: None,
         stoker: None,
         large_stoker: false,
@@ -590,7 +596,6 @@ impl Recorder {
             .map(|t| RecordedTrial(t.kind()));
         self.header = Some(Header {
             east_ward: false,
-            trial,
             large_stoker: mission.large_stoker,
             stoker_known: mission
                 .stoker
@@ -624,7 +629,13 @@ impl Recorder {
                     .collect()
             }),
             layout: Some(Layout::capture(mission.city_seed, start)),
-            version: VERSION,
+            // A resumed pre-contract case still records its original rules.
+            version: if mission.tiered_policing || trial.is_some() {
+                VERSION
+            } else {
+                19
+            },
+            trial,
             site: Some(mission.location.key()),
             task: Some(mission.task.name().into()),
             team: mission.team.map(|f| f.0),
@@ -955,6 +966,7 @@ fn read_recording(
             })
             .transpose()?;
         let plan = MissionPlan {
+            tiered_policing: version >= 20 && trial.is_none(),
             contact: None,
             large_stoker,
             stoker: stoker_known.map(|known| {

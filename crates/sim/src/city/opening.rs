@@ -28,6 +28,7 @@ impl Campaign {
         let location = Location::ORCHARD;
         let district = location.building().district();
         city.mission = Some(MissionPlan {
+            tiered_policing: false,
             contact: None,
             stoker: None,
             large_stoker: false,

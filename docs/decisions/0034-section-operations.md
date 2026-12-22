@@ -39,7 +39,7 @@ An active standing squad member spends 1 AP to operate a control on the same flo
 
 A wait or debrief advances the clock. After expired cases close, outside factions bid for remaining cases in district order, before a new case opens. Each faction has one team. The host cannot bid. The winner sends two people and becomes available again two days after dispatch.
 
-Add 8 for an objective matching the faction's remit, 4 for its home district and the current relationship with the host. Add 7 for Panorama or Pax when district heat reaches the press threshold. Break ties by the greatest remainder of day plus faction number modulo ten. Relationships are symmetric and clamped to −4 through +4. A visit by the Reserve, Panorama or Skyward costs one point with the host. Other visits add one. This is separate from the Bureau's standing.
+Add 8 for an objective matching the faction's remit, 4 for its home district and the current relationship with the host. Add 7 for Panorama or Pax when district heat reaches the press threshold. [ADR 0042](0042-tiered-policing.md) adds the premises bonus to the Pax bid. Break ties by the greatest remainder of day plus faction number modulo ten. Relationships are symmetric and clamped to −4 through +4. A visit by the Reserve, Panorama or Skyward costs one point with the host. Other visits add one. This is separate from the Bureau's standing.
 
 If the Bureau deploys, visiting personnel appear in the section. They can leave and witness events. Amarant medics and Caisson stewards start one resident moving towards safety. Panorama brings a reporter who follows the civilian press rules. The other teams send faction staff. If the case expires, the host takes charge and the normal missed-case penalty applies. The property file records who attended.
 
@@ -51,7 +51,7 @@ During each civilian phase, ordinary panic, evacuation and press movement take p
 | Reserve | Follow the lead agent until damage gives the auditors a claim to inspect. |
 | Wellspring | Reach the console to open the shutter. Inspect a utility instead if the route is already open or the console is gone. |
 | Watershed | Inspect nearby standing water. |
-| Pax | Watch an exit. Help another civilian when the squad orders an evacuation. |
+| Pax | Prioritise the listed occupant. Start helping on arrival for paid evacuations with a listed occupant. Otherwise watch an exit until the squad orders an evacuation. |
 | Panorama | The reporter follows the press rules. The other correspondent seeks a witness. |
 | Skyward, Amarant, Caisson | Guide one additional civilian on the same level. Prefer residents, the injured or faction staff respectively. Amarant can guide injured bystanders already fleeing. |
 

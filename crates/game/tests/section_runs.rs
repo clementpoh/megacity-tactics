@@ -381,3 +381,48 @@ fn evacuate_orchard(
     assert!(sim.log().is_empty());
     replay
 }
+
+#[test]
+fn pax_can_finish_its_escort_while_the_bureau_still_has_work() {
+    use sim::{civilians::Movement, results::mission_report};
+    let plan = sections().find(|(name, _)| *name == "pax").unwrap().1;
+    let mut sim = BattleSim::new(plan.start());
+    let initial = sim.battle().unwrap();
+    let cover = initial.protection().unwrap();
+    let id = cover.occupant.unwrap();
+    let view = sim::fog::squad_view(sim.state().grid(), initial);
+    assert!(view.contains(&initial.crowd().get(id).unwrap().pos()));
+    let team = initial.team().unwrap();
+    assert_eq!(team.pax_target(sim.state().grid(), initial), Some(id));
+    let mut guided = false;
+    for _ in 0..100 {
+        let b = sim.battle().unwrap();
+        if b.team().unwrap().progress == sim::factions::Progress::Assisted {
+            guided |= b
+                .crowd()
+                .get(id)
+                .is_some_and(|c| c.movement() == Movement::Evacuating);
+        }
+        if b.contract_result().unwrap().fulfilled || b.outcome().is_some() {
+            break;
+        }
+        let actor = b.unit(b.active().unwrap()).unwrap();
+        let commands = if actor.side() == Side::Enemy {
+            plan_turn(sim.state().grid(), b)
+        } else {
+            vec![Command::EndTurn]
+        };
+        for cmd in commands {
+            sim.send(cmd);
+            assert_eq!(sim.refusal(), None);
+        }
+    }
+    let report = mission_report(sim.state(), plan.context);
+    assert!(guided);
+    assert!(report.protection.unwrap().fulfilled);
+    assert!(report.evacuated < 3);
+    assert_eq!(report.outcome, None);
+    let replay = sim::replay::replay(plan.start(), sim.log());
+    assert_eq!(mission_report(&replay, plan.context), report);
+    assert_eq!(state_hash(&replay), state_hash(sim.state()));
+}

@@ -344,7 +344,7 @@ fn a_playtest_recording_replays_after_a_restart() {
     let site = city(&app).campaign.mission().unwrap().location;
     let data = std::fs::read_to_string(&first).unwrap();
     let header: serde_json::Value = serde_json::from_str(data.lines().next().unwrap()).unwrap();
-    assert_eq!(header["version"], 19);
+    assert_eq!(header["version"], 20);
     assert_eq!(
         header["task"],
         city(&app).campaign.mission().unwrap().task.name()
@@ -744,7 +744,7 @@ fn six_agent_dispatch_keeps_seat_order_through_recording_restart_reload_and_debr
     let text = std::fs::read_to_string(recording).unwrap();
     let (header, log) = text.split_once('\n').unwrap();
     let mut old: serde_json::Value = serde_json::from_str(header).unwrap();
-    assert_eq!(old["version"], 19);
+    assert_eq!(old["version"], 20);
     old["version"] = 16.into();
     let old_file = dir.path().join("older.jsonl");
     std::fs::write(&old_file, format!("{old}\n{log}")).unwrap();
@@ -892,7 +892,8 @@ fn standalone_sections_launch_and_replay_without_a_campaign() {
             "caisson",
             "residence",
             "market",
-            "excavation"
+            "excavation",
+            "pax"
         ]
     );
 }
@@ -980,7 +981,7 @@ fn a_version_two_campaign_migrates_only_after_replay_validation() {
     );
     let mut json: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(json["version"], 17);
+    assert_eq!(json["version"], 18);
     assert_eq!(json["active"]["hash"], state_hash(&old_end));
     assert!(!json["terrain"].as_array().unwrap().is_empty());
     json["active"]["hash"] = sim::replay::legacy_state_hash(&old_end).into();
@@ -1103,7 +1104,9 @@ fn clicking_a_bleeding_ally_and_reloading_preserves_the_wake_clock() {
         state_hash(sim.state())
     };
     game.update();
-    let pre_start = city(&game).campaign.mission().unwrap().start();
+    let mut prior_plan = city(&game).campaign.mission().unwrap();
+    prior_plan.tiered_policing = false;
+    let pre_start = prior_plan.start();
     let pre_end = sim::replay::replay(
         pre_start.clone(),
         game.world().resource::<BattleSim>().log(),
@@ -1133,7 +1136,7 @@ fn clicking_a_bleeding_ally_and_reloading_preserves_the_wake_clock() {
         );
         let journal: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&prior).unwrap()).unwrap();
-        assert_eq!(journal["version"], 17);
+        assert_eq!(journal["version"], 18);
         assert_eq!(journal["active"]["hash"], upgraded_hash);
     }
     old["version"] = 15.into();
@@ -1229,11 +1232,9 @@ fn v5_campaign_and_v6_recording_keep_the_original_staffed_lineup() {
         .resource_mut::<BattleSim>()
         .record_to(records.clone());
     let (key, district) = open_district(&game);
-    let old = city(&game)
-        .campaign
-        .clone()
-        .launch_pre_proficiency(district)
-        .unwrap();
+    let mut historical = city(&game).campaign.clone();
+    historical.preserve_pre_contract_days(1);
+    let old = historical.launch_pre_proficiency(district).unwrap();
     let start = state_hash(&old.start());
     tap(&mut game, key);
     let read = |p: &std::path::Path| -> serde_json::Value {
@@ -1397,6 +1398,7 @@ fn v7_waits_keep_their_case_sequence_across_reloads() {
     .unwrap();
     let (mut old, _) =
         Campaign::with_pacing(prototype_districts(), PROTOTYPE_SEED, Pacing::Original);
+    old.preserve_pre_contract_days(3);
     for _ in 0..3 {
         old.wait().unwrap();
     }
@@ -1434,12 +1436,9 @@ fn v7_active_mission_keeps_its_original_day_until_settled() {
     megacity_tactics::saves::install(&mut game, path.clone()).unwrap();
     tap(&mut game, KeyCode::Space);
     let (key, district) = open_district(&game);
-    let start = city(&game)
-        .campaign
-        .clone()
-        .launch_pre_knacks(district)
-        .unwrap()
-        .start();
+    let mut historical = city(&game).campaign.clone();
+    historical.preserve_pre_contract_days(1);
+    let start = historical.launch_pre_knacks(district).unwrap().start();
     tap(&mut game, key);
     tap(&mut game, KeyCode::KeyQ);
     let hash = state_hash(&sim::replay::replay(
@@ -1519,11 +1518,9 @@ fn old_active_slot_and_recording_retain_stepwise_exit_choices() {
         .resource_mut::<BattleSim>()
         .record_to(log.clone());
     let (key, district) = open_district(&live);
-    let plan = city(&live)
-        .campaign
-        .clone()
-        .launch_pre_knacks(district)
-        .unwrap();
+    let mut historical = city(&live).campaign.clone();
+    historical.preserve_pre_contract_days(1);
+    let plan = historical.launch_pre_knacks(district).unwrap();
     tap(&mut live, key);
     let legacy = plan.start_with_legacy_exits().with_legacy_injuries();
     let hash = state_hash(&legacy);
@@ -1778,4 +1775,43 @@ fn tram_checkpoint_confirms_the_last_exit_without_filing_on_the_same_key() {
     assert_eq!(b.outcome(), Some(Outcome::SquadWon));
     assert_eq!(b.safe_count(), 4);
     assert_eq!(b.trial().unwrap().filing(), None);
+}
+
+#[test]
+fn old_dispatch_bids_survive_a_new_day_and_a_second_reload() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("prior.json");
+    let mut old = sim::city::Campaign::prototype().0;
+    let mut new = old.clone();
+    old.preserve_pre_contract_days(40);
+    let days = (1..=40)
+        .find(|_| old.wait().unwrap() != new.wait().unwrap())
+        .unwrap();
+    let mut expected = sim::city::Campaign::prototype().0;
+    expected.preserve_pre_contract_days(days as u64);
+    for _ in 0..days {
+        expected.wait().unwrap();
+    }
+    let prior = serde_json::json!({"version": 17, "history": vec!["Wait"; days], "active": null});
+    std::fs::write(&path, prior.to_string()).unwrap();
+    let mut game = app();
+    megacity_tactics::saves::install(&mut game, path.clone()).unwrap();
+    assert_eq!(city(&game).campaign, expected);
+    game.update();
+    tap(&mut game, KeyCode::Space);
+    expected.wait().unwrap();
+    let mut restored = app();
+    megacity_tactics::saves::install(&mut restored, path).unwrap();
+    assert_eq!(city(&restored).campaign, expected);
+    let (key, _) = open_district(&restored);
+    tap(&mut restored, key);
+    assert!(
+        restored
+            .world()
+            .resource::<BattleSim>()
+            .battle()
+            .unwrap()
+            .protection()
+            .is_some()
+    );
 }

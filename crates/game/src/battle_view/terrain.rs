@@ -756,7 +756,11 @@ pub(super) fn choices(
                 u.hp()
             )
         } else if let Some(c) = person {
-            format!("C{} · {}", c.id().0, inspection::civilian_status(sim, c))
+            let status = inspection::civilian_status(sim, c);
+            match protection_hint(sim, memory, at) {
+                Some(info) => format!("C{} · {status} · {info}", c.id().0),
+                None => format!("C{} · {status}", c.id().0),
+            }
         } else {
             format!("{heading}  ·  {} HP", part.hp)
         };

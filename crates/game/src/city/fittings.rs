@@ -104,6 +104,15 @@ fn livery(id: sim::grid::FactionId) -> Paint {
         _ => COPPER,
     }
 }
+pub(crate) fn ribbon(tier: sim::policing::Tier) -> u32 {
+    use sim::policing::Tier::*;
+    match tier {
+        CivicMinimum => 0x64e0c3,
+        Bronze => 0xe5814d,
+        Silver => 0xdbeaff,
+        Gold => 0xffc445,
+    }
+}
 pub(crate) fn uniform(id: sim::grid::FactionId) -> Color {
     color(livery(id).1)
 }

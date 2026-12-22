@@ -157,6 +157,7 @@ pub struct Incident {
 /// A mission the player has launched and not yet debriefed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MissionPlan {
+    pub tiered_policing: bool,
     pub contact: Option<Contact>,
     pub stoker: Option<StokerIntel>,
     pub large_stoker: bool,
@@ -269,7 +270,13 @@ impl MissionPlan {
         if self.is_opening() {
             return crate::orchard::campaign_search();
         }
-        let state = self.location.operation_in(
+        let build = if self.tiered_policing {
+            Location::operation_in
+        } else {
+            Location::fitted
+        };
+        let state = build(
+            self.location,
             self.city_seed,
             self.context.district_owner,
             self.heat,
@@ -325,6 +332,7 @@ impl MissionPlan {
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Campaign {
+    pre_contract_days: u64,
     opening: Option<OpeningFile>,
     pacing: Pacing,
     city_seed: u64,
@@ -364,8 +372,14 @@ impl Campaign {
         (campaign, events)
     }
 
+    /// Replay old assignments and escorts, including any unfinished dispatch.
+    pub fn preserve_pre_contract_days(&mut self, days: u64) {
+        self.pre_contract_days = days;
+    }
+
     fn empty(districts: Vec<District>, seed: u64, pacing: Pacing, roster: Roster) -> Self {
         Self {
+            pre_contract_days: 0,
             opening: None,
             pacing,
             city_seed: seed,
@@ -674,6 +688,7 @@ impl Campaign {
             .remove(&district)
             .ok_or(CityError::NoIncident)?;
         let plan = MissionPlan {
+            tiered_policing: self.pre_contract_days == 0,
             contact: incident.contact,
             stoker,
             large_stoker: false,
@@ -699,6 +714,7 @@ impl Campaign {
     pub fn launch_legacy(&mut self, district: DistrictId) -> Result<MissionPlan, CityError> {
         let mut plan = self.launch_pre_pressure(district)?;
         plan.lineup = None;
+        plan.tiered_policing = false;
         self.mission = Some(plan);
         Ok(plan)
     }
@@ -917,6 +933,7 @@ impl Campaign {
                     case.location,
                     case.location.building().owner(d.owner),
                     case.task,
+                    self.pre_contract_days == 0,
                     alarm || self.heat.heat(d.id) >= crate::scrutiny::PRESS_ARRIVES,
                 )
             {
@@ -924,6 +941,7 @@ impl Campaign {
                 events.push(CityEvent::TeamSent(order));
             }
         }
+        self.pre_contract_days = self.pre_contract_days.saturating_sub(1);
         self.open_incident(&mut events);
         if surge {
             self.open_incident(&mut events);
@@ -1034,6 +1052,7 @@ impl crate::battle::trial::TrialKind {
             .find(|d| d.id == host.district())?;
 
         Some(MissionPlan {
+            tiered_policing: false,
             contact: None,
             stoker: None,
             large_stoker: false,

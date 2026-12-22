@@ -324,6 +324,11 @@ fn morning_shift_reloads_at_the_lift_files_once_and_rescues_okoro() {
     let path = dir.path().join("campaign.json");
     let mut edited: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    // A v17 opening precedes day one. Upgrading at the lift must not
+    // suppress the first ordinary assignment's new premises coverage.
+    edited["version"] = 17.into();
+    edited.as_object_mut().unwrap().remove("pre_contract_days");
+    std::fs::write(&path, edited.to_string()).unwrap();
     edited["active"]["chosen"][1] = sim::soldiers::TOMAS.0.into();
     let bad = dir.path().join("wrong-badges.json");
     std::fs::write(&bad, edited.to_string()).unwrap();
@@ -397,6 +402,14 @@ fn morning_shift_reloads_at_the_lift_files_once_and_rescues_okoro() {
         Building::Caisson.district()
     );
     let mut app = game(&dir, true);
+    assert!(
+        app.world()
+            .resource::<BattleSim>()
+            .battle()
+            .unwrap()
+            .protection()
+            .is_some()
+    );
     dispatch(&mut app);
     for _ in 0..20 {
         app.update();

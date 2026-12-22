@@ -77,6 +77,9 @@ pub(super) fn describe(
                 c.id().0,
                 civilian_status(sim, c)
             ));
+            if let Some(cover) = protection_hint(sim, memory, p) {
+                facts.push(cover);
+            }
             match c.down() {
                 Some(sim::soldiers::Down::Bleeding(_)) => facts.push(format!(
                     "Stabilise adjacent · {} AP",

@@ -8,7 +8,7 @@ Each row tracks one rule from a decision record. **Built** means implemented wit
 
 | Jump to tests | Decision records |
 | --- | --- |
-| [Campaign and consequences](#campaign-and-consequences) | [0002](../decisions/0002-real-time-city-on-fixed-ticks.md) · [0015](../decisions/0015-minimal-city-layer.md) · [0033](../decisions/0033-city-sites-and-restoration.md) · [0012](../decisions/0012-scrutiny.md) · [0035](../decisions/0035-mission-consequences.md) · [0038](../decisions/0038-campaign-pressure.md) |
+| [Campaign and consequences](#campaign-and-consequences) | [0002](../decisions/0002-real-time-city-on-fixed-ticks.md) · [0015](../decisions/0015-minimal-city-layer.md) · [0033](../decisions/0033-city-sites-and-restoration.md) · [0012](../decisions/0012-scrutiny.md) · [0035](../decisions/0035-mission-consequences.md) · [0038](../decisions/0038-campaign-pressure.md) · [0042](../decisions/0042-tiered-policing.md) |
 | [Squad and headquarters](#squad-and-headquarters) | [0017](../decisions/0017-headquarters-and-outposts.md) · [0027](../decisions/0027-unconscious-bleeding-out-and-captives.md) · [0029](../decisions/0029-soldier-progression.md) · [0037](../decisions/0037-campaign-soldiers.md) · [0039](../decisions/0039-founding-squad-and-recovery.md) · [0048](../decisions/0048-bureau-personnel.md) · [0016](../decisions/0016-research-structure.md) · [0024](../decisions/0024-equipment-and-loadouts.md) · [0022](../decisions/0022-enemy-gear-and-procurement.md) |
 | [Turns and perception](#turns-and-perception) | [0003](../decisions/0003-ap-carryover-and-initiative.md) · [0007](../decisions/0007-line-of-sight-and-movement.md) · [0011](../decisions/0011-diagonal-movement.md) · [0019](../decisions/0019-facing-and-sight-arcs.md) · [0013](../decisions/0013-fog-of-war-and-enemy-sight.md) · [0014](../decisions/0014-idle-civilians-and-patrolling-enemies.md) · [0009](../decisions/0009-statuses.md) |
 | [Combat and civilians](#combat-and-civilians) | [0023](../decisions/0023-ranged-combat-cover-and-watch.md) · [0040](../decisions/0040-tactical-targeting.md) · [0008](../decisions/0008-prototype-civilians-witnesses-and-standing.md) · [0025](../decisions/0025-civilians-flee-violence-and-noise.md) · [0028](../decisions/0028-rules-consistency-fixes.md) |
@@ -62,6 +62,12 @@ Each row tracks one rule from a decision record. **Built** means implemented wit
 | 0038.alarm | Civilian panic reaches farther | Built | `civilians.rs` | `public_alarm_spreads_fear_farther_without_creating_witnesses` | 2026-12-20 |
 | 0038.search | Investigate a location and require sight to attack | Built | `enemy_ai.rs` | `investigation_searches_without_attacking_an_unseen_target` | 2026-12-20 |
 | 0038.upgrade | Legacy waits, witness bills and grants survive migration | Built | `saves.rs`, `results.rs` | `legacy_waits_survive_upgrading_and_new_days_use_the_new_grant`, `pre_pressure_missions_keep_their_old_bills_and_grants` | 2026-12-20 |
+| 0042.coverage | Areas have four tiers with a single listed public occupant on paid premises | Built | `policing.rs`, `venues.rs`, `surround.rs` | `every_section_has_a_service_and_only_paid_sites_list_an_occupant`, `every_section_can_host_each_objective_and_a_visiting_team` | 2026-12-21 |
+| 0042.response | Area bonuses affect Pax bids while keeping availability and host rules | Built | `factions.rs`, `city.rs` | `gold_changes_the_bid_without_double_booking_pax` | 2026-12-21 |
+| 0042.escort | Pax prioritises a listed person, falls back if already leaving and previews the escort in sight | Built | `factions.rs`, `battle_view.rs`, `hud.rs` | `pax_prefers_the_listed_occupant_and_falls_back_when_already_leaving`, `pax_hover_only_names_visible_people_and_uses_the_live_plan`, `pax_starts_in_the_field_without_an_extra_decision` | 2026-12-21 |
+| 0042.reports | Actual exit fulfils the contract independently of the Bureau evacuation count | Built | `policing.rs`, `results.rs` | `pax_can_finish_its_escort_while_the_bureau_still_has_work`, `pax_result_never_replaces_or_increments_the_evacuation_count` | 2026-12-21 |
+| 0042.replay | Preserve earlier bids and escorts across journal upgrades and replay new missions | Built | `saves.rs`, `playtest.rs`, `battle/encoding.rs` | `v5_campaign_and_v6_recording_keep_the_original_staffed_lineup`, `old_dispatch_bids_survive_a_new_day_and_a_second_reload`, `complete_dispatches_replay_through_their_outcomes` | 2026-12-21 |
+| 0042.deferred | Personal and employer policies, confidentiality and jurisdiction | Not built | none | none | 2026-12-21 |
 
 ## Squad and headquarters
 
@@ -300,7 +306,7 @@ Note on 0025.1: violence seen (a hit, even one that breaks nothing) and noise he
 | 0034.focus | Objective focus switches floors without revealing terrain | Built | `battle_view/hud.rs` | `objective_focus_cycles_levels_without_revealing_terrain` | 2026-12-19 |
 | 0034.runs | Scripted runs and idle controls replay exactly | Built | `section_runs.rs` | `complete_dispatches_replay_through_their_outcomes` | 2026-12-19 |
 | 0034.routes | Five circulation plans with distinct entries, decks, patrols and evidence, stable on revisit | Built | `venues.rs`, `objectives.rs` | `five_sections_have_distinct_entrances_upper_routes_and_evidence_pairs` | 2026-12-19 |
-| 0034.playtest | Launch and replay six standalone cases outside the campaign | Built | `playtest.rs` | `standalone_sections_launch_and_replay_without_a_campaign` | 2026-12-19 |
+| 0034.playtest | Launch and replay seven standalone cases outside the campaign | Built | `playtest.rs` | `standalone_sections_launch_and_replay_without_a_campaign` | 2026-12-19 |
 | 0034.dispatch | Crews have agendas, limited availability and political effects | Built | `factions.rs` | `outside_crews_follow_their_interests_and_act_without_dispatch` | 2026-12-19 |
 | 0034.sections | Each objective has valid targets with visiting staff | Built | `venues.rs` | `every_section_can_host_each_objective_and_a_visiting_team` | 2026-12-19 |
 | 0034.evidence | Two evidence sites | Built | `objectives.rs` | `investigate_two_distinct_sites_without_clearing_the_battle` | 2026-12-19 |

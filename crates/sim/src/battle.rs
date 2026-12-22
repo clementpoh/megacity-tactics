@@ -622,6 +622,7 @@ pub struct Battle {
     // Keep the seats even if a participant is later removed from the map.
     pub(crate) stabilisations: Vec<(UnitId, UnitId)>,
     pub(crate) staff_guide: Option<UnitId>,
+    pub(crate) protection: Option<crate::policing::Protection>,
     team: Option<crate::factions::FieldTeam>,
     objective: crate::objectives::Objective,
     // Immutable exit markers copied at dispatch for the objective display.
@@ -690,6 +691,7 @@ impl Battle {
             lineup: None,
             stabilisations: Vec::new(),
             staff_guide: None,
+            protection: None,
             team: None,
             objective: Default::default(),
             evacuation_exits: Vec::new(),
@@ -862,6 +864,16 @@ impl Battle {
             .count()
     }
 
+    pub(crate) fn install_protection(&mut self, cover: crate::policing::Protection) {
+        self.protection = Some(cover);
+        if cover.occupant.is_some()
+            && self.objective.task() == crate::objectives::Task::Evacuation
+            && let Some(team) = &mut self.team
+            && team.faction == crate::sites::PAX
+        {
+            team.acknowledge_order();
+        }
+    }
     pub fn team(&self) -> Option<crate::factions::FieldTeam> {
         self.team
     }
@@ -2123,7 +2135,7 @@ impl Battle {
                 .find(|(u, _)| u.side == Side::Squad && u.down.is_none())
         {
             let before = *team;
-            team.act(grid, &mut self.crowd, &units, lead.pos);
+            team.act(grid, &mut self.crowd, &units, lead.pos, self.protection);
             if *team != before {
                 effects.events.push(Event::Visitors(*team));
             }

@@ -200,6 +200,15 @@ pub(crate) fn inspect(sim: &crate::battle_view::BattleSim, cell: GridPos) -> Opt
     }
     let site = sim.location()?;
     if cell == desk(site) && part.kind == PartKind::Prop {
+        let start = sim.start().battle()?;
+        if start.objective().task() == Task::Evacuation
+            && start.team().is_some_and(|t| t.faction == sim::sites::PAX)
+            && start
+                .protection()
+                .is_some_and(|cover| cover.occupant.is_some())
+        {
+            return Some("Pax register · A single name is underlined on the evacuation list.");
+        }
         return Some(detail(site));
     }
     if part.kind == PartKind::Rubble {

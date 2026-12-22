@@ -208,6 +208,14 @@ pub fn report_lines(report: &MissionReport, names: &FactionNames) -> Vec<String>
         report.press_witnesses
     ));
     lines.push(format!("  Civilians evacuated: {}", report.evacuated));
+    if let Some(contract) = report.protection {
+        let result = if contract.fulfilled {
+            "fulfilled · listed occupant safe"
+        } else {
+            "open · evacuation unconfirmed"
+        };
+        lines.push(format!("  Pax {} · {result}", contract.tier.name()));
+    }
     if report.civilians_hurt + report.civilians_dead > 0 {
         lines.push(format!(
             "  Injured {}  /  Dead {}  /  suppression cost {}",
@@ -487,6 +495,7 @@ mod tests {
             press_witnesses: 1,
             faction_witnesses: BTreeMap::from([(FactionId(2), 1)]),
             evacuated: 2,
+            protection: None,
             injury_cost: 0,
             civilians_hurt: 0,
             civilians_dead: 0,
@@ -561,6 +570,21 @@ mod tests {
         assert!(
             lines.contains(&"  Adds 4 to the district's heat, which fades a point a day".into())
         );
+    }
+
+    #[test]
+    fn pax_result_never_replaces_or_increments_the_evacuation_count() {
+        let mut r = report();
+        for fulfilled in [false, true] {
+            r.protection = Some(sim::policing::ContractResult {
+                tier: sim::policing::Tier::Gold,
+                fulfilled,
+            });
+            let text = report_lines(&r, &FactionNames::default()).join("\n");
+            assert!(text.contains("Civilians evacuated: 2"));
+            assert_eq!(text.contains("Pax Gold · fulfilled"), fulfilled);
+            assert_eq!(text.contains("Pax Gold · open"), !fulfilled);
+        }
     }
 
     #[test]

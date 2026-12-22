@@ -235,6 +235,10 @@ impl Layout {
                 ));
                 rule(p);
                 p.spawn(self.label(site.name(), 24., INK, true));
+                let cover = active.map(|case| case.location.area().protection())
+                    .or_else(|| site.areas().first().map(|a| a.protection())
+                        .filter(|first| site.areas().iter().all(|a| a.protection() == *first)));
+                let protection = cover.map_or("Varies by area", |tier| tier.name());
                 p.spawn(self.label(
                     format!(
                         "{}   /   Heat {} · Spread {}",
@@ -248,7 +252,7 @@ impl Layout {
                 ));
                 p.spawn(self.label(
                     format!(
-                        "{}   ·   Standing {}",
+                        "{}   ·   Standing {}   ·   Pax {protection}",
                         names.name(owner),
                         signed(c.standing(owner))
                     ),

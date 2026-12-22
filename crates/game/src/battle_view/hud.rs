@@ -202,11 +202,15 @@ pub(super) fn input(
     }
 }
 
+/// Below this width the civic panel sits below the initiative strip.
+const STACKED_WIDTH: f32 = 740.;
+
 /// Restore the opening shot on launch/restart. During a turn the player
 /// owns the camera, including zoom and yaw when recentering on the agent.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn frame_squad(
     mut sim: ResMut<BattleSim>,
+    windows: Query<&Window>,
     input: Res<HudInput>,
     mut seen: Local<u64>,
     mut marker: Local<usize>,
@@ -242,6 +246,23 @@ pub(super) fn frame_squad(
             let (dx, dy) = rig.screen_forward();
             focus.0 = (focus.0.0 + dx * 1.35, focus.0.1 + dy * 1.35);
             rig.zoom(0.8);
+            // Include the public aisle and the squad together on the
+            // glasshouse evacuation. Never frame from hidden actor positions.
+            if site.area() == sim::sites::Area::Glasshouse
+                && site.wing() == sim::sites::Wing::Front
+                && start.objective().task() == sim::objectives::Task::Evacuation
+                && start.team().is_some_and(|t| t.faction == sim::sites::PAX)
+            {
+                let (x, z) = rig.screen_right();
+                // Keep the officers to the left of the stacked civic panel.
+                let (shift, zoom) = if windows.single().is_ok_and(|w| w.width() < STACKED_WIDTH) {
+                    (6.7, 3.55)
+                } else {
+                    (2.65, 1.25)
+                };
+                focus.0 = (focus.0.0 + x * shift, focus.0.1 + z * shift);
+                rig.zoom(zoom);
+            }
         }
         if sim.is_orchard() {
             rig.frame_level(sim.storey(), 1);
@@ -656,7 +677,7 @@ impl Layout<'_> {
             (true, Some(1)) => "Concourse".to_string(),
             _ => floor_label(location, self.state.level),
         };
-        let narrow = self.state.size.x < 740.;
+        let narrow = self.state.size.x < STACKED_WIDTH;
         let available = self.state.size.x
             - 2. * m
             - if narrow {
@@ -822,7 +843,7 @@ impl Layout<'_> {
         commands
             .spawn(plate(Node {
                 right: px(m),
-                top: px(if self.state.size.x < 740. { 78. } else { m }),
+                top: px(if self.state.size.x < STACKED_WIDTH { 78. } else { m }),
                 width: px(if compact_trial {
                     246
                 } else if self.tight {
@@ -1071,7 +1092,11 @@ impl Layout<'_> {
                 if let Some(location) = sim.location() {
                     if !compact_trial {
                         p.spawn(f.label(location.title(), 14., GOLD, true));
-                        p.spawn(f.label(location.section(), 14., MUTED, false));
+                        let section = sim.battle().and_then(Battle::protection).map_or_else(
+                            || location.section().to_owned(),
+                            |cover| format!("{} · Pax {}", location.section(), cover.tier.name()),
+                        );
+                        p.spawn(f.label(section, 14., MUTED, false));
                     }
                     if !self.tight && sim.battle().is_none_or(|b| b.trial().is_none()) {
                         p.spawn(f.label(
@@ -1164,7 +1189,16 @@ impl Layout<'_> {
                         if let Some(team) = b.team() {
                             let name = crate::results::prototype_faction_names().name(team.faction);
                             p.spawn(f.label(
-                                format!("{name} · {}", team.status()),
+                                if team.faction == sim::sites::PAX
+                                    && team.progress == sim::factions::Progress::Supporting
+                                    && let Some(cover) = b.protection()
+                                    && let Some(id) = team.pax_target(sim.state().grid(), b)
+                                    && cover.covers(id)
+                                {
+                                    format!("Pax · {} takes priority", cover.tier.name())
+                                } else {
+                                    format!("{name} · {}", team.status())
+                                },
                                 13.,
                                 MINT,
                                 false,

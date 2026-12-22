@@ -200,6 +200,11 @@ impl Battle {
                 }
             }
         }
+        if let Some(cover) = self.protection() {
+            h.write_u64(0x504158);
+            h.write_u64(cover.tier as u64);
+            h.write_u64(cover.occupant.map_or(u64::MAX, |id| u64::from(id.0)));
+        }
         if let Some(team) = self.team() {
             h.write_u64(0x43524557);
             h.write_u64(u64::from(team.faction.0));

@@ -2,12 +2,12 @@
 //! Run with `cargo run --example calyx_landmarks_check -- <directory> [width height]`.
 //! Append `orchard` for the opening, both decks, four details and a live descent.
 //! Use "morning-shift" for the investigation and search, or "personnel" for hiring and squad review.
-//! Append `sections` after the dimensions for six sets of tactical views.
+//! Append `sections` after the dimensions for all tactical views, or `pax` for the evacuation.
 //! Use `playtests` for city and trial controls, including a remapped shortcut.
 //! Use `amarant` to see the Glasshouse deployment and both terrain views.
 //! Use `areas` instead for one front section per area in registry order.
 //! Frame 0 of each set uses normal fog. Frames 1 and 2 are terrain studies.
-//! Use `cutaways` for the six studies with fog on throughout. Compare
+//! Use `cutaways` for the seven studies with fog on throughout. Compare
 //! the opening, a reverse angle toward the squad and explicit Page Up.
 //! Use `floors` to step down through every deck in both wings of each area.
 //! Use `finishes` for the opening, full section, top deck detail and entry-floor detail.
@@ -125,7 +125,16 @@ fn main() {
         profile::setup(&mut app);
     } else if matches!(
         mode.as_deref(),
-        Some("amarant" | "sections" | "areas" | "cutaways" | "floors" | "finishes" | "readability")
+        Some(
+            "pax"
+                | "amarant"
+                | "sections"
+                | "areas"
+                | "cutaways"
+                | "floors"
+                | "finishes"
+                | "readability"
+        )
     ) {
         let readability = mode.as_deref() == Some("readability");
         let floors = mode.as_deref() == Some("floors");
@@ -166,7 +175,10 @@ fn main() {
             megacity_tactics::playtest::areas().collect()
         } else {
             megacity_tactics::playtest::sections()
-                .filter(|(name, _)| mode.as_deref() != Some("amarant") || *name == "amarant")
+                .filter(|(name, _)| match mode.as_deref() {
+                    Some(only @ ("amarant" | "pax")) => *name == only,
+                    _ => true,
+                })
                 .map(|(_, p)| p)
                 .collect()
         };

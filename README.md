@@ -160,7 +160,7 @@ cargo run -- --opening saves/morning.json
 
 The investigation restarts at the platform if you quit before **Take command**. After that the game saves the search and subsequent campaign. File the first report to reach HQ on day one. Check the missing-person record, then press **Esc** and **4** to review the inspector rescue in Market ward. **Enter** confirms the squad. You can answer another call instead. The ordinary campaign and both `--section` starts remain available.
 
-This build writes campaign journal version 17 and tactical recording version 19. Each attempt records its landing, knockback and extraction rules. Version 9 East Ward and version 10 trial recordings still resume. Old attempts keep their original injury rules through replay, resume and restart. In new deployments, civilians stick to a reachable exit. Older recordings and missions already in progress keep their original exit choices. Compatible campaign slots from versions 2 through 16 upgrade on the first successful autosave after validation. Earlier days and any mission already in progress retain their previous schedule and payments. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
+This build writes campaign journal version 18 and tactical recording version 20 for new missions. Earlier dispatches retain their original Pax bids and escort rules. Each attempt records its landing, knockback and extraction rules. Version 9 East Ward and version 10 trial recordings still resume. Old attempts keep their original injury rules through replay, resume and restart. In new deployments, civilians stick to a reachable exit. Older recordings and missions already in progress keep their original exit choices. Compatible campaign slots from versions 2 through 17 upgrade on the first successful autosave after validation. Earlier days and any mission already in progress retain their previous schedule and payments. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
 and mission commands. A broken file, unsupported version or mission hash
 mismatch stops loading before the game writes to that slot. The tactical
 `--replay` command remains separate. Use one running game per save file.
@@ -201,6 +201,7 @@ To retry, press **Esc**, choose **Restart mission** and confirm. Close the windo
 | `caisson` | Underground lift junction and gantry | Escort the marked worker to safety |
 | `residence` | Apartments and shared landing | Visit the terminal and return to the west exit |
 | `market` | Single-storey Pump Street delivery lane | Hold the seal through two round ends |
+| `pax` | Amarant Glasshouse | [Evacuate three people while Pax prioritises a Silver occupant](docs/design/policing.md) |
 | `excavation` | Caisson shaft from B42 to B38 | Collect evidence at the bottom and top |
 | `morning-shift` | Interview the supervisor and check the log, then search Orchard Row | Find the source of the disturbance, evacuate three and bring the team home |
 | `orchard` | Orchard Row tram platform and irrigation gallery | Get three bystanders to safety |
@@ -257,7 +258,7 @@ for inspection. The standalone missions use normal visibility throughout.
 Replace the final `sections` with `areas` to capture a front section of each
 of the 30 area types. The log pairs the area index with its address. For
 index 7 the opening, cutaway and lower floor are `0070.png`, `0071.png` and
-`0072.png`. Use `cutaways` to compare the six opening views with a reverse
+`0072.png`. Use `cutaways` to compare the seven opening views with a reverse
 angle and the same angle after pressing **Page Up**. Fog stays on in all three.
 Use `floors` for a revealed view of every floor in both wings of each area
 type. The last digit is the local level, counting up from zero. For example,

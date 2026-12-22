@@ -208,6 +208,36 @@ fn threshold(m: &mut Batch, site: Location, owner: sim::grid::FactionId) {
         );
     }
     identity::plaque(m, p + v(-0.86, 0.13, -2.22), owner);
+    // Paired enamel seals. The owner is on the left, service on the right.
+    let tier = site.area().protection();
+    let badge = p + v(0.86, 0.13, -2.22);
+    let ribbon = NAVY.tint(super::ribbon(tier));
+    m.disk(badge, 0.41, 0.018, NAVY);
+    m.ring(badge + up(0.018), 0.395, 0.034, 0.014, ribbon);
+    let centre = badge + up(0.035);
+    m.block(
+        centre,
+        v(0.34, 0.019, 0.34),
+        std::f32::consts::FRAC_PI_4,
+        IVORY,
+    );
+    m.block(
+        centre + v(0., 0.002, -0.105),
+        v(0.46, 0.019, 0.18),
+        0.,
+        IVORY,
+    );
+    let bars = match tier {
+        sim::policing::Tier::CivicMinimum => 0,
+        sim::policing::Tier::Bronze => 1,
+        sim::policing::Tier::Silver => 2,
+        sim::policing::Tier::Gold => 3,
+    };
+    for i in 0..bars {
+        let stripe = centre + v(0., 0.02, (i as f32 - 1.) * 0.098);
+        m.block(stripe, v(0.52, 0.022, 0.09), 0., NAVY);
+        m.block(stripe + up(0.016), v(0.49, 0.018, 0.057), 0., ribbon);
+    }
     let label = site.floor_label(0);
     for (k, c) in label.chars().enumerate() {
         let bits = glyph(c);
