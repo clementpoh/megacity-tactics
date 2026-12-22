@@ -499,6 +499,12 @@ Civilian builds, faces and accessories in `crates/game/src/models/people.rs`
 depend on public ID and occupation. They stay on the same rig during
 evacuation. Staff keep their transit uniform.
 
+Run `scripts/build-models.sh --civilians` with Sculta and Python 3 to rebuild
+civilian heads, hair, glasses, scarves and other rigid parts, along with the
+Window that wears the same face. It keeps the skeleton, clips and skinned
+clothes from the shipped GLBs, and stops if one of those clothes has changed.
+Those edits need the full build with BoneDry.
+
 Edit the attachments in `art/sculta/gear/`. Run `scripts/build-models.sh --kits`
 to rebuild the helmets, packs and service numbers using Sculta and Python 3.
 

@@ -34,7 +34,24 @@ struct Profile {
     scarf: bool,
 }
 
+/// Hair and accessories that a figure only wears when its profile says so.
+const EXTRAS: [&str; 6] = ["bob", "curls", "knot", "beard", "glasses", "scarf"];
+
 impl Profile {
+    fn wears(&self, part: &str) -> bool {
+        match part {
+            "forelock" => matches!(self.style, Hair::Waves | Hair::Bob),
+            "bob" => matches!(self.style, Hair::Bob),
+            "curls" => matches!(self.style, Hair::Curls),
+            "knot" => matches!(self.style, Hair::Knot),
+            "beard" => matches!(self.style, Hair::Crop),
+            // Only staff models have a bun, gathered under the cap.
+            "bun" | "glasses" => self.glasses,
+            "scarf" => self.scarf,
+            _ => true,
+        }
+    }
+
     fn for_person(marker: &CivilianMarker) -> Self {
         use Hair::*;
         let id = marker.0.0;
@@ -148,6 +165,13 @@ fn color(rgb: u32) -> Color {
     Color::srgb_u8((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8)
 }
 
+/// Warm and deepen the skin in proportion, so dark lips keep their colour.
+fn lip_tint(skin: u32) -> u32 {
+    let [_, r, g, b] = skin.to_be_bytes();
+    let part = |channel: u8, percent: u32| u32::from(channel) * percent / 100;
+    part(r, 90) << 16 | part(g, 74) << 8 | part(b, 77)
+}
+
 #[derive(Component)]
 pub(crate) struct Dye(u32);
 
@@ -230,6 +254,13 @@ pub(crate) fn bind(
         let person = sim.as_ref()?.start().battle()?.crowd().get(id)?;
         Some(CivilianMarker(id, person.pos(), civilian_look(person)))
     }) else {
+        // The models carry every optional part. A figure without a public
+        // identity, such as a staged visitor, keeps to the plain haircut.
+        for part in children.iter_descendants(actor) {
+            if names.get(part).is_ok_and(|n| EXTRAS.contains(&n.as_str())) {
+                commands.entity(part).insert(Visibility::Hidden);
+            }
+        }
         return;
     };
     if marker.2.press {
@@ -280,11 +311,6 @@ pub(crate) fn bind(
         else {
             return;
         };
-        if !matches!(p.style, Hair::Waves | Hair::Bob)
-            && let Some(lock) = part("forelock")
-        {
-            commands.entity(lock).insert(Visibility::Hidden);
-        }
         // Accessories are in BoneDry's +X-forward joint space. The rigid
         // Window rig uses +Z forward and shares a single bind space.
         let mut socket = |parent, height| {
@@ -328,16 +354,6 @@ pub(crate) fn bind(
         if let Ok(parts) = children.get(head) {
             for node in parts.iter() {
                 commands.entity(node).insert(ChildOf(face));
-                if let Ok(name) = names.get(node) {
-                    let hide = match name.as_str() {
-                        "forelock" => !matches!(p.style, Hair::Waves | Hair::Bob),
-                        "bun" => marker.2.staff && !p.glasses,
-                        _ => false,
-                    };
-                    if hide {
-                        commands.entity(node).insert(Visibility::Hidden);
-                    }
-                }
             }
         }
         (root, face, chest, Vec3::new(1., p.height, p.width))
@@ -356,13 +372,18 @@ pub(crate) fn bind(
         {
             commands.entity(node).insert(Visibility::Hidden);
         }
+        if let Ok(name) = names.get(node)
+            && !p.wears(name)
+        {
+            commands.entity(node).insert(Visibility::Hidden);
+        }
         let Ok((material, parent)) = surfaces.get(node) else {
             continue;
         };
         let name = names.get(parent.parent()).map_or("", |n| n.as_str());
         let pigment = match material.0.as_str() {
             "skin" => p.skin,
-            "lips" => u32::from_be_bytes(color(p.skin).darker(0.12).to_srgba().to_u8_array()) >> 8,
+            "lips" => lip_tint(p.skin),
             "hair" if !name.ends_with("_eye") && !name.ends_with("_lid") => p.hair,
             "uniform" if marshal.is_some() => 0x18374d,
             "uniform" if responder.is_some() => 0x61355b,
@@ -465,147 +486,33 @@ pub(crate) fn bind(
             straight,
         );
     }
-    match p.style {
-        Hair::Curls => {
-            for i in 0..11 {
-                let a = i as f32 * 2.4;
-                add(
-                    face,
-                    "Curls",
-                    &oval,
-                    p.hair,
-                    v(
-                        -0.002 + 0.04 * a.cos(),
-                        0.13 + 0.008 * (2. * a).sin(),
-                        0.037 * a.sin(),
-                    ),
-                    v(0.026, 0.028, 0.024),
-                    straight,
-                );
-            }
-            add(
-                face,
-                "Crown",
-                &oval,
-                p.hair,
-                v(0., 0.145, 0.),
-                v(0.041, 0.027, 0.04),
-                straight,
-            );
-        }
-        Hair::Knot => {
-            add(
-                face,
-                "Chignon",
-                &oval,
-                p.hair,
-                v(-0.057, 0.12, 0.),
-                v(0.033, 0.036, 0.031),
-                straight,
-            );
-            add(
-                face,
-                "Hair pin",
-                &disc,
-                0xd3a451,
-                v(-0.059, 0.122, 0.),
-                v(0.003, 0.042, 0.003),
-                Quat::from_rotation_x(1.1),
-            );
-        }
-        Hair::Brim => {
-            add(
-                face,
-                "Sun hat",
-                &oval,
-                0xc3975d,
-                v(0., 0.128, 0.),
-                v(0.098, 0.008, 0.087),
-                straight,
-            );
-            add(
-                face,
-                "Hat crown",
-                &oval,
-                0xedca8a,
-                v(-0.002, 0.139, 0.),
-                v(0.065, 0.036, 0.056),
-                straight,
-            );
-            add(
-                face,
-                "Hat band",
-                &disc,
-                0x724632,
-                v(0., 0.137, 0.),
-                v(0.066, 0.005, 0.057),
-                straight,
-            );
-        }
-        Hair::Bob => {
-            for side in [-1., 1.] {
-                add(
-                    face,
-                    "Bob",
-                    &oval,
-                    p.hair,
-                    v(-0.011, 0.085, side * 0.039),
-                    v(0.043, 0.052, 0.016),
-                    Quat::from_rotation_z(-0.16),
-                );
-            }
-        }
-        Hair::Crop => add(
-            face,
-            "Short beard",
-            &oval,
-            p.hair,
-            v(0.031, 0.044, 0.),
-            v(0.025, 0.017, 0.029),
-            straight,
-        ),
-        Hair::Cap | Hair::Waves => {}
-    }
-    if p.glasses {
-        for side in [-1., 1.] {
-            add(
-                face,
-                "Spectacles",
-                &ring,
-                0x453832,
-                v(0.059, 0.09, side * 0.018),
-                v(0.014, 0.012, 0.016),
-                Quat::from_rotation_z(std::f32::consts::FRAC_PI_2),
-            );
-        }
+    if matches!(p.style, Hair::Brim) {
         add(
             face,
-            "Bridge",
+            "Sun hat",
             &oval,
-            0x453832,
-            v(0.061, 0.091, 0.),
-            v(0.002, 0.002, 0.008),
+            0xc3975d,
+            v(0., 0.128, 0.),
+            v(0.098, 0.008, 0.087),
             straight,
         );
-    }
-    if p.scarf {
         add(
-            chest,
-            "Scarf",
-            &ring,
-            0xf0cc91,
-            v(0.008, 0.062, 0.),
-            v(0.057, 0.12, 0.066),
-            Quat::from_rotation_z(-0.18),
+            face,
+            "Hat crown",
+            &oval,
+            0xedca8a,
+            v(-0.002, 0.139, 0.),
+            v(0.065, 0.036, 0.056),
+            straight,
         );
         add(
-            chest,
-            "Scarf tail",
-            &oval,
-            0xe5ae64,
-            v(0.073, 0.023, -0.025),
-            v(0.01, 0.064, 0.02),
-            Quat::from_rotation_z(0.18),
+            face,
+            "Hat band",
+            &disc,
+            0x724632,
+            v(0., 0.137, 0.),
+            v(0.066, 0.005, 0.057),
+            straight,
         );
     }
 }

@@ -378,6 +378,35 @@ fn a_window_changes_from_the_same_commuter_to_one_moving_eye() {
     }
 }
 
+#[test]
+fn a_figure_without_an_identity_wears_no_extras() {
+    let mut app = app_with_models(state(vec![Unit::new(
+        UnitId(1),
+        Side::Squad,
+        at(2, 2),
+        10,
+        9,
+    )]));
+    let model = app
+        .world()
+        .resource::<AssetServer>()
+        .load(GltfAssetLabel::Scene(0).from_asset("models/public.glb"));
+    let visitor = app.world_mut().spawn(WorldAssetRoot(model)).id();
+    assert_eq!(wardrobe(&mut app, visitor), ["forelock"]);
+}
+
+/// The optional hair, glasses and scarf parts that this body shows.
+fn wardrobe(app: &mut App, body: Entity) -> Vec<&'static str> {
+    let mut parts = vec![
+        "forelock", "bob", "curls", "knot", "beard", "glasses", "scarf",
+    ];
+    parts.retain(|part| {
+        let node = wait_for_descendant(app, body, part);
+        *app.world().get::<Visibility>(node).unwrap() != Visibility::Hidden
+    });
+    parts
+}
+
 fn check_window_turn(seed: u64, expected: &str) {
     use sim::prototype_map::{WATER_MAIN_AT, prototype_civilians, prototype_map, prototype_units};
     use sim::windows::WINDOW_UNIT_BASE;
@@ -406,6 +435,8 @@ fn check_window_turn(seed: u64, expected: &str) {
         .0;
     let civilian_head = wait_for_descendant(&mut app, civilian, "head");
     assert!(named_descendant(&mut app, civilian, "window_eye").is_none());
+    let look = wardrobe(&mut app, civilian);
+    assert_eq!(look, ["forelock", "bob", "scarf"]);
     let mut sim = app.world_mut().resource_mut::<BattleSim>();
     for _ in 0..2 {
         sim.send(Command::AttackPart {
@@ -435,13 +466,20 @@ fn check_window_turn(seed: u64, expected: &str) {
     let head = wait_for_descendant(&mut app, window, "window_head");
     let eye = wait_for_descendant(&mut app, window, "window_eye");
     let face = wait_for_descendant(&mut app, window, "human_face");
+    // The Aperture keeps its hair, but nothing worn on the lost face.
+    for part in ["glasses", "beard"] {
+        assert!(named_descendant(&mut app, face, part).is_some(), "{part}");
+    }
     let forms =
         ["witness", "aperture", "hollow"].map(|name| wait_for_descendant(&mut app, window, name));
     let pose = |app: &App, part| *app.world().get::<Transform>(part).unwrap();
     let visible =
         |app: &App, part| *app.world().get::<Visibility>(part).unwrap() != Visibility::Hidden;
-    let scarf = wait_for_descendant(&mut app, window, "Scarf");
-    assert!(app.world().get::<Mesh3d>(scarf).is_some());
+    assert_eq!(
+        wardrobe(&mut app, window),
+        look,
+        "a turn changed their look"
+    );
     let held = pose(&app, head).rotation;
     assert!(visible(&app, face));
     assert!(!visible(&app, eye));
