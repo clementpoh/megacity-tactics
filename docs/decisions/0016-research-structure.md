@@ -40,7 +40,7 @@ Clement (2026-12-22): "you should be able to get researchable technology from ea
 
 - **Every kind has one study and one technology.** The study gives a finding about the creature. The technology is a hybrid, so it still needs a finished human parent and still gives a new verb, not a bigger number.
 - **A body or sample is enough.** Kinds that leave no body use the evidence they do leave.
-- **A live specimen adds a second finding** to the same study. Every kind can be captured from the first meeting ([ADR 0027 amendment](0027-unconscious-bleeding-out-and-captives.md#amendment-2026-12-22-every-enemy-can-be-captured)).
+- **A live specimen adds a second finding** to the same study. Every enemy with hit points can be captured from the first meeting ([ADR 0027 amendment](0027-unconscious-bleeding-out-and-captives.md#amendment-2026-12-22-every-enemy-can-be-captured)).
 
 Alternatives: letting a study give its technology directly would save the six new hybrids, but it drops the human half that ties research to the factions. Requiring a live capture for the technology would make the riskier fight compulsory, when it should be a choice.
 
