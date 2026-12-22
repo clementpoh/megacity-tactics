@@ -22,22 +22,29 @@ impl Menu {
         aim: &mut ShotHover,
     ) -> bool {
         let Some(b) = sim.battle() else { return false };
+        // Cycle once per body, even when the pointer picked another corner.
         let current = match &self.screen {
-            Screen::Tile(c) => Some(c.at),
+            Screen::Tile(c) => b.occupant(c.at).map(|u| u.id()),
             _ => None,
         };
         let mut targets = b
             .units()
-            .filter(|u| u.side() == Side::Enemy && memory.visible.contains(&u.pos()))
-            .map(|u| u.pos());
-        let Some(first) = targets.next() else {
+            .filter(|u| u.side() == Side::Enemy)
+            .filter_map(|u| {
+                u.cells()
+                    .find(|p| memory.visible.contains(p))
+                    .map(|p| (u.id(), p))
+            })
+            .peekable();
+        let Some(&(_, first)) = targets.peek() else {
             return false;
         };
-        let at = if current == Some(first) || targets.any(|p| Some(p) == current) {
-            targets.next().unwrap_or(first)
-        } else {
-            first
-        };
+        let at = current
+            .and_then(|id| {
+                targets.find(|(other, _)| *other == id)?;
+                targets.next().map(|(_, pos)| pos)
+            })
+            .unwrap_or(first);
         let Some(c) = terrain::choices(sim, memory, names, at, None, None, aim.mode) else {
             return false;
         };
@@ -211,4 +218,38 @@ pub(super) fn choose(
         c.selected = (c.selected + 1) % n;
     }
     click == Some(Pick::Confirm)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sim::{
+        battle::{Unit, UnitKind},
+        replay::SimState,
+        turn::UnitId,
+    };
+
+    #[test]
+    fn cycling_uses_one_visible_corner_per_enemy_and_skips_hidden_bodies() {
+        let at = |x, y| GridPos { x, y, z: 0 };
+        let b = Battle::new(vec![
+            Unit::new(UnitId(1), Side::Squad, at(4, 5), 10, 10).with_weapon(sim::ranged::CARBINE),
+            Unit::new(UnitId(10), Side::Enemy, at(7, 5), 8, 5).with_kind(UnitKind::Bulwark),
+            Unit::new(UnitId(11), Side::Enemy, at(9, 5), 8, 4),
+        ]);
+        let grid = sim::battle::bulwark_study().grid().clone();
+        let sim = BattleSim::new(SimState::mission(grid, 1, b, 0));
+        let mut menu = Menu::default();
+        let mut aim = ShotHover::default();
+        let names = crate::results::prototype_faction_names();
+        let mut memory = FogMemory::default();
+        memory.visible.extend([at(8, 5), at(8, 6), at(9, 5)]);
+        for expected in [at(8, 5), at(9, 5), at(8, 5)] {
+            assert!(menu.cycle(&sim, &memory, &names, &mut aim));
+            assert_eq!(menu.focus(), Some(expected));
+        }
+        memory.visible.clear();
+        assert!(!menu.cycle(&sim, &memory, &names, &mut aim));
+        assert!(sim.log().is_empty());
+    }
 }

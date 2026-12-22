@@ -2991,6 +2991,76 @@ mod tests {
     use sim::ranged::{CARBINE, shot_preview};
 
     #[test]
+    fn usher_hover_matches_the_order_and_preserves_civilian_status_and_fog() {
+        use sim::soldiers::{Knacks, Lineup, Roster};
+        let mut plan = crate::playtest::sections()
+            .find(|(name, _)| *name == "market")
+            .unwrap()
+            .1;
+        let mut agent = Roster::default().members()[0].soldier;
+        agent.knacks = Knacks::checked([0, 0, 0, 6, 0, 0, 0]).unwrap();
+        plan.lineup = Lineup::checked([Some(agent), None, None, None]);
+        let start = plan.start();
+        let unit = start.battle().unwrap().unit(UnitId(1)).unwrap().clone();
+        let at = GridPos {
+            y: unit.pos().y + 1,
+            ..unit.pos()
+        };
+        let battle = Battle::with_civilians(
+            vec![
+                unit,
+                Unit::new(
+                    UnitId(10),
+                    Side::Enemy,
+                    GridPos { x: 20, y: 11, z: 0 },
+                    8,
+                    1,
+                ),
+            ],
+            vec![
+                Civilian::new(CivilianId(1), at, Affiliation::Public),
+                Civilian::new(
+                    CivilianId(2),
+                    GridPos { y: at.y + 1, ..at },
+                    Affiliation::Public,
+                ),
+            ],
+        );
+        let mut sim = BattleSim::new(SimState::mission(start.grid().clone(), 1, battle, 0));
+        let mut memory = FogMemory::default();
+        memory.refresh(&sim);
+        let names = prototype_faction_names();
+        let before = sim.log().len();
+        let mut aim = ShotHover::default();
+        inspection::describe(&sim, &memory, &names, at, &mut aim);
+        let text = aim.text.unwrap();
+        assert!(text.contains("HP"), "{text}");
+        assert_eq!(aim.knacks, [sim::soldiers::Knack::Usher]);
+        assert_eq!(before, sim.log().len());
+        memory.visible.remove(&at);
+        let mut hidden = ShotHover::default();
+        inspection::describe(&sim, &memory, &names, at, &mut hidden);
+        assert!(hidden.text.is_none() && hidden.knacks.is_empty());
+        click_cell(&mut sim, at);
+        let count = sim
+            .battle()
+            .unwrap()
+            .crowd()
+            .present()
+            .iter()
+            .filter(|c| c.movement() == Movement::Evacuating)
+            .count();
+        assert!(
+            count == 2
+                && text.contains(&format!(
+                    "Usher · order {count} to evacuate · {} AP",
+                    sim::civilians::EVACUATE_AP
+                )),
+            "{text}"
+        );
+    }
+
+    #[test]
     fn pax_hover_only_names_visible_people_and_uses_the_live_plan() {
         let plan = crate::playtest::sections()
             .find(|(name, _)| *name == "pax")
