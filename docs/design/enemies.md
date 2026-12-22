@@ -34,6 +34,9 @@ The sleeper is indifferent, not invading, so there is no alien army. Every non-h
 ## Act 1: Within
 
 **Windows.** People the sleeper sees through. They look like civilians until they turn.
+
+All three [single-eye forms](../../art/concepts/window-single-eye-lineup-v1-local.png) share one set of rules. The Witness scans with an eye that fills the entire head. The Aperture retains a human jaw and hair, opens diagonally in two beats and occasionally twitches. The Hollow holds still while a small eye moves inside a deep cavity. The earlier many-eyed form is reserved for a possible later mutation.
+
 - While a Window has line of sight to a squad unit, every enemy knows where that unit is: the sleeper's eyes, made literal. Steam or a closed door blinds the whole group.
 - Shooting one before it turns looks, to onlookers, like the agency killing a civilian (deliberate harm).
 - Witnesses: only after it turns. Evidence: the body, for an autopsy.

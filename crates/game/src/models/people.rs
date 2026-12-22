@@ -6,8 +6,9 @@ use bevy::gltf::GltfMaterialName;
 use bevy::prelude::*;
 use bevy::world_serialization::WorldInstanceReady;
 
+use super::actors::{Actor, ActorLook};
 use super::motion::{Bystander, rig};
-use crate::battle_view::CivilianMarker;
+use crate::battle_view::{CivilianMarker, UnitMarker, civilian_look};
 
 #[derive(Clone, Copy)]
 enum Hair {
@@ -189,8 +190,8 @@ pub(crate) fn bind(
         Query<&CivilianMarker>,
         Option<Res<crate::battle_view::BattleSim>>,
     ),
-    children: Query<&Children>,
-    names: Query<&Name>,
+    units: Query<(&ActorLook, &UnitMarker)>,
+    (children, names): (Query<&Children>, Query<&Name>),
     surfaces: Query<(&GltfMaterialName, &ChildOf)>,
     (mut meshes, mut materials, mut shared): (
         ResMut<Assets<Mesh>>,
@@ -199,16 +200,24 @@ pub(crate) fn bind(
     ),
 ) {
     let actor = event.entity;
-    let Ok(marker) = people.get(actor) else {
+    // A turned unit is gone from the live crowd. Recover its public
+    // wardrobe from the initial roster, even if its scene loads late.
+    let turned = units
+        .get(actor)
+        .ok()
+        .filter(|(look, _)| look.0 == Actor::Window);
+    let Some(marker) = people.get(actor).copied().ok().or_else(|| {
+        let (_, unit) = turned?;
+        let id = sim::civilians::CivilianId(unit.0.0.checked_sub(sim::windows::WINDOW_UNIT_BASE)?);
+        let person = sim.as_ref()?.start().battle()?.crowd().get(id)?;
+        Some(CivilianMarker(id, person.pos(), civilian_look(person)))
+    }) else {
         return;
     };
     if marker.2.press {
         return;
     }
-    let Some((root, bones)) = rig(actor, &children, &names) else {
-        return;
-    };
-    let mut p = Profile::for_person(marker);
+    let mut p = Profile::for_person(&marker);
     let orchard = sim.is_some_and(|s| s.is_orchard());
     let supervisor = orchard && marker.2.staff;
     if orchard && !marker.2.staff {
@@ -235,43 +244,82 @@ pub(crate) fn bind(
         }
     }
     let free_hand = matches!(p.style, Hair::Curls | Hair::Crop | Hair::Brim);
-    Bystander::bind(&mut commands, actor, root, bones, &names, free_hand);
-    let scale = Vec3::new(1., p.height, p.width);
-    commands
-        .entity(root)
-        .insert(Transform::from_scale(scale).with_translation(Vec3::Y * (0.4 * (p.height - 1.))));
-    let joint = |label: &str| {
-        bones
-            .iter()
-            .find(|&b| names.get(b).is_ok_and(|n| n.as_str() == label))
-    };
-    let (Some(head), Some(chest)) = (joint("head"), joint("chest")) else {
-        return;
-    };
-    // Scale the face about the neck without touching the head's keyed transform.
-    let face = commands
-        .spawn((
-            ChildOf(head),
-            Name::new("Face proportions"),
-            Visibility::Inherited,
-            Transform::from_scale(Vec3::new(p.face.sqrt(), 1., p.face / p.width)),
-        ))
-        .id();
-    if let Ok(parts) = children.get(head) {
-        for node in parts.iter() {
-            commands.entity(node).insert(ChildOf(face));
-            if let Ok(name) = names.get(node) {
-                let hide = match name.as_str() {
-                    "forelock" => !matches!(p.style, Hair::Waves | Hair::Bob),
-                    "bun" => marker.2.staff && !p.glasses,
-                    _ => false,
-                };
-                if hide {
-                    commands.entity(node).insert(Visibility::Hidden);
+    let (root, face, chest, scale) = if turned.is_some() {
+        let part = |label: &str| {
+            children
+                .iter_descendants(actor)
+                .find(|&e| names.get(e).is_ok_and(|n| n.as_str() == label))
+        };
+        let (Some(root), Some(head), Some(chest)) =
+            (part("window_cast"), part("human_face"), part("window_body"))
+        else {
+            return;
+        };
+        if !matches!(p.style, Hair::Waves | Hair::Bob)
+            && let Some(lock) = part("forelock")
+        {
+            commands.entity(lock).insert(Visibility::Hidden);
+        }
+        // Accessories are in BoneDry's +X-forward joint space. The rigid
+        // Window rig uses +Z forward and shares a single bind space.
+        let mut socket = |parent, height| {
+            commands
+                .spawn((
+                    ChildOf(parent),
+                    Visibility::Inherited,
+                    Transform::from_xyz(0., height, -0.012)
+                        .with_rotation(Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2)),
+                ))
+                .id()
+        };
+        (
+            root,
+            socket(head, 0.254),
+            socket(chest, 0.181),
+            Vec3::new(p.width, p.height, 1.),
+        )
+    } else {
+        let Some((root, bones)) = rig(actor, &children, &names) else {
+            return;
+        };
+        Bystander::bind(&mut commands, actor, root, bones, &names, free_hand);
+        let joint = |label: &str| {
+            bones
+                .iter()
+                .find(|&b| names.get(b).is_ok_and(|n| n.as_str() == label))
+        };
+        let (Some(head), Some(chest)) = (joint("head"), joint("chest")) else {
+            return;
+        };
+        // Scale the face about the neck without touching the head's keyed transform.
+        let face = commands
+            .spawn((
+                ChildOf(head),
+                Name::new("Face proportions"),
+                Visibility::Inherited,
+                Transform::from_scale(Vec3::new(p.face.sqrt(), 1., p.face / p.width)),
+            ))
+            .id();
+        if let Ok(parts) = children.get(head) {
+            for node in parts.iter() {
+                commands.entity(node).insert(ChildOf(face));
+                if let Ok(name) = names.get(node) {
+                    let hide = match name.as_str() {
+                        "forelock" => !matches!(p.style, Hair::Waves | Hair::Bob),
+                        "bun" => marker.2.staff && !p.glasses,
+                        _ => false,
+                    };
+                    if hide {
+                        commands.entity(node).insert(Visibility::Hidden);
+                    }
                 }
             }
         }
-    }
+        (root, face, chest, Vec3::new(1., p.height, p.width))
+    };
+    commands
+        .entity(root)
+        .insert(Transform::from_scale(scale).with_translation(Vec3::Y * (0.4 * (p.height - 1.))));
     for node in children.iter_descendants(root) {
         if free_hand
             && names.get(node).is_ok_and(|n| {

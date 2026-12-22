@@ -1,0 +1,42 @@
+{
+  "created": "2026-12-21T13:48:48+00:00",
+  "status": "Design options for review",
+  "generator": "Pillow and NumPy",
+  "tool": "local illustration and retouch",
+  "edit": "Place the Witness, Aperture and Hollow heads on identical copies of the original civilian. Keep the unturned reference at left for scale.",
+  "prompt_file": "art/concepts/window-single-eye.txt",
+  "prompt_sha256": "eec38654a601632d498f90311a9f8fe8af95d2423ff3e20db8ffa61c68148305",
+  "prompt": "Use: Painted character exploration for a tactical game. Three alternative designs for a civilian whose body has become the eyes of a sleeping intelligence.\nRequest: Paint three different turned versions of the adult commuter from the LEFT half of Image 1, each with exactly ONE eye in the entire figure. Use that commuter's green jacket, pale undershirt, brown satchel strap, build and complexion in all three. Keep the clothes intact. Only the head changes. Ignore the appendages and extra eyes of the right-hand figure in Image 1.\nComposition: Three equal width columns on a continuous warm light grey background. One head-and-shoulders portrait per column. All at the same scale and same slight three-quarter angle, seen from just above, shoulders slack and head tipped to the viewer's right. Frame each from mid chest to just above the crown, all three heads fully visible. A human head fits between the shoulders at its usual scale. The eye in each looks straight out at the viewer.\nSubject: Left portrait, the Witness. The entire head is one enormous cloudy pearl-grey eyeball nestled in a fleshy collar of dark violet-grey overlapping lids sweeping back to the nape. A large dull amber iris and ink-dark pupil. The eye dominates the silhouette, with no human face, jaw, hair or skull visible.\nMiddle portrait, the Aperture. The familiar human outline, short dark hair, ears, jaw and chin remain. A single diagonal almond-shaped opening extends from high on the left temple to low on the right cheek, occupying almost the entire face. One very large pale eye with a dull amber iris sits deep between the two asymmetric folds of smooth skin. The folds sweep across where the original eyes, nose and mouth would be. No ordinary facial features remain inside that outline. The opening is a natural eyelid with a dark rim, clean and seamless.\nRight portrait, the Hollow. An elongated, hairless, smooth pale head with a single deep oval hollow occupying the face. The hollow is nearly black, its matte rim continuous with the pale shell. A single smaller cloudy eye with an amber iris hangs deep within, visibly surrounded on every side by empty darkness. No other features.\nFinish: Hand-painted gouache production art, restrained organic detail, elegant shapes and sharply readable silhouettes. Quiet, eerie daylight. Match the fine brushwork and muted civic colours in Image 1.\nLight and palette: Soft daylight from upper left, pale waxy skin, grey-violet folds, subdued amber irises, single small wet catchlight per eye.\nExclude: Ordinary paired eyes, multiple pupils in an eye, additional eyes anywhere on the face or body, feelers, tentacles, extra limbs, torn clothing, teeth, blood, gore, wounds, exposed anatomy, horror grimaces, glowing effects, humour, mascot proportions, machinery, helmets, extra figures, lettering, numbers, labels, borders, logos and watermarks.\nOutput: Landscape 16:9, three portraits in one row.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/window-turn-v1-agy.jpg",
+      "role": "Original full-length commuter",
+      "sha256": "df622b3c843ffb2a3c5bf1217587c5ea9220f735dbd79c70f8377c4221c86ab6",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    },
+    {
+      "image": 2,
+      "path": "art/concepts/window-single-eye-v1-local.png",
+      "role": "The three head designs",
+      "sha256": "2f71b26604e4e15fd05832d4350c109f3f2789a21c8c92abea0765ec72a1234d",
+      "width": 1824,
+      "height": 1026,
+      "format": "PNG"
+    }
+  ],
+  "repo": {
+    "commit": "f4a8740bdf8424b69e4ef6e745fe168319379e19",
+    "branch": "codex/calyx-sections",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/window-single-eye-lineup-v1-local.png",
+    "sha256": "88cb3772528efeab175a519c5517ff1b041ea3ebfc87c07ea148bb5223fa13bf",
+    "width": 1040,
+    "height": 710,
+    "format": "PNG"
+  }
+}

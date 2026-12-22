@@ -140,7 +140,12 @@ squad_kits() {
     python3 scripts/texture_figures.py "$staging"/{helmet,pack}-*.glb
 }
 
+public_coat='0.49 0.59 0.48'
+public_pants='0.65 0.59 0.46'
 creatures() {
+    figure window "$public_coat" "$public_pants" '0.46 0.32 0.45' common body civilian jacket public hands window
+    python3 scripts/texture_figures.py "$staging/window.glb"
+
     local name
     for name in bulwark stoker; do
         cat art/sculta/creatures/{common,"$name"}.sculta >"$staging/$name.sculta"
@@ -218,9 +223,6 @@ fi
 
 figure squad '0.21 0.27 0.34' '0.19 0.25 0.31' '0.29 0.57 0.72' common body squad hands
 figure enemy '0.38 0.18 0.19' '0.20 0.22 0.26' '0.66 0.30 0.29' common body enemy hands
-public_coat='0.49 0.59 0.48'
-public_pants='0.65 0.59 0.46'
-figure window "$public_coat" "$public_pants" '0.46 0.32 0.45' common body jacket public window
 figure silt "$gray" "$gray" '0.36 0.43 0.31' silt
 figure public "$public_coat" "$public_pants" '0.92 0.87 0.74' common body civilian jacket public hands
 figure staff '0.26 0.49 0.43' '0.26 0.33 0.33' '0.92 0.87 0.74' common body civilian jacket staff hands
@@ -230,6 +232,6 @@ gear carbine
 creatures
 
 # UVs use the exported bind-pose positions. Keep the maps inside each figure.
-python3 scripts/texture_figures.py "$staging"/{squad,enemy,window,silt,public,staff,press}.glb
+python3 scripts/texture_figures.py "$staging"/{squad,enemy,silt,public,staff,press}.glb
 
 mv "$staging"/*.{glb,png} crates/game/assets/models/

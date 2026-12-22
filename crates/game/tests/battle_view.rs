@@ -293,7 +293,13 @@ fn a_silt_darts_between_accepted_water_cells() {
 }
 
 #[test]
-fn turning_a_window_opens_its_eyes_and_unfurls_its_tendrils_once() {
+fn a_window_changes_from_the_same_commuter_to_one_moving_eye() {
+    for (seed, expected) in [(0, "witness"), (1, "aperture"), (2, "hollow")] {
+        check_window_turn(seed, expected);
+    }
+}
+
+fn check_window_turn(seed: u64, expected: &str) {
     use sim::prototype_map::{WATER_MAIN_AT, prototype_civilians, prototype_map, prototype_units};
     use sim::windows::WINDOW_UNIT_BASE;
 
@@ -304,7 +310,7 @@ fn turning_a_window_opens_its_eyes_and_unfurls_its_tendrils_once() {
         .unwrap();
     let mut app = app_with_models(SimState::mission(
         prototype_map(),
-        1,
+        seed,
         Battle::with_civilians(
             vec![Unit::new(scout, Side::Squad, at(11, 12), 10, 9), silt],
             prototype_civilians(),
@@ -320,6 +326,7 @@ fn turning_a_window_opens_its_eyes_and_unfurls_its_tendrils_once() {
         .unwrap()
         .0;
     let civilian_head = wait_for_descendant(&mut app, civilian, "head");
+    assert!(named_descendant(&mut app, civilian, "window_eye").is_none());
     let mut sim = app.world_mut().resource_mut::<BattleSim>();
     for _ in 0..2 {
         sim.send(Command::AttackPart {
@@ -347,48 +354,64 @@ fn turning_a_window_opens_its_eyes_and_unfurls_its_tendrils_once() {
     app.update();
     let window = marker(&mut app, UnitId(WINDOW_UNIT_BASE + 5));
     let head = wait_for_descendant(&mut app, window, "window_head");
-    let forehead = wait_for_descendant(&mut app, window, "window_forehead_eyes");
-    let jaw = wait_for_descendant(&mut app, window, "window_jaw_eyes");
-    let neck = wait_for_descendant(&mut app, window, "window_neck_eyes");
-    let tendrils = wait_for_descendant(&mut app, window, "window_tendrils");
-    let right_tendrils = wait_for_descendant(&mut app, window, "window_tendrils_right");
+    let eye = wait_for_descendant(&mut app, window, "window_eye");
+    let face = wait_for_descendant(&mut app, window, "human_face");
+    let forms =
+        ["witness", "aperture", "hollow"].map(|name| wait_for_descendant(&mut app, window, name));
     let pose = |app: &App, part| *app.world().get::<Transform>(part).unwrap();
+    let visible =
+        |app: &App, part| *app.world().get::<Visibility>(part).unwrap() != Visibility::Hidden;
+    let scarf = wait_for_descendant(&mut app, window, "Scarf");
+    assert!(app.world().get::<Mesh3d>(scarf).is_some());
     let held = pose(&app, head).rotation;
-    assert!(held.angle_between(Quat::IDENTITY) > 0.3);
-    assert!(pose(&app, tendrils).rotation.angle_between(Quat::IDENTITY) > 0.4);
-    assert!(
-        pose(&app, right_tendrils)
-            .rotation
-            .angle_between(Quat::IDENTITY)
-            > 0.4
-    );
-    for eyes in [forehead, jaw, neck] {
-        assert!(pose(&app, eyes).scale.y < 0.06);
-    }
+    assert!(visible(&app, face));
+    assert!(!visible(&app, eye));
+    assert!(forms.iter().all(|&part| !visible(&app, part)));
     for _ in 0..10 {
         app.update();
     }
-    let snapped = pose(&app, head).rotation;
-    assert!(held.angle_between(snapped) > 1.);
-    assert!(pose(&app, forehead).scale.y > 0.2);
-    assert!(pose(&app, jaw).scale.y < 0.06);
-    assert!(pose(&app, neck).scale.y < 0.06);
+    assert!(held.angle_between(pose(&app, head).rotation) > 1.);
+    assert!(!visible(&app, face));
+    let chosen = forms.map(|part| visible(&app, part));
+    assert_eq!(chosen.iter().filter(|&&v| v).count(), 1);
+    let shell = wait_for_descendant(&mut app, window, expected);
+    assert!(visible(&app, shell));
+    let opening = pose(&app, eye).scale.x;
+    for _ in 0..30 {
+        app.update();
+    }
+    assert!(visible(&app, eye));
+    assert!(pose(&app, eye).scale.x > opening);
+    let gaze = pose(&app, eye);
+    for _ in 0..12 {
+        app.update();
+    }
+    assert_ne!(gaze.rotation, pose(&app, eye).rotation);
+    assert_eq!(chosen, forms.map(|part| visible(&app, part)));
+    assert!(!visible(&app, face));
+
+    let mut sim = app.world_mut().resource_mut::<BattleSim>();
+    let log = sim.log().to_vec();
+    let replayed = sim::replay::replay(sim.start().clone(), &log);
+    assert_eq!(
+        sim::replay::state_hash(&replayed),
+        sim::replay::state_hash(sim.state())
+    );
+    sim.restart();
+    for entry in log {
+        if let sim::replay::Command::Battle(command) = entry {
+            sim.send(command);
+            assert!(sim.refusal().is_none());
+        }
+    }
+    app.update();
+    let rebound = marker(&mut app, UnitId(WINDOW_UNIT_BASE + 5));
+    assert_ne!(window, rebound);
+    let same = wait_for_descendant(&mut app, rebound, expected);
     for _ in 0..35 {
         app.update();
     }
-    for part in [forehead, jaw, neck, tendrils, right_tendrils] {
-        assert_eq!(pose(&app, part), Transform::IDENTITY);
-    }
-    let rest = pose(&app, head);
-    assert!(rest.rotation.angle_between(Quat::IDENTITY) > 0.2);
-    let fans = ["window_left_fan", "window_right_fan"]
-        .map(|name| wait_for_descendant(&mut app, window, name));
-    let before = fans.map(|fan| pose(&app, fan));
-    app.update();
-    assert_eq!(pose(&app, head), rest);
-    for (fan, previous) in fans.into_iter().zip(before) {
-        assert_ne!(pose(&app, fan).rotation, previous.rotation);
-    }
+    assert!(visible(&app, same));
 }
 
 #[test]
@@ -653,6 +676,12 @@ fn a_window_finishes_its_displayed_step_before_lunging() {
     app.update();
     let model = marker(&mut app, window);
     let torso = wait_for_descendant(&mut app, model, "window_body");
+    // A Window present at deployment never replays the civilian reveal.
+    let eye = wait_for_descendant(&mut app, model, "window_eye");
+    assert_eq!(
+        app.world().get::<Visibility>(eye),
+        Some(&Visibility::Inherited)
+    );
     {
         let mut sim = app.world_mut().resource_mut::<BattleSim>();
         sim.send(Command::Move {

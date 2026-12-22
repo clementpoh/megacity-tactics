@@ -723,10 +723,15 @@ pub fn sync_units(
         if walk
             .as_ref()
             .is_some_and(|w| w.generation != sim.generation)
-            && (matches!(unit.kind(), UnitKind::Stoker(_) | UnitKind::Bulwark)
-                || fall
-                    .as_ref()
-                    .is_some_and(|f| matches!(f.kind, UnitKind::Stoker(_) | UnitKind::Bulwark)))
+            && (matches!(
+                unit.kind(),
+                UnitKind::Stoker(_) | UnitKind::Bulwark | UnitKind::Window
+            ) || fall.as_ref().is_some_and(|f| {
+                matches!(
+                    f.kind,
+                    UnitKind::Stoker(_) | UnitKind::Bulwark | UnitKind::Window
+                )
+            }))
         {
             commands.entity(entity).despawn();
             continue;
