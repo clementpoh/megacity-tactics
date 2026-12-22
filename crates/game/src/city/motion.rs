@@ -110,14 +110,24 @@ pub(super) fn animate(
     time: Res<Time>,
     mut movers: Query<(&Motion, &mut Transform)>,
     pools: Res<Pools>,
+    title: Option<Res<super::title::Menu>>,
+    preferences: Option<Res<super::title::Preferences>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
+    let seconds = if title.is_some() {
+        if preferences.is_some_and(|p| p.still) {
+            0.
+        } else {
+            0.62 * time.elapsed_secs()
+        }
+    } else {
+        time.elapsed_secs()
+    };
     if let Some(mut pool) = materials.get_mut(&pools.0) {
-        pool.uv_transform.translation =
-            Vec2::new(0.05, 0.03) * (time.elapsed_secs_f64() % 100.) as f32;
+        pool.uv_transform.translation = Vec2::new(0.05, 0.03) * (seconds % 100.);
     }
     for (motion, mut transform) in &mut movers {
-        *transform = motion.pose(time.elapsed_secs());
+        *transform = motion.pose(seconds);
     }
 }
 

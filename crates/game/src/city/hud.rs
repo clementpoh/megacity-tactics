@@ -349,10 +349,10 @@ impl Layout {
                 })
                 .with_children(|p| {
                     p.spawn(self.label("PLAYTESTS", 21., MINT, true));
-                    self.button(p, Action::Back, "City map");
+                    self.button(p, Action::Back, "Back");
                 });
                 p.spawn(self.label(
-                    "Campaign paused    ·    Each choice starts a new attempt",
+                    "Standalone    ·    Each choice starts a new attempt",
                     15.,
                     MUTED,
                     false,

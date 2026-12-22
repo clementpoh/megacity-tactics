@@ -21,7 +21,7 @@ cargo run
 cargo test
 ```
 
-For the founders’ story, run `cargo run -- --opening saves/morning.json`. [Saving and resuming](#saving-and-resuming) explains when the opening saves and how to continue at headquarters.
+Choose **New Campaign** to meet the founders at the tram stop in *The Morning Shift*. Use the mouse or the arrow keys and **Enter**. **Esc** goes back. **Settings** controls sound, title animation and fullscreen for this session. [Saving and resuming](#saving-and-resuming) explains when the opening saves and how to continue at headquarters.
 
 The game saves each tactical mission attempt to `playtests/` in the working
 directory. Starting or restarting a mission opens a new file. Replay an attempt
@@ -33,7 +33,9 @@ cargo run -- --replay playtests/<recording>.jsonl
 
 ## Playtests
 
-On the city map, click **Playtests** or press **Enter**. Choose a row by clicking it or pressing its displayed key. If your campaign opens mid-mission, start a separate slot with `cargo run -- --campaign saves/practice.json` to reach the city without touching that mission.
+Choose **Developer Playtests** on the title screen to practise without opening a campaign. The list includes The Morning Shift, Orchard Row, creature encounters and city sections. Use **Next page** to browse and **Esc** to go back. **Esc** at the tram stop leaves the standalone Morning Shift.
+
+Choose **Political missions** for the checkpoints below. From a running campaign’s city map, click **Playtests** or press **Enter** to open the same list. Click a row or press its displayed key.
 
 | Mission | Full start | Jump to a decision (default keys) |
 | --- | --- | --- |
@@ -43,7 +45,7 @@ On the city map, click **Playtests** or press **Enter**. Choose a row by clickin
 
 A checkpoint stops **before** the choice. Right-click the active agent to see the order, or press **Enter** twice. To decline, walk away or end the turn. At the report use **1**, **2** or **3** to compare the consequences across attempts.
 
-**Esc** then **Enter** ends the attempt and returns to Playtests. Pick the same row to try the other choice. **Restart mission** starts from deployment. **Esc** from the list returns to the city. The campaign stays paused, including when you file. Each run records the complete attempt, including the commands that reached the checkpoint. The checkpoints ship inside the game.
+**Esc** then **Enter** ends the attempt and returns to Playtests. Pick the same row to try the other choice. **Restart mission** starts from deployment. **Esc** from the list returns to the screen that opened it. The campaign stays paused, including when you file. Each run records the complete attempt, including the commands that reached the checkpoint. The checkpoints ship inside the game.
 
 ## City view
 
@@ -151,11 +153,9 @@ On day 26, open **B**, commission the study, click **Wait a day**, then **City m
 
 ### Saving and resuming
 
-The game automatically saves strategic decisions and the active mission to
-`saves/campaign.json` in the working directory. Run `cargo run` from the same
-directory to continue. Choose a different filename to start or resume another
-campaign without touching the default one. A new filename starts a campaign with
-its own seed, which the save keeps. Restarting a mission keeps that mission’s seed.
+**New Campaign** creates a separate journal such as `saves/daymark-001.json` in the working directory. Each new campaign has its own seed. Reloading or restarting a mission retains it. The game saves decisions and the active mission automatically. **Continue** opens the most recently modified campaign. **Load Campaign** lists campaign journals in `saves/`, including older `campaign.json` saves. Both options are disabled until the game finds a journal. Select **Next page** to browse longer lists.
+
+To skip the menu and start on the city map with four agents, use a fresh filename. An existing path resumes that campaign instead.
 
 ```sh
 cargo run -- --campaign saves/second.json

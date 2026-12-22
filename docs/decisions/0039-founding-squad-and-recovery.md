@@ -1,7 +1,7 @@
 # 0039. The founding squad, withdrawal and reclamation
 
 - Date: 2026-12-20
-- Status: Accepted design direction. The investigation and disappearance are playable in the standalone Morning Shift section. The Orchard Row evacuation remains available separately. An opt-in campaign carries the opening through HQ and the inspector case. The later reclamation arc remains unbuilt. Chapter pacing, examples and tuning remain open for playtesting.
+- Status: Accepted design direction. The investigation and disappearance are playable in the standalone Morning Shift section. The Orchard Row evacuation remains available separately. **New Campaign** carries the opening through HQ and the inspector case. The later reclamation arc remains unbuilt. Chapter pacing, examples and tuning remain open for playtesting.
 
 ## Context
 
@@ -38,6 +38,12 @@ Keep ordinary campaigns and both standalone exercises. A new [connected campaign
 Use the registry’s Amarant frontage at Orchard Row in Terrace ward as the host for the requested evacuation. Use the authored two-level map. Apply normal filing, growth and recovery once. Keep the gallery result, radio finding and filing in the case file. No city time passes before the player reaches HQ. Start recovery immediately so the two missed days are days 1 and 2. The first calls open after settlement and get the ordinary response window. This avoids penalising a player for learning the investigation or spending extra rounds on rescues.
 
 Reserve one normal day-one call for J. Okoro at Caisson’s tunnels. A meal signature is available even without the optional radio. Track the rescue against Tomas’s record independently of his disappearance, squad survival and the four other inspectors. Only confirmed evacuation grants the testimony. Treat neglect and failed rescue as distinct unresolved outcomes. Keep Tomas out of recruit capacity, the memorial and routine district recovery. Ordinary additional losses use the existing field rules. The longer interview and later confrontations remain design proposals.
+
+## Title screen
+
+Agreed 2026-12-22. Start at a dusk view of Daymark so the player can reach the founders without command-line flags. **New Campaign** reserves a fresh numbered slot for The Morning Shift. **Continue** uses the most recently modified campaign journal in `saves/`. **Load Campaign** lets the player choose one. Both validate the selected journal by replay before enabling autosave. A missing or rejected selection leaves the player at the menu.
+
+Settings and developer playtests can run without opening a journal. Preserve direct campaign, opening, standalone and replay commands for testing. See [persistence](0034-section-operations.md#persistence).
 
 ## Scope and consequences
 

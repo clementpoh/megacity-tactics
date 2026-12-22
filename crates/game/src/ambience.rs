@@ -20,13 +20,15 @@ pub(crate) struct LiftCall;
 
 impl Plugin for AmbiencePlugin {
     fn build(&self, app: &mut App) {
-        app.add_audio_source::<Track>().add_systems(
-            Update,
-            select
-                .pipe(mix)
-                .after(observe)
-                .after(crate::battle_view::advance_combat_playback),
-        );
+        app.init_resource::<crate::city::title::Preferences>()
+            .add_audio_source::<Track>()
+            .add_systems(
+                Update,
+                select
+                    .pipe(mix)
+                    .after(observe)
+                    .after(crate::battle_view::advance_combat_playback),
+            );
     }
 }
 
@@ -36,21 +38,29 @@ struct Layer {
     gain: f32,
 }
 
+#[allow(clippy::too_many_arguments)]
 fn select(
     sim: Res<BattleSim>,
     paused: Option<Res<BattlePaused>>,
     keys: crate::controls::Keyboard,
     menu: Option<Res<crate::battle_view::Menu>>,
-    mut muted: Local<bool>,
+    title: Option<Res<crate::city::title::Menu>>,
+    mut preferences: ResMut<crate::city::title::Preferences>,
     disturbance: Res<Disturbance>,
 ) -> Option<(Track, f32)> {
     if paused.is_none()
         && crate::battle_view::free(menu)
         && keys.pressed(crate::controls::Bind::Mute)
     {
-        *muted = !*muted;
+        preferences.muted = !preferences.muted;
     }
-    if *muted || paused.is_some() || sim.battle()?.outcome().is_some() {
+    if preferences.muted {
+        return None;
+    }
+    if title.is_some() {
+        return Some((Track::Evening, 0.));
+    }
+    if paused.is_some() || sim.battle()?.outcome().is_some() {
         return None;
     }
     Some((Track::Room(sim.location()), disturbance.amount()))
@@ -132,6 +142,7 @@ mod tests {
             .id();
         app.insert_resource(time)
             .insert_resource(sim)
+            .init_resource::<crate::city::title::Preferences>()
             .init_resource::<Disturbance>()
             .init_resource::<Assets<Track>>()
             .init_resource::<ButtonInput<KeyCode>>()

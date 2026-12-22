@@ -3,6 +3,7 @@
 //! Append `orchard` for the opening, both decks, four details and a live descent.
 //! Use "morning-shift" for the investigation and search, or "personnel" for hiring and squad review.
 //! Append `sections` after the dimensions for all tactical views, or `pax` for the evacuation.
+//! Use `title` with a fresh output directory for the menu, settings and first tram stop.
 //! Use `playtests` for city and trial controls, including a remapped shortcut.
 //! Use `amarant` to see the Glasshouse deployment and both terrain views.
 //! Use `areas` instead for one front section per area in registry order.
@@ -213,6 +214,15 @@ fn main() {
             .add_systems(
                 Update,
                 study.after(megacity_tactics::fog::apply_terrain_fog),
+            );
+    } else if mode.as_deref() == Some("title") {
+        let saves = app.world().resource::<Output>().0.join("saves");
+        app.add_plugins((CityPlugin, megacity_tactics::city::TitlePlugin(saves)))
+            .add_systems(
+                PreUpdate,
+                title
+                    .after(bevy::input::InputSystems)
+                    .before(bevy::ui::UiSystems::Focus),
             );
     } else if mode.as_deref() == Some("playtests") {
         app.add_plugins(CityPlugin).add_systems(
@@ -477,6 +487,50 @@ fn setup(
         IsDefaultUiCamera,
         ShadowLodOrigin,
     ));
+}
+
+fn title(
+    mut window: Single<&mut Window>,
+    (mut keys, mut mouse): (
+        ResMut<ButtonInput<KeyCode>>,
+        ResMut<ButtonInput<MouseButton>>,
+    ),
+    mut frame: Local<usize>,
+    mut commands: Commands,
+    camera: Single<&RenderTarget, With<Camera3d>>,
+    out: Res<Output>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    *frame += 1;
+    keys.reset_all();
+    match *frame {
+        48 | 95 | 117 | 156 => capture(&mut commands, &camera, &out, *frame),
+        98 => keys.press(KeyCode::ArrowDown),
+        100 => keys.press(KeyCode::Enter),
+        119 => keys.press(KeyCode::Escape),
+        125 => {
+            // setup() renders into an image at logical resolution, even on Retina.
+            let size = window.size();
+            let scale = (size.y / 720.).min(size.x / 880.).max(0.35);
+            let point = Vec2::new(
+                (size.x * 0.245).max(226. * scale),
+                size.y * 0.5 + 23. * scale,
+            );
+            window.set_physical_cursor_position(Some(point.as_dvec2()));
+            mouse.press(MouseButton::Left);
+        }
+        126 => {
+            mouse.reset_all();
+            assert!(
+                out.0.join("saves/daymark-001.json").is_file(),
+                "New Campaign click did not open a slot"
+            );
+        }
+        166 => {
+            exit.write(AppExit::Success);
+        }
+        _ => {}
+    }
 }
 
 fn playtests(

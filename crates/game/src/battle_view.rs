@@ -493,6 +493,7 @@ pub(crate) fn field_name(battle: &Battle, id: UnitId) -> String {
     person.map_or_else(|| seat_name(id, battle.objective().search()), |s| s.name())
 }
 
+pub(crate) use hud::morning;
 pub use hud::morning::MorningShiftPlugin;
 
 /// Normal orders and camera controls yield to the guided Orchard Row introduction.
