@@ -52,7 +52,11 @@ impl Layout {
             p.spawn(self.label(
                 format!(
                     "DISPATCH    /    {}    ·    {} left",
-                    case.task.name(),
+                    if case.two_taps.is_some() {
+                        "Two Taps"
+                    } else {
+                        case.task.name()
+                    },
                     days_text(case.days_left)
                 ),
                 15.,
@@ -60,7 +64,15 @@ impl Layout {
                 true,
             ));
             p.spawn(self.label(case.location.title(), 22., INK, true));
-            if let Some(contact) = case.contact {
+            if let Some(lead) = case.two_taps {
+                p.spawn(self.label(passage_brief(lead), 15., GREEN, true));
+                p.spawn(self.label(
+                    "Evacuate three. Check the north lift, follow the signal or secure the ledger.",
+                    15.,
+                    INK,
+                    false,
+                ));
+            } else if let Some(contact) = case.contact {
                 let name = contact.agent.name();
                 p.spawn(self.label(
                     format!(
@@ -309,6 +321,34 @@ impl Layout {
                 INK,
                 true,
             ));
+            if id == sim::soldiers::TOMAS
+                && let Some(file) = c.opening_file()
+            {
+                use sim::city::{Finding, INSPECTORS};
+                if let Some(t) = file.encounter {
+                    p.spawn(self.label(crate::battle_view::passage::outcome(t), 15., SEAL, true));
+                    p.spawn(self.label(
+                        crate::battle_view::passage::identification(t),
+                        14.,
+                        INK,
+                        false,
+                    ));
+                    p.spawn(self.label(crate::battle_view::passage::evidence(t), 14., INK, false));
+                }
+                rule(p);
+                p.spawn(self.label("INSPECTION CREW   /   06:42:17", 14., GREEN, true));
+                for who in INSPECTORS {
+                    let status = match c.inspector_file(who) {
+                        Some(Finding::Safe) => "Safe · “He went back for the other four.”",
+                        Some(Finding::LowerRegister) => "Missing · Signed in below after departure",
+                        Some(Finding::MealSlip) => "Missing · Meal signature after sign-out",
+                        Some(Finding::LocalSearch) => "Missing · Local search, no confirmation",
+                        Some(Finding::Unconfirmed) => "Missing · Rescue unconfirmed",
+                        _ => "Missing · Orchard Row register",
+                    };
+                    p.spawn(self.label(format!("{}    {status}", who.name()), 14., INK, false));
+                }
+            }
             for entry in c
                 .history(id)
                 .rev()

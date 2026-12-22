@@ -336,6 +336,15 @@ fn item(sim: &BattleSim, memory: &FogMemory, actor: &Unit, cmd: Command) -> Item
     let attack = u16::from(ATTACK_AP) * UNITS_PER_AP;
     let shot = |mode: ShotMode| actor.weapon().map_or(0, |w| mode.cost_for(w, actor));
     let (icon, name, cost) = match cmd {
+        Command::Passage { order, .. } => {
+            use sim::battle::taps::{ACTION_AP, Order};
+            let (icon, title) = match order {
+                Order::Follow => (Icon::ToPanorama, "Follow signal"),
+                Order::Copy => (Icon::CollectRegister, "Secure ledger"),
+                Order::Hold => (Icon::Confirm, "Hold lift"),
+            };
+            (icon, title, ACTION_AP * UNITS_PER_AP)
+        }
         Command::Trial { order, .. } => (
             match order {
                 sim::battle::trial::TrialOrder::Collect => Icon::CollectRegister,
@@ -677,6 +686,9 @@ pub(super) fn choices(
             add(Command::Shove { unit, at });
         }
         if at == from {
+            for order in b.two_taps().into_iter().flat_map(|t| t.actions(from)) {
+                add(Command::Passage { unit, order });
+            }
             for order in b.trial().into_iter().flat_map(|w| w.actions(g, actor)) {
                 add(Command::Trial { unit, order });
             }

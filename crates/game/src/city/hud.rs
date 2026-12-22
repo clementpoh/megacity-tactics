@@ -435,7 +435,9 @@ impl Layout {
         let (status, tint) = if let Some(days) = closed {
             (format!("Closed  {days}d"), CORAL)
         } else if let Some(a) = incident {
-            if let Some(contact) = a.contact {
+            if a.two_taps.is_some() {
+                (format!("Two Taps · {}d", a.days_left), MINT)
+            } else if let Some(contact) = a.contact {
                 (format!("{} · {}d", contact.name(), a.days_left), MINT)
             } else if c.stoker_intel(d.id).is_some() {
                 let label = if a.days_left == 1 {
@@ -606,7 +608,9 @@ impl Layout {
             };
             format!(
                 "{}   /   {} left",
-                if let Some(contact) = a.contact {
+                if a.two_taps.is_some() {
+                    "Two Taps · Caisson".into()
+                } else if let Some(contact) = a.contact {
                     format!(
                         "Rescue {} · {}’s contact",
                         contact.name(),

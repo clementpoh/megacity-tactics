@@ -33,7 +33,7 @@ cargo run -- --replay playtests/<recording>.jsonl
 
 ## Playtests
 
-Choose **Developer Playtests** on the title screen to practise without opening a campaign. The list includes The Morning Shift, Orchard Row, creature encounters and city sections. Use **Next page** to browse and **Esc** to go back. **Esc** at the tram stop leaves the standalone Morning Shift.
+Choose **Developer Playtests** on the title screen to practise without opening a campaign. The list includes The Morning Shift, Orchard Row, Two Taps, creature encounters and city sections. Use **Next page** to browse and **Esc** to go back. **Esc** at the tram stop leaves the standalone Morning Shift.
 
 Choose **Political missions** for the checkpoints below. From a running campaign’s city map, click **Playtests** or press **Enter** to open the same list. Click a row or press its displayed key.
 
@@ -169,7 +169,9 @@ cargo run -- --opening saves/morning.json
 
 The investigation restarts at the platform if you quit before **Take command**. After that the game saves the search and subsequent campaign. File the first report to reach HQ on day one. Check the missing-person record, then press **Esc** and **4** to review the inspector rescue in Market ward. **Enter** confirms the squad. You can answer another call instead. The ordinary campaign and both `--section` starts remain available.
 
-This build writes campaign journal version 21 and tactical recording version 22 for new missions. Older attempts keep water-only Silt. Earlier dispatches retain their original Pax bids and escort rules. Each attempt records its landing, knockback and extraction rules. Version 9 East Ward and version 10 trial recordings still resume. Old attempts keep their original injury rules through replay, resume and restart. In new deployments, civilians stick to a reachable exit. Older recordings and missions already in progress keep their original exit choices. Compatible campaign slots from versions 2 through 20 upgrade on the first successful autosave after validation. Versions through 18 keep the original fixed seed. Versions 19 and 20 keep the seed saved for that campaign. In-progress missions keep their original visiting crews. Earlier days and any mission already in progress retain their previous schedule and payments. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
+From day four, the next free Market ward call is [Two Taps](docs/design/opening-chapter.md#two-taps). Check **B** and Tomas’s **Record** for all five inspectors. A missed rescue leaves the manifest lead available.
+
+This build writes campaign journal version 22 and tactical recording version 23 for new missions. Older attempts keep water-only Silt. Earlier dispatches retain their original Pax bids and escort rules. Each attempt records its landing, knockback and extraction rules. Version 9 East Ward and version 10 trial recordings still resume. Old attempts keep their original injury rules through replay, resume and restart. In new deployments, civilians stick to a reachable exit. Older recordings and missions already in progress keep their original exit choices. Compatible campaign slots from versions 2 through 21 upgrade on the first successful autosave after validation. Versions through 18 keep the original fixed seed. Versions 19 through 21 keep the seed saved for that campaign. In-progress missions keep their original visiting crews. Earlier days and any mission already in progress retain their previous schedule and payments. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
 and mission commands. A broken file, unsupported version or mission hash
 mismatch stops loading before the game writes to that slot. The tactical
 `--replay` command remains separate. Use one running game per save file.
@@ -213,7 +215,10 @@ To retry, press **Esc**, choose **Restart mission** and confirm. Close the windo
 | `pax` | Amarant Glasshouse | [Evacuate three people while Pax prioritises a Silver occupant and Amarant assists staff](docs/design/policing.md) |
 | `excavation` | Caisson shaft from B42 to B38 | Collect evidence at the bottom and top |
 | `morning-shift` | Interview the supervisor and check the log, then search Orchard Row | Find the source of the disturbance, evacuate three and bring the team home |
+| `two-taps` | Caisson service concourse with a replacement squad | Evacuate three passengers and investigate the lift |
 | `orchard` | Orchard Row tram platform and irrigation gallery | Get three bystanders to safety |
+
+Run `cargo run -- --section two-taps` to try the encounter on its own. Press **O** to cycle markers. Step on the gold bay, then right-click your active agent for **Follow signal**. Copy the ledger at the blue archive. Reach the red lift and use **Hold lift** when Tomas arrives. Green markers are exits.
 
 Run `cargo run -- --section morning-shift` for [The Morning Shift](docs/design/opening-chapter.md#playable-investigation).
 Click a numbered marker or choose **1** or **2**. **Enter** takes the first
