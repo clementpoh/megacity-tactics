@@ -47,21 +47,33 @@ Each source of damage is tagged **lethal** or **non-lethal**. Both take HP from 
 
 | Last hit | Squad unit | Human enemy | Civilian | Creature or horror |
 | --- | --- | --- | --- | --- |
-| Non-lethal | Unconscious | Unconscious | Unconscious | Immune, unless its kind says so |
+| Non-lethal | Unconscious | Unconscious | Unconscious | Unconscious (amended 2026-12-22, below) |
 | Lethal | Bleeding out | Dead | Bleeding out | Dead |
 
 - **Non-lethal sources:** the stun baton (melee, secondary slot), and the unarmed strike a soldier with a sidearm still has (ADR 0024). Later: nets, stun gas.
 - **Lethal sources:** knives, guns, strays, burning, blasts (PR 23). Electrified water keeps knocking down (ADR 0009); it is not damage.
 - **Human enemies die from lethal damage** rather than bleed out, so fights stay short and the AI has no rescues to plan. Taking one alive is a choice made with the baton.
 - **Squad units and civilians bleed out,** so the player always gets a chance to save them.
-- **Creatures and horrors** cannot be knocked out by default; a kind's data can allow it (a research finding could, as stun bombs did in X-COM). Silt cannot. A turned Window is a human body and can be.
+- **Creatures and horrors** are knocked out like anyone else. Originally they were immune unless their kind allowed it; see the amendment below.
 
 No randomness is added: whether a hit downs a target is decided by its damage, as now.
+
+#### Amendment (2026-12-22): every enemy can be captured
+
+Clement (2026-12-22): "you should be able to capture all of the enemies, that's one of the things that made apocalypse interesting". This replaces the default immunity he agreed to on 2026-12-17.
+
+- **The unconscious rules apply to every enemy with hit points** (Clement, the same day). A non-lethal last hit leaves it unconscious, and Restrain makes it a captive. There is no research gate, special item or separate rule per kind. This includes Silt, which the original text ruled out.
+- **What varies is the fight, not the rule.** A Bulwark has to be reached from behind and a Shepherd's anchors broken first, because that is how they are fought anyway. The [roster check](../design/research.md#live-specimens) goes through each kind.
+- **Proposed: a restrained Silt stops drying** (ADR 0020). An unconscious one does not, because its skipped turns count.
+- **Seep, Folds and the Regard are not units,** so nothing here applies to them. The first two are recovered as samples. The Regard is the sleeper looking and cannot be held.
+- **Proposed: captives need room.** Live creatures are held in the headquarters Containment room, which has few places.
+
+Alternatives drafted and dropped the same day: a separate method for each kind, which asked the player to memorise recipes; shutting a creature into a small space, which failed on the generated maps because most pools are already small and almost no room is sealed; and restraining a creature with no step left to take, which worked on the maps but added a second capture rule that the first one makes unnecessary.
 
 ### 3. New commands
 
 - **Stabilise** (`STABILISE_AP` 2): a squad unit next to a bleeding-out squad unit or civilian makes it unconscious. It still wakes as usual.
-- **Restrain** (`RESTRAIN_AP` 1): a squad unit next to an unconscious human enemy or Window makes it a **captive**: it stays down for the rest of the mission and no longer wakes. No item is needed in the prototype; restraints as a belt item can come with loadouts.
+- **Restrain** (`RESTRAIN_AP` 1): a squad unit next to an unconscious enemy makes it a **captive**: it stays down for the rest of the mission and no longer wakes. No item is needed in the prototype; restraints as a belt item can come with loadouts.
 - **Finishing** a down enemy is an ordinary attack with a lethal weapon, which kills it.
 
 ### 4. The end of the mission
@@ -77,7 +89,7 @@ No randomness is added: whether a hit downs a target is decided by its damage, a
 
 #### Amendment (2026-12-17): selling captives (proposed)
 
-Clement (2026-12-17): captives can be sold or traded to factions, for example for research, and not only Windows: every captured horror. A horror can be captured only if its kind allows a knockout (section 2), so which horrors can be sold is kind data.
+Clement (2026-12-17): captives can be sold or traded to factions, for example for research, and not only Windows: every captured horror. Any horror that can be knocked out (section 2) can be sold.
 
 - **Civilians are never captives** (Clement, 2026-12-17). The squad can knock a civilian out (section 6) and restrain one, which keeps it down for the rest of the mission so it cannot wake, flee into view or witness. But it never counts as a captive: at the end it goes to the medics and is released (section 4), and it cannot be kept, ransomed or sold. Restraining adds no harm beyond the knockout, which already counted as deliberate harm. This includes a Window that has not turned: to the agency it is still a civilian, so it goes back to the city still hidden.
 - **Every captive has the same fates after the mission:** keep it (for research), give or sell it back to its owner, or sell or trade it to another faction. A horror has no owner, so it can only be kept or sold. A living Window is never returned to its family (ADR 0021).
@@ -149,7 +161,7 @@ Clement's answers, all taking the recommended pick:
 5. **Restraint:** a 1 AP command, no item needed in the prototype (2026-12-17).
 6. **Carrying** was deferred on 2026-12-17. The civilian exception below was adopted on 2026-12-21.
 7. **Knocking out civilians:** allowed; it stops them witnessing and counts as deliberate harm (2026-12-17).
-8. **Creatures and horrors:** immune unless their kind allows it; turned Windows can be knocked out (2026-12-17).
+8. **Creatures and horrors:** immune unless their kind allows it; turned Windows can be knocked out (2026-12-17). Replaced on 2026-12-22: every enemy can be captured (section 2 amendment).
 
 **Why 1 HP on waking.** With one HP pool, an unconscious unit is at 0 HP: the hits that put it down used up all its HP. Waking does not heal it, so it gets back only `WAKE_HP` (1) to be standing at all. That keeps the rule simple and means a captive left unrestrained wakes one hit from going down again. A soldier who was knocked out comes back fragile too; healing is for medkits (later) or the city layer between missions.
 

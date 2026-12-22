@@ -34,6 +34,18 @@ Keep the [director undefined](../design/README.md#the-player). Staff carry out i
 
 Adopt [Inspect, Research, Share and Preserve](../design/evidence.md#actions-can-follow-one-another) as compatible actions over time. Track the original, its condition and recipients' knowledge independently. Sharing evidence is possible before a project is complete. Rewards for sharing completed research remain separate. The proposed case boards and the archive cipher retain their existing status.
 
+## Amendment (2026-12-22): technology from every creature (proposed)
+
+Clement (2026-12-22): "you should be able to get researchable technology from each of the aliens you capture/dissect". The draft web had a study for nine of the fourteen kinds in the [roster](../design/enemies.md#shape-of-the-roster) and a technology for eight.
+
+- **Every kind has one study and one technology.** The study gives a finding about the creature. The technology is a hybrid, so it still needs a finished human parent and still gives a new verb, not a bigger number.
+- **A body or sample is enough.** Kinds that leave no body use the evidence they do leave.
+- **A live specimen adds a second finding** to the same study. Every enemy with hit points can be captured from the first meeting ([ADR 0027 amendment](0027-unconscious-bleeding-out-and-captives.md#amendment-2026-12-22-every-enemy-can-be-captured)).
+
+Alternatives: letting a study give its technology directly would save the six new hybrids, but it drops the human half that ties research to the factions. Requiring a live capture for the technology would make the riskier fight compulsory, when it should be a choice.
+
+The projects are listed in [Technology by creature](../design/research.md#technology-by-creature). The draft grows from 41 projects to 52. None of this is built beyond the heat organ study.
+
 ## Consequences
 
 - If the case boards are adopted, most of their flavour lands on the story moments, for a fraction of their design work (a rough guess, not measured).

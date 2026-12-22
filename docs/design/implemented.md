@@ -88,6 +88,7 @@ Coverage refers to this build. The [chapter](opening-chapter.md#playable-investi
 | 0027.bleedout | A bleeding campaign agent dies after three skipped turns or another lethal hit | Built | `battle/casualties.rs` | `bleeding_expires_and_a_second_hit_is_fatal` | 2026-12-20 |
 | 0027.commands | Stabilise for 2 AP, restraint pending | Partly | `battle/casualties.rs` | `adjacent_rescue_costs_two_and_wakes_after_three_skips` | 2026-12-20 |
 | 0027.captives | A restrained captive stays down and no longer wakes | Not built | none | none | 2026-12-19 |
+| 0027.capture_all | Every enemy with hit points can be knocked out by a non-lethal last hit and restrained | Not built | none | none | 2026-12-22 |
 | 0029.use | Ranged hits on enemies give credit, misses and melee do not | Built | `battle.rs` | `missed_shots_and_melee_give_no_aim_credit` | 2026-12-20 |
 | 0029.aim | Aim gains one per two hits up to four per mission and thirty overall | Built | `soldiers.rs` | `aim_credit_and_stat_caps_hold_across_missions` | 2026-12-20 |
 | 0029.toughness | Toughness adds one HP per survival up to ten extra | Built | `soldiers.rs` | `aim_credit_and_stat_caps_hold_across_missions` | 2026-12-20 |
@@ -163,6 +164,8 @@ Coverage refers to this build. The [chapter](opening-chapter.md#playable-investi
 | 0016.enquiries | Routine leads proceed together until a cost, risk, disclosure or irreversible step requires a decision | Not built | none | none | 2026-12-20 |
 | 0016.sharing | A finished project can be given to a faction for money or standing | Not built | none | none | 2026-12-19 |
 | 0016.revelation | Three revelations gate the acts as case boards | Not built | none (proposed, not decided) | none | 2026-12-19 |
+| 0016.creatures | Every creature kind has a study and a hybrid technology | Not built | none (proposed; U8's study only) | none | 2026-12-22 |
+| 0016.live | A live specimen adds a second finding to its kind's study | Not built | none (proposed) | none | 2026-12-22 |
 | 0024.1 | Six slots, no weight, no swapping: main weapon, secondary, armour, two belt, backpack | Partly | `battle.rs` `Unit::weapon` (main weapon only) | `weapon_is_a_plain_value` | 2026-12-18 |
 | 0024.1b | The secondary slot holds a sidearm or a melee weapon, not both | Not built | none | none | 2026-12-18 |
 | 0024.2 | Ablative armour: armour points soak damage before HP | Not built | none | none | 2026-12-18 |
