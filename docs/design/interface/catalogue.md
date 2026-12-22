@@ -1,0 +1,82 @@
+# The Catalogue
+
+[Design guide](../README.md) · [ADR 0050](../../decisions/0050-catalogue.md) · [Tactical UX](tactical-ux.md) · [Research](../research.md)
+
+**Proposal, not built.** An in-game encyclopedia, in the spirit of X-COM's UFOpaedia. The same data generates a rules reference for development.
+
+At headquarters it is the founding office's card catalogue, a cabinet of typed cards the Bureau adds to as it learns. It is separate from the [sealed archive](../research.md#the-archive-4), which stays locked behind its cipher stages, and from [evidence files](../evidence.md), which follow one case.
+
+## One set of cards, two views
+
+| | Catalogue (in the game) | Rules reference (for development) |
+| --- | --- | --- |
+| Shows | Cards the Bureau has earned | Every card, including spoilers |
+| Numbers | Read from the simulation | Read from the simulation |
+| Words | A short description in the Bureau's voice | A link to the decision record |
+| Lives | Headquarters, and **Look up** in a mission | `docs/design/reference.md`, generated and committed |
+
+The reference says what a rule's numbers are now. The [decision records](../../decisions/README.md) keep the reasons, and the [rules ledger](../implemented.md) keeps what is built and tested.
+
+A card in the game might read:
+
+> **SILT** · First seen day 6 · 2 defeated
+>
+> It came at us through the flood water. On the dry steps it slowed to a crawl and kept turning back.
+>
+> 4 HP · Double AP on dry ground
+>
+> _Seen in the field:_ dies in live water
+
+## When a card appears
+
+| Subject | Appears | Reason |
+| --- | --- | --- |
+| Issued weapons | Day one | The Bureau bought them |
+| Water, live water, fire, steam | Day one | Everyone in Daymark knows what they do |
+| A creature | When an agent first sees it | The team reports it, even if the mission fails |
+| The rest of a creature's card | Line by line, as below | The Bureau learns by watching, by experience and in the laboratory |
+
+### How a creature's card fills in
+
+Clement, 2026-12-22: parts of a card should appear only after certain research, or after a number have been eliminated.
+
+| Stage | Earned by | Adds | Silt | Stoker |
+| --- | --- | --- | --- | --- |
+| Sighted | An agent sees one | Name, picture, HP, how it was moving | Slow on dry ground | Large body, breaks walls |
+| Observed | An agent sees the behaviour happen | That one behaviour or weakness | Dies in live water | Heals on dry ground, vents steam |
+| Experienced | 3 defeated across the campaign (placeholder) | Any behaviour or weakness not yet observed | Dies after 2 turns out of water | Flooding cools it |
+| Studied | Its [research project](../research.md) completes | The finding, which nothing else reveals | The Silt sample finding | Where the heat organ is |
+
+- **Watching is the main route, and the count is the safety net.** A player who electrifies the water on day one learns the weakness on day one. A player who only shoots still gets there. A capture counts as a defeat, so taking creatures alive never slows the card.
+- **The count never unlocks research findings.** Otherwise killing enough would replace the laboratory. The heat organ keeps its field route too: two agents seeing a Stoker still expose it for that mission, and the study makes the knowledge permanent.
+- **Hints follow the card, forecasts stay honest.** Advice such as "break the blue tank, then the orange conduit" waits until the line is earned. The result of the action being aimed, such as 0 damage against a Bulwark's plates, and warnings such as the Haymaker tile always show. Standalone studies keep all their hints.
+- **An unknown line is not listed.** The card shows the number defeated, but not what the next one brings.
+- **No empty slots.** Missing cards are not shown or counted. "5 of 12" would tell the player what is coming.
+- **Windows need care.** Their card appears once an agent sees one turn. It says that anyone could be a Window and never marks, counts or hints at an unturned one. Only turned Windows count as defeated. The Veil and the sleeper have no card until the story reveals them.
+- **Restarting an attempt** discards its sightings, observations and defeats, like its other events. Standalone studies add nothing to a campaign.
+
+## First version
+
+Ten cards: the carbine, five creatures (Silt, Window, Stoker, Bulwark, Vatborn) and four surfaces (water, live water, fire, steam). The Vatborn escape and Bulwark breach give the campaign its encounters with the two Amarant creatures.
+
+1. **Reference first.** Gather the facts in the simulation and generate the development page. This is useful without any interface.
+2. **Catalogue second.** Record sightings, observations and defeats, then add the headquarters page and **Look up** in the tile menu.
+
+Knacks, city systems and fixtures are the next candidates. Faction and history cards can wait until the story text settles.
+
+## What the code has today
+
+Checked on `main` at `dbc490e`, 2026-12-22.
+
+| Data | State | Work needed |
+| --- | --- | --- |
+| Surfaces | Durations are named constants in `grid/surfaces.rs`. Effects on units are constants in `battle.rs`. | Little |
+| Weapons | One `Weapon` record, the carbine, with no name of its own. The other weapons exist only in the [equipment design](../equipment.md). | Little now. Give weapons an identity when loadouts arrive. |
+| Creatures | One `UnitKind` list, but HP sits in five files, movement and weaknesses are in the rules code, and names are typed out in several interface files. | Most of the first step |
+| Player text | Written into the interface code. Three knack descriptions repeat numbers by hand. | Replaced card by card |
+| Discovery | The campaign remembers the Vatborn tissue and heat organ studies, but no sightings, observations or defeats by kind. | New |
+
+## Open questions
+
+- Is 3 the right number to defeat? Creatures that appear once per mission, such as the Stoker, may need fewer than Silt.
+- The district dossier says "Window risk" at spread 10 and "Flooding · Silt" at 20, possibly before the player has met either. Should it use a vaguer phrase until the card exists?

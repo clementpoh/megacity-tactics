@@ -30,7 +30,8 @@ The sleeper is indifferent, not invading, so there is no alien army. Every non-h
 - **Every kind has a weakness that is a verb**, mostly from the surface system: fire, flood, electrify, steam, evacuate, flank.
 - **Hordes die fast.** Swarming kinds (Murmurations, Silt) have low HP and resolve their turns as a group, so enemy turns stay short.
 - **The sleeper is never fought.** Showing it fully would shrink it.
-- **Every kind drops evidence** that feeds research (see [How research tells the story](narrative/story.md#how-research-tells-the-story)).
+- **Every kind drops evidence** that feeds research (see [How research tells the story](narrative/story.md#how-research-tells-the-story)). Proposed: every kind also leads to its own [technology](research.md#technology-by-creature).
+- **Every kind can be captured alive,** using the same [unconscious rules](research.md#live-specimens) as people (Clement, 2026-12-22). Seep, Folds and the Regard have no body to knock out.
 
 ## Act 1: Within
 
@@ -51,7 +52,7 @@ All three [single-eye forms](../../art/concepts/window-single-eye-lineup-v1-loca
 
 **Murmurations.** Flocks of the garden city's ornamental birds, turned.
 - Fast, many, one hit kills. They fly, so walls do not stop them and they reach every level, which tests the vertical camera.
-- Fire scatters them. Very public, so they make many witnesses. Cover story: an animal attack.
+- Fire scatters them. Very public, so they make many witnesses. Cover story: an animal attack. Evidence: the lead bird.
 
 **Vatborn.** Mid-sized brutes House Amarant grows from harvested horror tissue, escaped or released.
 - The [standalone study](../decisions/0047-vatborn.md) uses Vatborn C, a one-cell brute with 8 HP. Its heavy forearm drags on the ground. Destroying it costs House Amarant 25 collateral. The campaign uses the same creature in the Isolation Wing.
@@ -59,7 +60,7 @@ All three [single-eye forms](../../art/concepts/window-single-eye-lineup-v1-loca
 - From day 4, watch Terrace ward for **Vatborn escape**. Clear the wing and finish the operation. Return the body for 15 funds and +3 Amarant standing, or retain it for [Vatborn tissue](research.md#vatborn-tissue) at −13 standing. These adjustments stack with ordinary mission results.
 - Amarant lab records are a proposed alternative source of evidence.
 
-**Bulwark (large).** An Amarant war-graft, 2×2, with a fan of gold plates. The plates stop frontal hits in melee and at range, including Guard and strays. Get behind the fan to bypass it. Shots use the usual accuracy and cover rules. Electrified water touching any one cell kills it, and its destruction costs House Amarant 50 in property. Try the [standalone field study](../decisions/0046-bulwark.md) with `cargo run -- --section bulwark`.
+**Bulwark (large).** An Amarant war-graft, 2×2, with a fan of gold plates. The plates stop frontal hits in melee and at range, including Guard and strays. Get behind the fan to bypass it. Shots use the usual accuracy and cover rules. Electrified water touching any one cell kills it, and its destruction costs House Amarant 50 in property. The breach uses ordinary filing and yields no specimen. The body and Amarant's lab records are proposed sources for U12. Try the [standalone field study](../decisions/0046-bulwark.md) with `cargo run -- --section bulwark`.
 
 The breach follows the Vatborn case regardless of how it ended. Clear the packing bay. A completed [U3 study](research.md#vatborn-tissue) reveals the vulnerabilities before deployment. Otherwise the squad learns them on sight. The Bulwark is the only large creature in the encounter.
 
@@ -78,7 +79,7 @@ The breach follows the Vatborn case regardless of how it ended. Clear the packin
 
 **Stoker (large, longer-term design).** The [playable version](#stoker-field-study) regenerates on dry ground. In the wider design fire would heal it. Steam would hide it from the squad and witnesses alike. Flooding the fire takes its healing away. Evidence: a heat organ, a lead toward the agency's own power.
 
-**Keelworm (act 2 set piece).** One tile wide, three levels tall, living in undercity shafts and moving through floors. Each segment is a target; cutting the middle segment splits it.
+**Keelworm (act 2 set piece).** One tile wide, three levels tall, living in undercity shafts and moving through floors. Each segment is a target; cutting the middle segment splits it. Evidence: a severed segment.
 
 ### Wet-trail variant (proposal)
 
@@ -94,7 +95,7 @@ Before prototyping, decide how long the trail lasts, whether it conducts electri
 
 **Husks.** Animals from the hollowed wastes that come through the ship gates and the mine. At 0 HP a Husk becomes a shell that keeps walking until burnt or electrified. Evidence: tissue that matches what the founders saw outside, a clue for the "what happened outside" revelation.
 
-**Shepherd (act 3 set piece).** A 3x3 thing from the wastes that carries a Fold. It cannot be harmed while the Fold is up; the squad first breaks the anchors growing on its body. Fits the mine or the [Station Zero](narrative/story.md#station-zero) defence.
+**Shepherd (act 3 set piece).** A 3x3 thing from the wastes that carries a Fold. It cannot be harmed while the Fold is up; the squad first breaks the anchors growing on its body. Fits the mine or the [Station Zero](narrative/story.md#station-zero) defence. Evidence: its body, or a broken anchor.
 
 ## Stoker field study
 

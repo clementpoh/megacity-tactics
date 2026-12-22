@@ -1,6 +1,6 @@
 # Research web
 
-[Design guide](README.md) · [Heat organ study](#heat-organ-study) · [Gear suppliers](#who-owns-which-gear) · [Project counts](#count)
+[Design guide](README.md) · [Heat organ study](#heat-organ-study) · [Technology by creature](#technology-by-creature) · [Gear suppliers](#who-owns-which-gear) · [Project counts](#count)
 
 **Playable today** · [Vatborn tissue](#vatborn-tissue) (U3) and [Heat organ study](#heat-organ-study) (U8).
 
@@ -22,16 +22,16 @@ One wait or a mission debrief completes the project. All later teams recognise t
 
 ## Count
 
-The draft contains 6 + 4 + 13 + 10 + 8 = **41 projects**, including U8. The tables below describe the intended web. Only U8 currently appears as a research order at headquarters.
+The draft contains 6 + 4 + 13 + 15 + 14 = **52 projects**, including U3 and U8. Eleven of them (U11 to U15 and H9 to H14) were proposed on 2026-12-22 so that every creature leads to a technology. The tables below describe the intended web. Only U3 and U8 currently appear as research orders at headquarters.
 
 | Track | Projects | How they appear |
 | --- | --- | --- |
 | Starting | 6 | Open on day one, needing time and money only |
 | Archive | 4 | A linear spine of cipher stages; the first is open on day one |
 | Conventional | 13 | The agency licenses, trades for or captures a faction's item |
-| The unknown | 10 | A recovered item arrives |
-| Hybrid | 8 | One finished conventional, starting or archive project plus one finished unknown project |
-| **Total** | **41** | 6 + 4 + 13 + 10 + 8 |
+| The unknown | 15 | A recovered item arrives |
+| Hybrid | 14 | One finished conventional, starting or archive project plus one finished unknown project |
+| **Total** | **52** | 6 + 4 + 13 + 15 + 14 |
 
 At any time the queue shows only what is open. What a project needs is shown once it has appeared, not before.
 
@@ -94,7 +94,7 @@ A project appears when the agency first gets the family's item by any route (ADR
 | C12 | Foam projector | Foam | First Conservancy foam unit | Puts out fire and leaves a foam barrier |
 | C13 | Portable pump | Pumps | C12 | Drains or moves flood water |
 
-## The unknown (10)
+## The unknown (15)
 
 Each needs a recovered item, and costs researcher exposure and the sleeper's attention. Mostly knowledge: reveals, weak points and clues.
 
@@ -104,16 +104,21 @@ Each needs a recovered item, and costs researcher exposure and the sleeper's att
 | U2 | Corrupted footage | Panorama footage from an Afterimage | How witnessing makes Afterimages; the start of mental exposure |
 | U3 | [Vatborn tissue](#vatborn-tissue) | Retained body. Lab records proposed | Amarant is growing things from harvested horror |
 | U4 | Deep recording | A Caisson crew's recording | The sounds below are regular, and older than the city: an act 1 clue |
-| U5 | Silt sample | The first Silt killed | Silt die faster in electrified water |
+| U5 | Silt sample | The first Silt killed | Flooded cells where Silt are waiting show on the map |
 | U6 | Seep sample | A contained Seep sample | Seep shows on the map along mains and conduits |
 | U7 | Gut stone | A Borer's gut stone | Founding-era alloy: a lead to the Veil facility |
 | U8 | [Heat organ](#heat-organ-study) | Recovered Stoker tissue | All teams recognise the organ on sight. Heat without fuel points toward independent power. |
 | U9 | Fold survey | Survey data that doesn't match the map | Folds have anchors, and anchors can be found |
 | U10 | Husk tissue | Husk tissue | What the founders saw outside: a clue to the third revelation |
+| U11 | Flock dissection | A Murmuration's lead bird | One bird steers each flock. The squad can pick it out, and killing it scatters the rest |
+| U12 | Plate graft | A Bulwark's body or Amarant lab records | An Aimed shot from the front can find the gap between the plates |
+| U13 | Keelworm segment | A severed segment | The floor it will break through next is marked a round early |
+| U14 | The Regard debrief | The account of a soldier it looked at | Its next sweep is shown a round ahead |
+| U15 | Shepherd remains | The Shepherd's body, or an anchor broken off it | How a creature can carry a Fold: a clue to what lives outside |
 
-Not every enemy kind has a project. Murmurations, the Regard, the Bulwark, the Keelworm and the Shepherd drop evidence that speeds up the projects above, or that a case board can use if the boards are adopted.
+Every kind in the [roster](enemies.md#shape-of-the-roster) has a project here, and each one leads to a [technology](#technology-by-creature). U4 is the exception the other way round: it comes from a recording, not a creature.
 
-## Hybrid (8)
+## Hybrid (14)
 
 One finished conventional, starting or archive parent plus one finished unknown parent. New verbs, not bigger numbers. The strongest and most dangerous tech, and factions split on whether it should exist.
 
@@ -127,16 +132,87 @@ One finished conventional, starting or archive parent plus one finished unknown 
 | H6 | Graft knitting | C8 Field stims + U3 Vatborn tissue | A downed soldier stands up once by themselves, with exposure; Amarant is furious |
 | H7 | Anchor finder | S1 Forensics + U9 Fold survey | Shows every Fold anchor on the map |
 | H8 | Replacement Veil source | A3 Cipher III + U10 Husk tissue | A Veil that doesn't need the tap: the other route to Sever |
+| H9 | Slipskin | S3 Lean composites + U5 Silt sample | A suit liner. Live water does not knock the wearer down, so the squad can electrify water it is standing in |
+| H10 | Flock call | S4 Signals + U11 Flock dissection | A thrown lure that draws creatures to the cell where it lands |
+| H11 | Living shield | C3 Plate pattern + U12 Plate graft | A carried shield that stops frontal hits. The bearer cannot fire a main weapon while holding it |
+| H12 | Shaft lining | C6 Shaped charges + U13 Keelworm segment | Opens a floor and leaves a shaft the squad can climb |
+| H13 | Blind screen | S2 Cordon kit + U14 The Regard debrief | A placed screen the squad sees through and the sleeper does not: it blocks Windows and the Regard |
+| H14 | Carried Fold | C10 Spotter drone + U15 Shepherd remains | Once a mission, a soldier walks through a doorway and out beside the squad's drone |
+
+## Technology by creature
+
+Proposed 2026-12-22, after Clement asked that every creature the squad captures or dissects lead to researchable technology.
+
+**One creature, two rewards.** The study teaches the squad something about that creature. It also becomes one parent of a hybrid technology, which needs a finished human project as the other parent.
+
+| Creature | Study | Technology |
+| --- | --- | --- |
+| Window | U1 | H2 Borrowed eyes |
+| Afterimage | U2 | H1 Memory haze |
+| Murmuration | U11 | H10 Flock call |
+| Vatborn | U3 | H6 Graft knitting |
+| Bulwark | U12 | H11 Living shield |
+| Silt | U5 | H9 Slipskin |
+| Seep | U6 | H3 Seep sight |
+| Borer | U7 | H5 Resonance charges |
+| Stoker | U8 | H4 Heat cell |
+| Keelworm | U13 | H12 Shaft lining |
+| Fold | U9 | H7 Anchor finder |
+| The Regard | U14 | H13 Blind screen |
+| Husk | U10 | H8 Replacement Veil source |
+| Shepherd | U15 | H14 Carried Fold |
+
+- **A body or sample is always enough.** The technology never requires a live capture. Afterimages, Folds and the Regard leave no body, so their footage, survey or debrief takes its place.
+- **Only the first of each kind opens the study.** Later bodies can be sold, or returned where someone owns them.
+- **Owned bodies are a choice.** Returning a Vatborn or Bulwark to House Amarant earns standing instead of the study. Another body, or Amarant's lab records, can still open it later.
+
+### Live specimens
+
+Clement, 2026-12-22: every enemy can be captured alive, using the ordinary [unconscious rules](../decisions/0027-unconscious-bleeding-out-and-captives.md#amendment-2026-12-22-every-enemy-can-be-captured). The findings and containment limits below are proposed.
+
+A live specimen opens the same study as a body, plus a second finding from watching it alive. This is the interrogation project of [ADR 0027](../decisions/0027-unconscious-bleeding-out-and-captives.md#5-what-a-captive-is-worth), extended to creatures. It is a second stage of the same study, so it adds nothing to the count.
+
+**One rule for everything with hit points.** If the hit that takes the last point is non-lethal, the creature is unconscious instead of dead. A soldier next to it can then restrain it before it wakes. The squad can wear it down with guns first and finish with a baton or an unarmed strike.
+
+What differs is the fight that leads up to that last hit, and the player learns that by fighting the creature at all:
+
+| Creature | What makes the last hit hard | Live finding |
+| --- | --- | --- |
+| Window | Nothing special: it has a human body | Where the sleeper is looking: the district of the next Window case |
+| Afterimage | Only some soldiers can see it, and a lethal hit lets it return | The event as it really happened, whatever the public footage shows |
+| Murmuration | It is fast, and any lethal hit kills a bird | A flock ignores a soldier who has not moved this round |
+| Vatborn | It throws whoever stands next to it | Who made it: proof against House Amarant, to trade, file or hold |
+| Bulwark | The plates stop hits from the front | The command tone: once a mission, a Bulwark loses its turn |
+| Silt | One lethal hit kills it, and it dies if left to dry out | Which mains it travels by: the next district where Silt will rise |
+| Borer | It digs away; live water knocks it down first | Its tunnels: one hidden way into an undercity site |
+| Stoker | It heals until water or a hit to its organ stops it | Its heat follows the city's power draw: a clue to the tap |
+| Keelworm | It has to be cut short first | Which shafts it uses, marked on undercity maps |
+| Husk | A lethal last hit leaves the walking shell; a non-lethal one leaves it whole | What it keeps walking toward: a clue to what happened outside |
+| Shepherd | It cannot be harmed until its anchors break | The call that Husks follow: once a mission, turn them away |
+
+**Three entries in the roster are not creatures with hit points.** They are not knocked out, and need no capture rule:
+
+- **Seep** is a growth in the wall. The contained sample the squad cuts out is already alive. Live finding: it grows toward the tap, a bearing on Station Zero.
+- **A Fold** is a place. The squad can carry its anchor out unbroken instead of destroying it. Live finding: where the other door leads, a second way into one site.
+- **The Regard** is the sleeper looking, not a thing that can be held. Its study comes from the debrief alone, so it has no live finding.
+
+- **The squad has to hold the field.** Large bodies cannot be carried out, so a withdrawal leaves them behind.
+- **Live is harder than dead.** The last hit has to be a weak one from the next cell, and the quick kills are ruled out: electrified water kills Silt and a Bulwark.
+
+**Holding them.** Live creatures go to the headquarters Containment room, which must be restored first. It has few places, and large creatures take more than one, so the player chooses what to keep. Each creature held adds researcher exposure and daily spread. Without a free place, a captured creature is killed for its body or sold. Selling it before the study finishes loses the study, as ADR 0027 already says.
 
 ## What the draft shows
 
 - **The ending gates are reachable.** Blind it starts at H1. Sever has two routes, A4 and H8. Ending the Wellspring dependency is H4.
-- **Act 1 has enough work.** S1 to S6, A1 and A2, the conventional projects from early deals, and U1 to U4 give about 15 projects before act 2's enemies appear.
-- **Restraint and medicine both feed captives** (ADR 0027), so taking captives needs a Pax or Amarant deal, or a capture.
+- **Act 1 has enough work.** S1 to S6, A1 and A2, the conventional projects from early deals, and the act 1 studies (U1 to U4, U11 and U12) give up to 17 projects before act 2's enemies appear.
+- **Restraint and medicine both feed captives** (ADR 0027), so knocking creatures out at range or with a baton needs a Pax or Amarant deal, or stolen gear. An unarmed strike is non-lethal too, but slow.
 
 ## Open
 
 - Whether A3 and A4 wait for an act as well as time.
 - Which conventional projects anger their owner if it finds out, and how it finds out.
 - Whether hybrids that need act 3 evidence (H7, H8) arrive too late to matter.
-- Whether 41 is too many for a short campaign; trimming conventional second projects (C2, C7, C9, C11, C13) would leave 36.
+- Whether 52 is too many for a short campaign. Trimming conventional second projects (C2, C7, C9, C11, C13) would leave 47.
+- Whether technology from the set pieces (H12, H14) arrives with enough campaign left to use it.
+- How many places Containment has, what each creature held costs per day, and whether one can break out.
+- Whether the wake count (3 turns) gives enough time to restrain a creature without making capture free.
