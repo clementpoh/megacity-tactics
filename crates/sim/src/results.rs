@@ -117,7 +117,7 @@ fn assistance(state: &SimState) -> Vec<Assistance> {
             })
         })
         .collect();
-    if b.outcome() == Some(Outcome::SquadWon)
+    if (b.extraction_enabled() || b.outcome() == Some(Outcome::SquadWon))
         && let Some(guide) = b.staff_guide.and_then(|id| lineup.at(id))
         && b.crowd()
             .evacuated()
@@ -132,6 +132,7 @@ fn assistance(state: &SimState) -> Vec<Assistance> {
 /// Everything the results screen shows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MissionReport {
+    pub field: Option<crate::battle::withdrawal::FieldReport>,
     pub soldiers: Vec<crate::soldiers::Service>,
     pub assistance: Vec<Assistance>,
     /// `None` when there is no battle, or it has not ended.
@@ -189,6 +190,15 @@ pub struct Settlement {
 }
 
 impl MissionReport {
+    /// Rescue contacts can be safe even if the last agent never made it out.
+    pub fn primary_complete(&self) -> bool {
+        self.field
+            .as_ref()
+            .map_or(self.outcome == Some(Outcome::SquadWon), |field| {
+                field.primary_complete
+            })
+    }
+
     /// One claim per outside owner. The host's loss already affects standing.
     pub fn claims(&self) -> impl Iterator<Item = (FactionId, u32)> + '_ {
         self.collateral.iter().filter_map(|(&owner, &loss)| {
@@ -259,6 +269,7 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
     let injury_cost = scrutiny_band.multiply(state.battle().map_or(0, |b| b.crowd().harm_cost()));
     MissionReport {
         assistance: assistance(state),
+        field: state.battle().and_then(|b| b.field_report()),
         soldiers: state
             .battle()
             .map(crate::soldiers::report)

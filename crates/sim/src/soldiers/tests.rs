@@ -775,3 +775,141 @@ fn later_death_preserves_the_intervention_without_creating_trust() {
     ));
     assert!(c.volunteer(c.reference(SoldierId(2))).is_none());
 }
+
+#[test]
+fn missing_agent_can_be_carried_home_in_the_same_district_with_their_original_identity() {
+    use crate::battle::withdrawal::{Fate, SURVIVOR};
+    let (mut c, _) = Campaign::prototype();
+    let first = launch(&mut c);
+    let lost = first.lineup.unwrap().at(LEAD).unwrap();
+    let mut s = c.start_operation(first);
+    send(&mut s, Command::Abandon { unit: LEAD });
+    let report = mission_report(&s, first.context);
+    c.debrief(&report).unwrap();
+    assert_eq!(c.roster().losses(), 0);
+    assert_eq!(c.roster().missing().len(), STARTING_AGENTS);
+    assert_eq!(c.memorial().count(), 0);
+    assert_eq!(c.roster().recovery_target(first.district), Some(lost.id));
+    assert_eq!(
+        c.roster()
+            .recovery_target(DistrictId((first.district.0 + 1) % 4)),
+        None
+    );
+    let hire = c.recruit().unwrap();
+    for _ in 0..60 {
+        if c.incident(first.district).is_some() {
+            break;
+        }
+        c.wait().unwrap();
+    }
+    let plan = c.launch(first.district).unwrap();
+    let mut s = c.start_operation(plan);
+    let b = s.battle().unwrap();
+    assert_eq!(b.survivor(), Some(lost.id));
+    assert_eq!(b.unit(LEAD).unwrap().soldier(), Some(hire));
+    assert!(!b.queue_ids().any(|id| id == SURVIVOR));
+    let start = s.clone();
+    let mut log = vec![];
+    for _ in 0..400 {
+        let b = s.battle().unwrap();
+        if b.outcome().is_some() {
+            break;
+        }
+        let g = s.grid();
+        let from = b.unit(LEAD).unwrap().pos();
+        let pick = Command::CarryAgent {
+            unit: LEAD,
+            target: SURVIVOR,
+        };
+        let order = if b.active() != Some(LEAD) {
+            Command::EndTurn
+        } else if b.check(g, pick).is_ok() {
+            pick
+        } else if b.carrying(LEAD) && g.is_exit(from) {
+            Command::Extract { unit: LEAD }
+        } else {
+            let target = b.unit(SURVIVOR).unwrap().pos();
+            let route = if !b.carrying(LEAD) {
+                crate::path::find_path(g, from, target, |p| p != target && !b.grid_free(p))
+            } else {
+                g.exits()
+                    .iter()
+                    .filter_map(|&exit| crate::path::find_path(g, from, exit, |p| !b.grid_free(p)))
+                    .min_by_key(|p| p.cost)
+            }
+            .unwrap();
+            let step = Command::Move {
+                unit: LEAD,
+                to: route.steps[0],
+            };
+            if b.check(g, step).is_ok() {
+                step
+            } else {
+                Command::EndTurn
+            }
+        };
+        let cmd = replay::Command::Battle(order);
+        replay::apply(&mut s, &cmd).unwrap();
+        log.push(cmd);
+    }
+    assert_eq!(state_hash(&s), state_hash(&replay::replay(start, &log)));
+    let report = mission_report(&s, plan.context);
+    assert_eq!(
+        report.field.as_ref().unwrap().survivor,
+        Some((lost.id, Fate::Extracted))
+    );
+    let mut fake = report.clone();
+    fake.field.as_mut().unwrap().survivor = Some((hire.id, Fate::Extracted));
+    let old = c.clone();
+    assert_eq!(c.debrief(&fake), Err(CityError::WrongSquad));
+    assert_eq!(c, old);
+    let day = c.day();
+    c.debrief(&report).unwrap();
+    assert_eq!(c.roster().missing().len(), STARTING_AGENTS - 1);
+    assert_eq!(c.memorial().count(), 0);
+    let event = c.history(lost.id).next_back().unwrap();
+    assert_eq!(event.day, day);
+    assert_eq!(
+        event.event,
+        crate::city::ServiceEvent::Recovery {
+            site: plan.location,
+            fate: Fate::Extracted
+        }
+    );
+    assert_eq!(c.roster().members().len(), 2);
+    assert!(
+        c.roster()
+            .members()
+            .iter()
+            .any(|m| m.soldier == lost && m.ready_day == day + 1 + RECOVERY_DAYS)
+    );
+    assert_eq!(c.debrief(&report), Err(CityError::NoMission));
+}
+
+#[test]
+fn a_missing_case_stays_open_until_death_or_return_even_with_a_full_roster() {
+    let mut roster = Roster::default();
+    let person = Soldier::green(42);
+    let district = DistrictId(2);
+    roster.missing.push((person, district));
+    while let Some(candidate) = roster.candidate(1) {
+        roster.enlist(candidate, 1);
+    }
+    let field = |fate| FieldReport {
+        primary_complete: false,
+        agents: vec![],
+        survivor: Some((person.id, fate)),
+    };
+    assert!(roster.settle(&[], 1, district, Some(&field(Fate::Missing))));
+    assert_eq!(roster.missing(), [(person, district)]);
+    let mut death = roster.clone();
+    assert!(death.settle(&[], 2, district, Some(&field(Fate::Dead))));
+    assert_eq!(death.losses(), 1);
+    assert!(death.missing().is_empty());
+    assert!(!death.settle(&[], 3, district, Some(&field(Fate::Extracted))));
+    assert!(roster.settle(&[], 2, district, Some(&field(Fate::Recovered))));
+    assert_eq!(roster.members().len(), ROSTER_LIMIT + 1);
+    assert!(roster.candidate(3).is_none());
+    assert!(roster.missing().is_empty());
+    assert_eq!(roster.losses(), 0);
+}

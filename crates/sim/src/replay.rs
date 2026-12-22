@@ -119,6 +119,15 @@ impl SimState {
         }
         self
     }
+    /// Select individual extraction at deployment only. Old journals keep automatic endings.
+    pub fn with_extraction(mut self, survivor: Option<crate::soldiers::SoldierId>) -> Self {
+        if self.tick == 0
+            && let Some(b) = &mut self.battle
+        {
+            b.enable_extraction(&self.grid, survivor);
+        }
+        self
+    }
     pub fn civilian_health(&self) -> bool {
         self.battle().is_some_and(|b| !b.crowd().legacy_injuries)
     }

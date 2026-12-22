@@ -12,6 +12,7 @@ mod casualties;
 mod encoding;
 mod footprint;
 pub mod rescue;
+pub mod withdrawal;
 pub use footprint::Footprint;
 mod knacks;
 mod spotting;
@@ -263,6 +264,7 @@ pub struct Unit {
     hits: u8,
     practice: crate::soldiers::Proficiency,
     wounded: bool,
+    carrier: Option<UnitId>,
     down: Option<crate::soldiers::Down>,
 }
 
@@ -288,6 +290,7 @@ impl Unit {
             hits: 0,
             practice: crate::soldiers::Proficiency::default(),
             wounded: false,
+            carrier: None,
             down: None,
         }
     }
@@ -372,6 +375,23 @@ pub enum Command {
         order: trial::TrialOrder,
     },
     FileTrial(crate::results::Disclosure),
+    CarryAgent {
+        unit: UnitId,
+        target: UnitId,
+    },
+    SetDownAgent {
+        unit: UnitId,
+        to: GridPos,
+    },
+    Extract {
+        unit: UnitId,
+    },
+    Secure {
+        unit: UnitId,
+    },
+    Abandon {
+        unit: UnitId,
+    },
     Shove {
         unit: UnitId,
         at: GridPos,
@@ -582,6 +602,7 @@ impl Patrol {
 
 #[derive(Clone, Debug)]
 pub struct Battle {
+    withdrawal: Option<withdrawal::Withdrawal>,
     trial: Option<trial::Trial>,
     pub(crate) pressure: Option<crate::pressure::Conditions>,
     leads: std::collections::BTreeMap<UnitId, awareness::Lead>,
@@ -606,6 +627,14 @@ impl Battle {
     #[cfg(debug_assertions)]
     pub(crate) fn assert_invariants(&self) {
         use crate::ap::AP_CAP;
+        for u in self.units() {
+            if let Some(id) = u.carrier {
+                debug_assert!(u.down.is_some());
+                debug_assert_eq!(self.unit(id).map(Unit::pos), Some(u.pos));
+                debug_assert_eq!(self.agent_passenger(id).map(Unit::id), Some(u.id));
+                debug_assert!(self.crowd.passenger(id).is_none());
+            }
+        }
         for c in self.crowd.present() {
             if let Some(id) = c.carrier() {
                 debug_assert!(c.down().is_some());
@@ -641,6 +670,7 @@ impl Battle {
         }));
         let units = units.into_iter().map(|u| (u, Ap::empty())).collect();
         let mut battle = Self {
+            withdrawal: None,
             trial: None,
             pressure: None,
             leads: Default::default(),
@@ -723,6 +753,14 @@ impl Battle {
     /// Living units in roster order, without allocating or looking up each id.
     pub fn units(&self) -> impl Iterator<Item = &Unit> {
         self.units.iter().map(|(unit, _)| unit)
+    }
+
+    /// The standing carrier takes priority for a tile action even if their
+    /// passenger has an earlier seat. Area effects still visit both bodies.
+    pub fn occupant(&self, at: GridPos) -> Option<&Unit> {
+        self.units()
+            .filter(|u| u.occupies(at))
+            .min_by_key(|u| u.down.is_some())
     }
 
     pub fn unit(&self, id: UnitId) -> Option<&Unit> {
@@ -872,7 +910,10 @@ impl Battle {
         }
     }
     pub fn outcome(&self) -> Option<Outcome> {
-        self.objective.result(self)
+        match &self.withdrawal {
+            Some(w) => self.withdrawal_result(w),
+            None => self.objective.result(self),
+        }
     }
 
     /// Whether `command` would succeed, without applying it. For the view and the enemy
@@ -1034,7 +1075,7 @@ impl Battle {
         match command {
             Command::Shove { unit, at } => {
                 let actor = self.unit(unit)?;
-                if let Some(u) = self.units().find(|u| u.occupies(at)) {
+                if let Some(u) = self.occupant(at) {
                     Some((hit_chance(actor.pos(), at, u.facing()), None))
                 } else {
                     self.crowd.occupies(at).then_some((BASE_HIT_CHANCE, None))
@@ -1082,12 +1123,16 @@ impl Battle {
         let initial = self.active();
         self.check_hands(grid, command)?;
         self.apply_command(grid, &mut effects, command, roll)?;
+        if matches!(command, Command::Secure { .. } | Command::Abandon { .. }) {
+            return Ok(effects);
+        }
         let actor = if matches!(
             command,
             Command::PullCivilian { .. }
                 | Command::Drop { .. }
                 | Command::Interact { .. }
                 | Command::Shove { .. }
+                | Command::Extract { .. }
                 | Command::Trial { .. }
         ) {
             initial
@@ -1177,7 +1222,10 @@ impl Battle {
         }
         // A unit dying is violence to anyone who sees where it fell (ADR 0025).
         for (id, pos) in ids.into_iter().zip(before) {
-            if self.unit(id).is_none() && !self.trial().is_some_and(|w| w.escaped().contains(&id)) {
+            if self.unit(id).is_none()
+                && self.safe_agent(id).is_none()
+                && !self.trial().is_some_and(|w| w.escaped().contains(&id))
+            {
                 effects.acts.push(Act {
                     at: pos,
                     noise: Noise::Quiet,
@@ -1204,6 +1252,11 @@ impl Battle {
         match command {
             Command::Trial { unit, order } => self.trial_order(grid, unit, order),
             Command::FileTrial(_) => Err(BattleError::Unavailable),
+            Command::CarryAgent { unit, target } => self.carry_agent(grid, unit, target),
+            Command::SetDownAgent { unit, to } => self.lower_agent(grid, unit, to),
+            Command::Extract { unit } => self.extract(grid, unit),
+            Command::Secure { unit } => self.close_operation(unit, true),
+            Command::Abandon { unit } => self.close_operation(unit, false),
             Command::Shove { unit, at } => {
                 self.shove(grid, effects, unit, at, roll == AttackRoll::Hit)
             }
@@ -1443,7 +1496,7 @@ impl Battle {
                     .find(|(actor, _)| actor.id == id)
                     .ok_or(BattleError::UnknownUnit)?;
                 actor.pos = to;
-                self.crowd.follow(id, to);
+                self.follow_passengers(id, to);
                 effects.events.push(Event::Moved { unit: id, to });
             }
         }
@@ -1535,10 +1588,11 @@ impl Battle {
             let victims: Vec<_> = self
                 .units()
                 .filter(|u| u.cells().any(|p| blast.area.contains(&p)))
-                .map(Unit::pos)
+                .map(Unit::id)
                 .collect();
-            for p in victims {
-                self.hurt_at(effects, p, blast.profile.unit_damage);
+            // A carrier and their passenger share a cell. Resolve each body once.
+            for id in victims {
+                self.hurt_unit(effects, id, blast.profile.unit_damage);
             }
             self.crowd
                 .injure(&blast.area, blast.source, blast.profile.unit_damage);
@@ -1645,7 +1699,7 @@ impl Battle {
                 u.facing = dir;
             }
         }
-        self.crowd.follow(id, to);
+        self.follow_passengers(id, to);
         self.advance_patrol(id, to);
         Ok(())
     }
@@ -2015,7 +2069,9 @@ impl Battle {
             let occupied = self.units.iter().any(|(u, _)| {
                 u.side == Side::Squad && u.down.is_none() && Some(u.pos) == self.objective.points[0]
             });
-            self.objective.progress = if occupied {
+            self.objective.progress = if self.extraction_enabled() && self.objective.progress >= 2 {
+                2
+            } else if occupied {
                 self.objective.progress.saturating_add(1)
             } else {
                 0
@@ -2025,10 +2081,15 @@ impl Battle {
             return;
         }
         self.round_number += 1;
-        self.round = Round::new(self.units.iter().map(|(u, _)| Entry {
-            unit: u.id,
-            initiative: u.initiative,
-        }));
+        self.round = Round::new(
+            self.units
+                .iter()
+                .filter(|(u, _)| self.survivor().is_none() || u.id != withdrawal::SURVIVOR)
+                .map(|(u, _)| Entry {
+                    unit: u.id,
+                    initiative: u.initiative,
+                }),
+        );
     }
 
     /// Windows that have witnessed a horror turn into enemies before civilians move, so a
@@ -2080,6 +2141,7 @@ impl Battle {
         effects: &mut ActionEffects,
         id: UnitId,
     ) -> Result<(), BattleError> {
+        self.drop_agent(id);
         self.set_watch(id, 0);
         let was_down = self.is_knocked_down(id);
         self.add_condition(id, Status::KnockedDown, KNOCKDOWN_TURNS)?;
@@ -2175,6 +2237,7 @@ impl Battle {
         if let Some(pos) = self.unit(id).map(Unit::pos) {
             self.crowd.unload(id, pos, false);
         }
+        self.drop_agent(id);
         self.drop_register(id);
         if self.unit(id).is_some_and(|u| u.kind == UnitKind::Bulwark) {
             effects.amarant_loss = effects.amarant_loss.saturating_add(BULWARK_VALUE);

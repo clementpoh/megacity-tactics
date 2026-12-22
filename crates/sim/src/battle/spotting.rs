@@ -94,6 +94,12 @@ impl Battle {
         let scout = s.scout;
         if let Some((agent, _)) = self.units.iter_mut().find(|(u, _)| u.id == scout) {
             agent.record_deed(Knack::Spotter);
+        } else if let Some(agent) = self
+            .withdrawal
+            .as_mut()
+            .and_then(|w| w.safe.get_mut(&scout))
+        {
+            agent.record_deed(Knack::Spotter);
         }
     }
 }

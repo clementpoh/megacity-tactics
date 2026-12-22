@@ -43,7 +43,7 @@ pub fn command_for_click(grid: &TileGrid, battle: &Battle, cell: GridPos) -> Opt
         return None;
     }
     let orthogonal = distance(me.pos(), cell) == 1;
-    let occupant = battle.units().find(|u| u.occupies(cell));
+    let occupant = battle.occupant(cell);
     if let Some(u) = occupant {
         return (u.side() != me.side()).then_some(Command::Attack {
             unit: me.id(),
@@ -107,7 +107,7 @@ pub(crate) fn shot_for_cell(grid: &TileGrid, battle: &Battle, cell: GridPos) -> 
     if me.side() != Side::Squad
         || me.weapon().is_none()
         || battle.outcome().is_some()
-        || battle.crowd().passenger(me.id()).is_some()
+        || battle.carrying(me.id())
     {
         return None;
     }

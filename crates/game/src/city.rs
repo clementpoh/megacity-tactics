@@ -283,6 +283,16 @@ fn city_keys(
     if selection.screen != Screen::Map {
         if keys.just_pressed(BACK) || pressed(Bind::Landmarks) || click == Some(Action::Back) {
             match (selection.screen, selection.office) {
+                (Screen::Office, OfficePage::History(id, _))
+                    if city
+                        .campaign
+                        .roster()
+                        .missing()
+                        .iter()
+                        .any(|(s, _)| s.id == id) =>
+                {
+                    selection.office = OfficePage::Roster;
+                }
                 (Screen::Office, OfficePage::History(id, _)) => {
                     selection.office = city
                         .campaign
@@ -507,7 +517,7 @@ fn city_keys(
             if let Some(&key) = DISTRICTS.get(index) {
                 keys.clear_just_pressed(bindings.key(key));
             }
-            sim.launch(plan);
+            sim.launch_campaign(plan, &city.campaign);
             if let Some(mut fog) = fog {
                 *fog = FogMemory::default();
             }
@@ -1009,13 +1019,68 @@ mod tests {
         assert_eq!(battle.refusal(), None);
         app.update();
         let mut app = load();
+        let mut alternative = app.world().resource::<CityLayer>().campaign.clone();
         let mut battle = app.world_mut().resource_mut::<BattleSim>();
-        for _ in 0..180 {
-            if battle.battle().unwrap().outcome().is_some() {
+        let mut checked_contact = false;
+        for _ in 0..320 {
+            let b = battle.battle().unwrap();
+            if b.outcome().is_some() {
                 break;
             }
-            battle.send(Command::EndTurn);
+            let unit = b.active().unwrap();
+            let actor = b.unit(unit).unwrap();
+            let from = actor.pos();
+            let grid = battle.state().grid();
+            // Elias stays safe even if no agent gets out after him.
+            if !checked_contact && b.primary_complete() && actor.side() == sim::battle::Side::Squad
+            {
+                let mut cut_off = battle.state().clone();
+                sim::replay::apply(
+                    &mut cut_off,
+                    &sim::replay::Command::Battle(Command::Abandon { unit }),
+                )
+                .unwrap();
+                let failed = sim::results::mission_report(&cut_off, plan.context);
+                assert_eq!(failed.outcome, Some(Outcome::EnemyWon));
+                assert!(failed.primary_complete());
+                assert!(
+                    failed
+                        .assistance
+                        .contains(&sim::results::Assistance::EvacuatedStaff {
+                            helper: SoldierId(1)
+                        })
+                );
+                alternative.debrief(&failed).unwrap();
+                assert!(alternative.history(rin).any(|e| matches!(
+                    e.event,
+                    sim::city::ServiceEvent::Contact {
+                        disposition: sim::city::Disposition::Rescued,
+                        ..
+                    }
+                )));
+                assert_eq!(alternative.memorial().count(), 0);
+                checked_contact = true;
+            }
+            let command = if !b.primary_complete() || actor.side() != sim::battle::Side::Squad {
+                Command::EndTurn
+            } else if b.holds_field() {
+                Command::Secure { unit }
+            } else if grid.is_exit(from) {
+                Command::Extract { unit }
+            } else {
+                grid.exits()
+                    .iter()
+                    .filter_map(|&p| sim::path::find_path(grid, from, p, |p| !b.grid_free(p)))
+                    .min_by_key(|p| p.cost)
+                    .and_then(|p| p.steps.first().copied())
+                    .map(|to| Command::Move { unit, to })
+                    .filter(|&cmd| b.check(grid, cmd).is_ok())
+                    .unwrap_or(Command::EndTurn)
+            };
+            battle.send(command);
+            assert_eq!(battle.refusal(), None);
         }
+        assert!(checked_contact);
         let report = battle.dispatch(plan).unwrap().report().unwrap();
         assert_eq!(report.outcome, Some(Outcome::SquadWon));
         let old_hash = sim::replay::pre_assistance_state_hash(battle.state());
@@ -1245,7 +1310,7 @@ mod tests {
         assert_eq!(battle.location(), Some(location));
         assert_eq!(
             sim::replay::state_hash(battle.state()),
-            sim::replay::state_hash(&plan.start())
+            sim::replay::state_hash(&plan.start().with_extraction(None))
         );
     }
 
@@ -1459,7 +1524,13 @@ mod tests {
             }
             let unit = b.active().unwrap();
             if b.unit(unit).unwrap().side() == sim::battle::Side::Squad {
-                battle.send(sim::battle::Command::Ignite { unit });
+                if b.round_number() >= 10 {
+                    battle.send(sim::battle::Command::Abandon { unit });
+                    break;
+                }
+                if unit.0 != 4 {
+                    battle.send(sim::battle::Command::Ignite { unit });
+                }
             }
             battle.send(sim::battle::Command::EndTurn);
         }
@@ -1473,9 +1544,20 @@ mod tests {
         crate::saves::install(&mut restored, path).unwrap();
         restored.update();
         let c = restored.world().resource::<CityLayer>().campaign.clone();
-        assert_eq!(c.memorial().count(), 4);
+        assert_eq!(c.memorial().count(), 3);
+        assert_eq!(c.roster().missing().len(), 1);
         let id = c.memorial().next().unwrap().agent;
         click(&mut restored, Action::Office);
+        let missing = c.roster().missing()[0].0.id;
+        click(&mut restored, Action::History(missing, 0));
+        assert!(
+            restored
+                .world_mut()
+                .query::<&Text>()
+                .iter(restored.world())
+                .any(|s| s.contains("Failed · Missing"))
+        );
+        click(&mut restored, Action::Back);
         click(&mut restored, Action::Memorial);
         click(&mut restored, Action::History(id, 0));
         for line in ["Joined the Bureau", "Lost", "Back to memorial"] {

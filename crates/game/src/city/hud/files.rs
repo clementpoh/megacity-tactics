@@ -441,6 +441,15 @@ impl Layout {
                 self.knack_profiles(p, roster);
                 return;
             }
+            for (person,district) in roster.missing() {
+                let area=c.district(*district).map_or("Unknown district",|d|d.name);
+                let lead=if roster.recovery_target(*district)==Some(person.id){" · Search on next visit"}else{""};
+                p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..row(4.) })
+                    .with_children(|p| {
+                        p.spawn(self.label(format!("{} · Missing in {area}{lead}",person.id.name()),14.,CORAL,true));
+                        self.button(p, Action::History(person.id,0), "Record");
+                    });
+            }
             for member in roster.members() {
                 let soldier = member.soldier;
                 let slot = ready.and_then(|l| l.members().position(|s| s.id == soldier.id));

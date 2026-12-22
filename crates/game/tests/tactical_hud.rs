@@ -1150,3 +1150,94 @@ fn bulwark_study_previews_both_sides_and_preserves_the_recording() {
     expected.sort_unstable();
     assert_eq!(hashes, expected);
 }
+
+#[test]
+fn tram_abandonment_requires_confirmation_and_cancel_keeps_the_turn() {
+    use sim::replay::state_hash;
+    let mut app = battle();
+    app.world_mut()
+        .resource_mut::<BattleSim>()
+        .launch_trial(sim::battle::trial::TrialKind::LastTram, None)
+        .unwrap();
+    app.update();
+    let original = state_hash(app.world().resource::<BattleSim>().state());
+    for attempt in 0..3 {
+        for key in [
+            KeyCode::Enter,
+            KeyCode::Enter,
+            KeyCode::ArrowUp,
+            KeyCode::Enter,
+        ] {
+            press(&mut app, key);
+        }
+        assert!(shows(&mut app, "Abandon operation?"));
+        assert!(shows(&mut app, "S4 · Missing"));
+        assert!(shows(&mut app, "Mira Vey still inside"));
+        assert!(shows(&mut app, "Senate request unfinished"));
+        let sim = app.world().resource::<BattleSim>();
+        assert_eq!(state_hash(sim.state()), original);
+        assert!(sim.log().is_empty());
+        match attempt {
+            0 => press(&mut app, KeyCode::Escape),
+            1 => {
+                app.world_mut().resource_mut::<BattleSim>().restart();
+                press(&mut app, KeyCode::Enter);
+            }
+            _ => press(&mut app, KeyCode::Enter),
+        }
+    }
+    let sim = app.world().resource::<BattleSim>();
+    assert_eq!(sim.log().len(), 1);
+    assert_eq!(
+        sim.battle().unwrap().outcome(),
+        Some(sim::battle::Outcome::EnemyWon)
+    );
+}
+
+#[test]
+fn orchard_exit_preview_names_the_founder_and_cancels_without_spending_the_turn() {
+    use sim::{replay::state_hash, turn::UnitId};
+    let mut app = battle();
+    let unit = UnitId(4);
+    {
+        let mut sim = app.world_mut().resource_mut::<BattleSim>();
+        sim.launch_study(megacity_tactics::playtest::Study::OrchardSearch);
+        for order in [
+            Command::EndTurn,
+            Command::EndTurn,
+            Command::Move {
+                unit,
+                to: GridPos { x: 1, y: 4, z: 1 },
+            },
+            Command::Move {
+                unit,
+                to: sim::orchard::EXITS[0],
+            },
+        ] {
+            sim.send(order);
+            assert_eq!(sim.refusal(), None);
+        }
+    }
+    app.update();
+    assert!(shows(&mut app, "At exit"));
+    let sim = app.world().resource::<BattleSim>();
+    let before = (state_hash(sim.state()), sim.log().len());
+    for key in [KeyCode::Escape, KeyCode::Enter] {
+        for _ in 0..3 {
+            press(&mut app, KeyCode::Enter);
+        }
+        assert!(shows(&mut app, "Leaving this mission · Ren"));
+        assert!(shows(&mut app, "Agents still standing inside · 4"));
+        let sim = app.world().resource::<BattleSim>();
+        assert_eq!((state_hash(sim.state()), sim.log().len()), before);
+        press(&mut app, key);
+    }
+    let sim = app.world().resource::<BattleSim>();
+    let b = sim.battle().unwrap();
+    assert_eq!(sim.log().len(), before.1 + 1);
+    assert!(b.safe_agent(unit).is_some());
+    assert!(b.unit(unit).is_none());
+    assert!(!b.queue_ids().any(|id| id == unit));
+    assert_eq!(b.outcome(), None);
+    assert!(shows(&mut app, "1 out"));
+}

@@ -40,8 +40,7 @@ bystanders complete it, even if everyone stays upstairs. Stabilise a bleeding
 bystander for 2 AP. Use the patient’s menu to pull them back or pick them up.
 A carrier can hand a patient over on any of the three exits. If fewer than
 three bystanders survive, the mission fails. The five missing
-workers remain unaccounted for. The case file, dialogue, lift outage,
-individual extraction and campaign handoff remain proposals.
+workers remain unaccounted for. The separate Morning Shift study adds the case file, dialogue, lift outage and individual extraction.
 
 For a repeatable visual check, run
 `cargo run --example calyx_landmarks_check -- /tmp/orchard 1440 810 orchard`.
@@ -78,8 +77,7 @@ three safe until the squad makes contact.
 
 The two tactical recordings cover the walk to the landing and the search
 respectively. The lift sequence plays between them. The report separates
-bystanders, agents still standing, Tomas and the five missing workers.
-Individual extraction, the campaign handoff and Tomas’s return are still to come.
+bystanders, each agent’s fate, Tomas and the five missing workers. Extract individually, carry downed colleagues out or recover the field when clear. The campaign handoff and Tomas’s return are still to come.
 
 For a visual check, run
 `cargo run --example calyx_landmarks_check -- /tmp/morning 1280 720 morning-shift`.
@@ -156,7 +154,7 @@ When the squad first sees the Silt, replace the search prompt with a public evac
 
 For the trial, get three bystanders out using the existing evacuation count. Count anyone already safe, including people moved before contact. Seed enough eligible bystanders even if one turns. State clearly that these are people in the arcade. The five workers are still missing.
 
-If someone has gone ahead, let a colleague stay with them or take a nearby exit. Demonstrate [individual extraction](recovery.md#leaving-the-section) when someone first reaches safety. If an agent goes down, offer the existing stabilisation action and preview the proposed slower carry route. If nobody falls, skip that lesson. All five remaining agents can get out.
+If someone has gone ahead, let a colleague stay with them or take a nearby exit. Demonstrate [individual extraction](recovery.md#leaving-the-section) when someone first reaches safety. If an agent goes down, offer the existing stabilisation action and preview the slower carry route. If nobody falls, skip that lesson. All five remaining agents can get out.
 
 ### 6. The first file
 

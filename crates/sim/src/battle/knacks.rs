@@ -66,7 +66,12 @@ impl Battle {
 
     pub(super) fn credit_evacuations(&mut self, previous: usize) {
         for civilian in &self.crowd.evacuated()[previous..] {
-            for (agent, _) in &mut self.units {
+            for agent in self
+                .units
+                .iter_mut()
+                .map(|(u, _)| u)
+                .chain(self.withdrawal.iter_mut().flat_map(|w| w.safe.values_mut()))
+            {
                 if let Some(i) = agent
                     .evacuation_orders
                     .iter()

@@ -1,6 +1,10 @@
 //! Persistent identities and debrief accounting (ADR 0037). UnitId is a seat on one sortie.
 use crate::{
-    battle::{Battle, Outcome},
+    battle::{
+        Battle, Outcome,
+        withdrawal::{Fate, FieldReport},
+    },
+    heat::DistrictId,
     turn::UnitId,
 };
 
@@ -262,6 +266,7 @@ pub struct Member {
 pub struct Roster {
     seed: u64,
     members: Vec<Member>,
+    missing: Vec<(Soldier, DistrictId)>,
     losses: u64,
     next: u64,
 }
@@ -281,6 +286,7 @@ impl Roster {
         Self {
             seed,
             members,
+            missing: vec![],
             losses: 0,
             next: STARTING_AGENTS as u64 + 1,
         }
@@ -332,19 +338,77 @@ impl Roster {
             ready_day: day,
         });
     }
-    pub(crate) fn settle(&mut self, returns: &[Service], day: u64) {
+    pub fn missing(&self) -> &[(Soldier, DistrictId)] {
+        &self.missing
+    }
+    pub fn recovery_target(&self, district: DistrictId) -> Option<SoldierId> {
+        self.missing
+            .iter()
+            .find(|(_, d)| *d == district)
+            .map(|(s, _)| s.id)
+    }
+    pub(crate) fn settle(
+        &mut self,
+        returns: &[Service],
+        day: u64,
+        district: DistrictId,
+        field: Option<&FieldReport>,
+    ) -> bool {
+        if let Some(f) = field {
+            if f.agents.len() != returns.len()
+                || f.agents
+                    .iter()
+                    .zip(returns)
+                    .enumerate()
+                    .any(|(i, ((seat, fate), service))| {
+                        usize::from(seat.0) != i + 1
+                            || service.after.is_some()
+                                != matches!(fate, Fate::Extracted | Fate::Recovered)
+                    })
+                || f.survivor.map(|(id, _)| id) != self.recovery_target(district)
+            {
+                return false;
+            }
+            if let Some((id, fate)) = f.survivor
+                && fate != Fate::Missing
+                && let Some(i) = self.missing.iter().position(|(s, _)| s.id == id)
+            {
+                let (soldier, _) = self.missing.remove(i);
+                if fate == Fate::Dead {
+                    self.losses += 1;
+                } else {
+                    // Hiring limits never prevent a colleague coming home.
+                    let slot = self.members.partition_point(|m| m.soldier.id.0 < id.0);
+                    self.members.insert(
+                        slot,
+                        Member {
+                            soldier,
+                            ready_day: day + 1 + RECOVERY_DAYS,
+                        },
+                    );
+                }
+            }
+            for ((_, fate), r) in f.agents.iter().zip(returns) {
+                if *fate == Fate::Missing {
+                    self.missing.push((r.before, district));
+                }
+            }
+        }
         self.members.retain_mut(|member| {
             let Some(r) = returns.iter().find(|r| r.before.id == member.soldier.id) else {
                 return true;
             };
             let Some(soldier) = r.after else {
-                self.losses += 1;
+                if !self.missing.iter().any(|(s, _)| s.id == r.before.id) {
+                    self.losses += 1;
+                }
                 return false;
             };
             member.soldier = soldier;
             member.ready_day = day + 1 + if r.wounded { RECOVERY_DAYS } else { 0 };
             true
-        })
+        });
+        true
     }
 }
 
@@ -390,9 +454,14 @@ pub(crate) fn report(b: &Battle) -> Vec<Service> {
         .members()
         .enumerate()
         .map(|(i, before)| {
-            let returning = b
-                .unit(UnitId(i as u16 + 1))
-                .filter(|u| u.down().is_none() || outcome == Outcome::SquadWon);
+            let id = UnitId(i as u16 + 1);
+            let returning = if b.extraction_enabled() {
+                b.safe_agent(id)
+                    .or_else(|| b.unit(id).filter(|_| b.holds_field()))
+            } else {
+                b.unit(id)
+                    .filter(|u| u.down().is_none() || outcome == Outcome::SquadWon)
+            };
             match returning {
                 Some(u) => {
                     let mut service = Service::returned_with_practice(

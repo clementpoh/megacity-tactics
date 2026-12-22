@@ -15,7 +15,13 @@ Launch suggests the first ready agents up to field strength. [ADR 0048](0048-bur
 
 A lethal hit drops a deployed agent to zero HP, clears AP and Watch, and ends their current activation if active. The body holds its cell. A down agent cannot see, hold the seal, visit an objective or keep a battle running. Enemies seek standing agents. Further lethal damage, including continued burning, kills a down agent. Adjacent rescue uses the same open-corner rule as melee. Stabilising switches the timer to unconsciousness. The agent stands at the end of the last skipped activation and acts on their next turn.
 
-A win brings down agents home. A defeat loses them. A standing survivor returns even if a contract fails. Everyone brought home after going down needs recovery, including an agent who woke during the mission. Death permanently removes a soldier. Other survivors are ready next day. HP resets at deployment.
+On fresh campaign dispatches, the Last Tram and the Morning Shift search, the active agent may extract for 0 AP at an exit. Remove their turn and sight but retain wounds and earned credit. A living agent left on contested ground is missing. A standing agent with no standing enemy can finish immediately and recover all living colleagues. The same recovery applies on a final departure from a clear section. Confirm departures, recovery and abandonment before recording an order.
+
+An adjacent agent can pick up one downed colleague for 1 AP. Carrying occupies both hands, doubles movement and lift costs and leaves bleeding active. The patient can receive first aid but cannot wake on the carrier. Set down on an adjacent clear tile for 1 AP or extract together. Knockdown or loss of the carrier releases the patient on the spot. A shared tile still exposes each occupant once to area damage.
+
+The campaign keeps missing people in service order within each incident, oldest incident first. On a later deployment in the district, place the first unresolved case on a reachable free tile as a stable patient with no activation. Recovery restores the original identity and prior skills even if replacements filled the hiring limit. A confirmed death closes the case. Otherwise an unresolved case stays open. Earlier journals without individual extraction retain their old settlement rules.
+
+Everyone brought home after going down needs recovery, including an agent who woke during the mission. Death permanently removes a soldier. Other survivors are ready next day. HP resets at deployment.
 
 Only a completed debrief awards growth, exactly once. Surviving deployed agents gain toughness. Ranged hits that damage standing enemies count toward aim, including reactions and stray hits on enemies. Melee, misses and damage to friends, civilians or property give no credit. One unpaired hit carries forward until the mission or career cap is reached. Extra hits at the cap are discarded. Aim enters the preview and roll before the final probability clamp. Growth leaves AP and initiative unchanged. Starting Reflex now adds to initiative under ADR 0048.
 
@@ -31,7 +37,7 @@ Keep career deed counts per agent. Each milestone automatically fills one of thr
 
 - **Quickdraw** takes six direct Quick hits. Discount the first Quick of each activation by 0.5 AP. A miss consumes it, a refusal preserves it and Delay resumes the same activation.
 - **Sentinel** takes four direct Guard hits. One Guard payment allows two reactions before the next activation. Each consumes one charge even on a miss. Each qualifying step can trigger at most one reaction per watcher.
-- **Medic** takes three successful stabilisations. The same rescue immediately wakes the patient at 1 HP. The wound still requires recovery.
+- **Medic** takes three successful stabilisations. The rescue immediately wakes a patient at 1 HP when they have a tile to themselves. The wound still requires recovery.
 - **Usher** takes six civilians reaching an exit after the agent personally ordered them out. Independent departures and issuing an order alone give no credit. A valid adjacent order for 1 AP also directs eligible civilians within two cells of the agent, including diagonals, on the same level and visible before turning. Press and people already evacuating are excluded.
 
 The [deed thresholds](../../crates/sim/src/soldiers/knacks.rs) double as the earned state. Headquarters shows progress and closed slots. Debrief lists new counts and unlocks. Tactical previews reflect the actual effects.
@@ -65,7 +71,7 @@ The following values live in [soldiers.rs](../../crates/sim/src/soldiers.rs) exc
 | STARTING_AGENTS | 4 | Prototype starters |
 | FIELD_SIZE | 6 | Ordinary deployment limit |
 | LEGACY_FIELD_SIZE | 4 | Limit when replaying earlier deployments |
-| ROSTER_LIMIT | 6 | Total places including recovering agents |
+| ROSTER_LIMIT | 6 | Hiring limit including recovering agents |
 | RECRUIT_COST | 40 | Funding per hire |
 | BLEED_OUT_TURNS | 3 | Own skipped turns before death |
 | STABILISE_AP | 2 | Cost paid by the rescuer |

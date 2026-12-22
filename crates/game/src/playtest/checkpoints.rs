@@ -28,11 +28,11 @@ impl Start {
     }
 
     pub fn launch(&self, sim: &mut BattleSim) -> std::io::Result<FogMemory> {
-        let (commands, health) = match self.recording {
+        let start = match self.recording {
             Some((bytes, hash)) => trial_commands(bytes, self.kind, Some(hash))?,
-            None => (Vec::new(), true),
+            None => super::TrialStart::fresh(self.kind),
         };
-        sim.start_trial(self.kind, commands, health)
+        sim.start_trial(self.kind, start)
     }
 }
 
@@ -61,7 +61,7 @@ pub(crate) const STARTS: [Start; 9] = [
         LastTram,
         "Leave or wait for Mira?",
         include_bytes!("checkpoints/tram-exit.jsonl"),
-        0x5398a60ad9eeb8fd,
+        0x07c0507ed790dcf8,
     ),
     Start::full(DryLedger),
     Start::at(
