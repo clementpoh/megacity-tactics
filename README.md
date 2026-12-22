@@ -251,6 +251,16 @@ Use `floors` for a revealed view of every floor in both wings of each area
 type. The last digit is the local level, counting up from zero. For example,
 `0460.png` through `0464.png` show the five decks of the excavation.
 
+For a [Glasshouse before and after comparison](docs/design/fittings.md#glasshouse-visual-study),
+run `cargo run --example calyx_landmarks_check -- /tmp/seedling-before 1440 810 glasshouse`.
+After the change, run it again with `/tmp/seedling-after` as the output directory.
+Match the five PNGs by filename to compare the aisle at eye level, the galleries,
+the overhead view and a glass case before and after damage. Use the
+[location review](docs/design/art-direction.md#reviewing-a-location) to check the
+result in play with `cargo run -- --section amarant`.
+For a staged daylight reveal, use `glasshouse-window` in a fresh output directory.
+The [Glasshouse study](docs/design/fittings.md#glasshouse-visual-study) includes the video encoding command.
+
 ## Tactical view
 
 The upper right panel gives the objective and current progress. Gold arrows mark

@@ -76,7 +76,7 @@ A section should identify itself from the squad entrance. Repeat its materials u
 | Space | At the entrance | Beyond the aisle |
 | --- | --- | --- |
 | Senate | A clerk’s ledger, green desk lamp and crimson runner | Fluted columns, delegates’ benches, a private box and draped galleries |
-| Amarant | Trees in terracotta pots, pale green tiles and framed glass | Irrigated beds, suspended paths, nursery roofs and lily pools |
+| Amarant Glasshouse | Labelled seedlings, terracotta pots and brass-trimmed glass cases | Irrigation channels, suspended walks and a glazed arch with plum flower banners |
 | Caisson | Ribbed metal plates, amber work lamps and service machinery | A gantry, jacketed pumps, lines and shaft braces in cool shadow |
 | Residential tower | Timber boards, cushions and a shared landing | Beds, kitchen stools, laundry, framed walls and a tea table |
 | Market | Produce under striped awnings and a tiled lane | Storefronts and delivery crates flanking an open lane |
@@ -88,6 +88,18 @@ Repeat the owner's emblem on the lift apron and in the paving. Calm staff wear t
 Each of the 30 area types has an interrupted routine. In the five studies a ballot desk, seedling tray, time clock, breakfast tray or fruit scale marks the interruption. The incident letter describes what stopped. The object and the original objective position offer short details on hover while in sight. Keep these details on their grid cells so cutaways, fog and destruction still work. Cyan crosses identify working controls. Gold marks the assignment.
 
 The lift carries the floor number. The apron changes with the dispatch. Look for abandoned luggage during an evacuation, a medical case during a rescue, loose documents during an investigation, passes during infiltration, a cordon during containment or an overturned stool during combat. Cut away the near ceiling as the player rotates. Keep the brass perimeter visible so adjoining spaces read as continuations. Check once with normal fog and again with the full terrain visible in the [section studies](../../README.md#try-a-section-directly).
+
+### Reviewing a location
+
+The [Glasshouse’s Seedling Walk](fittings.md#glasshouse-visual-study) is our first visual benchmark. At eye level, a green runner leads between the channels to a brass sunburst over the arch. A school group left before collecting its seedlings. Each plant already has a name. From above, the tall plants and vault on the near side cut away. The low beds still frame the walk, and the opaque glass cases show where sight stops.
+
+Use the same review process for each major location in Daymark.
+
+1. **Write a short scene brief.** Pick architectural or photographic references and say what each contributes. Describe the scale, materials, source of light and signs of use. Who comes here on an ordinary day? What did they leave unfinished?
+2. **Frame the space early.** Check the rough shapes from the squad entrance, at eye level and from above. Include an upper floor where the decks overlap. Pick one destructible fitting for a close view. Save the starting frames and keep the layout, camera positions, resolution and animation timing fixed across passes.
+3. **Compare materials and light.** Put matching frames side by side. Check whether the owner, main route and depth between floors still read at playing distance. Use the close view to catch problems such as brass trim flickering through a glass lid.
+4. **Watch it in play.** Review movement at normal speed. Rotate the camera, change floors and break the fitting. With fog and the HUD on, check that the squad, civilians, cover, exits and movement previews stay legible. Use the [inspection tools](fittings.md#inspection-tools) for motion and frame timing.
+5. **Keep the strongest pass.** Save each pass separately. Record what improved, what regressed and what the next change should preserve. If a new arch hides a route, compare it with the last clear view before adding more detail.
 
 ### Vertical scale
 

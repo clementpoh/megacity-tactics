@@ -1,4 +1,4 @@
-//! Moving subassemblies share the fitting's local origin and material.
+//! Moving subassemblies share the fitting's local origin.
 //! The parent owns fog, level visibility and destruction.
 use super::*;
 use crate::{
@@ -6,15 +6,21 @@ use crate::{
 };
 
 #[derive(Component)]
-pub(crate) struct Moving(pub(crate) Piece);
+pub(crate) enum Moving {
+    Fitting(Piece),
+    Irrigation,
+}
 
 impl Moving {
     fn pose(&self, p: GridPos, t: f32) -> Transform {
         let phase = 0.63 * f32::from(p.x) + 0.38 * f32::from(p.y);
-        match self.0 {
+        let Self::Fitting(piece) = *self else {
+            return glasshouse::drip(t + phase);
+        };
+        match piece {
             Fern | Planter => {
                 let gust = (1.7 * t - phase).sin() + 0.32 * (3.2 * t - phase).sin();
-                let pivot = up(if self.0 == Fern { 0.46 } else { 0.53 });
+                let pivot = up(if piece == Fern { 0.46 } else { 0.53 });
                 let bend = Quat::from_rotation_z(0.061 * gust)
                     * Quat::from_rotation_x(0.027 * (t + phase).sin());
                 Transform::from_translation(pivot - bend * pivot).with_rotation(bend)
@@ -98,9 +104,17 @@ mod tests {
             .world_mut()
             .spawn((CellPos(pos), Visibility::Inherited))
             .id();
-        let ids = [Fern, Planter, Press, Machine, Rollers].map(|piece| {
+        let ids = [
+            Moving::Fitting(Fern),
+            Moving::Fitting(Planter),
+            Moving::Fitting(Press),
+            Moving::Fitting(Machine),
+            Moving::Fitting(Rollers),
+            Moving::Irrigation,
+        ]
+        .map(|motion| {
             app.world_mut()
-                .spawn((ChildOf(cell), Moving(piece), Transform::IDENTITY))
+                .spawn((ChildOf(cell), motion, Transform::IDENTITY))
                 .id()
         });
         app.update();
@@ -121,6 +135,8 @@ mod tests {
             .visible
             .insert(pos);
         app.update();
-        assert_ne!(poses(&app), first);
+        for (resumed, frozen) in poses(&app).into_iter().zip(first) {
+            assert_ne!(resumed, frozen);
+        }
     }
 }

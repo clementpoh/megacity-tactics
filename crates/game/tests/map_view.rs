@@ -415,6 +415,36 @@ fn an_aqueduct_flood_stays_on_the_paving_beside_the_recessed_channel() {
 }
 
 #[test]
+fn nursery_drippers_disappear_with_their_planter() {
+    use megacity_tactics::{CellPos, battle_view::BattleSim, playtest};
+    let (_, plan) = playtest::sections()
+        .find(|(name, _)| *name == "amarant")
+        .unwrap();
+    let mut sim = BattleSim::new(plan.start());
+    sim.launch(plan);
+    let mut app = map_app(sim.start().grid().clone());
+    app.insert_resource(sim);
+    app.update();
+    let drippers = |world: &mut World| {
+        world
+            .query::<(&Name, &ChildOf)>()
+            .iter(world)
+            .filter(|(name, _)| name.as_str() == "Nursery drippers")
+            .map(|(_, parent)| world.get::<CellPos>(parent.parent()).unwrap().0)
+            .collect::<std::collections::BTreeSet<_>>()
+    };
+    let mut intact = drippers(app.world_mut());
+    let pos = intact.pop_first().unwrap();
+    assert_eq!(
+        app.world().resource::<DrawnCells>().model(pos),
+        Some("Planter")
+    );
+    app.world_mut().resource_mut::<MapGrid>().0.damage(pos, 100);
+    app.update();
+    assert_eq!(drippers(app.world_mut()), intact);
+}
+
+#[test]
 fn wreckage_matches_the_original_fitting_and_clears_with_repairs() {
     use megacity_tactics::{battle_view::BattleSim, playtest};
     use sim::sites::Area::*;

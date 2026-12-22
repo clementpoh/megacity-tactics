@@ -20,6 +20,9 @@ use sim::{
     results::Disclosure,
 };
 
+mod visitors;
+pub use visitors::Visitors;
+
 pub(crate) mod checkpoints;
 
 const VERSION: u8 = 18;

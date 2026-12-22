@@ -35,7 +35,7 @@ pub(super) fn mark(
     // These wear surfaces are on the moving head, not the fixed housing.
     if let Model::Built(Fitting::Furniture(piece @ (Piece::Machine | Piece::Rollers))) = model.model
     {
-        commands.entity(root).insert(Moving(piece));
+        commands.entity(root).insert(Moving::Fitting(piece));
     }
     let surface = |v: Vec2| {
         let Vec2 { x, y } = v;

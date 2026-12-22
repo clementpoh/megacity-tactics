@@ -4,6 +4,7 @@
 //! Use "morning-shift" for the investigation and search, or "personnel" for hiring and squad review.
 //! Append `sections` after the dimensions for six sets of tactical views.
 //! Use `playtests` for city and trial controls, including a remapped shortcut.
+//! Use `amarant` to see the Glasshouse deployment and both terrain views.
 //! Use `areas` instead for one front section per area in registry order.
 //! Frame 0 of each set uses normal fog. Frames 1 and 2 are terrain studies.
 //! Use `cutaways` for the six studies with fog on throughout. Compare
@@ -11,11 +12,15 @@
 //! Use `floors` to step down through every deck in both wings of each area.
 //! Use `finishes` for the opening, full section, top deck detail and entry-floor detail.
 //! Use `readability` for both wings with fog, reverse views and explicit floor selection.
+//! Use `glasshouse` for fixed street, gallery, overview and damage comparisons.
+//! Use `glasshouse-window` for a staged daylight reveal at 30 fps.
 //! Use `motion` for a 30 fps inspection reel of moving scenery and damage.
 //! Use `fixtures` for before, midpoint and settled frames of five interactions.
 //! Use `profile` for CSV frame intervals (area, levels, view, samples, mean, median, p95 in ms).
 //! The offscreen target keeps the capture size independent of display scaling.
 
+#[path = "calyx_landmarks_check/glasshouse.rs"]
+mod glasshouse;
 #[path = "calyx_landmarks_check/motion.rs"]
 mod motion;
 #[path = "calyx_landmarks_check/profile.rs"]
@@ -75,6 +80,11 @@ fn main() {
         std::time::Duration::from_secs_f32(1. / 30.),
     ))
     .add_systems(PostStartup, setup);
+    if matches!(mode.as_deref(), Some("glasshouse" | "glasshouse-window")) {
+        glasshouse::setup(&mut app, mode.as_deref() == Some("glasshouse-window"));
+        app.run();
+        return;
+    }
     if mode.as_deref() == Some("fixtures") {
         motion::fixtures(&mut app);
         app.run();
@@ -115,7 +125,7 @@ fn main() {
         profile::setup(&mut app);
     } else if matches!(
         mode.as_deref(),
-        Some("sections" | "areas" | "cutaways" | "floors" | "finishes" | "readability")
+        Some("amarant" | "sections" | "areas" | "cutaways" | "floors" | "finishes" | "readability")
     ) {
         let readability = mode.as_deref() == Some("readability");
         let floors = mode.as_deref() == Some("floors");
@@ -156,6 +166,7 @@ fn main() {
             megacity_tactics::playtest::areas().collect()
         } else {
             megacity_tactics::playtest::sections()
+                .filter(|(name, _)| mode.as_deref() != Some("amarant") || *name == "amarant")
                 .map(|(_, p)| p)
                 .collect()
         };

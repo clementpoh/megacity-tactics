@@ -24,7 +24,7 @@ Run `cargo run --example calyx_landmarks_check -- /tmp/calyx-finishes 1280 720 f
 
 ## Motion, damage and visibility
 
-The planter base, press housing and conveyor stay fixed. The foliage bends from the soil, the press head moves vertically, the load slides over the rollers and the fan turns around its hub. Each moving mesh is shared by all copies of the fitting. The height table includes the moving part at rest. Remembered objects hold their last pose. A lift carriage follows the passenger during the vertical segment of a ride.
+The planter base, press housing and conveyor stay fixed. The foliage bends from the soil, the press head moves vertically, the load slides over the rollers and the fan turns around its hub. Copies of the same variant share a moving mesh. Remembered objects hold their last pose. A lift carriage follows the passenger during the vertical segment of a ride.
 
 A broken cell keeps a low silhouette of its original fitting, such as a split seat frame, bent casing or broken pane. The starting plan supplies this detail even on a restored map. Gas and power failures leave scorch marks. Fresh impacts throw fragments, with dust reserved for materials other than glass and metal. A repair clears the marks with the rubble.
 
@@ -39,6 +39,32 @@ Use the capture command above with one of these final arguments in place of `fin
 - `motion` captures a 30 fps sequence of planting, channels, machinery, seating and windows. This study damages only the displayed grid and runs without a campaign.
 - `profile` prints CSV rows beginning with `profile`, followed by area, level count, view, sample count and mean, median and 95th percentile frame intervals in milliseconds. Each view discards 45 warm-up frames and measures 120 consecutive wall-clock intervals. The opening uses normal fog. The revealed overview draws all levels. Compare the same resolution and build settings with other builds stopped. These offscreen intervals include the app and renderer and do not measure display refresh or GPU time alone.
 
+### Glasshouse visual study
+
+The Seedling Walk is a public nursery. Follow the green runner between the irrigation channels to the fanlight and plum Amarant standards. A pair of satchels and a pressed flower on a worksheet tie the labels on the pots to a school visit. The opposite bench holds a watering can and a trowel. Both Glasshouse wings share this dressing.
+
+The low beds remain in view when the tall planting and vault cut away. Overhead ribs cast shadows through the cutaway without blocking the camera. A darker porcelain finish marks the damp paving beside permanent channels. The cases have brushed brass edging and a reflective film over opaque coloured panes that mark the sight boundary. The film and trim disappear with the case. Drippers and foliage freeze outside current sight and disappear with their planter.
+
+Run `cargo run --example calyx_landmarks_check -- /tmp/seedling-walk 1440 810 glasshouse` to capture the same five frames after each change. Keep each run in a separate directory. The study uses the Amarant investigation layout without actors, fog or HUD.
+
+| PNG | View | Check |
+| --- | --- | --- |
+| 0000 | Eye level on the entry floor | Clear aisle, planting silhouettes and the arch at the end of the walk |
+| 0001 | Upper galleries | Separation of the decks and clearance above the planting |
+| 0002 | Entry floor from above | Paths, cover and the near edge cutaway |
+| 0003 and 0004 | One glass case, intact and broken | The case disappears with its cell and leaves glass debris. Damage affects only the display copy. |
+
+For the [location review](art-direction.md#reviewing-a-location), run the capture again with `amarant` in place of `glasshouse` and a fresh output directory. The first frame shows deployment with fog, actors and UI. The following two reveal terrain for inspection.
+
+To check motion and the Window reveal in daylight, capture the nine-second study at 30 frames per second.
+
+```sh
+cargo run --example calyx_landmarks_check -- /tmp/seedling-visitors 1440 810 glasshouse-window
+ffmpeg -framerate 30 -i /tmp/seedling-visitors/%04d.png -frames:v 270 -c:v libx264 -pix_fmt yuv420p -crf 16 /tmp/seedling-visitors.mp4
+```
+
+Watch the drippers, the bench and then the visitors under the fanlight. The example stages three figures and plays the game's Window animation. It never reads a hidden civilian identity, issues a battle command or writes a campaign save. Use `amarant` to check the actual mission.
+
 ## Pools and channels
 
 Built-in pools and the Reservoir ward service channels have a bed at −0.090, water at 0.134 and stone coping at 0.200 with a brass strip reaching 0.204. These heights use the same local origin as the furniture. Only the outer edges of a basin have coping. The ripple pattern repeats every four tiles. Each cell keeps its own visibility and electrical effects. Narrow channels carry moving glints along the banks. Spills and charged water have no glints.
@@ -51,7 +77,9 @@ The bench top sits at 0.5925 and the cabinet top at 0.6880. Centre attachments a
 
 ## Measured catalogue
 
-The maximum comes from the highest vertex in each [cached fitting](../../crates/game/src/city/fittings.rs), including attachments. Values are rounded to four decimal places. The catalogue test checks this table against the generated meshes.
+The catalogue test measures the highest vertex of each [standard fitting](../../crates/game/src/city/fittings.rs), including attachments and moving parts at rest. Values are rounded to four decimal places.
+
+The [Glasshouse nursery](../../crates/game/src/city/fittings/glasshouse.rs) supplies its own meshes for `Fern`, `Planter` and `Window`. They share the wear heights and debris types below. Their maximum heights can differ. Separate tests check that the nursery pieces fit their cells and clear the gallery, and that the winter garden stays outside the playable grid.
 
 | Piece | Maximum | Wear height | Debris |
 | --- | ---: | ---: | --- |
