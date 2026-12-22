@@ -156,6 +156,7 @@ Coverage refers to this build. The [chapter](opening-chapter.md#playable-investi
 | 0050.reference | The committed rules reference matches the page generated from the simulation | Not built | none | none | 2026-12-22 |
 | 0050.sightings | A creature card is earned when the squad first sees it and survives a reload | Not built | none | none | 2026-12-22 |
 | 0050.spoilers | Missing cards are never shown or counted, and an unturned Window is never hinted at | Not built | none | none | 2026-12-22 |
+| 0050.stages | A creature card gains lines from observation, defeats and completed studies, and defeats never reveal a research finding | Not built | none | none | 2026-12-22 |
 | 0016.heat | Heat organ study spends funding, raises exposure and spread and briefs future squads | Built | `city/research.rs`, `battle/stoker.rs` | `a_paid_study_takes_one_city_day_and_briefs_every_later_squad` | 2026-12-20 |
 | 0016.web | Research is an evidence-driven web, open from day one | Partly | U8 only in `city/research.rs` | `stoker_samples_require_a_successful_case_and_a_restored_lab` | 2026-12-20 |
 | 0016.custody | Inspection, research, sharing and preservation respect condition, custody and who knows each fact | Not built | none | none | 2026-12-20 |

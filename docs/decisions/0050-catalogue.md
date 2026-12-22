@@ -23,11 +23,13 @@ Option 3.
 - **New kinds cannot be forgotten.** Creatures, surfaces and clouds map to cards through a `match` with no catch-all arm, so adding a kind fails to compile until someone gives it a card or states that it has none.
 - **Descriptions contain no digits.** They live in the game crate, also matched exhaustively. A test rejects digits, so every number comes from a fact.
 - **The reference is generated.** A `sim` example writes `docs/design/reference.md`, with a link from each card to its decision record. A `sim` test fails when the committed page is out of date, so hosted CI catches it.
-- **Sightings are derived.** The battle collects the kinds the squad has seen and the campaign keeps them at debrief. They stay outside the state hash. Restoring a save replays its missions, which rebuilds the list, so the journal format does not change.
+- **Creature cards fill in by stages.** Seeing a creature, seeing what it does, defeating a number of them and studying it each add lines, under [these rules](../design/interface/catalogue.md#how-a-creatures-card-fills-in). The count never reveals a research finding. Tactical hints use the same earned lines, while forecasts and warnings always show.
+- **Progress is derived.** The battle collects the kinds and behaviours the squad has seen and the creatures defeated, and the campaign keeps them at debrief. They stay outside the state hash. Restoring a save replays its missions, which rebuilds the progress, so the journal format does not change.
 - **The player sees only earned cards,** under the [rules for when a card appears](../design/interface/catalogue.md#when-a-card-appears).
 
 ## Consequences
 
+- Each earned behaviour needs a signal for the moment the squad sees it, and the existing tactical hints have to check the card first.
 - Changing a tunable number also means regenerating the reference.
 - Design pages can link to the reference instead of repeating built values. Existing pages change only when someone edits them for another reason.
 - Rules that are behaviour rather than numbers, such as live water killing Silt, become named facts. The compiler cannot prove those match the rules, so each needs an existing rule test behind it.

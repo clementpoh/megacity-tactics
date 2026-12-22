@@ -19,11 +19,13 @@ The reference says what a rule's numbers are now. The [decision records](../../d
 
 A card in the game might read:
 
-> **SILT** · Sighted, day 6
+> **SILT** · First seen day 6 · 2 defeated
 >
 > It came at us through the flood water. On the dry steps it slowed to a crawl and kept turning back.
 >
-> 4 HP · Double AP on dry ground · Dies after 2 turns out of water · Dies in live water
+> 4 HP · Double AP on dry ground
+>
+> _Seen in the field:_ dies in live water
 
 ## When a card appears
 
@@ -32,19 +34,33 @@ A card in the game might read:
 | Issued weapons | Day one | The Bureau bought them |
 | Water, live water, fire, steam | Day one | Everyone in Daymark knows what they do |
 | A creature | When an agent first sees it | The team reports it, even if the mission fails |
-| A laboratory finding | When its study completes | It adds a line to that creature's card, as the heat organ would for the Stoker. Any later finding adds another. |
+| The rest of a creature's card | Line by line, as below | The Bureau learns by watching, by experience and in the laboratory |
 
-- **The Catalogue agrees with the battle screen.** It never hides something a tactical panel already shows. A creature's card therefore includes its weakness from the first sighting, unless a study exists to reveal it.
+### How a creature's card fills in
+
+Clement, 2026-12-22: parts of a card should appear only after certain research, or after a number have been eliminated.
+
+| Stage | Earned by | Adds | Silt | Stoker |
+| --- | --- | --- | --- | --- |
+| Sighted | An agent sees one | Name, picture, HP, how it was moving | Slow on dry ground | Large body, breaks walls |
+| Observed | An agent sees the behaviour happen | That one behaviour or weakness | Dies in live water | Heals on dry ground, vents steam |
+| Experienced | 3 defeated across the campaign (placeholder) | Any behaviour or weakness not yet observed | Dies after 2 turns out of water | Flooding cools it |
+| Studied | Its [research project](../research.md#the-unknown-10) completes | The finding, which nothing else reveals | The Silt sample finding | Where the heat organ is |
+
+- **Watching is the main route, and the count is the safety net.** A player who electrifies the water on day one learns the weakness on day one. A player who only shoots still gets there. A capture counts as a defeat, so taking creatures alive never slows the card.
+- **The count never unlocks research findings.** Otherwise killing enough would replace the laboratory. The heat organ keeps its field route too: two agents seeing a Stoker still expose it for that mission, and the study makes the knowledge permanent.
+- **Hints follow the card, forecasts stay honest.** Advice such as "break the blue tank, then the orange conduit" waits until the line is earned. The result of the action being aimed, such as 0 damage against a Bulwark's plates, and warnings such as the Haymaker tile always show. Standalone studies keep all their hints.
+- **An unknown line is not listed.** The card shows the number defeated, but not what the next one brings.
 - **No empty slots.** Missing cards are not shown or counted. "5 of 12" would tell the player what is coming.
-- **Windows need care.** Their card appears once an agent sees one turn. It says that anyone could be a Window and never marks, counts or hints at an unturned one. The Veil and the sleeper have no card until the story reveals them.
-- **Restarting an attempt** discards its sightings, like its other events. Standalone studies add nothing to a campaign.
+- **Windows need care.** Their card appears once an agent sees one turn. It says that anyone could be a Window and never marks, counts or hints at an unturned one. Only turned Windows count as defeated. The Veil and the sleeper have no card until the story reveals them.
+- **Restarting an attempt** discards its sightings, observations and defeats, like its other events. Standalone studies add nothing to a campaign.
 
 ## First version
 
 Ten cards: the carbine, five creatures (Silt, Window, Stoker, Bulwark, Vatborn) and four surfaces (water, live water, fire, steam). Bulwark and Vatborn only appear in standalone studies today, so for now they show in the reference and not in a campaign.
 
 1. **Reference first.** Gather the facts in the simulation and generate the development page. This is useful without any interface.
-2. **Catalogue second.** Record sightings, then add the headquarters page and **Look up** in the tile menu.
+2. **Catalogue second.** Record sightings, observations and defeats, then add the headquarters page and **Look up** in the tile menu.
 
 Knacks, city systems and fixtures are the next candidates. Faction and history cards can wait until the story text settles.
 
@@ -58,9 +74,9 @@ Checked on `main` at `dbc490e`, 2026-12-22.
 | Weapons | One `Weapon` record, the carbine, with no name of its own. The other weapons exist only in the [equipment design](../equipment.md). | Little now. Give weapons an identity when loadouts arrive. |
 | Creatures | One `UnitKind` list, but HP sits in five files, movement and weaknesses are in the rules code, and names are typed out in several interface files. | Most of the first step |
 | Player text | Written into the interface code. Three knack descriptions repeat numbers by hand. | Replaced card by card |
-| Discovery | The campaign remembers the heat organ study and no sightings. | New, small |
+| Discovery | The campaign remembers the heat organ study, but no sightings, observations or defeats by kind. | New |
 
 ## Open questions
 
-- Should a weakness be earned instead, by seeing it work or studying the creature? That gives the lab more to reveal, but the tactical panels would have to hide it too. The [planned studies](../research.md) mostly teach something new instead, so this proposal shows the weakness on sight.
+- Is 3 the right number to defeat? Creatures that appear once per mission, such as the Stoker, may need fewer than Silt.
 - The district dossier says "Window risk" at spread 10 and "Flooding · Silt" at 20, possibly before the player has met either. Should it use a vaguer phrase until the card exists?
