@@ -162,32 +162,40 @@ Proposed 2026-12-22, after Clement asked that every creature the squad captures 
 
 ### Live specimens
 
-Clement, 2026-12-22: every enemy can be captured alive. The methods, findings and containment rules below are proposed.
+Clement, 2026-12-22: every enemy can be captured alive. The rules, findings and containment limits below are proposed.
 
 A live specimen opens the same study as a body, plus a second finding from watching it alive. This is the interrogation project of [ADR 0027](../decisions/0027-unconscious-bleeding-out-and-captives.md#5-what-a-captive-is-worth), extended to creatures. It is a second stage of the same study, so it adds nothing to the count.
 
-**Any creature can be taken on first meeting.** No project unlocks it. Each kind has its own method, built from the weakness or behaviour the player already plays around. "Knock out" means a non-lethal last hit, then Restrain (ADR 0027).
+**Capture comes out of ordinary play** (Clement, 2026-12-22). No creature has a special capture command, item or project. What works follows from three rules that hold for everything on the map:
 
-| Creature | How to take it alive | Live finding |
-| --- | --- | --- |
-| Window | Knock it out | Where the sleeper is looking: the district of the next Window case |
-| Afterimage | Film it for a full round while its witness is still on the map; the reel holds it | The event as it really happened, whatever the public footage shows |
-| Murmuration | Net the lead bird; the flock follows it into the cage | A flock ignores a soldier who has not moved this round |
-| Vatborn | Knock it out | Who made it: proof against House Amarant, to trade, file or hold |
-| Bulwark | Knock it out from behind the plates | The command tone: once a mission, a Bulwark loses its turn |
-| Silt | Drain the water around it. Stranded on dry floor it cannot move, so an adjacent soldier can jar it | Which mains it travels by: the next district where Silt will rise |
-| Seep | Break the pipe on both sides, then cut out the wall section between | It grows toward the tap: a bearing on Station Zero |
-| Borer | Knock it down with electrified water, then restrain it before it rises | Its tunnels: one hidden way into an undercity site |
-| Stoker | Flood it so it cannot heal, then knock it out with the organ intact | Its heat follows the city's power draw: a clue to the tap |
-| Keelworm | Cut it down to one living segment, then restrain that | Which shafts it uses, marked on undercity maps |
-| Fold | Carry its anchor out unbroken instead of destroying it | Where the other door leads: a second way into one site |
-| The Regard | Block it on every side until it is held in one closed room | It stirs before the sleeper does: a day's warning of a rise in spread |
-| Husk | Restrain the walking shell at 0 HP instead of burning it | What it keeps walking toward: a clue to what happened outside |
-| Shepherd | Break its anchors to drop the Fold, then knock it out | The call that Husks follow: once a mission, turn them away |
+1. **Knock it out.** A non-lethal last hit leaves a body unconscious, and Restrain keeps it down (ADR 0027).
+2. **Trap it.** A creature shut into a small space, with no way out by its own movement, is trapped. The size limit matters: every pool ends somewhere, so without it all Silt would count as caught already. If it is still trapped when the squad holds the field, it comes home. A creature that breaks walls is not trapped by one.
+3. **Pick it up.** An object can be carried out instead of destroyed.
+
+The table is a check that the rules reach every kind, not a list the player is given.
+
+| Creature | What the player already sees it do | So it can be taken by | Live finding |
+| --- | --- | --- | --- |
+| Window | Fights with a human body | Knocking it out | Where the sleeper is looking: the district of the next Window case |
+| Afterimage | Returns while its witness is on the map | Trapping it in a closed room while the witness is still there | The event as it really happened, whatever the public footage shows |
+| Murmuration | Each bird drops in one hit | Knocking out a bird with a non-lethal hit | A flock ignores a soldier who has not moved this round |
+| Vatborn | Fights hand to hand | Knocking it out | Who made it: proof against House Amarant, to trade, file or hold |
+| Bulwark | Its plates stop hits from the front | Knocking it out from behind | The command tone: once a mission, a Bulwark loses its turn |
+| Silt | Cannot leave the water | Draining its pool until only a puddle is left | Which mains it travels by: the next district where Silt will rise |
+| Seep | Spreads along pipes | Trapping it by breaking the pipe on both sides | It grows toward the tap: a bearing on Station Zero |
+| Borer | Digs through walls, but live water knocks it down | Knocking it out, most safely while it is down | Its tunnels: one hidden way into an undercity site |
+| Stoker | Heals until it is flooded | Knocking it out, once water stops the healing | Its heat follows the city's power draw: a clue to the tap |
+| Keelworm | Splits when a middle segment is cut | Knocking out a piece once it is cut short | Which shafts it uses, marked on undercity maps |
+| Fold | Ends when its anchor is destroyed | Picking the anchor up instead | Where the other door leads: a second way into one site |
+| The Regard | Is stopped by walls and steam | Trapping it between them | It stirs before the sleeper does: a day's warning of a rise in spread |
+| Husk | Keeps walking at 0 HP, so it cannot be knocked out | Trapping the shell in a closed room | What it keeps walking toward: a clue to what happened outside |
+| Shepherd | Cannot be harmed until its anchors break | Knocking it out after that | The call that Husks follow: once a mission, turn them away |
+
+**How the player finds out.** The game never lists a recipe. A creature that has been knocked out or trapped says so when the player points at it, with "Comes home if you hold the field". Because fighting well already means stranding Silt or cutting a pipe, the first capture can happen by accident. The player then knows the rule and can try it on the next creature.
 
 - **The sleeper stays out of reach.** Holding the Regard holds one glance, not the thing that is looking.
 - **The squad has to hold the field.** Large bodies cannot be carried out, so a withdrawal leaves them behind.
-- **Live is harder than dead.** Most methods cost extra turns next to something dangerous, or rule out the quick kill: electrified water kills Silt and a Bulwark, and an Aimed hit ruins the Stoker's organ.
+- **Live is harder than dead.** It costs extra turns next to something dangerous, or rules out the quick kill: electrified water kills Silt and a Bulwark, and an Aimed hit ruins the Stoker's organ.
 
 **Holding them.** Live creatures go to the headquarters Containment room, which must be restored first. It has few places, and large creatures take more than one, so the player chooses what to keep. Each creature held adds researcher exposure and daily spread. Without a free place, a captured creature is killed for its body or sold. Selling it before the study finishes loses the study, as ADR 0027 already says.
 
@@ -195,7 +203,7 @@ A live specimen opens the same study as a body, plus a second finding from watch
 
 - **The ending gates are reachable.** Blind it starts at H1. Sever has two routes, A4 and H8. Ending the Wellspring dependency is H4.
 - **Act 1 has enough work.** S1 to S6, A1 and A2, the conventional projects from early deals, and the act 1 studies (U1 to U4, U11 and U12) give up to 17 projects before act 2's enemies appear.
-- **Restraint and medicine both feed captives** (ADR 0027), so knocking creatures out at range or with a baton needs a Pax or Amarant deal, or stolen gear. An unarmed strike is non-lethal too, but slow. Several creatures are taken with terrain instead.
+- **Restraint and medicine both feed captives** (ADR 0027), so knocking creatures out at range or with a baton needs a Pax or Amarant deal, or stolen gear. An unarmed strike is non-lethal too, but slow. Trapping a creature needs no gear at all.
 
 ## Open
 
@@ -205,4 +213,6 @@ A live specimen opens the same study as a body, plus a second finding from watch
 - Whether 52 is too many for a short campaign. Trimming conventional second projects (C2, C7, C9, C11, C13) would leave 47.
 - Whether technology from the set pieces (H12, H14) arrives with enough campaign left to use it.
 - How many places Containment has, what each creature held costs per day, and whether one can break out.
-- Which item nets a Murmuration's lead bird, films an Afterimage or jars a Silt, and whether they take a belt slot.
+- How small a space counts as trapped, in cells.
+- Whether trapped creatures should end the mission at once, or whether the squad must keep them trapped for a round or more.
+- Whether a closed door is enough to trap an Afterimage or a Husk, or whether it needs a locked or blocked one.

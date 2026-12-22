@@ -88,7 +88,7 @@ Coverage refers to this build. The [chapter](opening-chapter.md#playable-investi
 | 0027.bleedout | A bleeding campaign agent dies after three skipped turns or another lethal hit | Built | `battle/casualties.rs` | `bleeding_expires_and_a_second_hit_is_fatal` | 2026-12-20 |
 | 0027.commands | Stabilise for 2 AP, restraint pending | Partly | `battle/casualties.rs` | `adjacent_rescue_costs_two_and_wakes_after_three_skips` | 2026-12-20 |
 | 0027.captives | A restrained captive stays down and no longer wakes | Not built | none | none | 2026-12-19 |
-| 0027.capture_all | Every enemy kind can be captured alive by its own method, held in limited Containment places | Not built | none (methods proposed) | none | 2026-12-22 |
+| 0027.capture_all | Every enemy kind can be captured alive by knocking it out, trapping it or picking it up, and held in limited Containment places | Not built | none (rules proposed) | none | 2026-12-22 |
 | 0029.use | Ranged hits on enemies give credit, misses and melee do not | Built | `battle.rs` | `missed_shots_and_melee_give_no_aim_credit` | 2026-12-20 |
 | 0029.aim | Aim gains one per two hits up to four per mission and thirty overall | Built | `soldiers.rs` | `aim_credit_and_stat_caps_hold_across_missions` | 2026-12-20 |
 | 0029.toughness | Toughness adds one HP per survival up to ten extra | Built | `soldiers.rs` | `aim_credit_and_stat_caps_hold_across_missions` | 2026-12-20 |

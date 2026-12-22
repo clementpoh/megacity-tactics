@@ -63,10 +63,11 @@ No randomness is added: whether a hit downs a target is decided by its damage, a
 Clement (2026-12-22): "you should be able to capture all of the enemies, that's one of the things that made apocalypse interesting". This replaces the default immunity he agreed to on 2026-12-17.
 
 - **Every kind has a way to be taken alive** from the first meeting, with no research needed. The sleeper is not a unit and stays out of reach.
-- **Proposed: the method belongs to the kind.** Some are knocked out and restrained like a human enemy. Others are stranded, netted, cut out of a wall or boxed in, using the weakness the player already knows. The [list of methods](../design/research.md#live-specimens) is part of the research design.
+- **Capture comes out of ordinary play** (Clement, the same day: how you capture each one "should come out naturally in the game play"). There are no recipes, special items or commands per kind.
+- **Proposed: three rules cover every kind.** Knock it out and restrain it, as in this record. Trap it, by shutting it into a small space that no move of its own can take it out of. Or pick it up, if it is an object such as a Fold's anchor. A trapped creature does not count as standing, and comes home if the agency holds the field. Which rule works follows from how the kind already moves and fights ([check against the roster](../design/research.md#live-specimens)).
 - **Proposed: captives need room.** Live creatures are held in the headquarters Containment room, which has few places.
 
-One stun rule for every kind would be simpler to build and learn. It is not recommended because it would make every capture the same baton fight, and it does not fit kinds with no body, such as Folds and the Regard.
+Two alternatives were set aside. A separate method for each kind was drafted first, and it asked the player to memorise recipes and carry special items. Knocking out alone is simpler still, but it does not fit kinds with no body, such as Folds and the Regard.
 
 ### 3. New commands
 
