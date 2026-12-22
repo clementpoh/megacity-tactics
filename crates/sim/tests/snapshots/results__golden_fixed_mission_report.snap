@@ -4,6 +4,7 @@ assertion_line: 175
 expression: "mission_report(&end, mission(Stance::Uninvited))"
 ---
 MissionReport {
+    field: None,
     soldiers: [],
     assistance: [],
     outcome: Some(
@@ -25,6 +26,7 @@ MissionReport {
         ): 1,
     },
     evacuated: 0,
+    protection: None,
     civilians_hurt: 0,
     civilians_dead: 0,
     standing: StandingChange {

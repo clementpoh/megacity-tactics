@@ -1,6 +1,10 @@
 //! Persistent identities and debrief accounting (ADR 0037). UnitId is a seat on one sortie.
 use crate::{
-    battle::{Battle, Outcome},
+    battle::{
+        Battle, Outcome,
+        withdrawal::{Fate, FieldReport},
+    },
+    heat::DistrictId,
     turn::UnitId,
 };
 
@@ -36,16 +40,33 @@ pub enum Down {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SoldierId(pub u64);
+// Keep the six original badges distinct from ordinary starters and applicants.
+const FOUNDER_BASE: u64 = 1 << 32;
+pub const TOMAS: SoldierId = SoldierId(FOUNDER_BASE + 2);
+pub const FOUNDERS: [&str; FIELD_SIZE] = ["Sera", "Tomas", "Imani", "Ren", "Cass", "Vale"];
 impl SoldierId {
+    fn founder(self) -> Option<usize> {
+        let index = usize::try_from(self.0.checked_sub(FOUNDER_BASE + 1)?).ok()?;
+        (index < FOUNDERS.len()).then_some(index)
+    }
     const NAMES: [&str; 12] = [
         "Mara", "Ivo", "Nell", "Sol", "Rin", "Tavi", "Ada", "Kit", "Juno", "Basil", "Uma", "Teo",
     ];
+    pub fn file_number(self) -> String {
+        match self.founder() {
+            Some(i) => format!("F{:03}", i + 1),
+            None => format!("{:04}", self.0),
+        }
+    }
     pub fn given_name(self) -> &'static str {
+        if let Some(i) = self.founder() {
+            return FOUNDERS[i];
+        }
         Self::NAMES[(self.0.saturating_sub(1) % Self::NAMES.len() as u64) as usize]
     }
     pub fn name(self) -> String {
         let name = self.given_name();
-        if self.0 <= Self::NAMES.len() as u64 {
+        if self.founder().is_some() || self.0 <= Self::NAMES.len() as u64 {
             name.into()
         } else {
             format!("{name} {}", self.0)
@@ -147,6 +168,27 @@ pub struct Lineup {
     growth: Growth,
 }
 impl Lineup {
+    // Only the authored search can have a vacant seat in the middle.
+    pub(crate) fn founders() -> Self {
+        Self {
+            slots: std::array::from_fn(|i| {
+                let id = FOUNDER_BASE + i as u64 + 1;
+                (id != TOMAS.0).then(|| Soldier::green(id))
+            }),
+            growth: Growth::Specialists,
+        }
+    }
+    pub(crate) fn is_opening(self) -> bool {
+        self.slots[1].is_none() && self.slots[2].is_some()
+    }
+
+    pub(crate) fn seats(self) -> impl Iterator<Item = (UnitId, Soldier)> {
+        self.slots
+            .into_iter()
+            .enumerate()
+            .filter_map(|(i, s)| Some((UnitId(i as u16 + 1), s?)))
+    }
+
     pub(crate) fn study() -> Self {
         let mut scout = Soldier::green(1);
         for _ in 0..Knack::Spotter.threshold() {
@@ -262,6 +304,7 @@ pub struct Member {
 pub struct Roster {
     seed: u64,
     members: Vec<Member>,
+    missing: Vec<(Soldier, DistrictId)>,
     losses: u64,
     next: u64,
 }
@@ -271,6 +314,19 @@ impl Default for Roster {
     }
 }
 impl Roster {
+    pub(crate) fn founders(seed: u64) -> Self {
+        Self {
+            members: Lineup::founders()
+                .members()
+                .map(|soldier| Member {
+                    soldier,
+                    ready_day: 1,
+                })
+                .collect(),
+            ..Self::new(seed)
+        }
+    }
+
     pub(crate) fn new(seed: u64) -> Self {
         let members = (1..=STARTING_AGENTS as u64)
             .map(|id| Member {
@@ -281,6 +337,7 @@ impl Roster {
         Self {
             seed,
             members,
+            missing: vec![],
             losses: 0,
             next: STARTING_AGENTS as u64 + 1,
         }
@@ -323,7 +380,7 @@ impl Roster {
     }
     fn candidate_id(&self, day: u64) -> Option<SoldierId> {
         let id = self.next.max(day.checked_add(STARTING_AGENTS as u64)?);
-        (id < u64::MAX && self.members.len() < ROSTER_LIMIT).then_some(SoldierId(id))
+        (id < FOUNDER_BASE && self.members.len() < ROSTER_LIMIT).then_some(SoldierId(id))
     }
     pub(crate) fn enlist(&mut self, soldier: Soldier, day: u64) {
         self.next = soldier.id.0 + 1;
@@ -332,19 +389,74 @@ impl Roster {
             ready_day: day,
         });
     }
-    pub(crate) fn settle(&mut self, returns: &[Service], day: u64) {
+    pub fn missing(&self) -> &[(Soldier, DistrictId)] {
+        &self.missing
+    }
+    pub fn recovery_target(&self, district: DistrictId) -> Option<SoldierId> {
+        self.missing
+            .iter()
+            .find(|(_, d)| *d == district)
+            .map(|(s, _)| s.id)
+    }
+    pub(crate) fn settle(
+        &mut self,
+        returns: &[Service],
+        day: u64,
+        district: DistrictId,
+        field: Option<&FieldReport>,
+    ) -> bool {
+        if let Some(f) = field {
+            if f.agents.len() != returns.len()
+                || f.agents.iter().zip(returns).any(|((_, fate), service)| {
+                    service.after.is_some() != matches!(fate, Fate::Extracted | Fate::Recovered)
+                })
+                || f.survivor.map(|(id, _)| id) != self.recovery_target(district)
+            {
+                return false;
+            }
+            if let Some((id, fate)) = f.survivor
+                && fate != Fate::Missing
+                && let Some(i) = self.missing.iter().position(|(s, _)| s.id == id)
+            {
+                let (soldier, _) = self.missing.remove(i);
+                if fate == Fate::Dead {
+                    self.losses += 1;
+                } else {
+                    // Hiring limits never prevent a colleague coming home.
+                    let order = |id: SoldierId| (id.founder().is_none(), id.0);
+                    let slot = self
+                        .members
+                        .partition_point(|m| order(m.soldier.id) < order(id));
+                    self.members.insert(
+                        slot,
+                        Member {
+                            soldier,
+                            ready_day: day + 1 + RECOVERY_DAYS,
+                        },
+                    );
+                }
+            }
+            for ((_, fate), r) in f.agents.iter().zip(returns) {
+                if *fate == Fate::Missing {
+                    self.missing.push((r.before, district));
+                }
+            }
+        }
         self.members.retain_mut(|member| {
             let Some(r) = returns.iter().find(|r| r.before.id == member.soldier.id) else {
                 return true;
             };
             let Some(soldier) = r.after else {
-                self.losses += 1;
+                if !self.missing.iter().any(|(s, _)| s.id == r.before.id) {
+                    self.losses += 1;
+                }
                 return false;
             };
             member.soldier = soldier;
             member.ready_day = day + 1 + if r.wounded { RECOVERY_DAYS } else { 0 };
             true
-        })
+        });
+        true
     }
 }
 
@@ -387,12 +499,15 @@ pub(crate) fn report(b: &Battle) -> Vec<Service> {
         return vec![];
     };
     lineup
-        .members()
-        .enumerate()
-        .map(|(i, before)| {
-            let returning = b
-                .unit(UnitId(i as u16 + 1))
-                .filter(|u| u.down().is_none() || outcome == Outcome::SquadWon);
+        .seats()
+        .map(|(id, before)| {
+            let returning = if b.extraction_enabled() {
+                b.safe_agent(id)
+                    .or_else(|| b.unit(id).filter(|_| b.holds_field()))
+            } else {
+                b.unit(id)
+                    .filter(|u| u.down().is_none() || outcome == Outcome::SquadWon)
+            };
             match returning {
                 Some(u) => {
                     let mut service = Service::returned_with_practice(

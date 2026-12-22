@@ -1,4 +1,4 @@
-//! Megacity Tactics: app entry point.
+//! App entry point for Daymark: The Slumbering City.
 //!
 //! Wires plugins together. Game rules live in `sim`; the map view lives in the
 //! `megacity_tactics` library (see AGENTS.md, "Architecture principles").
@@ -17,6 +17,7 @@ fn main() -> std::io::Result<()> {
     let mut args = std::env::args_os().skip(1);
     let mut section = None;
     let mut morning = false;
+    let mut opening = false;
     let mut trial = None;
     use megacity_tactics::playtest::Study;
     let mut study = None;
@@ -44,6 +45,8 @@ fn main() -> std::io::Result<()> {
                 study = Some(Study::Stoker);
             } else if id == "stoker-large" {
                 study = Some(Study::LargeStoker);
+            } else if id == "vatborn" {
+                study = Some(Study::Vatborn);
             } else if id == "bulwark" {
                 study = Some(Study::Bulwark);
             } else if id == "east-ward" {
@@ -60,7 +63,7 @@ fn main() -> std::io::Result<()> {
                     .ok_or_else(|| {
                         std::io::Error::other(concat!(
                             "choose a section with --section ",
-                            "senate|amarant|caisson|residence|market|excavation|stoker|stoker-large|bulwark|east-ward|last-tram|dry-ledger|orchard|morning-shift"
+                            "senate|amarant|caisson|residence|market|excavation|pax|stoker|stoker-large|bulwark|vatborn|east-ward|last-tram|dry-ledger|orchard|morning-shift"
                         ))
                     })?;
                 section = Some(plan);
@@ -77,14 +80,15 @@ fn main() -> std::io::Result<()> {
                 TrialKind::LastTram
             };
             trial = Some((kind, Some(std::path::PathBuf::from(file))));
-        } else if flag == "--campaign"
+        } else if (flag == "--campaign" || flag == "--opening")
             && let Some(file) = args.next()
             && args.next().is_none()
         {
+            opening = flag == "--opening";
             path = file.into();
         } else {
             return Err(std::io::Error::other(
-                "usage: megacity-tactics [--replay <file> | --campaign <save-file> | --section <name> | --resume-ward <recording> | --resume-tram <recording> | --resume-ledger <recording>]",
+                "usage: megacity-tactics [--replay <file> | --campaign <save-file> | --opening <save-file> | --section <name> | --resume-ward <recording> | --resume-tram <recording> | --resume-ledger <recording>]",
             ));
         }
     }
@@ -106,7 +110,7 @@ fn main() -> std::io::Result<()> {
             })
             .set(WindowPlugin {
                 primary_window: Some(Window {
-                    title: "Megacity Tactics".into(),
+                    title: "Daymark: The Slumbering City".into(),
                     ..default()
                 }),
                 ..default()
@@ -143,7 +147,11 @@ fn main() -> std::io::Result<()> {
         app.world_mut().resource_mut::<BattleSim>().launch(plan);
     } else {
         app.add_plugins(CityPlugin);
-        megacity_tactics::saves::install(&mut app, path)?;
+        if opening {
+            megacity_tactics::saves::install_opening(&mut app, path)?;
+        } else {
+            megacity_tactics::saves::install(&mut app, path)?;
+        }
     }
     app.run();
     Ok(())

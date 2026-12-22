@@ -34,7 +34,7 @@ At headquarters, show the cost of a consequential choice. Sending a specialist m
 3. **Who can teach or deploy?** Try one [specialist and a course](recruitment.md#first-implementation-trials). Verify the predicted cost of field duty and whether a trainee can finish when their mentor leaves. Repeat the recovery test with only headquarters staff left.
 4. **Who faced the risk?** Once duties identify the participants, preview individual [exposure](#stress-exposure-and-compromise) before hazardous work. Keep historical lab exposure on the lab file. Test [reclamation](recovery.md#reclamation) with the original service record intact.
 
-The [six-person Orchard Row study](opening-chapter.md#playable-orchard-row-study) runs separately. The campaign still starts with Mara, Ivo, Nell and Sol. These trials can begin before the full founding chapter is playable.
+The [six-person Orchard Row study](opening-chapter.md#playable-orchard-row-study) runs separately. The ordinary campaign starts with Mara, Ivo, Nell and Sol. In the [connected campaign](opening-chapter.md#play-the-connected-campaign), founders have permanent file numbers F001 through F006. Tomas’s F002 records the lift disappearance and the outcome of the inspector call. Later squad numbers can change freely.
 
 ## Playable files
 
@@ -58,7 +58,7 @@ Rin marks the service lift from the original site plan. That tells you where to 
 
 Open **B → File → Service record** after debrief. A successful mission with Rin records that she served on the team. If she stayed back, she can hear that colleagues rescued Elias without receiving field credit. A failed rescue leaves his whereabouts unconfirmed. An expired incident records local handling. None of those outcomes implies a death.
 
-The register lists the newest entries first. It records joining, deployments, wounds, losses, earned knacks and the outcome of personal calls. Open the roster for current staff and the memorial for former employees. Any later hire can bring a connection to a rescue at a matching workplace. Each contact can be the subject of only one call. See [ADR 0048](../decisions/0048-bureau-personnel.md) for how the first call is scheduled.
+The register lists the newest entries first. It records joining, deployments, wounds, losses, earned knacks and the outcome of personal calls. Open the roster for current staff and the memorial for confirmed deaths. Any later hire can bring a connection to a rescue at a matching workplace. Each contact can be the subject of only one call. See [ADR 0048](../decisions/0048-bureau-personnel.md) for how the first call is scheduled.
 
 ## Recognition and the memorial
 
@@ -68,7 +68,7 @@ When both employees survive, the person who benefited can volunteer on a later r
 
 After a permanent loss, **B → Memorial** lists the employee's name, former occupation, service dates, final site and latest recorded act of help if there is one. Select their file number for the original service record. A short career deserves a place even without a distinction.
 
-Only confirmed deaths appear here. When recovery cases arrive, keep [missing people](recovery.md#a-missing-persons-case) in open cases and people receiving care in recovery. A failed rescue or a closed Pax contract cannot establish a death. A return resumes the original file. Replaying the debrief must leave one entry per person. Give the player a quiet place to revisit these records without adding a ceremony, a reward or a compulsory decision.
+Only confirmed deaths appear here. Keep [missing people](recovery.md#a-missing-persons-case) in open cases and people receiving care in recovery. A failed rescue or a closed Pax contract cannot establish a death. A return resumes the original file. Replaying the debrief must leave one entry per person. Give the player a quiet place to revisit these records without adding a ceremony, a reward or a compulsory decision.
 
 ## One history per person
 
@@ -77,7 +77,7 @@ See [Shared memories and replacing a veteran squad](relationships.md) for how tw
 Generate a life in order. Choose a home and family, education or apprenticeship, employment, a reason to leave or stay, and a reason to apply. Check the dates, employer, district, existing addresses and connections. Give someone an ordinary interest outside work. A gardener might collect old tram tickets. A sinister secret is optional.
 
 - **Identity.** Keep a permanent person ID across civilian appearances, applications, service, captivity, treatment and retirement. A display name or a deployment slot can change. Reuse the survivor's established identity and facts when they apply.
-- **Appearance and culture.** Draw names, family traditions and mixed backgrounds from authored Calyx communities. Vary age, face, hair, build and accessories within the model range. Allow customisation and acquired scars. Never derive ability, temperament or potential from appearance, ancestry or naming tradition.
+- **Appearance and culture.** Draw names, family traditions and mixed backgrounds from authored Daymark communities. Vary age, face, hair, build and accessories within the model range. Allow customisation and acquired scars. Never derive ability, temperament or potential from appearance, ancestry or naming tradition.
 - **Personality.** Start with a temperament, two values and an optional flaw. Let them shape observations, disagreements and how someone tells a story. They do not routinely override orders.
 - **Connections.** Link relatives, friends and former colleagues to actual places and institutions. Keep relatives as records until a relevant section needs them. Instantiate them under ordinary civilian rules. A connection to a building alone is no proof that someone is inside.
 - **Relationships.** Use friendship, mentorship, rivalry, respect, trust, grief and resentment. No romance, flirting or romantic progression between squad members. Spouses and partners can exist outside the Bureau. Leave divorce out of authored and generated histories. Include stable families, single people and ordinary good news.
@@ -96,7 +96,7 @@ Author these records using the same occupations, connections and story events av
 | Imani, 31 | Her mother is a retired teacher. The Amarant mentor who trained her also helped her family. | Accept a treatment offer that gives the clinic access to a colleague's records. |
 | Ren, 46 | Collects transit maps. His husband works in education and their adult son is considering an off-world post. | Ask an archivist to save plans due for destruction and expose the Bureau's interest in them. |
 | Cass, 29 | Helps at the family food stall and organises neighbourhood festivals. A childhood friend has joined Skyward. | Give the public reassurance about an incident in a street where she knows the witnesses. |
-| Vale, 23 | A recent civic graduate fascinated by the other enclaves. A classmate works for Panorama. | A chance to leave Calyx arrives just as the classmate offers a lead on an old broadcast. |
+| Vale, 23 | A recent civic graduate fascinated by the other enclaves. A classmate works for Panorama. | A chance to leave Daymark arrives just as the classmate offers a lead on an old broadcast. |
 
 Tomas and Ren have inspected sites together. Cass looks out for Vale. Sera and Cass agree on public duty and disagree on who should exercise authority. Let shared experiences change these relationships. An agent who brings Imani's mother to safety has a concrete reason to earn her trust.
 

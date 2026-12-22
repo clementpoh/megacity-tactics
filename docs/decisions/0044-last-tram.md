@@ -13,7 +13,7 @@ Run `cargo run -- --section last-tram`. The Market owner requests an evacuation 
 
 ## Departures and receipts
 
-Three bystanders (`TRAM_GOAL`) must leave. The player can stay after that. An active agent can leave permanently at any exit for 0 AP. The last standing agent inside leaving or being lost closes the case. Victory requires the three departures and at least one agent out. The existing evacuation count includes people who leave on their own. Issuing an order or watching someone walk toward an exit earns nothing by itself.
+Three bystanders (`TRAM_GOAL`) must leave. The player can stay after that. An active agent can leave permanently at any exit for 0 AP. The last standing agent inside leaving or being lost closes the case. Victory requires the three departures and at least one agent out or the field recovered. Fresh starts and the Mira checkpoint use [agent transport](0037-campaign-soldiers.md), field recovery and confirmed abandonment. A closing order lists the people left behind and open requests. Cancelling spends no time. The existing evacuation count includes people who leave on their own. Issuing an order or watching someone walk toward an exit earns nothing by itself.
 
 | Request | Offered at deployment if | Receipt earned when |
 | --- | --- | --- |
@@ -28,7 +28,7 @@ Both receipts can pay. Each adds +2 standing (`FAVOUR`, shared with East Ward) w
 
 Use the same isolated day, disclosure, compensation, and morning settlement as East Ward. Show the status of both offers before filing and the final balances, headline and reply afterwards. No second reward or heat charge comes from the headline. The register and its actions stay in the hospital.
 
-Version 10 introduced the trial name, shared orders and filing. [Version 11](0045-dry-ledger.md) adds The Dry Ledger. Version 16 records civilian health and rescue commands (ADR 0028). Attempts without a health flag keep their original injury rules. Version 9 hospital recordings retain their original command names on input and their state hashes. Campaign journal version 14 records the civilian health rules for campaign dispatches. Resuming checks the requested case and starts a fresh recording. The missing-worker and press-at-deployment variants are simulation fixtures. The separate proposal for a downed veteran and outside medical help remains a later playtest.
+Tactical version 19 and campaign journal version 17 record the impact rules, extraction rules and optional survivor ID together. Earlier attempts retain the flags present in their layout. Version 10 introduced the trial name, shared orders and filing. [Version 11](0045-dry-ledger.md) adds The Dry Ledger. Version 16 records civilian health and rescue commands (ADR 0028). Attempts without a health flag keep their original injury rules. Version 9 hospital recordings retain their original command names on input and their state hashes. Campaign journal version 14 records the civilian health rules for campaign dispatches. Resuming checks the requested case and starts a fresh recording. The missing-worker and press-at-deployment variants are simulation fixtures. The separate proposal for a downed veteran and outside medical help remains a later playtest.
 
 ## Playtests menu
 

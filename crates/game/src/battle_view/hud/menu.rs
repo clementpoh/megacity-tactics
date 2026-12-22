@@ -5,6 +5,7 @@ use crate::battle_view::{CombatPlayback, terrain};
 use crate::controls::{BACK, Bind, Bindings, CONFIRM, CONTEXT, SELECT};
 use crate::fog::FogMemory;
 use navigation::Cursor;
+use sim::battle::Command as Order;
 
 #[derive(Default, Clone, PartialEq)]
 pub(in crate::battle_view) enum Screen {
@@ -12,6 +13,12 @@ pub(in crate::battle_view) enum Screen {
     Closed,
     Pause,
     Confirm,
+    Leave {
+        revision: (u64, u64),
+        order: Order,
+        title: &'static str,
+        summary: String,
+    },
     Keys {
         page: usize,
         row: usize,
@@ -247,6 +254,16 @@ pub(in crate::battle_view) fn handle(
                 menu.screen = Screen::Confirm;
             }
         }
+        Screen::Leave {
+            revision, order, ..
+        } => {
+            if *revision != (sim.generation(), sim.version()) || pick == Some(Pick::Back) {
+                menu.screen = Screen::Closed;
+            } else if ready && (pick == Some(Pick::Confirm) || keys.just_pressed(CONFIRM)) {
+                sim.send(*order);
+                menu.screen = Screen::Closed;
+            }
+        }
         Screen::Confirm => {
             if pick == Some(Pick::Back) {
                 menu.screen = Screen::Pause;
@@ -358,13 +375,92 @@ pub(in crate::battle_view) fn handle(
             if let Some(item) = choices.items.get(preview) {
                 item.preview(&sim, &memory, &names, &mut aim);
                 if confirm && item.enabled && ready {
-                    item.issue(&mut sim);
-                    menu.screen = Screen::Closed;
+                    menu.screen = if let Some(order) = item.departure(&sim) {
+                        departure(&sim, order, item.name).unwrap_or_default()
+                    } else {
+                        item.issue(&mut sim);
+                        Screen::Closed
+                    };
                     menu.origin = None;
                 }
             }
         }
     }
+}
+
+/// Forecast the exact command, including any passenger handover, without
+/// advancing the live turn, recording an order or consuming a random roll.
+fn departure(sim: &BattleSim, order: Order, title: &'static str) -> Option<Screen> {
+    use sim::battle::{
+        trial::{Case, Request},
+        withdrawal::SURVIVOR,
+    };
+    let before = sim.battle()?;
+    let actor = before.unit(before.active()?)?;
+    let mut preview = sim.state().clone();
+    sim::replay::apply(&mut preview, &sim::replay::Command::Battle(order)).ok()?;
+    let after = preview.battle()?;
+    let mut lines = Vec::new();
+    let name = |id| crate::battle_view::field_name(before, id);
+    if matches!(order, Order::Extract { .. } | Order::Trial { .. }) {
+        let mut party = vec![name(actor.id())];
+        if let Some(passenger) = before.agent_passenger(actor.id()) {
+            party.push(name(passenger.id()));
+        }
+        if let Some(c) = before.crowd().passenger(actor.id()) {
+            party.push(format!("C{}", c.id().0));
+        }
+        lines.push(format!("Leaving this mission · {}", party.join(" + ")));
+        if before
+            .objective()
+            .courier()
+            .is_some_and(|id| after.safe_agent(id).is_some() && before.safe_agent(id).is_none())
+            && !after.primary_complete()
+        {
+            lines.push("Wrong exit for the courier. Infiltration will fail.".into());
+        }
+    }
+    if let Some(field) = after.field_report() {
+        lines.push(if after.outcome() == Some(Outcome::SquadWon) {
+            "Contract won".into()
+        } else if after.primary_complete() {
+            "Contract failed · No agent made it out".into()
+        } else if after.objective().searching() {
+            "Contract failed · Gallery search incomplete".into()
+        } else {
+            format!("Contract failed · {}", after.objective().status(after))
+        });
+        for (id, fate) in field
+            .agents
+            .into_iter()
+            .chain(field.survivor.map(|(_, f)| (SURVIVOR, f)))
+        {
+            lines.push(format!("{} · {fate:?}", name(id)));
+        }
+        let inside = after.crowd().present().len();
+        if inside > 0 {
+            lines.push(format!("{inside} civilians still inside"));
+        }
+        if let Some(Case::LastTram(t)) = after.trial().map(|t| t.case()) {
+            if t.worker() == Request::Open {
+                lines.push("Caisson · Mira Vey still inside".into());
+            }
+            if t.senate() == Request::Open {
+                lines.push("Senate request unfinished".into());
+            }
+        }
+    } else {
+        lines.push(format!(
+            "Agents still standing inside · {}",
+            after.living(Side::Squad)
+        ));
+    }
+    Some(Screen::Leave {
+        revision: (sim.generation(), sim.version()),
+        order,
+        title,
+        summary: lines.join("\n"),
+    })
 }
 
 fn button(
@@ -492,7 +588,9 @@ pub(in crate::battle_view) fn draw(
     let bounds = menu.tile_bounds(size.x);
     let width = match bounds {
         Some((_, width)) => width,
-        None if matches!(screen, Screen::Keys { .. }) => 440_f32.min(size.x - 12.),
+        None if matches!(screen, Screen::Keys { .. } | Screen::Leave { .. }) => {
+            440_f32.min(size.x - 12.)
+        }
         None => 345_f32.min(size.x - 12.),
     };
     let tint = if tile {
@@ -566,6 +664,12 @@ fn content(
             for (b, pick) in [(Bind::Settings, Pick::Keys), (Bind::Restart, Pick::Restart)] {
                 button(f, p, pick, Some(keys.key(b).into()), b.title(), WHITE);
             }
+        }
+        Screen::Leave { title, summary, .. } => {
+            p.spawn(f.label(format!("{title}?"), 19., GOLD, true));
+            p.spawn(f.label(summary.clone(), 15., WHITE, false));
+            button(f, p, Pick::Back, Some(ESC), "Keep playing", MINT);
+            button(f, p, Pick::Confirm, Some(ENTER), *title, CORAL);
         }
         Screen::Confirm => {
             p.spawn(f.label("Restart this mission?", 19., GOLD, true));

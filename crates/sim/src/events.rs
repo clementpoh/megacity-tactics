@@ -10,6 +10,10 @@ use crate::turn::UnitId;
 /// One thing a command caused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Event {
+    /// No eligible target remained on the advertised tile.
+    HaymakerMiss {
+        unit: UnitId,
+    },
     TerrainMiss {
         unit: UnitId,
         at: GridPos,
@@ -62,6 +66,12 @@ pub enum Event {
     },
     /// A unit left the battle with no hit points.
     Killed {
+        unit: UnitId,
+    },
+    Prone {
+        unit: UnitId,
+    },
+    Stood {
         unit: UnitId,
     },
     /// The unit fell, even if this command also spent the turn it skips.

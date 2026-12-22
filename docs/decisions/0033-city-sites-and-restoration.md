@@ -15,7 +15,7 @@ The campaign chooses a free district and uses the same seeded draw to select a b
 
 | Property | Areas |
 | --- | --- |
-| Senate of Calyx | Assembly chamber, public concourse, archives |
+| Senate of Daymark | Assembly chamber, public concourse, archives |
 | Wellspring Authority | Crown observatory, control hall, underground substation |
 | Founders' Reserve | Banking hall, administrative floor, vaults |
 | Watershed Conservancy | Reservoir, treatment works, aqueduct |

@@ -46,7 +46,7 @@ pub fn prototype_faction_names() -> FactionNames {
     use sim::prototype_map::{BIOTECH_HOUSE, DISTRICT_OWNER, POWER_UTILITY, WATER_MONOPOLY};
     use sim::sites::*;
     FactionNames(BTreeMap::from([
-        (SENATE, "Senate of Calyx".into()),
+        (SENATE, Building::Senate.name()),
         (RESERVE, "Founders' Reserve".into()),
         (PAX, "Pax Mutual".into()),
         (PANORAMA, "Panorama".into()),
@@ -98,7 +98,31 @@ pub fn report_lines(report: &MissionReport, names: &FactionNames) -> Vec<String>
         }
     ));
     lines.push(String::new());
-    for r in &report.soldiers {
+    if let Some(field) = &report.field {
+        lines[2] = if report.outcome == Some(Outcome::SquadWon) {
+            "Contract won"
+        } else {
+            "Contract failed"
+        }
+        .into();
+        if report.soldiers.is_empty() {
+            lines.push(
+                field
+                    .agents
+                    .iter()
+                    .map(|(id, fate)| {
+                        let name = crate::battle_view::seat_name(*id, field.search);
+                        format!("{name} {fate:?}")
+                    })
+                    .collect::<Vec<_>>()
+                    .join("  ·  "),
+            );
+        }
+        if let Some((id, f)) = field.survivor {
+            lines.push(format!("Recovery · {} · {f:?}", id.name()));
+        }
+    }
+    for (i, r) in report.soldiers.iter().enumerate() {
         let status = match r.after() {
             None => "Lost".to_owned(),
             Some(s) => {
@@ -114,7 +138,17 @@ pub fn report_lines(report: &MissionReport, names: &FactionNames) -> Vec<String>
                 )
             }
         };
-        lines.push(format!("{}   {status}", r.before().id.name()));
+        let name = r.before().id.name();
+        if let Some((_, f)) = report.field.as_ref().and_then(|field| field.agents.get(i)) {
+            let detail = if r.after().is_some() {
+                status.as_str()
+            } else {
+                ""
+            };
+            lines.push(format!("{name} · {f:?}   {detail}"));
+        } else {
+            lines.push(format!("{name}   {status}"));
+        }
         if let Some(after) = r.after() {
             let old = r.before().proficiency;
             let new = after.proficiency;
@@ -174,6 +208,14 @@ pub fn report_lines(report: &MissionReport, names: &FactionNames) -> Vec<String>
         report.press_witnesses
     ));
     lines.push(format!("  Civilians evacuated: {}", report.evacuated));
+    if let Some(contract) = report.protection {
+        let result = if contract.fulfilled {
+            "fulfilled · listed occupant safe"
+        } else {
+            "open · evacuation unconfirmed"
+        };
+        lines.push(format!("  Pax {} · {result}", contract.tier.name()));
+    }
     if report.civilians_hurt + report.civilians_dead > 0 {
         lines.push(format!(
             "  Injured {}  /  Dead {}  /  suppression cost {}",
@@ -313,7 +355,7 @@ pub fn show_results(
             && let Some(search) = b.objective().search()
         {
             let safe = sim::objectives::Objective::evacuated(b);
-            let standing = b.living(sim::battle::Side::Squad);
+
             lines[0] = "THE MORNING SHIFT  /  INCIDENT 001".into();
             lines[1] = if search.contact {
                 "Gallery searched  ·  Evacuation ordered"
@@ -325,7 +367,7 @@ pub fn show_results(
                 3..3,
                 [
                     format!("Arcade  ·  Bystanders safe  {safe}"),
-                    format!("Bureau  ·  {standing} of 5 standing. Tomas missing at the lift."),
+                    "Bureau  ·  Tomas missing at the lift.".into(),
                     "Caisson  ·  Five workers unaccounted for. Departure log disputed.".into(),
                 ],
             );
@@ -345,7 +387,7 @@ pub fn show_results(
             }
             lines[1] = format!("{} / {}", location.title(), location.address());
             if let Some(contact) = sim.contact() {
-                let result = if report.outcome == Some(Outcome::SquadWon) {
+                let result = if report.primary_complete() {
                     "Rescued"
                 } else {
                     "Whereabouts unconfirmed"
@@ -445,6 +487,7 @@ mod tests {
     fn report() -> MissionReport {
         MissionReport {
             assistance: vec![],
+            field: None,
             soldiers: vec![],
             outcome: Some(Outcome::SquadWon),
             collateral: BTreeMap::from([(FactionId(1), 200), (FactionId(2), 300)]),
@@ -452,6 +495,7 @@ mod tests {
             press_witnesses: 1,
             faction_witnesses: BTreeMap::from([(FactionId(2), 1)]),
             evacuated: 2,
+            protection: None,
             injury_cost: 0,
             civilians_hurt: 0,
             civilians_dead: 0,
@@ -526,6 +570,21 @@ mod tests {
         assert!(
             lines.contains(&"  Adds 4 to the district's heat, which fades a point a day".into())
         );
+    }
+
+    #[test]
+    fn pax_result_never_replaces_or_increments_the_evacuation_count() {
+        let mut r = report();
+        for fulfilled in [false, true] {
+            r.protection = Some(sim::policing::ContractResult {
+                tier: sim::policing::Tier::Gold,
+                fulfilled,
+            });
+            let text = report_lines(&r, &FactionNames::default()).join("\n");
+            assert!(text.contains("Civilians evacuated: 2"));
+            assert_eq!(text.contains("Pax Gold · fulfilled"), fulfilled);
+            assert_eq!(text.contains("Pax Gold · open"), !fulfilled);
+        }
     }
 
     #[test]

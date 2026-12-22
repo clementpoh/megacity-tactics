@@ -19,6 +19,7 @@ pub(super) fn accent(style: Architecture) -> Paint {
 pub(super) fn trim(area: Area) -> Paint {
     use Area::*;
     match area {
+        Assembly => RED.tint(0x871833),
         Banking | Offices | Vault => livery(sim::sites::RESERVE),
         Observatory | Control | Substation => livery(sim::prototype_map::POWER_UTILITY),
         Reservoir | Treatment | Aqueduct => livery(sim::prototype_map::WATER_MONOPOLY),
@@ -175,12 +176,16 @@ pub(super) struct Floors {
     basins: [Handle<Mesh>; 16],
     tiles: BTreeMap<(Architecture, u8), Handle<Mesh>>,
     crests: BTreeMap<sim::grid::FactionId, Handle<Mesh>>,
-    runners: BTreeMap<(bool, u32), Handle<Mesh>>,
+    runners: BTreeMap<(bool, bool, u32), Handle<Mesh>>,
     repairs: BTreeMap<Architecture, Handle<Mesh>>,
 }
-// The stripe and centre stud change only in the works. Enamel stores RGB per vertex.
-fn runner(area: Area) -> (bool, u32) {
-    (area.architecture() == Works, trim(area).1)
+// The Assembly runner has its own braid as well as a distinct tint.
+fn runner(area: Area) -> (bool, bool, u32) {
+    (
+        area.architecture() == Works,
+        area == Area::Assembly,
+        trim(area).1,
+    )
 }
 impl Floors {
     pub(super) fn new(meshes: &mut Assets<Mesh>) -> Self {
@@ -216,6 +221,27 @@ impl Floors {
             runners.entry(runner(area)).or_insert_with(|| {
                 let mut m = Batch::enamel();
                 paving(&mut m, area.architecture(), 2, trim(area));
+                if area == Area::Assembly {
+                    for side in [-1., 1.] {
+                        for x in [0.317, 0.395] {
+                            m.block(
+                                Vec3::new(x * side, 0.163, 0.),
+                                Vec3::new(0.012, 0.006, 1.),
+                                0.,
+                                BRASS,
+                            );
+                        }
+                        for j in 0..8 {
+                            let p = Vec3::new(0.356 * side, 0.165, j as f32 * 0.125 - 0.4375);
+                            m.block(
+                                p,
+                                Vec3::new(0.028, 0.008, 0.028),
+                                std::f32::consts::FRAC_PI_4,
+                                STONE,
+                            );
+                        }
+                    }
+                }
                 meshes.add(m.mesh())
             });
         }

@@ -62,11 +62,18 @@ pub(crate) struct ShotCue {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum CreatureAction {
     Strike,
+    Fling {
+        unit: UnitId,
+        from: GridPos,
+        to: GridPos,
+        other: Option<UnitId>,
+    },
     Breach,
     Vent(UnitId),
     Block,
 }
 
+const FLIGHT_SECONDS: f32 = 0.43;
 const VENT_SECONDS: f32 = 0.68;
 
 #[derive(Default)]
@@ -104,6 +111,8 @@ impl CombatCue {
         };
         let aftermath = if !self.defeated.is_empty() {
             DEFEAT_SECONDS
+        } else if matches!(self.creature, Some(CreatureAction::Fling { .. })) {
+            FLIGHT_SECONDS + 0.13
         } else if self.recoil.is_some() {
             HIT_SECONDS
         } else {
@@ -117,6 +126,7 @@ impl CombatCue {
 pub struct CombatPlayback {
     pub(crate) generation: u64,
     pub(crate) pending: VecDeque<CombatCue>,
+    pub(crate) fist_contact: bool,
     current: Option<(CombatCue, f32)>,
 }
 
@@ -143,7 +153,11 @@ impl CombatPose {
 
 impl CombatPlayback {
     pub(crate) fn advance(&mut self, delta: f32, walking: impl Fn(UnitId) -> bool) {
+        self.fist_contact = false;
         if let Some((cue, elapsed)) = &mut self.current {
+            self.fist_contact = matches!(cue.creature, Some(CreatureAction::Fling { .. }))
+                && *elapsed < cue.contact()
+                && *elapsed + delta >= cue.contact();
             *elapsed += delta;
             if *elapsed < cue.duration() {
                 return;
@@ -189,6 +203,37 @@ impl CombatPlayback {
                 (target == unit).then_some(before)
             })
             .unwrap_or(hp)
+    }
+
+    /// Hold a second body upright until the thrown unit reaches it.
+    pub(crate) fn flight(&self, id: UnitId, storey: Storey) -> Option<(Vec3, f32)> {
+        self.current
+            .iter()
+            .map(|(cue, t)| (cue, *t))
+            .chain(self.pending.iter().map(|cue| (cue, 0.)))
+            .find_map(|(cue, t)| {
+                let CreatureAction::Fling {
+                    unit,
+                    from,
+                    to,
+                    other,
+                } = cue.creature?
+                else {
+                    return None;
+                };
+                let progress = ((t - cue.contact()) / FLIGHT_SECONDS).clamp(0., 1.);
+                if other == Some(id) && progress < 0.8 {
+                    return Some((Vec3::ZERO, 0.));
+                }
+                if unit != id {
+                    return None;
+                }
+                let delta = storey.centre(from) - storey.centre(to);
+                let lift = if from == to { 0. } else { 0.39 };
+                // Horizontal velocity is constant. Gravity accelerates a drop.
+                let arc = (lift * 4. + delta.y.max(0.)) * progress * (1. - progress);
+                Some((delta * (1. - progress) + Vec3::Y * arc, progress))
+            })
     }
 
     pub(crate) fn melee_phase(&self, unit: UnitId) -> Option<f32> {
@@ -259,7 +304,11 @@ impl CombatPlayback {
             matches!(cue.shot.map(|shot| shot.end), Some(ShotEnd::Cover(_)))
                 || matches!(
                     cue.creature,
-                    Some(CreatureAction::Breach | CreatureAction::Vent(_))
+                    Some(
+                        CreatureAction::Breach
+                            | CreatureAction::Vent(_)
+                            | CreatureAction::Fling { .. }
+                    )
                 )
         };
         self.pending.iter().any(strikes_cover)
@@ -854,6 +903,33 @@ mod tests {
                 end: ShotEnd::Unit(UnitKind::Standard),
             }),
             defeated: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_punch_sounds_once_at_contact_and_a_miss_is_silent() {
+        let victim = UnitId(1);
+        for hit in [true, false] {
+            let mut playback = playing(CombatCue {
+                swing: Some(UnitId(10)),
+                creature: Some(if hit {
+                    CreatureAction::Fling {
+                        unit: victim,
+                        from: at(3, 2),
+                        to: at(1, 2),
+                        other: None,
+                    }
+                } else {
+                    CreatureAction::Strike
+                }),
+                ..Default::default()
+            });
+            playback.advance(CONTACT_SECONDS - 0.005, |_| false);
+            assert!(!playback.fist_contact);
+            playback.advance(0.01, |_| false);
+            assert_eq!(playback.fist_contact, hit);
+            playback.advance(0.01, |_| false);
+            assert!(!playback.fist_contact);
         }
     }
 

@@ -1,5 +1,6 @@
 //! Rigid Sculta parts in the same bind space. Solve each elbow or knee
 //! between a moving socket and a planted foot. +Z points forward.
+mod vatborn;
 use super::action::{Action, Turn};
 use super::*;
 use crate::models::fall::smooth;
@@ -11,6 +12,7 @@ const LIMBS: [&str; 4] = ["front_l", "front_r", "back_l", "back_r"];
 pub(in crate::battle_view) struct Rig {
     torso: Entity,
     turn: Turn,
+    windup: f32,
     cage: Option<Entity>,
     head: Entity,
     limbs: [[Entity; 3]; 4],
@@ -29,6 +31,7 @@ impl Rig {
         Some(Self {
             torso: *parts.get("torso")?,
             turn: Turn::default(),
+            windup: 0.,
             cage: parts.get("cage").copied(),
             head: *parts.get("head")?,
             limbs,
@@ -110,6 +113,7 @@ fn footstep(phase: f32, stride: f32, height: f32) -> Vec3 {
 pub(in crate::battle_view) fn stride(
     time: Res<Time>,
     playback: Res<CombatPlayback>,
+    sim: Res<BattleSim>,
     mut rigs: Query<(
         &mut Rig,
         &ActorLook,
@@ -121,6 +125,36 @@ pub(in crate::battle_view) fn stride(
     mut parts: Query<&mut Transform, Without<Rig>>,
 ) {
     for (mut rig, actor, marker, walk, fall, root) in &mut rigs {
+        rig.turn.follow(root.rotation, time.delta_secs());
+        let mut set = |id, pose| {
+            if let Ok(mut transform) = parts.get_mut(id) {
+                *transform = pose;
+            }
+        };
+        if actor.0 == Actor::Vatborn {
+            let warned = sim
+                .battle()
+                .and_then(|b| b.unit(marker.0))
+                .and_then(|u| u.haymaker_target())
+                .is_some();
+            let target =
+                if warned && walk.segment().is_none() && playback.melee_phase(marker.0).is_none() {
+                    1.
+                } else {
+                    0.
+                };
+            let step = time.delta_secs() * 3.5;
+            rig.windup += (target - rig.windup).clamp(-step, step);
+            rig.vatborn(
+                walk,
+                &playback,
+                marker.0,
+                time.elapsed_secs(),
+                fall.weights()[1],
+                set,
+            );
+            continue;
+        }
         let heavy = actor.0 == Actor::Bulwark;
         let alive = 1. - fall.weights().into_iter().sum::<f32>();
         let t = time.elapsed_secs() + f32::from(marker.0.0);
@@ -139,13 +173,7 @@ pub(in crate::battle_view) fn stride(
             0.018 * land
         };
         let action = Action::sample(&playback, marker.0, heavy, fall.weights()[1]);
-        rig.turn.follow(root.rotation, time.delta_secs());
         let lean = rig.turn.lean * alive;
-        let mut set = |id, pose| {
-            if let Ok(mut transform) = parts.get_mut(id) {
-                *transform = pose;
-            }
-        };
         // Drop onto the loaded knuckle, or rock lightly between pointed feet.
         let (roll, heave) = if heavy { (0.05, 0.012) } else { (0.035, 0.006) };
         let torso = Transform::from_translation(

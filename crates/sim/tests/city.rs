@@ -21,6 +21,7 @@ use sim::scrutiny::{Band, PRESS_ARRIVES};
 fn report(plan: &sim::city::MissionPlan, heat_added: u32, cover_up_cost: u32) -> MissionReport {
     MissionReport {
         assistance: vec![],
+        field: None,
         soldiers: plan
             .lineup
             .into_iter()
@@ -33,6 +34,7 @@ fn report(plan: &sim::city::MissionPlan, heat_added: u32, cover_up_cost: u32) ->
         press_witnesses: 0,
         faction_witnesses: BTreeMap::new(),
         evacuated: 0,
+        protection: None,
         injury_cost: 0,
         civilians_hurt: 0,
         civilians_dead: 0,

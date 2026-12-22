@@ -27,7 +27,9 @@ These are the default bindings. Press **H** in a mission to check the active sho
 
 ## City and debrief
 
-The city map uses 1 to 4 for immediate dispatch, I for the selected incident, L for landmarks, M for correspondence and B for headquarters. Left and right page through the active panel. Esc returns to the map. Space waits on the map. Enter opens [Playtests](../../../README.md#playtests) on the map and files the default report at a campaign debrief. In a trial, Esc then Enter returns to the picker. Opening a file allows dispatch only when the active case belongs to that property.
+The city map uses 1 to 4 to answer a district call (with squad review for personal rescues or more than four ready agents), I for the selected incident, L for landmarks, M for correspondence and B for headquarters. Left and right page through the active panel. Esc returns to the map. Space waits on the map. Enter opens [Playtests](../../../README.md#playtests) on the map and files the default report at a campaign debrief. In a trial, Esc then Enter returns to the picker. Opening a file allows dispatch only when the active case belongs to that property.
+
+The [optional opening](../opening-chapter.md#play-the-connected-campaign) uses **1** or **2** for leads, **Enter** for the first option and **Esc** to restart the investigation. After filing, leave HQ with **Esc**, then press **4** for the inspector rescue or choose the competing case.
 
 ## Keyboard navigation
 

@@ -8,7 +8,7 @@ Each architecture decision record (ADR) keeps its original number and history. F
 
 For current dispatch, filing and payment rules, read 0033, 0035 and 0038 together. The real-time clock in 0002 is a longer-term direction.
 
-[0002 City time and fixed ticks](0002-real-time-city-on-fixed-ticks.md) · [0015 First day-based campaign](0015-minimal-city-layer.md) · [0033 Addresses and restoration](0033-city-sites-and-restoration.md) · [0012 Scrutiny and press](0012-scrutiny.md) · [0035 Mission consequences and disclosure](0035-mission-consequences.md) · [0038 Funding, secrecy and spread](0038-campaign-pressure.md)
+[0002 City time and fixed ticks](0002-real-time-city-on-fixed-ticks.md) · [0015 First day-based campaign](0015-minimal-city-layer.md) · [0033 Addresses and restoration](0033-city-sites-and-restoration.md) · [0012 Scrutiny and press](0012-scrutiny.md) · [0035 Mission consequences and disclosure](0035-mission-consequences.md) · [0038 Funding, secrecy and spread](0038-campaign-pressure.md) · [0042 Tiered policing](0042-tiered-policing.md)
 
 [Design](../design/campaign.md) · [Rules and tests](../design/implemented.md#campaign-and-consequences)
 
@@ -50,7 +50,7 @@ Start with 0034 for the six contracts and section controls. Use 0036 for interac
 
 The roster describes the intended acts. Current studies and campaign encounters have narrower rules.
 
-[0018 Creature roster](0018-non-human-enemy-roster.md) · [0020 Silt](0020-silt-water-only-movement.md) · [0021 Windows](0021-windows-turning-and-shared-sight.md) · [0041 Multi-tile creatures](0041-multi-tile-creatures.md) · [0046 Bulwark study](0046-bulwark.md)
+[0018 Creature roster](0018-non-human-enemy-roster.md) · [0020 Silt](0020-silt-water-only-movement.md) · [0021 Windows](0021-windows-turning-and-shared-sight.md) · [0041 Multi-tile creatures](0041-multi-tile-creatures.md) · [0046 Bulwark study](0046-bulwark.md) · [0047 Vatborn study](0047-vatborn.md)
 
 [Design](../design/enemies.md) · [Rules and tests](../design/implemented.md#creatures)
 

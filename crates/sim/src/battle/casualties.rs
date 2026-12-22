@@ -33,6 +33,9 @@ impl Battle {
         // S3/S4 face into the site, including where S2 watches the entrance.
         for (seat, column, initiative) in [(5, 1, 5), (6, 2, 4)] {
             let id = UnitId(seat);
+            if self.unit(id).is_some() {
+                continue;
+            }
             if lineup.at(id).is_none() {
                 break;
             }
@@ -82,16 +85,19 @@ impl Battle {
     }
 
     pub(super) fn lethal(&mut self, id: UnitId, effects: &mut ActionEffects) {
-        if let Some((u, ap)) = self
-            .units
-            .iter_mut()
-            .find(|(u, _)| u.id == id && u.soldier.is_some() && u.down.is_none())
-        {
+        self.drop_agent(id);
+        let anonymous = self.extraction_enabled();
+        if let Some((u, ap)) = self.units.iter_mut().find(|(u, _)| {
+            u.id == id
+                && (u.soldier.is_some() || (anonymous && u.side == Side::Squad))
+                && u.down.is_none()
+        }) {
             *ap = Ap::empty();
             u.hp = 0;
             u.reactions = 0;
             u.wounded = true;
-            u.conditions.retain(|c| c.status != Status::KnockedDown);
+            u.conditions
+                .retain(|c| !matches!(c.status, Status::KnockedDown | Status::Prone));
             u.down = Some(Down::Bleeding(BLEED_OUT_TURNS));
             effects.events.push(Event::Bleeding { unit: id });
             if self.active() == Some(id) {
@@ -147,10 +153,10 @@ impl Battle {
         if !matches!(patient.down, Some(Down::Bleeding(_))) {
             return Err(BattleError::Unavailable);
         }
-        if !in_melee_reach(grid, actor.pos, patient.pos) {
+        if patient.carrier != Some(unit) && !in_melee_reach(grid, actor.pos, patient.pos) {
             return Err(BattleError::NotAdjacent);
         }
-        let medic = actor.has_knack(Knack::Medic);
+        let medic = self.medic_revives(unit, target);
         let ap = self
             .ap_of(unit)
             .spend(STABILISE_AP * UNITS_PER_AP)
@@ -176,7 +182,24 @@ impl Battle {
         Ok(())
     }
 
+    pub fn medic_revives(&self, unit: UnitId, target: UnitId) -> bool {
+        self.unit(unit).is_some_and(|u| u.has_knack(Knack::Medic))
+            && self.unit(target).is_some_and(|p| {
+                !self
+                    .units()
+                    .any(|other| other.id != target && other.occupies(p.pos))
+            })
+    }
+
     pub(super) fn skip_down(&mut self, id: UnitId, effects: &mut ActionEffects) -> bool {
+        let blocked = self.unit(id).is_some_and(|p| {
+            p.down == Some(Down::Unconscious(1))
+                && self.units().any(|other| {
+                    other.id != id
+                        && other.occupies(p.pos)
+                        && (other.down.is_none() || other.id < id)
+                })
+        });
         let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) else {
             return false;
         };
@@ -186,6 +209,7 @@ impl Battle {
                 self.remove(id, effects);
                 return true;
             }
+            Some(Down::Unconscious(1)) if blocked || u.carrier.is_some() => {}
             Some(Down::Unconscious(1)) => {
                 u.down = None;
                 u.hp = WAKE_HP;

@@ -86,6 +86,7 @@ pub(crate) fn show_surround(
         }
     };
     let (tint, power) = match site.area() {
+        Area::Glasshouse => (0xaeebe7, 26000.),
         Area::Hospital => (0xc9ebff, 66000.),
         Area::Factory => (0xffad56, 82000.),
         _ => (tint, power),
@@ -117,6 +118,31 @@ pub(crate) fn show_surround(
             Edge(None),
         ));
     }
+    if site.area() == Area::Glasshouse {
+        commands.spawn((
+            Name::new("Glasshouse roof ribs"),
+            Edge(None),
+            Mesh3d(meshes.add(glasshouse::roof())),
+            MeshMaterial3d(mat.clone()),
+            bevy::camera::visibility::RenderLayers::layer(crate::lighting::ROOF_LAYER),
+        ));
+    }
+    if site.area() == Area::Assembly {
+        let (glass, ribs) = senate::skylight();
+        commands.spawn((
+            Name::new("Senate skylight"),
+            Edge(None),
+            Mesh3d(meshes.add(glass)),
+            MeshMaterial3d(assets.fittings.chamber.daylight.clone()),
+            bevy::light::NotShadowCaster,
+        ));
+        commands.spawn((
+            Edge(None),
+            Mesh3d(meshes.add(ribs)),
+            MeshMaterial3d(mat.clone()),
+            bevy::camera::visibility::RenderLayers::layer(crate::lighting::ROOF_LAYER),
+        ));
+    }
     let car = meshes.add(tram(site.floor() < 0, livery(owner)));
     for i in 0..4 {
         let yaw = FRAC_PI_2 * i as f32;
@@ -135,10 +161,10 @@ pub(crate) fn show_surround(
             &mut high,
             site,
             gate,
-            i == 0,
+            i,
             address.wrapping_add(i * 7),
         );
-        if i == 0 || i == 2 {
+        if site.area() != Area::Assembly && (i == 0 || i == 2) {
             // Across the light well, above the connecting bridge. The car cuts
             // away with the far wall and never casts shadows onto hidden cells.
             rails(&mut high);
@@ -198,6 +224,36 @@ fn threshold(m: &mut Batch, site: Location, owner: sim::grid::FactionId) {
         );
     }
     identity::plaque(m, p + v(-0.86, 0.13, -2.22), owner);
+    // Paired enamel seals. The owner is on the left, service on the right.
+    let tier = site.area().protection();
+    let badge = p + v(0.86, 0.13, -2.22);
+    let ribbon = NAVY.tint(super::ribbon(tier));
+    m.disk(badge, 0.41, 0.018, NAVY);
+    m.ring(badge + up(0.018), 0.395, 0.034, 0.014, ribbon);
+    let centre = badge + up(0.035);
+    m.block(
+        centre,
+        v(0.34, 0.019, 0.34),
+        std::f32::consts::FRAC_PI_4,
+        IVORY,
+    );
+    m.block(
+        centre + v(0., 0.002, -0.105),
+        v(0.46, 0.019, 0.18),
+        0.,
+        IVORY,
+    );
+    let bars = match tier {
+        sim::policing::Tier::CivicMinimum => 0,
+        sim::policing::Tier::Bronze => 1,
+        sim::policing::Tier::Silver => 2,
+        sim::policing::Tier::Gold => 3,
+    };
+    for i in 0..bars {
+        let stripe = centre + v(0., 0.02, (i as f32 - 1.) * 0.098);
+        m.block(stripe, v(0.52, 0.022, 0.09), 0., NAVY);
+        m.block(stripe + up(0.016), v(0.49, 0.018, 0.057), 0., ribbon);
+    }
     let label = site.floor_label(0);
     for (k, c) in label.chars().enumerate() {
         let bits = glyph(c);
@@ -305,7 +361,8 @@ fn lift_bank(m: &mut Batch, site: Location, gate: f32) {
         }
     }
 }
-fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, north: bool, address: u32) {
+fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, quarter: u32, address: u32) {
+    let north = quarter == 0;
     let hue = tiles::trim(site.area());
     let wall = if site.floor() < 0 {
         IRON
@@ -315,6 +372,10 @@ fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, north: bo
     base.block(v(0., -0.19, -12.09), v(24., 0.51, 0.18), 0., BRASS);
     if north {
         lift_bank(high, site, gate);
+    }
+    if site.area() == Area::Assembly {
+        senate::chamber(base, high, gate, quarter);
+        return;
     }
     // Passage out of the section, with a lintel and lamps beyond the exit.
     base.block(v(gate, -0.17, -18.), v(3., 0.52, 12.), 0., wall);
@@ -329,7 +390,10 @@ fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, north: bo
             }
         }
     }
-    if matches!(site.area().architecture(), Works | Garden) || site.area() == Area::Aqueduct {
+    if site.area() == Area::Glasshouse {
+        glasshouse::arcade(high, gate);
+    } else if matches!(site.area().architecture(), Works | Garden) || site.area() == Area::Aqueduct
+    {
         for side in [-1., 1.] {
             suspension(high, side, site);
         }
@@ -353,7 +417,11 @@ fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, north: bo
         } else {
             base.block(p + v(0., -0.18, -2.32), v(3.45, 0.52, 4.55), 0., wall);
             base.block(p + v(0., 0.095, -0.31), v(3.4, 0.035, 0.16), 0., hue);
-            bay(base, high, p, site.area(), j);
+            if site.area() == Area::Glasshouse {
+                glasshouse::bay(base, high, p, j);
+            } else {
+                bay(base, high, p, site.area(), j);
+            }
         }
         let distance = if site.floor() < 0 {
             5.5
@@ -527,7 +595,7 @@ fn bay(m: &mut Batch, roof: &mut Batch, p: Vec3, area: Area, j: i32) {
     }
     // The gallery continues outside the playable footprint. Keep the centre
     // of the hall open to the galleries and cut the near arcade with the wall.
-    if matches!(area, Area::Assembly | Area::Nave) {
+    if area == Area::Nave {
         let rise = crate::view::Storey::for_area(area).rise();
         let sill = p + v(0., rise, -2.19);
         roof.block(sill, v(3.45, 0.29, 3.21), 0., STONE);
@@ -535,12 +603,7 @@ fn bay(m: &mut Batch, roof: &mut Batch, p: Vec3, area: Area, j: i32) {
         roof.block(sill + v(0., 1.42, -1.48), v(3.44, 2.62, 0.18), 0., NAVY);
         for x in [-1.12, 0., 1.12] {
             let a = sill + v(x, 0., -1.34);
-            roof.block(
-                a + up(1.5),
-                v(0.94, 1.89, 0.12),
-                0.,
-                if area == Area::Nave { GLASS } else { hue },
-            );
+            roof.block(a + up(1.5), v(0.94, 1.89, 0.12), 0., GLASS);
             roof.block(a + up(1.5), v(0.048, 1.91, 0.16), 0., BRASS);
             roof.block(a + up(1.97), v(0.95, 0.053, 0.16), 0., BRASS);
         }

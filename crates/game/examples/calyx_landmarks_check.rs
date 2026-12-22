@@ -1,25 +1,34 @@
-//! Capture Calyx, the tour, an incident file, mail, the headquarters and a Hub deployment.
+//! Capture Daymark, the tour, an incident file, mail, the headquarters and a Hub deployment.
 //! Run with `cargo run --example calyx_landmarks_check -- <directory> [width height]`.
 //! Append `orchard` for the opening, both decks, four details and a live descent.
 //! Use "morning-shift" for the investigation and search, or "personnel" for hiring and squad review.
-//! Append `sections` after the dimensions for six sets of tactical views.
+//! Append `sections` after the dimensions for all tactical views, or `pax` for the evacuation.
 //! Use `playtests` for city and trial controls, including a remapped shortcut.
+//! Use `amarant` to see the Glasshouse deployment and both terrain views.
 //! Use `areas` instead for one front section per area in registry order.
 //! Frame 0 of each set uses normal fog. Frames 1 and 2 are terrain studies.
-//! Use `cutaways` for the six studies with fog on throughout. Compare
+//! Use `cutaways` for the seven studies with fog on throughout. Compare
 //! the opening, a reverse angle toward the squad and explicit Page Up.
 //! Use `floors` to step down through every deck in both wings of each area.
 //! Use `finishes` for the opening, full section, top deck detail and entry-floor detail.
 //! Use `readability` for both wings with fog, reverse views and explicit floor selection.
+//! Use `glasshouse` for fixed street, gallery, overview and damage comparisons.
+//! Use `glasshouse-window` for a staged daylight reveal at 30 fps.
+//! Use `senate` for the chamber study or `senate-live` for the evacuation.
+//! Use `senate-vote` for the staged roll call at 30 fps.
 //! Use `motion` for a 30 fps inspection reel of moving scenery and damage.
 //! Use `fixtures` for before, midpoint and settled frames of five interactions.
 //! Use `profile` for CSV frame intervals (area, levels, view, samples, mean, median, p95 in ms).
 //! The offscreen target keeps the capture size independent of display scaling.
 
+#[path = "calyx_landmarks_check/glasshouse.rs"]
+mod glasshouse;
 #[path = "calyx_landmarks_check/motion.rs"]
 mod motion;
 #[path = "calyx_landmarks_check/profile.rs"]
 mod profile;
+#[path = "calyx_landmarks_check/senate.rs"]
+mod senate;
 
 use bevy::{
     camera::{RenderTarget, ShadowLodOrigin},
@@ -75,6 +84,16 @@ fn main() {
         std::time::Duration::from_secs_f32(1. / 30.),
     ))
     .add_systems(PostStartup, setup);
+    if matches!(mode.as_deref(), Some("glasshouse" | "glasshouse-window")) {
+        glasshouse::setup(&mut app, mode.as_deref() == Some("glasshouse-window"));
+        app.run();
+        return;
+    }
+    if matches!(mode.as_deref(), Some("senate" | "senate-vote")) {
+        senate::setup(&mut app, mode.as_deref() == Some("senate-vote"));
+        app.run();
+        return;
+    }
     if mode.as_deref() == Some("fixtures") {
         motion::fixtures(&mut app);
         app.run();
@@ -115,7 +134,17 @@ fn main() {
         profile::setup(&mut app);
     } else if matches!(
         mode.as_deref(),
-        Some("sections" | "areas" | "cutaways" | "floors" | "finishes" | "readability")
+        Some(
+            "pax"
+                | "senate-live"
+                | "amarant"
+                | "sections"
+                | "areas"
+                | "cutaways"
+                | "floors"
+                | "finishes"
+                | "readability"
+        )
     ) {
         let readability = mode.as_deref() == Some("readability");
         let floors = mode.as_deref() == Some("floors");
@@ -156,6 +185,11 @@ fn main() {
             megacity_tactics::playtest::areas().collect()
         } else {
             megacity_tactics::playtest::sections()
+                .filter(|(name, _)| match mode.as_deref() {
+                    Some("senate-live") => *name == "senate",
+                    Some(only @ ("amarant" | "pax")) => *name == only,
+                    _ => true,
+                })
                 .map(|(_, p)| p)
                 .collect()
         };

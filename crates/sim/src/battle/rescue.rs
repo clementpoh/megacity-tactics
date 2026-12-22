@@ -10,11 +10,7 @@ pub const CARRY_FACTOR: u16 = 2;
 
 impl Battle {
     fn load_factor(&self, unit: UnitId) -> u16 {
-        if self.crowd.passenger(unit).is_some() {
-            CARRY_FACTOR
-        } else {
-            1
-        }
+        if self.carrying(unit) { CARRY_FACTOR } else { 1 }
     }
 
     pub fn movement_cost(
@@ -37,7 +33,7 @@ impl Battle {
     }
 
     pub(super) fn check_hands(&self, grid: &TileGrid, command: Command) -> Result<(), BattleError> {
-        let Some(patient) = self.active().and_then(|id| self.crowd.passenger(id)) else {
+        let Some(id) = self.active().filter(|&id| self.carrying(id)) else {
             return Ok(());
         };
         match command {
@@ -48,11 +44,24 @@ impl Battle {
             | Command::Ignite { .. }
             | Command::KnockDown { .. }
             | Command::SetDownCivilian { .. }
+            | Command::SetDownAgent { .. }
+            | Command::Secure { .. }
+            | Command::Abandon { .. }
+            | Command::Extract { .. }
             | Command::Trial {
                 order: trial::TrialOrder::Extract,
                 ..
             } => Ok(()),
-            Command::StabiliseCivilian { civilian, .. } if civilian == patient.id() => Ok(()),
+            Command::StabiliseCivilian { civilian, .. }
+                if self.crowd.passenger(id).is_some_and(|p| p.id() == civilian) =>
+            {
+                Ok(())
+            }
+            Command::Stabilise { target, .. }
+                if self.agent_passenger(id).is_some_and(|p| p.id() == target) =>
+            {
+                Ok(())
+            }
             Command::Interact { at, .. }
                 if matches!(
                     grid.fixture(at),
@@ -151,7 +160,11 @@ impl Battle {
 
     pub(super) fn deliver_passenger(&mut self, unit: UnitId, at: GridPos) {
         if self.crowd.passenger(unit).is_some() {
+            let previous = self.crowd.evacuated().len();
             self.crowd.unload(unit, at, true);
+            if self.extraction_enabled() {
+                self.credit_evacuations(previous);
+            }
             self.tram_departures();
         }
     }
@@ -170,6 +183,22 @@ impl Battle {
             self.deliver_passenger(unit, from);
             return Ok(());
         }
+        self.safe_landing(grid, from, to)?;
+        let left = self
+            .ap_of(unit)
+            .spend(SET_DOWN_AP * UNITS_PER_AP)
+            .ok_or(BattleError::NotEnoughAp)?;
+        self.crowd.unload(unit, to, false);
+        face_target(&mut self.units, unit, from, to);
+        self.set_ap(unit, left);
+        Ok(())
+    }
+    pub(super) fn safe_landing(
+        &self,
+        grid: &TileGrid,
+        from: GridPos,
+        to: GridPos,
+    ) -> Result<(), BattleError> {
         if !grid.in_bounds(to) || from.z != to.z || !in_melee_reach(grid, from, to) {
             return Err(BattleError::NotAdjacent);
         }
@@ -182,13 +211,6 @@ impl Battle {
         {
             return Err(BattleError::Blocked);
         }
-        let left = self
-            .ap_of(unit)
-            .spend(SET_DOWN_AP * UNITS_PER_AP)
-            .ok_or(BattleError::NotEnoughAp)?;
-        self.crowd.unload(unit, to, false);
-        face_target(&mut self.units, unit, from, to);
-        self.set_ap(unit, left);
         Ok(())
     }
 }

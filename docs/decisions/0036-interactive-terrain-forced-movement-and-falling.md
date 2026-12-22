@@ -72,7 +72,7 @@ Slam and fall damage are **lethal** (ADR 0027): being thrown against a wall or o
 - **Shove** (`SHOVE_AP` 2, the cost of a melee attack). A unit shoves the target on a neighbouring cell `SHOVE_DISTANCE` (1) cell straight away from itself. It rolls the melee hit chance: 80, or 100 from outside the target's front arc (ADR 0019). A miss spends the AP. The shove deals no damage of its own, so whatever it causes comes from the cell it sends the target to. That makes it the verb for using the terrain: push an enemy out of cover, into fire, into live water or off an edge. The preview shows the landing cell and everything that will happen there, as a blast preview does.
 - **Shoving a movable prop** uses the same command, with no roll, because a crate does not brace. If the cell beyond is blocked, the command is refused. If it is air, the prop falls. A shoved prop moves its cover with it, so the cover a unit has is still read from the map (ADR 0023).
 - **Blast knockback, big blasts only** (Clement, 2026-12-20). A blast whose radius is at least `KNOCKBACK_MIN_RADIUS` (2) knocks units back `BLAST_KNOCKBACK` (1) cell. Smaller blasts only damage. So a gas tank (radius 2) throws people, and a breaching charge, gas barrel or oil fireball (radius 1) does not. Grenades and launcher rounds follow from their radius when they are built. After the blast's damage, each single-tile unit in the area is pushed straight away from the source. Units farthest from the source move first, with ties broken by position, so the result is the same in every replay. A unit on the source cell is knocked down instead. Blasts do not move props, which keeps chains simple. Size comes from the radius the profile already has, so the profile needs no new number.
-- **Creatures** can have displacement attacks in their kind data: a pull toward the creature, a drag into water or a fling. They use the same step table. None is in the prototype.
+- **Creatures** can have displacement attacks in their kind data: a pull toward the creature, a drag into water or a fling. The [Vatborn](0047-vatborn.md) uses this step table for a one-cell punch or a telegraphed two-cell Haymaker. Pulls and drags remain proposals.
 
 **Civilians.** A civilian can be shoved, for example out of a doorway or a sight line. The shove alone is not harm. Any damage it causes (a slam, a fall or a hazard) is deliberate harm (ADR 0028, section 3), because the preview showed it and the player chose it. Blast knockback on civilians is accidental unless the blast was confirmed with civilians listed, as for all blast damage. Seeing a shove is violence and frightens onlookers (ADR 0025).
 
@@ -96,22 +96,23 @@ Slam and fall damage are **lethal** (ADR 0027): being thrown against a wall or o
 
 **Damage by levels fallen** (one level is one grid step, whatever the storey's drawn height):
 
-| Levels fallen | `FALL_DAMAGE` | Also |
+| Effective levels fallen | `FALL_DAMAGE` | Also |
 | --- | --- | --- |
-| 1 | 2 | Knocked down (ADR 0009) |
+| 0 | 0 | Safe from fall damage and posture effects |
+| 1 | 2 | Prone (ADR 0009) |
 | 2 | 6 | Knocked down |
-| 3 or more | 12 | (12 is more than any human has) |
+| 3 or more | 12 | Knocked down if still conscious |
 
 How these numbers play out:
 
-- One level: a soldier goes from 10 to 8 and loses a turn. A civilian goes from 3 to 1 and survives.
+- One level: a soldier goes from 10 to 8 and spends 1 AP to stand. A civilian goes from 3 to 1 and survives.
 - Two levels: a soldier goes from 10 to 4. A human enemy goes from 8 to 2. A civilian goes from 3 to 0 and bleeds out.
 - Three levels: 12 is at least 10, so everyone human goes down. Fall damage is lethal, so a soldier or civilian is bleeding out and a human enemy is dead.
 
 **A fall on purpose, or into water, counts one level less.**
 
-- **Drop** is a new command. A unit steps off an unrailed edge into a neighbouring air cell, or down an open hatch or hole on its own cell, for the cost of a step. Counted one level less, a one-level drop does no damage and does not knock the unit down, and a two-level drop counts as one (2 damage and knocked down).
-- **Water.** A fall that lands in a permanent pool (the built-in pools and service channels in [fittings.md](../design/fittings.md)) also counts one level less. A flood surface is too shallow to count.
+- **Drop** is a new command. A unit steps off an unrailed edge into a neighbouring air cell, or down an open hatch or hole on its own cell, for the cost of a step. Counted one level less, a one-level drop does no damage and does not knock the unit down, and a two-level drop counts as one (2 damage and prone).
+- **Water.** A fall that lands in a permanent pool (the built-in pools and service channels in [fittings.md](../design/fittings.md)) also counts one level less. Both reductions stack, down to zero. A flood surface is too shallow to count.
 
 This changes ADR 0007's rule that only stairs change levels. Dropping becomes a second way down. Going up still needs stairs or a lift (a jetpack in the backpack slot, ADR 0024, is the later way up).
 
@@ -230,7 +231,7 @@ Clement answered every open question on 2026-12-20: "agree generally", with the 
 1. **A shove against a unit rolls** the melee hit chance. Using terrain features never rolls. Shots at parts roll (his change).
 2. **Slams and falls are lethal.**
 3. **Every deck edge is railed by default** and rails stop forced movement. Rails give no cover for now.
-4. **The fall table is 2 plus knockdown, 6 plus knockdown, then 12,** to playtest.
+4. **The amended fall table is 2 plus prone, 6 plus knockdown, then 12 plus knockdown for survivors,** to playtest.
 5. **Deliberate drops are allowed,** counted one level less.
 6. **Forced movement into a watcher's arc draws the watch shot** (his change: natural, and a legitimate tactic).
 7. **Only big blasts knock back:** radius 2 or more, one cell (his change).
@@ -238,7 +239,7 @@ Clement answered every open question on 2026-12-20: "agree generally", with the 
 9. **A shut-off is an outage (+1 scrutiny).** Opening a hydrant is free.
 10. **Doors open on the step** for half an AP. Closing one is an `Interact`.
 11. **Silt and large units can't be displaced,** set by kind data.
-12. **Bulk doesn't resist shoves for now. Heavy armour should resist shoves eventually** (his note). That will be a later rule, with ADR 0024's bulk.
+12. **Heavy armour and naturally heavy bodies resist displacement.** See the amendment below.
 13. **Human enemies get the shove later,** once their AI can see edges and hazards.
 14. **Permanent pools soften a fall** by one level.
 
@@ -268,3 +269,7 @@ Clement chose these five additions. All use the same 1 AP interaction, reach and
 The current maps use generic cargo hoists, trolleys and small gas barrels. A gas barrel has 4 HP and uses the radius 1, 6 part damage, 4 unit damage profile from ADR 0026. The mount and impact cell are separate. The control highlights the landing when visible. The falling load leaves rubble on an open floor. An intact obstruction takes the fall damage. The prototype stores one part per cell, so movable cover needs a free dry floor or rubble cell. A fall that would have no valid landing cannot be ordered. An opening never has a standing occupant, so the drop order targets adjacent air.
 
 Civilian impacts use the HP and bleeding rules in [ADR 0028](0028-rules-consistency-fixes.md#implementation-status). Injuring the civilian being shoved costs 2 scrutiny and 20 before the band multiplier, twice the accidental injury rate. Press harm doubles again. A fatal impact replaces the injury charge. Large creatures, collapse, enemy shove decisions, carrying bodies and resistance from heavy armour remain future work.
+
+## Resistance to knockback
+
+Natural weight (currently the Vatborn) and heavy armour each confer the same one-tile reduction. They never stack. Apply it once to the total distance before checking the first tile. This prevents a shove from being attempted against a heavy unit, saving AP and the hit roll. Blast damage still applies, including existing effects at the centre, but a one-tile push cannot move a heavy survivor. A two-tile Haymaker moves them one tile, with normal collision and landing rules. No reduction applies to vertical fall height. Multi-tile creatures remain immovable. The unit builder can supply heavy armour for scenarios. Campaign loadouts remain future work.

@@ -7,6 +7,7 @@ use super::{
 };
 use crate::View;
 use crate::keycap::{self, ENTER, ESC, KeyButton, Keycap, cap, compact};
+use crate::models::actors::has_creature_rig;
 pub(crate) mod menu;
 pub(crate) mod morning;
 use crate::camera::{CameraFocus, CameraRig, CameraTarget, squad_centre};
@@ -201,11 +202,15 @@ pub(super) fn input(
     }
 }
 
+/// Below this width the civic panel sits below the initiative strip.
+const STACKED_WIDTH: f32 = 740.;
+
 /// Restore the opening shot on launch/restart. During a turn the player
 /// owns the camera, including zoom and yaw when recentering on the agent.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn frame_squad(
     mut sim: ResMut<BattleSim>,
+    windows: Query<&Window>,
     input: Res<HudInput>,
     mut seen: Local<u64>,
     mut marker: Local<usize>,
@@ -241,23 +246,42 @@ pub(super) fn frame_squad(
             let (dx, dy) = rig.screen_forward();
             focus.0 = (focus.0.0 + dx * 1.35, focus.0.1 + dy * 1.35);
             rig.zoom(0.8);
+            // Include the public aisle and the squad together on the
+            // glasshouse evacuation. Never frame from hidden actor positions.
+            if site.area() == sim::sites::Area::Glasshouse
+                && site.wing() == sim::sites::Wing::Front
+                && start.objective().task() == sim::objectives::Task::Evacuation
+                && start.team().is_some_and(|t| t.faction == sim::sites::PAX)
+            {
+                let (x, z) = rig.screen_right();
+                // Keep the officers to the left of the stacked civic panel.
+                let (shift, zoom) = if windows.single().is_ok_and(|w| w.width() < STACKED_WIDTH) {
+                    (6.7, 3.55)
+                } else {
+                    (2.65, 1.25)
+                };
+                focus.0 = (focus.0.0 + x * shift, focus.0.1 + z * shift);
+                rig.zoom(zoom);
+            }
         }
         if sim.is_orchard() {
             rig.frame_level(sim.storey(), 1);
             rig.rotate(-2.65);
             rig.zoom(2.3);
             focus.0 = (5.6, 4.7);
-        } else if sim.location().is_none()
-            && start.units().any(|u| {
-                matches!(
-                    u.kind(),
-                    sim::battle::UnitKind::Stoker(_) | sim::battle::UnitKind::Bulwark
-                )
-            })
-        {
+        } else if sim.location().is_none() && start.units().any(|u| has_creature_rig(u.kind())) {
             // Keep both observers and the creature clear of the turn strip.
             let (w, h, _) = sim.state().grid().dims();
             focus.0 = (f32::from(w) * 0.5, f32::from(h) * 0.5);
+            if start
+                .units()
+                .any(|u| u.kind() == sim::battle::UnitKind::Vatborn)
+            {
+                // Leave room above the controls for a retreat and a full Haymaker.
+                focus.0 = (4.02, 5.43);
+                rig.rotate(0.09);
+                rig.zoom(-0.28);
+            }
         }
         let restored = (!sim.log().is_empty())
             .then(|| squad_active(&sim).and_then(|id| start.unit(id)))
@@ -303,7 +327,13 @@ pub(super) fn frame_squad(
                 .and_then(|id| b.unit(id))
                 .map(|u| u.pos()),
             Some(Action::Objective) => {
-                let points = b.objective().markers(b);
+                let mut points = b.objective().markers(b);
+                if let Some(patient) = b.unit(sim::battle::withdrawal::SURVIVOR)
+                    && b.survivor().is_some()
+                    && patient.carrier().is_none()
+                {
+                    points.push(patient.pos());
+                }
                 let point = points.get(*marker % points.len().max(1)).copied();
                 *marker = marker.wrapping_add(1);
                 point
@@ -631,9 +661,7 @@ impl Layout<'_> {
         if !self.orchard || unit.side() != Side::Squad {
             return None;
         }
-        ["Sera", "Tomas", "Imani", "Ren", "Cass", "Vale"]
-            .get(usize::from(unit.id().0.checked_sub(1)?))
-            .copied()
+        super::founder_name(unit.id())
     }
 
     fn header(
@@ -649,7 +677,7 @@ impl Layout<'_> {
             (true, Some(1)) => "Concourse".to_string(),
             _ => floor_label(location, self.state.level),
         };
-        let narrow = self.state.size.x < 740.;
+        let narrow = self.state.size.x < STACKED_WIDTH;
         let available = self.state.size.x
             - 2. * m
             - if narrow {
@@ -706,13 +734,7 @@ impl Layout<'_> {
                         BackgroundColor(if active { tint } else { SLATE }),
                     ))
                     .with_children(|p| {
-                        if !self.tight
-                            && !self.orchard
-                            && !matches!(
-                                unit.kind(),
-                                sim::battle::UnitKind::Stoker(_) | sim::battle::UnitKind::Bulwark
-                            )
-                        {
+                        if !self.tight && !self.orchard && !has_creature_rig(unit.kind()) {
                             f.portrait(p, unit, 38.);
                         }
                         p.spawn(Node {
@@ -744,6 +766,70 @@ impl Layout<'_> {
             });
     }
 
+    fn departures(&self, p: &mut ChildSpawnerCommands, sim: &BattleSim, b: &Battle) {
+        use sim::{battle::withdrawal::SURVIVOR, soldiers::Down};
+        let f = self.assets;
+        let failed = b.objective().unattainable(b);
+        let (goal, colour) = if b.primary_complete() {
+            ("Goal met", MINT)
+        } else if failed {
+            ("Goal failed", CORAL)
+        } else {
+            ("Squad", MINT)
+        };
+        p.spawn(f.label(
+            format!("{goal} · {} out", b.safe_count()),
+            14.,
+            colour,
+            true,
+        ));
+        let at_exit = squad_active(sim)
+            .and_then(|id| b.unit(id))
+            .is_some_and(|u| sim.state().grid().is_exit(u.pos()));
+        let hint = if b.holds_field() {
+            "Agent menu · Recover field"
+        } else if at_exit {
+            "At exit · Right-click your agent to leave"
+        } else if b.primary_complete() || failed {
+            "Stay to help or leave via an exit"
+        } else {
+            "Use the agent menu at an exit to leave"
+        };
+        p.spawn(f.label(hint, 13., WHITE, false));
+        for patient in b.units().filter(|u| u.down().is_some()) {
+            let (label, turns, color) = match patient.down() {
+                Some(Down::Bleeding(n)) => ("Bleeding", n, CORAL),
+                Some(Down::Unconscious(_)) if patient.id() == SURVIVOR => ("Recover", 0, GOLD),
+                Some(Down::Unconscious(_)) if patient.carrier().is_some() => ("Stable", 0, MINT),
+                Some(Down::Unconscious(n)) => ("Waking", n, MINT),
+                None => continue,
+            };
+            let who = super::field_name(b, patient.id());
+            let at = patient.pos();
+            let detail = if let Some(carrier) = patient.carrier() {
+                format!("with {}", super::field_name(b, carrier))
+            } else if patient.id() == SURVIVOR {
+                format!(
+                    "{} · {}, {}",
+                    floor_label(sim.location(), Some(at.z)),
+                    at.x,
+                    at.y
+                )
+            } else {
+                String::new()
+            };
+            p.spawn(f.label(
+                format!(
+                    "{who} · {label} {} {detail}",
+                    "●".repeat(usize::from(turns))
+                ),
+                13.,
+                color,
+                true,
+            ));
+        }
+    }
+
     fn civic(&self, commands: &mut Commands, sim: &BattleSim) {
         let f = self.assets;
         let compact_trial = self.tight && sim.battle().is_some_and(|b| b.trial().is_some());
@@ -757,7 +843,7 @@ impl Layout<'_> {
         commands
             .spawn(plate(Node {
                 right: px(m),
-                top: px(if self.state.size.x < 740. { 78. } else { m }),
+                top: px(if self.state.size.x < STACKED_WIDTH { 78. } else { m }),
                 width: px(if compact_trial {
                     246
                 } else if self.tight {
@@ -815,6 +901,9 @@ impl Layout<'_> {
                         ));
                     }
                 }
+                if let Some(b) = sim.battle().filter(|b| b.extraction_enabled()) {
+                    self.departures(p, sim, b);
+                }
                 if sim.is_orchard()
                     && let Some(b) = sim.battle()
                 {
@@ -823,16 +912,22 @@ impl Layout<'_> {
                     let obj = b.objective();
                     if let Some(search) = obj.search() {
                         p.spawn(f.label("Tomas missing  ·  Lift offline", 14., CORAL, true));
-                        let (order, hint) = if search.contact {
+                        let (order, hint) = if b.primary_complete() {
+                            ("Arcade evacuation complete.", "Bring the remaining team home.")
+                        } else if obj.unattainable(b) {
+                            ("Too few bystanders remain.", "Help survivors or bring the team home.")
+                        } else if search.contact {
                             ("Evacuate three bystanders from the arcade.", "Silt can’t follow you onto dry ground.")
                         } else {
                             ("Search the flooded gallery. Use either stair.", "You can clear the queue now.")
                         };
                         p.spawn(f.label(order, 15., WHITE, true));
                         p.spawn(f.label(hint, 13., MUTED, false));
-                        let target = if search.contact { "Exits" } else { "Search area" };
+                        let target = if search.contact || obj.unattainable(b) { "Exits" } else { "Search area" };
                         p.spawn(f.label(format!("[{}]  {target}    [{}]  Agent", self.state.keys.label(Bind::Objective), self.state.keys.label(Bind::Focus)), 13., GOLD, true));
-                        if search.radio {
+                        if search.radio && self.tight {
+                            p.spawn(f.label("Duty radio · The speaker retired twelve years ago.", 13., GOLD, true));
+                        } else if search.radio {
                             p.spawn(f.label("DUTY RADIO  /  Logged", 13., GOLD, true));
                             p.spawn(f.label("“Stand by.” A cough. “Stand by.” The same cough.", 13., MUTED, false));
                             p.spawn(f.label("“We’re almost finished. We’ll be up shortly.”", 14., WHITE, false));
@@ -854,13 +949,40 @@ impl Layout<'_> {
                 if let Some(battle) = sim.battle() {
                     use sim::battle::{HeatOrgan, UnitKind};
                     for u in battle.units() {
-                        if u.kind() == UnitKind::Bulwark
+                        if matches!(u.kind(), UnitKind::Bulwark | UnitKind::Vatborn)
                             && battle.units().any(|a| {
                                 a.side() == Side::Squad
                                     && a.down().is_none()
                                     && a.sees_unit(sim.state().grid(), u)
                             })
                         {
+                            if u.kind() == UnitKind::Vatborn {
+                                p.spawn(f.label("VATBORN   /   Field study", 16., GOLD, true));
+                                p.spawn(f.label("Heavy forearm · House Amarant", 14., WHITE, true));
+                                p.spawn(f.label("Single tile · No front plate", 14., MINT, true));
+                                use sim::battle::{ImpactRules,PUNCH_TILES,HAYMAKER_TILES};
+                                if battle.impact_rules()==ImpactRules::Current {
+                                    p.spawn(f.label("Heavy · resists shoves", 14., MINT, true));
+                                    if u.haymaker_target().is_some() {
+                                        p.spawn(f.label(format!("HAYMAKER · {HAYMAKER_TILES} tiles"), 16., CORAL, true));
+                                        p.spawn(f.label("Leave the red tile before it swings.", 14., WHITE, true));
+                                    } else {
+                                        p.spawn(f.label(format!("Punch · {PUNCH_TILES} tile   /   Haymaker · {HAYMAKER_TILES}"), 14., CORAL, true));
+                                    }
+                                } else if battle.impact_rules()==ImpactRules::TwoTileFling {
+                                    p.spawn(f.label("Punch · throws 2 tiles", 15., CORAL, true));
+                                }
+                                if battle.impact_rules()!=ImpactRules::Original {
+                                    p.spawn(f.label("Open ground · prone. Wall slam · lose a turn.", 14., WHITE, false));
+                                }
+                                p.spawn(f.label(
+                                    format!("Graft loss · {} collateral", sim::battle::VATBORN_VALUE),
+                                    13.,
+                                    GOLD,
+                                    false,
+                                ));
+                                continue;
+                            }
                             p.spawn(f.label("BULWARK   /   Field study", 16., GOLD, true));
                             p.spawn(f.label("2×2 · House Amarant", 14., WHITE, true));
                             if let Some(agent) = squad_active(sim).and_then(|id| battle.unit(id)) {
@@ -970,7 +1092,11 @@ impl Layout<'_> {
                 if let Some(location) = sim.location() {
                     if !compact_trial {
                         p.spawn(f.label(location.title(), 14., GOLD, true));
-                        p.spawn(f.label(location.section(), 14., MUTED, false));
+                        let section = sim.battle().and_then(Battle::protection).map_or_else(
+                            || location.section().to_owned(),
+                            |cover| format!("{} · Pax {}", location.section(), cover.tier.name()),
+                        );
+                        p.spawn(f.label(section, 14., MUTED, false));
                     }
                     if !self.tight && sim.battle().is_none_or(|b| b.trial().is_none()) {
                         p.spawn(f.label(
@@ -981,7 +1107,7 @@ impl Layout<'_> {
                         ));
                     }
                     if let Some(b) = sim.battle() {
-                        for patient in b.units().filter(|u| u.down().is_some()) {
+                        for patient in b.units().filter(|u| !b.extraction_enabled() && u.down().is_some()) {
                             use sim::soldiers::Down;
                             let (label, turns, color) = match patient.down() {
                                 Some(Down::Bleeding(n)) => ("Bleeding", n, CORAL),
@@ -1035,7 +1161,7 @@ impl Layout<'_> {
                                         true,
                                     ));
                                 }
-                            } else {
+                            } else if !b.primary_complete() && !obj.unattainable(b) {
                                 p.spawn(f.label(obj.task().brief(), 14., WHITE, true));
                             }
                             let status = if obj.task() == sim::objectives::Task::Rescue
@@ -1063,7 +1189,16 @@ impl Layout<'_> {
                         if let Some(team) = b.team() {
                             let name = crate::results::prototype_faction_names().name(team.faction);
                             p.spawn(f.label(
-                                format!("{name} · {}", team.status()),
+                                if team.faction == sim::sites::PAX
+                                    && team.progress == sim::factions::Progress::Supporting
+                                    && let Some(cover) = b.protection()
+                                    && let Some(id) = team.pax_target(sim.state().grid(), b)
+                                    && cover.covers(id)
+                                {
+                                    format!("Pax · {} takes priority", cover.tier.name())
+                                } else {
+                                    format!("{name} · {}", team.status())
+                                },
                                 13.,
                                 MINT,
                                 false,
@@ -1177,7 +1312,14 @@ impl Layout<'_> {
                     ));
                     p.spawn(row(7.)).with_children(|p| {
                         p.spawn(f.label(format!("{} HP", unit.hp()), 14., WHITE, true));
-                        if let Some(c) = battle.crowd().passenger(unit.id()) {
+                        if let Some(patient) = battle.agent_passenger(unit.id()) {
+                            p.spawn(f.label(
+                                format!("{} · 2× move", super::field_name(battle, patient.id())),
+                                13.,
+                                GOLD,
+                                true,
+                            ));
+                        } else if let Some(c) = battle.crowd().passenger(unit.id()) {
                             p.spawn(f.label(format!("C{} · 2× move", c.id().0), 13., GOLD, true));
                         } else if squad && unit.weapon().is_some() && !narrow {
                             p.spawn(f.label(
@@ -1245,9 +1387,7 @@ impl Layout<'_> {
                 );
                 f.button(p, Action::Log, &self.state.keys, "Log", layout);
                 if squad && battle.outcome().is_none() {
-                    if active.is_some_and(|u| {
-                        u.weapon().is_some() && battle.crowd().passenger(u.id()).is_none()
-                    }) {
+                    if active.is_some_and(|u| u.weapon().is_some() && !battle.carrying(u.id())) {
                         f.button(p, Action::Target, &self.state.keys, "Target", layout);
                         f.button(p, Action::Watch, &self.state.keys, "Guard", layout);
                     }

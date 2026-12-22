@@ -14,6 +14,7 @@ pub mod los;
 pub mod objectives;
 pub mod orchard;
 pub mod path;
+pub mod policing;
 pub mod pressure;
 pub mod prototype_map;
 pub mod ranged;

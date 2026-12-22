@@ -40,13 +40,16 @@ pub(super) fn describe(
     let Some(part) = g.get(p) else { return };
     let mut facts = Vec::new();
     if let Some(b) = sim.battle() {
-        if let Some(u) = b.units().find(|u| u.pos() == p) {
+        if let Some(u) = b.occupant(p) {
             let who = if u.side() == Side::Squad {
                 "Agent"
             } else {
                 "Enemy"
             };
             facts.push(format!("{who} {} · {}", u.id().0, unit_condition(b, u)));
+            if let Some(patient) = b.agent_passenger(u.id()) {
+                facts.push(format!("Carrying S{} · 2× move", patient.id().0));
+            }
             if let Some(c) = b.crowd().passenger(u.id()) {
                 facts.push(format!("C{} · {}", c.id().0, civilian_status(sim, c)));
                 facts.push(
@@ -74,6 +77,9 @@ pub(super) fn describe(
                 c.id().0,
                 civilian_status(sim, c)
             ));
+            if let Some(cover) = protection_hint(sim, memory, p) {
+                facts.push(cover);
+            }
             match c.down() {
                 Some(sim::soldiers::Down::Bleeding(_)) => facts.push(format!(
                     "Stabilise adjacent · {} AP",

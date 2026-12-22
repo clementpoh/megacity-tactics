@@ -415,6 +415,36 @@ fn an_aqueduct_flood_stays_on_the_paving_beside_the_recessed_channel() {
 }
 
 #[test]
+fn nursery_drippers_disappear_with_their_planter() {
+    use megacity_tactics::{CellPos, battle_view::BattleSim, playtest};
+    let (_, plan) = playtest::sections()
+        .find(|(name, _)| *name == "amarant")
+        .unwrap();
+    let mut sim = BattleSim::new(plan.start());
+    sim.launch(plan);
+    let mut app = map_app(sim.start().grid().clone());
+    app.insert_resource(sim);
+    app.update();
+    let drippers = |world: &mut World| {
+        world
+            .query::<(&Name, &ChildOf)>()
+            .iter(world)
+            .filter(|(name, _)| name.as_str() == "Nursery drippers")
+            .map(|(_, parent)| world.get::<CellPos>(parent.parent()).unwrap().0)
+            .collect::<std::collections::BTreeSet<_>>()
+    };
+    let mut intact = drippers(app.world_mut());
+    let pos = intact.pop_first().unwrap();
+    assert_eq!(
+        app.world().resource::<DrawnCells>().model(pos),
+        Some("Planter")
+    );
+    app.world_mut().resource_mut::<MapGrid>().0.damage(pos, 100);
+    app.update();
+    assert_eq!(drippers(app.world_mut()), intact);
+}
+
+#[test]
 fn wreckage_matches_the_original_fitting_and_clears_with_repairs() {
     use megacity_tactics::{battle_view::BattleSim, playtest};
     use sim::sites::Area::*;
@@ -478,4 +508,53 @@ fn only_broken_power_and_gas_hardware_leave_scorch_marks() {
             expected
         );
     }
+}
+
+#[test]
+fn senate_voting_lights_are_dark_and_follow_their_seats() {
+    use megacity_tactics::{CellPos, battle_view::BattleSim, playtest};
+    use std::collections::BTreeSet;
+    let (_, plan) = playtest::sections()
+        .find(|(name, _)| *name == "senate")
+        .unwrap();
+    let mut sim = BattleSim::new(plan.start());
+    sim.launch(plan);
+    let grid = sim.start().grid().clone();
+    let mut app = map_app(grid.clone());
+    app.insert_resource(sim);
+    app.update();
+    let lights = |world: &mut World| {
+        let mut lenses = world.query_filtered::<(
+            &ChildOf,
+            &MeshMaterial3d<StandardMaterial>,
+            Option<&Children>,
+        ), With<playtest::VotingLight>>();
+        let materials = world.resource::<Assets<StandardMaterial>>();
+        let mut positions = BTreeSet::new();
+        for (parent, paint, children) in lenses.iter(world) {
+            assert!(children.is_none());
+            assert_eq!(materials.get(&paint.0).unwrap().emissive, LinearRgba::BLACK);
+            assert!(positions.insert(world.get::<CellPos>(parent.parent()).unwrap().0));
+        }
+        positions
+    };
+    let drawn = app.world().resource::<DrawnCells>();
+    let seats = grid
+        .iter()
+        .filter_map(|(pos, _)| (drawn.model(pos) == Some("Seat")).then_some(pos))
+        .collect::<BTreeSet<_>>();
+    assert_eq!(lights(app.world_mut()), seats);
+    let selected = GridPos { x: 13, y: 14, z: 0 };
+    let mut remaining = seats.clone();
+    assert!(remaining.remove(&selected));
+    assert!(!remaining.is_empty());
+    app.world_mut()
+        .resource_mut::<MapGrid>()
+        .0
+        .damage(selected, 100);
+    app.update();
+    assert_eq!(lights(app.world_mut()), remaining);
+    app.world_mut().resource_mut::<MapGrid>().0 = grid;
+    app.update();
+    assert_eq!(lights(app.world_mut()), seats);
 }

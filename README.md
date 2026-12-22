@@ -1,8 +1,10 @@
-# Megacity Tactics
+# Daymark: The Slumbering City
 
-*Working title.* A squad-based tactical game in the spirit of X-COM: Apocalypse, built in Rust with Bevy.
+*Working title*
 
-The player runs a small agency in one bright, domed megacity, fighting a cosmic-horror threat while depending on rival factions that run the city. Every mission is also a political act: where you fight, what you break and who sees it all move faction relations.
+A squad-based tactical game in the spirit of X-COM: Apocalypse, built in Rust with Bevy.
+
+You direct the Bureau of Civic Assurance in **Daymark**, a domed city that makes its own daylight. Your teams use the codename **VIGIL**. To confront the horror spreading through the city, you depend on the rival factions that run it. Where you fight, what you break and who sees it all shape those alliances.
 
 ## Docs
 
@@ -18,6 +20,8 @@ Requires Rust 1.97.1 or newer (Bevy 0.20's minimum). On Linux, Bevy also needs s
 cargo run
 cargo test
 ```
+
+For the founders’ story, run `cargo run -- --opening saves/morning.json`. [Saving and resuming](#saving-and-resuming) explains when the opening saves and how to continue at headquarters.
 
 The game saves each tactical mission attempt to `playtests/` in the working
 directory. Starting or restarting a mission opens a new file. Replay an attempt
@@ -95,11 +99,11 @@ A missed case adds 5 spread in that district and defeat adds 10. Win an investig
 
 ### Agents and rescue
 
-Open **B** to see the six roster places, who deploys and when wounded agents return. You start with four agents. Hire two for 2 × 40 = 80 funding to deploy six immediately. The game suggests all ready agents in joining order. Review opens automatically with more than four ready or when a contact needs help. **Dossier → Choose squad** also opens review on an ordinary case. Use the numbered controls to remove or add agents, **Enter** to deploy and **Esc** to cancel. On a mission, **click a bleeding ally next to the active agent** to stabilise them for 2 AP. Three of their own skipped turns exhaust the rescue window. A stable agent wakes after three more skipped turns with 1 HP. Winning saves anyone still down. Rescued agents miss two days. Losses are permanent. With nobody left and less than 40 funding, **B** offers a Senate recruit for −3 standing and the next victory payment. You can also wait for the grant.
+Open **B** to see the six roster places, who deploys and when wounded agents return. The ordinary campaign starts with four agents. Hire two for 2 × 40 = 80 funding to deploy six immediately. The game suggests up to six ready agents in joining order. Review opens automatically with more than four ready or when a contact needs help. **Dossier → Choose squad** also opens review on an ordinary case. Use the numbered controls to remove or add agents, **Enter** to deploy and **Esc** to cancel. On a mission, **click a bleeding ally next to the active agent** to stabilise them for 2 AP. Three of their own skipped turns exhaust the rescue window. A stable agent wakes after three more skipped turns with 1 HP. Carry a downed colleague out or recover the field once it is clear. Living agents left on contested ground go missing. Rescued agents miss two days. Confirmed deaths are permanent. With nobody left and less than 40 funding, **B** offers a Senate recruit for −3 standing and the next victory payment. You can also wait for the grant.
 
-Choose **File** beside an agent or applicant to read their background and see all five attributes before hiring. **Left** from the roster opens the applicant when available. Use the arrows to browse files and **Esc** to return to the roster. Aim, Toughness and Reflex affect missions. Strength and Resolve are shown for future carrying and stress rules.
+Choose **File** beside an agent or applicant to read their background and see all five attributes before hiring. **Left** from the roster opens the applicant when available. Use the arrows to browse files and **Esc** to return to the roster. Aim, Toughness and Reflex affect missions. Strength and Resolve are displayed for future use. Every agent can carry a colleague today.
 
-To play the first personal rescue, hire Rin on day one, wait one day and open Market ward with **4**. Rin is already selected. Press **Enter** to send all five, or press **4** again to leave Sol behind before confirming. Have Mara direct Elias Tan (C20) to an exit. Once he gets out, debrief and open **B → File → Service record** beside Rin. Both files record what Mara did. If a later rescue concerns someone Mara knows, Rin can volunteer in squad review. You still choose who goes.
+For the ordinary campaign’s first personal rescue, hire Rin on day one, wait one day and open Market ward with **4**. Rin is already selected. Press **Enter** to send all five, or press **4** again to leave Sol behind before confirming. Have Mara direct Elias Tan (C20) to an exit. Once he gets out, extract the team or recover the field, then debrief and open **B → File → Service record** beside Rin. Both files record what Mara did. If a later rescue concerns someone Mara knows, Rin can volunteer in squad review. You still choose who goes.
 
 Stabilising a colleague also appears in both files. After a permanent loss, open **B → Memorial** and choose a file to read the agent's service record. [How personal cases work](docs/design/personnel.md#a-call-from-the-tunnels).
 
@@ -148,7 +152,15 @@ campaign without touching the default one.
 cargo run -- --campaign saves/second.json
 ```
 
-This build writes campaign journal version 14 and tactical recording version 16. Version 9 East Ward and version 10 trial recordings still resume. Old attempts keep their original injury rules through replay, resume and restart. In new deployments, civilians stick to a reachable exit. Older recordings and missions already in progress keep their original exit choices. Compatible campaign slots from versions 2 through 13 upgrade on the first successful autosave after validation. Earlier days and any mission already in progress retain their previous schedule and payments. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
+To start [The Morning Shift as a campaign](docs/design/opening-chapter.md#play-the-connected-campaign), pick a fresh filename. Repeat the command to continue.
+
+```sh
+cargo run -- --opening saves/morning.json
+```
+
+The investigation restarts at the platform if you quit before **Take command**. After that the game saves the search and subsequent campaign. File the first report to reach HQ on day one. Check the missing-person record, then press **Esc** and **4** to review the inspector rescue in Market ward. **Enter** confirms the squad. You can answer another call instead. The ordinary campaign and both `--section` starts remain available.
+
+This build writes campaign journal version 18 and tactical recording version 20 for new missions. Earlier dispatches retain their original Pax bids and escort rules. Each attempt records its landing, knockback and extraction rules. Version 9 East Ward and version 10 trial recordings still resume. Old attempts keep their original injury rules through replay, resume and restart. In new deployments, civilians stick to a reachable exit. Older recordings and missions already in progress keep their original exit choices. Compatible campaign slots from versions 2 through 17 upgrade on the first successful autosave after validation. Earlier days and any mission already in progress retain their previous schedule and payments. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
 and mission commands. A broken file, unsupported version or mission hash
 mismatch stops loading before the game writes to that slot. The tactical
 `--replay` command remains separate. Use one running game per save file.
@@ -182,14 +194,16 @@ To retry, press **Esc**, choose **Restart mission** and confirm. Close the windo
 | `stoker` | Field study | Discover the heat organ and defeat the Stoker |
 | `stoker-large` | Large field study | Watch a 2×2 Stoker break through a narrow opening |
 | `bulwark` | Amarant field study | Compare the plated front and exposed flank of a 2×2 war-graft |
+| `vatborn` | Amarant field study | Face a one-tile brute with a heavy forearm |
 | `east-ward` | East Ward hospital | Rescue the nurse and decide who gets the patient register |
 | `senate` | Delegates’ aisle and private box | Evacuate three people |
 | `amarant` | Seedling walk and overhead path | Visit both evidence markers |
 | `caisson` | Underground lift junction and gantry | Escort the marked worker to safety |
 | `residence` | Apartments and shared landing | Visit the terminal and return to the west exit |
 | `market` | Single-storey Pump Street delivery lane | Hold the seal through two round ends |
+| `pax` | Amarant Glasshouse | [Evacuate three people while Pax prioritises a Silver occupant](docs/design/policing.md) |
 | `excavation` | Caisson shaft from B42 to B38 | Collect evidence at the bottom and top |
-| `morning-shift` | Orchard Row investigation | Investigate the empty lift, search the gallery and evacuate three bystanders |
+| `morning-shift` | Interview the supervisor and check the log, then search Orchard Row | Find the source of the disturbance, evacuate three and bring the team home |
 | `orchard` | Orchard Row tram platform and irrigation gallery | Get three bystanders to safety |
 
 Run `cargo run -- --section morning-shift` for [The Morning Shift](docs/design/opening-chapter.md#playable-investigation).
@@ -200,7 +214,9 @@ remaining five. **O** points to the stairs, then the flooded room. Use **X**
 on a stair to change floors. Move beside the duty radio for an optional lead.
 The first sighting switches **O** to the exits. **Y** returns to the active
 agent. Move alongside bystanders and click to send them to safety. Anyone
-already safe counts toward the three needed. Restarting the search returns
+already safe counts toward the three needed. You can stay to help others.
+Use the active agent’s menu at an exit to leave, or recover the field once clear.
+Restarting the search returns
 to the five-person checkpoint. Neither Orchard Row section changes your campaign save.
 
 Run `cargo run -- --section orchard` to go straight to the [evacuation](docs/design/opening-chapter.md#playable-orchard-row-study).
@@ -212,6 +228,10 @@ the keyboard cursor and tile actions. The steam below the queue clears after
 two rounds. The console next to the water releases more.
 
 Run `cargo run -- --section bulwark`. Press **Space** to switch from Mara at the plated front to Ivo at the exposed flank. Press **Tab** with each agent to compare previews. The front plate stops melee and ranged hits, including Guard and strays. An exposed flank takes normal damage. To try the water route from a fresh start, hold **Shift** and click the blue tank, then the orange conduit. The preview shows the affected cells and the 50 collateral charged to House Amarant if the graft dies.
+
+Run `cargo run -- --section vatborn`. Press **Space** twice to pass both agents’ turns and watch the Vatborn close the gap. Its Heavy Punch sends the first agent one tile back. They land prone and spend 1 AP to stand. A wall collision instead costs a turn. Both agents can hit it from the front. Losing the graft costs House Amarant 25 collateral in the standalone report.
+
+For the Haymaker, start the same study and move the first agent one tile directly away from the Vatborn before passing both turns. The brute closes the gap and raises its fist. Step off the red X to dodge, or pass both turns again to see a two-tile throw.
 
 Run `cargo run -- --section stoker-large` to try the larger body without changing a campaign. Press **Space** twice to pass both agents’ turns. The Stoker breaks through the wall and comes into view of both agents, revealing its heat organ. The coral outline shows all four occupied cells. Click a visible part or press **Tab** to select the creature. New campaign Stoker cases use this size when there is room on the patrol deck.
 
@@ -238,11 +258,25 @@ for inspection. The standalone missions use normal visibility throughout.
 Replace the final `sections` with `areas` to capture a front section of each
 of the 30 area types. The log pairs the area index with its address. For
 index 7 the opening, cutaway and lower floor are `0070.png`, `0071.png` and
-`0072.png`. Use `cutaways` to compare the six opening views with a reverse
+`0072.png`. Use `cutaways` to compare the seven opening views with a reverse
 angle and the same angle after pressing **Page Up**. Fog stays on in all three.
 Use `floors` for a revealed view of every floor in both wings of each area
 type. The last digit is the local level, counting up from zero. For example,
 `0460.png` through `0464.png` show the five decks of the excavation.
+
+For a [Glasshouse before and after comparison](docs/design/fittings.md#glasshouse-visual-study),
+run `cargo run --example calyx_landmarks_check -- /tmp/seedling-before 1440 810 glasshouse`.
+After the change, run it again with `/tmp/seedling-after` as the output directory.
+Match the five PNGs by filename to compare the aisle at eye level, the galleries,
+the overhead view and a glass case before and after damage. Use the
+[location review](docs/design/art-direction.md#reviewing-a-location) to check the
+result in play with `cargo run -- --section amarant`.
+For a staged daylight reveal, use `glasshouse-window` in a fresh output directory.
+The [Glasshouse study](docs/design/fittings.md#glasshouse-visual-study) includes the video encoding command.
+
+For the [Senate study](docs/design/fittings.md#senate-visual-study), use `senate`
+for seven fixed views, `senate-live` for the tactical cameras and `senate-vote`
+for the staged roll call. Play the evacuation with `cargo run -- --section senate`.
 
 ## Tactical view
 
@@ -260,6 +294,10 @@ the north lift or platform. The brass edge marks the playable boundary.
 | Evacuation | Get three civilians out. Press do not count. |
 
 **Civilian first aid.** Civilians start with 3 HP. At zero they collapse. Move an agent next to them and click them or choose **Stabilise** in the keyboard tile menu. It costs 2 AP. Bleeding lasts three civilian phases and fire shortens the deadline. Stable patients wake at 1 HP after three phases. Keep the route to an exit clear.
+
+**Bring the team home.** In new campaign dispatches, The Last Tram and the search in The Morning Shift, you can keep playing after meeting the goal. Right-click the active agent or press **Enter** twice. On an exit choose **Extract agent** or **Leave the arcade**. Review the warning and confirm with **Enter**, or use **Esc** to keep playing. Use **Recover field and finish** once the section is clear. **Abandon operation** leaves anyone still inside missing. Check **B** for missing colleagues and **O** for a recovery location on a later visit to the same district.
+
+**Carry an agent.** Open a downed colleague’s tile menu from an adjacent tile. **Carry agent** costs 1 AP. Moving and riding a lift cost twice as much. Stabilise bleeding for 2 AP even while carrying them. Extract together for free or set them down on a clear adjacent tile for 1 AP.
 
 **Move a casualty.** Right-click a downed civilian or use **Enter** on their tile with the keyboard cursor. **Pull back** steps away and slides them onto your old tile for the step cost plus 1 AP. **Pick up** costs 1 AP and doubles movement costs. Bleeding continues. Open the carrier’s tile menu to stabilise the patient or, on an exit, **Evacuate patient** for free. To put them down for 1 AP, open an adjacent clear tile’s menu. In East Ward and The Last Tram, leaving with a patient rescues them too.
 
@@ -320,7 +358,9 @@ Hold **R** and click a neighbour to shove for 2 AP. Check the landing first.
 Right-click a rail to break it for 2 AP, or **Shift-click** the edge to shoot it.
 Right-click adjacent open air or an open hatch and choose **Drop** to descend
 for the cost of a step. Dropping and landing in a permanent pool each reduce
-the effective fall by one storey.
+the effective fall by one storey. One effective storey costs 2 HP and 1 AP
+to stand. Two cost 6 HP, and three or more cost 12 HP. Survivors of these
+longer falls lose a turn.
 
 Cyan crosses mark controls. Hover and press **F** to operate one underfoot
 or alongside the agent for 1 AP. Press **T** to delay the active agent.

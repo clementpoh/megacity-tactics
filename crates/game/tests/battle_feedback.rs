@@ -267,7 +267,31 @@ fn a_knocked_down_unit_is_tagged_in_the_turn_order() {
     b.apply(&mut g, Command::KnockDown { unit: UnitId(2) })
         .unwrap();
     let text = hud_lines(&b, None);
-    assert!(text.contains("E2 (10 HP, down)"), "{text}");
+    assert!(text.contains("E2 (10 HP, knocked down)"), "{text}");
+}
+
+#[test]
+fn the_turn_order_distinguishes_prone_from_a_lost_turn() {
+    // Put the target later in initiative so its entry is still in the queue.
+    let mut sim = SimState::mission(
+        walled(),
+        1,
+        Battle::new(vec![
+            Unit::new(UnitId(1), Side::Squad, at(2, 2), 10, 5),
+            Unit::new(UnitId(2), Side::Enemy, at(1, 2), 10, 9)
+                .with_kind(sim::battle::UnitKind::Vatborn),
+        ]),
+        0,
+    );
+    let punch = Command::Attack {
+        unit: UnitId(2),
+        target: UnitId(1),
+    };
+    sim::events::apply_with_events_decided(&mut sim, &sim::replay::Command::Battle(punch), true)
+        .unwrap();
+    let text = hud_lines(sim.battle().unwrap(), None);
+    assert!(text.contains("prone · stand 1 AP"), "{text}");
+    assert!(!text.contains("knocked down"));
 }
 
 #[test]
@@ -282,7 +306,7 @@ fn a_unit_with_two_statuses_shows_both() {
     let text = hud_lines(&b, None);
     assert!(
         text.contains(&format!(
-            "E2 (10 HP, burning {}, down)",
+            "E2 (10 HP, burning {}, knocked down)",
             sim::battle::BURN_TURNS
         )),
         "{text}"

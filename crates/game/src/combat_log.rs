@@ -52,6 +52,7 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
                 "Pushed one tile".into()
             }
         }
+        Event::HaymakerMiss { .. } => "Haymaker misses".into(),
         Event::TerrainMiss { unit, .. } => format!("{} missed", tag(units, *unit)),
         Event::Vented { unit } => format!("{} vents steam", tag(units, *unit)),
         Event::Watching { unit } => format!("{} on guard", tag(units, *unit)),
@@ -82,6 +83,16 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
             .any(|u| u.id() == *target && u.kind() == sim::battle::UnitKind::Bulwark) =>
         {
             "Bulwark · plate blocked hit".into()
+        }
+        Event::Hit {
+            attacker,
+            target,
+            damage,
+        } if units
+            .iter()
+            .any(|u| u.id() == *attacker && u.haymaker_target().is_some()) =>
+        {
+            format!("Haymaker hits {} for {damage}", tag(units, *target))
         }
         Event::Hit {
             attacker,
@@ -157,6 +168,12 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
             tag(units, *unit),
             sim::soldiers::WAKE_HP
         ),
+        Event::Prone { unit } => format!("{} lands prone", tag(units, *unit)),
+        Event::Stood { unit } => format!(
+            "{} stands · −{} AP",
+            tag(units, *unit),
+            sim::battle::STAND_AP
+        ),
         Event::KnockedDown { unit } => format!("{} is knocked down", tag(units, *unit)),
     }
 }
@@ -168,6 +185,47 @@ pub struct CombatLog {
 }
 
 impl CombatLog {
+    pub(crate) fn record(&mut self, events: &[Event], units: &[Unit]) {
+        // Each step carries a displacement and a move for animation. Report
+        // the throw once, preserving separate fall, slam and injury lines.
+        let thrown = events.iter().find_map(|event| match *event {
+            Event::Hit {
+                attacker, target, ..
+            } if units
+                .iter()
+                .any(|u| u.id() == attacker && u.kind() == sim::battle::UnitKind::Vatborn) =>
+            {
+                Some(target)
+            }
+            _ => None,
+        });
+        let mut distance = events
+            .iter()
+            .filter(|e| matches!(e,Event::Moved{unit,..} if Some(*unit)==thrown))
+            .count();
+        for (i, event) in events.iter().enumerate() {
+            if let Event::Displaced { from, to, .. } = event
+                && let Some(Event::Moved { unit, .. }) = events.get(i + 1)
+                && Some(*unit) == thrown
+            {
+                if distance > 0 {
+                    let suffix = if distance == 1 { "" } else { "s" };
+                    self.push(format!(
+                        "{} thrown {distance} tile{suffix}",
+                        tag(units, *unit)
+                    ));
+                    distance = 0;
+                }
+                if from.z == to.z {
+                    continue;
+                }
+            }
+            if !matches!(event,Event::Moved{unit,..} if Some(*unit)==thrown) {
+                self.push(line_for(event, units));
+            }
+        }
+    }
+
     pub fn push(&mut self, line: String) {
         self.lines.push(line);
     }

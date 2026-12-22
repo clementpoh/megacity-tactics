@@ -281,7 +281,7 @@ impl Layout {
                         }
                     });
                 }
-                p.spawn(self.label("CALYX", 25., WHITE, true));
+                p.spawn(self.label("DAYMARK", 25., WHITE, true));
                 p.spawn(self.label(format!("Day {}", c.day()), 17., GOLD, true));
                 p.spawn(self.label(format!("Funding  {}", c.funding()), 16., MINT, true));
                 if self.size.x > 900. {
@@ -398,7 +398,7 @@ impl Layout {
                 p.spawn(column(2.)).with_children(|p| {
                     p.spawn(self.label(
                         format!(
-                            "CALYX    /    LANDMARKS    {} of {}",
+                            "DAYMARK    /    LANDMARKS    {} of {}",
                             index + 1,
                             SITES.len()
                         ),
@@ -979,7 +979,12 @@ pub(super) fn show_city(
                         ));
                         p.spawn(ui.label(
                             format!(
-                                "After day: {} funds · Heat {}",
+                                "{}: {} funds · Heat {}",
+                                if plan.is_opening() {
+                                    "Day 1"
+                                } else {
+                                    "After day"
+                                },
                                 after.funding(),
                                 after.heat(plan.district)
                             ),

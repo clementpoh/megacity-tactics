@@ -26,7 +26,7 @@ use sim::turn::UnitId;
 /// The number of `Event` variants. `variant` below matches every one, so a new variant does not
 /// compile until it has a name there, and then fails `every_event_kind_has_its_own_line` until
 /// it has a sample and this count is raised.
-const VARIANTS: usize = 22;
+const VARIANTS: usize = 25;
 
 fn variant(event: &Event) -> (usize, &'static str) {
     match event {
@@ -52,6 +52,9 @@ fn variant(event: &Event) -> (usize, &'static str) {
         Event::StrayUnit { .. } => (19, "StrayUnit"),
         Event::Operated { .. } => (20, "Operated"),
         Event::Visitors(_) => (21, "Visitors"),
+        Event::HaymakerMiss { .. } => (22, "HaymakerMiss"),
+        Event::Prone { .. } => (23, "Prone"),
+        Event::Stood { .. } => (24, "Stood"),
     }
 }
 
@@ -131,6 +134,9 @@ fn samples() -> Vec<Event> {
             faction: FactionId(2),
             progress: Progress::Assigned,
         }),
+        Event::HaymakerMiss { unit: e },
+        Event::Prone { unit: e },
+        Event::Stood { unit: e },
     ]
 }
 
@@ -209,6 +215,9 @@ fn hidden(event: &Event, view: &BTreeSet<GridPos>, units: &[Unit], events: &[Eve
         }
         | Event::Missed { attacker, target } => unseen_unit(*attacker) && unseen_unit(*target),
         Event::Killed { unit }
+        | Event::HaymakerMiss { unit }
+        | Event::Prone { unit }
+        | Event::Stood { unit }
         | Event::Vented { unit }
         | Event::KnockedDown { unit }
         | Event::Watching { unit }

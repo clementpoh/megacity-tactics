@@ -30,6 +30,12 @@ Prototype rules, in `crates/sim/src/windows.rs`, `civilians.rs` and `battle.rs`:
 - The prototype mission hides a Window among the public civilians south of the utility spine. It uses the public civilian model until it turns and then takes the Window silhouette.
 - Not built: shooting a Window before it turns (civilians cannot be attacked yet, ADR 0008), which the design wants to read as harming a civilian to onlookers.
 
+## Presentation amendment (2026-12-21) — a single eye
+
+The Witness, Aperture and Hollow are cosmetic forms of the same Window. Choose once per identity using the initial mission RNG position and unit ID in a separate draw. A replay or a scene reload must recover the same form. The choice never advances the simulation RNG, changes sight or modifies journal data. Unturned civilians retain their public appearance. Windows present at deployment start with the eye open.
+
+The [lineup](../../art/concepts/window-single-eye-lineup-v1-local.png) shows the same commuter in each form. The previous many-eyed design stays available for a later mutation, outside the current selection.
+
 ## Amendment (2026-12-17): a Window keeps what it carried (proposed)
 
 Clement asked whether Windows can carry gear, and agreed on 2026-12-17 that a turned Window keeps whatever it was holding as a person, such as a guard's pistol, and uses it badly or strangely. This is an exception to ADR 0022, under which only people escalate by gear. It needs loadouts (ADR 0024) and changes nothing in the sim until they are built.

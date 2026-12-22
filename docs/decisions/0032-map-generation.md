@@ -1,11 +1,11 @@
-# 0032. Generating a section of Calyx
+# 0032. Generating a section of Daymark
 
 - Status: Implemented for apartments, shop arcades, the Market hall delivery lane, hospitals, factories, administrative offices, control halls and substations. Other plans remain authored sections under [ADR 0034](0034-section-operations.md).
 - Date: 2026-12-19
 
 ## Context
 
-Calyx is a vertical megacity. A single hospital may occupy dozens of floors. Placing a whole hospital in a tactical parcel makes both the building and the surrounding city feel small. The player should recognise the address on a return visit and understand where the rest of the building goes.
+Daymark is a vertical megacity. A single hospital may occupy dozens of floors. Placing a whole hospital in a tactical parcel makes both the building and the surrounding city feel small. The player should recognise the address on a return visit and understand where the rest of the building goes.
 
 ## Decision
 

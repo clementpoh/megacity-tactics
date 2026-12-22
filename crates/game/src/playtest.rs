@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
-use sim::battle::Command;
+use sim::battle::{Command, ImpactRules};
 use sim::city::MissionPlan;
 use sim::civilians::CivilianId;
 use sim::fog::Facing;
@@ -20,9 +20,13 @@ use sim::{
     results::Disclosure,
 };
 
+mod visitors;
+pub use crate::city::fittings::senate::VotingLight;
+pub use visitors::Visitors;
+
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 17;
+const VERSION: u8 = 20;
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "TrialKind", rename_all = "snake_case")]
 enum TrialKindDef {
@@ -56,8 +60,10 @@ pub enum Study {
     Stoker,
     LargeStoker,
     Bulwark,
+    Vatborn,
     Orchard,
     OrchardSearch,
+    Founders,
 }
 
 impl Study {
@@ -65,15 +71,18 @@ impl Study {
         match self {
             Self::Orchard => sim::orchard::mission(),
             Self::OrchardSearch => sim::orchard::search(),
+            Self::Founders => sim::orchard::campaign_search(),
             Self::Bulwark => sim::battle::bulwark_study(),
+            Self::Vatborn => sim::battle::vatborn_study(),
             Self::Stoker => sim::battle::stoker_study(),
             Self::LargeStoker => sim::battle::large_stoker_study(),
         }
     }
     fn seed(self) -> u64 {
         match self {
-            Self::Orchard | Self::OrchardSearch => sim::orchard::SEED,
+            Self::Orchard | Self::OrchardSearch | Self::Founders => sim::orchard::SEED,
             Self::Bulwark => sim::battle::BULWARK_SEED,
+            Self::Vatborn => sim::battle::VATBORN_SEED,
             _ => sim::battle::STUDY_SEED,
         }
     }
@@ -83,10 +92,19 @@ impl Study {
 /// installed controls separately so a wiring change cannot silently replay.
 #[derive(Serialize, Deserialize, PartialEq)]
 pub(crate) struct Layout {
+    // Keep the rule set per attempt when an older journal is saved again.
+    #[serde(default)]
+    prone_landings: bool,
+    #[serde(default)]
+    haymakers: bool,
     #[serde(default)]
     persistent_exits: bool,
     #[serde(default)]
     civilian_health: bool,
+    #[serde(default)]
+    pub(crate) extraction: bool,
+    #[serde(default)]
+    pub(crate) survivor: Option<u64>,
     version: u8,
     #[serde(default = "legacy_levels")]
     levels: u8,
@@ -103,7 +121,9 @@ impl Layout {
         self.version == 1
     }
     pub(crate) fn start(&self, plan: MissionPlan) -> SimState {
-        let state = if self.legacy() {
+        let state = if plan.is_opening() {
+            plan.start()
+        } else if self.legacy() {
             plan.start_legacy()
         } else if self.version == 2 {
             plan.start_layout_two()
@@ -114,8 +134,20 @@ impl Layout {
         };
         self.apply_rules(state)
     }
+    pub(crate) fn impact_rules(&self) -> ImpactRules {
+        if self.haymakers {
+            ImpactRules::Current
+        } else if self.prone_landings {
+            ImpactRules::TwoTileFling
+        } else {
+            ImpactRules::Original
+        }
+    }
     fn apply_rules(&self, state: SimState) -> SimState {
-        if self.civilian_health {
+        let state = state.with_impact_rules(self.impact_rules());
+        if self.extraction {
+            state.with_extraction(self.survivor.map(sim::soldiers::SoldierId))
+        } else if self.civilian_health {
             state
         } else {
             state.with_legacy_injuries()
@@ -140,9 +172,16 @@ impl Layout {
                 ((p.x, p.y, p.z), name)
             })
             .collect();
+        let rules = start
+            .battle()
+            .map_or(ImpactRules::Current, |b| b.impact_rules());
         Self {
+            prone_landings: rules != ImpactRules::Original,
+            haymakers: rules == ImpactRules::Current,
             persistent_exits: start.persistent_exits(),
             civilian_health: start.civilian_health(),
+            extraction: start.battle().is_some_and(|b| b.extraction_enabled()),
+            survivor: start.battle().and_then(|b| b.survivor()).map(|id| id.0),
             version: grid.layout_version(),
             levels: grid.dims().2,
             city_seed,
@@ -166,6 +205,7 @@ pub fn sections() -> impl Iterator<Item = (&'static str, MissionPlan)> {
         ("residence", Residence, Wing::Front, Task::Infiltration),
         ("market", Market, Wing::Service, Task::Containment),
         ("excavation", Excavation, Wing::Front, Task::Investigation),
+        ("pax", Glasshouse, Wing::Front, Task::Evacuation),
     ]
     .into_iter()
     .map(|(name, area, wing, task)| {
@@ -173,7 +213,11 @@ pub fn sections() -> impl Iterator<Item = (&'static str, MissionPlan)> {
             .flat_map(Building::locations)
             .find(|s| s.area() == area && s.wing() == wing)
             .expect("playtest site");
-        (name, preview(location, task))
+        let mut plan = preview(location, task);
+        if name == "pax" {
+            plan.team = Some(sim::sites::PAX);
+        }
+        (name, plan)
     })
 }
 
@@ -211,6 +255,7 @@ fn preview(location: sim::sites::Location, task: sim::objectives::Task) -> Missi
         .find(|d| d.id == host.district())
         .expect("site district");
     MissionPlan {
+        tiered_policing: true,
         contact: None,
         stoker: None,
         large_stoker: false,
@@ -307,6 +352,30 @@ enum FacingDef {
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "Command", rename_all = "snake_case")]
 enum CommandDef {
+    CarryAgent {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "UnitIdDef")]
+        target: UnitId,
+    },
+    SetDownAgent {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "GridPosDef")]
+        to: GridPos,
+    },
+    Extract {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+    },
+    Secure {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+    },
+    Abandon {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+    },
     #[serde(alias = "ward")]
     Trial {
         #[serde(with = "UnitIdDef")]
@@ -501,7 +570,9 @@ impl Recorder {
                 match study {
                     Study::Orchard => "orchard",
                     Study::OrchardSearch => "orchard-search",
+                    Study::Founders => "orchard-founders",
                     Study::Bulwark => "bulwark",
+                    Study::Vatborn => "vatborn",
                     Study::Stoker | Study::LargeStoker => "stoker",
                 }
                 .into(),
@@ -516,13 +587,16 @@ impl Recorder {
     }
 
     pub(crate) fn set_mission(&mut self, mission: MissionPlan, start: &SimState) {
+        if mission.is_opening() {
+            self.set_study(Study::Founders, start);
+            return;
+        }
         let trial = start
             .battle()
             .and_then(|b| b.trial())
             .map(|t| RecordedTrial(t.kind()));
         self.header = Some(Header {
             east_ward: false,
-            trial,
             large_stoker: mission.large_stoker,
             stoker_known: mission
                 .stoker
@@ -556,7 +630,13 @@ impl Recorder {
                     .collect()
             }),
             layout: Some(Layout::capture(mission.city_seed, start)),
-            version: VERSION,
+            // A resumed pre-contract case still records its original rules.
+            version: if mission.tiered_policing || trial.is_some() {
+                VERSION
+            } else {
+                19
+            },
+            trial,
             site: Some(mission.location.key()),
             task: Some(mission.task.name().into()),
             team: mission.team.map(|f| f.0),
@@ -622,11 +702,27 @@ pub fn replay_file(path: &Path) -> io::Result<SimState> {
     read_recording(BufReader::new(File::open(path)?), |_| {})
 }
 
+pub(crate) struct TrialStart {
+    pub impact_rules: ImpactRules,
+    pub commands: Vec<Command>,
+    pub health: bool,
+    pub extraction: bool,
+}
+impl TrialStart {
+    pub fn fresh(kind: TrialKind) -> Self {
+        Self {
+            impact_rules: ImpactRules::Current,
+            commands: vec![],
+            health: true,
+            extraction: kind == TrialKind::LastTram,
+        }
+    }
+}
 pub(crate) fn trial_commands(
     reader: impl BufRead,
     kind: TrialKind,
     expected: Option<u64>,
-) -> io::Result<(Vec<Command>, bool)> {
+) -> io::Result<TrialStart> {
     let mut commands = Vec::new();
     let state = read_recording(reader, |cmd| commands.push(cmd))?;
     if state.battle().and_then(|b| b.trial()).map(|t| t.kind()) != Some(kind) {
@@ -637,7 +733,14 @@ pub(crate) fn trial_commands(
             "checkpoint no longer reaches its decision",
         ));
     }
-    Ok((commands, state.civilian_health()))
+    Ok(TrialStart {
+        impact_rules: state
+            .battle()
+            .map_or(ImpactRules::Current, |b| b.impact_rules()),
+        commands,
+        health: state.civilian_health(),
+        extraction: state.battle().is_some_and(|b| b.extraction_enabled()),
+    })
 }
 
 fn read_recording(
@@ -669,7 +772,18 @@ fn read_recording(
         seed,
         start_hash,
     } = serde_json::from_slice(&line)?;
+    let search = matches!(site.as_deref(), Some("orchard-search" | "orchard-founders"));
     if !(1..=VERSION).contains(&version)
+        || layout.as_ref().is_some_and(|l| {
+            l.extraction
+                && (version < 18
+                    || !l.civilian_health
+                    || (!l.persistent_exits && !search)
+                    || !(squad.is_some()
+                        || matches!(trial, Some(RecordedTrial(TrialKind::LastTram)))
+                        || search))
+                || l.survivor.is_some() && (!l.extraction || squad.is_none())
+        })
         || (east_ward && version != 9)
         || (trial.is_some() && version < 10)
         || (matches!(trial, Some(RecordedTrial(TrialKind::DryLedger))) && version < 11)
@@ -691,7 +805,9 @@ fn read_recording(
     let standalone = match site.as_deref() {
         Some("orchard") => Some(Study::Orchard),
         Some("orchard-search") => Some(Study::OrchardSearch),
+        Some("orchard-founders") => Some(Study::Founders),
         Some("bulwark") => Some(Study::Bulwark),
+        Some("vatborn") => Some(Study::Vatborn),
         Some("stoker") if large_stoker => Some(Study::LargeStoker),
         Some("stoker") => Some(Study::Stoker),
         _ => None,
@@ -706,7 +822,9 @@ fn read_recording(
             || version < 9
             || (kind != Study::Orchard && version < 10)
             || (kind == Study::OrchardSearch && version < 17)
+            || (kind == Study::Founders && !layout.as_ref().is_some_and(|l| l.extraction))
             || (kind == Study::Bulwark && version < 15)
+            || (kind == Study::Vatborn && version < 16)
             || squad.is_some()
             || conditions.is_some()
             || task.is_some()
@@ -723,7 +841,9 @@ fn read_recording(
         }
         study
     } else if version == 1 && site.is_none() {
-        prototype_mission(FactionId(owner), heat, seed).with_legacy_injuries()
+        prototype_mission(FactionId(owner), heat, seed)
+            .with_legacy_injuries()
+            .with_impact_rules(ImpactRules::Original)
     } else {
         let location = site
             .as_deref()
@@ -847,6 +967,7 @@ fn read_recording(
             })
             .transpose()?;
         let plan = MissionPlan {
+            tiered_policing: version >= 20 && trial.is_none(),
             contact: None,
             large_stoker,
             stoker: stoker_known.map(|known| {
@@ -885,7 +1006,11 @@ fn read_recording(
                 .apply_rules(initial)
         } else {
             layout.as_ref().map_or_else(
-                || plan.start_legacy().with_legacy_injuries(),
+                || {
+                    plan.start_legacy()
+                        .with_legacy_injuries()
+                        .with_impact_rules(ImpactRules::Original)
+                },
                 |l| l.start(plan),
             )
         };

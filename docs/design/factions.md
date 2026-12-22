@@ -12,7 +12,7 @@ Names follow the era they come from: founding-era and undercity groups have heav
 
 | Faction | Name | Controls | Response to the horror |
 | --- | --- | --- | --- |
-| Senate (legitimate, bankrupt) | The Senate of Calyx | Government, agency funding | Torn over whether to tell the city |
+| Senate (legitimate, bankrupt) | The Senate of Daymark | Government, agency funding | Torn over whether to tell the city |
 | Privatized police corporation | Pax Mutual (tiers such as "Pax Silver") | Policing, sold by tier | Contain it quietly |
 | Power utility | Wellspring Authority; the tap site is Station Zero | Energy and gas, including the city's founding energy source | Knew more than it admits |
 | Water monopoly | Watershed Conservancy, run by the Calder family | Water, rationed to keep control | Protects its supply at any cost |
@@ -28,11 +28,11 @@ The responses are starting points to shape act structure.
 
 ### Headquarters
 
-Players should be able to pick out who runs a part of Calyx from the shape of the building, even with the city labels hidden. The garden city shares pale stone, weathered copper, shaded arcades and planted terraces. Give each faction a different roofline and a different way of meeting the street.
+Players should be able to pick out who runs a part of Daymark from the shape of the building, even with the city labels hidden. The garden city shares pale stone, weathered copper, shaded arcades and planted terraces. Give each faction a different roofline and a different way of meeting the street.
 
 | Faction | Landmark | What to look for from the city camera |
 | --- | --- | --- |
-| Senate of Calyx | Circular assembly hall in the Hub | A wide, low drum. People can walk the full ring of monumental columns around the chamber. |
+| Senate of Daymark | Circular assembly hall in the Hub | A wide, low drum. People can walk the full ring of monumental columns around the chamber. |
 | Wellspring Authority | The tallest spire in the Hub | A narrow shaft opens into a luminous gold crown. It catches the eye even as the city's made daylight fades. |
 | Founders' Reserve | Neoclassical bank in the Hub | Two heavy square wings flank a deep, recessed portico. The Senate owes money to a building bigger than its own. |
 | Watershed Conservancy | Water palace in the reservoir ward | Long aqueducts feed a staircase of broad cascades. The family that rations water puts it on lavish public display. |
@@ -67,7 +67,7 @@ Each major faction has two named characters: a head, who appears at the big stor
 
 At day end, the nine major factions consider cases still waiting for the Bureau. The host handles its own property when the deadline expires. Before then a different faction can send two people. The team with the strongest interest wins the assignment. Work in its home district, its relationship with the host and press attention affect the choice. A crew needs the following day to return.
 
-The Senate and Reserve favour investigations. Wellspring and Watershed favour containment. Amarant favours rescues, Pax favours combat, Panorama follows infiltrations, and Skyward and Caisson favour evacuations. A visiting worker can witness an event and report to their faction. Amarant and Caisson begin an evacuation. Panorama brings a reporter. Auditors, reporters and recruiters strain the host relationship. Other teams improve it. Mail reports the change. The dossier shows the current team. In the section, Pax watches an exit and Senate inspectors follow the lead agent. Both can help when the squad starts an evacuation. Auditors seek damage, correspondents seek witnesses and utility crews inspect supply or open a shutter. Skyward, Amarant and Caisson guide a civilian. Visitors who flee stop work. The tactical panel shows their progress. See [ADR 0034](../decisions/0034-section-operations.md).
+The Senate and Reserve favour investigations. Wellspring and Watershed favour containment. Amarant favours rescues, Pax favours combat, Panorama follows infiltrations, and Skyward and Caisson favour evacuations. A visiting worker can witness an event and report to their faction. Amarant and Caisson begin an evacuation. Panorama brings a reporter. Auditors, reporters and recruiters strain the host relationship. Other teams improve it. Mail reports the change. The dossier shows the current team. Senate inspectors follow the lead agent and can help when the squad starts an evacuation. Pax watches an exit until that order, except on paid evacuations where the team starts helping the listed occupant immediately. [Premises coverage](policing.md) also affects the dispatch bid. Auditors seek damage, correspondents seek witnesses and utility crews inspect supply or open a shutter. Skyward, Amarant and Caisson guide a civilian. Visitors who flee stop work. The tactical panel shows their progress. See [ADR 0034](../decisions/0034-section-operations.md).
 
 ### How relationships work
 

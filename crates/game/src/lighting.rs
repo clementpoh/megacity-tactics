@@ -2,7 +2,7 @@
 use bevy::{
     anti_alias::fxaa::Fxaa,
     asset::RenderAssetUsages,
-    camera::Hdr,
+    camera::{Hdr, visibility::RenderLayers},
     light::CascadeShadowConfigBuilder,
     pbr::{ContactShadows, ScreenSpaceAmbientOcclusion, ScreenSpaceAmbientOcclusionQualityLevel},
     prelude::*,
@@ -80,6 +80,10 @@ pub(super) fn observe(
     disturbance.advance(count, time.delta_secs());
 }
 
+// The tactical camera sees layer zero. The sun also sees the glazing
+// bars above the cutaway so their shadows survive changes of floor.
+pub(crate) const ROOF_LAYER: usize = 1;
+
 fn daylight() -> Transform {
     Transform::from_xyz(8., 13., -11.).looking_at(Vec3::ZERO, Vec3::Y)
 }
@@ -139,6 +143,9 @@ pub(crate) fn section_sun(site: sim::sites::Location) -> (Color, f32) {
     }
     match site.area().architecture() {
         Residential => (Color::srgb(1., 0.81, 0.64), 7810.),
+        Garden if site.area() == sim::sites::Area::Glasshouse => {
+            (Color::srgb(1., 0.923, 0.77), 13800.)
+        }
         Garden => (Color::srgb(0.92, 1., 0.85), 9480.),
         _ => (Color::srgb(1., 0.93, 0.81), 10500.),
     }
@@ -192,6 +199,7 @@ pub(super) fn setup_camera_and_light(
         ..default()
     });
     commands.spawn((
+        RenderLayers::default().with(ROOF_LAYER),
         DirectionalLight {
             color: Color::srgb(1.0, 0.93, 0.81),
             illuminance: 10500.,

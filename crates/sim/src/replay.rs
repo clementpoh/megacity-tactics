@@ -79,6 +79,13 @@ pub struct SimState {
 }
 
 impl SimState {
+    /// Select historical impact rules only when restoring an initial state.
+    pub fn with_impact_rules(mut self, rules: crate::battle::ImpactRules) -> Self {
+        if let Some(battle) = self.battle.as_mut().filter(|_| self.tick == 0) {
+            battle.impact_rules = rules;
+        }
+        self
+    }
     /// Fixed dispatch, separate from campaign case generation and journal replay.
     pub fn east_ward() -> Option<(crate::city::MissionPlan, Self)> {
         Self::trial(crate::battle::trial::TrialKind::EastWard)
@@ -119,11 +126,26 @@ impl SimState {
         }
         self
     }
+    /// Select individual extraction at deployment only. Old journals keep automatic endings.
+    pub fn with_extraction(mut self, survivor: Option<crate::soldiers::SoldierId>) -> Self {
+        if self.tick == 0
+            && let Some(b) = &mut self.battle
+        {
+            b.enable_extraction(&self.grid, survivor);
+        }
+        self
+    }
     pub fn civilian_health(&self) -> bool {
         self.battle().is_some_and(|b| !b.crowd().legacy_injuries)
     }
     pub fn persistent_exits(&self) -> bool {
         self.battle().is_some_and(|b| b.crowd().persistent_exits)
+    }
+    pub(crate) fn protect(&mut self, site: crate::sites::Location, seed: u64) {
+        if let Some(b) = &mut self.battle {
+            let cover = crate::policing::Protection::for_site(site, b.crowd(), seed);
+            b.install_protection(cover);
+        }
     }
     pub(crate) fn deploy(&mut self, lineup: crate::soldiers::Lineup) {
         if let Some(b) = &mut self.battle {

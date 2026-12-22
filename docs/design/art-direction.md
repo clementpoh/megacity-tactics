@@ -6,7 +6,7 @@ _Draft, 2026-12-18, for Clement's review. Proposed in ADR 0030. Names, colours a
 
 ## The idea in one line
 
-**A civic monument that turned into an office.** The founders built Calyx as a temple to survival: columns, domes, colossal stairs and inscriptions, in a futurist neoclassical style. Two centuries of government, utilities and monopolies then filled it with counters, queues, forms, meters and stamps. The city's beauty is classical and its daily life is paperwork, and both are sincere: citizens are proud of the halls and patient in the queues.
+**A civic monument that turned into an office.** The founders built Daymark as a temple to survival: columns, domes, colossal stairs and inscriptions, in a futurist neoclassical style. Two centuries of government, utilities and monopolies then filled it with counters, queues, forms, meters and stamps. The city's beauty is classical and its daily life is paperwork, and both are sincere: citizens are proud of the halls and patient in the queues.
 
 The horror breaks this order. Cosmic horror reads best against a world that is symmetrical, filed and stamped, because a column with one capital too many or a form filled in by no one is already wrong before anything moves.
 
@@ -42,7 +42,7 @@ The made daylight is warm and even, so the city is mostly light, warm stone and 
 - **Civic base:** ivory stone, warm white ceramic, garden green, verdigris bronze, brass. Daylight is a soft gold.
 - **Paper:** manila, off-white, and carbon-copy colours (white, canary, pink, pale blue). Ink is blue-black. **Stamp red** is the one loud colour of the bureaucracy, so it is reserved for official verdicts: approved, refused, closed, redacted.
 - **Founding concrete:** warm grey concrete, dark bronze, sodium amber.
-- **Horror:** creatures keep the colours of their picked studies (the Window's dark violet-grey chitin and clouded eyes, the Silt's olive hide and amber eyes). Beyond the creatures, the horror shows as wrong light rather than a colour: a shadow that falls toward the lamp, a patch of true night in made daylight, a colour that is too even (the paper white of a face, the blue of an unlit Canopy).
+- **Horror:** creatures keep the colours of their picked studies (the Window’s clouded eye with an amber iris, the Silt's olive hide and amber eyes). Beyond the creatures, the horror shows as wrong light rather than a colour: a shadow that falls toward the lamp, a patch of true night in made daylight, a colour that is too even (the paper white of a face, the blue of an unlit Canopy).
 
 **Readability comes first.** The tactical camera must show owner faction, cover, AP overlays and units at a glance (the tactical UX draft, PR 19). So:
 
@@ -56,7 +56,7 @@ Each faction has a building style, an emblem and a form colour, so its property 
 
 | Faction | Building style | Emblem idea | Form colour |
 | --- | --- | --- | --- |
-| Senate of Calyx | The grandest colonnades in the Hub; worn, unpainted, mended with plywood where money ran out | A laurel round the dome | Ivory, frayed edges |
+| Senate of Daymark | The grandest colonnades in the Hub; worn, unpainted, mended with plywood where money ran out | A laurel round the dome | Ivory, frayed edges |
 | Pax Mutual | Polished service fronts on old civic buildings: help desks, tier plaques, glass booths | A shield with a tier ribbon (bronze, silver, gold) | Navy, tier-coloured stripe |
 | Wellspring Authority | Temple-like substations, fluted cooling towers, meter halls with giant dials | A spring rising in a ring | Amber on slate |
 | Watershed Conservancy | Fountains, reservoirs and baths in marble; ration offices with ledgers chained to desks | A drop inside a ledger | Pale blue and navy |
@@ -76,7 +76,7 @@ A section should identify itself from the squad entrance. Repeat its materials u
 | Space | At the entrance | Beyond the aisle |
 | --- | --- | --- |
 | Senate | A clerk’s ledger, green desk lamp and crimson runner | Fluted columns, delegates’ benches, a private box and draped galleries |
-| Amarant | Trees in terracotta pots, pale green tiles and framed glass | Irrigated beds, suspended paths, nursery roofs and lily pools |
+| Amarant Glasshouse | Labelled seedlings, terracotta pots and brass-trimmed glass cases | Irrigation channels, suspended walks and a glazed arch with plum flower banners |
 | Caisson | Ribbed metal plates, amber work lamps and service machinery | A gantry, jacketed pumps, lines and shaft braces in cool shadow |
 | Residential tower | Timber boards, cushions and a shared landing | Beds, kitchen stools, laundry, framed walls and a tea table |
 | Market | Produce under striped awnings and a tiled lane | Storefronts and delivery crates flanking an open lane |
@@ -88,6 +88,20 @@ Repeat the owner's emblem on the lift apron and in the paving. Calm staff wear t
 Each of the 30 area types has an interrupted routine. In the five studies a ballot desk, seedling tray, time clock, breakfast tray or fruit scale marks the interruption. The incident letter describes what stopped. The object and the original objective position offer short details on hover while in sight. Keep these details on their grid cells so cutaways, fog and destruction still work. Cyan crosses identify working controls. Gold marks the assignment.
 
 The lift carries the floor number. The apron changes with the dispatch. Look for abandoned luggage during an evacuation, a medical case during a rescue, loose documents during an investigation, passes during infiltration, a cordon during containment or an overturned stool during combat. Cut away the near ceiling as the player rotates. Keep the brass perimeter visible so adjoining spaces read as continuations. Check once with normal fog and again with the full terrain visible in the [section studies](../../README.md#try-a-section-directly).
+
+### Reviewing a location
+
+The [Glasshouse’s Seedling Walk](fittings.md#glasshouse-visual-study) is our first visual benchmark. At eye level, a green runner leads between the channels to a brass sunburst over the arch. A school group left before collecting its seedlings. Each plant already has a name. From above, the tall plants and vault on the near side cut away. The low beds still frame the walk, and the opaque glass cases show where sight stops.
+
+The [Senate study](fittings.md#senate-visual-study) takes its circular colonnade and shallow dome from the [Hub exterior painting](../../art/concepts/hq-hub-v1-agy.jpg). Inside, crimson banners frame the clock above the speaker’s box. An abandoned speech and a cup of tea bring the scale back down to one person. From above, the near galleries cut away and the brass sill separates the playable floor from the public benches.
+
+Use the same review process for each major location in Daymark.
+
+1. **Write a short scene brief.** Pick architectural or photographic references and say what each contributes. Describe the scale, materials, source of light and signs of use. Who comes here on an ordinary day? What did they leave unfinished?
+2. **Frame the space early.** Check the rough shapes from the squad entrance, at eye level and from above. Include an upper floor where the decks overlap. Pick one destructible fitting for a close view. Save the starting frames and keep the layout, camera positions, resolution and animation timing fixed across passes.
+3. **Compare materials and light.** Put matching frames side by side. Check whether the owner, main route and depth between floors still read at playing distance. Use the close view to catch problems such as brass trim flickering through a glass lid.
+4. **Watch it in play.** Review movement at normal speed. Rotate the camera, change floors and break the fitting. With fog and the HUD on, check that the squad, civilians, cover, exits and movement previews stay legible. Use the [inspection tools](fittings.md#inspection-tools) for motion and frame timing.
+5. **Keep the strongest pass.** Save each pass separately. Record what improved, what regressed and what the next change should preserve. If a new arch hides a route, compare it with the last clear view before adding more detail.
 
 ### Vertical scale
 
@@ -109,7 +123,7 @@ Use the [fitting dimensions](fittings.md) when composing an interior. Pick a bas
 
 ## Interface as paperwork
 
-The prototype keeps immediate dispatch on the miniature. A numbered cream dossier sits next to the building, and incoming letters carry a sender and a tilted stamp. The restoration ledger sits beside a cutaway of the Office of Civic Continuity. An open room shows its fittings where a shutter used to be. The sealed archive retains its red seal.
+The prototype keeps immediate dispatch on the miniature. A numbered cream dossier sits next to the building, and incoming letters carry a sender and a tilted stamp. Internal case files and the restoration ledger carry VIGIL. The ledger sits beside a cutaway of headquarters. Incoming letters address the Bureau of Civic Assurance. Keep the old office’s full name and Project CALYX for the archive reveal. An open room shows its fittings where a shutter used to be. The sealed archive retains its red seal.
 
 Pedestrians circle the Hub promenade and taxis take the next ring. Water moves down the Conservancy steps and three bands turn around Panorama. These are visual cues that the city is occupied, independent of the campaign clock.
 
@@ -117,7 +131,7 @@ The city layer and the screens between missions are the agency's desk; the battl
 
 | Screen | Paperwork form | What it shows |
 | --- | --- | --- |
-| City map | The built 3D miniature of Calyx, read as an architect's model on the planning office table; the HUD panels beside it carry the paperwork | Districts on the model, incidents as dockets in the panel, heat as press clippings piling up |
+| City map | The built 3D miniature of Daymark, read as an architect's model on the planning office table; the HUD panels beside it carry the paperwork | Districts on the model, incidents as dockets in the panel, heat as press clippings piling up |
 | Incident | A docket: case number, district, reporting faction, a stamp for priority | What happened, who asked, how long it waits |
 | Squad prep | Personnel files and an equipment requisition slip | Soldiers' stats, knacks and wounds; the loadout as a signed slip |
 | Research | Case files in a cabinet; the archive as locked drawers with founding-era seals | Projects and their evidence; the archive's cipher stages as seals that break one by one |
@@ -156,7 +170,7 @@ steady. Both toggles last for the session and work independently.
 The horror is never chaos. It is order that is wrong, and the player should notice it first in the paperwork and the architecture.
 
 - **Act 1, Within: the order is quietly wrong.**
-    - Windows are commuters in a queue, holding a ticket. When one turns, the posture snaps first, like a stamp coming down, and then the body opens: the feelers and extra eyes of the picked Window study.
+    - Windows are commuters in a queue, holding a ticket. When one turns, the posture snaps first, like a stamp coming down. One eye opens. Keep the commuter’s clothes and belongings so the person is still recognisable. See the [three forms](enemies.md) and the [portrait study](../../art/concepts/window-single-eye-v1-local.png).
     - Afterimages look like carbon copies of the people who saw a horror: flat, slightly offset, in faded copy-blue.
     - Murmurations are the ornamental birds from the garden plazas, flying in shapes that are too regular.
     - Forms come back filled in, in a hand no clerk has. Missing-person reports (the act 1 opening) carry photos that are slightly blurred, always in the same way.
@@ -180,7 +194,7 @@ My picks, to discuss: these say what each reference is for, not that the game sh
 - **The Moscow Metro and Soviet civic grandeur:** classical halls built underground for ordinary commuters, the closest real model for the founding city.
 - **Étienne-Louis Boullée's** unbuilt monuments (the Cenotaph for Newton): classical form at an impossible scale, for the deep.
 - **Gattaca** (1997): clean, quiet, monumental modernism where order itself is the threat.
-- **Control** (Remedy, 2019): a brutalist government bureau facing the paranormal. Closest in theme, so the game should differ visibly: Calyx is bright, green and public where Control's Oldest House is dark and closed.
+- **Control** (Remedy, 2019): a brutalist government bureau facing the paranormal. Closest in theme, so the game should differ visibly: Daymark is bright, green and public where Control's Oldest House is dark and closed.
 - **Papers, Please** and **Disco Elysium:** paperwork and case files as an interface that carries the story.
 - **X-COM: Apocalypse** and **Phoenix Point** stay the references for the city's civic future, the squad's gear and the creatures (see [Art direction](README.md#art-direction)).
 
@@ -201,11 +215,10 @@ Short briefs for new studies. Each names what the image must prove. Write each a
 
 - **Strata v3.** Its founding band was prompted as raw-concrete brutalist. It needs a retake with stripped classical concrete: colossal plain pillars, coffered vaults, giant stairs and blank inscription bands. The other three bands stand.
 - **Headquarters** (next study) uses Strata v3 as its founding-city reference, so retake Strata first.
-- **Pump Street, Squad, Window, Silt and Calyx Eve** fit this direction as they are. The garden city can gain colonnades and counters in later studies without a retake.
+- **Pump Street, Squad, Window, Silt and Daymark Eve** fit this direction as they are. The garden city can gain colonnades and counters in later studies without a retake.
 
 ## Open
 
 - The faction colours above are guesses; they need a check that all of them, plus the squad and the UX overlays, stay distinct for common colour-vision deficiencies.
 - How much paperwork the city map can take before it slows triage: a readable map comes first.
 - Whether the stamp callouts in battle feel right in motion, or read as a joke. Needs a test in the prototype.
-- The working title. "Borrowed Daylight" (favoured so far) fits this style; a bureaucratic title is another direction.

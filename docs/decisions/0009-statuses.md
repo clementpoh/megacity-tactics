@@ -1,4 +1,4 @@
-# 0009: Statuses: burning and knocked down (provisional)
+# 0009: Statuses: burning, prone and knocked down (provisional)
 
 - Status: accepted (Clement, 2026-12-12; see "Review" at the end)
 - Date: 2026-12-11
@@ -11,9 +11,10 @@ Divinity: Original Sin 1 makes the environment matter through status effects: a 
 
 ## Decision
 
-Two statuses, applied per unit. Numbers are provisional and named constants in `crates/sim`.
+Three statuses, applied per unit. Numbers are provisional and named constants in `crates/sim`.
 
 - **Burning.** At the start of the unit's turn, it takes `BURN_DAMAGE` (2) and the status counts down one turn. It lasts `BURN_TURNS` (3) turns. A new burn does not stack, it refreshes the count.
+- **Prone.** A short fall or a Vatborn throw can put a unit on the floor and cancel Guard. Automatically spend `STAND_AP` (1 AP) to rise on the unit’s own turn. After a drop, pay immediately if possible. Otherwise keep any fractional AP and stand when the next activation can pay. Knockdown or incapacitation clears prone, so recovery never costs both a skipped turn and a stand. Burning can coexist with either posture.
 - **Knocked down.** The unit skips its turn: it gets no AP and no action, and the turn passes on. Each skipped turn counts one off, and when the count reaches zero the unit stands up at the end of that skipped turn (so it acts again on its next turn). The count is `KNOCKDOWN_TURNS` (1). A unit that is knocked down cannot act until it stands up.
 
 Statuses are applied by commands (`Command::Ignite`, `Command::KnockDown`). Since ADR 0010, fire and electrified water also apply them.

@@ -150,6 +150,9 @@ impl Objective {
         if let Some(w) = battle.trial() {
             return w.markers(battle);
         }
+        if battle.extraction_enabled() && (self.complete(battle) || self.unattainable(battle)) {
+            return battle.evacuation_exits.clone();
+        }
         match self.task {
             Task::Rescue => battle
                 .crowd()
@@ -185,7 +188,15 @@ impl Objective {
             ),
             Task::Infiltration => self.courier.map_or_else(
                 || "Find the terminal".into(),
-                |id| format!("Take S{} to the west exit", id.0),
+                |id| {
+                    if self.progress == 1 {
+                        "Courier reached the west exit".into()
+                    } else if b.unit(id).is_none() {
+                        "Courier unavailable · infiltration failed".into()
+                    } else {
+                        format!("Take S{} to the west exit", id.0)
+                    }
+                },
             ),
             Task::Combat => format!("Enemies left  {}", b.living(Side::Enemy)),
         }
@@ -215,6 +226,39 @@ impl Objective {
         self.task == Task::Investigation && self.progress >= 2
     }
 
+    pub fn enough_bystanders(b: &Battle) -> bool {
+        Self::evacuated(b)
+            + b.crowd()
+                .present()
+                .iter()
+                .filter(|c| c.role() == Role::Bystander)
+                .count()
+            >= EVACUATION_TARGET
+    }
+    /// A failed task leaves the squad free to rescue people and extract.
+    /// A courier who already delivered at the correct exit keeps that credit.
+    pub fn unattainable(self, b: &Battle) -> bool {
+        match self.task {
+            Task::Infiltration => {
+                (!b.extraction_enabled() || self.progress == 0)
+                    && self.courier.is_some_and(|id| b.unit(id).is_none())
+            }
+            Task::Rescue => Self::staff_dead(b),
+            Task::Evacuation => !b.crowd().legacy_injuries && !Self::enough_bystanders(b),
+            _ => false,
+        }
+    }
+
+    pub(crate) fn complete(self, b: &Battle) -> bool {
+        match self.task {
+            Task::Combat => b.living(Side::Enemy) == 0,
+            Task::Investigation => self.investigated(),
+            Task::Containment => self.progress >= 2,
+            Task::Infiltration => self.progress == 1,
+            Task::Rescue => b.crowd().evacuated().iter().any(|c| c.id() == STAFF),
+            Task::Evacuation => !self.searching() && Self::evacuated(b) >= EVACUATION_TARGET,
+        }
+    }
     pub(crate) fn result(self, b: &Battle) -> Option<Outcome> {
         if let Some(w) = b.trial() {
             return (b.living(Side::Squad) == 0).then(|| {
@@ -225,37 +269,10 @@ impl Objective {
                 }
             });
         }
-        if self.task == Task::Rescue && Self::staff_dead(b) {
+        if b.living(Side::Squad) == 0 || self.unattainable(b) {
             return Some(Outcome::EnemyWon);
         }
-        if b.living(Side::Squad) == 0 {
-            return Some(Outcome::EnemyWon);
-        }
-        let complete = match self.task {
-            Task::Combat => b.living(Side::Enemy) == 0,
-            Task::Investigation => self.investigated(),
-            Task::Containment => self.progress >= 2,
-            Task::Infiltration => {
-                if self.courier.is_some_and(|id| b.unit(id).is_none()) {
-                    return Some(Outcome::EnemyWon);
-                }
-                self.progress == 1
-            }
-            Task::Rescue => b.crowd().evacuated().iter().any(|c| c.id() == STAFF),
-            Task::Evacuation => {
-                let safe = Self::evacuated(b);
-                let left = b
-                    .crowd()
-                    .present()
-                    .iter()
-                    .filter(|c| c.role() == Role::Bystander)
-                    .count();
-                if !b.crowd().legacy_injuries && safe + left < EVACUATION_TARGET {
-                    return Some(Outcome::EnemyWon);
-                }
-                !self.searching() && safe >= EVACUATION_TARGET
-            }
-        };
+        let complete = self.complete(b);
         complete.then_some(Outcome::SquadWon)
     }
 }

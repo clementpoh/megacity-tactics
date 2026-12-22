@@ -1150,3 +1150,306 @@ fn bulwark_study_previews_both_sides_and_preserves_the_recording() {
     expected.sort_unstable();
     assert_eq!(hashes, expected);
 }
+
+#[test]
+fn tram_abandonment_requires_confirmation_and_cancel_keeps_the_turn() {
+    use sim::replay::state_hash;
+    let mut app = battle();
+    app.world_mut()
+        .resource_mut::<BattleSim>()
+        .launch_trial(sim::battle::trial::TrialKind::LastTram, None)
+        .unwrap();
+    app.update();
+    let original = state_hash(app.world().resource::<BattleSim>().state());
+    for attempt in 0..3 {
+        for key in [
+            KeyCode::Enter,
+            KeyCode::Enter,
+            KeyCode::ArrowUp,
+            KeyCode::Enter,
+        ] {
+            press(&mut app, key);
+        }
+        assert!(shows(&mut app, "Abandon operation?"));
+        assert!(shows(&mut app, "S4 · Missing"));
+        assert!(shows(&mut app, "Mira Vey still inside"));
+        assert!(shows(&mut app, "Senate request unfinished"));
+        let sim = app.world().resource::<BattleSim>();
+        assert_eq!(state_hash(sim.state()), original);
+        assert!(sim.log().is_empty());
+        match attempt {
+            0 => press(&mut app, KeyCode::Escape),
+            1 => {
+                app.world_mut().resource_mut::<BattleSim>().restart();
+                press(&mut app, KeyCode::Enter);
+            }
+            _ => press(&mut app, KeyCode::Enter),
+        }
+    }
+    let sim = app.world().resource::<BattleSim>();
+    assert_eq!(sim.log().len(), 1);
+    assert_eq!(
+        sim.battle().unwrap().outcome(),
+        Some(sim::battle::Outcome::EnemyWon)
+    );
+}
+
+#[test]
+fn orchard_exit_preview_names_the_founder_and_cancels_without_spending_the_turn() {
+    use megacity_tactics::playtest::Study;
+    for study in [Study::OrchardSearch, Study::Founders] {
+        check_orchard_departure(study);
+    }
+}
+
+fn check_orchard_departure(study: megacity_tactics::playtest::Study) {
+    use sim::{replay::state_hash, turn::UnitId};
+    let mut app = battle();
+    let unit = UnitId(4);
+    {
+        let mut sim = app.world_mut().resource_mut::<BattleSim>();
+        sim.launch_study(study);
+        for order in [
+            Command::EndTurn,
+            Command::EndTurn,
+            Command::Move {
+                unit,
+                to: GridPos { x: 1, y: 4, z: 1 },
+            },
+            Command::Move {
+                unit,
+                to: sim::orchard::EXITS[0],
+            },
+        ] {
+            sim.send(order);
+            assert_eq!(sim.refusal(), None);
+        }
+    }
+    app.update();
+    assert!(shows(&mut app, "At exit"));
+    let sim = app.world().resource::<BattleSim>();
+    let before = (state_hash(sim.state()), sim.log().len());
+    for key in [KeyCode::Escape, KeyCode::Enter] {
+        for _ in 0..3 {
+            press(&mut app, KeyCode::Enter);
+        }
+        assert!(shows(&mut app, "Leaving this mission · Ren"));
+        assert!(shows(&mut app, "Agents still standing inside · 4"));
+        let sim = app.world().resource::<BattleSim>();
+        assert_eq!((state_hash(sim.state()), sim.log().len()), before);
+        press(&mut app, key);
+    }
+    let sim = app.world().resource::<BattleSim>();
+    let b = sim.battle().unwrap();
+    assert_eq!(sim.log().len(), before.1 + 1);
+    assert!(b.safe_agent(unit).is_some());
+    assert!(b.unit(unit).is_none());
+    assert!(!b.queue_ids().any(|id| id == unit));
+    assert_eq!(b.outcome(), None);
+    assert!(shows(&mut app, "1 out"));
+}
+
+#[test]
+fn vatborn_study_shows_the_cost_and_replays_after_restart() {
+    use megacity_tactics::playtest::{Study, replay_file};
+    use sim::replay::state_hash;
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = battle();
+    let mut sim = app.world_mut().resource_mut::<BattleSim>();
+    sim.record_to(dir.path().into());
+    sim.launch_study(Study::Vatborn);
+    let start = state_hash(sim.state());
+    app.update();
+    press(&mut app, KeyCode::Tab);
+    app.update();
+    assert!(shows(&mut app, "Vatborn"));
+    assert!(shows(&mut app, "No front plate"));
+    assert!(shows(&mut app, "Punch · 1 tile"));
+    assert!(shows(&mut app, "25 collateral"));
+    assert!(shows(&mut app, "2 AP · 4 damage"));
+    press(&mut app, KeyCode::Enter);
+    app.update();
+    let mut sim = app.world_mut().resource_mut::<BattleSim>();
+    let after = state_hash(sim.state());
+    assert_ne!(after, start);
+    sim.restart();
+    assert_eq!(state_hash(sim.state()), start);
+    let mut recordings = std::fs::read_dir(dir.path())
+        .unwrap()
+        .map(|f| state_hash(&replay_file(&f.unwrap().path()).unwrap()))
+        .collect::<Vec<_>>();
+    recordings.sort_unstable();
+    let mut expected = [start, after];
+    expected.sort_unstable();
+    assert_eq!(recordings, expected);
+}
+
+#[test]
+fn vatborn_recordings_preserve_the_original_landing_rules() {
+    use megacity_tactics::playtest::{Study, replay_file};
+    use sim::replay::state_hash;
+    let dir = tempfile::tempdir().unwrap();
+    let mut sim = BattleSim::new(prototype_state());
+    sim.record_to(dir.path().into());
+    sim.launch_study(Study::Vatborn);
+    sim.send(Command::EndTurn);
+    sim.send(Command::EndTurn);
+    for command in sim::enemy_ai::plan_turn(sim.state().grid(), sim.battle().unwrap()) {
+        sim.send(command);
+        assert_eq!(sim.refusal(), None);
+    }
+    let log = sim.combat_log().all();
+    assert_eq!(
+        log.iter()
+            .filter(|s| s.as_str() == "S1 thrown 1 tile")
+            .count(),
+        1
+    );
+    assert!(
+        !log.iter()
+            .any(|s| s == "S1 moves" || s == "Pushed one tile")
+    );
+    let path = std::fs::read_dir(dir.path())
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let replayed = replay_file(&path).unwrap();
+    let position = |s: &sim::replay::SimState| {
+        s.battle()
+            .unwrap()
+            .unit(sim::turn::UnitId(1))
+            .unwrap()
+            .pos()
+    };
+    assert_eq!(state_hash(&replayed), state_hash(sim.state()));
+    assert_eq!(position(&replayed), GridPos { x: 3, y: 5, z: 0 });
+    let recording = std::fs::read_to_string(&path).unwrap();
+    let (header, commands) = recording.split_once('\n').unwrap();
+    let mut header: serde_json::Value = serde_json::from_str(header).unwrap();
+    header["version"] = 17.into();
+    header["layout"]
+        .as_object_mut()
+        .unwrap()
+        .remove("haymakers");
+    let earlier = dir.path().join("v17.jsonl");
+    std::fs::write(&earlier, format!("{header}\n{commands}")).unwrap();
+    assert_eq!(
+        position(&replay_file(&earlier).unwrap()),
+        GridPos { x: 2, y: 5, z: 0 }
+    );
+    header["version"] = 16.into();
+    header["layout"]
+        .as_object_mut()
+        .unwrap()
+        .remove("prone_landings");
+    let legacy = dir.path().join("v16.jsonl");
+    std::fs::write(&legacy, format!("{header}\n{commands}")).unwrap();
+    assert_eq!(
+        position(&replay_file(&legacy).unwrap()),
+        GridPos { x: 4, y: 5, z: 0 }
+    );
+}
+
+#[test]
+fn a_haymaker_warns_for_the_whole_response_and_survives_replay() {
+    use megacity_tactics::playtest::{Study, replay_file};
+    use sim::turn::UnitId;
+    let mut app = battle();
+    let dir = tempfile::tempdir().unwrap();
+    let cell = GridPos { x: 3, y: 5, z: 0 };
+    {
+        let mut sim = app.world_mut().resource_mut::<BattleSim>();
+        sim.record_to(dir.path().into());
+        sim.launch_study(Study::Vatborn);
+        sim.send(Command::Move {
+            unit: UnitId(1),
+            to: cell,
+        });
+        sim.send(Command::EndTurn);
+        sim.send(Command::EndTurn);
+        for order in sim::enemy_ai::plan_turn(sim.state().grid(), sim.battle().unwrap()) {
+            sim.send(order);
+        }
+    }
+    app.update();
+    assert!(shows(&mut app, "HAYMAKER · 2 tiles"));
+    assert!(shows(&mut app, "Leave the red tile"));
+    let path = std::fs::read_dir(dir.path())
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let restored = replay_file(&path).unwrap();
+    let sim = app.world().resource::<BattleSim>();
+    assert_eq!(
+        sim::replay::state_hash(sim.state()),
+        sim::replay::state_hash(&restored)
+    );
+    assert_eq!(
+        restored
+            .battle()
+            .unwrap()
+            .unit(UnitId(10))
+            .unwrap()
+            .haymaker_target(),
+        Some(cell)
+    );
+    app.world_mut()
+        .resource_mut::<BattleSim>()
+        .send(Command::Move {
+            unit: UnitId(1),
+            to: GridPos { y: 4, ..cell },
+        });
+    press(&mut app, KeyCode::Space);
+    app.update();
+    assert!(shows(&mut app, "HAYMAKER · 2 tiles"));
+    press(&mut app, KeyCode::Space);
+    app.update();
+    let sim = app.world().resource::<BattleSim>();
+    assert!(
+        sim.combat_log()
+            .all()
+            .iter()
+            .any(|s| s == "Haymaker misses")
+    );
+    assert_eq!(sim.battle().unwrap().unit(UnitId(1)).unwrap().hp(), 10);
+    assert_eq!(
+        sim::replay::state_hash(sim.state()),
+        sim::replay::state_hash(&replay_file(&path).unwrap())
+    );
+}
+
+#[test]
+fn pax_starts_in_the_field_without_an_extra_decision() {
+    let mut app = battle();
+    let plan = megacity_tactics::playtest::sections()
+        .find(|(name, _)| *name == "pax")
+        .unwrap()
+        .1;
+    app.world_mut().resource_mut::<BattleSim>().launch(plan);
+    app.update();
+    assert!(shows(&mut app, "Pax Silver"));
+    assert!(shows(&mut app, "Silver takes priority"));
+    assert!(shows(&mut app, "Civilians safe  0/3"));
+    let wide = *app.world().resource::<CameraTarget>();
+    let world = app.world_mut();
+    world
+        .query::<&mut Window>()
+        .single_mut(world)
+        .unwrap()
+        .resolution
+        .set(640., 480.);
+    world.resource_mut::<BattleSim>().launch(plan);
+    app.update();
+    let compact = app.world().resource::<CameraTarget>();
+    assert!(compact.rig.distance() > wide.rig.distance());
+    assert!(shows(&mut app, "Silver takes priority"));
+    press(&mut app, KeyCode::Space);
+    assert_eq!(
+        app.world().resource::<BattleSim>().log(),
+        &[sim::replay::Command::Battle(Command::EndTurn)]
+    );
+}

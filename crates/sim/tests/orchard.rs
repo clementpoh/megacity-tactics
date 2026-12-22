@@ -231,7 +231,7 @@ fn the_duty_desk_is_optional_and_the_first_sighting_sticks() {
 #[test]
 fn early_evacuation_counts_but_cannot_skip_contact() {
     use sim::objectives::Objective;
-    let mut s = sim::orchard::search();
+    let mut s = sim::orchard::search().with_extraction(None);
     steps(&mut s, 1, &[at(6, 4, 1), at(7, 3, 1)]);
     send(
         &mut s,
@@ -286,7 +286,123 @@ fn early_evacuation_counts_but_cannot_skip_contact() {
     steps(&mut s, 1, &[at(8, 3, 1)]);
 
     let b = s.battle().unwrap();
-    assert_eq!(b.outcome(), Some(sim::battle::Outcome::SquadWon));
+    assert!(b.primary_complete());
+    assert_eq!(b.outcome(), None);
     assert_eq!(b.living(Side::Squad), 5);
     assert!(!b.objective().search().unwrap().radio);
+}
+
+#[test]
+fn opening_records_radio_and_a_wipe_leaves_the_inspector_call_open() {
+    use sim::{
+        city::{Campaign, CityError, Disposition},
+        results::mission_report,
+        sites::Building,
+        soldiers::TOMAS,
+    };
+    let mut city = Campaign::opening();
+    let plan = city.mission().unwrap();
+    assert!(
+        city.districts()
+            .iter()
+            .all(|d| city.incident(d.id).is_none())
+    );
+    let mut state = city.start_operation(plan);
+    send(&mut state, Command::EndTurn);
+    steps(&mut state, 3, &[at(2, 6, 1), at(1, 7, 1)]);
+    next_round(&mut state);
+    send(&mut state, Command::EndTurn);
+    steps(&mut state, 3, &[STAIRS[0], at(2, 7, 0)]);
+    send(&mut state, Command::Abandon { unit: UnitId(3) });
+    let report = mission_report(&state, plan.context);
+    let mut wrong = report.clone();
+    wrong.field.as_mut().unwrap().agents[1].0 = UnitId(2);
+    let before = city.clone();
+    assert_eq!(city.debrief(&wrong), Err(CityError::WrongSquad));
+    assert_eq!(city, before);
+    city.debrief(&report).unwrap();
+    assert_eq!(city.debrief(&report), Err(CityError::NoMission));
+    let file = city.opening_file().unwrap();
+    assert!(file.search.radio);
+    assert!(!file.search.contact);
+    assert_eq!(city.day(), 1);
+    assert!(city.roster().members().is_empty());
+    assert_eq!(city.roster().missing().len(), 5);
+    assert!(city.roster().missing().iter().all(|(s, _)| s.id != TOMAS));
+    assert_eq!(city.memorial().count(), 0);
+    let mut ignored = city.clone();
+    for _ in 0..sim::city::INCIDENT_DAYS {
+        ignored.wait().unwrap();
+    }
+    assert_eq!(
+        ignored.inspector_disposition(),
+        Some(Disposition::HandledLocally)
+    );
+    let recruit = city.recruit().unwrap();
+    let rescue = city.launch(Building::Caisson.district()).unwrap();
+    assert_eq!(rescue.contact.unwrap().agent, TOMAS);
+    assert_eq!(rescue.lineup.unwrap().at(UnitId(1)).unwrap(), recruit);
+    let mut state = city.start_operation(rescue);
+    send(&mut state, Command::Abandon { unit: UnitId(1) });
+    city.debrief(&mission_report(&state, rescue.context))
+        .unwrap();
+    assert_eq!(city.inspector_disposition(), Some(Disposition::Unconfirmed));
+    assert_eq!(city.day(), 2);
+}
+
+#[test]
+fn opening_settles_injury_death_and_disclosure_before_the_first_day() {
+    use sim::{
+        battle::withdrawal::Fate,
+        city::{Campaign, CityEvent, START_FUNDING},
+        results::{Disclosure, mission_report},
+        soldiers::{RECOVERY_DAYS, Service},
+    };
+    let before = Campaign::opening();
+    let plan = before.mission().unwrap();
+    let mut state = before.start_operation(plan);
+    send(&mut state, Command::Abandon { unit: UnitId(1) });
+    // Mix outcomes at the report boundary. The actual search has no forced injuries.
+    let mut report = mission_report(&state, plan.context);
+    let agents = &mut report.field.as_mut().unwrap().agents;
+    agents[0].1 = Fate::Dead;
+    for (i, (_, fate)) in agents.iter_mut().enumerate().skip(1) {
+        let before = report.soldiers[i].before();
+        report.soldiers[i] = Service::returned(before, 2, i == 1);
+        *fate = Fate::Extracted;
+    }
+    report.cover_up_cost = 12;
+    for policy in [
+        Disclosure::Suppress,
+        Disclosure::Selective,
+        Disclosure::Publish,
+    ] {
+        let mut city = before.clone();
+        let bill = report.settlement(policy);
+        let events = city.debrief_with(&report, policy).unwrap();
+        assert!(
+            !events
+                .iter()
+                .any(|e| matches!(e, CityEvent::GrantPaid { .. }))
+        );
+        assert_eq!(
+            city.funding(),
+            START_FUNDING - bill.cover_up_paid - bill.compensation
+        );
+        assert_eq!(city.heat(plan.district), bill.heat_added);
+        assert_eq!(city.opening_file().unwrap().disclosure, policy);
+        assert_eq!(city.day(), 1);
+        assert_eq!(city.memorial().next().unwrap().agent.given_name(), "Sera");
+        let roster = city.roster();
+        assert_eq!(roster.losses(), 1);
+        assert_eq!(roster.members().len(), 4);
+        let patient = roster.members()[0];
+        assert_eq!(patient.soldier.id.given_name(), "Imani");
+        assert_eq!(patient.ready_day, 1 + RECOVERY_DAYS);
+        assert_eq!(roster.lineup(1).unwrap().members().count(), 3);
+        assert_eq!(
+            roster.lineup(1 + RECOVERY_DAYS).unwrap().members().count(),
+            4
+        );
+    }
 }

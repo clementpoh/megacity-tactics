@@ -41,7 +41,7 @@ The prototype uses the ranged rules in [ADR 0023](../decisions/0023-ranged-comba
 
 ### Downed agents and proposed captives
 
-A downed agent holds their tile. If no squad member remains standing, an ordinary contract fails. See [rescue and recovery](soldiers.md#in-the-campaign) for bleeding, waking, Medic and the consequences at debrief.
+A downed agent holds their tile until someone carries them. If nobody stands and nobody got out, the contract fails. See [rescue and recovery](soldiers.md#in-the-campaign) for bleeding, waking, Medic and the consequences at debrief.
 
 Civilians use the same rescue timers, counted in civilian phases. See [Civilian harm](#civilian-harm). Non-lethal attacks, restraint and captives in the wider ADR 0027 proposal below remain pending.
 
@@ -93,9 +93,10 @@ Maps use tile-based destruction on a 3D grid, as in the original X-COM and Apoca
 - Walk through a door for an extra half AP or close it for 1 AP. A locked door needs its keypad or destruction. A drawn curtain interrupts sight while permitting passage.
 - Move shelves between bays, fold or extend a bridge span, or open a service hatch. An occupied span stays put. Use a public address terminal to send nearby bystanders toward exits.
 - Isolate a line before breaking it to prevent release. The first outage on each line adds one scrutiny. A breaker can discharge the water touched by its broken conduit. A hydrant floods one step. A drain removes connected spills and leaves permanent basins intact.
-- Hold R and click a neighbour to shove for 2 AP. A unit resists with the normal melee roll. Movable cover always moves if the destination is legal. A missed shove spends AP. A harmless push costs no scrutiny. Injuring the civilian being shoved counts as deliberate harm, worth 2 scrutiny and 20 base cover-up cost, doubled for press. Blasts with radius at least two push survivors farthest first. Forced movement leaves facing unchanged and can trigger Guard.
+- Hold R and click a neighbour to shove for 2 AP. A movable unit resists with the normal melee roll. A heavy body or heavy armour cancels one tile of knockback, so a shove against either is unavailable and costs nothing. The two sources never stack. This also applies to blasts and Vatborn punches. Fall height is unaffected. Movable cover always moves if the destination is legal. A missed shove spends AP. A harmless push costs no scrutiny. Injuring the civilian being shoved counts as deliberate harm, worth 2 scrutiny and 20 base cover-up cost, doubled for press. Blasts with radius at least two push survivors farthest first. Forced movement leaves facing unchanged and can trigger Guard.
 - A collision deals 2 damage to each side. A rail has 4 HP and gives no cover. Right-click a nearby rail to strike it, or Shift-click the edge to shoot it. A cargo mount can release from its control or from damage.
-- Right-click adjacent air and choose Drop to descend for the cost of a step. Count one fewer storey for a deliberate drop and one fewer for landing in a built-in pool. Spills offer no cushioning. The first two effective storeys cost 2 or 6 HP respectively and cause knockdown. Three or more cost 12 HP. Landings seek a free cell if the impact tile remains occupied.
+- Right-click adjacent air and choose Drop to descend for the cost of a step. Count one fewer storey for a deliberate drop and one fewer for landing in a built-in pool. Spills offer no cushioning. Zero effective storeys is safe. One costs 2 HP and leaves the survivor prone. Two cost 6 HP and three or more cost 12 HP. Both knock survivors down. Landings seek a free cell if the impact tile remains occupied.
+- **Prone** costs 1 AP to stand. A unit stands automatically as soon as it can pay on its own turn. **Knockdown** costs the turn instead. Neither stacks with the other. A unit that falls on its own turn can lose its remaining actions immediately. Breakfall, recovery Knacks and voluntary prone actions remain proposals.
 
 See the [placement and mission audit](playtests/terrain-audit.md#where-actions-change-a-route) for how the site chooses controls, and the [inspection guide](interface/tactical-ux.md#tooltips) for preview colours.
 
@@ -114,7 +115,9 @@ These ideas remain proposals. Each needs a clear preview and a test for changes 
 
 ## Section objectives
 
-In an [ordinary campaign](campaign.md) squad elimination loses every contract, including simultaneous elimination in combat. The assigned objective decides the outcome under [ADR 0034](../decisions/0034-section-operations.md).
+In a new [campaign](campaign.md) dispatch, meeting the [contract objective](../decisions/0034-section-operations.md) lets the squad stay to help others. Time, witnesses and hazards continue. To win, complete the objective and get at least one agent out or recover the field.
+
+An active agent on an exit can leave permanently with one patient for 0 AP. The final departure closes the case. When no enemies stand, **Recover field and finish** brings every surviving agent home. On contested ground **Abandon operation** leaves living agents still inside missing. Neither order grants another civilian phase. A total wipe with nobody out loses even if the objective was met. See [soldier recovery](soldiers.md#in-the-campaign).
 
 | Contract | Win condition | Detail to watch |
 | --- | --- | --- |
@@ -133,7 +136,7 @@ Witnesses and collateral damage are what turn a mission into politics: every sig
 
 ### Witnesses and fear
 
-A civilian who sees a Silt, turned Window, Stoker or Bulwark can become a witness. The simulation [classifies horrors](../../crates/sim/src/battle.rs) and checks sightings at deployment, press arrival and after accepted actions. A refusal advances only the replay tick. A hidden Window turns after witnessing a horror. A Window added by district spread can remain dormant on a quiet map.
+A civilian who sees a Silt, turned Window, Stoker, Vatborn or Bulwark can become a witness. The simulation [classifies horrors](../../crates/sim/src/battle.rs) and checks sightings at deployment, press arrival and after accepted actions. A refusal advances only the replay tick. A hidden Window turns after witnessing a horror. A Window added by district spread can remain dormant on a quiet map.
 
 - Evacuate civilians, block sight with steam or doors, or finish before more people see a horror. Evacuees move in the civilian phase.
 - On new deployments, fleeing and evacuating civilians remember the chosen exit. They check the path against current hazards and occupants before each step. They select another exit only if the first becomes unreachable ([ADR 0025](../decisions/0025-civilians-flee-violence-and-noise.md)).
@@ -141,7 +144,7 @@ A civilian who sees a Silt, turned Window, Stoker or Bulwark can become a witnes
 
 ### Scrutiny and the press
 
-Mission scrutiny starts with district heat. Burst systems, fires, outages, noise, injuries and long missions add attention. Reaching the press threshold calls an on-foot crew. If the starting heat already meets the threshold, the crew can be present from deployment. The threshold is 6 normally, 4 at secrecy 70 or below and 0 at public knowledge. Press travel is faster in a hot district. See [press timing](../decisions/0012-scrutiny.md#review-2026-12-12) and [city secrecy](../decisions/0038-campaign-pressure.md#secrecy-in-calyx).
+Mission scrutiny starts with district heat. Burst systems, fires, outages, noise, injuries and long missions add attention. Reaching the press threshold calls an on-foot crew. If the starting heat already meets the threshold, the crew can be present from deployment. The threshold is 6 normally, 4 at secrecy 70 or below and 0 at public knowledge. Press travel is faster in a hot district. See [press timing](../decisions/0012-scrutiny.md#review-2026-12-12) and [city secrecy](../decisions/0038-campaign-pressure.md#secrecy-in-daymark).
 
 ### Collateral
 

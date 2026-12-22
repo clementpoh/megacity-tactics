@@ -4,7 +4,7 @@
 
 ## The city
 
-The whole game takes place in one domed megacity, **Calyx** (a flower's protective green cup), and its infrastructure is what makes politics physical. Each essential system is run by a faction, so helping or hurting a faction changes how the city works.
+From the air, the dome of **Daymark** is a landmark for ships crossing the wastes. Inside, the city makes its own daylight. Its infrastructure makes politics physical. Each essential system is run by a faction, so helping or hurting a faction changes how the city works.
 
 **Vertical layers**
 
@@ -40,7 +40,7 @@ The rings put the three acts on the map: act 1 happens everywhere, act 2 goes do
 **Daily life:** provisional. Each visible detail of ordinary life ties to a mechanic.
 
 - **Water meters and Conservancy fountains** on every street: water is rationed, and the Watershed Conservancy decides how much.
-- **Pax tier plaques** on doors: whether Pax Mutual answers a call depends on the tier paid.
+- **[Pax tier plaques](policing.md)** on doors show the service that influences dispatch and evacuation priority.
 - **Panorama feeds** on every surface: news spreads fast, which is why witnesses matter.
 - **Allotment gardening as a civic duty:** civilians are out in open, shared spaces.
 - **Lifts** are the only way between layers, so they are chokepoints; this is the case for promoting the Span Consortium to a major faction.
@@ -66,11 +66,11 @@ Dates use the city's calendar, AF (After Founding). All numbers are placeholders
 
 ### The enclaves
 
-Six enclaves survive, counting Calyx. That is enough to lose two on screen (the route that goes silent at the start, and the enclave that stops answering in act 3) while three living partners still carry trade and politics. Fewer would make each loss too large too early; more would stop them feeling mysterious. Names are still open.
+Six enclaves survive, counting Daymark. That is enough to lose two on screen (the route that goes silent at the start, and the enclave that stops answering in act 3) while three living partners still carry trade and politics. Fewer would make each loss too large too early; more would stop them feeling mysterious. The other five names are still open.
 
 | Enclave | Role | Story use |
 | --- | --- | --- |
-| Calyx | The hub; exports power | The game's setting |
+| Daymark | The hub; exports power | The game's setting |
 | The shipwrights | Build and fly the ships that carry the network | Living trade partner |
 | The farms | Food; tied to House Amarant | Living trade partner |
 | The saltworks | Water technology; tied to the Watershed Conservancy | Living trade partner |
@@ -79,7 +79,7 @@ Six enclaves survive, counting Calyx. That is enough to lose two on screen (the 
 
 An optional seventh enclave appears on founding-era maps in the sealed archive, with no route to it.
 
-**Sister sites.** The other enclaves' domes are older than contact, so they are Veils too. The founders of Calyx were one site of a pre-collapse Veil program; the network era's "contact" was really rediscovery. The sealed archive holds the sister sites' protocols, and an enclave goes silent when its Veil fails.
+**Sister sites.** The other enclaves' domes are older than contact, so they are Veils too. The founders of Daymark were one site of a pre-collapse Veil program; the network era's "contact" was really rediscovery. The sealed archive holds the sister sites' protocols, and an enclave goes silent when its Veil fails.
 
 ### Founding Day
 

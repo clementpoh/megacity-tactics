@@ -19,6 +19,7 @@ fn report(damage: u32) -> MissionReport {
     };
     MissionReport {
         assistance: vec![],
+        field: None,
         soldiers: vec![],
         outcome: None,
         collateral: BTreeMap::from([(FactionId(1), damage)]),
@@ -26,6 +27,7 @@ fn report(damage: u32) -> MissionReport {
         press_witnesses: 0,
         faction_witnesses: BTreeMap::new(),
         evacuated: 0,
+        protection: None,
         injury_cost: 0,
         civilians_hurt: 0,
         civilians_dead: 0,

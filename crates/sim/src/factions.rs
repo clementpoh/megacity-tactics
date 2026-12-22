@@ -70,6 +70,7 @@ impl Politics {
         location: Location,
         host: FactionId,
         task: Task,
+        tiered_policing: bool,
         public_attention: bool,
     ) -> Option<Deployment> {
         let faction = TEAMS
@@ -80,7 +81,13 @@ impl Politics {
                     .iter()
                     .any(|b| b.owner(host) == f && b.district() == location.building().district());
                 let publicity = public_attention && matches!(f, PANORAMA | PAX);
-                let score = 8 * i16::from(interest(f) == task)
+                let cover = if tiered_policing && f == PAX {
+                    location.area().protection().priority()
+                } else {
+                    0
+                };
+                let score = cover
+                    + 8 * i16::from(interest(f) == task)
                     + 4 * i16::from(local)
                     + 7 * i16::from(publicity)
                     + i16::from(self.relation(f, host));
@@ -157,12 +164,45 @@ impl FieldTeam {
             self.progress = Progress::Supporting;
         }
     }
+    pub fn is_pax_officer(self, id: CivilianId) -> bool {
+        self.faction == PAX && CREW.contains(&id)
+    }
+
+    fn on_duty(crowd: &Crowd) -> Option<GridPos> {
+        CREW.into_iter()
+            .filter_map(|id| crowd.get(id))
+            .find(|c| {
+                c.down().is_none()
+                    && c.movement() == Movement::Staying
+                    && c.role() == Role::Bystander
+            })
+            .map(|c| c.pos())
+    }
+
+    /// Read the same plan as the next civilian phase. Callers must check
+    /// current visibility before identifying the target to the player.
+    pub fn pax_target(self, grid: &TileGrid, battle: &crate::battle::Battle) -> Option<CivilianId> {
+        if self.faction != PAX || self.progress != Progress::Supporting {
+            return None;
+        }
+        let crowd = battle.crowd();
+        let origin = Self::on_duty(crowd)?;
+        match self
+            .plan(grid, crowd, origin, origin, battle.protection())
+            .1
+        {
+            Job::Guide(id) => Some(id),
+            _ => None,
+        }
+    }
+
     fn plan(
         self,
         grid: &TileGrid,
         crowd: &Crowd,
         origin: GridPos,
         lead: GridPos,
+        cover: Option<crate::policing::Protection>,
     ) -> (GridPos, Job) {
         let nearest = |positions: Vec<GridPos>| {
             positions
@@ -192,7 +232,8 @@ impl FieldTeam {
                         BIOTECH_HOUSE => c.is_hurt(),
                         _ => c.affiliation() == Affiliation::Public,
                     };
-                    (!priority, noise_distance(c.pos(), origin), c.id())
+                    let listed = self.faction == PAX && cover.is_some_and(|p| p.covers(c.id()));
+                    (!listed, !priority, noise_distance(c.pos(), origin), c.id())
                 });
             if let Some(c) = best {
                 return (c.pos(), Job::Guide(c.id()));
@@ -254,23 +295,17 @@ impl FieldTeam {
         crowd: &mut Crowd,
         units: &[GridPos],
         lead: GridPos,
+        cover: Option<crate::policing::Protection>,
     ) {
         use Progress::*;
         if !matches!(self.progress, Assigned | Supporting | Investigating) {
             return;
         }
-        let on_duty = |id| {
-            crowd.get(id).filter(|c| {
-                c.down().is_none()
-                    && c.movement() == Movement::Staying
-                    && c.role() == Role::Bystander
-            })
-        };
-        let Some(first) = CREW.into_iter().find_map(on_duty) else {
+        let Some(origin) = Self::on_duty(crowd) else {
             self.progress = StoodDown;
             return;
         };
-        let (at, job) = self.plan(grid, crowd, first.pos(), lead);
+        let (at, job) = self.plan(grid, crowd, origin, lead, cover);
         if matches!(self.faction, RESERVE | SENATE) && matches!(job, Job::Observe) {
             self.progress = Investigating;
         }
@@ -328,6 +363,68 @@ mod tests {
         }
     }
     #[test]
+    fn gold_changes_the_bid_without_double_booking_pax() {
+        let site = Building::Amarant
+            .locations()
+            .find(|s| s.area() == Area::Laboratory)
+            .unwrap();
+        let bid = |p: &mut Politics, tiered| {
+            p.respond(1, site, BIOTECH_HOUSE, Task::Evacuation, tiered, false)
+                .unwrap()
+                .faction
+        };
+        let mut p = Politics::default();
+        assert_ne!(bid(&mut p.clone(), false), PAX);
+        assert_eq!(bid(&mut p, true), PAX);
+        assert_ne!(bid(&mut p, true), PAX);
+        assert_eq!(bid(&mut p.clone(), true), bid(&mut p, false));
+    }
+
+    #[test]
+    fn pax_prefers_the_listed_occupant_and_falls_back_when_already_leaving() {
+        use crate::policing::{Protection, Tier};
+        let (mut grid, mut battle) = scene(PAX);
+        battle.set_objective(&grid, Task::Evacuation, None);
+        let priority = CivilianId(1);
+        let nearer = CivilianId(2);
+        battle.install_protection(Protection {
+            tier: Tier::Silver,
+            occupant: Some(priority),
+        });
+        let team = battle.team().unwrap();
+        assert_eq!(team.pax_target(&grid, &battle), Some(priority));
+        let mut helped = battle.clone();
+        assert!(
+            helped
+                .apply(
+                    &mut grid.clone(),
+                    Command::Evacuate {
+                        unit: UnitId(1),
+                        civilian: priority
+                    }
+                )
+                .is_ok()
+        );
+        assert_eq!(team.pax_target(&grid, &helped), Some(nearer));
+        for _ in 0..4 {
+            round(&mut grid, &mut battle);
+            if battle.team().unwrap().progress == Progress::Assisted {
+                break;
+            }
+        }
+        assert_eq!(
+            battle.crowd().get(priority).unwrap().movement(),
+            Movement::Evacuating
+        );
+        assert_eq!(
+            battle.crowd().get(nearer).unwrap().movement(),
+            Movement::Staying
+        );
+        assert!(!battle.contract_result().unwrap().fulfilled);
+        assert_eq!(battle.team().unwrap().progress, Progress::Assisted);
+    }
+
+    #[test]
     fn medics_prefer_an_injured_fleeing_resident() {
         use crate::civilians::Affiliation;
         let (g, _) = scene(BIOTECH_HOUSE);
@@ -345,7 +442,7 @@ mod tests {
             progress: Progress::Assigned,
         };
         assert!(matches!(
-            team.plan(&g, &crowd, cell(2, 8), cell(3, 8)).1,
+            team.plan(&g, &crowd, cell(2, 8), cell(3, 8), None).1,
             Job::Guide(CivilianId(2))
         ));
     }

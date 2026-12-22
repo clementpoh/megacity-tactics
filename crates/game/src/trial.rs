@@ -51,6 +51,9 @@ pub fn warning(sim: &BattleSim, actor: &Unit, order: TrialOrder) -> String {
             let Some(b) = sim.battle() else {
                 return String::new();
             };
+            if let Some(patient) = b.agent_passenger(actor.id()) {
+                lines.push(format!("S{} leaves with you", patient.id().0));
+            }
             if let Some(c) = b.crowd().passenger(actor.id()) {
                 lines.push(format!("C{} leaves with you", c.id().0));
             }
@@ -292,14 +295,18 @@ pub fn briefing(
             ));
         }
     }
-    lines.push((
-        format!(
-            "Exits · {} out · {} lost",
-            trial.escaped().len(),
-            sim::soldiers::FIELD_SIZE - trial.escaped().len() - b.living(sim::battle::Side::Squad)
-        ),
-        MINT,
-    ));
+    if !b.extraction_enabled() {
+        lines.push((
+            format!(
+                "Exits · {} out · {} lost",
+                trial.escaped().len(),
+                sim::soldiers::LEGACY_FIELD_SIZE
+                    - trial.escaped().len()
+                    - b.living(sim::battle::Side::Squad)
+            ),
+            MINT,
+        ));
+    }
     let mut lines: Vec<_> = lines
         .into_iter()
         .map(|(text, color)| (None, text, color))
@@ -437,10 +444,25 @@ pub fn debrief(
             "{mission} {}    ·    {} agents out    ·    {} lost    ·    {} civilians safe",
             if won { "successful" } else { "failed" },
             trial.escaped().len(),
-            sim::soldiers::FIELD_SIZE - trial.escaped().len(),
+            sim::soldiers::LEGACY_FIELD_SIZE - trial.escaped().len(),
             report.evacuated
         ),
     ];
+    if let Some(field) = &report.field {
+        lines[1] = format!(
+            "{mission} {} · {} civilians safe",
+            if won { "successful" } else { "failed" },
+            report.evacuated
+        );
+        lines.push(
+            field
+                .agents
+                .iter()
+                .map(|(id, f)| format!("S{} {f:?}", id.0))
+                .collect::<Vec<_>>()
+                .join(" · "),
+        );
+    }
     match trial.case() {
         Case::DryLedger(l) => {
             lines.push(format!(

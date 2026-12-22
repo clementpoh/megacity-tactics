@@ -5,6 +5,7 @@
 //! change it is `send`, which runs the command through `replay::apply`, so every change
 //! is a replayable command (ADR 0006). Systems read the state; they never edit it.
 
+use crate::models::actors::has_creature_rig;
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::time::Duration;
 
@@ -17,7 +18,7 @@ pub(crate) use hud::menu::{Menu, free};
 mod creatures;
 mod targeting;
 mod terrain;
-use crate::combat_log::{CombatLog, line_for, part_name, utility_name};
+use crate::combat_log::{CombatLog, part_name, utility_name};
 use bevy::gltf::Gltf;
 use bevy::prelude::*;
 use bevy::transform::TransformSystems;
@@ -150,7 +151,7 @@ impl BattleSim {
     }
 
     pub fn location(&self) -> Option<sim::sites::Location> {
-        self.plan.map(|p| p.location)
+        self.plan.filter(|p| !p.is_opening()).map(|p| p.location)
     }
 
     pub(crate) fn contact(&self) -> Option<sim::city::Contact> {
@@ -183,8 +184,16 @@ impl BattleSim {
         (self.plan == Some(plan)).then_some(Dispatch { plan, sim: self })
     }
 
+    pub(crate) fn in_investigation(&self) -> bool {
+        self.study == Some(Study::Orchard)
+    }
+
     pub(crate) fn is_orchard(&self) -> bool {
-        matches!(self.study, Some(Study::Orchard | Study::OrchardSearch))
+        self.plan.is_some_and(MissionPlan::is_opening)
+            || matches!(
+                self.study,
+                Some(Study::Orchard | Study::OrchardSearch | Study::Founders)
+            )
     }
 
     /// Isolated Stoker encounter with its own recording and no campaign journal.
@@ -199,7 +208,10 @@ impl BattleSim {
     pub fn launch_study(&mut self, study: Study) {
         self.plan = None;
         self.study = Some(study);
-        self.start = study.start();
+        self.start = match study {
+            Study::OrchardSearch | Study::Founders => study.start().with_extraction(None),
+            _ => study.start(),
+        };
         if let Some(recorder) = &mut self.recorder {
             recorder.set_study(study, &self.start);
         }
@@ -211,33 +223,39 @@ impl BattleSim {
         self.begin(mission, mission.start());
     }
 
+    pub(crate) fn launch_campaign(&mut self, plan: MissionPlan, city: &sim::city::Campaign) {
+        self.begin(plan, city.start_operation(plan));
+    }
+
     /// Resume into a fresh recording. The source and campaign journal stay untouched.
     pub fn launch_trial(
         &mut self,
         kind: sim::battle::trial::TrialKind,
         file: Option<&std::path::Path>,
     ) -> std::io::Result<FogMemory> {
-        let (commands, health) = file
+        let start = file
             .map(|path| {
                 let reader = std::io::BufReader::new(std::fs::File::open(path)?);
                 crate::playtest::trial_commands(reader, kind, None)
             })
             .transpose()?
-            .unwrap_or((Vec::new(), true));
-        self.start_trial(kind, commands, health)
+            .unwrap_or_else(|| crate::playtest::TrialStart::fresh(kind));
+        self.start_trial(kind, start)
     }
 
     pub(crate) fn start_trial(
         &mut self,
         kind: sim::battle::trial::TrialKind,
-        commands: Vec<Command>,
-        health: bool,
+        start: crate::playtest::TrialStart,
     ) -> std::io::Result<FogMemory> {
         let (plan, state) = SimState::trial(kind)
             .ok_or_else(|| std::io::Error::other("Standalone mission is unavailable"))?;
+        let state = state.with_impact_rules(start.impact_rules);
         self.begin(
             plan,
-            if health {
+            if start.extraction {
+                state.with_extraction(None)
+            } else if start.health {
                 state
             } else {
                 state.with_legacy_injuries()
@@ -245,7 +263,7 @@ impl BattleSim {
         );
         let mut memory = FogMemory::default();
         memory.refresh(self);
-        for cmd in commands {
+        for cmd in start.commands {
             self.send(cmd);
             memory.refresh(self);
         }
@@ -270,13 +288,7 @@ impl BattleSim {
         layout: &crate::playtest::Layout,
         entries: &[crate::playtest::Entry],
     ) {
-        self.study = None;
-        self.plan = Some(plan);
-        self.start = layout.start(plan);
-        if let Some(recorder) = &mut self.recorder {
-            recorder.set_mission(plan, &self.start);
-        }
-        self.restart();
+        self.begin(plan, layout.start(plan));
         for command in entries {
             self.send(command.0);
         }
@@ -370,11 +382,24 @@ impl BattleSim {
                         )
                     ));
                 }
-                events.retain(|event| !matches!(event, sim::events::Event::Vented { unit } if !before.saw_vent(*unit)));
-                for event in &events {
-                    self.combat_log.push(line_for(event, &before.units));
-                }
+                events.retain(|event| match event {
+                    sim::events::Event::Vented { unit }
+                    | sim::events::Event::HaymakerMiss { unit } => before.saw_creature(*unit),
+                    _ => true,
+                });
+                self.combat_log.record(&events, &before.units);
                 match command {
+                    Command::CarryAgent { unit, target } => self
+                        .combat_log
+                        .push(format!("S{} picked up S{}", unit.0, target.0)),
+                    Command::SetDownAgent { unit, .. } => self
+                        .combat_log
+                        .push(format!("S{} set their patient down", unit.0)),
+                    Command::Extract { unit } => {
+                        self.combat_log.push(format!("S{} extracted", unit.0))
+                    }
+                    Command::Secure { .. } => self.combat_log.push("Field recovered".into()),
+                    Command::Abandon { .. } => self.combat_log.push("Operation abandoned".into()),
                     Command::PullCivilian { unit, civilian } => self
                         .combat_log
                         .push(format!("S{} pulled C{} back", unit.0, civilian.0)),
@@ -394,7 +419,7 @@ impl BattleSim {
     }
 }
 
-fn advance_combat_playback(
+pub(crate) fn advance_combat_playback(
     mut sim: ResMut<BattleSim>,
     mut playback: ResMut<CombatPlayback>,
     time: Res<Time>,
@@ -442,6 +467,29 @@ pub struct Hud;
 /// city map is on screen (`city::CityPlugin`).
 #[derive(Resource, Clone, Copy, Debug, Default)]
 pub struct BattlePaused;
+
+fn founder_name(id: UnitId) -> Option<&'static str> {
+    sim::soldiers::FOUNDERS
+        .get(usize::from(id.0.checked_sub(1)?))
+        .copied()
+}
+
+/// Standalone searches have founder badges without a campaign roster.
+pub(crate) fn seat_name(id: UnitId, search: Option<sim::orchard::Search>) -> String {
+    search
+        .and_then(|_| founder_name(id))
+        .map_or_else(|| format!("S{}", id.0), str::to_owned)
+}
+
+/// Resolve from the dispatch, even after the agent has left the turn queue.
+pub(crate) fn field_name(battle: &Battle, id: UnitId) -> String {
+    let person = if id == sim::battle::withdrawal::SURVIVOR {
+        battle.survivor()
+    } else {
+        battle.lineup().and_then(|l| l.at(id)).map(|s| s.id)
+    };
+    person.map_or_else(|| seat_name(id, battle.objective().search()), |s| s.name())
+}
 
 pub use hud::morning::MorningShiftPlugin;
 
@@ -702,15 +750,20 @@ pub fn sync_units(
             commands.entity(entity).despawn();
             continue;
         };
+        if unit.carrier().is_some() {
+            commands.entity(entity).despawn();
+            continue;
+        }
         // A study or mission restart can reuse an ID for another body.
         // Rebind the joints and initialise the new creature's facing at spawn.
         if walk
             .as_ref()
             .is_some_and(|w| w.generation != sim.generation)
-            && (matches!(unit.kind(), UnitKind::Stoker(_) | UnitKind::Bulwark)
+            && (has_creature_rig(unit.kind())
+                || unit.kind() == UnitKind::Window
                 || fall
                     .as_ref()
-                    .is_some_and(|f| matches!(f.kind, UnitKind::Stoker(_) | UnitKind::Bulwark)))
+                    .is_some_and(|f| has_creature_rig(f.kind) || f.kind == UnitKind::Window))
         {
             commands.entity(entity).despawn();
             continue;
@@ -746,6 +799,7 @@ pub fn sync_units(
                     UnitKind::Silt => walk.advance_skitter(time.delta_secs()),
                     UnitKind::Window if !revealing => walk.advance_window(time.delta_secs()),
                     UnitKind::Window => {}
+                    UnitKind::Vatborn => walk.advance(0.52 * time.delta_secs()),
                     UnitKind::Bulwark => walk.advance(0.72 * time.delta_secs()),
                     UnitKind::Standard | UnitKind::Stoker(_) => walk.advance(time.delta_secs()),
                 }
@@ -763,6 +817,7 @@ pub fn sync_units(
         for id in battle.unit_ids() {
             if !seen.contains(&id)
                 && let Some(unit) = battle.unit(id)
+                && unit.carrier().is_none()
             {
                 let pending = steps.remove(&id);
                 let origin = pending.as_ref().map_or(unit.pos(), |steps| steps.origin);
@@ -774,7 +829,7 @@ pub fn sync_units(
                 }
                 let mut pose =
                     creatures::body(Transform::from_translation(storey.centre(origin)), unit);
-                if matches!(unit.kind(), UnitKind::Stoker(_) | UnitKind::Bulwark) {
+                if has_creature_rig(unit.kind()) {
                     let (x, z) = unit.facing().step().unwrap_or((-1, 0));
                     pose.rotation = Quat::from_rotation_y((x as f32).atan2(z as f32));
                 }
@@ -882,6 +937,12 @@ fn sync_civilians(
             commands.entity(entity).despawn();
             continue;
         };
+        // Visiting officers share IDs across sites. Rebind their uniform
+        // when the next dispatch reuses an actor with a different contract.
+        if walk.generation != sim.generation && marker.2.staff {
+            commands.entity(entity).despawn();
+            continue;
+        }
         seen.insert(marker.0);
         let look = civilian_look(c);
         let outfit_changed = marker.2 != look;
@@ -1106,7 +1167,9 @@ fn unit_status(battle: &Battle, u: &sim::battle::Unit) -> String {
         parts.push(format!("burning {turns}"));
     }
     if battle.has_status(u.id(), Status::KnockedDown) {
-        parts.push("down".to_string());
+        parts.push("knocked down".to_string());
+    } else if battle.has_status(u.id(), Status::Prone) {
+        parts.push(format!("prone · stand {} AP", sim::battle::STAND_AP));
     }
     parts.join(", ")
 }
@@ -1189,7 +1252,8 @@ pub fn explain(refusal: StepError) -> &'static str {
         StepError::NoBattle => "No battle is running.",
         StepError::Battle(e) => match e {
             BattleError::Unavailable => "Control unavailable or door already open.",
-            BattleError::HandsFull => "Set the civilian down first.",
+            BattleError::HandsFull => "Set the patient down first.",
+            BattleError::ResistsShove => "Too heavy to shove.",
             BattleError::NotActive => "It is not that unit's turn.",
             BattleError::UnknownUnit => "That unit is not in the battle.",
             BattleError::NotEnoughAp => "Not enough AP.",
@@ -1348,7 +1412,7 @@ impl Plugin for BattlePlugin {
             pins.line.width = 2.5;
             app.add_systems(
                 Update,
-                (draw_highlights, draw_pins)
+                (draw_highlights, draw_pins, draw_contract)
                     .in_set(TacticalControls)
                     .after(crate::cutaway::update)
                     .run_if(not(resource_exists::<BattlePaused>)),
@@ -1422,6 +1486,41 @@ fn tier_colour(tier: ReachTier) -> Color {
 
 #[derive(Default, Reflect, GizmoConfigGroup)]
 struct SquadPins;
+
+// A shield marks the listed occupant when Pax is present. Use the marker’s
+// actual visibility and animated position, like other tactical overlays.
+fn draw_contract(
+    sim: Res<BattleSim>,
+    markers: Query<(&CivilianMarker, &WalkMotion, &Visibility)>,
+    cameras: Query<&Transform, With<Camera3d>>,
+    mut pins: Gizmos,
+) {
+    let Some(b) = sim.battle() else { return };
+    let Some(cover) = b.protection() else { return };
+    let Some(team) = b.team().filter(|t| t.faction == sim::sites::PAX) else {
+        return;
+    };
+    let Ok(camera) = cameras.single() else { return };
+    let Some((marker, motion, _)) = markers.iter().find(|(m, _, v)| {
+        **v != Visibility::Hidden && cover.covers(m.0) && b.crowd().get(m.0).is_some()
+    }) else {
+        return;
+    };
+    let x = camera.right().as_vec3() * 0.135;
+    let y = camera.up().as_vec3() * 0.135;
+    let c = motion.translation() + Vec3::Y * 0.75;
+    let [_, r, g, blue] = crate::city::fittings::ribbon(cover.tier).to_be_bytes();
+    let ink = Color::srgb_u8(r, g, blue);
+    for (p, color) in [(c - y * 0.21, Color::srgb(0.02, 0.08, 0.14)), (c, ink)] {
+        pins.linestrip(
+            [p - x + y, p + x + y, p + x, p - y * 1.22, p - x, p - x + y],
+            color,
+        );
+    }
+    if team.pax_target(sim.state().grid(), b) == Some(marker.0) {
+        pins.line(c - x * 0.6 + y * 0.25, c + x * 0.6 + y * 0.25, ink);
+    }
+}
 
 fn draw_pins(
     sim: Res<BattleSim>,
@@ -1516,6 +1615,24 @@ fn draw_highlights(
         && !cut.hides(at)
     {
         targeting::brackets(&mut gizmos, storey, at, hud::MINT);
+    }
+    // A committed swing marks a cell throughout the responding turn.
+    for u in battle.units() {
+        if let Some(at) = u.haymaker_target()
+            && memory.visible.contains(&u.pos())
+            && memory.visible.contains(&at)
+            && view.as_ref().is_none_or(|v| v.0.shows(at.z))
+            && !cut.hides(at)
+        {
+            let danger = Color::srgb(1., 0.15, 0.055);
+            draw_cell(storey, &mut gizmos, at, danger);
+            targeting::brackets(&mut gizmos, storey, at, danger);
+            let centre = storey.centre(at) - Vec3::Y * 0.36;
+            for dx in [-0.32, 0.32] {
+                let arm = Vec3::new(dx, 0., 0.32);
+                gizmos.line(centre - arm, centre + arm, danger);
+            }
+        }
     }
     // The outline describes the observed body. It never changes terrain memory.
     for u in battle
@@ -2258,7 +2375,10 @@ fn dress_markers(
             {
                 let heading = fall.heading(transform.rotation);
                 fall.collapse(elapsed);
-                let pose = fall.transform(walk.translation(), heading);
+                let offset = playback
+                    .flight(marker.0, sim.storey())
+                    .map_or(Vec3::ZERO, |p| p.0);
+                let pose = fall.transform(walk.translation() + offset, heading);
                 *transform = sim
                     .start()
                     .battle()
@@ -2271,11 +2391,14 @@ fn dress_markers(
             unit.side(),
             Some(marker.0) == active && battle.outcome().is_none(),
             battle.has_status(marker.0, Status::Burning),
-            unit.down().is_some() || battle.has_status(marker.0, Status::KnockedDown),
+            unit.down().is_some()
+                || battle.has_status(marker.0, Status::KnockedDown)
+                || battle.has_status(marker.0, Status::Prone),
         );
         let actor = match (unit.kind(), unit.side()) {
             (UnitKind::Stoker(_), _) => Actor::Stoker,
             (UnitKind::Bulwark, _) => Actor::Bulwark,
+            (UnitKind::Vatborn, _) => Actor::Vatborn,
             (UnitKind::Silt, _) => Actor::Silt,
             (UnitKind::Window, _) => Actor::Window,
             (UnitKind::Standard, Side::Squad) => Actor::Squad,
@@ -2327,14 +2450,17 @@ fn dress_markers(
                     direction.x.atan2(direction.z)
                 });
             if assets.is_some() {
-                let arrived = walk.segment().is_none() || fall.is_occupied();
+                let arrived = (walk.segment().is_none() || fall.is_occupied())
+                    && playback
+                        .flight(marker.0, sim.storey())
+                        .is_none_or(|(_, progress)| progress > 0.);
                 let fell_this_frame = arrived && knockdowns.remove(&marker.0);
                 fall.advance(time.delta_secs(), look.lying && arrived, fell_this_frame);
             }
             let target = walk.yaw().unwrap_or(yaw);
             let heading = if fall.is_occupied() {
                 current_yaw
-            } else if matches!(unit.kind(), UnitKind::Stoker(_) | UnitKind::Bulwark) {
+            } else if has_creature_rig(unit.kind()) {
                 let speed = if unit.kind() == UnitKind::Bulwark {
                     6.5
                 } else {
@@ -2366,7 +2492,10 @@ fn dress_markers(
                     && targeting::beside_wall(sim.state().grid(), unit.pos());
                 stance.ready(idle && aiming.is_some(), brace, time.delta_secs());
             }
-            let pose = creatures::body(fall.transform(walk.translation(), heading), unit);
+            let offset = playback
+                .flight(marker.0, sim.storey())
+                .map_or(Vec3::ZERO, |p| p.0);
+            let pose = creatures::body(fall.transform(walk.translation() + offset, heading), unit);
             if *t != pose {
                 *t = pose;
             }
@@ -2431,6 +2560,54 @@ pub(crate) fn fixture_label(f: sim::grid::Fixture) -> &'static str {
     }
 }
 
+fn protection_hint(sim: &BattleSim, memory: &FogMemory, cell: GridPos) -> Option<String> {
+    if !memory.visible.contains(&cell) {
+        return None;
+    }
+    let b = sim.battle()?;
+    let protection = b.protection()?;
+    let c = b
+        .crowd()
+        .present()
+        .iter()
+        .find(|c| c.pos() == cell && c.role() == Role::Bystander)?;
+    let tier = protection.tier.name();
+    let target = b.team().and_then(|t| t.pax_target(sim.state().grid(), b));
+    if let Some(team) = b.team().filter(|t| t.is_pax_officer(c.id())) {
+        let job = if c.movement() != Movement::Staying {
+            "leaving".to_owned()
+        } else if let Some(id) = target.filter(|id| {
+            b.crowd()
+                .get(*id)
+                .is_some_and(|p| memory.visible.contains(&p.pos()))
+        }) {
+            let why = if protection.covers(id) {
+                "contract priority"
+            } else {
+                "general assistance"
+            };
+            format!("helping C{} · {why}", id.0)
+        } else {
+            team.status().to_owned()
+        };
+        return Some(format!("Pax {tier} · {job}"));
+    }
+    if matches!(c.affiliation(), Affiliation::Faction(_)) {
+        return None;
+    }
+    let label = if protection.covers(c.id()) {
+        tier
+    } else {
+        "Civic Minimum"
+    };
+    let help = if target == Some(c.id()) {
+        " · Pax approaching"
+    } else {
+        ""
+    };
+    Some(format!("{label}{help}"))
+}
+
 /// Left click: pick the cell under the cursor on the viewed level (or the first level
 /// below it with something there) and send the command that click means. The cell
 /// maths is `pick_cell`, and `command_for_click` decides the command; both are tested
@@ -2463,7 +2640,7 @@ fn mouse_click(
     {
         if sim
             .battle()
-            .is_some_and(|b| b.active().and_then(|id| b.crowd().passenger(id)).is_some())
+            .is_some_and(|b| b.active().is_some_and(|id| b.carrying(id)))
         {
             aim.text = Some(explain(StepError::Battle(BattleError::HandsFull)).into());
         } else if !menu.cycle(&sim, &memory, &names, &mut aim) {
@@ -2533,7 +2710,7 @@ fn mouse_click(
         .and_then(|b| {
             b.units().find_map(|u| {
                 let at = u.pos();
-                if !matches!(u.kind(), UnitKind::Stoker(_) | UnitKind::Bulwark)
+                if !has_creature_rig(u.kind())
                     || at.z > top
                     || !creatures::under_cursor(ray, sim.storey().centre(at), u)
                 {
@@ -2771,10 +2948,7 @@ fn mouse_click(
         aim.text = match patient.down() {
             Some(Down::Unconscious(n)) => Some(format!("Stable · wakes in {n} turns")),
             Some(Down::Bleeding(n)) => Some(match b.check(grid, save) {
-                Ok(())
-                    if b.unit(agent)
-                        .is_some_and(|u| u.has_knack(sim::soldiers::Knack::Medic)) =>
-                {
+                Ok(()) if b.medic_revives(agent, patient.id()) => {
                     aim.knacks.push(sim::soldiers::Knack::Medic);
                     aim.prompts.push((
                         Prompt::Click,
@@ -2815,6 +2989,38 @@ mod tests {
     use sim::battle::Unit;
     use sim::prototype_map::{WATER_MAIN_AT, prototype_map};
     use sim::ranged::{CARBINE, shot_preview};
+
+    #[test]
+    fn pax_hover_only_names_visible_people_and_uses_the_live_plan() {
+        let plan = crate::playtest::sections()
+            .find(|(name, _)| *name == "pax")
+            .unwrap()
+            .1;
+        let sim = BattleSim::new(plan.start());
+        let b = sim.battle().unwrap();
+        let officer = b.crowd().get(CivilianId(90)).unwrap().pos();
+        let id = b.protection().unwrap().occupant.unwrap();
+        let target = b.crowd().get(id).unwrap().pos();
+        let mut memory = FogMemory::default();
+        memory.visible.insert(officer);
+        assert!(protection_hint(&sim, &memory, target).is_none());
+        assert!(
+            !protection_hint(&sim, &memory, officer)
+                .unwrap()
+                .contains(&format!("C{}", id.0))
+        );
+        memory.visible.insert(target);
+        assert!(
+            protection_hint(&sim, &memory, officer)
+                .unwrap()
+                .contains("contract priority")
+        );
+        assert!(
+            protection_hint(&sim, &memory, target)
+                .unwrap()
+                .contains("Pax approaching")
+        );
+    }
 
     #[test]
     fn oblique_picking_uses_the_deck_height_and_skips_cut_tiles() {

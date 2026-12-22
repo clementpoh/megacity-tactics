@@ -1,4 +1,4 @@
-//! Calyx, from the ring wall down to individual rooftop gardens.
+//! Daymark, from the ring wall down to individual rooftop gardens.
 use super::{geometry::*, landmarks, texture::Finish};
 use bevy::prelude::*;
 use sim::sites::{Lot, RINGS, lots};
@@ -243,8 +243,7 @@ fn gardens(m: &mut Batch) {
                 SUN.tint(0xfcbd75),
                 SUN.tint(0xd85e43),
             ][seed % 5];
-            m.drum(bed, 0.151, 0.116, 0.13, 7, JADE);
-            m.drum(bed + up(0.12), 0.116, 0.078, 0.09, 7, bloom);
+            m.flower_bed(bed, 0.155, seed, bloom);
         }
         for s in [-1., 1.] {
             m.tree(p + v(s * (w / 2. - 0.2), h, 0.), 0.86, tier);

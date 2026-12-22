@@ -28,7 +28,7 @@ pub(super) struct Before {
     pub units: Vec<Unit>,
     civilians: Vec<sim::civilians::Civilian>,
     contact: Option<GridPos>,
-    visible_stokers: Vec<UnitId>,
+    visible_creatures: Vec<UnitId>,
 }
 
 impl Before {
@@ -38,7 +38,7 @@ impl Before {
                 units: vec![],
                 civilians: vec![],
                 contact: None,
-                visible_stokers: vec![],
+                visible_creatures: vec![],
             };
         };
         let units = battle.units().cloned().collect();
@@ -49,10 +49,10 @@ impl Before {
                 battle.unit(target)?,
             ))
         });
-        // Steam can obscure its own source. Record who could see it before the pulse.
-        let visible_stokers = battle
+        // Record visible creatures before steam or an end-of-turn change in sight.
+        let visible_creatures = battle
             .units()
-            .filter(|u| matches!(u.kind(), UnitKind::Stoker(_)))
+            .filter(|u| matches!(u.kind(), UnitKind::Stoker(_) | UnitKind::Vatborn))
             .filter(|u| {
                 battle.units().any(|observer| {
                     observer.side() == Side::Squad
@@ -66,12 +66,12 @@ impl Before {
             units,
             civilians: battle.crowd().present().to_vec(),
             contact,
-            visible_stokers,
+            visible_creatures,
         }
     }
 
-    pub(super) fn saw_vent(&self, unit: UnitId) -> bool {
-        self.visible_stokers.contains(&unit)
+    pub(super) fn saw_creature(&self, unit: UnitId) -> bool {
+        self.visible_creatures.contains(&unit)
     }
 
     pub fn log_casualties(
@@ -159,6 +159,16 @@ impl Pending {
         health: &mut BTreeMap<UnitId, u16>,
     ) {
         let mut creature = None;
+        // Keep a punched victim at the contact cell until the fist arrives.
+        // Ordinary steps and the attacker's own approach still use WalkMotion.
+        let toss = if let Command::Attack { unit, target } = command
+            && reaction.is_none()
+            && before.actor(unit).is_some_and(|u| u.kind() == UnitKind::Vatborn)
+            && events.iter().any(|event| matches!(event, Event::Hit { target: id, damage, .. } if *id == target && *damage > 0))
+        {
+            before.actor(target).map(|u| (target, u.pos()))
+        } else { None };
+        let mut thrown_to = None;
         let mut defeated = Vec::new();
         let mut recoil = None;
         let mut destination = None;
@@ -183,6 +193,10 @@ impl Pending {
                     if to.z != origin.z && actor.side() == Side::Squad {
                         self.crossing = Some(unit);
                     }
+                    if toss.is_some_and(|(id, _)| id == unit) {
+                        thrown_to = Some(to);
+                        continue;
+                    }
                     self.steps
                         .entry(unit)
                         .or_insert_with(|| UnitSteps {
@@ -193,8 +207,8 @@ impl Pending {
                         .push(to);
                 }
                 Event::Killed { unit } => defeated.push(unit),
-                Event::Stabilised { .. } | Event::Woke { .. } => {}
-                Event::Bleeding { unit } | Event::KnockedDown { unit } => {
+                Event::Stabilised { .. } | Event::Woke { .. } | Event::Stood { .. } => {}
+                Event::Bleeding { unit } | Event::KnockedDown { unit } | Event::Prone { unit } => {
                     self.knockdowns.insert(unit);
                 }
                 Event::HitCover(impact) | Event::ShotPart(impact) | Event::StrayPart(impact) => {
@@ -212,7 +226,10 @@ impl Pending {
                         .filter(|u| {
                             matches!(
                                 u.kind(),
-                                UnitKind::Standard | UnitKind::Stoker(_) | UnitKind::Bulwark
+                                UnitKind::Standard
+                                    | UnitKind::Stoker(_)
+                                    | UnitKind::Bulwark
+                                    | UnitKind::Vatborn
                             )
                         })
                         .map(|u| {
@@ -224,6 +241,13 @@ impl Pending {
                             *current = hp.saturating_sub(damage);
                             (target, hp)
                         });
+                }
+                Event::HaymakerMiss { unit } => {
+                    self.combat_cues.push(CombatCue {
+                        creature: Some(CreatureAction::Strike),
+                        swing: Some(unit),
+                        ..Default::default()
+                    });
                 }
                 Event::Missed { .. } | Event::Visitors(_) | Event::Operated { .. } => {}
             }
@@ -266,7 +290,7 @@ impl Pending {
             }
             Command::Attack { unit, .. } | Command::AttackPart { unit, .. } => {
                 match before.actor(unit).map(Unit::kind) {
-                    Some(UnitKind::Bulwark | UnitKind::Stoker(_)) => {
+                    Some(UnitKind::Bulwark | UnitKind::Stoker(_) | UnitKind::Vatborn) => {
                         creature = Some(if matches!(action, Command::AttackPart { .. }) {
                             CreatureAction::Breach
                         } else {
@@ -280,6 +304,30 @@ impl Pending {
             }
             _ => None,
         };
+        if let Some((unit, from)) = toss {
+            let other = events.iter().find_map(|e| match *e {
+                Event::Prone { unit: id } if id != unit => Some(id),
+                _ => None,
+            });
+            // Removed units have no final position for sync_units to read.
+            if let Some(to) = thrown_to
+                && defeated.contains(&unit)
+            {
+                self.steps.insert(
+                    unit,
+                    UnitSteps {
+                        origin: from,
+                        destinations: vec![to],
+                    },
+                );
+            }
+            creature = Some(CreatureAction::Fling {
+                unit,
+                from,
+                to: thrown_to.unwrap_or(from),
+                other,
+            });
+        }
         if swing.is_some() || recoil.is_some() || !defeated.is_empty() {
             self.combat_cues.push(CombatCue {
                 creature,
@@ -312,7 +360,10 @@ pub(super) fn visible_impact(event: &Event, before: &Before, visible: &BTreeSet<
             attacker, target, ..
         }
         | Event::Missed { attacker, target } => seen(*attacker) || seen(*target),
-        Event::Killed { unit }
+        Event::HaymakerMiss { unit }
+        | Event::Prone { unit }
+        | Event::Stood { unit }
+        | Event::Killed { unit }
         | Event::KnockedDown { unit }
         | Event::Watching { unit }
         | Event::TerrainMiss { unit, .. } => seen(*unit),

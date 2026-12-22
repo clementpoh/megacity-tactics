@@ -4,6 +4,42 @@ use crate::grid::{Device, Fixture};
 use crate::path::is_standable;
 
 pub const SHOVE_AP: u16 = 2;
+pub const STAND_AP: u16 = 1;
+pub const PUNCH_TILES: u16 = 1;
+pub const HAYMAKER_TILES: u16 = 2;
+
+/// Each recorded attempt keeps the rules it started with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ImpactRules {
+    Original,
+    TwoTileFling,
+    Current,
+}
+
+impl Unit {
+    /// Equipment hook. Other bulky gear does not grant stability.
+    pub fn with_heavy_armour(mut self) -> Self {
+        self.heavy_armour = true;
+        self
+    }
+
+    /// Natural weight and armour grant the same single level of resistance.
+    pub fn knockback_distance(&self, force: u16) -> u16 {
+        if self.footprint != Footprint::Single || self.kind == UnitKind::Silt {
+            return 0;
+        }
+        force.saturating_sub(u16::from(
+            self.heavy_armour || self.kind == UnitKind::Vatborn,
+        ))
+    }
+}
+
+enum Step {
+    Clear,
+    Stop,
+    Barrier,
+    Collision(Option<UnitId>),
+}
 pub const SLAM_DAMAGE: u16 = 2;
 pub const KNOCKBACK_MIN_RADIUS: u16 = 2;
 pub const FALL_DAMAGE: [u16; 4] = [0, 2, 6, 12];
@@ -13,14 +49,16 @@ pub struct Landing {
     pub impact: GridPos,
     pub at: GridPos,
     pub levels: u8,
+    pub effective_levels: u8,
     pub damage: u16,
 }
 pub fn fall_damage(levels: u8, deliberate: bool, pool: bool) -> u16 {
-    FALL_DAMAGE[usize::from(
-        levels
-            .saturating_sub(u8::from(deliberate) + u8::from(pool))
-            .min(3),
-    )]
+    FALL_DAMAGE[usize::from(effective_levels(levels, deliberate, pool))]
+}
+fn effective_levels(levels: u8, deliberate: bool, pool: bool) -> u8 {
+    levels
+        .saturating_sub(u8::from(deliberate) + u8::from(pool))
+        .min(3)
 }
 pub fn beyond(from: GridPos, at: GridPos) -> Option<GridPos> {
     let away = |a: u16, b: u16| {
@@ -63,7 +101,8 @@ impl Battle {
             .map(|z| GridPos { z, ..hole })
             .find(|p| g.get(*p).is_some())?;
         let levels = hole.z - impact.z;
-        let damage = fall_damage(levels, deliberate, g.permanent_pool(impact));
+        let effective_levels = effective_levels(levels, deliberate, g.permanent_pool(impact));
+        let damage = FALL_DAMAGE[usize::from(effective_levels)];
         let part = g.get(impact)?;
         let at = if self.occupied(impact) || part.blocks() && part.hp > damage {
             g.iter()
@@ -77,20 +116,27 @@ impl Battle {
             at,
             damage,
             levels,
+            effective_levels,
         })
     }
     pub(super) fn hurt_at(&mut self, e: &mut ActionEffects, at: GridPos, damage: u16) {
         if damage == 0 {
             return;
         }
-        if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.occupies(at)) {
-            let id = u.id;
+        if let Some(id) = self.occupant(at).map(Unit::id) {
+            self.hurt_unit(e, id, damage);
+        } else {
+            self.crowd.impact(at, at, e.shoved, damage);
+        }
+    }
+    pub(super) fn hurt_unit(&mut self, e: &mut ActionEffects, id: UnitId, damage: u16) {
+        if damage > 0
+            && let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id)
+        {
             u.hp = u.hp.saturating_sub(damage);
             if u.hp == 0 {
                 self.lethal(id, e);
             }
-        } else {
-            self.crowd.impact(at, at, e.shoved, damage);
         }
     }
     fn landing_effects(&mut self, e: &mut ActionEffects, land: Landing, impact: Damage) {
@@ -109,7 +155,7 @@ impl Battle {
         let id = self
             .units
             .iter()
-            .find(|(u, _)| u.pos == from)
+            .find(|(u, _)| u.pos == from && u.down.is_none())
             .map(|(u, _)| u.id);
         if land.levels > 0 {
             self.landing_effects(e, land, land.strike(g));
@@ -122,15 +168,22 @@ impl Battle {
         if let Some(id) = id {
             if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
                 u.pos = to;
+                u.haymaker = None;
             }
-            self.crowd.follow(id, to);
+            self.follow_passengers(id, to);
             e.events.push(Event::Moved { unit: id, to });
             self.hurt_at(e, to, land.damage);
             if self.unit(id).is_some_and(|u| u.down.is_none()) {
-                if (land.damage > 0 && land.damage < 12)
-                    || Self::surface_status(g, to) == Some(Status::KnockedDown)
-                {
+                let shock = Self::surface_status(g, to) == Some(Status::KnockedDown);
+                let hard_fall = if self.impact_rules == ImpactRules::Original {
+                    matches!(land.effective_levels, 1 | 2)
+                } else {
+                    land.effective_levels >= 2
+                };
+                if shock || hard_fall {
                     let _ = self.record_knockdown(e, id);
+                } else if land.effective_levels == 1 {
+                    self.prone(e, id);
                 }
                 if Self::surface_status(g, to) == Some(Status::Burning) {
                     let _ = self.add_condition(id, Status::Burning, BURN_TURNS);
@@ -142,6 +195,14 @@ impl Battle {
                 self.crowd.impact(to, from, e.shoved, land.damage.max(1));
             }
         }
+    }
+    /// Shoves and blast displacement each have one tile of force.
+    fn can_push(&self, at: GridPos) -> bool {
+        self.movable(at)
+            && (self.impact_rules != ImpactRules::Current
+                || self
+                    .occupant(at)
+                    .is_none_or(|u| u.knockback_distance(1) > 0))
     }
     fn movable(&self, at: GridPos) -> bool {
         self.units().any(|u| {
@@ -156,9 +217,82 @@ impl Battle {
             .iter()
             .any(|c| c.pos() == at && c.down().is_none())
     }
-    fn force(&mut self, g: &mut TileGrid, e: &mut ActionEffects, from: GridPos, to: GridPos) {
+    pub(super) fn clear_prone(&mut self, id: UnitId) {
+        if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
+            u.conditions.retain(|c| c.status != Status::Prone);
+        }
+    }
+
+    fn prone(&mut self, e: &mut ActionEffects, id: UnitId) {
+        if self.unit(id).is_some_and(|u| {
+            u.down.is_none() && u.footprint == Footprint::Single && u.kind != UnitKind::Silt
+        }) && !self.is_knocked_down(id)
+            && !self.has_status(id, Status::Prone)
+        {
+            self.drop_agent(id);
+            self.set_watch(id, 0);
+            self.set_haymaker(id, None);
+            let _ = self.add_condition(id, Status::Prone, 1);
+            e.events.push(Event::Prone { unit: id });
+        }
+    }
+
+    pub(super) fn stand_if_ready(&mut self, id: UnitId, e: &mut ActionEffects) {
+        if self.has_status(id, Status::Prone)
+            && let Some(ap) = self.ap_of(id).spend(STAND_AP * UNITS_PER_AP)
+        {
+            self.set_ap(id, ap);
+            self.clear_prone(id);
+            e.events.push(Event::Stood { unit: id });
+        }
+    }
+
+    /// A fling follows the contact direction until a fall, collision or hazard stops it.
+    pub(super) fn fling(
+        &mut self,
+        g: &mut TileGrid,
+        e: &mut ActionEffects,
+        attacker: GridPos,
+        id: UnitId,
+        tiles: u16,
+    ) {
+        let mut previous = attacker;
+        for _ in 0..tiles {
+            let Some(from) = self.unit(id).map(Unit::pos).filter(|p| self.movable(*p)) else {
+                return;
+            };
+            let Some(to) = beyond(previous, from).filter(|p| g.in_bounds(*p)) else {
+                break;
+            };
+            match self.force(g, e, from, to) {
+                Step::Clear => previous = from,
+                Step::Stop => return,
+                Step::Collision(other) => {
+                    if let Some(other) = other {
+                        self.prone(e, other);
+                    }
+                    break;
+                }
+                Step::Barrier => {
+                    if self.unit(id).is_some_and(|u| u.down.is_none()) {
+                        let _ = self.record_knockdown(e, id);
+                    }
+                    return;
+                }
+            }
+        }
+        self.prone(e, id);
+    }
+
+    fn force(
+        &mut self,
+        g: &mut TileGrid,
+        e: &mut ActionEffects,
+        from: GridPos,
+        to: GridPos,
+    ) -> Step {
         if !self.movable(from) {
-            return;
+            return Step::Stop;
         }
         let rail = g.rail_to(from, to);
         let corner = crate::path::corner_blocked(g, from, to);
@@ -167,12 +301,12 @@ impl Battle {
         } else {
             to
         };
-        if rail.is_some()
+        let slammed = rail.is_some()
             || corner
             || self.occupied(to)
             || !g.in_bounds(to)
-            || g.get(to).is_some_and(|c| c.blocks())
-        {
+            || g.get(to).is_some_and(|c| c.blocks());
+        if slammed {
             e.events.push(Event::Slam {
                 at: from,
                 damage: SLAM_DAMAGE,
@@ -182,19 +316,20 @@ impl Battle {
                 let damage = g.strike_rail(from, q, SLAM_DAMAGE);
                 e.part_damage(q, None, damage);
                 if g.rail_to(from, to).is_some() {
-                    return;
+                    return Step::Barrier;
                 }
             } else if self.occupied(block) {
+                let other = self.occupant(block).map(Unit::id);
                 self.hurt_at(e, block, SLAM_DAMAGE);
-                return;
+                return Step::Collision(other);
             } else {
                 e.record(self.round_number, None, g.damage_chain(block, SLAM_DAMAGE));
                 if corner || !is_standable(g, to) {
-                    return;
+                    return Step::Barrier;
                 }
             }
             if !self.movable(from) {
-                return;
+                return Step::Barrier;
             }
         }
         if is_standable(g, to) && !self.occupied(to) {
@@ -206,11 +341,16 @@ impl Battle {
                     at: to,
                     impact: to,
                     levels: 0,
+                    effective_levels: 0,
                     damage: 0,
                 },
             );
+            if slammed { Step::Barrier } else { Step::Clear }
         } else if let Some(land) = self.landing(g, to, false, |q| is_standable(g, q)) {
             self.relocate(g, e, from, land);
+            Step::Stop
+        } else {
+            Step::Stop
         }
     }
     pub(super) fn terrain_actor(
@@ -274,8 +414,12 @@ impl Battle {
                 to: end,
                 damage: land.map_or(0, |l| l.damage),
             });
-        } else if !self.movable(at) {
-            return Err(BattleError::Unavailable);
+        } else if !self.can_push(at) {
+            return Err(if self.movable(at) {
+                BattleError::ResistsShove
+            } else {
+                BattleError::Unavailable
+            });
         } else if hit {
             e.shoved = self
                 .crowd
@@ -361,12 +505,22 @@ impl Battle {
             .area
             .iter()
             .copied()
-            .filter(|p| self.movable(*p))
+            .filter(|p| {
+                if *p == blast.source {
+                    self.movable(*p)
+                } else {
+                    self.can_push(*p)
+                }
+            })
             .collect();
         positions.sort_by_key(|p| (std::cmp::Reverse(manhattan(*p, blast.source)), *p));
         for p in positions {
             if p == blast.source {
-                if let Some((u, _)) = self.units.iter().find(|(u, _)| u.pos == p) {
+                if let Some((u, _)) = self
+                    .units
+                    .iter()
+                    .find(|(u, _)| u.pos == p && u.down.is_none())
+                {
                     let _ = self.record_knockdown(e, u.id);
                 }
             } else if let Some(to) = beyond(blast.source, p) {

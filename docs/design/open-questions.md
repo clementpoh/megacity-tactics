@@ -38,7 +38,6 @@ This table includes every ADR whose **status line** contains “proposed”, inc
 
 ### Setting and story
 
-- [ ] Working title. Borrowed Daylight and Sightline are candidates. Availability needs a fresh check. City and faction names are agreed for now (see [The city](world.md#the-city) and [Factions](factions.md)).
 - [ ] Names for the other enclaves, and the faction liaisons.
 - [ ] Whether general AI exists. Option: the founders banned thinking machines, since understanding minds become the sleeper's eyes; tidy, but adds a rule and may feel derivative.
 - [ ] How should the [wider city plan](world.md#the-city) grow from four playable districts toward the proposed seven? Which factions would control them?

@@ -5,6 +5,7 @@ use crate::{Look, Shade, Shape};
 use bevy::prelude::*;
 use sim::sites::{Architecture, Area, Location};
 pub(crate) mod basins;
+mod glasshouse;
 mod hardware;
 mod identity;
 pub(crate) use hardware::Detail;
@@ -13,6 +14,7 @@ pub(crate) mod motion;
 pub(crate) mod orchard;
 use super::texture::Finish as Skin;
 mod remains;
+pub(crate) mod senate;
 mod surround;
 mod tiles;
 pub(crate) mod traces;
@@ -101,6 +103,15 @@ fn livery(id: sim::grid::FactionId) -> Paint {
         SKYWARD => STONE.tint(0xeeeeec),
         CAISSON => CLAY.tint(0xd28a32),
         _ => COPPER,
+    }
+}
+pub(crate) fn ribbon(tier: sim::policing::Tier) -> u32 {
+    use sim::policing::Tier::*;
+    match tier {
+        CivicMinimum => 0x64e0c3,
+        Bronze => 0xe5814d,
+        Silver => 0xdbeaff,
+        Gold => 0xffc445,
     }
 }
 pub(crate) fn uniform(id: sim::grid::FactionId) -> Color {
@@ -231,11 +242,9 @@ fn mesh(kind: Piece) -> (Mesh, Option<Mesh>) {
             moving.tree(up(0.46), 0.91, 3);
             for j in 0..8 {
                 let a = j as f32 * 2.4;
-                m.drum(
+                m.fronds(
                     radial(a) * 0.23 + up(0.45),
-                    0.135,
-                    0.026,
-                    0.25 + (j % 3) as f32 * 0.063,
+                    Vec2::new(0.17, 0.25 + (j % 3) as f32 * 0.063),
                     6,
                     if j % 2 == 0 { LIME } else { JADE },
                 );
@@ -309,12 +318,10 @@ fn mesh(kind: Piece) -> (Mesh, Option<Mesh>) {
             m.block(up(0.51), v(0.94, 0.045, 0.89), 0., COPPER);
             for i in 0..6 {
                 let p = radial(i as f32 * 1.047) * 0.26 + up(0.53);
-                moving.drum(
+                moving.fronds(
                     p,
-                    0.19,
-                    0.105,
-                    0.21 + 0.05 * (i % 3) as f32,
-                    8,
+                    Vec2::new(0.2, 0.21 + 0.05 * (i % 3) as f32),
+                    9,
                     [JADE, GRASS, LIME][i % 3],
                 );
             }
@@ -373,6 +380,8 @@ fn mesh(kind: Piece) -> (Mesh, Option<Mesh>) {
     (m.mesh(), moving.surfaces().next().map(|(_, mesh)| mesh))
 }
 pub(crate) struct Fittings {
+    chamber: senate::Furniture,
+    nursery: glasshouse::Nursery,
     hardware: hardware::Hardware,
     remains: remains::Remains,
     palette: materials::Materials,
@@ -389,7 +398,7 @@ impl Fittings {
     pub(crate) fn new(
         meshes: &mut Assets<Mesh>,
         materials: &mut Assets<StandardMaterial>,
-        images: Option<&mut Assets<Image>>,
+        mut images: Option<&mut Assets<Image>>,
     ) -> Self {
         let mut models = BTreeMap::new();
         let mut moving = BTreeMap::new();
@@ -401,6 +410,8 @@ impl Fittings {
             }
         }
         Self {
+            chamber: senate::Furniture::new(meshes, materials),
+            nursery: glasshouse::Nursery::new(meshes, materials, images.as_deref_mut()),
             hardware: hardware::Hardware::new(meshes),
             remains: remains::Remains::new(meshes),
             palette: materials::Materials::new(materials, images),
@@ -446,7 +457,7 @@ impl Fittings {
         detail: Detail,
     ) {
         self.hardware.install(entity, detail, self.finish.clone());
-        let (mesh, mut paint) = self.draw(fit, pos, grid, detail.rails);
+        let (mut mesh, mut paint) = self.draw(fit, pos, grid, detail.rails);
         if let Fitting::Floor(site) = fit
             && let Some(yaw) = vertical::brace_yaw(grid, pos)
         {
@@ -515,10 +526,28 @@ impl Fittings {
                     .with_scale(Vec3::new(0.22, 0.08, 0.22)),
             ));
         }
-        if let Fitting::Furniture(piece) = fit
-            && let Some(part) = self.moving.get(&piece)
+        if site.is_some_and(|s| s.area() == Area::Assembly)
+            && let Some(frame) = self.chamber.install(entity, fit, pos)
         {
-            entity.with_child((motion::Moving(piece), Mesh3d(part.clone()), paint.clone()));
+            mesh = Mesh3d(frame);
+            paint.0 = self.finish.clone();
+        } else if let Fitting::Furniture(piece) = fit {
+            if site.is_some_and(|s| s.area() == Area::Glasshouse)
+                && let Some(frame) = self.nursery.install(entity, piece, pos, &self.finish)
+            {
+                mesh = Mesh3d(frame);
+                paint.0 = if piece == Window {
+                    self.palette.piece(Skin::Porcelain)
+                } else {
+                    self.worn.clone()
+                };
+            } else if let Some(part) = self.moving.get(&piece) {
+                entity.with_child((
+                    motion::Moving::Fitting(piece),
+                    Mesh3d(part.clone()),
+                    paint.clone(),
+                ));
+            }
         }
         entity.insert((mesh, paint));
     }
@@ -541,6 +570,13 @@ impl Fittings {
         };
         let material = match fit {
             Fitting::Floor(site) if self.floors.is_inlay(site, &mesh) => self.polished.clone(),
+            Fitting::Floor(site)
+                if site.area() == Area::Glasshouse
+                    && pos.z == 0
+                    && tiles::edges(pos, |q| !basins::contains(site, grid, q)) != 0 =>
+            {
+                self.palette.damp(pos)
+            }
             Fitting::Floor(site) => self.palette.floor(site, pos),
             Fitting::OrchardFloor if pos.z == 1 => self.palette.piece(Skin::Marble),
             Fitting::OrchardFloor | Fitting::Basin(_) => self.palette.piece(Skin::Concrete),

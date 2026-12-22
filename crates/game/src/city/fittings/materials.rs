@@ -13,6 +13,9 @@ const WHITE: u32 = 0xffffff;
 // coloured runners, badges and brass separate from these broad tints.
 fn scheme(site: Location, upper: bool) -> PaintKey {
     use Building::*;
+    if site.area() == Area::Glasshouse && !upper {
+        return (Porcelain, 0xffe7db);
+    }
     match (site.building(), upper) {
         (Senate, false) => (Marble, 0xfff6e8),
         (Senate, true) => (Marble, 0xffdeb5),
@@ -41,6 +44,7 @@ type Mat = Handle<StandardMaterial>;
 pub(super) struct Materials {
     pieces: BTreeMap<Finish, Mat>,
     paving: BTreeMap<PaintKey, [Mat; 4]>,
+    damp: [Mat; 4],
 }
 
 impl Materials {
@@ -69,7 +73,19 @@ impl Materials {
                 });
             }
         }
-        Self { pieces, paving }
+        // Irrigation darkens the paving without breaking the tile repeat.
+        let mut wet = materials.get(&pieces[&Porcelain]).unwrap().clone();
+        wet.base_color = color(0xb1cebf);
+        wet.perceptual_roughness = 0.13;
+        let damp = std::array::from_fn(|i| {
+            wet.uv_transform = tile_uv(i);
+            materials.add(wet.clone())
+        });
+        Self {
+            pieces,
+            paving,
+            damp,
+        }
     }
 
     pub(super) fn piece(&self, finish: Finish) -> Mat {
@@ -79,6 +95,10 @@ impl Materials {
     pub(super) fn floor(&self, site: Location, p: GridPos) -> Mat {
         let i = usize::from(p.x % 2 + 2 * (p.y % 2));
         self.paving[&scheme(site, p.z > 0)][i].clone()
+    }
+
+    pub(super) fn damp(&self, p: GridPos) -> Mat {
+        self.damp[usize::from(p.x % 2 + 2 * (p.y % 2))].clone()
     }
 }
 

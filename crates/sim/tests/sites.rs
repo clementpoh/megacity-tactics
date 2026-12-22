@@ -396,6 +396,18 @@ fn every_section_can_host_each_objective_and_a_visiting_team() {
                     location.key()
                 );
                 let battle = state.battle().expect("battle");
+                let cover = battle.protection().expect("premises contract");
+                assert_eq!(cover.tier, location.area().protection());
+                assert_eq!(
+                    cover.occupant.is_some(),
+                    cover.tier != sim::policing::Tier::CivicMinimum
+                );
+                if let Some(id) = cover.occupant {
+                    assert_eq!(
+                        battle.crowd().get(id).unwrap().affiliation(),
+                        sim::civilians::Affiliation::Public
+                    );
+                }
                 assert_eq!(battle.outcome(), None);
                 let start = battle.unit(UnitId(1)).expect("entry").pos();
                 let paths =

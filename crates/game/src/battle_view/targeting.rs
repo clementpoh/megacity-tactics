@@ -208,6 +208,99 @@ fn shot_knacks(
     .flatten()
 }
 
+pub(super) fn landing_note(events: &[sim::events::Event], id: UnitId) -> String {
+    use sim::events::Event;
+    for event in events.iter().rev() {
+        match *event {
+            Event::Killed { unit } | Event::Bleeding { unit } if unit == id => {
+                return " · lethal".into();
+            }
+            Event::KnockedDown { unit } if unit == id => {
+                return " · knocked down · lose turn".into();
+            }
+            Event::Prone { unit } if unit == id => {
+                return format!(" · prone · {} AP to stand", sim::battle::STAND_AP);
+            }
+            _ => {}
+        }
+    }
+    String::new()
+}
+
+/// Forecast only a hit from the Vatborn's current cell. Do not infer a
+/// future approach direction, or expose an unseen wall or second victim.
+pub(super) fn fling_risk(
+    overlay: &mut Overlay,
+    grid: &TileGrid,
+    battle: &Battle,
+    memory: &FogMemory,
+    agent: &Unit,
+    enemy: &Unit,
+) -> Option<String> {
+    use sim::events::Event;
+    if enemy.kind() != UnitKind::Vatborn || !memory.visible.contains(&enemy.pos()) {
+        return None;
+    }
+    let events = battle.vatborn_impact(grid, enemy.id(), agent.id())?;
+    let mut destination = agent.pos();
+    let mut loss = 0u32;
+    let mut collision = false;
+    let mut previous = enemy.pos();
+    let attack = if enemy.haymaker_target().is_some() {
+        "Haymaker"
+    } else {
+        "Punch"
+    };
+    let hidden = || Some(format!("{attack} · landing out of sight"));
+    for event in &events {
+        match *event {
+            Event::Hit { target, damage, .. } if target == agent.id() => loss += u32::from(damage),
+            Event::Slam { at, damage } if at == destination => {
+                if sim::battle::beyond(previous, at).is_some_and(|p| !memory.visible.contains(&p)) {
+                    return hidden();
+                }
+                loss += u32::from(damage);
+                collision = true;
+            }
+            Event::Displaced { from, to, damage } if from == destination => {
+                if !memory.visible.contains(&to) {
+                    return hidden();
+                }
+                previous = from;
+                destination = to;
+                loss += u32::from(damage);
+            }
+            _ => {}
+        }
+    }
+    overlay.risks.insert(destination);
+    if destination != agent.pos() {
+        overlay.lines.push(Line {
+            from: agent.pos(),
+            to: destination,
+            colour: STOP,
+            dashed: true,
+            end: ShotEnd::Unit(agent.kind()),
+        });
+    }
+    let extra = if collision {
+        " + collision"
+    } else if destination.z != agent.pos().z {
+        " + fall"
+    } else if destination == agent.pos()
+        && agent.knockback_distance(1) == 0
+        && battle.impact_rules() == sim::battle::ImpactRules::Current
+    {
+        " · resisted"
+    } else {
+        ""
+    };
+    Some(format!(
+        "{attack}{extra} · {loss} damage{}",
+        landing_note(&events, agent.id())
+    ))
+}
+
 pub(super) fn target(
     hover: &mut ShotHover,
     sim: &BattleSim,
@@ -307,6 +400,11 @@ pub(super) fn target(
     }
     if parts.spotting > 0 {
         practice.push_str(&format!("   Spotter +{}", parts.spotting));
+    }
+    let mut risk = risk;
+    if let Some(throw) = fling_risk(overlay, grid, battle, memory, agent, victim) {
+        risk.push('\n');
+        risk.push_str(&throw);
     }
     hover.text = Some(format!(
         "{title} · {} damage\nBase {}   Aim +{}{practice}   Range −{}   Height +{}\n{label}{clamp}   ·   Target {}\n{risk}\nGunfire +{} scrutiny",
@@ -428,7 +526,8 @@ pub(super) fn consequences(
     if !changes.blasts.is_empty()
         && let Some(battle) = sim.battle()
     {
-        for event in battle.blast_motion(&scratch, &changes.blasts) {
+        let motion = battle.blast_motion(&scratch, &changes.blasts);
+        for &event in &motion {
             match event {
                 sim::events::Event::Displaced { from, to, damage }
                     if memory.visible.contains(&from) && memory.visible.contains(&to) =>
@@ -442,6 +541,9 @@ pub(super) fn consequences(
                     ));
                     if damage > 0 {
                         text.push_str(&format!(" · fall {damage}"))
+                    }
+                    if let Some(unit) = battle.units().find(|u| u.pos() == from) {
+                        text.push_str(&landing_note(&motion, unit.id()));
                     }
                 }
                 sim::events::Event::Slam { at, damage } if memory.visible.contains(&at) => {
@@ -612,6 +714,12 @@ impl WalkCache {
         };
         let left = f32::from(units) / f32::from(UNITS_PER_AP);
         let mut hint = format!("{left} AP left");
+        for enemy in battle.units().filter(|u| u.kind() == UnitKind::Vatborn) {
+            if let Some(risk) = fling_risk(&mut self.overlay, grid, battle, memory, agent, enemy) {
+                hint.push('\n');
+                hint.push_str(&risk);
+            }
+        }
         if !inspect {
             return Some(format!("Move · {hint}"));
         }
@@ -1006,6 +1114,47 @@ mod tests {
         );
         (aim, legal)
     }
+    #[test]
+    fn punch_preview_is_read_only_and_hides_unseen_landings() {
+        let mut sim = BattleSim::new(sim::battle::vatborn_study());
+        sim.send(Command::EndTurn);
+        sim.send(Command::EndTurn);
+        for command in sim::enemy_ai::plan_turn(sim.state().grid(), sim.battle().unwrap()) {
+            if matches!(command, Command::Attack { .. }) {
+                break;
+            }
+            sim.send(command);
+        }
+        let hash = sim::replay::state_hash(sim.state());
+        let battle = sim.battle().unwrap();
+        let agent = battle.unit(UnitId(1)).unwrap();
+        let enemy = battle.unit(UnitId(10)).unwrap();
+        let mut memory = FogMemory::default();
+        memory.visible.extend([agent.pos(), enemy.pos()]);
+        let preview = |overlay: &mut Overlay, memory: &FogMemory| {
+            fling_risk(overlay, sim.state().grid(), battle, memory, agent, enemy).unwrap()
+        };
+        let mut overlay = Overlay::default();
+        assert_eq!(
+            preview(&mut overlay, &memory),
+            "Punch · landing out of sight"
+        );
+        assert!(overlay.lines.is_empty() && overlay.risks.is_empty());
+        memory.visible.insert(at(3, 5));
+        assert_eq!(
+            preview(&mut overlay, &memory),
+            "Punch · 4 damage · prone · 1 AP to stand"
+        );
+        assert!(overlay.risks.contains(&at(3, 5)));
+        assert!(
+            overlay
+                .lines
+                .iter()
+                .any(|l| l.dashed && l.from == agent.pos() && l.to == at(3, 5))
+        );
+        assert_eq!(hash, sim::replay::state_hash(sim.state()));
+    }
+
     #[test]
     fn targeting_distinguishes_squad_sight_cover_and_obstruction() {
         let (sim, memory) = scenario(None, Facing::West);

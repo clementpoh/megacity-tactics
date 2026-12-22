@@ -268,6 +268,9 @@ fn fruit(m: &mut Batch, p: Vec3, r: f32) {
     m.block(p + up(r), v(r, 0.018, r * 0.52), 0.5, JADE);
 }
 
+// A deep green crown, so the oranges stand out.
+const GROVE: usize = 1;
+
 pub(super) fn citrus(m: &mut Batch, trolley: bool) {
     let h = if trolley { 0.87 } else { 1.22 };
     m.drum(up(0.21), 0.249, 0.3, 0.31, 12, OAK);
@@ -275,13 +278,20 @@ pub(super) fn citrus(m: &mut Batch, trolley: bool) {
         m.disk(up(y), if y < 0.3 { 0.27 } else { 0.31 }, 0.037, BRONZE);
     }
     m.disk(up(0.518), 0.29, 0.018, IRON);
-    m.tree(up(0.528), h, 3);
-    for i in 0..22 {
-        let a = i as f32 * TAU / 11.;
-        let high = i >= 11;
-        let p = up(0.52 + h * if high { 0.79 } else { 0.54 })
-            + radial(a + if high { 0.31 } else { 0. }) * h * if high { 0.23 } else { 0.34 };
-        fruit(m, p, 0.061);
+    m.tree(up(0.528), h, GROVE);
+    // Hang the fruit on the outside of each clump, among its leaves.
+    for (j, (mid, r)) in Batch::crown(h, GROVE).into_iter().enumerate() {
+        let outward = mid.x.atan2(mid.z);
+        for i in 0..4 {
+            let a = if j == 0 {
+                i as f32 * TAU / 4. + 0.4
+            } else {
+                outward + (i as f32 - 1.5) * 0.72
+            };
+            let y = [0.12, -0.3, 0.34, -0.12][(i + j) % 4];
+            let p = up(0.528) + mid + radial(a) * r * 0.99 + up(r * y);
+            fruit(m, p, 0.056);
+        }
     }
     if trolley {
         m.block(up(0.211), v(0.62, 0.04, 0.67), 0., IRON);
