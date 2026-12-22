@@ -155,7 +155,7 @@ Log the discrepancy automatically when the desk is examined. The radio gives the
 
 ### 4. First contact
 
-The first visible creature is a Silt in the flooded gallery. Let its inability to follow an agent onto dry ground teach the first rule. A commuter on the concourse has a view through the grille when the screen clears. The officer beside the lift can move people away while the lower team investigates.
+The first visible creature is a Silt in the flooded gallery. Show its quick dart through water and slower crawl onto the walkway. The first dry turn gives a warning. A second dry turn kills it unless it reaches water first. A commuter on the concourse has a view through the grille when the screen clears. The officer beside the lift can move people away while the lower team investigates.
 
 Use [ordinary Window rules](../decisions/0021-windows-turning-and-shared-sight.md). A hidden Window must witness the horror and still be present at round end to turn. No pre-turned enemies arrive in the opening. If evacuation, positioning or steam prevents the sighting, honour that success. Carry the first possible turn forward to a later crowded search. Never reveal which commuter was susceptible in the debrief.
 

@@ -234,6 +234,85 @@ fn combat_clip(app: &mut App, marker: Entity, label: &str) -> Option<f32> {
 }
 
 #[test]
+fn silt_crawl_in_two_beats_lose_gloss_and_recover_in_water() {
+    let id = UnitId(2);
+    let (wet, dry) = (at(2, 2), at(3, 2));
+    let mut grid = TileGridBuilder::new(5, 5, 1);
+    for cell in [at(1, 2), wet, dry] {
+        grid.place(cell, floor());
+    }
+    grid.water(wet);
+    let units = vec![
+        Unit::new(UnitId(1), Side::Squad, at(1, 2), 10, 1),
+        sim::silt::silt(id, wet, 9),
+    ];
+    let mut app = app_with_models(SimState::mission(grid.build(), 1, Battle::new(units), 0));
+    app.update();
+    let entity = marker(&mut app, id);
+    let joint = wait_for_descendant(&mut app, entity, "silt_midbody");
+    let skin = {
+        let w = app.world_mut();
+        w.query::<&Children>()
+            .query(w)
+            .iter_descendants(entity)
+            .find(|&e| {
+                w.get::<GltfMaterialName>(e)
+                    .is_some_and(|n| n.0 == "silt-stained hide")
+            })
+            .unwrap()
+    };
+    let gloss = |app: &App| {
+        let m = app
+            .world()
+            .get::<MeshMaterial3d<StandardMaterial>>(skin)
+            .unwrap();
+        app.world()
+            .resource::<Assets<StandardMaterial>>()
+            .get(&m.0)
+            .unwrap()
+            .reflectance
+    };
+    let original = gloss(&app);
+    let drawn = |app: &App| app.world().get::<Transform>(entity).unwrap().translation;
+    let send = |app: &mut App, cmd| {
+        let mut sim = app.world_mut().resource_mut::<BattleSim>();
+        sim.send(cmd);
+        assert!(sim.refusal().is_none());
+    };
+    send(&mut app, Command::Move { unit: id, to: dry });
+    let mut arches = 0;
+    let mut raised = false;
+    for frame in 1..=24 {
+        app.update();
+        let arch = (app.world().get::<Transform>(joint).unwrap().rotation * Vec3::Z)
+            .y
+            .abs()
+            > 0.13;
+        if !raised && arch {
+            arches += 1;
+        }
+        raised = arch;
+        if frame == 11 {
+            assert!(drawn(&app).distance(cell_centre(wet).lerp(cell_centre(dry), 0.5)) < 0.01);
+        }
+    }
+    assert_eq!(arches, 2);
+    assert_eq!(drawn(&app), cell_centre(dry));
+    let drying = gloss(&app);
+    assert!(drying < original);
+    send(&mut app, Command::EndTurn);
+    app.update();
+    assert!(gloss(&app) < drying);
+    send(&mut app, Command::EndTurn);
+    send(&mut app, Command::Move { unit: id, to: wet });
+    for _ in 0..13 {
+        app.update();
+    }
+    assert_eq!(drawn(&app), cell_centre(wet));
+    assert_eq!(gloss(&app), original);
+}
+
+#[test]
 fn a_silt_darts_between_accepted_water_cells() {
     let id = UnitId(2);
     let origin = at(2, 2);

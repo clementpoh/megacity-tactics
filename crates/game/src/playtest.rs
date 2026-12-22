@@ -26,7 +26,7 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 21;
+const VERSION: u8 = 22;
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "TrialKind", rename_all = "snake_case")]
 enum TrialKindDef {
@@ -98,6 +98,8 @@ pub(crate) struct Layout {
     #[serde(default)]
     haymakers: bool,
     #[serde(default)]
+    pub(crate) amphibious_silt: bool,
+    #[serde(default)]
     persistent_exits: bool,
     #[serde(default)]
     civilian_health: bool,
@@ -144,7 +146,9 @@ impl Layout {
         }
     }
     fn apply_rules(&self, state: SimState) -> SimState {
-        let state = state.with_impact_rules(self.impact_rules());
+        let state = state
+            .with_impact_rules(self.impact_rules())
+            .with_amphibious_silt(self.amphibious_silt);
         if self.extraction {
             state.with_extraction(self.survivor.map(sim::soldiers::SoldierId))
         } else if self.civilian_health {
@@ -178,6 +182,7 @@ impl Layout {
         Self {
             prone_landings: rules != ImpactRules::Original,
             haymakers: rules == ImpactRules::Current,
+            amphibious_silt: start.amphibious_silt(),
             persistent_exits: start.persistent_exits(),
             civilian_health: start.civilian_health(),
             extraction: start.battle().is_some_and(|b| b.extraction_enabled()),
@@ -712,6 +717,7 @@ pub fn replay_file(path: &Path) -> io::Result<SimState> {
 }
 
 pub(crate) struct TrialStart {
+    pub amphibious_silt: bool,
     pub impact_rules: ImpactRules,
     pub commands: Vec<Command>,
     pub health: bool,
@@ -721,6 +727,7 @@ impl TrialStart {
     pub fn fresh(kind: TrialKind) -> Self {
         Self {
             impact_rules: ImpactRules::Current,
+            amphibious_silt: true,
             commands: vec![],
             health: true,
             extraction: kind == TrialKind::LastTram,
@@ -743,6 +750,7 @@ pub(crate) fn trial_commands(
         ));
     }
     Ok(TrialStart {
+        amphibious_silt: state.amphibious_silt(),
         impact_rules: state
             .battle()
             .map_or(ImpactRules::Current, |b| b.impact_rules()),
@@ -854,6 +862,7 @@ fn read_recording(
         prototype_mission(FactionId(owner), heat, seed)
             .with_legacy_injuries()
             .with_impact_rules(ImpactRules::Original)
+            .with_amphibious_silt(false)
     } else {
         let location = site
             .as_deref()
@@ -1030,6 +1039,7 @@ fn read_recording(
                     plan.start_legacy()
                         .with_legacy_injuries()
                         .with_impact_rules(ImpactRules::Original)
+                        .with_amphibious_silt(false)
                 },
                 |l| l.start(plan),
             )
@@ -1076,14 +1086,14 @@ mod targeting_recordings {
         for (version, response) in [
             (20, ResponseRules::Coverage),
             (
-                21,
+                22,
                 ResponseRules::Teams {
                     visitor: Reserved,
                     host: Open,
                 },
             ),
             (
-                21,
+                22,
                 ResponseRules::Teams {
                     visitor: Open,
                     host: Reserved,
@@ -1119,6 +1129,22 @@ mod targeting_recordings {
         }
     }
 
+    #[test]
+    fn old_attempts_keep_water_bound_silt_after_a_resave() {
+        let plan = sections().next().unwrap().1;
+        let current = Layout::capture(plan.city_seed, &plan.start());
+        let mut json = serde_json::to_value(&current).unwrap();
+        assert!(current.start(plan).amphibious_silt());
+        json.as_object_mut().unwrap().remove("amphibious_silt");
+        let old: Layout = serde_json::from_value(json).unwrap();
+        let restored = old.start(plan);
+        assert!(!restored.amphibious_silt());
+        assert!(
+            !Layout::capture(plan.city_seed, &restored)
+                .start(plan)
+                .amphibious_silt()
+        );
+    }
     #[test]
     fn layout_version_selects_the_original_grid_for_replay() {
         let plan = sections().next().unwrap().1;

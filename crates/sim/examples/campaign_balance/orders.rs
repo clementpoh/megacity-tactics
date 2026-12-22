@@ -87,6 +87,16 @@ fn order(grid: &TileGrid, b: &Battle, actor: &Unit, loud: bool, memory: &mut Mem
     };
     let shoot = || {
         enemies()
+            // Even the loud scout should withhold a shot when the player's
+            // miss forecast puts the marked rescue worker in danger.
+            .filter(|u| {
+                task != Task::Rescue
+                    || !b.crowd().get(STAFF).is_some_and(|staff| {
+                        visible(staff.pos())
+                            && sim::ranged::strays(grid, b, from, u.pos(), visible)
+                                .contains(&sim::ranged::Stray::Civilian(staff.pos()))
+                    })
+            })
             .map(|u| Command::Shoot {
                 unit,
                 target: u.id(),

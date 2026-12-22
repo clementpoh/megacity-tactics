@@ -26,7 +26,7 @@ use sim::turn::UnitId;
 /// The number of `Event` variants. `variant` below matches every one, so a new variant does not
 /// compile until it has a name there, and then fails `every_event_kind_has_its_own_line` until
 /// it has a sample and this count is raised.
-const VARIANTS: usize = 25;
+const VARIANTS: usize = 26;
 
 fn variant(event: &Event) -> (usize, &'static str) {
     match event {
@@ -55,6 +55,7 @@ fn variant(event: &Event) -> (usize, &'static str) {
         Event::HaymakerMiss { .. } => (22, "HaymakerMiss"),
         Event::Prone { .. } => (23, "Prone"),
         Event::Stood { .. } => (24, "Stood"),
+        Event::Drying { .. } => (25, "Drying"),
     }
 }
 
@@ -137,6 +138,10 @@ fn samples() -> Vec<Event> {
         Event::HaymakerMiss { unit: e },
         Event::Prone { unit: e },
         Event::Stood { unit: e },
+        Event::Drying {
+            unit: e,
+            remaining: 1,
+        },
     ]
 }
 
@@ -223,6 +228,7 @@ fn hidden(event: &Event, view: &BTreeSet<GridPos>, units: &[Unit], events: &[Eve
         }
         | Event::Missed { attacker, target } => unseen_unit(*attacker) && unseen_unit(*target),
         Event::Killed { unit }
+        | Event::Drying { unit, .. }
         | Event::HaymakerMiss { unit }
         | Event::Prone { unit }
         | Event::Stood { unit }
@@ -333,6 +339,13 @@ fn send_and_check(sim: &mut BattleSim, command: Command, tally: &mut Tally) -> b
         {
             shown[k] = true;
             next = k + 1;
+            // The final drying cue also reports the death.
+            if let Event::Drying { unit, remaining: 0 } = raw[k]
+                && raw.get(next) == Some(&Event::Killed { unit })
+            {
+                shown[next] = true;
+                next += 1;
+            }
         } else {
             assert!(
                 known_non_event_line(line, command),
@@ -932,5 +945,33 @@ fn agent_carried_out(tally: &mut Tally) {
         if tally.commands.contains("Abandon") {
             break;
         }
+    }
+}
+
+#[test]
+fn drying_silt_warn_once_then_report_death_only_in_view() {
+    use sim::grid::TileGridBuilder;
+    for visible in [true, false] {
+        let id = UnitId(2);
+        let battle = Battle::new(vec![
+            Unit::new(UnitId(1), Side::Squad, at(1, 1), 10, 1),
+            sim::silt::silt(id, at(if visible { 2 } else { 31 }, 1), 9),
+        ]);
+        let grid = TileGridBuilder::new(32, 3, 1).build();
+        let mut sim = BattleSim::new(sim::replay::SimState::mission(grid, 1, battle, 0));
+        let mut tally = Tally::default();
+        for _ in 0..3 {
+            assert!(send_and_check(&mut sim, Command::EndTurn, &mut tally));
+        }
+        let lines = sim.combat_log().all();
+        assert_eq!(
+            lines.iter().filter(|l| l.contains("drying out")).count(),
+            usize::from(visible)
+        );
+        assert_eq!(
+            lines.iter().filter(|l| l.contains("dried out")).count(),
+            usize::from(visible)
+        );
+        assert!(lines.iter().all(|l| !l.contains("is down")));
     }
 }

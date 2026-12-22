@@ -250,7 +250,9 @@ impl BattleSim {
     ) -> std::io::Result<FogMemory> {
         let (plan, state) = SimState::trial(kind)
             .ok_or_else(|| std::io::Error::other("Standalone mission is unavailable"))?;
-        let state = state.with_impact_rules(start.impact_rules);
+        let state = state
+            .with_impact_rules(start.impact_rules)
+            .with_amphibious_silt(start.amphibious_silt);
         self.begin(
             plan,
             if start.extraction {
@@ -1163,6 +1165,12 @@ fn unit_status(battle: &Battle, u: &sim::battle::Unit) -> String {
         Some(sim::soldiers::Down::Bleeding(n)) => parts.push(format!("Bleed {n}")),
         Some(sim::soldiers::Down::Unconscious(n)) => parts.push(format!("Wake {n}")),
         None => {}
+    }
+    if u.dry_turns() > 0 {
+        parts.push(format!(
+            "drying · {} turn to water",
+            sim::silt::DRY_LIMIT - u.dry_turns()
+        ));
     }
     if let Some(turns) = battle.status_turns(u.id(), Status::Burning) {
         parts.push(format!("burning {turns}"));

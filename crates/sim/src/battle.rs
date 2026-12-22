@@ -266,6 +266,7 @@ pub struct Unit {
     hp: u16,
     initiative: u8,
     kind: UnitKind,
+    dry_turns: u8,
     heavy_armour: bool,
     haymaker: Option<GridPos>,
     conditions: Vec<Condition>,
@@ -287,6 +288,11 @@ pub struct Unit {
 }
 
 impl Unit {
+    /// Consecutive turns a Silt has ended out of water.
+    pub fn dry_turns(&self) -> u8 {
+        self.dry_turns
+    }
+
     pub fn new(id: UnitId, side: Side, pos: GridPos, hp: u16, initiative: u8) -> Self {
         Self {
             id,
@@ -296,6 +302,7 @@ impl Unit {
             initiative,
             footprint: Footprint::Single,
             kind: UnitKind::Standard,
+            dry_turns: 0,
             heavy_armour: false,
             haymaker: None,
             conditions: Vec::new(),
@@ -563,7 +570,7 @@ pub enum BattleError {
     NotSquad,
     /// The press takes no orders (ADR 0012).
     Press,
-    /// A Silt can only step into flood water (ADR 0020).
+    /// Legacy missions restricted Silt to flood water (ADR 0020).
     NeedsWater,
 }
 
@@ -625,6 +632,7 @@ impl Patrol {
 pub struct Battle {
     withdrawal: Option<withdrawal::Withdrawal>,
     trial: Option<trial::Trial>,
+    pub(crate) amphibious_silt: bool,
     pub(crate) impact_rules: ImpactRules,
     pub(crate) pressure: Option<crate::pressure::Conditions>,
     leads: std::collections::BTreeMap<UnitId, awareness::Lead>,
@@ -696,6 +704,7 @@ impl Battle {
         let mut battle = Self {
             withdrawal: None,
             trial: None,
+            amphibious_silt: true,
             impact_rules: ImpactRules::Current,
             pressure: None,
             leads: Default::default(),
@@ -1652,6 +1661,12 @@ impl Battle {
             self.knockback(grid, effects, &blast);
             self.broken_mounts(grid, effects);
         }
+        // Rehydrate on contact, including flooding during another unit's action.
+        for (unit, _) in &mut self.units {
+            if unit.dry_turns > 0 && crate::silt::is_water(grid, unit.pos) {
+                unit.dry_turns = 0;
+            }
+        }
         let dead: Vec<_> = self
             .units()
             .filter(|u| {
@@ -1720,20 +1735,15 @@ impl Battle {
             if !crate::path::is_standable(grid, to) && !grid.walk_door(to) {
                 return Err(BattleError::Blocked);
             }
-            // ADR 0020: a Silt steps only into flood water.
-            if self.unit(id).is_some_and(|u| u.kind == UnitKind::Silt)
+            if !self.amphibious_silt
+                && self.unit(id).is_some_and(|u| u.kind == UnitKind::Silt)
                 && !crate::silt::is_water(grid, to)
             {
                 return Err(BattleError::NeedsWater);
             }
             // ADR 0007: rubble costs double, by the same cost rule as pathfinding.
-            let mut cost = self
-                .movement_cost(grid, id, from, to)
-                .ok_or(BattleError::Blocked)?;
-            if grid.walk_door(to) && self.unit(id).is_some_and(|u| u.side == Side::Enemy) {
-                cost = cost.saturating_sub(crate::grid::DOOR_STEP_UNITS as u16);
-            }
-            cost
+            self.movement_cost(grid, id, from, to)
+                .ok_or(BattleError::Blocked)?
         } + extra;
         let ap = self.ap_of(id).spend(cost).ok_or(BattleError::NotEnoughAp)?;
         self.set_ap(id, ap);
@@ -2068,8 +2078,30 @@ impl Battle {
 
     fn end_turn(&mut self, grid: &mut TileGrid, effects: &mut ActionEffects) {
         self.prepare_haymaker(grid, effects);
-        self.round.finish_turn();
+        self.finish_activation(grid, effects);
         self.advance_turn(grid, effects);
+    }
+
+    // Delaying only suspends a turn. Knockdown actually spends it. Pop the
+    // actor before resolving death so the next actor keeps its place.
+    fn finish_activation(&mut self, grid: &TileGrid, effects: &mut ActionEffects) {
+        let Some(id) = self.round.finish_turn() else {
+            return;
+        };
+        if self.amphibious_silt
+            && let Some((unit, _)) = self.units.iter_mut().find(|(u, _)| u.id == id)
+            && unit.kind == UnitKind::Silt
+            && !crate::silt::is_water(grid, unit.pos)
+        {
+            unit.dry_turns += 1;
+            effects.events.push(Event::Drying {
+                unit: id,
+                remaining: crate::silt::DRY_LIMIT.saturating_sub(unit.dry_turns),
+            });
+            if unit.dry_turns >= crate::silt::DRY_LIMIT {
+                self.lethal(id, effects);
+            }
+        }
     }
 
     /// Enter the next playable turn after a finish, delay, skip or removal.
@@ -2110,7 +2142,7 @@ impl Battle {
             }
             if self.is_knocked_down(id) {
                 self.tick_knockdown(id);
-                self.round.finish_turn();
+                self.finish_activation(grid, effects);
                 continue;
             }
             if !resume {
@@ -2276,7 +2308,7 @@ impl Battle {
         if let Some(id) = self.active() {
             self.tick_knockdown(id);
         }
-        self.round.finish_turn();
+        self.finish_activation(grid, effects);
         self.advance_turn(grid, effects);
     }
 

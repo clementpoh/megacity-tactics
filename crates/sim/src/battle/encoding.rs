@@ -111,6 +111,10 @@ impl Unit {
             });
         }
         if !legacy {
+            if self.dry_turns != 0 {
+                h.write_u64(0x445259);
+                h.write_u64(u64::from(self.dry_turns));
+            }
             if self.heavy_armour {
                 h.write_u64(0x48454156);
             }

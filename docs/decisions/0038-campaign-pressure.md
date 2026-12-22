@@ -45,7 +45,7 @@ Spread starts at 0, stays within 0–100 and persists through daily heat decay. 
 
 ## Enemy investigation
 
-Current personal sight or a turned Window's shared sight still governs attacks. An enemy can remember one place for the observation round and the next two. It never retains a link to a hidden soldier. A fresh sighting takes priority over noise. Standard enemies relay current observations to other standard enemies within 6 hearing tiles. Personal sight comes first, then the nearest observer with ties by ID. Reports do not propagate again. Windows keep their shared sight and Silt still move only through water.
+Current personal sight or a turned Window's shared sight still governs attacks. An enemy can remember one place for the observation round and the next two. It never retains a link to a hidden soldier. A fresh sighting takes priority over noise. Standard enemies relay current observations to other standard enemies within 6 hearing tiles. Personal sight comes first, then the nearest observer with ties by ID. Reports do not propagate again. Windows keep their shared sight and Silt can [crawl briefly on dry ground](0020-silt-water-only-movement.md).
 
 Use the civilian hearing table for individual listeners. Crashes reach 6 tiles, shots 8 and explosions 12. Add 4 distance per level. Quiet acts give no lead. The last audible act supplies a location. If still relevant, face that direction for free at the next fresh turn, never again on a delayed resumption. Investigate until at or within reach of the location. Search with a paid quarter turn, then resume pursuit if sight returns. After expiry, an idle patrol routes one step per turn back toward its beat. No enemy attributes change.
 

@@ -149,6 +149,11 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
             }
             line
         }
+        Event::Drying { unit, remaining: 0 } => format!("{} dried out", tag(units, *unit)),
+        Event::Drying { unit, remaining } => format!(
+            "{} drying out · {remaining} dry turn left",
+            tag(units, *unit)
+        ),
         Event::Killed { unit } => format!("{} is down", tag(units, *unit)),
         Event::Bleeding { unit } => format!(
             "{} bleeding · {} turns to stabilise",
@@ -213,6 +218,15 @@ impl CombatLog {
             .filter(|e| matches!(e,Event::Moved{unit,..} if Some(*unit)==thrown))
             .count();
         for (i, event) in events.iter().enumerate() {
+            if let Event::Killed { unit } = event
+                && events[..i].last()
+                    == Some(&Event::Drying {
+                        unit: *unit,
+                        remaining: 0,
+                    })
+            {
+                continue;
+            }
             if let Event::Displaced { from, to, .. } = event
                 && let Some(Event::Moved { unit, .. }) = events.get(i + 1)
                 && Some(*unit) == thrown

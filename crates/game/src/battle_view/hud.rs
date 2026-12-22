@@ -941,7 +941,7 @@ impl Layout<'_> {
                         } else if obj.unattainable(b) {
                             ("Too few bystanders remain.", "Help survivors or bring the team home.")
                         } else if search.contact {
-                            ("Evacuate three bystanders from the arcade.", "Silt can’t follow you onto dry ground.")
+                            ("Evacuate three bystanders from the arcade.", if sim.state().amphibious_silt() {"Silt crawl on land. Two dry turns kill them."} else {"Silt stay in water."})
                         } else {
                             ("Search the flooded gallery. Use either stair.", "You can clear the queue now.")
                         };

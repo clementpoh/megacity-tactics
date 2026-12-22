@@ -1,9 +1,8 @@
 //! Silt: small swarmers that live in flood water (ADR 0020, provisional; roster in
 //! `docs/design/enemies.md`).
 //!
-//! - A Silt can only step into a flooded cell: water or electrified water. It may stand on
-//!   dry ground (placed there, or the water went), but it cannot move from there except
-//!   into water. Ordinary units are not affected.
+//! - A Silt crawls on dry tiles for double AP. Two dry turn ends kill it.
+//!   Reaching water resets the count immediately.
 //! - Electrified water kills a Silt outright, whenever it is in it after a command: by
 //!   stepping in, by a cut conduit, or by the environment phase.
 //! - One ordinary hit kills a Silt (`SILT_HP`).
@@ -17,7 +16,10 @@ use crate::turn::UnitId;
 /// A Silt's hit points: one ordinary attack kills it.
 pub const SILT_HP: u16 = ATTACK_DAMAGE;
 
-/// Whether `p` is flooded: water, live or not. A Silt can step only into such a cell.
+pub const DRY_FACTOR: u16 = 2;
+pub const DRY_LIMIT: u8 = 2;
+
+/// Whether `p` is flooded, live or not.
 pub fn is_water(grid: &TileGrid, p: GridPos) -> bool {
     matches!(
         grid.surface(p),

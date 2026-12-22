@@ -20,7 +20,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 20;
+const VERSION: u8 = 21;
 /// The first version to store the campaign seed. Earlier saves all used `PROTOTYPE_SEED`.
 const SEEDED: u8 = 19;
 
@@ -125,7 +125,8 @@ impl Attempt {
                         &city
                             .campaign
                             .start_operation(plan)
-                            .with_impact_rules(self.layout.impact_rules()),
+                            .with_impact_rules(self.layout.impact_rules())
+                            .with_amphibious_silt(self.layout.amphibious_silt),
                     )
             {
                 return Err(invalid("invalid Morning Shift checkpoint"));

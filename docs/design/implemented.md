@@ -363,12 +363,12 @@ Note on 0025.1: violence seen (a hit, even one that breaks nothing) and noise he
 | 0018.evidence | Every kind drops evidence for the research web | Partly | Stoker tissue in `city/research.rs` | `stoker_samples_require_a_successful_case_and_a_restored_lab` | 2026-12-20 |
 | 0018.sleeper | The sleeper is never fought | Not built | none | none | 2026-12-19 |
 | 0020.kind | A unit has a kind, Standard or Silt; existing units are Standard | Built | `battle.rs` `UnitKind` | `a_silt_hashes_differently_from_an_ordinary_enemy` | 2026-12-19 |
-| 0020.water | A Silt steps only into flooded cells, and is refused elsewhere | Built | `silt.rs`, `battle.rs` | `a_silt_steps_into_water_but_not_onto_dry_floor` | 2026-12-19 |
-| 0020.dry | A Silt on dry ground cannot move at all | Built | `silt.rs` | `a_silt_on_dry_ground_cannot_move_at_all` | 2026-12-19 |
+| 0020.water | Dry steps cost double. Wet steps and attacks keep their usual cost | Built | `battle/rescue.rs` | `dry_steps_double_the_normal_cost_and_water_restores_speed`, `a_dry_silt_can_still_attack_and_old_recordings_stay_water_bound` | 2026-12-22 |
+| 0020.dry | Two dry turns kill a Silt. Skips count, delays do not and reaching water resets the clock | Built | `battle.rs` | `two_dry_activations_kill_only_the_silt_and_delay_does_not_tick`, `crossing_a_pool_or_being_flooded_resets_the_dry_clock`, `skipped_dry_turns_count_and_replay_from_the_same_commands` | 2026-12-22 |
 | 0020.live | A Silt in electrified water dies after every accepted command | Built | `silt.rs` | `a_silt_that_steps_into_live_water_dies_and_the_next_turn_starts` | 2026-12-19 |
 | 0020.conduit | Cutting a conduit into the water kills every Silt in it | Built | `silt.rs` | `cutting_a_conduit_into_the_water_kills_every_silt_in_it` | 2026-12-19 |
 | 0020.fragile | Silt has SILT_HP, one ordinary attack's damage: one hit kills it | Built | `silt.rs` `SILT_HP` | `one_ordinary_hit_kills_a_silt` | 2026-12-19 |
-| 0020.ai | The enemy AI keeps a Silt in the water, waiting at its edge | Built | `enemy_ai.rs` | `the_enemy_ai_keeps_a_silt_in_the_water` | 2026-12-19 |
+| 0020.ai | Silt take wet detours, pursue across dry ground and return to water | Built | `enemy_ai.rs` | `silt_pursue_on_land_then_return_to_water_before_drying_out`, `silt_choose_a_wet_detour_over_the_dry_shortcut` | 2026-12-22 |
 | 0020.spawn | Silt rise from flooded cells (spawning) | Not built | none | none | 2026-12-19 |
 | 0020.swarm | Swarms resolve their turns as one group | Not built | none | none | 2026-12-19 |
 | 0021.hidden | A civilian has a nature (Human or Window); the view does not show it | Built | `windows.rs` | `a_hidden_window_hashes_differently_from_a_person` | 2026-12-18 |

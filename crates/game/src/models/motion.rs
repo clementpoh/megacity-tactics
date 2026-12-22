@@ -345,6 +345,7 @@ impl CombatPlayback {
 #[derive(Clone, Copy)]
 struct Stride {
     to: GridPos,
+    wet: bool,
     length: f32,
     path: Travel,
 }
@@ -686,6 +687,7 @@ impl WalkMotion {
         };
         self.steps.push_back(Stride {
             to: cell,
+            wet: sim::silt::is_water(grid, cell),
             length,
             path,
         });
@@ -778,22 +780,27 @@ impl WalkMotion {
         centre + Vec3::new(angle.sin(), 0., angle.cos()) * radius
     }
 
-    /// Silt move in isolated bursts, with a short hold on either side of each dart.
+    /// Dry strides take two contractions. Time each queued step separately
+    /// so a frame straddling the shoreline carries the correct spare time.
     pub(crate) fn advance_skitter(&mut self, delta: f32) {
-        self.advance_burst(delta, SKITTER_STEP, SKITTER_HOLD, SKITTER_DART);
+        self.advance_burst(delta, SKITTER_STEP, SKITTER_HOLD, SKITTER_DART, true);
     }
 
     pub(crate) fn advance_window(&mut self, delta: f32) {
-        self.advance_burst(delta, WINDOW_STEP, WINDOW_HOLD, WINDOW_SURGE);
+        self.advance_burst(delta, WINDOW_STEP, WINDOW_HOLD, WINDOW_SURGE, false);
     }
 
-    fn advance_burst(&mut self, delta: f32, duration: f32, hold: f32, surge: f32) {
+    fn advance_burst(&mut self, delta: f32, duration: f32, hold: f32, surge: f32, skitter: bool) {
         self.burst_elapsed += delta;
         while let Some(&next) = self.steps.front() {
             self.burst_heading = self.yaw();
+            let beats = if skitter && !next.wet { 2. } else { 1. };
+            let duration = duration * beats;
             if self.burst_elapsed < duration {
-                let t = ((self.burst_elapsed - hold) / surge).clamp(0., 1.);
-                self.segment_distance = next.length * t * t * (3. - 2. * t);
+                let beat = (self.burst_elapsed * beats / duration).floor();
+                let t =
+                    ((self.burst_elapsed - beat * duration / beats - hold) / surge).clamp(0., 1.);
+                self.segment_distance = next.length * (beat + t * t * (3. - 2. * t)) / beats;
                 return;
             }
             self.burst_elapsed -= duration;
@@ -805,10 +812,10 @@ impl WalkMotion {
         self.burst_elapsed = 0.;
     }
 
-    pub(crate) fn skitter_phase(&self) -> Option<f32> {
-        self.steps
-            .front()
-            .map(|_| self.burst_elapsed / SKITTER_STEP)
+    pub(crate) fn skitter_phase(&self) -> Option<(f32, bool)> {
+        let stride = self.steps.front()?;
+        let phase = self.burst_elapsed / SKITTER_STEP;
+        Some((if stride.wet { phase } else { phase * 0.5 }, !stride.wet))
     }
 
     pub(crate) fn window_step(&self) -> Option<(f32, bool)> {

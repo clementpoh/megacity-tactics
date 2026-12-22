@@ -1,4 +1,4 @@
-//! The Silt's body bends along the short, accepted steps it skims across.
+//! Silt dart in water and arch their segmented bodies twice per dry stride.
 
 use std::f32::consts::{PI, TAU};
 
@@ -55,21 +55,31 @@ pub(crate) fn pose_silt_bodies(
     mut transforms: Query<&mut Transform>,
 ) {
     for (motion, body, marker, fall) in &bodies {
-        let phase = motion.skitter_phase().unwrap_or(0.);
+        let (phase, crawling) = motion.skitter_phase().unwrap_or((0., false));
         let envelope = (PI * phase).sin();
-        let wave = TAU * phase;
+        let wave = TAU * phase * if crawling { 2. } else { 1. };
+        // Lift the back on the pull, then let the tail catch up on the push.
+        let arch = if crawling {
+            0.26 * (0.5 - 0.5 * wave.cos())
+        } else {
+            0.
+        };
         let midbody = 0.42 * envelope * (wave + 0.9).sin();
         let tail = 0.38 * envelope * (wave - 0.9).sin();
         let alive = 1. - fall.weights().into_iter().sum::<f32>();
         let pulse = 4.2 * time.elapsed_secs() + f32::from(marker.0.0);
         let tip = 0.51 * envelope * (wave - 2.3).sin() + 0.18 * alive * pulse.sin();
-        let gape = 1. + 0.14 * alive * (pulse - 0.9).sin() + 0.19 * envelope;
+        let gape = 1. + 0.14 * alive * (pulse - 0.9).sin() + 0.19 * envelope + 0.55 * arch;
         // Each link inherits its parent's yaw. Specify the visible heading
         // of each segment, then subtract its parent's heading.
         let poses = [
-            Transform::from_rotation(Quat::from_rotation_y(midbody)),
-            Transform::from_rotation(Quat::from_rotation_y(tail - midbody)),
-            Transform::from_rotation(Quat::from_rotation_y(tip - tail)),
+            Transform::from_rotation(Quat::from_rotation_y(midbody) * Quat::from_rotation_x(arch)),
+            Transform::from_rotation(
+                Quat::from_rotation_y(tail - midbody) * Quat::from_rotation_x(-1.65 * arch),
+            ),
+            Transform::from_rotation(
+                Quat::from_rotation_y(tip - tail) * Quat::from_rotation_x(-0.55 * arch),
+            ),
             Transform::from_scale(Vec3::new(1. + (gape - 1.) * 0.4, gape, 1.)),
         ];
         for ((entity, (_, pivot)), mut pose) in body.0.into_iter().zip(JOINTS).zip(poses) {

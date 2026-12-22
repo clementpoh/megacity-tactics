@@ -14,7 +14,7 @@ This table includes every ADR whose **status line** contains “proposed”, inc
 | 0017 | [Bases](../decisions/0017-headquarters-and-outposts.md) | Expansion and outposts | Room restoration works under ADR 0033. Evaluate staffing against [individual personnel](personnel.md). |
 | 0018 | [Non-human enemy roster](../decisions/0018-non-human-enemy-roster.md) | Roster and act order | Evaluate the remaining roster alongside Silt, Windows, campaign Stokers and the standalone Bulwark study. |
 | 0019 | [Facing and sight arcs](../decisions/0019-facing-and-sight-arcs.md) | Blind reactions and tuning | Review the current 80% front and 100% flank melee chances. |
-| 0020 | [Silt](../decisions/0020-silt-water-only-movement.md) | Spawning and swarm pacing | Decide how swarms grow beyond placed Silt and spread encounters. |
+| 0020 | [Silt](../decisions/0020-silt-water-only-movement.md) | Spawning and swarm pacing | Decide how swarms grow and whether a [wet-trail variant](enemies.md#wet-trail-variant-proposal) should lead them across dry ground. |
 | 0021 | [Windows](../decisions/0021-windows-turning-and-shared-sight.md) | Window loadouts | Turning and shared sight work. Review what a Window keeps when it turns. |
 | 0022 | [Enemy gear](../decisions/0022-enemy-gear-and-procurement.md) | Whole record proposed | Accept the gear sources and procurement costs |
 | 0023 | [Ranged combat](../decisions/0023-ranged-combat-cover-and-watch.md) | Enemy AI choosing Guard, heavy weapons and bulk | Review separately from implemented Guard, shot modes, cover, strays, map shots and noise |

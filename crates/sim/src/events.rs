@@ -10,6 +10,11 @@ use crate::turn::UnitId;
 /// One thing a command caused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Event {
+    /// Silt ended an activation on land. Zero means it dried out.
+    Drying {
+        unit: UnitId,
+        remaining: u8,
+    },
     /// No eligible target remained on the advertised tile.
     HaymakerMiss {
         unit: UnitId,
