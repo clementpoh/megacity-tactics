@@ -122,6 +122,11 @@ fn main() {
     if mode.as_deref() == Some("morning-shift") {
         app.add_plugins(megacity_tactics::battle_view::MorningShiftPlugin)
             .add_systems(PreUpdate, morning_shift.after(bevy::input::InputSystems));
+    } else if mode.as_deref() == Some("two-taps") {
+        app.world_mut()
+            .resource_mut::<megacity_tactics::battle_view::BattleSim>()
+            .launch(megacity_tactics::playtest::two_taps());
+        app.add_systems(PreUpdate, two_taps.after(bevy::input::InputSystems));
     } else if mode.as_deref() == Some("orchard") {
         app.world_mut()
             .resource_mut::<megacity_tactics::battle_view::BattleSim>()
@@ -658,6 +663,63 @@ fn capture(commands: &mut Commands, camera: &RenderTarget, out: &Output, n: usiz
             camera.as_image().expect("offscreen camera").clone(),
         ))
         .observe(save_to_disk(out.0.join(format!("{n:04}.png"))));
+}
+
+// The entry view, lift recognition and interception deadline with normal fog.
+fn two_taps(
+    mut sim: ResMut<megacity_tactics::battle_view::BattleSim>,
+    mut frame: Local<usize>,
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    mut commands: Commands,
+    camera: Single<&RenderTarget, With<Camera3d>>,
+    out: Res<Output>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    use sim::{
+        battle::{
+            Command,
+            taps::{LAST, LIFT, Passage, bay},
+        },
+        turn::UnitId,
+    };
+    *frame += 1;
+    keys.reset_all();
+    match *frame {
+        45 | 125 | 215 => capture(&mut commands, &camera, &out, *frame),
+        50 => {
+            for _ in 0..36 {
+                let unit = UnitId(1);
+                let b = sim.battle().unwrap();
+                let from = b.unit(unit).unwrap().pos();
+                if from == bay(LIFT) {
+                    break;
+                }
+                let grid = sim.state().grid();
+                let path =
+                    sim::path::find_path(grid, from, bay(LIFT), |p| !b.grid_free(p)).unwrap();
+                let cmd = Command::Move {
+                    unit,
+                    to: path.steps[0],
+                };
+                let legal = b.check(grid, cmd).is_ok();
+                sim.send(if legal { cmd } else { Command::EndTurn });
+            }
+        }
+        140 => {
+            for _ in 0..45 {
+                let b = sim.battle().unwrap();
+                if b.two_taps().unwrap().passage == Passage::Walking(LAST) {
+                    break;
+                }
+                sim.send(Command::EndTurn);
+            }
+        }
+        75 | 150 => keys.press(KeyCode::KeyO),
+        245 => {
+            exit.write(AppExit::Success);
+        }
+        _ => {}
+    }
 }
 
 fn morning_shift(

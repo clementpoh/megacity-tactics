@@ -150,6 +150,11 @@ impl Objective {
         if let Some(w) = battle.trial() {
             return w.markers(battle);
         }
+        if let Some(t) = battle.two_taps() {
+            let mut points = t.markers();
+            points.extend_from_slice(&battle.evacuation_exits);
+            return points;
+        }
         if battle.extraction_enabled() && (self.complete(battle) || self.unattainable(battle)) {
             return battle.evacuation_exits.clone();
         }

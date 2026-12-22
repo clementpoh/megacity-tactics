@@ -436,6 +436,164 @@ fn morning_shift_reloads_at_the_lift_files_once_and_rescues_okoro() {
     tap(&mut app, KeyCode::KeyB);
     assert_eq!(count(&mut app, "Four inspectors missing"), 1);
     assert_eq!(count(&mut app, "Tomas missing"), 1);
+    tap(&mut app, KeyCode::Escape);
+    upgrade_day_five(&path);
+    two_taps_after_okoro(&dir, app);
+}
+
+fn upgrade_day_five(day_two: &std::path::Path) {
+    // Reconstruct a v21 journal that advanced through day four before Two Taps existed.
+    let dir = tempfile::tempdir().unwrap();
+    let mut old: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(day_two).unwrap()).unwrap();
+    old["version"] = 21.into();
+    old.as_object_mut().unwrap().remove("pre_taps_days");
+    for _ in 0..3 {
+        old["history"].as_array_mut().unwrap().push("Wait".into());
+    }
+    std::fs::write(dir.path().join("campaign.json"), old.to_string()).unwrap();
+    let mut app = game(&dir, true);
+    let market = sim::sites::Building::Caisson.district();
+    assert_eq!(campaign(&app).day(), 5);
+    assert!(
+        campaign(&app)
+            .incident(market)
+            .is_none_or(|case| case.two_taps.is_none())
+    );
+    for _ in 0..8 {
+        tap(&mut app, KeyCode::Space);
+        if campaign(&app)
+            .incident(market)
+            .is_some_and(|case| case.two_taps.is_some())
+        {
+            break;
+        }
+    }
+    assert!(
+        campaign(&app)
+            .incident(market)
+            .is_some_and(|case| case.two_taps.is_some())
+    );
+    let restored = game(&dir, true);
+    assert_eq!(campaign(&app), campaign(&restored));
+}
+
+fn two_taps_after_okoro(dir: &tempfile::TempDir, mut app: App) {
+    use sim::battle::{
+        Command,
+        taps::{ARCHIVE, Identification, LAST, LIFT, Lead, Ledger, Order, Passage, bay},
+    };
+    use sim::city::{Finding, INSPECTORS};
+    let district = sim::sites::Building::Caisson.district();
+    for _ in 0..8 {
+        if campaign(&app)
+            .incident(district)
+            .is_some_and(|a| a.two_taps == Some(Lead::Okoro))
+        {
+            break;
+        }
+        tap(&mut app, KeyCode::Space);
+    }
+    assert!(campaign(&app).day() >= 4);
+    tap(&mut app, KeyCode::Digit4);
+    assert!(count(&mut app, "Two Taps") > 0);
+    tap(&mut app, KeyCode::Enter);
+    assert_eq!(
+        campaign(&app).mission().unwrap().two_taps,
+        Some(Lead::Okoro)
+    );
+    app.update();
+    assert_eq!(count(&mut app, "gold lift bay"), 1);
+    // The lead agent can trace, copy and intercept without sacrificing the rescue.
+    for (target, order) in [
+        (LIFT, Order::Follow),
+        (ARCHIVE, Order::Copy),
+        (LAST, Order::Hold),
+    ] {
+        let mut done = false;
+        for _ in 0..90 {
+            let mut sim = app.world_mut().resource_mut::<BattleSim>();
+            let b = sim.battle().unwrap();
+            let grid = sim.state().grid();
+            let unit = UnitId(1);
+            let from = b.unit(unit).unwrap().pos();
+            let cmd = if b.active() != Some(unit) {
+                Command::EndTurn
+            } else if from != bay(target) {
+                let path =
+                    sim::path::find_path(grid, from, bay(target), |p| !b.grid_free(p)).unwrap();
+                Command::Move {
+                    unit,
+                    to: path.steps[0],
+                }
+            } else {
+                Command::Passage { unit, order }
+            };
+            let cmd = if b.check(grid, cmd).is_ok() {
+                cmd
+            } else {
+                Command::EndTurn
+            };
+            sim.send(cmd);
+            assert_eq!(sim.refusal(), None, "{cmd:?}");
+            if matches!(cmd, Command::Passage { .. }) {
+                done = true;
+                break;
+            }
+        }
+        let hash = state_hash(app.world().resource::<BattleSim>().state());
+        assert!(
+            done,
+            "{order:?} {:?}",
+            app.world()
+                .resource::<BattleSim>()
+                .battle()
+                .unwrap()
+                .two_taps()
+        );
+        app.update();
+        app = game(dir, true);
+        let sim = app.world().resource::<BattleSim>();
+        assert_eq!(state_hash(sim.state()), hash);
+        assert!(
+            std::fs::read_dir(dir.path().join("recordings"))
+                .unwrap()
+                .any(|e| state_hash(&replay_file(&e.unwrap().path()).unwrap()) == hash)
+        );
+    }
+    let t = app
+        .world()
+        .resource::<BattleSim>()
+        .battle()
+        .unwrap()
+        .two_taps()
+        .unwrap();
+    assert_eq!(t.identified, Some(Identification::Ren));
+    assert_eq!(t.passage, Passage::Custody);
+    assert!(t.traced);
+    assert_eq!(t.ledger, Ledger::Secured);
+    dispatch(&mut app);
+    for _ in 0..20 {
+        app.update();
+    }
+    assert!(count(&mut app, "Tomas in custody") > 0);
+    tap(&mut app, KeyCode::Enter);
+    let mut app = game(dir, true);
+    let c = campaign(&app);
+    assert_eq!(c.opening_file().unwrap().encounter, Some(t));
+    assert_eq!(
+        INSPECTORS.map(|who| c.inspector_file(who).unwrap()),
+        [
+            Finding::Missing,
+            Finding::Safe,
+            Finding::LowerRegister,
+            Finding::Missing,
+            Finding::Missing
+        ]
+    );
+    tap(&mut app, KeyCode::KeyB);
+    assert_eq!(count(&mut app, "Tomas in custody"), 1);
+    assert_eq!(count(&mut app, "P. Das signed in below"), 1);
 }
 
 #[test]
@@ -575,6 +733,31 @@ fn settings_and_developer_playtests_leave_the_campaign_unstarted() {
     tap(&mut app, KeyCode::Enter);
     app.update();
     assert_eq!(count(&mut app, "Five inspectors overdue"), 2);
+}
+
+#[test]
+fn two_taps_opens_from_developer_playtests_without_creating_a_save() {
+    use KeyCode::{ArrowDown, Enter};
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = title(&dir);
+    for key in [
+        ArrowDown, ArrowDown, Enter, ArrowDown, ArrowDown, ArrowDown, Enter,
+    ] {
+        tap(&mut app, key);
+    }
+    app.update();
+    let sim = app.world().resource::<BattleSim>();
+    assert_eq!(
+        sim.battle().unwrap().two_taps().unwrap().lead,
+        sim::battle::taps::Lead::Manifest
+    );
+    assert!(!std::fs::read_dir(dir.path()).unwrap().any(|entry| {
+        entry
+            .unwrap()
+            .path()
+            .extension()
+            .is_some_and(|e| e == "json")
+    }));
 }
 
 #[test]

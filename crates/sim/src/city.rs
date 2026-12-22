@@ -30,7 +30,8 @@
 //! design.
 
 mod opening;
-pub use opening::OpeningFile;
+use crate::battle::taps::Lead;
+pub use opening::{FIRST_LEAD_DAY, Finding, INSPECTORS, Inspector, OpeningFile};
 mod service;
 pub use service::{
     Connection, Contact, Disposition, Helped, ServiceEntry, ServiceEvent, Volunteer,
@@ -144,6 +145,7 @@ pub fn prototype_districts() -> Vec<District> {
 /// Something that needs the agency in a district.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Incident {
+    pub two_taps: Option<Lead>,
     pub contact: Option<Contact>,
     pub task: Task,
     pub team: Option<FactionId>,
@@ -176,6 +178,7 @@ impl ResponseRules {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MissionPlan {
     pub response: ResponseRules,
+    pub two_taps: Option<Lead>,
     pub contact: Option<Contact>,
     pub stoker: Option<StokerIntel>,
     pub large_stoker: bool,
@@ -288,6 +291,9 @@ impl MissionPlan {
         if self.is_opening() {
             return crate::orchard::campaign_search();
         }
+        if let Some(lead) = self.two_taps {
+            return self.prepare(crate::battle::taps::concourse(lead, self.seed, self.heat));
+        }
         let build = if self.response != ResponseRules::Original {
             Location::operation_in
         } else {
@@ -354,6 +360,7 @@ impl MissionPlan {
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Campaign {
+    next_lead: u64,
     pre_contract_days: u64,
     pre_team_days: u64,
     opening: Option<OpeningFile>,
@@ -408,6 +415,7 @@ impl Campaign {
 
     fn empty(districts: Vec<District>, seed: u64, pacing: Pacing, roster: Roster) -> Self {
         Self {
+            next_lead: FIRST_LEAD_DAY,
             pre_contract_days: 0,
             pre_team_days: 0,
             opening: None,
@@ -731,6 +739,7 @@ impl Campaign {
                     host: cooperation(incident.location.building().owner(d.owner)),
                 }
             },
+            two_taps: incident.two_taps,
             contact: incident.contact,
             stoker,
             large_stoker: false,
@@ -777,6 +786,10 @@ impl Campaign {
         let outcome = report.outcome.ok_or(CityError::MissionUnfinished)?;
         let opening = plan.is_opening();
         let search = report.field.as_ref().and_then(|f| f.search);
+        let taps = report.field.as_ref().and_then(|f| f.taps);
+        if taps.map(|t| t.lead) != plan.two_taps {
+            return Err(CityError::WrongSquad);
+        }
         if opening != search.is_some()
             // Standalone trials can have extraction seats but no service roster.
             || plan.lineup.zip(report.field.as_ref()).is_some_and(|(lineup, field)| {
@@ -888,9 +901,17 @@ impl Campaign {
             }
         }
         if let Some(search) = search {
-            self.opening = Some(OpeningFile { search, disclosure });
+            self.opening = Some(OpeningFile {
+                search,
+                disclosure,
+                encounter: None,
+            });
             self.first_calls(&mut events);
         } else {
+            if let (Some(file), Some(t)) = (&mut self.opening, taps) {
+                file.encounter = Some(t);
+                self.next_lead = self.day().saturating_add(2);
+            }
             events.extend(self.end_day(MISSION_HOURS, modern));
         }
         Ok(events)
@@ -932,6 +953,9 @@ impl Campaign {
         }
         for (district, incident) in ignored {
             let location = incident.location;
+            if incident.two_taps.is_some() {
+                self.next_lead = self.day().saturating_add(2);
+            }
             self.incidents.remove(&district);
             if let Some(contact) = incident.contact {
                 self.casebook.contact_event(
@@ -974,6 +998,7 @@ impl Campaign {
         let day = self.day();
         for d in &self.districts {
             if let Some(case) = self.incidents.get_mut(&d.id)
+                && case.two_taps.is_none()
                 && case.team.is_none()
                 && let Some(order) = self.politics.respond(
                     day,
@@ -1011,6 +1036,9 @@ impl Campaign {
             return;
         };
         if count == 0 {
+            return;
+        }
+        if self.offer_passage(&free, events) {
             return;
         }
         let roll = self.rng.next_u64();
@@ -1058,6 +1086,7 @@ impl Campaign {
                 team: None,
                 location,
                 stance,
+                two_taps: None,
                 days_left: INCIDENT_DAYS,
             },
         );
@@ -1101,6 +1130,7 @@ impl crate::battle::trial::TrialKind {
 
         Some(MissionPlan {
             response: crate::city::ResponseRules::Original,
+            two_taps: None,
             contact: None,
             stoker: None,
             large_stoker: false,

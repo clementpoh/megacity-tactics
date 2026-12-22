@@ -13,6 +13,7 @@ mod feedback;
 mod hud;
 mod icons;
 mod inspection;
+pub(crate) mod passage;
 use crate::controls::{Bind, Bindings, CONTEXT, Keyboard, SELECT};
 pub(crate) use hud::menu::{Menu, free};
 mod creatures;
@@ -151,7 +152,9 @@ impl BattleSim {
     }
 
     pub fn location(&self) -> Option<sim::sites::Location> {
-        self.plan.filter(|p| !p.is_opening()).map(|p| p.location)
+        self.plan
+            .filter(|p| !p.is_opening() && p.two_taps.is_none())
+            .map(|p| p.location)
     }
 
     pub(crate) fn contact(&self) -> Option<sim::city::Contact> {
@@ -220,7 +223,15 @@ impl BattleSim {
 
     /// Start a campaign dispatch or standalone section preview.
     pub fn launch(&mut self, mission: MissionPlan) {
-        self.begin(mission, mission.start());
+        let state = mission.start();
+        self.begin(
+            mission,
+            if mission.two_taps.is_some() {
+                state.with_extraction(None)
+            } else {
+                state
+            },
+        );
     }
 
     pub(crate) fn launch_campaign(&mut self, plan: MissionPlan, city: &sim::city::Campaign) {
@@ -1381,7 +1392,7 @@ impl Plugin for BattlePlugin {
                         creatures::flash,
                     ),
                     sync_kits,
-                    sync_civilians,
+                    (sync_civilians, passage::gallery, passage::sync),
                     play_locomotion,
                     play_window_reveals,
                     pose_windows,

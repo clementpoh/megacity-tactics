@@ -160,6 +160,9 @@ impl Battle {
     /// queue order. Units are written sorted by id so the encoding does not depend on the
     /// order they were added.
     pub(crate) fn encode(&self, h: &mut Fnv1a, legacy: bool) {
+        if let Some(t) = self.two_taps() {
+            t.encode(h);
+        }
         if let Some(w) = &self.withdrawal {
             h.write_u64(0x45584954);
             h.write_u64(w.closed.into());

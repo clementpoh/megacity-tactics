@@ -105,6 +105,16 @@ pub fn report_lines(report: &MissionReport, names: &FactionNames) -> Vec<String>
             "Contract failed"
         }
         .into();
+        if let Some(t) = field.taps {
+            use crate::battle_view::passage::{evidence, identification, outcome};
+            lines[0] = "TWO TAPS  /  CAISSON".into();
+            lines[1] = format!(
+                "Passengers safe · {}   /   {}",
+                report.evacuated,
+                identification(t)
+            );
+            lines[3] = format!("{}   /   {}", outcome(t), evidence(t));
+        }
         if report.soldiers.is_empty() {
             lines.push(
                 field
