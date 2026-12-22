@@ -135,7 +135,7 @@ Attacks reach diagonal neighbours under the corner rule (ADR 0011, review); evac
 - **A throw needs the thrower to see the cell,** as a shot does (ADR 0023).
 - **A placed charge has a fuse of one round:** it goes off at its placer's place in the initiative order in the next round, even if the placer is down or dead.
 - **Armour soaks attacks and blasts,** not burning or electricity. A vest stops shrapnel, not fire.
-- **Withdrawal** is used by ADR 0024 and 0027 but has no rule yet. It is listed in open-questions.md.
+- **Withdrawal** was left open here. [ADR 0039](0039-founding-squad-and-recovery.md) later defined individual extraction and field recovery.
 
 ## Options considered
 
