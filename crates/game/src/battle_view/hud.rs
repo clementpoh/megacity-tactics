@@ -23,10 +23,10 @@ const INK: Color = Color::srgb(0.045, 0.115, 0.15);
 const PANEL: Color = Color::srgba(0.04, 0.105, 0.14, 0.96);
 const RIM: Color = Color::srgba(0.58, 0.83, 0.84, 0.32);
 const SLATE: Color = Color::srgb(0.12, 0.23, 0.27);
-const WHITE: Color = Color::srgb(0.98, 0.99, 0.95);
+pub(super) const WHITE: Color = Color::srgb(0.98, 0.99, 0.95);
 const MUTED: Color = Color::srgb(0.69, 0.80, 0.82);
 pub(super) const MINT: Color = Color::srgb(0.43, 0.94, 0.78);
-const GOLD: Color = Color::srgb(1., 0.79, 0.39);
+pub(super) const GOLD: Color = Color::srgb(1., 0.79, 0.39);
 pub(super) const CORAL: Color = Color::srgb(1., 0.57, 0.49);
 
 #[derive(Resource, Default)]
@@ -270,7 +270,11 @@ pub(super) fn frame_squad(
                 rig.zoom(zoom);
             }
         }
-        if start.two_taps().is_some() {
+        if start.third_shift().is_some() {
+            rig.rotate(-1.91);
+            rig.zoom(2.3);
+            focus.0 = (5.6, 4.8);
+        } else if start.two_taps().is_some() {
             // Look through the glass from the public floor, with the lift and
             // the squad together and Tomas moving toward screen right.
             rig.rotate(-1.91);
@@ -1041,6 +1045,13 @@ impl Layout<'_> {
                 }
                 if let Some(b) = sim.battle().filter(|b| b.extraction_enabled()) {
                     self.departures(p, sim, b);
+                    if let Some(s)=b.third_shift(){
+                        let key=self.state.keys.label(Bind::Objective);
+                        p.spawn(f.label(format!("THIRD SHIFT  /  B42  [{key}]"),14.,GOLD,true));
+                        for (line,color) in super::shift::orders(sim,b,s) {
+                            p.spawn(f.label(line,14.,color,false));
+                        }
+                    }
                     if let Some(t)=b.two_taps(){self.passage(p,sim,b,t);}
                 }
                 if sim.is_orchard()

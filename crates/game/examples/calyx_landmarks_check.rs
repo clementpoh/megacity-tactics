@@ -133,11 +133,16 @@ fn main() {
     if mode.as_deref() == Some("morning-shift") {
         app.add_plugins(megacity_tactics::battle_view::MorningShiftPlugin)
             .add_systems(PreUpdate, morning_shift.after(bevy::input::InputSystems));
-    } else if mode.as_deref() == Some("two-taps") {
+    } else if matches!(mode.as_deref(), Some("two-taps" | "third-shift")) {
+        let mission = if mode.as_deref() == Some("third-shift") {
+            megacity_tactics::playtest::third_shift()
+        } else {
+            megacity_tactics::playtest::two_taps()
+        };
         app.world_mut()
             .resource_mut::<megacity_tactics::battle_view::BattleSim>()
-            .launch(megacity_tactics::playtest::two_taps());
-        app.add_systems(PreUpdate, two_taps.after(bevy::input::InputSystems));
+            .launch(mission);
+        app.add_systems(PreUpdate, passage.after(bevy::input::InputSystems));
     } else if mode.as_deref() == Some("orchard") {
         app.world_mut()
             .resource_mut::<megacity_tactics::battle_view::BattleSim>()
@@ -680,8 +685,8 @@ fn capture(commands: &mut Commands, camera: &RenderTarget, out: &Output, n: usiz
         .observe(save_to_disk(out.0.join(format!("{n:04}.png"))));
 }
 
-// The entry view, lift recognition and interception deadline with normal fog.
-fn two_taps(
+// Entry, first clue and interception deadline in both Caisson cases.
+fn passage(
     mut sim: ResMut<megacity_tactics::battle_view::BattleSim>,
     mut frame: Local<usize>,
     mut keys: ResMut<ButtonInput<KeyCode>>,
@@ -706,12 +711,16 @@ fn two_taps(
                 let unit = UnitId(1);
                 let b = sim.battle().unwrap();
                 let from = b.unit(unit).unwrap().pos();
-                if from == bay(LIFT) {
+                let target = if b.third_shift().is_some() {
+                    sim::battle::shift::DESK
+                } else {
+                    bay(LIFT)
+                };
+                if from == target {
                     break;
                 }
                 let grid = sim.state().grid();
-                let path =
-                    sim::path::find_path(grid, from, bay(LIFT), |p| !b.grid_free(p)).unwrap();
+                let path = sim::path::find_path(grid, from, target, |p| !b.grid_free(p)).unwrap();
                 let cmd = Command::Move {
                     unit,
                     to: path.steps[0],
@@ -723,7 +732,11 @@ fn two_taps(
         140 => {
             for _ in 0..45 {
                 let b = sim.battle().unwrap();
-                if b.two_taps().unwrap().passage == Passage::Walking(LAST) {
+                if b.two_taps()
+                    .is_some_and(|t| t.passage == Passage::Walking(LAST))
+                    || b.third_shift()
+                        .is_some_and(|s| s.gallery(b.round_number()) == Some(LAST))
+                {
                     break;
                 }
                 sim.send(Command::EndTurn);

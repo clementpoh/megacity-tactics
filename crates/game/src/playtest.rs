@@ -26,7 +26,7 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 25;
+const VERSION: u8 = 26;
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "TrialKind", rename_all = "snake_case")]
 enum TrialKindDef {
@@ -93,6 +93,8 @@ impl Study {
 #[derive(Serialize, Deserialize, PartialEq)]
 pub(crate) struct Layout {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    shift_brief: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     okoro_lead: Option<bool>,
     // Keep the rule set per attempt when an older journal is saved again.
     #[serde(default)]
@@ -125,7 +127,7 @@ impl Layout {
         self.version == 1
     }
     pub(crate) fn start(&self, plan: MissionPlan) -> SimState {
-        let state = if plan.is_opening() || plan.two_taps.is_some() {
+        let state = if plan.is_opening() || plan.two_taps.is_some() || plan.third_shift.is_some() {
             plan.start()
         } else if self.legacy() {
             plan.start_legacy()
@@ -185,6 +187,10 @@ impl Layout {
             prone_landings: rules != ImpactRules::Original,
             haymakers: rules == ImpactRules::Current,
             amphibious_silt: start.amphibious_silt(),
+            shift_brief: start
+                .battle()
+                .and_then(|b| b.third_shift())
+                .map(|s| s.brief.code()),
             okoro_lead: start
                 .battle()
                 .and_then(|b| b.two_taps())
@@ -269,6 +275,14 @@ pub fn two_taps() -> MissionPlan {
     mission
 }
 
+/// Try the pursuit without the ledger or the shortcut.
+pub fn third_shift() -> MissionPlan {
+    let mut mission = preview(sim::sites::Location::B42, sim::objectives::Task::Rescue);
+    mission.third_shift = Some(sim::battle::shift::Brief::PURSUIT);
+    mission.lineup = sim::city::Campaign::prototype().0.roster().lineup(1);
+    mission
+}
+
 fn preview(location: sim::sites::Location, task: sim::objectives::Task) -> MissionPlan {
     use sim::results::{MissionContext, Stance};
     let host = location.building();
@@ -278,6 +292,7 @@ fn preview(location: sim::sites::Location, task: sim::objectives::Task) -> Missi
         .expect("site district");
     MissionPlan {
         response: sim::city::ResponseRules::CURRENT,
+        third_shift: None,
         two_taps: None,
         contact: None,
         graft: None,
@@ -856,7 +871,20 @@ fn read_recording(
                 || conditions.is_none()
         })
         || layout.as_ref().is_some_and(|l| {
-            (l.okoro_lead.is_some()
+            l.shift_brief.is_some_and(|code| {
+                version < 26
+                    || graft.is_some()
+                    || sim::battle::shift::Brief::decode(code).is_none()
+                    || l.okoro_lead.is_some()
+                    || !l.extraction
+                    || squad.is_none()
+                    || trial.is_some()
+                    || site.as_ref() != Some(&sim::sites::Location::B42.key())
+                    || task.as_deref() != Some(sim::objectives::Task::Rescue.name())
+                    || team.is_some()
+                    || stoker_known.is_some()
+                    || owner != sim::sites::CAISSON.0
+            }) || (l.okoro_lead.is_some()
                 && (version < 23
                     || !l.extraction
                     || squad.is_none()
@@ -1069,6 +1097,10 @@ fn read_recording(
                     .map(|r| if r { Reserved } else { Open });
                 sim::city::ResponseRules::Teams { visitor, host }
             },
+            third_shift: layout
+                .as_ref()
+                .and_then(|l| l.shift_brief)
+                .and_then(sim::battle::shift::Brief::decode),
             two_taps: layout.as_ref().and_then(|l| l.okoro_lead).map(|okoro| {
                 if okoro {
                     sim::battle::taps::Lead::Okoro

@@ -60,3 +60,9 @@ Do not infer that every missing person becomes a Window, or that every recurring
 [Two Taps](../design/opening-chapter.md#two-taps) follows the inspector case in the connected campaign. Preserve each inspector’s identity, evidence and last known status. Okoro’s testimony depends on rescue. A manifest and the lift log provide an independent route for replacement teams. Tomas opens a civilian escape route before trying to take the log. Give the squad time to follow him, secure the evidence and intervene. Preserve custody, evidence and the trail independently of evacuation success. An unanswered call can recur. No later appearance after a played sighting is assumed here.
 
 Use the existing opening report and service history to derive the five records. Campaign journal 22 preserves older dispatch schedules before offering the new lead. Tactical recording 23 distinguishes the authored concourse and its lead from a routine evacuation at the same address. The lift feed makes Tomas visible behind glass. Keeping him outside the public floor lets the player follow or stop him without adding a squad seat or an escort objective.
+
+## Below — The Third Shift
+
+Carry the trace, ledger and custody from Two Taps into a [B42 rescue](../design/opening-chapter.md#below--the-third-shift) as route access, location knowledge and a change in Tomas’s behaviour. Keep an emergency route for a team with no leads. Respect custody and let a free Tomas act on the clock. Players can both save Das and secure the roll. A local readout preserves the discovery even if Tomas gets the original. Record confirmed evacuation or death even on a failed contract. No automatic diagnosis or return to service follows from a time stamp.
+
+Campaign journal 25 keeps B42 out of previous dispatch histories. Tactical recording 26 stores the starting leads so that the entrance, gate and staff gallery replay consistently.

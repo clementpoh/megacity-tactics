@@ -131,6 +131,9 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
             stance,
         } => {
             let address = format!("{} · {}", location.title(), location.section());
+            if let Some(brief)=c.incident(district).filter(|a|a.location==location).and_then(|a|a.third_shift){
+                return format!("Below · The Third Shift. Rescue P. Das at B42. {}",crate::battle_view::shift::briefing(brief));
+            }
             if let Some(lead)=c.incident(district).filter(|a|a.location==location).and_then(|a|a.two_taps){
                 return format!("Two Taps · {address}. {} Evacuate three passengers.",passage_brief(lead));
             }
@@ -363,7 +366,7 @@ impl Layout {
                         true,
                     ));
                     p.spawn(self.label(
-                        a.two_taps.map_or_else(||format!("{} · {}", a.task.name(), a.task.brief()),|l|format!("Two Taps · {}",passage_brief(l))),
+                        if let Some(brief)=a.third_shift{format!("B42 · Rescue P. Das. {}",crate::battle_view::shift::briefing(brief))}else{a.two_taps.map_or_else(||format!("{} · {}", a.task.name(), a.task.brief()),|l|format!("Two Taps · {}",passage_brief(l)))},
                         15.,
                         INK,
                         true,
@@ -517,7 +520,9 @@ impl Layout {
                     Some(Disposition::Rescued) => "J. Okoro safe · Four inspectors missing. “Tomas held the door for me.”",
                     Some(_) => "Five inspectors missing · J. Okoro’s signature is still our last lead.",
                 };
-                if let Some(e)=file.encounter.filter(|t| t.identified.is_some()){
+                if let Some(r)=file.below {
+                    p.spawn(self.label(crate::battle_view::shift::outcome(r),14.,GREEN,true));
+                }else if let Some(e)=file.encounter.filter(|t| t.identified.is_some()){
                     p.spawn(self.label(crate::battle_view::passage::evidence(e),14.,GREEN,true));
                 }else{
                     p.spawn(self.label(lead,14.,GREEN,true));

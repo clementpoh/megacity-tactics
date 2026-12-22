@@ -20,7 +20,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 24;
+const VERSION: u8 = 25;
 /// The first version to store the campaign seed. Earlier saves all used `PROTOTYPE_SEED`.
 const SEEDED: u8 = 19;
 
@@ -241,6 +241,9 @@ struct Journal {
     // Replay these completed dispatches before offering the new investigation.
     #[serde(default)]
     pre_taps_days: u64,
+    // Completed history of journals that predate the B42 call.
+    #[serde(default)]
+    pre_shift_days: u64,
     // The old bid and escort rules apply to this many regular dispatch days.
     #[serde(default)]
     pre_contract_days: Option<u64>,
@@ -313,6 +316,16 @@ impl Journal {
             .filter(|&n| n <= days)
             .ok_or_else(|| invalid("invalid protection rules boundary"))?;
         if self.morning_shift {
+            if self.version < 25 {
+                self.pre_shift_days = days.saturating_sub(u64::from(self.active.is_some()));
+            }
+            if self.pre_shift_days > days {
+                return Err(invalid("invalid B42 boundary"));
+            }
+            if self.pre_shift_days > 0 {
+                city.campaign
+                    .defer_shift_until(self.pre_shift_days.saturating_add(2));
+            }
             if self.version < 22 {
                 self.pre_taps_days = days;
             }
@@ -525,6 +538,7 @@ fn fresh(opening: bool, seed: u64) -> Journal {
         morning_shift: opening,
         seed: Some(seed),
         original_days: 0,
+        pre_shift_days: 0,
         pre_taps_days: 0,
         pre_contract_days: Some(0),
         pre_team_days: Some(0),

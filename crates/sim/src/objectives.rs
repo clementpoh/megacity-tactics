@@ -150,6 +150,9 @@ impl Objective {
         if let Some(w) = battle.trial() {
             return w.markers(battle);
         }
+        if let Some(s) = battle.third_shift() {
+            return s.markers(battle);
+        }
         if let Some(t) = battle.two_taps() {
             let mut points = t.markers();
             points.extend_from_slice(&battle.evacuation_exits);

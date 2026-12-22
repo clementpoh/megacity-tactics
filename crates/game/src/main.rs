@@ -42,6 +42,8 @@ fn main() -> std::io::Result<()> {
         {
             if id == "morning-shift" {
                 morning = true;
+            } else if id == "third-shift" {
+                section = Some(megacity_tactics::playtest::third_shift());
             } else if id == "two-taps" {
                 section = Some(megacity_tactics::playtest::two_taps());
             } else if id == "stoker" {
@@ -66,7 +68,7 @@ fn main() -> std::io::Result<()> {
                     .ok_or_else(|| {
                         std::io::Error::other(concat!(
                             "choose a section with --section ",
-                            "senate|amarant|caisson|residence|market|excavation|pax|stoker|stoker-large|bulwark|vatborn|east-ward|last-tram|dry-ledger|orchard|morning-shift|two-taps"
+                            "senate|amarant|caisson|residence|market|excavation|pax|stoker|stoker-large|bulwark|vatborn|east-ward|last-tram|dry-ledger|orchard|morning-shift|two-taps|third-shift"
                         ))
                     })?;
                 section = Some(plan);

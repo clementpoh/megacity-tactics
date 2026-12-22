@@ -163,6 +163,7 @@ impl Graft {
 /// Something that needs the agency in a district.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Incident {
+    pub third_shift: Option<crate::battle::shift::Brief>,
     pub two_taps: Option<Lead>,
     pub graft: Option<Graft>,
     pub contact: Option<Contact>,
@@ -198,6 +199,7 @@ impl ResponseRules {
 pub struct MissionPlan {
     pub graft: Option<Graft>,
     pub response: ResponseRules,
+    pub third_shift: Option<crate::battle::shift::Brief>,
     pub two_taps: Option<Lead>,
     pub contact: Option<Contact>,
     pub stoker: Option<StokerIntel>,
@@ -314,6 +316,11 @@ impl MissionPlan {
         if self.is_opening() {
             return crate::orchard::campaign_search();
         }
+        if let Some(brief) = self.third_shift {
+            return self.prepare(crate::battle::shift::excavation(
+                brief, self.seed, self.heat,
+            ));
+        }
         if let Some(lead) = self.two_taps {
             return self.prepare(crate::battle::taps::concourse(lead, self.seed, self.heat));
         }
@@ -386,6 +393,7 @@ impl MissionPlan {
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Campaign {
+    next_shift: u64,
     next_lead: u64,
     pre_contract_days: u64,
     pre_team_days: u64,
@@ -445,6 +453,7 @@ impl Campaign {
 
     fn empty(districts: Vec<District>, seed: u64, pacing: Pacing, roster: Roster) -> Self {
         Self {
+            next_shift: 0,
             next_lead: FIRST_LEAD_DAY,
             pre_contract_days: 0,
             pre_team_days: 0,
@@ -783,6 +792,7 @@ impl Campaign {
                     host: cooperation(incident.location.building().owner(d.owner)),
                 }
             },
+            third_shift: incident.third_shift,
             two_taps: incident.two_taps,
             graft: incident.graft,
             contact: incident.contact,
@@ -849,6 +859,14 @@ impl Campaign {
         let opening = plan.is_opening();
         let search = report.field.as_ref().and_then(|f| f.search);
         let taps = report.field.as_ref().and_then(|f| f.taps);
+        let shift = report.field.as_ref().and_then(|f| f.shift);
+        if shift.map(|s| s.shift.brief) != plan.third_shift
+            || shift.is_some_and(|s| {
+                (s.das == crate::battle::shift::Das::Rescued) != report.primary_complete()
+            })
+        {
+            return Err(CityError::WrongSquad);
+        }
         if taps.map(|t| t.lead) != plan.two_taps {
             return Err(CityError::WrongSquad);
         }
@@ -976,10 +994,14 @@ impl Campaign {
             self.opening = Some(OpeningFile {
                 search,
                 disclosure,
+                below: None,
                 encounter: None,
             });
             self.first_calls(&mut events);
         } else {
+            if let (Some(file), Some(report)) = (&mut self.opening, shift) {
+                file.below = Some(report);
+            }
             if let (Some(file), Some(t)) = (&mut self.opening, taps) {
                 file.encounter = Some(t);
                 self.next_lead = self.day().saturating_add(2);
@@ -1025,6 +1047,9 @@ impl Campaign {
         }
         for (district, incident) in ignored {
             let location = incident.location;
+            if incident.third_shift.is_some() {
+                self.next_shift = self.day().saturating_add(2);
+            }
             if incident.two_taps.is_some() {
                 self.next_lead = self.day().saturating_add(2);
             }
@@ -1070,6 +1095,7 @@ impl Campaign {
         let day = self.day();
         for d in &self.districts {
             if let Some(case) = self.incidents.get_mut(&d.id)
+                && case.third_shift.is_none()
                 && case.two_taps.is_none()
                 && case.team.is_none()
                 && let Some(order) = self.politics.respond(
@@ -1180,6 +1206,7 @@ impl Campaign {
                 team: None,
                 location,
                 stance,
+                third_shift: None,
                 two_taps: None,
                 days_left: INCIDENT_DAYS,
             },
@@ -1224,6 +1251,7 @@ impl crate::battle::trial::TrialKind {
 
         Some(MissionPlan {
             response: crate::city::ResponseRules::Original,
+            third_shift: None,
             two_taps: None,
             contact: None,
             graft: None,

@@ -445,7 +445,9 @@ impl Layout {
         let (status, tint) = if let Some(days) = closed {
             (format!("Closed  {days}d"), CORAL)
         } else if let Some(a) = incident {
-            if a.two_taps.is_some() {
+            if a.third_shift.is_some() {
+                (format!("B42 · {}d", a.days_left), MINT)
+            } else if a.two_taps.is_some() {
                 (format!("Two Taps · {}d", a.days_left), MINT)
             } else if let Some(contact) = a.contact {
                 (format!("{} · {}d", contact.name(), a.days_left), MINT)
@@ -622,7 +624,9 @@ impl Layout {
             };
             format!(
                 "{}   /   {} left",
-                if a.two_taps.is_some() {
+                if a.third_shift.is_some() {
+                    "Below · The Third Shift".into()
+                } else if a.two_taps.is_some() {
                     "Two Taps · Caisson".into()
                 } else if let Some(contact) = a.contact {
                     format!(

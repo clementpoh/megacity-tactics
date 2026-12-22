@@ -105,6 +105,12 @@ pub fn report_lines(report: &MissionReport, names: &FactionNames) -> Vec<String>
             "Contract failed"
         }
         .into();
+        if let Some(r) = field.shift {
+            use crate::battle_view::shift::{outcome, record};
+            lines[0] = "BELOW  /  THE THIRD SHIFT".into();
+            lines[1] = outcome(r);
+            lines[3] = record(r.shift).into();
+        }
         if let Some(t) = field.taps {
             use crate::battle_view::passage::{evidence, identification, outcome};
             lines[0] = "TWO TAPS  /  CAISSON".into();

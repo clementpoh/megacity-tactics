@@ -294,6 +294,11 @@ pub struct Location {
     area: Area,
 }
 impl Location {
+    pub const B42: Self = Self {
+        building: Building::Caisson,
+        area: Area::Excavation,
+        wing: Wing::Front,
+    };
     /// Public address shared by ordinary calls and the authored Two Taps floor.
     pub const CONCOURSE: Self = Self {
         building: Building::Caisson,

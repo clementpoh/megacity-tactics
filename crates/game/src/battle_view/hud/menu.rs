@@ -430,6 +430,10 @@ fn departure(sim: &BattleSim, order: Order, title: &'static str) -> Option<Scree
         } else {
             format!("Contract failed · {}", after.objective().status(after))
         });
+        if let Some(r) = field.shift {
+            lines.push(crate::battle_view::shift::outcome(r));
+            lines.push(crate::battle_view::shift::record(r.shift).into());
+        }
         if let Some(t) = field.taps {
             lines.push(crate::battle_view::passage::outcome(t).into());
             lines.push(crate::battle_view::passage::evidence(t));

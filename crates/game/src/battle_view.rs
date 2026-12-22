@@ -14,6 +14,7 @@ mod hud;
 mod icons;
 mod inspection;
 pub(crate) mod passage;
+pub(crate) mod shift;
 use crate::controls::{Bind, Bindings, CONTEXT, Keyboard, SELECT};
 pub(crate) use hud::menu::{Menu, free};
 mod creatures;
@@ -153,7 +154,7 @@ impl BattleSim {
 
     pub fn location(&self) -> Option<sim::sites::Location> {
         self.plan
-            .filter(|p| !p.is_opening() && p.two_taps.is_none())
+            .filter(|p| !p.is_opening() && p.two_taps.is_none() && p.third_shift.is_none())
             .map(|p| p.location)
     }
 
@@ -236,7 +237,7 @@ impl BattleSim {
         let state = mission.start();
         self.begin(
             mission,
-            if mission.two_taps.is_some() {
+            if mission.two_taps.is_some() || mission.third_shift.is_some() {
                 state.with_extraction(None)
             } else {
                 state
