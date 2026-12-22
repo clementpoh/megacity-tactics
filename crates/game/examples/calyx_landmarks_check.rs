@@ -3,6 +3,7 @@
 //! Append `orchard` for the opening, both decks, four details and a live descent.
 //! Use "morning-shift" for the investigation and search, or "personnel" for hiring and squad review.
 //! Append `sections` after the dimensions for all tactical views, or `pax` for the evacuation.
+//! Use `boulevards` for a 14-second city flyover at 30 fps.
 //! Use `title` with a fresh output directory for the menu, settings and first tram stop.
 //! Use `playtests` for city and trial controls, including a remapped shortcut.
 //! Use `amarant` to see the Glasshouse deployment and both terrain views.
@@ -23,6 +24,8 @@
 //! Use `profile` for CSV frame intervals (area, levels, view, samples, mean, median, p95 in ms).
 //! The offscreen target keeps the capture size independent of display scaling.
 
+#[path = "calyx_landmarks_check/boulevards.rs"]
+mod boulevards;
 #[path = "calyx_landmarks_check/caisson.rs"]
 mod caisson;
 #[path = "calyx_landmarks_check/glasshouse.rs"]
@@ -215,6 +218,8 @@ fn main() {
                 Update,
                 study.after(megacity_tactics::fog::apply_terrain_fog),
             );
+    } else if mode.as_deref() == Some("boulevards") {
+        boulevards::setup(&mut app);
     } else if mode.as_deref() == Some("title") {
         let saves = app.world().resource::<Output>().0.join("saves");
         app.add_plugins((CityPlugin, megacity_tactics::city::TitlePlugin(saves)))

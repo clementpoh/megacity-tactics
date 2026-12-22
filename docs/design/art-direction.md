@@ -127,6 +127,10 @@ Use the [fitting dimensions](fittings.md) when composing an interior. Pick a bas
 
 The prototype keeps immediate dispatch on the miniature. A numbered cream dossier sits next to the building, and incoming letters carry a sender and a tilted stamp. Internal case files and the restoration ledger carry VIGIL. The ledger sits beside a cutaway of headquarters. Incoming letters address the Bureau of Civic Assurance. Keep the old office’s full name and Project CALYX for the archive reveal. An open room shows its fittings where a shutter used to be. The sealed archive retains its red seal.
 
+The overhead camera looks down across Market ward to the Hub, with the Conservancy and House Amarant clear of the incident cards. Four copper-roofed platforms mark the elevated loop. Striped pergolas and flowering trees pick out the inner boulevards. Lantern roofs break up the outer rings. The title camera sees the same streets at dusk.
+
+Run `cargo run --example calyx_landmarks_check -- /tmp/daymark-map 1440 810` to inspect the map and landmark tour. Append `boulevards` with a separate output directory for a 420-frame flyover at 30 fps, without the map controls.
+
 Pedestrians circle the Hub promenade and taxis take the next ring. Water moves down the Conservancy steps and three bands turn around Panorama. These are visual cues that the city is occupied, independent of the campaign clock.
 
 The city layer and the screens between missions are the agency's desk; the battle screen stays clean. Paper is a frame for information, never a reason to hide it.

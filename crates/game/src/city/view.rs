@@ -74,7 +74,7 @@ fn approach(size: Vec2, target: Vec3, progress: f32) -> Transform {
     Transform::from_translation(from).looking_at(look, Vec3::Y)
 }
 
-const FOCUS: Vec3 = Vec3::new(0., 2.6, 1.);
+const FOCUS: Vec3 = Vec3::new(0., 1.67, 1.);
 
 pub(super) const ORIGIN: Vec3 = Vec3::new(2048., 0., 0.);
 #[derive(Component)]
@@ -201,7 +201,7 @@ fn panorama(size: Vec2, t: f32) -> Transform {
 pub(super) fn overview(size: Vec2) -> Transform {
     let distance = (1.28 * size.y / size.x.max(1.)).clamp(1., 1.55);
     let focus = FOCUS;
-    Transform::from_translation(focus + Vec3::new(0., 9.4, 31.) * distance)
+    Transform::from_translation(focus + Vec3::new(0., 12.5, 33.6) * distance)
         .looking_at(focus, Vec3::Y)
 }
 
@@ -278,16 +278,16 @@ pub(super) fn frame(
         if entering || street.dusk {
             street.dusk = false;
             *fog = DistanceFog {
-                color: Color::srgb(1., 0.86, 0.66),
+                color: Color::srgb(0.95, 0.83, 0.69),
                 falloff: FogFalloff::Linear {
-                    start: 35.,
-                    end: 124.,
+                    start: 36.,
+                    end: 108.,
                 },
                 ..default()
             };
-            light.color = Color::srgb(1., 0.899, 0.69);
+            light.color = Color::srgb(1., 0.9, 0.72);
 
-            *sun = Transform::from_xyz(-14., 11., -4.).looking_at(Vec3::ZERO, Vec3::Y);
+            *sun = Transform::from_xyz(-14., 10., -3.).looking_at(Vec3::ZERO, Vec3::Y);
         }
         light.illuminance = 14500. + 900. * (time.elapsed_secs() * 0.37).sin();
         let mut pose = if selection.screen == super::hud::Screen::Office {

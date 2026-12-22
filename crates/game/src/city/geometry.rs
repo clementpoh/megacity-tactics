@@ -285,6 +285,10 @@ impl Batch {
     /// Every fourth seed is a cypress. Tactical props and surrounds are seen
     /// from a few tiles away, so their clumps also carry separate leaves.
     pub fn tree(&mut self, p: Vec3, h: f32, seed: usize) {
+        self.tree_with_blossom(p, h, seed, None);
+    }
+
+    pub fn tree_with_blossom(&mut self, p: Vec3, h: f32, seed: usize, bloom: Option<Paint>) {
         let bark = SHADE.tint(0x695236);
         let c = [
             GRASS,
@@ -293,7 +297,7 @@ impl Batch {
             LIME,
             GRASS.tint(0x357251),
         ][seed % 5];
-        if seed.is_multiple_of(4) {
+        if bloom.is_none() && seed.is_multiple_of(4) {
             // Slender cypresses along the boulevards.
             self.drum(p, h * 0.05, h * 0.04, h * 0.3, 5, bark);
             for (j, (y, r)) in [(0.36, 0.165), (0.62, 0.14), (0.88, 0.095)]
@@ -315,10 +319,14 @@ impl Batch {
                     bark,
                 );
             }
-            let paint = match j {
-                0 => c,
-                1 => GRASS,
-                _ => c.shade(0.72 + 0.09 * j as f32),
+            let paint = if let Some(color) = bloom {
+                color.shade(1. - 0.058 * j as f32)
+            } else {
+                match j {
+                    0 => c,
+                    1 => GRASS,
+                    _ => c.shade(0.72 + 0.09 * j as f32),
+                }
             };
             // Without leaves to fill the gaps, the miniature's lower clumps overlap more.
             let r = if self.leafy() || j == 0 { r } else { r * 1.18 };

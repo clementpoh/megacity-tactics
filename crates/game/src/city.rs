@@ -19,6 +19,7 @@ mod landmarks;
 mod motion;
 mod office;
 mod skyline;
+mod stations;
 mod texture;
 pub(crate) mod title;
 pub use title::TitlePlugin;
