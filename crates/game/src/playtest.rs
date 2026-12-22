@@ -21,7 +21,7 @@ use sim::{
 };
 
 mod visitors;
-pub use crate::city::fittings::{caisson::ClockPart, senate::VotingLight};
+pub use crate::city::fittings::{caisson::ClockPart, residence::FlatKey, senate::VotingLight};
 pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;

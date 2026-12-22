@@ -50,6 +50,10 @@ The [Orchard Row studies](morning-shift/README.md) follow a passenger from the t
 
 The [lift junction studies](caisson/README.md) follow the night shift from the lift threshold to the time clock. The tactical cutaway shows the rescue at the meter booth.
 
+## East apartments
+
+The [residential tower studies](east-apartments/README.md) follow a breakfast delivery to a vacant flat. Compare the landing at eye level, the tea tray up close and the shared hall from the tactical camera.
+
 ## Faction headquarters
 
 Start with the Hub. The three institutions share a plaza, so compare them in one view. The other groups are visual comparisons. Their pairings do not assign districts or imply that both buildings share a site. The [landmark designs](../../docs/design/factions.md#headquarters) and [ADR 0031](../../docs/decisions/0031-faction-landmarks.md) describe what each shape should communicate.

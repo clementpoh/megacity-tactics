@@ -16,6 +16,7 @@ pub(crate) mod orchard;
 mod plants;
 use super::texture::Finish as Skin;
 mod remains;
+pub(crate) mod residence;
 pub(crate) mod senate;
 mod surround;
 mod tiles;
@@ -357,6 +358,7 @@ fn mesh(kind: Piece) -> (Mesh, Option<Mesh>) {
     (m.mesh(), moving.surfaces().next().map(|(_, mesh)| mesh))
 }
 pub(crate) struct Fittings {
+    apartment: residence::Apartment,
     junction: caisson::Junction,
     chamber: senate::Furniture,
     nursery: glasshouse::Nursery,
@@ -388,6 +390,7 @@ impl Fittings {
             }
         }
         Self {
+            apartment: residence::Apartment::new(meshes, materials),
             junction: caisson::Junction::new(meshes, materials),
             chamber: senate::Furniture::new(meshes, materials),
             nursery: glasshouse::Nursery::new(meshes, materials, images.as_deref_mut()),
@@ -506,6 +509,7 @@ impl Fittings {
             ));
         }
         let custom = match site.map(|s| s.area()) {
+            Some(Area::Residence) => self.apartment.install(entity, fit, pos),
             Some(Area::Assembly) => self.chamber.install(entity, fit, pos),
             Some(Area::Tunnels) => self.junction.install(entity, fit, pos),
             _ => None,

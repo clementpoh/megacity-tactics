@@ -97,6 +97,8 @@ The [Senate study](fittings.md#senate-visual-study) takes its circular colonnade
 
 The [Caisson lift junction](fittings.md#caisson-visual-study) follows the [three night shift paintings](../../art/concepts/caisson/README.md). Rows of amber lamps give the vaults a common horizon. Look down past the iron bridge to see the lower crossings. The green meter booth has an ochre roof that reads from above and three lights that identify it from the stair. At the entrance, two cards beside the time clock carry the same pattern of holes.
 
+At the [East apartments](fittings.md#east-apartments-visual-study), look across the court for washing, flower boxes and a row of blue doors under round lamps. One door has a pale patch where the nameplate should be. The [breakfast paintings](../../art/concepts/east-apartments/README.md) put the tray outside that door. In play the delivery waits at the lift. Two cups are still steaming beside a single key.
+
 Use the same review process for each major location in Daymark.
 
 1. **Write a short scene brief.** Pick architectural or photographic references and say what each contributes. Describe the scale, materials, source of light and signs of use. Who comes here on an ordinary day? What did they leave unfinished?

@@ -9,13 +9,16 @@ use crate::{
 pub(crate) enum Moving {
     Fitting(Piece),
     Irrigation,
+    TeaSteam(u8),
 }
 
 impl Moving {
     fn pose(&self, p: GridPos, t: f32) -> Transform {
         let phase = 0.63 * f32::from(p.x) + 0.38 * f32::from(p.y);
-        let Self::Fitting(piece) = *self else {
-            return glasshouse::drip(t + phase);
+        let piece = match *self {
+            Self::Fitting(piece) => piece,
+            Self::Irrigation => return glasshouse::drip(t + phase),
+            Self::TeaSteam(i) => return residence::steam(i, t),
         };
         match piece {
             Fern | Planter => {
@@ -115,6 +118,7 @@ mod tests {
             Moving::Fitting(Machine),
             Moving::Fitting(Rollers),
             Moving::Irrigation,
+            Moving::TeaSteam(0),
         ]
         .map(|motion| {
             app.world_mut()

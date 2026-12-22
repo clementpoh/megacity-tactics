@@ -16,6 +16,7 @@
 //! Use `readability` for both wings with fog, reverse views and explicit floor selection.
 //! Use `glasshouse` for fixed street, gallery, overview and damage comparisons.
 //! Use `glasshouse-window` for a staged daylight reveal at 30 fps.
+//! Use `residence` for the East apartments, `residence-live` for infiltration, or `residence-breakfast` for the film.
 //! Use `caisson` for the lift junction, `caisson-live` for the rescue or `caisson-shift` for the film.
 //! Use `senate` for the chamber study or `senate-live` for the evacuation.
 //! Use `senate-vote` for the staged roll call at 30 fps.
@@ -34,6 +35,8 @@ mod glasshouse;
 mod motion;
 #[path = "calyx_landmarks_check/profile.rs"]
 mod profile;
+#[path = "calyx_landmarks_check/residence.rs"]
+mod residence;
 #[path = "calyx_landmarks_check/senate.rs"]
 mod senate;
 
@@ -91,6 +94,11 @@ fn main() {
         std::time::Duration::from_secs_f32(1. / 30.),
     ))
     .add_systems(PostStartup, setup);
+    if matches!(mode.as_deref(), Some("residence" | "residence-breakfast")) {
+        residence::setup(&mut app, mode.as_deref() == Some("residence-breakfast"));
+        app.run();
+        return;
+    }
     if matches!(mode.as_deref(), Some("caisson" | "caisson-shift")) {
         caisson::setup(&mut app, mode.as_deref() == Some("caisson-shift"));
         app.run();
@@ -149,6 +157,7 @@ fn main() {
         Some(
             "pax"
                 | "caisson-live"
+                | "residence-live"
                 | "senate-live"
                 | "amarant"
                 | "sections"
@@ -199,6 +208,7 @@ fn main() {
         } else {
             megacity_tactics::playtest::sections()
                 .filter(|(name, _)| match mode.as_deref() {
+                    Some("residence-live") => *name == "residence",
                     Some("caisson-live") => *name == "caisson",
                     Some("senate-live") => *name == "senate",
                     Some(only @ ("amarant" | "pax")) => *name == only,

@@ -1,0 +1,47 @@
+{
+  "created": "2026-12-22T08:35:47+00:00",
+  "status": "proposed interior reference, reviewed at crop and thumbnail scales",
+  "generator": "Antigravity CLI 1.6.2",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/east-apartments/breakfast.txt",
+  "prompt_sha256": "dc860bc27152d0ccf6bc412c16744dfe6e4b5b4db9b117c355f0c14b9760b955",
+  "prompt": "Use: Story insert painting for an original tactical game. Two cups, one key. Use Image 1 as the appearance reference for the same apartment landing, woodwork, light, door and breakfast service. Move the camera right up to that delivery shelf for a new intimate composition.\nScene: A single dark teal enamel breakfast tray, softly rounded rectangular corners and a fine brass lip, on an oak delivery shelf. Exactly two small ivory porcelain teacups with single loop handles, resting directly on the tray, both full of amber tea. The handles point away from each other, ready for two people. Fine individual threads of steam rise from both and catch the morning sun. A single old brass apartment key with a large open circular bow and short toothed blade lies flat on the tray in clear space between and slightly in front of the cups. The key is bright and unmistakable. A small chip down to metal on the tray rim.\nComposition: tight three-quarter view from slightly above, the entire lip of the tray inside the frame. One cup nearer on the left, one farther on the right, the key fully silhouetted against uninterrupted dark enamel. Catch just the front edges of older identical trays stacked on the lower shelf. A sliver of the shut blue door and the pale rectangle where the nameplate was removed in the background. Far beyond, diffuse shapes of ordinary life on the opposite gallery. Quiet negative space behind the steam. This flat is vacant. Someone still orders breakfast for two every morning.\nFinish: richly observed painterly gouache with decisive flattened shapes, the same hand as Image 1. A sharp brush for ceramic rims and key teeth, a broader dry brush elsewhere. A pale stripe of morning sun passes through two pools of cool reflected turquoise shadow. Warm honey timber, ivory porcelain, polished brass and apricot light. Quiet, tender and just slightly wrong.\nExclude: people, faces, hands, silhouettes, apparitions, extra cups, extra keys, saucers, teapot, spoon, food, lettering, numerals, logos, signatures, watermarks, captions, interfaces, multiple panels, photorealism.\nOutput: a single wide 16:9 landscape painting.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/east-apartments/landing-v1-agy.jpg",
+      "role": "East apartments landing appearance reference",
+      "sha256": "5efea2a372ae785951a7af5257a419395699cef10a33e6464aafec6950376f29",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "485a04450039f53d6a84ee3bbe1714a6f10d157c",
+    "branch": "codex/east-apartments",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/east-apartments/breakfast-v1-agy.jpg",
+    "sha256": "adb546878a1bd708351ea00348274b29dc38a229b71be478ffe3641250f5ca5f",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "denied_actions": null,
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "no visible watermark found on inspection"
+  }
+}
