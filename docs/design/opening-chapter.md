@@ -29,7 +29,9 @@ Run `cargo run -- --opening saves/morning.json` from the repository root. A fres
 3. **Review the team.** Day one opens at HQ. The roster keeps returned founders and their growth. A wounded returnee misses days 1 and 2 and is back on day 3. Check the memorial for confirmed deaths and the district search list for missing colleagues. Tomas has a separate **Record** at the lift. He occupies no post and cannot appear as a routine patient. Check the search and optional radio findings here. With no ready team you can hire, seek aid if eligible or wait.
 4. **Choose a call.** Two cases open with their full two-day windows. Press **Esc** to leave HQ. **4** reviews the Caisson tunnels in Market ward. **Enter** sends the selected squad. Any team can rescue J. Okoro, including a replacement crew that missed the radio. The competing call and the wait action remain available. From this point, waiting and ordinary debriefs each advance one day.
 
-**Scripted walkthrough, 2026-12-21.** The [game test](../../crates/game/tests/morning_shift.rs) takes the register first, crosses the lift checkpoint, evacuates the arcade, brings all five agents home, files once and rescues Okoro. It reloads before and after filing and during the second dispatch. The [scenario tests](../../crates/sim/tests/orchard.rs) cover the radio, an abandoned search, a replacement dispatch, an expired lead and mixed casualty reports. The route script has full map knowledge. The time budgets below and whether a new player understands the choices still need a human playtest.
+5. **Follow the investigation.** From day four, check Market ward for [Two Taps](#two-taps). Open **B** and choose Tomas’s **Record** to review the five names.
+
+**Scripted walkthrough, 2026-12-22.** The [game test](../../crates/game/tests/morning_shift.rs) takes the register first, crosses the lift checkpoint, evacuates the arcade, brings all five agents home, files once and rescues Okoro. It reloads before and after filing, during the second dispatch and after each interaction in Two Taps. The [replacement squad tests](../../crates/sim/tests/two_taps.rs) cover the manifest, an expired call and the last lift. The [scenario tests](../../crates/sim/tests/orchard.rs) cover the radio, an abandoned search, a replacement dispatch, an expired lead and mixed casualty reports. The route script has full map knowledge. The time budgets below and whether a new player understands the choices still need a human playtest.
 
 ## Playable Orchard Row study
 
@@ -88,7 +90,7 @@ three safe until the squad makes contact.
 
 The two tactical recordings cover the walk to the landing and the search
 respectively. The lift sequence plays between them. The report separates
-bystanders, each agent’s fate, Tomas and the five missing workers. Extract individually, carry downed colleagues out or recover the field when clear. Only the [connected campaign](#play-the-connected-campaign) continues to HQ. Tomas’s return is planned.
+bystanders, each agent’s fate, Tomas and the five missing workers. Extract individually, carry downed colleagues out or recover the field when clear. Only the [connected campaign](#play-the-connected-campaign) continues to HQ. The first sighting continues in [Two Taps](#two-taps).
 
 For a visual check, run
 `cargo run --example calyx_landmarks_check -- /tmp/morning 1280 720 morning-shift`.
@@ -200,7 +202,7 @@ Use these as paper-test time budgets, not measured completion times or timers in
 
 One inspector is already beyond the playable gallery when the Bureau arrives. Leave all five workers unaccounted for in the first report. Never offer an unreachable rescue marker, charge a loss for the inspector or count an arcade evacuation as finding a worker. A later case gives the player a real chance to bring that person home.
 
-**Playable lead.** J. Okoro appears in the day-one rescue. Getting the inspector out closes one of the five entries, even if the squad subsequently fails to come home. Only then does HQ quote Okoro about Tomas holding the door. A failed rescue leaves Okoro unconfirmed. An expired call records local handling. Both outcomes keep the five open and preserve the manifest lead. Further investigation and the longer interview below are proposed.
+**Playable lead.** J. Okoro appears in the day-one rescue. Getting the inspector out closes one of the five entries, even if the squad subsequently fails to come home. Only then does HQ quote Okoro about Tomas holding the door. A failed rescue leaves Okoro unconfirmed. An expired call records local handling. Both outcomes keep the five open and preserve the manifest lead. The longer interview below is proposed.
 
 **Story detail.** J. Okoro is already listed at 06:42:17. A later Caisson manifest records Okoro signing for a meal on a maintenance level after the supposed departure. The signature gives the Bureau a place to look even if the squad missed the duty radio. The supervisor can recognise the handwriting. A replacement team can compare it with the original shift sheet.
 
@@ -220,11 +222,15 @@ That gives the player a reason to reconsider Tomas’s motives. It establishes o
 | Another founder died | Preserve the death in the service file. | Never bring the dead founder back for a reveal. |
 | Nobody is available | Show recovery dates, hiring and emergency Senate aid when eligible. Test the missing-person capacity rule before allowing this branch. | A replacement can compare a service badge or recorded voice with the original file. |
 
-**First encounter, draft.** At another service concourse, a figure in a Bureau coat taps a lift button twice. Ren recognises the gesture. The doors open and Tomas tries to lead Okoro away from the team. If Okoro is elsewhere, the doors open on Tomas alone. Show the identification and its source. If Ren is absent, the squad can compare the service recording with the lift log. Use the founder’s current name and appearance.
+## Two Taps
 
-Let the player observe, intervene, seek help or leave. Resolve the inspector’s rescue and Tomas’s fate separately. If both are within reach, allow the squad to secure both. If Tomas gets away he can return on another case. If the squad secures him, honour custody and any successful treatment. He can still disagree with the Bureau. Never force an escape or require a captive to finish the chapter.
+From day four, the next free Market ward call in the connected campaign takes the squad to a Caisson service concourse. If a call expires, a later manifest gives another chance. A rescued Okoro remembers Tomas going back for the four others. Without testimony, use the meal signature and the service recording. A replacement team can complete the case.
 
-End on a specific discovery. The unanswered Bureau call has a living source. If the player missed the encounter, leave another lead on the next service manifest. Keep a separate entry for each worker. Reliable [reclamation](recovery.md#reclamation) belongs later. The bicentennial remains the climax of Act 1.
+For a standalone run with a replacement squad use `cargo run -- --section two-taps`. Use **O** to cycle markers. Step on the gold lift bay. Two taps. Ren recognises Tomas if present. Otherwise the lift log identifies him. From inside the glazed staff passage he opens the east gate, giving the stranded passengers a short way out. Evacuate three people. The inspection team has its own register in Tomas’s service record. Saving commuters never closes those files.
+
+Tomas moves one bay at each round end. He takes the departure ledger at the archive and leaves through the far lift after the last bay. Use the active agent’s menu at a marked bay. Right-click the agent or press **Enter** twice. Gold follows Tomas, blue marks the archive and red marks the far lift. **Follow signal** traces his destination to B42. **Secure ledger** copies the evidence before he reaches it. **Hold lift** stops him in the passage and recovers the ledger if he has it. Each action costs 1 AP. The trace, evidence, custody and evacuation are independent. The team can achieve all four, withdraw early or lose contact. The ledger establishes a later sighting of P. Das, leaving the inspector missing.
+
+A secured Tomas stays in custody. Later encounters and [reclamation](recovery.md#reclamation) remain planned. The bicentennial remains the climax of Act 1.
 
 ## Playtest the chapter
 

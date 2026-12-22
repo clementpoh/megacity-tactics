@@ -39,7 +39,7 @@ Start with [The Morning Shift](../opening-chapter.md). Six founders search for f
 
 **Draft beats to test**
 
-- **Within.** Two taps on a service recording precede the first sighting. A rescued inspector remembers something Tomas did for the crew that the Bureau’s account leaves out.
+- **Within.** [Two Taps](../opening-chapter.md#two-taps) is playable in the connected campaign. A rescued Okoro remembers Tomas going back for the others. A manifest gives the squad another way to find him. Keep any trace, custody and evidence from the concourse when writing later encounters.
 - **Below.** He knows the service passages and Bureau procedures. On one search he opens a way out for a stranded team, then takes the evidence they came for. Let the squad intervene. What he manages to do becomes part of the case.
 - **Outside.** Give him a position on the player’s proposed ending. For example, if the Bureau plans to **Blind it**, he could fight to keep the city from forgetting the missing. At the Veil facility the squad hears two taps. The lift opens and Tomas reads out the five names from the Orchard Row register. If the other five founders are all there, he addresses each in turn. If some are absent, let the encounter reflect who survived and who actually deployed. A squad of later hires can finish the operation.
 

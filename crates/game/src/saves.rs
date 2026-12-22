@@ -20,7 +20,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 18;
+const VERSION: u8 = 19;
 
 #[derive(Serialize, Deserialize)]
 struct Attempt {
@@ -228,6 +228,9 @@ struct Journal {
     // silently replay new days under the single-incident schedule.
     #[serde(default)]
     original_days: u64,
+    // Replay these completed dispatches before offering the new investigation.
+    #[serde(default)]
+    pre_taps_days: u64,
     // The old bid and escort rules apply to this many regular dispatch days.
     #[serde(default)]
     pre_contract_days: Option<u64>,
@@ -286,6 +289,16 @@ impl Journal {
             .pre_contract_days
             .filter(|&n| n <= days)
             .ok_or_else(|| invalid("invalid protection rules boundary"))?;
+        if self.morning_shift {
+            if self.version < 19 {
+                self.pre_taps_days = days;
+            }
+            if self.pre_taps_days > days {
+                return Err(invalid("invalid investigation boundary"));
+            }
+            city.campaign
+                .defer_passage_until(self.pre_taps_days.saturating_add(2));
+        }
         city.campaign.preserve_pre_contract_days(prefix);
         for action in &mut self.history {
             if self.version < 7 && matches!(action, Decision::Wait) {
@@ -421,6 +434,7 @@ fn install_campaign(app: &mut App, path: PathBuf, opening: bool) -> io::Result<(
             version: VERSION,
             morning_shift: opening,
             original_days: 0,
+            pre_taps_days: 0,
             pre_contract_days: Some(0),
             history: vec![],
             active: None,

@@ -42,6 +42,7 @@ pub enum Down {
 pub struct SoldierId(pub u64);
 // Keep the six original badges distinct from ordinary starters and applicants.
 const FOUNDER_BASE: u64 = 1 << 32;
+pub const REN: SoldierId = SoldierId(FOUNDER_BASE + 4);
 pub const TOMAS: SoldierId = SoldierId(FOUNDER_BASE + 2);
 pub const FOUNDERS: [&str; FIELD_SIZE] = ["Sera", "Tomas", "Imani", "Ren", "Cass", "Vale"];
 impl SoldierId {

@@ -23,6 +23,7 @@ pub use spotting::SPOTTER_BONUS;
 pub use stoker::{
     HeatOrgan, STOKER_HP, STOKER_REGEN, STUDY_SEED, large_stoker_study, stoker_study,
 };
+pub mod taps;
 mod terrain;
 pub mod trial;
 pub mod ward;
@@ -380,6 +381,10 @@ impl Unit {
 /// `EndTurn`, which passes the turn on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
+    Passage {
+        unit: UnitId,
+        order: taps::Order,
+    },
     Trial {
         unit: UnitId,
         order: trial::TrialOrder,
@@ -613,6 +618,7 @@ impl Patrol {
 
 #[derive(Clone, Debug)]
 pub struct Battle {
+    taps: Option<taps::Encounter>,
     withdrawal: Option<withdrawal::Withdrawal>,
     trial: Option<trial::Trial>,
     pub(crate) impact_rules: ImpactRules,
@@ -683,6 +689,7 @@ impl Battle {
         }));
         let units = units.into_iter().map(|u| (u, Ap::empty())).collect();
         let mut battle = Self {
+            taps: None,
             withdrawal: None,
             trial: None,
             impact_rules: ImpactRules::Current,
@@ -1246,6 +1253,7 @@ impl Battle {
             if let Some(search) = &mut self.objective.search {
                 search.visit(grid, at);
             }
+            self.visit_lift(grid, at);
             self.visit_reception(at);
         }
         // A unit dying is violence to anyone who sees where it fell (ADR 0025).
@@ -1278,6 +1286,7 @@ impl Battle {
         roll: AttackRoll,
     ) -> Result<(), BattleError> {
         match command {
+            Command::Passage { unit, order } => self.tap_order(unit, order),
             Command::Trial { unit, order } => self.trial_order(grid, unit, order),
             Command::FileTrial(_) => Err(BattleError::Unavailable),
             Command::CarryAgent { unit, target } => self.carry_agent(grid, unit, target),
@@ -2103,6 +2112,7 @@ impl Battle {
     /// (ADR 0003): civilians move, then surfaces tick (ADR 0010). Then the next round
     /// starts. Every round ends here, including one that ends on a skipped turn.
     fn start_new_round(&mut self, grid: &mut TileGrid, effects: &mut ActionEffects) {
+        self.advance_passage();
         self.crowd.health_phase(grid);
         self.turn_windows();
         // Civilians react to this turn's violence before they move (ADR 0025).

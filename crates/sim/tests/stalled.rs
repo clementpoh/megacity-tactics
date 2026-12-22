@@ -229,6 +229,7 @@ fn stalled_dispatches_finish_with_fog_and_real_enemy_turns() {
         }))
         .unwrap();
         let plan = MissionPlan {
+            two_taps: None,
             tiered_policing: true,
             contact: None,
             stoker: None,

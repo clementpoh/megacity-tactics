@@ -25,6 +25,7 @@ fn main() -> Result<(), String> {
             .ok_or("missing district")?;
         for task in Task::ALL {
             let plan = MissionPlan {
+                two_taps: None,
                 tiered_policing: true,
                 contact: None,
                 stoker: None,
