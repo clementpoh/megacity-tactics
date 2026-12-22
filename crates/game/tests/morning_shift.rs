@@ -20,6 +20,14 @@ fn investigation(dir: &tempfile::TempDir) -> App {
 }
 
 fn game(dir: &tempfile::TempDir, campaign: bool) -> App {
+    boot(dir, campaign, false)
+}
+
+fn title(dir: &tempfile::TempDir) -> App {
+    boot(dir, true, true)
+}
+
+fn boot(dir: &tempfile::TempDir, campaign: bool, menu: bool) -> App {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins)
         .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
@@ -42,8 +50,12 @@ fn game(dir: &tempfile::TempDir, campaign: bool) -> App {
         sim.record_to(dir.path().join("recordings"));
         app.add_plugins(megacity_tactics::results::ResultsPlugin)
             .add_plugins(megacity_tactics::city::CityPlugin);
-        megacity_tactics::saves::install_opening(&mut app, dir.path().join("campaign.json"))
-            .unwrap();
+        if menu {
+            app.add_plugins(megacity_tactics::city::TitlePlugin(dir.path().into()));
+        } else {
+            megacity_tactics::saves::install_opening(&mut app, dir.path().join("campaign.json"))
+                .unwrap();
+        }
     } else {
         sim.record_to(dir.path().into());
         app.add_plugins(MorningShiftPlugin);
@@ -441,4 +453,203 @@ fn opening_rejects_an_ordinary_save_without_replacing_it() {
     assert_eq!(std::fs::read(path).unwrap(), before);
     assert_eq!(campaign(&app).roster().members().len(), 4);
     assert!(campaign(&app).opening_file().is_none());
+}
+
+#[test]
+fn title_new_campaign_protects_existing_files_and_continue_resumes_the_lift() {
+    let dir = tempfile::tempdir().unwrap();
+    let occupied = dir.path().join("daymark-001.json");
+    std::fs::write(&occupied, b"broken").unwrap();
+    std::fs::write(dir.path().join("controls.json"), b"{}").unwrap();
+    let mut app = title(&dir);
+    assert_eq!(count(&mut app, "New Campaign"), 1);
+    assert_eq!(count(&mut app, "Day 1"), 0);
+    assert_eq!(count(&mut app, "Five inspectors overdue"), 0);
+    tap(&mut app, KeyCode::Enter);
+    app.update();
+    assert_eq!(count(&mut app, "Five inspectors overdue"), 2);
+    assert!(app.world().resource::<BattleSim>().log().is_empty());
+    assert_eq!(std::fs::read(&occupied).unwrap(), b"broken");
+    assert!(dir.path().join("daymark-002.json").is_file());
+    tap(&mut app, KeyCode::Digit2);
+    for _ in 0..6 {
+        tap(&mut app, KeyCode::Enter);
+    }
+    for _ in 0..60 {
+        app.update();
+    }
+    assert_eq!(count(&mut app, "Take command"), 1);
+    tap(&mut app, KeyCode::Enter);
+    let expected = state_hash(app.world().resource::<BattleSim>().state());
+    drop(app);
+    let mut restored = title(&dir);
+    tap(&mut restored, KeyCode::Enter);
+    restored.update();
+    assert_eq!(
+        state_hash(restored.world().resource::<BattleSim>().state()),
+        expected
+    );
+    assert_eq!(count(&mut restored, "Five inspectors overdue"), 0);
+    assert_eq!(count(&mut restored, "Continue"), 0);
+}
+
+#[test]
+fn loading_a_missing_slot_stays_on_the_menu_and_never_creates_a_replacement() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("legacy.json");
+    let mut old = App::new();
+    old.add_plugins(MinimalPlugins)
+        .insert_resource(BattleSim::new(prototype_state()));
+    megacity_tactics::saves::install(&mut old, path.clone()).unwrap();
+    old.update();
+    let bytes = std::fs::read(&path).unwrap();
+    let mut app = title(&dir);
+    for key in [KeyCode::ArrowDown, KeyCode::ArrowDown, KeyCode::Enter] {
+        tap(&mut app, key);
+    }
+    assert_eq!(count(&mut app, "legacy"), 2);
+    std::fs::remove_file(&path).unwrap();
+    tap(&mut app, KeyCode::Enter);
+    app.update();
+    assert_eq!(count(&mut app, "Save missing"), 1);
+    assert!(!path.exists());
+    std::fs::write(&path, b"{}").unwrap();
+    tap(&mut app, KeyCode::Enter);
+    app.update();
+    assert_eq!(std::fs::read(&path).unwrap(), b"{}");
+    assert_eq!(count(&mut app, "Invalid or incompatible"), 1);
+    std::fs::write(&path, bytes).unwrap();
+    tap(&mut app, KeyCode::Enter);
+    app.update();
+    assert_eq!(campaign(&app).day(), 1);
+    assert_eq!(count(&mut app, "DAYMARK"), 1);
+    assert_eq!(count(&mut app, "New Campaign"), 0);
+}
+
+#[test]
+fn settings_and_developer_playtests_leave_the_campaign_unstarted() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = title(&dir);
+    for key in [KeyCode::ArrowDown, KeyCode::Enter, KeyCode::Enter] {
+        tap(&mut app, key);
+    }
+    assert_eq!(count(&mut app, "Sound     ·     Off"), 1);
+    for key in [
+        KeyCode::Escape,
+        KeyCode::ArrowDown,
+        KeyCode::Enter,
+        KeyCode::Enter,
+    ] {
+        tap(&mut app, key);
+    }
+    app.update();
+    assert_eq!(count(&mut app, "PLAYTESTS"), 1);
+    tap(&mut app, KeyCode::Digit1);
+    assert!(app.world().resource::<BattleSim>().log().is_empty());
+    tap(&mut app, KeyCode::Escape);
+    tap(&mut app, KeyCode::Enter);
+    app.update();
+    assert_eq!(count(&mut app, "PLAYTESTS"), 1);
+    tap(&mut app, KeyCode::Escape);
+    app.update();
+    assert_eq!(count(&mut app, "Political missions"), 1);
+    tap(&mut app, KeyCode::ArrowDown);
+    tap(&mut app, KeyCode::Enter);
+    app.update();
+    assert_eq!(count(&mut app, "Five inspectors overdue"), 2);
+    tap(&mut app, KeyCode::Escape);
+    app.update();
+    assert_eq!(count(&mut app, "Political missions"), 1);
+    tap(&mut app, KeyCode::Escape);
+    app.update();
+    assert_eq!(count(&mut app, "New Campaign"), 1);
+    assert!(!std::fs::read_dir(dir.path()).unwrap().any(|entry| {
+        entry
+            .unwrap()
+            .path()
+            .extension()
+            .is_some_and(|e| e == "json")
+    }));
+    tap(&mut app, KeyCode::ArrowUp);
+    tap(&mut app, KeyCode::ArrowUp);
+    tap(&mut app, KeyCode::Enter);
+    app.update();
+    assert_eq!(count(&mut app, "Five inspectors overdue"), 2);
+}
+
+#[test]
+fn developer_pages_return_from_a_creature_and_a_city_section_without_saving() {
+    use KeyCode::{ArrowDown, ArrowUp, Enter, Escape};
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = title(&dir);
+    for key in [ArrowDown, ArrowDown, Enter, ArrowUp, ArrowUp, Enter] {
+        tap(&mut app, key);
+    }
+    assert_eq!(count(&mut app, "Large Stoker"), 1);
+    for key in [Enter, Escape, Enter] {
+        tap(&mut app, key);
+    }
+    app.update();
+    assert_eq!(count(&mut app, "Large Stoker"), 1);
+    for key in [ArrowUp, ArrowUp, Enter] {
+        tap(&mut app, key);
+    }
+    assert_eq!(count(&mut app, "Amarant"), 1);
+    tap(&mut app, Enter);
+    assert!(app.world().resource::<BattleSim>().location().is_some());
+    tap(&mut app, Escape);
+    tap(&mut app, Enter);
+    app.update();
+    assert_eq!(count(&mut app, "Amarant"), 1);
+    assert!(
+        std::fs::read_dir(dir.path())
+            .unwrap()
+            .all(|entry| entry.unwrap().file_name() == "recordings")
+    );
+}
+
+#[test]
+fn continue_selects_the_newest_journal_and_load_can_reach_the_oldest() {
+    use KeyCode::{ArrowDown, ArrowUp, Enter};
+    use std::time::{Duration, UNIX_EPOCH};
+
+    let dir = tempfile::tempdir().unwrap();
+    let mut new = title(&dir);
+    tap(&mut new, Enter);
+    drop(new);
+    let oldest = dir.path().join("daymark-001.json");
+    std::fs::File::open(&oldest)
+        .unwrap()
+        .set_modified(UNIX_EPOCH + Duration::from_secs(1))
+        .unwrap();
+
+    // Keep the newest filename last alphabetically, independent of filesystem clock resolution.
+    let mut old = App::new();
+    old.add_plugins(MinimalPlugins)
+        .insert_resource(BattleSim::new(prototype_state()));
+    let legacy = dir.path().join("zulu.json");
+    megacity_tactics::saves::install(&mut old, legacy.clone()).unwrap();
+    old.update();
+    for name in ["alpha", "bravo", "charlie"] {
+        let path = dir.path().join(format!("{name}.json"));
+        std::fs::copy(&legacy, &path).unwrap();
+        std::fs::File::open(&path)
+            .unwrap()
+            .set_modified(UNIX_EPOCH + Duration::from_secs(2))
+            .unwrap();
+    }
+    let mut app = title(&dir);
+    assert_eq!(count(&mut app, "Resume zulu"), 1);
+    tap(&mut app, Enter);
+    app.update();
+    assert_eq!(count(&mut app, "DAYMARK"), 1);
+    drop(app);
+    let mut app = title(&dir);
+    for key in [ArrowDown, ArrowDown, Enter, ArrowUp, ArrowUp, Enter] {
+        tap(&mut app, key);
+    }
+    assert_eq!(count(&mut app, "2 OF 2"), 1);
+    tap(&mut app, Enter);
+    app.update();
+    assert_eq!(count(&mut app, "Five inspectors overdue"), 2);
 }

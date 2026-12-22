@@ -20,6 +20,8 @@ mod motion;
 mod office;
 mod skyline;
 mod texture;
+pub(crate) mod title;
+pub use title::TitlePlugin;
 mod view;
 use bevy::prelude::*;
 use hud::{Action, OfficePage, Screen, Selection};
@@ -66,7 +68,7 @@ pub struct CityPanel;
 /// The map stays on the picker while a standalone mission owns the window.
 /// No campaign dispatch is created, so autosave has no active attempt to capture.
 #[derive(Resource)]
-pub(crate) struct PlayingTrial(sim::sites::Location);
+pub(crate) struct PlayingTrial(Option<sim::sites::Location>);
 
 /// The city map: a campaign between missions, shown over the battle.
 pub struct CityPlugin;
@@ -92,16 +94,19 @@ impl Plugin for CityPlugin {
                     .after(bevy::input::InputSystems)
                     .after(bevy::ui::UiSystems::Focus)
                     .run_if(not(resource_exists::<view::Flight>))
-                    .run_if(not(resource_exists::<PlayingTrial>)),
+                    .run_if(not(resource_exists::<PlayingTrial>))
+                    .run_if(not(resource_exists::<title::Menu>)),
             )
             .add_systems(
                 Update,
-                hud::show_city.after(crate::results::publish_results),
+                hud::show_city
+                    .after(crate::results::publish_results)
+                    .run_if(not(resource_exists::<title::Menu>)),
             )
             .add_systems(Last, view::advance.run_if(resource_exists::<view::Flight>));
         if app.is_plugin_added::<bevy::render::RenderPlugin>() {
             app.add_systems(Startup, view::build)
-                .add_systems(Update, office::update)
+                .add_systems(Update, (office::update, view::dusk))
                 .add_systems(
                     Update,
                     motion::animate.run_if(resource_exists::<BattlePaused>),
@@ -113,8 +118,8 @@ impl Plugin for CityPlugin {
 
 use crate::controls::{BACK, Bind, Bindings, CONFIRM, DISTRICTS};
 
-pub(crate) fn show_headquarters(app: &mut App) {
-    app.world_mut().resource_mut::<Selection>().screen = Screen::Office;
+pub(crate) fn show_headquarters(world: &mut World) {
+    world.resource_mut::<Selection>().screen = Screen::Office;
 }
 
 /// Key shortcuts and map buttons go through the same campaign commands.
@@ -198,7 +203,7 @@ fn city_keys(
                     results.0 = None;
                     selection.screen = Screen::Playtests { failed: false };
                     commands.insert_resource(memory);
-                    commands.insert_resource(PlayingTrial(sim.location().expect("trial dispatch")));
+                    commands.insert_resource(PlayingTrial(sim.location()));
                     commands.remove_resource::<BattlePaused>();
                 }
                 Err(error) => {

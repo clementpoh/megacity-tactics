@@ -22,6 +22,7 @@ fn main() -> std::io::Result<()> {
     use megacity_tactics::playtest::Study;
     let mut study = None;
     let mut path = std::path::PathBuf::from("saves/campaign.json");
+    let title = args.len() == 0;
     if let Some(flag) = args.next() {
         if flag == "--replay"
             && let Some(path) = args.next()
@@ -147,8 +148,12 @@ fn main() -> std::io::Result<()> {
         app.world_mut().resource_mut::<BattleSim>().launch(plan);
     } else {
         app.add_plugins(CityPlugin);
-        use megacity_tactics::saves;
-        saves::install_seeded(&mut app, path, opening, saves::fresh_seed())?;
+        if title {
+            app.add_plugins(megacity_tactics::city::TitlePlugin("saves".into()));
+        } else {
+            use megacity_tactics::saves;
+            saves::install_seeded(&mut app, path, opening, saves::fresh_seed())?;
+        }
     }
     app.run();
     Ok(())

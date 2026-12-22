@@ -435,23 +435,109 @@ pub fn fresh_seed() -> u64 {
 /// Open the campaign at `path`, or start one there from `seed`. An existing save keeps
 /// its own seed. Reject broken or incompatible files before starting any autosave system.
 pub fn install_seeded(app: &mut App, path: PathBuf, opening: bool, seed: u64) -> io::Result<()> {
-    let mut journal = match fs::read(&path) {
-        Ok(bytes) => serde_json::from_slice::<Journal>(&bytes)
-            .map_err(|e| invalid(&format!("{}: {e}", path.display())))?,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Journal {
-            version: VERSION,
-            morning_shift: opening,
-            seed: Some(seed),
-            original_days: 0,
-            pre_contract_days: Some(0),
-            pre_team_days: Some(0),
-            history: vec![],
-            active: None,
-            explored: Vec::new(),
-            terrain: Vec::new(),
-        },
-        Err(e) => return Err(e),
+    let journal = match read(&path) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => fresh(opening, seed),
+        other => other?,
     };
+    activate(app.world_mut(), path, journal, opening)?;
+    register(app);
+    Ok(())
+}
+
+pub(crate) fn register(app: &mut App) {
+    crate::battle_view::morning::register(app);
+    app.add_systems(Last, autosave.run_if(resource_exists::<Slot>));
+}
+
+fn fresh(opening: bool, seed: u64) -> Journal {
+    Journal {
+        version: VERSION,
+        morning_shift: opening,
+        seed: Some(seed),
+        original_days: 0,
+        pre_contract_days: Some(0),
+        pre_team_days: Some(0),
+        history: vec![],
+        active: None,
+        explored: Vec::new(),
+        terrain: Vec::new(),
+    }
+}
+
+fn read(path: &Path) -> io::Result<Journal> {
+    serde_json::from_slice(&fs::read(path)?)
+        .map_err(|e| invalid(&format!("{}: {e}", path.display())))
+}
+
+/// Unlike the CLI, a vanished selection must never silently create a campaign.
+pub(crate) fn load(world: &mut World, path: PathBuf) -> io::Result<()> {
+    let journal = read(&path)?;
+    activate(world, path, journal, false)
+}
+
+pub(crate) fn new_opening(world: &mut World, directory: &Path) -> io::Result<()> {
+    fs::create_dir_all(directory)?;
+    let journal = fresh(true, fresh_seed());
+    let data = serde_json::to_vec(&journal)?;
+    for number in 1u64.. {
+        let path = directory.join(format!("daymark-{number:03}.json"));
+        match fs::File::create_new(&path) {
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e),
+            Ok(mut file) => {
+                if let Err(e) = file.write_all(&data).and_then(|_| file.sync_all()) {
+                    drop(file);
+                    let _ = fs::remove_file(path);
+                    return Err(e);
+                }
+                return activate(world, path, journal, true);
+            }
+        }
+    }
+    Err(io::Error::other("No free campaign slot"))
+}
+
+pub(crate) struct Listing {
+    pub path: PathBuf,
+    pub description: &'static str,
+}
+
+/// Read the journal shape without replaying every campaign at startup.
+/// The selected file still goes through full replay validation before activation.
+pub(crate) fn listings(directory: &Path) -> io::Result<Vec<Listing>> {
+    let entries = match fs::read_dir(directory) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(vec![]),
+        other => other?,
+    };
+    let mut files = Vec::new();
+    for entry in entries {
+        let entry = entry?;
+        let path = entry.path();
+        if path.extension().is_none_or(|ext| ext != "json") || !entry.file_type()?.is_file() {
+            continue;
+        }
+        let Ok(journal) = read(&path) else { continue };
+        let description = match (
+            journal.morning_shift,
+            journal.active.is_some(),
+            journal.history.is_empty(),
+        ) {
+            (_, true, _) => "In mission",
+            (true, false, true) => "The Morning Shift",
+            _ => "Daymark",
+        };
+        files.push((entry.metadata()?.modified()?, Listing { path, description }));
+    }
+    files.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.path.cmp(&b.1.path)));
+    Ok(files.into_iter().map(|(_, save)| save).collect())
+}
+
+fn activate(
+    world: &mut World,
+    path: PathBuf,
+    mut journal: Journal,
+    opening: bool,
+) -> io::Result<()> {
     if opening && !journal.morning_shift {
         return Err(invalid(
             "ordinary campaign already exists here, choose a fresh path for --opening",
@@ -461,11 +547,9 @@ pub fn install_seeded(app: &mut App, path: PathBuf, opening: bool, seed: u64) ->
     if let (Some(plan), Some(attempt)) = (city.campaign.mission(), &journal.active) {
         let mut fog = crate::fog::FogMemory::restore(std::mem::take(&mut journal.terrain));
         let legacy_cells = std::mem::take(&mut journal.explored);
-        app.world_mut().resource_mut::<BattleSim>().resume(
-            plan,
-            &attempt.layout,
-            &attempt.commands,
-        );
+        world
+            .resource_mut::<BattleSim>()
+            .resume(plan, &attempt.layout, &attempt.commands);
         // Version 2 stored only coordinates. Recover their last observable
         // appearance from the log without revealing additional cells.
         if !legacy_cells.is_empty() {
@@ -480,22 +564,21 @@ pub fn install_seeded(app: &mut App, path: PathBuf, opening: bool, seed: u64) ->
                 fog.recover(&state, &known);
             }
         }
-        app.insert_resource(fog);
-        app.world_mut().remove_resource::<BattlePaused>();
+        world.insert_resource(fog);
+        world.remove_resource::<BattlePaused>();
     } else if city.campaign.mission().is_some_and(MissionPlan::is_opening) {
-        app.add_plugins(crate::battle_view::MorningShiftPlugin);
-        app.world_mut().remove_resource::<BattlePaused>();
+        crate::battle_view::morning::start(world);
+        world.remove_resource::<BattlePaused>();
     } else if city.campaign.opening_file().is_some() && city.campaign.day() == 1 {
-        crate::city::show_headquarters(app);
+        crate::city::show_headquarters(world);
     }
-    app.insert_resource(city)
-        .insert_resource(Slot {
-            path,
-            journal,
-            last: None,
-            error: None,
-        })
-        .add_systems(Last, autosave);
+    world.insert_resource(city);
+    world.insert_resource(Slot {
+        path,
+        journal,
+        last: None,
+        error: None,
+    });
     Ok(())
 }
 

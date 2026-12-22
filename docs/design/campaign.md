@@ -4,7 +4,9 @@
 
 ## Starting a campaign
 
-The ordinary game starts on the map with four agents. Each new campaign draws its own seed, which decides its cases, applicants, generated rooms and mission rolls. The save keeps it, so reloading or restarting a mission never changes them. The optional [Morning Shift campaign](opening-chapter.md#play-the-connected-campaign) begins with the founders. Its first filing settles the search before the city clock starts. Day one opens at headquarters with survivors, Tomas’s file and two competing calls. One is a rescue for J. Okoro. All later dispatches use the daily schedule below.
+On the title screen **New Campaign** starts the [Morning Shift campaign](opening-chapter.md#play-the-connected-campaign) with the founders. Its first filing settles the search before the city clock starts. Day one opens at headquarters with survivors, Tomas’s file and two competing calls. One is a rescue for J. Okoro. All later dispatches use the daily schedule below.
+
+A fresh `--campaign` path starts on the map with four agents. Each new campaign draws its own seed, which decides its cases, applicants, generated rooms and mission rolls. The save keeps it, so reloading or restarting a mission never changes them.
 
 ## A day in Daymark
 

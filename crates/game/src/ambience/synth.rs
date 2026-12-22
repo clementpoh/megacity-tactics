@@ -15,12 +15,14 @@ pub(super) enum Track {
     Chorus,
     Fist,
     LiftCall,
+    Evening,
 }
 
 #[derive(Clone, Copy)]
 enum Voice {
     Fist,
     LiftCall,
+    Evening,
     Bell,
     Paper,
     Rail,
@@ -40,6 +42,7 @@ impl Track {
         use Voice::*;
         let site = match self {
             Track::Room(site) => site,
+            Track::Evening => return (Evening, 196., 12.),
             Track::Chorus => return (Chorus, 73.42, 7.3),
             Track::Fist => return (Fist, 52., 2.),
             Track::LiftCall => return (LiftCall, 384., 0.245),
@@ -195,6 +198,27 @@ impl Stream {
                 };
                 return self.echo(tap(t - 0.10) + 0.84 * tap(t - 0.10 - self.interval));
             }
+            Evening => {
+                // Two transit chimes, then a distant filtered PA cadence.
+                let chime = |delay: f64, ratio: f64| {
+                    let a = (age - delay).max(0.);
+                    let p = self.hz * ratio * a;
+                    (wave(p) + 0.32 * wave(p * 2.01)) * 0.036 * (-1.6 * a).exp() as f32
+                };
+                let syllables =
+                    (0.5 + 0.5 * wave(3.7 * age + 0.14 * f64::from(wave(1.4 * age)))).powi(2);
+                let voice = wave(0.71 * phase + 0.65 * f64::from(wave(1.87 * age)));
+                let pa = if (1.7..5.2).contains(&age) {
+                    0.01 * syllables * (wind + voice + 0.35 * wave(phase * 4.2))
+                } else {
+                    0.
+                };
+                chime(0., 2.)
+                    + chime(0.62, 1.5)
+                    + pa
+                    + 0.008 * wave(base * 0.5)
+                    + 0.005 * wave(base * 0.75)
+            }
             Bell => {
                 decay(0.93)
                     * (0.043 * wave(phase)
@@ -336,7 +360,7 @@ mod tests {
         let mut signatures = std::collections::BTreeSet::new();
         let tracks = crate::playtest::areas()
             .map(|p| Track::Room(Some(p.location)))
-            .chain([Track::Chorus]);
+            .chain([Track::Chorus, Track::Evening]);
         for track in tracks {
             let mut stream = track.decoder();
             assert_eq!(stream.channels().get(), 2);

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1728" height="600" viewBox="0 0 864 300">
+  <!-- An illuminated spire passes through the Canopy at the meridian. -->
+  <g transform="translate(432 139)" fill="#fad18a">
+    <g fill="none" stroke="#fad18a">
+      <path stroke-width="3" d="M-360 0H360 M-285 9H285 M-84 0a84 84 0 0 1 168 0"/>
+      <path stroke-width="2" d="M-74 -7a74 74 0 0 1 148 0 M-102 -9H-173 M102 -9H173 M-193 18H193"/>
+      <path stroke-width="3" d="M-94 -12l-23 -3 M-90 -28l-17 -6 M-82 -44l-23 -12 M-74 -57l-15 -12 M-60 -70l-16 -20 M-43 -81l-9 -16 M-29 -88l-8 -26 M-14 -93l-2 -19 M14 -93l2 -19 M29 -88l8 -26 M43 -81l9 -16 M60 -70l16 -20 M74 -57l15 -12 M82 -44l23 -12 M90 -28l17 -6 M94 -12l23 -3"/>
+    </g>
+    <path d="M0 -137L4 -112 13 -108 4 -104 0 -90 -4 -104 -13 -108 -4 -112Z M0 -83L7 -44 7 0H-7V-44Z M-12 -48L-22 -38V0H-12Z M12 -48L22 -38V0H12Z M-27 -29L-38 -21V0H-27Z M27 -29L38 -21V0H27Z M-43 -15L-61 -6V0H-43Z M43 -15L61 -6V0H43Z M-380 0L-370 -5 -360 0 -370 5Z M380 0L370 -5 360 0 370 5Z"/>
+  </g>
+  <g fill="#fff3d7" transform="translate(4 190)">
+    <path fill-rule="evenodd" d="M0 0H43C126 0 126 106 43 106H0ZM16 5V101H39C101 101 101 5 39 5Z"/>
+    <path id="a" fill-rule="evenodd" d="M117 106L164 0H170L216 106H198L184 74H138L124 106ZM141 68H181L161 22Z"/>
+    <path d="M224 0H243L274 52L305 0H313L277 61V106H260V61Z"/>
+    <path d="M345 106V0H359L403 81L445 0H459V106H443V19L399 105H395L351 22V106Z"/>
+    <use href="#a" x="371"/>
+    <path fill-rule="evenodd" d="M621 106V0H664C717 0 715 49 673 55L711 106H691L655 57H637V106ZM637 5V52H656C695 52 695 5 656 5Z"/>
+    <path d="M745 0H761V106H745Z M762 54L818 0H828L777 48L849 106H824Z"/>
+  </g>
+</svg>

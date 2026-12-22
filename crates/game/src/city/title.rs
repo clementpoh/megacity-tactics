@@ -1,0 +1,378 @@
+//! Title and slot selection. No campaign journal is attached until a successful launch.
+mod paper;
+use super::{CityPanel, Screen, Selection};
+use crate::{
+    battle_view::{BattlePaused, BattleSim},
+    controls::{BACK, SELECT, TITLE_ACCEPT, TITLE_NEXT, TITLE_PREVIOUS},
+    playtest::{self, Study},
+    saves,
+};
+use bevy::{
+    prelude::*,
+    window::{MonitorSelection, WindowMode},
+};
+use std::path::PathBuf;
+
+/// Directory containing campaign journals. No file is selected at startup.
+pub struct TitlePlugin(pub PathBuf);
+
+impl Plugin for TitlePlugin {
+    fn build(&self, app: &mut App) {
+        saves::register(app);
+        app.insert_resource(Directory(self.0.clone()))
+            .init_resource::<Preferences>()
+            .add_systems(Startup, open)
+            .add_systems(
+                PreUpdate,
+                input
+                    .after(bevy::input::InputSystems)
+                    .after(bevy::ui::UiSystems::Focus)
+                    .run_if(resource_exists::<Menu>),
+            )
+            .add_systems(
+                Update,
+                (paper::draw, paper::highlight)
+                    .chain()
+                    .run_if(resource_exists::<Menu>),
+            )
+            // Transition after every gameplay input reader has finished with the frame.
+            .add_systems(Last, launch.run_if(resource_exists::<Pending>))
+            .add_systems(
+                Last,
+                return_from_trials.run_if(resource_exists::<Developer>),
+            );
+    }
+}
+
+#[derive(Resource)]
+struct Directory(PathBuf);
+#[derive(Resource, Default)]
+pub(crate) struct Preferences {
+    pub muted: bool,
+    pub still: bool,
+}
+
+#[derive(Resource)]
+struct Developer(Menu);
+
+#[derive(Clone, Copy)]
+enum Scenario {
+    Checkpoints,
+    Morning,
+    Study(Study),
+    Section(&'static str),
+}
+
+fn scenarios() -> Vec<(&'static str, Scenario)> {
+    let mut list = vec![
+        ("Political missions", Scenario::Checkpoints),
+        ("The Morning Shift", Scenario::Morning),
+        ("Orchard Row", Scenario::Study(Study::Orchard)),
+        ("Stoker", Scenario::Study(Study::Stoker)),
+        ("Large Stoker", Scenario::Study(Study::LargeStoker)),
+        ("Bulwark", Scenario::Study(Study::Bulwark)),
+        ("Vatborn", Scenario::Study(Study::Vatborn)),
+    ];
+    list.extend(playtest::sections().map(|(name, _)| (name, Scenario::Section(name))));
+    list
+}
+
+fn start_scenario(world: &mut World, scenario: Scenario) {
+    match scenario {
+        Scenario::Morning => crate::battle_view::morning::start(world),
+        Scenario::Study(study) => world.resource_mut::<BattleSim>().launch_study(study),
+        Scenario::Section(key) => {
+            let (_, plan) = playtest::sections()
+                .find(|(name, _)| *name == key)
+                .expect("registered section");
+            world.resource_mut::<BattleSim>().launch(plan);
+        }
+        Scenario::Checkpoints => {
+            world.resource_mut::<Selection>().screen = Screen::Playtests { failed: false };
+            return;
+        }
+    }
+    let site = world.resource::<BattleSim>().location();
+    world.insert_resource(super::PlayingTrial(site));
+    world.insert_resource(crate::fog::FogMemory::default());
+    world.remove_resource::<BattlePaused>();
+}
+
+#[derive(Resource)]
+enum Pending {
+    New,
+    Load(PathBuf),
+    Scenario(Scenario),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Page {
+    Home,
+    Load(usize),
+    Trials(usize),
+    Settings,
+}
+const PER_PAGE: usize = 4;
+
+#[derive(Component, Clone, Copy, PartialEq, Eq)]
+enum Action {
+    Continue,
+    New,
+    Load,
+    Slot(usize),
+    Scenario(usize),
+    More,
+    Settings,
+    Sound,
+    Motion,
+    Display,
+    Trials,
+    Back,
+    Exit,
+}
+
+#[derive(Resource)]
+pub(crate) struct Menu {
+    page: Page,
+    saves: Vec<saves::Listing>,
+    scenarios: Vec<(&'static str, Scenario)>,
+    selected: Action,
+    error: Option<String>,
+}
+
+impl Menu {
+    fn count(&self) -> usize {
+        if matches!(self.page, Page::Trials(_)) {
+            self.scenarios.len()
+        } else {
+            self.saves.len()
+        }
+    }
+
+    fn row(&self, i: usize) -> Action {
+        if matches!(self.page, Page::Trials(_)) {
+            Action::Scenario(i)
+        } else {
+            Action::Slot(i)
+        }
+    }
+
+    fn actions(&self) -> Vec<Action> {
+        use Action::*;
+        match self.page {
+            Page::Home => vec![Continue, New, Load, Settings, Trials, Exit],
+            Page::Settings => vec![Sound, Motion, Display, Back],
+            Page::Load(start) | Page::Trials(start) => {
+                let mut rows: Vec<_> = (start..(start + PER_PAGE).min(self.count()))
+                    .map(|i| self.row(i))
+                    .collect();
+                if self.count() > PER_PAGE {
+                    rows.push(More);
+                }
+                rows.push(Back);
+                rows
+            }
+        }
+    }
+
+    fn enabled(&self, action: Action) -> bool {
+        !self.saves.is_empty() || !matches!(action, Action::Continue | Action::Load)
+    }
+
+    fn go(&mut self, page: Page, selected: Action) {
+        self.page = page;
+        self.selected = selected;
+        self.error = None;
+    }
+}
+
+fn open(mut commands: Commands, dir: Res<Directory>) {
+    let (saves, error) = match saves::listings(&dir.0) {
+        Ok(list) => (list, None),
+        Err(e) => {
+            warn!("Cannot list campaigns: {e}");
+            (vec![], Some("Cannot read the saves folder.".into()))
+        }
+    };
+    commands.insert_resource(Menu {
+        page: Page::Home,
+        selected: if saves.is_empty() {
+            Action::New
+        } else {
+            Action::Continue
+        },
+        saves,
+        scenarios: scenarios(),
+        error,
+    });
+}
+
+fn return_from_trials(world: &mut World) {
+    if world.contains_resource::<super::PlayingTrial>()
+        || world.resource::<Selection>().screen != Screen::Map
+    {
+        return;
+    }
+    let Some(Developer(menu)) = world.remove_resource::<Developer>() else {
+        return;
+    };
+    let panels: Vec<_> = world
+        .query_filtered::<Entity, With<CityPanel>>()
+        .iter(world)
+        .collect();
+    for e in panels {
+        world.despawn(e);
+    }
+    world.insert_resource(menu);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn input(
+    mut commands: Commands,
+    mut menu: ResMut<Menu>,
+    keys: Res<ButtonInput<KeyCode>>,
+    mut windows: Query<&mut Window>,
+    mut preferences: ResMut<Preferences>,
+    mut exit: MessageWriter<AppExit>,
+    buttons: Query<(&ComputedNode, &UiGlobalTransform, &Action)>,
+    mouse: Res<ButtonInput<MouseButton>>,
+    mut last: Local<Option<Vec2>>,
+) {
+    let cursor = windows
+        .single()
+        .ok()
+        .and_then(Window::physical_cursor_position);
+    let moved = last.is_some() && *last != cursor;
+    *last = cursor;
+    let mut pressed = None;
+    if let Some(point) = cursor {
+        for (node, transform, &action) in &buttons {
+            if node.contains_point(*transform, point) {
+                if moved {
+                    menu.selected = action;
+                }
+                if mouse.just_pressed(SELECT) {
+                    pressed = Some(action);
+                }
+            }
+        }
+    }
+    if keys.any_just_pressed(TITLE_NEXT) || keys.just_pressed(TITLE_PREVIOUS) {
+        let mut actions = menu.actions();
+        actions.retain(|&a| menu.enabled(a));
+        let i = actions
+            .iter()
+            .position(|&a| a == menu.selected)
+            .unwrap_or_default();
+        let step = if keys.just_pressed(TITLE_PREVIOUS) {
+            actions.len() - 1
+        } else {
+            1
+        };
+        menu.selected = actions[(i + step) % actions.len()];
+    }
+    let action = if keys.just_pressed(BACK) && menu.page != Page::Home {
+        Action::Back
+    } else if keys.any_just_pressed(TITLE_ACCEPT) {
+        menu.selected
+    } else if let Some(a) = pressed {
+        a
+    } else {
+        return;
+    };
+    if !menu.enabled(action) {
+        return;
+    }
+    match action {
+        Action::Continue | Action::Slot(_) => {
+            let i = if let Action::Slot(i) = action { i } else { 0 };
+            commands.insert_resource(Pending::Load(menu.saves[i].path.clone()));
+        }
+        Action::New => commands.insert_resource(Pending::New),
+        Action::Load => menu.go(Page::Load(0), Action::Slot(0)),
+        Action::More => {
+            if let Page::Load(start) | Page::Trials(start) = menu.page {
+                let next = if start + PER_PAGE < menu.count() {
+                    start + PER_PAGE
+                } else {
+                    0
+                };
+                let page = if matches!(menu.page, Page::Trials(_)) {
+                    Page::Trials(next)
+                } else {
+                    Page::Load(next)
+                };
+                let row = menu.row(next);
+                menu.go(page, row);
+            }
+        }
+        Action::Back => {
+            let parent = if matches!(menu.page, Page::Trials(_)) {
+                Action::Trials
+            } else if menu.page == Page::Settings {
+                Action::Settings
+            } else {
+                Action::Load
+            };
+            menu.go(Page::Home, parent);
+        }
+        Action::Settings => menu.go(Page::Settings, Action::Sound),
+        Action::Display => {
+            if let Ok(mut window) = windows.single_mut() {
+                window.mode = if window.mode == WindowMode::Windowed {
+                    WindowMode::BorderlessFullscreen(MonitorSelection::Current)
+                } else {
+                    WindowMode::Windowed
+                };
+            }
+        }
+        Action::Motion => preferences.still = !preferences.still,
+        Action::Sound => preferences.muted = !preferences.muted,
+        Action::Trials => menu.go(Page::Trials(0), Action::Scenario(0)),
+        Action::Scenario(i) => commands.insert_resource(Pending::Scenario(menu.scenarios[i].1)),
+        Action::Exit => {
+            exit.write(AppExit::Success);
+        }
+    }
+}
+
+fn launch(world: &mut World) {
+    let Some(pending) = world.remove_resource::<Pending>() else {
+        return;
+    };
+    let developer = matches!(pending, Pending::Scenario(_));
+    let result = match pending {
+        Pending::Load(path) => saves::load(world, path),
+        Pending::New => {
+            let directory = world.resource::<Directory>().0.clone();
+            saves::new_opening(world, &directory)
+        }
+        Pending::Scenario(scenario) => {
+            start_scenario(world, scenario);
+            Ok(())
+        }
+    };
+    if let Err(error) = result {
+        warn!("Campaign selection failed: {error}");
+        world.resource_mut::<Menu>().error = Some(
+            match error.kind() {
+                std::io::ErrorKind::NotFound => "Save missing. Choose another campaign.",
+                std::io::ErrorKind::InvalidData => "Invalid or incompatible save. Choose another.",
+                _ => "Cannot open campaign. Check the saves folder.",
+            }
+            .into(),
+        );
+        return;
+    }
+    let menu = world.remove_resource::<Menu>().expect("title choice");
+    if developer {
+        world.insert_resource(Developer(menu));
+    }
+    let roots: Vec<_> = world
+        .query_filtered::<Entity, With<paper::Root>>()
+        .iter(world)
+        .collect();
+    for root in roots {
+        world.despawn(root);
+    }
+}

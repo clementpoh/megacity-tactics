@@ -2,7 +2,7 @@
 
 [Design guide](README.md) · [Playable study](#playable-orchard-row-study) · [Civilian rescue](tactical.md#civilian-harm) · [Founders](#the-founding-squad) · [Missing inspector](#the-missing-inspector)
 
-*Campaign outline for a first playtest. [ADR 0039](../decisions/0039-founding-squad-and-recovery.md) records the agreed direction. The script, routes, names, timings and subsequent case order are drafts. The default campaign opens on the city map. The connected opening is opt-in.*
+*Campaign outline for a first playtest. [ADR 0039](../decisions/0039-founding-squad-and-recovery.md) records the agreed direction. The script, routes, names, timings and subsequent case order are drafts. New Campaign starts the connected opening.*
 
 > **Bureau of Civic Assurance · Incident 001**
 >
@@ -22,7 +22,7 @@ The [investigation](#playable-investigation) and [Orchard Row study](#playable-o
 
 ## Play the connected campaign
 
-Run `cargo run -- --opening saves/morning.json` from the repository root. A fresh filename starts at the tram stop. Repeat the command to resume. The game refuses an ordinary campaign at that path. The standard `--campaign` loader also recognises an existing connected save.
+Run `cargo run` and choose **New Campaign**. Choose **Continue** to resume the most recent journal or **Load Campaign** to pick another. To specify the path directly, run `cargo run -- --opening saves/morning.json` from the repository root. A fresh filename starts at the tram stop. Repeat the command to resume. The game refuses an ordinary campaign at that path. The standard `--campaign` loader also recognises an existing connected save.
 
 1. **Investigate.** Follow the [two leads](#playable-investigation) in either order. Quitting during the guided investigation returns you to the platform. **Take command** creates the first tactical checkpoint. The five remaining founders keep badges 1, 3, 4, 5 and 6 until filing. The search now saves orders and remembered terrain as you play.
 2. **File once.** Evacuating the arcade never accounts for a missing worker. The [usual filing rules](campaign.md) apply to the Amarant site at Orchard Row in Terrace ward. A bill enables all three choices. Otherwise just file. The opening pays the ordinary victory fee on a win and applies costs, standing, secrecy, heat, fallout and spread. It spends no city day and earns no daily grant.

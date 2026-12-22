@@ -4,6 +4,10 @@
 
 These are the default bindings. Press **H** in a mission to check the active shortcuts. See [tactical UX](tactical-ux.md) for previews and feedback. [Proposed shortcuts](proposals.md#proposed-shortcuts) are listed separately.
 
+## Title screen
+
+Click an option or use **↑**, **↓** or **Tab** to select it and **Enter** or **Space** to confirm. **Esc** leaves a submenu. **Settings** changes sound, title animation and fullscreen for the current session. Tactical key bindings stay in the mission pause menu. **Developer Playtests** opens standalone scenarios without selecting a save. Choose **Political missions** for checkpoints or use **Next page** to browse the other studies. Press **Esc** at the tram stop to leave the standalone Morning Shift.
+
 ## Key map
 
 | Action | Default |
@@ -29,7 +33,7 @@ These are the default bindings. Press **H** in a mission to check the active sho
 
 The city map uses 1 to 4 to answer a district call (with squad review for personal rescues or more than four ready agents), I for the selected incident, L for landmarks, M for correspondence and B for headquarters. Left and right page through the active panel. Esc returns to the map. Space waits on the map. Enter opens [Playtests](../../../README.md#playtests) on the map and files the default report at a campaign debrief. In a trial, Esc then Enter returns to the picker. Opening a file allows dispatch only when the active case belongs to that property.
 
-The [optional opening](../opening-chapter.md#play-the-connected-campaign) uses **1** or **2** for leads, **Enter** for the first option and **Esc** to restart the investigation. After filing, leave HQ with **Esc**, then press **4** for the inspector rescue or choose the competing case.
+The [campaign opening](../opening-chapter.md#play-the-connected-campaign) uses **1** or **2** for leads, **Enter** for the first option and **Esc** to restart the investigation. After filing, leave HQ with **Esc**, then press **4** for the inspector rescue or choose the competing case.
 
 ## Keyboard navigation
 
