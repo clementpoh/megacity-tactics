@@ -95,6 +95,8 @@ The [Glasshouse’s Seedling Walk](fittings.md#glasshouse-visual-study) is our f
 
 The [Senate study](fittings.md#senate-visual-study) takes its circular colonnade and shallow dome from the [Hub exterior painting](../../art/concepts/hq-hub-v1-agy.jpg). Inside, crimson banners frame the clock above the speaker’s box. An abandoned speech and a cup of tea bring the scale back down to one person. From above, the near galleries cut away and the brass sill separates the playable floor from the public benches.
 
+The [Caisson lift junction](fittings.md#caisson-visual-study) follows the [three night shift paintings](../../art/concepts/caisson/README.md). Rows of amber lamps give the vaults a common horizon. Look down past the iron bridge to see the lower crossings. The green meter booth has an ochre roof that reads from above and three lights that identify it from the stair. At the entrance, two cards beside the time clock carry the same pattern of holes.
+
 Use the same review process for each major location in Daymark.
 
 1. **Write a short scene brief.** Pick architectural or photographic references and say what each contributes. Describe the scale, materials, source of light and signs of use. Who comes here on an ordinary day? What did they leave unfinished?
