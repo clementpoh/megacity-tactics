@@ -284,18 +284,7 @@ pub(super) fn model(style: Architecture) -> Mesh {
                 m.block(v(x, 1.15, -0.085), v(0.09, 0.036, 0.018), 0., RED);
             }
         }
-        Residential => {
-            m.block(up(0.694), v(0.73, 0.04, 0.54), 0.18, COPPER);
-            for s in [-1., 1.] {
-                let p = v(s * 0.16, 0.72, -s * 0.09);
-                m.disk(p, 0.132, 0.02, STONE);
-                m.drum(p + up(0.02), 0.078, 0.097, 0.159, 12, IVORY);
-                m.disk(p + up(0.181), 0.079, 0.006, OAK);
-                m.block(p + v(0.105 * s, 0.1, 0.), v(0.07, 0.06, 0.043), 0., IVORY);
-            }
-            m.ring(v(-0.16, 0.725, -0.14), 0.047, 0.014, 0.015, BRASS);
-            m.block(v(-0.06, 0.733, -0.14), v(0.15, 0.016, 0.026), 0., BRASS);
-        }
+        Residential => return residence::shelf(),
         Arcade => {
             m.drum(up(0.67), 0.21, 0.28, 0.13, 12, COPPER);
             for i in 0..7 {

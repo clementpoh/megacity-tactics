@@ -30,7 +30,8 @@
 //! design.
 
 mod opening;
-pub use opening::OpeningFile;
+use crate::battle::taps::Lead;
+pub use opening::{FIRST_LEAD_DAY, Finding, INSPECTORS, Inspector, OpeningFile};
 mod service;
 pub use service::{
     Connection, Contact, Disposition, Helped, ServiceEntry, ServiceEvent, Volunteer,
@@ -144,6 +145,7 @@ pub fn prototype_districts() -> Vec<District> {
 /// Something that needs the agency in a district.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Incident {
+    pub two_taps: Option<Lead>,
     pub contact: Option<Contact>,
     pub task: Task,
     pub team: Option<FactionId>,
@@ -154,10 +156,29 @@ pub struct Incident {
     pub days_left: u32,
 }
 
+/// Historical dispatch rules travel with the mission, including resumed attempts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ResponseRules {
+    Original,
+    Coverage,
+    Teams {
+        visitor: crate::factions::Cooperation,
+        host: crate::factions::Cooperation,
+    },
+}
+
+impl ResponseRules {
+    pub const CURRENT: Self = Self::Teams {
+        visitor: crate::factions::Cooperation::Open,
+        host: crate::factions::Cooperation::Open,
+    };
+}
+
 /// A mission the player has launched and not yet debriefed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MissionPlan {
-    pub tiered_policing: bool,
+    pub response: ResponseRules,
+    pub two_taps: Option<Lead>,
     pub contact: Option<Contact>,
     pub stoker: Option<StokerIntel>,
     pub large_stoker: bool,
@@ -270,7 +291,10 @@ impl MissionPlan {
         if self.is_opening() {
             return crate::orchard::campaign_search();
         }
-        let build = if self.tiered_policing {
+        if let Some(lead) = self.two_taps {
+            return self.prepare(crate::battle::taps::concourse(lead, self.seed, self.heat));
+        }
+        let build = if self.response != ResponseRules::Original {
             Location::operation_in
         } else {
             Location::fitted
@@ -284,7 +308,11 @@ impl MissionPlan {
             self.task,
             self.team,
         );
-        self.prepare(state)
+        let mut state = self.prepare(state);
+        if let ResponseRules::Teams { visitor, host } = self.response {
+            state.deploy_teams(self.location, self.context.district_owner, visitor, host);
+        }
+        state
     }
     /// Layout 3 recordings made before civilians committed to an exit.
     pub fn start_with_legacy_exits(self) -> crate::replay::SimState {
@@ -332,7 +360,9 @@ impl MissionPlan {
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Campaign {
+    next_lead: u64,
     pre_contract_days: u64,
+    pre_team_days: u64,
     opening: Option<OpeningFile>,
     pacing: Pacing,
     city_seed: u64,
@@ -376,11 +406,18 @@ impl Campaign {
     /// Replay old assignments and escorts, including any unfinished dispatch.
     pub fn preserve_pre_contract_days(&mut self, days: u64) {
         self.pre_contract_days = days;
+        self.pre_team_days = days;
+    }
+
+    pub fn preserve_pre_team_days(&mut self, days: u64) {
+        self.pre_team_days = days.max(self.pre_contract_days);
     }
 
     fn empty(districts: Vec<District>, seed: u64, pacing: Pacing, roster: Roster) -> Self {
         Self {
+            next_lead: FIRST_LEAD_DAY,
             pre_contract_days: 0,
+            pre_team_days: 0,
             opening: None,
             pacing,
             city_seed: seed,
@@ -689,7 +726,20 @@ impl Campaign {
             .remove(&district)
             .ok_or(CityError::NoIncident)?;
         let plan = MissionPlan {
-            tiered_policing: self.pre_contract_days == 0,
+            response: if self.pre_contract_days > 0 {
+                ResponseRules::Original
+            } else if self.pre_team_days > 0 {
+                ResponseRules::Coverage
+            } else {
+                let cooperation = |f| crate::factions::Cooperation::from_standing(self.standing(f));
+                ResponseRules::Teams {
+                    visitor: incident
+                        .team
+                        .map_or(crate::factions::Cooperation::Open, cooperation),
+                    host: cooperation(incident.location.building().owner(d.owner)),
+                }
+            },
+            two_taps: incident.two_taps,
             contact: incident.contact,
             stoker,
             large_stoker: false,
@@ -715,7 +765,7 @@ impl Campaign {
     pub fn launch_legacy(&mut self, district: DistrictId) -> Result<MissionPlan, CityError> {
         let mut plan = self.launch_pre_pressure(district)?;
         plan.lineup = None;
-        plan.tiered_policing = false;
+        plan.response = ResponseRules::Original;
         self.mission = Some(plan);
         Ok(plan)
     }
@@ -736,6 +786,10 @@ impl Campaign {
         let outcome = report.outcome.ok_or(CityError::MissionUnfinished)?;
         let opening = plan.is_opening();
         let search = report.field.as_ref().and_then(|f| f.search);
+        let taps = report.field.as_ref().and_then(|f| f.taps);
+        if taps.map(|t| t.lead) != plan.two_taps {
+            return Err(CityError::WrongSquad);
+        }
         if opening != search.is_some()
             // Standalone trials can have extraction seats but no service roster.
             || plan.lineup.zip(report.field.as_ref()).is_some_and(|(lineup, field)| {
@@ -797,6 +851,11 @@ impl Campaign {
             .saturating_sub(compensation);
         let change = report.standing;
         self.add_standing(change.faction, change.total());
+        for team in &report.teams {
+            if team.lost > 0 {
+                self.add_standing(team.faction, team.standing());
+            }
+        }
         self.records.insert(
             plan.location.building(),
             SiteRecord {
@@ -842,9 +901,17 @@ impl Campaign {
             }
         }
         if let Some(search) = search {
-            self.opening = Some(OpeningFile { search, disclosure });
+            self.opening = Some(OpeningFile {
+                search,
+                disclosure,
+                encounter: None,
+            });
             self.first_calls(&mut events);
         } else {
+            if let (Some(file), Some(t)) = (&mut self.opening, taps) {
+                file.encounter = Some(t);
+                self.next_lead = self.day().saturating_add(2);
+            }
             events.extend(self.end_day(MISSION_HOURS, modern));
         }
         Ok(events)
@@ -886,6 +953,9 @@ impl Campaign {
         }
         for (district, incident) in ignored {
             let location = incident.location;
+            if incident.two_taps.is_some() {
+                self.next_lead = self.day().saturating_add(2);
+            }
             self.incidents.remove(&district);
             if let Some(contact) = incident.contact {
                 self.casebook.contact_event(
@@ -928,6 +998,7 @@ impl Campaign {
         let day = self.day();
         for d in &self.districts {
             if let Some(case) = self.incidents.get_mut(&d.id)
+                && case.two_taps.is_none()
                 && case.team.is_none()
                 && let Some(order) = self.politics.respond(
                     day,
@@ -943,6 +1014,7 @@ impl Campaign {
             }
         }
         self.pre_contract_days = self.pre_contract_days.saturating_sub(1);
+        self.pre_team_days = self.pre_team_days.saturating_sub(1);
         self.open_incident(&mut events);
         if surge {
             self.open_incident(&mut events);
@@ -964,6 +1036,9 @@ impl Campaign {
             return;
         };
         if count == 0 {
+            return;
+        }
+        if self.offer_passage(&free, events) {
             return;
         }
         let roll = self.rng.next_u64();
@@ -1011,6 +1086,7 @@ impl Campaign {
                 team: None,
                 location,
                 stance,
+                two_taps: None,
                 days_left: INCIDENT_DAYS,
             },
         );
@@ -1053,7 +1129,8 @@ impl crate::battle::trial::TrialKind {
             .find(|d| d.id == host.district())?;
 
         Some(MissionPlan {
-            tiered_policing: false,
+            response: crate::city::ResponseRules::Original,
+            two_taps: None,
             contact: None,
             stoker: None,
             large_stoker: false,

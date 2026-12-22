@@ -10,13 +10,18 @@ use sim::turn::UnitId;
 /// How many lines the HUD shows at once. The full mission is kept for the expanded view.
 pub const LINES_SHOWN: usize = 6;
 
-/// The tag the HUD uses for a unit in the turn order: `S` for the squad, `E` for enemies.
+pub(crate) fn prefix(side: Side) -> &'static str {
+    match side {
+        Side::Squad => "S",
+        Side::Enemy => "E",
+        Side::Faction(sim::sites::PAX) => "P",
+        Side::Faction(sim::prototype_map::BIOTECH_HOUSE) => "A",
+        Side::Faction(_) => "F",
+    }
+}
 fn tag(units: &[Unit], id: UnitId) -> String {
     let side = units.iter().find(|u| u.id() == id).map(|u| u.side());
-    let letter = match side {
-        Some(Side::Squad) => "S",
-        Some(Side::Enemy) | None => "E",
-    };
+    let letter = prefix(side.unwrap_or(Side::Enemy));
     format!("{letter}{}", id.0)
 }
 
@@ -66,7 +71,11 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
             tag(units, *unit),
             tag(units, *target)
         ),
-        Event::Visitors(team) => format!("Visitors · {}", team.status()),
+        Event::Visitors(team) => format!(
+            "Visitors · {} · {}",
+            crate::results::prototype_faction_names().name(team.faction),
+            team.status()
+        ),
         Event::Operated { unit, fixture } => format!(
             "S{} · {}",
             unit.0,
@@ -140,6 +149,11 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
             }
             line
         }
+        Event::Drying { unit, remaining: 0 } => format!("{} dried out", tag(units, *unit)),
+        Event::Drying { unit, remaining } => format!(
+            "{} drying out · {remaining} dry turn left",
+            tag(units, *unit)
+        ),
         Event::Killed { unit } => format!("{} is down", tag(units, *unit)),
         Event::Bleeding { unit } => format!(
             "{} bleeding · {} turns to stabilise",
@@ -204,6 +218,15 @@ impl CombatLog {
             .filter(|e| matches!(e,Event::Moved{unit,..} if Some(*unit)==thrown))
             .count();
         for (i, event) in events.iter().enumerate() {
+            if let Event::Killed { unit } = event
+                && events[..i].last()
+                    == Some(&Event::Drying {
+                        unit: *unit,
+                        remaining: 0,
+                    })
+            {
+                continue;
+            }
             if let Event::Displaced { from, to, .. } = event
                 && let Some(Event::Moved { unit, .. }) = events.get(i + 1)
                 && Some(*unit) == thrown

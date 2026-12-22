@@ -58,6 +58,7 @@ fn sample_report() -> MissionReport {
         press_witnesses: 1,
         faction_witnesses: BTreeMap::from([(FactionId(2), 1)]),
         evacuated: 2,
+        teams: Vec::new(),
         protection: None,
         injury_cost: 0,
         civilians_hurt: 0,

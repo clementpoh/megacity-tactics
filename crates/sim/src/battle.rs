@@ -6,6 +6,8 @@
 //! floors stay intact. Replay decides hits and stray directions.
 
 mod awareness;
+mod responders;
+pub use responders::{Assignment, ResponseTeam};
 mod bulwark;
 mod vatborn;
 pub use bulwark::{BULWARK_HP, BULWARK_SEED, BULWARK_VALUE, bulwark_study};
@@ -23,6 +25,7 @@ pub use spotting::SPOTTER_BONUS;
 pub use stoker::{
     HeatOrgan, STOKER_HP, STOKER_REGEN, STUDY_SEED, large_stoker_study, stoker_study,
 };
+pub mod taps;
 mod terrain;
 pub mod trial;
 pub mod ward;
@@ -62,6 +65,14 @@ pub const DIAGONAL_STEP_UNITS: u16 = 6;
 pub enum Side {
     Squad,
     Enemy,
+    Faction(crate::grid::FactionId),
+}
+
+impl Side {
+    /// Independent participants may decline cooperation while remaining friendly.
+    pub fn hostile_to(self, other: Self) -> bool {
+        matches!(self, Self::Enemy) != matches!(other, Self::Enemy)
+    }
 }
 
 /// What kind of creature a unit is, where kinds follow different rules (roster in
@@ -256,6 +267,7 @@ pub struct Unit {
     hp: u16,
     initiative: u8,
     kind: UnitKind,
+    dry_turns: u8,
     heavy_armour: bool,
     haymaker: Option<GridPos>,
     conditions: Vec<Condition>,
@@ -277,6 +289,11 @@ pub struct Unit {
 }
 
 impl Unit {
+    /// Consecutive turns a Silt has ended out of water.
+    pub fn dry_turns(&self) -> u8 {
+        self.dry_turns
+    }
+
     pub fn new(id: UnitId, side: Side, pos: GridPos, hp: u16, initiative: u8) -> Self {
         Self {
             id,
@@ -286,6 +303,7 @@ impl Unit {
             initiative,
             footprint: Footprint::Single,
             kind: UnitKind::Standard,
+            dry_turns: 0,
             heavy_armour: false,
             haymaker: None,
             conditions: Vec::new(),
@@ -380,6 +398,10 @@ impl Unit {
 /// `EndTurn`, which passes the turn on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
+    Passage {
+        unit: UnitId,
+        order: taps::Order,
+    },
     Trial {
         unit: UnitId,
         order: trial::TrialOrder,
@@ -553,7 +575,7 @@ pub enum BattleError {
     NotSquad,
     /// The press takes no orders (ADR 0012).
     Press,
-    /// A Silt can only step into flood water (ADR 0020).
+    /// Legacy missions restricted Silt to flood water (ADR 0020).
     NeedsWater,
 }
 
@@ -613,8 +635,10 @@ impl Patrol {
 
 #[derive(Clone, Debug)]
 pub struct Battle {
+    taps: Option<taps::Encounter>,
     withdrawal: Option<withdrawal::Withdrawal>,
     trial: Option<trial::Trial>,
+    pub(crate) amphibious_silt: bool,
     pub(crate) impact_rules: ImpactRules,
     pub(crate) pressure: Option<crate::pressure::Conditions>,
     leads: std::collections::BTreeMap<UnitId, awareness::Lead>,
@@ -624,6 +648,7 @@ pub struct Battle {
     pub(crate) staff_guide: Option<UnitId>,
     pub(crate) protection: Option<crate::policing::Protection>,
     team: Option<crate::factions::FieldTeam>,
+    responders: Vec<ResponseTeam>,
     objective: crate::objectives::Objective,
     // Immutable exit markers copied at dispatch for the objective display.
     pub(crate) evacuation_exits: Vec<GridPos>,
@@ -683,8 +708,10 @@ impl Battle {
         }));
         let units = units.into_iter().map(|u| (u, Ap::empty())).collect();
         let mut battle = Self {
+            taps: None,
             withdrawal: None,
             trial: None,
+            amphibious_silt: true,
             impact_rules: ImpactRules::Current,
             pressure: None,
             leads: Default::default(),
@@ -693,6 +720,7 @@ impl Battle {
             staff_guide: None,
             protection: None,
             team: None,
+            responders: Vec::new(),
             objective: Default::default(),
             evacuation_exits: Vec::new(),
             units,
@@ -875,7 +903,12 @@ impl Battle {
         }
     }
     pub fn team(&self) -> Option<crate::factions::FieldTeam> {
-        self.team
+        self.team.or_else(|| {
+            self.responders
+                .iter()
+                .find(|t| t.assignment == Assignment::Protection)
+                .map(ResponseTeam::status)
+        })
     }
     pub(crate) fn welcome_team(&mut self, faction: crate::grid::FactionId) {
         use crate::civilians::Affiliation;
@@ -1246,6 +1279,7 @@ impl Battle {
             if let Some(search) = &mut self.objective.search {
                 search.visit(grid, at);
             }
+            self.visit_lift(grid, at);
             self.visit_reception(at);
         }
         // A unit dying is violence to anyone who sees where it fell (ADR 0025).
@@ -1278,6 +1312,7 @@ impl Battle {
         roll: AttackRoll,
     ) -> Result<(), BattleError> {
         match command {
+            Command::Passage { unit, order } => self.tap_order(unit, order),
             Command::Trial { unit, order } => self.trial_order(grid, unit, order),
             Command::FileTrial(_) => Err(BattleError::Unavailable),
             Command::CarryAgent { unit, target } => self.carry_agent(grid, unit, target),
@@ -1324,7 +1359,7 @@ impl Battle {
                 self.require_active(unit)?;
                 let actor = self.unit(unit).ok_or(BattleError::UnknownUnit)?;
                 let victim = self.unit(target).ok_or(BattleError::UnknownUnit)?.clone();
-                if actor.side == victim.side {
+                if !actor.side.hostile_to(victim.side) {
                     return Err(BattleError::FriendlyFire);
                 }
                 let mode = command
@@ -1468,6 +1503,7 @@ impl Battle {
             .flat_map(|(u, _)| u.cells())
             .collect();
         self.crowd.notice(grid, &horrors);
+        self.notice_responders(grid, &horrors);
     }
 
     fn interact(
@@ -1585,15 +1621,17 @@ impl Battle {
         {
             agent.evacuation_orders.push(civilian);
         }
-        if (!crate::factions::CREW.contains(&civilian)
-            || group.iter().any(|c| !crate::factions::CREW.contains(c)))
-            && let Some(team) = &mut self.team
+        if !crate::factions::CREW.contains(&civilian)
+            || group.iter().any(|c| !crate::factions::CREW.contains(c))
         {
-            let before = *team;
-            team.acknowledge_order();
-            if *team != before {
-                effects.events.push(Event::Visitors(*team));
+            if let Some(team) = &mut self.team {
+                let before = *team;
+                team.acknowledge_order();
+                if *team != before {
+                    effects.events.push(Event::Visitors(*team));
+                }
             }
+            self.request_support(effects);
         }
         // The order faces the civilian (ADR 0019), once it is accepted.
         face_target(&mut self.units, id, unit.pos, target_pos);
@@ -1631,6 +1669,12 @@ impl Battle {
             });
             self.knockback(grid, effects, &blast);
             self.broken_mounts(grid, effects);
+        }
+        // Rehydrate on contact, including flooding during another unit's action.
+        for (unit, _) in &mut self.units {
+            if unit.dry_turns > 0 && crate::silt::is_water(grid, unit.pos) {
+                unit.dry_turns = 0;
+            }
         }
         let dead: Vec<_> = self
             .units()
@@ -1700,20 +1744,15 @@ impl Battle {
             if !crate::path::is_standable(grid, to) && !grid.walk_door(to) {
                 return Err(BattleError::Blocked);
             }
-            // ADR 0020: a Silt steps only into flood water.
-            if self.unit(id).is_some_and(|u| u.kind == UnitKind::Silt)
+            if !self.amphibious_silt
+                && self.unit(id).is_some_and(|u| u.kind == UnitKind::Silt)
                 && !crate::silt::is_water(grid, to)
             {
                 return Err(BattleError::NeedsWater);
             }
             // ADR 0007: rubble costs double, by the same cost rule as pathfinding.
-            let mut cost = self
-                .movement_cost(grid, id, from, to)
-                .ok_or(BattleError::Blocked)?;
-            if grid.walk_door(to) && self.unit(id).is_some_and(|u| u.side == Side::Enemy) {
-                cost = cost.saturating_sub(crate::grid::DOOR_STEP_UNITS as u16);
-            }
-            cost
+            self.movement_cost(grid, id, from, to)
+                .ok_or(BattleError::Blocked)?
         } + extra;
         let ap = self.ap_of(id).spend(cost).ok_or(BattleError::NotEnoughAp)?;
         self.set_ap(id, ap);
@@ -1745,7 +1784,7 @@ impl Battle {
         self.require_active(id)?;
         let attacker = self.unit(id).ok_or(BattleError::UnknownUnit)?.clone();
         let victim = self.unit(target).ok_or(BattleError::UnknownUnit)?.clone();
-        if attacker.side == victim.side {
+        if !attacker.side.hostile_to(victim.side) {
             return Err(BattleError::FriendlyFire);
         }
         let (from, at) = attacker
@@ -1828,7 +1867,7 @@ impl Battle {
         if self.impact_rules == ImpactRules::Original
             || a.kind != UnitKind::Vatborn
             || a.haymaker.is_some_and(|cell| !victim.occupies(cell))
-            || a.side == victim.side
+            || !a.side.hostile_to(victim.side)
             || a.down.is_some()
             || victim.down.is_some()
         {
@@ -2013,7 +2052,9 @@ impl Battle {
                 at: victim.pos,
                 target,
                 damage,
-                friendly: self.unit(attacker).is_some_and(|u| u.side == victim.side),
+                friendly: self
+                    .unit(attacker)
+                    .is_some_and(|u| !u.side.hostile_to(victim.side)),
             }
         } else {
             Event::Hit {
@@ -2046,8 +2087,30 @@ impl Battle {
 
     fn end_turn(&mut self, grid: &mut TileGrid, effects: &mut ActionEffects) {
         self.prepare_haymaker(grid, effects);
-        self.round.finish_turn();
+        self.finish_activation(grid, effects);
         self.advance_turn(grid, effects);
+    }
+
+    // Delaying only suspends a turn. Knockdown actually spends it. Pop the
+    // actor before resolving death so the next actor keeps its place.
+    fn finish_activation(&mut self, grid: &TileGrid, effects: &mut ActionEffects) {
+        let Some(id) = self.round.finish_turn() else {
+            return;
+        };
+        if self.amphibious_silt
+            && let Some((unit, _)) = self.units.iter_mut().find(|(u, _)| u.id == id)
+            && unit.kind == UnitKind::Silt
+            && !crate::silt::is_water(grid, unit.pos)
+        {
+            unit.dry_turns += 1;
+            effects.events.push(Event::Drying {
+                unit: id,
+                remaining: crate::silt::DRY_LIMIT.saturating_sub(unit.dry_turns),
+            });
+            if unit.dry_turns >= crate::silt::DRY_LIMIT {
+                self.lethal(id, effects);
+            }
+        }
     }
 
     /// Enter the next playable turn after a finish, delay, skip or removal.
@@ -2088,13 +2151,20 @@ impl Battle {
             }
             if self.is_knocked_down(id) {
                 self.tick_knockdown(id);
-                self.round.finish_turn();
+                self.finish_activation(grid, effects);
                 continue;
             }
             if !resume {
                 self.set_ap(id, self.ap_of(id).begin_turn());
             }
             self.stand_if_ready(id, effects);
+            if let Some(Side::Faction(faction)) = self.unit(id).map(Unit::side) {
+                self.respond(grid, id, faction, effects);
+                if self.active() == Some(id) {
+                    self.round.finish_turn();
+                }
+                continue;
+            }
             return;
         }
     }
@@ -2103,6 +2173,7 @@ impl Battle {
     /// (ADR 0003): civilians move, then surfaces tick (ADR 0010). Then the next round
     /// starts. Every round ends here, including one that ends on a skipped turn.
     fn start_new_round(&mut self, grid: &mut TileGrid, effects: &mut ActionEffects) {
+        self.advance_passage();
         self.crowd.health_phase(grid);
         self.turn_windows();
         // Civilians react to this turn's violence before they move (ADR 0025).
@@ -2247,7 +2318,7 @@ impl Battle {
         if let Some(id) = self.active() {
             self.tick_knockdown(id);
         }
-        self.round.finish_turn();
+        self.finish_activation(grid, effects);
         self.advance_turn(grid, effects);
     }
 

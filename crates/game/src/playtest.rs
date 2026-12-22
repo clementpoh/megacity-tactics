@@ -21,12 +21,12 @@ use sim::{
 };
 
 mod visitors;
-pub use crate::city::fittings::senate::VotingLight;
+pub use crate::city::fittings::{caisson::ClockPart, residence::FlatKey, senate::VotingLight};
 pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 20;
+const VERSION: u8 = 23;
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "TrialKind", rename_all = "snake_case")]
 enum TrialKindDef {
@@ -92,11 +92,15 @@ impl Study {
 /// installed controls separately so a wiring change cannot silently replay.
 #[derive(Serialize, Deserialize, PartialEq)]
 pub(crate) struct Layout {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    okoro_lead: Option<bool>,
     // Keep the rule set per attempt when an older journal is saved again.
     #[serde(default)]
     prone_landings: bool,
     #[serde(default)]
     haymakers: bool,
+    #[serde(default)]
+    pub(crate) amphibious_silt: bool,
     #[serde(default)]
     persistent_exits: bool,
     #[serde(default)]
@@ -121,7 +125,7 @@ impl Layout {
         self.version == 1
     }
     pub(crate) fn start(&self, plan: MissionPlan) -> SimState {
-        let state = if plan.is_opening() {
+        let state = if plan.is_opening() || plan.two_taps.is_some() {
             plan.start()
         } else if self.legacy() {
             plan.start_legacy()
@@ -144,7 +148,9 @@ impl Layout {
         }
     }
     fn apply_rules(&self, state: SimState) -> SimState {
-        let state = state.with_impact_rules(self.impact_rules());
+        let state = state
+            .with_impact_rules(self.impact_rules())
+            .with_amphibious_silt(self.amphibious_silt);
         if self.extraction {
             state.with_extraction(self.survivor.map(sim::soldiers::SoldierId))
         } else if self.civilian_health {
@@ -178,6 +184,11 @@ impl Layout {
         Self {
             prone_landings: rules != ImpactRules::Original,
             haymakers: rules == ImpactRules::Current,
+            amphibious_silt: start.amphibious_silt(),
+            okoro_lead: start
+                .battle()
+                .and_then(|b| b.two_taps())
+                .map(|t| t.lead == sim::battle::taps::Lead::Okoro),
             persistent_exits: start.persistent_exits(),
             civilian_health: start.civilian_health(),
             extraction: start.battle().is_some_and(|b| b.extraction_enabled()),
@@ -247,6 +258,17 @@ pub fn areas() -> impl Iterator<Item = MissionPlan> {
         })
 }
 
+/// Standalone service concourse with a replacement squad and the manifest lead.
+pub fn two_taps() -> MissionPlan {
+    let mut mission = preview(
+        sim::sites::Location::CONCOURSE,
+        sim::objectives::Task::Evacuation,
+    );
+    mission.two_taps = Some(sim::battle::taps::Lead::Manifest);
+    mission.lineup = sim::city::Campaign::prototype().0.roster().lineup(1);
+    mission
+}
+
 fn preview(location: sim::sites::Location, task: sim::objectives::Task) -> MissionPlan {
     use sim::results::{MissionContext, Stance};
     let host = location.building();
@@ -255,7 +277,8 @@ fn preview(location: sim::sites::Location, task: sim::objectives::Task) -> Missi
         .find(|d| d.id == host.district())
         .expect("site district");
     MissionPlan {
-        tiered_policing: true,
+        response: sim::city::ResponseRules::CURRENT,
+        two_taps: None,
         contact: None,
         stoker: None,
         large_stoker: false,
@@ -291,6 +314,8 @@ struct RecordedSoldier(
 
 #[derive(Serialize, Deserialize)]
 struct Header {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    reserved: Option<[bool; 2]>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     large_stoker: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -349,9 +374,24 @@ enum FacingDef {
     NorthWest,
 }
 
+use sim::battle::taps::Order as PassageOrder;
+#[derive(Serialize, Deserialize)]
+#[serde(remote = "PassageOrder", rename_all = "snake_case")]
+enum PassageOrderDef {
+    Follow,
+    Copy,
+    Hold,
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "Command", rename_all = "snake_case")]
 enum CommandDef {
+    Passage {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "PassageOrderDef")]
+        order: PassageOrder,
+    },
     CarryAgent {
         #[serde(with = "UnitIdDef")]
         unit: UnitId,
@@ -565,6 +605,7 @@ impl Recorder {
             conditions: None,
             squad: None,
             layout: Some(Layout::capture(0, start)),
+            reserved: None,
             version: VERSION,
             site: Some(
                 match study {
@@ -630,11 +671,17 @@ impl Recorder {
                     .collect()
             }),
             layout: Some(Layout::capture(mission.city_seed, start)),
-            // A resumed pre-contract case still records its original rules.
-            version: if mission.tiered_policing || trial.is_some() {
-                VERSION
-            } else {
-                19
+            reserved: match mission.response {
+                sim::city::ResponseRules::Teams { visitor, host } if trial.is_none() => {
+                    Some([visitor, host].map(|c| c == sim::factions::Cooperation::Reserved))
+                }
+                _ => None,
+            },
+            version: match mission.response {
+                _ if trial.is_some() => VERSION,
+                sim::city::ResponseRules::Original => 19,
+                sim::city::ResponseRules::Coverage => 20,
+                sim::city::ResponseRules::Teams { .. } => VERSION,
             },
             trial,
             site: Some(mission.location.key()),
@@ -703,6 +750,7 @@ pub fn replay_file(path: &Path) -> io::Result<SimState> {
 }
 
 pub(crate) struct TrialStart {
+    pub amphibious_silt: bool,
     pub impact_rules: ImpactRules,
     pub commands: Vec<Command>,
     pub health: bool,
@@ -712,6 +760,7 @@ impl TrialStart {
     pub fn fresh(kind: TrialKind) -> Self {
         Self {
             impact_rules: ImpactRules::Current,
+            amphibious_silt: true,
             commands: vec![],
             health: true,
             extraction: kind == TrialKind::LastTram,
@@ -734,6 +783,7 @@ pub(crate) fn trial_commands(
         ));
     }
     Ok(TrialStart {
+        amphibious_silt: state.amphibious_silt(),
         impact_rules: state
             .battle()
             .map_or(ImpactRules::Current, |b| b.impact_rules()),
@@ -758,6 +808,7 @@ fn read_recording(
     let Header {
         east_ward,
         trial,
+        reserved,
         large_stoker,
         stoker_known,
         conditions,
@@ -775,13 +826,22 @@ fn read_recording(
     let search = matches!(site.as_deref(), Some("orchard-search" | "orchard-founders"));
     if !(1..=VERSION).contains(&version)
         || layout.as_ref().is_some_and(|l| {
-            l.extraction
-                && (version < 18
-                    || !l.civilian_health
-                    || (!l.persistent_exits && !search)
-                    || !(squad.is_some()
-                        || matches!(trial, Some(RecordedTrial(TrialKind::LastTram)))
-                        || search))
+            (l.okoro_lead.is_some()
+                && (version < 23
+                    || !l.extraction
+                    || squad.is_none()
+                    || trial.is_some()
+                    || site.as_ref() != Some(&sim::sites::Location::CONCOURSE.key())
+                    || task.as_deref() != Some(sim::objectives::Task::Evacuation.name())
+                    || team.is_some()
+                    || stoker_known.is_some()))
+                || l.extraction
+                    && (version < 18
+                        || !l.civilian_health
+                        || (!l.persistent_exits && !search)
+                        || !(squad.is_some()
+                            || matches!(trial, Some(RecordedTrial(TrialKind::LastTram)))
+                            || search))
                 || l.survivor.is_some() && (!l.extraction || squad.is_none())
         })
         || (east_ward && version != 9)
@@ -844,6 +904,7 @@ fn read_recording(
         prototype_mission(FactionId(owner), heat, seed)
             .with_legacy_injuries()
             .with_impact_rules(ImpactRules::Original)
+            .with_amphibious_silt(false)
     } else {
         let location = site
             .as_deref()
@@ -967,7 +1028,24 @@ fn read_recording(
             })
             .transpose()?;
         let plan = MissionPlan {
-            tiered_policing: version >= 20 && trial.is_none(),
+            response: if trial.is_some() || version < 20 {
+                sim::city::ResponseRules::Original
+            } else if version == 20 {
+                sim::city::ResponseRules::Coverage
+            } else {
+                use sim::factions::Cooperation::*;
+                let [visitor, host] = reserved
+                    .unwrap_or_default()
+                    .map(|r| if r { Reserved } else { Open });
+                sim::city::ResponseRules::Teams { visitor, host }
+            },
+            two_taps: layout.as_ref().and_then(|l| l.okoro_lead).map(|okoro| {
+                if okoro {
+                    sim::battle::taps::Lead::Okoro
+                } else {
+                    sim::battle::taps::Lead::Manifest
+                }
+            }),
             contact: None,
             large_stoker,
             stoker: stoker_known.map(|known| {
@@ -1010,6 +1088,7 @@ fn read_recording(
                     plan.start_legacy()
                         .with_legacy_injuries()
                         .with_impact_rules(ImpactRules::Original)
+                        .with_amphibious_silt(false)
                 },
                 |l| l.start(plan),
             )
@@ -1049,6 +1128,72 @@ fn read_recording(
 #[cfg(test)]
 mod targeting_recordings {
     use super::*;
+    #[test]
+    fn coverage_and_independent_recordings_preserve_their_own_teams() {
+        use sim::{city::ResponseRules, factions::Cooperation::*};
+        let mut plan = sections().find(|(name, _)| *name == "pax").unwrap().1;
+        for (version, response) in [
+            (20, ResponseRules::Coverage),
+            (
+                23,
+                ResponseRules::Teams {
+                    visitor: Reserved,
+                    host: Open,
+                },
+            ),
+            (
+                23,
+                ResponseRules::Teams {
+                    visitor: Open,
+                    host: Reserved,
+                },
+            ),
+        ] {
+            plan.response = response;
+            let start = plan.start();
+            let dir = tempfile::tempdir().unwrap();
+            let mut recorder = Recorder::new(dir.path().to_path_buf());
+            recorder.set_mission(plan, &start);
+            assert_eq!(recorder.header.as_ref().unwrap().version, version);
+            recorder.restart();
+            let mut expected = start.clone();
+            for _ in 0..12 {
+                let order = Command::EndTurn;
+                recorder.append(order);
+                sim::replay::apply(&mut expected, &sim::replay::Command::Battle(order)).unwrap();
+            }
+            drop(recorder);
+            let path = fs::read_dir(dir.path())
+                .unwrap()
+                .next()
+                .unwrap()
+                .unwrap()
+                .path();
+            let actual = replay_file(&path).unwrap();
+            assert_eq!(state_hash(&actual), state_hash(&expected));
+            assert_eq!(
+                actual.battle().unwrap().responders().len(),
+                if version == 20 { 0 } else { 2 }
+            );
+        }
+    }
+
+    #[test]
+    fn old_attempts_keep_water_bound_silt_after_a_resave() {
+        let plan = sections().next().unwrap().1;
+        let current = Layout::capture(plan.city_seed, &plan.start());
+        let mut json = serde_json::to_value(&current).unwrap();
+        assert!(current.start(plan).amphibious_silt());
+        json.as_object_mut().unwrap().remove("amphibious_silt");
+        let old: Layout = serde_json::from_value(json).unwrap();
+        let restored = old.start(plan);
+        assert!(!restored.amphibious_silt());
+        assert!(
+            !Layout::capture(plan.city_seed, &restored)
+                .start(plan)
+                .amphibious_silt()
+        );
+    }
     #[test]
     fn layout_version_selects_the_original_grid_for_replay() {
         let plan = sections().next().unwrap().1;

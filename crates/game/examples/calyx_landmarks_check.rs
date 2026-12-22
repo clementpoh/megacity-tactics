@@ -3,6 +3,8 @@
 //! Append `orchard` for the opening, both decks, four details and a live descent.
 //! Use "morning-shift" for the investigation and search, or "personnel" for hiring and squad review.
 //! Append `sections` after the dimensions for all tactical views, or `pax` for the evacuation.
+//! Use `boulevards` for a 14-second city flyover at 30 fps.
+//! Use `title` with a fresh output directory for the menu, settings and first tram stop.
 //! Use `playtests` for city and trial controls, including a remapped shortcut.
 //! Use `amarant` to see the Glasshouse deployment and both terrain views.
 //! Use `areas` instead for one front section per area in registry order.
@@ -14,6 +16,8 @@
 //! Use `readability` for both wings with fog, reverse views and explicit floor selection.
 //! Use `glasshouse` for fixed street, gallery, overview and damage comparisons.
 //! Use `glasshouse-window` for a staged daylight reveal at 30 fps.
+//! Use `residence` for the East apartments, `residence-live` for infiltration, or `residence-breakfast` for the film.
+//! Use `caisson` for the lift junction, `caisson-live` for the rescue or `caisson-shift` for the film.
 //! Use `senate` for the chamber study or `senate-live` for the evacuation.
 //! Use `senate-vote` for the staged roll call at 30 fps.
 //! Use `motion` for a 30 fps inspection reel of moving scenery and damage.
@@ -21,12 +25,18 @@
 //! Use `profile` for CSV frame intervals (area, levels, view, samples, mean, median, p95 in ms).
 //! The offscreen target keeps the capture size independent of display scaling.
 
+#[path = "calyx_landmarks_check/boulevards.rs"]
+mod boulevards;
+#[path = "calyx_landmarks_check/caisson.rs"]
+mod caisson;
 #[path = "calyx_landmarks_check/glasshouse.rs"]
 mod glasshouse;
 #[path = "calyx_landmarks_check/motion.rs"]
 mod motion;
 #[path = "calyx_landmarks_check/profile.rs"]
 mod profile;
+#[path = "calyx_landmarks_check/residence.rs"]
+mod residence;
 #[path = "calyx_landmarks_check/senate.rs"]
 mod senate;
 
@@ -84,6 +94,16 @@ fn main() {
         std::time::Duration::from_secs_f32(1. / 30.),
     ))
     .add_systems(PostStartup, setup);
+    if matches!(mode.as_deref(), Some("residence" | "residence-breakfast")) {
+        residence::setup(&mut app, mode.as_deref() == Some("residence-breakfast"));
+        app.run();
+        return;
+    }
+    if matches!(mode.as_deref(), Some("caisson" | "caisson-shift")) {
+        caisson::setup(&mut app, mode.as_deref() == Some("caisson-shift"));
+        app.run();
+        return;
+    }
     if matches!(mode.as_deref(), Some("glasshouse" | "glasshouse-window")) {
         glasshouse::setup(&mut app, mode.as_deref() == Some("glasshouse-window"));
         app.run();
@@ -113,6 +133,11 @@ fn main() {
     if mode.as_deref() == Some("morning-shift") {
         app.add_plugins(megacity_tactics::battle_view::MorningShiftPlugin)
             .add_systems(PreUpdate, morning_shift.after(bevy::input::InputSystems));
+    } else if mode.as_deref() == Some("two-taps") {
+        app.world_mut()
+            .resource_mut::<megacity_tactics::battle_view::BattleSim>()
+            .launch(megacity_tactics::playtest::two_taps());
+        app.add_systems(PreUpdate, two_taps.after(bevy::input::InputSystems));
     } else if mode.as_deref() == Some("orchard") {
         app.world_mut()
             .resource_mut::<megacity_tactics::battle_view::BattleSim>()
@@ -136,6 +161,8 @@ fn main() {
         mode.as_deref(),
         Some(
             "pax"
+                | "caisson-live"
+                | "residence-live"
                 | "senate-live"
                 | "amarant"
                 | "sections"
@@ -186,6 +213,8 @@ fn main() {
         } else {
             megacity_tactics::playtest::sections()
                 .filter(|(name, _)| match mode.as_deref() {
+                    Some("residence-live") => *name == "residence",
+                    Some("caisson-live") => *name == "caisson",
                     Some("senate-live") => *name == "senate",
                     Some(only @ ("amarant" | "pax")) => *name == only,
                     _ => true,
@@ -203,6 +232,17 @@ fn main() {
             .add_systems(
                 Update,
                 study.after(megacity_tactics::fog::apply_terrain_fog),
+            );
+    } else if mode.as_deref() == Some("boulevards") {
+        boulevards::setup(&mut app);
+    } else if mode.as_deref() == Some("title") {
+        let saves = app.world().resource::<Output>().0.join("saves");
+        app.add_plugins((CityPlugin, megacity_tactics::city::TitlePlugin(saves)))
+            .add_systems(
+                PreUpdate,
+                title
+                    .after(bevy::input::InputSystems)
+                    .before(bevy::ui::UiSystems::Focus),
             );
     } else if mode.as_deref() == Some("playtests") {
         app.add_plugins(CityPlugin).add_systems(
@@ -469,6 +509,50 @@ fn setup(
     ));
 }
 
+fn title(
+    mut window: Single<&mut Window>,
+    (mut keys, mut mouse): (
+        ResMut<ButtonInput<KeyCode>>,
+        ResMut<ButtonInput<MouseButton>>,
+    ),
+    mut frame: Local<usize>,
+    mut commands: Commands,
+    camera: Single<&RenderTarget, With<Camera3d>>,
+    out: Res<Output>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    *frame += 1;
+    keys.reset_all();
+    match *frame {
+        48 | 95 | 117 | 156 => capture(&mut commands, &camera, &out, *frame),
+        98 => keys.press(KeyCode::ArrowDown),
+        100 => keys.press(KeyCode::Enter),
+        119 => keys.press(KeyCode::Escape),
+        125 => {
+            // setup() renders into an image at logical resolution, even on Retina.
+            let size = window.size();
+            let scale = (size.y / 720.).min(size.x / 880.).max(0.35);
+            let point = Vec2::new(
+                (size.x * 0.245).max(226. * scale),
+                size.y * 0.5 + 23. * scale,
+            );
+            window.set_physical_cursor_position(Some(point.as_dvec2()));
+            mouse.press(MouseButton::Left);
+        }
+        126 => {
+            mouse.reset_all();
+            assert!(
+                out.0.join("saves/daymark-001.json").is_file(),
+                "New Campaign click did not open a slot"
+            );
+        }
+        166 => {
+            exit.write(AppExit::Success);
+        }
+        _ => {}
+    }
+}
+
 fn playtests(
     mut frame: Local<usize>,
     mut keys: ResMut<ButtonInput<KeyCode>>,
@@ -594,6 +678,63 @@ fn capture(commands: &mut Commands, camera: &RenderTarget, out: &Output, n: usiz
             camera.as_image().expect("offscreen camera").clone(),
         ))
         .observe(save_to_disk(out.0.join(format!("{n:04}.png"))));
+}
+
+// The entry view, lift recognition and interception deadline with normal fog.
+fn two_taps(
+    mut sim: ResMut<megacity_tactics::battle_view::BattleSim>,
+    mut frame: Local<usize>,
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    mut commands: Commands,
+    camera: Single<&RenderTarget, With<Camera3d>>,
+    out: Res<Output>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    use sim::{
+        battle::{
+            Command,
+            taps::{LAST, LIFT, Passage, bay},
+        },
+        turn::UnitId,
+    };
+    *frame += 1;
+    keys.reset_all();
+    match *frame {
+        45 | 125 | 215 => capture(&mut commands, &camera, &out, *frame),
+        50 => {
+            for _ in 0..36 {
+                let unit = UnitId(1);
+                let b = sim.battle().unwrap();
+                let from = b.unit(unit).unwrap().pos();
+                if from == bay(LIFT) {
+                    break;
+                }
+                let grid = sim.state().grid();
+                let path =
+                    sim::path::find_path(grid, from, bay(LIFT), |p| !b.grid_free(p)).unwrap();
+                let cmd = Command::Move {
+                    unit,
+                    to: path.steps[0],
+                };
+                let legal = b.check(grid, cmd).is_ok();
+                sim.send(if legal { cmd } else { Command::EndTurn });
+            }
+        }
+        140 => {
+            for _ in 0..45 {
+                let b = sim.battle().unwrap();
+                if b.two_taps().unwrap().passage == Passage::Walking(LAST) {
+                    break;
+                }
+                sim.send(Command::EndTurn);
+            }
+        }
+        75 | 150 => keys.press(KeyCode::KeyO),
+        245 => {
+            exit.write(AppExit::Success);
+        }
+        _ => {}
+    }
 }
 
 fn morning_shift(

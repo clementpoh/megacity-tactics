@@ -1456,6 +1456,7 @@ fn pax_starts_in_the_field_without_an_extra_decision() {
     app.update();
     assert!(shows(&mut app, "Pax Silver"));
     assert!(shows(&mut app, "Silver takes priority"));
+    assert!(shows(&mut app, "Amarant · sheltering staff"));
     assert!(shows(&mut app, "Civilians safe  0/3"));
     let wide = *app.world().resource::<CameraTarget>();
     let world = app.world_mut();
@@ -1474,5 +1475,68 @@ fn pax_starts_in_the_field_without_an_extra_decision() {
     assert_eq!(
         app.world().resource::<BattleSim>().log(),
         &[sim::replay::Command::Battle(Command::EndTurn)]
+    );
+}
+
+#[test]
+fn two_taps_standalone_marks_the_lift_and_traces_from_the_agent_menu() {
+    use sim::{
+        battle::taps::{LIFT, Lead, bay},
+        turn::UnitId,
+    };
+    let mut app = battle();
+    let dir = tempfile::tempdir().unwrap();
+    {
+        let mut sim = app.world_mut().resource_mut::<BattleSim>();
+        sim.record_to(dir.path().into());
+        sim.launch(megacity_tactics::playtest::two_taps());
+    }
+    app.update();
+    press(&mut app, KeyCode::KeyO);
+    assert_eq!(app.world().resource::<CameraTarget>().focus, (5.5, 0.5));
+    let unit = UnitId(1);
+    {
+        let mut sim = app.world_mut().resource_mut::<BattleSim>();
+        // Stop one step short so the agent has AP to investigate on arrival.
+        for _ in 0..40 {
+            let b = sim.battle().unwrap();
+            let from = b.unit(unit).unwrap().pos();
+            if from == bay(LIFT) {
+                break;
+            }
+            let grid = sim.state().grid();
+            let path = sim::path::find_path(grid, from, bay(LIFT), |p| !b.grid_free(p)).unwrap();
+            let step = Command::Move {
+                unit,
+                to: path.steps[0],
+            };
+            let advance =
+                b.check(grid, step).is_ok() && (path.steps.len() > 1 || b.round_number() > 1);
+            sim.send(if advance { step } else { Command::EndTurn });
+            assert_eq!(sim.refusal(), None);
+        }
+    }
+    app.update();
+    assert!(shows(&mut app, "Lift log matches Tomas"));
+    press(&mut app, KeyCode::Enter);
+    press(&mut app, KeyCode::Enter);
+    assert!(shows(&mut app, "Follow signal"));
+    press(&mut app, KeyCode::Enter);
+    app.update();
+    assert!(shows(&mut app, "Signal traced to B42"));
+    let sim = app.world().resource::<BattleSim>();
+    let t = sim.battle().unwrap().two_taps().unwrap();
+    assert_eq!(t.lead, Lead::Manifest);
+    assert!(t.traced);
+    let path = std::fs::read_dir(dir.path())
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let playback = megacity_tactics::playtest::replay_file(&path).unwrap();
+    assert_eq!(
+        sim::replay::state_hash(&playback),
+        sim::replay::state_hash(sim.state())
     );
 }

@@ -76,6 +76,21 @@ fn complete_dispatches_replay_through_their_outcomes() {
                 sim.log().len(),
                 b.objective().status(b)
             );
+            if name == "pax" {
+                let security = b
+                    .responders()
+                    .iter()
+                    .find(|t| t.assignment == sim::battle::Assignment::StaffSafety)
+                    .unwrap();
+                assert_eq!(
+                    security.progress,
+                    if idle {
+                        sim::factions::Progress::Assigned
+                    } else {
+                        sim::factions::Progress::Assisted
+                    }
+                );
+            }
             if (b.outcome() == Some(Outcome::SquadWon)) == idle
                 || (!idle && plan.task == Task::Rescue && calls == 0)
             {

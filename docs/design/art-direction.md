@@ -95,6 +95,10 @@ The [Glasshouse’s Seedling Walk](fittings.md#glasshouse-visual-study) is our f
 
 The [Senate study](fittings.md#senate-visual-study) takes its circular colonnade and shallow dome from the [Hub exterior painting](../../art/concepts/hq-hub-v1-agy.jpg). Inside, crimson banners frame the clock above the speaker’s box. An abandoned speech and a cup of tea bring the scale back down to one person. From above, the near galleries cut away and the brass sill separates the playable floor from the public benches.
 
+The [Caisson lift junction](fittings.md#caisson-visual-study) follows the [three night shift paintings](../../art/concepts/caisson/README.md). Rows of amber lamps give the vaults a common horizon. Look down past the iron bridge to see the lower crossings. The green meter booth has an ochre roof that reads from above and three lights that identify it from the stair. At the entrance, two cards beside the time clock carry the same pattern of holes.
+
+At the [East apartments](fittings.md#east-apartments-visual-study), look across the court for washing, flower boxes and a row of blue doors under round lamps. One door has a pale patch where the nameplate should be. The [breakfast paintings](../../art/concepts/east-apartments/README.md) put the tray outside that door. In play the delivery waits at the lift. Two cups are still steaming beside a single key.
+
 Use the same review process for each major location in Daymark.
 
 1. **Write a short scene brief.** Pick architectural or photographic references and say what each contributes. Describe the scale, materials, source of light and signs of use. Who comes here on an ordinary day? What did they leave unfinished?
@@ -124,6 +128,10 @@ Use the [fitting dimensions](fittings.md) when composing an interior. Pick a bas
 ## Interface as paperwork
 
 The prototype keeps immediate dispatch on the miniature. A numbered cream dossier sits next to the building, and incoming letters carry a sender and a tilted stamp. Internal case files and the restoration ledger carry VIGIL. The ledger sits beside a cutaway of headquarters. Incoming letters address the Bureau of Civic Assurance. Keep the old office’s full name and Project CALYX for the archive reveal. An open room shows its fittings where a shutter used to be. The sealed archive retains its red seal.
+
+The overhead camera looks down across Market ward to the Hub, with the Conservancy and House Amarant clear of the incident cards. Four copper-roofed platforms mark the elevated loop. Striped pergolas and flowering trees pick out the inner boulevards. Lantern roofs break up the outer rings. The title camera sees the same streets at dusk.
+
+Run `cargo run --example calyx_landmarks_check -- /tmp/daymark-map 1440 810` to inspect the map and landmark tour. Append `boulevards` with a separate output directory for a 420-frame flyover at 30 fps, without the map controls.
 
 Pedestrians circle the Hub promenade and taxis take the next ring. Water moves down the Conservancy steps and three bands turn around Panorama. These are visual cues that the city is occupied, independent of the campaign clock.
 

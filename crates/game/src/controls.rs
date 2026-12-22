@@ -92,6 +92,10 @@ use Bind::*;
 pub const DISTRICTS: [Bind; 9] = [One, Two, Three, Four, Five, Six, Seven, Eight, Nine];
 pub const BACK: KeyCode = KeyCode::Escape;
 pub const CONFIRM: KeyCode = KeyCode::Enter;
+// The title screen has fixed navigation, independent of in-mission bindings.
+pub(crate) const TITLE_NEXT: [KeyCode; 2] = [KeyCode::ArrowDown, KeyCode::Tab];
+pub(crate) const TITLE_PREVIOUS: KeyCode = KeyCode::ArrowUp;
+pub(crate) const TITLE_ACCEPT: [KeyCode; 2] = [CONFIRM, KeyCode::Space];
 pub const SELECT: MouseButton = MouseButton::Left;
 pub const CONTEXT: MouseButton = MouseButton::Right;
 

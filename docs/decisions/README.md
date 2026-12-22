@@ -8,7 +8,7 @@ Each architecture decision record (ADR) keeps its original number and history. F
 
 For current dispatch, filing and payment rules, read 0033, 0035 and 0038 together. The real-time clock in 0002 is a longer-term direction.
 
-[0002 City time and fixed ticks](0002-real-time-city-on-fixed-ticks.md) · [0015 First day-based campaign](0015-minimal-city-layer.md) · [0033 Addresses and restoration](0033-city-sites-and-restoration.md) · [0012 Scrutiny and press](0012-scrutiny.md) · [0035 Mission consequences and disclosure](0035-mission-consequences.md) · [0038 Funding, secrecy and spread](0038-campaign-pressure.md) · [0042 Tiered policing](0042-tiered-policing.md)
+[0002 City time and fixed ticks](0002-real-time-city-on-fixed-ticks.md) · [0015 First day-based campaign](0015-minimal-city-layer.md) · [0033 Addresses and restoration](0033-city-sites-and-restoration.md) · [0012 Scrutiny and press](0012-scrutiny.md) · [0035 Mission consequences and disclosure](0035-mission-consequences.md) · [0038 Funding, secrecy and spread](0038-campaign-pressure.md) · [0042 Tiered policing](0042-tiered-policing.md) · [0049 Independent field teams](0049-independent-field-teams.md)
 
 [Design](../design/campaign.md) · [Rules and tests](../design/implemented.md#campaign-and-consequences)
 

@@ -5,6 +5,7 @@ use crate::{Look, Shade, Shape};
 use bevy::prelude::*;
 use sim::sites::{Architecture, Area, Location};
 pub(crate) mod basins;
+pub(crate) mod caisson;
 mod glasshouse;
 mod hardware;
 mod identity;
@@ -15,6 +16,7 @@ pub(crate) mod orchard;
 mod plants;
 use super::texture::Finish as Skin;
 mod remains;
+pub(crate) mod residence;
 pub(crate) mod senate;
 mod surround;
 mod tiles;
@@ -356,6 +358,8 @@ fn mesh(kind: Piece) -> (Mesh, Option<Mesh>) {
     (m.mesh(), moving.surfaces().next().map(|(_, mesh)| mesh))
 }
 pub(crate) struct Fittings {
+    apartment: residence::Apartment,
+    junction: caisson::Junction,
     chamber: senate::Furniture,
     nursery: glasshouse::Nursery,
     hardware: hardware::Hardware,
@@ -386,6 +390,8 @@ impl Fittings {
             }
         }
         Self {
+            apartment: residence::Apartment::new(meshes, materials),
+            junction: caisson::Junction::new(meshes, materials),
             chamber: senate::Furniture::new(meshes, materials),
             nursery: glasshouse::Nursery::new(meshes, materials, images.as_deref_mut()),
             hardware: hardware::Hardware::new(meshes),
@@ -502,9 +508,13 @@ impl Fittings {
                     .with_scale(Vec3::new(0.22, 0.08, 0.22)),
             ));
         }
-        if site.is_some_and(|s| s.area() == Area::Assembly)
-            && let Some(frame) = self.chamber.install(entity, fit, pos)
-        {
+        let custom = match site.map(|s| s.area()) {
+            Some(Area::Residence) => self.apartment.install(entity, fit, pos),
+            Some(Area::Assembly) => self.chamber.install(entity, fit, pos),
+            Some(Area::Tunnels) => self.junction.install(entity, fit, pos),
+            _ => None,
+        };
+        if let Some(frame) = custom {
             mesh = Mesh3d(frame);
             paint.0 = self.finish.clone();
         } else if let Fitting::Furniture(piece) = fit {

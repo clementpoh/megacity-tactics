@@ -44,8 +44,8 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 | `crates/game/src/view.rs`, `camera.rs`, `cutaway.rs` | Which level is shown, the orbit camera and the cutaway of obstructing scenery. Presentation state only (ADR 0006): none of it changes sight or fog memory. |
 | `crates/game/src/fog.rs`, `combat_log.rs`, `results.rs` | Fog drawing and terrain memory, the combat log from sim events, and the results and filing screen. |
 | `crates/game/src/models/`, `destruction/`, `mechanisms.rs`, `lighting.rs`, `atmosphere.rs`, `ambience.rs`, `water.rs` | Visuals and sound: Sculta-authored models (source in `art/sculta/`), animation, debris and wear, moving fixtures, daylight, weather and room tone. Presentation only. |
-| `crates/game/src/city.rs`, `city/` | The city map of Daymark: districts, landmarks, the HUD with dossiers and correspondence, the office, and `fittings/`, the reusable pieces for tactical interiors. The game starts here. |
-| `crates/game/src/saves.rs` | The versioned campaign journal (`saves/campaign.json` by default), replayed through the same command boundaries as live play. |
+| `crates/game/src/city.rs`, `city/` | The city map of Daymark: districts, landmarks, the HUD with dossiers and correspondence, the office, and `fittings/`, the reusable pieces for tactical interiors. The title menu in `city/title.rs` shares the city view. |
+| `crates/game/src/saves.rs` | The versioned campaign journal (new slots in `saves/`), replayed through the same command boundaries as live play. |
 | `crates/game/src/playtest.rs` | Tactical recordings in `playtests/`, the standalone `--section` cases and `--replay`. |
 | `crates/game/src/controls.rs` | Keyboard bindings and the overrides in `saves/controls.json`. Only commands enter mission journals. |
 | `art/`, `scripts/` | Concept art, portraits and model sources; asset build scripts (`build-models.sh`, `texture_*.py`) and the gates (`check.sh`, `check_implemented.py`). |
@@ -106,7 +106,7 @@ The prototype mission milestone is done: a 3D grid, a squad of 4 with AP carryov
 ## Commands
 
 ```sh
-cargo run              # run the game (campaign save in saves/campaign.json)
+cargo run              # open the title menu
 cargo run -- --campaign <file>  # use another campaign save
 cargo run -- --opening <file>   # start or resume The Morning Shift campaign (ADR 0039)
 cargo run -- --section <name>   # play one standalone section case

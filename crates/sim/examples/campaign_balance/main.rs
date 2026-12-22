@@ -1,7 +1,7 @@
 //! Deterministic campaign comparison. One CSV row per seed and policy.
 mod orders;
 use sim::{
-    battle::Outcome,
+    battle::{Outcome, withdrawal::Fate},
     city::{Campaign, CityEvent, Pacing, prototype_districts},
     headquarters::{Room, RoomStatus},
     heat::DistrictId,
@@ -45,8 +45,33 @@ impl Policy {
     }
 }
 
+// Change one decision at a time, keeping all five policies in every run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Variant {
+    Team,
+    FirstOut,
+    SkipFourth,
+    PreCover,
+    PreTeams,
+}
+
 #[derive(Default, Debug, PartialEq, Eq)]
 struct Metrics {
+    extracted: u32,
+    secured: u32,
+    left: u32,
+    found: u32,
+    returned: u32,
+    patient_deaths: u32,
+    pax_sent: u32,
+    pax_present: u32,
+    listed: u32,
+    fulfilled: u32,
+    pax_listed: u32,
+    pax_fulfilled: u32,
+    skipped: u32,
+    witness_filings: u32,
+    construction: i64,
     conflicts: u32,
     alarm_wins: u32,
     peak_spread: u8,
@@ -73,13 +98,61 @@ struct Metrics {
     witnesses: u64,
 }
 
+impl Metrics {
+    fn record_field(
+        &mut self,
+        report: &sim::results::MissionReport,
+        pax: bool,
+    ) -> Result<(), String> {
+        let field = report
+            .field
+            .as_ref()
+            .ok_or("missing campaign withdrawal report")?;
+        for (_, fate) in &field.agents {
+            match fate {
+                Fate::Extracted => self.extracted += 1,
+                Fate::Recovered => self.secured += 1,
+                Fate::Missing => self.left += 1,
+                Fate::Dead => {}
+            }
+        }
+        if let Some((_, fate)) = field.survivor {
+            self.found += 1;
+            match fate {
+                Fate::Extracted | Fate::Recovered => self.returned += 1,
+                Fate::Dead => self.patient_deaths += 1,
+                Fate::Missing => {}
+            }
+        }
+        self.pax_present += u32::from(pax);
+        if let Some(contract) = report.protection {
+            self.listed += 1;
+            self.fulfilled += u32::from(contract.fulfilled);
+            self.pax_listed += u32::from(pax);
+            self.pax_fulfilled += u32::from(pax && contract.fulfilled);
+        }
+        self.witness_filings += u32::from(report.cover_up_cost > report.injury_cost);
+        Ok(())
+    }
+
+    fn hire_cost(&self) -> i64 {
+        i64::from(self.recruits - self.aid) * i64::from(sim::soldiers::RECRUIT_COST)
+    }
+}
+
 fn trial(
     seed: u64,
     days: u32,
     policy: Policy,
     pacing: Pacing,
+    variant: Variant,
 ) -> Result<(Campaign, Metrics), String> {
     let (mut city, _) = Campaign::with_pacing(prototype_districts(), seed, pacing);
+    if variant == Variant::PreCover {
+        city.preserve_pre_contract_days(u64::from(days));
+    } else if variant == Variant::PreTeams {
+        city.preserve_pre_team_days(u64::from(days));
+    }
     let mut m = Metrics::default();
     for day in 1..=days {
         while policy != Policy::Passive
@@ -102,6 +175,7 @@ fn trial(
             && city.funding() >= room.price()
         {
             city.restore(room).map_err(|e| format!("{e:?}"))?;
+            m.construction += i64::from(room.price());
         }
         if city
             .districts()
@@ -116,14 +190,20 @@ fn trial(
         let mut settled = None;
         if city.roster().lineup(city.day()).is_none() {
             m.grounded += 1
+        } else if variant == Variant::SkipFourth && day % 4 == 0 && policy.district(&city).is_some()
+        {
+            m.skipped += 1;
         } else if let Some(d) = policy.district(&city) {
             let mut attempt = city.clone();
             let plan = attempt.launch(d).map_err(|e| format!("{e:?}"))?;
             if let Some(report) = orders::run(
                 plan,
+                attempt.start_operation(plan),
                 policy == Policy::Aggressive,
-                format_args!("policy={policy:?} day={day} pacing={pacing:?}"),
+                variant == Variant::FirstOut,
+                format_args!("policy={policy:?} day={day} pacing={pacing:?} variant={variant:?}"),
             )? {
+                m.record_field(&report, plan.team == Some(sim::sites::PAX))?;
                 if report.outcome == Some(Outcome::SquadWon) {
                     m.alarm_wins += u32::from(city.secrecy() <= sim::pressure::PANIC_LEVEL);
                     m.wins += 1
@@ -144,9 +224,14 @@ fn trial(
                         .copied()
                         .map(u64::from)
                         .sum::<u64>();
+                let filing = if report.cover_up_cost == 0 {
+                    Disclosure::Suppress
+                } else {
+                    policy.disclosure()
+                };
                 settled = Some(
                     attempt
-                        .debrief_with(&report, policy.disclosure())
+                        .debrief_with(&report, filing)
                         .map_err(|e| format!("{e:?}"))?,
                 );
                 city = attempt;
@@ -161,6 +246,7 @@ fn trial(
         };
         for e in events {
             match e {
+                CityEvent::TeamSent(order) if order.faction == sim::sites::PAX => m.pax_sent += 1,
                 CityEvent::IncidentIgnored { .. } => m.ignored += 1,
                 CityEvent::InquiryOpened { .. } => m.inquiries += 1,
                 CityEvent::Expose { funding_cut, .. } => {
@@ -192,12 +278,25 @@ fn trial(
             m.peak_heat = m.peak_heat.max(city.heat(d.id))
         }
     }
+    let expected = i64::from(sim::city::START_FUNDING)
+        + i64::from(days) * i64::from(sim::city::DAILY_GRANT)
+        + m.payments
+        - m.suppressed
+        - m.claims
+        - m.cuts
+        - m.hire_cost()
+        - m.construction;
+    if i64::from(city.funding()) != expected || city.day() != u64::from(days) + 1 {
+        return Err(format!(
+            "unbalanced campaign: {seed} {policy:?} {variant:?}"
+        ));
+    }
     Ok((city, m))
 }
 
 fn main() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
-    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current]";
+    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams]";
     let count = args
         .next()
         .map_or(Ok(100), |s| s.parse::<u64>())
@@ -217,12 +316,18 @@ fn main() -> Result<(), String> {
         "current" => Pacing::CurrentFrom(1),
         _ => return Err(usage.into()),
     };
+    let label = args.next().unwrap_or_else(|| "team".into());
+    let variant = match label.as_str() {
+        "team" => Variant::Team,
+        "first-out" => Variant::FirstOut,
+        "skip-fourth" => Variant::SkipFourth,
+        "pre-cover" => Variant::PreCover,
+        "pre-teams" => Variant::PreTeams,
+        _ => return Err(usage.into()),
+    };
     if count == 0 || days == 0 || args.next().is_some() {
         return Err(usage.into());
     }
-    println!(
-        "seed,policy,days,funding,debt_days,standing,water,heat,peak_heat,inquiries,exposes,wins,losses,stalls,ignored,rooms,hq_day,damage,witnesses,dead,wounded,recruits,grounded,suppression,claims,cuts,stall_combat,stall_rescue,stall_investigation,stall_containment,stall_infiltration,stall_evacuation,secrecy,spread,worst_spread,payments,aid,hire_cost,peak_spread,cohort,conflicts,alarm_wins"
-    );
     for seed in start..=start.checked_add(count - 1).ok_or(usage)? {
         for policy in [
             Policy::Passive,
@@ -231,7 +336,7 @@ fn main() -> Result<(), String> {
             Policy::Transparent,
             Policy::Political,
         ] {
-            let (c, m) = trial(seed, days, policy, pacing)?;
+            let (c, m) = trial(seed, days, policy, pacing, variant)?;
             let standing = c.standings().map(|(_, s)| i64::from(s)).sum::<i64>();
             let heat = c
                 .districts()
@@ -245,38 +350,92 @@ fn main() -> Result<(), String> {
             };
             let spread = levels().sum::<u32>();
             let worst = levels().max().unwrap_or_default();
-            let tasks = m.stalled_by_task.map(|n| n.to_string()).join(",");
-            println!(
-                "{seed},{policy:?},{days},{},{},{standing},{},{heat},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{tasks},{},{spread},{worst},{},{},{},{},{cohort},{},{}",
-                c.funding(),
-                m.debt_days,
-                c.standing(WATER_MONOPOLY),
-                m.peak_heat,
-                m.inquiries,
-                m.exposes,
-                m.wins,
-                m.losses,
-                m.stalls,
-                m.ignored,
-                m.rooms,
-                m.finished,
-                m.damage,
-                m.witnesses,
-                c.roster().losses(),
-                m.wounded,
-                m.recruits,
-                m.grounded,
-                m.suppressed,
-                m.claims,
-                m.cuts,
-                c.secrecy(),
-                m.payments,
-                m.aid,
-                i64::from(m.recruits - m.aid) * i64::from(sim::soldiers::RECRUIT_COST),
-                m.peak_spread,
-                m.conflicts,
-                m.alarm_wins
-            );
+            // Keep each heading beside its source. All text values come from
+            // fixed policy names and validated command-line choices.
+            let row = [
+                ("seed", seed.to_string()),
+                ("policy", format!("{policy:?}")),
+                ("days", days.to_string()),
+                ("funding", c.funding().to_string()),
+                ("debt_days", m.debt_days.to_string()),
+                ("standing", standing.to_string()),
+                ("water", c.standing(WATER_MONOPOLY).to_string()),
+                ("heat", heat.to_string()),
+                ("peak_heat", m.peak_heat.to_string()),
+                ("inquiries", m.inquiries.to_string()),
+                ("exposes", m.exposes.to_string()),
+                ("wins", m.wins.to_string()),
+                ("losses", m.losses.to_string()),
+                ("stalls", m.stalls.to_string()),
+                ("ignored", m.ignored.to_string()),
+                ("rooms", m.rooms.to_string()),
+                ("hq_day", m.finished.to_string()),
+                ("damage", m.damage.to_string()),
+                ("witnesses", m.witnesses.to_string()),
+                ("dead", c.roster().losses().to_string()),
+                ("wounded", m.wounded.to_string()),
+                ("recruits", m.recruits.to_string()),
+                ("grounded", m.grounded.to_string()),
+                ("suppression", m.suppressed.to_string()),
+                ("claims", m.claims.to_string()),
+                ("cuts", m.cuts.to_string()),
+                (
+                    "stall_combat",
+                    m.stalled_by_task[sim::objectives::Task::Combat as usize].to_string(),
+                ),
+                (
+                    "stall_rescue",
+                    m.stalled_by_task[sim::objectives::Task::Rescue as usize].to_string(),
+                ),
+                (
+                    "stall_investigation",
+                    m.stalled_by_task[sim::objectives::Task::Investigation as usize].to_string(),
+                ),
+                (
+                    "stall_containment",
+                    m.stalled_by_task[sim::objectives::Task::Containment as usize].to_string(),
+                ),
+                (
+                    "stall_infiltration",
+                    m.stalled_by_task[sim::objectives::Task::Infiltration as usize].to_string(),
+                ),
+                (
+                    "stall_evacuation",
+                    m.stalled_by_task[sim::objectives::Task::Evacuation as usize].to_string(),
+                ),
+                ("secrecy", c.secrecy().to_string()),
+                ("spread", spread.to_string()),
+                ("worst_spread", worst.to_string()),
+                ("payments", m.payments.to_string()),
+                ("aid", m.aid.to_string()),
+                ("hire_cost", m.hire_cost().to_string()),
+                ("peak_spread", m.peak_spread.to_string()),
+                ("cohort", cohort.to_string()),
+                ("conflicts", m.conflicts.to_string()),
+                ("alarm_wins", m.alarm_wins.to_string()),
+                ("variant", label.to_string()),
+                ("roster", c.roster().members().len().to_string()),
+                ("missing", c.roster().missing().len().to_string()),
+                ("extracted", m.extracted.to_string()),
+                ("secured", m.secured.to_string()),
+                ("left", m.left.to_string()),
+                ("found", m.found.to_string()),
+                ("returned", m.returned.to_string()),
+                ("patient_deaths", m.patient_deaths.to_string()),
+                ("pax_sent", m.pax_sent.to_string()),
+                ("pax_present", m.pax_present.to_string()),
+                ("listed", m.listed.to_string()),
+                ("fulfilled", m.fulfilled.to_string()),
+                ("pax_listed", m.pax_listed.to_string()),
+                ("pax_fulfilled", m.pax_fulfilled.to_string()),
+                ("skipped", m.skipped.to_string()),
+                ("witness_filings", m.witness_filings.to_string()),
+                ("construction", m.construction.to_string()),
+            ];
+            if seed == start && policy == Policy::Passive {
+                println!("{}", row.each_ref().map(|(key, _)| *key).join(","));
+            }
+            println!("{}", row.map(|(_, value)| value).join(","));
         }
     }
     Ok(())
@@ -287,7 +446,13 @@ mod tests {
     use super::*;
     #[test]
     fn passive_grants_pay_for_every_room() -> Result<(), String> {
-        let (c, m) = trial(1, 25, Policy::Passive, Pacing::CurrentFrom(1))?;
+        let (c, m) = trial(
+            1,
+            25,
+            Policy::Passive,
+            Pacing::CurrentFrom(1),
+            Variant::Team,
+        )?;
         assert_eq!((m.rooms, m.wins, m.losses, m.stalls), (4, 0, 0, 0));
         assert_eq!(
             c.funding(),
@@ -299,42 +464,134 @@ mod tests {
     }
     #[test]
     fn same_seed_replays_the_campaign() -> Result<(), String> {
-        let first = trial(1, 3, Policy::Discreet, Pacing::CurrentFrom(1))?;
+        let first = trial(
+            1,
+            3,
+            Policy::Discreet,
+            Pacing::CurrentFrom(1),
+            Variant::Team,
+        )?;
         assert!(first.1.wins + first.1.losses > 0);
         assert_eq!(first.0.day(), 4);
         assert_eq!(
             first,
-            trial(1, 3, Policy::Discreet, Pacing::CurrentFrom(1))?
+            trial(
+                1,
+                3,
+                Policy::Discreet,
+                Pacing::CurrentFrom(1),
+                Variant::Team
+            )?
         );
         Ok(())
     }
 
     #[test]
-    fn previously_stuck_courier_seal_and_escort_finish_under_fog() -> Result<(), String> {
-        // Historical schedule isolates routing. The original driver stalled
-        // on infiltration, containment and rescue respectively.
-        for (seed, policy) in [
-            (1, Policy::Discreet),
-            (3, Policy::Discreet),
-            (4, Policy::Political),
+    fn controls_change_withdrawal_attendance_or_cover() -> Result<(), String> {
+        let run = |variant| trial(1, 4, Policy::Discreet, Pacing::CurrentFrom(1), variant);
+        let (_, team) = run(Variant::Team)?;
+        assert_eq!(
+            (team.extracted, team.secured, team.left, team.listed),
+            (12, 4, 0, 4)
+        );
+
+        let (city, early) = run(Variant::FirstOut)?;
+        assert_eq!(
+            (early.left, early.recruits, city.roster().missing().len()),
+            (7, 4, 7)
+        );
+
+        let (_, skipped) = run(Variant::SkipFourth)?;
+        assert_eq!((skipped.skipped, skipped.wins, skipped.ignored), (1, 3, 2));
+
+        let (coverage, escorts) = run(Variant::PreTeams)?;
+        assert_eq!((escorts.listed, escorts.pax_present), (4, 1));
+        let mut next = coverage;
+        let district = Policy::Discreet.district(&next).ok_or("no incident")?;
+        let plan = next
+            .launch(district)
+            .map_err(|error| format!("{error:?}"))?;
+        assert!(matches!(
+            plan.response,
+            sim::city::ResponseRules::Teams { .. }
+        ));
+
+        let (_, earlier) = run(Variant::PreCover)?;
+        assert_eq!(
+            (earlier.listed, earlier.pax_present, earlier.extracted),
+            (0, 1, 12)
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn historical_routes_withdraw_under_fog() -> Result<(), String> {
+        // Seed 3, day 4: the Hospital worker is safe at the deadline.
+        // The last agent reaches the exit only in the diagnostic extension.
+        for (seed, policy, wins, late_rescues) in [
+            (1, Policy::Discreet, 25, 0),
+            (3, Policy::Discreet, 24, 1),
+            (4, Policy::Political, 25, 0),
         ] {
-            let (_, m) = trial(seed, 25, policy, Pacing::Original)?;
-            assert_eq!((m.stalls, m.wins + m.losses), (0, 25), "seed {seed}");
+            let (_, m) = trial(seed, 25, policy, Pacing::Original, Variant::Team)?;
+            assert_eq!(
+                (m.wins, m.losses, m.stalls),
+                (wins, 0, late_rescues),
+                "seed {seed}"
+            );
+            assert_eq!(
+                m.stalled_by_task[sim::objectives::Task::Rescue as usize],
+                late_rescues
+            );
         }
         Ok(())
     }
 
     #[test]
-    fn courier_can_clear_the_control_gallery_on_return() -> Result<(), String> {
-        // Day 22. A visiting crew member stands on the only return route.
-        let (_, m) = trial(12, 22, Policy::Discreet, Pacing::CurrentFrom(1))?;
-        assert_eq!((m.wins, m.losses, m.stalls), (22, 0, 0));
+    fn failed_infiltration_brings_the_rest_of_the_team_home() -> Result<(), String> {
+        let (city, m) = trial(
+            12,
+            3,
+            Policy::Discreet,
+            Pacing::CurrentFrom(1),
+            Variant::Team,
+        )?;
+        assert_eq!((m.wins, m.losses, m.stalls), (2, 1, 0));
+        assert_eq!(
+            (city.roster().losses(), m.left, m.extracted + m.secured),
+            (2, 0, 10)
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn missing_agent_returns_on_a_later_dispatch() -> Result<(), String> {
+        // Soldier 2 is left on day eight and carried out of Beds on day ten.
+        let (city, m) = trial(
+            2,
+            10,
+            Policy::Discreet,
+            Pacing::CurrentFrom(1),
+            Variant::Team,
+        )?;
+        assert_eq!(
+            (m.left, m.found, m.returned, m.patient_deaths),
+            (1, 1, 1, 0)
+        );
+        assert!(city.roster().missing().is_empty());
+        assert!(
+            city.roster()
+                .members()
+                .iter()
+                .any(|member| member.soldier.id == sim::soldiers::SoldierId(2)
+                    && member.ready_day == city.day() + sim::soldiers::RECOVERY_DAYS)
+        );
         Ok(())
     }
 
     #[test]
     fn a_stall_replays_and_scores_as_a_wait_even_if_the_continuation_wins() -> Result<(), String> {
-        let (city, m) = trial(10, 4, Policy::Aggressive, Pacing::Original)?;
+        let (city, m) = trial(10, 4, Policy::Aggressive, Pacing::Original, Variant::Team)?;
         assert_eq!((m.wins + m.losses, m.stalls, city.day()), (3, 1, 5));
         assert_eq!(
             m.stalled_by_task[sim::objectives::Task::Infiltration as usize],

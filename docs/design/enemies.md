@@ -8,7 +8,7 @@ Provisional, agreed in principle 2026-12-12 (ADR 0018, proposed). Names and numb
 
 | Where | What to expect |
 | --- | --- |
-| Campaign sections | [Silt](../decisions/0020-silt-water-only-movement.md) move through water. [Windows](../decisions/0021-windows-turning-and-shared-sight.md) can turn and share sight. [Spread](campaign.md#what-carries-forward) can change the encounter. |
+| Campaign sections | [Silt](../decisions/0020-silt-water-only-movement.md) dart through water and crawl briefly on land. [Windows](../decisions/0021-windows-turning-and-shared-sight.md) can turn and share sight. [Spread](campaign.md#what-carries-forward) can change the encounter. |
 | Campaign Combat and Investigation | Eligible cases include a [2×2 Stoker](#stoker-field-study). A win can supply tissue for [research](research.md#heat-organ-study). |
 | Standalone field studies | Compare [one-cell and large Stokers](#stoker-field-study) or try the [Bulwark](../decisions/0046-bulwark.md) and [Vatborn](../decisions/0047-vatborn.md). Both Amarant studies stay outside the campaign. |
 
@@ -63,7 +63,7 @@ All three [single-eye forms](../../art/concepts/window-single-eye-lineup-v1-loca
 
 ## Act 2: Below
 
-**Silt.** Small swarmers that move only through water. They start on the map in the prototype. The proposed swarm would rise from flooded cells. A horde that dies fast; electrifying the water clears a street. Little research value beyond the first sample.
+**Silt.** Small amphibious swarmers. They move at normal cost in water and pay double to crawl onto dry cells. On land they arch twice per step and lose their shine. The first turn they end on land leaves them drying. They seek water on their next turn. A second consecutive dry turn kills them. Reaching water immediately resets the count. A single ordinary hit or contact with live water kills them. They start on the map in the prototype. Rising from newly flooded cells remains a proposal.
 
 **Seep.** A growth inside walls, a map part rather than a unit.
 - Each environment phase it spreads one tile along connected water mains and conduits.
@@ -77,6 +77,12 @@ All three [single-eye forms](../../art/concepts/window-single-eye-lineup-v1-loca
 **Stoker (large, longer-term design).** The [playable version](#stoker-field-study) regenerates on dry ground. In the wider design fire would heal it. Steam would hide it from the squad and witnesses alike. Flooding the fire takes its healing away. Evidence: a heat organ, a lead toward the agency's own power.
 
 **Keelworm (act 2 set piece).** One tile wide, three levels tall, living in undercity shafts and moving through floors. Each segment is a target; cutting the middle segment splits it. Evidence: a severed segment.
+
+### Wet-trail variant (proposal)
+
+A later Silt variant could leave temporary wet tiles behind it as it crawls. Other Silt could follow at water speed and recover moisture, carrying a swarm across a gap that would strand a lone crawler. Give the trail a visible fading edge so a player can tell when the route will close. Ordinary Silt leave no trail.
+
+Before prototyping, decide how long the trail lasts, whether it conducts electricity, and how it interacts with drains and permanent pools. Test whether cutting off the leader gives the squad time to escape. Keep this separate from the proposed spawning rule.
 
 ## Act 3: Outside
 
@@ -135,7 +141,7 @@ Each needs its own ADR before it is built:
 - **Folds make remembered cells lie,** against ADR 0013's terrain memory.
 - **Flying** (Murmurations) is not covered by ADR 0007's movement. A jetpack in the agency's backpack slot (ADR 0024) would need the same rule.
 - **Multi-tile bodies** are playable for the Stoker and Bulwark under ADRs 0041 and 0046.
-- **Water-only movement** (Silt): a creature that moves only through flooded cells. Built in ADR 0020 (proposed): Silt step only into water and die in electrified water. Spawning is not built yet.
+- **Amphibious movement** is built under [ADR 0020](../decisions/0020-silt-water-only-movement.md). Silt prefer water, can crawl between pools and die in live water. Spawning is still proposed.
 - **Civilians turning into enemies** (Windows): built in ADR 0021 (proposed). A hidden Window turns at the end of the round after it first witnesses a horror.
 - **Unit loadouts** (ADR 0022): units carry a gear loadout. Nothing in the sim has one yet: every unit has the same melee attack and no gear. Needed before any enemy gear, or any agency gear, can be built. Accepted in ADR 0024 (2026-12-17): six slots (main weapon, a secondary sidearm or melee weapon, armour, two belt, backpack), wearing armour, see [equipment.md](equipment.md).
 - **Gear verbs** (ADR 0022): each gear item that changes play (smoke, breaching, electrifying, jamming) is a rule change with its own ADR when built, not a number in a table.
@@ -145,7 +151,7 @@ Each needs its own ADR before it is built:
 
 Silt and Windows were the first two creatures built. Each introduced a rule the original prototype lacked.
 
-- **Silt** moves only through water. The battle and `path` treated all floor alike, so water-only movement was a new movement rule.
+- **Silt** introduced movement that depends on water, including a limited time on land.
 - **Windows** need two: turning from civilian into enemy, which nothing in the sim did, and sharing sight, an exception to ADR 0013.
 
 The prototype mission places one Silt in standing water north of the utility spine and a hidden Window on the street to the south. The wall keeps civilians from seeing the Silt at the start. Breaking the main can expose it to the street, and cutting the conduit can electrify its water. The Silt and the turned Window have their own silhouettes (ADR 0020 and ADR 0021, both proposed).

@@ -25,7 +25,8 @@ fn main() -> Result<(), String> {
             .ok_or("missing district")?;
         for task in Task::ALL {
             let plan = MissionPlan {
-                tiered_policing: true,
+                response: sim::city::ResponseRules::CURRENT,
+                two_taps: None,
                 contact: None,
                 stoker: None,
                 large_stoker: false,
@@ -44,7 +45,8 @@ fn main() -> Result<(), String> {
                 seed: 17,
             };
             let hash = sim::replay::state_hash(&plan.start());
-            let result = orders::run(plan, true, "policy=Aggressive")?.and_then(|r| r.outcome);
+            let result = orders::run(plan, plan.start(), true, false, "policy=Aggressive")?
+                .and_then(|r| r.outcome);
             println!(
                 "{area:?},{wing:?},{},{},{task:?},{hash},{}",
                 location.key(),

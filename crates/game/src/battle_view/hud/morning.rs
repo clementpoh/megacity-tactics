@@ -13,23 +13,31 @@ pub struct MorningShiftPlugin;
 
 impl Plugin for MorningShiftPlugin {
     fn build(&self, app: &mut App) {
-        app.world_mut()
-            .resource_mut::<BattleSim>()
-            .launch_study(Study::Orchard);
-        app.init_resource::<Inquiry>()
-            .configure_sets(
-                Update,
-                TacticalControls.run_if(not(resource_exists::<Inquiry>)),
-            )
-            .add_systems(
-                Update,
-                (choose, passage, display, place_pins)
-                    .chain()
-                    .after(TacticalControls)
-                    .after(super::frame_squad)
-                    .run_if(resource_exists::<Inquiry>),
-            );
+        register(app);
+        start(app.world_mut());
     }
+}
+
+pub(crate) fn start(world: &mut World) {
+    world
+        .resource_mut::<BattleSim>()
+        .launch_study(Study::Orchard);
+    world.init_resource::<Inquiry>();
+}
+
+pub(crate) fn register(app: &mut App) {
+    app.configure_sets(
+        Update,
+        TacticalControls.run_if(not(resource_exists::<Inquiry>)),
+    )
+    .add_systems(
+        Update,
+        (choose, passage, display, place_pins)
+            .chain()
+            .after(TacticalControls)
+            .after(super::frame_squad)
+            .run_if(resource_exists::<Inquiry>),
+    );
 }
 
 #[derive(Default, Clone, Copy, PartialEq, Eq)]
@@ -233,6 +241,7 @@ const PAPER: Color = Color::srgb(0.98, 0.945, 0.825);
 const TEAL: Color = Color::srgb(0.025, 0.31, 0.29);
 const RUST: Color = Color::srgb(0.64, 0.20, 0.08);
 
+#[allow(clippy::too_many_arguments)]
 fn choose(
     mut commands: Commands,
     mut inquiry: ResMut<Inquiry>,
@@ -246,7 +255,17 @@ fn choose(
         &mut BackgroundColor,
     )>,
     sheets: Query<Entity, With<Sheet>>,
+    trial: Option<Res<crate::city::PlayingTrial>>,
 ) {
+    if trial.is_some() && inquiry.scene == Scene::Platform && keys.just_pressed(BACK) {
+        for entity in &sheets {
+            commands.entity(entity).despawn();
+        }
+        commands.remove_resource::<Inquiry>();
+        commands.remove_resource::<crate::city::PlayingTrial>();
+        commands.insert_resource(BattlePaused);
+        return;
+    }
     if matches!(inquiry.scene, Scene::Boarding | Scene::Gallery) {
         if keys.just_pressed(BACK) {
             inquiry.follow(Action::Restart, &mut sim);
@@ -602,7 +621,7 @@ impl SheetLayout<'_> {
                         p.spawn(fonts.label("Radio live    ·    Lift offline", small, TEAL, true));
                     } else if log {
                         p.spawn(fonts.label("CAISSON    /    DEPARTURES", small, TEAL, true));
-                        for name in ["A. Silva", "J. Okoro", "P. Das", "L. Yip", "M. Bell"] {
+                        for name in sim::city::INSPECTORS.map(sim::city::Inspector::name) {
                             p.spawn(Node {
                                 justify_content: JustifyContent::SpaceBetween,
                                 ..row(4.)

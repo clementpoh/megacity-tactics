@@ -14,6 +14,7 @@ use sim::{
 use std::collections::{BTreeMap, BTreeSet};
 
 struct Memory {
+    first_out: bool,
     map: TileGrid,
     seen: BTreeSet<GridPos>,
     escort_sent: bool,
@@ -51,7 +52,7 @@ fn order(grid: &TileGrid, b: &Battle, actor: &Unit, loud: bool, memory: &mut Mem
     memory.occupied.retain(|&p| !visible(p));
     memory.occupied.extend(
         b.units()
-            .filter(|u| u.side() == Side::Enemy)
+            .filter(|u| u.side() != Side::Squad)
             .map(Unit::pos)
             .chain(b.crowd().present().iter().map(|c| c.pos()))
             .filter(|&p| visible(p)),
@@ -70,6 +71,16 @@ fn order(grid: &TileGrid, b: &Battle, actor: &Unit, loud: bool, memory: &mut Mem
     let from = actor.pos();
     let task = b.objective().task();
     let legal = |c| b.check(grid, c).is_ok();
+    let returning =
+        b.extraction_enabled() && (b.primary_complete() || b.objective().unattainable(b));
+    if returning {
+        if b.holds_field() {
+            return Command::Secure { unit };
+        }
+        if memory.first_out && b.safe_count() > 0 {
+            return Command::Abandon { unit };
+        }
+    }
     if let Some(command) = b
         .units()
         .filter(|u| matches!(u.down(), Some(sim::soldiers::Down::Bleeding(_))))
@@ -81,12 +92,53 @@ fn order(grid: &TileGrid, b: &Battle, actor: &Unit, loud: bool, memory: &mut Mem
     {
         return command;
     }
+    // A located colleague is a public marker, just like a downed squadmate.
+    // Send the nearest free agent. Others can keep clearing the exits.
+    let pickup = b
+        .units()
+        .filter(|u| {
+            returning
+                && !memory.first_out
+                && u.side() == Side::Squad
+                && u.down().is_some()
+                && u.carrier().is_none()
+        })
+        .filter(|patient| {
+            b.units()
+                .filter(|u| u.side() == Side::Squad && u.down().is_none() && !b.carrying(u.id()))
+                .min_by_key(|u| (distance(u.pos(), patient.pos()), u.id()))
+                .is_some_and(|u| u.id() == unit)
+        })
+        .min_by_key(|u| (distance(from, u.pos()), u.id()));
+    if let Some(patient) = pickup {
+        let carry = Command::CarryAgent {
+            unit,
+            target: patient.id(),
+        };
+        match b.check(grid, carry) {
+            Ok(()) => return carry,
+            Err(sim::battle::BattleError::NotEnoughAp) => return Command::EndTurn,
+            _ => {}
+        }
+    } else if returning && grid.is_exit(from) {
+        return Command::Extract { unit };
+    }
     let enemies = || {
         b.units()
             .filter(|u| u.side() == Side::Enemy && visible(u.pos()))
     };
     let shoot = || {
         enemies()
+            // Even the loud scout should withhold a shot when the player's
+            // miss forecast puts the marked rescue worker in danger.
+            .filter(|u| {
+                task != Task::Rescue
+                    || !b.crowd().get(STAFF).is_some_and(|staff| {
+                        visible(staff.pos())
+                            && sim::ranged::strays(grid, b, from, u.pos(), visible)
+                                .contains(&sim::ranged::Stray::Civilian(staff.pos()))
+                    })
+            })
             .map(|u| Command::Shoot {
                 unit,
                 target: u.id(),
@@ -115,6 +167,15 @@ fn order(grid: &TileGrid, b: &Battle, actor: &Unit, loud: bool, memory: &mut Mem
             .map(Unit::id)
     }) == Some(unit);
     match task {
+        _ if returning => {
+            if let Some(patient) = pickup {
+                targets.extend(
+                    neighbours_on_level(patient.pos()).filter(|&p| p == from || !blocked(p)),
+                );
+            } else {
+                targets.extend(b.objective().markers(b));
+            }
+        }
         Task::Combat => {
             if let Some(c) = shoot() {
                 return c;
@@ -362,7 +423,7 @@ fn order(grid: &TileGrid, b: &Battle, actor: &Unit, loud: bool, memory: &mut Mem
     }
     // A visitor can be standing in the only way out of a narrow
     // gallery. Ask them to leave using the ordinary evacuation order.
-    if b.objective().courier() == Some(unit) {
+    if returning || b.objective().courier() == Some(unit) {
         for person in b.crowd().present().iter().filter(|c| visible(c.pos())) {
             let command = Command::Evacuate {
                 unit,
@@ -384,17 +445,13 @@ const MAX_ROUNDS: u32 = 30;
 
 // Only inspect the full map after the attempt has stopped. This is a static
 // route check, not a claim that the mission is winnable or impossible.
-fn verify_stall(
+fn describe_stall(
     plan: MissionPlan,
-    state: &replay::SimState,
+    rebuilt: &replay::SimState,
     log: &[replay::Command],
     memory: &Memory,
 ) -> Result<String, String> {
-    let hash = replay::state_hash(state);
-    let rebuilt = replay::replay(plan.start(), log);
-    if replay::state_hash(&rebuilt) != hash {
-        return Err(format!("stall diverged on replay: {plan:?}"));
-    }
+    let hash = replay::state_hash(rebuilt);
     let b = rebuilt.battle().ok_or("missing replay battle")?;
     let objective = b.objective();
     let markers = objective.markers(b);
@@ -403,7 +460,9 @@ fn verify_stall(
         .filter(|u| {
             u.side() == Side::Squad
                 && u.down().is_none()
-                && objective.courier().is_none_or(|id| id == u.id())
+                && (b.primary_complete()
+                    || objective.unattainable(b)
+                    || objective.courier().is_none_or(|id| id == u.id()))
         })
         .map(|u| {
             let paths: Vec<_> = markers
@@ -430,10 +489,11 @@ fn verify_stall(
         })
         .collect();
     Ok(format!(
-        "site={} mission={} task={:?} objective={} markers={markers:?} routes={routes:?} round={} orders={} hash={hash:016x} log={log:?}",
+        "site={} mission={} task={:?} complete={} objective={} markers={markers:?} routes={routes:?} round={} orders={} hash={hash:016x} log={log:?}",
         plan.location.key(),
         plan.seed,
         plan.task,
+        b.primary_complete(),
         objective.status(b),
         b.round_number(),
         log.len()
@@ -442,12 +502,15 @@ fn verify_stall(
 
 pub(super) fn run(
     plan: MissionPlan,
+    initial: replay::SimState,
     loud: bool,
+    first_out: bool,
     context: impl std::fmt::Display,
 ) -> Result<Option<MissionReport>, String> {
-    let mut state = plan.start();
+    let mut state = initial.clone();
 
     let mut memory = Memory {
+        first_out,
         map: state.grid().observed_terrain([]),
         seen: BTreeSet::new(),
         escort_sent: false,
@@ -485,10 +548,16 @@ pub(super) fn run(
                 );
                 return Ok(None);
             }
-        } else if b.outcome().is_some() {
-            return Ok(Some(mission_report(&state, plan.context)));
-        } else if b.round_number() > MAX_ROUNDS || log.len() >= MAX_ORDERS {
-            stall = Some(verify_stall(plan, &state, &log, &memory)?);
+        } else if b.outcome().is_some() || b.round_number() > MAX_ROUNDS || log.len() >= MAX_ORDERS
+        {
+            let rebuilt = replay::replay(initial.clone(), &log);
+            if replay::state_hash(&rebuilt) != replay::state_hash(&state) {
+                return Err(format!("mission diverged on replay: {plan:?}"));
+            }
+            if b.outcome().is_some() {
+                return Ok(Some(mission_report(&state, plan.context)));
+            }
+            stall = Some(describe_stall(plan, &rebuilt, &log, &memory)?);
         }
         let actor = b
             .active()
@@ -498,6 +567,7 @@ pub(super) fn run(
         // Like the game, plan a complete enemy activation once. Asking for just
         // the first command repeatedly would let patrols take extra steps.
         let commands = match actor.side() {
+            Side::Faction(_) => return Err("unresolved automatic turn".into()),
             Side::Enemy => plan_turn(state.grid(), b),
             Side::Squad => vec![order(state.grid(), b, actor, loud, &mut memory)],
         };

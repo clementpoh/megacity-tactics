@@ -79,6 +79,18 @@ pub struct SimState {
 }
 
 impl SimState {
+    pub fn amphibious_silt(&self) -> bool {
+        self.battle.as_ref().is_none_or(|b| b.amphibious_silt)
+    }
+
+    /// Only a recording's initial layout selects the historical movement rule.
+    pub fn with_amphibious_silt(mut self, enabled: bool) -> Self {
+        if let Some(battle) = self.battle.as_mut().filter(|_| self.tick == 0) {
+            battle.amphibious_silt = enabled;
+        }
+        self
+    }
+
     /// Select historical impact rules only when restoring an initial state.
     pub fn with_impact_rules(mut self, rules: crate::battle::ImpactRules) -> Self {
         if let Some(battle) = self.battle.as_mut().filter(|_| self.tick == 0) {
@@ -147,6 +159,18 @@ impl SimState {
             b.install_protection(cover);
         }
     }
+    pub(crate) fn deploy_teams(
+        &mut self,
+        site: crate::sites::Location,
+        owner: crate::grid::FactionId,
+        visitor: crate::factions::Cooperation,
+        host: crate::factions::Cooperation,
+    ) {
+        if let Some(b) = &mut self.battle {
+            b.deploy_teams(&self.grid, site, owner, visitor, host);
+        }
+    }
+
     pub(crate) fn deploy(&mut self, lineup: crate::soldiers::Lineup) {
         if let Some(b) = &mut self.battle {
             b.deploy(lineup);

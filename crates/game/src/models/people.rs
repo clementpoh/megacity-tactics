@@ -206,7 +206,25 @@ pub(crate) fn bind(
         .get(actor)
         .ok()
         .filter(|(look, _)| look.0 == Actor::Window);
+    let responder = units.get(actor).ok().and_then(|(_, marker)| {
+        let unit = sim.as_ref()?.start().battle()?.unit(marker.0)?;
+        let sim::battle::Side::Faction(f) = unit.side() else {
+            return None;
+        };
+        Some((f, *marker))
+    });
     let Some(marker) = people.get(actor).copied().ok().or_else(|| {
+        if let Some((_, u)) = responder {
+            return Some(CivilianMarker(
+                sim::civilians::CivilianId(u.0.0),
+                u.1,
+                crate::battle_view::CivilianLook {
+                    staff: true,
+                    press: false,
+                    state: crate::battle_view::CivilianState::Calm,
+                },
+            ));
+        }
         let (_, unit) = turned?;
         let id = sim::civilians::CivilianId(unit.0.0.checked_sub(sim::windows::WINDOW_UNIT_BASE)?);
         let person = sim.as_ref()?.start().battle()?.crowd().get(id)?;
@@ -219,9 +237,11 @@ pub(crate) fn bind(
     }
     let mut p = Profile::for_person(&marker);
     let marshal = sim.as_ref().and_then(|s| s.battle()).and_then(|b| {
-        b.team()?
-            .is_pax_officer(marker.0)
-            .then_some(b.protection()?.tier)
+        let officer = match responder {
+            Some((f, _)) => f == sim::sites::PAX,
+            None => b.team()?.is_pax_officer(marker.0),
+        };
+        officer.then_some(b.protection()?.tier)
     });
     let orchard = sim.is_some_and(|s| s.is_orchard());
     let supervisor = orchard && marker.2.staff;
@@ -345,6 +365,8 @@ pub(crate) fn bind(
             "lips" => u32::from_be_bytes(color(p.skin).darker(0.12).to_srgba().to_u8_array()) >> 8,
             "hair" if !name.ends_with("_eye") && !name.ends_with("_lid") => p.hair,
             "uniform" if marshal.is_some() => 0x18374d,
+            "uniform" if responder.is_some() => 0x61355b,
+            "trousers" if responder.is_some() => 0x322337,
             "trousers" if marshal.is_some() => 0x122838,
             "uniform" if supervisor => 0xc88930,
             "trousers" if supervisor => 0x95632e,

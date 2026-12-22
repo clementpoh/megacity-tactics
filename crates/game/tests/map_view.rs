@@ -558,3 +558,137 @@ fn senate_voting_lights_are_dark_and_follow_their_seats() {
     app.update();
     assert_eq!(lights(app.world_mut()), seats);
 }
+
+#[test]
+fn caisson_clock_and_lamps_follow_their_cells_in_both_wings() {
+    use megacity_tactics::{CellPos, battle_view::BattleSim, playtest};
+    use sim::sites::{Area, Building};
+    let (_, mut plan) = playtest::sections()
+        .find(|(name, _)| *name == "caisson")
+        .unwrap();
+    let mut wings = 0;
+    for site in Building::Caisson
+        .locations()
+        .filter(|s| s.area() == Area::Tunnels)
+    {
+        wings += 1;
+        plan.location = site;
+        let mut sim = BattleSim::new(plan.start());
+        sim.launch(plan);
+        let grid = sim.start().grid().clone();
+        let mut app = map_app(grid.clone());
+        // MinimalPlugins omits the camera plugin that registers visibility
+        // for Mesh3d in the running game.
+        app.register_required_components::<Mesh3d, Visibility>();
+        app.insert_resource(sim);
+        app.update();
+        let clock = |world: &mut World| {
+            let mut parts = [0; 3];
+            for (part, parent, pose, vis) in world
+                .query::<(&playtest::ClockPart, &ChildOf, &Transform, &Visibility)>()
+                .iter(world)
+            {
+                assert_eq!(
+                    world.get::<CellPos>(parent.parent()).unwrap().0,
+                    site.reception()
+                );
+                assert_eq!(pose.rotation, Quat::IDENTITY);
+                assert_eq!(*vis, Visibility::Inherited);
+                let index = match part {
+                    playtest::ClockPart::Lever => 0,
+                    playtest::ClockPart::FirstStamp => 1,
+                    playtest::ClockPart::SecondStamp => 2,
+                };
+                parts[index] += 1;
+            }
+            parts
+        };
+        let lamps = |world: &mut World| {
+            world
+                .query::<(&Name, &ChildOf)>()
+                .iter(world)
+                .filter(|(n, _)| n.as_str() == "Meter booth lamps")
+                .map(|(_, parent)| world.get::<CellPos>(parent.parent()).unwrap().0)
+                .collect::<Vec<_>>()
+        };
+        let wall = GridPos {
+            x: if site.wing() == sim::sites::Wing::Front {
+                11
+            } else {
+                12
+            },
+            y: 9,
+            z: 1,
+        };
+        assert_eq!(lamps(app.world_mut()), [wall]);
+        assert_eq!(clock(app.world_mut()), [1; 3]);
+        app.world_mut()
+            .resource_mut::<MapGrid>()
+            .0
+            .damage(wall, 100);
+        app.update();
+        assert!(lamps(app.world_mut()).is_empty());
+        assert_eq!(clock(app.world_mut()), [1; 3]);
+        app.world_mut()
+            .resource_mut::<MapGrid>()
+            .0
+            .damage(site.reception(), 100);
+        app.update();
+        assert_eq!(clock(app.world_mut()), [0; 3]);
+        app.world_mut().resource_mut::<MapGrid>().0 = grid;
+        app.update();
+        assert_eq!(clock(app.world_mut()), [1; 3]);
+        assert_eq!(lamps(app.world_mut()), [wall]);
+    }
+    assert_eq!(wings, 2);
+}
+
+#[test]
+fn residence_key_stays_on_the_tray_and_leaves_with_the_shelf_in_both_wings() {
+    use megacity_tactics::{
+        CellPos,
+        battle_view::BattleSim,
+        playtest::{self, FlatKey},
+    };
+    let (_, mut plan) = playtest::sections()
+        .find(|(name, _)| *name == "residence")
+        .unwrap();
+    let mut wings = 0;
+    for site in plan
+        .location
+        .building()
+        .locations()
+        .filter(|s| s.area() == sim::sites::Area::Residence)
+    {
+        wings += 1;
+        plan.location = site;
+        let mut sim = BattleSim::new(plan.start());
+        sim.launch(plan);
+        let grid = sim.start().grid().clone();
+        let mut app = map_app(grid.clone());
+        app.register_required_components::<Mesh3d, Visibility>();
+        app.insert_resource(sim);
+        let keys = |world: &mut World| {
+            world
+                .query_filtered::<(&ChildOf, &Transform), With<FlatKey>>()
+                .iter(world)
+                .map(|(parent, pose)| {
+                    assert_eq!(*pose, FlatKey::rest());
+                    world.get::<CellPos>(parent.parent()).unwrap().0
+                })
+                .collect::<Vec<_>>()
+        };
+        app.update();
+        assert_eq!(keys(app.world_mut()), [site.reception()]);
+        app.world_mut()
+            .resource_mut::<MapGrid>()
+            .0
+            .damage(site.reception(), 100);
+        app.update();
+        assert!(keys(app.world_mut()).is_empty());
+        app.world_mut().resource_mut::<MapGrid>().0 = grid;
+        app.update();
+        assert_eq!(keys(app.world_mut()), [site.reception()]);
+    }
+    assert_eq!(wings, 2);
+}

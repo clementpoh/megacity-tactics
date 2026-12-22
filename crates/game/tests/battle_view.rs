@@ -234,6 +234,85 @@ fn combat_clip(app: &mut App, marker: Entity, label: &str) -> Option<f32> {
 }
 
 #[test]
+fn silt_crawl_in_two_beats_lose_gloss_and_recover_in_water() {
+    let id = UnitId(2);
+    let (wet, dry) = (at(2, 2), at(3, 2));
+    let mut grid = TileGridBuilder::new(5, 5, 1);
+    for cell in [at(1, 2), wet, dry] {
+        grid.place(cell, floor());
+    }
+    grid.water(wet);
+    let units = vec![
+        Unit::new(UnitId(1), Side::Squad, at(1, 2), 10, 1),
+        sim::silt::silt(id, wet, 9),
+    ];
+    let mut app = app_with_models(SimState::mission(grid.build(), 1, Battle::new(units), 0));
+    app.update();
+    let entity = marker(&mut app, id);
+    let joint = wait_for_descendant(&mut app, entity, "silt_midbody");
+    let skin = {
+        let w = app.world_mut();
+        w.query::<&Children>()
+            .query(w)
+            .iter_descendants(entity)
+            .find(|&e| {
+                w.get::<GltfMaterialName>(e)
+                    .is_some_and(|n| n.0 == "silt-stained hide")
+            })
+            .unwrap()
+    };
+    let gloss = |app: &App| {
+        let m = app
+            .world()
+            .get::<MeshMaterial3d<StandardMaterial>>(skin)
+            .unwrap();
+        app.world()
+            .resource::<Assets<StandardMaterial>>()
+            .get(&m.0)
+            .unwrap()
+            .reflectance
+    };
+    let original = gloss(&app);
+    let drawn = |app: &App| app.world().get::<Transform>(entity).unwrap().translation;
+    let send = |app: &mut App, cmd| {
+        let mut sim = app.world_mut().resource_mut::<BattleSim>();
+        sim.send(cmd);
+        assert!(sim.refusal().is_none());
+    };
+    send(&mut app, Command::Move { unit: id, to: dry });
+    let mut arches = 0;
+    let mut raised = false;
+    for frame in 1..=24 {
+        app.update();
+        let arch = (app.world().get::<Transform>(joint).unwrap().rotation * Vec3::Z)
+            .y
+            .abs()
+            > 0.13;
+        if !raised && arch {
+            arches += 1;
+        }
+        raised = arch;
+        if frame == 11 {
+            assert!(drawn(&app).distance(cell_centre(wet).lerp(cell_centre(dry), 0.5)) < 0.01);
+        }
+    }
+    assert_eq!(arches, 2);
+    assert_eq!(drawn(&app), cell_centre(dry));
+    let drying = gloss(&app);
+    assert!(drying < original);
+    send(&mut app, Command::EndTurn);
+    app.update();
+    assert!(gloss(&app) < drying);
+    send(&mut app, Command::EndTurn);
+    send(&mut app, Command::Move { unit: id, to: wet });
+    for _ in 0..13 {
+        app.update();
+    }
+    assert_eq!(drawn(&app), cell_centre(wet));
+    assert_eq!(gloss(&app), original);
+}
+
+#[test]
 fn a_silt_darts_between_accepted_water_cells() {
     let id = UnitId(2);
     let origin = at(2, 2);
@@ -1452,6 +1531,109 @@ fn pump_street_motion_follows_authored_parts_visibility_and_removal() {
     app.update();
     for e in [stall, hem, roof, dust] {
         assert!(app.world().get_entity(e).is_err());
+    }
+}
+
+#[test]
+fn a_damaged_stall_frightens_the_shopper_then_collapses_and_resets() {
+    use sim::battle::ATTACK_DAMAGE;
+    use sim::civilians::Movement;
+
+    let stall = at(2, 2);
+    let shopper = CivilianId(1);
+    let unit = UnitId(1);
+    let mut grid = TileGridBuilder::new(7, 7, 1);
+    for x in 0..7 {
+        for y in 0..7 {
+            // Keep the enemy out of sight so the stall is the source of fear.
+            let kind = if x == 5 {
+                PartKind::Wall
+            } else {
+                PartKind::Floor
+            };
+            grid.place(at(x, y), MapPart { kind, ..floor() });
+        }
+    }
+    grid.place(
+        stall,
+        MapPart {
+            kind: PartKind::Prop,
+            material: Material::Wood,
+            hp: 2 * ATTACK_DAMAGE,
+            ..floor()
+        },
+    );
+    let scene = Battle::with_civilians(
+        vec![
+            Unit::with_facing(unit, Side::Squad, at(1, 2), 10, 9, Facing::East),
+            Unit::new(UnitId(2), Side::Enemy, at(6, 6), 10, 1),
+        ],
+        vec![Civilian::new(shopper, at(2, 1), Affiliation::Public)],
+    );
+    let mut app = model_app(SimState::mission(grid.build(), 1, scene, 0), true);
+    app.update();
+    let stall_root = |app: &mut App| {
+        let world = app.world_mut();
+        world
+            .query::<(Entity, &megacity_tactics::CellPos)>()
+            .iter(world)
+            .find(|(_, p)| p.0 == stall)
+            .unwrap()
+            .0
+    };
+    let root = stall_root(&mut app);
+    let canopy = wait_for_descendant(&mut app, root, "cover_c");
+    let parts = |app: &mut App, label: &str| {
+        let world = app.world_mut();
+        world
+            .query::<(Entity, &Name)>()
+            .iter(world)
+            .filter_map(|(e, name)| (name.as_str() == label).then_some(e))
+            .collect::<Vec<_>>()
+    };
+    let hit = Command::AttackPart { unit, at: stall };
+    send_accepted(&mut app, hit);
+    let civilian = battle(&app).crowd().get(shopper).unwrap();
+    assert_eq!(civilian.movement(), Movement::Fleeing);
+    assert_eq!(civilian.fear(), Some(stall));
+    // Once the first impact fades, the original canopy and its wear remain.
+    advance_frames(&mut app, 75);
+    assert_eq!(named_descendant(&mut app, root, "cover_c"), Some(canopy));
+    assert!(named_descendant(&mut app, root, "Surface wear").is_some());
+    assert!(parts(&mut app, "Settling dust").is_empty());
+
+    send_accepted(&mut app, hit);
+    advance_frames(&mut app, 12);
+    assert!(app.world().get_entity(root).is_err());
+    assert!(parts(&mut app, "Surface wear").is_empty());
+    let canvas = parts(&mut app, "Folding canvas");
+    assert_eq!(canvas.len(), 10);
+    let pose = |app: &App| *app.world().get::<Transform>(canvas[0]).unwrap();
+    let falling = pose(&app);
+    for label in ["Buckling frame", "Loose fruit", "Settling dust"] {
+        assert!(!parts(&mut app, label).is_empty(), "{label}");
+    }
+
+    advance_frames(&mut app, 70);
+    let settled = pose(&app);
+    assert_ne!(falling, settled);
+    assert!(parts(&mut app, "Buckling frame").is_empty());
+    assert!(parts(&mut app, "Settling dust").is_empty());
+    advance_frames(&mut app, 10);
+    assert_eq!(pose(&app), settled);
+
+    app.world_mut().resource_mut::<BattleSim>().restart();
+    app.update();
+    let restored = stall_root(&mut app);
+    wait_for_descendant(&mut app, restored, "cover_c");
+    assert_eq!(battle(&app).crowd().get(shopper).unwrap().fear(), None);
+    for label in [
+        "Scenery impact",
+        "Folding canvas",
+        "Loose fruit",
+        "Surface wear",
+    ] {
+        assert!(parts(&mut app, label).is_empty(), "{label}");
     }
 }
 

@@ -17,8 +17,7 @@
 //!    cost `HAZARD_DETOUR` more in that route search, so an enemy goes round them when a
 //!    way round is not much longer, and still walks in when nothing else reaches its
 //!    target. The surcharge steers the search only; each step still costs ordinary AP.
-//! 4. A Silt routes only through flood water (ADR 0020), so it waits at the water's edge
-//!    rather than step onto dry ground.
+//! 4. Silt prefer water, crawl across dry gaps and seek water before drying out (ADR 0020).
 //! 5. What a Window sees, every enemy knows (ADR 0021): a squad unit a Window sees counts
 //!    as seen for approach and melee.
 //! 6. With no visible target, investigate a recent location and search on arrival (ADR 0038).
@@ -106,6 +105,32 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
         return plan;
     }
 
+    // A thirsty Silt gets one chance to rehydrate. Once back, allow an
+    // adjacent attack but don't chase back onto land in this activation.
+    let amphibious = battle.amphibious_silt
+        && battle
+            .unit(me_id)
+            .is_some_and(|u| u.kind() == UnitKind::Silt);
+    let mut returning = false;
+    if amphibious
+        && let Some(me) = battle.unit(me_id)
+        && !crate::silt::is_water(grid, me.pos())
+        && (me.dry_turns() > 0
+            || (nearest_enemy(grid, battle, me_id, me_side).is_none()
+                && battle.lead(me_id).is_none()))
+        && let Some(path) = silt_route(grid, battle, me, |p| crate::silt::is_water(grid, p))
+    {
+        returning = true;
+        for to in path.steps {
+            if work.check(grid, Command::Move { unit: me_id, to }).is_err() {
+                break;
+            }
+            if !take(&mut work, &mut plan, Command::Move { unit: me_id, to }) {
+                return plan;
+            }
+        }
+    }
+
     // 1. Attack an adjacent enemy while there is AP for it.
     if let Some(target) = adjacent_enemy(grid, &work, me_id, me_side)
         && work.ap_units(me_id) >= u16::from(ATTACK_AP) * UNITS_PER_AP
@@ -122,7 +147,9 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
     }
 
     // 2. Prefer sight over a remembered location. Patrol only when both are absent.
-    while work.ap_units(me_id) >= STRAIGHT_STEP_UNITS.max(u16::from(MOVE_AP) * UNITS_PER_AP) {
+    while !returning
+        && work.ap_units(me_id) >= STRAIGHT_STEP_UNITS.max(u16::from(MOVE_AP) * UNITS_PER_AP)
+    {
         let Some(pos) = work.unit(me_id).map(Unit::pos) else {
             break;
         };
@@ -194,7 +221,10 @@ fn visible_enemies<'a>(
 ) -> impl Iterator<Item = &'a Unit> {
     let observer = battle.unit(me);
     battle.units().filter(move |u| {
-        u.side() != me_side
+        // The adversary's objective is the Bureau. Independent responders
+        // can be caught in the incident without drawing a patrol off its beat.
+        u.side().hostile_to(me_side)
+            && !matches!(u.side(), Side::Faction(_))
             && u.down().is_none()
             && observer.is_some_and(|actor| {
                 actor.sees_unit(grid, u) || crate::windows::window_sees(grid, battle, u.pos())
@@ -231,6 +261,30 @@ pub(crate) fn nearest_enemy(
         .map(|u| u.pos())
 }
 
+/// Route to a safe pool or a cell in reach of prey. Use actual movement
+/// costs, preferring water on ties. Never deliberately enter a live pool.
+fn silt_route(
+    grid: &TileGrid,
+    battle: &Battle,
+    me: &Unit,
+    arrived: impl Fn(GridPos) -> bool,
+) -> Option<crate::path::Path> {
+    crate::path::route(
+        grid,
+        me.pos(),
+        arrived,
+        |_| 0,
+        |p, q| {
+            if !battle.grid_free(q) || crate::silt::is_live(grid, q) {
+                return None;
+            }
+            let cost = u32::from(battle.movement_cost(grid, me.id(), p, q)?);
+            let hazard = if is_hazard(grid, q) { HAZARD_DETOUR } else { 0 };
+            Some(cost + hazard + u32::from(!crate::silt::is_water(grid, q)))
+        },
+    )
+}
+
 /// The next step toward `goal`: the first step of a shortest route to it, or, with no
 /// route, the first step (in `STEPS` order) that reduces distance to it. Either way the
 /// step must be legal, and legality is whatever `Battle::check` says, so the AI never
@@ -242,9 +296,17 @@ fn step_toward(
     from: GridPos,
     goal: GridPos,
 ) -> Option<GridPos> {
-    // A Silt routes only through flood water (ADR 0020); the goal itself may be dry, since
-    // it attacks from the water's edge.
-    let silt = battle.unit(me).is_some_and(|u| u.kind() == UnitKind::Silt);
+    let actor = battle.unit(me)?;
+    let silt = actor.kind() == UnitKind::Silt;
+    if silt && battle.amphibious_silt {
+        let route = silt_route(grid, battle, actor, |p| in_melee_reach(grid, p, goal))?;
+        let to = *route.steps.first()?;
+        return battle
+            .check(grid, Command::Move { unit: me, to })
+            .ok()
+            .map(|()| to);
+    }
+    // Original recordings keep the water-only route and fallback.
     let routed = find_path_weighted(
         grid,
         from,

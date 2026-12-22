@@ -22,6 +22,7 @@ fn main() -> std::io::Result<()> {
     use megacity_tactics::playtest::Study;
     let mut study = None;
     let mut path = std::path::PathBuf::from("saves/campaign.json");
+    let title = args.len() == 0;
     if let Some(flag) = args.next() {
         if flag == "--replay"
             && let Some(path) = args.next()
@@ -41,6 +42,8 @@ fn main() -> std::io::Result<()> {
         {
             if id == "morning-shift" {
                 morning = true;
+            } else if id == "two-taps" {
+                section = Some(megacity_tactics::playtest::two_taps());
             } else if id == "stoker" {
                 study = Some(Study::Stoker);
             } else if id == "stoker-large" {
@@ -63,7 +66,7 @@ fn main() -> std::io::Result<()> {
                     .ok_or_else(|| {
                         std::io::Error::other(concat!(
                             "choose a section with --section ",
-                            "senate|amarant|caisson|residence|market|excavation|pax|stoker|stoker-large|bulwark|vatborn|east-ward|last-tram|dry-ledger|orchard|morning-shift"
+                            "senate|amarant|caisson|residence|market|excavation|pax|stoker|stoker-large|bulwark|vatborn|east-ward|last-tram|dry-ledger|orchard|morning-shift|two-taps"
                         ))
                     })?;
                 section = Some(plan);
@@ -147,8 +150,12 @@ fn main() -> std::io::Result<()> {
         app.world_mut().resource_mut::<BattleSim>().launch(plan);
     } else {
         app.add_plugins(CityPlugin);
-        use megacity_tactics::saves;
-        saves::install_seeded(&mut app, path, opening, saves::fresh_seed())?;
+        if title {
+            app.add_plugins(megacity_tactics::city::TitlePlugin("saves".into()));
+        } else {
+            use megacity_tactics::saves;
+            saves::install_seeded(&mut app, path, opening, saves::fresh_seed())?;
+        }
     }
     app.run();
     Ok(())

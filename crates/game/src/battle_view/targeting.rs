@@ -441,6 +441,13 @@ fn stray_warning(
             Stray::Combatant(_, id) if battle.unit(id).is_some_and(|u| u.side() == Side::Squad) => {
                 "ally"
             }
+            Stray::Combatant(_, id)
+                if battle
+                    .unit(id)
+                    .is_some_and(|u| matches!(u.side(), Side::Faction(_))) =>
+            {
+                "responder"
+            }
             Stray::Combatant(..) => "enemy",
             Stray::Civilian(_) => "civilian",
             Stray::Part(p) => {

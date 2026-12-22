@@ -97,13 +97,20 @@ pub(crate) struct ActorLook(pub(crate) Actor, pub(crate) Accent);
 
 #[derive(Component)]
 pub(crate) struct FinishPart {
-    wear_at: Option<f32>,
+    surface: SurfaceFinish,
     actor: Entity,
     original: Handle<StandardMaterial>,
 }
 
+enum SurfaceFinish {
+    Accent,
+    Wear(f32),
+    SiltHide,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum Finish {
+    Drying(u8),
     Tint(Accent),
     Worn,
 }
@@ -129,14 +136,21 @@ pub(crate) fn bind_actor_finishes(
         let Ok((name, material, parent)) = parts.get(entity) else {
             continue;
         };
-        let wear_at = if name.0 == look.0.accent_material() {
-            None
+        let surface = if name.0 == look.0.accent_material() {
+            SurfaceFinish::Accent
+        } else if look.0 == Actor::Silt
+            && matches!(
+                name.0.as_str(),
+                "silt-stained hide" | "sand-colored folds" | "overlapping olive shell"
+            )
+        {
+            SurfaceFinish::SiltHide
         } else if matches!(look.0, Actor::Squad | Actor::Enemy) {
             // Start on one side. Avoid the role/status patches entirely.
             let Ok(mesh) = names.get(parent.parent()) else {
                 continue;
             };
-            Some(match mesh.as_str() {
+            SurfaceFinish::Wear(match mesh.as_str() {
                 "left_sleeve" | "left_plate" | "left_shin" => 0.01,
                 "chest" | "outer_coat" => 0.45,
                 "right_plate" if look.0 == Actor::Enemy => 0.45,
@@ -147,7 +161,7 @@ pub(crate) fn bind_actor_finishes(
         };
         commands.entity(entity).insert(FinishPart {
             actor,
-            wear_at,
+            surface,
             original: material.0.clone(),
         });
     }
@@ -156,20 +170,31 @@ pub(crate) fn bind_actor_finishes(
 /// Reuse a colored material across instances while preserving each model's authored finish.
 pub(crate) fn apply_actor_finishes(
     server: Option<Res<AssetServer>>,
-    actors: Query<(&ActorLook, Option<&Stance>)>,
+    sim: Option<Res<crate::battle_view::BattleSim>>,
+    actors: Query<(
+        &ActorLook,
+        Option<&Stance>,
+        Option<&crate::battle_view::UnitMarker>,
+    )>,
     mut parts: Query<(&FinishPart, &mut MeshMaterial3d<StandardMaterial>)>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut variants: Local<Finishes>,
 ) {
     for (part, mut material) in &mut parts {
-        let Ok((look, stance)) = actors.get(part.actor) else {
+        let Ok((look, stance, marker)) = actors.get(part.actor) else {
             continue;
         };
-        let finish = match part.wear_at {
-            Some(threshold) => stance
+        let finish = match part.surface {
+            SurfaceFinish::Wear(threshold) => stance
                 .filter(|s| s.injury() >= threshold)
                 .map(|_| Finish::Worn),
-            None => look.1.color().map(|_| Finish::Tint(look.1)),
+            SurfaceFinish::Accent => look.1.color().map(|_| Finish::Tint(look.1)),
+            SurfaceFinish::SiltHide => sim.as_ref().and_then(|sim| {
+                let unit = sim.battle()?.unit(marker?.0)?;
+                (sim.state().amphibious_silt()
+                    && !sim::silt::is_water(sim.state().grid(), unit.pos()))
+                .then_some(Finish::Drying(unit.dry_turns()))
+            }),
         };
         let want = if let Some(finish) = finish {
             let key = (part.original.id(), finish);
@@ -186,6 +211,10 @@ pub(crate) fn apply_actor_finishes(
                             if let Some(color) = accent.color() {
                                 variant.base_color = color;
                             }
+                        }
+                        Finish::Drying(turns) => {
+                            variant.perceptual_roughness = if turns == 0 { 0.74 } else { 0.98 };
+                            variant.reflectance = if turns == 0 { 0.32 } else { 0.12 };
                         }
                         Finish::Worn => {
                             let Some(server) = &server else { continue };

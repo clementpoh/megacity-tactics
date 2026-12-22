@@ -171,7 +171,29 @@ fn residence(m: &mut Batch, p: Vec3, a: f32, w: f32, h: f32, seed: usize) {
         }
     }
     if seed.is_multiple_of(3) {
-        m.tree(roof, 0.54, seed);
+        // Roof gardens on alternating sides, sheltered by a striped pergola.
+        let terrace = roof + tangent(a) * 0.33;
+        m.tree(roof - tangent(a) * 0.32, 0.72, seed);
+        let canvas = if seed.is_multiple_of(2) {
+            0xe35c41
+        } else {
+            0x168d85
+        };
+        for side in [-1., 1.] {
+            for end in [-1., 1.] {
+                let post = terrace + tangent(a) * side * 0.235 + radial(a) * end * 0.32;
+                m.block(post + up(0.21), v(0.038, 0.42, 0.038), a, IVORY);
+            }
+        }
+        for slat in -2..=2 {
+            let color = if slat % 2 == 0 { canvas } else { 0xffefcc };
+            m.block(
+                terrace + up(0.435) + tangent(a) * slat as f32 * 0.13,
+                v(0.131, 0.045, 0.83),
+                a,
+                Paint(Finish::Canvas, color),
+            );
+        }
     } else {
         m.block(roof + up(0.095), v(w * 0.38, 0.21, d * 0.52), a, STONE);
         m.block(roof + up(0.203), v(w * 0.31, 0.03, d * 0.42), a, GLASS);
@@ -343,9 +365,13 @@ pub(super) fn district() -> Batch {
             {
                 continue;
             }
-            m.tree(p, 0.52 + 0.16 * ((i * 7 + j) % 5) as f32, i + 13 * j);
+            let height = 0.78 + 0.18 * ((i * 7 + j) % 5) as f32;
+            let blossom = ((i / 6 + j * 2) % 5 == 1)
+                .then_some(GRASS.tint([0xff977d, 0xffc7aa, 0xed7262][i % 3]));
+            m.tree_with_blossom(p, height, i + 13 * j, blossom);
         }
     }
+    super::stations::build(&mut m);
     super::hub::build(&mut m);
     gardens(&mut m);
     landmarks::corporate(&mut m);
@@ -397,7 +423,26 @@ pub(super) fn rim() -> Batch {
                 );
             }
             m.block(p + up(h), Vec3::new(2.21, 0.15, 2.42), a, IVORY);
-            m.block(p + up(h + 0.12), Vec3::new(1.75, 0.24, 1.98), a, GRASS);
+            let roof = p + up(h + 0.12);
+            if seed.is_multiple_of(3) {
+                m.block(roof, Vec3::new(1.75, 0.24, 1.98), a, GRASS);
+                for sign in [-1., 1.] {
+                    m.tree(roof + up(0.1) + tangent(a) * sign * 0.46, 0.98, seed);
+                }
+            } else {
+                // Setbacks and lantern roofs break up the distant skyline.
+                let height = 0.28 + (seed % 5) as f32 * 0.17;
+                let lantern = if i % 3 == 0 { CLAY } else { COPPER };
+                m.block(
+                    roof + up(height * 0.5),
+                    Vec3::new(1.54, height, 1.72),
+                    a,
+                    GLASS,
+                );
+                m.block(roof + up(height), Vec3::new(1.69, 0.12, 1.85), a, IVORY);
+                m.drum(roof + up(height + 0.05), 0.85, 0.49, 0.32, 8, lantern);
+                m.drum(roof + up(height + 0.37), 0.5, 0.44, 0.08, 8, BRASS);
+            }
         }
     }
     m.ring(Vec3::ZERO, 59., 2., 11., SHADE);

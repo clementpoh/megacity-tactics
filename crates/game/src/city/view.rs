@@ -74,7 +74,7 @@ fn approach(size: Vec2, target: Vec3, progress: f32) -> Transform {
     Transform::from_translation(from).looking_at(look, Vec3::Y)
 }
 
-const FOCUS: Vec3 = Vec3::new(0., 2.6, 1.);
+const FOCUS: Vec3 = Vec3::new(0., 1.67, 1.);
 
 pub(super) const ORIGIN: Vec3 = Vec3::new(2048., 0., 0.);
 #[derive(Component)]
@@ -135,17 +135,79 @@ pub(super) fn build(
         }
     }
     commands.insert_resource(super::motion::Pools(material(Finish::Pool)));
+    commands.insert_resource(Dusk {
+        glass: material(Finish::Windows),
+        canopy: material(Finish::Canopy),
+    });
+}
+
+#[derive(Resource)]
+pub(super) struct Dusk {
+    glass: Handle<StandardMaterial>,
+    canopy: Handle<StandardMaterial>,
+}
+
+// Limit dusk to the miniature. Restore both shared finishes on leaving the title.
+pub(super) fn dusk(
+    title: Option<Res<super::title::Menu>>,
+    preferences: Option<Res<super::title::Preferences>>,
+    time: Res<Time>,
+    handles: Res<Dusk>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut active: Local<bool>,
+) {
+    if title.is_none() && !*active {
+        return;
+    }
+    *active = title.is_some();
+    let t = if preferences.is_some_and(|p| p.still) {
+        0.
+    } else {
+        time.elapsed_secs()
+    };
+    let glow = if *active {
+        0.16 + 0.34 * (t / 14.).min(1.)
+    } else {
+        0.
+    };
+    if let Some(mut glass) = materials.get_mut(&handles.glass) {
+        glass.emissive = LinearRgba::rgb(glow, 0.52 * glow, 0.14 * glow);
+    }
+    if let Some(mut canopy) = materials.get_mut(&handles.canopy) {
+        let blink =
+            1. - 0.085 * (t * 3.3).cos().max(0.).powi(36) * (t * 0.38).sin().max(0.).powi(8);
+        canopy.base_color = if *active {
+            Color::srgb(0.99 * blink, 0.72 * blink, 0.74 * blink)
+        } else {
+            Color::WHITE
+        };
+    }
+}
+
+fn panorama(size: Vec2, t: f32) -> Transform {
+    let aspect = size.x / size.y.max(1.);
+    let distance = 22. + (1.6 - aspect).max(0.) * 9.;
+    let angle = 0.29 + 0.145 * (0.063 * t).sin();
+    let eye = Vec3::new(
+        angle.sin() * distance,
+        7.9 + 0.34 * (0.084 * t).sin(),
+        angle.cos() * distance,
+    );
+    let mut pose = Transform::from_translation(eye).looking_at(Vec3::new(0., 4.2, 0.), Vec3::Y);
+    pose.rotate_local_y(0.18 * aspect.min(2.));
+    pose
 }
 
 pub(super) fn overview(size: Vec2) -> Transform {
     let distance = (1.28 * size.y / size.x.max(1.)).clamp(1., 1.55);
     let focus = FOCUS;
-    Transform::from_translation(focus + Vec3::new(0., 9.4, 31.) * distance)
+    Transform::from_translation(focus + Vec3::new(0., 12.5, 33.6) * distance)
         .looking_at(focus, Vec3::Y)
 }
 
 #[derive(Default)]
 pub(super) struct Street {
+    dusk: bool,
     saved: Option<(DistanceFog, Transform, Color, f32)>,
 }
 #[allow(clippy::too_many_arguments)]
@@ -161,6 +223,8 @@ pub(super) fn frame(
     mut cameras: Query<(&mut Transform, &mut DistanceFog), With<Camera3d>>,
     mut lights: Query<(&mut Transform, &mut DirectionalLight), Without<Camera3d>>,
     mut street: Local<Street>,
+    title: Option<Res<super::title::Menu>>,
+    preferences: Option<Res<super::title::Preferences>>,
 ) {
     let (Ok((mut camera, mut fog)), Ok((mut sun, mut light)), Ok(window)) =
         (cameras.single_mut(), lights.single_mut(), windows.single())
@@ -168,9 +232,10 @@ pub(super) fn frame(
         return;
     };
     let site = trial
-        .map(|t| t.0)
+        .as_ref()
+        .and_then(|t| t.0)
         .or_else(|| city.campaign.mission().map(|plan| plan.location));
-    let inbound = site.is_some();
+    let inbound = site.is_some() || trial.is_some();
     let t = flight
         .as_ref()
         .map_or(if inbound { 1. } else { 0. }, |f| f.progress(inbound));
@@ -186,19 +251,43 @@ pub(super) fn frame(
         });
     }
     if visible {
-        if street.saved.is_none() {
+        let entering = street.saved.is_none();
+        if entering {
             street.saved = Some((fog.clone(), *sun, light.color, light.illuminance));
+        }
+        if title.is_some() {
+            street.dusk = true;
+            let t = if preferences.is_some_and(|p| p.still) {
+                0.
+            } else {
+                time.elapsed_secs()
+            };
+            let mut pose = panorama(window.size(), t);
+            pose.translation += ORIGIN;
+            *camera = pose;
+            fog.color = Color::srgb(0.96, 0.57, 0.36);
+            fog.falloff = FogFalloff::Linear {
+                start: 18.,
+                end: 84.,
+            };
+            *sun = Transform::from_xyz(14., 6., -8.).looking_at(Vec3::ZERO, Vec3::Y);
+            light.color = Color::srgb(1., 0.67, 0.38);
+            light.illuminance = 7200.;
+            return;
+        }
+        if entering || street.dusk {
+            street.dusk = false;
             *fog = DistanceFog {
-                color: Color::srgb(1., 0.86, 0.66),
+                color: Color::srgb(0.95, 0.83, 0.69),
                 falloff: FogFalloff::Linear {
-                    start: 35.,
-                    end: 124.,
+                    start: 36.,
+                    end: 108.,
                 },
                 ..default()
             };
-            light.color = Color::srgb(1., 0.899, 0.69);
+            light.color = Color::srgb(1., 0.9, 0.72);
 
-            *sun = Transform::from_xyz(-14., 11., -4.).looking_at(Vec3::ZERO, Vec3::Y);
+            *sun = Transform::from_xyz(-14., 10., -3.).looking_at(Vec3::ZERO, Vec3::Y);
         }
         light.illuminance = 14500. + 900. * (time.elapsed_secs() * 0.37).sin();
         let mut pose = if selection.screen == super::hud::Screen::Office {

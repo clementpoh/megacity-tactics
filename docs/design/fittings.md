@@ -90,6 +90,60 @@ cargo run --example calyx_landmarks_check -- /tmp/senate-vote 1440 810 senate-vo
 ffmpeg -framerate 30 -i /tmp/senate-vote/%04d.png -frames:v 390 -c:v libx264 -pix_fmt yuv420p -crf 16 /tmp/senate-vote.mp4
 ```
 
+### Caisson visual study
+
+At the Lift junction the squad enters on B26 beside a time clock, a jacket and two matching cards. The duty worker is one level up, inside the meter booth. The [concept paintings](../../art/concepts/caisson/README.md) compress the return walks into the distance. The playable rescue keeps both upper decks, the spiral stairs and the lift. The shaft beyond the brass edge is scenery.
+
+The [booth panels](../../crates/game/src/city/fittings/caisson.rs) follow the existing wall cells in both tunnel wings. The panes are opaque. The three lamps sit above the rail and disappear with the middle panel. The [clock, lever and stamps](../../crates/game/src/city/fittings/caisson/clock.rs) belong to the entrance desk.
+
+Use a fresh directory for each run. The study records the scene without actors, fog or HUD. The live capture starts with normal deployment, then reveals the terrain for an overview and a rotated view of B26.
+
+```sh
+cargo run --example calyx_landmarks_check -- /tmp/caisson-study 1440 810 caisson
+cargo run --example calyx_landmarks_check -- /tmp/caisson-live 1440 810 caisson-live
+```
+
+| Study frames | What to check |
+| --- | --- |
+| 0000–0001 | Find the three lamps across the junction, then look across the shaft at the pipe and the bridge. |
+| 0002 | Compare the clipped corners, punches and red stamps on the two cards. |
+| 0003–0004 | Check the booth entrance and narrow gantry on B25, then the overlapping walks on B24 and B23. |
+| 0005–0006 | The centre panel breaks in the display copy. Both neighbouring windows remain. |
+
+In the [13-second film](../../crates/game/examples/calyx_landmarks_check/caisson.rs), the lever drops twice on its own. The capture example stages both impressions. In the playable rescue (`cargo run -- --section caisson`), both cards are already stamped and the lever stays still. These commands reproduce the silent picture.
+
+```sh
+cargo run --example calyx_landmarks_check -- /tmp/caisson-shift 1440 810 caisson-shift
+ffmpeg -framerate 30 -i /tmp/caisson-shift/%04d.png -frames:v 390 -c:v libx264 -pix_fmt yuv420p -crf 16 /tmp/caisson-shift.mp4
+```
+
+### East apartments visual study
+
+The [three paintings](../../art/concepts/east-apartments/README.md) follow a breakfast delivery on F42 of residential tower 1-13. In the playable infiltration (`cargo run -- --section residence`), four flats open onto a central hall. The upper galleries return over the hall. The teal inlay runs along the floor regardless of the route to the terminal or the west exit.
+
+The [balconies and blue doors](../../crates/game/src/city/fittings/residence.rs) sit outside the playable floor. The near wall cuts away above the seats. Inside, the [beds, kitchens, sofas and pictures](../../crates/game/src/city/fittings/residence/rooms.rs) follow the existing furniture and partition cells. In both wings the [tray, key and steam](../../crates/game/src/city/fittings/residence/breakfast.rs) belong to the entrance desk. Steam stops moving in fog memory.
+
+Use a fresh directory for each capture. The study hides the actors, fog and HUD. The live capture starts at deployment with all three visible, then reveals the terrain for a full overview and a rotated view of F42.
+
+```sh
+cargo run --example calyx_landmarks_check -- /tmp/east-study 1440 810 residence
+cargo run --example calyx_landmarks_check -- /tmp/east-live 1440 810 residence-live
+```
+
+| Study frames | What to check |
+| --- | --- |
+| 0000–0001 | Compare the bare nameplate and empty mat with the occupied balconies opposite. |
+| 0002 | Find the brass key between the saucers and the edge of the tray. |
+| 0003–0005 | Inspect a furnished flat, the galleries above it and the inlay down the hall. |
+| 0006–0007 | Breaking the shelf in the display copy removes the entire breakfast. The adjacent fittings remain. |
+
+The key moves once in the [13-second film](../../crates/game/examples/calyx_landmarks_check/residence.rs). It stays still during play. These commands reproduce the silent picture.
+
+```sh
+cargo run --example calyx_landmarks_check -- /tmp/east-breakfast 1440 810 residence-breakfast
+ffmpeg -framerate 30 -i /tmp/east-breakfast/%04d.png -frames:v 390 -c:v libx264 -pix_fmt yuv420p -crf 16 /tmp/east-breakfast.mp4
+```
+
 ## Pools and channels
 
 Built-in pools and the Reservoir ward service channels have a bed at −0.090, water at 0.134 and stone coping at 0.200 with a brass strip reaching 0.204. These heights use the same local origin as the furniture. Only the outer edges of a basin have coping. The ripple pattern repeats every four tiles. Each cell keeps its own visibility and electrical effects. Narrow channels carry moving glints along the banks. Spills and charged water have no glints.

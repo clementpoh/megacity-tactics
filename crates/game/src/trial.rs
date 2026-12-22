@@ -154,6 +154,20 @@ pub fn station(b: &Battle, at: GridPos) -> Option<&'static str> {
     }
 }
 pub fn marker_colour(b: &Battle, at: GridPos) -> Color {
+    if let Some(t) = b.two_taps() {
+        use sim::battle::taps::{ARCHIVE, LAST, Passage};
+        return if at.y != 0 {
+            MINT
+        } else if matches!(t.passage,Passage::Walking(x) if x==at.x) {
+            GOLD
+        } else if at.x == ARCHIVE {
+            BLUE
+        } else if at.x == LAST {
+            Color::srgb(1., 0.36, 0.26)
+        } else {
+            GOLD
+        };
+    }
     if b.trial().is_none() {
         return GOLD;
     }

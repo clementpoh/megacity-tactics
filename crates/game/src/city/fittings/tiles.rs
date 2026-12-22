@@ -19,6 +19,7 @@ pub(super) fn accent(style: Architecture) -> Paint {
 pub(super) fn trim(area: Area) -> Paint {
     use Area::*;
     match area {
+        Tunnels => caisson::OCHRE,
         Assembly => RED.tint(0x871833),
         Banking | Offices | Vault => livery(sim::sites::RESERVE),
         Observatory | Control | Substation => livery(sim::prototype_map::POWER_UTILITY),
@@ -45,12 +46,29 @@ fn paving(m: &mut Batch, style: Architecture, variant: u8, hue: Paint) {
             NAVY.tint(0x79868a),
             NAVY,
         ][variant as usize],
-        Residential => [OAK.tint(0xb56c41), OAK.tint(0xc58150), hue, OAK][variant as usize],
+        Residential => [OAK.tint(0xd79f6a), OAK.tint(0xe8b579), hue, OAK][variant as usize],
         Arcade => [CLAY.tint(0xc18966), STONE.tint(0xdfaa7b), STONE, CLAY][variant as usize],
     };
     m.block(up(0.055), v(1., 0.15, 1.), 0., NAVY);
     m.block(up(0.142), v(0.99, 0.036, 0.99), 0., base);
-    if path {
+    if style == Residential && variant != 3 {
+        for j in 0..4 {
+            let x = j as f32 * 0.25 - 0.375;
+            let board = if path { OAK.tint(0xe3aa71) } else { base };
+            m.block(
+                v(x, 0.16, 0.),
+                v(0.244, 0.012, 0.989),
+                0.,
+                [board, OAK.tint(0xdba16f), board, OAK.tint(0xf1c688)][j],
+            );
+        }
+        if path {
+            m.block(up(0.168), v(0.257, 0.006, 1.), 0., hue);
+            for x in [-0.14, 0.14] {
+                m.block(v(x, 0.168, 0.), v(0.018, 0.006, 1.), 0., BRASS);
+            }
+        }
+    } else if path {
         for x in [-0.42, 0.42] {
             m.block(
                 v(x, 0.164, 0.),
@@ -89,16 +107,6 @@ fn paving(m: &mut Batch, style: Architecture, variant: u8, hue: Paint) {
         for x in [-0.42, 0.42] {
             m.block(v(x, 0.16, 0.), v(0.048, 0.01, 0.68), 0., SHADE);
         }
-    } else if style == Residential {
-        for j in 0..4 {
-            let x = j as f32 * 0.25 - 0.375;
-            m.block(
-                v(x, 0.16, 0.),
-                v(0.239, 0.012, 0.984),
-                0.,
-                [base, OAK.tint(0xa76540), base, OAK.tint(0xd4945d)][j],
-            );
-        }
     } else if style == Garden || style == Arcade {
         for a in [0., std::f32::consts::FRAC_PI_2] {
             m.block(up(0.159), v(0.99, 0.006, 0.016), a, SHADE);
@@ -132,6 +140,19 @@ fn balcony(m: &mut Batch, style: Architecture, edges: u8) {
         // Inlaid edge stripe, triangular brackets and shoe plates tie the
         // railing to the edge beam without lowering the headroom underneath.
         let along = tangent(yaw);
+        if style == Residential {
+            for j in -2..=2 {
+                m.block(
+                    p + along * (0.199 * j as f32) + up(0.296),
+                    v(0.019, 0.263, 0.022),
+                    yaw,
+                    BRASS,
+                );
+            }
+            m.block(p + up(0.423), v(1., 0.048, 0.045), yaw, BRASS);
+            m.block(p + up(0.192), v(1., 0.057, 0.042), yaw, accent(style));
+            continue;
+        }
         let inset = if style == Works { LIGHT } else { BRASS };
         m.block(p * 0.77 + up(0.166), v(1., 0.004, 0.038), yaw, inset);
         m.block(p * 0.70 + up(0.166), v(1., 0.004, 0.019), yaw, NAVY);
@@ -176,16 +197,28 @@ pub(super) struct Floors {
     basins: [Handle<Mesh>; 16],
     tiles: BTreeMap<(Architecture, u8), Handle<Mesh>>,
     crests: BTreeMap<sim::grid::FactionId, Handle<Mesh>>,
-    runners: BTreeMap<(bool, bool, u32), Handle<Mesh>>,
+    runners: BTreeMap<(Runner, u32), Handle<Mesh>>,
     repairs: BTreeMap<Architecture, Handle<Mesh>>,
 }
-// The Assembly runner has its own braid as well as a distinct tint.
-fn runner(area: Area) -> (bool, bool, u32) {
-    (
-        area.architecture() == Works,
-        area == Area::Assembly,
-        trim(area).1,
-    )
+
+// Cache by the geometry used in paving and the trim colour. Several
+// architectural styles share the same brass runner.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Runner {
+    Brass,
+    Braid,
+    Industrial,
+    Inlay,
+}
+
+fn runner(area: Area) -> (Runner, u32) {
+    let shape = match area.architecture() {
+        Works => Runner::Industrial,
+        Residential => Runner::Inlay,
+        Civic if area == Area::Assembly => Runner::Braid,
+        Civic | Garden | Arcade => Runner::Brass,
+    };
+    (shape, trim(area).1)
 }
 impl Floors {
     pub(super) fn new(meshes: &mut Assets<Mesh>) -> Self {
@@ -218,10 +251,11 @@ impl Floors {
         }
         let mut runners = BTreeMap::new();
         for area in sim::sites::Building::all().flat_map(|b| b.areas().iter().copied()) {
-            runners.entry(runner(area)).or_insert_with(|| {
+            let key = runner(area);
+            runners.entry(key).or_insert_with(|| {
                 let mut m = Batch::enamel();
                 paving(&mut m, area.architecture(), 2, trim(area));
-                if area == Area::Assembly {
+                if key.0 == Runner::Braid {
                     for side in [-1., 1.] {
                         for x in [0.317, 0.395] {
                             m.block(

@@ -180,7 +180,8 @@ impl Pending {
                 Event::Rail { at } => {
                     destination = Some((at, ShotEnd::Cover(sim::grid::PartKind::Prop)))
                 }
-                Event::Vented { .. }
+                Event::Drying { .. }
+                | Event::Vented { .. }
                 | Event::Slam { .. }
                 | Event::Displaced { .. }
                 | Event::Watching { .. }
@@ -360,7 +361,8 @@ pub(super) fn visible_impact(event: &Event, before: &Before, visible: &BTreeSet<
             attacker, target, ..
         }
         | Event::Missed { attacker, target } => seen(*attacker) || seen(*target),
-        Event::HaymakerMiss { unit }
+        Event::Drying { unit, .. }
+        | Event::HaymakerMiss { unit }
         | Event::Prone { unit }
         | Event::Stood { unit }
         | Event::Killed { unit }

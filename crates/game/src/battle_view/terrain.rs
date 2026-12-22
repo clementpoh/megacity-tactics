@@ -336,6 +336,15 @@ fn item(sim: &BattleSim, memory: &FogMemory, actor: &Unit, cmd: Command) -> Item
     let attack = u16::from(ATTACK_AP) * UNITS_PER_AP;
     let shot = |mode: ShotMode| actor.weapon().map_or(0, |w| mode.cost_for(w, actor));
     let (icon, name, cost) = match cmd {
+        Command::Passage { order, .. } => {
+            use sim::battle::taps::{ACTION_AP, Order};
+            let (icon, title) = match order {
+                Order::Follow => (Icon::ToPanorama, "Follow signal"),
+                Order::Copy => (Icon::CollectRegister, "Secure ledger"),
+                Order::Hold => (Icon::Confirm, "Hold lift"),
+            };
+            (icon, title, ACTION_AP * UNITS_PER_AP)
+        }
         Command::Trial { order, .. } => (
             match order {
                 sim::battle::trial::TrialOrder::Collect => Icon::CollectRegister,
@@ -613,7 +622,7 @@ pub(super) fn choices(
             add(Command::Interact { unit, at });
         }
         // Tab and model picking can focus a distant corner of an adjacent body.
-        if let Some(enemy) = occupant.filter(|u| u.side() != actor.side())
+        if let Some(enemy) = occupant.filter(|u| u.side().hostile_to(actor.side()))
             && actor.contact(g, enemy).is_some()
         {
             add(Command::Attack {
@@ -660,7 +669,7 @@ pub(super) fn choices(
         }
         if let Some(u) = occupant
             && !b.carrying(unit)
-            && u.side() != Side::Squad
+            && u.side() == Side::Enemy
             && actor.weapon().is_some()
         {
             for shot in [ShotMode::Quick, ShotMode::Standard, ShotMode::Aimed] {
@@ -677,6 +686,9 @@ pub(super) fn choices(
             add(Command::Shove { unit, at });
         }
         if at == from {
+            for order in b.two_taps().into_iter().flat_map(|t| t.actions(from)) {
+                add(Command::Passage { unit, order });
+            }
             for order in b.trial().into_iter().flat_map(|w| w.actions(g, actor)) {
                 add(Command::Trial { unit, order });
             }
@@ -747,10 +759,8 @@ pub(super) fn choices(
                     "Bulwark 2×2   ·   E"
                 } else if u.footprint() == sim::battle::Footprint::Square {
                     "Stoker 2×2   ·   E"
-                } else if u.side() == Side::Squad {
-                    "Agent"
                 } else {
-                    "Enemy"
+                    super::unit_role(u.side())
                 },
                 u.id().0,
                 u.hp()

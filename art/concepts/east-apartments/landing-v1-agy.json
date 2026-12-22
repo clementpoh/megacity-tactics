@@ -1,0 +1,37 @@
+{
+  "created": "2026-12-22T08:34:00+00:00",
+  "status": "proposed interior reference, reviewed at crop and thumbnail scales",
+  "generator": "Antigravity CLI 1.6.1",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/east-apartments/landing.txt",
+  "prompt_sha256": "b28bc85a065ed136c1319a97fbb815cda9e384a38a0ce96fce6cabb94abe06ca",
+  "prompt": "Use: A single hand-painted environment keyframe for an original tactical game. The East Apartments, early breakfast, forty-two floors above the avenue. A home worth protecting.\nScene: Stand at the open lift and look diagonally along a sunny communal landing in an optimistic garden metropolis under an immense luminous canopy. Close on the right, a recessed deep peacock blue apartment door with a round fluted milk-glass porthole, a brass rim and a scalloped arch of small apricot ceramic tiles. It is shut. A waist-high oak delivery shelf beside it holds a dark teal enamel tray with two small ivory cups. A low stack of identical uncollected empty trays below. There is a pale rectangle where the nameplate used to be. No one has lived here for months.\nComposition: human eye height, wide landscape. The door and shelf fill the right third. A broad clear honey-coloured plank walk with a slim sea-green inlay recedes toward the left middle distance. On the left a warm brass railing overlooks a small light court with a compact spiral stair. Two staggered levels of shared balconies are visible across the court. The neighbours have made this beautiful public building their own. A terracotta pot of trailing nasturtiums, a bright yellow shirt and striped laundry on the far rail, worn shoes outside one lived-in door. One small elderly neighbour in blue carrying a basket of linen heads away in the sun, shorter than a doorway beside her. Through the gap, a glimpse of pale planted towers and a distant elevated tram.\nFinish: confident architectural gouache on textured board, graphic silhouettes, precise perspective, gorgeous colour shapes, dry brush on edges touched by hands. Restrained retrofuturist civic classicism at the scale of a familiar apartment block. Rounded ivory ceramic piers, ribbed glass, oiled timber. A few personal details in sharp focus, lots of quiet space.\nLight and palette: golden manufactured morning light raking from high left across the floor, cool turquoise reflected shadows, apricot, ivory, petrol blue, warm brass. The one shut door is in cool shade. A blade of sun catches the cups.\nExclude: lettering, numbers, glyphs, logos, watermarks, signatures, readable signs, captions, UI, split panels, visible monsters, ruin, neglect, horror lighting, neon, hotel lobby, grand staircase, photorealism.\nOutput: one wide 16:9 landscape painting.\n",
+  "inputs": [],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "485a04450039f53d6a84ee3bbe1714a6f10d157c",
+    "branch": "codex/east-apartments",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/east-apartments/landing-v1-agy.jpg",
+    "sha256": "5efea2a372ae785951a7af5257a419395699cef10a33e6464aafec6950376f29",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "denied_actions": null,
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "no visible watermark found on inspection"
+  }
+}
