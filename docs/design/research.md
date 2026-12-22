@@ -162,25 +162,40 @@ Proposed 2026-12-22, after Clement asked that every creature the squad captures 
 
 ### Live specimens
 
+Clement, 2026-12-22: every enemy can be captured alive. The methods, findings and containment rules below are proposed.
+
 A live specimen opens the same study as a body, plus a second finding from watching it alive. This is the interrogation project of [ADR 0027](../decisions/0027-unconscious-bleeding-out-and-captives.md#5-what-a-captive-is-worth), extended to creatures. It is a second stage of the same study, so it adds nothing to the count.
 
-Windows can be taken alive from the start, because they have human bodies. For the other kinds below, **finishing the dissection teaches the squad how to take one alive**. Kinds not listed cannot be captured.
+**Any creature can be taken on first meeting.** No project unlocks it. Each kind has its own method, built from the weakness or behaviour the player already plays around. "Knock out" means a non-lethal last hit, then Restrain (ADR 0027).
 
-| Creature | Live finding |
-| --- | --- |
-| Window | Where the sleeper is looking: the district of the next Window case |
-| Murmuration | A flock ignores a soldier who has not moved this round |
-| Vatborn | Who made it: proof against House Amarant, to trade, file or hold |
-| Borer | Its tunnels: one hidden way into an undercity site |
-| Husk | What it keeps walking toward: a clue to what happened outside |
+| Creature | How to take it alive | Live finding |
+| --- | --- | --- |
+| Window | Knock it out | Where the sleeper is looking: the district of the next Window case |
+| Afterimage | Film it for a full round while its witness is still on the map; the reel holds it | The event as it really happened, whatever the public footage shows |
+| Murmuration | Net the lead bird; the flock follows it into the cage | A flock ignores a soldier who has not moved this round |
+| Vatborn | Knock it out | Who made it: proof against House Amarant, to trade, file or hold |
+| Bulwark | Knock it out from behind the plates | The command tone: once a mission, a Bulwark loses its turn |
+| Silt | Drain the water around it. Stranded on dry floor it cannot move, so an adjacent soldier can jar it | Which mains it travels by: the next district where Silt will rise |
+| Seep | Break the pipe on both sides, then cut out the wall section between | It grows toward the tap: a bearing on Station Zero |
+| Borer | Knock it down with electrified water, then restrain it before it rises | Its tunnels: one hidden way into an undercity site |
+| Stoker | Flood it so it cannot heal, then knock it out with the organ intact | Its heat follows the city's power draw: a clue to the tap |
+| Keelworm | Cut it down to one living segment, then restrain that | Which shafts it uses, marked on undercity maps |
+| Fold | Carry its anchor out unbroken instead of destroying it | Where the other door leads: a second way into one site |
+| The Regard | Block it on every side until it is held in one closed room | It stirs before the sleeper does: a day's warning of a rise in spread |
+| Husk | Restrain the walking shell at 0 HP instead of burning it | What it keeps walking toward: a clue to what happened outside |
+| Shepherd | Break its anchors to drop the Fold, then knock it out | The call that Husks follow: once a mission, turn them away |
 
-Holding a live creature should cost more than storing a body: more researcher exposure, and spread for each day it is held. Selling it before the study finishes loses the study, as ADR 0027 already says.
+- **The sleeper stays out of reach.** Holding the Regard holds one glance, not the thing that is looking.
+- **The squad has to hold the field.** Large bodies cannot be carried out, so a withdrawal leaves them behind.
+- **Live is harder than dead.** Most methods cost extra turns next to something dangerous, or rule out the quick kill: electrified water kills Silt and a Bulwark, and an Aimed hit ruins the Stoker's organ.
+
+**Holding them.** Live creatures go to the headquarters Containment room, which must be restored first. It has few places, and large creatures take more than one, so the player chooses what to keep. Each creature held adds researcher exposure and daily spread. Without a free place, a captured creature is killed for its body or sold. Selling it before the study finishes loses the study, as ADR 0027 already says.
 
 ## What the draft shows
 
 - **The ending gates are reachable.** Blind it starts at H1. Sever has two routes, A4 and H8. Ending the Wellspring dependency is H4.
 - **Act 1 has enough work.** S1 to S6, A1 and A2, the conventional projects from early deals, and the act 1 studies (U1 to U4, U11 and U12) give up to 17 projects before act 2's enemies appear.
-- **Restraint and medicine both feed captives** (ADR 0027), so taking captives needs a Pax or Amarant deal, or a capture.
+- **Restraint and medicine both feed captives** (ADR 0027), so knocking creatures out at range or with a baton needs a Pax or Amarant deal, or stolen gear. An unarmed strike is non-lethal too, but slow. Several creatures are taken with terrain instead.
 
 ## Open
 
@@ -189,4 +204,5 @@ Holding a live creature should cost more than storing a body: more researcher ex
 - Whether hybrids that need act 3 evidence (H7, H8) arrive too late to matter.
 - Whether 52 is too many for a short campaign. Trimming conventional second projects (C2, C7, C9, C11, C13) would leave 47.
 - Whether technology from the set pieces (H12, H14) arrives with enough campaign left to use it.
-- What holding a live creature costs per day, and whether one can break out.
+- How many places Containment has, what each creature held costs per day, and whether one can break out.
+- Which item nets a Murmuration's lead bird, films an Afterimage or jars a Silt, and whether they take a belt slot.

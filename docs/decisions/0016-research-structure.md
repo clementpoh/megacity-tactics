@@ -40,9 +40,9 @@ Clement (2026-12-22): "you should be able to get researchable technology from ea
 
 - **Every kind has one study and one technology.** The study gives a finding about the creature. The technology is a hybrid, so it still needs a finished human parent and still gives a new verb, not a bigger number.
 - **A body or sample is enough.** Kinds that leave no body use the evidence they do leave.
-- **A live specimen adds a second finding** to the same study. Windows can be taken alive from the start. For a few other kinds, finishing the dissection makes them capturable, which uses the per-kind exception in [ADR 0027](0027-unconscious-bleeding-out-and-captives.md#2-every-hit-is-lethal-or-non-lethal-from-one-hp-pool).
+- **A live specimen adds a second finding** to the same study. Every kind can be captured from the first meeting ([ADR 0027 amendment](0027-unconscious-bleeding-out-and-captives.md#amendment-2026-12-22-every-enemy-can-be-captured)).
 
-Alternatives: letting a study give its technology directly would save the six new hybrids, but it drops the human half that ties research to the factions. Requiring a live capture for the technology would make the baton compulsory and leave out creatures that cannot be held.
+Alternatives: letting a study give its technology directly would save the six new hybrids, but it drops the human half that ties research to the factions. Requiring a live capture for the technology would make the riskier fight compulsory, when it should be a choice.
 
 The projects are listed in [Technology by creature](../design/research.md#technology-by-creature). The draft grows from 41 projects to 52. None of this is built beyond the heat organ study.
 

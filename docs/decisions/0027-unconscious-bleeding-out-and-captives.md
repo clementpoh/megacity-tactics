@@ -47,16 +47,26 @@ Each source of damage is tagged **lethal** or **non-lethal**. Both take HP from 
 
 | Last hit | Squad unit | Human enemy | Civilian | Creature or horror |
 | --- | --- | --- | --- | --- |
-| Non-lethal | Unconscious | Unconscious | Unconscious | Immune, unless its kind says so |
+| Non-lethal | Unconscious | Unconscious | Unconscious | Set by its kind (amended 2026-12-22, below) |
 | Lethal | Bleeding out | Dead | Bleeding out | Dead |
 
 - **Non-lethal sources:** the stun baton (melee, secondary slot), and the unarmed strike a soldier with a sidearm still has (ADR 0024). Later: nets, stun gas.
 - **Lethal sources:** knives, guns, strays, burning, blasts (PR 23). Electrified water keeps knocking down (ADR 0009); it is not damage.
 - **Human enemies die from lethal damage** rather than bleed out, so fights stay short and the AI has no rescues to plan. Taking one alive is a choice made with the baton.
 - **Squad units and civilians bleed out,** so the player always gets a chance to save them.
-- **Creatures and horrors** cannot be knocked out by default; a kind's data can allow it (a research finding could, as stun bombs did in X-COM). Silt cannot. A turned Window is a human body and can be.
+- **Creatures and horrors** follow their kind. A turned Window is a human body and can be knocked out. Originally other kinds were immune by default; see the amendment below.
 
 No randomness is added: whether a hit downs a target is decided by its damage, as now.
+
+#### Amendment (2026-12-22): every enemy can be captured
+
+Clement (2026-12-22): "you should be able to capture all of the enemies, that's one of the things that made apocalypse interesting". This replaces the default immunity he agreed to on 2026-12-17.
+
+- **Every kind has a way to be taken alive** from the first meeting, with no research needed. The sleeper is not a unit and stays out of reach.
+- **Proposed: the method belongs to the kind.** Some are knocked out and restrained like a human enemy. Others are stranded, netted, cut out of a wall or boxed in, using the weakness the player already knows. The [list of methods](../design/research.md#live-specimens) is part of the research design.
+- **Proposed: captives need room.** Live creatures are held in the headquarters Containment room, which has few places.
+
+One stun rule for every kind would be simpler to build and learn. It is not recommended because it would make every capture the same baton fight, and it does not fit kinds with no body, such as Folds and the Regard.
 
 ### 3. New commands
 
@@ -149,7 +159,7 @@ Clement's answers, all taking the recommended pick:
 5. **Restraint:** a 1 AP command, no item needed in the prototype (2026-12-17).
 6. **Carrying** was deferred on 2026-12-17. The civilian exception below was adopted on 2026-12-21.
 7. **Knocking out civilians:** allowed; it stops them witnessing and counts as deliberate harm (2026-12-17).
-8. **Creatures and horrors:** immune unless their kind allows it; turned Windows can be knocked out (2026-12-17).
+8. **Creatures and horrors:** immune unless their kind allows it; turned Windows can be knocked out (2026-12-17). Replaced on 2026-12-22: every enemy can be captured (section 2 amendment).
 
 **Why 1 HP on waking.** With one HP pool, an unconscious unit is at 0 HP: the hits that put it down used up all its HP. Waking does not heal it, so it gets back only `WAKE_HP` (1) to be standing at all. That keeps the rule simple and means a captive left unrestrained wakes one hit from going down again. A soldier who was knocked out comes back fragile too; healing is for medkits (later) or the city layer between missions.
 
