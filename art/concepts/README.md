@@ -46,6 +46,10 @@ The prompts, the `.json` records and only the images that were picked. Takes tha
 
 The [Orchard Row studies](morning-shift/README.md) follow a passenger from the tram to the inspection lift, show the irrigation gallery below and test the two floors together. Two costume sheets cover six residents and staff from all nine factions. See the [playable study](../../docs/design/opening-chapter.md).
 
+## Caisson
+
+The [lift junction studies](caisson/README.md) follow the night shift from the lift threshold to the time clock. The tactical cutaway shows the rescue at the meter booth.
+
 ## Faction headquarters
 
 Start with the Hub. The three institutions share a plaza, so compare them in one view. The other groups are visual comparisons. Their pairings do not assign districts or imply that both buildings share a site. The [landmark designs](../../docs/design/factions.md#headquarters) and [ADR 0031](../../docs/decisions/0031-faction-landmarks.md) describe what each shape should communicate.

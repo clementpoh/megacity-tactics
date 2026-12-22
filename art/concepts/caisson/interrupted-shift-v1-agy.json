@@ -1,0 +1,47 @@
+{
+  "created": "2026-12-22T06:49:59+00:00",
+  "status": "proposed interior reference, reviewed at crop and thumbnail scales",
+  "generator": "Antigravity CLI 1.6.1",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/caisson/interrupted-shift.txt",
+  "prompt_sha256": "56fd583f4328d4c1f295462cb674fec1805ab543955e5739c1c2b3e3376a7677",
+  "prompt": "Use: narrative environment painting, the quiet human detail in the underground lift junction from Image 1. Carry over the same design, brushwork, materials and palette. Change the camera completely.\nScene: we are at the timekeeper's counter beside the entrance on the working floor. Everybody has clocked out. The night shift has clocked out twice.\nSubject: in the pool of light at the centre of the counter lie EXACTLY TWO matching stiff cream punch cards. Show both whole, side by side, separated by a finger of dark wood, each the size of a postcard. Each has the same clipped upper right corner, ochre header stripe, a simple short asymmetric pattern of dark punched holes through the stock and a single round red ink spot. Match the hole pattern on the two cards precisely. No writing. This duplication is the only uncanny thing in the image.\nComposition: intimate close three-quarter view looking obliquely down across the scratched dark timber worktop with a brass lip. Cards large and crisp in the lower centre, nearest to the viewer. Left of them a squat, heavy sea-green enamel mechanical time clock, brass lever, black slot, round ivory face with hands and plain tick marks. At right a single half-drunk mug of milky tea, a thin wisp of steam, a worn indigo work jacket hung on the back of a chair. One oval caged lamp above. Beyond the rail in the upper right, a narrow glimpse of the distant suspended booth and bridge in Image 1, cool and soft in the haze. Give the two cards space and the strongest contrast in the painting.\nFinish: precise hand-painted gouache, tactile surface wear, fine warm rim light, quiet, lived in. Old brass, chipped teal enamel, cream paper and ochre in warm amber against blue shadows.\nExclude: extra cards, loose sheets, lettering, digits, text, logos, watermarks, UI, borders, people, hands, figures in the background, monsters, blood, glowing objects.\nOutput: one wide landscape painting, 16:9.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/caisson/descent-v1-agy.jpg",
+      "role": "Caisson lift junction appearance reference",
+      "sha256": "4ecdd2d2567bd16693932b1a67f3141885064fb900e6a3bf0e6d003089eff254",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "b18d6dde1db65da466e44a637ad1ef61fff59940",
+    "branch": "main",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/caisson/interrupted-shift-v1-agy.jpg",
+    "sha256": "b180174441ca7cc0a5b094f51d6e0be7cbee5ed2d064ca31f612d1640f359ea3",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "denied_actions": null,
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "no visible watermark found on inspection"
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "created": "2026-12-22T06:47:53+00:00",
+  "status": "proposed interior reference, reviewed at crop and thumbnail scales",
+  "generator": "Antigravity CLI 1.6.1",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/caisson/descent.txt",
+  "prompt_sha256": "a5f67d0dbdcd0f6489feef2f3d0f5d4c2cef0f5155d89c195b23ca95410ef246",
+  "prompt": "Use: a single painterly environment keyframe for an underground municipal lift junction. The descent.\nScene: step to the threshold of a service lift high inside the foundations of a beautiful inhabited city. The sight takes your breath away. A colossal hall of repeated square concrete piers and high coffered arches sinks into blue shadow, several bridges below you. On the far pier, a great sea-green jacketed pump with brass collars and a massive bent pipe disappears below the landing. The builders gave a piece of water infrastructure the dignity of a national theatre. Two centuries later, ordinary people still work here.\nComposition: one human eye-level view from the lift, wide lens angled a little down across an open shaft. Crop the heavy bronze door frame against the far left only. In front, a ribbed steel landing with a broad worn stripe of yellow ochre turns onto stairs down at left. A diagonal iron footbridge on the right carries the eye to a small occupied meter booth suspended over the drop in the middle distance. The booth has a very distinctive curved ochre enamel brow, a wraparound band of dark green window frames and three round amber lamps in a row. One tiny maintenance worker in indigo overalls and an ochre hard hat stands by a waist-high rail near the booth. Leave a big clear wedge of air through the centre. Two more quiet bands of lights in the shaft below convey the fall. Show the floor of the bridge and the void beside it.\nLight and palette: a single long row of amber sodium lamps at equal height rakes honey light across the warm grey piers, tiny pools of gold on iron, teal pump, dark bronze, distant cool slate haze. Subtle condensation, worn paint at boot height, cared-for surfaces. Clean large shapes, restrained detail. Hand-painted architectural gouache, visible dry brush, precise perspective, luminous atmosphere, confident graphic edges. Civil engineering seen with affection.\nExclude: daylight, exterior sky, ruins, industrial clutter, smoking chimneys, neon, fantasy ornament, monsters, text, letters, numbers, logos, watermarks, UI, captions, borders, multiple panels.\nOutput: one wide landscape painting, 16:9.\n",
+  "inputs": [],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "b18d6dde1db65da466e44a637ad1ef61fff59940",
+    "branch": "main",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/caisson/descent-v1-agy.jpg",
+    "sha256": "4ecdd2d2567bd16693932b1a67f3141885064fb900e6a3bf0e6d003089eff254",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "denied_actions": null,
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "no visible watermark found on inspection"
+  }
+}
