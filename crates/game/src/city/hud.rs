@@ -70,6 +70,7 @@ pub(super) fn adjacent_file(c: &Campaign, id: SoldierId, next: bool) -> OfficePa
 
 #[derive(Resource, Default)]
 pub(super) struct Selection {
+    pub specimen: Option<sim::city::SpecimenChoice>,
     pub index: Option<usize>,
     pub news: usize,
     pub heat: bool,
@@ -112,6 +113,9 @@ pub(super) enum Action {
     Personnel(SoldierId),
     Roster,
     StudyHeatOrgan,
+    StudyVatborn,
+    Specimen(sim::city::SpecimenChoice),
+    ChangeSpecimen,
     Restore(sim::headquarters::Room),
     File(Building),
     Previous,
@@ -200,7 +204,13 @@ impl Layout {
             Action::Mail if self.size.x > 1140. => Some(self.keys.key(Bind::Mail).into()),
             Action::Landmarks if self.size.x > 1020. => Some(self.keys.key(Bind::Landmarks).into()),
             Action::Wait if self.size.x > 815. => Some(self.keys.key(Bind::Wait).into()),
-            Action::Back => Some(ESC),
+            Action::Back | Action::ChangeSpecimen => Some(ESC),
+            Action::Specimen(sim::city::SpecimenChoice::Return) => {
+                Some(self.keys.key(Bind::One).into())
+            }
+            Action::Specimen(sim::city::SpecimenChoice::Retain) => {
+                Some(self.keys.key(Bind::Two).into())
+            }
             Action::Play(i) | Action::Launch(i) => Some(self.keys.key(DISTRICTS[i]).into()),
             Action::Deploy | Action::Debrief(Disclosure::Suppress) => Some(ENTER),
             Action::Debrief(Disclosure::Selective) => Some(self.keys.key(Bind::Two).into()),
@@ -439,6 +449,8 @@ impl Layout {
                 (format!("Two Taps · {}d", a.days_left), MINT)
             } else if let Some(contact) = a.contact {
                 (format!("{} · {}d", contact.name(), a.days_left), MINT)
+            } else if a.vatborn_escape {
+                (format!("Vatborn  {}d", a.days_left), CORAL)
             } else if c.stoker_intel(d.id).is_some() {
                 let label = if a.days_left == 1 {
                     "Stoker today".into()
@@ -616,6 +628,8 @@ impl Layout {
                         contact.name(),
                         contact.agent.name()
                     )
+                } else if a.vatborn_escape {
+                    "Vatborn escape".into()
                 } else if c.stoker_intel(d.id).is_some() {
                     format!("{} · Stoker", a.task.name())
                 } else if self.size.x < 720. {
@@ -938,6 +952,59 @@ pub(super) fn show_city(
                 ..row(4.)
             }))
             .with_children(|p| {
+                if plan.recovers_vatborn(report) {
+                    use sim::city::SpecimenChoice::*;
+                    if let Some(choice) = selection.specimen {
+                        p.spawn(column(3.)).with_children(|p| {
+                            ui.button(
+                                p,
+                                Action::ChangeSpecimen,
+                                match choice {
+                                    Return => "Return body",
+                                    Retain => "Keep body",
+                                },
+                            );
+                            p.spawn(ui.label("Change decision", 14., WHITE, false));
+                        });
+                    } else {
+                        for (choice, label, detail) in [
+                            (
+                                Return,
+                                "Return body to Amarant",
+                                format!("+{} funds · No sample", Return.payment()),
+                            ),
+                            (
+                                Retain,
+                                "Keep body for research",
+                                "Unlock U3 · Vatborn tissue".to_owned(),
+                            ),
+                        ] {
+                            let mut after = city.campaign.clone();
+                            if after
+                                .file_report(report, Disclosure::Suppress, Some(choice))
+                                .is_err()
+                            {
+                                continue;
+                            }
+                            let house = sim::prototype_map::BIOTECH_HOUSE;
+                            p.spawn(column(3.)).with_children(|p| {
+                                ui.button(p, Action::Specimen(choice), label);
+                                p.spawn(ui.label(detail, 14., WHITE, true));
+                                p.spawn(ui.label(
+                                    format!(
+                                        "Amarant after filing  {} → {}",
+                                        city.campaign.standing(house),
+                                        after.standing(house)
+                                    ),
+                                    14.,
+                                    GOLD,
+                                    true,
+                                ));
+                            });
+                        }
+                        return;
+                    }
+                }
                 let choices = &[
                     (Disclosure::Suppress, "Suppress"),
                     (Disclosure::Selective, "Selective"),
@@ -951,7 +1018,7 @@ pub(super) fn show_city(
                 for &(policy, label) in options {
                     let bill = report.settlement(policy);
                     let mut after = city.campaign.clone();
-                    let Ok(events) = after.debrief_with(report, policy) else {
+                    let Ok(events) = after.file_report(report, policy, selection.specimen) else {
                         continue;
                     };
                     let payment = events

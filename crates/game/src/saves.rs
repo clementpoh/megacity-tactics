@@ -20,12 +20,15 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 22;
+const VERSION: u8 = 23;
 /// The first version to store the campaign seed. Earlier saves all used `PROTOTYPE_SEED`.
 const SEEDED: u8 = 19;
 
 #[derive(Serialize, Deserialize)]
 struct Attempt {
+    /// Only completed escape victories have a decision. False means return.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    retained_vatborn: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     chosen: Option<Vec<u64>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -59,6 +62,7 @@ impl Attempt {
     fn capture(dispatch: Dispatch<'_>) -> Self {
         let (plan, sim) = dispatch.parts();
         Self {
+            retained_vatborn: None,
             chosen: plan
                 .lineup
                 .filter(|l| l.tracks_specialists() && (plan.stoker.is_none() || plan.large_stoker))
@@ -212,6 +216,7 @@ impl Attempt {
 #[derive(Serialize, Deserialize)]
 enum Decision {
     StudyHeatOrgan,
+    StudyVatborn,
     Appoint { id: u64, aid: bool },
     Recruit(u64),
     SenateAid(u64),
@@ -241,6 +246,8 @@ struct Journal {
     pre_contract_days: Option<u64>,
     #[serde(default)]
     pre_team_days: Option<u64>,
+    #[serde(default)]
+    escape_from: Option<u64>,
     history: Vec<Decision>,
     active: Option<Attempt>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -322,12 +329,35 @@ impl Journal {
             .filter(|&n| (prefix..=days).contains(&n))
             .ok_or_else(|| invalid("invalid independent team boundary"))?;
         city.campaign.preserve_pre_team_days(team_prefix);
+        // Give existing calls their full two-day lifetime, including the
+        // next refresh, before inserting the new case into an older city.
+        if self.version < 23 {
+            let elapsed = days.saturating_sub(u64::from(self.active.is_some()));
+            self.escape_from = Some(
+                (elapsed + 1 + u64::from(sim::city::INCIDENT_DAYS)).max(sim::city::ESCAPE_DAY),
+            );
+        }
+        let from = self
+            .escape_from
+            .filter(|&day| {
+                (sim::city::ESCAPE_DAY
+                    ..=(days + 1 + u64::from(sim::city::INCIDENT_DAYS)).max(sim::city::ESCAPE_DAY))
+                    .contains(&day)
+            })
+            .ok_or_else(|| invalid("invalid escape schedule"))?;
+        city.campaign.preserve_escape_from(from);
         for action in &mut self.history {
             if self.version < 7 && matches!(action, Decision::Wait) {
                 *action = Decision::LegacyWait;
             }
             let aid = matches!(action, Decision::SenateAid(_));
             let (attempt, policy) = match action {
+                Decision::StudyVatborn => {
+                    if self.version < 23 || city.campaign.study_vatborn().is_err() {
+                        return Err(invalid("invalid Vatborn study"));
+                    }
+                    continue;
+                }
                 Decision::StudyHeatOrgan => {
                     if self.version < 10 || city.campaign.study_heat_organ().is_err() {
                         return Err(invalid("invalid heat organ order"));
@@ -385,12 +415,22 @@ impl Journal {
             if policy != Disclosure::Suppress && (self.version < 4 || report.cover_up_cost == 0) {
                 return Err(invalid("invalid disclosure decision"));
             }
+            let custody = attempt.retained_vatborn.map(|kept| {
+                if kept {
+                    sim::city::SpecimenChoice::Retain
+                } else {
+                    sim::city::SpecimenChoice::Return
+                }
+            });
             city.news = city
                 .campaign
-                .debrief_with(&report, policy)
+                .file_report(&report, policy, custody)
                 .map_err(|_| invalid("unfinished debrief"))?;
         }
         if let Some(attempt) = &mut self.active {
+            if attempt.retained_vatborn.is_some() {
+                return Err(invalid("unfinished operation has a body decision"));
+            }
             attempt.replay(&mut city, self.version)?;
             city.news.clear();
         }
@@ -420,6 +460,9 @@ impl Slot {
     pub fn wait(&mut self) {
         self.journal.history.push(Decision::Wait);
     }
+    pub fn study_vatborn(&mut self) {
+        self.journal.history.push(Decision::StudyVatborn);
+    }
     pub fn study_heat_organ(&mut self) {
         self.journal.history.push(Decision::StudyHeatOrgan);
     }
@@ -428,8 +471,15 @@ impl Slot {
             .history
             .push(Decision::Restore(room.name().into()));
     }
-    pub fn complete(&mut self, dispatch: Dispatch<'_>, policy: Disclosure) {
-        let attempt = Box::new(Attempt::capture(dispatch));
+    pub fn complete(
+        &mut self,
+        dispatch: Dispatch<'_>,
+        policy: Disclosure,
+        custody: Option<sim::city::SpecimenChoice>,
+    ) {
+        let mut attempt = Box::new(Attempt::capture(dispatch));
+        attempt.retained_vatborn =
+            custody.map(|choice| choice == sim::city::SpecimenChoice::Retain);
         self.journal.history.push(match policy {
             Disclosure::Suppress => Decision::Debrief(attempt),
             Disclosure::Selective => Decision::Selective(attempt),
@@ -471,6 +521,7 @@ fn fresh(opening: bool, seed: u64) -> Journal {
         pre_taps_days: 0,
         pre_contract_days: Some(0),
         pre_team_days: Some(0),
+        escape_from: Some(sim::city::ESCAPE_DAY),
         history: vec![],
         active: None,
         explored: Vec::new(),

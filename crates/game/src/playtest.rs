@@ -26,7 +26,7 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 23;
+const VERSION: u8 = 24;
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "TrialKind", rename_all = "snake_case")]
 enum TrialKindDef {
@@ -280,6 +280,7 @@ fn preview(location: sim::sites::Location, task: sim::objectives::Task) -> Missi
         response: sim::city::ResponseRules::CURRENT,
         two_taps: None,
         contact: None,
+        vatborn_escape: false,
         stoker: None,
         large_stoker: false,
         conditions: Some(Default::default()),
@@ -318,6 +319,8 @@ struct Header {
     reserved: Option<[bool; 2]>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     large_stoker: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    vatborn_escape: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     stoker_known: Option<bool>,
     #[serde(default)]
@@ -600,6 +603,7 @@ impl Recorder {
         self.header = Some(Header {
             east_ward: false,
             trial: None,
+            vatborn_escape: false,
             large_stoker: study == Study::LargeStoker,
             stoker_known: None,
             conditions: None,
@@ -638,6 +642,7 @@ impl Recorder {
             .map(|t| RecordedTrial(t.kind()));
         self.header = Some(Header {
             east_ward: false,
+            vatborn_escape: mission.vatborn_escape,
             large_stoker: mission.large_stoker,
             stoker_known: mission
                 .stoker
@@ -809,6 +814,7 @@ fn read_recording(
         east_ward,
         trial,
         reserved,
+        vatborn_escape,
         large_stoker,
         stoker_known,
         conditions,
@@ -825,6 +831,14 @@ fn read_recording(
     } = serde_json::from_slice(&line)?;
     let search = matches!(site.as_deref(), Some("orchard-search" | "orchard-founders"));
     if !(1..=VERSION).contains(&version)
+        || (vatborn_escape
+            && (version < 24
+                || trial.is_some()
+                || stoker_known.is_some()
+                || site.as_deref() != Some(sim::sites::Location::ISOLATION_WING.key().as_str())
+                || task.as_deref() != Some(sim::objectives::Task::Combat.name())
+                || owner != sim::prototype_map::BIOTECH_HOUSE.0
+                || conditions.is_none()))
         || layout.as_ref().is_some_and(|l| {
             (l.okoro_lead.is_some()
                 && (version < 23
@@ -1047,6 +1061,7 @@ fn read_recording(
                 }
             }),
             contact: None,
+            vatborn_escape,
             large_stoker,
             stoker: stoker_known.map(|known| {
                 if known {
@@ -1135,14 +1150,14 @@ mod targeting_recordings {
         for (version, response) in [
             (20, ResponseRules::Coverage),
             (
-                23,
+                VERSION,
                 ResponseRules::Teams {
                     visitor: Reserved,
                     host: Open,
                 },
             ),
             (
-                23,
+                VERSION,
                 ResponseRules::Teams {
                     visitor: Open,
                     host: Reserved,

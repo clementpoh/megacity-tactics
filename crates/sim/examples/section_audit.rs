@@ -28,6 +28,7 @@ fn main() -> Result<(), String> {
                 response: sim::city::ResponseRules::CURRENT,
                 two_taps: None,
                 contact: None,
+                vatborn_escape: false,
                 stoker: None,
                 large_stoker: false,
                 conditions: Some(Default::default()),

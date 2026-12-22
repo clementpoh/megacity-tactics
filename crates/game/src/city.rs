@@ -147,6 +147,34 @@ fn city_keys(
     }
     let pressed = |b| bindings.pressed(&keys, b);
     if let Some(plan) = city.campaign.mission() {
+        // Keep custody provisional until filing. Reopening a finished mission
+        // asks again, so a restart cannot spend or duplicate the specimen.
+        let recovered = results
+            .0
+            .as_ref()
+            .is_some_and(|report| plan.recovers_vatborn(report));
+        if recovered && selection.specimen.is_none() {
+            use sim::city::SpecimenChoice::*;
+            let choice = match click {
+                Some(Action::Specimen(choice)) => Some(choice),
+                _ if pressed(DISTRICTS[0]) => Some(Return),
+                _ if pressed(DISTRICTS[1]) => Some(Retain),
+                _ => None,
+            };
+            if choice.is_some() {
+                selection.specimen = choice;
+            }
+            return;
+        }
+        if recovered && (click == Some(Action::ChangeSpecimen) || keys.just_pressed(BACK)) {
+            // The tactical pause menu also handles Escape later in Update.
+            keys.clear_just_pressed(BACK);
+            selection.specimen = None;
+            return;
+        }
+        if !recovered && selection.specimen.is_some() {
+            selection.specimen = None;
+        }
         let choice = match click {
             Some(Action::Debrief(policy)) => Some(policy),
             _ if keys.just_pressed(CONFIRM) || pressed(DISTRICTS[0]) => Some(Disclosure::Suppress),
@@ -160,14 +188,17 @@ fn city_keys(
             && let Some(report) = dispatch.report()
             && (report.cover_up_cost > 0 || policy == Disclosure::Suppress)
         {
-            let outcome = city.campaign.debrief_with(&report, policy);
+            let outcome = city
+                .campaign
+                .file_report(&report, policy, selection.specimen);
             let success = outcome.is_ok();
             city.record(outcome);
             if success {
                 if let Some(slot) = save.as_mut() {
-                    slot.complete(dispatch, policy);
+                    slot.complete(dispatch, policy, selection.specimen);
                 }
                 results.0 = None;
+                selection.specimen = None;
                 selection.reset_news();
                 if plan.is_opening() {
                     selection.screen = Screen::Office;
@@ -392,6 +423,14 @@ fn city_keys(
                     }
                     Err(error) => city.refusal = Some(error),
                 },
+                Some(Action::StudyVatborn) => {
+                    city.refusal = city.campaign.study_vatborn().err();
+                    if city.refusal.is_none()
+                        && let Some(slot) = save.as_mut()
+                    {
+                        slot.study_vatborn();
+                    }
+                }
                 Some(Action::StudyHeatOrgan) => {
                     city.refusal = city.campaign.study_heat_organ().err();
                     if city.refusal.is_none()
@@ -586,7 +625,12 @@ pub fn city_lines(city: &CityLayer, names: &FactionNames) -> Vec<String> {
             format!("closed: Pax Mutual inquiry, {}", days_text(days))
         } else if let Some(incident) = c.incident(d.id) {
             format!(
-                "INCIDENT ({}), {} left",
+                "{} ({}), {} left",
+                if incident.vatborn_escape {
+                    "VATBORN ESCAPE"
+                } else {
+                    "INCIDENT"
+                },
                 match incident.stance {
                     Stance::Requested => "they asked for us",
                     Stance::Uninvited => "uninvited",
@@ -633,6 +677,20 @@ pub fn city_lines(city: &CityLayer, names: &FactionNames) -> Vec<String> {
 pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
     let district = |id| c.district(id).map_or("Unknown district", |d| d.name);
     match *e {
+        CityEvent::SpecimenFiled(choice) => match choice {
+            sim::city::SpecimenChoice::Return => format!(
+                "Vatborn returned · +{} funds · Amarant {:+}",
+                choice.payment(),
+                choice.standing()
+            ),
+            sim::city::SpecimenChoice::Retain => format!(
+                "Vatborn retained · Amarant {:+} · Study tissue at HQ",
+                choice.standing()
+            ),
+        },
+        CityEvent::VatbornCatalogued => {
+            "U3 filed · House Amarant grows Vatborn from harvested horror tissue.".into()
+        }
         CityEvent::HeatOrganRecovered(id) => format!(
             "Stoker sample recovered in {}. Open HQ to study the heat organ.",
             district(id)
@@ -653,7 +711,11 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
             location,
             stance,
         } => {
-            if let Some(person) = c
+            if c.incident(district)
+                .is_some_and(|a| a.vatborn_escape && a.location == location)
+            {
+                format!("Vatborn escape · {}", location.address())
+            } else if let Some(person) = c
                 .incident(district)
                 .filter(|a| a.location == location)
                 .and_then(|a| a.contact)
@@ -729,6 +791,7 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
 /// Why the campaign refused a command, in a few words.
 pub fn explain(e: CityError) -> &'static str {
     match e {
+        CityError::InvalidCustody => "check the recovered specimen decision",
         CityError::LabClosed => "restore the laboratory first",
         CityError::NoSample => "no unstudied sample available",
         CityError::RosterFull => "all six places filled",
@@ -811,6 +874,7 @@ mod tests {
     }
 
     // Stand in for layout only. Exercise the actual HUD buttons and hit tests.
+    #[track_caller]
     fn click(app: &mut App, action: Action) {
         let world = app.world_mut();
         let mut buttons = world.query::<(&Action, &mut ComputedNode, &mut UiGlobalTransform)>();
@@ -1326,6 +1390,180 @@ mod tests {
         assert_eq!(
             sim::replay::state_hash(battle.state()),
             sim::replay::state_hash(&plan.start().with_extraction(None))
+        );
+    }
+
+    #[test]
+    fn vatborn_custody_and_research_survive_filing_and_reload() {
+        use sim::battle::{Command, Outcome, Side};
+        use sim::city::{Research, SpecimenChoice};
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("escape.json");
+        let load = || {
+            let mut app = city_app();
+            crate::saves::install(&mut app, path.clone()).unwrap();
+            app.update();
+            app
+        };
+        let campaign = |a: &App| a.world().resource::<CityLayer>().campaign.clone();
+        std::fs::write(
+            &path,
+            include_bytes!("../tests/fixtures/vatborn-escape.json"),
+        )
+        .unwrap();
+        let mut app = load();
+        let d = sim::sites::Location::ISOLATION_WING.building().district();
+        assert_eq!(campaign(&app).day(), 5);
+        assert!(campaign(&app).incident(d).unwrap().vatborn_escape);
+        let records = dir.path().join("records");
+        app.world_mut()
+            .resource_mut::<BattleSim>()
+            .record_to(records.clone());
+        click(&mut app, Action::Select(2));
+        click(&mut app, Action::Launch(2));
+        let plan = campaign(&app).mission().unwrap();
+        assert!(plan.vatborn_escape);
+        for _ in 0..20 {
+            app.update();
+        }
+        assert!(!app.world().contains_resource::<view::Flight>());
+        let saved = load();
+        assert_eq!(campaign(&saved), campaign(&app));
+        let mut battle = app.world_mut().resource_mut::<BattleSim>();
+        // Isolate filing from enemy tactics. Patrols wait while the squad
+        // approaches each occupied cell and issues legal orders.
+        for _ in 0..400 {
+            let b = battle.battle().unwrap();
+            if b.outcome().is_some() {
+                break;
+            }
+            let unit = b.active().unwrap();
+            let actor = b.unit(unit).unwrap();
+            let grid = battle.state().grid();
+            let cmd = if actor.side() != Side::Squad {
+                Command::EndTurn
+            } else if b.holds_field() {
+                Command::Secure { unit }
+            } else {
+                let enemies = || b.units().filter(|u| u.side() == Side::Enemy);
+                enemies()
+                    .flat_map(|u| {
+                        let target = u.id();
+                        [
+                            Command::Shoot { unit, target },
+                            Command::Attack { unit, target },
+                        ]
+                    })
+                    .find(|&cmd| b.check(grid, cmd).is_ok())
+                    .or_else(|| {
+                        enemies()
+                            .filter_map(|u| {
+                                sim::path::find_path(grid, actor.pos(), u.pos(), |p| {
+                                    p != u.pos() && !b.grid_free(p)
+                                })
+                            })
+                            .min_by_key(|p| p.cost)
+                            .and_then(|p| p.steps.first().copied())
+                            .map(|to| Command::Move { unit, to })
+                            .filter(|&cmd| b.check(grid, cmd).is_ok())
+                    })
+                    .unwrap_or(Command::EndTurn)
+            };
+            battle.send(cmd);
+            assert_eq!(battle.refusal(), None);
+        }
+        let report = battle.dispatch(plan).unwrap().report().unwrap();
+        assert_eq!(report.outcome, Some(Outcome::SquadWon));
+        let replay = std::fs::read_dir(records)
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        assert_eq!(
+            sim::replay::state_hash(battle.state()),
+            sim::replay::state_hash(&crate::playtest::replay_file(&replay).unwrap())
+        );
+        app.world_mut().resource_mut::<MissionResults>().0 = Some(report);
+        app.update();
+        // A normal filing shortcut alone must never surrender the evidence.
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(CONFIRM);
+        app.update();
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .reset_all();
+        assert_eq!(campaign(&app).mission(), Some(plan));
+        let unfiled = std::fs::read(&path).unwrap();
+        click(&mut app, Action::Specimen(SpecimenChoice::Return));
+        assert!(campaign(&app).mission().is_some());
+        click(&mut app, Action::ChangeSpecimen);
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(KeyCode::Digit1);
+        app.update();
+        assert_eq!(
+            app.world().resource::<Selection>().specimen,
+            Some(SpecimenChoice::Return)
+        );
+        {
+            let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
+            keys.reset_all();
+            keys.press(BACK);
+        }
+        app.update();
+        assert_eq!(app.world().resource::<Selection>().specimen, None);
+        assert!(
+            !app.world()
+                .resource::<ButtonInput<KeyCode>>()
+                .just_pressed(BACK)
+        );
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .reset_all();
+        click(&mut app, Action::Specimen(SpecimenChoice::Retain));
+        click(&mut app, Action::Debrief(Disclosure::Suppress));
+        let mut after = load();
+        assert_eq!(campaign(&app), campaign(&after));
+        assert_eq!(campaign(&after).vatborn_research(), Research::Recovered(d));
+        let retained = campaign(&after);
+        click(&mut after, Action::Office);
+        click(&mut after, Action::StudyVatborn);
+        let mut studying = load();
+        assert_eq!(campaign(&after), campaign(&studying));
+        assert!(matches!(
+            campaign(&studying).vatborn_research(),
+            Research::Studying { .. }
+        ));
+        click(&mut studying, Action::Wait);
+        let finished = load();
+        assert_eq!(campaign(&studying), campaign(&finished));
+        assert_eq!(
+            campaign(&finished).vatborn_research(),
+            Research::Complete(d)
+        );
+
+        // Replay the same victory from before filing and hand the body back.
+        std::fs::write(&path, unfiled).unwrap();
+        let mut second = load();
+        let report = second
+            .world()
+            .resource::<BattleSim>()
+            .dispatch(plan)
+            .unwrap()
+            .report()
+            .unwrap();
+        second.world_mut().resource_mut::<MissionResults>().0 = Some(report);
+        second.update();
+        click(&mut second, Action::Specimen(SpecimenChoice::Return));
+        click(&mut second, Action::Debrief(Disclosure::Suppress));
+        let returned = campaign(&load());
+        assert_eq!(returned, campaign(&second));
+        assert_eq!(returned.vatborn_research(), Research::Missing);
+        assert_eq!(
+            returned.funding() - retained.funding(),
+            sim::city::RETURN_FEE
         );
     }
 

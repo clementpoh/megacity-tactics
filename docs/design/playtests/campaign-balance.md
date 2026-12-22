@@ -32,7 +32,7 @@ Run the five policies with the same seeds in each variant. These controls only c
 
 ```sh
 mkdir -p playtests
-for variant in team first-out skip-fourth pre-cover pre-teams
+for variant in team first-out skip-fourth pre-cover pre-teams pre-escape
 do
   cargo run --quiet --release -p sim --example campaign_balance -- 20 25 1 current "$variant" > "playtests/$variant.csv" 2> "playtests/$variant.log" || exit 1
   python3 scripts/summarize_campaign.py < "playtests/$variant.csv" || exit 1
@@ -45,8 +45,11 @@ python3 scripts/test_summarize_campaign.py
 | `team` | Finish or fail the primary task, then recover colleagues and leave together where possible. |
 | `first-out` | On a contested withdrawal, skip pickups and abandon the site on the first squad action after someone extracts. Still secure a held field. This is a deliberate stress test. |
 | `skip-fourth` | Wait on days 4, 8, 12 and so on even when a squad and a case are available. Hiring and construction continue. |
+| `pre-escape` | Keep the historical case sequence without the Vatborn escape for the trial horizon. |
 | `pre-teams` | Keep tier priority and occupant lists with the earlier civilian escorts, before independent field teams. |
 | `pre-cover` | Use the earlier escorts without tier priority or occupant lists. Pax can still attend and open inquiries. |
+
+The scripted squad returns the Vatborn body on victory and counts the fee in payments. Compare `pre-escape` with `team` to measure how the new incident affects later calls.
 
 Compare `pre-cover` with `pre-teams` to study coverage. Compare `pre-teams` with `team` to study independent responders. Comparing the two endpoints changes both rules.
 

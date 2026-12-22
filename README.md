@@ -137,6 +137,21 @@ Open **B → Knacks** to check each agent's progress. Use **Right** and **Left**
 | Deadeye | 6 direct Aimed hits | Halve the Aimed cover penalty from 20 to 10 or 40 to 20 percentage points. |
 | Anatomist | 2 direct Aimed hits on exposed, working Stoker heat organs | Standard hits can also disable an exposed organ. |
 
+### Vatborn escape
+
+From day 4, watch Terrace ward for **Vatborn escape** at House Amarant. Clear the Isolation Wing and secure the site. Choose **1** to return the body for 15 funds and +3 standing or **2** to keep it for research at −13 standing. Both adjustments apply on top of normal mission rewards and losses. Use **Esc** to change custody before filing.
+
+If you keep the body, restore Quarters and the Laboratory. Select **Study Vatborn tissue** at HQ. The [U3 report](docs/design/research.md#vatborn-tissue) arrives after one campaign day.
+
+For a quick playtest, copy the day 5 save with the Laboratory open. Launch **Terrace ward** with **3**. Make a new copy to try the other decision.
+
+```sh
+mkdir -p saves
+slot=$(mktemp saves/vatborn-XXXXXX)
+cp crates/game/tests/fixtures/vatborn-escape.json "$slot"
+cargo run -- --campaign "$slot"
+```
+
 ### Stoker research
 
 Look for **Stoker** on a district card. Win the Combat or Investigation case to recover tissue. An investigation only requires the two evidence sites. Restore Quarters and the Laboratory, then open **B → Study heat organ**. The order costs 10 funds, adds 1 lab exposure and raises spread in the sample’s district by up to 5. After one day, every team identifies the organ on sight. [Research rules](docs/design/research.md#heat-organ-study)
@@ -171,7 +186,7 @@ The investigation restarts at the platform if you quit before **Take command**. 
 
 From day four, the next free Market ward call is [Two Taps](docs/design/opening-chapter.md#two-taps). Check **B** and Tomas’s **Record** for all five inspectors. A missed rescue leaves the manifest lead available.
 
-This build writes campaign journal version 22 and tactical recording version 23 for new missions. Older attempts keep water-only Silt. Earlier dispatches retain their original Pax bids and escort rules. Each attempt records its landing, knockback and extraction rules. Version 9 East Ward and version 10 trial recordings still resume. Old attempts keep their original injury rules through replay, resume and restart. In new deployments, civilians stick to a reachable exit. Older recordings and missions already in progress keep their original exit choices. Compatible campaign slots from versions 2 through 21 upgrade on the first successful autosave after validation. Versions through 18 keep the original fixed seed. Versions 19 through 21 keep the seed saved for that campaign. In-progress missions keep their original visiting crews. Earlier days and any mission already in progress retain their previous schedule and payments. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
+This build writes campaign journal version 23 and tactical recording version 24 for new missions. Older attempts keep water-only Silt. Earlier dispatches retain their original Pax bids and escort rules. Each attempt records its landing, knockback and extraction rules. Version 9 East Ward and version 10 trial recordings still resume. Old attempts keep their original injury rules through replay, resume and restart. In new deployments, civilians stick to a reachable exit. Older recordings and missions already in progress keep their original exit choices. Compatible campaign slots from versions 2 through 22 upgrade on the first successful autosave after validation. Versions through 18 keep the original fixed seed. Versions 19 through 22 keep the seed saved for that campaign. In-progress missions keep their original visiting crews. Earlier days and any mission already in progress retain their previous schedule and payments. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
 and mission commands. A broken file, unsupported version or mission hash
 mismatch stops loading before the game writes to that slot. The tactical
 `--replay` command remains separate. Use one running game per save file.

@@ -47,3 +47,7 @@ Adopt [Inspect, Research, Share and Preserve](../design/evidence.md#actions-can-
 The [first project](../design/research.md#heat-organ-study) tests whether paying for knowledge changes the next encounter. A successful [Stoker case](0040-tactical-targeting.md) supplies one sample automatically. Keep the first source district. Further samples never replace the original or restart work. A defeat, a restarted attempt and the standalone arena grant no sample.
 
 Order the study once in the restored Laboratory. Immediately charge 10 funds, record 1 lab exposure and add 5 spread in the source district, up to 100. A refused order changes nothing. One day of work completes on a wait or debrief. Send the finding through Bureau mail and brief all future dispatches. Existing assignments retain their original intelligence. Exposure has no further effect until staff rules arrive. Starting projects, sharing and the rest of the web are still proposals for implementation.
+
+## U3 · Vatborn tissue
+
+The [Isolation Wing escape](0047-vatborn.md#isolation-wing-escape) offers one body. Retaining it opens U3 in the office. Use the same Laboratory requirements, price, duration, exposure and local spread as the heat organ study. Each project has its own state and source. Exposure accumulates across studies. The U3 finding stays at headquarters and arrives by mail. Alternative evidence from lab records and H6 remain proposals.

@@ -10,7 +10,7 @@ This table includes every ADR whose **status line** contains “proposed”, inc
 | --- | --- | --- | --- |
 | 0010 | [Surfaces](../decisions/0010-surfaces.md) | Oil, foam and gas leaks (2026-12-17 amendment) | Decide after the prototype |
 | 0015 | [Minimal city layer](../decisions/0015-minimal-city-layer.md) | Original district and clock model | Evaluate the four-district prototype against the longer city plan. The daily clock is playable. |
-| 0016 | [Research web](../decisions/0016-research-structure.md) | Revelation case boards | Decide whether evidence gates the acts. The heat organ study is playable. |
+| 0016 | [Research web](../decisions/0016-research-structure.md) | Revelation case boards | Decide whether evidence gates the acts. The heat organ and Vatborn tissue studies are playable. |
 | 0017 | [Bases](../decisions/0017-headquarters-and-outposts.md) | Expansion and outposts | Room restoration works under ADR 0033. Evaluate staffing against [individual personnel](personnel.md). |
 | 0018 | [Non-human enemy roster](../decisions/0018-non-human-enemy-roster.md) | Roster and act order | Evaluate the remaining roster alongside Silt, Windows, campaign Stokers and the standalone Bulwark study. |
 | 0019 | [Facing and sight arcs](../decisions/0019-facing-and-sight-arcs.md) | Blind reactions and tuning | Review the current 80% front and 100% flank melee chances. |

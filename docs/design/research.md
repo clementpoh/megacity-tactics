@@ -2,9 +2,15 @@
 
 [Design guide](README.md) · [Heat organ study](#heat-organ-study) · [Gear suppliers](#who-owns-which-gear) · [Project counts](#count)
 
-**Playable today** · [Heat organ study](#heat-organ-study) (U8).
+**Playable today** · [Vatborn tissue](#vatborn-tissue) (U3) and [Heat organ study](#heat-organ-study) (U8).
 
 **Wider design** · [ADR 0016](../decisions/0016-research-structure.md) establishes the evidence web, starting projects, sharing and archive. This page owns the draft project list, dependencies and gear suppliers. Names, counts and parents are provisional. [Story](narrative/story.md#research-structure) covers the proposed revelation boards and how research would advance the acts.
+
+## Vatborn tissue
+
+Win the [Isolation Wing escape](../decisions/0047-vatborn.md#isolation-wing-escape) and keep the body when filing. The Bureau stores the sample until you restore Quarters and the Laboratory. Open HQ and select **Study Vatborn tissue**. Pay 10 funds, add 1 lab exposure and raise Terrace ward spread by 5, capped at 100. The office previews the actual increase.
+
+One wait or regular mission debrief completes U3. The lab reports that House Amarant grows Vatborn from harvested horror tissue. The finding stays on file. The proposed H6 project is still unavailable.
 
 ## Heat organ study
 
@@ -96,7 +102,7 @@ Each needs a recovered item, and costs researcher exposure and the sleeper's att
 | --- | --- | --- | --- |
 | U1 | Window autopsy | A Window's body | A tell that marks unturned Windows a soldier can see |
 | U2 | Corrupted footage | Panorama footage from an Afterimage | How witnessing makes Afterimages; the start of mental exposure |
-| U3 | Vatborn tissue | A Vatborn body or Amarant lab records | Amarant is growing things from harvested horror |
+| U3 | [Vatborn tissue](#vatborn-tissue) | Retained body. Lab records proposed | Amarant is growing things from harvested horror |
 | U4 | Deep recording | A Caisson crew's recording | The sounds below are regular, and older than the city: an act 1 clue |
 | U5 | Silt sample | The first Silt killed | Silt die faster in electrified water |
 | U6 | Seep sample | A contained Seep sample | Seep shows on the map along mains and conduits |

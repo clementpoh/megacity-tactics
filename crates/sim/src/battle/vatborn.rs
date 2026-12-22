@@ -35,6 +35,18 @@ impl Unit {
 }
 
 impl Battle {
+    /// Keep the existing patrol's seat, route, position and initiative.
+    pub(crate) fn field_vatborn(&mut self) {
+        if let Some((unit, _)) = self
+            .units
+            .iter_mut()
+            .find(|(u, _)| u.side == Side::Enemy && u.kind == UnitKind::Standard)
+        {
+            unit.kind = UnitKind::Vatborn;
+            unit.hp = VATBORN_HP;
+        }
+    }
+
     pub fn impact_rules(&self) -> ImpactRules {
         self.impact_rules
     }

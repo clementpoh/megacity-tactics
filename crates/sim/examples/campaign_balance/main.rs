@@ -53,6 +53,7 @@ enum Variant {
     SkipFourth,
     PreCover,
     PreTeams,
+    PreEscape,
 }
 
 #[derive(Default, Debug, PartialEq, Eq)]
@@ -148,7 +149,9 @@ fn trial(
     variant: Variant,
 ) -> Result<(Campaign, Metrics), String> {
     let (mut city, _) = Campaign::with_pacing(prototype_districts(), seed, pacing);
-    if variant == Variant::PreCover {
+    if variant == Variant::PreEscape {
+        city.preserve_escape_from(u64::from(days) + 2);
+    } else if variant == Variant::PreCover {
         city.preserve_pre_contract_days(u64::from(days));
     } else if variant == Variant::PreTeams {
         city.preserve_pre_team_days(u64::from(days));
@@ -296,7 +299,7 @@ fn trial(
 
 fn main() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
-    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams]";
+    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape]";
     let count = args
         .next()
         .map_or(Ok(100), |s| s.parse::<u64>())
@@ -323,6 +326,7 @@ fn main() -> Result<(), String> {
         "skip-fourth" => Variant::SkipFourth,
         "pre-cover" => Variant::PreCover,
         "pre-teams" => Variant::PreTeams,
+        "pre-escape" => Variant::PreEscape,
         _ => return Err(usage.into()),
     };
     if count == 0 || days == 0 || args.next().is_some() {
@@ -533,7 +537,7 @@ mod tests {
             (3, Policy::Discreet, 24, 1),
             (4, Policy::Political, 25, 0),
         ] {
-            let (_, m) = trial(seed, 25, policy, Pacing::Original, Variant::Team)?;
+            let (_, m) = trial(seed, 25, policy, Pacing::Original, Variant::PreEscape)?;
             assert_eq!(
                 (m.wins, m.losses, m.stalls),
                 (wins, 0, late_rescues),

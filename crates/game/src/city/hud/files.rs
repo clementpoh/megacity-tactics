@@ -126,6 +126,14 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
             if let Some(lead)=c.incident(district).filter(|a|a.location==location).and_then(|a|a.two_taps){
                 return format!("Two Taps · {address}. {} Evacuate three passengers.",passage_brief(lead));
             }
+            if c.incident(district).is_some_and(|a| a.vatborn_escape && a.location == location) {
+                let lead = if stance == Stance::Requested {
+                    "We have lost a specimen. The service lift opened before we could seal the wing."
+                } else {
+                    "An alarm came through on the public lift circuit. Amarant has filed no request for help."
+                };
+                return format!("{address}. {lead} A Vatborn is loose. Clear the wing. Amarant claims the body even if the Bureau brings it down.");
+            }
             let interruption = crate::city::fittings::traces::call(location);
             if let Some(person) = c.incident(district).filter(|a| a.location == location).and_then(|a| a.contact) {
                 return format!("{address}. The shift register identifies {} as the missing staff member. {} lists them as a {}. Review the squad before deployment.", person.name(), person.agent.name(), person.relationship.to_lowercase());
@@ -187,6 +195,9 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
         GrantPaid { amount } => format!(
             "The Senate has released your daily appropriation of {amount}. The credit is available immediately."
         ),
+        SpecimenFiled(sim::city::SpecimenChoice::Return) => "Amarant signed for the body at the service lift. Its courier paid the recovery fee and left with the only sample.".into(),
+        SpecimenFiled(sim::city::SpecimenChoice::Retain) => "House Amarant has lodged a claim for its property. The Bureau has sealed the body for study. Open HQ to commission the tissue report.".into(),
+        VatbornCatalogued => "U3 · Vatborn tissue. The grafts predate the breach. House Amarant has been growing these creatures from harvested horror tissue.".into(),
         HeatOrganRecovered(_) => "The recovery team sealed a sample of heat organ tissue. It is still warm. Open HQ to commission a laboratory study. Until then, two agents must see a Stoker together to identify the organ.".into(),
         HeatOrganCatalogued => "The organ generates heat without fuel. We have circulated its anatomy to every team. One observer can now identify it. The engineers are looking into a power source of our own.".into(),
         RoomOpened(room) => format!(
@@ -340,6 +351,9 @@ impl Layout {
                         INK,
                         true,
                     ));
+                    if a.vatborn_escape {
+                        p.spawn(self.label("Containment breach · A Vatborn broke out. Clear the wing to recover the body. Amarant wants it back.",14.,SEAL,true));
+                    }
                     if let Some(intel) = c.stoker_intel(d.id) {
                         let note = match intel {
                             sim::city::StokerIntel::Unstudied if a.task == sim::objectives::Task::Investigation => "Stoker · Recover shed tissue at the evidence sites. No kill required.",
@@ -648,8 +662,64 @@ impl Layout {
         }
     }
 
+    fn vatborn_project(&self, p: &mut ChildSpawnerCommands, c: &Campaign) {
+        use sim::city::{Research, STUDY_COST, STUDY_DAYS};
+        match c.vatborn_research() {
+            Research::Missing => return,
+            Research::Recovered(source) => {
+                let mut after = c.clone();
+                match after.study_vatborn() {
+                    Ok(()) => {
+                        p.spawn(self.label(
+                            format!(
+                                "Terrace spread {} → {} · Lab exposure +{}",
+                                c.conditions(source).spread,
+                                after.conditions(source).spread,
+                                after.researcher_exposure() - c.researcher_exposure()
+                            ),
+                            14.,
+                            SEAL,
+                            true,
+                        ));
+                        self.button(
+                            p,
+                            Action::StudyVatborn,
+                            format!("Study Vatborn tissue / {STUDY_COST} funds / {STUDY_DAYS}d"),
+                        );
+                    }
+                    Err(e) => {
+                        p.spawn(self.label(
+                            format!("U3 · Vatborn tissue stored · {}", explain(e)),
+                            14.,
+                            SEAL,
+                            true,
+                        ));
+                    }
+                }
+            }
+            Research::Studying { ready_day, .. } => {
+                p.spawn(self.label(
+                    format!("U3 · Vatborn tissue due day {ready_day}"),
+                    14.,
+                    GREEN,
+                    true,
+                ));
+            }
+            Research::Complete(_) => {
+                p.spawn(self.label("U3 · Vatborn tissue filed", 15., GREEN, true));
+                p.spawn(self.label(
+                    "Amarant grows Vatborn from harvested horror tissue.",
+                    14.,
+                    INK,
+                    false,
+                ));
+            }
+        }
+        rule(p);
+    }
+
     fn heat_project(&self, p: &mut ChildSpawnerCommands, c: &Campaign) {
-        use sim::city::{HEAT_ORGAN_COST, HEAT_ORGAN_DAYS, HeatResearch};
+        use sim::city::{HeatResearch, STUDY_COST, STUDY_DAYS};
         match c.heat_research() {
             HeatResearch::Missing => return,
             HeatResearch::Recovered(source) => {
@@ -667,12 +737,15 @@ impl Layout {
                             SEAL,
                             true,
                         ));
-                        self.button(p, Action::StudyHeatOrgan,
-                            format!("Study heat organ  /  {HEAT_ORGAN_COST} funds  /  {HEAT_ORGAN_DAYS}d"));
+                        self.button(
+                            p,
+                            Action::StudyHeatOrgan,
+                            format!("Study heat organ  /  {STUDY_COST} funds  /  {STUDY_DAYS}d"),
+                        );
                     }
                     Err(sim::city::CityError::InsufficientFunds) => {
                         p.spawn(self.label(
-                            format!("Study requires {HEAT_ORGAN_COST} funds."),
+                            format!("Study requires {STUDY_COST} funds."),
                             14.,
                             SEAL,
                             true,
@@ -736,7 +809,9 @@ impl Layout {
                     border: UiRect::top(px(6)),
                     ..column(if short {
                         5.
-                    } else if c.heat_research() != sim::city::HeatResearch::Missing {
+                    } else if c.heat_research() != sim::city::HeatResearch::Missing
+                        || c.vatborn_research() != sim::city::Research::Missing
+                    {
                         7.
                     } else {
                         11.
@@ -811,6 +886,7 @@ impl Layout {
                     });
                     rule(p);
                 }
+                self.vatborn_project(p, c);
                 self.heat_project(p, c);
                 let message = if let Some(e) = city.refusal {
                     explain(e).to_string()
@@ -868,6 +944,8 @@ impl Layout {
             Some(Expose { .. }) => ("Panorama".into(), "PRESS"),
             Some(InquiryOpened { .. } | InquiryClosed { .. }) => ("Pax Mutual".into(), "INQUIRY"),
             Some(GrantPaid { .. }) => (Building::Senate.name(), "PAID"),
+            Some(SpecimenFiled(_)) => ("Vatborn custody".into(), "FILED"),
+            Some(VatbornCatalogued) => ("Laboratory".into(), "FILED"),
             Some(HeatOrganRecovered(_)) => ("Field recovery".into(), "RECEIVED"),
             Some(HeatOrganCatalogued) => ("Laboratory".into(), "FILED"),
             Some(RoomOpened(_)) => ("Office of Works".into(), "COMPLETE"),

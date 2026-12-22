@@ -146,6 +146,7 @@ pub fn prototype_districts() -> Vec<District> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Incident {
     pub two_taps: Option<Lead>,
+    pub vatborn_escape: bool,
     pub contact: Option<Contact>,
     pub task: Task,
     pub team: Option<FactionId>,
@@ -177,6 +178,7 @@ impl ResponseRules {
 /// A mission the player has launched and not yet debriefed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MissionPlan {
+    pub vatborn_escape: bool,
     pub response: ResponseRules,
     pub two_taps: Option<Lead>,
     pub contact: Option<Contact>,
@@ -201,6 +203,8 @@ pub struct MissionPlan {
 /// What happened in the city, for the player to read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CityEvent {
+    SpecimenFiled(SpecimenChoice),
+    VatbornCatalogued,
     HeatOrganRecovered(DistrictId),
     HeatOrganCatalogued,
     TeamSent(Deployment),
@@ -253,6 +257,7 @@ pub enum CityEvent {
 /// Why the campaign refused a command. A refused command changes nothing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CityError {
+    InvalidCustody,
     LabClosed,
     NoSample,
     RosterFull,
@@ -351,6 +356,9 @@ impl MissionPlan {
         if let Some(lineup) = self.lineup {
             state.deploy(lineup)
         }
+        if self.vatborn_escape {
+            state.field_vatborn();
+        }
         state.prepare(
             self.conditions,
             self.stoker.map(|intel| (intel, self.large_stoker)),
@@ -371,6 +379,9 @@ pub struct Campaign {
     roster: Roster,
     casebook: service::Casebook,
     pressure: Pressure,
+    escape_from: u64,
+    escape_offered: bool,
+    vatborn_research: Research,
     heat_research: HeatResearch,
     districts: Vec<District>,
     heat: DistrictHeat,
@@ -426,6 +437,9 @@ impl Campaign {
             casebook: service::Casebook::new(&roster),
             roster,
             pressure: Pressure::default(),
+            escape_from: ESCAPE_DAY,
+            escape_offered: false,
+            vatborn_research: Research::Missing,
             heat_research: HeatResearch::Missing,
             districts,
             heat: DistrictHeat::new(),
@@ -437,6 +451,11 @@ impl Campaign {
             mission: None,
             rng: Rng::new(seed),
         }
+    }
+
+    /// Preserve the incident schedule already seen in a migrated campaign.
+    pub fn preserve_escape_from(&mut self, day: u64) {
+        self.escape_from = day.max(ESCAPE_DAY);
     }
 
     fn first_calls(&mut self, events: &mut Vec<CityEvent>) {
@@ -740,6 +759,7 @@ impl Campaign {
                 }
             },
             two_taps: incident.two_taps,
+            vatborn_escape: incident.vatborn_escape,
             contact: incident.contact,
             stoker,
             large_stoker: false,
@@ -782,8 +802,25 @@ impl Campaign {
         report: &MissionReport,
         disclosure: Disclosure,
     ) -> Result<Vec<CityEvent>, CityError> {
+        // Scripted campaigns return recovered property. The game asks explicitly.
+        let custody = self
+            .mission
+            .filter(|p| p.recovers_vatborn(report))
+            .map(|_| SpecimenChoice::Return);
+        self.file_report(report, disclosure, custody)
+    }
+
+    pub fn file_report(
+        &mut self,
+        report: &MissionReport,
+        disclosure: Disclosure,
+        custody: Option<SpecimenChoice>,
+    ) -> Result<Vec<CityEvent>, CityError> {
         let plan = self.mission.ok_or(CityError::NoMission)?;
         let outcome = report.outcome.ok_or(CityError::MissionUnfinished)?;
+        if plan.recovers_vatborn(report) != custody.is_some() {
+            return Err(CityError::InvalidCustody);
+        }
         let opening = plan.is_opening();
         let search = report.field.as_ref().and_then(|f| f.search);
         let taps = report.field.as_ref().and_then(|f| f.taps);
@@ -820,6 +857,12 @@ impl Campaign {
             .finish(self.day(), plan, report, outcome, &self.roster);
         self.mission = None;
         let mut events = Vec::new();
+        if let Some(choice) = custody {
+            if choice == SpecimenChoice::Retain {
+                self.vatborn_research = Research::Recovered(plan.district);
+            }
+            events.push(CityEvent::SpecimenFiled(choice));
+        }
         if plan.stoker.is_some()
             && outcome == crate::battle::Outcome::SquadWon
             && self.heat_research == HeatResearch::Missing
@@ -844,13 +887,17 @@ impl Campaign {
         } else {
             0
         };
+        let payment = payment.saturating_add(custody.map_or(0, SpecimenChoice::payment));
         self.funding = self
             .funding
             .saturating_add(payment)
             .saturating_sub(cover_up_paid)
             .saturating_sub(compensation);
         let change = report.standing;
-        self.add_standing(change.faction, change.total());
+        let standing = change
+            .total()
+            .saturating_add(custody.map_or(0, SpecimenChoice::standing));
+        self.add_standing(change.faction, standing);
         for team in &report.teams {
             if team.lost > 0 {
                 self.add_standing(team.faction, team.standing());
@@ -880,7 +927,7 @@ impl Campaign {
             disclosure,
             cover_up_paid,
             faction: change.faction,
-            standing: change.total(),
+            standing,
         });
         for fallout in self.heat.record_mission(plan.district, heat_added) {
             match fallout {
@@ -1044,8 +1091,15 @@ impl Campaign {
         let roll = self.rng.next_u64();
         let index = usize::try_from(roll % count).unwrap_or(0);
         let introduction = self.introduction(&free);
+        // Use a regular slot. Personal introductions and live cases take priority.
+        let lab = Location::ISOLATION_WING;
+        let vatborn_escape = !self.escape_offered
+            && self.day() >= self.escape_from
+            && introduction.is_none()
+            && free.contains(&lab.building().district());
         let Some(district) = introduction
             .map(|(contact, _)| contact.workplace.district())
+            .or_else(|| vatborn_escape.then(|| lab.building().district()))
             .or_else(|| free.get(index).copied())
         else {
             return;
@@ -1057,6 +1111,7 @@ impl Campaign {
         };
         let Some(location) = introduction
             .map(|(_, site)| site)
+            .or_else(|| vatborn_escape.then_some(lab))
             .or_else(|| Location::choose(district, roll >> 4))
         else {
             return;
@@ -1066,7 +1121,10 @@ impl Campaign {
         };
         let host = location.building().owner(d.owner);
         let stance = invitation(self.standing(host)).unwrap_or(stance);
-        let task = if introduction.is_some() {
+        let task = if vatborn_escape {
+            self.escape_offered = true;
+            Task::Combat
+        } else if introduction.is_some() {
             Task::Rescue
         } else if self.conditions(district).spread >= pressure::OUTBREAK
             && (roll >> 32).is_multiple_of(pressure::OUTBREAK_INTERVAL)
@@ -1081,6 +1139,7 @@ impl Campaign {
         self.incidents.insert(
             district,
             Incident {
+                vatborn_escape,
                 contact,
                 task,
                 team: None,
@@ -1132,6 +1191,7 @@ impl crate::battle::trial::TrialKind {
             response: crate::city::ResponseRules::Original,
             two_taps: None,
             contact: None,
+            vatborn_escape: false,
             stoker: None,
             large_stoker: false,
             conditions: Some(Default::default()),

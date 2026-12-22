@@ -157,6 +157,10 @@ impl BattleSim {
             .map(|p| p.location)
     }
 
+    pub(crate) fn vatborn_escape(&self) -> bool {
+        self.plan.is_some_and(|p| p.vatborn_escape)
+    }
+
     pub(crate) fn contact(&self) -> Option<sim::city::Contact> {
         self.plan?.contact
     }

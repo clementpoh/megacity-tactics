@@ -10,7 +10,8 @@ Provisional, agreed in principle 2026-12-12 (ADR 0018, proposed). Names and numb
 | --- | --- |
 | Campaign sections | [Silt](../decisions/0020-silt-water-only-movement.md) dart through water and crawl briefly on land. [Windows](../decisions/0021-windows-turning-and-shared-sight.md) can turn and share sight. [Spread](campaign.md#what-carries-forward) can change the encounter. |
 | Campaign Combat and Investigation | Eligible cases include a [2×2 Stoker](#stoker-field-study). A win can supply tissue for [research](research.md#heat-organ-study). |
-| Standalone field studies | Compare [one-cell and large Stokers](#stoker-field-study) or try the [Bulwark](../decisions/0046-bulwark.md) and [Vatborn](../decisions/0047-vatborn.md). Both Amarant studies stay outside the campaign. |
+| Campaign Combat at House Amarant | The [Isolation Wing escape](../decisions/0047-vatborn.md#isolation-wing-escape) offers one Vatborn body on victory. |
+| Standalone field studies | Compare [one-cell and large Stokers](#stoker-field-study) or try the [Bulwark](../decisions/0046-bulwark.md) and [Vatborn](../decisions/0047-vatborn.md). The Bulwark remains standalone. |
 
 ## Shape of the roster
 
@@ -53,10 +54,10 @@ All three [single-eye forms](../../art/concepts/window-single-eye-lineup-v1-loca
 - Fire scatters them. Very public, so they make many witnesses. Cover story: an animal attack.
 
 **Vatborn.** Mid-sized brutes House Amarant grows from harvested horror tissue, escaped or released.
-- The [standalone study](../decisions/0047-vatborn.md) uses Vatborn C, a one-cell brute with 8 HP. Its heavy forearm drags on the ground. Destroying it costs House Amarant 25 collateral. Campaign placement and body recovery remain proposals.
+- The [standalone study](../decisions/0047-vatborn.md) uses Vatborn C, a one-cell brute with 8 HP. Its heavy forearm drags on the ground. Destroying it costs House Amarant 25 collateral. The campaign uses the same creature in the Isolation Wing.
 - Heavy Punch throws one tile. If the Vatborn ends its turn beside an opponent it can see, it raises its fist and marks a tile for a two-tile Haymaker next turn. Vacate that tile to dodge. The Vatborn itself resists one tile of displacement. Open ground leaves them prone. A wall can cost them a turn, and a second person can be knocked prone too. A fall uses the [landing rules](tactical.md#interactive-terrain-pushing-and-falling).
-- Their bodies are Amarant property: killing one counts as collateral against Amarant, and returning a body earns Amarant standing instead of research. A political choice over loot.
-- Evidence: the body, or Amarant's lab records.
+- From day 4, watch Terrace ward for **Vatborn escape**. Clear the wing and finish the operation. Return the body for 15 funds and +3 Amarant standing, or retain it for [Vatborn tissue](research.md#vatborn-tissue) at −13 standing. These adjustments stack with ordinary mission results.
+- Amarant lab records are a proposed alternative source of evidence.
 
 **Bulwark (large).** An Amarant war-graft, 2×2, with a fan of gold plates. The plates stop frontal hits in melee and at range, including Guard and strays. Get behind the fan to bypass it. Shots use the usual accuracy and cover rules. Electrified water touching any one cell kills it, and its destruction costs House Amarant 50 in property. Try the [standalone field study](../decisions/0046-bulwark.md) with `cargo run -- --section bulwark`.
 
@@ -99,7 +100,7 @@ Run `cargo run -- --section stoker`. The standalone prototype uses a **single ce
 
 The study Stoker starts with 20 HP. A working organ restores 4 HP at the end of each dry round, up to 20. On odd rounds it also vents one round of steam into neighbouring floor cells. Flooding the creature's tile suppresses both effects while it stands in water. Victory still requires defeating the creature. [ADR 0040](../decisions/0040-tactical-targeting.md) describes the limits of this experiment. Run `cargo run -- --section stoker-large` to compare the [2×2 Stoker](../decisions/0041-multi-tile-creatures.md). The narrow opening lets the agents see the creature. It has to widen the gap to reach them.
 
-In the campaign, Combat and Investigation cases at spread 10 or higher replace one patrol member with a 2×2 Stoker on the same deck. Earlier deployments keep the smaller body. A win recovers evidence for the [heat organ study](research.md#heat-organ-study). The mission objective stays the same. A campaign agent with [Anatomist](knacks.md) can also disable an exposed organ with a direct Standard hit. The standalone study remains independent of the campaign.
+Except during the Vatborn escape, campaign Combat and Investigation cases at spread 10 or higher replace one patrol member with a 2×2 Stoker on the same deck. Earlier deployments keep the smaller body. A win recovers evidence for the [heat organ study](research.md#heat-organ-study). The mission objective stays the same. A campaign agent with [Anatomist](knacks.md) can also disable an exposed organ with a direct Standard hit. The standalone study remains independent of the campaign.
 
 ## Large enemies
 

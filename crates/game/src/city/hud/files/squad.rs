@@ -129,7 +129,16 @@ impl Layout {
                     ));
                 }
             } else {
-                p.spawn(self.label(case.task.brief(), 16., SEAL, true));
+                p.spawn(self.label(
+                    if case.vatborn_escape {
+                        "Vatborn escape · Clear the wing to recover the body."
+                    } else {
+                        case.task.brief()
+                    },
+                    16.,
+                    SEAL,
+                    true,
+                ));
             }
             rule(p);
             let hint = if squad.len() == FIELD_SIZE {

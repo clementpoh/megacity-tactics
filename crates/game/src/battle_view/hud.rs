@@ -1096,7 +1096,8 @@ impl Layout<'_> {
                             })
                         {
                             if u.kind() == UnitKind::Vatborn {
-                                p.spawn(f.label("VATBORN   /   Field study", 16., GOLD, true));
+                                let title = if sim.vatborn_escape() { "VATBORN   /   Escape" } else { "VATBORN   /   Field study" };
+                                p.spawn(f.label(title, 16., GOLD, true));
                                 p.spawn(f.label("Heavy forearm · House Amarant", 14., WHITE, true));
                                 p.spawn(f.label("Single tile · No front plate", 14., MINT, true));
                                 use sim::battle::{ImpactRules,PUNCH_TILES,HAYMAKER_TILES};

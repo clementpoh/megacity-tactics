@@ -344,7 +344,7 @@ fn a_playtest_recording_replays_after_a_restart() {
     let site = city(&app).campaign.mission().unwrap().location;
     let data = std::fs::read_to_string(&first).unwrap();
     let header: serde_json::Value = serde_json::from_str(data.lines().next().unwrap()).unwrap();
-    assert_eq!(header["version"], 23);
+    assert_eq!(header["version"], 24);
     assert_eq!(
         header["task"],
         city(&app).campaign.mission().unwrap().task.name()
@@ -744,7 +744,7 @@ fn six_agent_dispatch_keeps_seat_order_through_recording_restart_reload_and_debr
     let text = std::fs::read_to_string(recording).unwrap();
     let (header, log) = text.split_once('\n').unwrap();
     let mut old: serde_json::Value = serde_json::from_str(header).unwrap();
-    assert_eq!(old["version"], 23);
+    assert_eq!(old["version"], 24);
     old["version"] = 16.into();
     let old_file = dir.path().join("older.jsonl");
     std::fs::write(&old_file, format!("{old}\n{log}")).unwrap();
@@ -981,7 +981,7 @@ fn a_version_two_campaign_migrates_only_after_replay_validation() {
     );
     let mut json: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(json["version"], 22);
+    assert_eq!(json["version"], 23);
     assert_eq!(json["active"]["hash"], state_hash(&old_end));
     assert!(!json["terrain"].as_array().unwrap().is_empty());
     json["active"]["hash"] = sim::replay::legacy_state_hash(&old_end).into();
@@ -1136,7 +1136,7 @@ fn clicking_a_bleeding_ally_and_reloading_preserves_the_wake_clock() {
         );
         let journal: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&prior).unwrap()).unwrap();
-        assert_eq!(journal["version"], 22);
+        assert_eq!(journal["version"], 23);
         assert_eq!(journal["active"]["hash"], upgraded_hash);
     }
     old["version"] = 15.into();
@@ -1439,6 +1439,7 @@ fn v7_waits_keep_their_case_sequence_across_reloads() {
     let (mut old, _) =
         Campaign::with_pacing(prototype_districts(), PROTOTYPE_SEED, Pacing::Original);
     old.preserve_pre_contract_days(3);
+    old.preserve_escape_from(6);
     for _ in 0..3 {
         old.wait().unwrap();
     }
@@ -1829,6 +1830,7 @@ fn old_dispatch_bids_survive_a_new_day_and_a_second_reload() {
         .unwrap();
     let mut expected = sim::city::Campaign::prototype().0;
     expected.preserve_pre_contract_days(days as u64);
+    expected.preserve_escape_from(days as u64 + 3);
     for _ in 0..days {
         expected.wait().unwrap();
     }
@@ -1919,7 +1921,7 @@ fn saves_from_before_campaign_seeds_keep_the_original_one() {
         assert_eq!(city(&game).campaign, expected);
     }
     let json: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(json["version"], 22);
+    assert_eq!(json["version"], 23);
     assert_eq!(json["seed"], sim::city::PROTOTYPE_SEED);
 }
 
@@ -1985,9 +1987,48 @@ fn check_coverage_upgrade(version: u8, seed: u64) {
         journal = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         assert_eq!(journal["seed"], seed);
         assert_eq!(journal["pre_team_days"], 1);
-        assert_eq!(journal["version"], 22);
+        assert_eq!(journal["version"], 23);
     }
     journal["pre_team_days"] = 2.into();
     std::fs::write(&path, journal.to_string()).unwrap();
     assert!(megacity_tactics::saves::install(&mut app(), path).is_err());
+}
+
+#[test]
+fn v22_waits_keep_existing_calls_before_the_vatborn_escape() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("pre-escape.json");
+    let mut journal: serde_json::Value =
+        serde_json::from_slice(include_bytes!("fixtures/vatborn-escape.json")).unwrap();
+    journal["version"] = 22.into();
+    journal.as_object_mut().unwrap().remove("escape_from");
+    std::fs::write(&path, journal.to_string()).unwrap();
+    let load = || {
+        let mut game = app();
+        megacity_tactics::saves::install(&mut game, path.clone()).unwrap();
+        game.update();
+        game
+    };
+    let district = sim::sites::Location::ISOLATION_WING.building().district();
+    let escape = |game: &App| {
+        city(game)
+            .campaign
+            .incident(district)
+            .is_some_and(|i| i.vatborn_escape)
+    };
+    let mut game = load();
+    assert_eq!(city(&game).campaign.day(), 5);
+    for _ in 0..sim::city::INCIDENT_DAYS {
+        assert!(!escape(&game));
+        tap(&mut game, KeyCode::Space);
+        assert_eq!(city(&game).campaign, city(&load()).campaign);
+    }
+    for _ in 0..5 {
+        if escape(&game) {
+            break;
+        }
+        tap(&mut game, KeyCode::Space);
+    }
+    assert!(escape(&game));
+    assert_eq!(city(&game).campaign, city(&load()).campaign);
 }

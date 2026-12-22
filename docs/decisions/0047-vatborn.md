@@ -1,6 +1,6 @@
-# 0047. Vatborn field study
+# 0047. Vatborn field study and escape
 
-- Status: prototype study
+- Status: playable study and campaign incident
 - Date: 2026-12-21
 
 ## Scope
@@ -26,4 +26,21 @@ Show the danger for an adjacent Vatborn, drawing a dashed path only when the lan
 
 ## Replay
 
-Start the study with `cargo run -- --section vatborn`. Tactical v18 and campaign v16 store the impact rules per attempt. The study uses the site key `vatborn` and unit kind tag 7. With both `prone_landings` and `haymakers` enabled, the current rules apply. The intermediate study used only `prone_landings` and threw two tiles on every hit. Missing `prone_landings` preserves the earlier fall table and ordinary Vatborn hits, including after an older campaign is saved again. Campaign encounters and the choice between returning a body and keeping it for research remain open.
+Start the study with `cargo run -- --section vatborn`. Tactical v18 and campaign v16 store the impact rules per attempt. The study uses the site key `vatborn` and unit kind tag 7. With both `prone_landings` and `haymakers` enabled, the current rules apply. The intermediate study used only `prone_landings` and threw two tiles on every hit. Missing `prone_landings` preserves the earlier fall table and ordinary Vatborn hits, including after an older campaign is saved again.
+
+## Isolation Wing escape
+
+**Campaign amendment, 2026-12-22.** Starting on day 4, take the first ordinary incident slot with Terrace ward available and no Two Taps call or introductory rescue due. Never evict a case or open a district under inquiry. Use the Amarant research laboratory’s Isolation Wing, the normal two-day deadline, and the existing invitation and outside team rules. Offer the case once. It requires no spread or prior study.
+
+Use Combat so the squad has to clear the wing and bring the operation to a successful close. Replace the first ordinary enemy in its existing patrol slot with one Vatborn. Keep its initiative and route. Skip Stoker placement for this case. Ordinary spread effects still apply. The standalone study awards no evidence.
+
+A victory recovers one body automatically. A loss or an expired call awards nothing. Keep the usual 25 collateral for destruction in either case where the creature dies. Choose custody first, then file under the ordinary disclosure rules. Players can revise the choice up to filing. The decision takes effect once when filing succeeds.
+
+| Custody | Additional payment | Amarant standing adjustment | Evidence |
+| --- | ---: | ---: | --- |
+| Return | 15 | +3 | Amarant takes the only body |
+| Retain | 0 | −13 | Unlock [U3](../design/research.md#vatborn-tissue) |
+
+A normal victory earns 10 standing. Retaining the body cancels that gain and costs 3 more, so the result before other losses is 10 − 13 = −3. Returning it gives 10 + 3 = 13. The preview includes losses and other settlement effects. The recovery fee is separate from the base fee reduction under alarm. These values are tunable.
+
+Journal 23 records the first eligible day, custody at filing and the study order. On upgrade, leave existing calls a full incident lifetime before the case can open. Tactical recording 24 records the escape separately from the standalone study. Reopening an unfiled result asks for custody again.

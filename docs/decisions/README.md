@@ -14,7 +14,7 @@ For current dispatch, filing and payment rules, read 0033, 0035 and 0038 togethe
 
 ## Squad and headquarters
 
-Use 0037 for the playable roster and earned knacks. See 0033 for room restoration and 0016 for the heat organ study.
+Use 0037 for the playable roster and earned knacks. See 0033 for room restoration and 0016 for the heat organ and Vatborn tissue studies.
 
 [0017 Headquarters and outposts](0017-headquarters-and-outposts.md) · [0027 Downed units and captives](0027-unconscious-bleeding-out-and-captives.md) · [0029 Progression model](0029-soldier-progression.md) · [0037 Campaign soldiers and knacks](0037-campaign-soldiers.md) · [0016 Research and evidence](0016-research-structure.md) · [0024 Equipment and loadouts](0024-equipment-and-loadouts.md) · [0022 Enemy gear and supply](0022-enemy-gear-and-procurement.md)
 
@@ -50,7 +50,7 @@ Start with 0034 for the six contracts and section controls. Use 0036 for interac
 
 The roster describes the intended acts. Current studies and campaign encounters have narrower rules.
 
-[0018 Creature roster](0018-non-human-enemy-roster.md) · [0020 Silt](0020-silt-water-only-movement.md) · [0021 Windows](0021-windows-turning-and-shared-sight.md) · [0041 Multi-tile creatures](0041-multi-tile-creatures.md) · [0046 Bulwark study](0046-bulwark.md) · [0047 Vatborn study](0047-vatborn.md)
+[0018 Creature roster](0018-non-human-enemy-roster.md) · [0020 Silt](0020-silt-water-only-movement.md) · [0021 Windows](0021-windows-turning-and-shared-sight.md) · [0041 Multi-tile creatures](0041-multi-tile-creatures.md) · [0046 Bulwark study](0046-bulwark.md) · [0047 Vatborn study and escape](0047-vatborn.md)
 
 [Design](../design/enemies.md) · [Rules and tests](../design/implemented.md#creatures)
 

@@ -415,6 +415,17 @@ pub fn show_results(
                 lines[0] = format!("MISSION RESULTS  /  {}", b.objective().task().name());
             }
             lines[1] = format!("{} / {}", location.title(), location.address());
+            if sim.vatborn_escape() {
+                lines[0] = "MISSION RESULTS  /  Vatborn escape".into();
+                lines.insert(
+                    3,
+                    if report.outcome == Some(sim::battle::Outcome::SquadWon) {
+                        "Body recovered · Standing below excludes the custody decision.".into()
+                    } else {
+                        "Isolation wing lost · No body recovered.".into()
+                    },
+                );
+            }
             if let Some(contact) = sim.contact() {
                 let result = if report.primary_complete() {
                     "Rescued"

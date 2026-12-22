@@ -726,11 +726,14 @@ fn alarm_uses_starting_secrecy_and_only_reduces_the_victory_fee() {
         ] {
             let plan = c.launch(open(&c)).unwrap();
             let events = c.debrief_with(&report(&plan, 0, 5), choice).unwrap();
-            assert!(
-                events
-                    .iter()
-                    .any(|e| matches!(e, CityEvent::MissionDebriefed { payment: 20, .. }))
-            );
+            let recovery = if plan.vatborn_escape {
+                sim::city::RETURN_FEE
+            } else {
+                0
+            };
+            assert!(events.iter().any(|e|
+                matches!(e, CityEvent::MissionDebriefed { payment, .. } if *payment == 20 + recovery)
+            ));
         }
         assert_eq!(c.secrecy(), 40);
         assert_eq!(c.victory_fee(), fee);

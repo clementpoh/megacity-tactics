@@ -38,6 +38,7 @@ impl Campaign {
             response: crate::city::ResponseRules::Original,
             two_taps: None,
             contact: None,
+            vatborn_escape: false,
             stoker: None,
             large_stoker: false,
             conditions: Some(city.conditions(district)),
@@ -162,6 +163,7 @@ impl Campaign {
             Incident {
                 task: Task::Evacuation,
                 two_taps: Some(lead),
+                vatborn_escape: false,
                 location,
                 stance,
                 contact: None,

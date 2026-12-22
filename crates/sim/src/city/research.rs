@@ -1,14 +1,48 @@
-//! The first evidence-backed project. The sample keeps its provenance even
+//! Evidence-backed laboratory projects. The sample keeps its provenance even
 //! after the knowledge has spread to every field team.
 use super::*;
 
-pub const HEAT_ORGAN_COST: i32 = 10;
-pub const HEAT_ORGAN_DAYS: u64 = 1;
-pub const HEAT_ORGAN_SPREAD: u8 = 5;
-pub const HEAT_ORGAN_EXPOSURE: u8 = 1;
+pub const STUDY_COST: i32 = 10;
+pub const STUDY_DAYS: u64 = 1;
+pub const STUDY_SPREAD: u8 = 5;
+pub const STUDY_EXPOSURE: u8 = 1;
+
+pub const ESCAPE_DAY: u64 = 4;
+pub const RETURN_FEE: i32 = 15;
+pub const RETURN_STANDING: i32 = 3;
+/// Cancel the ordinary victory credit and leave a three-point dispute.
+pub const RETAIN_STANDING: i32 = -crate::results::VICTORY_STANDING - 3;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SpecimenChoice {
+    Return,
+    Retain,
+}
+
+impl SpecimenChoice {
+    pub fn payment(self) -> i32 {
+        match self {
+            Self::Return => RETURN_FEE,
+            Self::Retain => 0,
+        }
+    }
+    pub fn standing(self) -> i32 {
+        match self {
+            Self::Return => RETURN_STANDING,
+            Self::Retain => RETAIN_STANDING,
+        }
+    }
+}
+impl MissionPlan {
+    pub fn recovers_vatborn(&self, report: &MissionReport) -> bool {
+        self.vatborn_escape && report.outcome == Some(crate::battle::Outcome::SquadWon)
+    }
+}
+
+pub type HeatResearch = Research;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub enum HeatResearch {
+pub enum Research {
     #[default]
     Missing,
     Recovered(DistrictId),
@@ -39,13 +73,23 @@ impl Campaign {
     }
 
     pub fn researcher_exposure(&self) -> u8 {
-        match self.heat_research {
-            HeatResearch::Missing | HeatResearch::Recovered(_) => 0,
-            HeatResearch::Studying { .. } | HeatResearch::Complete(_) => HEAT_ORGAN_EXPOSURE,
-        }
+        [self.heat_research, self.vatborn_research]
+            .into_iter()
+            .map(|r| match r {
+                Research::Missing | Research::Recovered(_) => 0,
+                Research::Studying { .. } | Research::Complete(_) => STUDY_EXPOSURE,
+            })
+            .sum()
+    }
+
+    pub fn vatborn_research(&self) -> Research {
+        self.vatborn_research
     }
 
     pub fn stoker_intel(&self, district: DistrictId) -> Option<StokerIntel> {
+        if self.incident(district)?.vatborn_escape {
+            return None;
+        }
         if !StokerIntel::eligible(
             self.incident(district)?.task,
             self.conditions(district).spread,
@@ -60,33 +104,48 @@ impl Campaign {
     }
 
     pub fn study_heat_organ(&mut self) -> Result<(), CityError> {
+        self.heat_research = self.commission(self.heat_research)?;
+        Ok(())
+    }
+
+    pub fn study_vatborn(&mut self) -> Result<(), CityError> {
+        self.vatborn_research = self.commission(self.vatborn_research)?;
+        Ok(())
+    }
+
+    fn commission(&mut self, project: Research) -> Result<Research, CityError> {
         if self.mission.is_some() {
             return Err(CityError::MissionUnderway);
         }
-        let HeatResearch::Recovered(source) = self.heat_research else {
+        let Research::Recovered(source) = project else {
             return Err(CityError::NoSample);
         };
         if self.headquarters.status(Room::Laboratory, self.day()) != RoomStatus::Open {
             return Err(CityError::LabClosed);
         }
-        if self.funding < HEAT_ORGAN_COST {
+        if self.funding < STUDY_COST {
             return Err(CityError::InsufficientFunds);
         }
-        self.funding -= HEAT_ORGAN_COST;
-        self.pressure.add_spread(source, HEAT_ORGAN_SPREAD);
-        self.heat_research = HeatResearch::Studying {
+        self.funding -= STUDY_COST;
+        self.pressure.add_spread(source, STUDY_SPREAD);
+        Ok(Research::Studying {
             source,
-            ready_day: self.day().saturating_add(HEAT_ORGAN_DAYS),
-        };
-        Ok(())
+            ready_day: self.day().saturating_add(STUDY_DAYS),
+        })
     }
 
     pub(super) fn advance_research(&mut self, events: &mut Vec<CityEvent>) {
-        if let HeatResearch::Studying { source, ready_day } = self.heat_research
-            && self.day() >= ready_day
-        {
-            self.heat_research = HeatResearch::Complete(source);
-            events.push(CityEvent::HeatOrganCatalogued);
+        let day = self.day();
+        for (project, event) in [
+            (&mut self.heat_research, CityEvent::HeatOrganCatalogued),
+            (&mut self.vatborn_research, CityEvent::VatbornCatalogued),
+        ] {
+            if let Research::Studying { source, ready_day } = *project
+                && day >= ready_day
+            {
+                *project = Research::Complete(source);
+                events.push(event);
+            }
         }
     }
 }
