@@ -12,6 +12,7 @@ pub(crate) use hardware::Detail;
 mod materials;
 pub(crate) mod motion;
 pub(crate) mod orchard;
+mod plants;
 use super::texture::Finish as Skin;
 mod remains;
 pub(crate) mod senate;
@@ -236,20 +237,7 @@ fn mesh(kind: Piece) -> (Mesh, Option<Mesh>) {
                 );
             }
         }
-        Fern => {
-            m.drum(up(0.15), 0.27, 0.41, 0.32, 10, CLAY);
-            m.ring(up(0.45), 0.39, 0.053, 0.061, IVORY);
-            moving.tree(up(0.46), 0.91, 3);
-            for j in 0..8 {
-                let a = j as f32 * 2.4;
-                m.fronds(
-                    radial(a) * 0.23 + up(0.45),
-                    Vec2::new(0.17, 0.25 + (j % 3) as f32 * 0.063),
-                    6,
-                    if j % 2 == 0 { LIME } else { JADE },
-                );
-            }
-        }
+        Fern => plants::fern(&mut m, &mut moving),
         Stall => {
             m.block(up(0.39), v(0.96, 0.47, 0.81), 0., OAK);
             for i in 0..4 {
@@ -313,19 +301,7 @@ fn mesh(kind: Piece) -> (Mesh, Option<Mesh>) {
             m.block(v(0., 0.61, -0.33), v(0.9, 0.32, 0.102), 0., OAK);
             m.block(v(0., 0.793, -0.33), v(0.93, 0.06, 0.12), 0., BRASS);
         }
-        Planter => {
-            m.block(up(0.33), v(0.89, 0.36, 0.82), 0., IVORY);
-            m.block(up(0.51), v(0.94, 0.045, 0.89), 0., COPPER);
-            for i in 0..6 {
-                let p = radial(i as f32 * 1.047) * 0.26 + up(0.53);
-                moving.fronds(
-                    p,
-                    Vec2::new(0.2, 0.21 + 0.05 * (i % 3) as f32),
-                    9,
-                    [JADE, GRASS, LIME][i % 3],
-                );
-            }
-        }
+        Planter => plants::planter(&mut m, &mut moving),
         Stacks => {
             m.block(up(0.72), v(0.92, 1.12, 0.57), 0., OAK);
             for s in [-1., 1.] {

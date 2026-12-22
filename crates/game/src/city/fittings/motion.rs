@@ -20,7 +20,11 @@ impl Moving {
         match piece {
             Fern | Planter => {
                 let gust = (1.7 * t - phase).sin() + 0.32 * (3.2 * t - phase).sin();
-                let pivot = up(if piece == Fern { 0.46 } else { 0.53 });
+                let pivot = up(if piece == Fern {
+                    plants::FERN_PIVOT
+                } else {
+                    plants::PLANTER_PIVOT
+                });
                 let bend = Quat::from_rotation_z(0.061 * gust)
                     * Quat::from_rotation_x(0.027 * (t + phase).sin());
                 Transform::from_translation(pivot - bend * pivot).with_rotation(bend)
