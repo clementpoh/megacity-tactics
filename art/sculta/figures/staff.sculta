@@ -1,4 +1,3 @@
-del("forelock")
 # Peaked transit cap, piped band, swept hair gathered at the nape.
 cap = cloth(loft([
     (0.387,oval(0,0.002,0.046,0.056)),
@@ -20,3 +19,4 @@ bun = hair_tone(sphere(1,segs=16) | scale(0.030,0.028,0.029) | move(0,0.054,0.34
 badge = mark(pad(0,0,0,0.036,0.010,0.024,0.004) | rot(10,0,-17) | move(-0.046,-0.042,0.171))
 badge_inset = hardware(pad(0,0,0,0.022,0.006,0.006,0.002) | rot(10,0,-17) | move(-0.047,-0.047,0.171))
 belt_kit = hardware(pad(0.084,0.006,0.073,0.037,0.062,0.070,0.009))
+glasses = spectacles()
