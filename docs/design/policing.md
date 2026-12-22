@@ -16,7 +16,7 @@
 
 Run `cargo run -- --section pax`. The squad arrives on the Seedling Walk with two Pax officers already on duty. Get three bystanders to safety. The standalone mission records a replay and leaves the campaign save alone.
 
-Look for the shield over the listed occupant. Hover over an officer to see whom the team intends to help. Move an agent alongside another civilian and click to order an evacuation. Or get to the listed occupant first and see where Pax goes next. Let the officers act during the civilian phase. Someone walking to an exit is still inside.
+Look for the shield over the listed occupant. Hover over an officer to see whom the team intends to help. Move an agent alongside another civilian and click to order an evacuation. Or get to the listed occupant first and see where Pax goes next. Let the officers take their automatic turns. [Amarant security](factions.md#independent-field-teams) shelters employees upstairs and starts guiding one when the Bureau begins evacuating people. Someone walking to an exit is still inside.
 
 At debrief compare **Civilians evacuated** with the Pax result. An occupant who reaches safety counts once in the total, whoever helped. The question for the playtest is whether seeing that shield changes where the player sends the first agent. Repeat without telling the player whom Pax favours and ask them to explain the officers' route.
 
@@ -33,7 +33,7 @@ The paper playtest took seven decisions to reach the station. Keep dispatch to t
 
 Coverage follows the area. A building can have several services. The property file shows the active area's tier. The entrance carries the owner's crest and the protection seal side by side. Paid areas list one public occupant per mission for this trial. Others fall under Civic Minimum. A stronger bid can bring Pax to a case that waits a day. Availability and the host still matter.
 
-On a paid evacuation Pax starts looking for the listed person immediately. On other assignments its officers watch an exit until the Bureau starts an evacuation. The team can help one person. If the listed occupant is already leaving, the team looks for another eligible bystander. The [other visiting crews](factions.md#outside-teams-in-the-prototype) keep their own priorities. Approval, filing costs and missed calls retain the existing campaign rules.
+On a paid evacuation Pax starts looking for the listed person immediately. On other assignments its officers watch an exit until the Bureau starts an evacuation. The team can help one person. If the listed occupant is already leaving, a cooperating team looks for another eligible bystander. At −6 standing or below, Pax limits its help to paid evacuations of listed occupants. The [other visiting crews](factions.md#outside-teams-in-the-prototype) keep their own priorities. Surviving officers can file witness accounts. Each officer lost costs one standing with Pax. Contract fulfilment itself leaves the Bureau settlement unchanged.
 
 ## A familiar sight in Daymark
 

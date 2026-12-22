@@ -51,7 +51,7 @@ fn order(grid: &TileGrid, b: &Battle, actor: &Unit, loud: bool, memory: &mut Mem
     memory.occupied.retain(|&p| !visible(p));
     memory.occupied.extend(
         b.units()
-            .filter(|u| u.side() == Side::Enemy)
+            .filter(|u| u.side() != Side::Squad)
             .map(Unit::pos)
             .chain(b.crowd().present().iter().map(|c| c.pos()))
             .filter(|&p| visible(p)),
@@ -498,6 +498,7 @@ pub(super) fn run(
         // Like the game, plan a complete enemy activation once. Asking for just
         // the first command repeatedly would let patrols take extra steps.
         let commands = match actor.side() {
+            Side::Faction(_) => return Err("unresolved automatic turn".into()),
             Side::Enemy => plan_turn(state.grid(), b),
             Side::Squad => vec![order(state.grid(), b, actor, loud, &mut memory)],
         };

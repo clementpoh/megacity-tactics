@@ -194,7 +194,10 @@ fn visible_enemies<'a>(
 ) -> impl Iterator<Item = &'a Unit> {
     let observer = battle.unit(me);
     battle.units().filter(move |u| {
-        u.side() != me_side
+        // The adversary's objective is the Bureau. Independent responders
+        // can be caught in the incident without drawing a patrol off its beat.
+        u.side().hostile_to(me_side)
+            && !matches!(u.side(), Side::Faction(_))
             && u.down().is_none()
             && observer.is_some_and(|actor| {
                 actor.sees_unit(grid, u) || crate::windows::window_sees(grid, battle, u.pos())

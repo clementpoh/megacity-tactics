@@ -87,7 +87,21 @@ impl StandingChange {
     }
 }
 
-/// Everything the results screen shows.
+/// Team losses affect the employer independently of premises cover.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TeamReport {
+    pub faction: FactionId,
+    pub progress: crate::factions::Progress,
+    pub lost: u8,
+}
+
+impl TeamReport {
+    pub fn standing(self) -> i32 {
+        const LOSS_COST: i32 = 1;
+        -i32::from(self.lost) * LOSS_COST
+    }
+}
+
 /// Confirmed actions, attributed using the original deployment seats.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Assistance {
@@ -149,6 +163,7 @@ pub struct MissionReport {
     pub faction_witnesses: BTreeMap<FactionId, u32>,
     /// Civilians who left the map before the end.
     pub evacuated: u32,
+    pub teams: Vec<TeamReport>,
     pub protection: Option<crate::policing::ContractResult>,
     /// Surviving casualties. Counts are people, only costs are weighted.
     pub civilians_hurt: u32,
@@ -242,7 +257,23 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
     let mut civilians_hurt = 0u32;
     let mut civilians_dead = 0u32;
     let mut weighted = 0u32;
+    let mut teams = Vec::new();
     if let Some(battle) = state.battle() {
+        for team in battle.responders() {
+            let count = team.witnesses(battle);
+            if count > 0 {
+                *faction_witnesses.entry(team.faction).or_default() += count;
+                weighted += count;
+            }
+            teams.push(TeamReport {
+                faction: team.faction,
+                progress: team.progress,
+                lost: team
+                    .members()
+                    .filter(|&id| battle.unit(id).is_none())
+                    .count() as u8,
+            });
+        }
         for w in battle.crowd().witnesses() {
             weighted = weighted.saturating_add(w.witness_weight());
             match (w.role(), w.affiliation()) {
@@ -269,6 +300,7 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
         .unwrap_or(0);
     let injury_cost = scrutiny_band.multiply(state.battle().map_or(0, |b| b.crowd().harm_cost()));
     MissionReport {
+        teams,
         protection: state
             .battle()
             .and_then(crate::battle::Battle::contract_result),

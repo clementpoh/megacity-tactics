@@ -760,6 +760,7 @@ pub fn sync_units(
             .as_ref()
             .is_some_and(|w| w.generation != sim.generation)
             && (has_creature_rig(unit.kind())
+                || matches!(unit.side(), Side::Faction(_))
                 || unit.kind() == UnitKind::Window
                 || fall
                     .as_ref()
@@ -1184,6 +1185,7 @@ pub fn hud_lines(battle: &Battle, refusal: Option<StepError>) -> String {
                 let side = match u.side() {
                     Side::Squad => "squad",
                     Side::Enemy => "enemy",
+                    Side::Faction(_) => "independent",
                 };
                 lines.push(format!(
                     "Round {}  |  Unit {} ({side})  |  AP {}/{AP_CAP}  |  HP {}",
@@ -1195,8 +1197,9 @@ pub fn hud_lines(battle: &Battle, refusal: Option<StepError>) -> String {
                 let order: Vec<String> = battle
                     .queue_ids()
                     .filter_map(|id| battle.unit(id))
+                    .filter(|u| !matches!(u.side(), Side::Faction(_)))
                     .map(|u| {
-                        let tag = if u.side() == Side::Squad { "S" } else { "E" };
+                        let tag = crate::combat_log::prefix(u.side());
                         format!("{tag}{} ({})", u.id().0, unit_condition(battle, u))
                     })
                     .collect();
@@ -2015,6 +2018,7 @@ type MarkerParts = (
 pub enum Tint {
     Squad,
     Enemy,
+    Uniform(sim::grid::FactionId),
     Active,
     Burning,
 }
@@ -2038,6 +2042,7 @@ pub fn marker_look(side: Side, active: bool, burning: bool, knocked_down: bool) 
         match side {
             Side::Squad => Tint::Squad,
             Side::Enemy => Tint::Enemy,
+            Side::Faction(f) => Tint::Uniform(f),
         }
     };
     MarkerLook {
@@ -2403,9 +2408,11 @@ fn dress_markers(
             (UnitKind::Window, _) => Actor::Window,
             (UnitKind::Standard, Side::Squad) => Actor::Squad,
             (UnitKind::Standard, Side::Enemy) => Actor::Enemy,
+            (UnitKind::Standard, Side::Faction(_)) => Actor::Staff,
         };
         let accent = match look.tint {
             Tint::Squad | Tint::Enemy => Accent::Normal,
+            Tint::Uniform(f) => Accent::Uniform(f),
             Tint::Active => Accent::Active,
             Tint::Burning => Accent::Burning,
         };
@@ -2560,6 +2567,16 @@ pub(crate) fn fixture_label(f: sim::grid::Fixture) -> &'static str {
     }
 }
 
+fn unit_role(side: Side) -> &'static str {
+    match side {
+        Side::Squad => "Agent",
+        Side::Enemy => "Enemy",
+        Side::Faction(sim::sites::PAX) => "Pax officer",
+        Side::Faction(sim::prototype_map::BIOTECH_HOUSE) => "Amarant security",
+        Side::Faction(_) => "Responder",
+    }
+}
+
 fn protection_hint(sim: &BattleSim, memory: &FogMemory, cell: GridPos) -> Option<String> {
     if !memory.visible.contains(&cell) {
         return None;
@@ -2570,11 +2587,18 @@ fn protection_hint(sim: &BattleSim, memory: &FogMemory, cell: GridPos) -> Option
         .crowd()
         .present()
         .iter()
-        .find(|c| c.pos() == cell && c.role() == Role::Bystander)?;
+        .find(|c| c.pos() == cell && c.role() == Role::Bystander);
+    let faction = b.occupant(cell).and_then(|u| match u.side() {
+        Side::Faction(f) => Some(f),
+        _ => None,
+    });
     let tier = protection.tier.name();
     let target = b.team().and_then(|t| t.pax_target(sim.state().grid(), b));
-    if let Some(team) = b.team().filter(|t| t.is_pax_officer(c.id())) {
-        let job = if c.movement() != Movement::Staying {
+    if let Some(team) = b
+        .team()
+        .filter(|t| faction == Some(sim::sites::PAX) || c.is_some_and(|c| t.is_pax_officer(c.id())))
+    {
+        let job = if c.is_some_and(|c| c.movement() != Movement::Staying) {
             "leaving".to_owned()
         } else if let Some(id) = target.filter(|id| {
             b.crowd()
@@ -2592,6 +2616,7 @@ fn protection_hint(sim: &BattleSim, memory: &FogMemory, cell: GridPos) -> Option
         };
         return Some(format!("Pax {tier} · {job}"));
     }
+    let c = c?;
     if matches!(c.affiliation(), Affiliation::Faction(_)) {
         return None;
     }
@@ -3068,7 +3093,11 @@ mod tests {
             .1;
         let sim = BattleSim::new(plan.start());
         let b = sim.battle().unwrap();
-        let officer = b.crowd().get(CivilianId(90)).unwrap().pos();
+        let officer = b
+            .unit(b.responders()[0].members().next().unwrap())
+            .unwrap()
+            .pos();
+        assert!(crate::battle_input::commands_for_click(sim.state().grid(), b, officer).is_empty());
         let id = b.protection().unwrap().occupant.unwrap();
         let target = b.crowd().get(id).unwrap().pos();
         let mut memory = FogMemory::default();

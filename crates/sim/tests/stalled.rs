@@ -229,7 +229,7 @@ fn stalled_dispatches_finish_with_fog_and_real_enemy_turns() {
         }))
         .unwrap();
         let plan = MissionPlan {
-            tiered_policing: true,
+            response: sim::city::ResponseRules::CURRENT,
             contact: None,
             stoker: None,
             large_stoker: false,

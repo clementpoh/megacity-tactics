@@ -20,7 +20,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 19;
+const VERSION: u8 = 20;
 /// The first version to store the campaign seed. Earlier saves all used `PROTOTYPE_SEED`.
 const SEEDED: u8 = 19;
 
@@ -235,6 +235,8 @@ struct Journal {
     // The old bid and escort rules apply to this many regular dispatch days.
     #[serde(default)]
     pre_contract_days: Option<u64>,
+    #[serde(default)]
+    pre_team_days: Option<u64>,
     history: Vec<Decision>,
     active: Option<Attempt>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -298,6 +300,14 @@ impl Journal {
             .filter(|&n| n <= days)
             .ok_or_else(|| invalid("invalid protection rules boundary"))?;
         city.campaign.preserve_pre_contract_days(prefix);
+        if self.version < 20 {
+            self.pre_team_days = Some(days);
+        }
+        let team_prefix = self
+            .pre_team_days
+            .filter(|&n| (prefix..=days).contains(&n))
+            .ok_or_else(|| invalid("invalid independent team boundary"))?;
+        city.campaign.preserve_pre_team_days(team_prefix);
         for action in &mut self.history {
             if self.version < 7 && matches!(action, Decision::Wait) {
                 *action = Decision::LegacyWait;
@@ -433,6 +443,7 @@ pub fn install_seeded(app: &mut App, path: PathBuf, opening: bool, seed: u64) ->
             seed: Some(seed),
             original_days: 0,
             pre_contract_days: Some(0),
+            pre_team_days: Some(0),
             history: vec![],
             active: None,
             explored: Vec::new(),

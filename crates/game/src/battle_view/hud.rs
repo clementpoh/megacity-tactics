@@ -736,6 +736,11 @@ impl Layout<'_> {
                     {
                         continue;
                     }
+                    // Automatic team turns are represented by assignment in the
+                    // mission panel. Never expose a hidden member's health here.
+                    if matches!(unit.side(), Side::Faction(_)) {
+                        continue;
+                    }
                     let squad = unit.side() == Side::Squad;
                     let active = battle.active() == Some(unit.id());
                     let tint = if squad { MINT } else { CORAL };
@@ -1204,6 +1209,14 @@ impl Layout<'_> {
                                 obj.status(b)
                             };
                             p.spawn(f.label(status, 14., GOLD, true));
+                        }
+                        for team in b.responders().iter().filter(|t| t.assignment == sim::battle::Assignment::StaffSafety) {
+                            let label = if team.faction == sim::prototype_map::BIOTECH_HOUSE {
+                                "Amarant".to_string()
+                            } else {
+                                crate::results::prototype_faction_names().name(team.faction)
+                            };
+                            p.spawn(f.label(format!("{label} · {}", team.intent()), 13., GOLD, false));
                         }
                         if let Some(team) = b.team() {
                             let name = crate::results::prototype_faction_names().name(team.faction);

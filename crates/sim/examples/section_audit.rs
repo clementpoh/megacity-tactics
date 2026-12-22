@@ -25,7 +25,7 @@ fn main() -> Result<(), String> {
             .ok_or("missing district")?;
         for task in Task::ALL {
             let plan = MissionPlan {
-                tiered_policing: true,
+                response: sim::city::ResponseRules::CURRENT,
                 contact: None,
                 stoker: None,
                 large_stoker: false,

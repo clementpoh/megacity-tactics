@@ -69,6 +69,21 @@ At day end, the nine major factions consider cases still waiting for the Bureau.
 
 The Senate and Reserve favour investigations. Wellspring and Watershed favour containment. Amarant favours rescues, Pax favours combat, Panorama follows infiltrations, and Skyward and Caisson favour evacuations. A visiting worker can witness an event and report to their faction. Amarant and Caisson begin an evacuation. Panorama brings a reporter. Auditors, reporters and recruiters strain the host relationship. Other teams improve it. Mail reports the change. The dossier shows the current team. Senate inspectors follow the lead agent and can help when the squad starts an evacuation. Pax watches an exit until that order, except on paid evacuations where the team starts helping the listed occupant immediately. [Premises coverage](policing.md) also affects the dispatch bid. Auditors seek damage, correspondents seek witnesses and utility crews inspect supply or open a shutter. Skyward, Amarant and Caisson guide a civilian. Visitors who flee stop work. The tactical panel shows their progress. See [ADR 0034](../decisions/0034-section-operations.md).
 
+### Independent field teams
+
+**Playable trial** · [ADR 0049](../decisions/0049-independent-field-teams.md)
+
+Run `cargo run -- --section pax` to see two teams at the Glasshouse. Pax takes the outside assignment. House Amarant already has security on site. Try `--section amarant` to see the same site during an investigation without Pax.
+
+| Team | First obligation | Extra help when relations permit |
+| --- | --- | --- |
+| Pax Mutual | The listed occupant on a paid evacuation | Another bystander if the client is leaving, or help after a Bureau evacuation order on other calls |
+| Amarant security | Shelter staff at the Glasshouse or Laboratory, then guide an employee when the Bureau starts evacuation | An unlisted bystander nearby if no eligible employee remains |
+
+Both pairs act automatically in initiative. They spend their own AP and guide one person each. They leave C20 for the Bureau. Inspect a visible officer to see their duty. An escort order gets a person moving. Only an exit confirms safety.
+
+A nearby threat, serious injury or the loss of a partner can make a pair abandon the job and return to its posts. Survivors can report what they saw. Each team member lost costs one standing with the employer. At −6 standing or below, future teams decline extra help. The debrief shows these costs separately from the host's assessment and the Pax contract.
+
 ### How relationships work
 
 Relations are tracked between every pair of factions, not only with the agency, so the city's politics move on their own. This section is a first draft to react to.

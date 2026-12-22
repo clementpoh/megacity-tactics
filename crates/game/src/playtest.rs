@@ -26,7 +26,7 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 20;
+const VERSION: u8 = 21;
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "TrialKind", rename_all = "snake_case")]
 enum TrialKindDef {
@@ -255,7 +255,7 @@ fn preview(location: sim::sites::Location, task: sim::objectives::Task) -> Missi
         .find(|d| d.id == host.district())
         .expect("site district");
     MissionPlan {
-        tiered_policing: true,
+        response: sim::city::ResponseRules::CURRENT,
         contact: None,
         stoker: None,
         large_stoker: false,
@@ -291,6 +291,8 @@ struct RecordedSoldier(
 
 #[derive(Serialize, Deserialize)]
 struct Header {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    reserved: Option<[bool; 2]>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     large_stoker: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -565,6 +567,7 @@ impl Recorder {
             conditions: None,
             squad: None,
             layout: Some(Layout::capture(0, start)),
+            reserved: None,
             version: VERSION,
             site: Some(
                 match study {
@@ -630,11 +633,17 @@ impl Recorder {
                     .collect()
             }),
             layout: Some(Layout::capture(mission.city_seed, start)),
-            // A resumed pre-contract case still records its original rules.
-            version: if mission.tiered_policing || trial.is_some() {
-                VERSION
-            } else {
-                19
+            reserved: match mission.response {
+                sim::city::ResponseRules::Teams { visitor, host } if trial.is_none() => {
+                    Some([visitor, host].map(|c| c == sim::factions::Cooperation::Reserved))
+                }
+                _ => None,
+            },
+            version: match mission.response {
+                _ if trial.is_some() => VERSION,
+                sim::city::ResponseRules::Original => 19,
+                sim::city::ResponseRules::Coverage => 20,
+                sim::city::ResponseRules::Teams { .. } => VERSION,
             },
             trial,
             site: Some(mission.location.key()),
@@ -758,6 +767,7 @@ fn read_recording(
     let Header {
         east_ward,
         trial,
+        reserved,
         large_stoker,
         stoker_known,
         conditions,
@@ -967,7 +977,17 @@ fn read_recording(
             })
             .transpose()?;
         let plan = MissionPlan {
-            tiered_policing: version >= 20 && trial.is_none(),
+            response: if trial.is_some() || version < 20 {
+                sim::city::ResponseRules::Original
+            } else if version == 20 {
+                sim::city::ResponseRules::Coverage
+            } else {
+                use sim::factions::Cooperation::*;
+                let [visitor, host] = reserved
+                    .unwrap_or_default()
+                    .map(|r| if r { Reserved } else { Open });
+                sim::city::ResponseRules::Teams { visitor, host }
+            },
             contact: None,
             large_stoker,
             stoker: stoker_known.map(|known| {
@@ -1049,6 +1069,56 @@ fn read_recording(
 #[cfg(test)]
 mod targeting_recordings {
     use super::*;
+    #[test]
+    fn coverage_and_independent_recordings_preserve_their_own_teams() {
+        use sim::{city::ResponseRules, factions::Cooperation::*};
+        let mut plan = sections().find(|(name, _)| *name == "pax").unwrap().1;
+        for (version, response) in [
+            (20, ResponseRules::Coverage),
+            (
+                21,
+                ResponseRules::Teams {
+                    visitor: Reserved,
+                    host: Open,
+                },
+            ),
+            (
+                21,
+                ResponseRules::Teams {
+                    visitor: Open,
+                    host: Reserved,
+                },
+            ),
+        ] {
+            plan.response = response;
+            let start = plan.start();
+            let dir = tempfile::tempdir().unwrap();
+            let mut recorder = Recorder::new(dir.path().to_path_buf());
+            recorder.set_mission(plan, &start);
+            assert_eq!(recorder.header.as_ref().unwrap().version, version);
+            recorder.restart();
+            let mut expected = start.clone();
+            for _ in 0..12 {
+                let order = Command::EndTurn;
+                recorder.append(order);
+                sim::replay::apply(&mut expected, &sim::replay::Command::Battle(order)).unwrap();
+            }
+            drop(recorder);
+            let path = fs::read_dir(dir.path())
+                .unwrap()
+                .next()
+                .unwrap()
+                .unwrap()
+                .path();
+            let actual = replay_file(&path).unwrap();
+            assert_eq!(state_hash(&actual), state_hash(&expected));
+            assert_eq!(
+                actual.battle().unwrap().responders().len(),
+                if version == 20 { 0 } else { 2 }
+            );
+        }
+    }
+
     #[test]
     fn layout_version_selects_the_original_grid_for_replay() {
         let plan = sections().next().unwrap().1;

@@ -6,6 +6,8 @@
 //! floors stay intact. Replay decides hits and stray directions.
 
 mod awareness;
+mod responders;
+pub use responders::{Assignment, ResponseTeam};
 mod bulwark;
 mod vatborn;
 pub use bulwark::{BULWARK_HP, BULWARK_SEED, BULWARK_VALUE, bulwark_study};
@@ -62,6 +64,14 @@ pub const DIAGONAL_STEP_UNITS: u16 = 6;
 pub enum Side {
     Squad,
     Enemy,
+    Faction(crate::grid::FactionId),
+}
+
+impl Side {
+    /// Independent participants may decline cooperation while remaining friendly.
+    pub fn hostile_to(self, other: Self) -> bool {
+        matches!(self, Self::Enemy) != matches!(other, Self::Enemy)
+    }
 }
 
 /// What kind of creature a unit is, where kinds follow different rules (roster in
@@ -624,6 +634,7 @@ pub struct Battle {
     pub(crate) staff_guide: Option<UnitId>,
     pub(crate) protection: Option<crate::policing::Protection>,
     team: Option<crate::factions::FieldTeam>,
+    responders: Vec<ResponseTeam>,
     objective: crate::objectives::Objective,
     // Immutable exit markers copied at dispatch for the objective display.
     pub(crate) evacuation_exits: Vec<GridPos>,
@@ -693,6 +704,7 @@ impl Battle {
             staff_guide: None,
             protection: None,
             team: None,
+            responders: Vec::new(),
             objective: Default::default(),
             evacuation_exits: Vec::new(),
             units,
@@ -875,7 +887,12 @@ impl Battle {
         }
     }
     pub fn team(&self) -> Option<crate::factions::FieldTeam> {
-        self.team
+        self.team.or_else(|| {
+            self.responders
+                .iter()
+                .find(|t| t.assignment == Assignment::Protection)
+                .map(ResponseTeam::status)
+        })
     }
     pub(crate) fn welcome_team(&mut self, faction: crate::grid::FactionId) {
         use crate::civilians::Affiliation;
@@ -1324,7 +1341,7 @@ impl Battle {
                 self.require_active(unit)?;
                 let actor = self.unit(unit).ok_or(BattleError::UnknownUnit)?;
                 let victim = self.unit(target).ok_or(BattleError::UnknownUnit)?.clone();
-                if actor.side == victim.side {
+                if !actor.side.hostile_to(victim.side) {
                     return Err(BattleError::FriendlyFire);
                 }
                 let mode = command
@@ -1468,6 +1485,7 @@ impl Battle {
             .flat_map(|(u, _)| u.cells())
             .collect();
         self.crowd.notice(grid, &horrors);
+        self.notice_responders(grid, &horrors);
     }
 
     fn interact(
@@ -1585,15 +1603,17 @@ impl Battle {
         {
             agent.evacuation_orders.push(civilian);
         }
-        if (!crate::factions::CREW.contains(&civilian)
-            || group.iter().any(|c| !crate::factions::CREW.contains(c)))
-            && let Some(team) = &mut self.team
+        if !crate::factions::CREW.contains(&civilian)
+            || group.iter().any(|c| !crate::factions::CREW.contains(c))
         {
-            let before = *team;
-            team.acknowledge_order();
-            if *team != before {
-                effects.events.push(Event::Visitors(*team));
+            if let Some(team) = &mut self.team {
+                let before = *team;
+                team.acknowledge_order();
+                if *team != before {
+                    effects.events.push(Event::Visitors(*team));
+                }
             }
+            self.request_support(effects);
         }
         // The order faces the civilian (ADR 0019), once it is accepted.
         face_target(&mut self.units, id, unit.pos, target_pos);
@@ -1745,7 +1765,7 @@ impl Battle {
         self.require_active(id)?;
         let attacker = self.unit(id).ok_or(BattleError::UnknownUnit)?.clone();
         let victim = self.unit(target).ok_or(BattleError::UnknownUnit)?.clone();
-        if attacker.side == victim.side {
+        if !attacker.side.hostile_to(victim.side) {
             return Err(BattleError::FriendlyFire);
         }
         let (from, at) = attacker
@@ -1828,7 +1848,7 @@ impl Battle {
         if self.impact_rules == ImpactRules::Original
             || a.kind != UnitKind::Vatborn
             || a.haymaker.is_some_and(|cell| !victim.occupies(cell))
-            || a.side == victim.side
+            || !a.side.hostile_to(victim.side)
             || a.down.is_some()
             || victim.down.is_some()
         {
@@ -2013,7 +2033,9 @@ impl Battle {
                 at: victim.pos,
                 target,
                 damage,
-                friendly: self.unit(attacker).is_some_and(|u| u.side == victim.side),
+                friendly: self
+                    .unit(attacker)
+                    .is_some_and(|u| !u.side.hostile_to(victim.side)),
             }
         } else {
             Event::Hit {
@@ -2095,6 +2117,13 @@ impl Battle {
                 self.set_ap(id, self.ap_of(id).begin_turn());
             }
             self.stand_if_ready(id, effects);
+            if let Some(Side::Faction(faction)) = self.unit(id).map(Unit::side) {
+                self.respond(grid, id, faction, effects);
+                if self.active() == Some(id) {
+                    self.round.finish_turn();
+                }
+                continue;
+            }
             return;
         }
     }

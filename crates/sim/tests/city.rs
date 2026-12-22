@@ -34,6 +34,7 @@ fn report(plan: &sim::city::MissionPlan, heat_added: u32, cover_up_cost: u32) ->
         press_witnesses: 0,
         faction_witnesses: BTreeMap::new(),
         evacuated: 0,
+        teams: Vec::new(),
         protection: None,
         injury_cost: 0,
         civilians_hurt: 0,
@@ -880,4 +881,39 @@ fn a_paid_study_takes_one_city_day_and_briefs_every_later_squad() {
         assert_eq!(kind(later), Some(HeatOrgan::Exposed));
         assert_eq!(kind(plan), Some(HeatOrgan::Unknown));
     }
+}
+
+#[test]
+fn team_losses_affect_only_the_employer_and_future_cooperation() {
+    use sim::{
+        factions::{Cooperation, Progress},
+        results::TeamReport,
+        sites::PAX,
+    };
+    let (mut c, _) = Campaign::prototype();
+    let plan = c.launch(open(&c)).expect("dispatch");
+    let mut clean = c.clone();
+    let mut r = report(&plan, 0, 0);
+    clean.debrief(&r).expect("ordinary debrief");
+    r.teams.push(TeamReport {
+        faction: PAX,
+        progress: Progress::StoodDown,
+        lost: 2,
+    });
+    c.debrief(&r).expect("team debrief");
+    assert_eq!(c.standing(PAX), clean.standing(PAX) - 2);
+    for (f, value) in clean.standings() {
+        if f != PAX {
+            assert_eq!(c.standing(f), value);
+        }
+    }
+    assert_eq!(c.funding(), clean.funding());
+    assert_eq!(
+        Cooperation::from_standing(sim::city::HOSTILE + 1),
+        Cooperation::Open
+    );
+    assert_eq!(
+        Cooperation::from_standing(sim::city::HOSTILE),
+        Cooperation::Reserved
+    );
 }

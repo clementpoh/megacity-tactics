@@ -1456,6 +1456,7 @@ fn pax_starts_in_the_field_without_an_extra_decision() {
     app.update();
     assert!(shows(&mut app, "Pax Silver"));
     assert!(shows(&mut app, "Silver takes priority"));
+    assert!(shows(&mut app, "Amarant · sheltering staff"));
     assert!(shows(&mut app, "Civilians safe  0/3"));
     let wide = *app.world().resource::<CameraTarget>();
     let world = app.world_mut();

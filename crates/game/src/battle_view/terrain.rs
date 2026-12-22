@@ -613,7 +613,7 @@ pub(super) fn choices(
             add(Command::Interact { unit, at });
         }
         // Tab and model picking can focus a distant corner of an adjacent body.
-        if let Some(enemy) = occupant.filter(|u| u.side() != actor.side())
+        if let Some(enemy) = occupant.filter(|u| u.side().hostile_to(actor.side()))
             && actor.contact(g, enemy).is_some()
         {
             add(Command::Attack {
@@ -660,7 +660,7 @@ pub(super) fn choices(
         }
         if let Some(u) = occupant
             && !b.carrying(unit)
-            && u.side() != Side::Squad
+            && u.side() == Side::Enemy
             && actor.weapon().is_some()
         {
             for shot in [ShotMode::Quick, ShotMode::Standard, ShotMode::Aimed] {
@@ -747,10 +747,8 @@ pub(super) fn choices(
                     "Bulwark 2×2   ·   E"
                 } else if u.footprint() == sim::battle::Footprint::Square {
                     "Stoker 2×2   ·   E"
-                } else if u.side() == Side::Squad {
-                    "Agent"
                 } else {
-                    "Enemy"
+                    super::unit_role(u.side())
                 },
                 u.id().0,
                 u.hp()

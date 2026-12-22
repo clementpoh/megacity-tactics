@@ -147,6 +147,18 @@ impl SimState {
             b.install_protection(cover);
         }
     }
+    pub(crate) fn deploy_teams(
+        &mut self,
+        site: crate::sites::Location,
+        owner: crate::grid::FactionId,
+        visitor: crate::factions::Cooperation,
+        host: crate::factions::Cooperation,
+    ) {
+        if let Some(b) = &mut self.battle {
+            b.deploy_teams(&self.grid, site, owner, visitor, host);
+        }
+    }
+
     pub(crate) fn deploy(&mut self, lineup: crate::soldiers::Lineup) {
         if let Some(b) = &mut self.battle {
             b.deploy(lineup);
