@@ -637,9 +637,7 @@ impl Layout<'_> {
         if !self.orchard || unit.side() != Side::Squad {
             return None;
         }
-        sim::soldiers::FOUNDERS
-            .get(usize::from(unit.id().0.checked_sub(1)?))
-            .copied()
+        super::founder_name(unit.id())
     }
 
     fn header(
@@ -750,6 +748,70 @@ impl Layout<'_> {
             });
     }
 
+    fn departures(&self, p: &mut ChildSpawnerCommands, sim: &BattleSim, b: &Battle) {
+        use sim::{battle::withdrawal::SURVIVOR, soldiers::Down};
+        let f = self.assets;
+        let failed = b.objective().unattainable(b);
+        let (goal, colour) = if b.primary_complete() {
+            ("Goal met", MINT)
+        } else if failed {
+            ("Goal failed", CORAL)
+        } else {
+            ("Squad", MINT)
+        };
+        p.spawn(f.label(
+            format!("{goal} · {} out", b.safe_count()),
+            14.,
+            colour,
+            true,
+        ));
+        let at_exit = squad_active(sim)
+            .and_then(|id| b.unit(id))
+            .is_some_and(|u| sim.state().grid().is_exit(u.pos()));
+        let hint = if b.holds_field() {
+            "Agent menu · Recover field"
+        } else if at_exit {
+            "At exit · Right-click your agent to leave"
+        } else if b.primary_complete() || failed {
+            "Stay to help or leave via an exit"
+        } else {
+            "Use the agent menu at an exit to leave"
+        };
+        p.spawn(f.label(hint, 13., WHITE, false));
+        for patient in b.units().filter(|u| u.down().is_some()) {
+            let (label, turns, color) = match patient.down() {
+                Some(Down::Bleeding(n)) => ("Bleeding", n, CORAL),
+                Some(Down::Unconscious(_)) if patient.id() == SURVIVOR => ("Recover", 0, GOLD),
+                Some(Down::Unconscious(_)) if patient.carrier().is_some() => ("Stable", 0, MINT),
+                Some(Down::Unconscious(n)) => ("Waking", n, MINT),
+                None => continue,
+            };
+            let who = super::field_name(b, patient.id());
+            let at = patient.pos();
+            let detail = if let Some(carrier) = patient.carrier() {
+                format!("with {}", super::field_name(b, carrier))
+            } else if patient.id() == SURVIVOR {
+                format!(
+                    "{} · {}, {}",
+                    floor_label(sim.location(), Some(at.z)),
+                    at.x,
+                    at.y
+                )
+            } else {
+                String::new()
+            };
+            p.spawn(f.label(
+                format!(
+                    "{who} · {label} {} {detail}",
+                    "●".repeat(usize::from(turns))
+                ),
+                13.,
+                color,
+                true,
+            ));
+        }
+    }
+
     fn civic(&self, commands: &mut Commands, sim: &BattleSim) {
         let f = self.assets;
         let compact_trial = self.tight && sim.battle().is_some_and(|b| b.trial().is_some());
@@ -822,26 +884,7 @@ impl Layout<'_> {
                     }
                 }
                 if let Some(b) = sim.battle().filter(|b| b.extraction_enabled()) {
-                    let goal = if b.primary_complete() { "Goal met" } else { "In progress" };
-                    p.spawn(f.label(format!("{goal} · {} out",b.safe_count()),14.,MINT,true));
-                    p.spawn(f.label(if b.holds_field() {"Agent menu · Recover field"} else {"Agent menu · Extract at an exit or abandon"},13.,WHITE,false));
-                    for patient in b.units().filter(|u| u.down().is_some()) {
-                        use sim::soldiers::Down;
-                        let (label, turns, color) = match patient.down() {
-                            Some(Down::Bleeding(n)) => ("Bleeding", n, CORAL),
-                            Some(Down::Unconscious(_)) if patient.id()==sim::battle::withdrawal::SURVIVOR => ("Recover",0,GOLD),
-                            Some(Down::Unconscious(_)) if patient.carrier().is_some() => ("Stable",0,MINT),
-                            Some(Down::Unconscious(n)) => ("Waking", n, MINT),
-                            None => continue,
-                        };
-                        let who = patient.soldier().map(|s|s.id).or_else(||b.survivor().filter(|_|patient.id()==sim::battle::withdrawal::SURVIVOR))
-                            .map_or_else(||format!("S{}",patient.id().0),|s|s.name());
-                        let at = patient.pos();
-                        let detail = if let Some(carrier)=patient.carrier(){format!("with S{}",carrier.0)} else if patient.id()==sim::battle::withdrawal::SURVIVOR {
-                            format!("{} · {}, {}",floor_label(sim.location(),Some(at.z)),at.x,at.y)
-                        } else {String::new()};
-                        p.spawn(f.label(format!("{who} · {label} {} {detail}", "●".repeat(usize::from(turns))),13.,color,true));
-                    }
+                    self.departures(p, sim, b);
                 }
                 if sim.is_orchard()
                     && let Some(b) = sim.battle()
@@ -851,16 +894,22 @@ impl Layout<'_> {
                     let obj = b.objective();
                     if let Some(search) = obj.search() {
                         p.spawn(f.label("Tomas missing  ·  Lift offline", 14., CORAL, true));
-                        let (order, hint) = if search.contact {
+                        let (order, hint) = if b.primary_complete() {
+                            ("Arcade evacuation complete.", "Bring the remaining team home.")
+                        } else if obj.unattainable(b) {
+                            ("Too few bystanders remain.", "Help survivors or bring the team home.")
+                        } else if search.contact {
                             ("Evacuate three bystanders from the arcade.", "Silt can’t follow you onto dry ground.")
                         } else {
                             ("Search the flooded gallery. Use either stair.", "You can clear the queue now.")
                         };
                         p.spawn(f.label(order, 15., WHITE, true));
                         p.spawn(f.label(hint, 13., MUTED, false));
-                        let target = if search.contact { "Exits" } else { "Search area" };
+                        let target = if search.contact || obj.unattainable(b) { "Exits" } else { "Search area" };
                         p.spawn(f.label(format!("[{}]  {target}    [{}]  Agent", self.state.keys.label(Bind::Objective), self.state.keys.label(Bind::Focus)), 13., GOLD, true));
-                        if search.radio {
+                        if search.radio && self.tight {
+                            p.spawn(f.label("Duty radio · The speaker retired twelve years ago.", 13., GOLD, true));
+                        } else if search.radio {
                             p.spawn(f.label("DUTY RADIO  /  Logged", 13., GOLD, true));
                             p.spawn(f.label("“Stand by.” A cough. “Stand by.” The same cough.", 13., MUTED, false));
                             p.spawn(f.label("“We’re almost finished. We’ll be up shortly.”", 14., WHITE, false));
@@ -1063,7 +1112,7 @@ impl Layout<'_> {
                                         true,
                                     ));
                                 }
-                            } else {
+                            } else if !b.primary_complete() && !obj.unattainable(b) {
                                 p.spawn(f.label(obj.task().brief(), 14., WHITE, true));
                             }
                             let status = if obj.task() == sim::objectives::Task::Rescue
@@ -1207,7 +1256,7 @@ impl Layout<'_> {
                         p.spawn(f.label(format!("{} HP", unit.hp()), 14., WHITE, true));
                         if let Some(patient) = battle.agent_passenger(unit.id()) {
                             p.spawn(f.label(
-                                format!("S{} · 2× move", patient.id().0),
+                                format!("{} · 2× move", super::field_name(battle, patient.id())),
                                 13.,
                                 GOLD,
                                 true,

@@ -439,6 +439,30 @@ mod tests {
     }
 
     #[test]
+    fn a_wrong_exit_redirects_the_remaining_squad_without_ending_their_turns() {
+        let (_, mut grid) = scene(false);
+        let mut b = Battle::new(vec![
+            Unit::new(A, Side::Squad, at(0), 10, 10),
+            Unit::new(B, Side::Squad, at(1), 10, 9),
+            Unit::new(UnitId(10), Side::Enemy, at(7), 10, 1),
+        ]);
+        b.objective.task = Task::Infiltration;
+        b.objective.courier = Some(A);
+        b.enable_extraction(&grid, None);
+        assert!(!b.objective().unattainable(&b));
+        b.apply(&mut grid, Command::Extract { unit: A }).unwrap();
+        assert_eq!(b.active(), Some(B));
+        assert_eq!(b.outcome(), None);
+        assert!(b.objective().unattainable(&b));
+        assert_eq!(b.objective().markers(&b), grid.exits());
+        b.apply(&mut grid, Command::Move { unit: B, to: at(0) })
+            .unwrap();
+        b.apply(&mut grid, Command::Extract { unit: B }).unwrap();
+        assert_eq!(b.outcome(), Some(Outcome::EnemyWon));
+        assert_eq!(b.safe_count(), 2);
+    }
+
+    #[test]
     fn a_finished_contract_needs_someone_home_and_a_wrong_exit_loses_the_courier_task() {
         let (mut b, mut g) = scene(false);
         b.objective.task = Task::Infiltration;
@@ -456,5 +480,6 @@ mod tests {
         b.apply(&mut g, Command::Extract { unit: A }).unwrap();
         assert_eq!(b.outcome(), Some(Outcome::SquadWon));
         assert_eq!(b.fate(B), Fate::Missing);
+        assert!(!b.objective().unattainable(&b));
     }
 }

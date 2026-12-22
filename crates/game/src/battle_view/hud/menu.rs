@@ -401,14 +401,7 @@ fn departure(sim: &BattleSim, order: Order, title: &'static str) -> Option<Scree
     sim::replay::apply(&mut preview, &sim::replay::Command::Battle(order)).ok()?;
     let after = preview.battle()?;
     let mut lines = Vec::new();
-    let name = |id: sim::turn::UnitId| {
-        let person = if id == SURVIVOR {
-            before.survivor()
-        } else {
-            before.lineup().and_then(|l| l.at(id)).map(|s| s.id)
-        };
-        person.map_or_else(|| format!("S{}", id.0), |s| s.name())
-    };
+    let name = |id| crate::battle_view::field_name(before, id);
     if matches!(order, Order::Extract { .. } | Order::Trial { .. }) {
         let mut party = vec![name(actor.id())];
         if let Some(passenger) = before.agent_passenger(actor.id()) {
@@ -417,7 +410,7 @@ fn departure(sim: &BattleSim, order: Order, title: &'static str) -> Option<Scree
         if let Some(c) = before.crowd().passenger(actor.id()) {
             party.push(format!("C{}", c.id().0));
         }
-        lines.push(format!("Leaving permanently · {}", party.join(" + ")));
+        lines.push(format!("Leaving this mission · {}", party.join(" + ")));
         if before
             .objective()
             .courier()

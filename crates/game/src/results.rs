@@ -110,7 +110,10 @@ pub fn report_lines(report: &MissionReport, names: &FactionNames) -> Vec<String>
                 field
                     .agents
                     .iter()
-                    .map(|(id, f)| format!("S{} {f:?}", id.0))
+                    .map(|(id, fate)| {
+                        let name = crate::battle_view::seat_name(*id, field.search);
+                        format!("{name} {fate:?}")
+                    })
                     .collect::<Vec<_>>()
                     .join("  ·  "),
             );

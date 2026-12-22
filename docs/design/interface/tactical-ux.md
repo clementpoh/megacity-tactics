@@ -15,6 +15,7 @@ This page covers what the player sees before and after an action. Check the [rul
 
 ## Built so far
 
+- **Exit markers.** When the objective is complete or no longer possible, **O** cycles through exits on ordinary deployments and in the Morning Shift search. A courier who leaves through the wrong exit is safe but cannot finish the task.
 - **Individual departure.** Open the active agent’s menu to extract on an exit, recover a clear field or abandon a contested one. The warning previews the actual order on a copy of the battle. It names passengers, lists agent outcomes on closure and flags unfinished work and open Tram requests. Cancel with Esc or right-click. Changing missions invalidates the preview.
 - **Agent rescue.** Use an adjacent casualty’s menu to carry them. Bleeding continues. The route preview includes doubled movement costs. Use the carrier’s menu for first aid or an empty adjacent tile for **Set down**.
 

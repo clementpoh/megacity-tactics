@@ -150,7 +150,7 @@ impl Objective {
         if let Some(w) = battle.trial() {
             return w.markers(battle);
         }
-        if battle.extraction_enabled() && self.complete(battle) {
+        if battle.extraction_enabled() && (self.complete(battle) || self.unattainable(battle)) {
             return battle.evacuation_exits.clone();
         }
         match self.task {
@@ -235,6 +235,20 @@ impl Objective {
                 .count()
             >= EVACUATION_TARGET
     }
+    /// A failed task leaves the squad free to rescue people and extract.
+    /// A courier who already delivered at the correct exit keeps that credit.
+    pub fn unattainable(self, b: &Battle) -> bool {
+        match self.task {
+            Task::Infiltration => {
+                (!b.extraction_enabled() || self.progress == 0)
+                    && self.courier.is_some_and(|id| b.unit(id).is_none())
+            }
+            Task::Rescue => Self::staff_dead(b),
+            Task::Evacuation => !b.crowd().legacy_injuries && !Self::enough_bystanders(b),
+            _ => false,
+        }
+    }
+
     pub(crate) fn complete(self, b: &Battle) -> bool {
         match self.task {
             Task::Combat => b.living(Side::Enemy) == 0,
@@ -255,19 +269,7 @@ impl Objective {
                 }
             });
         }
-        if self.task == Task::Rescue && Self::staff_dead(b) {
-            return Some(Outcome::EnemyWon);
-        }
-        if b.living(Side::Squad) == 0 {
-            return Some(Outcome::EnemyWon);
-        }
-        if self.task == Task::Infiltration && self.courier.is_some_and(|id| b.unit(id).is_none()) {
-            return Some(Outcome::EnemyWon);
-        }
-        if self.task == Task::Evacuation
-            && !b.crowd().legacy_injuries
-            && !Self::enough_bystanders(b)
-        {
+        if b.living(Side::Squad) == 0 || self.unattainable(b) {
             return Some(Outcome::EnemyWon);
         }
         let complete = self.complete(b);

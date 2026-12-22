@@ -138,9 +138,9 @@ impl Item {
                         "Set down to wake or extract together"
                     };
                     aim.text = Some(format!(
-                        "{} · S{} · 2× movement · {status}",
+                        "{} · {} · 2× movement · {status}",
                         self.title(),
-                        target.0
+                        field_name(b, target)
                     ));
                 }
                 Command::CarryCivilian { civilian, .. } => {
@@ -467,7 +467,7 @@ fn item(sim: &BattleSim, memory: &FogMemory, actor: &Unit, cmd: Command) -> Item
         icon,
         name,
         detail: if let Command::CarryAgent { target, .. } = cmd {
-            format!("S{} · {detail}", target.0)
+            format!("{} · {detail}", field_name(b, target))
         } else {
             detail
         },

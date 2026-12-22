@@ -288,8 +288,12 @@ fn five_founders_can_finish_the_search_and_replay_the_evacuation() {
         .unwrap();
     assert!(report.contains(&format!("Bystanders safe  {safe}")));
     assert!(report.contains("Tomas missing"));
-    for (seat, fate) in field.agents {
-        assert!(report.contains(&format!("S{} {fate:?}", seat.0)));
+    for ((_, fate), name) in field
+        .agents
+        .iter()
+        .zip(["Sera", "Imani", "Ren", "Cass", "Vale"])
+    {
+        assert!(report.contains(&format!("{name} {fate:?}")));
     }
     assert!(report.contains("Five workers unaccounted for"));
     assert!(!report.contains("Window"));

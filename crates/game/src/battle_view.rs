@@ -480,6 +480,29 @@ pub struct Hud;
 #[derive(Resource, Clone, Copy, Debug, Default)]
 pub struct BattlePaused;
 
+fn founder_name(id: UnitId) -> Option<&'static str> {
+    sim::soldiers::FOUNDERS
+        .get(usize::from(id.0.checked_sub(1)?))
+        .copied()
+}
+
+/// Standalone searches have founder badges without a campaign roster.
+pub(crate) fn seat_name(id: UnitId, search: Option<sim::orchard::Search>) -> String {
+    search
+        .and_then(|_| founder_name(id))
+        .map_or_else(|| format!("S{}", id.0), str::to_owned)
+}
+
+/// Resolve from the dispatch, even after the agent has left the turn queue.
+pub(crate) fn field_name(battle: &Battle, id: UnitId) -> String {
+    let person = if id == sim::battle::withdrawal::SURVIVOR {
+        battle.survivor()
+    } else {
+        battle.lineup().and_then(|l| l.at(id)).map(|s| s.id)
+    };
+    person.map_or_else(|| seat_name(id, battle.objective().search()), |s| s.name())
+}
+
 pub use hud::morning::MorningShiftPlugin;
 
 /// Normal orders and camera controls yield to the guided Orchard Row introduction.
