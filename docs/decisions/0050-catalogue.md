@@ -1,4 +1,4 @@
-# 0049. One set of cards for the in-game Catalogue and the rules reference
+# 0050. One set of cards for the in-game Catalogue and the rules reference
 
 - Date: 2026-12-22
 - Status: proposed

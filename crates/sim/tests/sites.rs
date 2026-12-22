@@ -501,6 +501,16 @@ fn outside_crews_follow_their_interests_and_act_without_dispatch() {
                 let state = plan.start();
                 let crowd = state.battle().expect("crew").crowd();
                 match order.faction {
+                    sim::sites::PAX => {
+                        assert!(crowd.get(CivilianId(90)).is_none());
+                        assert_eq!(
+                            state
+                                .battle()
+                                .unwrap()
+                                .living(sim::battle::Side::Faction(order.faction)),
+                            2
+                        );
+                    }
                     PANORAMA => assert!(crowd.has_press()),
                     CAISSON | BIOTECH_HOUSE => assert_eq!(
                         crowd.get(CivilianId(1)).expect("resident").movement(),
@@ -574,5 +584,116 @@ fn five_sections_have_distinct_entrances_upper_routes_and_evidence_pairs() {
             )
         );
         assert!(site.address().contains(&site.floor_label(0)));
+    }
+}
+
+#[test]
+fn independent_teams_share_initiative_but_keep_their_own_assignments() {
+    use sim::{
+        battle::{Assignment, Side},
+        city::ResponseRules,
+        factions::Progress,
+        objectives::{STAFF, Task},
+        prototype_map::BIOTECH_HOUSE,
+        sites::PAX,
+    };
+    let (mut city, _) = Campaign::prototype();
+    let district = city
+        .districts()
+        .iter()
+        .find(|d| city.incident(d.id).is_some())
+        .expect("case")
+        .id;
+    let mut plan = city.launch(district).expect("mission");
+    plan.context.district_owner = BIOTECH_HOUSE;
+    plan.team = Some(PAX);
+    plan.task = Task::Evacuation;
+    plan.seed = 17;
+    for site in Building::Amarant.locations() {
+        plan.location = site;
+        plan.response = ResponseRules::Coverage;
+        let old = plan.start();
+        let visitors = old.battle().expect("historical mission");
+        assert!(visitors.responders().is_empty());
+        assert!(
+            visitors
+                .crowd()
+                .get(sim::civilians::CivilianId(90))
+                .is_some()
+        );
+        plan.response = ResponseRules::CURRENT;
+        let mut state = plan.start();
+        let b = state.battle().expect("mission");
+        let g = state.grid();
+        assert_eq!(b.active(), visitors.active());
+        assert_eq!(
+            sim::fog::squad_view(g, b),
+            sim::fog::squad_view(old.grid(), visitors)
+        );
+        assert_eq!(
+            b.crowd().present().len() + 2,
+            visitors.crowd().present().len()
+        );
+        let guard = site.area() != Area::Beds;
+        assert_eq!(b.responders().len(), 1 + usize::from(guard), "{site:?}");
+        let mut taken = BTreeSet::new();
+        for t in b.responders() {
+            let side = Side::Faction(t.faction);
+            assert!(!side.hostile_to(Side::Squad));
+            assert!(!Side::Squad.hostile_to(side));
+            assert!(Side::Enemy.hostile_to(side));
+            assert_eq!(b.living(side), 2);
+            for id in t.members() {
+                assert!(b.queue_ids().any(|who| who == id));
+                assert_eq!(b.ap(id), 0);
+                let p = b.unit(id).expect("member").pos();
+                assert!(
+                    taken.insert(p) && is_standable(g, p) && !g.is_exit(p),
+                    "{site:?} {p:?}"
+                );
+            }
+            match t.assignment {
+                Assignment::Protection => assert_eq!(
+                    t.target(g, b),
+                    b.protection().expect("paid").occupant,
+                    "{site:?}"
+                ),
+                Assignment::StaffSafety => {
+                    assert_eq!(t.progress, Progress::Assigned);
+                    assert_eq!(t.target(g, b), None);
+                    assert_eq!(t.faction, BIOTECH_HOUSE);
+                    assert!(b.crowd().get(STAFF).is_some());
+                }
+            }
+        }
+        let mut log = Vec::new();
+        for _ in 0..20 {
+            let battle = state.battle().expect("battle");
+            if battle.round_number() > 1 {
+                break;
+            }
+            let actor = battle
+                .active()
+                .and_then(|id| battle.unit(id))
+                .expect("active");
+            assert!(!matches!(actor.side(), Side::Faction(_)));
+            let command = Command::Battle(Order::EndTurn);
+            apply(&mut state, &command).expect("pass");
+            log.push(command);
+        }
+        let after = state.battle().expect("played");
+        assert_eq!(after.round_number(), 2);
+        if guard {
+            let team = &after.responders()[1];
+            assert_eq!(team.progress, Progress::Assigned, "{site:?}");
+            assert!(team.members().all(|id| after.ap(id) == sim::ap::TURN_AP));
+        }
+        let report = mission_report(&state, plan.context);
+        assert_eq!(report.teams.len(), after.responders().len());
+        assert_eq!(report.outcome, None);
+        assert_eq!(
+            state_hash(&sim::replay::replay(plan.start(), &log)),
+            state_hash(&state)
+        );
     }
 }

@@ -26,6 +26,7 @@ MissionReport {
         ): 1,
     },
     evacuated: 0,
+    teams: [],
     protection: None,
     civilians_hurt: 0,
     civilians_dead: 0,

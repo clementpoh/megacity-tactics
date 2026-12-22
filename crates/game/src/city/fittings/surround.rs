@@ -68,6 +68,7 @@ pub(crate) fn show_surround(
         .fold(0_u32, |a, b| a.wrapping_mul(31).wrapping_add(u32::from(b)));
     let palette = &assets.fittings.palette;
     let mat = palette.piece(match site.area().architecture() {
+        Works if site.area() == Area::Tunnels => Skin::Marble,
         Works => Skin::Concrete,
         Residential => Skin::Oak,
         Garden | Arcade => Skin::Porcelain,
@@ -143,7 +144,9 @@ pub(crate) fn show_surround(
             bevy::camera::visibility::RenderLayers::layer(crate::lighting::ROOF_LAYER),
         ));
     }
-    let car = meshes.add(tram(site.floor() < 0, livery(owner)));
+    let car = (!matches!(site.area(), Area::Assembly | Area::Tunnels))
+        .then(|| meshes.add(tram(site.floor() < 0, livery(owner))));
+    let lamps = (site.area() == Area::Tunnels).then(|| meshes.add(caisson::shaft::lamps()));
     for i in 0..4 {
         let yaw = FRAC_PI_2 * i as f32;
         let transform = Transform::from_xyz(12., 0., 12.).with_rotation(Quat::from_rotation_y(yaw));
@@ -164,7 +167,34 @@ pub(crate) fn show_surround(
             i,
             address.wrapping_add(i * 7),
         );
-        if site.area() != Area::Assembly && (i == 0 || i == 2) {
+        if let Some(lamps) = &lamps {
+            let n = Some(radial(yaw));
+            commands.spawn((
+                Mesh3d(lamps.clone()),
+                MeshMaterial3d(assets.fittings.junction.lit.clone()),
+                transform,
+                Edge(n),
+                visible(n),
+                bevy::light::NotShadowCaster,
+            ));
+            for light in caisson::shaft::lights() {
+                let pos = transform.transform_point(light);
+                commands.spawn((
+                    PointLight {
+                        color: color(0xffa644),
+                        intensity: 366000.,
+                        range: 7.4,
+                        radius: 0.75,
+                        ..default()
+                    },
+                    Transform::from_translation(pos),
+                    Edge(n),
+                    visible(n),
+                ));
+            }
+        } else if let Some(car) = &car
+            && (i == 0 || i == 2)
+        {
             // Across the light well, above the connecting bridge. The car cuts
             // away with the far wall and never casts shadows onto hidden cells.
             rails(&mut high);
@@ -192,10 +222,14 @@ pub(crate) fn show_surround(
     }
 }
 
+fn threshold_x(site: Location) -> f32 {
+    f32::from(site.entrance()) - 11.
+}
+
 // Numerals on both sides of the lift lintel identify the actual city floor.
 fn threshold(m: &mut Batch, site: Location, owner: sim::grid::FactionId) {
     let hue = livery(owner);
-    let p = v(f32::from(site.entrance()) - 11., 0., -12.);
+    let p = v(threshold_x(site), 0., -12.);
     m.block(p + v(0., -0.12, -1.51), v(3.52, 0.47, 3.), 0., IRON);
     m.block(p + v(0., 0.13, -0.15), v(3.35, 0.045, 0.16), 0., LIGHT);
     for s in [-1., 1.] {
@@ -375,6 +409,10 @@ fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, quarter: 
     }
     if site.area() == Area::Assembly {
         senate::chamber(base, high, gate, quarter);
+        return;
+    }
+    if site.area() == Area::Tunnels {
+        caisson::shaft::build(base, high, gate, north.then(|| threshold_x(site)));
         return;
     }
     // Passage out of the section, with a lintel and lamps beyond the exit.

@@ -147,11 +147,8 @@ fn main() -> std::io::Result<()> {
         app.world_mut().resource_mut::<BattleSim>().launch(plan);
     } else {
         app.add_plugins(CityPlugin);
-        if opening {
-            megacity_tactics::saves::install_opening(&mut app, path)?;
-        } else {
-            megacity_tactics::saves::install(&mut app, path)?;
-        }
+        use megacity_tactics::saves;
+        saves::install_seeded(&mut app, path, opening, saves::fresh_seed())?;
     }
     app.run();
     Ok(())

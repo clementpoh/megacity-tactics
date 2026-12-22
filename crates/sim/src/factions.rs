@@ -7,6 +7,23 @@ use crate::{
 };
 use std::collections::BTreeMap;
 
+/// A reserved team honours its own obligations but declines discretionary help.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cooperation {
+    Open,
+    Reserved,
+}
+
+impl Cooperation {
+    pub fn from_standing(standing: i32) -> Self {
+        if standing <= crate::city::HOSTILE {
+            Self::Reserved
+        } else {
+            Self::Open
+        }
+    }
+}
+
 pub const TEAMS: [FactionId; 9] = [
     SENATE,
     POWER_UTILITY,
@@ -179,11 +196,14 @@ impl FieldTeam {
             .map(|c| c.pos())
     }
 
-    /// Read the same plan as the next civilian phase. Callers must check
+    /// Read the next escort plan, including historical civilian crews. Callers must check
     /// current visibility before identifying the target to the player.
     pub fn pax_target(self, grid: &TileGrid, battle: &crate::battle::Battle) -> Option<CivilianId> {
         if self.faction != PAX || self.progress != Progress::Supporting {
             return None;
+        }
+        if let Some(team) = battle.responders().iter().find(|t| t.faction == PAX) {
+            return team.target(grid, battle);
         }
         let crowd = battle.crowd();
         let origin = Self::on_duty(crowd)?;

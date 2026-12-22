@@ -386,6 +386,11 @@ impl Crowd {
         }
     }
 
+    pub(crate) fn transfer_visitors(&mut self) {
+        self.present
+            .retain(|c| !crate::factions::CREW.contains(&c.id()));
+    }
+
     /// Civilians still on the map, in id order.
     pub fn present(&self) -> &[Civilian] {
         &self.present

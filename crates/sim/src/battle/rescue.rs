@@ -20,7 +20,19 @@ impl Battle {
         from: GridPos,
         to: GridPos,
     ) -> Option<u16> {
-        step_cost(grid, from, to).map(|cost| cost * self.load_factor(unit))
+        let mut cost = step_cost(grid, from, to)?;
+        if let Some(actor) = self.unit(unit) {
+            if actor.side() == Side::Enemy && grid.walk_door(to) {
+                cost = cost.saturating_sub(crate::grid::DOOR_STEP_UNITS as u16);
+            }
+            if actor.kind() == UnitKind::Silt
+                && self.amphibious_silt
+                && !crate::silt::is_water(grid, to)
+            {
+                cost *= crate::silt::DRY_FACTOR;
+            }
+        }
+        Some(cost * self.load_factor(unit))
     }
 
     pub fn interaction_cost(&self, unit: UnitId, fixture: Fixture) -> u16 {

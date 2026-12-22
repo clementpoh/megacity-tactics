@@ -5,7 +5,7 @@
 //! The check runs each command twice: once on a copy of the state through
 //! `sim::events::apply_with_events`, which gives the raw event list, and once through
 //! `BattleSim::send`, the game's only command path. The lines `send` adds must be the raw events'
-//! lines, in order, with nothing extra. An event may go without a line only when the squad could
+//! lines, in order, with nothing extra; a Vatborn throw's steps share one "thrown N tiles" line. An event may go without a line only when the squad could
 //! not see it, and then it must go without one, so the log never gives away an enemy out of sight.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -26,7 +26,7 @@ use sim::turn::UnitId;
 /// The number of `Event` variants. `variant` below matches every one, so a new variant does not
 /// compile until it has a name there, and then fails `every_event_kind_has_its_own_line` until
 /// it has a sample and this count is raised.
-const VARIANTS: usize = 25;
+const VARIANTS: usize = 26;
 
 fn variant(event: &Event) -> (usize, &'static str) {
     match event {
@@ -55,6 +55,7 @@ fn variant(event: &Event) -> (usize, &'static str) {
         Event::HaymakerMiss { .. } => (22, "HaymakerMiss"),
         Event::Prone { .. } => (23, "Prone"),
         Event::Stood { .. } => (24, "Stood"),
+        Event::Drying { .. } => (25, "Drying"),
     }
 }
 
@@ -137,6 +138,10 @@ fn samples() -> Vec<Event> {
         Event::HaymakerMiss { unit: e },
         Event::Prone { unit: e },
         Event::Stood { unit: e },
+        Event::Drying {
+            unit: e,
+            remaining: 1,
+        },
     ]
 }
 
@@ -163,7 +168,7 @@ fn every_event_kind_has_its_own_line() {
 }
 
 /// Lines the game writes that do not come from a sim event. Each is a gap in the event list:
-/// the game reads the change from the state instead.
+/// the game reads the change from the state or writes it straight from the command.
 fn known_non_event_line(line: &str, command: Command) -> bool {
     let unit_tag = |s: &str| {
         s.strip_prefix('S')
@@ -182,6 +187,14 @@ fn known_non_event_line(line: &str, command: Command) -> bool {
             line.starts_with(&format!("S{} picked up C", unit.0))
         }
         Command::Trial { .. } => line.split_once(" · ").is_some_and(|(s, _)| unit_tag(s)),
+        // Agent rescue and withdrawal (ADR 0037).
+        Command::CarryAgent { unit, target } => {
+            line == format!("S{} picked up S{}", unit.0, target.0)
+        }
+        Command::SetDownAgent { unit, .. } => line == format!("S{} set their patient down", unit.0),
+        Command::Extract { unit } => line == format!("S{} extracted", unit.0),
+        Command::Secure { .. } => line == "Field recovered",
+        Command::Abandon { .. } => line == "Operation abandoned",
         _ => false,
     }
 }
@@ -215,6 +228,7 @@ fn hidden(event: &Event, view: &BTreeSet<GridPos>, units: &[Unit], events: &[Eve
         }
         | Event::Missed { attacker, target } => unseen_unit(*attacker) && unseen_unit(*target),
         Event::Killed { unit }
+        | Event::Drying { unit, .. }
         | Event::HaymakerMiss { unit }
         | Event::Prone { unit }
         | Event::Stood { unit }
@@ -233,6 +247,52 @@ struct Tally {
     /// Lines from `known_non_event_line`.
     non_event: usize,
     accepted: usize,
+    /// Command kinds the sim accepted.
+    commands: BTreeSet<String>,
+}
+
+/// A Vatborn hit throws its target one step at a time, and each step is a displacement and a
+/// move. The log reports the steps on one level as a single line, "S1 thrown 2 tiles"; a fall
+/// keeps its own line. Returns that line and the events it stands for.
+fn thrown_steps(events: &[Event], units: &[Unit]) -> Option<(String, Vec<usize>)> {
+    let target = events.iter().find_map(|event| match *event {
+        Event::Hit {
+            attacker, target, ..
+        } if units
+            .iter()
+            .any(|u| u.id() == attacker && u.kind() == sim::battle::UnitKind::Vatborn) =>
+        {
+            Some(target)
+        }
+        _ => None,
+    })?;
+    let mut steps = Vec::new();
+    for (i, event) in events.iter().enumerate() {
+        match event {
+            Event::Moved { unit, .. } if *unit == target => steps.push(i),
+            Event::Displaced { from, to, .. }
+                if from.z == to.z
+                    && matches!(events.get(i + 1), Some(Event::Moved { unit, .. }) if *unit == target) =>
+            {
+                steps.push(i)
+            }
+            _ => {}
+        }
+    }
+    let moves = events
+        .iter()
+        .filter(|e| matches!(e, Event::Moved { unit, .. } if *unit == target))
+        .count();
+    if moves == 0 {
+        return None;
+    }
+    let side = units.iter().find(|u| u.id() == target).map(Unit::side);
+    let letter = if side == Some(Side::Squad) { "S" } else { "E" };
+    let suffix = if moves == 1 { "" } else { "s" };
+    Some((
+        format!("{letter}{} thrown {moves} tile{suffix}", target.0),
+        steps,
+    ))
 }
 
 /// Send `command` through the game and check its new log lines against the raw events.
@@ -257,15 +317,35 @@ fn send_and_check(sim: &mut BattleSim, command: Command, tally: &mut Tally) -> b
         return false;
     };
     tally.accepted += 1;
+    let name = format!("{command:?}");
+    let name = name.split([' ', '(']).next().unwrap_or_default();
+    tally.commands.insert(name.to_string());
 
-    // Walk the new lines in order. Each must be the next raw event's line, or a known line from
-    // outside the event list. Raw events passed over were left out of the log.
+    // Walk the new lines in order. Each must be the next raw event's line, a throw summary, or a
+    // known line from outside the event list. Raw events passed over were left out of the log.
     let mut shown = vec![false; raw.len()];
+    let throw = thrown_steps(&raw, &units);
     let mut next = 0;
     for line in &new {
-        if let Some(k) = (next..raw.len()).find(|&k| line_for(&raw[k], &units) == *line) {
+        if let Some((summary, steps)) = &throw
+            && line == summary
+        {
+            for &k in steps {
+                shown[k] = true;
+            }
+        } else if let Some(k) = (next..raw.len())
+            .filter(|k| throw.as_ref().is_none_or(|(_, steps)| !steps.contains(k)))
+            .find(|&k| line_for(&raw[k], &units) == *line)
+        {
             shown[k] = true;
             next = k + 1;
+            // The final drying cue also reports the death.
+            if let Event::Drying { unit, remaining: 0 } = raw[k]
+                && raw.get(next) == Some(&Event::Killed { unit })
+            {
+                shown[next] = true;
+                next += 1;
+            }
         } else {
             assert!(
                 known_non_event_line(line, command),
@@ -292,10 +372,8 @@ fn send_and_check(sim: &mut BattleSim, command: Command, tally: &mut Tally) -> b
     true
 }
 
-/// Play the Pump Street mission with the enemy planner moving both sides, checking every
-/// command. Returns what was seen.
-fn self_play(seed: u64, limit: usize, tally: &mut Tally) {
-    let mut sim = BattleSim::new(prototype_mission(DISTRICT_OWNER, 0, seed));
+/// Play a mission with the enemy planner moving both sides, checking every command.
+fn self_play(mut sim: BattleSim, limit: usize, tally: &mut Tally) {
     let mut plan: VecDeque<Command> = VecDeque::new();
     for _ in 0..limit {
         let Some(battle) = sim.battle() else { break };
@@ -322,8 +400,13 @@ fn self_play(seed: u64, limit: usize, tally: &mut Tally) {
 fn every_seen_event_in_a_played_mission_gets_exactly_one_line() {
     let mut tally = Tally::default();
     for seed in 1..=6 {
-        self_play(seed, 600, &mut tally);
+        let sim = BattleSim::new(prototype_mission(DISTRICT_OWNER, 0, seed));
+        self_play(sim, 600, &mut tally);
     }
+    // The Vatborn winds up a haymaker beside its target and flings whoever it lands on.
+    let mut sim = BattleSim::new(prototype_mission(DISTRICT_OWNER, 0, 1));
+    sim.launch_study(megacity_tactics::playtest::Study::Vatborn);
+    self_play(sim, 600, &mut tally);
     assert!(
         tally.accepted > 100,
         "too few commands ran: {}",
@@ -440,6 +523,16 @@ fn candidates(sim: &BattleSim) -> Vec<Vec<Command>> {
                     .map(|&to| Command::SetDownCivilian { unit, to }),
             )
             .collect(),
+        battle
+            .units()
+            .filter(|u| u.id() != unit)
+            .map(|u| Command::CarryAgent {
+                unit,
+                target: u.id(),
+            })
+            .chain(close.iter().map(|&to| Command::SetDownAgent { unit, to }))
+            .chain([Command::Extract { unit }])
+            .collect(),
         vec![
             Command::Watch { unit },
             Command::KnockDown { unit },
@@ -489,6 +582,7 @@ fn starts() -> Vec<(&'static str, Start)> {
         ("large stoker", Study::LargeStoker),
         ("bulwark", Study::Bulwark),
         ("orchard", Study::Orchard),
+        ("vatborn", Study::Vatborn),
     ] {
         out.push((
             name,
@@ -508,18 +602,17 @@ fn starts() -> Vec<(&'static str, Start)> {
                 sim
             }),
         ));
-        // The same section with an enlisted squad, who bleed out instead of dying, and a
-        // visiting crew (ADR 0027, 0034).
+        // The same section with an enlisted squad, who bleed out instead of dying and can be
+        // carried out one by one, and a visiting crew (ADR 0027, 0034).
         out.push((
             name,
             Box::new(move || {
-                let mut sim = fresh();
-                sim.launch(MissionPlan {
+                let plan = MissionPlan {
                     lineup: Some(lineup()),
                     team: Some(sim::sites::PANORAMA),
                     ..plan
-                });
-                sim
+                };
+                BattleSim::new(plan.start().with_extraction(None))
             }),
         ));
     }
@@ -565,8 +658,8 @@ fn every_seen_event_in_random_play_gets_exactly_one_line() {
         }
     }
     println!(
-        "accepted {} commands; logged kinds {:?}; non-event lines {}",
-        tally.accepted, tally.shown, tally.non_event
+        "accepted {} commands {:?}; logged kinds {:?}; non-event lines {}",
+        tally.accepted, tally.commands, tally.shown, tally.non_event
     );
 }
 
@@ -678,8 +771,207 @@ fn rare_events_get_exactly_one_line() {
             }
         }
     }
-    println!("rare events logged: {:?}", tally.shown);
-    for kind in ["Slam", "Rail", "Bleeding", "Stabilised", "Woke"] {
+    haymaker_dodged(&mut tally);
+    agent_carried_out(&mut tally);
+    println!(
+        "rare events logged: {:?}; commands {:?}",
+        tally.shown, tally.commands
+    );
+    for kind in [
+        "Slam",
+        "Rail",
+        "Bleeding",
+        "Stabilised",
+        "Woke",
+        "HaymakerMiss",
+        "Prone",
+        "Stood",
+    ] {
         assert!(tally.shown.contains(kind), "no {kind} was logged");
+    }
+    for command in ["CarryAgent", "SetDownAgent", "Extract", "Abandon"] {
+        assert!(
+            tally.commands.contains(command),
+            "no {command} was accepted"
+        );
+    }
+}
+
+/// Send `commands` in order until one is refused.
+fn send_all(sim: &mut BattleSim, commands: &[Command], tally: &mut Tally) {
+    for &command in commands {
+        if !send_and_check(sim, command, tally) {
+            break;
+        }
+    }
+}
+
+/// Walk `unit` toward `goal` along the shortest route, stopping at the first refused step.
+fn walk(sim: &mut BattleSim, unit: UnitId, goal: GridPos, tally: &mut Tally) {
+    let Some(b) = sim.battle() else { return };
+    let Some(from) = b.unit(unit).map(Unit::pos) else {
+        return;
+    };
+    let Some(path) = sim::path::find_path(sim.state().grid(), from, goal, |p| {
+        p != goal && !b.grid_free(p)
+    }) else {
+        return;
+    };
+    let steps: Vec<Command> = path
+        .steps
+        .into_iter()
+        .map(|to| Command::Move { unit, to })
+        .collect();
+    send_all(sim, &steps, tally);
+}
+
+/// In the Vatborn study the brute winds up a haymaker beside an agent, who steps away, so the
+/// blow lands on an empty tile. Agents it does hit are thrown prone and stand up later.
+fn haymaker_dodged(tally: &mut Tally) {
+    let mut sim = BattleSim::new(prototype_mission(DISTRICT_OWNER, 0, 1));
+    sim.launch_study(megacity_tactics::playtest::Study::Vatborn);
+    for _ in 0..300 {
+        let Some(b) = sim.battle() else { break };
+        if b.outcome().is_some() || tally.shown.contains("HaymakerMiss") {
+            break;
+        }
+        let Some(me) = b.active().and_then(|id| b.unit(id)).cloned() else {
+            break;
+        };
+        if me.side() == Side::Enemy {
+            let mut plan = plan_turn(sim.state().grid(), b);
+            if plan.last() != Some(&Command::EndTurn) {
+                plan.push(Command::EndTurn);
+            }
+            send_all(&mut sim, &plan, tally);
+            continue;
+        }
+        let threatened = b.units().any(|u| u.haymaker_target() == Some(me.pos()));
+        if threatened {
+            // Step to the nearest free tile out of the brute's reach.
+            let mut away: Vec<GridPos> = near(&sim, me.pos(), 2)
+                .into_iter()
+                .filter(|p| p.z == me.pos().z && b.grid_free(*p))
+                .filter(|&to| {
+                    b.units()
+                        .filter(|u| u.side() == Side::Enemy)
+                        .all(|u| u.pos().x.abs_diff(to.x).max(u.pos().y.abs_diff(to.y)) > 1)
+                })
+                .collect();
+            away.sort_by_key(|p| p.x.abs_diff(me.pos().x).max(p.y.abs_diff(me.pos().y)));
+            for to in away {
+                walk(&mut sim, me.id(), to, tally);
+                if sim.battle().and_then(|b| b.unit(me.id())).map(Unit::pos) != Some(me.pos()) {
+                    break;
+                }
+            }
+        }
+        send_and_check(&mut sim, Command::EndTurn, tally);
+    }
+}
+
+/// With individual extraction, an agent bleeds, a colleague picks them up, sets them down and
+/// lifts them again, carries them to an exit and leaves; the last agent abandons the operation.
+fn agent_carried_out(tally: &mut Tally) {
+    let patient = UnitId(1);
+    for (_, plan) in megacity_tactics::playtest::sections() {
+        let plan = MissionPlan {
+            lineup: Some(lineup()),
+            ..plan
+        };
+        let mut sim = BattleSim::new(plan.start().with_extraction(None));
+        let mut carrier = None;
+        for _ in 0..300 {
+            let Some(b) = sim.battle() else { break };
+            if b.outcome().is_some() || tally.commands.contains("Abandon") {
+                break;
+            }
+            let Some(me) = b.active().and_then(|id| b.unit(id)).cloned() else {
+                break;
+            };
+            let down = b.unit(patient).and_then(|u| u.down());
+            if me.side() == Side::Enemy {
+                send_and_check(&mut sim, Command::EndTurn, tally);
+            } else if me.id() == patient && down.is_none() {
+                send_all(
+                    &mut sim,
+                    &[Command::Ignite { unit: patient }, Command::EndTurn],
+                    tally,
+                );
+            } else if tally.commands.contains("Extract") {
+                send_all(&mut sim, &[Command::Abandon { unit: me.id() }], tally);
+            } else if carrier == Some(me.id()) || (carrier.is_none() && down.is_some()) {
+                if carrier.is_none()
+                    && let Some(at) = b.unit(patient).map(Unit::pos)
+                {
+                    walk(&mut sim, me.id(), at, tally);
+                    let lift = Command::CarryAgent {
+                        unit: me.id(),
+                        target: patient,
+                    };
+                    if send_and_check(&mut sim, lift, tally) {
+                        carrier = Some(me.id());
+                        let here = sim.battle().and_then(|b| b.unit(me.id())).map(Unit::pos);
+                        let free = here.and_then(|p| {
+                            near(&sim, p, 1).into_iter().find(|&q| {
+                                q.z == p.z && sim.battle().is_some_and(|b| b.grid_free(q))
+                            })
+                        });
+                        if let Some(to) = free
+                            && send_and_check(
+                                &mut sim,
+                                Command::SetDownAgent { unit: me.id(), to },
+                                tally,
+                            )
+                        {
+                            send_and_check(&mut sim, lift, tally);
+                        }
+                    }
+                }
+                let exit = sim.state().grid().exits().iter().copied().min_by_key(|e| {
+                    let p = sim.battle().and_then(|b| b.unit(me.id())).map(Unit::pos);
+                    p.map_or(u16::MAX, |p| p.x.abs_diff(e.x) + p.y.abs_diff(e.y))
+                });
+                if let Some(exit) = exit {
+                    walk(&mut sim, me.id(), exit, tally);
+                }
+                if !send_and_check(&mut sim, Command::Extract { unit: me.id() }, tally) {
+                    send_and_check(&mut sim, Command::EndTurn, tally);
+                }
+            } else {
+                send_and_check(&mut sim, Command::EndTurn, tally);
+            }
+        }
+        if tally.commands.contains("Abandon") {
+            break;
+        }
+    }
+}
+
+#[test]
+fn drying_silt_warn_once_then_report_death_only_in_view() {
+    use sim::grid::TileGridBuilder;
+    for visible in [true, false] {
+        let id = UnitId(2);
+        let battle = Battle::new(vec![
+            Unit::new(UnitId(1), Side::Squad, at(1, 1), 10, 1),
+            sim::silt::silt(id, at(if visible { 2 } else { 31 }, 1), 9),
+        ]);
+        let grid = TileGridBuilder::new(32, 3, 1).build();
+        let mut sim = BattleSim::new(sim::replay::SimState::mission(grid, 1, battle, 0));
+        let mut tally = Tally::default();
+        for _ in 0..3 {
+            assert!(send_and_check(&mut sim, Command::EndTurn, &mut tally));
+        }
+        let lines = sim.combat_log().all();
+        assert_eq!(
+            lines.iter().filter(|l| l.contains("drying out")).count(),
+            usize::from(visible)
+        );
+        assert_eq!(
+            lines.iter().filter(|l| l.contains("dried out")).count(),
+            usize::from(visible)
+        );
+        assert!(lines.iter().all(|l| !l.contains("is down")));
     }
 }

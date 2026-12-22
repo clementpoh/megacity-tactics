@@ -37,6 +37,7 @@ impl Unit {
         h.write_u64(match self.side() {
             Side::Squad => 0,
             Side::Enemy => 1,
+            Side::Faction(f) => 2 + u64::from(f.0),
         });
         h.write_u64(u64::from(self.pos().x));
         h.write_u64(u64::from(self.pos().y));
@@ -110,6 +111,10 @@ impl Unit {
             });
         }
         if !legacy {
+            if self.dry_turns != 0 {
+                h.write_u64(0x445259);
+                h.write_u64(u64::from(self.dry_turns));
+            }
             if self.heavy_armour {
                 h.write_u64(0x48454156);
             }
@@ -205,7 +210,8 @@ impl Battle {
             h.write_u64(cover.tier as u64);
             h.write_u64(cover.occupant.map_or(u64::MAX, |id| u64::from(id.0)));
         }
-        if let Some(team) = self.team() {
+        self.encode_responders(h);
+        if let Some(team) = self.team {
             h.write_u64(0x43524557);
             h.write_u64(u64::from(team.faction.0));
             h.write_u64(team.progress as u64);

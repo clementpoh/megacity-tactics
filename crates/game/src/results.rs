@@ -208,6 +208,25 @@ pub fn report_lines(report: &MissionReport, names: &FactionNames) -> Vec<String>
         report.press_witnesses
     ));
     lines.push(format!("  Civilians evacuated: {}", report.evacuated));
+    for team in &report.teams {
+        let status = sim::factions::FieldTeam {
+            faction: team.faction,
+            progress: team.progress,
+        };
+        let job = match (team.faction, team.progress) {
+            (sim::prototype_map::BIOTECH_HOUSE, sim::factions::Progress::Assigned) => {
+                "sheltered staff"
+            }
+            _ => status.status(),
+        };
+        lines.push(format!(
+            "  {} · {} · {} lost · standing {}",
+            names.name(team.faction),
+            job,
+            team.lost,
+            signed(team.standing())
+        ));
+    }
     if let Some(contract) = report.protection {
         let result = if contract.fulfilled {
             "fulfilled · listed occupant safe"
@@ -495,6 +514,7 @@ mod tests {
             press_witnesses: 1,
             faction_witnesses: BTreeMap::from([(FactionId(2), 1)]),
             evacuated: 2,
+            teams: Vec::new(),
             protection: None,
             injury_cost: 0,
             civilians_hurt: 0,

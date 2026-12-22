@@ -192,33 +192,54 @@ pub fn find_path_weighted(
     if blocked(to) || (!is_standable(grid, to) && !grid.walk_door(to)) {
         return None;
     }
+    route(
+        grid,
+        from,
+        |p| p == to,
+        |p| heuristic(p, to),
+        |p, q| {
+            if blocked(q) {
+                return None;
+            }
+            Some(step_cost(grid, p, q)?.saturating_add(extra(q)))
+        },
+    )
+}
+
+/// A* for a particular cell, or Dijkstra with zero heuristic for the
+/// nearest acceptable destination. All searches share the corner rule.
+pub(crate) fn route(
+    grid: &TileGrid,
+    from: GridPos,
+    arrived: impl Fn(GridPos) -> bool,
+    estimate: impl Fn(GridPos) -> u32,
+    cost_of: impl Fn(GridPos, GridPos) -> Option<u32>,
+) -> Option<Path> {
     let mut best: BTreeMap<GridPos, u32> = BTreeMap::new();
     let mut came_from: BTreeMap<GridPos, GridPos> = BTreeMap::new();
     let mut open = BinaryHeap::new();
     best.insert(from, 0);
-    open.push(Reverse((heuristic(from, to), 0u32, from)));
+    open.push(Reverse((estimate(from), 0u32, from)));
     while let Some(Reverse((_, cost, p))) = open.pop() {
         if best.get(&p).is_some_and(|b| *b < cost) {
             continue; // A cheaper route to `p` was already expanded.
         }
-        if p == to {
+        if arrived(p) {
             return Some(Path {
-                steps: rebuild(&came_from, from, to),
+                steps: rebuild(&came_from, from, p),
                 cost,
             });
         }
         for q in neighbours(grid, p) {
-            if blocked(q) || corner_blocked(grid, p, q) {
+            if corner_blocked(grid, p, q) {
                 continue;
             }
-            let Some(step) = step_cost(grid, p, q) else {
-                continue;
-            };
-            let next = cost.saturating_add(step).saturating_add(extra(q));
+            let Some(step) = cost_of(p, q) else { continue };
+            let next = cost.saturating_add(step);
             if best.get(&q).is_none_or(|b| next < *b) {
                 best.insert(q, next);
                 came_from.insert(q, p);
-                open.push(Reverse((next.saturating_add(heuristic(q, to)), next, q)));
+                open.push(Reverse((next.saturating_add(estimate(q)), next, q)));
             }
         }
     }

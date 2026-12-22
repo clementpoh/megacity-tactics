@@ -14,6 +14,7 @@
 //! Use `readability` for both wings with fog, reverse views and explicit floor selection.
 //! Use `glasshouse` for fixed street, gallery, overview and damage comparisons.
 //! Use `glasshouse-window` for a staged daylight reveal at 30 fps.
+//! Use `caisson` for the lift junction, `caisson-live` for the rescue or `caisson-shift` for the film.
 //! Use `senate` for the chamber study or `senate-live` for the evacuation.
 //! Use `senate-vote` for the staged roll call at 30 fps.
 //! Use `motion` for a 30 fps inspection reel of moving scenery and damage.
@@ -21,6 +22,8 @@
 //! Use `profile` for CSV frame intervals (area, levels, view, samples, mean, median, p95 in ms).
 //! The offscreen target keeps the capture size independent of display scaling.
 
+#[path = "calyx_landmarks_check/caisson.rs"]
+mod caisson;
 #[path = "calyx_landmarks_check/glasshouse.rs"]
 mod glasshouse;
 #[path = "calyx_landmarks_check/motion.rs"]
@@ -84,6 +87,11 @@ fn main() {
         std::time::Duration::from_secs_f32(1. / 30.),
     ))
     .add_systems(PostStartup, setup);
+    if matches!(mode.as_deref(), Some("caisson" | "caisson-shift")) {
+        caisson::setup(&mut app, mode.as_deref() == Some("caisson-shift"));
+        app.run();
+        return;
+    }
     if matches!(mode.as_deref(), Some("glasshouse" | "glasshouse-window")) {
         glasshouse::setup(&mut app, mode.as_deref() == Some("glasshouse-window"));
         app.run();
@@ -136,6 +144,7 @@ fn main() {
         mode.as_deref(),
         Some(
             "pax"
+                | "caisson-live"
                 | "senate-live"
                 | "amarant"
                 | "sections"
@@ -186,6 +195,7 @@ fn main() {
         } else {
             megacity_tactics::playtest::sections()
                 .filter(|(name, _)| match mode.as_deref() {
+                    Some("caisson-live") => *name == "caisson",
                     Some("senate-live") => *name == "senate",
                     Some(only @ ("amarant" | "pax")) => *name == only,
                     _ => true,

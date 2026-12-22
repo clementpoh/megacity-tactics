@@ -23,6 +23,10 @@ Use the existing dispatch, tactical orders and debrief. The [glasshouse evacuati
 - A listed occupant must reach an exit to fulfil the premises contract. Count an independent escape too. The result is descriptive and does not alter the Bureau objective, [settlement](0035-mission-consequences.md) or [campaign pressure](0038-campaign-pressure.md). Unanswered cases still expire with the host.
 - Version 18 campaign journals preserve the number of pre-contract days, including an active old dispatch. The Morning Shift precedes day one and stays outside the count. Earlier assignments and escorts replay under their original rules. Version 20 section recordings include protection in the state hash. An older mission resumed today keeps its earlier behaviour.
 
+## Independent teams
+
+[ADR 0049](0049-independent-field-teams.md) moves officers into initiative and defines when they stand down or decline extra assistance. Coverage and the test for fulfilment remain unchanged.
+
 ## Deferred
 
 Keep Platinum, private files, overlapping claims, negotiated jurisdiction and replacement of the host on expiry for later trials. The [paper mission](../design/policing.md#paper-mission--all-accounted-for) and campaign clues are illustrative.

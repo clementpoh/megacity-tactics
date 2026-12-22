@@ -261,7 +261,7 @@ pub fn shot_details(
 
 /// A watch shot is prepaid. Apply the penalty before clamping.
 pub fn reaction(grid: &TileGrid, watcher: &Unit, mover: &Unit) -> Option<ShotPreview> {
-    if !watcher.watching() || mover.down().is_some() || watcher.side() == mover.side() {
+    if !watcher.watching() || mover.down().is_some() || !watcher.side().hostile_to(mover.side()) {
         return None;
     }
     sight(grid, watcher, target_cell(grid, watcher, mover)).ok()?;

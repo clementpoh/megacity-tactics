@@ -154,10 +154,28 @@ pub struct Incident {
     pub days_left: u32,
 }
 
+/// Historical dispatch rules travel with the mission, including resumed attempts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ResponseRules {
+    Original,
+    Coverage,
+    Teams {
+        visitor: crate::factions::Cooperation,
+        host: crate::factions::Cooperation,
+    },
+}
+
+impl ResponseRules {
+    pub const CURRENT: Self = Self::Teams {
+        visitor: crate::factions::Cooperation::Open,
+        host: crate::factions::Cooperation::Open,
+    };
+}
+
 /// A mission the player has launched and not yet debriefed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MissionPlan {
-    pub tiered_policing: bool,
+    pub response: ResponseRules,
     pub contact: Option<Contact>,
     pub stoker: Option<StokerIntel>,
     pub large_stoker: bool,
@@ -270,7 +288,7 @@ impl MissionPlan {
         if self.is_opening() {
             return crate::orchard::campaign_search();
         }
-        let build = if self.tiered_policing {
+        let build = if self.response != ResponseRules::Original {
             Location::operation_in
         } else {
             Location::fitted
@@ -284,7 +302,11 @@ impl MissionPlan {
             self.task,
             self.team,
         );
-        self.prepare(state)
+        let mut state = self.prepare(state);
+        if let ResponseRules::Teams { visitor, host } = self.response {
+            state.deploy_teams(self.location, self.context.district_owner, visitor, host);
+        }
+        state
     }
     /// Layout 3 recordings made before civilians committed to an exit.
     pub fn start_with_legacy_exits(self) -> crate::replay::SimState {
@@ -333,6 +355,7 @@ impl MissionPlan {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Campaign {
     pre_contract_days: u64,
+    pre_team_days: u64,
     opening: Option<OpeningFile>,
     pacing: Pacing,
     city_seed: u64,
@@ -354,6 +377,7 @@ pub struct Campaign {
     rng: Rng,
 }
 
+/// Tests, standalone sections and saves from before each campaign had its own seed.
 pub const PROTOTYPE_SEED: u64 = 1;
 impl Campaign {
     /// A new campaign over `districts`, with `OPENING_INCIDENTS` incidents open.
@@ -375,11 +399,17 @@ impl Campaign {
     /// Replay old assignments and escorts, including any unfinished dispatch.
     pub fn preserve_pre_contract_days(&mut self, days: u64) {
         self.pre_contract_days = days;
+        self.pre_team_days = days;
+    }
+
+    pub fn preserve_pre_team_days(&mut self, days: u64) {
+        self.pre_team_days = days.max(self.pre_contract_days);
     }
 
     fn empty(districts: Vec<District>, seed: u64, pacing: Pacing, roster: Roster) -> Self {
         Self {
             pre_contract_days: 0,
+            pre_team_days: 0,
             opening: None,
             pacing,
             city_seed: seed,
@@ -688,7 +718,19 @@ impl Campaign {
             .remove(&district)
             .ok_or(CityError::NoIncident)?;
         let plan = MissionPlan {
-            tiered_policing: self.pre_contract_days == 0,
+            response: if self.pre_contract_days > 0 {
+                ResponseRules::Original
+            } else if self.pre_team_days > 0 {
+                ResponseRules::Coverage
+            } else {
+                let cooperation = |f| crate::factions::Cooperation::from_standing(self.standing(f));
+                ResponseRules::Teams {
+                    visitor: incident
+                        .team
+                        .map_or(crate::factions::Cooperation::Open, cooperation),
+                    host: cooperation(incident.location.building().owner(d.owner)),
+                }
+            },
             contact: incident.contact,
             stoker,
             large_stoker: false,
@@ -714,7 +756,7 @@ impl Campaign {
     pub fn launch_legacy(&mut self, district: DistrictId) -> Result<MissionPlan, CityError> {
         let mut plan = self.launch_pre_pressure(district)?;
         plan.lineup = None;
-        plan.tiered_policing = false;
+        plan.response = ResponseRules::Original;
         self.mission = Some(plan);
         Ok(plan)
     }
@@ -796,6 +838,11 @@ impl Campaign {
             .saturating_sub(compensation);
         let change = report.standing;
         self.add_standing(change.faction, change.total());
+        for team in &report.teams {
+            if team.lost > 0 {
+                self.add_standing(team.faction, team.standing());
+            }
+        }
         self.records.insert(
             plan.location.building(),
             SiteRecord {
@@ -942,6 +989,7 @@ impl Campaign {
             }
         }
         self.pre_contract_days = self.pre_contract_days.saturating_sub(1);
+        self.pre_team_days = self.pre_team_days.saturating_sub(1);
         self.open_incident(&mut events);
         if surge {
             self.open_incident(&mut events);
@@ -1052,7 +1100,7 @@ impl crate::battle::trial::TrialKind {
             .find(|d| d.id == host.district())?;
 
         Some(MissionPlan {
-            tiered_policing: false,
+            response: crate::city::ResponseRules::Original,
             contact: None,
             stoker: None,
             large_stoker: false,

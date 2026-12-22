@@ -8,7 +8,7 @@ use crate::{
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 use sim::{
-    city::MissionPlan,
+    city::{MissionPlan, PROTOTYPE_SEED},
     headquarters::Room,
     heat::DistrictId,
     replay::{Command, apply, state_hash},
@@ -20,7 +20,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 18;
+const VERSION: u8 = 21;
+/// The first version to store the campaign seed. Earlier saves all used `PROTOTYPE_SEED`.
+const SEEDED: u8 = 19;
 
 #[derive(Serialize, Deserialize)]
 struct Attempt {
@@ -123,7 +125,8 @@ impl Attempt {
                         &city
                             .campaign
                             .start_operation(plan)
-                            .with_impact_rules(self.layout.impact_rules()),
+                            .with_impact_rules(self.layout.impact_rules())
+                            .with_amphibious_silt(self.layout.amphibious_silt),
                     )
             {
                 return Err(invalid("invalid Morning Shift checkpoint"));
@@ -224,6 +227,8 @@ struct Journal {
     version: u8,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     morning_shift: bool,
+    #[serde(default)]
+    seed: Option<u64>,
     // Freeze the migration boundary. Recomputing it every time would
     // silently replay new days under the single-incident schedule.
     #[serde(default)]
@@ -231,6 +236,8 @@ struct Journal {
     // The old bid and escort rules apply to this many regular dispatch days.
     #[serde(default)]
     pre_contract_days: Option<u64>,
+    #[serde(default)]
+    pre_team_days: Option<u64>,
     history: Vec<Decision>,
     active: Option<Attempt>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -243,7 +250,14 @@ impl Journal {
         if !(2..=VERSION).contains(&self.version) {
             return Err(invalid("unsupported campaign version"));
         }
-        use sim::city::{Campaign, PROTOTYPE_SEED, Pacing, prototype_districts};
+        use sim::city::{Campaign, Pacing, prototype_districts};
+        let seed = if self.version < SEEDED {
+            PROTOTYPE_SEED
+        } else {
+            self.seed
+                .ok_or_else(|| invalid("campaign seed is missing"))?
+        };
+        self.seed = Some(seed);
         let recorded_days = self
             .history
             .iter()
@@ -268,11 +282,11 @@ impl Journal {
             if self.version < 17 || self.original_days != 0 {
                 return Err(invalid("Morning Shift requires current campaign rules"));
             }
-            (Campaign::opening(), Vec::new())
+            (Campaign::opening(seed), Vec::new())
         } else {
             Campaign::with_pacing(
                 prototype_districts(),
-                PROTOTYPE_SEED,
+                seed,
                 Pacing::CurrentFrom(self.original_days + 1),
             )
         };
@@ -287,6 +301,14 @@ impl Journal {
             .filter(|&n| n <= days)
             .ok_or_else(|| invalid("invalid protection rules boundary"))?;
         city.campaign.preserve_pre_contract_days(prefix);
+        if self.version < 20 {
+            self.pre_team_days = Some(days);
+        }
+        let team_prefix = self
+            .pre_team_days
+            .filter(|&n| (prefix..=days).contains(&n))
+            .ok_or_else(|| invalid("invalid independent team boundary"))?;
+        city.campaign.preserve_pre_team_days(team_prefix);
         for action in &mut self.history {
             if self.version < 7 && matches!(action, Decision::Wait) {
                 *action = Decision::LegacyWait;
@@ -403,25 +425,26 @@ impl Slot {
     }
 }
 
-/// Called only by the game binary. Tests and previews opt in with a private path.
-/// Reject broken or incompatible files before starting any autosave system.
-pub fn install(app: &mut App, path: PathBuf) -> io::Result<()> {
-    install_campaign(app, path, false)
+/// A seed for a new campaign, from the operating system's randomness. The simulation
+/// never draws one: the save stores it, so every replay starts from the same value.
+pub fn fresh_seed() -> u64 {
+    use std::hash::{BuildHasher, RandomState};
+    RandomState::new().hash_one(())
 }
 
-pub fn install_opening(app: &mut App, path: PathBuf) -> io::Result<()> {
-    install_campaign(app, path, true)
-}
-
-fn install_campaign(app: &mut App, path: PathBuf, opening: bool) -> io::Result<()> {
+/// Open the campaign at `path`, or start one there from `seed`. An existing save keeps
+/// its own seed. Reject broken or incompatible files before starting any autosave system.
+pub fn install_seeded(app: &mut App, path: PathBuf, opening: bool, seed: u64) -> io::Result<()> {
     let mut journal = match fs::read(&path) {
         Ok(bytes) => serde_json::from_slice::<Journal>(&bytes)
             .map_err(|e| invalid(&format!("{}: {e}", path.display())))?,
         Err(e) if e.kind() == io::ErrorKind::NotFound => Journal {
             version: VERSION,
             morning_shift: opening,
+            seed: Some(seed),
             original_days: 0,
             pre_contract_days: Some(0),
+            pre_team_days: Some(0),
             history: vec![],
             active: None,
             explored: Vec::new(),
@@ -474,6 +497,15 @@ fn install_campaign(app: &mut App, path: PathBuf, opening: bool) -> io::Result<(
         })
         .add_systems(Last, autosave);
     Ok(())
+}
+
+/// `install_seeded` with the fixed prototype seed, for tests and previews.
+pub fn install(app: &mut App, path: PathBuf) -> io::Result<()> {
+    install_seeded(app, path, false, PROTOTYPE_SEED)
+}
+
+pub fn install_opening(app: &mut App, path: PathBuf) -> io::Result<()> {
+    install_seeded(app, path, true, PROTOTYPE_SEED)
 }
 
 fn replace(path: &Path, data: &[u8]) -> io::Result<()> {

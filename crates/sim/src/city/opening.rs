@@ -17,18 +17,20 @@ impl MissionPlan {
 }
 
 impl Campaign {
-    pub fn opening() -> Self {
+    /// The opening mission and founders are authored. `seed` decides the calls and
+    /// applicants that follow.
+    pub fn opening(seed: u64) -> Self {
         let mut city = Self::empty(
             prototype_districts(),
-            PROTOTYPE_SEED,
+            seed,
             Pacing::CurrentFrom(1),
-            Roster::founders(PROTOTYPE_SEED),
+            Roster::founders(seed),
         );
         city.casebook.lift_case();
         let location = Location::ORCHARD;
         let district = location.building().district();
         city.mission = Some(MissionPlan {
-            tiered_policing: false,
+            response: crate::city::ResponseRules::Original,
             contact: None,
             stoker: None,
             large_stoker: false,

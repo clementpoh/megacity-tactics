@@ -1,6 +1,6 @@
 # The Catalogue
 
-[Design guide](../README.md) · [ADR 0049](../../decisions/0049-catalogue.md) · [Tactical UX](tactical-ux.md) · [Research](../research.md)
+[Design guide](../README.md) · [ADR 0050](../../decisions/0050-catalogue.md) · [Tactical UX](tactical-ux.md) · [Research](../research.md)
 
 **Proposal, not built.** An in-game encyclopedia, in the spirit of X-COM's UFOpaedia. The same data generates a rules reference for development.
 
@@ -62,5 +62,5 @@ Checked on `main` at `dbc490e`, 2026-12-22.
 
 ## Open questions
 
-- Should a weakness be earned instead, by seeing it work or studying the creature? That gives the lab more to reveal, but the tactical panels would have to hide it too. The [planned studies](../research.md#the-unknown-10) mostly teach something new instead, so this proposal shows the weakness on sight.
+- Should a weakness be earned instead, by seeing it work or studying the creature? That gives the lab more to reveal, but the tactical panels would have to hide it too. The [planned studies](../research.md) mostly teach something new instead, so this proposal shows the weakness on sight.
 - The district dossier says "Window risk" at spread 10 and "Flooding · Silt" at 20, possibly before the player has met either. Should it use a vaguer phrase until the card exists?

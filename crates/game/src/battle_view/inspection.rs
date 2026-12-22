@@ -41,11 +41,17 @@ pub(super) fn describe(
     let mut facts = Vec::new();
     if let Some(b) = sim.battle() {
         if let Some(u) = b.occupant(p) {
-            let who = if u.side() == Side::Squad {
-                "Agent"
-            } else {
-                "Enemy"
-            };
+            let who = unit_role(u.side());
+            if let Side::Faction(f) = u.side()
+                && let Some(team) = b.responders().iter().find(|t| t.faction == f)
+            {
+                facts.push(
+                    protection_hint(sim, memory, p).unwrap_or_else(|| team.intent().to_string()),
+                );
+                if team.cooperation == sim::factions::Cooperation::Reserved {
+                    facts.push("Own assignment only · low standing".into());
+                }
+            }
             facts.push(format!("{who} {} · {}", u.id().0, unit_condition(b, u)));
             if let Some(patient) = b.agent_passenger(u.id()) {
                 facts.push(format!("Carrying S{} · 2× move", patient.id().0));

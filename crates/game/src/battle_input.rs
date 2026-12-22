@@ -45,7 +45,7 @@ pub fn command_for_click(grid: &TileGrid, battle: &Battle, cell: GridPos) -> Opt
     let orthogonal = distance(me.pos(), cell) == 1;
     let occupant = battle.occupant(cell);
     if let Some(u) = occupant {
-        return (u.side() != me.side()).then_some(Command::Attack {
+        return u.side().hostile_to(me.side()).then_some(Command::Attack {
             unit: me.id(),
             target: u.id(),
         });

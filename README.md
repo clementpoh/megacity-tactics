@@ -103,7 +103,15 @@ Open **B** to see the six roster places, who deploys and when wounded agents ret
 
 Choose **File** beside an agent or applicant to read their background and see all five attributes before hiring. **Left** from the roster opens the applicant when available. Use the arrows to browse files and **Esc** to return to the roster. Aim, Toughness and Reflex affect missions. Strength and Resolve are displayed for future use. Every agent can carry a colleague today.
 
-For the ordinary campaign’s first personal rescue, hire Rin on day one, wait one day and open Market ward with **4**. Rin is already selected. Press **Enter** to send all five, or press **4** again to leave Sol behind before confirming. Have Mara direct Elias Tan (C20) to an exit. Once he gets out, extract the team or recover the field, then debrief and open **B → File → Service record** beside Rin. Both files record what Mara did. If a later rescue concerns someone Mara knows, Rin can volunteer in squad review. You still choose who goes.
+Each new campaign has its own cases, applicants and personal connections. To follow the first personal rescue below, start from the documented campaign in a separate slot. Use a fresh destination if this one already exists.
+
+```sh
+mkdir -p saves
+cp -n crates/game/tests/fixtures/first-campaign.json saves/first-campaign.json
+cargo run -- --campaign saves/first-campaign.json
+```
+
+In that campaign, hire Rin on day one, wait one day and open Market ward with **4**. Rin is already selected. Press **Enter** to send all five, or press **4** again to leave Sol behind before confirming. Have Mara direct Elias Tan (C20) to an exit. Once he gets out, extract the team or recover the field, then debrief and open **B → File → Service record** beside Rin. Both files record what Mara did. If a later rescue concerns someone Mara knows, Rin can volunteer in squad review. You still choose who goes.
 
 Stabilising a colleague also appears in both files. After a permanent loss, open **B → Memorial** and choose a file to read the agent's service record. [How personal cases work](docs/design/personnel.md#a-call-from-the-tunnels).
 
@@ -146,7 +154,8 @@ On day 26, open **B**, commission the study, click **Wait a day**, then **City m
 The game automatically saves strategic decisions and the active mission to
 `saves/campaign.json` in the working directory. Run `cargo run` from the same
 directory to continue. Choose a different filename to start or resume another
-campaign without touching the default one.
+campaign without touching the default one. A new filename starts a campaign with
+its own seed, which the save keeps. Restarting a mission keeps that mission’s seed.
 
 ```sh
 cargo run -- --campaign saves/second.json
@@ -160,7 +169,7 @@ cargo run -- --opening saves/morning.json
 
 The investigation restarts at the platform if you quit before **Take command**. After that the game saves the search and subsequent campaign. File the first report to reach HQ on day one. Check the missing-person record, then press **Esc** and **4** to review the inspector rescue in Market ward. **Enter** confirms the squad. You can answer another call instead. The ordinary campaign and both `--section` starts remain available.
 
-This build writes campaign journal version 18 and tactical recording version 20 for new missions. Earlier dispatches retain their original Pax bids and escort rules. Each attempt records its landing, knockback and extraction rules. Version 9 East Ward and version 10 trial recordings still resume. Old attempts keep their original injury rules through replay, resume and restart. In new deployments, civilians stick to a reachable exit. Older recordings and missions already in progress keep their original exit choices. Compatible campaign slots from versions 2 through 17 upgrade on the first successful autosave after validation. Earlier days and any mission already in progress retain their previous schedule and payments. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
+This build writes campaign journal version 21 and tactical recording version 22 for new missions. Older attempts keep water-only Silt. Earlier dispatches retain their original Pax bids and escort rules. Each attempt records its landing, knockback and extraction rules. Version 9 East Ward and version 10 trial recordings still resume. Old attempts keep their original injury rules through replay, resume and restart. In new deployments, civilians stick to a reachable exit. Older recordings and missions already in progress keep their original exit choices. Compatible campaign slots from versions 2 through 20 upgrade on the first successful autosave after validation. Versions through 18 keep the original fixed seed. Versions 19 and 20 keep the seed saved for that campaign. In-progress missions keep their original visiting crews. Earlier days and any mission already in progress retain their previous schedule and payments. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
 and mission commands. A broken file, unsupported version or mission hash
 mismatch stops loading before the game writes to that slot. The tactical
 `--replay` command remains separate. Use one running game per save file.
@@ -201,7 +210,7 @@ To retry, press **Esc**, choose **Restart mission** and confirm. Close the windo
 | `caisson` | Underground lift junction and gantry | Escort the marked worker to safety |
 | `residence` | Apartments and shared landing | Visit the terminal and return to the west exit |
 | `market` | Single-storey Pump Street delivery lane | Hold the seal through two round ends |
-| `pax` | Amarant Glasshouse | [Evacuate three people while Pax prioritises a Silver occupant](docs/design/policing.md) |
+| `pax` | Amarant Glasshouse | [Evacuate three people while Pax prioritises a Silver occupant and Amarant assists staff](docs/design/policing.md) |
 | `excavation` | Caisson shaft from B42 to B38 | Collect evidence at the bottom and top |
 | `morning-shift` | Interview the supervisor and check the log, then search Orchard Row | Find the source of the disturbance, evacuate three and bring the team home |
 | `orchard` | Orchard Row tram platform and irrigation gallery | Get three bystanders to safety |
@@ -228,6 +237,8 @@ the keyboard cursor and tile actions. The steam below the queue clears after
 two rounds. The console next to the water releases more.
 
 Run `cargo run -- --section bulwark`. Press **Space** to switch from Mara at the plated front to Ivo at the exposed flank. Press **Tab** with each agent to compare previews. The front plate stops melee and ranged hits, including Guard and strays. An exposed flank takes normal damage. To try the water route from a fresh start, hold **Shift** and click the blue tank, then the orange conduit. The preview shows the affected cells and the 50 collateral charged to House Amarant if the graft dies.
+
+Silt can follow you onto land. A dry step costs double. The first turn a Silt ends on land leaves it drying. If it ends the next turn dry too, it dies. Reaching water resets the count.
 
 Run `cargo run -- --section vatborn`. Press **Space** twice to pass both agents’ turns and watch the Vatborn close the gap. Its Heavy Punch sends the first agent one tile back. They land prone and spend 1 AP to stand. A wall collision instead costs a turn. Both agents can hit it from the front. Losing the graft costs House Amarant 25 collateral in the standalone report.
 

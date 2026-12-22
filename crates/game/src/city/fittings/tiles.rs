@@ -19,6 +19,7 @@ pub(super) fn accent(style: Architecture) -> Paint {
 pub(super) fn trim(area: Area) -> Paint {
     use Area::*;
     match area {
+        Tunnels => caisson::OCHRE,
         Assembly => RED.tint(0x871833),
         Banking | Offices | Vault => livery(sim::sites::RESERVE),
         Observatory | Control | Substation => livery(sim::prototype_map::POWER_UTILITY),
