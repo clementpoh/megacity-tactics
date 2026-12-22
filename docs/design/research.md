@@ -168,8 +168,8 @@ A live specimen opens the same study as a body, plus a second finding from watch
 
 **Capture comes out of ordinary play** (Clement, 2026-12-22). No creature has a special capture command, item or project. What works follows from three rules that hold for everything on the map:
 
-1. **Knock it out.** A non-lethal last hit leaves a body unconscious, and Restrain keeps it down (ADR 0027).
-2. **Trap it.** A creature shut into a small space, with no way out by its own movement, is trapped. The size limit matters: every pool ends somewhere, so without it all Silt would count as caught already. If it is still trapped when the squad holds the field, it comes home. A creature that breaks walls is not trapped by one.
+1. **Knock it out.** A non-lethal last hit leaves a body unconscious, and Restrain keeps it down (ADR 0027). Anything with a body that can be knocked out has to be.
+2. **Corner it.** Some creatures cannot be knocked out. Restrain works on them while they are [cornered](#what-counts-as-cornered): they have nowhere to go.
 3. **Pick it up.** An object can be carried out instead of destroyed.
 
 The table is a check that the rules reach every kind, not a list the player is given.
@@ -177,21 +177,43 @@ The table is a check that the rules reach every kind, not a list the player is g
 | Creature | What the player already sees it do | So it can be taken by | Live finding |
 | --- | --- | --- | --- |
 | Window | Fights with a human body | Knocking it out | Where the sleeper is looking: the district of the next Window case |
-| Afterimage | Returns while its witness is on the map | Trapping it in a closed room while the witness is still there | The event as it really happened, whatever the public footage shows |
+| Afterimage | Returns while its witness is on the map | Cornering it while the witness is still there | The event as it really happened, whatever the public footage shows |
 | Murmuration | Each bird drops in one hit | Knocking out a bird with a non-lethal hit | A flock ignores a soldier who has not moved this round |
 | Vatborn | Fights hand to hand | Knocking it out | Who made it: proof against House Amarant, to trade, file or hold |
 | Bulwark | Its plates stop hits from the front | Knocking it out from behind | The command tone: once a mission, a Bulwark loses its turn |
-| Silt | Cannot leave the water | Draining its pool until only a puddle is left | Which mains it travels by: the next district where Silt will rise |
-| Seep | Spreads along pipes | Trapping it by breaking the pipe on both sides | It grows toward the tap: a bearing on Station Zero |
+| Silt | Hunts from water and dries out on land | Luring it ashore and restraining it while it is drying, or cornering it | Which mains it travels by: the next district where Silt will rise |
+| Seep | Spreads along pipes | Cornering it: break the pipe on both sides, then cut it out | It grows toward the tap: a bearing on Station Zero |
 | Borer | Digs through walls, but live water knocks it down | Knocking it out, most safely while it is down | Its tunnels: one hidden way into an undercity site |
 | Stoker | Heals until it is flooded | Knocking it out, once water stops the healing | Its heat follows the city's power draw: a clue to the tap |
 | Keelworm | Splits when a middle segment is cut | Knocking out a piece once it is cut short | Which shafts it uses, marked on undercity maps |
 | Fold | Ends when its anchor is destroyed | Picking the anchor up instead | Where the other door leads: a second way into one site |
-| The Regard | Is stopped by walls and steam | Trapping it between them | It stirs before the sleeper does: a day's warning of a rise in spread |
-| Husk | Keeps walking at 0 HP, so it cannot be knocked out | Trapping the shell in a closed room | What it keeps walking toward: a clue to what happened outside |
+| The Regard | Is stopped by walls and steam | Cornering it between them | It stirs before the sleeper does: a day's warning of a rise in spread |
+| Husk | Keeps walking at 0 HP, so it cannot be knocked out | Cornering the shell | What it keeps walking toward: a clue to what happened outside |
 | Shepherd | Cannot be harmed until its anchors break | Knocking it out after that | The call that Husks follow: once a mission, turn them away |
 
-**How the player finds out.** The game never lists a recipe. A creature that has been knocked out or trapped says so when the player points at it, with "Comes home if you hold the field". Because fighting well already means stranding Silt or cutting a pipe, the first capture can happen by accident. The player then knows the rule and can try it on the next creature.
+**How the player finds out.** The game never lists a recipe. The moment a creature is cornered it shows a "Cornered" callout, and Restrain appears among the actions of any soldier next to it. Surrounding a dangerous creature is something players try anyway, so the first capture can happen by accident. The player then knows the rule and can try it on the next creature.
+
+#### What counts as cornered
+
+**A creature is cornered when it has no step it can take.** Walls, props, locked doors, soldiers and other units all count as blocking. An unlocked door does not, because enemies open doors. The rule uses each kind's own movement, so a wall never corners something that digs. It is the same idea as having no legal move in chess, and there is no number to tune or explain.
+
+- **Restraining a conscious creature costs 2 AP,** the same as an attack, against 1 AP for an unconscious one. A soldier next to it does it, and it is then a captive.
+- **It can still attack.** Cornering means standing beside it, usually with several soldiers.
+- **It does not replace the baton.** Two soldiers in a corridor could otherwise take a healthy guard for 2 AP, so anything that can be knocked out has to be.
+- **Drying Silt count as cornered.** A Silt that ends a turn on land is drying, and dies if it ends the next one there ([ADR 0020](../decisions/0020-silt-water-only-movement.md)). In between it is too weak to resist. The squad has to bait it out of the water and act within one turn. Restraining it stops the drying.
+- **Seep and the Regard are not units.** Seep is cornered when no pipe leads on from it, and the Regard when every way it could sweep is blocked. Both need checking when those creatures are built.
+
+**Checked against the maps** (2026-12-22, all 958 sections at spread 25, one seed, Combat case):
+
+| Question | Result |
+| --- | --- |
+| Would "shut into a small space" work, the earlier draft? | No. 1,366 of 1,636 pools (83%) are already 9 cells or fewer, so most Silt would start as caught. Only 3 sealed spaces of 2 to 60 cells exist on all the maps, so nothing else could be caught |
+| Does any enemy start cornered? | None of 4,089 |
+| How much floor can three soldiers or fewer close off? | 59,888 of 528,141 cells (11%) |
+| How far away is such a spot? | Within 3 steps for 59% of cells |
+| Does an enemy walk through one on its shortest way to the squad? | 904 of 4,089 (22%). Four soldiers raise that to 2,335 (57%) |
+
+So a capture never comes free, and the places for one are common but rarely on the creature's direct path. The squad has to lure, shove or block to use them. This measures the maps only. Whether it is fun, and how often a creature slips away, needs a playtest.
 
 - **The sleeper stays out of reach.** Holding the Regard holds one glance, not the thing that is looking.
 - **The squad has to hold the field.** Large bodies cannot be carried out, so a withdrawal leaves them behind.
@@ -203,7 +225,7 @@ The table is a check that the rules reach every kind, not a list the player is g
 
 - **The ending gates are reachable.** Blind it starts at H1. Sever has two routes, A4 and H8. Ending the Wellspring dependency is H4.
 - **Act 1 has enough work.** S1 to S6, A1 and A2, the conventional projects from early deals, and the act 1 studies (U1 to U4, U11 and U12) give up to 17 projects before act 2's enemies appear.
-- **Restraint and medicine both feed captives** (ADR 0027), so knocking creatures out at range or with a baton needs a Pax or Amarant deal, or stolen gear. An unarmed strike is non-lethal too, but slow. Trapping a creature needs no gear at all.
+- **Restraint and medicine both feed captives** (ADR 0027), so knocking creatures out at range or with a baton needs a Pax or Amarant deal, or stolen gear. An unarmed strike is non-lethal too, but slow. Cornering a creature needs no gear at all.
 
 ## Open
 
@@ -213,6 +235,4 @@ The table is a check that the rules reach every kind, not a list the player is g
 - Whether 52 is too many for a short campaign. Trimming conventional second projects (C2, C7, C9, C11, C13) would leave 47.
 - Whether technology from the set pieces (H12, H14) arrives with enough campaign left to use it.
 - How many places Containment has, what each creature held costs per day, and whether one can break out.
-- How small a space counts as trapped, in cells.
-- Whether trapped creatures should end the mission at once, or whether the squad must keep them trapped for a round or more.
-- Whether a closed door is enough to trap an Afterimage or a Husk, or whether it needs a locked or blocked one.
+- Whether cornering a creature with three or four soldiers is worth the risk in play, tested first on Silt because its rules are built.

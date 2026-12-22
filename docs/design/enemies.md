@@ -30,7 +30,7 @@ The sleeper is indifferent, not invading, so there is no alien army. Every non-h
 - **Hordes die fast.** Swarming kinds (Murmurations, Silt) have low HP and resolve their turns as a group, so enemy turns stay short.
 - **The sleeper is never fought.** Showing it fully would shrink it.
 - **Every kind drops evidence** that feeds research (see [How research tells the story](narrative/story.md#how-research-tells-the-story)). Proposed: every kind also leads to its own [technology](research.md#technology-by-creature).
-- **Every kind can be captured alive,** through the same rules that hold for everything else: [knock it out, trap it or pick it up](research.md#live-specimens) (Clement, 2026-12-22; the rules are proposed). The sleeper cannot.
+- **Every kind can be captured alive,** through the same rules that hold for everything else: [knock it out, corner it or pick it up](research.md#live-specimens) (Clement, 2026-12-22; the rules are proposed). The sleeper cannot.
 
 ## Act 1: Within
 

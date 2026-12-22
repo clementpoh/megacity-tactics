@@ -64,10 +64,11 @@ Clement (2026-12-22): "you should be able to capture all of the enemies, that's 
 
 - **Every kind has a way to be taken alive** from the first meeting, with no research needed. The sleeper is not a unit and stays out of reach.
 - **Capture comes out of ordinary play** (Clement, the same day: how you capture each one "should come out naturally in the game play"). There are no recipes, special items or commands per kind.
-- **Proposed: three rules cover every kind.** Knock it out and restrain it, as in this record. Trap it, by shutting it into a small space that no move of its own can take it out of. Or pick it up, if it is an object such as a Fold's anchor. A trapped creature does not count as standing, and comes home if the agency holds the field. Which rule works follows from how the kind already moves and fights ([check against the roster](../design/research.md#live-specimens)).
+- **Proposed: three rules cover every kind.** Knock it out and restrain it, as in this record. If it cannot be knocked out, corner it: with no step it can take, a neighbouring soldier can restrain it. Or pick it up, if it is an object such as a Fold's anchor. Which rule works follows from how the kind already moves and fights ([check against the roster](../design/research.md#live-specimens)).
+- **Proposed: restraining a conscious creature costs 2 AP,** as an attack does. A drying Silt (ADR 0020) counts as cornered. Restraining a creature makes it a captive, so it no longer counts as standing. [What counts as cornered](../design/research.md#what-counts-as-cornered) has the definition and the map measurements behind it.
 - **Proposed: captives need room.** Live creatures are held in the headquarters Containment room, which has few places.
 
-Two alternatives were set aside. A separate method for each kind was drafted first, and it asked the player to memorise recipes and carry special items. Knocking out alone is simpler still, but it does not fit kinds with no body, such as Folds and the Regard.
+Three alternatives were set aside. Shutting a creature into a small space needs a size limit the player cannot see, and it fails on the real maps: most pools are already small and almost no room is sealed. A separate method for each kind was drafted first, and it asked the player to memorise recipes and carry special items. Knocking out alone is simpler still, but it does not fit kinds with no body, such as Folds and the Regard.
 
 ### 3. New commands
 
