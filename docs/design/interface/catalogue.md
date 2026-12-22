@@ -45,7 +45,7 @@ Clement, 2026-12-22: parts of a card should appear only after certain research, 
 | Sighted | An agent sees one | Name, picture, HP, how it was moving | Slow on dry ground | Large body, breaks walls |
 | Observed | An agent sees the behaviour happen | That one behaviour or weakness | Dies in live water | Heals on dry ground, vents steam |
 | Experienced | 3 defeated across the campaign (placeholder) | Any behaviour or weakness not yet observed | Dies after 2 turns out of water | Flooding cools it |
-| Studied | Its [research project](../research.md#the-unknown-10) completes | The finding, which nothing else reveals | The Silt sample finding | Where the heat organ is |
+| Studied | Its [research project](../research.md) completes | The finding, which nothing else reveals | The Silt sample finding | Where the heat organ is |
 
 - **Watching is the main route, and the count is the safety net.** A player who electrifies the water on day one learns the weakness on day one. A player who only shoots still gets there. A capture counts as a defeat, so taking creatures alive never slows the card.
 - **The count never unlocks research findings.** Otherwise killing enough would replace the laboratory. The heat organ keeps its field route too: two agents seeing a Stoker still expose it for that mission, and the study makes the knowledge permanent.
