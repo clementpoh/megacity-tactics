@@ -12,7 +12,14 @@ use sim::{
     turn::UnitId,
 };
 
+#[path = "support/route.rs"]
+mod route;
+
 fn investigation(dir: &tempfile::TempDir) -> App {
+    game(dir, false)
+}
+
+fn game(dir: &tempfile::TempDir, campaign: bool) -> App {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins)
         .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
@@ -31,8 +38,16 @@ fn investigation(dir: &tempfile::TempDir) -> App {
             enemy_delay: std::time::Duration::ZERO,
         });
     let mut sim = app.world_mut().resource_mut::<BattleSim>();
-    sim.record_to(dir.path().into());
-    app.add_plugins(MorningShiftPlugin);
+    if campaign {
+        sim.record_to(dir.path().join("recordings"));
+        app.add_plugins(megacity_tactics::results::ResultsPlugin)
+            .add_plugins(megacity_tactics::city::CityPlugin);
+        megacity_tactics::saves::install_opening(&mut app, dir.path().join("campaign.json"))
+            .unwrap();
+    } else {
+        sim.record_to(dir.path().into());
+        app.add_plugins(MorningShiftPlugin);
+    }
     app.world_mut().spawn(Window::default());
     app.update();
     app
@@ -134,7 +149,10 @@ fn both_orchard_leads_reveal_the_same_case_and_replay_the_founders_walk() {
         assert_eq!(count(&mut app, "Five badges read"), 0);
         let sim = app.world().resource::<BattleSim>();
         assert!(sim.log().is_empty());
-        assert_eq!(state_hash(sim.state()), state_hash(&sim::orchard::search()));
+        assert_eq!(
+            state_hash(sim.state()),
+            state_hash(&sim::orchard::search().with_extraction(None))
+        );
         assert_eq!(count(&mut app, "Search the flooded gallery"), 1);
         assert_eq!(count(&mut app, "E13"), 0);
         assert_eq!(count(&mut app, "Tomas missing"), 1);
@@ -163,7 +181,7 @@ fn both_orchard_leads_reveal_the_same_case_and_replay_the_founders_walk() {
         app.world_mut().resource_mut::<BattleSim>().restart();
         assert_eq!(
             state_hash(app.world().resource::<BattleSim>().state()),
-            state_hash(&sim::orchard::search())
+            state_hash(&sim::orchard::search().with_extraction(None))
         );
     }
 }
@@ -252,4 +270,162 @@ fn orchard_clues_use_the_displayed_shortcuts_and_accept_map_clicks() {
     app.update();
     assert_eq!(count(&mut app, "all five homes"), 1);
     assert!(app.world().resource::<BattleSim>().log().is_empty());
+}
+
+fn dispatch(app: &mut App) {
+    use sim::battle::{Outcome, Side};
+    let mut sim = app.world_mut().resource_mut::<BattleSim>();
+    for _ in 0..600 {
+        let b = sim.battle().unwrap();
+        if b.outcome().is_some() {
+            break;
+        }
+        let unit = b.active().unwrap();
+        let grid = sim.state().grid();
+        let orders = if b.unit(unit).unwrap().side() == Side::Enemy {
+            sim::enemy_ai::plan_turn(grid, b)
+        } else {
+            vec![route::order(grid, b, unit)]
+        };
+        for order in orders {
+            if sim.battle().unwrap().outcome().is_some() {
+                break;
+            }
+            sim.send(order);
+            assert_eq!(sim.refusal(), None, "{order:?}");
+        }
+    }
+    assert_eq!(sim.battle().unwrap().outcome(), Some(Outcome::SquadWon));
+}
+
+fn campaign(app: &App) -> &sim::city::Campaign {
+    &app.world()
+        .resource::<megacity_tactics::city::CityLayer>()
+        .campaign
+}
+
+#[test]
+fn morning_shift_reloads_at_the_lift_files_once_and_rescues_okoro() {
+    use sim::city::{Disposition, INCIDENT_DAYS};
+    use sim::sites::Building;
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = game(&dir, true);
+    assert!(count(&mut app, "Five inspectors overdue") > 0);
+    tap(&mut app, KeyCode::Digit2);
+    for _ in 0..6 {
+        tap(&mut app, KeyCode::Enter);
+    }
+    for _ in 0..60 {
+        app.update();
+    }
+    assert_eq!(count(&mut app, "Take command"), 1);
+    tap(&mut app, KeyCode::Enter);
+    let expected = state_hash(app.world().resource::<BattleSim>().state());
+    let path = dir.path().join("campaign.json");
+    let mut edited: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    edited["active"]["chosen"][1] = sim::soldiers::TOMAS.0.into();
+    let bad = dir.path().join("wrong-badges.json");
+    std::fs::write(&bad, edited.to_string()).unwrap();
+    assert!(megacity_tactics::saves::install_opening(&mut App::new(), bad).is_err());
+    let mut app = game(&dir, true);
+    assert_eq!(
+        state_hash(app.world().resource::<BattleSim>().state()),
+        expected
+    );
+    assert_eq!(count(&mut app, "Take command"), 0);
+    dispatch(&mut app);
+    let hash = state_hash(app.world().resource::<BattleSim>().state());
+    assert!(
+        std::fs::read_dir(dir.path().join("recordings"))
+            .unwrap()
+            .any(|e| state_hash(&replay_file(&e.unwrap().path()).unwrap()) == hash)
+    );
+    app.update();
+    let mut app = game(&dir, true);
+    assert_eq!(
+        state_hash(app.world().resource::<BattleSim>().state()),
+        hash
+    );
+    assert!(count(&mut app, "Five workers unaccounted for") > 0);
+    tap(&mut app, KeyCode::Enter);
+    let filed = campaign(&app).clone();
+    assert_eq!(filed.day(), 1);
+    assert!(
+        filed
+            .history(sim::soldiers::TOMAS)
+            .any(|entry| entry.event == sim::city::ServiceEvent::MissingAtLift)
+    );
+    assert!(filed.opening_file().unwrap().search.contact);
+    assert!(filed.mission().is_none());
+    assert_eq!(
+        filed
+            .roster()
+            .members()
+            .iter()
+            .map(|m| m.soldier.id.given_name())
+            .collect::<Vec<_>>(),
+        ["Sera", "Imani", "Ren", "Cass", "Vale"]
+    );
+    assert_eq!(
+        filed
+            .districts()
+            .iter()
+            .filter_map(|d| filed.incident(d.id).map(|a| a.days_left))
+            .collect::<Vec<_>>(),
+        [INCIDENT_DAYS; 2]
+    );
+    assert_eq!(
+        filed
+            .incident(Building::Caisson.district())
+            .unwrap()
+            .contact
+            .unwrap()
+            .name(),
+        "J. Okoro"
+    );
+    assert_eq!(count(&mut app, "Tomas missing"), 1);
+    let mut app = game(&dir, true);
+    assert_eq!(campaign(&app), &filed);
+    assert_eq!(count(&mut app, "FIELD STAFF"), 1);
+    tap(&mut app, KeyCode::Escape);
+    tap(&mut app, KeyCode::Digit4);
+    assert!(count(&mut app, "Get J. Okoro out") > 0);
+    tap(&mut app, KeyCode::Enter);
+    assert_eq!(
+        campaign(&app).mission().unwrap().district,
+        Building::Caisson.district()
+    );
+    let mut app = game(&dir, true);
+    dispatch(&mut app);
+    for _ in 0..20 {
+        app.update();
+    }
+    tap(&mut app, KeyCode::Enter);
+    let mut app = game(&dir, true);
+    assert_eq!(campaign(&app).day(), 2);
+    assert_eq!(
+        campaign(&app).inspector_disposition(),
+        Some(Disposition::Rescued)
+    );
+    tap(&mut app, KeyCode::KeyB);
+    assert_eq!(count(&mut app, "Four inspectors missing"), 1);
+    assert_eq!(count(&mut app, "Tomas missing"), 1);
+}
+
+#[test]
+fn opening_rejects_an_ordinary_save_without_replacing_it() {
+    use megacity_tactics::saves;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("ordinary.json");
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins)
+        .insert_resource(BattleSim::new(prototype_state()));
+    saves::install(&mut app, path.clone()).unwrap();
+    app.update();
+    let before = std::fs::read(&path).unwrap();
+    assert!(saves::install_opening(&mut App::new(), path.clone()).is_err());
+    assert_eq!(std::fs::read(path).unwrap(), before);
+    assert_eq!(campaign(&app).roster().members().len(), 4);
+    assert!(campaign(&app).opening_file().is_none());
 }

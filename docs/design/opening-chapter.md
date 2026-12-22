@@ -2,7 +2,7 @@
 
 [Design guide](README.md) · [Playable study](#playable-orchard-row-study) · [Civilian rescue](tactical.md#civilian-harm) · [Founders](#the-founding-squad) · [Missing inspector](#the-missing-inspector)
 
-*Campaign outline for a first playtest. [ADR 0039](../decisions/0039-founding-squad-and-recovery.md) records the agreed direction. The script, routes, names, timings and subsequent case order are drafts. The prototype still opens on the city map.*
+*Campaign outline for a first playtest. [ADR 0039](../decisions/0039-founding-squad-and-recovery.md) records the agreed direction. The script, routes, names, timings and subsequent case order are drafts. The default campaign opens on the city map. The connected opening is opt-in.*
 
 > **Bureau of Civic Assurance · Incident 001**
 >
@@ -18,7 +18,18 @@ By the end of the chapter the player should know a place in Daymark, recognise s
 
 ## Which opening can I play?
 
-The [investigation](#playable-investigation) and [Orchard Row study](#playable-orchard-row-study) are standalone sections. Neither changes your campaign. The [campaign sequence](#incident-001) is a design for later playtesting.
+The [investigation](#playable-investigation) and [Orchard Row study](#playable-orchard-row-study) are standalone sections. Neither changes your campaign. To carry the search into the city, start a separate campaign below. The [longer chapter](#incident-001) includes proposed scenes.
+
+## Play the connected campaign
+
+Run `cargo run -- --opening saves/morning.json` from the repository root. A fresh filename starts at the tram stop. Repeat the command to resume. The game refuses an ordinary campaign at that path. The standard `--campaign` loader also recognises an existing connected save.
+
+1. **Investigate.** Follow the [two leads](#playable-investigation) in either order. Quitting during the guided investigation returns you to the platform. **Take command** creates the first tactical checkpoint. The five remaining founders keep badges 1, 3, 4, 5 and 6 until filing. The search now saves orders and remembered terrain as you play.
+2. **File once.** Evacuating the arcade never accounts for a missing worker. The [usual filing rules](campaign.md) apply to the Amarant site at Orchard Row in Terrace ward. A bill enables all three choices. Otherwise just file. The opening pays the ordinary victory fee on a win and applies costs, standing, secrecy, heat, fallout and spread. It spends no city day and earns no daily grant.
+3. **Review the team.** Day one opens at HQ. The roster keeps returned founders and their growth. A wounded returnee misses days 1 and 2 and is back on day 3. Check the memorial for confirmed deaths and the district search list for missing colleagues. Tomas has a separate **Record** at the lift. He occupies no post and cannot appear as a routine patient. Check the search and optional radio findings here. With no ready team you can hire, seek aid if eligible or wait.
+4. **Choose a call.** Two cases open with their full two-day windows. Press **Esc** to leave HQ. **4** reviews the Caisson tunnels in Market ward. **Enter** sends the selected squad. Any team can rescue J. Okoro, including a replacement crew that missed the radio. The competing call and the wait action remain available. From this point, waiting and ordinary debriefs each advance one day.
+
+**Scripted walkthrough, 2026-12-21.** The [game test](../../crates/game/tests/morning_shift.rs) takes the register first, crosses the lift checkpoint, evacuates the arcade, brings all five agents home, files once and rescues Okoro. It reloads before and after filing and during the second dispatch. The [scenario tests](../../crates/sim/tests/orchard.rs) cover the radio, an abandoned search, a replacement dispatch, an expired lead and mixed casualty reports. The route script has full map knowledge. The time budgets below and whether a new player understands the choices still need a human playtest.
 
 ## Playable Orchard Row study
 
@@ -40,8 +51,7 @@ bystanders complete it, even if everyone stays upstairs. Stabilise a bleeding
 bystander for 2 AP. Use the patient’s menu to pull them back or pick them up.
 A carrier can hand a patient over on any of the three exits. If fewer than
 three bystanders survive, the mission fails. The five missing
-workers remain unaccounted for. The case file, dialogue, lift outage,
-individual extraction and campaign handoff remain proposals.
+workers remain unaccounted for. The separate Morning Shift study adds the case file, dialogue, lift outage and individual extraction.
 
 For a repeatable visual check, run
 `cargo run --example calyx_landmarks_check -- /tmp/orchard 1440 810 orchard`.
@@ -78,8 +88,7 @@ three safe until the squad makes contact.
 
 The two tactical recordings cover the walk to the landing and the search
 respectively. The lift sequence plays between them. The report separates
-bystanders, agents still standing, Tomas and the five missing workers.
-Individual extraction, the campaign handoff and Tomas’s return are still to come.
+bystanders, each agent’s fate, Tomas and the five missing workers. Extract individually, carry downed colleagues out or recover the field when clear. Only the [connected campaign](#play-the-connected-campaign) continues to HQ. Tomas’s return is planned.
 
 For a visual check, run
 `cargo run --example calyx_landmarks_check -- /tmp/morning 1280 720 morning-shift`.
@@ -156,7 +165,7 @@ When the squad first sees the Silt, replace the search prompt with a public evac
 
 For the trial, get three bystanders out using the existing evacuation count. Count anyone already safe, including people moved before contact. Seed enough eligible bystanders even if one turns. State clearly that these are people in the arcade. The five workers are still missing.
 
-If someone has gone ahead, let a colleague stay with them or take a nearby exit. Demonstrate [individual extraction](recovery.md#leaving-the-section) when someone first reaches safety. If an agent goes down, offer the existing stabilisation action and preview the proposed slower carry route. If nobody falls, skip that lesson. All five remaining agents can get out.
+If someone has gone ahead, let a colleague stay with them or take a nearby exit. Demonstrate [individual extraction](recovery.md#leaving-the-section) when someone first reaches safety. If an agent goes down, offer the existing stabilisation action and preview the slower carry route. If nobody falls, skip that lesson. All five remaining agents can get out.
 
 ### 6. The first file
 
@@ -191,7 +200,9 @@ Use these as paper-test time budgets, not measured completion times or timers in
 
 One inspector is already beyond the playable gallery when the Bureau arrives. Leave all five workers unaccounted for in the first report. Never offer an unreachable rescue marker, charge a loss for the inspector or count an arcade evacuation as finding a worker. A later case gives the player a real chance to bring that person home.
 
-**Draft lead.** Use J. Okoro, already listed at 06:42:17. A later Caisson manifest records Okoro signing for a meal on a maintenance level after the supposed departure. The signature gives the Bureau a place to look even if the squad missed the duty radio. The supervisor can recognise the handwriting. A replacement team can compare it with the original shift sheet.
+**Playable lead.** J. Okoro appears in the day-one rescue. Getting the inspector out closes one of the five entries, even if the squad subsequently fails to come home. Only then does HQ quote Okoro about Tomas holding the door. A failed rescue leaves Okoro unconfirmed. An expired call records local handling. Both outcomes keep the five open and preserve the manifest lead. Further investigation and the longer interview below are proposed.
+
+**Story detail.** J. Okoro is already listed at 06:42:17. A later Caisson manifest records Okoro signing for a meal on a maintenance level after the supposed departure. The signature gives the Bureau a place to look even if the squad missed the duty radio. The supervisor can recognise the handwriting. A replacement team can compare it with the original shift sheet.
 
 **After a successful rescue**, close Okoro’s entry and keep the other four open unless accounted for separately. Record who helped. In a draft interview, Okoro asks to see the departure log. The supervisor reads out the time beside each name. Okoro stops her at the fifth.
 

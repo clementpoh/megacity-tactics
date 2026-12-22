@@ -66,11 +66,13 @@ The opening incident draw also selects a contract. Keep it through launch, resta
 | Combat | Clear the section of enemies |
 | Rescue | Staff member C20 leaves via an exit |
 | Investigation | A squad member steps on each of two evidence cells. Either order and different agents are allowed. |
-| Containment | A squad member occupies the seal at two consecutive round ends. An empty round resets progress. |
+| Containment | A squad member occupies the seal at two consecutive round ends. An empty round resets progress until both rounds have been scored. |
 | Infiltration | The first agent to reach the terminal returns to the west exit. Losing that agent fails the mission. |
 | Evacuation | Three bystanders leave. Self-evacuation counts. Press do not. |
 
-The squad can win a non-combat mission with enemies present. Clearing the section alone leaves its other objectives outstanding. Squad loss ends the operation. Debrief uses the existing report, funding, standing and district heat rules.
+The squad can win a non-combat mission with enemies present. Clearing the section alone leaves its other objectives outstanding. On new campaign dispatches, reaching a goal keeps the section live. The last standing departure, loss of all standing agents, field recovery or abandonment closes it. Winning requires the objective and at least one agent extracted or control of the field. The infiltration courier must reach the west exit. Leaving by another exit before delivery fails the task. Older attempts retain automatic endings.
+
+The Morning Shift search in either mode also requires a sighting in the gallery or inspection of the cleared pool. Early civilian departures count toward the three. Contact persists even if sight breaks. The separate Orchard Row study retains its original evacuation ending. Debrief uses the existing report, funding, standing and district heat rules.
 
 ## Persistence
 

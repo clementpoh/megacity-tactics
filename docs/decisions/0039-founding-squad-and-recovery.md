@@ -1,7 +1,7 @@
 # 0039. The founding squad, withdrawal and reclamation
 
 - Date: 2026-12-20
-- Status: Accepted design direction. The investigation and disappearance are playable in the standalone Morning Shift section. The Orchard Row evacuation remains available separately. The campaign handoff and recovery arc remain unbuilt. Chapter pacing, examples and tuning remain open for playtesting.
+- Status: Accepted design direction. The investigation and disappearance are playable in the standalone Morning Shift section. The Orchard Row evacuation remains available separately. An opt-in campaign carries the opening through HQ and the inspector case. The later reclamation arc remains unbuilt. Chapter pacing, examples and tuning remain open for playtesting.
 
 ## Context
 
@@ -31,11 +31,19 @@ This revises the earlier promise that all six could reunite through treatment. R
 
 One of the five inspectors is beyond reach before the tutorial starts. Offer a [later rescue](../design/opening-chapter.md#the-missing-inspector) with its own outcome. The identity, testimony and timing in the chapter outline are trial material. Neither this rescue nor capturing Tomas is required for an ending.
 
+## Connected opening prototype (2026-12-21)
+
+Keep ordinary campaigns and both standalone exercises. A new [connected campaign](../design/opening-chapter.md#play-the-connected-campaign) shares the guided walk and fixed search checkpoint. The investigation has no branching mechanical outcome. Restart it at the platform until **Take command**. From that point campaign journal 17 records the opening choice and replays the search through the campaign dispatch boundary. Tactical recording 18 distinguishes the staffed search from the standalone search. Keep service IDs and validate the vacant second badge before settlement.
+
+Use the registry’s Amarant frontage at Orchard Row in Terrace ward as the host for the requested evacuation. Use the authored two-level map. Apply normal filing, growth and recovery once. Keep the gallery result, radio finding and filing in the case file. No city time passes before the player reaches HQ. Start recovery immediately so the two missed days are days 1 and 2. The first calls open after settlement and get the ordinary response window. This avoids penalising a player for learning the investigation or spending extra rounds on rescues.
+
+Reserve one normal day-one call for J. Okoro at Caisson’s tunnels. A meal signature is available even without the optional radio. Track the rescue against Tomas’s record independently of his disappearance, squad survival and the four other inspectors. Only confirmed evacuation grants the testimony. Treat neglect and failed rescue as distinct unresolved outcomes. Keep Tomas out of recruit capacity, the memorial and routine district recovery. Ordinary additional losses use the existing field rules. The longer interview and later confrontations remain design proposals.
+
 ## Scope and consequences
 
-The [investigation](../design/opening-chapter.md#playable-investigation) shares the Orchard Row map and tactical recording format. The conversation guides ordinary moves. Lead order and case notes are local to the introduction and confer no campaign knowledge. The lift scene separates the six-person investigation recording from a five-person search recording. The checkpoint keeps founder numbers stable and both stairs open. It disables the lift. Squad sight starts the evacuation order and earlier rescues count. The duty radio is optional. The report counts standing agents until individual extraction is available. The separate evacuation exercise starts from its original state.
+The [investigation](../design/opening-chapter.md#playable-investigation) shares the Orchard Row map and tactical recording format. The conversation guides ordinary moves. Lead order and case notes are local to the introduction and confer no campaign knowledge. The lift scene separates the six-person investigation recording from a five-person search recording. The checkpoint keeps founder numbers stable and both stairs open. It disables the lift. Squad sight starts the evacuation order and earlier rescues count. The duty radio is optional. The report lists individual departures and the fate of anyone left behind. The separate evacuation exercise starts from its original state.
 
-The playable baseline remains [0037](0037-campaign-soldiers.md) and [0038](0038-campaign-pressure.md). In particular, the current four starters, automatic battle endings, winner-based recovery, roster and emergency hire remain in force until implementation.
+The playable baseline remains [0037](0037-campaign-soldiers.md) and [0038](0038-campaign-pressure.md). The ordinary start retains four starters. Both starts retain emergency hiring. New dispatches, The Last Tram and the five-person search allow individual extraction and a separate decision to finish. The first open case in a district returns as a patient on the next campaign deployment there. More complex leads and returns remain planned.
 
 For the future campaign this decision replaces the group rally proposal and the assumption in [0027](0027-unconscious-bleeding-out-and-captives.md) that every downed agent left behind is permanently lost. It retains [0024](0024-equipment-and-loadouts.md)'s distinction between carried items and a recovered field. It settles the cure question in [0021](0021-windows-turning-and-shared-sight.md) for recoverable humans. While the sleeper's link remains active, the person cannot safely return to a family or squad.
 

@@ -108,6 +108,7 @@ The prototype mission milestone is done: a 3D grid, a squad of 4 with AP carryov
 ```sh
 cargo run              # run the game (campaign save in saves/campaign.json)
 cargo run -- --campaign <file>  # use another campaign save
+cargo run -- --opening <file>   # start or resume The Morning Shift campaign (ADR 0039)
 cargo run -- --section <name>   # play one standalone section case
 cargo run -- --replay <file>    # replay a tactical recording headlessly
 cargo test --workspace # run tests (simulation logic must be covered)

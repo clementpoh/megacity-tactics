@@ -294,6 +294,11 @@ pub struct Location {
     area: Area,
 }
 impl Location {
+    pub(crate) const ORCHARD: Self = Self {
+        building: Building::Amarant,
+        area: Area::Glasshouse,
+        wing: Wing::Front,
+    };
     pub fn building(self) -> Building {
         self.building
     }

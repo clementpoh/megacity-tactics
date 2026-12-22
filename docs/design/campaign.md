@@ -2,6 +2,10 @@
 
 [Design guide](README.md) · [Rules and tests](implemented.md#campaign-and-consequences) · [Balance trials](playtests/campaign-balance.md)
 
+## Starting a campaign
+
+The ordinary game starts on the map with four agents. The optional [Morning Shift campaign](opening-chapter.md#play-the-connected-campaign) begins with the founders. Its first filing settles the search before the city clock starts. Day one opens at headquarters with survivors, Tomas’s file and two competing calls. One is a rescue for J. Okoro. All later dispatches use the daily schedule below.
+
 ## A day in Daymark
 
 The player has time to read files, plan and order work. **Wait a day** and **file a mission report** are the two ways to advance the day. Time spent looking around the city or taking tactical turns does not run down another case’s deadline. The schedule below describes a fresh campaign. [Earlier saves](../decisions/0038-campaign-pressure.md) can preserve an older schedule through an active mission.
@@ -19,7 +23,7 @@ flowchart LR
 
 1. **Triage.** Check the property, host, contract, invitation and deadline. The Hub, Reservoir, Terrace and Market districts share a [property registry](../decisions/0033-city-sites-and-restoration.md). A district can contain several owners. A [visiting faction](factions.md#outside-teams-in-the-prototype) may arrive with its own priorities.
 2. **Prepare.** Check [who is ready](soldiers.md#in-the-campaign), spend available funding at headquarters or keep it for claims and suppression. Review the suggested team or select one to six ready agents in deployment order.
-3. **Deploy.** Each case uses one [section of a property](tactical.md#maps-and-destruction). The [contract](tactical.md#section-objectives) sets the win condition. Squad elimination loses the case. The report records what happened even if the objective failed.
+3. **Deploy.** Each case uses one [section of a property](tactical.md#maps-and-destruction). The [contract](tactical.md#section-objectives) sets the win condition. Keep working after completion or extract. At least one agent must get home to win. The report records what happened even if the objective failed.
 4. **File.** Compare the projected balance, standing, district heat and secrecy. Debrief settles the case and advances recovery, work and other deadlines. A building keeps its case history. A return visit rebuilds the terrain.
 
 A new campaign starts with two cases. Each new case has a two-day window. After expiry and the regular opening, the city tries a second opening at the end of each even day if a district is available. For example, two cases opened at the end of day 2 are playable on days 3 and 4. If both remain on day 4, only one can be answered. A missed call costs 3 standing with its host and adds 5 local spread.

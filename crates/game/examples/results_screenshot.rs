@@ -50,6 +50,7 @@ fn sample_report() -> MissionReport {
         .collect();
     MissionReport {
         assistance: vec![],
+        field: None,
         soldiers,
         outcome: Some(Outcome::SquadWon),
         collateral: BTreeMap::from([(FactionId(1), 200), (FactionId(2), 300)]),

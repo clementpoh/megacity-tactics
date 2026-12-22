@@ -4,6 +4,7 @@ assertion_line: 175
 expression: "mission_report(&end, mission(Stance::Uninvited))"
 ---
 MissionReport {
+    field: None,
     soldiers: [],
     assistance: [],
     outcome: Some(

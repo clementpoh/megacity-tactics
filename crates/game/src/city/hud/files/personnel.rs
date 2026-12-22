@@ -89,7 +89,11 @@ impl Layout {
                     }
                 });
                 p.spawn(self.label(
-                    format!("{status}    /    FILE {:04}    ·    Day {}", id.0, c.day()),
+                    format!(
+                        "{status}    /    FILE {}    ·    Day {}",
+                        id.file_number(),
+                        c.day()
+                    ),
                     14.,
                     GREEN,
                     true,

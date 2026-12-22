@@ -2,7 +2,7 @@
 //! campaign identity. STAFF is only their civilian number during this rescue.
 use super::*;
 use crate::{
-    battle::Outcome,
+    battle::{Outcome, withdrawal::Fate},
     results::Assistance,
     sites::{Area, Wing},
     soldiers::{Knack, Service, SoldierId},
@@ -11,6 +11,7 @@ use crate::{
 /// The agent's permanent ID and the connection identify a contact across cases.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Connection {
+    InspectionCrew,
     Reference,
     Friend,
 }
@@ -71,7 +72,7 @@ impl MissionPlan {
                 Assistance::EvacuatedStaff { helper } => {
                     let valid = !guided
                         && self.task == Task::Rescue
-                        && report.outcome == Some(Outcome::SquadWon)
+                        && report.primary_complete()
                         && deployed(helper);
                     guided = true;
                     valid
@@ -100,6 +101,7 @@ pub struct Volunteer {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ServiceEvent {
     Joined,
+    MissingAtLift,
     Help {
         site: Location,
         helped: Helped,
@@ -110,6 +112,11 @@ pub enum ServiceEvent {
         task: Task,
         outcome: Outcome,
         service: Service,
+        fate: Option<Fate>,
+    },
+    Recovery {
+        site: Location,
+        fate: Fate,
     },
     Contact {
         site: Location,
@@ -138,6 +145,7 @@ impl ServiceEntry {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum Introduction {
+    Inspector,
     #[default]
     AwaitingHire,
     Waiting(SoldierId),
@@ -162,6 +170,16 @@ impl Casebook {
         book
     }
 
+    pub(super) fn lift_case(&mut self) {
+        self.join(crate::soldiers::TOMAS, 1, false);
+        self.entries.push(ServiceEntry {
+            day: 1,
+            agent: crate::soldiers::TOMAS,
+            event: ServiceEvent::MissingAtLift,
+        });
+        self.introduction = Introduction::Inspector;
+    }
+
     pub(super) fn join(&mut self, agent: SoldierId, day: u64, introduce: bool) {
         self.entries.push(ServiceEntry {
             day,
@@ -181,7 +199,7 @@ impl Casebook {
         outcome: Outcome,
         roster: &Roster,
     ) {
-        for &service in &report.soldiers {
+        for (i, &service) in report.soldiers.iter().enumerate() {
             self.entries.push(ServiceEntry {
                 day,
                 agent: service.before().id,
@@ -190,15 +208,29 @@ impl Casebook {
                     task: plan.task,
                     outcome,
                     service,
+                    fate: report
+                        .field
+                        .as_ref()
+                        .and_then(|f| f.agents.get(i))
+                        .map(|&(_, f)| f),
+                },
+            });
+        }
+        if let Some((agent, fate)) = report.field.as_ref().and_then(|f| f.survivor) {
+            self.entries.push(ServiceEntry {
+                day,
+                agent,
+                event: ServiceEvent::Recovery {
+                    site: plan.location,
+                    fate,
                 },
             });
         }
         if let Some(contact) = plan.contact {
-            // Rescue victory requires STAFF to have reached an exit. A loss
-            // gives us no grounds to declare a missing person dead.
-            let disposition = match outcome {
-                Outcome::SquadWon => Disposition::Rescued,
-                Outcome::EnemyWon => Disposition::Unconfirmed,
+            let disposition = if report.primary_complete() {
+                Disposition::Rescued
+            } else {
+                Disposition::Unconfirmed
             };
             let deployed = report
                 .soldiers
@@ -262,12 +294,29 @@ impl Campaign {
         })
     }
 
-    /// Current campaign losses are permanent. A locally handled or unconfirmed
-    /// civilian case is never evidence of an employee death.
+    /// A missing colleague remains an open case until death or recovery.
+    /// Legacy reports used a missing return record only for confirmed deaths.
     pub fn memorial(&self) -> impl DoubleEndedIterator<Item = ServiceEntry> + '_ {
-        self.casebook.entries.iter().rev().copied().filter(|entry| {
-            matches!(entry.event, ServiceEvent::Mission { service, .. } if service.after().is_none())
-        })
+        self.casebook
+            .entries
+            .iter()
+            .rev()
+            .copied()
+            .filter(|entry| match entry.event {
+                ServiceEvent::Mission {
+                    fate: Some(Fate::Dead),
+                    ..
+                }
+                | ServiceEvent::Recovery {
+                    fate: Fate::Dead, ..
+                } => true,
+                ServiceEvent::Mission {
+                    fate: None,
+                    service,
+                    ..
+                } => service.after().is_none(),
+                _ => false,
+            })
     }
 
     /// Show a single optional offer on a personal call. The most recent case
@@ -338,6 +387,17 @@ impl Campaign {
             .saturating_sub(1)
             .wrapping_add(self.city_seed.wrapping_sub(PROTOTYPE_SEED));
         let (workplace, occupation, relationship, names) = match connection {
+            Connection::InspectionCrew => {
+                return Contact {
+                    agent,
+                    connection,
+                    given: "J.",
+                    surname: "Okoro",
+                    occupation: "Inspector",
+                    workplace: Building::Caisson,
+                    relationship: "Inspection colleague",
+                };
+            }
             Connection::Reference => {
                 let job = match bio.contact {
                     "Former supervisor" => "Shift supervisor",
@@ -378,6 +438,15 @@ impl Campaign {
     /// The introductory call uses a normal incident slot, never evicting a
     /// live case or opening a closed district. Subsequent ties arise organically.
     pub(super) fn introduction(&mut self, free: &[DistrictId]) -> Option<(Contact, Location)> {
+        if self.casebook.introduction == Introduction::Inspector {
+            let contact = self.contact(crate::soldiers::TOMAS, Connection::InspectionCrew);
+            let site = contact.section()?;
+            if free.contains(&site.building().district()) {
+                self.casebook.introduction = Introduction::AwaitingHire;
+                return Some((contact, site));
+            }
+            return None;
+        }
         let Introduction::Waiting(id) = self.casebook.introduction else {
             return None;
         };
@@ -488,7 +557,8 @@ mod tests {
         let (mut c, _) = Campaign::prototype();
         let hire = c.recruit().unwrap();
         let lead = c.roster().members()[0].soldier;
-        c.roster.settle(&[Service::returned(lead, 0, true)], 1);
+        c.roster
+            .settle(&[Service::returned(lead, 0, true)], 1, DistrictId(0), None);
         let district = *c.incidents.keys().next().unwrap();
         let before = c.clone();
         for ids in [

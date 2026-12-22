@@ -100,6 +100,9 @@ impl Trial {
         .into_iter()
         .flatten()
     }
+    pub(super) fn record_exit(&mut self, id: UnitId) {
+        self.escaped.insert(id);
+    }
     pub fn escaped(&self) -> &std::collections::BTreeSet<UnitId> {
         &self.escaped
     }
@@ -309,6 +312,10 @@ impl Battle {
             .spend(order.ap_units())
             .ok_or(BattleError::NotEnoughAp)?;
         if order == TrialOrder::Extract {
+            if self.extraction_enabled() {
+                self.depart(unit, actor.pos());
+                return Ok(());
+            }
             self.deliver_passenger(unit, actor.pos());
         }
         let trial = self.trial.as_mut().ok_or(BattleError::Unavailable)?;

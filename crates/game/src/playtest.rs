@@ -22,7 +22,7 @@ use sim::{
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 17;
+const VERSION: u8 = 18;
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "TrialKind", rename_all = "snake_case")]
 enum TrialKindDef {
@@ -58,6 +58,7 @@ pub enum Study {
     Bulwark,
     Orchard,
     OrchardSearch,
+    Founders,
 }
 
 impl Study {
@@ -65,6 +66,7 @@ impl Study {
         match self {
             Self::Orchard => sim::orchard::mission(),
             Self::OrchardSearch => sim::orchard::search(),
+            Self::Founders => sim::orchard::campaign_search(),
             Self::Bulwark => sim::battle::bulwark_study(),
             Self::Stoker => sim::battle::stoker_study(),
             Self::LargeStoker => sim::battle::large_stoker_study(),
@@ -72,7 +74,7 @@ impl Study {
     }
     fn seed(self) -> u64 {
         match self {
-            Self::Orchard | Self::OrchardSearch => sim::orchard::SEED,
+            Self::Orchard | Self::OrchardSearch | Self::Founders => sim::orchard::SEED,
             Self::Bulwark => sim::battle::BULWARK_SEED,
             _ => sim::battle::STUDY_SEED,
         }
@@ -87,6 +89,10 @@ pub(crate) struct Layout {
     persistent_exits: bool,
     #[serde(default)]
     civilian_health: bool,
+    #[serde(default)]
+    pub(crate) extraction: bool,
+    #[serde(default)]
+    pub(crate) survivor: Option<u64>,
     version: u8,
     #[serde(default = "legacy_levels")]
     levels: u8,
@@ -103,7 +109,9 @@ impl Layout {
         self.version == 1
     }
     pub(crate) fn start(&self, plan: MissionPlan) -> SimState {
-        let state = if self.legacy() {
+        let state = if plan.is_opening() {
+            plan.start()
+        } else if self.legacy() {
             plan.start_legacy()
         } else if self.version == 2 {
             plan.start_layout_two()
@@ -115,7 +123,9 @@ impl Layout {
         self.apply_rules(state)
     }
     fn apply_rules(&self, state: SimState) -> SimState {
-        if self.civilian_health {
+        if self.extraction {
+            state.with_extraction(self.survivor.map(sim::soldiers::SoldierId))
+        } else if self.civilian_health {
             state
         } else {
             state.with_legacy_injuries()
@@ -143,6 +153,8 @@ impl Layout {
         Self {
             persistent_exits: start.persistent_exits(),
             civilian_health: start.civilian_health(),
+            extraction: start.battle().is_some_and(|b| b.extraction_enabled()),
+            survivor: start.battle().and_then(|b| b.survivor()).map(|id| id.0),
             version: grid.layout_version(),
             levels: grid.dims().2,
             city_seed,
@@ -307,6 +319,30 @@ enum FacingDef {
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "Command", rename_all = "snake_case")]
 enum CommandDef {
+    CarryAgent {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "UnitIdDef")]
+        target: UnitId,
+    },
+    SetDownAgent {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "GridPosDef")]
+        to: GridPos,
+    },
+    Extract {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+    },
+    Secure {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+    },
+    Abandon {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+    },
     #[serde(alias = "ward")]
     Trial {
         #[serde(with = "UnitIdDef")]
@@ -501,6 +537,7 @@ impl Recorder {
                 match study {
                     Study::Orchard => "orchard",
                     Study::OrchardSearch => "orchard-search",
+                    Study::Founders => "orchard-founders",
                     Study::Bulwark => "bulwark",
                     Study::Stoker | Study::LargeStoker => "stoker",
                 }
@@ -516,6 +553,10 @@ impl Recorder {
     }
 
     pub(crate) fn set_mission(&mut self, mission: MissionPlan, start: &SimState) {
+        if mission.is_opening() {
+            self.set_study(Study::Founders, start);
+            return;
+        }
         let trial = start
             .battle()
             .and_then(|b| b.trial())
@@ -622,11 +663,25 @@ pub fn replay_file(path: &Path) -> io::Result<SimState> {
     read_recording(BufReader::new(File::open(path)?), |_| {})
 }
 
+pub(crate) struct TrialStart {
+    pub commands: Vec<Command>,
+    pub health: bool,
+    pub extraction: bool,
+}
+impl TrialStart {
+    pub fn fresh(kind: TrialKind) -> Self {
+        Self {
+            commands: vec![],
+            health: true,
+            extraction: kind == TrialKind::LastTram,
+        }
+    }
+}
 pub(crate) fn trial_commands(
     reader: impl BufRead,
     kind: TrialKind,
     expected: Option<u64>,
-) -> io::Result<(Vec<Command>, bool)> {
+) -> io::Result<TrialStart> {
     let mut commands = Vec::new();
     let state = read_recording(reader, |cmd| commands.push(cmd))?;
     if state.battle().and_then(|b| b.trial()).map(|t| t.kind()) != Some(kind) {
@@ -637,7 +692,11 @@ pub(crate) fn trial_commands(
             "checkpoint no longer reaches its decision",
         ));
     }
-    Ok((commands, state.civilian_health()))
+    Ok(TrialStart {
+        commands,
+        health: state.civilian_health(),
+        extraction: state.battle().is_some_and(|b| b.extraction_enabled()),
+    })
 }
 
 fn read_recording(
@@ -669,7 +728,18 @@ fn read_recording(
         seed,
         start_hash,
     } = serde_json::from_slice(&line)?;
+    let search = matches!(site.as_deref(), Some("orchard-search" | "orchard-founders"));
     if !(1..=VERSION).contains(&version)
+        || layout.as_ref().is_some_and(|l| {
+            l.extraction
+                && (version < 18
+                    || !l.civilian_health
+                    || (!l.persistent_exits && !search)
+                    || !(squad.is_some()
+                        || matches!(trial, Some(RecordedTrial(TrialKind::LastTram)))
+                        || search))
+                || l.survivor.is_some() && (!l.extraction || squad.is_none())
+        })
         || (east_ward && version != 9)
         || (trial.is_some() && version < 10)
         || (matches!(trial, Some(RecordedTrial(TrialKind::DryLedger))) && version < 11)
@@ -691,6 +761,7 @@ fn read_recording(
     let standalone = match site.as_deref() {
         Some("orchard") => Some(Study::Orchard),
         Some("orchard-search") => Some(Study::OrchardSearch),
+        Some("orchard-founders") => Some(Study::Founders),
         Some("bulwark") => Some(Study::Bulwark),
         Some("stoker") if large_stoker => Some(Study::LargeStoker),
         Some("stoker") => Some(Study::Stoker),
@@ -706,6 +777,7 @@ fn read_recording(
             || version < 9
             || (kind != Study::Orchard && version < 10)
             || (kind == Study::OrchardSearch && version < 17)
+            || (kind == Study::Founders && !layout.as_ref().is_some_and(|l| l.extraction))
             || (kind == Study::Bulwark && version < 15)
             || squad.is_some()
             || conditions.is_some()

@@ -1150,3 +1150,46 @@ fn bulwark_study_previews_both_sides_and_preserves_the_recording() {
     expected.sort_unstable();
     assert_eq!(hashes, expected);
 }
+
+#[test]
+fn tram_abandonment_requires_confirmation_and_cancel_keeps_the_turn() {
+    use sim::replay::state_hash;
+    let mut app = battle();
+    app.world_mut()
+        .resource_mut::<BattleSim>()
+        .launch_trial(sim::battle::trial::TrialKind::LastTram, None)
+        .unwrap();
+    app.update();
+    let original = state_hash(app.world().resource::<BattleSim>().state());
+    for attempt in 0..3 {
+        for key in [
+            KeyCode::Enter,
+            KeyCode::Enter,
+            KeyCode::ArrowUp,
+            KeyCode::Enter,
+        ] {
+            press(&mut app, key);
+        }
+        assert!(shows(&mut app, "Abandon operation?"));
+        assert!(shows(&mut app, "S4 · Missing"));
+        assert!(shows(&mut app, "Mira Vey still inside"));
+        assert!(shows(&mut app, "Senate request unfinished"));
+        let sim = app.world().resource::<BattleSim>();
+        assert_eq!(state_hash(sim.state()), original);
+        assert!(sim.log().is_empty());
+        match attempt {
+            0 => press(&mut app, KeyCode::Escape),
+            1 => {
+                app.world_mut().resource_mut::<BattleSim>().restart();
+                press(&mut app, KeyCode::Enter);
+            }
+            _ => press(&mut app, KeyCode::Enter),
+        }
+    }
+    let sim = app.world().resource::<BattleSim>();
+    assert_eq!(sim.log().len(), 1);
+    assert_eq!(
+        sim.battle().unwrap().outcome(),
+        Some(sim::battle::Outcome::EnemyWon)
+    );
+}

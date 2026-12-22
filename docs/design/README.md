@@ -20,7 +20,7 @@ You run the Bureau of Civic Assurance in Daymark. Saving a district can cost you
 | Who founded the Bureau? | [The founding squad](opening-chapter.md#the-founding-squad) | [Recovery and reclamation](recovery.md) · [Tomas and the finale](narrative/campaign-structure.md#tomas-and-the-finale) **(spoilers)** |
 | How would the Bureau grow? | [Personnel roadmap](personnel.md) | [Recruitment and careers](recruitment.md) · [Shared memories](relationships.md) |
 | What can we learn from a creature? | [Enemies and field studies](enemies.md) | [Heat organ study](research.md#heat-organ-study) · [Research web](research.md#count) |
-| How does the Orchard Row evacuation work? | [The Morning Shift](opening-chapter.md#playable-orchard-row-study) | [Civilian rescue](tactical.md#civilian-harm) |
+| How do I start with the founders? | [The Morning Shift campaign](opening-chapter.md#play-the-connected-campaign) | [Standalone Orchard Row](opening-chapter.md#playable-orchard-row-study) · [Civilian rescue](tactical.md#civilian-harm) |
 | Which political choices can I try? | [Playtests and checkpoints](../../README.md#playtests) | [East Ward](playtests/east-ward.md) · [The Last Tram](playtests/last-tram.md) · [The Dry Ledger](playtests/dry-ledger.md) |
 | What did the paper trials explore? | [Political missions](political-missions.md) | [Tactics references](tactics-inspirations.md) |
 | What if we kept the evidence? | [Headquarters evidence proposal](evidence.md) | [Research and story](narrative/story.md#research-structure) |

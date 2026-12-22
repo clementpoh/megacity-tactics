@@ -56,7 +56,11 @@ impl Unit {
                 }));
             }
         }
-        if self.soldier.is_some() {
+        if let Some(id) = self.carrier {
+            h.write_u64(0x43415252);
+            h.write_u64(id.0.into());
+        }
+        if self.soldier.is_some() || self.wounded {
             use crate::soldiers::Down;
             if let (Some(deeds), Some(lineup)) = (self.deeds, lineup) {
                 encode_knacks(h, deeds, lineup);
@@ -141,6 +145,20 @@ impl Battle {
     /// queue order. Units are written sorted by id so the encoding does not depend on the
     /// order they were added.
     pub(crate) fn encode(&self, h: &mut Fnv1a, legacy: bool) {
+        if let Some(w) = &self.withdrawal {
+            h.write_u64(0x45584954);
+            h.write_u64(w.closed.into());
+            h.write_u64(w.survivor.map_or(0, |id| id.0));
+            h.write_u64(w.seats.len() as u64);
+            for seat in &w.seats {
+                h.write_u64(seat.0.into());
+            }
+            h.write_u64(w.safe.len() as u64);
+            for (id, agent) in &w.safe {
+                h.write_u64(id.0.into());
+                agent.encode(h, legacy, self.lineup());
+            }
+        }
         self.encode_awareness(h);
         if let Some(trial) = self.trial() {
             trial.encode(h);

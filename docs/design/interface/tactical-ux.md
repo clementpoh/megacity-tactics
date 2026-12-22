@@ -15,6 +15,9 @@ This page covers what the player sees before and after an action. Check the [rul
 
 ## Built so far
 
+- **Individual departure.** Open the active agent’s menu to extract on an exit, recover a clear field or abandon a contested one. The warning previews the actual order on a copy of the battle. It names passengers, lists agent outcomes on closure and flags unfinished work and open Tram requests. Cancel with Esc or right-click. Changing missions invalidates the preview.
+- **Agent rescue.** Use an adjacent casualty’s menu to carry them. Bleeding continues. The route preview includes doubled movement costs. Use the carrier’s menu for first aid or an empty adjacent tile for **Set down**.
+
 - **Level controls:** Ctrl-wheel, PageUp and PageDown step the viewed level. Comma moves up and period moves down. Levels above the selected floor are hidden.
 - **Reach overlay:** reachable cells outlined by AP left (green 3 or more, yellow 1 to 2, red 0), plus attack, break and evacuate outlines on neighbours.
 - **Move preview on hover** (`hover.rs`): the route and the AP left, checked step by step against the sim.

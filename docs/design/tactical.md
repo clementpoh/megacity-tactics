@@ -41,7 +41,7 @@ The prototype uses the ranged rules in [ADR 0023](../decisions/0023-ranged-comba
 
 ### Downed agents and proposed captives
 
-A downed agent holds their tile. If no squad member remains standing, an ordinary contract fails. See [rescue and recovery](soldiers.md#in-the-campaign) for bleeding, waking, Medic and the consequences at debrief.
+A downed agent holds their tile until someone carries them. If nobody stands and nobody got out, the contract fails. See [rescue and recovery](soldiers.md#in-the-campaign) for bleeding, waking, Medic and the consequences at debrief.
 
 Civilians use the same rescue timers, counted in civilian phases. See [Civilian harm](#civilian-harm). Non-lethal attacks, restraint and captives in the wider ADR 0027 proposal below remain pending.
 
@@ -114,7 +114,9 @@ These ideas remain proposals. Each needs a clear preview and a test for changes 
 
 ## Section objectives
 
-In an [ordinary campaign](campaign.md) squad elimination loses every contract, including simultaneous elimination in combat. The assigned objective decides the outcome under [ADR 0034](../decisions/0034-section-operations.md).
+In a new [campaign](campaign.md) dispatch, meeting the [contract objective](../decisions/0034-section-operations.md) lets the squad stay to help others. Time, witnesses and hazards continue. To win, complete the objective and get at least one agent out or recover the field.
+
+An active agent on an exit can leave permanently with one patient for 0 AP. The final departure closes the case. When no enemies stand, **Recover field and finish** brings every surviving agent home. On contested ground **Abandon operation** leaves living agents still inside missing. Neither order grants another civilian phase. A total wipe with nobody out loses even if the objective was met. See [soldier recovery](soldiers.md#in-the-campaign).
 
 | Contract | Win condition | Detail to watch |
 | --- | --- | --- |

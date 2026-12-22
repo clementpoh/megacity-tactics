@@ -73,7 +73,14 @@ impl Layout {
                     SEAL,
                     true,
                 ));
-                if case.location.area() == Area::Tunnels {
+                if contact.connection == sim::city::Connection::InspectionCrew {
+                    p.spawn(self.label(
+                        "The meal slip puts Okoro here after sign-out. Tomas is still missing.",
+                        15.,
+                        GREEN,
+                        true,
+                    ));
+                } else if case.location.area() == Area::Tunnels {
                     let hint = if squad.contains(&contact.agent) {
                         format!("{name}  /  “I know the service lift. I’ll mark it on your map.”")
                     } else {
@@ -172,9 +179,9 @@ impl Layout {
                             },
                         ));
                     } else {
-                        let key = self.keys.key(DISTRICTS[i]);
+                        let key = DISTRICTS.get(i).map(|&action| self.keys.key(action).into());
                         let label = if slot.is_some() { "Remove" } else { "Add" };
-                        self.control(p, Action::Toggle(s.id), label, Some(key.into()));
+                        self.control(p, Action::Toggle(s.id), label, key);
                     }
                 }
             });
@@ -211,7 +218,9 @@ impl Layout {
                 let Some(joined) = c.history(id).next() else {
                     continue;
                 };
-                let ServiceEvent::Mission { site, .. } = loss.event else {
+                let (ServiceEvent::Mission { site, .. } | ServiceEvent::Recovery { site, .. }) =
+                    loss.event
+                else {
                     continue;
                 };
                 rule(p);
@@ -244,7 +253,11 @@ impl Layout {
                             false,
                         ));
                     });
-                    self.button(p, Action::History(id, 0), format!("File {:04}", id.0));
+                    self.button(
+                        p,
+                        Action::History(id, 0),
+                        format!("File {}", id.file_number()),
+                    );
                 });
                 if let Some(deed) = c.history(id).rev().find_map(|entry| match entry.event {
                     ServiceEvent::Help { helped, .. } if entry.agent == id => Some(format!(
@@ -282,8 +295,8 @@ impl Layout {
         self.sheet(commands, |p| {
             p.spawn(self.label(
                 format!(
-                    "SERVICE RECORD    /    FILE {:04}    ·    {} of {pages}",
-                    id.0,
+                    "SERVICE RECORD    /    FILE {}    ·    {} of {pages}",
+                    id.file_number(),
                     page + 1
                 ),
                 15.,
@@ -319,6 +332,10 @@ impl Layout {
                         }
                         (recognition(entry.agent, helped), note)
                     }
+                    ServiceEvent::MissingAtLift => (
+                        "Missing · Orchard Row".into(),
+                        "Last seen entering the inspection lift. The car arrived empty.".into(),
+                    ),
                     ServiceEvent::Joined => (
                         "Joined the Bureau".to_string(),
                         format!(
@@ -332,13 +349,16 @@ impl Layout {
                         task,
                         outcome,
                         service,
+                        fate,
                     } => {
                         let result = if outcome == Outcome::SquadWon {
                             "Completed"
                         } else {
                             "Failed"
                         };
-                        let health = if service.after().is_none() {
+                        let health = if fate == Some(sim::battle::withdrawal::Fate::Missing) {
+                            "Missing"
+                        } else if service.after().is_none() {
                             "Lost"
                         } else if service.wounded() {
                             "Wounded"
@@ -350,6 +370,9 @@ impl Layout {
                             note.push_str(&format!(" · Earned {}", knack.name()));
                         }
                         (format!("{} · {}", task.name(), site.title()), note)
+                    }
+                    ServiceEvent::Recovery { site, fate } => {
+                        (format!("Recovery · {}", site.title()), format!("{fate:?}"))
                     }
                     ServiceEvent::Contact {
                         site,
@@ -385,6 +408,10 @@ impl Layout {
             p.spawn(row(6.)).with_children(|p| {
                 let back = if c.memorial().any(|entry| entry.agent == id) {
                     "Back to memorial"
+                } else if id == sim::soldiers::TOMAS
+                    || c.roster().missing().iter().any(|(s, _)| s.id == id)
+                {
+                    "Back to roster"
                 } else {
                     "Back to file"
                 };

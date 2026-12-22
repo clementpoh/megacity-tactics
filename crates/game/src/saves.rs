@@ -20,7 +20,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 15;
+const VERSION: u8 = 17;
 
 #[derive(Serialize, Deserialize)]
 struct Attempt {
@@ -106,7 +106,24 @@ impl Attempt {
         if self.spotting && !(self.staffed && self.proficiency && self.pressure && self.knacks) {
             return Err(invalid("inconsistent spotting rules"));
         }
-        let plan = if let Some(chosen) = &self.chosen {
+        let plan = if let Some(plan) = city.campaign.mission().filter(|p| p.is_opening()) {
+            let badges: Vec<_> = plan
+                .lineup
+                .into_iter()
+                .flat_map(sim::soldiers::Lineup::members)
+                .map(|s| s.id.0)
+                .collect();
+            if version < 17
+                || district != plan.district
+                || self.chosen.as_ref() != Some(&badges)
+                || !(self.specialists && self.spotting && self.layout.extraction)
+                || self.layout
+                    != Layout::capture(plan.city_seed, &city.campaign.start_operation(plan))
+            {
+                return Err(invalid("invalid Morning Shift checkpoint"));
+            }
+            Ok(plan)
+        } else if let Some(chosen) = &self.chosen {
             if version < 15 || !self.specialists || self.stoker != self.large_stoker {
                 return Err(invalid("inconsistent squad selection"));
             }
@@ -143,6 +160,18 @@ impl Attempt {
             || plan.team.map(|f| f.0) != self.team
         {
             return Err(invalid("campaign assignment changed"));
+        }
+        if self.layout.extraction
+            && (version < 16
+                || !self.staffed
+                || self.layout.survivor
+                    != city
+                        .campaign
+                        .roster()
+                        .recovery_target(district)
+                        .map(|id| id.0))
+        {
+            return Err(invalid("invalid recovery assignment"));
         }
         let mut state = self.layout.start(plan);
         let fingerprint = match version {
@@ -187,6 +216,8 @@ enum Decision {
 #[derive(Serialize, Deserialize)]
 struct Journal {
     version: u8,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    morning_shift: bool,
     // Freeze the migration boundary. Recomputing it every time would
     // silently replay new days under the single-incident schedule.
     #[serde(default)]
@@ -224,11 +255,18 @@ impl Journal {
         } else if self.original_days > recorded_days {
             return Err(invalid("campaign pacing boundary exceeds recorded days"));
         }
-        let (campaign, news) = Campaign::with_pacing(
-            prototype_districts(),
-            PROTOTYPE_SEED,
-            Pacing::CurrentFrom(self.original_days + 1),
-        );
+        let (campaign, news) = if self.morning_shift {
+            if self.version < 17 || self.original_days != 0 {
+                return Err(invalid("Morning Shift requires current campaign rules"));
+            }
+            (Campaign::opening(), Vec::new())
+        } else {
+            Campaign::with_pacing(
+                prototype_districts(),
+                PROTOTYPE_SEED,
+                Pacing::CurrentFrom(self.original_days + 1),
+            )
+        };
         let mut city = CityLayer::new(campaign, news);
         for action in &mut self.history {
             if self.version < 7 && matches!(action, Decision::Wait) {
@@ -349,11 +387,20 @@ impl Slot {
 /// Called only by the game binary. Tests and previews opt in with a private path.
 /// Reject broken or incompatible files before starting any autosave system.
 pub fn install(app: &mut App, path: PathBuf) -> io::Result<()> {
+    install_campaign(app, path, false)
+}
+
+pub fn install_opening(app: &mut App, path: PathBuf) -> io::Result<()> {
+    install_campaign(app, path, true)
+}
+
+fn install_campaign(app: &mut App, path: PathBuf, opening: bool) -> io::Result<()> {
     let mut journal = match fs::read(&path) {
         Ok(bytes) => serde_json::from_slice::<Journal>(&bytes)
             .map_err(|e| invalid(&format!("{}: {e}", path.display())))?,
         Err(e) if e.kind() == io::ErrorKind::NotFound => Journal {
             version: VERSION,
+            morning_shift: opening,
             original_days: 0,
             history: vec![],
             active: None,
@@ -362,6 +409,11 @@ pub fn install(app: &mut App, path: PathBuf) -> io::Result<()> {
         },
         Err(e) => return Err(e),
     };
+    if opening && !journal.morning_shift {
+        return Err(invalid(
+            "ordinary campaign already exists here, choose a fresh path for --opening",
+        ));
+    }
     let city = journal.restore()?;
     if let (Some(plan), Some(attempt)) = (city.campaign.mission(), &journal.active) {
         let mut fog = crate::fog::FogMemory::restore(std::mem::take(&mut journal.terrain));
@@ -387,6 +439,11 @@ pub fn install(app: &mut App, path: PathBuf) -> io::Result<()> {
         }
         app.insert_resource(fog);
         app.world_mut().remove_resource::<BattlePaused>();
+    } else if city.campaign.mission().is_some_and(MissionPlan::is_opening) {
+        app.add_plugins(crate::battle_view::MorningShiftPlugin);
+        app.world_mut().remove_resource::<BattlePaused>();
+    } else if city.campaign.opening_file().is_some() && city.campaign.day() == 1 {
+        crate::city::show_headquarters(app);
     }
     app.insert_resource(city)
         .insert_resource(Slot {
@@ -424,7 +481,12 @@ fn autosave(
     sim: Res<BattleSim>,
     fog: Option<Res<crate::fog::FogMemory>>,
 ) {
-    let mission = city.campaign.mission();
+    // Until Take command the guided walk can be repeated from the platform.
+    // Only the post-lift search is a campaign dispatch.
+    let mission = city
+        .campaign
+        .mission()
+        .filter(|plan| !(plan.is_opening() && sim.in_investigation()));
     let revision = (
         slot.journal.history.len(),
         mission.map(|_| sim.version()),

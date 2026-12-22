@@ -2,7 +2,7 @@
 
 [Design guide](README.md) · [Founders](opening-chapter.md#the-founding-squad) · [Current rescue rules](tactical.md#civilian-harm) · [Reclamation](#reclamation)
 
-**Campaign design, unbuilt.** [ADR 0039](../decisions/0039-founding-squad-and-recovery.md) records the decisions. The [current roster](soldiers.md#in-the-campaign) uses a simpler recovery rule. Exact costs, timing and the cases below are for playtesting.
+**Playable prototype.** New campaign deployments, The Last Tram and the search in The Morning Shift support individual departures, carrying, staying after the objective and recovery on a held field. Only the campaign tracks missing colleagues across missions. In the [connected opening](opening-chapter.md#play-the-connected-campaign), Tomas stays on a separate enquiry outside the routine district rescue queue. Equipment custody, requests for help, changed returnees and reclamation below are planned under [ADR 0039](../decisions/0039-founding-squad-and-recovery.md).
 
 ## Leaving the section
 
@@ -23,7 +23,7 @@ Three shoppers have reached the tram. A fourth person is upstairs with a wounded
 | An agent left safely. The others were cut off after the evacuation succeeded. | Evacuation won | The first agent stays safe. Confirmed dead stay dead. Unaccounted colleagues become missing. |
 | Everyone fell before anyone reached safety, even as the last required civilian escaped. | Defeat under the existing elimination rule | Retain the actual civilian departures, testimony and confirmed handovers. Resolve each agent's fate separately. |
 
-Proposed boundary to test in the last two cases: close when no agent can act, and count a completed primary as a victory if at least one agent got out or the Bureau recovered the field. A total wipe still loses. No extra civilian phase happens because the player pressed Finish. Settle cost, standing, secrecy, spread and the day once at debrief. Never charge for a missed case as well as a failed attempt.
+The operation closes when no agent can act, and a completed primary counts as a victory if at least one agent got out or the Bureau recovered the field. A total wipe still loses. No extra civilian phase happens because the player pressed Finish. Settle cost, standing, secrecy, spread and the day once at debrief. Never charge for a missed case as well as a failed attempt.
 
 ## Help on the map
 
@@ -46,6 +46,10 @@ Illustrative offers depend on location, standing, remit and resources. More than
 **The Last Tram, round 14.** Send the wounded agent out first. One colleague carries the veteran. Another stays with the worker. Accept Caisson's immediate passage and Amarant's three-round response. The medics are due on round 14 + 3 = 17. Let the worker go first. If everyone can leave sooner, show the outstanding reporting obligation and that no patient has changed hands. If the medics take custody, record who went with them. If they request the worker and the worker wants to leave with Caisson, present that dispute when it arises. Calling both parties was a valid choice.
 
 ## A missing person's case
+
+**Current campaign.** Check the [roster](soldiers.md#in-the-campaign) for the last district. The next deployment there places the first missing colleague from that district on site as a patient. Use **O** to locate them. Carry them to an exit or recover the field. They retain their service ID, skills and history and spend two days recovering, even when all six posts have since been filled. Leaving them again keeps the case open. Only a confirmed death enters the memorial.
+
+**Later investigations.**
 
 The roster identifies people by service ID across names, slots and deployments. Keep last confirmed location, condition, witnesses, exit attempts and known custodian. Separate the underlying events from what the Bureau can establish. A person handed to medics has a known destination. A confirmed death closes the prospect of a living return. A missing entry alone proves neither.
 

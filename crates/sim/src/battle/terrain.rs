@@ -83,14 +83,20 @@ impl Battle {
         if damage == 0 {
             return;
         }
-        if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.occupies(at)) {
-            let id = u.id;
+        if let Some(id) = self.occupant(at).map(Unit::id) {
+            self.hurt_unit(e, id, damage);
+        } else {
+            self.crowd.impact(at, at, e.shoved, damage);
+        }
+    }
+    pub(super) fn hurt_unit(&mut self, e: &mut ActionEffects, id: UnitId, damage: u16) {
+        if damage > 0
+            && let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id)
+        {
             u.hp = u.hp.saturating_sub(damage);
             if u.hp == 0 {
                 self.lethal(id, e);
             }
-        } else {
-            self.crowd.impact(at, at, e.shoved, damage);
         }
     }
     fn landing_effects(&mut self, e: &mut ActionEffects, land: Landing, impact: Damage) {
@@ -109,7 +115,7 @@ impl Battle {
         let id = self
             .units
             .iter()
-            .find(|(u, _)| u.pos == from)
+            .find(|(u, _)| u.pos == from && u.down.is_none())
             .map(|(u, _)| u.id);
         if land.levels > 0 {
             self.landing_effects(e, land, land.strike(g));
@@ -123,7 +129,7 @@ impl Battle {
             if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
                 u.pos = to;
             }
-            self.crowd.follow(id, to);
+            self.follow_passengers(id, to);
             e.events.push(Event::Moved { unit: id, to });
             self.hurt_at(e, to, land.damage);
             if self.unit(id).is_some_and(|u| u.down.is_none()) {
@@ -366,7 +372,11 @@ impl Battle {
         positions.sort_by_key(|p| (std::cmp::Reverse(manhattan(*p, blast.source)), *p));
         for p in positions {
             if p == blast.source {
-                if let Some((u, _)) = self.units.iter().find(|(u, _)| u.pos == p) {
+                if let Some((u, _)) = self
+                    .units
+                    .iter()
+                    .find(|(u, _)| u.pos == p && u.down.is_none())
+                {
                     let _ = self.record_knockdown(e, u.id);
                 }
             } else if let Some(to) = beyond(blast.source, p) {

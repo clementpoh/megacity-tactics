@@ -63,7 +63,7 @@ pub fn fitting(p: GridPos) -> Option<Fitting> {
 }
 
 /// Only the post-lift checkpoint has an investigation before evacuation.
-#[derive(Clone, Copy, Default, Debug)]
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
 pub struct Search {
     pub contact: bool,
     pub radio: bool,
@@ -111,6 +111,12 @@ impl Search {
 
 pub fn mission() -> SimState {
     build(None)
+}
+
+pub fn campaign_search() -> SimState {
+    let mut state = search();
+    state.deploy(crate::soldiers::Lineup::founders());
+    state
 }
 
 pub fn search() -> SimState {

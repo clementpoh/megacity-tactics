@@ -979,7 +979,12 @@ pub(super) fn show_city(
                         ));
                         p.spawn(ui.label(
                             format!(
-                                "After day: {} funds · Heat {}",
+                                "{}: {} funds · Heat {}",
+                                if plan.is_opening() {
+                                    "Day 1"
+                                } else {
+                                    "After day"
+                                },
                                 after.funding(),
                                 after.heat(plan.district)
                             ),
