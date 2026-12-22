@@ -29,6 +29,15 @@ impl Paint {
     pub const fn tint(self, rgb: u32) -> Self {
         Self(self.0, rgb)
     }
+
+    /// Scale the tint, to separate leaves and planes of the same plant.
+    fn shade(self, by: f32) -> Self {
+        let channel = |shift: u32| {
+            let value = (self.1 >> shift & 0xff) as f32 * by;
+            (value.clamp(0., 255.) as u32) << shift
+        };
+        self.tint(channel(16) | channel(8) | channel(0))
+    }
 }
 
 pub(super) fn color(c: u32) -> Color {
@@ -272,8 +281,11 @@ impl Batch {
             self.quad([a + y, b + y, d + y, e + y], c);
         }
     }
+    /// A forked tree under five uneven clumps of foliage, `0.971 * h` tall.
+    /// Every fourth seed is a cypress. Tactical props and surrounds are seen
+    /// from a few tiles away, so their clumps also carry separate leaves.
     pub fn tree(&mut self, p: Vec3, h: f32, seed: usize) {
-        self.drum(p, h * 0.055, h * 0.04, h * 0.62, 5, SHADE.tint(0x695236));
+        let bark = SHADE.tint(0x695236);
         let c = [
             GRASS,
             GRASS.tint(0x508540),
@@ -283,30 +295,143 @@ impl Batch {
         ][seed % 5];
         if seed.is_multiple_of(4) {
             // Slender cypresses along the boulevards.
-            self.band(p + up(h * 0.15), h * 0.08, h * 0.17, h * 0.34, 7, JADE);
-            self.drum(p + up(h * 0.49), h * 0.17, h * 0.018, h * 0.69, 7, c);
-        } else {
-            // Offset overlapping crowns so a grove has an irregular edge.
-            for j in 0..4 {
-                let a = seed as f32 * 2.4 + j as f32 * TAU / 3.;
-                let (offset, r, y) = if j == 3 {
-                    (0., 0.245, 0.77)
-                } else {
-                    (0.173, 0.22, 0.5 + 0.08 * a.sin())
-                };
-                let mid = p + (radial(a) * offset + up(y)) * h;
-                self.band(mid - up(h * 0.22), h * 0.048, h * r, h * 0.22, 6, JADE);
-                let top = if j == 0 { GRASS } else { c };
-                self.band(mid, h * r, h * r * 0.79, h * 0.133, 6, top);
-                self.drum(
-                    mid + up(h * 0.133),
-                    h * r * 0.79,
-                    h * 0.069,
-                    h * 0.068,
-                    6,
-                    top,
+            self.drum(p, h * 0.05, h * 0.04, h * 0.3, 5, bark);
+            for (j, (y, r)) in [(0.36, 0.165), (0.62, 0.14), (0.88, 0.095)]
+                .into_iter()
+                .enumerate()
+            {
+                let paint = if j == 1 { c } else { c.shade(0.88) };
+                self.clump(p + up(h * y), h * Vec2::new(r, 0.3), seed + j, paint);
+            }
+            return;
+        }
+        self.drum(p, h * 0.06, h * 0.036, h * 0.46, 6, bark);
+        for (j, (offset, r)) in Self::crown(h, seed).into_iter().enumerate() {
+            if self.leafy() && j > 0 {
+                self.beam(
+                    p + up(h * (0.27 + 0.03 * j as f32)),
+                    p + offset,
+                    h * 0.035,
+                    bark,
                 );
             }
+            let paint = match j {
+                0 => c,
+                1 => GRASS,
+                _ => c.shade(0.72 + 0.09 * j as f32),
+            };
+            // Without leaves to fill the gaps, the miniature's lower clumps overlap more.
+            let r = if self.leafy() || j == 0 { r } else { r * 1.18 };
+            self.clump(p + offset, Vec2::new(r, r * 0.84), seed * 5 + j, paint);
+        }
+    }
+
+    /// The centre and radius of each clump in a broad crown, top first.
+    pub fn crown(h: f32, seed: usize) -> [(Vec3, f32); 5] {
+        std::array::from_fn(|j| {
+            if j == 0 {
+                return (up(h * 0.76604), h * 0.244);
+            }
+            let a = seed as f32 * 2.4 + j as f32 * TAU / 4. + 0.3 * (j as f32 * 1.9).sin();
+            let y = 0.53 + 0.075 * (a * 1.7 + j as f32 * 2.1).sin();
+            let r = 0.186 + 0.014 * (seed as f32 + j as f32 * 2.6).sin();
+            ((radial(a) * 0.155 + up(y)) * h, r * h)
+        })
+    }
+
+    fn leafy(&self) -> bool {
+        self.uniform.is_some()
+    }
+
+    // An uneven, rounded mass. `size` is its radius and half its height.
+    fn clump(&mut self, mid: Vec3, size: Vec2, seed: usize, c: Paint) {
+        const SIDES: usize = 7;
+        let ring = |k: usize, i: usize| {
+            let i = i % SIDES;
+            let (r, y) = [(0.42, -0.86), (1., -0.2), (0.74, 0.6), (0., 1.)][k];
+            let wobble = 1. + 0.1 * (seed as f32 * 1.3 + i as f32 * 2.6 + k as f32 * 1.9).sin();
+            let a = (i as f32 + 0.37 * seed as f32) * TAU / SIDES as f32;
+            mid + radial(a) * size.x * r * wobble.min(1.) + up(size.y * y)
+        };
+        for k in 0..3 {
+            let paint = [c.shade(0.55), c, c.shade(1.1)][k];
+            for i in 0..SIDES {
+                self.quad(
+                    [
+                        ring(k, i),
+                        ring(k, i + 1),
+                        ring(k + 1, i + 1),
+                        ring(k + 1, i),
+                    ],
+                    paint,
+                );
+            }
+        }
+        if !self.leafy() {
+            return;
+        }
+        for (k, (lat, count)) in [(-0.36_f32, 7), (0.24, 7), (0.86, 5)]
+            .into_iter()
+            .enumerate()
+        {
+            for i in 0..count {
+                let a = (i as f32 + 0.5 * k as f32 + 0.21 * seed as f32) * TAU / count as f32;
+                let out = radial(a) * lat.cos() + up(lat.sin());
+                let down = radial(a) * lat.sin() - up(lat.cos());
+                let surface = Vec3::new(size.x, size.y, size.x);
+                let along = (down * 0.82 + out * 0.57) * surface * 0.74;
+                let root = mid + out * surface * 0.88 - along * 0.25;
+                let side = tangent(a) * size.x * 0.33;
+                let paint = c.shade([0.8, 0.97, 1.14][(i + k + seed) % 3]);
+                self.leaf(root, along, side, out * size.x * 0.06, paint);
+            }
+        }
+    }
+
+    // Two facets folded along the midrib, with a darker underside.
+    pub fn leaf(&mut self, root: Vec3, along: Vec3, side: Vec3, fold: Vec3, c: Paint) {
+        let tip = root + along;
+        let wide = root + along * 0.48 - fold;
+        for (a, b, d) in [(root, wide - side, tip), (root, tip, wide + side)] {
+            let (b, d) = if (b - a).cross(d - a).dot(fold) < 0. {
+                (d, b)
+            } else {
+                (b, d)
+            };
+            self.quad([a, b, d, d], c);
+            self.quad([a, d, b, b], c.shade(0.6));
+        }
+    }
+
+    /// Arching blades from one root, reaching `size.x` out and `size.y` up.
+    pub fn fronds(&mut self, p: Vec3, size: Vec2, count: usize, c: Paint) {
+        for i in 0..count {
+            let a = i as f32 * 2.4;
+            // Alternate long, low blades with a short upright heart.
+            let (reach, rise) = [(1., 0.62), (0.45, 1.), (0.8, 0.8)][i % 3];
+            let mid = p + radial(a) * size.x * reach * 0.42 + up(size.y * rise * 0.8);
+            let tip = p + radial(a) * size.x * reach + up(size.y * rise);
+            let side = tangent(a) * size.x * 0.17;
+            let paint = c.shade([0.78, 1.12, 0.95][i % 3]);
+            for (s, t) in [(side, -side), (-side, side)] {
+                let paint = if s == side { paint.shade(0.6) } else { paint };
+                self.quad([p, mid + s, tip, mid + t], paint);
+            }
+        }
+    }
+
+    /// Open blooms standing over a low green mound.
+    pub fn flower_bed(&mut self, p: Vec3, r: f32, seed: usize, bloom: Paint) {
+        self.clump(p + up(r * 0.5), Vec2::new(r, r * 0.55), seed, JADE);
+        for i in 0..6 {
+            let a = i as f32 * TAU / 5. + seed as f32;
+            let head = if i == 5 {
+                p + up(r * 1.12)
+            } else {
+                p + radial(a) * r * 0.62 + up(r * (0.92 + 0.1 * (a * 3.).sin()))
+            };
+            self.drum(head, r * 0.1, r * 0.33, r * 0.2, 5, bloom);
+            self.drum(head + up(r * 0.2), r * 0.13, r * 0.08, r * 0.07, 5, SUN);
         }
     }
 }

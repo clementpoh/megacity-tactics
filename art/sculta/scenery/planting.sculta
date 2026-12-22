@@ -1,5 +1,16 @@
 def leaf(mesh) = mesh | mat("fern",color=(0.10,0.40,0.24),roughness=0.74)
 def shoot(mesh) = mesh | mat("lemon leaf",color=(0.54,0.74,0.22),roughness=0.71)
 def bloom(mesh) = mesh | mat("coral blossom",color=(0.99,0.34,0.19),roughness=0.64)
-def rosette(x,y,z,s) = sphere(1,segs=8) | scale(0.043,0.019,0.133) | rot(0,48,0) | radial(7,r=0.092) | scale(s,s,s) | move(x,y,z) | smooth(65)
-def flowers(x,y,z) = sphere(1,segs=8) | scale(0.037,0.032,0.061) | rot(0,27,0) | radial(5,r=0.058) | move(x,y,z) | smooth(58)
+def gold(mesh) = mesh | mat("pollen",color=(0.98,0.74,0.22),roughness=0.78)
+# An arching blade with raised edges. It grows toward -Y from just off the
+# centre, so the fronds of a plant stay separate and need no boolean cuts.
+def frond(reach,rise,width) = sheet([[(i*width*(0.15+3.1*j/3-3.15*j*j/9),-0.02-reach*j/3,rise*(1.75*j/3-j*j/9)+0.3*width*i*i) for i in range(-1,2)] for j in range(4)],t=0.007)
+# Low outer fronds around a shorter, upright heart. (x,y,z) is the middle of the plant.
+def rosette(x,y,z,s) = frond(0.18,0.14,0.043) | radial(7) | add(frond(0.105,0.24,0.034) | radial(5) | rot(0,0,31) | move(0,0,0.035)) | scale(s,s,s) | move(x,y,z-0.09*s) | smooth(48)
+# Three flowers open at different heights. The petals, centres and stems
+# share this arrangement so that each material can be a separate part.
+def spray(mesh) = mesh | rot(16,0,0) | move(0.004,-0.022,0.034) | add(mesh | rot(27,0,-68) | scale(0.86,0.86,0.86) | move(-0.074,0.012,0.003)) | add(mesh | rot(24,0,77) | scale(0.8,0.8,0.8) | move(0.069,0.024,-0.017))
+def petals() = extrude2d([(0,-0.009),(0.017,-0.03),(0.019,-0.055),(0,-0.067),(-0.019,-0.055),(-0.017,-0.03)],-0.004,0.004) | rot(-24,0,0) | radial(6)
+def flowers(x,y,z,s=1) = spray(petals()) | scale(s,s,s) | move(x,y,z) | smooth(40)
+def hearts(x,y,z,s=1) = gold(spray(cone(0.019,0.010,0.017,segs=7) | move(0,0,0.008)) | scale(s,s,s) | move(x,y,z) | smooth(50))
+def stalks(x,y,z,s=1) = leaf(spray(cone(0.005,0.006,0.13,segs=5) | move(0,0,-0.065)) | scale(s,s,s) | move(x,y,z))

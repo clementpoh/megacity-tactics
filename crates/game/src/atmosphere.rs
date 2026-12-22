@@ -162,17 +162,27 @@ fn authored(model: Scenery, name: &str) -> Option<Motion> {
         (PavingPlanter, "low" | "east") => Motion::Tree(1.),
         (PavingPlanter, "west" | "main") => Motion::Tree(2.),
         (PavingPlanter, "high" | "tips") => Motion::Tree(3.),
-        (PavingPlanter, "fern_a" | "coral") => stem(-0.846, 0.4, 0.239),
-        (PavingPlanter, "fern_b") => stem(-0.806, 0.4, -0.238),
-        (PavingPlanter, "fern_c") => stem(-0.703, 0.4, 0.),
-        (StationPlanter, "left" | "bud") => stem(-0.246, 0.446, -0.31),
+        (PavingPlanter, "fern_a" | "coral" | "coral_hearts" | "coral_stalks") => {
+            stem(-0.8, 0.4, 0.255)
+        }
+        (PavingPlanter, "fern_b" | "spires") => stem(-0.8, 0.4, -0.265),
+        (PavingPlanter, "fern_c") => stem(-0.7, 0.4, 0.),
+        (PavingPlanter, "fern_d") => stem(-1.06, 0.4, -0.31),
+        (PavingPlanter, "fern_e") => stem(-1.06, 0.4, 0.31),
+        (StationPlanter, "left" | "bud" | "bud_hearts" | "bud_stalks") => {
+            stem(-0.246, 0.446, -0.31)
+        }
         (StationPlanter, "middle") => stem(0., 0.446, -0.31),
-        (StationPlanter, "right" | "poppy") => stem(0.242, 0.446, -0.31),
-        (DeckPier, "vine" | "bud") => stem(-0.224, 0.448, 0.435),
+        (StationPlanter, "right" | "poppy" | "poppy_hearts" | "poppy_stalks") => {
+            stem(0.242, 0.446, -0.31)
+        }
+        (DeckPier, "vine" | "bud" | "bud_hearts" | "bud_stalks") => stem(-0.224, 0.448, 0.435),
         (DeckPier, "sprout") => stem(0., 0.448, 0.435),
         (DeckPier, "vine_b") => stem(0.224, 0.448, 0.435),
         (Stall | StallTeal, "bunch") => stem(0.18, 0.38, 0.355),
-        (Stall | StallTeal, "stems" | "bouquet") => stem(-0.245, 0.38, 0.362),
+        (Stall | StallTeal, "stems" | "bouquet" | "bouquet_hearts" | "bouquet_stalks") => {
+            stem(-0.245, 0.38, 0.362)
+        }
         (Stall | StallTeal, n) if n.starts_with("cover_") => Motion::Canvas,
         (Stall | StallTeal, n) if n.starts_with("skirt_") => Motion::Hem(
             ["skirt_a", "skirt_b", "skirt_c", "skirt_d", "skirt_e"]

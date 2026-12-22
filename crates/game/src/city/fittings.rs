@@ -242,11 +242,9 @@ fn mesh(kind: Piece) -> (Mesh, Option<Mesh>) {
             moving.tree(up(0.46), 0.91, 3);
             for j in 0..8 {
                 let a = j as f32 * 2.4;
-                m.drum(
+                m.fronds(
                     radial(a) * 0.23 + up(0.45),
-                    0.135,
-                    0.026,
-                    0.25 + (j % 3) as f32 * 0.063,
+                    Vec2::new(0.17, 0.25 + (j % 3) as f32 * 0.063),
                     6,
                     if j % 2 == 0 { LIME } else { JADE },
                 );
@@ -320,12 +318,10 @@ fn mesh(kind: Piece) -> (Mesh, Option<Mesh>) {
             m.block(up(0.51), v(0.94, 0.045, 0.89), 0., COPPER);
             for i in 0..6 {
                 let p = radial(i as f32 * 1.047) * 0.26 + up(0.53);
-                moving.drum(
+                moving.fronds(
                     p,
-                    0.19,
-                    0.105,
-                    0.21 + 0.05 * (i % 3) as f32,
-                    8,
+                    Vec2::new(0.2, 0.21 + 0.05 * (i % 3) as f32),
+                    9,
                     [JADE, GRASS, LIME][i % 3],
                 );
             }
