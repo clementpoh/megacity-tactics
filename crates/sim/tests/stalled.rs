@@ -15,6 +15,20 @@ use sim::{
 #[test]
 fn stalled_dispatches_finish_with_fog_and_real_enemy_turns() {
     let cases = [
+        // Seed 12, day 22 at 26511ac. A visitor blocks the courier's way
+        // out of the gallery. Today's campaign sends a different dispatch.
+        (
+            12,
+            "Control-service",
+            11776472358064577715,
+            Infiltration,
+            Some(FactionId(8)),
+            FactionId(3),
+            Requested,
+            17,
+            100,
+            &[(2, 1, 10, 1), (3, 1, 10, 1), (4, 3, 10, 0), (6, 0, 10, 0)][..],
+        ),
         // The scout chased the fleeing worker back and forth between floors.
         (
             183,
@@ -248,7 +262,7 @@ fn stalled_dispatches_finish_with_fog_and_real_enemy_turns() {
             },
         };
         let loud = matches!(city_seed, 7 | 16 | 23 | 28 | 36 | 80 | 88 | 183);
-        let result = orders::run(plan, loud, site)
+        let result = orders::run(plan, plan.start(), loud, false, site)
             .unwrap()
             .and_then(|r| r.outcome);
         assert_eq!(result, Some(Outcome::SquadWon), "{city_seed} {site}");

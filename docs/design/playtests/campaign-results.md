@@ -4,8 +4,85 @@
 
 The navigation and economy reports run from the latest retest back to the original baseline. The separate [squad size study](#four-five-or-six-agents) follows those reports. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
 
+- **2026-12-22** · [Field team retest](#field-team-retest-on-2026-12-22) · [Withdrawal and recovery](#withdrawal-and-recovery-on-2026-12-22) · [Matched comparisons](#what-if-the-squad-walks-away) · [Next tests](#recommended-next-tests)
 - **2026-12-21** · [Squad size study](#four-five-or-six-agents) · [Rescue and evacuation](#rescue-and-evacuation-retest-on-2026-12-21) · [Infiltration](#infiltration-return-trips-on-2026-12-21) · [Exits and search](#exit-and-search-retest-on-2026-12-21)
 - **2026-12-20** · [Pacing](#campaign-pacing-trials-on-2026-12-20) · [Pressure](#historical-campaign-pressure-run-on-2026-12-20) · [Baseline](#historical-baseline-on-2026-12-20)
+
+## Field team retest on 2026-12-22
+
+The audit was integrated with `f77fa71`, including independent field teams, amphibious Silt and the updated rescue policy. Run the [matched comparisons](campaign-balance.md#matched-comparisons) with the three response variants below. Each ran seeds 1–20 for 25 days across five policies. The totals exclude Passive, leaving 20 × 4 × 25 = 2,000 active days per row.
+
+| Response rules | Wins | Defeats | Stalls | Grounded | Pax sent | Shared missions | Listed occupants safe on shared missions |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Before coverage (`pre-cover`) | 1851 | 101 | 44 | 4 | 580 | 406 | No lists |
+| Coverage with civilian escorts (`pre-teams`) | 1873 | 95 | 27 | 5 | 830 | 627 | 204 / 588 |
+| Independent teams (`team`) | 1859 | 104 | 33 | 4 | 832 | 616 | 217 / 571 |
+
+Tiered coverage increased Pax assignments by 830 − 580 = 250. With independent teams the share of listed occupants evacuated on shared missions went from 204 / 588 = 34.7% to 217 / 571 = 38.0%. The occupant may leave without assistance and the missions can diverge. This comparison does not identify who helped.
+
+With current responses, Transparent finished with more cash than Discreet on all 20 seeds. Median funds were 55 versus −290, with zero secrecy in 13 Transparent campaigns. The extension resolved 28 of the 33 stalled attempts as wins and two as defeats, leaving three unresolved. The waits still count in the table.
+
+## Withdrawal and recovery on 2026-12-22
+
+This earlier study used the simulation at `dbc490e` before independent teams and amphibious Silt. The current driver on newer simulation code produces different results.
+
+**The strongest incentive is financial.** Publishing left more cash than suppressing in all 100 matched seeds with the same tactical policy. Abandoning people made the death count look better while emptying the roster. Waiting every day paid for the entire office while every district deteriorated. These are scripted results. No gameplay rule changed.
+
+### What the old simulator missed
+
+We ran `100 25 1 current` at `dbc490e` and repeated with the team variant on the same simulation. Each run covers 100 seeds × 5 policies = 500 ordinary campaigns. The four active policies each had 2,500 days. The old driver started a bare mission plan, so a successful rescue could end before a single agent got home. The revised driver starts the playable operation, tries to recover colleagues and uses the available filing choices. Both groups already had tiered policing.
+
+| Driver | Wins | Defeats | Stalled waits | Grounded | Deaths | Missing at end | Paid hires | Aid hires | HQ complete |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Automatic ending | 9871 | 114 | 15 | 0 | 286 | Untracked | 174 | 2 | 170 |
+| Team withdrawal | 9597 | 252 | 139 | 12 | 481 | 147 | 254 | 100 | 81 |
+
+Across the 400 active campaigns, 9,597 + 252 + 139 + 12 = 10,000 days. Agents extracted 24,105 times and came home from held fields 10,477 times. There were 297 new missing cases, 242 encounters with a recovery patient and 150 returns, leaving 297 − 150 = 147 missing. The same patient can appear repeatedly. In seed 2, Discreet left soldier 2 on day 8 and carried them out of Beds on day 10. A regression test checks the identity and recovery date.
+
+The script reached the primary goal in 107 of the 139 stalled attempts, including 50 rescues and 43 investigations. The diagnostic extension produced 108 wins, six defeats and 25 unresolved attempts. All 139 still scored as waits. Stalls erase the attempt's casualties and expenses, so these figures depend on the planner and the scoring deadline. All scored attempts passed replay verification and all 100 CSV rows for seeds 1–20 matched on repeat.
+
+### Who could afford to keep responding?
+
+Each row covers 100 campaigns. Funds are the median final balance. Debt, HQ completion, public knowledge and outbreak count campaigns. Secrecy and standing are final means. Outbreak means any district reached 30 spread at least once.
+
+| Policy | Funds | In debt | HQ complete | Secrecy | Public | Standing | Outbreak | Wins | Dead | Missing | Paid hires | Aid hires |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Passive | 5 | 0 | 100 | 100 | 0 | −108 | 100 | 0 | 0 | 0 | 0 | 0 |
+| Aggressive | −135 | 87 | 6 | 100 | 0 | 216.44 | 52 | 2482 | 12 | 0 | 6 | 0 |
+| Discreet | −233.5 | 95 | 2 | 100 | 0 | 189.99 | 70 | 2338 | 151 | 73 | 41 | 51 |
+| Transparent | 65 | 9 | 66 | 8.05 | 51 | 202.68 | 61 | 2402 | 168 | 27 | 158 | 16 |
+| Political | −51.5 | 68 | 7 | 58.99 | 0 | 195.12 | 48 | 2375 | 150 | 47 | 49 | 33 |
+
+**Filing.** Discreet paid 51,147 in suppression costs against 46,140 in victory payments. Transparent received 39,470, including 842 wins under alarm. It still had enough cash to pay for 158 replacements and finish HQ in 66 campaigns. In aggregate, the publication advantage was 51,147 saved on suppression − 6,670 lower payments + 2,160 fewer funding cuts − 4,680 extra hiring − 20 extra claims − 11,010 extra construction = 30,927 more cash. That includes changes to later missions. The cost was real too, with 51 campaigns reaching zero secrecy. Political also changes which district gets help, so its results cannot isolate selective filing.
+
+**Survival.** Aggressive and Discreet both suppress. Aggressive lost 12 agents and ended with none missing, compared with 151 dead and 73 missing for Discreet. Discreet refuses ranged attacks outside combat contracts, even during a retreat. Test a less rigid withdrawal before treating that gap as player difficulty.
+
+**Inaction.** Each Passive campaign received 200 + 25 × 5 = 325, spent 320 on HQ and finished with 5. Each let 36 incidents expire, ended at −108 standing and accumulated 180 spread across four districts. Office completion alone rewards waiting. It is a poor measure of campaign success.
+
+### What if the squad walks away?
+
+The [matched comparisons](campaign-balance.md#matched-comparisons) use seeds 1–20 for every variant. Each row below covers 20 seeds × 4 active policies = 80 campaigns and 2,000 days. Passive is excluded because it never deploys. Totals count events, except debt, finished HQ and outbreak, which count campaigns. Each experiment changes one behaviour. Later encounters can diverge.
+
+| Variant | Wins | Defeats | Stalls | Expired | Dead | Missing at end | Paid hires | Aid hires | In debt | Finished HQ | Outbreak |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Team | 1908 | 64 | 26 | 817 | 111 | 33 | 55 | 34 | 58 | 13 | 41 |
+| First out | 1612 | 295 | 81 | 906 | 44 | 765 | 331 | 254 | 68 | 0 | 69 |
+| Skip every fourth day | 1471 | 30 | 18 | 1324 | 79 | 35 | 46 | 17 | 54 | 12 | 66 |
+| Earlier policing | 1874 | 82 | 39 | 832 | 97 | 55 | 52 | 47 | 54 | 13 | 47 |
+
+**Leaving after one extraction hid losses in the missing list.** The team left 78 agents and brought back 45, leaving 33 missing. First out left 933, brought back 167 and lost one patient, leaving 765. The latter spent 331 × 40 = 13,240 on recruits against 55 × 40 = 2,200. Aid kept it deployable on all but 12 days, yet it won 296 fewer missions and never finished HQ. Nine of 80 pairs ended with more funds after adding back construction spending. The extra 81 − 26 = 55 stalls also matter because a stalled launch discards its casualties. There is little evidence here for an extra abandonment penalty.
+
+**Skipping calls bought breathing room for some squads.** There were 479 deliberate waits. Negative balance days fell from 1,348 to 1,212. Final funds rose in 33 of 80 pairs, including 14 of 20 Political runs. The cost was 1,324 − 817 = 507 more expiries. Final spread rose in 74 of 80 pairs. Skipping an occasional call looks defensible, especially with an expensive filing ahead. The fixed schedule cannot tell us which calls a player should skip.
+
+**Coverage moved Pax.** With the older assignments and escorts, Pax received 591 assignments and shared 407 settled missions with the Bureau. With tiered coverage these rose to 840 and 625. The listed occupant escaped in 193 of 583 shared contracts (33.1%) and in (562 − 193) / (1,730 − 583) = 369 / 1,147 others (32.2%). Site selection, assignment priority and time on site all differ. These rates cannot tell us whether an officer helped. The earlier rules have no listed occupants to compare.
+
+### Recommended next tests
+
+1. **Try selective filing with the same dispatch order as Discreet.** Then test publishing only when suppression would leave less than one recruit's fee. Compare debt days, paid hires, secrecy and outbreak. If publishing still wins financially at nearly every seed, trial a lower witness charge before increasing the alarm penalty. Keep injury costs separate.
+2. **Review the 25 persistent stalls before tuning casualties.** Start with seed 26, Transparent, day 21. The staff member is safe in Laboratory service but all four exit routes are occupied at the scoring limit. Try the route by hand and check whether another agent could have helped.
+3. **Keep recovery and aid intact for now.** In a human playtest, ask whether the player understands the missing list, recognises the next recovery opportunity and can explain the cost of leaving early. Judge the office alongside district conditions and standing.
+
+These are proposals for further testing. The trials used the existing campaign rules throughout.
 
 ## Rescue and evacuation retest on 2026-12-21
 
