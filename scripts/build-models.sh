@@ -147,11 +147,11 @@ creatures() {
     python3 scripts/texture_figures.py "$staging/window.glb"
 
     local name
-    for name in bulwark stoker; do
+    for name in bulwark stoker vatborn; do
         cat art/sculta/creatures/{common,"$name"}.sculta >"$staging/$name.sculta"
         export_scene "$name"
     done
-    python3 scripts/texture_creatures.py "$staging"/{bulwark,stoker}.glb
+    python3 scripts/texture_creatures.py "$staging"/{bulwark,stoker,vatborn}.glb
 }
 
 mkdir -p crates/game/assets/models

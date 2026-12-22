@@ -44,6 +44,8 @@ fn main() -> std::io::Result<()> {
                 study = Some(Study::Stoker);
             } else if id == "stoker-large" {
                 study = Some(Study::LargeStoker);
+            } else if id == "vatborn" {
+                study = Some(Study::Vatborn);
             } else if id == "bulwark" {
                 study = Some(Study::Bulwark);
             } else if id == "east-ward" {
@@ -60,7 +62,7 @@ fn main() -> std::io::Result<()> {
                     .ok_or_else(|| {
                         std::io::Error::other(concat!(
                             "choose a section with --section ",
-                            "senate|amarant|caisson|residence|market|excavation|stoker|stoker-large|bulwark|east-ward|last-tram|dry-ledger|orchard|morning-shift"
+                            "senate|amarant|caisson|residence|market|excavation|stoker|stoker-large|bulwark|vatborn|east-ward|last-tram|dry-ledger|orchard|morning-shift"
                         ))
                     })?;
                 section = Some(plan);

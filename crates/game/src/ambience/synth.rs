@@ -13,11 +13,13 @@ const RATE: usize = 24000;
 pub(super) enum Track {
     Room(Option<Location>),
     Chorus,
+    Fist,
     LiftCall,
 }
 
 #[derive(Clone, Copy)]
 enum Voice {
+    Fist,
     LiftCall,
     Bell,
     Paper,
@@ -39,6 +41,7 @@ impl Track {
         let site = match self {
             Track::Room(site) => site,
             Track::Chorus => return (Chorus, 73.42, 7.3),
+            Track::Fist => return (Fist, 52., 2.),
             Track::LiftCall => return (LiftCall, 384., 0.245),
         };
         match site.map_or(Market, Location::area) {
@@ -105,7 +108,11 @@ impl Decodable for Track {
             high: 0.,
             echo_l: vec![0.; (2791. * scale) as usize],
             echo_r: vec![0.; (3761. * scale) as usize],
-            next: 0.65,
+            next: if matches!(voice, Voice::Fist) {
+                0.
+            } else {
+                0.65
+            },
             start: -20.,
             pitch: hz,
         }
@@ -167,6 +174,15 @@ impl Stream {
         let sweep = (0.5 - 0.5 * wave(0.25 + progress)).powi(3);
         let bed = (0.011 * rumble + 0.004 * wind) * breath;
         let sound = match self.voice {
+            Fist => {
+                // A short crack over a low resonance that drops in pitch.
+                let body = wave(base + 1.9 * (1. - (-46. * t).exp()));
+                let (left, right) = self.echo(
+                    0.19 * body * decay(14.) + 0.10 * wind * decay(52.) + 0.06 * hiss * decay(125.),
+                );
+                let tail = (-4. * t).exp() as f32;
+                return (left * tail, right * tail);
+            }
             LiftCall => {
                 // A short metal click and the lower resonance of the button housing.
                 let tap = |age: f64| {
@@ -256,7 +272,7 @@ impl Iterator for Stream {
         if let Some(right) = self.right.take() {
             return Some(right);
         }
-        if matches!(self.voice, Voice::LiftCall) && self.frame >= RATE {
+        if matches!(self.voice, Voice::LiftCall | Voice::Fist) && self.frame >= RATE {
             return None;
         }
         let (left, right) = self.stereo();
@@ -277,13 +293,23 @@ impl Source for Stream {
         SampleRate::new(RATE as u32).unwrap()
     }
     fn total_duration(&self) -> Option<Duration> {
-        matches!(self.voice, Voice::LiftCall).then_some(Duration::from_secs(1))
+        matches!(self.voice, Voice::LiftCall | Voice::Fist).then_some(Duration::from_secs(1))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fist_impact_is_a_single_bounded_thud() {
+        let samples: Vec<_> = Track::Fist.decoder().take(2 * RATE + 1).collect();
+        assert_eq!(samples.len(), 2 * RATE);
+        let peak = |s: &[f32]| s.iter().map(|v| v.abs()).fold(0_f32, f32::max);
+        assert!((0.2..1.).contains(&peak(&samples[..RATE / 10])));
+        assert!(peak(&samples) < 1.);
+        assert!(peak(&samples[RATE..]) < 0.01);
+    }
 
     #[test]
     fn lift_recording_has_two_distinct_taps_then_stops() {

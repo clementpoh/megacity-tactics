@@ -10,7 +10,7 @@ Provisional, agreed in principle 2026-12-12 (ADR 0018, proposed). Names and numb
 | --- | --- |
 | Campaign sections | [Silt](../decisions/0020-silt-water-only-movement.md) move through water. [Windows](../decisions/0021-windows-turning-and-shared-sight.md) can turn and share sight. [Spread](campaign.md#what-carries-forward) can change the encounter. |
 | Campaign Combat and Investigation | Eligible cases include a [2×2 Stoker](#stoker-field-study). A win can supply tissue for [research](research.md#heat-organ-study). |
-| Standalone field studies | Compare [one-cell and large Stokers](#stoker-field-study) or try the [Bulwark](../decisions/0046-bulwark.md). The Bulwark stays outside the campaign. |
+| Standalone field studies | Compare [one-cell and large Stokers](#stoker-field-study) or try the [Bulwark](../decisions/0046-bulwark.md) and [Vatborn](../decisions/0047-vatborn.md). Both Amarant studies stay outside the campaign. |
 
 ## Shape of the roster
 
@@ -53,6 +53,8 @@ All three [single-eye forms](../../art/concepts/window-single-eye-lineup-v1-loca
 - Fire scatters them. Very public, so they make many witnesses. Cover story: an animal attack.
 
 **Vatborn.** Mid-sized brutes House Amarant grows from harvested horror tissue, escaped or released.
+- The [standalone study](../decisions/0047-vatborn.md) uses Vatborn C, a one-cell brute with 8 HP. Its heavy forearm drags on the ground. Destroying it costs House Amarant 25 collateral. Campaign placement and body recovery remain proposals.
+- Heavy Punch throws one tile. If the Vatborn ends its turn beside an opponent it can see, it raises its fist and marks a tile for a two-tile Haymaker next turn. Vacate that tile to dodge. The Vatborn itself resists one tile of displacement. Open ground leaves them prone. A wall can cost them a turn, and a second person can be knocked prone too. A fall uses the [landing rules](tactical.md#interactive-terrain-pushing-and-falling).
 - Their bodies are Amarant property: killing one counts as collateral against Amarant, and returning a body earns Amarant standing instead of research. A political choice over loot.
 - Evidence: the body, or Amarant's lab records.
 

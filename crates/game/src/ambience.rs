@@ -20,8 +20,13 @@ pub(crate) struct LiftCall;
 
 impl Plugin for AmbiencePlugin {
     fn build(&self, app: &mut App) {
-        app.add_audio_source::<Track>()
-            .add_systems(Update, select.pipe(mix).after(observe));
+        app.add_audio_source::<Track>().add_systems(
+            Update,
+            select
+                .pipe(mix)
+                .after(observe)
+                .after(crate::battle_view::advance_combat_playback),
+        );
     }
 }
 
@@ -55,10 +60,17 @@ fn mix(
     In(selection): In<Option<(Track, f32)>>,
     mut commands: Commands,
     call: Option<Res<LiftCall>>,
+    combat: Option<Res<crate::models::motion::CombatPlayback>>,
     mut assets: ResMut<Assets<Track>>,
     time: Res<Time>,
     mut playing: Query<(Entity, &mut Layer, Option<&mut AudioSink>)>,
 ) {
+    if selection.is_some() && combat.is_some_and(|c| c.fist_contact) {
+        commands.spawn((
+            AudioPlayer(assets.add(Track::Fist)),
+            PlaybackSettings::DESPAWN,
+        ));
+    }
     if call.is_some() {
         commands.remove_resource::<LiftCall>();
         if selection.is_some() {

@@ -4,3 +4,21 @@ def ring(x,y,w,d) = [(x+w*cos(2*pi*i/10),y+d*sin(2*pi*i/10)) for i in range(10)]
 def carving(rows) = loft(rows,segs=10) | smooth(42)
 # Run a stack of sections from tail to snout.
 def axial(rows) = carving(rows) | rot(90,0,0)
+
+# Shallow channels twist with the pull of the muscle. Subdivide soft
+# tissue only, keeping the soles and dragging knuckles flat on the grid.
+def muscle(x,y,w,d) = [(
+ x+w*cos(pi*i/8)*(1+0.055*cos(3*pi*i/8+7*x-4*y)-0.034*sin(5*pi*i/8+8*y)),
+ y+d*sin(pi*i/8)*(1+0.055*cos(3*pi*i/8+7*x-4*y)-0.034*sin(5*pi*i/8+8*y))
+) for i in range(16)]
+def flesh(rows) = loft(rows,segs=16) | subsurf(levels=1) | smooth(68)
+
+# A narrow keel on the leading edge rolls out into two flatter wings.
+def crest(x,y,w,d) = [
+ (x+w,y),(x+w*0.94,y+d*0.44),(x+w*0.59,y+d*0.82),(x,y+d),
+ (x-w*0.59,y+d*0.82),(x-w*0.94,y+d*0.44),(x-w,y),(x-w*0.95,y-d*0.32),
+ (x-w*0.78,y-d*0.56),(x-w*0.48,y-d*0.67),(x-w*0.19,y-d*0.90),(x,y-d),
+ (x+w*0.19,y-d*0.90),(x+w*0.48,y-d*0.67),(x+w*0.78,y-d*0.56),(x+w*0.95,y-d*0.32)
+]
+def plate(rows) = loft(rows,segs=16) | smooth(49)
+def sinew_axis(rows) = flesh(rows) | rot(90,0,0)

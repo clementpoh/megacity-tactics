@@ -1,5 +1,6 @@
 //! Presentation timing for a unit falling, recovering, or being defeated.
 
+use crate::models::actors::has_creature_rig;
 use bevy::prelude::*;
 use sim::battle::UnitKind;
 
@@ -98,9 +99,9 @@ impl UnitFall {
     pub(crate) fn collapse(&mut self, elapsed: f32) {
         let start = *self.defeat_start.get_or_insert(self.pose);
         let progress = smooth(elapsed / COLLAPSE_SECONDS);
-        // The four-legged rigs collapse at their own joints, keeping
+        // The creature rigs collapse at their own joints, keeping
         // the footprint upright so the knees can fold toward the floor.
-        if matches!(self.kind, UnitKind::Stoker(_) | UnitKind::Bulwark) {
+        if has_creature_rig(self.kind) {
             self.pose = Pose {
                 limp: progress,
                 ..Pose::default()

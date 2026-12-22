@@ -28,7 +28,7 @@ impl Unit {
     }
 }
 
-pub fn bulwark_study() -> crate::replay::SimState {
+pub(super) fn graft_room() -> TileGrid {
     let at = |x, y| GridPos { x, y, z: 0 };
     let mut room = TileGridBuilder::new(14, 11, 1);
     for y in 0..11 {
@@ -65,6 +65,11 @@ pub fn bulwark_study() -> crate::replay::SimState {
             );
         }
     }
+    room.build()
+}
+
+pub fn bulwark_study() -> crate::replay::SimState {
+    let at = |x, y| GridPos { x, y, z: 0 };
     let mut battle = Battle::new(vec![
         Unit::with_facing(UnitId(1), Side::Squad, at(4, 5), 10, 10, Facing::East)
             .with_weapon(crate::ranged::CARBINE),
@@ -81,7 +86,7 @@ pub fn bulwark_study() -> crate::replay::SimState {
         .with_kind(UnitKind::Bulwark),
     ]);
     battle.deploy(crate::soldiers::Lineup::study());
-    crate::replay::SimState::mission(room.build(), BULWARK_SEED, battle, 0)
+    crate::replay::SimState::mission(graft_room(), BULWARK_SEED, battle, 0)
 }
 
 #[cfg(test)]

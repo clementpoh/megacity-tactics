@@ -13,6 +13,7 @@ pub(crate) enum Actor {
     Enemy,
     Silt,
     Bulwark,
+    Vatborn,
     Stoker,
     Window,
     Public,
@@ -30,12 +31,19 @@ pub(crate) enum Accent {
     Witness,
 }
 
+/// Grafts and Stokers have planted joints driven by the tactical view.
+pub(crate) fn has_creature_rig(kind: sim::battle::UnitKind) -> bool {
+    use sim::battle::UnitKind::*;
+    matches!(kind, Stoker(_) | Bulwark | Vatborn)
+}
+
 impl Actor {
-    pub(crate) const ALL: [Self; 9] = [
+    pub(crate) const ALL: [Self; 10] = [
         Self::Squad,
         Self::Enemy,
         Self::Silt,
         Self::Bulwark,
+        Self::Vatborn,
         Self::Stoker,
         Self::Window,
         Self::Public,
@@ -53,6 +61,7 @@ impl Actor {
             Self::Enemy => "enemy",
             Self::Silt => "silt",
             Self::Bulwark => "bulwark",
+            Self::Vatborn => "vatborn",
             Self::Stoker => "stoker",
             Self::Window => "window",
             Self::Public => "public",

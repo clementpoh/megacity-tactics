@@ -150,7 +150,7 @@ campaign without touching the default one.
 cargo run -- --campaign saves/second.json
 ```
 
-This build writes campaign journal version 14 and tactical recording version 16. Version 9 East Ward and version 10 trial recordings still resume. Old attempts keep their original injury rules through replay, resume and restart. In new deployments, civilians stick to a reachable exit. Older recordings and missions already in progress keep their original exit choices. Compatible campaign slots from versions 2 through 13 upgrade on the first successful autosave after validation. Earlier days and any mission already in progress retain their previous schedule and payments. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
+This build writes campaign journal version 16 and tactical recording version 18. Each attempt records its landing and knockback rules. Version 9 East Ward and version 10 trial recordings still resume. Old attempts keep their original injury rules through replay, resume and restart. In new deployments, civilians stick to a reachable exit. Older recordings and missions already in progress keep their original exit choices. Compatible campaign slots from versions 2 through 15 upgrade on the first successful autosave after validation. Earlier days and any mission already in progress retain their previous schedule and payments. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
 and mission commands. A broken file, unsupported version or mission hash
 mismatch stops loading before the game writes to that slot. The tactical
 `--replay` command remains separate. Use one running game per save file.
@@ -184,6 +184,7 @@ To retry, press **Esc**, choose **Restart mission** and confirm. Close the windo
 | `stoker` | Field study | Discover the heat organ and defeat the Stoker |
 | `stoker-large` | Large field study | Watch a 2×2 Stoker break through a narrow opening |
 | `bulwark` | Amarant field study | Compare the plated front and exposed flank of a 2×2 war-graft |
+| `vatborn` | Amarant field study | Face a one-tile brute with a heavy forearm |
 | `east-ward` | East Ward hospital | Rescue the nurse and decide who gets the patient register |
 | `senate` | Delegates’ aisle and private box | Evacuate three people |
 | `amarant` | Seedling walk and overhead path | Visit both evidence markers |
@@ -214,6 +215,10 @@ the keyboard cursor and tile actions. The steam below the queue clears after
 two rounds. The console next to the water releases more.
 
 Run `cargo run -- --section bulwark`. Press **Space** to switch from Mara at the plated front to Ivo at the exposed flank. Press **Tab** with each agent to compare previews. The front plate stops melee and ranged hits, including Guard and strays. An exposed flank takes normal damage. To try the water route from a fresh start, hold **Shift** and click the blue tank, then the orange conduit. The preview shows the affected cells and the 50 collateral charged to House Amarant if the graft dies.
+
+Run `cargo run -- --section vatborn`. Press **Space** twice to pass both agents’ turns and watch the Vatborn close the gap. Its Heavy Punch sends the first agent one tile back. They land prone and spend 1 AP to stand. A wall collision instead costs a turn. Both agents can hit it from the front. Losing the graft costs House Amarant 25 collateral in the standalone report.
+
+For the Haymaker, start the same study and move the first agent one tile directly away from the Vatborn before passing both turns. The brute closes the gap and raises its fist. Step off the red X to dodge, or pass both turns again to see a two-tile throw.
 
 Run `cargo run -- --section stoker-large` to try the larger body without changing a campaign. Press **Space** twice to pass both agents’ turns. The Stoker breaks through the wall and comes into view of both agents, revealing its heat organ. The coral outline shows all four occupied cells. Click a visible part or press **Tab** to select the creature. New campaign Stoker cases use this size when there is room on the patrol deck.
 
@@ -322,7 +327,9 @@ Hold **R** and click a neighbour to shove for 2 AP. Check the landing first.
 Right-click a rail to break it for 2 AP, or **Shift-click** the edge to shoot it.
 Right-click adjacent open air or an open hatch and choose **Drop** to descend
 for the cost of a step. Dropping and landing in a permanent pool each reduce
-the effective fall by one storey.
+the effective fall by one storey. One effective storey costs 2 HP and 1 AP
+to stand. Two cost 6 HP, and three or more cost 12 HP. Survivors of these
+longer falls lose a turn.
 
 Cyan crosses mark controls. Hover and press **F** to operate one underfoot
 or alongside the agent for 1 AP. Press **T** to delay the active agent.

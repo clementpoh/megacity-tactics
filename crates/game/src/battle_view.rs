@@ -5,6 +5,7 @@
 //! change it is `send`, which runs the command through `replay::apply`, so every change
 //! is a replayable command (ADR 0006). Systems read the state; they never edit it.
 
+use crate::models::actors::has_creature_rig;
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::time::Duration;
 
@@ -17,7 +18,7 @@ pub(crate) use hud::menu::{Menu, free};
 mod creatures;
 mod targeting;
 mod terrain;
-use crate::combat_log::{CombatLog, line_for, part_name, utility_name};
+use crate::combat_log::{CombatLog, part_name, utility_name};
 use bevy::gltf::Gltf;
 use bevy::prelude::*;
 use bevy::transform::TransformSystems;
@@ -386,10 +387,12 @@ impl BattleSim {
                         )
                     ));
                 }
-                events.retain(|event| !matches!(event, sim::events::Event::Vented { unit } if !before.saw_vent(*unit)));
-                for event in &events {
-                    self.combat_log.push(line_for(event, &before.units));
-                }
+                events.retain(|event| match event {
+                    sim::events::Event::Vented { unit }
+                    | sim::events::Event::HaymakerMiss { unit } => before.saw_creature(*unit),
+                    _ => true,
+                });
+                self.combat_log.record(&events, &before.units);
                 match command {
                     Command::PullCivilian { unit, civilian } => self
                         .combat_log
@@ -410,7 +413,7 @@ impl BattleSim {
     }
 }
 
-fn advance_combat_playback(
+pub(crate) fn advance_combat_playback(
     mut sim: ResMut<BattleSim>,
     mut playback: ResMut<CombatPlayback>,
     time: Res<Time>,
@@ -723,15 +726,11 @@ pub fn sync_units(
         if walk
             .as_ref()
             .is_some_and(|w| w.generation != sim.generation)
-            && (matches!(
-                unit.kind(),
-                UnitKind::Stoker(_) | UnitKind::Bulwark | UnitKind::Window
-            ) || fall.as_ref().is_some_and(|f| {
-                matches!(
-                    f.kind,
-                    UnitKind::Stoker(_) | UnitKind::Bulwark | UnitKind::Window
-                )
-            }))
+            && (has_creature_rig(unit.kind())
+                || unit.kind() == UnitKind::Window
+                || fall
+                    .as_ref()
+                    .is_some_and(|f| has_creature_rig(f.kind) || f.kind == UnitKind::Window))
         {
             commands.entity(entity).despawn();
             continue;
@@ -767,6 +766,7 @@ pub fn sync_units(
                     UnitKind::Silt => walk.advance_skitter(time.delta_secs()),
                     UnitKind::Window if !revealing => walk.advance_window(time.delta_secs()),
                     UnitKind::Window => {}
+                    UnitKind::Vatborn => walk.advance(0.52 * time.delta_secs()),
                     UnitKind::Bulwark => walk.advance(0.72 * time.delta_secs()),
                     UnitKind::Standard | UnitKind::Stoker(_) => walk.advance(time.delta_secs()),
                 }
@@ -795,7 +795,7 @@ pub fn sync_units(
                 }
                 let mut pose =
                     creatures::body(Transform::from_translation(storey.centre(origin)), unit);
-                if matches!(unit.kind(), UnitKind::Stoker(_) | UnitKind::Bulwark) {
+                if has_creature_rig(unit.kind()) {
                     let (x, z) = unit.facing().step().unwrap_or((-1, 0));
                     pose.rotation = Quat::from_rotation_y((x as f32).atan2(z as f32));
                 }
@@ -1127,7 +1127,9 @@ fn unit_status(battle: &Battle, u: &sim::battle::Unit) -> String {
         parts.push(format!("burning {turns}"));
     }
     if battle.has_status(u.id(), Status::KnockedDown) {
-        parts.push("down".to_string());
+        parts.push("knocked down".to_string());
+    } else if battle.has_status(u.id(), Status::Prone) {
+        parts.push(format!("prone · stand {} AP", sim::battle::STAND_AP));
     }
     parts.join(", ")
 }
@@ -1211,6 +1213,7 @@ pub fn explain(refusal: StepError) -> &'static str {
         StepError::Battle(e) => match e {
             BattleError::Unavailable => "Control unavailable or door already open.",
             BattleError::HandsFull => "Set the civilian down first.",
+            BattleError::ResistsShove => "Too heavy to shove.",
             BattleError::NotActive => "It is not that unit's turn.",
             BattleError::UnknownUnit => "That unit is not in the battle.",
             BattleError::NotEnoughAp => "Not enough AP.",
@@ -1537,6 +1540,24 @@ fn draw_highlights(
         && !cut.hides(at)
     {
         targeting::brackets(&mut gizmos, storey, at, hud::MINT);
+    }
+    // A committed swing marks a cell throughout the responding turn.
+    for u in battle.units() {
+        if let Some(at) = u.haymaker_target()
+            && memory.visible.contains(&u.pos())
+            && memory.visible.contains(&at)
+            && view.as_ref().is_none_or(|v| v.0.shows(at.z))
+            && !cut.hides(at)
+        {
+            let danger = Color::srgb(1., 0.15, 0.055);
+            draw_cell(storey, &mut gizmos, at, danger);
+            targeting::brackets(&mut gizmos, storey, at, danger);
+            let centre = storey.centre(at) - Vec3::Y * 0.36;
+            for dx in [-0.32, 0.32] {
+                let arm = Vec3::new(dx, 0., 0.32);
+                gizmos.line(centre - arm, centre + arm, danger);
+            }
+        }
     }
     // The outline describes the observed body. It never changes terrain memory.
     for u in battle
@@ -2279,7 +2300,10 @@ fn dress_markers(
             {
                 let heading = fall.heading(transform.rotation);
                 fall.collapse(elapsed);
-                let pose = fall.transform(walk.translation(), heading);
+                let offset = playback
+                    .flight(marker.0, sim.storey())
+                    .map_or(Vec3::ZERO, |p| p.0);
+                let pose = fall.transform(walk.translation() + offset, heading);
                 *transform = sim
                     .start()
                     .battle()
@@ -2292,11 +2316,14 @@ fn dress_markers(
             unit.side(),
             Some(marker.0) == active && battle.outcome().is_none(),
             battle.has_status(marker.0, Status::Burning),
-            unit.down().is_some() || battle.has_status(marker.0, Status::KnockedDown),
+            unit.down().is_some()
+                || battle.has_status(marker.0, Status::KnockedDown)
+                || battle.has_status(marker.0, Status::Prone),
         );
         let actor = match (unit.kind(), unit.side()) {
             (UnitKind::Stoker(_), _) => Actor::Stoker,
             (UnitKind::Bulwark, _) => Actor::Bulwark,
+            (UnitKind::Vatborn, _) => Actor::Vatborn,
             (UnitKind::Silt, _) => Actor::Silt,
             (UnitKind::Window, _) => Actor::Window,
             (UnitKind::Standard, Side::Squad) => Actor::Squad,
@@ -2348,14 +2375,17 @@ fn dress_markers(
                     direction.x.atan2(direction.z)
                 });
             if assets.is_some() {
-                let arrived = walk.segment().is_none() || fall.is_occupied();
+                let arrived = (walk.segment().is_none() || fall.is_occupied())
+                    && playback
+                        .flight(marker.0, sim.storey())
+                        .is_none_or(|(_, progress)| progress > 0.);
                 let fell_this_frame = arrived && knockdowns.remove(&marker.0);
                 fall.advance(time.delta_secs(), look.lying && arrived, fell_this_frame);
             }
             let target = walk.yaw().unwrap_or(yaw);
             let heading = if fall.is_occupied() {
                 current_yaw
-            } else if matches!(unit.kind(), UnitKind::Stoker(_) | UnitKind::Bulwark) {
+            } else if has_creature_rig(unit.kind()) {
                 let speed = if unit.kind() == UnitKind::Bulwark {
                     6.5
                 } else {
@@ -2387,7 +2417,10 @@ fn dress_markers(
                     && targeting::beside_wall(sim.state().grid(), unit.pos());
                 stance.ready(idle && aiming.is_some(), brace, time.delta_secs());
             }
-            let pose = creatures::body(fall.transform(walk.translation(), heading), unit);
+            let offset = playback
+                .flight(marker.0, sim.storey())
+                .map_or(Vec3::ZERO, |p| p.0);
+            let pose = creatures::body(fall.transform(walk.translation() + offset, heading), unit);
             if *t != pose {
                 *t = pose;
             }
@@ -2554,7 +2587,7 @@ fn mouse_click(
         .and_then(|b| {
             b.units().find_map(|u| {
                 let at = u.pos();
-                if !matches!(u.kind(), UnitKind::Stoker(_) | UnitKind::Bulwark)
+                if !has_creature_rig(u.kind())
                     || at.z > top
                     || !creatures::under_cursor(ray, sim.storey().centre(at), u)
                 {

@@ -20,7 +20,7 @@ Read each row from A to C. The selected designs are **Vatborn C**, **Bulwark B**
 
 ![Bulwark B and Stoker B in the painting, Sculta and the tactical camera](models-v1-local.jpg)
 
-The middle column shows the [editable Sculta scenes](../../sculta/creatures). The right column shows the first in-game models at the starting camera angle. Vatborn C remains a reference for future modelling.
+The middle column shows the [editable Sculta scenes](../../sculta/creatures). The right column shows the first in-game models at the starting camera angle. [Vatborn C](../../sculta/creatures/vatborn.sculta) has its own single-cell study. Its weight shifts over the ivory wrist while the smaller hand swings free. Run `cargo run -- --section vatborn` to inspect the stance, then pass both turns to see the approach and strike.
 
 ### Surface and movement pass
 
@@ -28,7 +28,9 @@ The middle column shows the [editable Sculta scenes](../../sculta/creatures). Th
 
 The Bulwark plants its knuckles and lowers its shoulders as it shifts its weight. The Stoker takes two shorter strides per tile and flicks its head at rest. The screenshots show the disabled organ so the fractured ribs are visible without steam.
 
-Run `scripts/build-models.sh --creatures` to export both GLBs with [colour and roughness maps](../../../scripts/texture_creatures.py). Sculta faces −Y with feet at −0.40. Each limb has three sibling groups. For example, `front_l`, `front_l_lower` and `front_l_foot` share bind coordinates. The [gait solver](../../../crates/game/src/battle_view/creatures/gait.rs) places the joints between the moving torso and the feet. The head and the Stoker’s `bellows` follow the torso. The `heat organ` material keeps its membrane pattern through each state change.
+The current models share the Vatborn’s muscle profiles. Keep the Bulwark’s tapered gold plates distinct from the skin. The Stoker has a softer membrane and curved ribs with open gaps. The [Window](../../sculta/figures/window.sculta) uses a single globe shared across three head shapes. Only the selected shape appears after the neck snaps. Its public outfit comes from the initial crowd.
+
+Run `scripts/build-models.sh --creatures` to export the Window, Vatborn, Bulwark and Stoker with [Window textures](../../../scripts/texture_figures.py) and [colour and roughness maps for the three large creatures](../../../scripts/texture_creatures.py). Sculta faces −Y with feet at −0.40. On the Vatborn, Bulwark and Stoker each limb has three sibling groups. For example, `front_l`, `front_l_lower` and `front_l_foot` share bind coordinates. The [gait solver](../../../crates/game/src/battle_view/creatures/gait.rs) places the joints between the moving torso and the feet. The head and the Stoker’s `bellows` follow the torso. The `heat organ` material keeps its membrane pattern through each state change.
 
 Use `cargo run -- --section bulwark`, `cargo run -- --section stoker-large` or `cargo run -- --section stoker` to inspect them. For repeatable captures run `cargo run -p megacity-tactics --example shot_check -- <output-dir> <section>` with the same section names. Append `walk` after `bulwark` or `stoker-large` to capture movement at 30 frames per second. The Stoker capture disables its organ before the breach.
 

@@ -85,6 +85,27 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
         return plan;
     }
 
+    // A committed swing cannot track a dodge or turn into a pursuit.
+    if let Some(cell) = work.unit(me_id).and_then(Unit::haymaker_target) {
+        let victim = visible_enemies(grid, &work, me_id, me_side)
+            .find(|u| u.occupies(cell))
+            .map(Unit::id);
+        if let Some(target) = victim {
+            take(
+                &mut work,
+                &mut plan,
+                Command::Attack {
+                    unit: me_id,
+                    target,
+                },
+            );
+        }
+        if work.outcome().is_none() && work.same_turn(battle.round_number(), me_id) {
+            take(&mut work, &mut plan, Command::EndTurn);
+        }
+        return plan;
+    }
+
     // 1. Attack an adjacent enemy while there is AP for it.
     if let Some(target) = adjacent_enemy(grid, &work, me_id, me_side)
         && work.ap_units(me_id) >= u16::from(ATTACK_AP) * UNITS_PER_AP
@@ -183,7 +204,7 @@ fn visible_enemies<'a>(
 
 /// The lowest-id enemy within melee reach: an orthogonal neighbour, or a diagonal one
 /// past an open corner (`battle::in_melee_reach`, ADR 0011).
-fn adjacent_enemy(
+pub(crate) fn adjacent_enemy(
     grid: &TileGrid,
     battle: &Battle,
     me: crate::turn::UnitId,

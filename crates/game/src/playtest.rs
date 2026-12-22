@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
-use sim::battle::Command;
+use sim::battle::{Command, ImpactRules};
 use sim::city::MissionPlan;
 use sim::civilians::CivilianId;
 use sim::fog::Facing;
@@ -22,7 +22,7 @@ use sim::{
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 17;
+const VERSION: u8 = 18;
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "TrialKind", rename_all = "snake_case")]
 enum TrialKindDef {
@@ -56,6 +56,7 @@ pub enum Study {
     Stoker,
     LargeStoker,
     Bulwark,
+    Vatborn,
     Orchard,
     OrchardSearch,
 }
@@ -66,6 +67,7 @@ impl Study {
             Self::Orchard => sim::orchard::mission(),
             Self::OrchardSearch => sim::orchard::search(),
             Self::Bulwark => sim::battle::bulwark_study(),
+            Self::Vatborn => sim::battle::vatborn_study(),
             Self::Stoker => sim::battle::stoker_study(),
             Self::LargeStoker => sim::battle::large_stoker_study(),
         }
@@ -74,6 +76,7 @@ impl Study {
         match self {
             Self::Orchard | Self::OrchardSearch => sim::orchard::SEED,
             Self::Bulwark => sim::battle::BULWARK_SEED,
+            Self::Vatborn => sim::battle::VATBORN_SEED,
             _ => sim::battle::STUDY_SEED,
         }
     }
@@ -83,6 +86,11 @@ impl Study {
 /// installed controls separately so a wiring change cannot silently replay.
 #[derive(Serialize, Deserialize, PartialEq)]
 pub(crate) struct Layout {
+    // Keep the rule set per attempt when an older journal is saved again.
+    #[serde(default)]
+    prone_landings: bool,
+    #[serde(default)]
+    haymakers: bool,
     #[serde(default)]
     persistent_exits: bool,
     #[serde(default)]
@@ -115,6 +123,13 @@ impl Layout {
         self.apply_rules(state)
     }
     fn apply_rules(&self, state: SimState) -> SimState {
+        let state = state.with_impact_rules(if self.haymakers {
+            ImpactRules::Current
+        } else if self.prone_landings {
+            ImpactRules::TwoTileFling
+        } else {
+            ImpactRules::Original
+        });
         if self.civilian_health {
             state
         } else {
@@ -140,7 +155,12 @@ impl Layout {
                 ((p.x, p.y, p.z), name)
             })
             .collect();
+        let rules = start
+            .battle()
+            .map_or(ImpactRules::Current, |b| b.impact_rules());
         Self {
+            prone_landings: rules != ImpactRules::Original,
+            haymakers: rules == ImpactRules::Current,
             persistent_exits: start.persistent_exits(),
             civilian_health: start.civilian_health(),
             version: grid.layout_version(),
@@ -502,6 +522,7 @@ impl Recorder {
                     Study::Orchard => "orchard",
                     Study::OrchardSearch => "orchard-search",
                     Study::Bulwark => "bulwark",
+                    Study::Vatborn => "vatborn",
                     Study::Stoker | Study::LargeStoker => "stoker",
                 }
                 .into(),
@@ -692,6 +713,7 @@ fn read_recording(
         Some("orchard") => Some(Study::Orchard),
         Some("orchard-search") => Some(Study::OrchardSearch),
         Some("bulwark") => Some(Study::Bulwark),
+        Some("vatborn") => Some(Study::Vatborn),
         Some("stoker") if large_stoker => Some(Study::LargeStoker),
         Some("stoker") => Some(Study::Stoker),
         _ => None,
@@ -707,6 +729,7 @@ fn read_recording(
             || (kind != Study::Orchard && version < 10)
             || (kind == Study::OrchardSearch && version < 17)
             || (kind == Study::Bulwark && version < 15)
+            || (kind == Study::Vatborn && version < 16)
             || squad.is_some()
             || conditions.is_some()
             || task.is_some()
@@ -723,7 +746,9 @@ fn read_recording(
         }
         study
     } else if version == 1 && site.is_none() {
-        prototype_mission(FactionId(owner), heat, seed).with_legacy_injuries()
+        prototype_mission(FactionId(owner), heat, seed)
+            .with_legacy_injuries()
+            .with_impact_rules(ImpactRules::Original)
     } else {
         let location = site
             .as_deref()
@@ -885,7 +910,11 @@ fn read_recording(
                 .apply_rules(initial)
         } else {
             layout.as_ref().map_or_else(
-                || plan.start_legacy().with_legacy_injuries(),
+                || {
+                    plan.start_legacy()
+                        .with_legacy_injuries()
+                        .with_impact_rules(ImpactRules::Original)
+                },
                 |l| l.start(plan),
             )
         };

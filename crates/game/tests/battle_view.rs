@@ -1862,7 +1862,7 @@ fn creature_pivot_lifts_feet_and_strike_recovers_to_rest() {
 #[test]
 fn creature_deaths_fold_the_limbs_before_despawn() {
     let id = UnitId(10);
-    for kind in creature_kinds() {
+    for kind in creature_kinds().into_iter().chain([UnitKind::Vatborn]) {
         let mut app = app_with_models(state(vec![
             Unit::new(UnitId(1), Side::Squad, at(1, 2), 10, 9),
             Unit::with_facing(id, Side::Enemy, at(2, 2), 4, 1, Facing::East).with_kind(kind),
@@ -1887,7 +1887,9 @@ fn creature_deaths_fold_the_limbs_before_despawn() {
         assert!((pose(&app, root).rotation * Vec3::Y).y > 0.99);
         let step = pose(&app, foot).translation;
         assert_eq!(step.y, 0.);
-        if kind == UnitKind::Bulwark {
+        if kind == UnitKind::Vatborn {
+            assert!(step.x < 0. && step.z > 0.);
+        } else if kind == UnitKind::Bulwark {
             assert!(step.z > 0.1);
         } else {
             assert!(step.x > 0.15);
@@ -1986,4 +1988,69 @@ fn creature_animation_pauses_preserve_the_enemy_plan_with_zero_delay() {
         .map(sim::replay::Command::Battle)
         .collect::<Vec<_>>();
     assert_eq!(&sim.log()[1..], expected);
+}
+
+#[test]
+fn vatborn_drags_the_loaded_fist_then_strikes_and_recovers() {
+    let id = UnitId(10);
+    let mut app = app_with_models(sim::battle::vatborn_study());
+    app.update();
+    let root = marker(&mut app, id);
+    let [fist, hand, foot, torso] = ["front_l_foot", "front_r_foot", "back_l_foot", "torso"]
+        .map(|joint| wait_for_descendant(&mut app, root, joint));
+    let part = |app: &App, joint| app.world().get::<Transform>(joint).unwrap().translation;
+    for _ in 0..2 {
+        send_accepted(&mut app, Command::EndTurn);
+    }
+    let plan = sim::enemy_ai::plan_turn(
+        app.world().resource::<BattleSim>().state().grid(),
+        battle(&app),
+    );
+    let mut struck = false;
+    for command in plan {
+        send_accepted(&mut app, command);
+        match command {
+            Command::Move { .. } => {
+                let mut lifted = false;
+                let mut dragged = false;
+                for _ in 0..48 {
+                    app.update();
+                    let knuckles = part(&app, fist);
+                    assert!((0.0..=0.019).contains(&knuckles.y));
+                    lifted |= part(&app, foot).y > 0.075;
+                    dragged |= knuckles.z.abs() > 0.105 && part(&app, torso).y < -0.04;
+                }
+                assert!(lifted && dragged);
+            }
+            Command::Attack { .. } => {
+                let victim = marker(&mut app, UnitId(1));
+                let start = part(&app, victim);
+                advance_frames(&mut app, 5);
+                assert!(part(&app, victim).distance(start) < 0.01);
+                advance_frames(&mut app, 5);
+                assert!(part(&app, fist).z > 0.45);
+                assert!(part(&app, fist).y > 0.37);
+                assert!(part(&app, hand).z < 0.);
+                advance_frames(&mut app, 10);
+                let airborne = part(&app, victim);
+                assert!(
+                    airborne.y > start.y && (0.25..0.8).contains(&(start.x - airborne.x)),
+                    "{start:?} -> {airborne:?}"
+                );
+                advance_frames(&mut app, 13);
+                assert_eq!(part(&app, fist), Vec3::ZERO);
+                let landed = part(&app, victim);
+                assert!(
+                    landed.y < start.y && (0.8..1.2).contains(&(start.x - landed.x)),
+                    "{landed:?}"
+                );
+                struck = true;
+            }
+            _ => {}
+        }
+    }
+    assert!(struck);
+    advance_frames(&mut app, 46);
+    let victim = marker(&mut app, UnitId(1));
+    assert!((app.world().get::<Transform>(victim).unwrap().rotation * Vec3::Y).y > 0.99);
 }

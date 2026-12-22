@@ -1,0 +1,199 @@
+# Vatborn C. Grown around a weight-bearing left arm. Coordinates shared
+# with the graft rig. Floor at -0.40. The free hand curls above the knee.
+def hide(m) = m | mat("graft",color=(0.394,0.323,0.361),roughness=0.61)
+def cord(m) = m | mat("tendon",color=(0.278,0.206,0.227),roughness=0.69)
+def bone(m) = m | mat("ivory",color=(0.918,0.842,0.699),roughness=0.55)
+def heel(m) = m | mat("worn bone",color=(0.765,0.641,0.486),roughness=0.62)
+def dark(m) = m | mat("socket",color=(0.105,0.054,0.075),roughness=0.85)
+
+# Pelvis, narrow belly, deep thorax and high, forward-sloping trapezius.
+trunk = hide(flesh([
+ (-0.007,muscle(0.035,0.095,0.106,0.1)),(0.09,muscle(0.034,0.082,0.174,0.138)),
+ (0.215,muscle(0.013,0.061,0.136,0.13)),(0.35,muscle(0,0.029,0.22,0.181)),
+ (0.475,muscle(0,-0.015,0.302,0.218)),(0.611,muscle(0,-0.029,0.327,0.218)),
+ (0.697,muscle(0.01,-0.045,0.239,0.204)),(0.793,muscle(0.02,-0.027,0.162,0.113)),
+ (0.813,muscle(0,-0.064,0.055,0.061))
+]))
+def pec(s) = hide(flesh([
+ (0.346,muscle(0.097*s,-0.144,0.047,0.044)),(0.39,muscle(0.117*s,-0.159,0.112,0.077)),
+ (0.474,muscle(0.134*s,-0.169,0.14,0.087)),(0.576,muscle(0.174*s,-0.123,0.123,0.075)),
+ (0.61,muscle(0.23*s,-0.098,0.042,0.043))
+]))
+pec_l = pec(-1)
+pec_r = pec(1)
+def fold(s,h) = hide(flesh([
+ (h,muscle(0.031*s,-0.078,0.027,0.022)),(h+0.019,muscle(0.085*s,-0.083,0.052,0.038)),
+ (h+0.046,muscle(0.137*s,-0.057,0.064,0.069)),(h+0.095,muscle(0.173*s,-0.016,0.049,0.083)),
+ (h+0.144,muscle(0.187*s,0.015,0.026,0.037))
+]))
+fold_l = fold(-1,0.187)
+fold_r = fold(1,0.201)
+rib_l = fold(-1,0.253)
+rib_r = fold(1,0.265)
+
+# The split mask is carried forward of the chest. Stepped nape plates
+# continue the ridge down the back; no broad crown on this graft.
+neck = cord(flesh([
+ (-0.04,muscle(0,0.649,0.137,0.112)),(0.093,muscle(-0.012,0.665,0.185,0.148)),
+ (0.165,muscle(-0.01,0.656,0.179,0.151)),(0.19,muscle(-0.008,0.647,0.142,0.126)),
+ (0.21,muscle(-0.007,0.639,0.175,0.148)),(0.234,muscle(-0.006,0.628,0.133,0.114)),
+ (0.259,muscle(-0.003,0.614,0.152,0.143)),(0.285,muscle(0,0.601,0.117,0.116)),
+ (0.309,muscle(0,0.586,0.124,0.121)),(0.386,muscle(0,0.545,0.061,0.044))
+]) | rot(90,0,0))
+mask = bone(plate([
+ (0.465,crest(0,-0.395,0.018,0.028)),(0.489,crest(0,-0.386,0.037,0.051)),
+ (0.535,crest(0,-0.36,0.067,0.091)),(0.571,crest(0,-0.344,0.103,0.113)),
+ (0.597,crest(0,-0.339,0.112,0.116)),(0.627,crest(0,-0.325,0.128,0.111)),
+ (0.655,crest(0,-0.311,0.12,0.097)),(0.69,crest(0,-0.287,0.089,0.079)),
+ (0.724,crest(0,-0.246,0.049,0.047))
+]))
+def cheek(s) = heel(plate([
+ (0.49,crest(s*0.026,-0.393,0.008,0.011)),(0.537,crest(s*0.061,-0.385,0.017,0.026)),
+ (0.564,crest(s*0.094,-0.366,0.014,0.031)),(0.609,crest(s*0.119,-0.329,0.012,0.025)),
+ (0.63,crest(s*0.115,-0.318,0.007,0.012))
+]))
+cheek_l = cheek(-1)
+cheek_r = cheek(1)
+def socket(s) = dark(carving([(0.527,ring(s*0.035,-0.416,0.006,0.006)),(0.579,ring(s*0.065,-0.418,0.027,0.021)),(0.617,ring(s*0.107,-0.377,0.007,0.01))]))
+def slit(s) = carving([(0.559,ring(s*0.053,-0.435,0.004,0.005)),(0.58,ring(s*0.068,-0.435,0.014,0.008)),(0.6,ring(s*0.092,-0.416,0.003,0.005))]) | mat("ember",color=(1,0.81,0.28),emissive=(1.8,0.7,0.09))
+orbit_l = socket(-1)
+orbit_r = socket(1)
+eye_l = slit(-1)
+eye_r = slit(1)
+# Overlapping scales lie against the neck. Recess each root under
+# the trailing lip of its neighbour, following the curve of the back.
+def spine(y,h,w) = bone(plate([
+ (h-0.059,crest(0,y,w*0.74,0.097)),(h-0.016,crest(0,y,w*0.96,0.088)),
+ (h+0.012,crest(0,y+0.003,w*1.08,0.088)),(h+0.023,crest(0,y+0.009,w*0.90,0.075)),
+ (h+0.043,crest(0,y+0.017,w*0.71,0.067)),(h+0.066,crest(w*0.052,y+0.042,w*0.33,0.039)),
+ (h+0.081,crest(w*0.13,y+0.061,w*0.095,0.016))
+]))
+nape = spine(-0.231,0.735,0.106)
+ridge_a = spine(-0.132,0.786,0.112)
+ridge_b = spine(-0.006,0.785,0.1)
+ridge_c = spine(0.096,0.744,0.081)
+ridge_d = spine(0.163,0.626,0.056)
+def collar(s) = hide(flesh([
+ (0.442,muscle(0.039*s,-0.227,0.016,0.022)),(0.489,muscle(0.097*s,-0.225,0.049,0.029)),
+ (0.53,muscle(0.164*s,-0.208,0.052,0.039)),(0.587,muscle(0.227*s,-0.171,0.058,0.043)),
+ (0.624,muscle(0.256*s,-0.15,0.043,0.034)),(0.668,muscle(0.249*s,-0.088,0.034,0.032))
+]))
+collar_l = collar(-1)
+collar_r = collar(1)
+group("torso/head", ["neck","mask","cheek_l","cheek_r","orbit_l","orbit_r","eye_l","eye_r","nape"])
+group("torso", ["trunk","collar_l","collar_r","pec_l","pec_r","fold_l","fold_r","rib_l","rib_r","ridge_a","ridge_b","ridge_c","ridge_d"])
+
+# Long humerus and bowed forearm, split carapace over a dark mobile wrist.
+load = hide(flesh([
+ (0.136,muscle(-0.396,-0.105,0.056,0.064)),(0.187,muscle(-0.388,-0.103,0.089,0.087)),
+ (0.241,muscle(-0.368,-0.09,0.102,0.129)),(0.312,muscle(-0.35,-0.092,0.139,0.147)),
+ (0.386,muscle(-0.333,-0.081,0.131,0.135)),(0.466,muscle(-0.302,-0.066,0.117,0.117)),
+ (0.596,muscle(-0.255,-0.043,0.093,0.083))
+])) | group("front_l")
+shoulder = hide(flesh([
+ (0.35,muscle(-0.375,-0.132,0.047,0.055)),(0.427,muscle(-0.361,-0.12,0.094,0.114)),
+ (0.49,muscle(-0.323,-0.091,0.144,0.166)),(0.56,muscle(-0.298,-0.061,0.164,0.169)),
+ (0.625,muscle(-0.265,-0.045,0.154,0.152)),(0.682,muscle(-0.226,-0.022,0.119,0.123)),
+ (0.714,muscle(-0.178,-0.019,0.071,0.077))
+])) | group("front_l")
+# The outside of the loaded shoulder pulls in a long diagonal down
+# to the elbow. The inner edge disappears under the chest.
+strain = hide(flesh([
+ (0.201,muscle(-0.4,-0.174,0.019,0.024)),(0.279,muscle(-0.419,-0.179,0.047,0.048)),
+ (0.36,muscle(-0.39,-0.168,0.076,0.067)),(0.443,muscle(-0.353,-0.172,0.07,0.07)),
+ (0.544,muscle(-0.29,-0.167,0.064,0.054)),(0.61,muscle(-0.259,-0.138,0.033,0.033))
+])) | group("front_l")
+brute = cord(flesh([
+ (-0.28,muscle(-0.351,-0.285,0.092,0.084)),(-0.235,muscle(-0.355,-0.286,0.115,0.103)),
+ (-0.215,muscle(-0.361,-0.278,0.092,0.087)),(-0.202,muscle(-0.365,-0.275,0.118,0.107)),
+ (-0.172,muscle(-0.37,-0.266,0.103,0.095)),(-0.074,muscle(-0.394,-0.219,0.111,0.11)),
+ (0.06,muscle(-0.412,-0.177,0.144,0.147)),(0.135,muscle(-0.402,-0.146,0.143,0.134)),
+ (0.196,muscle(-0.391,-0.104,0.124,0.102)),(0.248,muscle(-0.368,-0.09,0.077,0.076))
+])) | group("front_l_lower")
+def bract(i) = bone(plate([
+ (-0.203+0.012*i*i,crest(-0.36+i*0.084,-0.329+0.032*i*i,0.044,0.067)),
+ (-0.19+0.012*i*i,crest(-0.359+i*0.083,-0.333+0.032*i*i,0.059,0.088)),
+ (-0.164,crest(-0.362+i*0.081,-0.324+0.036*i*i,0.062,0.092)),
+ (-0.111,crest(-0.379+i*0.074,-0.313+0.04*i*i,0.056,0.085)),
+ (-0.056,crest(-0.396+i*0.077,-0.296+0.043*i*i,0.057,0.084)),
+ (0.024,crest(-0.408+i*0.09,-0.275+0.046*i*i,0.074,0.095)),
+ (0.082,crest(-0.415+i*0.097,-0.251+0.045*i*i,0.077,0.088)),
+ (0.131-i*0.028,crest(-0.412+i*0.099,-0.223+0.042*i*i,0.068,0.082)),
+ (0.18-i*0.04,crest(-0.43+i*0.102,-0.179+0.043*i*i,0.04,0.053)),
+ (0.224-i*0.051,crest(-0.451+i*0.103,-0.15+0.042*i*i,0.009,0.015))
+]))
+shield_a = bract(-1) | group("front_l_lower")
+shield_b = bract(0) | group("front_l_lower")
+shield_c = bract(1) | group("front_l_lower")
+fist = cord(flesh([(-0.398,muscle(-0.349,-0.327,0.116,0.09)),(-0.323,muscle(-0.346,-0.324,0.155,0.124)),(-0.246,muscle(-0.355,-0.313,0.133,0.105)),(-0.178,muscle(-0.361,-0.277,0.082,0.076))])) | group("front_l_foot")
+def knuckle(i) = heel(plate([
+ (-0.4,crest(-0.348+i*0.079,-0.396,0.037,0.065)),(-0.385,crest(-0.347+i*0.084,-0.406,0.045,0.068)),
+ (-0.356,crest(-0.349+i*0.089,-0.411,0.051,0.069)),(-0.327,crest(-0.35+i*0.087,-0.41,0.046,0.059)),
+ (-0.306,crest(-0.352+i*0.083,-0.414,0.046,0.052)),(-0.27,crest(-0.353+i*0.08,-0.401,0.05,0.053)),
+ (-0.23+0.009*i,crest(-0.356+i*0.076,-0.376,0.034,0.043))
+]))
+knuckle_a = knuckle(-1) | group("front_l_foot")
+knuckle_b = knuckle(0) | group("front_l_foot")
+knuckle_c = knuckle(1) | group("front_l_foot")
+thumb = heel(carving([(-0.365,ring(-0.183,-0.339,0.032,0.033)),(-0.295,ring(-0.202,-0.331,0.051,0.059)),(-0.232,ring(-0.255,-0.308,0.049,0.065))])) | group("front_l_foot")
+
+# Short arm braced away from the ribs.
+deltoid = hide(flesh([
+ (0.423,muscle(0.364,-0.082,0.056,0.06)),(0.501,muscle(0.338,-0.061,0.105,0.128)),
+ (0.581,muscle(0.313,-0.036,0.137,0.152)),(0.647,muscle(0.277,-0.029,0.13,0.138)),
+ (0.692,muscle(0.231,-0.029,0.081,0.086)),(0.712,muscle(0.189,-0.041,0.044,0.049))
+])) | group("front_r")
+upper = hide(flesh([
+ (0.224,muscle(0.429,0.027,0.024,0.031)),(0.267,muscle(0.432,0.021,0.072,0.074)),
+ (0.314,muscle(0.415,0.018,0.079,0.084)),(0.353,muscle(0.391,-0.002,0.069,0.08)),
+ (0.413,muscle(0.374,-0.022,0.094,0.113)),(0.484,muscle(0.343,-0.023,0.094,0.096)),
+ (0.583,muscle(0.291,-0.051,0.081,0.091))
+])) | group("front_r")
+fore = hide(flesh([
+ (0.109,muscle(0.252,-0.188,0.032,0.038)),(0.141,muscle(0.271,-0.17,0.053,0.065)),
+ (0.18,muscle(0.318,-0.115,0.052,0.074)),(0.223,muscle(0.36,-0.081,0.082,0.102)),
+ (0.271,muscle(0.405,-0.04,0.088,0.103)),(0.308,muscle(0.428,0.011,0.068,0.069)),
+ (0.334,muscle(0.418,0.035,0.037,0.035))
+])) | group("front_r_lower")
+palm = cord(flesh([(0.052,muscle(0.238,-0.236,0.058,0.04)),(0.105,muscle(0.25,-0.214,0.07,0.062)),(0.167,muscle(0.276,-0.155,0.049,0.054))])) | group("front_r_foot")
+def claw(i) = cord(flesh([(0.005+0.012*i*i,muscle(0.216+0.041*i,-0.212,0.015,0.016)),(0.032+0.009*i*i,muscle(0.227+0.043*i,-0.269,0.021,0.021)),(0.091,muscle(0.242+0.042*i,-0.246,0.026,0.031))]))
+claw_a = claw(-1) | group("front_r_foot")
+claw_b = claw(0) | group("front_r_foot")
+claw_c = claw(1) | group("front_r_foot")
+
+# Bent thighs converge at the pelvis. Bony hocks and splayed toes.
+def thigh(s) = hide(flesh([
+ (-0.18,muscle(0.204*s,-0.034,0.06,0.063)),(-0.115,muscle(0.2*s,-0.04,0.087,0.09)),
+ (-0.03,muscle(0.191*s,0.001,0.106,0.119)),(0.059,muscle(0.15*s,0.082,0.117,0.125)),
+ (0.161,muscle(0.12*s,0.106,0.075,0.089))
+]))
+def shin(s) = cord(flesh([
+ (-0.358,muscle(s*0.215,0.16,0.055,0.052)),(-0.287,muscle(s*0.21,0.16,0.048,0.062)),
+ (-0.215,muscle(s*0.207,0.101,0.072,0.084)),(-0.139,muscle(s*0.203,0.004,0.081,0.089)),
+ (-0.087,muscle(s*0.199,-0.039,0.049,0.064))
+]))
+# Wider pads against the ground keep the toe tips from rounding off.
+def foot(s) = hide(loft([
+ (-0.4,muscle(s*0.215,0.093,0.083,0.104)),(-0.39,muscle(s*0.216,0.097,0.087,0.111)),
+ (-0.364,muscle(s*0.219,0.117,0.078,0.107)),(-0.326,muscle(s*0.214,0.145,0.06,0.074)),
+ (-0.29,muscle(s*0.209,0.157,0.048,0.054))
+],segs=16) | smooth(55))
+def toe(s,i) = cord(loft([
+ (-0.4,muscle(s*(0.22+i*0.061),-0.003+i*i*0.021,0.031,0.064)),
+ (-0.39,muscle(s*(0.22+i*0.062),-0.003+i*i*0.021,0.035,0.068)),
+ (-0.373,muscle(s*(0.22+i*0.059),0.016+i*i*0.025,0.036,0.068)),
+ (-0.352,muscle(s*(0.218+i*0.05),0.053+i*i*0.013,0.03,0.05)),
+ (-0.338,muscle(s*(0.217+i*0.042),0.076,0.025,0.031))
+],segs=16) | smooth(55))
+thigh_l = thigh(-1) | group("back_l")
+shin_l = shin(-1) | group("back_l_lower")
+foot_l = foot(-1) | group("back_l_foot")
+toe_l1 = toe(-1,-1) | group("back_l_foot")
+toe_l2 = toe(-1,0) | group("back_l_foot")
+toe_l3 = toe(-1,1) | group("back_l_foot")
+thigh_r = thigh(1) | group("back_r")
+shin_r = shin(1) | group("back_r_lower")
+foot_r = foot(1) | group("back_r_foot")
+toe_r1 = toe(1,-1) | group("back_r_foot")
+toe_r2 = toe(1,0) | group("back_r_foot")
+toe_r3 = toe(1,1) | group("back_r_foot")
