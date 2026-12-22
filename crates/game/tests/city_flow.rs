@@ -1222,7 +1222,13 @@ fn anonymous_v4_attempt_keeps_its_original_squad_on_upgrade() {
 }
 
 #[test]
-fn v5_campaign_and_v6_recording_keep_the_original_staffed_lineup() {
+fn older_campaigns_and_recordings_keep_the_original_staffed_lineup() {
+    for version in 5..=14 {
+        check_staffed_lineup(version);
+    }
+}
+
+fn check_staffed_lineup(version: u8) {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("campaign.json");
     let records = dir.path().join("records");
@@ -1234,14 +1240,33 @@ fn v5_campaign_and_v6_recording_keep_the_original_staffed_lineup() {
     let (key, district) = open_district(&game);
     let mut historical = city(&game).campaign.clone();
     historical.preserve_pre_contract_days(1);
-    let old = historical.launch_pre_proficiency(district).unwrap();
+    // Before squad selection, even a roster with reserves sent the first four.
+    if version >= 12 {
+        historical.recruit_legacy().unwrap();
+        historical.recruit_legacy().unwrap();
+    }
+    let old = match version {
+        5 => historical.launch_pre_proficiency(district),
+        6 => historical.launch_pre_pressure(district),
+        7 => historical.launch_pre_knacks(district),
+        8 => historical.launch_pre_spotting(district),
+        9 => historical.launch_pre_research(district),
+        10 => historical.launch_pre_specialists(district),
+        11 | 12 => historical.launch_pre_large(district),
+        _ => historical.launch_pre_selection(district),
+    }
+    .unwrap();
+    assert_eq!(old.lineup.unwrap().members().count(), 4);
     let start = state_hash(&old.start());
     tap(&mut game, key);
     let read = |p: &std::path::Path| -> serde_json::Value {
         serde_json::from_slice(&std::fs::read(p).unwrap()).unwrap()
     };
     let mut journal = read(&path);
-    journal["version"] = 5.into();
+    journal["version"] = version.into();
+    if version >= 12 {
+        journal["history"] = serde_json::json!([{"Recruit":5}, {"Recruit":6}]);
+    }
     journal["active"].as_object_mut().unwrap().remove("chosen");
     for field in ["extraction", "survivor"] {
         journal["active"]["layout"]
@@ -1250,14 +1275,16 @@ fn v5_campaign_and_v6_recording_keep_the_original_staffed_lineup() {
             .remove(field);
     }
     let attempt = &mut journal["active"];
-    for field in [
-        "proficiency",
-        "pressure",
-        "knacks",
-        "spotting",
-        "specialists",
+    for (field, since) in [
+        ("proficiency", 6),
+        ("pressure", 7),
+        ("knacks", 8),
+        ("spotting", 9),
+        ("specialists", 11),
     ] {
-        attempt.as_object_mut().unwrap().remove(field);
+        if version < since {
+            attempt.as_object_mut().unwrap().remove(field);
+        }
     }
     attempt["start_hash"] = start.into();
     attempt["hash"] = start.into();
@@ -1265,7 +1292,11 @@ fn v5_campaign_and_v6_recording_keep_the_original_staffed_lineup() {
     for _ in 0..2 {
         let mut restored = app();
         megacity_tactics::saves::install(&mut restored, path.clone()).unwrap();
-        assert_eq!(city(&restored).campaign.mission(), Some(old));
+        assert_eq!(
+            city(&restored).campaign.mission(),
+            Some(old),
+            "journal v{version}"
+        );
         restored.update();
         assert_eq!(
             state_hash(restored.world().resource::<BattleSim>().state()),
@@ -1279,14 +1310,23 @@ fn v5_campaign_and_v6_recording_keep_the_original_staffed_lineup() {
         .unwrap()
         .path();
     let mut header = read(&file);
-    header["version"] = 6.into();
+    header["version"] = (version + 1).into();
     for field in ["extraction", "survivor"] {
         header["layout"].as_object_mut().unwrap().remove(field);
     }
-    header.as_object_mut().unwrap().remove("conditions");
+    if version < 7 {
+        header.as_object_mut().unwrap().remove("conditions");
+    }
     header["start_hash"] = start.into();
+    let fields = match version {
+        5 => 4,
+        6 | 7 => 5,
+        8 => 6,
+        9 | 10 => 7,
+        _ => 8,
+    };
     for record in header["squad"].as_array_mut().unwrap() {
-        record.as_array_mut().unwrap().truncate(4);
+        record.as_array_mut().unwrap().truncate(fields);
     }
     std::fs::write(&file, format!("{header}\n")).unwrap();
     assert_eq!(state_hash(&replay_file(&file).unwrap()), start);
