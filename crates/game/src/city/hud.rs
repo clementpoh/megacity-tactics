@@ -449,7 +449,9 @@ impl Layout {
                 (format!("Two Taps · {}d", a.days_left), MINT)
             } else if let Some(contact) = a.contact {
                 (format!("{} · {}d", contact.name(), a.days_left), MINT)
-            } else if a.vatborn_escape {
+            } else if a.graft == Some(sim::city::Graft::Bulwark) {
+                (format!("Bulwark  {}d", a.days_left), CORAL)
+            } else if a.graft == Some(sim::city::Graft::Vatborn) {
                 (format!("Vatborn  {}d", a.days_left), CORAL)
             } else if c.stoker_intel(d.id).is_some() {
                 let label = if a.days_left == 1 {
@@ -628,7 +630,9 @@ impl Layout {
                         contact.name(),
                         contact.agent.name()
                     )
-                } else if a.vatborn_escape {
+                } else if a.graft == Some(sim::city::Graft::Bulwark) {
+                    "Bulwark breach".into()
+                } else if a.graft == Some(sim::city::Graft::Vatborn) {
                     "Vatborn escape".into()
                 } else if c.stoker_intel(d.id).is_some() {
                     format!("{} · Stoker", a.task.name())

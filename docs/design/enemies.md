@@ -10,8 +10,8 @@ Provisional, agreed in principle 2026-12-12 (ADR 0018, proposed). Names and numb
 | --- | --- |
 | Campaign sections | [Silt](../decisions/0020-silt-water-only-movement.md) dart through water and crawl briefly on land. [Windows](../decisions/0021-windows-turning-and-shared-sight.md) can turn and share sight. [Spread](campaign.md#what-carries-forward) can change the encounter. |
 | Campaign Combat and Investigation | Eligible cases include a [2×2 Stoker](#stoker-field-study). A win can supply tissue for [research](research.md#heat-organ-study). |
-| Campaign Combat at House Amarant | The [Isolation Wing escape](../decisions/0047-vatborn.md#isolation-wing-escape) offers one Vatborn body on victory. |
-| Standalone field studies | Compare [one-cell and large Stokers](#stoker-field-study) or try the [Bulwark](../decisions/0046-bulwark.md) and [Vatborn](../decisions/0047-vatborn.md). The Bulwark remains standalone. |
+| Campaign Combat at House Amarant | The [Isolation Wing escape](../decisions/0047-vatborn.md#isolation-wing-escape) offers one Vatborn body on victory. The [Bulwark breach](../decisions/0046-bulwark.md#packing-bay-breach) follows in the Glasshouse from day 10. |
+| Standalone field studies | Compare [one-cell and large Stokers](#stoker-field-study) or try the [Bulwark](../decisions/0046-bulwark.md) and [Vatborn](../decisions/0047-vatborn.md). |
 
 ## Shape of the roster
 
@@ -61,6 +61,8 @@ All three [single-eye forms](../../art/concepts/window-single-eye-lineup-v1-loca
 
 **Bulwark (large).** An Amarant war-graft, 2×2, with a fan of gold plates. The plates stop frontal hits in melee and at range, including Guard and strays. Get behind the fan to bypass it. Shots use the usual accuracy and cover rules. Electrified water touching any one cell kills it, and its destruction costs House Amarant 50 in property. Try the [standalone field study](../decisions/0046-bulwark.md) with `cargo run -- --section bulwark`.
 
+The breach follows the Vatborn case regardless of how it ended. Clear the packing bay. A completed [U3 study](research.md#vatborn-tissue) reveals the vulnerabilities before deployment. Otherwise the squad learns them on sight. The Bulwark is the only large creature in the encounter.
+
 ## Act 2: Below
 
 **Silt.** Small amphibious swarmers. They move at normal cost in water and pay double to crawl onto dry cells. On land they arch twice per step and lose their shine. The first turn they end on land leaves them drying. They seek water on their next turn. A second consecutive dry turn kills them. Reaching water immediately resets the count. A single ordinary hit or contact with live water kills them. They start on the map in the prototype. Rising from newly flooded cells remains a proposal.
@@ -100,7 +102,7 @@ Run `cargo run -- --section stoker`. The standalone prototype uses a **single ce
 
 The study Stoker starts with 20 HP. A working organ restores 4 HP at the end of each dry round, up to 20. On odd rounds it also vents one round of steam into neighbouring floor cells. Flooding the creature's tile suppresses both effects while it stands in water. Victory still requires defeating the creature. [ADR 0040](../decisions/0040-tactical-targeting.md) describes the limits of this experiment. Run `cargo run -- --section stoker-large` to compare the [2×2 Stoker](../decisions/0041-multi-tile-creatures.md). The narrow opening lets the agents see the creature. It has to widen the gap to reach them.
 
-Except during the Vatborn escape, campaign Combat and Investigation cases at spread 10 or higher replace one patrol member with a 2×2 Stoker on the same deck. Earlier deployments keep the smaller body. A win recovers evidence for the [heat organ study](research.md#heat-organ-study). The mission objective stays the same. A campaign agent with [Anatomist](knacks.md) can also disable an exposed organ with a direct Standard hit. The standalone study remains independent of the campaign.
+Except during the Vatborn escape and Bulwark breach, campaign Combat and Investigation cases at spread 10 or higher replace one patrol member with a 2×2 Stoker on the same deck. Earlier deployments keep the smaller body. A win recovers evidence for the [heat organ study](research.md#heat-organ-study). The mission objective stays the same. A campaign agent with [Anatomist](knacks.md) can also disable an exposed organ with a direct Standard hit. The standalone study remains independent of the campaign.
 
 ## Large enemies
 

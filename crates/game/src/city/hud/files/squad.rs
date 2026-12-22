@@ -54,6 +54,8 @@ impl Layout {
                     "DISPATCH    /    {}    ·    {} left",
                     if case.two_taps.is_some() {
                         "Two Taps"
+                    } else if case.graft == Some(sim::city::Graft::Bulwark) {
+                        "Bulwark breach"
                     } else {
                         case.task.name()
                     },
@@ -72,6 +74,14 @@ impl Layout {
                     INK,
                     false,
                 ));
+            } else if case.graft == Some(sim::city::Graft::Bulwark) {
+                p.spawn(self.label(
+                    "Clear the packing bay. Amarant listed the Bulwark as guard equipment.",
+                    16.,
+                    SEAL,
+                    true,
+                ));
+                p.spawn(self.label(bulwark_brief(c), 15., GREEN, true));
             } else if let Some(contact) = case.contact {
                 let name = contact.agent.name();
                 p.spawn(self.label(
@@ -130,7 +140,7 @@ impl Layout {
                 }
             } else {
                 p.spawn(self.label(
-                    if case.vatborn_escape {
+                    if case.graft == Some(sim::city::Graft::Vatborn) {
                         "Vatborn escape · Clear the wing to recover the body."
                     } else {
                         case.task.brief()

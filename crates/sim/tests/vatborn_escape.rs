@@ -15,7 +15,9 @@ fn pending() -> Option<Campaign> {
     let (mut c, _) = Campaign::prototype();
     let d = Location::ISOLATION_WING.building().district();
     for _ in 0..8 {
-        if c.incident(d).is_some_and(|i| i.vatborn_escape) {
+        if c.incident(d)
+            .is_some_and(|i| i.graft == Some(sim::city::Graft::Vatborn))
+        {
             return Some(c);
         }
         c.wait().ok()?;
@@ -38,7 +40,10 @@ fn escape_uses_one_regular_case_and_expires_without_a_body() {
         c.wait().unwrap();
     }
     for _ in 0..15 {
-        assert!(!c.incident(d).is_some_and(|i| i.vatborn_escape));
+        assert!(
+            !c.incident(d)
+                .is_some_and(|i| i.graft == Some(sim::city::Graft::Vatborn))
+        );
         c.wait().unwrap();
     }
     assert_eq!(c.vatborn_research(), Research::Missing);
@@ -50,7 +55,7 @@ fn cleared_wing_offers_exactly_one_body_and_the_lab_can_file_u3() {
     let d = Location::ISOLATION_WING.building().district();
     let mut c = pending().expect("no breach");
     let plan = c.launch(d).unwrap();
-    assert!(plan.vatborn_escape && plan.stoker.is_none());
+    assert!(plan.graft == Some(sim::city::Graft::Vatborn) && plan.stoker.is_none());
     assert_eq!(plan.context.district_owner, BIOTECH_HOUSE);
     let start = c.start_operation(plan);
     {
@@ -134,4 +139,112 @@ fn abandoning_the_escape_never_awards_a_specimen() {
             .any(|e| matches!(e, CityEvent::SpecimenFiled(_)))
     );
     assert_eq!(c.vatborn_research(), Research::Missing);
+}
+
+#[test]
+fn bulwark_waits_for_the_vatborn_case_and_never_repeats() {
+    use sim::city::{BREACH_DAY, Graft, INCIDENT_DAYS, prototype_districts};
+    let d = Location::PACKING_BAY.building().district();
+    for seed in 1..=6 {
+        let (mut c, _) = Campaign::new(prototype_districts(), seed);
+        // Even if the first call arrives late, it retains its full deadline.
+        c.preserve_escape_from(BREACH_DAY + 1);
+        let mut sequence = Vec::new();
+        for _ in 0..26 {
+            if let Some(i) = c.incident(d)
+                && let Some(graft) = i.graft
+                && i.days_left == INCIDENT_DAYS
+            {
+                sequence.push((graft, c.day()));
+            }
+            c.wait().unwrap();
+        }
+        assert_eq!(sequence.len(), 2);
+        assert_eq!(sequence[0].0, Graft::Vatborn);
+        assert_eq!(sequence[1].0, Graft::Bulwark);
+        assert!(sequence[0].1 > BREACH_DAY);
+        assert!(sequence[1].1 >= sequence[0].1 + u64::from(INCIDENT_DAYS));
+        assert_eq!(c.vatborn_research(), Research::Missing);
+    }
+}
+
+#[test]
+fn packing_bay_fits_one_mobile_bulwark_on_either_dispatch_day() {
+    use sim::battle::{BULWARK_HP, Footprint};
+    use sim::city::{BREACH_DAY, Graft, INCIDENT_DAYS, prototype_districts};
+    let d = Location::PACKING_BAY.building().district();
+    for seed in 1..=8 {
+        let (mut c, _) = Campaign::new(prototype_districts(), seed);
+        while c
+            .incident(d)
+            .is_none_or(|i| i.graft != Some(Graft::Bulwark))
+        {
+            assert!(c.day() < 16);
+            c.wait().unwrap();
+        }
+        assert!(c.day() >= BREACH_DAY);
+        assert_eq!(c.incident(d).unwrap().days_left, INCIDENT_DAYS);
+        for _ in 0..INCIDENT_DAYS {
+            let mut dispatch = c.clone();
+            let plan = dispatch.launch(d).unwrap();
+            assert_eq!(plan.graft, Some(Graft::Bulwark));
+            assert_eq!(plan.task, Task::Combat);
+            assert_eq!(plan.location, Location::PACKING_BAY);
+            assert_eq!(plan.context.district_owner, BIOTECH_HOUSE);
+            assert!(plan.stoker.is_none() && plan.contact.is_none());
+            let s = dispatch.start_operation(plan);
+            let b = s.battle().unwrap();
+            let mut large = b.units().filter(|u| u.footprint() == Footprint::Square);
+            let beast = large.next().unwrap();
+            assert!(large.next().is_none());
+            assert_eq!(beast.kind(), UnitKind::Bulwark);
+            assert_eq!(beast.hp(), BULWARK_HP);
+            assert!(beast.facing().step().is_some());
+            for cell in beast.cells() {
+                assert!(sim::path::is_standable(s.grid(), cell) && !s.grid().is_exit(cell));
+                assert_eq!(b.units().filter(|u| u.occupies(cell)).count(), 1);
+                assert!(!b.crowd().present().iter().any(|p| p.pos() == cell));
+            }
+            assert!(sim::grid::neighbours_on_level(beast.pos()).any(|at| {
+                Footprint::Square.cells(at).all(|p| {
+                    sim::path::is_standable(s.grid(), p) && (beast.occupies(p) || b.grid_free(p))
+                })
+            }));
+            c.wait().unwrap();
+        }
+    }
+}
+
+#[test]
+fn clearing_the_breach_charges_one_graft_and_offers_no_vatborn_body() {
+    use sim::city::{Graft, prototype_districts};
+    let (mut city, _) = Campaign::new(prototype_districts(), 1);
+    let d = Location::PACKING_BAY.building().district();
+    for _ in 1..10 {
+        city.wait().unwrap();
+    }
+    let plan = city.launch(d).unwrap();
+    assert_eq!(plan.graft, Some(Graft::Bulwark));
+    let report = orders::run(plan, city.start_operation(plan), true, false, "packing bay")
+        .unwrap()
+        .unwrap();
+    assert_eq!(report.outcome, Some(Outcome::SquadWon));
+    assert_eq!(
+        report.collateral.get(&BIOTECH_HOUSE),
+        Some(&sim::battle::BULWARK_VALUE)
+    );
+    assert_eq!(
+        city.file_report(&report, Disclosure::Suppress, Some(SpecimenChoice::Retain)),
+        Err(CityError::InvalidCustody)
+    );
+    let events = city
+        .file_report(&report, Disclosure::Suppress, None)
+        .unwrap();
+    assert!(
+        !events
+            .iter()
+            .any(|e| matches!(e, CityEvent::SpecimenFiled(_)))
+    );
+    assert_eq!(city.vatborn_research(), Research::Missing);
+    assert_eq!(city.heat_research(), Research::Missing);
 }

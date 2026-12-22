@@ -63,7 +63,7 @@ Secrecy **at dispatch** sets the victory fee. Above 40 it pays 20. At 40 or belo
 
 Dispatch starts open. One crew restores rooms as days pass. The Workshop shortens later two-day jobs. Quarters unlock the Laboratory, which unlocks Containment. The [restoration table](../decisions/0033-city-sites-and-restoration.md#the-inherited-office) gives costs and durations. The archive stays sealed.
 
-A successful Stoker case can supply tissue for the [heat organ study](research.md#heat-organ-study). From day 4, the first free Terrace ward slot after personal introductions can bring a [Vatborn escape](../decisions/0047-vatborn.md#isolation-wing-escape). A win lets you return the body for payment and standing or keep it for [U3](research.md#vatborn-tissue). The [evidence file](evidence.md) explores what keeping a mission document might mean later.
+A successful Stoker case can supply tissue for the [heat organ study](research.md#heat-organ-study). From day 4, the first free Terrace ward slot after personal introductions can bring a [Vatborn escape](../decisions/0047-vatborn.md#isolation-wing-escape). A win lets you return the body for payment and standing or keep it for [U3](research.md#vatborn-tissue). From day 10 after that call ends, watch for the [Bulwark breach](../decisions/0046-bulwark.md#packing-bay-breach) at the Glasshouse packing bay. Completing U3 gives advance warning of the creature’s vulnerabilities. The [evidence file](evidence.md) explores what keeping a mission document might mean later.
 
 ## Standalone playtests
 

@@ -10,7 +10,7 @@
 
 Win the [Isolation Wing escape](../decisions/0047-vatborn.md#isolation-wing-escape) and keep the body when filing. The Bureau stores the sample until you restore Quarters and the Laboratory. Open HQ and select **Study Vatborn tissue**. Pay 10 funds, add 1 lab exposure and raise Terrace ward spread by 5, capped at 100. The office previews the actual increase.
 
-One wait or regular mission debrief completes U3. The lab reports that House Amarant grows Vatborn from harvested horror tissue. The finding stays on file. The proposed H6 project is still unavailable.
+One wait or regular mission debrief completes U3. The lab reports that House Amarant grows Vatborn from harvested horror tissue. The finding stays on file. It adds a warning about the plates and electrified water to the [Bulwark briefing](../decisions/0046-bulwark.md#packing-bay-breach) before deployment. The proposed H6 project is still unavailable.
 
 ## Heat organ study
 

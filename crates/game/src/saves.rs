@@ -20,7 +20,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 23;
+const VERSION: u8 = 24;
 /// The first version to store the campaign seed. Earlier saves all used `PROTOTYPE_SEED`.
 const SEEDED: u8 = 19;
 
@@ -248,6 +248,8 @@ struct Journal {
     pre_team_days: Option<u64>,
     #[serde(default)]
     escape_from: Option<u64>,
+    #[serde(default)]
+    breach_from: Option<u64>,
     history: Vec<Decision>,
     active: Option<Attempt>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -331,21 +333,26 @@ impl Journal {
         city.campaign.preserve_pre_team_days(team_prefix);
         // Give existing calls their full two-day lifetime, including the
         // next refresh, before inserting the new case into an older city.
-        if self.version < 23 {
-            let elapsed = days.saturating_sub(u64::from(self.active.is_some()));
-            self.escape_from = Some(
-                (elapsed + 1 + u64::from(sim::city::INCIDENT_DAYS)).max(sim::city::ESCAPE_DAY),
-            );
-        }
-        let from = self
-            .escape_from
-            .filter(|&day| {
-                (sim::city::ESCAPE_DAY
-                    ..=(days + 1 + u64::from(sim::city::INCIDENT_DAYS)).max(sim::city::ESCAPE_DAY))
-                    .contains(&day)
-            })
-            .ok_or_else(|| invalid("invalid escape schedule"))?;
-        city.campaign.preserve_escape_from(from);
+        let elapsed = days.saturating_sub(u64::from(self.active.is_some()));
+        let first_free = elapsed + 1 + u64::from(sim::city::INCIDENT_DAYS);
+        let schedule = |recorded: &mut Option<u64>, version, earliest| {
+            if self.version < version {
+                *recorded = Some(first_free.max(earliest));
+            }
+            recorded
+                .filter(|&day| (earliest..=first_free.max(earliest)).contains(&day))
+                .ok_or_else(|| invalid("invalid Amarant incident schedule"))
+        };
+        city.campaign.preserve_escape_from(schedule(
+            &mut self.escape_from,
+            23,
+            sim::city::ESCAPE_DAY,
+        )?);
+        city.campaign.preserve_breach_from(schedule(
+            &mut self.breach_from,
+            24,
+            sim::city::BREACH_DAY,
+        )?);
         for action in &mut self.history {
             if self.version < 7 && matches!(action, Decision::Wait) {
                 *action = Decision::LegacyWait;
@@ -522,6 +529,7 @@ fn fresh(opening: bool, seed: u64) -> Journal {
         pre_contract_days: Some(0),
         pre_team_days: Some(0),
         escape_from: Some(sim::city::ESCAPE_DAY),
+        breach_from: Some(sim::city::BREACH_DAY),
         history: vec![],
         active: None,
         explored: Vec::new(),

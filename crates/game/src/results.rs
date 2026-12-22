@@ -415,6 +415,9 @@ pub fn show_results(
                 lines[0] = format!("MISSION RESULTS  /  {}", b.objective().task().name());
             }
             lines[1] = format!("{} / {}", location.title(), location.address());
+            if sim.bulwark_breach() {
+                lines[0] = "MISSION RESULTS  /  Bulwark breach".into();
+            }
             if sim.vatborn_escape() {
                 lines[0] = "MISSION RESULTS  /  Vatborn escape".into();
                 lines.insert(

@@ -142,11 +142,29 @@ pub fn prototype_districts() -> Vec<District> {
     ]
 }
 
+pub const BREACH_DAY: u64 = 10;
+
+/// The two Amarant incidents share a district and a single progression.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Graft {
+    Vatborn,
+    Bulwark,
+}
+
+impl Graft {
+    pub fn location(self) -> Location {
+        match self {
+            Self::Vatborn => Location::ISOLATION_WING,
+            Self::Bulwark => Location::PACKING_BAY,
+        }
+    }
+}
+
 /// Something that needs the agency in a district.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Incident {
     pub two_taps: Option<Lead>,
-    pub vatborn_escape: bool,
+    pub graft: Option<Graft>,
     pub contact: Option<Contact>,
     pub task: Task,
     pub team: Option<FactionId>,
@@ -178,7 +196,7 @@ impl ResponseRules {
 /// A mission the player has launched and not yet debriefed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MissionPlan {
-    pub vatborn_escape: bool,
+    pub graft: Option<Graft>,
     pub response: ResponseRules,
     pub two_taps: Option<Lead>,
     pub contact: Option<Contact>,
@@ -356,8 +374,8 @@ impl MissionPlan {
         if let Some(lineup) = self.lineup {
             state.deploy(lineup)
         }
-        if self.vatborn_escape {
-            state.field_vatborn();
+        if let Some(graft) = self.graft {
+            state.field_graft(graft);
         }
         state.prepare(
             self.conditions,
@@ -380,7 +398,8 @@ pub struct Campaign {
     casebook: service::Casebook,
     pressure: Pressure,
     escape_from: u64,
-    escape_offered: bool,
+    breach_from: u64,
+    next_graft: Option<Graft>,
     vatborn_research: Research,
     heat_research: HeatResearch,
     districts: Vec<District>,
@@ -438,7 +457,8 @@ impl Campaign {
             roster,
             pressure: Pressure::default(),
             escape_from: ESCAPE_DAY,
-            escape_offered: false,
+            breach_from: BREACH_DAY,
+            next_graft: Some(Graft::Vatborn),
             vatborn_research: Research::Missing,
             heat_research: HeatResearch::Missing,
             districts,
@@ -456,6 +476,11 @@ impl Campaign {
     /// Preserve the incident schedule already seen in a migrated campaign.
     pub fn preserve_escape_from(&mut self, day: u64) {
         self.escape_from = day.max(ESCAPE_DAY);
+    }
+
+    /// Keep the dispatch history of journals that predate the Bulwark.
+    pub fn preserve_breach_from(&mut self, day: u64) {
+        self.breach_from = day.max(BREACH_DAY);
     }
 
     fn first_calls(&mut self, events: &mut Vec<CityEvent>) {
@@ -759,7 +784,7 @@ impl Campaign {
                 }
             },
             two_taps: incident.two_taps,
-            vatborn_escape: incident.vatborn_escape,
+            graft: incident.graft,
             contact: incident.contact,
             stoker,
             large_stoker: false,
@@ -1092,14 +1117,21 @@ impl Campaign {
         let index = usize::try_from(roll % count).unwrap_or(0);
         let introduction = self.introduction(&free);
         // Use a regular slot. Personal introductions and live cases take priority.
-        let lab = Location::ISOLATION_WING;
-        let vatborn_escape = !self.escape_offered
-            && self.day() >= self.escape_from
-            && introduction.is_none()
-            && free.contains(&lab.building().district());
+        // Both calls use Terrace. Until the previous one resolves or expires,
+        // that district cannot be free for the next one.
+        let graft = self.next_graft.filter(|kind| {
+            let earliest = match kind {
+                Graft::Vatborn => self.escape_from,
+                Graft::Bulwark => self.breach_from,
+            };
+            self.day() >= earliest
+                && introduction.is_none()
+                && free.contains(&kind.location().building().district())
+        });
+        let facility = graft.map(Graft::location);
         let Some(district) = introduction
             .map(|(contact, _)| contact.workplace.district())
-            .or_else(|| vatborn_escape.then(|| lab.building().district()))
+            .or_else(|| facility.map(|site| site.building().district()))
             .or_else(|| free.get(index).copied())
         else {
             return;
@@ -1111,7 +1143,7 @@ impl Campaign {
         };
         let Some(location) = introduction
             .map(|(_, site)| site)
-            .or_else(|| vatborn_escape.then_some(lab))
+            .or(facility)
             .or_else(|| Location::choose(district, roll >> 4))
         else {
             return;
@@ -1121,8 +1153,11 @@ impl Campaign {
         };
         let host = location.building().owner(d.owner);
         let stance = invitation(self.standing(host)).unwrap_or(stance);
-        let task = if vatborn_escape {
-            self.escape_offered = true;
+        let task = if let Some(kind) = graft {
+            self.next_graft = match kind {
+                Graft::Vatborn => Some(Graft::Bulwark),
+                Graft::Bulwark => None,
+            };
             Task::Combat
         } else if introduction.is_some() {
             Task::Rescue
@@ -1139,7 +1174,7 @@ impl Campaign {
         self.incidents.insert(
             district,
             Incident {
-                vatborn_escape,
+                graft,
                 contact,
                 task,
                 team: None,
@@ -1191,7 +1226,7 @@ impl crate::battle::trial::TrialKind {
             response: crate::city::ResponseRules::Original,
             two_taps: None,
             contact: None,
-            vatborn_escape: false,
+            graft: None,
             stoker: None,
             large_stoker: false,
             conditions: Some(Default::default()),

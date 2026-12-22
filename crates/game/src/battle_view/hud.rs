@@ -1123,7 +1123,8 @@ impl Layout<'_> {
                                 ));
                                 continue;
                             }
-                            p.spawn(f.label("BULWARK   /   Field study", 16., GOLD, true));
+                            let title = if sim.bulwark_breach() { "BULWARK   /   Breach" } else { "BULWARK   /   Field study" };
+                            p.spawn(f.label(title, 16., GOLD, true));
                             p.spawn(f.label("2×2 · House Amarant", 14., WHITE, true));
                             if let Some(agent) = squad_active(sim).and_then(|id| battle.unit(id)) {
                                 let (label, colour) = if u.plated_from(agent.pos()) {
@@ -1134,7 +1135,11 @@ impl Layout<'_> {
                                 p.spawn(f.label(label, 15., colour, true));
                             }
                             p.spawn(f.label(
-                                "Get behind the plates or break the blue tank, then the orange conduit.",
+                                if sim.bulwark_breach() {
+                                    "The rear is exposed. Electrified water under any one tile is lethal."
+                                } else {
+                                    "Get behind the plates or break the blue tank, then the orange conduit."
+                                },
                                 14.,
                                 WHITE,
                                 false,

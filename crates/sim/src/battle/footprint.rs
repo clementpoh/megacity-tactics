@@ -76,8 +76,23 @@ impl Battle {
         };
         let origin = monster.pos;
         let id = monster.id;
-        let anchor = grid
-            .iter()
+        if let Some(at) = self.square_anchor(grid, origin, |_| true)
+            && let Some((monster, _)) = self.units.iter_mut().find(|(u, _)| u.id == id)
+        {
+            monster.sighting = None;
+            monster.pos = at;
+            monster.footprint = Footprint::Square;
+        }
+    }
+
+    /// A graft takes a patrol slot, so the old single-cell position is free.
+    fn square_anchor(
+        &self,
+        grid: &TileGrid,
+        origin: GridPos,
+        suitable: impl Fn(GridPos) -> bool,
+    ) -> Option<GridPos> {
+        grid.iter()
             .map(|(p, _)| p)
             .filter(|p| p.z == origin.z)
             .filter(|&p| {
@@ -85,14 +100,32 @@ impl Battle {
                     .cells(p)
                     .all(|q| is_standable(grid, q) && (q == origin || self.grid_free(q)))
             })
-            .min_by_key(|p| (manhattan(*p, origin), *p));
-        if let Some(at) = anchor
-            && let Some((monster, _)) = self.units.iter_mut().find(|(u, _)| u.id == id)
+            .filter(|&p| suitable(p))
+            .min_by_key(|p| (manhattan(*p, origin), *p))
+    }
+
+    /// Choose the nearest clear square with room for a full step. No squeezing
+    /// into a single tile or moving a civilian to make space.
+    pub(crate) fn field_bulwark(&mut self, grid: &TileGrid) {
+        let placement = self
+            .units()
+            .filter(|u| u.side == Side::Enemy && u.kind == UnitKind::Standard)
+            .find_map(|u| {
+                self.square_anchor(grid, u.pos, |at| {
+                    Footprint::Square.cells(at).all(|p| !grid.is_exit(p))
+                        && crate::grid::neighbours_on_level(at)
+                            .any(|to| self.square_step(grid, u.id, at, to).is_ok())
+                })
+                .map(|at| (u.id, at))
+            });
+        if let Some((id, at)) = placement
+            && let Some((unit, _)) = self.units.iter_mut().find(|(u, _)| u.id == id)
         {
-            // The anonymous patrol may have been seen before placement.
-            monster.sighting = None;
-            monster.pos = at;
-            monster.footprint = Footprint::Square;
+            unit.sighting = None;
+            unit.pos = at;
+            unit.kind = UnitKind::Bulwark;
+            unit.footprint = Footprint::Square;
+            unit.hp = BULWARK_HP;
         }
     }
 

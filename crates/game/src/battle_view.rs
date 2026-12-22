@@ -158,7 +158,13 @@ impl BattleSim {
     }
 
     pub(crate) fn vatborn_escape(&self) -> bool {
-        self.plan.is_some_and(|p| p.vatborn_escape)
+        self.plan
+            .is_some_and(|p| p.graft == Some(sim::city::Graft::Vatborn))
+    }
+
+    pub(crate) fn bulwark_breach(&self) -> bool {
+        self.plan
+            .is_some_and(|p| p.graft == Some(sim::city::Graft::Bulwark))
     }
 
     pub(crate) fn contact(&self) -> Option<sim::city::Contact> {

@@ -300,6 +300,11 @@ impl Location {
         area: Area::Tunnels,
         wing: Wing::Service,
     };
+    pub const PACKING_BAY: Self = Self {
+        building: Building::Amarant,
+        area: Area::Glasshouse,
+        wing: Wing::Service,
+    };
     pub const ISOLATION_WING: Self = Self {
         building: Building::Amarant,
         area: Area::Laboratory,

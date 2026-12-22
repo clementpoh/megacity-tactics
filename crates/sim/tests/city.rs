@@ -726,7 +726,7 @@ fn alarm_uses_starting_secrecy_and_only_reduces_the_victory_fee() {
         ] {
             let plan = c.launch(open(&c)).unwrap();
             let events = c.debrief_with(&report(&plan, 0, 5), choice).unwrap();
-            let recovery = if plan.vatborn_escape {
+            let recovery = if plan.graft == Some(sim::city::Graft::Vatborn) {
                 sim::city::RETURN_FEE
             } else {
                 0

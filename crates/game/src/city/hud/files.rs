@@ -101,6 +101,14 @@ fn dispatch_note(site: Building) -> &'static str {
         _ => "Crowded approaches and gas lines. Keep the edge exits clear.",
     }
 }
+fn bulwark_brief(c: &Campaign) -> &'static str {
+    if matches!(c.vatborn_research(), sim::city::Research::Complete(_)) {
+        "U3 · The gold plates stop frontal hits. The rear is exposed. Electrified water under any one tile is lethal."
+    } else {
+        "A four-tile graft tore through the loading doors. Its gold plates bear Amarant serial numbers."
+    }
+}
+
 fn passage_brief(lead: sim::battle::taps::Lead) -> &'static str {
     match lead {
         sim::battle::taps::Lead::Okoro => {
@@ -126,7 +134,16 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
             if let Some(lead)=c.incident(district).filter(|a|a.location==location).and_then(|a|a.two_taps){
                 return format!("Two Taps · {address}. {} Evacuate three passengers.",passage_brief(lead));
             }
-            if c.incident(district).is_some_and(|a| a.vatborn_escape && a.location == location) {
+            let graft = c.incident(district).filter(|a| a.location == location).and_then(|a| a.graft);
+            if graft == Some(sim::city::Graft::Bulwark) {
+                let call = if stance == Stance::Requested {
+                    "Amarant requests a clearance team."
+                } else {
+                    "The porters called us. Amarant has issued no invitation."
+                };
+                return format!("{address}. {call} The manifest lists a Bulwark under guard equipment. Its crate is empty. {}", bulwark_brief(c));
+            }
+            if graft == Some(sim::city::Graft::Vatborn) {
                 let lead = if stance == Stance::Requested {
                     "We have lost a specimen. The service lift opened before we could seal the wing."
                 } else {
@@ -351,7 +368,9 @@ impl Layout {
                         INK,
                         true,
                     ));
-                    if a.vatborn_escape {
+                    if a.graft == Some(sim::city::Graft::Bulwark) {
+                        p.spawn(self.label(format!("Bulwark breach · {}", bulwark_brief(c)),14.,SEAL,true));
+                    } else if a.graft == Some(sim::city::Graft::Vatborn) {
                         p.spawn(self.label("Containment breach · A Vatborn broke out. Clear the wing to recover the body. Amarant wants it back.",14.,SEAL,true));
                     }
                     if let Some(intel) = c.stoker_intel(d.id) {
