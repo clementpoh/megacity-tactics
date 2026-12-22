@@ -93,7 +93,7 @@ figure() {
         public*|staff*) civilian=--civilian ;;
         press*) civilian=--press ;;
     esac
-    # New faces, hair and props can go onto the shipped rig as they are.
+    # New faces, hair, clothes and props can go onto the shipped rig.
     if [[ -n "${refit:-}" && -n "$civilian" ]]; then
         python3 scripts/refit-figure.py "crates/game/assets/models/$name.glb" "$staging/$name.glb"
         return
@@ -181,8 +181,8 @@ if [[ "${1:-}" == --kits ]]; then
     exit 0
 fi
 
-# Rebuild civilian heads and rigid props without BoneDry. The skeleton, clips
-# and skinned clothes are kept. A turned Window wears the same face.
+# Rebuild civilian heads, clothes and props without BoneDry. The skeleton and
+# clips are kept. A turned Window wears the same face and clothes.
 if [[ "${1:-}" == --civilians ]]; then
     refit=1
     civilians

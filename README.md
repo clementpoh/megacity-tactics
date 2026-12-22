@@ -505,10 +505,12 @@ depend on public ID and occupation. They stay on the same rig during
 evacuation. Staff keep their transit uniform.
 
 Run `scripts/build-models.sh --civilians` with Sculta and Python 3 to rebuild
-civilian heads, hair, glasses, scarves and other rigid parts, along with the
-Window that wears the same face. It keeps the skeleton, clips and skinned
-clothes from the shipped GLBs, and stops if one of those clothes has changed.
-Those edits need the full build with BoneDry.
+civilian heads, hair, clothes and accessories, along with the Window that
+shares them. It keeps the skeleton and clips from the shipped GLBs and blends
+reshaped clothes across the same joints. New garments, joints and poses need
+the full build with BoneDry. Civilians wear their own jacket, trousers and
+shoes from `civilian.sculta`. The squad and enemies keep the padded shapes
+in `body.sculta`.
 
 Edit the attachments in `art/sculta/gear/`. Run `scripts/build-models.sh --kits`
 to rebuild the helmets, packs and service numbers using Sculta and Python 3.

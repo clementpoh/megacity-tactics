@@ -1,4 +1,105 @@
-jacket = cloth(torso())
+# Everyday clothes hang closer than the padding under a combat harness. Sleeves
+# centre on the arm bones, and their caps sink into the jacket's shoulders.
+def sleeve(s,reach) = loft([
+    (-0.063,ring_profile(s*(0.104+reach),-0.034,0.016,0.018,16)),
+    (-0.058,ring_profile(s*(0.105+reach),-0.033,0.0195,0.0205,16)),
+    (-0.047,ring_profile(s*(0.107+reach*0.90),-0.030,0.0195,0.0215,16)),
+    (-0.043,ring_profile(s*(0.108+reach*0.86),-0.028,0.018,0.0195,16)),
+    (-0.030,ring_profile(s*(0.111+reach*0.76),-0.024,0.0195,0.021,16)),
+    (0.001,ring_profile(s*(0.117+reach*0.50),-0.013,0.0215,0.024,16)),
+    (0.022,ring_profile(s*(0.121+reach*0.32),-0.007,0.0225,0.0255,16)),
+    (0.036,ring_profile(s*(0.123+reach*0.21),-0.003,0.0225,0.0255,16)),
+    (0.050,ring_profile(s*(0.124+reach*0.10),0.001,0.0225,0.025,16)),
+    (0.058,ring_profile(s*0.124,0.003,0.0228,0.0255,16)),
+    (0.063,ring_profile(s*0.1235,0.004,0.023,0.026,16)),
+    (0.071,ring_profile(s*0.123,0.005,0.0232,0.026,16)),
+    (0.082,ring_profile(s*0.1215,0.006,0.023,0.0255,16)),
+    (0.106,ring_profile(s*0.117,0.005,0.024,0.0275,16)),
+    (0.134,ring_profile(s*0.1115,0.005,0.0255,0.030,16)),
+    (0.158,ring_profile(s*0.106,0.008,0.0262,0.0305,16)),
+    (0.181,ring_profile(s*0.099,0.010,0.0272,0.0315,16)),
+    (0.204,ring_profile(s*0.091,0.011,0.0275,0.0315,16)),
+    (0.223,ring_profile(s*0.082,0.011,0.0250,0.0280,16)),
+    (0.237,ring_profile(s*0.070,0.011,0.0190,0.0210,16)),
+    (0.245,ring_profile(s*0.058,0.011,0.0110,0.0130,16)),
+    (0.247,ring_profile(s*0.054,0.011,0.0060,0.0080,16))
+],segs=14) | subsurf(levels=1) | smooth(70)
+# Straight trousers, falling over the shoe.
+def trouser(s) = loft([
+    (-0.369,ring_profile(s*0.052,0.001,0.0255,0.0290,16)),
+    (-0.366,ring_profile(s*0.052,0.001,0.0270,0.0305,16)),
+    (-0.350,ring_profile(s*0.052,0.002,0.0268,0.0305,16)),
+    (-0.325,ring_profile(s*0.051,0.003,0.0275,0.0310,16)),
+    (-0.297,ring_profile(s*0.051,0.004,0.0285,0.032,16)),
+    (-0.268,ring_profile(s*0.050,0.005,0.0295,0.034,16)),
+    (-0.249,ring_profile(s*0.050,0.005,0.030,0.035,16)),
+    (-0.231,ring_profile(s*0.049,0.003,0.030,0.035,16)),
+    (-0.216,ring_profile(s*0.048,0.000,0.030,0.034,16)),
+    (-0.207,ring_profile(s*0.047,-0.002,0.030,0.034,16)),
+    (-0.200,ring_profile(s*0.047,-0.003,0.0305,0.0345,16)),
+    (-0.191,ring_profile(s*0.046,-0.003,0.031,0.035,16)),
+    (-0.182,ring_profile(s*0.046,-0.002,0.0315,0.0355,16)),
+    (-0.171,ring_profile(s*0.045,-0.001,0.032,0.037,16)),
+    (-0.151,ring_profile(s*0.044,0.000,0.034,0.040,16)),
+    (-0.117,ring_profile(s*0.044,0.001,0.037,0.044,16)),
+    (-0.078,ring_profile(s*0.043,0.003,0.040,0.048,16)),
+    (-0.046,ring_profile(s*0.042,0.005,0.041,0.050,16)),
+    (-0.012,ring_profile(s*0.041,0.008,0.041,0.050,16)),
+    (0.023,ring_profile(s*0.040,0.009,0.037,0.044,16))
+],segs=16) | subsurf(levels=1) | smooth(70)
+del("left_leg")
+del("right_leg")
+left_leg = pants(trouser(-1))
+right_leg = pants(trouser(1))
+# Slim lace-ups, turned out a little. The collar stays inside the trouser leg.
+def outline(s,y,w,d) = [(s*0.052+w*cos(2*pi*i/profile_steps)*(1-0.20*sin(2*pi*i/profile_steps))-s*0.19*d*sin(2*pi*i/profile_steps),y+d*sin(2*pi*i/profile_steps)) for i in range(profile_steps)]
+def lace_up(s) = loft([
+    (-0.392,outline(s,-0.029,0.0240,0.0555)),
+    (-0.386,outline(s,-0.029,0.0245,0.0560)),
+    (-0.378,outline(s,-0.028,0.0232,0.0530)),
+    (-0.371,outline(s,-0.023,0.0212,0.0455)),
+    (-0.364,outline(s,-0.014,0.0195,0.0345)),
+    (-0.355,outline(s,-0.004,0.0180,0.0240)),
+    (-0.340,outline(s,0.001,0.0165,0.0195)),
+    (-0.330,outline(s,0.001,0.0155,0.0185))
+],segs=24) | smooth(58)
+def welt(s) = loft([
+    (-0.400,outline(s,-0.029,0.0232,0.0550)),
+    (-0.398,outline(s,-0.029,0.0250,0.0570)),
+    (-0.391,outline(s,-0.029,0.0250,0.0570)),
+    (-0.389,outline(s,-0.029,0.0240,0.0560))
+],segs=28) | smooth(48)
+del("left_shoe")
+del("right_shoe")
+del("left_sole")
+del("right_sole")
+left_shoe = boot(lace_up(-1))
+right_shoe = boot(lace_up(1))
+left_sole = sole(welt(-1))
+right_sole = sole(welt(1))
+# Sloping shoulders over an easy waist. The rings are squarer than an ellipse,
+# so the chest runs out to the sleeves.
+def trunk(rx,y,ry) = [(
+    rx*cos(2*pi*(i+0.5)/profile_steps)*(1.22-0.22*abs(cos(2*pi*(i+0.5)/profile_steps))),
+    y+ry*sin(2*pi*(i+0.5)/profile_steps)*(1.22-0.22*abs(sin(2*pi*(i+0.5)/profile_steps)))) for i in range(profile_steps)]
+jacket = cloth(loft([
+    (-0.017,trunk(0.086,0.007,0.064)),
+    (-0.014,trunk(0.090,0.007,0.068)),
+    (-0.006,trunk(0.090,0.007,0.068)),
+    (0.024,trunk(0.086,0.009,0.062)),
+    (0.056,trunk(0.081,0.009,0.054)),
+    (0.080,trunk(0.078,0.010,0.049)),
+    (0.111,trunk(0.077,0.011,0.049)),
+    (0.142,trunk(0.079,0.011,0.052)),
+    (0.178,trunk(0.084,0.011,0.058)),
+    (0.196,trunk(0.087,0.011,0.058)),
+    (0.218,trunk(0.088,0.010,0.053)),
+    (0.233,trunk(0.084,0.010,0.046)),
+    (0.243,trunk(0.073,0.011,0.041)),
+    (0.251,trunk(0.056,0.011,0.036)),
+    (0.261,trunk(0.036,0.011,0.031)),
+    (0.264,trunk(0.025,0.011,0.024))
+],segs=22) | subsurf(levels=1) | smooth(70))
 wrist_x = 0.104
 def hand_finish(mesh) = skin(mesh)
 def hair_tone(mesh) = mesh | mat("hair",color=(hair_r,hair_g,hair_b),roughness=0.86)
@@ -58,11 +159,11 @@ def brow(s) = hair_tone(sweep(ring_profile(0,0,0.0017,0.0020,8),bezier([
 # The lids are one shell around the eyeball with an almond opening.
 def orbital(mesh,s) = mesh | rot(0,-s*3,s*17) | move(s*0.0177,-0.0335,0.3625-head_drop)
 def eye_white(s) = hair_tone(orbital(sphere(1,segs=18) | scale(0.0105,0.0065,0.0064) | smooth(72),s))
-_almond = cyl(1,1,28,axis="y",at=(0,-0.5,0)) | scale(0.0094,0.03,0.0049) | move(0,0,-0.0002)
+_almond = cyl(1,1,28,axis="y",at=(0,-0.5,0)) | scale(0.0094,0.03,0.0044) | move(0,0,-0.0007)
 def eyefold(s) = skin(orbital(sphere(1,segs=22) | scale(0.0122,0.0074,0.0079) | cut(_almond) | smooth(60),s))
 def eyelid(s) = hair_tone(orbital(sweep(ring_profile(0,0,0.0008,0.0007,8),bezier([
-    (s*-0.0092,-0.0040,0.0000),(s*-0.0055,-0.0080,0.0056),
-    (s*0.0050,-0.0080,0.0062),(s*0.0104,-0.0030,0.0010)
+    (s*-0.0092,-0.0040,-0.0004),(s*-0.0055,-0.0080,0.0046),
+    (s*0.0050,-0.0080,0.0051),(s*0.0104,-0.0030,0.0006)
 ],segs=12)) | smooth(65),s))
 left_brow = brow(-1)
 right_brow = brow(1)
@@ -102,11 +203,9 @@ def fringe() = hair_tone(
 # An open shell of hair around the back of the head. It reaches the given
 # angle on either side of the nape.
 # The points run out along the surface and back along the inside.
-def inner(i) = 0.5+0.5*(i-20.5)/abs(i-20.5)
-def swing(i,reach) = reach*(1-2*(20.5-abs(i-20.5))/20)
-def wrap(y,w,d,thick,reach) = [
-    ((w-thick*inner(i))*sin(-swing(i,reach)),y+(d-thick*inner(i))*cos(swing(i,reach))) for i in range(42)
-]
+def wrap(y,w,d,thick,reach) = [(
+    (w-thick*(0.5+0.5*(i-20.5)/abs(i-20.5)))*sin(-reach*(1-2*(20.5-abs(i-20.5))/20)),
+    y+(d-thick*(0.5+0.5*(i-20.5)/abs(i-20.5)))*cos(reach*(1-2*(20.5-abs(i-20.5))/20))) for i in range(42)]
 def long_bob() = hair_tone(loft([
     (0.308,wrap(0.007,0.0465,0.048,0.008,1.98)),
     (0.314,wrap(0.007,0.0495,0.051,0.011,2.00)),

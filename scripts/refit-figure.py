@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Swap resculpted rigid parts into a rigged figure without running BoneDry.
+"""Swap resculpted parts into a rigged figure without running BoneDry.
 
-The skeleton, clips and skinned cloth stay exactly as shipped. Heads, hair and
-other solid parts only follow one joint, so a new Sculta export of the same
-figure can replace them. A changed garment still needs a full BoneDry build.
+The skeleton and clips stay exactly as shipped. Heads, hair and other solid parts
+only follow one joint, so a new Sculta export of the same figure can replace
+them. A garment can change shape on the same skeleton: its weights are blended
+again as in the full build. New garments, joints and poses need BoneDry.
 """
 
 import argparse
@@ -19,6 +20,7 @@ rig_figure = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(rig_figure)
 
 FORMATS = {5121: "B", 5123: "H", 5125: "I", 5126: "f"}
+IDENTITY = (1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1.)
 WIDTHS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 
 
@@ -70,6 +72,15 @@ class Writer:
             self.copied[key] = len(self.accessors)
             self.accessors.append(accessor)
         return self.copied[key]
+
+    def blank(self, component, count):
+        """Reserve one VEC4 per vertex, for the joint blend to fill in."""
+        size = struct.calcsize(FORMATS[component]) * 4 * count
+        self.accessors.append({"bufferView": len(self.views), "componentType": component,
+                               "count": count, "type": "VEC4"})
+        self.views.append({"buffer": 0, "byteOffset": len(self.binary), "byteLength": size})
+        self.binary.extend(bytes(size))
+        return len(self.accessors) - 1
 
 
 def plain(material):
@@ -123,7 +134,9 @@ def refit(rigged, scene):
     changed = {name for name in new
                if name not in old or scene.shape(new[name]) != rigged.shape(old[name])
                or name in rests and not close(rests[name], matrices[name])}
-    if blocked := (skinned | posed) & (changed | (old.keys() - new.keys())):
+    # glTF ignores a skinned node's own transform, so the export must not have one.
+    reshaped = {name for name in skinned & changed & new.keys() if close(places[name], IDENTITY)}
+    if blocked := (skinned | posed) & (changed | (old.keys() - new.keys())) - reshaped:
         raise ValueError(f"Skinned or posed parts changed, rebuild with BoneDry: {sorted(blocked)}")
 
     writer, meshes, materials = Writer(), [], []
@@ -134,6 +147,9 @@ def refit(rigged, scene):
                                  scene.doc["meshes"][index]["primitives"], strict=True):
             streams = {k: writer.copy(source, v) for k, v in part["attributes"].items()
                        if not k.startswith("TEXCOORD")}
+            if name in reshaped:
+                count = source.doc["accessors"][part["attributes"]["POSITION"]]["count"]
+                streams.update(JOINTS_0=writer.blank(5123, count), WEIGHTS_0=writer.blank(5126, count))
             primitives.append({"attributes": streams, "indices": writer.copy(source, part["indices"]),
                                "material": len(materials)})
             # Each part keeps its own material, as BoneDry exports them.
@@ -145,7 +161,7 @@ def refit(rigged, scene):
     for i, node in enumerate(nodes):
         if "mesh" in node and i not in dropped:
             node["mesh"] = slots[node["name"]]
-            if node["name"] in changed:
+            if node["name"] in changed - skinned:
                 node["matrix"] = matrices[node["name"]]
     for i in dropped:
         # Leave an empty node so that the clips' node indices stay valid.
@@ -166,6 +182,9 @@ def refit(rigged, scene):
         doc.pop(key, None)
     doc.update(meshes=meshes, materials=materials, accessors=writer.accessors,
                bufferViews=writer.views, buffers=[{"byteLength": len(writer.binary)}])
+    for node in nodes:
+        if node["name"] in reshaped:
+            rig_figure.fit_cloth(doc, writer.binary, node)
     return doc, bytes(writer.binary), sorted(changed), sorted(old.keys() - new.keys())
 
 

@@ -432,8 +432,9 @@ pub(crate) fn bind(
             "Pax service band",
             &disc,
             stripe,
-            v(0., 0.114, 0.),
-            v(0.082, 0.013, 0.079),
+            // Just proud of the transit cap's own band, above the peak.
+            v(0.011, 0.124, 0.),
+            v(0.0665, 0.007, 0.0555),
             straight,
         );
         for side in [-1., 1.] {
@@ -442,9 +443,10 @@ pub(crate) fn bind(
                 "Pax epaulette",
                 &oval,
                 stripe,
-                v(0., 0.098, side * 0.107),
-                v(0.061, 0.021, 0.047),
-                straight,
+                // Lie along the slope of the shoulder seam.
+                v(0.004, 0.063, side * 0.080),
+                v(0.021, 0.006, 0.025),
+                Quat::from_rotation_x(side * 0.6),
             );
         }
     }
