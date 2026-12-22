@@ -341,17 +341,32 @@ impl Pending {
 }
 
 /// Keep the actual impacts in replay. A hidden contact cannot give away
-/// an occupant, utility or landing cell through the log or a tracer.
+/// an occupant, utility or landing cell through the log or a tracer, and an
+/// enemy out of sight cannot be named moving, guarding or falling.
 pub(super) fn visible_impact(event: &Event, before: &Before, visible: &BTreeSet<GridPos>) -> bool {
+    let seen = |id: UnitId| {
+        before
+            .actor(id)
+            .is_none_or(|u| u.side() == Side::Squad || u.cells().any(|p| visible.contains(&p)))
+    };
     match event {
         Event::Displaced { from, to, .. } => visible.contains(from) && visible.contains(to),
         Event::Slam { at, .. } | Event::StrayCivilian { at } | Event::StrayUnit { at, .. } => {
             visible.contains(at)
         }
         Event::StrayPart(part) | Event::HitCover(part) => visible.contains(&part.at),
-        Event::Prone { unit } | Event::Stood { unit } | Event::Killed { unit } => before
-            .actor(*unit)
-            .is_some_and(|u| u.side() == Side::Squad || u.cells().any(|p| visible.contains(&p))),
+        Event::Moved { unit, to } => seen(*unit) || visible.contains(to),
+        Event::Hit {
+            attacker, target, ..
+        }
+        | Event::Missed { attacker, target } => seen(*attacker) || seen(*target),
+        Event::HaymakerMiss { unit }
+        | Event::Prone { unit }
+        | Event::Stood { unit }
+        | Event::Killed { unit }
+        | Event::KnockedDown { unit }
+        | Event::Watching { unit }
+        | Event::TerrainMiss { unit, .. } => seen(*unit),
         _ => true,
     }
 }
