@@ -150,6 +150,8 @@ Coverage refers to this build. The [chapter](opening-chapter.md#playable-investi
 | 0016.enquiries | Routine leads proceed together until a cost, risk, disclosure or irreversible step requires a decision | Not built | none | none | 2026-12-20 |
 | 0016.sharing | A finished project can be given to a faction for money or standing | Not built | none | none | 2026-12-19 |
 | 0016.revelation | Three revelations gate the acts as case boards | Not built | none (proposed, not decided) | none | 2026-12-19 |
+| 0016.creatures | Every creature kind has a study and a hybrid technology | Not built | none (proposed; U8's study only) | none | 2026-12-22 |
+| 0016.live | A live specimen adds a second finding, and some kinds become capturable once dissected | Not built | none (proposed) | none | 2026-12-22 |
 | 0024.1 | Six slots, no weight, no swapping: main weapon, secondary, armour, two belt, backpack | Partly | `battle.rs` `Unit::weapon` (main weapon only) | `weapon_is_a_plain_value` | 2026-12-18 |
 | 0024.1b | The secondary slot holds a sidearm or a melee weapon, not both | Not built | none | none | 2026-12-18 |
 | 0024.2 | Ablative armour: armour points soak damage before HP | Not built | none | none | 2026-12-18 |
