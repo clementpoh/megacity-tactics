@@ -186,6 +186,41 @@ fn two_level_recording_without_a_floor_count_still_loads() {
 }
 
 #[test]
+fn version_18_tram_recordings_keep_their_own_rules_on_replay_resume_and_restart() {
+    use sim::battle::ImpactRules;
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("tram.jsonl");
+    let fixture = include_str!("../src/playtest/checkpoints/tram-exit.jsonl");
+    let mut header: serde_json::Value =
+        serde_json::from_str(fixture.lines().next().unwrap()).unwrap();
+    assert_eq!(header["version"], 18);
+    for (extraction, rules) in [(true, ImpactRules::Original), (false, ImpactRules::Current)] {
+        if !extraction {
+            // The other version 18 writer had impact rules and automatic settlement.
+            let layout = header["layout"].as_object_mut().unwrap();
+            layout.remove("extraction");
+            layout.remove("survivor");
+            layout.insert("prone_landings".into(), true.into());
+            layout.insert("haymakers".into(), true.into());
+            let start = sim::replay::SimState::trial(TrialKind::LastTram).unwrap().1;
+            header["start_hash"] = state_hash(&start).into();
+        }
+        std::fs::write(&file, format!("{header}\n")).unwrap();
+        let replay = replay_file(&file).unwrap();
+        let mut sim = BattleSim::new(sim::prototype_map::prototype_state());
+        sim.launch_trial(TrialKind::LastTram, Some(&file)).unwrap();
+        for state in [&replay, sim.state(), sim.start()] {
+            let b = state.battle().unwrap();
+            assert_eq!(b.impact_rules(), rules);
+            assert_eq!(b.extraction_enabled(), extraction);
+        }
+        sim.restart();
+        assert_eq!(sim.battle().unwrap().impact_rules(), rules);
+        assert_eq!(sim.battle().unwrap().extraction_enabled(), extraction);
+    }
+}
+
+#[test]
 fn pre_health_studies_and_trials_keep_their_injury_rules_on_load() {
     use megacity_tactics::playtest::Study;
     #[derive(Clone, Copy, PartialEq)]

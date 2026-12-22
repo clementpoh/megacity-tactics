@@ -79,6 +79,13 @@ pub struct SimState {
 }
 
 impl SimState {
+    /// Select historical impact rules only when restoring an initial state.
+    pub fn with_impact_rules(mut self, rules: crate::battle::ImpactRules) -> Self {
+        if let Some(battle) = self.battle.as_mut().filter(|_| self.tick == 0) {
+            battle.impact_rules = rules;
+        }
+        self
+    }
     /// Fixed dispatch, separate from campaign case generation and journal replay.
     pub fn east_ward() -> Option<(crate::city::MissionPlan, Self)> {
         Self::trial(crate::battle::trial::TrialKind::EastWard)

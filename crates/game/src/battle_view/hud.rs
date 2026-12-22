@@ -7,6 +7,7 @@ use super::{
 };
 use crate::View;
 use crate::keycap::{self, ENTER, ESC, KeyButton, Keycap, cap, compact};
+use crate::models::actors::has_creature_rig;
 pub(crate) mod menu;
 pub(crate) mod morning;
 use crate::camera::{CameraFocus, CameraRig, CameraTarget, squad_centre};
@@ -247,17 +248,19 @@ pub(super) fn frame_squad(
             rig.rotate(-2.65);
             rig.zoom(2.3);
             focus.0 = (5.6, 4.7);
-        } else if sim.location().is_none()
-            && start.units().any(|u| {
-                matches!(
-                    u.kind(),
-                    sim::battle::UnitKind::Stoker(_) | sim::battle::UnitKind::Bulwark
-                )
-            })
-        {
+        } else if sim.location().is_none() && start.units().any(|u| has_creature_rig(u.kind())) {
             // Keep both observers and the creature clear of the turn strip.
             let (w, h, _) = sim.state().grid().dims();
             focus.0 = (f32::from(w) * 0.5, f32::from(h) * 0.5);
+            if start
+                .units()
+                .any(|u| u.kind() == sim::battle::UnitKind::Vatborn)
+            {
+                // Leave room above the controls for a retreat and a full Haymaker.
+                focus.0 = (4.02, 5.43);
+                rig.rotate(0.09);
+                rig.zoom(-0.28);
+            }
         }
         let restored = (!sim.log().is_empty())
             .then(|| squad_active(&sim).and_then(|id| start.unit(id)))
@@ -710,13 +713,7 @@ impl Layout<'_> {
                         BackgroundColor(if active { tint } else { SLATE }),
                     ))
                     .with_children(|p| {
-                        if !self.tight
-                            && !self.orchard
-                            && !matches!(
-                                unit.kind(),
-                                sim::battle::UnitKind::Stoker(_) | sim::battle::UnitKind::Bulwark
-                            )
-                        {
+                        if !self.tight && !self.orchard && !has_creature_rig(unit.kind()) {
                             f.portrait(p, unit, 38.);
                         }
                         p.spawn(Node {
@@ -931,13 +928,40 @@ impl Layout<'_> {
                 if let Some(battle) = sim.battle() {
                     use sim::battle::{HeatOrgan, UnitKind};
                     for u in battle.units() {
-                        if u.kind() == UnitKind::Bulwark
+                        if matches!(u.kind(), UnitKind::Bulwark | UnitKind::Vatborn)
                             && battle.units().any(|a| {
                                 a.side() == Side::Squad
                                     && a.down().is_none()
                                     && a.sees_unit(sim.state().grid(), u)
                             })
                         {
+                            if u.kind() == UnitKind::Vatborn {
+                                p.spawn(f.label("VATBORN   /   Field study", 16., GOLD, true));
+                                p.spawn(f.label("Heavy forearm · House Amarant", 14., WHITE, true));
+                                p.spawn(f.label("Single tile · No front plate", 14., MINT, true));
+                                use sim::battle::{ImpactRules,PUNCH_TILES,HAYMAKER_TILES};
+                                if battle.impact_rules()==ImpactRules::Current {
+                                    p.spawn(f.label("Heavy · resists shoves", 14., MINT, true));
+                                    if u.haymaker_target().is_some() {
+                                        p.spawn(f.label(format!("HAYMAKER · {HAYMAKER_TILES} tiles"), 16., CORAL, true));
+                                        p.spawn(f.label("Leave the red tile before it swings.", 14., WHITE, true));
+                                    } else {
+                                        p.spawn(f.label(format!("Punch · {PUNCH_TILES} tile   /   Haymaker · {HAYMAKER_TILES}"), 14., CORAL, true));
+                                    }
+                                } else if battle.impact_rules()==ImpactRules::TwoTileFling {
+                                    p.spawn(f.label("Punch · throws 2 tiles", 15., CORAL, true));
+                                }
+                                if battle.impact_rules()!=ImpactRules::Original {
+                                    p.spawn(f.label("Open ground · prone. Wall slam · lose a turn.", 14., WHITE, false));
+                                }
+                                p.spawn(f.label(
+                                    format!("Graft loss · {} collateral", sim::battle::VATBORN_VALUE),
+                                    13.,
+                                    GOLD,
+                                    false,
+                                ));
+                                continue;
+                            }
                             p.spawn(f.label("BULWARK   /   Field study", 16., GOLD, true));
                             p.spawn(f.label("2×2 · House Amarant", 14., WHITE, true));
                             if let Some(agent) = squad_active(sim).and_then(|id| battle.unit(id)) {

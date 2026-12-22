@@ -42,7 +42,7 @@ The made daylight is warm and even, so the city is mostly light, warm stone and 
 - **Civic base:** ivory stone, warm white ceramic, garden green, verdigris bronze, brass. Daylight is a soft gold.
 - **Paper:** manila, off-white, and carbon-copy colours (white, canary, pink, pale blue). Ink is blue-black. **Stamp red** is the one loud colour of the bureaucracy, so it is reserved for official verdicts: approved, refused, closed, redacted.
 - **Founding concrete:** warm grey concrete, dark bronze, sodium amber.
-- **Horror:** creatures keep the colours of their picked studies (the Window's dark violet-grey chitin and clouded eyes, the Silt's olive hide and amber eyes). Beyond the creatures, the horror shows as wrong light rather than a colour: a shadow that falls toward the lamp, a patch of true night in made daylight, a colour that is too even (the paper white of a face, the blue of an unlit Canopy).
+- **Horror:** creatures keep the colours of their picked studies (the Window’s clouded eye with an amber iris, the Silt's olive hide and amber eyes). Beyond the creatures, the horror shows as wrong light rather than a colour: a shadow that falls toward the lamp, a patch of true night in made daylight, a colour that is too even (the paper white of a face, the blue of an unlit Canopy).
 
 **Readability comes first.** The tactical camera must show owner faction, cover, AP overlays and units at a glance (the tactical UX draft, PR 19). So:
 
@@ -156,7 +156,7 @@ steady. Both toggles last for the session and work independently.
 The horror is never chaos. It is order that is wrong, and the player should notice it first in the paperwork and the architecture.
 
 - **Act 1, Within: the order is quietly wrong.**
-    - Windows are commuters in a queue, holding a ticket. When one turns, the posture snaps first, like a stamp coming down, and then the body opens: the feelers and extra eyes of the picked Window study.
+    - Windows are commuters in a queue, holding a ticket. When one turns, the posture snaps first, like a stamp coming down. One eye opens. Keep the commuter’s clothes and belongings so the person is still recognisable. See the [three forms](enemies.md) and the [portrait study](../../art/concepts/window-single-eye-v1-local.png).
     - Afterimages look like carbon copies of the people who saw a horror: flat, slightly offset, in faded copy-blue.
     - Murmurations are the ornamental birds from the garden plazas, flying in shapes that are too regular.
     - Forms come back filled in, in a hand no clerk has. Missing-person reports (the act 1 opening) carry photos that are slightly blurred, always in the same way.

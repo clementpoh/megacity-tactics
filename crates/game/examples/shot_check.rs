@@ -1,9 +1,10 @@
 //! Renders the prototype battle after the squad's second unit fires at the enemy it can see
 //! from the start, so the frame shows the shot and the log shows its line.
-//!   cargo run -p megacity-tactics --example shot_check -- <output-dir> [cover|watch|stoker|stoker-large|bulwark]
+//!   cargo run -p megacity-tactics --example shot_check -- <output-dir> [cover|watch|stoker|stoker-large|bulwark|vatborn]
 //! Append `walk` after bulwark or stoker-large to capture a moving creature,
 //! one frame per file. Disable the Stoker organ first so steam cannot hide it.
 //! Append `actions` to capture plate deflection and collapse, or a live breach and vent.
+//! Use `vatborn dodge` to evade the swing, or `vatborn haymaker` to step back a tile and wait for a charged strike.
 //! Use `stoker-large defeat` for the disabled Stoker’s final collapse.
 //! The optional Pump Street duel covers a blocked shot, stray risks and a direct map shot.
 
@@ -28,6 +29,8 @@ enum CreatureCapture {
     Deflect,
     Vent,
     Defeat,
+    Vatborn,
+    Haymaker { dodge: bool },
 }
 
 impl CreatureCapture {
@@ -37,6 +40,25 @@ impl CreatureCapture {
             (Self::Bulwark | Self::Deflect, 1) => {
                 sim.launch_study(megacity_tactics::playtest::Study::Bulwark)
             }
+            (Self::Vatborn | Self::Haymaker { .. }, 1) => {
+                sim.launch_study(megacity_tactics::playtest::Study::Vatborn)
+            }
+            (Self::Haymaker { .. }, 14) => sim.send(Command::Move {
+                unit: UnitId(1),
+                to: sim::grid::GridPos { x: 3, y: 5, z: 0 },
+            }),
+            (Self::Vatborn | Self::Haymaker { .. }, 24 | 30)
+            | (Self::Haymaker { .. }, 120 | 126) => keys.press(KeyCode::Space),
+            (Self::Haymaker { dodge: true }, 106) => sim.send(Command::Move {
+                unit: UnitId(1),
+                to: sim::grid::GridPos { x: 3, y: 4, z: 0 },
+            }),
+            (Self::Haymaker { .. }, _) => {}
+            (Self::Vatborn, 128 | 153) => sim.send(Command::Shoot {
+                unit: UnitId(1),
+                target: id,
+            }),
+            (Self::Vatborn, _) => {}
             (_, 1) => sim.launch_large_stoker(),
             (Self::Deflect, 14) => sim.send(Command::AimedShot {
                 unit: UnitId(1),
@@ -82,6 +104,8 @@ fn main() {
         sim::battle::large_stoker_study()
     } else if std::env::args().nth(2).as_deref() == Some("stoker") {
         sim::battle::stoker_study()
+    } else if std::env::args().nth(2).as_deref() == Some("vatborn") {
+        sim::battle::vatborn_study()
     } else if cover {
         use sim::battle::{Battle, Side, Unit};
         use sim::ranged::CARBINE;
@@ -114,7 +138,13 @@ fn main() {
         prototype_mission(FactionId(1), 0, 0)
     };
     let mut app = App::new();
-    if let Some(mode) = std::env::args().nth(3) {
+    if std::env::args().nth(2).as_deref() == Some("vatborn") {
+        app.insert_resource(match std::env::args().nth(3).as_deref() {
+            Some("dodge") => CreatureCapture::Haymaker { dodge: true },
+            Some("haymaker") => CreatureCapture::Haymaker { dodge: false },
+            _ => CreatureCapture::Vatborn,
+        });
+    } else if let Some(mode) = std::env::args().nth(3) {
         app.insert_resource(match (std::env::args().nth(2).as_deref(), mode.as_str()) {
             (Some("bulwark"), "walk") => CreatureCapture::Bulwark,
             (Some("stoker-large"), "walk") => CreatureCapture::Stoker,
@@ -202,6 +232,10 @@ fn drive(
         mouse.reset_all();
         study.drive(*frame, &mut sim, &mut keys);
         let (name, frames) = match *study {
+            CreatureCapture::Vatborn => ("vatborn", 12..=188),
+            CreatureCapture::Haymaker { dodge } => {
+                (if dodge { "dodge" } else { "haymaker" }, 12..=188)
+            }
             CreatureCapture::Defeat => ("defeat", 179..=220),
             CreatureCapture::Deflect | CreatureCapture::Vent => ("actions", 12..=124),
             _ => ("walk", 12..=124),
@@ -215,7 +249,10 @@ fn drive(
         }
         if *frame == frames.end() + 11 {
             let id = UnitId(10);
-            if matches!(*study, CreatureCapture::Deflect | CreatureCapture::Defeat) {
+            if matches!(
+                *study,
+                CreatureCapture::Deflect | CreatureCapture::Defeat | CreatureCapture::Vatborn
+            ) {
                 assert_eq!(
                     sim.battle().unwrap().outcome(),
                     Some(sim::battle::Outcome::SquadWon)

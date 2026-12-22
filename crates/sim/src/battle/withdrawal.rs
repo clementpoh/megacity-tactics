@@ -370,6 +370,27 @@ mod tests {
     }
 
     #[test]
+    fn collision_with_a_carrier_drops_the_patient_and_hits_the_standing_agent() {
+        let (mut b, mut g) = scene(false);
+        b.apply(&mut g, PICK).unwrap();
+        // A passenger can come first in the unit list.
+        b.units.reverse();
+        let enemy = UnitId(10);
+        b.units
+            .iter_mut()
+            .find(|(u, _)| u.id == enemy)
+            .unwrap()
+            .0
+            .pos = at(2);
+        b.fling(&mut g, &mut ActionEffects::default(), at(3), enemy, 1);
+        assert!(b.has_status(A, Status::Prone));
+        assert_eq!(b.unit(A).unwrap().hp(), 10 - terrain::SLAM_DAMAGE);
+        assert!(!b.carrying(A));
+        assert_eq!(b.unit(B).unwrap().pos(), at(1));
+        assert_eq!(b.unit(B).unwrap().down(), Some(Down::Bleeding(3)));
+    }
+
+    #[test]
     fn a_shared_cell_takes_one_blast_hit_per_person() {
         let (mut b, mut g) = scene(false);
         b.apply(&mut g, PICK).unwrap();

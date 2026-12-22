@@ -7,7 +7,9 @@
 
 mod awareness;
 mod bulwark;
+mod vatborn;
 pub use bulwark::{BULWARK_HP, BULWARK_SEED, BULWARK_VALUE, bulwark_study};
+pub use vatborn::{VATBORN_HP, VATBORN_SEED, VATBORN_VALUE, vatborn_study};
 mod casualties;
 mod encoding;
 mod footprint;
@@ -24,7 +26,9 @@ pub use stoker::{
 mod terrain;
 pub mod trial;
 pub mod ward;
-pub use terrain::{Landing, SHOVE_AP, fall_damage};
+pub use terrain::{
+    HAYMAKER_TILES, ImpactRules, Landing, PUNCH_TILES, SHOVE_AP, STAND_AP, beyond, fall_damage,
+};
 
 use crate::ap::{Ap, UNITS_PER_AP};
 use crate::civilians::{Act, Civilian, CivilianId, Crowd, EVACUATE_AP, EvacuateError, Noise};
@@ -73,13 +77,14 @@ pub enum UnitKind {
     Window,
     Stoker(HeatOrgan),
     Bulwark,
+    Vatborn,
 }
 
 impl UnitKind {
     pub fn is_horror(self) -> bool {
         matches!(
             self,
-            Self::Silt | Self::Window | Self::Stoker(_) | Self::Bulwark
+            Self::Silt | Self::Window | Self::Stoker(_) | Self::Bulwark | Self::Vatborn
         )
     }
 }
@@ -132,11 +137,12 @@ pub const BURN_TURNS: u8 = 3;
 /// Skipped turns a knockdown lasts before the unit stands up (ADR 0009, provisional).
 pub const KNOCKDOWN_TURNS: u8 = 1;
 
-/// A condition on a unit that lasts for a fixed number of its turns (ADR 0009).
+/// A timed condition or a posture that lasts until recovery (ADR 0009).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Status {
     Burning,
     KnockedDown,
+    Prone,
 }
 
 /// A status and how many of its turns are left.
@@ -250,6 +256,8 @@ pub struct Unit {
     hp: u16,
     initiative: u8,
     kind: UnitKind,
+    heavy_armour: bool,
+    haymaker: Option<GridPos>,
     conditions: Vec<Condition>,
     /// Which way the unit faces (ADR 0019). `All` by default: all-round sight.
     facing: crate::fog::Facing,
@@ -278,6 +286,8 @@ impl Unit {
             initiative,
             footprint: Footprint::Single,
             kind: UnitKind::Standard,
+            heavy_armour: false,
+            haymaker: None,
             conditions: Vec::new(),
             facing: crate::fog::Facing::All,
             weapon: None,
@@ -520,6 +530,7 @@ impl Command {
 pub enum BattleError {
     HandsFull,
     Unavailable,
+    ResistsShove,
     NotActive,
     UnknownUnit,
     NotEnoughAp,
@@ -604,6 +615,7 @@ impl Patrol {
 pub struct Battle {
     withdrawal: Option<withdrawal::Withdrawal>,
     trial: Option<trial::Trial>,
+    pub(crate) impact_rules: ImpactRules,
     pub(crate) pressure: Option<crate::pressure::Conditions>,
     leads: std::collections::BTreeMap<UnitId, awareness::Lead>,
     lineup: Option<crate::soldiers::Lineup>,
@@ -672,6 +684,7 @@ impl Battle {
         let mut battle = Self {
             withdrawal: None,
             trial: None,
+            impact_rules: ImpactRules::Current,
             pressure: None,
             leads: Default::default(),
             lineup: None,
@@ -1203,6 +1216,9 @@ impl Battle {
                 self.skip_active_turn(grid, &mut effects);
             } else if actor != self.active() {
                 self.advance_turn(grid, &mut effects);
+            } else if let Some(id) = self.active() {
+                // A drop or a reaction can put the acting unit on the ground.
+                self.stand_if_ready(id, &mut effects);
             }
         }
         if let Command::Move { unit, .. }
@@ -1380,7 +1396,7 @@ impl Battle {
             Some(Status::KnockedDown) => {
                 let _ = self.knock_down(grid, effects, id);
             }
-            None => {}
+            Some(Status::Prone) | None => {}
         }
     }
 
@@ -1628,6 +1644,7 @@ impl Battle {
     /// Face `facing`, at `TURN_AP` (ADR 0019). A refused turn changes nothing.
     fn turn(&mut self, id: UnitId, facing: crate::fog::Facing) -> Result<(), BattleError> {
         self.require_active(id)?;
+        self.require_up(id)?;
         let ap = self
             .ap_of(id)
             .spend(TURN_UNITS)
@@ -1693,6 +1710,7 @@ impl Battle {
         }
         if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
             u.pos = to;
+            u.haymaker = None;
             // A unit faces the way it moved (ADR 0019): the step's direction, when it is one
             // of the eight. A stair step between levels leaves the facing as it was.
             if let Some(dir) = facing_of_step(from, to) {
@@ -1706,7 +1724,7 @@ impl Battle {
 
     fn attack(
         &mut self,
-        grid: &TileGrid,
+        grid: &mut TileGrid,
         effects: &mut ActionEffects,
         id: UnitId,
         target: UnitId,
@@ -1721,12 +1739,19 @@ impl Battle {
         let (from, at) = attacker
             .contact(grid, &victim)
             .ok_or(BattleError::OutOfRange)?;
+        if attacker.haymaker.is_some_and(|cell| !victim.occupies(cell)) {
+            return Err(BattleError::OutOfRange);
+        }
         let ap = self
             .ap_of(id)
             .spend(u16::from(ATTACK_AP) * UNITS_PER_AP)
             .ok_or(BattleError::NotEnoughAp)?;
         self.set_ap(id, ap);
         face_target(&mut self.units, id, from, at);
+        // The cloned attacker retains the charge for this hit only.
+        if attacker.haymaker.is_some() {
+            self.set_haymaker(id, None);
+        }
         // Melee is quiet, but seen, hit or miss (ADR 0025).
         effects.acts.push(Act {
             at,
@@ -1741,6 +1766,20 @@ impl Battle {
             });
             return Ok(());
         }
+        self.melee_hit(grid, effects, &attacker, &victim, from);
+        Ok(())
+    }
+
+    fn melee_hit(
+        &mut self,
+        grid: &mut TileGrid,
+        effects: &mut ActionEffects,
+        attacker: &Unit,
+        victim: &Unit,
+        from: GridPos,
+    ) {
+        let id = attacker.id;
+        let target = victim.id;
         let damage = victim.impact_damage(from, ATTACK_DAMAGE);
         if damage > 0 && attacker.side == Side::Squad && victim.hp > 0 {
             self.assist(id, target);
@@ -1755,8 +1794,41 @@ impl Battle {
             self.lethal(target, effects);
         } else if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == target) {
             u.hp = remaining;
+            if attacker.kind == UnitKind::Vatborn && damage > 0 {
+                let tiles = self.punch_distance(attacker, victim);
+                if tiles > 0 {
+                    self.fling(grid, effects, from, target, tiles);
+                }
+            }
         }
-        Ok(())
+    }
+
+    /// Project an adjacent Vatborn hit without spending AP or drawing a roll.
+    /// Like blast_motion, the view must filter the result through squad sight.
+    pub fn vatborn_impact(
+        &self,
+        grid: &TileGrid,
+        attacker: UnitId,
+        target: UnitId,
+    ) -> Option<Vec<Event>> {
+        let a = self.unit(attacker)?;
+        let victim = self.unit(target)?;
+        if self.impact_rules == ImpactRules::Original
+            || a.kind != UnitKind::Vatborn
+            || a.haymaker.is_some_and(|cell| !victim.occupies(cell))
+            || a.side == victim.side
+            || a.down.is_some()
+            || victim.down.is_some()
+        {
+            return None;
+        }
+        let (from, _) = a.contact(grid, victim)?;
+        let mut projected = self.clone();
+        let mut board = grid.clone();
+        let mut effects = ActionEffects::default();
+        projected.melee_hit(&mut board, &mut effects, a, victim, from);
+        projected.resolve_hazards(&mut board, &mut effects);
+        Some(effects.events)
     }
 
     fn set_watch(&mut self, id: UnitId, reactions: u8) {
@@ -1961,6 +2033,7 @@ impl Battle {
     }
 
     fn end_turn(&mut self, grid: &mut TileGrid, effects: &mut ActionEffects) {
+        self.prepare_haymaker(grid, effects);
         self.round.finish_turn();
         self.advance_turn(grid, effects);
     }
@@ -1991,7 +2064,7 @@ impl Battle {
                     Some(Status::KnockedDown) => {
                         let _ = self.record_knockdown(effects, id);
                     }
-                    None => {}
+                    Some(Status::Prone) | None => {}
                 }
                 self.tick_burn(id, effects);
                 if self.active() != Some(id) {
@@ -2009,6 +2082,7 @@ impl Battle {
             if !resume {
                 self.set_ap(id, self.ap_of(id).begin_turn());
             }
+            self.stand_if_ready(id, effects);
             return;
         }
     }
@@ -2143,6 +2217,8 @@ impl Battle {
     ) -> Result<(), BattleError> {
         self.drop_agent(id);
         self.set_watch(id, 0);
+        self.clear_prone(id);
+        self.set_haymaker(id, None);
         let was_down = self.is_knocked_down(id);
         self.add_condition(id, Status::KnockedDown, KNOCKDOWN_TURNS)?;
         if !was_down {
@@ -2170,6 +2246,9 @@ impl Battle {
     fn require_up(&self, id: UnitId) -> Result<(), BattleError> {
         if self.is_knocked_down(id) {
             Err(BattleError::KnockedDown)
+        } else if self.has_status(id, Status::Prone) {
+            // Automatic standing already spent its cost if affordable.
+            Err(BattleError::NotEnoughAp)
         } else {
             Ok(())
         }
@@ -2239,9 +2318,12 @@ impl Battle {
         }
         self.drop_agent(id);
         self.drop_register(id);
-        if self.unit(id).is_some_and(|u| u.kind == UnitKind::Bulwark) {
-            effects.amarant_loss = effects.amarant_loss.saturating_add(BULWARK_VALUE);
-        }
+        let loss = match self.unit(id).map(Unit::kind) {
+            Some(UnitKind::Bulwark) => BULWARK_VALUE,
+            Some(UnitKind::Vatborn) => VATBORN_VALUE,
+            _ => 0,
+        };
+        effects.amarant_loss = effects.amarant_loss.saturating_add(loss);
         effects.events.push(Event::Killed { unit: id });
         self.units.retain(|(u, _)| u.id != id);
         self.round.remove(id);

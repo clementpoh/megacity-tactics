@@ -10,125 +10,258 @@ use super::fall::UnitFall;
 use super::motion::{CombatPlayback, WalkMotion};
 
 // The base of the head in window.sculta, converted from Sculta's Z-up coordinates.
-const NECK: Vec3 = Vec3::new(-0.012, 0.288, 0.005);
-const LEFT_SHOULDER: Vec3 = Vec3::new(-0.084, 0.265, -0.053);
-const RIGHT_SHOULDER: Vec3 = Vec3::new(0.078, 0.265, -0.039);
+const NECK: Vec3 = Vec3::new(0., 0.274, -0.009);
+const LEFT_SHOULDER: Vec3 = Vec3::new(-0.093, 0.222, 0.011);
+const RIGHT_SHOULDER: Vec3 = Vec3::new(0.093, 0.222, 0.011);
 const HOLD_END: f32 = 0.10;
 const SNAP_END: f32 = 0.20;
 const REVEAL_END: f32 = 0.60;
-const BODY_PARTS: [&str; 7] = [
+const BODY_PARTS: [&str; 5] = [
     "window_body",
     "window_arm_left",
     "window_arm_right",
     "window_leg_left",
     "window_leg_right",
-    "window_left_fan",
-    "window_right_fan",
 ];
 const LEFT_HIP: Vec3 = Vec3::new(-0.041, 0.014, 0.);
 const RIGHT_HIP: Vec3 = Vec3::new(0.041, 0.014, 0.);
 
-#[derive(Component)]
-pub(crate) struct WindowBody([Entity; BODY_PARTS.len()]);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Form {
+    Witness,
+    Aperture,
+    Hollow,
+}
 
-type RevealPose = fn(f32) -> Transform;
-const SCENE_PARTS: [(&str, RevealPose); 6] = [
-    ("window_head", head_pose),
-    ("window_forehead_eyes", |time| eye_pose(time, 0.407, 0.15)),
-    ("window_jaw_eyes", |time| eye_pose(time, 0.345, 0.24)),
-    ("window_neck_eyes", |time| eye_pose(time, 0.270, 0.34)),
-    ("window_tendrils", |time| {
-        tendril_pose(time, LEFT_SHOULDER, 1.)
-    }),
-    ("window_tendrils_right", |time| {
-        tendril_pose(time, RIGHT_SHOULDER, -1.)
-    }),
-];
+impl Form {
+    fn choose(seed: u64, id: sim::turn::UnitId) -> Self {
+        // A private draw, keyed to the initial mission and identity. Never
+        // sample the live sequence or depend on scene load / iteration order.
+        let mut draw = sim::replay::Rng::new(seed ^ (u64::from(id.0) << 32));
+        match draw.next_u64() % 3 {
+            0 => Self::Witness,
+            1 => Self::Aperture,
+            _ => Self::Hollow,
+        }
+    }
+
+    fn shell(self) -> &'static str {
+        match self {
+            Self::Witness => "witness",
+            Self::Aperture => "aperture",
+            Self::Hollow => "hollow",
+        }
+    }
+
+    // Wait for the neck snap, then roll the eye out of its socket. The
+    // Aperture catches halfway open and the Hollow emerges last.
+    fn opening(self, t: f32) -> f32 {
+        match self {
+            Self::Witness => ease((t - 0.12) / 0.23),
+            Self::Aperture => 0.38 * ease((t - 0.15) / 0.12) + 0.62 * ease((t - 0.32) / 0.18),
+            Self::Hollow => ease((t - 0.27) / 0.33),
+        }
+    }
+
+    fn gaze(self, t: f32, phase: f32, free: f32) -> (Transform, Transform) {
+        let open = self.opening(t);
+        let idle = free * ease((t - 0.41) / 0.19);
+        let (height, forward, size, yaw, pitch, tilt) = match self {
+            Self::Witness => {
+                // Alternate long fixations and quick sweeps.
+                let scan = (3.5 * (phase * 0.68).sin()).tanh();
+                (
+                    0.35,
+                    0.042,
+                    1.22,
+                    0.39 * scan,
+                    0.11 * (phase * 1.3).cos(),
+                    0.06 * scan,
+                )
+            }
+            Self::Aperture => {
+                let twitch = ((phase * 0.83).sin().max(0.)).powi(24);
+                (
+                    0.345,
+                    0.039,
+                    0.72,
+                    -0.15 + 0.32 * twitch,
+                    0.05 * phase.sin(),
+                    -0.19 * twitch,
+                )
+            }
+            Self::Hollow => (
+                0.353,
+                0.047,
+                0.44,
+                0.09 * (phase * 0.37).sin(),
+                0.05 * (phase * 0.31).cos(),
+                0.,
+            ),
+        };
+        let snap = head_pose(t);
+        // Counter the forward hunch so the socket remains readable from above.
+        let roll = if self == Self::Aperture {
+            0.37 * open
+        } else {
+            0.
+        };
+        let head = pivot_pose(
+            NECK,
+            snap.rotation
+                * Quat::from_euler(
+                    EulerRot::YXZ,
+                    yaw * idle * 0.38,
+                    -0.47 * open + pitch * idle,
+                    roll + tilt * idle,
+                ),
+        );
+        // Keep the opening on the diagonal of the Aperture's lids. Its
+        // visible slit widens in two beats. The Hollow instead advances
+        // from the back of the cavity and the Witness rolls out at once.
+        let (depth, scale, angle) = match self {
+            Self::Aperture => (
+                0.008,
+                Vec3::new(0.65 + 0.35 * open, 0.04 + 0.96 * open, 0.72 + 0.28 * open),
+                41_f32.to_radians() * (1. - open),
+            ),
+            Self::Hollow => (0.022, Vec3::splat(0.36 + 0.64 * open), 0.),
+            Self::Witness => (0.013, Vec3::splat(0.48 + 0.52 * open), 0.),
+        };
+        let rotation = Quat::from_euler(EulerRot::YXZ, yaw * idle, -0.095 + pitch * idle, angle);
+        let eye = Transform::from_xyz(0., height, forward - depth * (1. - open))
+            .with_rotation(rotation)
+            .with_scale(scale * size);
+        (head, eye)
+    }
+}
+
+#[derive(Component)]
+pub(crate) struct WindowBody {
+    limbs: [Entity; BODY_PARTS.len()],
+    face: [Entity; 5],
+    form: Form,
+}
 
 /// Lives on the marker so the reveal clock survives a scene reload.
 #[derive(Component, Default)]
 pub struct WindowReveal {
     elapsed: f32,
-    parts: [Option<Entity>; SCENE_PARTS.len()],
+}
+
+type Part<'a> = (&'a Name, &'a mut Transform, &'a mut Visibility);
+
+impl WindowBody {
+    fn pose_face(&self, parts: &mut Query<Part>, elapsed: f32, phase: f32, free: f32) {
+        let [neck, human, hair, shell, globe] = self.face;
+        let (head, eye) = self.form.gaze(elapsed, phase, free);
+        let opening = self.form.opening(elapsed);
+        let change = ease((elapsed - HOLD_END) / 0.16);
+        let human_size = 1. - 0.99 * change;
+        let center = Vec3::Y * 0.345;
+        let scale = |s: Vec3| Transform::from_translation(center - center * s).with_scale(s);
+        let spread = match self.form {
+            Form::Witness => Vec3::splat(0.68 + 0.32 * opening),
+            Form::Aperture => Vec3::new(1., 0.82 + 0.18 * opening, 0.67 + 0.33 * opening),
+            Form::Hollow => Vec3::new(0.78 + 0.22 * change, 0.65 + 0.35 * change, 1.),
+        };
+        let turned = change > 0.32;
+        for (entity, pose, visible) in [
+            (neck, head, true),
+            (human, scale(Vec3::splat(human_size)), !turned),
+            (
+                hair,
+                Transform::IDENTITY,
+                !turned || self.form == Form::Aperture,
+            ),
+            (shell, scale(spread), turned),
+            (globe, eye, turned && opening > 0.),
+        ] {
+            if let Ok((_, mut transform, mut visibility)) = parts.get_mut(entity) {
+                transform.set_if_neq(pose);
+                visibility.set_if_neq(if visible {
+                    Visibility::Inherited
+                } else {
+                    Visibility::Hidden
+                });
+            }
+        }
+    }
 }
 
 pub(crate) fn bind_window_reveal(
     event: On<WorldInstanceReady>,
     mut commands: Commands,
-    actors: Query<&ActorLook>,
-    mut reveals: Query<&mut WindowReveal>,
+    actors: Query<(&ActorLook, &UnitMarker, Option<&WindowReveal>)>,
+    sim: Res<crate::battle_view::BattleSim>,
     children: Query<&Children>,
-    mut parts: Query<(&Name, &mut Transform)>,
+    mut parts: Query<Part>,
 ) {
-    if !actors
-        .get(event.entity)
-        .is_ok_and(|look| look.0 == Actor::Window)
-    {
+    let Ok((look, marker, reveal)) = actors.get(event.entity) else {
+        return;
+    };
+    if look.0 != Actor::Window {
         return;
     }
-    let mut reveal = reveals.get_mut(event.entity).ok();
-    if let Some(reveal) = reveal.as_deref_mut() {
-        reveal.parts = [None; SCENE_PARTS.len()];
-    }
-    let elapsed = reveal.as_ref().map_or(REVEAL_END, |reveal| reveal.elapsed);
-    let mut body = [None; BODY_PARTS.len()];
+    let form = Form::choose(sim.start().rng_position(), marker.0);
+    let mut limbs = [None; BODY_PARTS.len()];
+    let mut face = [None; 5];
+    let labels = [
+        "window_head",
+        "human_face",
+        "human_hair",
+        form.shell(),
+        "window_eye",
+    ];
     for child in children.iter_descendants(event.entity) {
-        let Ok((name, mut transform)) = parts.get_mut(child) else {
+        let Ok((name, _, mut visibility)) = parts.get_mut(child) else {
             continue;
         };
-        if let Some(index) = BODY_PARTS.iter().position(|part| *part == name.as_str()) {
-            body[index] = Some(child);
+        let label = name.as_str();
+        if let Some(i) = BODY_PARTS.iter().position(|&s| s == label) {
+            limbs[i] = Some(child);
         }
-        if let Some(part) = SCENE_PARTS
-            .iter()
-            .position(|(label, _)| *label == name.as_str())
-        {
-            *transform = SCENE_PARTS[part].1(elapsed);
-            if let Some(reveal) = reveal.as_deref_mut() {
-                reveal.parts[part] = Some(child);
-            }
+        if let Some(i) = labels.iter().position(|&s| s == label) {
+            face[i] = Some(child);
+        } else if matches!(label, "witness" | "aperture" | "hollow") {
+            *visibility = Visibility::Hidden;
         }
     }
-    if let [
-        Some(torso),
-        Some(left_arm),
-        Some(right_arm),
-        Some(left_leg),
-        Some(right_leg),
-        Some(left_fan),
-        Some(right_fan),
-    ] = body
-    {
-        commands.entity(event.entity).insert(WindowBody([
-            torso, left_arm, right_arm, left_leg, right_leg, left_fan, right_fan,
-        ]));
-    }
+    let (
+        [Some(torso), Some(la), Some(ra), Some(ll), Some(rl)],
+        [
+            Some(head),
+            Some(human),
+            Some(hair),
+            Some(shell),
+            Some(globe),
+        ],
+    ) = (limbs, face)
+    else {
+        warn!("Window scene is missing a joint");
+        commands.entity(event.entity).remove::<WindowReveal>();
+        return;
+    };
+    let body = WindowBody {
+        limbs: [torso, la, ra, ll, rl],
+        face: [head, human, hair, shell, globe],
+        form,
+    };
+    body.pose_face(&mut parts, reveal.map_or(REVEAL_END, |r| r.elapsed), 0., 0.);
+    commands.entity(event.entity).insert(body);
 }
 
 pub(crate) fn play_window_reveals(
     mut commands: Commands,
     time: Res<Time>,
-    mut reveals: Query<(Entity, &mut WindowReveal)>,
-    mut transforms: Query<&mut Transform>,
+    mut reveals: Query<(Entity, &WindowBody, &mut WindowReveal)>,
+    transforms: Query<&Transform>,
 ) {
-    for (marker, mut reveal) in &mut reveals {
-        // Start when the model is ready, and pause if the asset is reloading.
-        if reveal
-            .parts
-            .iter()
-            .flatten()
-            .all(|&part| !transforms.contains(part))
-        {
+    for (marker, body, mut reveal) in &mut reveals {
+        if !transforms.contains(body.face[0]) {
             continue;
         }
         reveal.elapsed += time.delta_secs();
-        for ((_, pose), part) in SCENE_PARTS.into_iter().zip(reveal.parts) {
-            if let Some(part) = part
-                && let Ok(mut transform) = transforms.get_mut(part)
-            {
-                *transform = pose(reveal.elapsed);
-            }
-        }
         if reveal.elapsed >= REVEAL_END {
             commands.entity(marker).remove::<WindowReveal>();
         }
@@ -145,7 +278,7 @@ pub(crate) fn pose_windows(
         &UnitFall,
     )>,
     playback: Res<CombatPlayback>,
-    mut transforms: Query<&mut Transform>,
+    mut transforms: Query<Part>,
 ) {
     for (marker, body, motion, reveal, fall) in &bodies {
         let hunch = reveal.map_or(1., |reveal| ease((reveal.elapsed - HOLD_END) / 0.35));
@@ -167,19 +300,14 @@ pub(crate) fn pose_windows(
             (windup, contact)
         });
 
-        // The upper feelers trail the shoulder, then keep searching independently.
-        // Leave the parent groups to the one-shot reveal.
         let phase = time.elapsed_secs() * 3.1 + f32::from(marker.0.0);
-        let free = hunch * (1. - fall.weights().into_iter().sum::<f32>()) * (1. - lunge);
-        let fan = |pivot, side: f32| {
-            let wave = (phase + side * 0.9).sin() + 0.35 * (phase * 2.3 - side).sin();
-            let spread = 0.19 * wave * free + 0.35 * windup - 0.42 * lunge;
-            let drag = 0.13 * free * (phase * 0.61 + side).cos() - 0.32 * stride;
-            pivot_pose(
-                pivot,
-                Quat::from_rotation_y(side * drag) * Quat::from_rotation_z(side * spread),
-            )
-        };
+        let free = (1. - fall.weights().into_iter().sum::<f32>()) * (1. - lunge);
+        body.pose_face(
+            &mut transforms,
+            reveal.map_or(REVEAL_END, |r| r.elapsed),
+            phase,
+            free,
+        );
         let torso = Quat::from_euler(
             EulerRot::XYZ,
             0.25 * hunch + 0.14 * stride - 0.22 * windup + 0.53 * lunge,
@@ -199,11 +327,9 @@ pub(crate) fn pose_windows(
             ),
             pivot_pose(LEFT_HIP, Quat::from_rotation_x(-0.59 * sway + 0.12 * lunge)),
             pivot_pose(RIGHT_HIP, Quat::from_rotation_x(0.49 * sway - 0.19 * lunge)),
-            fan(LEFT_SHOULDER, 1.),
-            fan(RIGHT_SHOULDER, -1.),
         ];
-        for (part, pose) in body.0.into_iter().zip(poses) {
-            if let Ok(mut transform) = transforms.get_mut(part)
+        for (part, pose) in body.limbs.into_iter().zip(poses) {
+            if let Ok((_, mut transform, _)) = transforms.get_mut(part)
                 && *transform != pose
             {
                 *transform = pose;
@@ -219,22 +345,6 @@ fn pivot_pose(pivot: Vec3, rotation: Quat) -> Transform {
 fn ease(t: f32) -> f32 {
     let t = t.clamp(0., 1.);
     t * t * (3. - 2. * t)
-}
-
-fn eye_pose(elapsed: f32, height: f32, opens_at: f32) -> Transform {
-    let aperture = 0.04 + 0.96 * ease((elapsed - opens_at) / 0.15);
-    Transform::from_xyz(0., height * (1. - aperture), 0.).with_scale(Vec3::new(1., aperture, 1.))
-}
-
-fn tendril_pose(elapsed: f32, shoulder: Vec3, side: f32) -> Transform {
-    let start = if side > 0. { HOLD_END } else { SNAP_END };
-    let t = ((elapsed - start) / (REVEAL_END - start)).clamp(0., 1.);
-    // Overshoot before settling. Both sides finish on the same frame.
-    let unfurl =
-        1. - ease(t / 0.72) - 0.16 * ease((t - 0.42) / 0.30) * (1. - ease((t - 0.72) / 0.28));
-    let bend =
-        Quat::from_rotation_y(0.65 * side * unfurl) * Quat::from_rotation_z(-0.75 * side * unfurl);
-    Transform::from_translation(shoulder - bend * shoulder).with_rotation(bend)
 }
 
 fn head_pose(elapsed: f32) -> Transform {

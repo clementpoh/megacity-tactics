@@ -118,7 +118,13 @@ impl Attempt {
                 || self.chosen.as_ref() != Some(&badges)
                 || !(self.specialists && self.spotting && self.layout.extraction)
                 || self.layout
-                    != Layout::capture(plan.city_seed, &city.campaign.start_operation(plan))
+                    != Layout::capture(
+                        plan.city_seed,
+                        &city
+                            .campaign
+                            .start_operation(plan)
+                            .with_impact_rules(self.layout.impact_rules()),
+                    )
             {
                 return Err(invalid("invalid Morning Shift checkpoint"));
             }

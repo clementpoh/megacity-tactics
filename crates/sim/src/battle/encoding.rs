@@ -106,9 +106,19 @@ impl Unit {
                 UnitKind::Stoker(super::HeatOrgan::Exposed) => 4,
                 UnitKind::Stoker(super::HeatOrgan::Disabled) => 5,
                 UnitKind::Bulwark => 6,
+                UnitKind::Vatborn => 7,
             });
         }
         if !legacy {
+            if self.heavy_armour {
+                h.write_u64(0x48454156);
+            }
+            if let Some(cell) = self.haymaker {
+                h.write_u64(0x4841594D);
+                h.write_u64(u64::from(cell.x));
+                h.write_u64(u64::from(cell.y));
+                h.write_u64(u64::from(cell.z));
+            }
             if self.deeds.is_none() && self.watching() {
                 h.write_u64(0x57415443);
             }

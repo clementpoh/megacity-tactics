@@ -9,7 +9,7 @@ use sim::battle::HeatOrgan;
 /// Let the last eighth-turn overlap the windup. Even the slower Bulwark
 /// can finish that much rotation before the strike reaches contact.
 pub(super) fn pivoting(unit: &sim::battle::Unit, rotation: Quat) -> bool {
-    if !matches!(unit.kind(), UnitKind::Stoker(_) | UnitKind::Bulwark) {
+    if !has_creature_rig(unit.kind()) {
         return false;
     }
     unit.facing().step().is_some_and(|(x, z)| {
@@ -95,7 +95,7 @@ pub(super) fn bind(
     materials: Query<(&GltfMaterialName, &MeshMaterial3d<StandardMaterial>)>,
 ) {
     let root = event.entity;
-    let Ok(ActorLook(Actor::Stoker | Actor::Bulwark, _)) = actors.get(root) else {
+    let Ok(ActorLook(Actor::Stoker | Actor::Bulwark | Actor::Vatborn, _)) = actors.get(root) else {
         return;
     };
     let mut parts = HashMap::new();

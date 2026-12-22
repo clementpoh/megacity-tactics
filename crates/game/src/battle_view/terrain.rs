@@ -202,11 +202,18 @@ impl Item {
                     if let Some(t) = b.unit(target) {
                         let (from, at) = actor.contact(g, t).unwrap_or((actor.pos(), t.pos()));
                         let chance = t.melee_chance(from, at);
-                        aim.text = Some(if t.plated_from(from) {
+                        let mut text = if t.plated_from(from) {
                             format!("{} · Front plate · 0 damage", self.title())
                         } else {
                             format!("{} · {chance}% hit", self.title())
-                        });
+                        };
+                        if let Some(risk) =
+                            targeting::fling_risk(&mut aim.overlay, g, b, memory, actor, t)
+                        {
+                            text.push('\n');
+                            text.push_str(&risk);
+                        }
+                        aim.text = Some(text);
                     }
                 }
                 _ => {
@@ -734,7 +741,9 @@ pub(super) fn choices(
         } else if let Some(u) = occupant {
             format!(
                 "{} {}  ·  {} HP",
-                if u.kind() == sim::battle::UnitKind::Bulwark {
+                if u.kind() == sim::battle::UnitKind::Vatborn {
+                    "Vatborn   ·   E"
+                } else if u.kind() == sim::battle::UnitKind::Bulwark {
                     "Bulwark 2×2   ·   E"
                 } else if u.footprint() == sim::battle::Footprint::Square {
                     "Stoker 2×2   ·   E"
@@ -875,7 +884,7 @@ fn forecast(
             {
                 aim.overlay.sound(deck, sim::civilians::Noise::Crash);
             }
-            for event in events {
+            for &event in &events {
                 use sim::events::Event;
                 match event {
                     Event::Displaced { from, to, damage } if memory.visible.contains(&to) => {
@@ -888,6 +897,9 @@ fn forecast(
                         ));
                         if from.z != to.z {
                             text.push_str(&format!(" · {damage} damage"));
+                        }
+                        if let Some(u) = b.units().find(|u| u.pos() == from) {
+                            text.push_str(&targeting::landing_note(&events, u.id()));
                         }
                         if let Some(surface) = g.surface(to) {
                             text.push_str(&format!(" · {surface:?}"));

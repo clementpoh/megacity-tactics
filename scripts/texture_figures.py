@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Bake base color and roughness atlases for the Sculta cast, after rigging."""
 
-from math import cos, hypot, sin, tau
+from math import atan2, cos, hypot, sin, tau
 from pathlib import Path
 import sys
 
@@ -208,6 +208,23 @@ def shell(u, v, g):
     return value+0.24*band, value+0.14*band, value-0.10*band, 0.76 + mottling
 
 
+def watching_eye(u, v, g):
+    # Pearl sclera, amber radial fibres and a dark limbal ring. The eye
+    # rotates as a single mesh so the iris follows the gaze.
+    x, y = 2*u-1, 2*v-1
+    r, a = hypot(x, y), atan2(y, x)
+    if hypot(x+0.17, y+0.23) < 0.089 or hypot(x+0.043, y+0.31) < 0.026:
+        return 1., 1., 0.98, 0.32
+    if r < 0.28:
+        return 0.058, 0.045, 0.067, 0.57
+    if r < 0.57:
+        fibre = 0.13*sin(48*a + 2*sin(16*a) + 8*r) + 0.12*g
+        value = 0.78 + fibre + 0.18*y - 0.53*line(r, 0.56, 0.072)
+        return value, value*0.75, value*0.39, 0.74
+    value = 0.96 - 0.33*r**5 + 0.09*noise(12*u, 9*v) + 0.024*g
+    return value, value-0.04, value-0.13, 0.85
+
+
 def iris(u, v, g):
     r = hypot(u-0.5, v-0.5)
     if hypot(u-0.425, v-0.395) < 0.068:
@@ -235,6 +252,7 @@ FINISHES = {
     shell: ("overlapping olive shell",),
     hide: ("silt-stained hide", "sand-colored folds"),
     iris: ("clouded eye",),
+    watching_eye: ("watching eye",),
 }
 SURFACES = {name: recipe for recipe, names in FINISHES.items() for name in names}
 

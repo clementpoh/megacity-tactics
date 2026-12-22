@@ -1248,3 +1248,176 @@ fn check_orchard_departure(study: megacity_tactics::playtest::Study) {
     assert_eq!(b.outcome(), None);
     assert!(shows(&mut app, "1 out"));
 }
+
+#[test]
+fn vatborn_study_shows_the_cost_and_replays_after_restart() {
+    use megacity_tactics::playtest::{Study, replay_file};
+    use sim::replay::state_hash;
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = battle();
+    let mut sim = app.world_mut().resource_mut::<BattleSim>();
+    sim.record_to(dir.path().into());
+    sim.launch_study(Study::Vatborn);
+    let start = state_hash(sim.state());
+    app.update();
+    press(&mut app, KeyCode::Tab);
+    app.update();
+    assert!(shows(&mut app, "Vatborn"));
+    assert!(shows(&mut app, "No front plate"));
+    assert!(shows(&mut app, "Punch · 1 tile"));
+    assert!(shows(&mut app, "25 collateral"));
+    assert!(shows(&mut app, "2 AP · 4 damage"));
+    press(&mut app, KeyCode::Enter);
+    app.update();
+    let mut sim = app.world_mut().resource_mut::<BattleSim>();
+    let after = state_hash(sim.state());
+    assert_ne!(after, start);
+    sim.restart();
+    assert_eq!(state_hash(sim.state()), start);
+    let mut recordings = std::fs::read_dir(dir.path())
+        .unwrap()
+        .map(|f| state_hash(&replay_file(&f.unwrap().path()).unwrap()))
+        .collect::<Vec<_>>();
+    recordings.sort_unstable();
+    let mut expected = [start, after];
+    expected.sort_unstable();
+    assert_eq!(recordings, expected);
+}
+
+#[test]
+fn vatborn_recordings_preserve_the_original_landing_rules() {
+    use megacity_tactics::playtest::{Study, replay_file};
+    use sim::replay::state_hash;
+    let dir = tempfile::tempdir().unwrap();
+    let mut sim = BattleSim::new(prototype_state());
+    sim.record_to(dir.path().into());
+    sim.launch_study(Study::Vatborn);
+    sim.send(Command::EndTurn);
+    sim.send(Command::EndTurn);
+    for command in sim::enemy_ai::plan_turn(sim.state().grid(), sim.battle().unwrap()) {
+        sim.send(command);
+        assert_eq!(sim.refusal(), None);
+    }
+    let log = sim.combat_log().all();
+    assert_eq!(
+        log.iter()
+            .filter(|s| s.as_str() == "S1 thrown 1 tile")
+            .count(),
+        1
+    );
+    assert!(
+        !log.iter()
+            .any(|s| s == "S1 moves" || s == "Pushed one tile")
+    );
+    let path = std::fs::read_dir(dir.path())
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let replayed = replay_file(&path).unwrap();
+    let position = |s: &sim::replay::SimState| {
+        s.battle()
+            .unwrap()
+            .unit(sim::turn::UnitId(1))
+            .unwrap()
+            .pos()
+    };
+    assert_eq!(state_hash(&replayed), state_hash(sim.state()));
+    assert_eq!(position(&replayed), GridPos { x: 3, y: 5, z: 0 });
+    let recording = std::fs::read_to_string(&path).unwrap();
+    let (header, commands) = recording.split_once('\n').unwrap();
+    let mut header: serde_json::Value = serde_json::from_str(header).unwrap();
+    header["version"] = 17.into();
+    header["layout"]
+        .as_object_mut()
+        .unwrap()
+        .remove("haymakers");
+    let earlier = dir.path().join("v17.jsonl");
+    std::fs::write(&earlier, format!("{header}\n{commands}")).unwrap();
+    assert_eq!(
+        position(&replay_file(&earlier).unwrap()),
+        GridPos { x: 2, y: 5, z: 0 }
+    );
+    header["version"] = 16.into();
+    header["layout"]
+        .as_object_mut()
+        .unwrap()
+        .remove("prone_landings");
+    let legacy = dir.path().join("v16.jsonl");
+    std::fs::write(&legacy, format!("{header}\n{commands}")).unwrap();
+    assert_eq!(
+        position(&replay_file(&legacy).unwrap()),
+        GridPos { x: 4, y: 5, z: 0 }
+    );
+}
+
+#[test]
+fn a_haymaker_warns_for_the_whole_response_and_survives_replay() {
+    use megacity_tactics::playtest::{Study, replay_file};
+    use sim::turn::UnitId;
+    let mut app = battle();
+    let dir = tempfile::tempdir().unwrap();
+    let cell = GridPos { x: 3, y: 5, z: 0 };
+    {
+        let mut sim = app.world_mut().resource_mut::<BattleSim>();
+        sim.record_to(dir.path().into());
+        sim.launch_study(Study::Vatborn);
+        sim.send(Command::Move {
+            unit: UnitId(1),
+            to: cell,
+        });
+        sim.send(Command::EndTurn);
+        sim.send(Command::EndTurn);
+        for order in sim::enemy_ai::plan_turn(sim.state().grid(), sim.battle().unwrap()) {
+            sim.send(order);
+        }
+    }
+    app.update();
+    assert!(shows(&mut app, "HAYMAKER · 2 tiles"));
+    assert!(shows(&mut app, "Leave the red tile"));
+    let path = std::fs::read_dir(dir.path())
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let restored = replay_file(&path).unwrap();
+    let sim = app.world().resource::<BattleSim>();
+    assert_eq!(
+        sim::replay::state_hash(sim.state()),
+        sim::replay::state_hash(&restored)
+    );
+    assert_eq!(
+        restored
+            .battle()
+            .unwrap()
+            .unit(UnitId(10))
+            .unwrap()
+            .haymaker_target(),
+        Some(cell)
+    );
+    app.world_mut()
+        .resource_mut::<BattleSim>()
+        .send(Command::Move {
+            unit: UnitId(1),
+            to: GridPos { y: 4, ..cell },
+        });
+    press(&mut app, KeyCode::Space);
+    app.update();
+    assert!(shows(&mut app, "HAYMAKER · 2 tiles"));
+    press(&mut app, KeyCode::Space);
+    app.update();
+    let sim = app.world().resource::<BattleSim>();
+    assert!(
+        sim.combat_log()
+            .all()
+            .iter()
+            .any(|s| s == "Haymaker misses")
+    );
+    assert_eq!(sim.battle().unwrap().unit(UnitId(1)).unwrap().hp(), 10);
+    assert_eq!(
+        sim::replay::state_hash(sim.state()),
+        sim::replay::state_hash(&replay_file(&path).unwrap())
+    );
+}

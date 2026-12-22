@@ -620,3 +620,315 @@ fn water_forecast_stops_at_hidden_connections_and_matches_visible_commands() {
         assert_eq!(s.grid().surface(p(0, 0)), Some(Surface::Water));
     }
 }
+
+fn graft(z: u8) -> Unit {
+    Unit::new(B, Side::Enemy, p(1, z), 12, 15).with_kind(sim::battle::UnitKind::Vatborn)
+}
+
+fn punch() -> Command {
+    Command::Attack { unit: B, target: A }
+}
+
+#[test]
+fn a_vatborn_punch_flings_one_cell_and_charges_one_ap_once() {
+    let start = SimState::mission(
+        base().build(),
+        4,
+        Battle::new(vec![actor(p(2, 0)), graft(0)]),
+        0,
+    );
+    let mut miss = start.clone();
+    apply_with_events_decided(&mut miss, &Order::Battle(punch()), false).unwrap();
+    assert_eq!(unit(&miss, A).pos(), p(2, 0));
+    assert!(!miss.battle().unwrap().has_status(A, Status::Prone));
+    let mut legacy = start
+        .clone()
+        .with_impact_rules(sim::battle::ImpactRules::Original);
+    run(&mut legacy, punch());
+    assert_eq!(
+        (unit(&legacy, A).hp(), unit(&legacy, A).pos()),
+        (6, p(2, 0))
+    );
+    let mut s = start.clone();
+    let preview = s.battle().unwrap().vatborn_impact(s.grid(), B, A).unwrap();
+    assert_eq!(state_hash(&s), state_hash(&start));
+    let events = run(&mut s, punch());
+    assert_eq!(events, preview);
+    assert_eq!((unit(&s, A).pos(), unit(&s, A).hp()), (p(3, 0), 6));
+    assert!(s.battle().unwrap().has_status(A, Status::Prone));
+    assert!(run(&mut s, Command::EndTurn).contains(&Event::Stood { unit: A }));
+    assert_eq!(s.battle().unwrap().ap_units(A), 12);
+    assert!(!s.battle().unwrap().has_status(A, Status::Prone));
+    run(
+        &mut s,
+        Command::Move {
+            unit: A,
+            to: p(4, 0),
+        },
+    );
+    assert_eq!(s.battle().unwrap().ap_units(A), 8);
+}
+
+#[test]
+fn a_vatborn_slam_stops_at_the_wall_and_costs_a_turn() {
+    for wall in [3, 4] {
+        let mut b = base();
+        b.place(p(wall, 0), part(PartKind::Wall, 8));
+        let mut s = SimState::mission(b.build(), 4, Battle::new(vec![actor(p(2, 0)), graft(0)]), 0);
+        if wall == 4 {
+            run(&mut s, Command::EndTurn);
+            run(&mut s, Command::EndTurn);
+        }
+        run(&mut s, punch());
+        assert_eq!(unit(&s, A).pos(), p(wall - 1, 0));
+        assert_eq!(unit(&s, A).hp(), 4);
+        assert_eq!(s.grid().get(p(wall, 0)).unwrap().hp, 6);
+        let battle = s.battle().unwrap();
+        assert!(battle.has_status(A, Status::KnockedDown));
+        assert!(!battle.has_status(A, Status::Prone));
+        run(&mut s, Command::EndTurn);
+        assert_eq!(s.battle().unwrap().active(), Some(B));
+        run(&mut s, Command::EndTurn);
+        assert_eq!(
+            s.battle().unwrap().ap_units(A),
+            if wall == 4 { 24 } else { 16 }
+        );
+    }
+}
+
+#[test]
+fn a_body_collision_hurts_both_and_leaves_them_prone() {
+    let c = UnitId(3);
+    let mut s = SimState::mission(
+        base().build(),
+        4,
+        Battle::new(vec![
+            actor(p(2, 0)),
+            graft(0),
+            Unit::new(c, Side::Squad, p(4, 0), 10, 7),
+        ]),
+        0,
+    );
+    for _ in 0..3 {
+        run(&mut s, Command::EndTurn);
+    }
+    assert_eq!(unit(&s, B).haymaker_target(), Some(p(2, 0)));
+    run(&mut s, punch());
+    for (id, x, hp) in [(A, 3, 4), (c, 4, 8)] {
+        assert_eq!((unit(&s, id).pos(), unit(&s, id).hp()), (p(x, 0), hp));
+        assert!(s.battle().unwrap().has_status(id, Status::Prone));
+    }
+}
+
+#[test]
+fn a_fling_over_the_edge_stops_at_the_landing_and_uses_effective_height() {
+    for (z, pool, hp, status) in [
+        (1, true, 16, None),
+        (1, false, 14, Some(Status::Prone)),
+        (2, true, 14, Some(Status::Prone)),
+        (2, false, 10, Some(Status::KnockedDown)),
+        (3, false, 4, Some(Status::KnockedDown)),
+    ] {
+        let mut b = base();
+        deck(&mut b, z);
+        if pool {
+            b.pool(p(3, 0));
+        }
+        let mut s = SimState::mission(
+            b.build(),
+            4,
+            Battle::new(vec![Unit::new(A, Side::Squad, p(2, z), 20, 10), graft(z)]),
+            0,
+        );
+        run(&mut s, punch());
+        assert_eq!((unit(&s, A).pos(), unit(&s, A).hp()), (p(3, 0), hp));
+        for kind in [Status::Prone, Status::KnockedDown] {
+            assert_eq!(
+                s.battle().unwrap().has_status(A, kind),
+                status == Some(kind)
+            );
+        }
+    }
+}
+
+#[test]
+fn a_short_drop_pays_to_stand_and_keeps_the_turn_while_a_long_drop_ends_it() {
+    for (height, pool, expected) in [
+        (1, false, 12),
+        (2, true, 12),
+        (2, false, 8),
+        (3, true, 8),
+        (3, false, 0),
+    ] {
+        let mut b = base();
+        deck(&mut b, height);
+        if pool {
+            b.pool(p(3, 0));
+        }
+        let mut s = scene(b, p(2, height), p(8, 0));
+        let drop = Command::Drop {
+            unit: A,
+            to: p(3, height),
+        };
+        let mut old = s
+            .clone()
+            .with_impact_rules(sim::battle::ImpactRules::Original);
+        let events = run(&mut s, drop);
+        let battle = s.battle().unwrap();
+        assert_eq!(battle.active(), Some(if expected == 0 { B } else { A }));
+        if expected != 0 {
+            assert_eq!(battle.ap_units(A), expected);
+        }
+        if expected == 8 {
+            assert!(events.contains(&Event::Stood { unit: A }));
+            run(&mut old, drop);
+            assert_eq!(old.battle().unwrap().active(), Some(B));
+        }
+    }
+}
+
+#[test]
+fn an_unaffordable_stand_waits_for_fresh_ap_and_preserves_the_half_point() {
+    let mut b = base();
+    deck(&mut b, 2);
+    let mut s = scene(b, p(2, 2), p(8, 0));
+    for facing in [
+        sim::fog::Facing::North,
+        sim::fog::Facing::East,
+        sim::fog::Facing::South,
+        sim::fog::Facing::West,
+        sim::fog::Facing::North,
+    ] {
+        run(&mut s, Command::Turn { unit: A, facing });
+    }
+    run(
+        &mut s,
+        Command::Drop {
+            unit: A,
+            to: p(3, 2),
+        },
+    );
+    let battle = s.battle().unwrap();
+    assert_eq!(battle.ap_units(A), 2);
+    assert!(battle.has_status(A, Status::Prone));
+    assert!(
+        apply(
+            &mut s,
+            &Order::Battle(Command::Turn {
+                unit: A,
+                facing: sim::fog::Facing::East
+            })
+        )
+        .is_err()
+    );
+    run(&mut s, Command::EndTurn);
+    assert!(run(&mut s, Command::EndTurn).contains(&Event::Stood { unit: A }));
+    assert_eq!(s.battle().unwrap().ap_units(A), 14);
+}
+
+#[test]
+fn heavy_armour_and_natural_weight_resist_punches_without_stacking() {
+    use sim::battle::UnitKind;
+    let normal = || actor(p(2, 0));
+    for (target, distances) in [
+        (normal(), [1, 2]),
+        (normal().with_heavy_armour(), [0, 1]),
+        (normal().with_kind(UnitKind::Vatborn), [0, 1]),
+        (
+            normal().with_kind(UnitKind::Vatborn).with_heavy_armour(),
+            [0, 1],
+        ),
+        (normal().with_kind(UnitKind::Bulwark), [0, 0]),
+    ] {
+        for (charged, tiles) in [false, true].into_iter().zip(distances) {
+            let mut s = SimState::mission(
+                base().build(),
+                4,
+                Battle::new(vec![target.clone(), graft(0)]),
+                0,
+            );
+            if charged {
+                run(&mut s, Command::EndTurn);
+                assert_eq!(unit(&s, B).haymaker_target(), Some(p(2, 0)));
+                run(&mut s, Command::EndTurn);
+            }
+            let preview = s.battle().unwrap().vatborn_impact(s.grid(), B, A).unwrap();
+            assert_eq!(run(&mut s, punch()), preview);
+            assert_eq!(unit(&s, A).hp(), 6);
+            assert_eq!(unit(&s, A).pos(), p(2 + tiles, 0));
+            assert_eq!(s.battle().unwrap().has_status(A, Status::Prone), tiles > 0);
+            assert_eq!(unit(&s, B).haymaker_target(), None);
+        }
+    }
+}
+
+#[test]
+fn resistance_refuses_a_shove_and_absorbs_blast_movement_but_not_damage() {
+    for target in [
+        enemy(p(2, 0)).with_heavy_armour(),
+        enemy(p(2, 0)).with_kind(sim::battle::UnitKind::Vatborn),
+    ] {
+        let mut s = SimState::mission(
+            base().build(),
+            4,
+            Battle::new(vec![actor(p(1, 0)), target.clone()]),
+            0,
+        );
+        let ap = s.battle().unwrap().ap_units(A);
+        assert!(apply(&mut s, &Order::Battle(shove(p(2, 0)))).is_err());
+        assert_eq!(s.battle().unwrap().ap_units(A), ap);
+        assert_eq!(unit(&s, B).pos(), p(2, 0));
+        let mut b = base();
+        b.place(p(3, 0), system(PartKind::Prop, EmbeddedSystem::GasTank));
+        let mut s = SimState::mission(b.build(), 4, Battle::new(vec![actor(p(4, 0)), target]), 0);
+        let mut old = s
+            .clone()
+            .with_impact_rules(sim::battle::ImpactRules::TwoTileFling);
+        for state in [&mut s, &mut old] {
+            run(
+                state,
+                Command::AttackPart {
+                    unit: A,
+                    at: p(3, 0),
+                },
+            );
+        }
+        assert_eq!(unit(&s, A).pos(), p(5, 0));
+        assert_eq!(unit(&s, B).pos(), p(2, 0));
+        assert_eq!(unit(&old, B).pos(), p(1, 0));
+        assert_eq!(unit(&s, B).hp(), unit(&old, B).hp());
+        assert!(unit(&s, B).hp() < 10);
+    }
+}
+
+#[test]
+fn a_haymaker_cannot_follow_a_dodge_or_survive_knockdown() {
+    let mut s = SimState::mission(
+        base().build(),
+        4,
+        Battle::new(vec![actor(p(2, 0)), graft(0)]),
+        0,
+    );
+    run(&mut s, Command::EndTurn);
+    let mut interrupted = s.clone();
+    run(&mut interrupted, Command::KnockDown { unit: B });
+    assert_eq!(unit(&interrupted, B).haymaker_target(), None);
+    let mut miss = s.clone();
+    run(&mut miss, Command::EndTurn);
+    apply_with_events_decided(&mut miss, &Order::Battle(punch()), false).unwrap();
+    assert_eq!(unit(&miss, B).haymaker_target(), None);
+    assert_eq!(unit(&miss, A).pos(), p(2, 0));
+    let dodge = GridPos { y: 2, ..p(2, 0) };
+    run(&mut s, Command::Move { unit: A, to: dodge });
+    assert_eq!(unit(&s, B).haymaker_target(), Some(p(2, 0)));
+    assert!(s.battle().unwrap().vatborn_impact(s.grid(), B, A).is_none());
+    run(&mut s, Command::EndTurn);
+    assert!(apply(&mut s, &Order::Battle(punch())).is_err());
+    assert_eq!(
+        sim::enemy_ai::plan_turn(s.grid(), s.battle().unwrap()),
+        vec![Command::EndTurn]
+    );
+    assert!(run(&mut s, Command::EndTurn).contains(&Event::HaymakerMiss { unit: B }));
+    assert_eq!(unit(&s, B).haymaker_target(), None);
+    assert_eq!(unit(&s, A).hp(), 10);
+}

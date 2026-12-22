@@ -50,7 +50,7 @@ Start with 0034 for the six contracts and section controls. Use 0036 for interac
 
 The roster describes the intended acts. Current studies and campaign encounters have narrower rules.
 
-[0018 Creature roster](0018-non-human-enemy-roster.md) · [0020 Silt](0020-silt-water-only-movement.md) · [0021 Windows](0021-windows-turning-and-shared-sight.md) · [0041 Multi-tile creatures](0041-multi-tile-creatures.md) · [0046 Bulwark study](0046-bulwark.md)
+[0018 Creature roster](0018-non-human-enemy-roster.md) · [0020 Silt](0020-silt-water-only-movement.md) · [0021 Windows](0021-windows-turning-and-shared-sight.md) · [0041 Multi-tile creatures](0041-multi-tile-creatures.md) · [0046 Bulwark study](0046-bulwark.md) · [0047 Vatborn study](0047-vatborn.md)
 
 [Design](../design/enemies.md) · [Rules and tests](../design/implemented.md#creatures)
 
