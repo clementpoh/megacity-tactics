@@ -317,6 +317,7 @@ Note on 0025.1: violence seen (a hit, even one that breaks nothing) and noise he
 | 0034.courier | Return to the exit after visiting the terminal | Built | `objectives.rs` | `infiltration_requires_the_courier_to_return` | 2026-12-19 |
 | 0034.people | Specific rescue and group evacuation | Built | `objectives.rs` | `rescuing_the_designated_person_and_evacuating_three_are_different` | 2026-12-19 |
 | 0034.save | Restore a live case, restart and debrief | Built | `saves.rs` | `reopening_restores_city_then_a_live_mission_and_a_debrief` | 2026-12-19 |
+| 0034.seed | Each new campaign has its own seed, stored in the save. Earlier saves keep the fixed one | Built | `saves.rs`, `city/opening.rs` | `each_new_campaign_keeps_its_own_seed_in_the_save`, `saves_from_before_campaign_seeds_keep_the_original_one`, `the_opening_is_authored_and_the_seed_varies_what_follows`, `the_first_campaign_slot_opens_the_documented_campaign` | 2026-12-22 |
 | 0034.resume | Finish a partially completed objective after loading | Built | `saves.rs` | `containment_can_finish_after_reopening_halfway_through_the_hold` | 2026-12-19 |
 | 0004.grid | The map is a 3D grid of parts: floors, walls, props, each with HP and material | Built | `grid.rs` | `a_destroyed_wall_becomes_rubble_and_opens_the_way` | 2026-12-19 |
 | 0004.rubble | A destroyed part becomes rubble, which is standable and cannot be targeted again | Built | `grid.rs` | `rubble_cannot_be_targeted_again` | 2026-12-19 |

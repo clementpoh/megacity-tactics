@@ -300,7 +300,7 @@ fn opening_records_radio_and_a_wipe_leaves_the_inspector_call_open() {
         sites::Building,
         soldiers::TOMAS,
     };
-    let mut city = Campaign::opening();
+    let mut city = Campaign::opening(sim::city::PROTOTYPE_SEED);
     let plan = city.mission().unwrap();
     assert!(
         city.districts()
@@ -358,7 +358,7 @@ fn opening_settles_injury_death_and_disclosure_before_the_first_day() {
         results::{Disclosure, mission_report},
         soldiers::{RECOVERY_DAYS, Service},
     };
-    let before = Campaign::opening();
+    let before = Campaign::opening(sim::city::PROTOTYPE_SEED);
     let plan = before.mission().unwrap();
     let mut state = before.start_operation(plan);
     send(&mut state, Command::Abandon { unit: UnitId(1) });
@@ -405,4 +405,34 @@ fn opening_settles_injury_death_and_disclosure_before_the_first_day() {
             4
         );
     }
+}
+
+#[test]
+fn the_opening_is_authored_and_the_seed_varies_what_follows() {
+    use sim::{
+        city::Campaign,
+        results::{Disclosure, mission_report},
+    };
+    let after = |seed| {
+        let mut city = Campaign::opening(seed);
+        let plan = city.mission().unwrap();
+        let mut state = city.start_operation(plan);
+        let start = sim::replay::state_hash(&state);
+        send(&mut state, Command::Abandon { unit: UnitId(1) });
+        city.debrief_with(&mission_report(&state, plan.context), Disclosure::Suppress)
+            .unwrap();
+        for _ in 0..4 {
+            city.wait().unwrap();
+        }
+        let calls: Vec<_> = city
+            .districts()
+            .iter()
+            .map(|d| city.incident(d.id))
+            .collect();
+        (start, calls)
+    };
+    let (first, second) = (after(7), after(u64::MAX));
+    assert_eq!(first.0, second.0);
+    assert_ne!(first.1, second.1);
+    assert_eq!(after(7), first);
 }
