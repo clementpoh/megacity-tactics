@@ -14,6 +14,8 @@
 //! Use `readability` for both wings with fog, reverse views and explicit floor selection.
 //! Use `glasshouse` for fixed street, gallery, overview and damage comparisons.
 //! Use `glasshouse-window` for a staged daylight reveal at 30 fps.
+//! Use `senate` for the chamber study or `senate-live` for the evacuation.
+//! Use `senate-vote` for the staged roll call at 30 fps.
 //! Use `motion` for a 30 fps inspection reel of moving scenery and damage.
 //! Use `fixtures` for before, midpoint and settled frames of five interactions.
 //! Use `profile` for CSV frame intervals (area, levels, view, samples, mean, median, p95 in ms).
@@ -25,6 +27,8 @@ mod glasshouse;
 mod motion;
 #[path = "calyx_landmarks_check/profile.rs"]
 mod profile;
+#[path = "calyx_landmarks_check/senate.rs"]
+mod senate;
 
 use bevy::{
     camera::{RenderTarget, ShadowLodOrigin},
@@ -85,6 +89,11 @@ fn main() {
         app.run();
         return;
     }
+    if matches!(mode.as_deref(), Some("senate" | "senate-vote")) {
+        senate::setup(&mut app, mode.as_deref() == Some("senate-vote"));
+        app.run();
+        return;
+    }
     if mode.as_deref() == Some("fixtures") {
         motion::fixtures(&mut app);
         app.run();
@@ -127,6 +136,7 @@ fn main() {
         mode.as_deref(),
         Some(
             "pax"
+                | "senate-live"
                 | "amarant"
                 | "sections"
                 | "areas"
@@ -176,6 +186,7 @@ fn main() {
         } else {
             megacity_tactics::playtest::sections()
                 .filter(|(name, _)| match mode.as_deref() {
+                    Some("senate-live") => *name == "senate",
                     Some(only @ ("amarant" | "pax")) => *name == only,
                     _ => true,
                 })

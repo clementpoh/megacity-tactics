@@ -274,6 +274,10 @@ result in play with `cargo run -- --section amarant`.
 For a staged daylight reveal, use `glasshouse-window` in a fresh output directory.
 The [Glasshouse study](docs/design/fittings.md#glasshouse-visual-study) includes the video encoding command.
 
+For the [Senate study](docs/design/fittings.md#senate-visual-study), use `senate`
+for seven fixed views, `senate-live` for the tactical cameras and `senate-vote`
+for the staged roll call. Play the evacuation with `cargo run -- --section senate`.
+
 ## Tactical view
 
 The upper right panel gives the objective and current progress. Gold arrows mark

@@ -127,6 +127,22 @@ pub(crate) fn show_surround(
             bevy::camera::visibility::RenderLayers::layer(crate::lighting::ROOF_LAYER),
         ));
     }
+    if site.area() == Area::Assembly {
+        let (glass, ribs) = senate::skylight();
+        commands.spawn((
+            Name::new("Senate skylight"),
+            Edge(None),
+            Mesh3d(meshes.add(glass)),
+            MeshMaterial3d(assets.fittings.chamber.daylight.clone()),
+            bevy::light::NotShadowCaster,
+        ));
+        commands.spawn((
+            Edge(None),
+            Mesh3d(meshes.add(ribs)),
+            MeshMaterial3d(mat.clone()),
+            bevy::camera::visibility::RenderLayers::layer(crate::lighting::ROOF_LAYER),
+        ));
+    }
     let car = meshes.add(tram(site.floor() < 0, livery(owner)));
     for i in 0..4 {
         let yaw = FRAC_PI_2 * i as f32;
@@ -145,10 +161,10 @@ pub(crate) fn show_surround(
             &mut high,
             site,
             gate,
-            i == 0,
+            i,
             address.wrapping_add(i * 7),
         );
-        if i == 0 || i == 2 {
+        if site.area() != Area::Assembly && (i == 0 || i == 2) {
             // Across the light well, above the connecting bridge. The car cuts
             // away with the far wall and never casts shadows onto hidden cells.
             rails(&mut high);
@@ -345,7 +361,8 @@ fn lift_bank(m: &mut Batch, site: Location, gate: f32) {
         }
     }
 }
-fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, north: bool, address: u32) {
+fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, quarter: u32, address: u32) {
+    let north = quarter == 0;
     let hue = tiles::trim(site.area());
     let wall = if site.floor() < 0 {
         IRON
@@ -355,6 +372,10 @@ fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, north: bo
     base.block(v(0., -0.19, -12.09), v(24., 0.51, 0.18), 0., BRASS);
     if north {
         lift_bank(high, site, gate);
+    }
+    if site.area() == Area::Assembly {
+        senate::chamber(base, high, gate, quarter);
+        return;
     }
     // Passage out of the section, with a lintel and lamps beyond the exit.
     base.block(v(gate, -0.17, -18.), v(3., 0.52, 12.), 0., wall);
@@ -574,7 +595,7 @@ fn bay(m: &mut Batch, roof: &mut Batch, p: Vec3, area: Area, j: i32) {
     }
     // The gallery continues outside the playable footprint. Keep the centre
     // of the hall open to the galleries and cut the near arcade with the wall.
-    if matches!(area, Area::Assembly | Area::Nave) {
+    if area == Area::Nave {
         let rise = crate::view::Storey::for_area(area).rise();
         let sill = p + v(0., rise, -2.19);
         roof.block(sill, v(3.45, 0.29, 3.21), 0., STONE);
@@ -582,12 +603,7 @@ fn bay(m: &mut Batch, roof: &mut Batch, p: Vec3, area: Area, j: i32) {
         roof.block(sill + v(0., 1.42, -1.48), v(3.44, 2.62, 0.18), 0., NAVY);
         for x in [-1.12, 0., 1.12] {
             let a = sill + v(x, 0., -1.34);
-            roof.block(
-                a + up(1.5),
-                v(0.94, 1.89, 0.12),
-                0.,
-                if area == Area::Nave { GLASS } else { hue },
-            );
+            roof.block(a + up(1.5), v(0.94, 1.89, 0.12), 0., GLASS);
             roof.block(a + up(1.5), v(0.048, 1.91, 0.16), 0., BRASS);
             roof.block(a + up(1.97), v(0.95, 0.053, 0.16), 0., BRASS);
         }

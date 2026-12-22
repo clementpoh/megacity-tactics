@@ -93,6 +93,8 @@ The lift carries the floor number. The apron changes with the dispatch. Look for
 
 The [Glasshouse’s Seedling Walk](fittings.md#glasshouse-visual-study) is our first visual benchmark. At eye level, a green runner leads between the channels to a brass sunburst over the arch. A school group left before collecting its seedlings. Each plant already has a name. From above, the tall plants and vault on the near side cut away. The low beds still frame the walk, and the opaque glass cases show where sight stops.
 
+The [Senate study](fittings.md#senate-visual-study) takes its circular colonnade and shallow dome from the [Hub exterior painting](../../art/concepts/hq-hub-v1-agy.jpg). Inside, crimson banners frame the clock above the speaker’s box. An abandoned speech and a cup of tea bring the scale back down to one person. From above, the near galleries cut away and the brass sill separates the playable floor from the public benches.
+
 Use the same review process for each major location in Daymark.
 
 1. **Write a short scene brief.** Pick architectural or photographic references and say what each contributes. Describe the scale, materials, source of light and signs of use. Who comes here on an ordinary day? What did they leave unfinished?

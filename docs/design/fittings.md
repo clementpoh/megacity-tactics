@@ -65,6 +65,31 @@ ffmpeg -framerate 30 -i /tmp/seedling-visitors/%04d.png -frames:v 270 -c:v libx2
 
 Watch the drippers, the bench and then the visitors under the fanlight. The example stages three figures and plays the game's Window animation. It never reads a hidden civilian identity, issues a battle command or writes a campaign save. Use `amarant` to check the actual mission.
 
+### Senate visual study
+
+The delegates left in the middle of a roll call. A coat hangs over a chair, tea sits beside an open ledger and the two passes on the ballot desk bear the same thumbprint. The [Senate furniture](../../crates/game/src/city/fittings/senate/furniture.rs) replaces the standard seat, ledger and reception desk in the Assembly. Each voting lens belongs to its chair and disappears with it.
+
+Use a fresh directory for each capture. The first command records seven fixed views without actors, fog or HUD. The second checks the evacuation with the normal deployment view followed by two views with terrain revealed.
+
+```sh
+cargo run --example calyx_landmarks_check -- /tmp/senate-study 1440 810 senate
+cargo run --example calyx_landmarks_check -- /tmp/senate-live 1440 810 senate-live
+```
+
+| Frames | What to check |
+| --- | --- |
+| 0000–0002 | Follow the crimson aisle to the clock. From above, the near gallery cuts away and the brass sill marks the edge of play. |
+| 0003 | Compare the two passes at the ballot desk. |
+| 0004–0005 | Breaking one chair in the display copy removes its lens and leaves the adjacent chairs intact. |
+| 0006 | Look up at the stained glass. Only the leadwork casts shadows. |
+
+For the [staged roll call](../../crates/game/examples/calyx_landmarks_check/senate.rs), watch the empty chair after the close-up of the passes. One green light comes on. In the playable evacuation (`cargo run -- --section senate`), every lens stays dark. The example changes only the rendering and issues no battle commands.
+
+```sh
+cargo run --example calyx_landmarks_check -- /tmp/senate-vote 1440 810 senate-vote
+ffmpeg -framerate 30 -i /tmp/senate-vote/%04d.png -frames:v 390 -c:v libx264 -pix_fmt yuv420p -crf 16 /tmp/senate-vote.mp4
+```
+
 ## Pools and channels
 
 Built-in pools and the Reservoir ward service channels have a bed at −0.090, water at 0.134 and stone coping at 0.200 with a brass strip reaching 0.204. These heights use the same local origin as the furniture. Only the outer edges of a basin have coping. The ripple pattern repeats every four tiles. Each cell keeps its own visibility and electrical effects. Narrow channels carry moving glints along the banks. Spills and charged water have no glints.

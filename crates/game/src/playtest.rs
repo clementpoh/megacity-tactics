@@ -21,6 +21,7 @@ use sim::{
 };
 
 mod visitors;
+pub use crate::city::fittings::senate::VotingLight;
 pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;

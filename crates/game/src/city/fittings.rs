@@ -14,6 +14,7 @@ pub(crate) mod motion;
 pub(crate) mod orchard;
 use super::texture::Finish as Skin;
 mod remains;
+pub(crate) mod senate;
 mod surround;
 mod tiles;
 pub(crate) mod traces;
@@ -383,6 +384,7 @@ fn mesh(kind: Piece) -> (Mesh, Option<Mesh>) {
     (m.mesh(), moving.surfaces().next().map(|(_, mesh)| mesh))
 }
 pub(crate) struct Fittings {
+    chamber: senate::Furniture,
     nursery: glasshouse::Nursery,
     hardware: hardware::Hardware,
     remains: remains::Remains,
@@ -412,6 +414,7 @@ impl Fittings {
             }
         }
         Self {
+            chamber: senate::Furniture::new(meshes, materials),
             nursery: glasshouse::Nursery::new(meshes, materials, images.as_deref_mut()),
             hardware: hardware::Hardware::new(meshes),
             remains: remains::Remains::new(meshes),
@@ -527,7 +530,12 @@ impl Fittings {
                     .with_scale(Vec3::new(0.22, 0.08, 0.22)),
             ));
         }
-        if let Fitting::Furniture(piece) = fit {
+        if site.is_some_and(|s| s.area() == Area::Assembly)
+            && let Some(frame) = self.chamber.install(entity, fit, pos)
+        {
+            mesh = Mesh3d(frame);
+            paint.0 = self.finish.clone();
+        } else if let Fitting::Furniture(piece) = fit {
             if site.is_some_and(|s| s.area() == Area::Glasshouse)
                 && let Some(frame) = self.nursery.install(entity, piece, pos, &self.finish)
             {
