@@ -637,7 +637,7 @@ impl Layout<'_> {
         if !self.orchard || unit.side() != Side::Squad {
             return None;
         }
-        ["Sera", "Tomas", "Imani", "Ren", "Cass", "Vale"]
+        sim::soldiers::FOUNDERS
             .get(usize::from(unit.id().0.checked_sub(1)?))
             .copied()
     }

@@ -34,7 +34,7 @@ At headquarters, show the cost of a consequential choice. Sending a specialist m
 3. **Who can teach or deploy?** Try one [specialist and a course](recruitment.md#first-implementation-trials). Verify the predicted cost of field duty and whether a trainee can finish when their mentor leaves. Repeat the recovery test with only headquarters staff left.
 4. **Who faced the risk?** Once duties identify the participants, preview individual [exposure](#stress-exposure-and-compromise) before hazardous work. Keep historical lab exposure on the lab file. Test [reclamation](recovery.md#reclamation) with the original service record intact.
 
-The [six-person Orchard Row study](opening-chapter.md#playable-orchard-row-study) runs separately. The campaign still starts with Mara, Ivo, Nell and Sol. These trials can begin before the full founding chapter is playable.
+The [six-person Orchard Row study](opening-chapter.md#playable-orchard-row-study) runs separately. The ordinary campaign starts with Mara, Ivo, Nell and Sol. In the [connected campaign](opening-chapter.md#play-the-connected-campaign), founders have permanent file numbers F001 through F006. Tomas’s F002 records the lift disappearance and the outcome of the inspector call. Later squad numbers can change freely.
 
 ## Playable files
 

@@ -33,6 +33,9 @@ impl Battle {
         // S3/S4 face into the site, including where S2 watches the entrance.
         for (seat, column, initiative) in [(5, 1, 5), (6, 2, 4)] {
             let id = UnitId(seat);
+            if self.unit(id).is_some() {
+                continue;
+            }
             if lineup.at(id).is_none() {
                 break;
             }

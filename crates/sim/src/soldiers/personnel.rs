@@ -232,6 +232,70 @@ fn deal<T: Copy, const N: usize>(seed: u64, index: u64, mut pool: [T; N]) -> T {
 }
 
 pub(super) fn biography(seed: u64, id: SoldierId) -> Biography {
+    let mut bio = background(seed, id);
+    if let Some(i) = id.founder() {
+        // The six authored histories predate the player's first dispatch.
+        bio.age = [38, 34, 31, 46, 29, 23][i];
+        bio.years = [14, 11, 9, 22, 6, 0][i];
+        bio.household = [
+            "Lives with a spouse and daughter near the Hub.",
+            "His sister works for Wellspring.",
+            "Visits her mother, a retired teacher, every week.",
+            "His husband teaches. Their son is considering an off-world post.",
+            "Helps at the family food stall.",
+            "Shares a flat with two classmates.",
+        ][i];
+        bio.interest = [
+            "Coaches the neighbourhood relay team.",
+            "Restores old machinery.",
+            "Bakes bread for the night shift.",
+            INTERESTS[2],
+            "Organises neighbourhood festivals.",
+            "Collects postcards from the other enclaves.",
+        ][i];
+        bio.contact = if i == 5 {
+            "Instructor"
+        } else {
+            "Former supervisor"
+        };
+        bio.career = match i {
+            0 => Career {
+                occupation: "Pax officer",
+                training: "Patrol academy",
+                recollection: "I used to sign for a whole building at handover.",
+                motive: "I want to know who takes responsibility when a shift goes missing.",
+                ..CAREERS[2]
+            },
+            1 => CAREERS[0],
+            2 => CAREERS[1],
+            3 => Career {
+                occupation: "Municipal surveyor",
+                employer: Building::Senate,
+                training: "Civic surveying",
+                recollection: "The survey showed a service stair where the plans showed a wall.",
+                motive: "I want our crews to have a way back.",
+            },
+            4 => Career {
+                occupation: "Garden marshal",
+                employer: Building::Amarant,
+                training: "Crowd safety",
+                recollection: "Once we moved a whole street market before the tram came through.",
+                motive: "I know how to make space for people who move slowly.",
+            },
+            5 => Career {
+                occupation: "Bureau trainee",
+                employer: Building::Senate,
+                training: "Field certification",
+                recollection: "On my first exercise I wrote down every call twice.",
+                motive: "I want to answer the calls that everyone else misses.",
+            },
+            _ => bio.career,
+        };
+    }
+    bio
+}
+
+fn background(seed: u64, id: SoldierId) -> Biography {
     if let Some(starter) = id.0.checked_sub(1).and_then(|n| STARTERS.get(n as usize)) {
         return *starter;
     }

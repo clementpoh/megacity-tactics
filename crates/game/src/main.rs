@@ -17,6 +17,7 @@ fn main() -> std::io::Result<()> {
     let mut args = std::env::args_os().skip(1);
     let mut section = None;
     let mut morning = false;
+    let mut opening = false;
     let mut trial = None;
     use megacity_tactics::playtest::Study;
     let mut study = None;
@@ -77,14 +78,15 @@ fn main() -> std::io::Result<()> {
                 TrialKind::LastTram
             };
             trial = Some((kind, Some(std::path::PathBuf::from(file))));
-        } else if flag == "--campaign"
+        } else if (flag == "--campaign" || flag == "--opening")
             && let Some(file) = args.next()
             && args.next().is_none()
         {
+            opening = flag == "--opening";
             path = file.into();
         } else {
             return Err(std::io::Error::other(
-                "usage: megacity-tactics [--replay <file> | --campaign <save-file> | --section <name> | --resume-ward <recording> | --resume-tram <recording> | --resume-ledger <recording>]",
+                "usage: megacity-tactics [--replay <file> | --campaign <save-file> | --opening <save-file> | --section <name> | --resume-ward <recording> | --resume-tram <recording> | --resume-ledger <recording>]",
             ));
         }
     }
@@ -143,7 +145,11 @@ fn main() -> std::io::Result<()> {
         app.world_mut().resource_mut::<BattleSim>().launch(plan);
     } else {
         app.add_plugins(CityPlugin);
-        megacity_tactics::saves::install(&mut app, path)?;
+        if opening {
+            megacity_tactics::saves::install_opening(&mut app, path)?;
+        } else {
+            megacity_tactics::saves::install(&mut app, path)?;
+        }
     }
     app.run();
     Ok(())

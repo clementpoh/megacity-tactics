@@ -11,6 +11,7 @@ use crate::{
 /// The agent's permanent ID and the connection identify a contact across cases.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Connection {
+    InspectionCrew,
     Reference,
     Friend,
 }
@@ -100,6 +101,7 @@ pub struct Volunteer {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ServiceEvent {
     Joined,
+    MissingAtLift,
     Help {
         site: Location,
         helped: Helped,
@@ -143,6 +145,7 @@ impl ServiceEntry {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum Introduction {
+    Inspector,
     #[default]
     AwaitingHire,
     Waiting(SoldierId),
@@ -165,6 +168,16 @@ impl Casebook {
             book.join(m.soldier.id, 1, false);
         }
         book
+    }
+
+    pub(super) fn lift_case(&mut self) {
+        self.join(crate::soldiers::TOMAS, 1, false);
+        self.entries.push(ServiceEntry {
+            day: 1,
+            agent: crate::soldiers::TOMAS,
+            event: ServiceEvent::MissingAtLift,
+        });
+        self.introduction = Introduction::Inspector;
     }
 
     pub(super) fn join(&mut self, agent: SoldierId, day: u64, introduce: bool) {
@@ -374,6 +387,17 @@ impl Campaign {
             .saturating_sub(1)
             .wrapping_add(self.city_seed.wrapping_sub(PROTOTYPE_SEED));
         let (workplace, occupation, relationship, names) = match connection {
+            Connection::InspectionCrew => {
+                return Contact {
+                    agent,
+                    connection,
+                    given: "J.",
+                    surname: "Okoro",
+                    occupation: "Inspector",
+                    workplace: Building::Caisson,
+                    relationship: "Inspection colleague",
+                };
+            }
             Connection::Reference => {
                 let job = match bio.contact {
                     "Former supervisor" => "Shift supervisor",
@@ -414,6 +438,15 @@ impl Campaign {
     /// The introductory call uses a normal incident slot, never evicting a
     /// live case or opening a closed district. Subsequent ties arise organically.
     pub(super) fn introduction(&mut self, free: &[DistrictId]) -> Option<(Contact, Location)> {
+        if self.casebook.introduction == Introduction::Inspector {
+            let contact = self.contact(crate::soldiers::TOMAS, Connection::InspectionCrew);
+            let site = contact.section()?;
+            if free.contains(&site.building().district()) {
+                self.casebook.introduction = Introduction::AwaitingHire;
+                return Some((contact, site));
+            }
+            return None;
+        }
         let Introduction::Waiting(id) = self.casebook.introduction else {
             return None;
         };

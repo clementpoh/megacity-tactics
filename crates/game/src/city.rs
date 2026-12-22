@@ -113,6 +113,10 @@ impl Plugin for CityPlugin {
 
 use crate::controls::{BACK, Bind, Bindings, CONFIRM, DISTRICTS};
 
+pub(crate) fn show_headquarters(app: &mut App) {
+    app.world_mut().resource_mut::<Selection>().screen = Screen::Office;
+}
+
 /// Key shortcuts and map buttons go through the same campaign commands.
 /// A rendered trip holds BattlePaused until after the final frame. A
 /// headless game can switch modes immediately.
@@ -159,6 +163,10 @@ fn city_keys(
                 }
                 results.0 = None;
                 selection.reset_news();
+                if plan.is_opening() {
+                    selection.screen = Screen::Office;
+                    selection.office = OfficePage::Roster;
+                }
                 commands.insert_resource(BattlePaused);
                 if !roots.is_empty() {
                     commands.insert_resource(view::Flight::new(plan.location.building()));
@@ -284,12 +292,13 @@ fn city_keys(
         if keys.just_pressed(BACK) || pressed(Bind::Landmarks) || click == Some(Action::Back) {
             match (selection.screen, selection.office) {
                 (Screen::Office, OfficePage::History(id, _))
-                    if city
-                        .campaign
-                        .roster()
-                        .missing()
-                        .iter()
-                        .any(|(s, _)| s.id == id) =>
+                    if id == sim::soldiers::TOMAS
+                        || city
+                            .campaign
+                            .roster()
+                            .missing()
+                            .iter()
+                            .any(|(s, _)| s.id == id) =>
                 {
                     selection.office = OfficePage::Roster;
                 }

@@ -237,7 +237,7 @@ fn choose(
     mut commands: Commands,
     mut inquiry: ResMut<Inquiry>,
     (keys, bindings): (Res<ButtonInput<KeyCode>>, Res<Bindings>),
-    mut sim: ResMut<BattleSim>,
+    (mut sim, city): (ResMut<BattleSim>, Option<Res<crate::city::CityLayer>>),
     (mouse, windows): (Res<ButtonInput<MouseButton>>, Query<&Window>),
     mut buttons: Query<(
         &Action,
@@ -287,7 +287,13 @@ fn choose(
         }
     }
     if action == Action::Search {
-        sim.launch_study(Study::OrchardSearch);
+        if let Some(city) = city
+            && let Some(plan) = city.campaign.mission().filter(|p| p.is_opening())
+        {
+            sim.launch_campaign(plan, &city.campaign);
+        } else {
+            sim.launch_study(Study::OrchardSearch);
+        }
         for entity in &sheets {
             commands.entity(entity).despawn();
         }

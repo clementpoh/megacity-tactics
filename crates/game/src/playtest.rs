@@ -58,6 +58,7 @@ pub enum Study {
     Bulwark,
     Orchard,
     OrchardSearch,
+    Founders,
 }
 
 impl Study {
@@ -65,6 +66,7 @@ impl Study {
         match self {
             Self::Orchard => sim::orchard::mission(),
             Self::OrchardSearch => sim::orchard::search(),
+            Self::Founders => sim::orchard::campaign_search(),
             Self::Bulwark => sim::battle::bulwark_study(),
             Self::Stoker => sim::battle::stoker_study(),
             Self::LargeStoker => sim::battle::large_stoker_study(),
@@ -72,7 +74,7 @@ impl Study {
     }
     fn seed(self) -> u64 {
         match self {
-            Self::Orchard | Self::OrchardSearch => sim::orchard::SEED,
+            Self::Orchard | Self::OrchardSearch | Self::Founders => sim::orchard::SEED,
             Self::Bulwark => sim::battle::BULWARK_SEED,
             _ => sim::battle::STUDY_SEED,
         }
@@ -107,7 +109,9 @@ impl Layout {
         self.version == 1
     }
     pub(crate) fn start(&self, plan: MissionPlan) -> SimState {
-        let state = if self.legacy() {
+        let state = if plan.is_opening() {
+            plan.start()
+        } else if self.legacy() {
             plan.start_legacy()
         } else if self.version == 2 {
             plan.start_layout_two()
@@ -533,6 +537,7 @@ impl Recorder {
                 match study {
                     Study::Orchard => "orchard",
                     Study::OrchardSearch => "orchard-search",
+                    Study::Founders => "orchard-founders",
                     Study::Bulwark => "bulwark",
                     Study::Stoker | Study::LargeStoker => "stoker",
                 }
@@ -548,6 +553,10 @@ impl Recorder {
     }
 
     pub(crate) fn set_mission(&mut self, mission: MissionPlan, start: &SimState) {
+        if mission.is_opening() {
+            self.set_study(Study::Founders, start);
+            return;
+        }
         let trial = start
             .battle()
             .and_then(|b| b.trial())
@@ -719,15 +728,16 @@ fn read_recording(
         seed,
         start_hash,
     } = serde_json::from_slice(&line)?;
+    let search = matches!(site.as_deref(), Some("orchard-search" | "orchard-founders"));
     if !(1..=VERSION).contains(&version)
         || layout.as_ref().is_some_and(|l| {
             l.extraction
                 && (version < 18
                     || !l.civilian_health
-                    || (!l.persistent_exits && site.as_deref() != Some("orchard-search"))
+                    || (!l.persistent_exits && !search)
                     || !(squad.is_some()
                         || matches!(trial, Some(RecordedTrial(TrialKind::LastTram)))
-                        || site.as_deref() == Some("orchard-search")))
+                        || search))
                 || l.survivor.is_some() && (!l.extraction || squad.is_none())
         })
         || (east_ward && version != 9)
@@ -751,6 +761,7 @@ fn read_recording(
     let standalone = match site.as_deref() {
         Some("orchard") => Some(Study::Orchard),
         Some("orchard-search") => Some(Study::OrchardSearch),
+        Some("orchard-founders") => Some(Study::Founders),
         Some("bulwark") => Some(Study::Bulwark),
         Some("stoker") if large_stoker => Some(Study::LargeStoker),
         Some("stoker") => Some(Study::Stoker),
@@ -766,6 +777,7 @@ fn read_recording(
             || version < 9
             || (kind != Study::Orchard && version < 10)
             || (kind == Study::OrchardSearch && version < 17)
+            || (kind == Study::Founders && !layout.as_ref().is_some_and(|l| l.extraction))
             || (kind == Study::Bulwark && version < 15)
             || squad.is_some()
             || conditions.is_some()

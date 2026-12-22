@@ -16,6 +16,7 @@ pub enum Fate {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FieldReport {
+    pub search: Option<crate::orchard::Search>,
     pub primary_complete: bool,
     pub agents: Vec<(UnitId, Fate)>,
     pub survivor: Option<(SoldierId, Fate)>,
@@ -126,6 +127,7 @@ impl Battle {
         let w = self.withdrawal.as_ref()?;
         self.outcome()?;
         Some(FieldReport {
+            search: self.objective().search(),
             primary_complete: self.primary_complete(),
             agents: w.seats.iter().map(|&id| (id, self.fate(id))).collect(),
             survivor: w.survivor.map(|id| (id, self.fate(SURVIVOR))),

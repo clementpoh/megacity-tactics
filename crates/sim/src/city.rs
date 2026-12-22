@@ -29,6 +29,8 @@
 //! (`prototype_districts`) is a placeholder too: names, count and owners are open in the
 //! design.
 
+mod opening;
+pub use opening::OpeningFile;
 mod service;
 pub use service::{
     Connection, Contact, Disposition, Helped, ServiceEntry, ServiceEvent, Volunteer,
@@ -264,6 +266,9 @@ pub struct SiteRecord {
 
 impl MissionPlan {
     pub fn start(self) -> crate::replay::SimState {
+        if self.is_opening() {
+            return crate::orchard::campaign_search();
+        }
         let state = self.location.operation_in(
             self.city_seed,
             self.context.district_owner,
@@ -320,6 +325,7 @@ impl MissionPlan {
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Campaign {
+    opening: Option<OpeningFile>,
     pacing: Pacing,
     city_seed: u64,
     politics: Politics,
@@ -352,8 +358,15 @@ impl Campaign {
         seed: u64,
         pacing: Pacing,
     ) -> (Self, Vec<CityEvent>) {
-        let roster = Roster::new(seed);
-        let mut campaign = Self {
+        let mut campaign = Self::empty(districts, seed, pacing, Roster::new(seed));
+        let mut events = Vec::new();
+        campaign.first_calls(&mut events);
+        (campaign, events)
+    }
+
+    fn empty(districts: Vec<District>, seed: u64, pacing: Pacing, roster: Roster) -> Self {
+        Self {
+            opening: None,
             pacing,
             city_seed: seed,
             politics: Politics::default(),
@@ -371,12 +384,13 @@ impl Campaign {
             closed: BTreeMap::new(),
             mission: None,
             rng: Rng::new(seed),
-        };
-        let mut events = Vec::new();
-        for _ in 0..OPENING_INCIDENTS {
-            campaign.open_incident(&mut events);
         }
-        (campaign, events)
+    }
+
+    fn first_calls(&mut self, events: &mut Vec<CityEvent>) {
+        for _ in 0..OPENING_INCIDENTS {
+            self.open_incident(events);
+        }
     }
 
     /// The prototype campaign: the placeholder districts and a fixed seed.
@@ -703,11 +717,19 @@ impl Campaign {
     ) -> Result<Vec<CityEvent>, CityError> {
         let plan = self.mission.ok_or(CityError::NoMission)?;
         let outcome = report.outcome.ok_or(CityError::MissionUnfinished)?;
-        if !plan
-            .lineup
-            .into_iter()
-            .flat_map(Lineup::members)
-            .eq(report.soldiers.iter().map(|r| r.before()))
+        let opening = plan.is_opening();
+        let search = report.field.as_ref().and_then(|f| f.search);
+        if opening != search.is_some()
+            // Standalone trials can have extraction seats but no service roster.
+            || plan.lineup.zip(report.field.as_ref()).is_some_and(|(lineup, field)| {
+                !lineup.seats().map(|(seat, _)| seat)
+                    .eq(field.agents.iter().map(|&(seat, _)| seat))
+            })
+            || !plan
+                .lineup
+                .into_iter()
+                .flat_map(Lineup::members)
+                .eq(report.soldiers.iter().map(|r| r.before()))
             || !plan.valid_assistance(report)
         {
             return Err(CityError::WrongSquad);
@@ -715,7 +737,8 @@ impl Campaign {
         if plan.lineup.is_some()
             && !self.roster.settle(
                 &report.soldiers,
-                self.day(),
+                // Opening recovery starts at the boundary before day one.
+                if opening { 0 } else { self.day() },
                 plan.district,
                 report.field.as_ref(),
             )
@@ -801,7 +824,12 @@ impl Campaign {
                 }
             }
         }
-        events.extend(self.end_day(MISSION_HOURS, modern));
+        if let Some(search) = search {
+            self.opening = Some(OpeningFile { search, disclosure });
+            self.first_calls(&mut events);
+        } else {
+            events.extend(self.end_day(MISSION_HOURS, modern));
+        }
         Ok(events)
     }
 

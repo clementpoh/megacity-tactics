@@ -2,6 +2,10 @@
 
 [Design guide](README.md) · [Rules and tests](implemented.md#campaign-and-consequences) · [Balance trials](playtests/campaign-balance.md)
 
+## Starting a campaign
+
+The ordinary game starts on the map with four agents. The optional [Morning Shift campaign](opening-chapter.md#play-the-connected-campaign) begins with the founders. Its first filing settles the search before the city clock starts. Day one opens at headquarters with survivors, Tomas’s file and two competing calls. One is a rescue for J. Okoro. All later dispatches use the daily schedule below.
+
 ## A day in Calyx
 
 The player has time to read files, plan and order work. **Wait a day** and **file a mission report** are the two ways to advance the day. Time spent looking around the city or taking tactical turns does not run down another case’s deadline. The schedule below describes a fresh campaign. [Earlier saves](../decisions/0038-campaign-pressure.md) can preserve an older schedule through an active mission.

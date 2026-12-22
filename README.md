@@ -19,6 +19,8 @@ cargo run
 cargo test
 ```
 
+For the founders’ story, run `cargo run -- --opening saves/morning.json`. [Saving and resuming](#saving-and-resuming) explains when the opening saves and how to continue at headquarters.
+
 The game saves each tactical mission attempt to `playtests/` in the working
 directory. Starting or restarting a mission opens a new file. Replay an attempt
 headlessly with the same build to print its final simulation hash.
@@ -95,11 +97,11 @@ A missed case adds 5 spread in that district and defeat adds 10. Win an investig
 
 ### Agents and rescue
 
-Open **B** to see the six roster places, who deploys and when wounded agents return. You start with four agents. Hire two for 2 × 40 = 80 funding to deploy six immediately. The game suggests up to six ready agents in joining order. Review opens automatically with more than four ready or when a contact needs help. **Dossier → Choose squad** also opens review on an ordinary case. Use the numbered controls to remove or add agents, **Enter** to deploy and **Esc** to cancel. On a mission, **click a bleeding ally next to the active agent** to stabilise them for 2 AP. Three of their own skipped turns exhaust the rescue window. A stable agent wakes after three more skipped turns with 1 HP. Carry a downed colleague out or recover the field once it is clear. Living agents left on contested ground go missing. Rescued agents miss two days. Confirmed deaths are permanent. With nobody left and less than 40 funding, **B** offers a Senate recruit for −3 standing and the next victory payment. You can also wait for the grant.
+Open **B** to see the six roster places, who deploys and when wounded agents return. The ordinary campaign starts with four agents. Hire two for 2 × 40 = 80 funding to deploy six immediately. The game suggests up to six ready agents in joining order. Review opens automatically with more than four ready or when a contact needs help. **Dossier → Choose squad** also opens review on an ordinary case. Use the numbered controls to remove or add agents, **Enter** to deploy and **Esc** to cancel. On a mission, **click a bleeding ally next to the active agent** to stabilise them for 2 AP. Three of their own skipped turns exhaust the rescue window. A stable agent wakes after three more skipped turns with 1 HP. Carry a downed colleague out or recover the field once it is clear. Living agents left on contested ground go missing. Rescued agents miss two days. Confirmed deaths are permanent. With nobody left and less than 40 funding, **B** offers a Senate recruit for −3 standing and the next victory payment. You can also wait for the grant.
 
 Choose **File** beside an agent or applicant to read their background and see all five attributes before hiring. **Left** from the roster opens the applicant when available. Use the arrows to browse files and **Esc** to return to the roster. Aim, Toughness and Reflex affect missions. Strength and Resolve are shown for future carrying and stress rules.
 
-To play the first personal rescue, hire Rin on day one, wait one day and open Market ward with **4**. Rin is already selected. Press **Enter** to send all five, or press **4** again to leave Sol behind before confirming. Have Mara direct Elias Tan (C20) to an exit. Once he gets out, debrief and open **B → File → Service record** beside Rin. Both files record what Mara did. If a later rescue concerns someone Mara knows, Rin can volunteer in squad review. You still choose who goes.
+For the ordinary campaign’s first personal rescue, hire Rin on day one, wait one day and open Market ward with **4**. Rin is already selected. Press **Enter** to send all five, or press **4** again to leave Sol behind before confirming. Have Mara direct Elias Tan (C20) to an exit. Once he gets out, debrief and open **B → File → Service record** beside Rin. Both files record what Mara did. If a later rescue concerns someone Mara knows, Rin can volunteer in squad review. You still choose who goes.
 
 Stabilising a colleague also appears in both files. After a permanent loss, open **B → Memorial** and choose a file to read the agent's service record. [How personal cases work](docs/design/personnel.md#a-call-from-the-tunnels).
 
@@ -148,7 +150,15 @@ campaign without touching the default one.
 cargo run -- --campaign saves/second.json
 ```
 
-This build writes campaign journal version 16 and tactical recording version 18. Version 9 East Ward and version 10 trial recordings still resume. Old attempts keep their original injury rules through replay, resume and restart. In new deployments, civilians stick to a reachable exit. Older recordings and missions already in progress keep their original exit choices. Compatible campaign slots from versions 2 through 15 upgrade on the first successful autosave after validation. Earlier days and any mission already in progress retain their previous schedule and payments. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
+To start [The Morning Shift as a campaign](docs/design/opening-chapter.md#play-the-connected-campaign), pick a fresh filename. Repeat the command to continue.
+
+```sh
+cargo run -- --opening saves/morning.json
+```
+
+The investigation restarts at the platform if you quit before **Take command**. After that the game saves the search and subsequent campaign. File the first report to reach HQ on day one. Check the missing-person record, then press **Esc** and **4** to review the inspector rescue in Market ward. **Enter** confirms the squad. You can answer another call instead. The ordinary campaign and both `--section` starts remain available.
+
+This build writes campaign journal version 17 and tactical recording version 18. Version 9 East Ward and version 10 trial recordings still resume. Old attempts keep their original injury rules through replay, resume and restart. In new deployments, civilians stick to a reachable exit. Older recordings and missions already in progress keep their original exit choices. Compatible campaign slots from versions 2 through 16 upgrade on the first successful autosave after validation. Earlier days and any mission already in progress retain their previous schedule and payments. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
 and mission commands. A broken file, unsupported version or mission hash
 mismatch stops loading before the game writes to that slot. The tactical
 `--replay` command remains separate. Use one running game per save file.

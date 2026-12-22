@@ -150,7 +150,7 @@ impl BattleSim {
     }
 
     pub fn location(&self) -> Option<sim::sites::Location> {
-        self.plan.map(|p| p.location)
+        self.plan.filter(|p| !p.is_opening()).map(|p| p.location)
     }
 
     pub(crate) fn contact(&self) -> Option<sim::city::Contact> {
@@ -183,8 +183,16 @@ impl BattleSim {
         (self.plan == Some(plan)).then_some(Dispatch { plan, sim: self })
     }
 
+    pub(crate) fn in_investigation(&self) -> bool {
+        self.study == Some(Study::Orchard)
+    }
+
     pub(crate) fn is_orchard(&self) -> bool {
-        matches!(self.study, Some(Study::Orchard | Study::OrchardSearch))
+        self.plan.is_some_and(MissionPlan::is_opening)
+            || matches!(
+                self.study,
+                Some(Study::Orchard | Study::OrchardSearch | Study::Founders)
+            )
     }
 
     /// Isolated Stoker encounter with its own recording and no campaign journal.
@@ -200,7 +208,7 @@ impl BattleSim {
         self.plan = None;
         self.study = Some(study);
         self.start = match study {
-            Study::OrchardSearch => study.start().with_extraction(None),
+            Study::OrchardSearch | Study::Founders => study.start().with_extraction(None),
             _ => study.start(),
         };
         if let Some(recorder) = &mut self.recorder {
@@ -278,13 +286,7 @@ impl BattleSim {
         layout: &crate::playtest::Layout,
         entries: &[crate::playtest::Entry],
     ) {
-        self.study = None;
-        self.plan = Some(plan);
-        self.start = layout.start(plan);
-        if let Some(recorder) = &mut self.recorder {
-            recorder.set_mission(plan, &self.start);
-        }
-        self.restart();
+        self.begin(plan, layout.start(plan));
         for command in entries {
             self.send(command.0);
         }

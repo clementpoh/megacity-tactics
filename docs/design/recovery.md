@@ -2,7 +2,7 @@
 
 [Design guide](README.md) · [Founders](opening-chapter.md#the-founding-squad) · [Current rescue rules](tactical.md#civilian-harm) · [Reclamation](#reclamation)
 
-**Playable prototype.** New campaign deployments, The Last Tram and the search in The Morning Shift support individual departures, carrying, staying after the objective and recovery on a held field. Only the campaign tracks missing colleagues across missions. Equipment custody, requests for help, changed returnees and reclamation below are planned under [ADR 0039](../decisions/0039-founding-squad-and-recovery.md).
+**Playable prototype.** New campaign deployments, The Last Tram and the search in The Morning Shift support individual departures, carrying, staying after the objective and recovery on a held field. Only the campaign tracks missing colleagues across missions. In the [connected opening](opening-chapter.md#play-the-connected-campaign), Tomas stays on a separate enquiry outside the routine district rescue queue. Equipment custody, requests for help, changed returnees and reclamation below are planned under [ADR 0039](../decisions/0039-founding-squad-and-recovery.md).
 
 ## Leaving the section
 

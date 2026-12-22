@@ -441,6 +441,32 @@ impl Layout {
                 self.knack_profiles(p, roster);
                 return;
             }
+            if let Some(file) = c.opening_file() {
+                use sim::city::Disposition;
+                p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..row(4.) })
+                    .with_children(|p| {
+                        p.spawn(self.label("Tomas missing · Orchard Row lift",14.,CORAL,true));
+                        self.button(p, Action::History(sim::soldiers::TOMAS,0), "Record");
+                    });
+                let finding = match (file.search.radio,file.search.contact) {
+                    (true,true) => "Radio voice recognised · Silt sighted",
+                    (false,true) => "Duty radio unchecked · Silt sighted",
+                    (true,false) => "Radio voice recognised · Search incomplete",
+                    (false,false) => "Departure log disputed · Search incomplete",
+                };
+                let account = match file.disclosure {
+                    Disclosure::Suppress => "Filed",
+                    Disclosure::Selective => "Selective",
+                    Disclosure::Publish => "Published",
+                };
+                p.spawn(self.label(format!("{account} · {finding}"),13.,INK,false));
+                let lead = match c.inspector_disposition() {
+                    None => "J. Okoro signed for a meal after departure. Check the Caisson tunnels.",
+                    Some(Disposition::Rescued) => "J. Okoro safe · Four inspectors missing. “Tomas held the door for me.”",
+                    Some(_) => "Five inspectors missing · J. Okoro’s signature is still our last lead.",
+                };
+                p.spawn(self.label(lead,14.,GREEN,true));
+            }
             for (person,district) in roster.missing() {
                 let area=c.district(*district).map_or("Unknown district",|d|d.name);
                 let lead=if roster.recovery_target(*district)==Some(person.id){" · Search on next visit"}else{""};
@@ -486,6 +512,8 @@ impl Layout {
                 self.offer(p, c, candidate.id, true);
             }
             if c.aid_due(){p.spawn(self.label("Next victory payment owed to the Senate.",14.,CORAL,true));}
+            // Keep the case and recruitment controls in view on small windows.
+            if c.opening_file().is_some() { return; }
             p.spawn(self.label(format!("Mode accuracy · +1 per direct hit, up to +{PROFICIENCY_PER_MISSION} per mission and +{PROFICIENCY_CAP} overall."), 14., GREEN, false));
             let help = format!(
                 "First {} ready agents suggested. Click a bleeding ally to stabilise for {} AP.",

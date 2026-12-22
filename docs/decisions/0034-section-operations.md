@@ -72,7 +72,7 @@ The opening incident draw also selects a contract. Keep it through launch, resta
 
 The squad can win a non-combat mission with enemies present. Clearing the section alone leaves its other objectives outstanding. On new campaign dispatches, reaching a goal keeps the section live. The last standing departure, loss of all standing agents, field recovery or abandonment closes it. Winning requires the objective and at least one agent extracted or control of the field. The infiltration courier must reach the west exit. Leaving by another exit before delivery fails the task. Older attempts retain automatic endings.
 
-The standalone Morning Shift search also requires a sighting in the gallery or inspection of the cleared pool. Early civilian departures count toward the three. Contact persists even if sight breaks. The separate Orchard Row study retains its original evacuation ending. Debrief uses the existing report, funding, standing and district heat rules.
+The Morning Shift search in either mode also requires a sighting in the gallery or inspection of the cleared pool. Early civilian departures count toward the three. Contact persists even if sight breaks. The separate Orchard Row study retains its original evacuation ending. Debrief uses the existing report, funding, standing and district heat rules.
 
 ## Persistence
 
