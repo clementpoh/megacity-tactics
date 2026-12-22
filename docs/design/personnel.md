@@ -58,7 +58,7 @@ Rin marks the service lift from the original site plan. That tells you where to 
 
 Open **B → File → Service record** after debrief. A successful mission with Rin records that she served on the team. If she stayed back, she can hear that colleagues rescued Elias without receiving field credit. A failed rescue leaves his whereabouts unconfirmed. An expired incident records local handling. None of those outcomes implies a death.
 
-The register lists the newest entries first. It records joining, deployments, wounds, losses, earned knacks and the outcome of personal calls. Open the roster for current staff and the memorial for former employees. Any later hire can bring a connection to a rescue at a matching workplace. Each contact can be the subject of only one call. See [ADR 0048](../decisions/0048-bureau-personnel.md) for how the first call is scheduled.
+The register lists the newest entries first. It records joining, deployments, wounds, losses, earned knacks and the outcome of personal calls. Open the roster for current staff and the memorial for confirmed deaths. Any later hire can bring a connection to a rescue at a matching workplace. Each contact can be the subject of only one call. See [ADR 0048](../decisions/0048-bureau-personnel.md) for how the first call is scheduled.
 
 ## Recognition and the memorial
 
@@ -68,7 +68,7 @@ When both employees survive, the person who benefited can volunteer on a later r
 
 After a permanent loss, **B → Memorial** lists the employee's name, former occupation, service dates, final site and latest recorded act of help if there is one. Select their file number for the original service record. A short career deserves a place even without a distinction.
 
-Only confirmed deaths appear here. When recovery cases arrive, keep [missing people](recovery.md#a-missing-persons-case) in open cases and people receiving care in recovery. A failed rescue or a closed Pax contract cannot establish a death. A return resumes the original file. Replaying the debrief must leave one entry per person. Give the player a quiet place to revisit these records without adding a ceremony, a reward or a compulsory decision.
+Only confirmed deaths appear here. Keep [missing people](recovery.md#a-missing-persons-case) in open cases and people receiving care in recovery. A failed rescue or a closed Pax contract cannot establish a death. A return resumes the original file. Replaying the debrief must leave one entry per person. Give the player a quiet place to revisit these records without adding a ceremony, a reward or a compulsory decision.
 
 ## One history per person
 

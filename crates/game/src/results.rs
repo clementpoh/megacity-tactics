@@ -98,7 +98,28 @@ pub fn report_lines(report: &MissionReport, names: &FactionNames) -> Vec<String>
         }
     ));
     lines.push(String::new());
-    for r in &report.soldiers {
+    if let Some(field) = &report.field {
+        lines[2] = if report.outcome == Some(Outcome::SquadWon) {
+            "Contract won"
+        } else {
+            "Contract failed"
+        }
+        .into();
+        if report.soldiers.is_empty() {
+            lines.push(
+                field
+                    .agents
+                    .iter()
+                    .map(|(id, f)| format!("S{} {f:?}", id.0))
+                    .collect::<Vec<_>>()
+                    .join("  ·  "),
+            );
+        }
+        if let Some((id, f)) = field.survivor {
+            lines.push(format!("Recovery · {} · {f:?}", id.name()));
+        }
+    }
+    for (i, r) in report.soldiers.iter().enumerate() {
         let status = match r.after() {
             None => "Lost".to_owned(),
             Some(s) => {
@@ -114,7 +135,17 @@ pub fn report_lines(report: &MissionReport, names: &FactionNames) -> Vec<String>
                 )
             }
         };
-        lines.push(format!("{}   {status}", r.before().id.name()));
+        let name = r.before().id.name();
+        if let Some((_, f)) = report.field.as_ref().and_then(|field| field.agents.get(i)) {
+            let detail = if r.after().is_some() {
+                status.as_str()
+            } else {
+                ""
+            };
+            lines.push(format!("{name} · {f:?}   {detail}"));
+        } else {
+            lines.push(format!("{name}   {status}"));
+        }
         if let Some(after) = r.after() {
             let old = r.before().proficiency;
             let new = after.proficiency;
@@ -313,7 +344,7 @@ pub fn show_results(
             && let Some(search) = b.objective().search()
         {
             let safe = sim::objectives::Objective::evacuated(b);
-            let standing = b.living(sim::battle::Side::Squad);
+
             lines[0] = "THE MORNING SHIFT  /  INCIDENT 001".into();
             lines[1] = if search.contact {
                 "Gallery searched  ·  Evacuation ordered"
@@ -325,7 +356,7 @@ pub fn show_results(
                 3..3,
                 [
                     format!("Arcade  ·  Bystanders safe  {safe}"),
-                    format!("Bureau  ·  {standing} of 5 standing. Tomas missing at the lift."),
+                    "Bureau  ·  Tomas missing at the lift.".into(),
                     "Caisson  ·  Five workers unaccounted for. Departure log disputed.".into(),
                 ],
             );
@@ -345,7 +376,7 @@ pub fn show_results(
             }
             lines[1] = format!("{} / {}", location.title(), location.address());
             if let Some(contact) = sim.contact() {
-                let result = if report.outcome == Some(Outcome::SquadWon) {
+                let result = if report.primary_complete() {
                     "Rescued"
                 } else {
                     "Whereabouts unconfirmed"
@@ -445,6 +476,7 @@ mod tests {
     fn report() -> MissionReport {
         MissionReport {
             assistance: vec![],
+            field: None,
             soldiers: vec![],
             outcome: Some(Outcome::SquadWon),
             collateral: BTreeMap::from([(FactionId(1), 200), (FactionId(2), 300)]),

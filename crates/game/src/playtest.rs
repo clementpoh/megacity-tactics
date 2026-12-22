@@ -22,7 +22,7 @@ use sim::{
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 17;
+const VERSION: u8 = 18;
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "TrialKind", rename_all = "snake_case")]
 enum TrialKindDef {
@@ -87,6 +87,10 @@ pub(crate) struct Layout {
     persistent_exits: bool,
     #[serde(default)]
     civilian_health: bool,
+    #[serde(default)]
+    pub(crate) extraction: bool,
+    #[serde(default)]
+    pub(crate) survivor: Option<u64>,
     version: u8,
     #[serde(default = "legacy_levels")]
     levels: u8,
@@ -115,7 +119,9 @@ impl Layout {
         self.apply_rules(state)
     }
     fn apply_rules(&self, state: SimState) -> SimState {
-        if self.civilian_health {
+        if self.extraction {
+            state.with_extraction(self.survivor.map(sim::soldiers::SoldierId))
+        } else if self.civilian_health {
             state
         } else {
             state.with_legacy_injuries()
@@ -143,6 +149,8 @@ impl Layout {
         Self {
             persistent_exits: start.persistent_exits(),
             civilian_health: start.civilian_health(),
+            extraction: start.battle().is_some_and(|b| b.extraction_enabled()),
+            survivor: start.battle().and_then(|b| b.survivor()).map(|id| id.0),
             version: grid.layout_version(),
             levels: grid.dims().2,
             city_seed,
@@ -307,6 +315,30 @@ enum FacingDef {
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "Command", rename_all = "snake_case")]
 enum CommandDef {
+    CarryAgent {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "UnitIdDef")]
+        target: UnitId,
+    },
+    SetDownAgent {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "GridPosDef")]
+        to: GridPos,
+    },
+    Extract {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+    },
+    Secure {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+    },
+    Abandon {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+    },
     #[serde(alias = "ward")]
     Trial {
         #[serde(with = "UnitIdDef")]
@@ -622,11 +654,25 @@ pub fn replay_file(path: &Path) -> io::Result<SimState> {
     read_recording(BufReader::new(File::open(path)?), |_| {})
 }
 
+pub(crate) struct TrialStart {
+    pub commands: Vec<Command>,
+    pub health: bool,
+    pub extraction: bool,
+}
+impl TrialStart {
+    pub fn fresh(kind: TrialKind) -> Self {
+        Self {
+            commands: vec![],
+            health: true,
+            extraction: kind == TrialKind::LastTram,
+        }
+    }
+}
 pub(crate) fn trial_commands(
     reader: impl BufRead,
     kind: TrialKind,
     expected: Option<u64>,
-) -> io::Result<(Vec<Command>, bool)> {
+) -> io::Result<TrialStart> {
     let mut commands = Vec::new();
     let state = read_recording(reader, |cmd| commands.push(cmd))?;
     if state.battle().and_then(|b| b.trial()).map(|t| t.kind()) != Some(kind) {
@@ -637,7 +683,11 @@ pub(crate) fn trial_commands(
             "checkpoint no longer reaches its decision",
         ));
     }
-    Ok((commands, state.civilian_health()))
+    Ok(TrialStart {
+        commands,
+        health: state.civilian_health(),
+        extraction: state.battle().is_some_and(|b| b.extraction_enabled()),
+    })
 }
 
 fn read_recording(
@@ -670,6 +720,16 @@ fn read_recording(
         start_hash,
     } = serde_json::from_slice(&line)?;
     if !(1..=VERSION).contains(&version)
+        || layout.as_ref().is_some_and(|l| {
+            l.extraction
+                && (version < 18
+                    || !l.civilian_health
+                    || (!l.persistent_exits && site.as_deref() != Some("orchard-search"))
+                    || !(squad.is_some()
+                        || matches!(trial, Some(RecordedTrial(TrialKind::LastTram)))
+                        || site.as_deref() == Some("orchard-search")))
+                || l.survivor.is_some() && (!l.extraction || squad.is_none())
+        })
         || (east_ward && version != 9)
         || (trial.is_some() && version < 10)
         || (matches!(trial, Some(RecordedTrial(TrialKind::DryLedger))) && version < 11)

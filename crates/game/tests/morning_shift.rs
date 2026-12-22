@@ -134,7 +134,10 @@ fn both_orchard_leads_reveal_the_same_case_and_replay_the_founders_walk() {
         assert_eq!(count(&mut app, "Five badges read"), 0);
         let sim = app.world().resource::<BattleSim>();
         assert!(sim.log().is_empty());
-        assert_eq!(state_hash(sim.state()), state_hash(&sim::orchard::search()));
+        assert_eq!(
+            state_hash(sim.state()),
+            state_hash(&sim::orchard::search().with_extraction(None))
+        );
         assert_eq!(count(&mut app, "Search the flooded gallery"), 1);
         assert_eq!(count(&mut app, "E13"), 0);
         assert_eq!(count(&mut app, "Tomas missing"), 1);
@@ -163,7 +166,7 @@ fn both_orchard_leads_reveal_the_same_case_and_replay_the_founders_walk() {
         app.world_mut().resource_mut::<BattleSim>().restart();
         assert_eq!(
             state_hash(app.world().resource::<BattleSim>().state()),
-            state_hash(&sim::orchard::search())
+            state_hash(&sim::orchard::search().with_extraction(None))
         );
     }
 }

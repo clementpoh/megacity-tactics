@@ -437,6 +437,10 @@ impl Campaign {
     pub fn aid_due(&self) -> bool {
         self.pressure.aid_due
     }
+    pub fn start_operation(&self, plan: MissionPlan) -> crate::replay::SimState {
+        plan.start()
+            .with_extraction(self.roster.recovery_target(plan.district))
+    }
     pub fn roster(&self) -> &Roster {
         &self.roster
     }
@@ -708,7 +712,16 @@ impl Campaign {
         {
             return Err(CityError::WrongSquad);
         }
-        self.roster.settle(&report.soldiers, self.day());
+        if plan.lineup.is_some()
+            && !self.roster.settle(
+                &report.soldiers,
+                self.day(),
+                plan.district,
+                report.field.as_ref(),
+            )
+        {
+            return Err(CityError::WrongSquad);
+        }
         self.casebook
             .finish(self.day(), plan, report, outcome, &self.roster);
         self.mission = None;

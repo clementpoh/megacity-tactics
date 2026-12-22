@@ -231,7 +231,7 @@ fn the_duty_desk_is_optional_and_the_first_sighting_sticks() {
 #[test]
 fn early_evacuation_counts_but_cannot_skip_contact() {
     use sim::objectives::Objective;
-    let mut s = sim::orchard::search();
+    let mut s = sim::orchard::search().with_extraction(None);
     steps(&mut s, 1, &[at(6, 4, 1), at(7, 3, 1)]);
     send(
         &mut s,
@@ -286,7 +286,8 @@ fn early_evacuation_counts_but_cannot_skip_contact() {
     steps(&mut s, 1, &[at(8, 3, 1)]);
 
     let b = s.battle().unwrap();
-    assert_eq!(b.outcome(), Some(sim::battle::Outcome::SquadWon));
+    assert!(b.primary_complete());
+    assert_eq!(b.outcome(), None);
     assert_eq!(b.living(Side::Squad), 5);
     assert!(!b.objective().search().unwrap().radio);
 }

@@ -172,9 +172,9 @@ impl Layout {
                             },
                         ));
                     } else {
-                        let key = self.keys.key(DISTRICTS[i]);
+                        let key = DISTRICTS.get(i).map(|&action| self.keys.key(action).into());
                         let label = if slot.is_some() { "Remove" } else { "Add" };
-                        self.control(p, Action::Toggle(s.id), label, Some(key.into()));
+                        self.control(p, Action::Toggle(s.id), label, key);
                     }
                 }
             });
@@ -211,7 +211,9 @@ impl Layout {
                 let Some(joined) = c.history(id).next() else {
                     continue;
                 };
-                let ServiceEvent::Mission { site, .. } = loss.event else {
+                let (ServiceEvent::Mission { site, .. } | ServiceEvent::Recovery { site, .. }) =
+                    loss.event
+                else {
                     continue;
                 };
                 rule(p);
@@ -332,13 +334,16 @@ impl Layout {
                         task,
                         outcome,
                         service,
+                        fate,
                     } => {
                         let result = if outcome == Outcome::SquadWon {
                             "Completed"
                         } else {
                             "Failed"
                         };
-                        let health = if service.after().is_none() {
+                        let health = if fate == Some(sim::battle::withdrawal::Fate::Missing) {
+                            "Missing"
+                        } else if service.after().is_none() {
                             "Lost"
                         } else if service.wounded() {
                             "Wounded"
@@ -350,6 +355,9 @@ impl Layout {
                             note.push_str(&format!(" · Earned {}", knack.name()));
                         }
                         (format!("{} · {}", task.name(), site.title()), note)
+                    }
+                    ServiceEvent::Recovery { site, fate } => {
+                        (format!("Recovery · {}", site.title()), format!("{fate:?}"))
                     }
                     ServiceEvent::Contact {
                         site,
@@ -385,6 +393,8 @@ impl Layout {
             p.spawn(row(6.)).with_children(|p| {
                 let back = if c.memorial().any(|entry| entry.agent == id) {
                     "Back to memorial"
+                } else if c.roster().missing().iter().any(|(s, _)| s.id == id) {
+                    "Back to roster"
                 } else {
                     "Back to file"
                 };

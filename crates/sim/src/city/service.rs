@@ -2,7 +2,7 @@
 //! campaign identity. STAFF is only their civilian number during this rescue.
 use super::*;
 use crate::{
-    battle::Outcome,
+    battle::{Outcome, withdrawal::Fate},
     results::Assistance,
     sites::{Area, Wing},
     soldiers::{Knack, Service, SoldierId},
@@ -71,7 +71,7 @@ impl MissionPlan {
                 Assistance::EvacuatedStaff { helper } => {
                     let valid = !guided
                         && self.task == Task::Rescue
-                        && report.outcome == Some(Outcome::SquadWon)
+                        && report.primary_complete()
                         && deployed(helper);
                     guided = true;
                     valid
@@ -110,6 +110,11 @@ pub enum ServiceEvent {
         task: Task,
         outcome: Outcome,
         service: Service,
+        fate: Option<Fate>,
+    },
+    Recovery {
+        site: Location,
+        fate: Fate,
     },
     Contact {
         site: Location,
@@ -181,7 +186,7 @@ impl Casebook {
         outcome: Outcome,
         roster: &Roster,
     ) {
-        for &service in &report.soldiers {
+        for (i, &service) in report.soldiers.iter().enumerate() {
             self.entries.push(ServiceEntry {
                 day,
                 agent: service.before().id,
@@ -190,15 +195,29 @@ impl Casebook {
                     task: plan.task,
                     outcome,
                     service,
+                    fate: report
+                        .field
+                        .as_ref()
+                        .and_then(|f| f.agents.get(i))
+                        .map(|&(_, f)| f),
+                },
+            });
+        }
+        if let Some((agent, fate)) = report.field.as_ref().and_then(|f| f.survivor) {
+            self.entries.push(ServiceEntry {
+                day,
+                agent,
+                event: ServiceEvent::Recovery {
+                    site: plan.location,
+                    fate,
                 },
             });
         }
         if let Some(contact) = plan.contact {
-            // Rescue victory requires STAFF to have reached an exit. A loss
-            // gives us no grounds to declare a missing person dead.
-            let disposition = match outcome {
-                Outcome::SquadWon => Disposition::Rescued,
-                Outcome::EnemyWon => Disposition::Unconfirmed,
+            let disposition = if report.primary_complete() {
+                Disposition::Rescued
+            } else {
+                Disposition::Unconfirmed
             };
             let deployed = report
                 .soldiers
@@ -262,12 +281,29 @@ impl Campaign {
         })
     }
 
-    /// Current campaign losses are permanent. A locally handled or unconfirmed
-    /// civilian case is never evidence of an employee death.
+    /// A missing colleague remains an open case until death or recovery.
+    /// Legacy reports used a missing return record only for confirmed deaths.
     pub fn memorial(&self) -> impl DoubleEndedIterator<Item = ServiceEntry> + '_ {
-        self.casebook.entries.iter().rev().copied().filter(|entry| {
-            matches!(entry.event, ServiceEvent::Mission { service, .. } if service.after().is_none())
-        })
+        self.casebook
+            .entries
+            .iter()
+            .rev()
+            .copied()
+            .filter(|entry| match entry.event {
+                ServiceEvent::Mission {
+                    fate: Some(Fate::Dead),
+                    ..
+                }
+                | ServiceEvent::Recovery {
+                    fate: Fate::Dead, ..
+                } => true,
+                ServiceEvent::Mission {
+                    fate: None,
+                    service,
+                    ..
+                } => service.after().is_none(),
+                _ => false,
+            })
     }
 
     /// Show a single optional offer on a personal call. The most recent case
@@ -488,7 +524,8 @@ mod tests {
         let (mut c, _) = Campaign::prototype();
         let hire = c.recruit().unwrap();
         let lead = c.roster().members()[0].soldier;
-        c.roster.settle(&[Service::returned(lead, 0, true)], 1);
+        c.roster
+            .settle(&[Service::returned(lead, 0, true)], 1, DistrictId(0), None);
         let district = *c.incidents.keys().next().unwrap();
         let before = c.clone();
         for ids in [

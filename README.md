@@ -95,7 +95,7 @@ A missed case adds 5 spread in that district and defeat adds 10. Win an investig
 
 ### Agents and rescue
 
-Open **B** to see the six roster places, who deploys and when wounded agents return. You start with four agents. Hire two for 2 × 40 = 80 funding to deploy six immediately. The game suggests all ready agents in joining order. Review opens automatically with more than four ready or when a contact needs help. **Dossier → Choose squad** also opens review on an ordinary case. Use the numbered controls to remove or add agents, **Enter** to deploy and **Esc** to cancel. On a mission, **click a bleeding ally next to the active agent** to stabilise them for 2 AP. Three of their own skipped turns exhaust the rescue window. A stable agent wakes after three more skipped turns with 1 HP. Winning saves anyone still down. Rescued agents miss two days. Losses are permanent. With nobody left and less than 40 funding, **B** offers a Senate recruit for −3 standing and the next victory payment. You can also wait for the grant.
+Open **B** to see the six roster places, who deploys and when wounded agents return. You start with four agents. Hire two for 2 × 40 = 80 funding to deploy six immediately. The game suggests up to six ready agents in joining order. Review opens automatically with more than four ready or when a contact needs help. **Dossier → Choose squad** also opens review on an ordinary case. Use the numbered controls to remove or add agents, **Enter** to deploy and **Esc** to cancel. On a mission, **click a bleeding ally next to the active agent** to stabilise them for 2 AP. Three of their own skipped turns exhaust the rescue window. A stable agent wakes after three more skipped turns with 1 HP. Carry a downed colleague out or recover the field once it is clear. Living agents left on contested ground go missing. Rescued agents miss two days. Confirmed deaths are permanent. With nobody left and less than 40 funding, **B** offers a Senate recruit for −3 standing and the next victory payment. You can also wait for the grant.
 
 Choose **File** beside an agent or applicant to read their background and see all five attributes before hiring. **Left** from the roster opens the applicant when available. Use the arrows to browse files and **Esc** to return to the roster. Aim, Toughness and Reflex affect missions. Strength and Resolve are shown for future carrying and stress rules.
 
@@ -148,7 +148,7 @@ campaign without touching the default one.
 cargo run -- --campaign saves/second.json
 ```
 
-This build writes campaign journal version 14 and tactical recording version 16. Version 9 East Ward and version 10 trial recordings still resume. Old attempts keep their original injury rules through replay, resume and restart. In new deployments, civilians stick to a reachable exit. Older recordings and missions already in progress keep their original exit choices. Compatible campaign slots from versions 2 through 13 upgrade on the first successful autosave after validation. Earlier days and any mission already in progress retain their previous schedule and payments. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
+This build writes campaign journal version 16 and tactical recording version 18. Version 9 East Ward and version 10 trial recordings still resume. Old attempts keep their original injury rules through replay, resume and restart. In new deployments, civilians stick to a reachable exit. Older recordings and missions already in progress keep their original exit choices. Compatible campaign slots from versions 2 through 15 upgrade on the first successful autosave after validation. Earlier days and any mission already in progress retain their previous schedule and payments. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
 and mission commands. A broken file, unsupported version or mission hash
 mismatch stops loading before the game writes to that slot. The tactical
 `--replay` command remains separate. Use one running game per save file.
@@ -189,7 +189,7 @@ To retry, press **Esc**, choose **Restart mission** and confirm. Close the windo
 | `residence` | Apartments and shared landing | Visit the terminal and return to the west exit |
 | `market` | Single-storey Pump Street delivery lane | Hold the seal through two round ends |
 | `excavation` | Caisson shaft from B42 to B38 | Collect evidence at the bottom and top |
-| `morning-shift` | Orchard Row investigation | Investigate the empty lift, search the gallery and evacuate three bystanders |
+| `morning-shift` | Interview the supervisor and check the log, then search Orchard Row | Find the source of the disturbance, evacuate three and bring the team home |
 | `orchard` | Orchard Row tram platform and irrigation gallery | Get three bystanders to safety |
 
 Run `cargo run -- --section morning-shift` for [The Morning Shift](docs/design/opening-chapter.md#playable-investigation).
@@ -260,6 +260,10 @@ the north lift or platform. The brass edge marks the playable boundary.
 | Evacuation | Get three civilians out. Press do not count. |
 
 **Civilian first aid.** Civilians start with 3 HP. At zero they collapse. Move an agent next to them and click them or choose **Stabilise** in the keyboard tile menu. It costs 2 AP. Bleeding lasts three civilian phases and fire shortens the deadline. Stable patients wake at 1 HP after three phases. Keep the route to an exit clear.
+
+**Bring the team home.** In new campaign dispatches, The Last Tram and the search in The Morning Shift, you can keep playing after meeting the goal. Right-click the active agent or press **Enter** twice. On an exit choose **Extract agent** or **Leave the arcade**. Review the warning and confirm with **Enter**, or use **Esc** to keep playing. Use **Recover field and finish** once the section is clear. **Abandon operation** leaves anyone still inside missing. Check **B** for missing colleagues and **O** for a recovery location on a later visit to the same district.
+
+**Carry an agent.** Open a downed colleague’s tile menu from an adjacent tile. **Carry agent** costs 1 AP. Moving and riding a lift cost twice as much. Stabilise bleeding for 2 AP even while carrying them. Extract together for free or set them down on a clear adjacent tile for 1 AP.
 
 **Move a casualty.** Right-click a downed civilian or use **Enter** on their tile with the keyboard cursor. **Pull back** steps away and slides them onto your old tile for the step cost plus 1 AP. **Pick up** costs 1 AP and doubles movement costs. Bleeding continues. Open the carrier’s tile menu to stabilise the patient or, on an exit, **Evacuate patient** for free. To put them down for 1 AP, open an adjacent clear tile’s menu. In East Ward and The Last Tram, leaving with a patient rescues them too.
 

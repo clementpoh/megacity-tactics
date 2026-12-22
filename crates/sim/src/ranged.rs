@@ -408,7 +408,7 @@ pub fn strays(
             if grid.get(at).is_some_and(|part| part.blocks()) {
                 return Err(Stray::Part(at));
             }
-            if let Some(unit) = battle.units().find(|u| u.occupies(at) && !u.occupies(to)) {
+            if let Some(unit) = battle.occupant(at).filter(|u| !u.occupies(to)) {
                 return Err(Stray::Combatant(at, unit.id()));
             }
             if battle.crowd().present().iter().any(|c| c.pos() == at) {

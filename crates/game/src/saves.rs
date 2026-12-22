@@ -20,7 +20,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 15;
+const VERSION: u8 = 16;
 
 #[derive(Serialize, Deserialize)]
 struct Attempt {
@@ -143,6 +143,18 @@ impl Attempt {
             || plan.team.map(|f| f.0) != self.team
         {
             return Err(invalid("campaign assignment changed"));
+        }
+        if self.layout.extraction
+            && (version < 16
+                || !self.staffed
+                || self.layout.survivor
+                    != city
+                        .campaign
+                        .roster()
+                        .recovery_target(district)
+                        .map(|id| id.0))
+        {
+            return Err(invalid("invalid recovery assignment"));
         }
         let mut state = self.layout.start(plan);
         let fingerprint = match version {

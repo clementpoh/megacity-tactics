@@ -8,9 +8,11 @@ The roster, rescue, Aim, Toughness, mode proficiency and earned knacks are playa
 
 **B** opens the roster. Hire a green agent for 40 funding without spending the day. Four agents start ready, with space for two more. S1 to S6 show the ready agents in joining order. Squad review opens when more than four are ready or a personal rescue comes in. Use **Dossier → Choose squad** to review any ordinary case. Select one to six ready people in deployment order. See [A call from the tunnels](personnel.md#a-call-from-the-tunnels). With an empty roster and less than 40 funding, headquarters offers [Senate aid](../decisions/0038-campaign-pressure.md). Accept one rookie immediately for −3 Senate standing and the next victory payment, or wait for a regular hire.
 
-A downed agent holds their cell but cannot see or complete objectives. They bleed out after three of their own skipped turns. Further lethal damage can kill them sooner. Stabilising from melee reach costs 2 AP. Normally the patient wakes at 1 HP after three more skipped turns. A [Medic](knacks.md#playable) wakes them immediately.
+A downed agent holds their cell but cannot see or complete objectives. They bleed out after three of their own skipped turns. Further lethal damage can kill them sooner. Stabilising from melee reach costs 2 AP. Normally the patient wakes at 1 HP after three more skipped turns. A [Medic](knacks.md#playable) wakes them immediately if they have a tile to themselves. A carried patient can be stabilised but must be set down before waking.
 
-A win saves anyone still down. A loss leaves them behind. Standing survivors return even after a failed contract. Everyone who went down and came home needs two days of recovery. An agent wounded on day 1 misses days 2 and 3 and returns at full HP on day 4. Death permanently removes the agent.
+Extraction and field recovery bring agents home even on a failed contract. On contested ground a living colleague left behind becomes missing. The roster lists their last district. On the next dispatch there, **O** cycles to the oldest open case as well as the objective. Carry the patient out or recover the field. Leaving them again keeps the case open. A confirmed death closes it permanently.
+
+A recovered colleague keeps their service ID and pre-mission skills. They return in original joining order even when replacements have filled the hiring limit. They earn no practice for the rescue mission. Everyone who went down and came home needs two days of recovery. An agent wounded on day 1 misses days 2 and 3 and returns at full HP on day 4. Death permanently removes the agent.
 
 Debrief awards growth once to returning agents and reports gains after caps, along with recovery or loss. A restart discards pending progress.
 

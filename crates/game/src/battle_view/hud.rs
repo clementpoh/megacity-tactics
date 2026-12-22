@@ -303,7 +303,13 @@ pub(super) fn frame_squad(
                 .and_then(|id| b.unit(id))
                 .map(|u| u.pos()),
             Some(Action::Objective) => {
-                let points = b.objective().markers(b);
+                let mut points = b.objective().markers(b);
+                if let Some(patient) = b.unit(sim::battle::withdrawal::SURVIVOR)
+                    && b.survivor().is_some()
+                    && patient.carrier().is_none()
+                {
+                    points.push(patient.pos());
+                }
                 let point = points.get(*marker % points.len().max(1)).copied();
                 *marker = marker.wrapping_add(1);
                 point
@@ -815,6 +821,28 @@ impl Layout<'_> {
                         ));
                     }
                 }
+                if let Some(b) = sim.battle().filter(|b| b.extraction_enabled()) {
+                    let goal = if b.primary_complete() { "Goal met" } else { "In progress" };
+                    p.spawn(f.label(format!("{goal} · {} out",b.safe_count()),14.,MINT,true));
+                    p.spawn(f.label(if b.holds_field() {"Agent menu · Recover field"} else {"Agent menu · Extract at an exit or abandon"},13.,WHITE,false));
+                    for patient in b.units().filter(|u| u.down().is_some()) {
+                        use sim::soldiers::Down;
+                        let (label, turns, color) = match patient.down() {
+                            Some(Down::Bleeding(n)) => ("Bleeding", n, CORAL),
+                            Some(Down::Unconscious(_)) if patient.id()==sim::battle::withdrawal::SURVIVOR => ("Recover",0,GOLD),
+                            Some(Down::Unconscious(_)) if patient.carrier().is_some() => ("Stable",0,MINT),
+                            Some(Down::Unconscious(n)) => ("Waking", n, MINT),
+                            None => continue,
+                        };
+                        let who = patient.soldier().map(|s|s.id).or_else(||b.survivor().filter(|_|patient.id()==sim::battle::withdrawal::SURVIVOR))
+                            .map_or_else(||format!("S{}",patient.id().0),|s|s.name());
+                        let at = patient.pos();
+                        let detail = if let Some(carrier)=patient.carrier(){format!("with S{}",carrier.0)} else if patient.id()==sim::battle::withdrawal::SURVIVOR {
+                            format!("{} · {}, {}",floor_label(sim.location(),Some(at.z)),at.x,at.y)
+                        } else {String::new()};
+                        p.spawn(f.label(format!("{who} · {label} {} {detail}", "●".repeat(usize::from(turns))),13.,color,true));
+                    }
+                }
                 if sim.is_orchard()
                     && let Some(b) = sim.battle()
                 {
@@ -981,7 +1009,7 @@ impl Layout<'_> {
                         ));
                     }
                     if let Some(b) = sim.battle() {
-                        for patient in b.units().filter(|u| u.down().is_some()) {
+                        for patient in b.units().filter(|u| !b.extraction_enabled() && u.down().is_some()) {
                             use sim::soldiers::Down;
                             let (label, turns, color) = match patient.down() {
                                 Some(Down::Bleeding(n)) => ("Bleeding", n, CORAL),
@@ -1177,7 +1205,14 @@ impl Layout<'_> {
                     ));
                     p.spawn(row(7.)).with_children(|p| {
                         p.spawn(f.label(format!("{} HP", unit.hp()), 14., WHITE, true));
-                        if let Some(c) = battle.crowd().passenger(unit.id()) {
+                        if let Some(patient) = battle.agent_passenger(unit.id()) {
+                            p.spawn(f.label(
+                                format!("S{} · 2× move", patient.id().0),
+                                13.,
+                                GOLD,
+                                true,
+                            ));
+                        } else if let Some(c) = battle.crowd().passenger(unit.id()) {
                             p.spawn(f.label(format!("C{} · 2× move", c.id().0), 13., GOLD, true));
                         } else if squad && unit.weapon().is_some() && !narrow {
                             p.spawn(f.label(
@@ -1245,9 +1280,7 @@ impl Layout<'_> {
                 );
                 f.button(p, Action::Log, &self.state.keys, "Log", layout);
                 if squad && battle.outcome().is_none() {
-                    if active.is_some_and(|u| {
-                        u.weapon().is_some() && battle.crowd().passenger(u.id()).is_none()
-                    }) {
+                    if active.is_some_and(|u| u.weapon().is_some() && !battle.carrying(u.id())) {
                         f.button(p, Action::Target, &self.state.keys, "Target", layout);
                         f.button(p, Action::Watch, &self.state.keys, "Guard", layout);
                     }

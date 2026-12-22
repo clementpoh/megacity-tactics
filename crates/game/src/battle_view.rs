@@ -199,7 +199,10 @@ impl BattleSim {
     pub fn launch_study(&mut self, study: Study) {
         self.plan = None;
         self.study = Some(study);
-        self.start = study.start();
+        self.start = match study {
+            Study::OrchardSearch => study.start().with_extraction(None),
+            _ => study.start(),
+        };
         if let Some(recorder) = &mut self.recorder {
             recorder.set_study(study, &self.start);
         }
@@ -211,33 +214,38 @@ impl BattleSim {
         self.begin(mission, mission.start());
     }
 
+    pub(crate) fn launch_campaign(&mut self, plan: MissionPlan, city: &sim::city::Campaign) {
+        self.begin(plan, city.start_operation(plan));
+    }
+
     /// Resume into a fresh recording. The source and campaign journal stay untouched.
     pub fn launch_trial(
         &mut self,
         kind: sim::battle::trial::TrialKind,
         file: Option<&std::path::Path>,
     ) -> std::io::Result<FogMemory> {
-        let (commands, health) = file
+        let start = file
             .map(|path| {
                 let reader = std::io::BufReader::new(std::fs::File::open(path)?);
                 crate::playtest::trial_commands(reader, kind, None)
             })
             .transpose()?
-            .unwrap_or((Vec::new(), true));
-        self.start_trial(kind, commands, health)
+            .unwrap_or_else(|| crate::playtest::TrialStart::fresh(kind));
+        self.start_trial(kind, start)
     }
 
     pub(crate) fn start_trial(
         &mut self,
         kind: sim::battle::trial::TrialKind,
-        commands: Vec<Command>,
-        health: bool,
+        start: crate::playtest::TrialStart,
     ) -> std::io::Result<FogMemory> {
         let (plan, state) = SimState::trial(kind)
             .ok_or_else(|| std::io::Error::other("Standalone mission is unavailable"))?;
         self.begin(
             plan,
-            if health {
+            if start.extraction {
+                state.with_extraction(None)
+            } else if start.health {
                 state
             } else {
                 state.with_legacy_injuries()
@@ -245,7 +253,7 @@ impl BattleSim {
         );
         let mut memory = FogMemory::default();
         memory.refresh(self);
-        for cmd in commands {
+        for cmd in start.commands {
             self.send(cmd);
             memory.refresh(self);
         }
@@ -391,6 +399,17 @@ impl BattleSim {
                     self.combat_log.push(line_for(event, &before.units));
                 }
                 match command {
+                    Command::CarryAgent { unit, target } => self
+                        .combat_log
+                        .push(format!("S{} picked up S{}", unit.0, target.0)),
+                    Command::SetDownAgent { unit, .. } => self
+                        .combat_log
+                        .push(format!("S{} set their patient down", unit.0)),
+                    Command::Extract { unit } => {
+                        self.combat_log.push(format!("S{} extracted", unit.0))
+                    }
+                    Command::Secure { .. } => self.combat_log.push("Field recovered".into()),
+                    Command::Abandon { .. } => self.combat_log.push("Operation abandoned".into()),
                     Command::PullCivilian { unit, civilian } => self
                         .combat_log
                         .push(format!("S{} pulled C{} back", unit.0, civilian.0)),
@@ -718,6 +737,10 @@ pub fn sync_units(
             commands.entity(entity).despawn();
             continue;
         };
+        if unit.carrier().is_some() {
+            commands.entity(entity).despawn();
+            continue;
+        }
         // A study or mission restart can reuse an ID for another body.
         // Rebind the joints and initialise the new creature's facing at spawn.
         if walk
@@ -779,6 +802,7 @@ pub fn sync_units(
         for id in battle.unit_ids() {
             if !seen.contains(&id)
                 && let Some(unit) = battle.unit(id)
+                && unit.carrier().is_none()
             {
                 let pending = steps.remove(&id);
                 let origin = pending.as_ref().map_or(unit.pos(), |steps| steps.origin);
@@ -2479,7 +2503,7 @@ fn mouse_click(
     {
         if sim
             .battle()
-            .is_some_and(|b| b.active().and_then(|id| b.crowd().passenger(id)).is_some())
+            .is_some_and(|b| b.active().is_some_and(|id| b.carrying(id)))
         {
             aim.text = Some(explain(StepError::Battle(BattleError::HandsFull)).into());
         } else if !menu.cycle(&sim, &memory, &names, &mut aim) {
@@ -2787,10 +2811,7 @@ fn mouse_click(
         aim.text = match patient.down() {
             Some(Down::Unconscious(n)) => Some(format!("Stable · wakes in {n} turns")),
             Some(Down::Bleeding(n)) => Some(match b.check(grid, save) {
-                Ok(())
-                    if b.unit(agent)
-                        .is_some_and(|u| u.has_knack(sim::soldiers::Knack::Medic)) =>
-                {
+                Ok(()) if b.medic_revives(agent, patient.id()) => {
                     aim.knacks.push(sim::soldiers::Knack::Medic);
                     aim.prompts.push((
                         Prompt::Click,

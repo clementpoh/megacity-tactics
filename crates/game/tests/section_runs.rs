@@ -21,26 +21,38 @@ fn order(grid: &TileGrid, b: &Battle, id: UnitId) -> Command {
     let task = obj.task();
     let markers = obj.markers(b);
     let mut targets = Vec::new();
-    match task {
-        Task::Rescue if id != UnitId(1) => return Command::EndTurn,
-        Task::Rescue | Task::Evacuation => {
-            for c in b.crowd().present() {
-                if (task == Task::Rescue && c.id() != STAFF) || c.movement() != Movement::Staying {
-                    continue;
-                }
-                let command = Command::Evacuate {
-                    unit: id,
-                    civilian: c.id(),
-                };
-                if b.check(grid, command).is_ok() {
-                    return command;
-                }
-                targets.extend(neighbours_on_level(c.pos()).filter(|p| b.grid_free(*p)));
-            }
+    if b.extraction_enabled() && b.primary_complete() {
+        if b.holds_field() {
+            return Command::Secure { unit: id };
         }
-        Task::Investigation => targets.extend(markers),
-        Task::Containment | Task::Infiltration if id == UnitId(1) => targets.extend(markers),
-        _ => return Command::EndTurn,
+        if grid.is_exit(from) {
+            return Command::Extract { unit: id };
+        }
+        targets.extend_from_slice(grid.exits());
+    } else {
+        match task {
+            Task::Rescue if id != UnitId(1) => return Command::EndTurn,
+            Task::Rescue | Task::Evacuation => {
+                for c in b.crowd().present() {
+                    if (task == Task::Rescue && c.id() != STAFF)
+                        || c.movement() != Movement::Staying
+                    {
+                        continue;
+                    }
+                    let command = Command::Evacuate {
+                        unit: id,
+                        civilian: c.id(),
+                    };
+                    if b.check(grid, command).is_ok() {
+                        return command;
+                    }
+                    targets.extend(neighbours_on_level(c.pos()).filter(|p| b.grid_free(*p)));
+                }
+            }
+            Task::Investigation => targets.extend(markers),
+            Task::Containment | Task::Infiltration if id == UnitId(1) => targets.extend(markers),
+            _ => return Command::EndTurn,
+        }
     }
     // Step aside after the order so the worker can use the same stair.
     if task == Task::Rescue
@@ -256,7 +268,11 @@ fn pre_health_studies_and_trials_keep_their_injury_rules_on_load() {
             }
         }
         assert!(sim.state().civilian_health());
-        let legacy = sim.start().clone().with_legacy_injuries();
+        let legacy = match mission {
+            Mission::Study(_) => sim.start().clone(),
+            Mission::Trial(kind) => sim::replay::SimState::trial(kind).unwrap().1,
+        }
+        .with_legacy_injuries();
         let file = std::fs::read_dir(dir.path())
             .unwrap()
             .next()
@@ -270,10 +286,9 @@ fn pre_health_studies_and_trials_keep_their_injury_rules_on_load() {
             header["east_ward"] = true.into();
             header.as_object_mut().unwrap().remove("trial");
         }
-        header["layout"]
-            .as_object_mut()
-            .unwrap()
-            .remove("civilian_health");
+        for key in ["civilian_health", "extraction", "survivor"] {
+            header["layout"].as_object_mut().unwrap().remove(key);
+        }
         header["start_hash"] = state_hash(&legacy).into();
         std::fs::write(&file, format!("{header}\n")).unwrap();
         let loaded = replay_file(&file).unwrap();
@@ -301,11 +316,19 @@ fn five_founders_can_finish_the_search_and_replay_the_evacuation() {
     use bevy::prelude::{App, MinimalPlugins, Text};
     let replay = evacuate_orchard(
         megacity_tactics::playtest::Study::OrchardSearch,
-        sim::orchard::search(),
+        sim::orchard::search().with_extraction(None),
     );
     let b = replay.battle().unwrap();
     assert!(b.objective().search().unwrap().contact);
-    assert_eq!(b.living(Side::Squad), 5);
+    use sim::battle::withdrawal::Fate;
+    let field = b.field_report().unwrap();
+    assert_eq!(field.agents.len(), 5);
+    assert!(
+        field
+            .agents
+            .iter()
+            .all(|(_, fate)| matches!(fate, Fate::Extracted | Fate::Recovered))
+    );
     let safe = sim::objectives::Objective::evacuated(b);
     assert!(safe >= 3);
 
@@ -320,7 +343,10 @@ fn five_founders_can_finish_the_search_and_replay_the_evacuation() {
         .single(app.world())
         .unwrap();
     assert!(report.contains(&format!("Bystanders safe  {safe}")));
-    assert!(report.contains("5 of 5 standing. Tomas missing"));
+    assert!(report.contains("Tomas missing"));
+    for (seat, fate) in field.agents {
+        assert!(report.contains(&format!("S{} {fate:?}", seat.0)));
+    }
     assert!(report.contains("Five workers unaccounted for"));
     assert!(!report.contains("Window"));
 }
