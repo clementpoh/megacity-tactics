@@ -86,6 +86,7 @@ pub(crate) fn show_surround(
         }
     };
     let (tint, power) = match site.area() {
+        Area::Glasshouse => (0xaeebe7, 26000.),
         Area::Hospital => (0xc9ebff, 66000.),
         Area::Factory => (0xffad56, 82000.),
         _ => (tint, power),
@@ -115,6 +116,15 @@ pub(crate) fn show_surround(
             },
             Transform::from_xyz(x, (rise - 0.34).min(2.81), z),
             Edge(None),
+        ));
+    }
+    if site.area() == Area::Glasshouse {
+        commands.spawn((
+            Name::new("Glasshouse roof ribs"),
+            Edge(None),
+            Mesh3d(meshes.add(glasshouse::roof())),
+            MeshMaterial3d(mat.clone()),
+            bevy::camera::visibility::RenderLayers::layer(crate::lighting::ROOF_LAYER),
         ));
     }
     let car = meshes.add(tram(site.floor() < 0, livery(owner)));
@@ -329,7 +339,10 @@ fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, north: bo
             }
         }
     }
-    if matches!(site.area().architecture(), Works | Garden) || site.area() == Area::Aqueduct {
+    if site.area() == Area::Glasshouse {
+        glasshouse::arcade(high, gate);
+    } else if matches!(site.area().architecture(), Works | Garden) || site.area() == Area::Aqueduct
+    {
         for side in [-1., 1.] {
             suspension(high, side, site);
         }
@@ -353,7 +366,11 @@ fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, north: bo
         } else {
             base.block(p + v(0., -0.18, -2.32), v(3.45, 0.52, 4.55), 0., wall);
             base.block(p + v(0., 0.095, -0.31), v(3.4, 0.035, 0.16), 0., hue);
-            bay(base, high, p, site.area(), j);
+            if site.area() == Area::Glasshouse {
+                glasshouse::bay(base, high, p, j);
+            } else {
+                bay(base, high, p, site.area(), j);
+            }
         }
         let distance = if site.floor() < 0 {
             5.5
