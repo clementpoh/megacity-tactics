@@ -354,6 +354,7 @@ pub struct Campaign {
     rng: Rng,
 }
 
+/// Tests, standalone sections and saves from before each campaign had its own seed.
 pub const PROTOTYPE_SEED: u64 = 1;
 impl Campaign {
     /// A new campaign over `districts`, with `OPENING_INCIDENTS` incidents open.

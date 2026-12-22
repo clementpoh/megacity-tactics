@@ -981,7 +981,7 @@ fn a_version_two_campaign_migrates_only_after_replay_validation() {
     );
     let mut json: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(json["version"], 18);
+    assert_eq!(json["version"], 19);
     assert_eq!(json["active"]["hash"], state_hash(&old_end));
     assert!(!json["terrain"].as_array().unwrap().is_empty());
     json["active"]["hash"] = sim::replay::legacy_state_hash(&old_end).into();
@@ -1136,7 +1136,7 @@ fn clicking_a_bleeding_ally_and_reloading_preserves_the_wake_clock() {
         );
         let journal: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&prior).unwrap()).unwrap();
-        assert_eq!(journal["version"], 18);
+        assert_eq!(journal["version"], 19);
         assert_eq!(journal["active"]["hash"], upgraded_hash);
     }
     old["version"] = 15.into();
@@ -1854,4 +1854,82 @@ fn old_dispatch_bids_survive_a_new_day_and_a_second_reload() {
             .protection()
             .is_some()
     );
+}
+
+#[test]
+fn each_new_campaign_keeps_its_own_seed_in_the_save() {
+    use megacity_tactics::saves::{fresh_seed, install_seeded};
+    use sim::city::Campaign;
+    let dir = tempfile::tempdir().unwrap();
+    let calls =
+        |c: &Campaign| -> Vec<_> { c.districts().iter().map(|d| c.incident(d.id)).collect() };
+    assert_ne!(fresh_seed(), fresh_seed());
+    // Seeds use the whole u64 range, which JSON must carry exactly.
+    let seeds = [u64::MAX, 0x9E37_79B9_7F4A_7C15];
+    let mut openings = Vec::new();
+    for (i, seed) in seeds.into_iter().enumerate() {
+        let path = dir.path().join(format!("{i}.json"));
+        let mut game = app();
+        install_seeded(&mut game, path.clone(), false, seed).unwrap();
+        game.update();
+        openings.push(calls(&city(&game).campaign));
+        // Leave before the first order, then reload with a different offer.
+        let mut game = app();
+        install_seeded(&mut game, path.clone(), false, 5).unwrap();
+        assert_eq!(calls(&city(&game).campaign), openings[i]);
+        tap(&mut game, KeyCode::Space);
+        let key = open_district(&game).0;
+        tap(&mut game, key);
+        finish(&mut game);
+        game.update();
+        let fought = state_hash(game.world().resource::<BattleSim>().state());
+        let mut restored = app();
+        install_seeded(&mut restored, path.clone(), false, 6).unwrap();
+        assert_eq!(city(&restored).campaign, city(&game).campaign);
+        assert_eq!(
+            state_hash(restored.world().resource::<BattleSim>().state()),
+            fought
+        );
+        let mut json: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        assert_eq!(json["seed"], seed);
+        json.as_object_mut().unwrap().remove("seed");
+        std::fs::write(&path, json.to_string()).unwrap();
+        assert!(install_seeded(&mut app(), path, false, seed).is_err());
+    }
+    assert_ne!(openings[0], openings[1]);
+}
+
+#[test]
+fn saves_from_before_campaign_seeds_keep_the_original_one() {
+    use megacity_tactics::saves::install_seeded;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("v18.json");
+    std::fs::write(
+        &path,
+        r#"{"version":18,"pre_contract_days":0,"history":["Wait"],"active":null}"#,
+    )
+    .unwrap();
+    let mut expected = sim::city::Campaign::prototype().0;
+    expected.wait().unwrap();
+    for _ in 0..2 {
+        let mut game = app();
+        install_seeded(&mut game, path.clone(), false, 99).unwrap();
+        game.update();
+        assert_eq!(city(&game).campaign, expected);
+    }
+    let json: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    assert_eq!(json["version"], 19);
+    assert_eq!(json["seed"], sim::city::PROTOTYPE_SEED);
+}
+
+/// The README's first personal rescue names its people and district, so it needs this seed.
+#[test]
+fn the_first_campaign_slot_opens_the_documented_campaign() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("first-campaign.json");
+    std::fs::write(&path, include_str!("fixtures/first-campaign.json")).unwrap();
+    let mut game = app();
+    megacity_tactics::saves::install_seeded(&mut game, path, false, 99).unwrap();
+    assert_eq!(city(&game).campaign, sim::city::Campaign::prototype().0);
 }

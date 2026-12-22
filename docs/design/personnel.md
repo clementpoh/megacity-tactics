@@ -46,13 +46,13 @@ Open **B** and choose **File** beside a name or hiring offer. From the roster, *
 >
 > Lives alone above a courtyard garden. Draws the same skyline every year on Founding Day.
 
-Rin is the first applicant in the fixed prototype campaign. Each job entry connects a workplace and training to a memory and a reason to apply. The campaign seed shuffles jobs, households and interests separately. Each group of six consecutive application IDs starting at 5 gets each job and household once. Interests repeat after a group of eight. The service ID also fixes a residential tower, age, tenure, reference, temperament, two distinct values and an optional flaw. Everyone finishes training at 21 or older. The four prototype starters use hand-picked entries.
+Rin is the first applicant. The background described here belongs to the documented campaign (seed 1). Other seeds deal different ones. Each job entry connects a workplace and training to a memory and a reason to apply. The campaign seed shuffles jobs, households and interests separately. Each group of six consecutive application IDs starting at 5 gets each job and household once. Interests repeat after a group of eight. The service ID also fixes a residential tower, age, tenure, reference, temperament, two distinct values and an optional flaw. Everyone finishes training at 21 or older. The four prototype starters use hand-picked entries.
 
 Each file names a workplace reference and a childhood friend. Both have a job and a workplace. Their identities follow the employee's service ID and the connection, even if two employees worked at the same site. The six-person campaign opening, relatives in the city and relationships beyond earned trust remain future work.
 
 ### A call from the tunnels
 
-In a fresh campaign, hire Rin on day one and wait one day. Open Market ward with **4**. The missing person at the Caisson maintenance tunnels is Elias Tan, the shift supervisor named on Rin’s application. Rin is already in S5. Press **Enter** to deploy all five. To put Rin in S4 instead, remove Sol with **4** before confirming. **Esc** cancels without consuming a day or a case.
+This call belongs to the [documented campaign](../../README.md#agents-and-rescue). Other campaigns open with a different contact, workplace or schedule. Hire Rin on day one and wait one day. Open Market ward with **4**. The missing person at the Caisson maintenance tunnels is Elias Tan, the shift supervisor named on Rin’s application. Rin is already in S5. Press **Enter** to deploy all five. To put Rin in S4 instead, remove Sol with **4** before confirming. **Esc** cancels without consuming a day or a case.
 
 Rin marks the service lift from the original site plan. That tells you where to look, leaving the current state of the lift and the surrounding rooms to be discovered. The squad can also reach Elias by the stairs without Rin. The marked civilian C20 has to reach an exit under ordinary rescue rules.
 
