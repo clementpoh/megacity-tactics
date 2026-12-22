@@ -1456,6 +1456,109 @@ fn pump_street_motion_follows_authored_parts_visibility_and_removal() {
 }
 
 #[test]
+fn a_damaged_stall_frightens_the_shopper_then_collapses_and_resets() {
+    use sim::battle::ATTACK_DAMAGE;
+    use sim::civilians::Movement;
+
+    let stall = at(2, 2);
+    let shopper = CivilianId(1);
+    let unit = UnitId(1);
+    let mut grid = TileGridBuilder::new(7, 7, 1);
+    for x in 0..7 {
+        for y in 0..7 {
+            // Keep the enemy out of sight so the stall is the source of fear.
+            let kind = if x == 5 {
+                PartKind::Wall
+            } else {
+                PartKind::Floor
+            };
+            grid.place(at(x, y), MapPart { kind, ..floor() });
+        }
+    }
+    grid.place(
+        stall,
+        MapPart {
+            kind: PartKind::Prop,
+            material: Material::Wood,
+            hp: 2 * ATTACK_DAMAGE,
+            ..floor()
+        },
+    );
+    let scene = Battle::with_civilians(
+        vec![
+            Unit::with_facing(unit, Side::Squad, at(1, 2), 10, 9, Facing::East),
+            Unit::new(UnitId(2), Side::Enemy, at(6, 6), 10, 1),
+        ],
+        vec![Civilian::new(shopper, at(2, 1), Affiliation::Public)],
+    );
+    let mut app = model_app(SimState::mission(grid.build(), 1, scene, 0), true);
+    app.update();
+    let stall_root = |app: &mut App| {
+        let world = app.world_mut();
+        world
+            .query::<(Entity, &megacity_tactics::CellPos)>()
+            .iter(world)
+            .find(|(_, p)| p.0 == stall)
+            .unwrap()
+            .0
+    };
+    let root = stall_root(&mut app);
+    let canopy = wait_for_descendant(&mut app, root, "cover_c");
+    let parts = |app: &mut App, label: &str| {
+        let world = app.world_mut();
+        world
+            .query::<(Entity, &Name)>()
+            .iter(world)
+            .filter_map(|(e, name)| (name.as_str() == label).then_some(e))
+            .collect::<Vec<_>>()
+    };
+    let hit = Command::AttackPart { unit, at: stall };
+    send_accepted(&mut app, hit);
+    let civilian = battle(&app).crowd().get(shopper).unwrap();
+    assert_eq!(civilian.movement(), Movement::Fleeing);
+    assert_eq!(civilian.fear(), Some(stall));
+    // Once the first impact fades, the original canopy and its wear remain.
+    advance_frames(&mut app, 75);
+    assert_eq!(named_descendant(&mut app, root, "cover_c"), Some(canopy));
+    assert!(named_descendant(&mut app, root, "Surface wear").is_some());
+    assert!(parts(&mut app, "Settling dust").is_empty());
+
+    send_accepted(&mut app, hit);
+    advance_frames(&mut app, 12);
+    assert!(app.world().get_entity(root).is_err());
+    assert!(parts(&mut app, "Surface wear").is_empty());
+    let canvas = parts(&mut app, "Folding canvas");
+    assert_eq!(canvas.len(), 10);
+    let pose = |app: &App| *app.world().get::<Transform>(canvas[0]).unwrap();
+    let falling = pose(&app);
+    for label in ["Buckling frame", "Loose fruit", "Settling dust"] {
+        assert!(!parts(&mut app, label).is_empty(), "{label}");
+    }
+
+    advance_frames(&mut app, 70);
+    let settled = pose(&app);
+    assert_ne!(falling, settled);
+    assert!(parts(&mut app, "Buckling frame").is_empty());
+    assert!(parts(&mut app, "Settling dust").is_empty());
+    advance_frames(&mut app, 10);
+    assert_eq!(pose(&app), settled);
+
+    app.world_mut().resource_mut::<BattleSim>().restart();
+    app.update();
+    let restored = stall_root(&mut app);
+    wait_for_descendant(&mut app, restored, "cover_c");
+    assert_eq!(battle(&app).crowd().get(shopper).unwrap().fear(), None);
+    for label in [
+        "Scenery impact",
+        "Folding canvas",
+        "Loose fruit",
+        "Surface wear",
+    ] {
+        assert!(parts(&mut app, label).is_empty(), "{label}");
+    }
+}
+
+#[test]
 fn shoppers_inspect_the_counter_and_release_the_pose_on_evacuation() {
     let from = at(2, 2);
     let shopper = CivilianId(1);
