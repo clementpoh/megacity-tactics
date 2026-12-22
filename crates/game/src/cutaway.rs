@@ -16,6 +16,20 @@ use std::collections::BTreeSet;
 pub struct Cutaway(BTreeSet<GridPos>);
 
 impl Cutaway {
+    fn keep_footing(&mut self, battle: &sim::battle::Battle, memory: &FogMemory) {
+        // Keep footing beneath known occupants. Hidden actors cannot affect
+        // the shape of a cut, even on previously explored terrain.
+        for p in battle
+            .units()
+            .flat_map(|u| u.cells())
+            .chain(battle.crowd().present().iter().map(|c| c.pos()))
+        {
+            if memory.visible.contains(&p) {
+                self.0.remove(&p);
+            }
+        }
+    }
+
     pub(crate) fn selectable(&self, memory: &FogMemory, p: GridPos) -> bool {
         memory.knows(p) && !self.hides(p)
     }
@@ -112,17 +126,7 @@ pub(crate) fn update(
                 cut.0.insert(p);
             }
         }
-        // Keep footing beneath known occupants. Hidden actors cannot affect
-        // the shape of a cut, even on previously explored terrain.
-        for p in battle
-            .units()
-            .map(|u| u.pos())
-            .chain(battle.crowd().present().iter().map(|c| c.pos()))
-        {
-            if memory.visible.contains(&p) {
-                cut.0.remove(&p);
-            }
-        }
+        cut.keep_footing(battle, &memory);
     }
     for (span, mut visibility) in &mut spans {
         let above = GridPos {
@@ -140,5 +144,22 @@ pub(crate) fn update(
                 Visibility::Inherited
             },
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cut_keeps_only_the_visible_part_of_a_large_footprint() {
+        let state = sim::battle::bulwark_study();
+        let b = state.battle().unwrap();
+        let body = b.unit(sim::turn::UnitId(10)).unwrap();
+        let mut cut = Cutaway(body.cells().collect());
+        let mut memory = FogMemory::default();
+        memory.visible.extend(body.cells().skip(1));
+        cut.keep_footing(b, &memory);
+        assert_eq!(cut.0, BTreeSet::from([body.pos()]));
     }
 }

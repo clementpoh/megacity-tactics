@@ -527,19 +527,33 @@ fn drive(
         100 | 142 => keys.press(KeyCode::Escape),
         95 => keys.press(KeyCode::KeyM),
         102 => keys.press(KeyCode::KeyB),
+        104 => keys.press(KeyCode::ArrowRight),
+        106 => capture(&mut commands, &camera, &out, n),
+        107 | 109 => keys.press(KeyCode::ArrowLeft),
+        110 => capture(&mut commands, &camera, &out, n),
         // Advance the same restoration orders used by the ledger, without
         // depending on display scale or where the buttons were laid out.
-        110 | 114 | 118 | 134 => {
+        111 | 114 | 118 | 134 => {
             use sim::headquarters::Room::*;
             let room = match n {
-                110 => Workshop,
+                111 => {
+                    keys.press(KeyCode::Escape);
+                    Workshop
+                }
                 114 => Quarters,
                 118 => Laboratory,
                 _ => Containment,
             };
+            // The tour has no mission income. Collect the current daily grant
+            // until the next room is affordable, keeping the capture frames fixed.
+            while city.campaign.funding() < room.price() {
+                let before = city.campaign.funding();
+                city.news = city.campaign.wait().expect("funding day");
+                assert!(city.campaign.funding() > before, "tour needs grant income");
+            }
             city.campaign.restore(room).expect("funded restoration");
         }
-        112 | 116 | 120 | 122 | 124 | 126 | 128 | 130 | 132 | 136 => {
+        112 | 116 | 120 | 122 | 124 | 126 | 128 | 130 | 132 | 136 | 138 => {
             city.news = city.campaign.wait().expect("construction day");
         }
         144..=168

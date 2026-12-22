@@ -88,6 +88,20 @@ pub(super) fn describe(
                 Some(_) => facts.push("Pull or pick up".into()),
                 None => facts.push(state.into()),
             }
+            if let Some(order @ Command::Evacuate { unit, civilian }) = command_for_click(g, b, p)
+                && b.unit(unit)
+                    .is_some_and(|u| u.has_knack(sim::soldiers::Knack::Usher))
+                && b.check(g, order).is_ok()
+            {
+                let count = 1 + b.usher_group(g, unit, civilian).len();
+                if count > 1 {
+                    aim.knacks.push(sim::soldiers::Knack::Usher);
+                }
+                facts.push(format!(
+                    "Usher · order {count} to evacuate · {} AP",
+                    sim::civilians::EVACUATE_AP
+                ));
+            }
             if c.awareness() == Awareness::Witness {
                 facts.push("Witness".into());
             }

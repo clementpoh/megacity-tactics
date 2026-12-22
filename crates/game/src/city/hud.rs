@@ -225,6 +225,11 @@ impl Layout {
                 KeyButton,
                 Node {
                     flex_shrink: 0.,
+                    justify_content: if matches!(action, Action::Toggle(_)) {
+                        JustifyContent::Center
+                    } else {
+                        default()
+                    },
                     padding: UiRect::axes(px(pad), px(if primary { pad } else { pad * 0.65 })),
                     border_radius: BorderRadius::all(px(7)),
                     ..row(if self.small { 5. } else { 7. })

@@ -17,6 +17,8 @@ This page covers what the player sees before and after an action. Check the [rul
 
 - **Exit markers.** When the objective is complete or no longer possible, **O** cycles through exits on ordinary deployments and in the Morning Shift search. A courier who leaves through the wrong exit is safe but cannot finish the task.
 - **Individual departure.** Open the active agent’s menu to extract on an exit, recover a clear field or abandon a contested one. The warning previews the actual order on a copy of the battle. It names passengers, lists agent outcomes on closure and flags unfinished work and open Tram requests. Cancel with Esc or right-click. Changing missions invalidates the preview.
+- **Group evacuation.** When an agent with Usher can order an adjacent civilian to leave, hovering over that civilian shows the group size and AP cost alongside their condition.
+- **Live water.** If a terrain hit would electrify water under a visible part of a Bulwark, the preview includes its value once in the property loss.
 - **Agent rescue.** Use an adjacent casualty’s menu to carry them. Bleeding continues. The route preview includes doubled movement costs. Use the carrier’s menu for first aid or an empty adjacent tile for **Set down**.
 
 - **Level controls:** Ctrl-wheel, PageUp and PageDown step the viewed level. Comma moves up and period moves down. Levels above the selected floor are hidden.
@@ -52,7 +54,7 @@ The preview shows what a click would do, using the current battle state each fra
 
 The live panel shows the current modifiers, target HP, damage, AP, the consequences of a miss and the extra scrutiny from gunfire. Green dots mean open, amber dots mean covered. Red dots stop at a visible obstruction. A solid tracer appears only in flight. Dashed blue means the squad has sight but the selected agent cannot take the shot. A legal hover turns the model and raises its arms. Facing in the simulation changes only after a command succeeds.
 
-**Built.** Click a visible enemy or use **Tab** to cycle through enemies in squad sight. The panel compares **1 Quick**, **2 Standard** and **3 Aimed** side by side using the selected agent and target. Each activation starts in Standard. Hover previews a choice without selecting it. Number keys, arrows and clicks select. Enter, the Confirm button or a second click on the chosen option commits it. Esc and right-click cancel. A disabled option explains why it cannot be used. Corner marks flag possible impacts.
+**Built.** Click a visible enemy or use **Tab** to cycle through enemies in squad sight. Each large enemy appears once, even if only one corner is visible. The cutaway keeps the floor beneath each visible part of the creature. The panel compares **1 Quick**, **2 Standard** and **3 Aimed** side by side using the selected agent and target. Each activation starts in Standard. Hover previews a choice without selecting it. Number keys, arrows and clicks select. Enter, the Confirm button or a second click on the chosen option commits it. Esc and right-click cancel. A disabled option explains why it cannot be used. Corner marks flag possible impacts.
 
 The live [hearing preview](#noise-fear-and-scrutiny) counts visible listeners. This example also shows the proposed noise radius in tiles.
 

@@ -516,6 +516,23 @@ pub(super) fn consequences(
             }
         }
     }
+    // The whole body is one property loss. Use only newly charged, visible
+    // cells, so a hidden water connection cannot change this forecast.
+    if let Some(battle) = sim.battle() {
+        for u in battle
+            .units()
+            .filter(|u| u.kind() == sim::battle::UnitKind::Bulwark)
+        {
+            if u.cells().any(|p| {
+                memory.visible.contains(&p)
+                    && !sim::silt::is_live(grid, p)
+                    && sim::silt::is_live(&scratch, p)
+            }) {
+                loss = loss.saturating_add(sim::battle::BULWARK_VALUE);
+                text.push_str("\nLive water · Bulwark defeated");
+            }
+        }
+    }
     text.push_str(&format!("\nDestroyed on impact · property {loss}"));
     if !releases.is_empty() {
         text.push_str(&format!(
@@ -1373,6 +1390,39 @@ mod impact_tests {
             assert_eq!(shot.to, if visible { victim } else { at(x) });
             assert_eq!(matches!(shot.end, ShotEnd::Miss(_)), !visible);
         }
+    }
+
+    #[test]
+    fn live_water_forecast_counts_a_visible_bulwark_once_without_exposing_hidden_tiles() {
+        let mut sim = BattleSim::new(sim::battle::bulwark_study());
+        let at = |x| GridPos { x, y: 3, z: 0 };
+        let shot = |x| Command::TerrainShot {
+            unit: UnitId(1),
+            at: at(x),
+        };
+        let mut memory = FogMemory::default();
+        memory
+            .visible
+            .extend(sim.state().grid().iter().map(|(p, _)| p));
+        let forecast = |sim: &BattleSim, memory: &FogMemory| {
+            let mut text = String::new();
+            consequences(&mut Overlay::default(), sim, memory, at(5), 4, &mut text);
+            text
+        };
+        assert!(!forecast(&sim, &memory).contains("Bulwark"));
+        sim.send(shot(7));
+        let mut hidden = memory.clone();
+        for p in sim.battle().unwrap().unit(UnitId(10)).unwrap().cells() {
+            hidden.visible.remove(&p);
+        }
+        assert!(!forecast(&sim, &hidden).contains("Bulwark"));
+        let text = forecast(&sim, &memory);
+        assert_eq!(text.matches("Bulwark defeated").count(), 1, "{text}");
+        assert_eq!(sim.log().len(), 1);
+        sim.send(shot(5));
+        let loss = sim.state().collateral().values().sum::<u32>();
+        assert_eq!(loss, sim::battle::BULWARK_VALUE);
+        assert!(text.contains(&format!("property {loss}")), "{text}");
     }
 
     #[test]
