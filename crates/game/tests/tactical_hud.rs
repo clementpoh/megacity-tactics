@@ -51,6 +51,29 @@ fn shows(app: &mut App, text: &str) -> bool {
 }
 
 #[test]
+fn resize_rebuilds_the_tactical_panels_once_and_restores_button_labels() {
+    let mut app = battle();
+    for width in [430., 640., 1280.] {
+        let world = app.world_mut();
+        world
+            .query::<&mut Window>()
+            .single_mut(world)
+            .unwrap()
+            .resolution
+            .set(width, 720.);
+        app.update();
+        let world = app.world_mut();
+        let mut texts = world.query::<&Text>();
+        let mut count = |s: &str| texts.iter(world).filter(|t| t.0 == s).count();
+        assert_eq!(count("ROUND 01"), 1);
+        assert_eq!(count("End turn"), 1);
+        assert_eq!(count("Help"), usize::from(width == 640.));
+        assert_eq!(count("Controls"), usize::from(width == 1280.));
+        assert_eq!(count("Log"), usize::from(width >= 640.));
+    }
+}
+
+#[test]
 fn turn_spending_updates_the_agent_panel_and_help_replaces_the_log() {
     let mut app = battle();
     assert!(shows(&mut app, "4 / 6 AP"));

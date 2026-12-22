@@ -59,6 +59,10 @@ pub(super) fn load_assets(
     commands.insert_resource(assets);
 }
 
+// Rebuild top-level nodes together. Only the painted panels intercept input.
+#[derive(Component)]
+pub(super) struct HudRoot;
+
 #[derive(Component)]
 pub(super) struct Panel;
 
@@ -380,9 +384,18 @@ fn column(gap: f32) -> Node {
 
 fn plate(node: Node) -> impl Bundle {
     (
+        HudRoot,
+        panel(Node {
+            position_type: PositionType::Absolute,
+            ..node
+        }),
+    )
+}
+
+fn panel(node: Node) -> impl Bundle {
+    (
         Panel,
         Node {
-            position_type: PositionType::Absolute,
             border: UiRect::all(px(1)),
             border_radius: BorderRadius::all(px(12)),
             ..node
@@ -525,7 +538,9 @@ impl HudAssets {
                 };
                 if stacked {
                     p.spawn(row(gap)).with_children(contents);
-                    p.spawn(self.label(title, font, color, true));
+                    if !title.is_empty() {
+                        p.spawn(self.label(title, font, color, true));
+                    }
                 } else {
                     contents(p);
                 }
@@ -555,7 +570,7 @@ pub(super) struct Snapshot {
 #[allow(clippy::too_many_arguments)]
 pub(super) fn render(
     mut commands: Commands,
-    panels: Query<Entity, With<Panel>>,
+    panels: Query<Entity, With<HudRoot>>,
     windows: Query<&Window>,
     sim: Res<BattleSim>,
     assets: Res<HudAssets>,
@@ -629,10 +644,27 @@ pub(super) fn render(
         margin,
     };
     if !state.help || state.size.y >= 685. {
-        ui.header(&mut commands, battle, sim.location());
-    }
-    if !state.help {
-        ui.civic(&mut commands, &sim);
+        // A wrapped initiative strip determines the next panel's position.
+        let stacked = state.size.x < STACKED_WIDTH;
+        commands
+            .spawn((
+                HudRoot,
+                Node {
+                    position_type: PositionType::Absolute,
+                    top: px(margin),
+                    left: px(margin),
+                    right: px(margin),
+                    align_items: AlignItems::FlexStart,
+                    justify_content: JustifyContent::SpaceBetween,
+                    ..if stacked { column(8.) } else { row(8.) }
+                },
+            ))
+            .with_children(|top| {
+                ui.header(top, battle, sim.location());
+                if !state.help {
+                    ui.civic(top, &sim);
+                }
+            });
     }
     ui.footer(&mut commands, battle);
     ui.feedback(&mut commands, &sim);
@@ -666,32 +698,20 @@ impl Layout<'_> {
 
     fn header(
         &self,
-        commands: &mut Commands,
+        commands: &mut ChildSpawnerCommands,
         battle: &Battle,
         location: Option<sim::sites::Location>,
     ) {
         let f = self.assets;
-        let m = self.margin;
         let level = match (self.orchard, self.state.level) {
             (true, Some(0)) => "Gallery".to_string(),
             (true, Some(1)) => "Concourse".to_string(),
             _ => floor_label(location, self.state.level),
         };
-        let narrow = self.state.size.x < STACKED_WIDTH;
-        let available = self.state.size.x
-            - 2. * m
-            - if narrow {
-                0.
-            } else if self.tight {
-                212.
-            } else {
-                264.
-            };
         commands
-            .spawn(plate(Node {
-                top: px(m),
-                left: px(m),
-                max_width: px(available),
+            .spawn(panel(Node {
+                min_width: px(0.),
+                max_width: percent(100.),
                 padding: UiRect::all(px(7)),
                 flex_wrap: FlexWrap::Wrap,
                 row_gap: px(4),
@@ -830,7 +850,7 @@ impl Layout<'_> {
         }
     }
 
-    fn civic(&self, commands: &mut Commands, sim: &BattleSim) {
+    fn civic(&self, commands: &mut ChildSpawnerCommands, sim: &BattleSim) {
         let f = self.assets;
         let compact_trial = self.tight && sim.battle().is_some_and(|b| b.trial().is_some());
         let (report, band, witnesses, press) = civic_status(sim.state(), sim.context());
@@ -839,11 +859,10 @@ impl Layout<'_> {
             Band::Medium => GOLD,
             Band::High => CORAL,
         };
-        let m = self.margin;
         commands
-            .spawn(plate(Node {
-                right: px(m),
-                top: px(if self.state.size.x < STACKED_WIDTH { 78. } else { m }),
+            .spawn(panel(Node {
+                flex_shrink:0.,
+                align_self: if self.state.size.x < STACKED_WIDTH { AlignSelf::FlexEnd } else { AlignSelf::FlexStart },
                 width: px(if compact_trial {
                     246
                 } else if self.tight {
@@ -1236,6 +1255,16 @@ impl Layout<'_> {
             });
     }
 
+    fn agent_bottom(&self) -> f32 {
+        // A stacked keycap row is 46 px plus 14 px padding and two border pixels.
+        self.margin
+            + if self.state.size.x < STACKED_WIDTH {
+                62. + 8.
+            } else {
+                0.
+            }
+    }
+
     fn footer(&self, commands: &mut Commands, battle: &Battle) {
         let f = self.assets;
         let m = self.margin;
@@ -1276,7 +1305,7 @@ impl Layout<'_> {
         let tint = if squad { MINT } else { CORAL };
         commands
             .spawn(plate(Node {
-                bottom: px(m),
+                bottom: px(self.agent_bottom()),
                 left: px(m),
                 padding: UiRect::axes(px(if t { 10 } else { 15 }), px(10)),
                 ..row(if t { 8. } else { 13. })
@@ -1382,10 +1411,22 @@ impl Layout<'_> {
                     p,
                     Action::Help,
                     &self.state.keys,
-                    if narrow { "Help" } else { "Controls" },
+                    if available < 480. {
+                        ""
+                    } else if narrow {
+                        "Help"
+                    } else {
+                        "Controls"
+                    },
                     layout,
                 );
-                f.button(p, Action::Log, &self.state.keys, "Log", layout);
+                f.button(
+                    p,
+                    Action::Log,
+                    &self.state.keys,
+                    if available < 480. { "" } else { "Log" },
+                    layout,
+                );
                 if squad && battle.outcome().is_none() {
                     if active.is_some_and(|u| u.weapon().is_some() && !battle.carrying(u.id())) {
                         f.button(p, Action::Target, &self.state.keys, "Target", layout);
@@ -1421,7 +1462,7 @@ impl Layout<'_> {
         let legend = "MAP KEY    ·    Green 3+ AP    ·    Yellow 1–2    ·    Red 0";
         let map = "Blue water    ·    Orange power    ·    Yellow gas    ·    Green leaving    ·    Purple witness";
         commands
-            .spawn((Panel, card, background))
+            .spawn((HudRoot, Panel, card, background))
             .with_children(|p| {
                 p.spawn(hint_row()).with_children(|p| {
                     p.spawn(f.label("CONTROLS", 14., MINT, true));
@@ -1474,7 +1515,7 @@ impl Layout<'_> {
     fn feedback(&self, commands: &mut Commands, sim: &BattleSim) {
         let f = self.assets;
         let m = self.margin;
-        let bottom = m + if self.tight { 70. } else { 80. };
+        let bottom = self.agent_bottom() + if self.tight { 70. } else { 80. };
         let lines = sim.combat_log().all();
         if self.state.help {
             self.controls(commands, bottom);
