@@ -402,9 +402,13 @@ fn sync_map(
         .unwrap_or_default();
     // Cells with identical collision properties can carry different furnishings.
     let is_orchard = sim.as_ref().is_some_and(|s| s.is_orchard());
+    let early_ward = sim
+        .as_ref()
+        .and_then(|s| s.battle())
+        .is_some_and(|b| b.early_ward().is_some());
     let dispatch = sim
         .as_ref()
-        .filter(|_| site.is_some() || is_orchard)
+        .filter(|_| site.is_some() || is_orchard || early_ward)
         .map(|s| (site, s.generation()));
     if *last_site != dispatch {
         for (_, _, entity) in drawn.0.values() {
@@ -419,6 +423,7 @@ fn sync_map(
     let plan = city::fittings::Plan {
         site,
         orchard: is_orchard,
+        early_ward,
         storey,
         original,
     };

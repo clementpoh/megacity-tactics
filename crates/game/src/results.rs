@@ -78,6 +78,7 @@ impl Plugin for ResultsPlugin {
         app.init_resource::<MissionResults>()
             .init_resource::<FactionNames>()
             .init_resource::<crate::portraits::Portraits>()
+            .init_resource::<crate::symbols::Symbols>()
             .init_resource::<crate::knack_icons::KnackIcons>()
             .init_resource::<Symbols>()
             .add_systems(
@@ -127,6 +128,12 @@ fn heading(report: &MissionReport) -> Vec<String> {
             "Contract failed"
         }
         .into();
+        if let Some(r) = field.early_ward {
+            use crate::battle_view::early_ward::{outcome, record};
+            lines[0] = "THE EARLY WARD  /  06:42".into();
+            lines[1] = outcome(r);
+            lines[3] = record(r);
+        }
         if let Some(r) = field.shift {
             use crate::battle_view::shift::{outcome, record};
             lines[0] = "BELOW  /  THE THIRD SHIFT".into();
@@ -291,6 +298,11 @@ fn consequences(report: &MissionReport, names: &FactionNames) -> Vec<Detail> {
     ));
     lines.push(Detail::plain(""));
     let s = report.standing;
+    let transfer = report
+        .field
+        .as_ref()
+        .and_then(|f| f.early_ward)
+        .map_or(0, |r| r.standing());
     lines.push(Detail::faction(
         s.faction,
         format!(
@@ -300,7 +312,7 @@ fn consequences(report: &MissionReport, names: &FactionNames) -> Vec<Detail> {
                 Stance::Requested => "requested the mission",
                 Stance::Uninvited => "uninvited",
             },
-            signed(s.total())
+            signed(s.total().saturating_add(transfer))
         ),
     ));
     lines.push(Detail::plain(format!(
@@ -311,6 +323,9 @@ fn consequences(report: &MissionReport, names: &FactionNames) -> Vec<Detail> {
         "  Damage to their property: {}",
         signed(s.from_collateral)
     )));
+    if transfer != 0 {
+        lines.push(Detail::plain(format!("  Patient transfer  +{transfer}")));
+    }
     if s.from_deaths != 0 {
         lines.push(Detail::plain(format!(
             "  Civilian deaths  {}",
@@ -417,9 +432,9 @@ pub fn show_results(
     let bold = font("fonts/FiraSans-Bold.ttf");
     // Leave room for the filing terms while the city panel lays itself out.
     let reserved = if trial.is_none() && report.has_testimony() {
-        238.
+        282.
     } else {
-        148.
+        198.
     };
     let mut lines = if let Some(sim) = trial {
         crate::trial::debrief(sim, report, &bindings)
@@ -494,8 +509,13 @@ pub fn show_results(
             }
         }
         let details = consequences(report, &names);
-        let rows = team::entries(report, sim.as_deref().and_then(BattleSim::contact));
+        let mut rows = team::entries(report, sim.as_deref().and_then(BattleSim::contact));
         if !rows.is_empty() {
+            if let Some(city) = &city
+                && city.campaign.mission().is_some()
+            {
+                team::preview_ribbons(&mut rows, &city.campaign, report);
+            }
             let assigned = city.as_ref().map(|c| portraits.assigned(&c.campaign));
             team::Sheet {
                 portraits: assigned.as_ref().unwrap_or(&portraits),

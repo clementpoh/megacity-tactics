@@ -13,6 +13,8 @@ pub(crate) enum Moving {
     Scale(market::ScalePart),
 }
 
+pub(super) const TRAVEL: f32 = 0.25;
+
 impl Moving {
     fn pose(&self, p: GridPos, t: f32) -> Transform {
         let phase = 0.63 * f32::from(p.x) + 0.38 * f32::from(p.y);
@@ -43,7 +45,7 @@ impl Moving {
             Press => Transform::from_translation(up(
                 -0.078 * (0.5 + 0.5 * (3. * t + phase).cos()).powi(3)
             )),
-            Rollers => Transform::from_xyz(0.25 * (1.5 * t + phase).sin(), 0., 0.),
+            Rollers | ParcelTable => Transform::from_xyz(TRAVEL * (1.5 * t + phase).sin(), 0., 0.),
             _ => Transform::IDENTITY,
         }
     }
@@ -124,6 +126,7 @@ mod tests {
             Moving::Fitting(Press),
             Moving::Fitting(Machine),
             Moving::Fitting(Rollers),
+            Moving::Fitting(ParcelTable),
             Moving::Irrigation,
             Moving::TeaSteam(0),
             Moving::Scale(market::ScalePart::Needle),

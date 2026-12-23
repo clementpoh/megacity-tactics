@@ -483,3 +483,164 @@ fn shift_recordings_keep_all_seven_combinations_of_prior_leads() {
     }
     assert_eq!(Brief::decode(7), None);
 }
+
+fn await_ward(c: &mut Campaign) {
+    for _ in 0..12 {
+        if c.incident(Building::Amarant.district())
+            .is_some_and(|i| i.early_ward.is_some())
+        {
+            return;
+        }
+        c.wait().unwrap();
+    }
+    panic!("no ward call");
+}
+
+fn porter_call() -> Campaign {
+    let mut c = replacement();
+    await_shift(&mut c);
+    let plan = c.launch(Building::Caisson.district()).unwrap();
+    let mut s = c.start_operation(plan);
+    send(&mut s, Command::Abandon { unit: UNIT });
+    c.debrief(&mission_report(&s, plan.context)).unwrap();
+    check_report(&mut c, Returnees::Porter);
+    c.recruit().unwrap();
+    await_ward(&mut c);
+    c
+}
+
+#[test]
+fn the_early_ward_repeats_until_filed_and_an_empty_transfer_earns_nothing() {
+    use sim::battle::early_ward::{DESK, NURSE, PATIENTS, Returnee};
+    let mut c = porter_call();
+    let district = Building::Amarant.district();
+    for _ in 0..INCIDENT_DAYS {
+        c.wait().unwrap();
+    }
+    assert!(c.incident(district).is_none_or(|i| i.early_ward.is_none()));
+    await_ward(&mut c);
+    let plan = c.launch(district).unwrap();
+    assert_eq!(plan.early_ward, Some(Returnee::Porter));
+    let mut s = c.start_operation(plan);
+    let pos = |s: &SimState, id| s.battle().unwrap().crowd().get(id).unwrap().pos();
+    let starts = PATIENTS.map(|id| pos(&s, id));
+    let nurse = pos(&s, NURSE);
+    until_round(&mut s, 2);
+    for (id, start) in PATIENTS.into_iter().zip(starts) {
+        assert!(
+            pos(&s, id).x > start.x,
+            "{id:?} {:?}",
+            s.battle().unwrap().crowd().present()
+        );
+    }
+    assert_eq!(pos(&s, NURSE), nurse);
+    walk_to(&mut s, DESK);
+    send(&mut s, Command::Abandon { unit: UNIT });
+    let mut report = mission_report(&s, plan.context);
+    let r = report.field.as_mut().unwrap().early_ward.take().unwrap();
+    assert!(r.ward.transfer);
+    assert_eq!(r.standing(), 0);
+    let before = c.clone();
+    assert_eq!(c.debrief(&report), Err(CityError::WrongSquad));
+    assert_eq!(c, before);
+    report.field.as_mut().unwrap().early_ward = Some(r);
+    c.debrief(&report).unwrap();
+    assert_eq!(c.screening(), Research::Missing);
+    assert_eq!(c.screen_patients(), Err(CityError::NoSample));
+    for _ in 0..8 {
+        c.wait().unwrap();
+        assert!(c.incident(district).is_none_or(|i| i.early_ward.is_none()));
+    }
+}
+
+#[test]
+fn a_patient_can_be_screened_after_a_failed_evacuation_with_either_custodian() {
+    use sim::{
+        battle::early_ward::{DESK, ENTRANCE, NURSE, PATIENTS, TRANSFER_STANDING},
+        headquarters::Room,
+        prototype_map::BIOTECH_HOUSE,
+    };
+    let mut c = porter_call();
+    for room in [Room::Quarters, Room::Laboratory] {
+        while c.funding() < room.price() {
+            c.wait().unwrap();
+        }
+        c.restore(room).unwrap();
+        for _ in 0..room.days() {
+            c.wait().unwrap();
+        }
+    }
+    while c.funding() < STUDY_COST * 2 {
+        c.wait().unwrap();
+    }
+    await_ward(&mut c);
+    for (check, transfer, days) in [
+        (true, false, 1),
+        (true, true, 2),
+        (false, false, 2),
+        (false, true, 3),
+    ] {
+        let mut c = c.clone();
+        let district = Building::Amarant.district();
+        let plan = c.launch(district).unwrap();
+        let mut s = c.start_operation(plan);
+        walk_to(&mut s, GridPos { x: 4, y: 4, z: 0 });
+        send(
+            &mut s,
+            Command::Evacuate {
+                unit: UNIT,
+                civilian: PATIENTS[0],
+            },
+        );
+        if transfer {
+            walk_to(&mut s, DESK);
+        }
+        if check {
+            walk_to(&mut s, ENTRANCE);
+        }
+        until_round(&mut s, 7);
+        send(&mut s, Command::Abandon { unit: UNIT });
+        let report = mission_report(&s, plan.context);
+        let r = report.field.as_ref().unwrap().early_ward.unwrap();
+        assert_eq!(r.recovered(), 1, "{r:?}");
+        assert_eq!(r.ward.checked, check);
+        assert_eq!(r.ward.transfer, transfer);
+        assert!(!report.primary_complete());
+        let before = c.standing(BIOTECH_HOUSE);
+        c.debrief(&report).unwrap();
+        assert_eq!(
+            c.standing(BIOTECH_HOUSE),
+            before + report.standing.total() + if transfer { TRANSFER_STANDING } else { 0 }
+        );
+        assert_eq!(c.screening(), Research::Recovered(district));
+        assert_eq!(c.screen_patients(), Err(CityError::NoSample));
+        c.assess_exposure().unwrap();
+        c.wait().unwrap();
+        let before = c.clone();
+        c.screen_patients().unwrap();
+        assert_eq!(c.funding(), before.funding() - STUDY_COST);
+        assert_eq!(c.researcher_exposure(), STUDY_EXPOSURE * 2);
+        assert_eq!(
+            c.conditions(district).spread,
+            (before.conditions(district).spread + STUDY_SPREAD).min(100)
+        );
+        let started = c.clone();
+        assert_eq!(c.screen_patients(), Err(CityError::NoSample));
+        assert_eq!(c, started);
+        for elapsed in 1..=days {
+            assert!(c.diagnosis(PATIENTS[0]).is_none());
+            assert_eq!(
+                c.wait().unwrap().contains(&CityEvent::ScreeningFiled),
+                elapsed == days
+            );
+        }
+        assert_eq!(
+            c.diagnosis(PATIENTS[0]),
+            Some(sim::city::Diagnosis::Exposure)
+        );
+        for id in [PATIENTS[1], PATIENTS[2], NURSE] {
+            assert!(c.diagnosis(id).is_none());
+        }
+        assert!(!c.wait().unwrap().contains(&CityEvent::ScreeningFiled));
+    }
+}

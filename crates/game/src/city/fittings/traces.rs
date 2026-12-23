@@ -161,7 +161,7 @@ fn scene(area: Area) -> (&'static str, &'static str, Option<Piece>) {
         Factory => (
             "The line has been packing the same parcel since dawn.",
             "Roller table · The parcel is addressed to the worker who packed it.",
-            Some(Rollers),
+            Some(ParcelTable),
         ),
         Hospital => (
             "The pharmacy is filling prescriptions for a ward that closed years ago.",

@@ -448,7 +448,10 @@ fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, quarter: 
         SHADE.tint(0xb6a086)
     };
     base.block(v(0., -0.19, -12.09), v(24., 0.51, 0.18), 0., BRASS);
-    if matches!(site.area(), Area::Residence | Area::Hospital) {
+    if matches!(
+        site.area(),
+        Area::Residence | Area::Hospital | Area::Factory
+    ) {
         residence::skyline(high);
     } else if site.area() == Area::Market {
         market::sky(high);
@@ -506,6 +509,8 @@ fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, quarter: 
             base.block(p + v(0., 0.095, -0.31), v(3.4, 0.035, 0.16), 0., hue);
             if site.area() == Area::Glasshouse {
                 glasshouse::bay(base, high, p, j);
+            } else if site.area() == Area::Factory {
+                factory::bay(base, high, p, j);
             } else if site.area() == Area::Hospital {
                 ward::bay(base, high, p, j);
             } else if site.area() == Area::Market {
@@ -717,10 +722,6 @@ fn bay(m: &mut Batch, roof: &mut Batch, p: Vec3, area: Area, j: i32, quarter: u3
         roof.drum(sill + v(-1.38, 0.14, 1.), 0.23, 0.153, 2.59, 16, IVORY);
         cornice(roof, sill, area);
     }
-    if area == Area::Factory && j.abs() != 2 {
-        factory_bay(m, roof, p, j);
-        return;
-    }
     // Break the rhythm of the street frontage with a shared recess
     // for tea, a maintenance bench or a delivery alcove.
     if matches!(j, -2 | 3) {
@@ -872,28 +873,6 @@ fn bay(m: &mut Batch, roof: &mut Batch, p: Vec3, area: Area, j: i32, quarter: u3
             }
         }
     }
-}
-
-fn factory_bay(m: &mut Batch, roof: &mut Batch, p: Vec3, j: i32) {
-    m.block(p + v(0., 0.45, -1.85), v(3.4, 0.68, 1.13), 0., IRON);
-    for i in 0..12 {
-        m.block(
-            p + v(i as f32 * 0.28 - 1.54, 0.8, -1.85),
-            v(0.205, 0.1, 1.09),
-            0.,
-            SHADE,
-        );
-    }
-    let parcel = p + v(j as f32 * 0.24, 1.18, -1.85);
-    m.block(parcel, v(0.91, 0.65, 0.71), 0., CLAY);
-    m.block(parcel, v(0.12, 0.67, 0.72), 0., STONE);
-    for s in [-1., 1.] {
-        roof.block(p + v(s * 1.48, 1.62, -1.86), v(0.19, 3.15, 0.32), 0., IRON);
-    }
-    roof.block(p + v(0., 3.04, -1.86), v(3.46, 0.32, 0.42), 0., LIGHT);
-    roof.block(p + v(0., 2.76, -1.86), v(0.69, 0.32, 0.48), 0., IRON);
-    roof.disk(p + v(0., 2.17, -1.86), 0.058, 0.47, BRASS);
-    roof.disk(p + v(0., 2.09, -1.86), 0.32, 0.13, CLAY);
 }
 
 fn rails(rail: &mut Batch, p: Vec3) {
