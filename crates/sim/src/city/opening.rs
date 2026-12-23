@@ -8,6 +8,7 @@ use crate::{
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OpeningFile {
+    pub ward: Option<crate::battle::early_ward::Report>,
     pub below: Option<crate::battle::shift::Report>,
     pub encounter: Option<crate::battle::taps::Encounter>,
     pub search: orchard::Search,
@@ -37,6 +38,7 @@ impl Campaign {
         let district = location.building().district();
         city.mission = Some(MissionPlan {
             response: crate::city::ResponseRules::Original,
+            early_ward: None,
             third_shift: None,
             two_taps: None,
             contact: None,
@@ -120,6 +122,23 @@ impl Inspector {
 impl Campaign {
     /// The opening report and service history are the authoritative case records.
     pub fn inspector_file(&self, who: Inspector) -> Option<Finding> {
+        use crate::battle::early_ward::{Disposition as Fate, Returnee};
+        if let Some(r) = self.opening?.ward
+            && matches!(
+                (r.ward.returnee, who),
+                (Returnee::Das, Inspector::Das) | (Returnee::Okoro, Inspector::Okoro)
+            )
+        {
+            return Some(match r.patients[0] {
+                Fate::Died => Finding::Deceased,
+                Fate::LeftBehind => Finding::Unconfirmed,
+                Fate::Evacuated => Finding::Safe,
+            });
+        }
+        self.original_finding(who)
+    }
+
+    pub(super) fn original_finding(&self, who: Inspector) -> Option<Finding> {
         let file = self.opening?;
         Some(match who {
             Inspector::Okoro => match self.inspector_disposition() {
@@ -155,6 +174,50 @@ impl Campaign {
     pub fn defer_shift_until(&mut self, day: u64) {
         self.next_shift = day;
     }
+    pub fn defer_ward_until(&mut self, day: u64) {
+        self.next_ward = day;
+    }
+
+    pub(super) fn offer_ward(&mut self, free: &[DistrictId], events: &mut Vec<CityEvent>) -> bool {
+        use crate::battle::early_ward::Returnee;
+        let location = Location::EAST_WARD;
+        let district = location.building().district();
+        if self.day() < self.next_ward
+            || !free.contains(&district)
+            || self.opening.is_none_or(|f| f.ward.is_some())
+        {
+            return false;
+        }
+        let person = match self.returnees() {
+            Some(Returnees::DasAndOkoro | Returnees::Das) => Returnee::Das,
+            Some(Returnees::Okoro) => Returnee::Okoro,
+            Some(Returnees::Porter) => Returnee::Porter,
+            None => return false,
+        };
+        let stance = invitation(self.standing(BIOTECH_HOUSE)).unwrap_or(Stance::Requested);
+        self.incidents.insert(
+            district,
+            Incident {
+                location,
+                stance,
+                task: Task::Evacuation,
+                early_ward: Some(person),
+                two_taps: None,
+                third_shift: None,
+                team: None,
+                contact: None,
+                graft: None,
+                days_left: INCIDENT_DAYS,
+            },
+        );
+        events.push(CityEvent::IncidentOpened {
+            location,
+            district,
+            stance,
+        });
+        true
+    }
+
     pub(super) fn offer_passage(
         &mut self,
         free: &[DistrictId],
@@ -200,6 +263,7 @@ impl Campaign {
             Incident {
                 task,
                 two_taps,
+                early_ward: None,
                 third_shift,
                 graft: None,
                 location,

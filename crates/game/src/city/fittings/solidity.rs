@@ -327,6 +327,7 @@ fn staged(sim: &BattleSim) -> Plan<'_> {
     Plan {
         site: sim.location(),
         orchard: sim.is_orchard(),
+        early_ward: sim.battle().is_some_and(|b| b.early_ward().is_some()),
         storey: sim.storey(),
         original: sim.start().grid(),
     }
@@ -349,6 +350,7 @@ fn no_generated_section_draws_a_wall_you_can_walk_or_see_through() {
                         let plan = Plan {
                             site: Some(site),
                             orchard: false,
+                            early_ward: false,
                             storey: Storey::for_area(site.area()),
                             original: state.grid(),
                         };
@@ -362,7 +364,7 @@ fn no_generated_section_draws_a_wall_you_can_walk_or_see_through() {
 
 #[test]
 fn no_authored_mission_draws_a_wall_you_can_walk_or_see_through() {
-    use crate::playtest::{Study, third_shift, two_taps};
+    use crate::playtest::{Study, early_ward, third_shift, two_taps};
     use sim::battle::trial::TrialKind::*;
     let mut eye = Inspector::new();
     // The original Pump Street mission is the default battle.
@@ -376,7 +378,7 @@ fn no_authored_mission_draws_a_wall_you_can_walk_or_see_through() {
         game.launch_study(study);
         check(&format!("{study:?}"), &mut eye, staged(&game));
     }
-    for plan in [two_taps(), third_shift()] {
+    for plan in [two_taps(), third_shift(), early_ward()] {
         game.launch(plan);
         check(&plan.location.key(), &mut eye, staged(&game));
     }

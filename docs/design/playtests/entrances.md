@@ -12,7 +12,9 @@ Run `cargo run --example calyx_landmarks_check -- /tmp/entrances 1440 810 audit`
 
 **Built.** Compare hospital 26 with laboratory 13. Their green tile, plum strip, bottles and glass made them close matches. The new ivory floor, twin green lines and ribbed partitions distinguish the hospital even when the gallery is out of sight. The plum signatures reward a closer look.
 
-**Proposals.** Start with the factory. Its entrance resembles the control hall and substation. Bring a recognisable roller conveyor into view on an existing prop socket. Then compare the reservoir with the treatment works. Try a broad water gauge at the former and a bank of filters at the latter. The nave already has tall columns and rows of pews, so it can wait. At Pump Street the front junction still needs a market cue near the squad. The delivery lane shown in the [five studies](../art-direction.md#comparing-the-five-studies) is the other wing.
+**Factory follow-up.** The original [factory](../fittings.md#factory-visual-study) already had a roller table beside the squad. Its flat load and narrow square bars were easy to miss in the striped floor. The smoother slate, blue lane and round rollers make the parcel easier to spot in both wings. Compare the lift with areas 04 and 05. At deployment the two stamps are too small to read.
+
+**Proposals.** Next compare the reservoir with the treatment works. Try a broad water gauge at the former and a bank of filters at the latter. The nave already has tall columns and rows of pews, so it can wait. At Pump Street the front junction still needs a market cue near the squad. The delivery lane shown in the [five studies](../art-direction.md#comparing-the-five-studies) is the other wing.
 
 ## Field notes
 
@@ -45,6 +47,6 @@ Run `cargo run --example calyx_landmarks_check -- /tmp/entrances 1440 810 audit`
 | 24 · Civic plaza | Planters and salmon paving flank the apron. | The stepped fountain is the clearest cue. |
 | 25 · Pump Street | The front junction opens onto a bare service apron. | Canvas awnings and the timber square emerge beyond the pump roofs. |
 | 26 · Hospital | The old green tile and plum lane echoed the lab. Look for twin green lines on ivory now. | Four groups of ribbed screens separate the beds from the pharmacy. |
-| 27 · Factory | The gold aisle and control boxes resemble the switching aisle. | The presses and production lanes are easier to find on the lower floor. |
+| 27 · Factory | The former gold aisle resembled the switching aisle. Look for the blue lane and tied parcel now. | Orange frames carry a row of pitched roofs behind the long belts. |
 | 28 · Residential tower | Honey boards and a narrow teal stripe point to the flats. | Blue doors and laundry ring the court. |
 | 29 · Shop arcade | The striped kiosks identify the arcade at the lift. | The cross aisle divides the shops. |

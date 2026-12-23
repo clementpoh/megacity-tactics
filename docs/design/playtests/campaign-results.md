@@ -4,10 +4,38 @@
 
 The navigation and economy reports run from the latest retest back to the original baseline. The separate [squad size study](#four-five-or-six-agents) follows those reports. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
 
-- **2026-12-23** · [Campaign recipients](#campaign-recipients-on-2026-12-23)
+- **2026-12-23** · [Connected campaign](#connected-campaign-on-2026-12-23) · [Campaign recipients](#campaign-recipients-on-2026-12-23)
 - **2026-12-22** · [Filing policies](#filing-policies-on-2026-12-22) · [Field team retest](#field-team-retest-on-2026-12-22) · [Withdrawal and recovery](#withdrawal-and-recovery-on-2026-12-22) · [Matched comparisons](#what-if-the-squad-walks-away) · [Next tests](#recommended-next-tests)
 - **2026-12-21** · [Squad size study](#four-five-or-six-agents) · [Rescue and evacuation](#rescue-and-evacuation-retest-on-2026-12-21) · [Infiltration](#infiltration-return-trips-on-2026-12-21) · [Exits and search](#exit-and-search-retest-on-2026-12-21)
 - **2026-12-20** · [Pacing](#campaign-pacing-trials-on-2026-12-20) · [Pressure](#historical-campaign-pressure-run-on-2026-12-20) · [Baseline](#historical-baseline-on-2026-12-20)
+
+## Connected campaign on 2026-12-23
+
+[Method and commands](first-act.md) · [Research](../research.md) · [Opening](../opening-chapter.md)
+
+Based on `7a0a771` with the first-act driver. Seeds 1–20 × seven policies gave 140 campaigns. Each ran the opening plus 15 days, producing 140 × 16 = 2,240 rows. The repeat matched all 29 original columns. It added seven diagnostic columns. There were 2,187 wins, 51 losses and two waits. No run required a forced withdrawal.
+
+Funds, secrecy and counts of friendly and hostile factions are medians. Debt and completion counts are out of 20. A packing bay warning requires a completed Vatborn study before dispatch. Every campaign reached the breach once.
+
+| Filing | Body | Funds | Debt | Secrecy | Friendly | Hostile | HQ complete | U3 | Warned | Assessment | U8 | Withdrawals |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Suppress | Retain | -307 | 20 | 100 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Pax | Retain | -128.5 | 20 | 70 | 6.5 | 0 | 0 | 7 | 6 | 5 | 0 | 0 |
+| Panorama | Retain | -83.5 | 16 | 70 | 6 | 0 | 0 | 10 | 7 | 6 | 0 | 0 |
+| Senate | Retain | 15 | 5 | 68.5 | 6 | 1 | 1 | 20 | 18 | 19 | 3 | 0 |
+| Publish | Retain | -25 | 12 | 1 | 5 | 1 | 5 | 17 | 16 | 15 | 3 | 0 |
+| Allies | Retain | -10 | 12 | 25 | 6 | 0 | 5 | 19 | 17 | 16 | 4 | 0 |
+| Allies | Return | 3.5 | 8 | 26.5 | 6 | 0 | 7 | 0 | 0 | 17 | 2 | 0 |
+
+**The Senate financed early research most consistently.** It ended with more cash than Pax on all 20 paired seeds and Panorama on 19 with one tie. It also ended with a median of one hostile faction. Only one Senate run finished all rooms compared with five publishing runs. No route led on every measure. Suppression preserved secrecy but left all 20 in debt without a completed study. These results depend on buying Quarters and the Laboratory early.
+
+**Keeping evidence carried an opportunity cost.** Returning the body left Allies with more cash in 15 of 20 pairs. Keeping it delivered 17 early warnings. U3 conveys information that this script cannot value as a player would. No change to prices follows from this run.
+
+**Personal cases need a separate test.** All 140 campaigns rescued Okoro and Das and reached The Returnees. The 164 personal dispatches included 140 inspector cases, leaving 24 other opportunities. The histories contained 69 instances of earned trust but no eligible volunteer offered help on these dispatches. An offer needs the earlier helper to have a personal case and the beneficiary to be present and ready. A repeat with more personal cases could test whether players notice the offer. The results do not establish how often human players will see it.
+
+**Thirty-day follow-up.** Seeds 1–5 ran all seven strategies again for 30 days. All 35 × 16 = 560 rows through day 15 matched the original runs. Days 16–30 added 42 personal dispatches and no offers. Cumulative trust entries in these 35 campaigns rose from 17 to 21. One team withdrew on day 20 (seed 5, Allies retaining the body, hospital service section). The loss was filed and the campaign continued. Before changing the frequency of personal cases, check how often a call involves the original helper while the beneficiary is still available.
+
+**One continuous example.** On seed 1 the Senate team filed the opening with 204 funds and 97 secrecy. It rescued Okoro on day 1, filed Two Taps on day 4, retained the body on day 5 and completed U3 on day 6. B42 followed on day 7 and The Returnees arrived after day 9. The team entered the packing bay with the advance warning on day 10 and completed the assessment that day. By day 13 funds had fallen to −30. The scripted route demonstrates continuity. Pacing and clarity still need human feedback.
 
 ## Campaign recipients on 2026-12-23
 

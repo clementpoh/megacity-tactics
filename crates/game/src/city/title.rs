@@ -69,6 +69,7 @@ enum Scenario {
     Checkpoints,
     Disclosure,
     Morning,
+    EarlyWard,
     ThirdShift,
     TwoTaps,
     Study(Study),
@@ -88,6 +89,7 @@ fn scenarios() -> Vec<(&'static str, Scenario)> {
         ("Vatborn", Scenario::Study(Study::Vatborn)),
     ];
     list.push(("Below — The Third Shift", Scenario::ThirdShift));
+    list.push(("The Early Ward", Scenario::EarlyWard));
     list.extend(playtest::sections().map(|(name, _)| (name, Scenario::Section(name))));
     list
 }
@@ -95,6 +97,9 @@ fn scenarios() -> Vec<(&'static str, Scenario)> {
 fn start_scenario(world: &mut World, scenario: Scenario) {
     match scenario {
         Scenario::Morning => crate::battle_view::morning::start(world),
+        Scenario::EarlyWard => world
+            .resource_mut::<BattleSim>()
+            .launch(playtest::early_ward()),
         Scenario::ThirdShift => world
             .resource_mut::<BattleSim>()
             .launch(playtest::third_shift()),

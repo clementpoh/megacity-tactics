@@ -1,7 +1,7 @@
 //! Small signs of use. Each set is batched into its room so it appears with the furniture.
 use super::*;
 
-fn files(m: &mut Batch, base: Vec3, count: usize) {
+pub(super) fn files(m: &mut Batch, base: Vec3, count: usize) {
     for j in 0..count {
         let p = base + up(j as f32 * 0.077);
         let yaw = 0.12 * ((j * 5 % 7) as f32 - 3.);
@@ -11,7 +11,7 @@ fn files(m: &mut Batch, base: Vec3, count: usize) {
     }
 }
 
-fn trunk(m: &mut Batch, base: Vec3, colour: Paint) {
+pub(super) fn trunk(m: &mut Batch, base: Vec3, colour: Paint) {
     m.block(base + up(0.153), v(0.66, 0.306, 0.4), 0., colour);
     m.block(base + up(0.245), v(0.681, 0.035, 0.419), 0., DARK);
     for s in [-1., 1.] {
@@ -31,7 +31,7 @@ fn trunk(m: &mut Batch, base: Vec3, colour: Paint) {
     m.block(base + v(0., 0.157, 0.218), v(0.162, 0.036, 0.055), 0., IRON);
 }
 
-fn ledgers(m: &mut Batch, base: Vec3) {
+pub(super) fn ledgers(m: &mut Batch, base: Vec3) {
     for j in 0..6 {
         let foot = base + Vec3::X * (j as f32 - 2.5) * 0.098;
         let h = 0.26 + 0.038 * ((j * 3) % 5) as f32;
@@ -79,17 +79,17 @@ pub(super) fn dispatch(m: &mut Batch) {
     m.block(v(0.656, 1.086, 0.71), v(0.083, 0.087, 0.028), 0., LINEN);
     counter(m);
     // Pneumatic mail. The brass tubes disappear into the wall above the gauges.
-    for x in [2.32, 2.54, 2.76] {
+    for x in [1.66, 1.88, 2.1] {
         for h in [1.54, 2.02] {
             m.disk(v(x, h, -1.03), 0.066, 0.046, IRON);
         }
     }
-    trunk(m, v(-3.27, 0.79, 1.13), TEAL);
+    trunk(m, v(-2.19, 0.79, 1.34), TEAL);
 }
 
 pub(super) fn archive(m: &mut Batch) {
     // Files left on a book trolley outside the sealed door.
-    let cart = v(-2.45, 0.15, 0.59);
+    let cart = v(-1.83, 0.15, 0.59);
     for s in [-1., 1.] {
         for z in [-0.231, 0.231] {
             let foot = cart + v(0.501 * s, 0.088, z);
@@ -109,37 +109,32 @@ pub(super) fn archive(m: &mut Batch) {
     }
     ledgers(m, cart + v(-0.131, 0.251, 0.));
     files(m, cart + v(0.16, 0.821, 0.), 3);
-    for x in [-3.33, 2.33, 3.37] {
+    for x in [-2.21, 1.54, 2.226] {
         trunk(m, v(x, 2.475, -0.69), DARK);
     }
-    crate_box(m, v(3.328, 0.15, 0.38), 0.72);
-    files(m, v(3.32, 0.79, 0.39), 2);
+    crate_box(m, v(2.121, 0.15, 0.38), 0.72);
+    files(m, v(2.121, 0.79, 0.39), 2);
 }
 
 pub(super) fn quarters(m: &mut Batch) {
-    let rug = v(1.045, 0.163, 0.646);
-    m.block(rug, v(1.487, 0.012, 1.39), 0., LINEN.tint(0x9b4930));
+    let rug = v(0.75, 0.163, 0.646);
+    m.block(rug, v(1.098, 0.012, 1.39), 0., LINEN.tint(0x9b4930));
     for s in [-1., 1.] {
-        m.block(
-            rug + v(0.648 * s, 0.01, 0.),
-            v(0.052, 0.008, 1.3),
-            0.,
-            LINEN,
-        );
+        m.block(rug + v(0.48 * s, 0.01, 0.), v(0.052, 0.008, 1.3), 0., LINEN);
         m.block(
             rug + v(0., 0.01, 0.59 * s),
-            v(1.388, 0.008, 0.061),
+            v(1.045, 0.008, 0.061),
             0.,
             LINEN,
         );
     }
-    trunk(m, v(0.702, 2.244, -0.671), TEAL);
-    files(m, v(1.308, 2.244, -0.711), 3);
-    m.block(v(2.827, 2.485, -1.114), v(1.48, 0.071, 0.413), 0., OAK);
-    ledgers(m, v(3.133, 2.522, -1.06));
-    files(m, v(2.412, 2.522, -1.069), 2);
+    trunk(m, v(0.74, 2.244, -0.671), TEAL);
+    files(m, v(0.83, 2.55, -0.711), 3);
+    m.block(v(1.79, 2.485, -1.114), v(1.48, 0.071, 0.413), 0., OAK);
+    ledgers(m, v(2.08, 2.522, -1.06));
+    files(m, v(1.45, 2.522, -1.069), 2);
     // Two pairs of boots, none beside the empty bunk.
-    for x in [-1.986, -1.14] {
+    for x in [-1.47, -0.83] {
         for s in [-1., 1.] {
             let foot = v(x + 0.098 * s, 0.154, 1.223);
             m.block(foot + up(0.061), v(0.147, 0.115, 0.31), 0., DARK);
@@ -149,11 +144,11 @@ pub(super) fn quarters(m: &mut Batch) {
     }
 }
 
-pub(super) const SPOUT: Vec3 = v(2.854, 1.47, 0.329);
+pub(super) const SPOUT: Vec3 = v(1.779, 1.47, 0.549);
 
 pub(super) fn workshop(m: &mut Batch) {
     // An enamel kettle on the stove and firewood waiting beside it.
-    let pot = v(3.135, 1.221, 0.329);
+    let pot = v(2.06, 1.221, 0.549);
     m.drum(pot, 0.192, 0.141, 0.217, 16, TEAL);
     m.disk(pot + up(0.22), 0.151, 0.037, BRASS);
     m.beam(pot + v(-0.117, 0.09, 0.), SPOUT, 0.061, TEAL);
@@ -166,7 +161,7 @@ pub(super) fn workshop(m: &mut Batch) {
     m.beam(pot + up(0.394), pot + v(0.128, 0.21, 0.), 0.033, IRON);
     for i in 0..4 {
         m.block(
-            v(2.54, 0.203 + 0.101 * i as f32, 0.553),
+            v(1.67, 0.203 + 0.101 * i as f32, 0.895),
             v(0.55, 0.099, 0.25),
             0.11 * i as f32,
             OAK,
@@ -192,8 +187,8 @@ pub(super) fn workshop(m: &mut Batch) {
         );
     }
     trunk(m, v(0.463, 0.405, 0.541), DARK);
-    let lamp = v(-2.79, 1.854, 0.079);
-    m.beam(lamp + up(0.11), v(-3.04, 2.35, -0.48), 0.042, IRON);
+    let lamp = v(-1.96, 1.854, 0.079);
+    m.beam(lamp + up(0.11), v(-2.12, 2.35, -0.48), 0.042, IRON);
     m.drum(lamp, 0.152, 0.074, 0.128, 12, TEAL);
     m.disk(lamp - up(0.035), 0.124, 0.037, LIGHT);
 }
@@ -201,7 +196,7 @@ pub(super) fn workshop(m: &mut Batch) {
 pub(super) fn lab(m: &mut Batch) {
     // Labels and stoppers break up the rows of amber glass on the rear rail.
     for i in -5..=5 {
-        let p = v(0.417 * i as f32, 0.994, -0.657);
+        let p = v(0.301 * i as f32, 0.994, -0.657);
         let h = 0.221 + 0.08 * ((i + 5) % 3) as f32;
         m.disk(p, 0.103, h, if i % 2 == 0 { DARK } else { TILE });
         m.disk(p + up(h), 0.051, 0.086, BRASS);
@@ -209,7 +204,7 @@ pub(super) fn lab(m: &mut Batch) {
         m.disk(p + up(0.072), 0.105, 0.1, LINEN);
     }
     for s in [-1., 1.] {
-        let p = v(3.31 * s, 1.035, 0.72);
+        let p = v(2.31 * s, 1.035, 0.72);
         m.disk(p, 0.166, 0.037, IRON);
         m.disk(p, 0.026, 0.964, BRASS);
         m.beam(p + up(0.89), p + v(-0.416 * s, 0.89, 0.), 0.037, IRON);
@@ -229,7 +224,7 @@ pub(super) fn containment(m: &mut Batch) {
     // Copper feeds loop around the porthole and descend to the meters.
     for s in [-1., 1.] {
         for j in 0..2 {
-            let top = v(s * (2.722 + j as f32 * 0.451), 2.674, -0.681);
+            let top = v(s * (1.87 + j as f32 * 0.451), 2.674, -0.681);
             m.disk(top - up(0.42), 0.046, 0.449, BRASS);
             m.beam(top - up(0.42), top + v(-s * 0.27, -0.42, 0.), 0.087, BRASS);
             if s > 0. {
@@ -239,14 +234,14 @@ pub(super) fn containment(m: &mut Batch) {
             }
         }
     }
-    let base = v(3.531, 0.152, 0.672);
+    let base = v(2.34, 0.152, 0.672);
     m.disk(base, 0.163, 0.516, BRASS.tint(0x98582f));
     m.disk(base + up(0.482), 0.174, 0.054, IRON);
     m.disk(base + up(0.529), 0.068, 0.096, BRASS);
-    m.block(v(3.13, 0.674, 0.264), v(1.086, 0.713, 0.053), 0., IRON);
+    m.block(v(2.055, 0.674, 0.264), v(0.929, 0.713, 0.053), 0., IRON);
     for j in -3..=3 {
         m.block(
-            v(3.13 + j as f32 * 0.131, 0.69, 0.301),
+            v(2.055 + j as f32 * 0.131, 0.69, 0.301),
             v(0.061, 0.465, 0.026),
             0.,
             TILE,

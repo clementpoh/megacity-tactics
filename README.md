@@ -35,7 +35,7 @@ cargo run -- --replay playtests/<recording>.jsonl
 
 Try [The Glasshouse files](docs/design/playtests/disclosure.md) under **Developer Playtests → Next page → Selective disclosure**. File three reports and see who gets the evidence.
 
-Choose **Developer Playtests** on the title screen to practise without opening a campaign. The list includes The Morning Shift, Orchard Row, Two Taps, Below — The Third Shift, creature encounters and city sections. Use **Next page** to browse and **Esc** to go back. **Esc** at the tram stop leaves the standalone Morning Shift.
+Choose **Developer Playtests** on the title screen to practise without opening a campaign. The list includes The Morning Shift, Orchard Row, Two Taps, Below — The Third Shift, The Early Ward, creature encounters and city sections. Use **Next page** to browse and **Esc** to go back. **Esc** at the tram stop leaves the standalone Morning Shift.
 
 Choose **Political missions** for the checkpoints below. From a running campaign’s city map, click **Playtests** or press **Enter** to open the same list. Click a row or press its displayed key.
 
@@ -147,7 +147,7 @@ Open **B → Knacks** to check each agent's progress. Use **Right** and **Left**
 
 From day 4, watch Terrace ward for **Vatborn escape** at House Amarant. Clear the Isolation Wing and secure the site. Choose **1** to return the body for 15 funds and +3 standing or **2** to keep it for research at −13 standing. Both adjustments apply on top of normal mission rewards and losses. Use **Esc** to change custody before filing.
 
-If you keep the body, restore Quarters and the Laboratory. Select **Study Vatborn tissue** at HQ. The [U3 report](docs/design/research.md#vatborn-tissue) arrives after one campaign day.
+If you keep the body, restore Quarters and the Laboratory. Select **Study Vatborn tissue** at HQ. **Field evidence** keeps the study, earned cards and any related open case together. The [U3 report](docs/design/research.md#vatborn-tissue) arrives after one campaign day.
 
 For a quick playtest, copy the day 5 save with the Laboratory open. Launch **Terrace ward** with **3**. Make a new copy to try the other decision.
 
@@ -209,7 +209,9 @@ After a sighting, one intervening city day passes before [Below — The Third Sh
 
 After filing B42, advance two more days if you kept the roll or three otherwise. Press **B**, then **1**, to open [The Returnees](docs/design/opening-chapter.md#the-returnees) at HQ. Restore Quarters and the Laboratory to commission **Assess exposure**. The report remains on file if you wait.
 
-This build writes campaign journal version 27 and tactical recording version 26 for new missions. Earlier filings keep their original prices and standing without gaining a recipient. Older attempts keep water-only Silt. Earlier dispatches retain their original Pax bids and escort rules. Each attempt records its landing, knockback and extraction rules. Version 9 East Ward and version 10 trial recordings still resume. Old attempts keep their original injury rules through replay, resume and restart. In new deployments, civilians stick to a reachable exit. Older recordings and missions already in progress keep their original exit choices. Compatible campaign slots from versions 2 through 26 upgrade on the first successful autosave after validation. Versions through 18 keep the original fixed seed. Versions 19 through 26 keep the seed saved for that campaign. In-progress missions keep their original visiting crews. Earlier days and any mission already in progress retain their previous schedule and payments. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
+Watch Terrace ward for [The Early Ward](docs/design/opening-chapter.md#the-early-ward). Evacuate three people. Check the sealed door and decide who takes the patients into care. Once you have a baseline and at least one evacuated patient, return to **B → 1** and select **Screen patients**.
+
+This build writes campaign journal version 28 and tactical recording version 27 for new missions. Earlier filings keep their original prices and standing without gaining a recipient. Older attempts keep water-only Silt. Earlier dispatches retain their original Pax bids and escort rules. Each attempt records its landing, knockback and extraction rules. Version 9 East Ward and version 10 trial recordings still resume. Old attempts keep their original injury rules through replay, resume and restart. In new deployments, civilians stick to a reachable exit. Older recordings and missions already in progress keep their original exit choices. Compatible campaign slots from versions 2 through 27 upgrade on the first successful autosave after validation. Versions through 18 keep the original fixed seed. Versions 19 through 27 keep the seed saved for that campaign. In-progress missions keep their original visiting crews. Earlier days and any mission already in progress retain their previous schedule and payments. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
 and mission commands. A broken file, unsupported version or mission hash
 mismatch stops loading before the game writes to that slot. The tactical
 `--replay` command remains separate. Use one running game per save file.
@@ -253,6 +255,7 @@ To retry, press **Esc**, choose **Restart mission** and confirm. Close the windo
 | `pax` | Amarant Glasshouse | [Evacuate three people while Pax prioritises a Silver occupant and Amarant assists staff](docs/design/policing.md) |
 | `excavation` | Caisson shaft from B42 to B38 | Collect evidence at the bottom and top |
 | `morning-shift` | Interview the supervisor and check the log, then search Orchard Row | Find the source of the disturbance, evacuate three and bring the team home |
+| `early-ward` | Amarant hospital at 06:42 | Evacuate three, check the door log and decide custody |
 | `third-shift` | Caisson excavation at B42 with Tomas free | Rescue P. Das and try to secure the master roll |
 | `two-taps` | Caisson service concourse with a replacement squad | Evacuate three passengers and investigate the lift |
 | `orchard` | Orchard Row tram platform and irrigation gallery | Get three bystanders to safety |

@@ -1,8 +1,70 @@
 //! Bureau personnel files. Preview and service use one view of the campaign.
 use super::*;
+use crate::symbols::Ribbon;
+use sim::city::{Distinction, FIRST_RESPONDER_PATIENTS, Helped, VETERAN_RETURNS};
 use sim::soldiers::RECRUIT_COST;
 
 impl Layout {
+    pub(super) fn commendations(&self, p: &mut ChildSpawnerCommands, c: &Campaign, id: SoldierId) {
+        let awards = c.commendations(id);
+        if awards.is_empty() {
+            return;
+        }
+        p.spawn((
+            Node {
+                padding: UiRect::all(px(if self.small { 4. } else { 7. })),
+                border: UiRect::vertical(px(1)),
+                flex_wrap: FlexWrap::Wrap,
+                row_gap: px(4),
+                ..row(6.)
+            },
+            BorderColor::all(RULE),
+            BackgroundColor(Color::srgb(0.93, 0.88, 0.74)),
+        ))
+        .with_children(|p| {
+            for award in awards {
+                let ribbon = Ribbon::from(award.distinction);
+                let citation = match award.distinction {
+                    Distinction::FirstResponder => {
+                        format!("Stabilised {FIRST_RESPONDER_PATIENTS} colleagues")
+                    }
+                    Distinction::Lifesaver(Helped::Colleague(patient)) => {
+                        format!("{} returned safely", patient.name())
+                    }
+                    Distinction::Lifesaver(Helped::Contact(person)) => {
+                        format!("Guided {} out", person.name())
+                    }
+                    Distinction::Veteran => format!("{VETERAN_RETURNS} safe returns"),
+                };
+                p.spawn(Node {
+                    flex_basis: px(164),
+                    flex_grow: 1.,
+                    ..row(5.)
+                })
+                .with_children(|p| {
+                    p.spawn(
+                        self.symbols
+                            .ribbon(ribbon, if self.small { 32. } else { 40. }),
+                    );
+                    p.spawn(Node {
+                        min_width: px(0),
+                        ..column(1.)
+                    })
+                    .with_children(|p| {
+                        p.spawn(self.label(ribbon.title(), 15., GREEN, true));
+                        p.spawn(self.label(citation, 13., INK, false));
+                        p.spawn(self.label(
+                            format!("Day {} · {}", award.day, award.site.section()),
+                            12.,
+                            SEAL,
+                            false,
+                        ));
+                    });
+                });
+            }
+        });
+    }
+
     pub(super) fn offer(
         &self,
         p: &mut ChildSpawnerCommands,
@@ -123,6 +185,9 @@ impl Layout {
                         ));
                     });
                 });
+                if member.is_some() {
+                    self.commendations(p, c, id);
+                }
                 p.spawn(self.label(
                     format!(
                         "{}    ·    {}    /    {}",

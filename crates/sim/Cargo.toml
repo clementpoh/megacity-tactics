@@ -23,3 +23,7 @@ test = true
 [[example]]
 name = "reference"
 test = true
+
+[[example]]
+name = "first_act"
+test = true

@@ -244,6 +244,7 @@ fn stalled_dispatches_finish_with_fog_and_real_enemy_turns() {
         .unwrap();
         let plan = MissionPlan {
             response: sim::city::ResponseRules::CURRENT,
+            early_ward: None,
             third_shift: None,
             two_taps: None,
             contact: None,
@@ -265,9 +266,17 @@ fn stalled_dispatches_finish_with_fog_and_real_enemy_turns() {
             },
         };
         let loud = matches!(city_seed, 7 | 16 | 23 | 28 | 36 | 80 | 88 | 183);
-        let result = orders::run(plan, plan.start(), loud, false, site)
-            .unwrap()
-            .and_then(|r| r.outcome);
+        let result = orders::run(
+            plan,
+            plan.start(),
+            orders::Strategy {
+                loud,
+                ..Default::default()
+            },
+            site,
+        )
+        .unwrap()
+        .and_then(|(r, _)| r.outcome);
         assert_eq!(result, Some(Outcome::SquadWon), "{city_seed} {site}");
     }
 }

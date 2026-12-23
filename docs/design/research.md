@@ -2,7 +2,7 @@
 
 [Design guide](README.md) · [Heat organ study](#heat-organ-study) · [Technology by creature](#technology-by-creature) · [Gear suppliers](#who-owns-which-gear) · [Project counts](#count)
 
-**Playable today** · [Exposure assessment](#exposure-assessment), [Vatborn tissue](#vatborn-tissue) (U3) and [Heat organ study](#heat-organ-study) (U8).
+**Playable today** · [Exposure assessment](#exposure-assessment), [diagnostic screening](#diagnostic-screening), [Vatborn tissue](#vatborn-tissue) (U3) and [Heat organ study](#heat-organ-study) (U8).
 
 **Wider design** · [ADR 0016](../decisions/0016-research-structure.md) establishes the evidence web, starting projects, sharing and archive. This page owns the draft project list, dependencies and gear suppliers. Names, counts and parents are provisional. [Story](narrative/story.md#research-structure) covers the proposed revelation boards and how research would advance the acts.
 
@@ -10,9 +10,17 @@
 
 **Playable case study.** [The Returnees](opening-chapter.md#the-returnees) supplies an observation at 06:42, even when the squad recovered no records. The file stays at HQ. With Quarters and the Laboratory restored, open **The Returnees** and select **Assess exposure**. The preview shows 10 funds, one day, one point of lab exposure and the increase in Market ward spread (5, capped at 100). The project draws on the same staff and risks as the tissue studies.
 
-A wait or ordinary mission debrief delivers a baseline by mail. The staff compare a second morning with the first, using separate accounts when both inspectors came home. The result establishes a recurring time and behaviour. The cause remains unknown. [Screening and treatment](recovery.md#reclamation) come later. The assessment is part of the case file, outside the provisional count of technology projects.
+A wait or ordinary mission debrief delivers a baseline by mail. The staff compare a second morning with the first, using separate accounts when both inspectors came home. The result establishes a recurring time and behaviour. The cause remains unknown. The assessment and screening belong to the case file, outside the provisional count of technology projects.
+
+## Diagnostic screening
+
+**Playable for civilians.** With a baseline on file and at least one patient evacuated from [The Early Ward](opening-chapter.md#the-early-ward), use **B → 1 → Screen patients**. The one order covers every evacuated patient. It costs 10 funds and adds 1 lab exposure and 5 spread in Terrace ward, capped at 100. Allow one day plus one if the door log is missing and one if Amarant has custody. The preview gives the actual duration and spread change.
+
+A wait or a mission filing advances the work. Read the results in correspondence or at HQ. Trauma calls for ordinary care, exposure for monitoring and an active link for isolation. These are recommendations. [Treatment and return to service](recovery.md#reclamation) remain planned. The lab makes no finding about Tomas or anyone left inside.
 
 ## Vatborn tissue
+
+**Field evidence at HQ** follows the case from Isolation Wing custody to the laboratory. It links only cards the Bureau has earned. After U3, an active packing bay call adds the advance warning and a link to its dossier. That link disappears when the case closes. The finding stays on file. The [Catalogue](interface/catalogue.md) records learned facts. Inspecting, sharing and preserving arbitrary documents remain [proposed](evidence.md).
 
 Win the [Isolation Wing escape](../decisions/0047-vatborn.md#isolation-wing-escape) and keep the body when filing. The Bureau stores the sample until you restore Quarters and the Laboratory. Open HQ and select **Study Vatborn tissue**. Pay 10 funds, add 1 lab exposure and raise Terrace ward spread by 5, capped at 100. The office previews the actual increase.
 
@@ -28,7 +36,7 @@ One wait or a mission debrief completes the project. All later teams recognise t
 
 ## Count
 
-The draft contains 6 + 4 + 13 + 15 + 15 = **53 projects**, including U3 and U8. Twelve of them (U11 to U15 and H9 to H15) were added after 2026-12-22 so that every creature leads to a technology. The tables below describe the intended web. Of those 53 projects, U3 and U8 currently appear as research orders at headquarters. The separate [exposure assessment](#exposure-assessment) is available through the case file.
+The draft contains 6 + 4 + 13 + 15 + 15 = **53 projects**, including U3 and U8. Twelve of them (U11 to U15 and H9 to H15) were added after 2026-12-22 so that every creature leads to a technology. The tables below describe the intended web. Of those 53 projects, U3 and U8 currently appear as research orders at headquarters. The separate [exposure assessment](#exposure-assessment) and [diagnostic screening](#diagnostic-screening) are available through the case file.
 
 | Track | Projects | How they appear |
 | --- | --- | --- |

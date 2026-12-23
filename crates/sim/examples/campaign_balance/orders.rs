@@ -13,6 +13,50 @@ use sim::{
 };
 use std::collections::{BTreeMap, BTreeSet};
 
+#[path = "../support/route.rs"]
+mod route;
+
+// Only the authored investigation uses the full-map walkthrough shared with
+// the game tests. Ordinary cases keep the historical fog-limited policy.
+fn story(grid: &TileGrid, b: &Battle, unit: sim::turn::UnitId) -> Command {
+    use sim::battle::{
+        shift::{CLOCK, Roll},
+        taps::{ARCHIVE, LAST, LIFT, Ledger, Passage, bay},
+    };
+    let target = if let Some(t) = b.two_taps() {
+        match t.passage {
+            Passage::Waiting => Some(bay(LIFT)),
+            Passage::Walking(x) if !t.traced => Some(bay(x)),
+            Passage::Walking(_) if t.ledger == Ledger::Archive => Some(bay(ARCHIVE)),
+            Passage::Walking(_) => Some(bay(LAST)),
+            _ => None,
+        }
+    } else {
+        b.third_shift()
+            .filter(|s| s.roll == Roll::AtClock)
+            .map(|_| CLOCK)
+    };
+    let Some(goal) = target else {
+        return route::order(grid, b, unit);
+    };
+    let Some(actor) = b.unit(unit).filter(|_| unit == sim::turn::UnitId(1)) else {
+        return Command::EndTurn;
+    };
+    let from = actor.pos();
+    let order = if from == goal {
+        b.two_taps()
+            .and_then(|t| t.actions(from).next())
+            .map(|order| Command::Passage { unit, order })
+    } else {
+        find_path(grid, from, goal, |p| !b.grid_free(p))
+            .and_then(|path| path.steps.first().copied())
+            .map(|to| Command::Move { unit, to })
+    };
+    order
+        .filter(|&c| b.check(grid, c).is_ok())
+        .unwrap_or(Command::EndTurn)
+}
+
 struct Memory {
     first_out: bool,
     map: TileGrid,
@@ -500,13 +544,26 @@ fn describe_stall(
     ))
 }
 
+#[derive(Default)]
+pub(super) struct Strategy {
+    pub loud: bool,
+    pub first_out: bool,
+    /// Play the extension for real, then withdraw instead of scoring a wait.
+    pub continuous: bool,
+}
+
 pub(super) fn run(
     plan: MissionPlan,
     initial: replay::SimState,
-    loud: bool,
-    first_out: bool,
+    strategy: Strategy,
     context: impl std::fmt::Display,
-) -> Result<Option<MissionReport>, String> {
+) -> Result<Option<(MissionReport, bool)>, String> {
+    let Strategy {
+        loud,
+        first_out,
+        continuous,
+    } = strategy;
+    let mut withdrew = false;
     let mut state = initial.clone();
 
     let mut memory = Memory {
@@ -533,9 +590,25 @@ pub(super) fn run(
     let mut stall = None;
     loop {
         let b = state.battle().ok_or("missing battle")?;
-        // Keep the original scoring deadline. A separate continuation
-        // distinguishes slow routes from persistent failures. Its result
-        // can never settle the case or change the campaign.
+        // The historical benchmark scores the first deadline. Its extension
+        // is diagnostic only. Connected play instead settles the real outcome
+        // and can only abandon on a squad activation.
+        let overdue = b.round_number() > 2 * MAX_ROUNDS || log.len() >= 2 * MAX_ORDERS;
+        if continuous && overdue && b.outcome().is_none() {
+            if withdrew || log.len() > 2 * MAX_ORDERS + 100 {
+                return Err(format!("could not withdraw: {plan:?}"));
+            }
+            if let Some(unit) = b
+                .active()
+                .filter(|&id| b.unit(id).is_some_and(|u| u.side() == Side::Squad))
+            {
+                let command = replay::Command::Battle(Command::Abandon { unit });
+                apply(&mut state, &command).map_err(|e| format!("withdrawal refused: {e:?}"))?;
+                log.push(command);
+                withdrew = true;
+                continue;
+            }
+        }
         if let Some(record) = &stall {
             if b.outcome().is_some()
                 || b.round_number() > 2 * MAX_ROUNDS
@@ -548,14 +621,19 @@ pub(super) fn run(
                 );
                 return Ok(None);
             }
-        } else if b.outcome().is_some() || b.round_number() > MAX_ROUNDS || log.len() >= MAX_ORDERS
+        } else if b.outcome().is_some()
+            || (!continuous && (b.round_number() > MAX_ROUNDS || log.len() >= MAX_ORDERS))
         {
             let rebuilt = replay::replay(initial.clone(), &log);
             if replay::state_hash(&rebuilt) != replay::state_hash(&state) {
                 return Err(format!("mission diverged on replay: {plan:?}"));
             }
             if b.outcome().is_some() {
-                return Ok(Some(mission_report(&state, plan.context)));
+                let report = mission_report(&state, plan.context);
+                if report != mission_report(&rebuilt, plan.context) {
+                    return Err(format!("report diverged on replay: {plan:?}"));
+                }
+                return Ok(Some((report, withdrew)));
             }
             stall = Some(describe_stall(plan, &rebuilt, &log, &memory)?);
         }
@@ -569,12 +647,19 @@ pub(super) fn run(
         let commands = match actor.side() {
             Side::Faction(_) => return Err("unresolved automatic turn".into()),
             Side::Enemy => plan_turn(state.grid(), b),
+            Side::Squad
+                if plan.is_opening() || plan.two_taps.is_some() || plan.third_shift.is_some() =>
+            {
+                vec![story(state.grid(), b, id)]
+            }
             Side::Squad => vec![order(state.grid(), b, actor, loud, &mut memory)],
         };
         if commands.is_empty() {
             return Err("no orders".into());
         }
-        let limit = if stall.is_some() {
+        let limit = if continuous {
+            2 * MAX_ORDERS + 101
+        } else if stall.is_some() {
             2 * MAX_ORDERS
         } else {
             MAX_ORDERS
