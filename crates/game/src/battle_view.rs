@@ -1034,13 +1034,18 @@ fn sync_civilians(
             continue;
         }
         transform.translation = walk.translation();
-        let calm = look.state == CivilianState::Calm && !look.press && walk.segment().is_none();
-        motion.idle = if calm {
+        let standing = !look.press && walk.segment().is_none();
+        motion.idle = if standing && look.state == CivilianState::Calm {
             Bystander::idle(c, sim.state().grid(), time.elapsed_secs())
         } else {
             default()
         };
-        motion.react(time.delta_secs(), calm);
+        // Seeing a hit starts them fleeing (ADR 0025), but they stand until the
+        // civilian phase. A witness has its own recoil.
+        motion.react(
+            time.delta_secs(),
+            standing && look.state != CivilianState::Witness,
+        );
         let yaw = if motion.faces_horror(walk.segment().is_some()) {
             let from = c.pos();
             let grid = sim.state().grid();

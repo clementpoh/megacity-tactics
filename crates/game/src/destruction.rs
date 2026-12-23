@@ -205,7 +205,7 @@ pub(super) fn display(
         debris::scatter(&mut commands, root, &palette, change);
         for (marker, visibility, walk, mut motion) in &mut crowd {
             let CivilianMarker(id, from, look) = *marker;
-            if look.state != CivilianState::Calm
+            if look.state == CivilianState::Witness
                 || look.press
                 || walk.segment().is_some()
                 || *visibility == Visibility::Hidden
