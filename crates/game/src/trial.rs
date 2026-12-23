@@ -116,6 +116,17 @@ pub fn warning(sim: &BattleSim, actor: &Unit, order: TrialOrder) -> String {
 }
 
 pub fn station(b: &Battle, at: GridPos) -> Option<&'static str> {
+    if let Some(s) = b.third_shift() {
+        use sim::battle::shift::{CLOCK, DESK, ENTRY, GATE, POST};
+        return match at {
+            DESK => Some("Time desk · Step here to read"),
+            CLOCK => Some("Master clock"),
+            POST if s.knows_post() => Some("P. Das · Assigned post"),
+            ENTRY if s.brief.traced() => Some("West service entrance"),
+            GATE => Some("East gate"),
+            _ => None,
+        };
+    }
     if let Case::DryLedger(l) = b.trial()?.case() {
         return if l.desk() == at {
             Some(if l.sent() {
@@ -154,6 +165,16 @@ pub fn station(b: &Battle, at: GridPos) -> Option<&'static str> {
     }
 }
 pub fn marker_colour(b: &Battle, at: GridPos) -> Color {
+    if b.third_shift().is_some() {
+        use sim::battle::shift::{CLOCK, DESK, ENTRY, POST};
+        return match at {
+            DESK => BLUE,
+            POST => GOLD,
+            CLOCK => Color::srgb(1., 0.36, 0.26),
+            ENTRY => PAPER,
+            _ => MINT,
+        };
+    }
     if let Some(t) = b.two_taps() {
         use sim::battle::taps::{ARCHIVE, LAST, Passage};
         return if at.y != 0 {

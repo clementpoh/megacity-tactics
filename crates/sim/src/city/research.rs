@@ -35,7 +35,8 @@ impl SpecimenChoice {
 }
 impl MissionPlan {
     pub fn recovers_vatborn(&self, report: &MissionReport) -> bool {
-        self.vatborn_escape && report.outcome == Some(crate::battle::Outcome::SquadWon)
+        self.graft == Some(Graft::Vatborn)
+            && report.outcome == Some(crate::battle::Outcome::SquadWon)
     }
 }
 
@@ -87,13 +88,10 @@ impl Campaign {
     }
 
     pub fn stoker_intel(&self, district: DistrictId) -> Option<StokerIntel> {
-        if self.incident(district)?.vatborn_escape {
-            return None;
-        }
-        if !StokerIntel::eligible(
-            self.incident(district)?.task,
-            self.conditions(district).spread,
-        ) {
+        let incident = self.incident(district)?;
+        if incident.graft.is_some()
+            || !StokerIntel::eligible(incident.task, self.conditions(district).spread)
+        {
             return None;
         }
         Some(if matches!(self.heat_research, HeatResearch::Complete(_)) {

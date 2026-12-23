@@ -77,6 +77,13 @@ impl Default for Pressure {
     }
 }
 impl Pressure {
+    pub(crate) fn with_secrecy(secrecy: u8) -> Self {
+        Self {
+            secrecy: secrecy.min(MAX_LEVEL),
+            ..Self::default()
+        }
+    }
+
     pub fn secrecy(&self) -> u8 {
         self.secrecy
     }

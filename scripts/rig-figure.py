@@ -30,8 +30,9 @@ def attachment(part):
     if part in {
         "head", "helmet", "helmet_chin", "visor", "visor_seal",
         "left_receiver", "right_receiver", "hair", "forelock", "left_lid", "right_lid",
-        "bun", "cap_band", "beard", "cap_pin", "left_ear", "right_ear",
-        "left_brow", "right_brow", "left_eye", "right_eye", "mouth", "left_temple", "right_temple",
+        "bob", "curls", "knot", "glasses", "bun", "cap_band", "beard", "cap_pin", "left_ear", "right_ear",
+        "left_brow", "right_brow", "left_eye", "right_eye", "left_fold", "right_fold",
+        "mouth", "left_temple", "right_temple",
         "cap", "cap_peak", "hood", "mask", "lenses", "intake", "left_filter", "right_filter",
     }:
         return "head"

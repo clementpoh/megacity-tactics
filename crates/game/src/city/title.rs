@@ -1,4 +1,5 @@
 //! Title and slot selection. No campaign journal is attached until a successful launch.
+mod disclosure;
 mod paper;
 use super::{CityPanel, Screen, Selection};
 use crate::{
@@ -24,7 +25,10 @@ impl Plugin for TitlePlugin {
             .add_systems(Startup, open)
             .add_systems(
                 PreUpdate,
-                input
+                (
+                    input.run_if(not(resource_exists::<disclosure::Desk>)),
+                    disclosure::input.run_if(resource_exists::<disclosure::Desk>),
+                )
                     .after(bevy::input::InputSystems)
                     .after(bevy::ui::UiSystems::Focus)
                     .run_if(resource_exists::<Menu>),
@@ -33,7 +37,12 @@ impl Plugin for TitlePlugin {
                 Update,
                 (paper::draw, paper::highlight)
                     .chain()
-                    .run_if(resource_exists::<Menu>),
+                    .run_if(resource_exists::<Menu>)
+                    .run_if(not(resource_exists::<disclosure::Desk>)),
+            )
+            .add_systems(
+                Update,
+                disclosure::draw.run_if(resource_exists::<disclosure::Desk>),
             )
             // Transition after every gameplay input reader has finished with the frame.
             .add_systems(Last, launch.run_if(resource_exists::<Pending>))
@@ -58,7 +67,9 @@ struct Developer(Menu);
 #[derive(Clone, Copy)]
 enum Scenario {
     Checkpoints,
+    Disclosure,
     Morning,
+    ThirdShift,
     TwoTaps,
     Study(Study),
     Section(&'static str),
@@ -71,10 +82,12 @@ fn scenarios() -> Vec<(&'static str, Scenario)> {
         ("Orchard Row", Scenario::Study(Study::Orchard)),
         ("Two Taps", Scenario::TwoTaps),
         ("Stoker", Scenario::Study(Study::Stoker)),
+        ("Selective disclosure", Scenario::Disclosure),
         ("Large Stoker", Scenario::Study(Study::LargeStoker)),
         ("Bulwark", Scenario::Study(Study::Bulwark)),
         ("Vatborn", Scenario::Study(Study::Vatborn)),
     ];
+    list.push(("Below — The Third Shift", Scenario::ThirdShift));
     list.extend(playtest::sections().map(|(name, _)| (name, Scenario::Section(name))));
     list
 }
@@ -82,6 +95,9 @@ fn scenarios() -> Vec<(&'static str, Scenario)> {
 fn start_scenario(world: &mut World, scenario: Scenario) {
     match scenario {
         Scenario::Morning => crate::battle_view::morning::start(world),
+        Scenario::ThirdShift => world
+            .resource_mut::<BattleSim>()
+            .launch(playtest::third_shift()),
         Scenario::TwoTaps => world
             .resource_mut::<BattleSim>()
             .launch(playtest::two_taps()),
@@ -91,6 +107,10 @@ fn start_scenario(world: &mut World, scenario: Scenario) {
                 .find(|(name, _)| *name == key)
                 .expect("registered section");
             world.resource_mut::<BattleSim>().launch(plan);
+        }
+        Scenario::Disclosure => {
+            world.init_resource::<disclosure::Desk>();
+            return;
         }
         Scenario::Checkpoints => {
             world.resource_mut::<Selection>().screen = Screen::Playtests { failed: false };
@@ -369,9 +389,12 @@ fn launch(world: &mut World) {
         );
         return;
     }
-    let menu = world.remove_resource::<Menu>().expect("title choice");
-    if developer {
-        world.insert_resource(Developer(menu));
+    // The filing desk stays in title mode, keeping the city paused.
+    if !world.contains_resource::<disclosure::Desk>() {
+        let menu = world.remove_resource::<Menu>().expect("title choice");
+        if developer {
+            world.insert_resource(Developer(menu));
+        }
     }
     let roots: Vec<_> = world
         .query_filtered::<Entity, With<paper::Root>>()

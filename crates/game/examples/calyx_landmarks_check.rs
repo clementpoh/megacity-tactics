@@ -6,6 +6,7 @@
 //! Use `vigil` to inspect headquarters before, during and after restoration.
 //! Use `vigil-motion` for Dispatch, the kettle and the tanks at 30 fps.
 //! Use `boulevards` for a 14-second city flyover at 30 fps.
+//! Use `disclosure` with a fresh directory for the filing desk and its final record.
 //! Use `title` with a fresh output directory for the menu, settings and first tram stop.
 //! Use `playtests` for city and trial controls, including a remapped shortcut.
 //! Use `amarant` to see the Glasshouse deployment and both terrain views.
@@ -18,6 +19,7 @@
 //! Use `readability` for both wings with fog, reverse views and explicit floor selection.
 //! Use `glasshouse` for fixed street, gallery, overview and damage comparisons.
 //! Use `glasshouse-window` for a staged daylight reveal at 30 fps.
+//! Use `market` and `market-front` for Pump Street, `market-live` for gameplay or `market-scale` for the film.
 //! Use `residence` for the East apartments, `residence-live` for infiltration, or `residence-breakfast` for the film.
 //! Use `caisson` for the lift junction, `caisson-live` for the rescue or `caisson-shift` for the film.
 //! Use `senate` for the chamber study or `senate-live` for the evacuation.
@@ -33,6 +35,8 @@ mod boulevards;
 mod caisson;
 #[path = "calyx_landmarks_check/glasshouse.rs"]
 mod glasshouse;
+#[path = "calyx_landmarks_check/market.rs"]
+mod market;
 #[path = "calyx_landmarks_check/motion.rs"]
 mod motion;
 #[path = "calyx_landmarks_check/profile.rs"]
@@ -98,6 +102,11 @@ fn main() {
         std::time::Duration::from_secs_f32(1. / 30.),
     ))
     .add_systems(PostStartup, setup);
+    if let Some(mode @ ("market" | "market-front" | "market-scale")) = mode.as_deref() {
+        market::setup(&mut app, mode);
+        app.run();
+        return;
+    }
     if matches!(mode.as_deref(), Some("residence" | "residence-breakfast")) {
         residence::setup(&mut app, mode.as_deref() == Some("residence-breakfast"));
         app.run();
@@ -137,11 +146,16 @@ fn main() {
     if mode.as_deref() == Some("morning-shift") {
         app.add_plugins(megacity_tactics::battle_view::MorningShiftPlugin)
             .add_systems(PreUpdate, morning_shift.after(bevy::input::InputSystems));
-    } else if mode.as_deref() == Some("two-taps") {
+    } else if matches!(mode.as_deref(), Some("two-taps" | "third-shift")) {
+        let mission = if mode.as_deref() == Some("third-shift") {
+            megacity_tactics::playtest::third_shift()
+        } else {
+            megacity_tactics::playtest::two_taps()
+        };
         app.world_mut()
             .resource_mut::<megacity_tactics::battle_view::BattleSim>()
-            .launch(megacity_tactics::playtest::two_taps());
-        app.add_systems(PreUpdate, two_taps.after(bevy::input::InputSystems));
+            .launch(mission);
+        app.add_systems(PreUpdate, passage.after(bevy::input::InputSystems));
     } else if mode.as_deref() == Some("orchard") {
         app.world_mut()
             .resource_mut::<megacity_tactics::battle_view::BattleSim>()
@@ -166,6 +180,7 @@ fn main() {
         Some(
             "pax"
                 | "caisson-live"
+                | "market-live"
                 | "residence-live"
                 | "senate-live"
                 | "amarant"
@@ -217,6 +232,7 @@ fn main() {
         } else {
             megacity_tactics::playtest::sections()
                 .filter(|(name, _)| match mode.as_deref() {
+                    Some("market-live") => *name == "market",
                     Some("residence-live") => *name == "residence",
                     Some("caisson-live") => *name == "caisson",
                     Some("senate-live") => *name == "senate",
@@ -249,7 +265,10 @@ fn main() {
         );
     } else if mode.as_deref() == Some("boulevards") {
         boulevards::setup(&mut app);
-    } else if mode.as_deref() == Some("title") {
+    } else if matches!(mode.as_deref(), Some("title" | "disclosure")) {
+        if mode.as_deref() == Some("disclosure") {
+            app.insert_resource(DisclosureTour);
+        }
         let saves = app.world().resource::<Output>().0.join("saves");
         app.add_plugins((CityPlugin, megacity_tactics::city::TitlePlugin(saves)))
             .add_systems(
@@ -523,6 +542,9 @@ fn setup(
     ));
 }
 
+#[derive(Resource)]
+struct DisclosureTour;
+
 fn title(
     mut window: Single<&mut Window>,
     (mut keys, mut mouse): (
@@ -532,11 +554,37 @@ fn title(
     mut frame: Local<usize>,
     mut commands: Commands,
     camera: Single<&RenderTarget, With<Camera3d>>,
-    out: Res<Output>,
+    (out, disclosure): (Res<Output>, Option<Res<DisclosureTour>>),
     mut exit: MessageWriter<AppExit>,
 ) {
     *frame += 1;
     keys.reset_all();
+    if disclosure.is_some() {
+        match *frame {
+            46 | 48 | 58 | 62 => keys.press(KeyCode::ArrowDown),
+            52 | 54 | 104 => keys.press(KeyCode::ArrowUp),
+            50 | 56 | 60 | 80 | 106 => keys.press(KeyCode::Enter),
+            84 | 102 => {
+                // Preview Panorama, then click File report on the logical render target.
+                let size = window.size();
+                let scale = (size.y / 700.).min(size.x / 1040.);
+                let offset = if *frame == 84 {
+                    Vec2::new(-308., 0.)
+                } else {
+                    Vec2::new(339., 259.)
+                };
+                window.set_physical_cursor_position(Some((size * 0.5 + offset * scale).as_dvec2()));
+                mouse.press(MouseButton::Left);
+            }
+            85 | 103 => mouse.reset_all(),
+            75 | 97 | 119 => capture(&mut commands, &camera, &out, *frame),
+            130 => {
+                exit.write(AppExit::Success);
+            }
+            _ => {}
+        }
+        return;
+    }
     match *frame {
         48 | 95 | 117 | 156 => capture(&mut commands, &camera, &out, *frame),
         98 => keys.press(KeyCode::ArrowDown),
@@ -694,8 +742,8 @@ fn capture(commands: &mut Commands, camera: &RenderTarget, out: &Output, n: usiz
         .observe(save_to_disk(out.0.join(format!("{n:04}.png"))));
 }
 
-// The entry view, lift recognition and interception deadline with normal fog.
-fn two_taps(
+// Entry, first clue and interception deadline in both Caisson cases.
+fn passage(
     mut sim: ResMut<megacity_tactics::battle_view::BattleSim>,
     mut frame: Local<usize>,
     mut keys: ResMut<ButtonInput<KeyCode>>,
@@ -720,12 +768,16 @@ fn two_taps(
                 let unit = UnitId(1);
                 let b = sim.battle().unwrap();
                 let from = b.unit(unit).unwrap().pos();
-                if from == bay(LIFT) {
+                let target = if b.third_shift().is_some() {
+                    sim::battle::shift::DESK
+                } else {
+                    bay(LIFT)
+                };
+                if from == target {
                     break;
                 }
                 let grid = sim.state().grid();
-                let path =
-                    sim::path::find_path(grid, from, bay(LIFT), |p| !b.grid_free(p)).unwrap();
+                let path = sim::path::find_path(grid, from, target, |p| !b.grid_free(p)).unwrap();
                 let cmd = Command::Move {
                     unit,
                     to: path.steps[0],
@@ -737,7 +789,11 @@ fn two_taps(
         140 => {
             for _ in 0..45 {
                 let b = sim.battle().unwrap();
-                if b.two_taps().unwrap().passage == Passage::Walking(LAST) {
+                if b.two_taps()
+                    .is_some_and(|t| t.passage == Passage::Walking(LAST))
+                    || b.third_shift()
+                        .is_some_and(|s| s.gallery(b.round_number()) == Some(LAST))
+                {
                     break;
                 }
                 sim.send(Command::EndTurn);

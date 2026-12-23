@@ -101,6 +101,14 @@ fn dispatch_note(site: Building) -> &'static str {
         _ => "Crowded approaches and gas lines. Keep the edge exits clear.",
     }
 }
+fn bulwark_brief(c: &Campaign) -> &'static str {
+    if matches!(c.vatborn_research(), sim::city::Research::Complete(_)) {
+        "U3 · The gold plates stop frontal hits. The rear is exposed. Electrified water under any one tile is lethal."
+    } else {
+        "A four-tile graft tore through the loading doors. Its gold plates bear Amarant serial numbers."
+    }
+}
+
 fn passage_brief(lead: sim::battle::taps::Lead) -> &'static str {
     match lead {
         sim::battle::taps::Lead::Okoro => {
@@ -123,10 +131,22 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
             stance,
         } => {
             let address = format!("{} · {}", location.title(), location.section());
+            if let Some(brief)=c.incident(district).filter(|a|a.location==location).and_then(|a|a.third_shift){
+                return format!("Below · The Third Shift. Rescue P. Das at B42. {}",crate::battle_view::shift::briefing(brief));
+            }
             if let Some(lead)=c.incident(district).filter(|a|a.location==location).and_then(|a|a.two_taps){
                 return format!("Two Taps · {address}. {} Evacuate three passengers.",passage_brief(lead));
             }
-            if c.incident(district).is_some_and(|a| a.vatborn_escape && a.location == location) {
+            let graft = c.incident(district).filter(|a| a.location == location).and_then(|a| a.graft);
+            if graft == Some(sim::city::Graft::Bulwark) {
+                let call = if stance == Stance::Requested {
+                    "Amarant requests a clearance team."
+                } else {
+                    "The porters called us. Amarant has issued no invitation."
+                };
+                return format!("{address}. {call} The manifest lists a Bulwark under guard equipment. Its crate is empty. {}", bulwark_brief(c));
+            }
+            if graft == Some(sim::city::Graft::Vatborn) {
                 let lead = if stance == Stance::Requested {
                     "We have lost a specimen. The service lift opened before we could seal the wing."
                 } else {
@@ -346,12 +366,14 @@ impl Layout {
                         true,
                     ));
                     p.spawn(self.label(
-                        a.two_taps.map_or_else(||format!("{} · {}", a.task.name(), a.task.brief()),|l|format!("Two Taps · {}",passage_brief(l))),
+                        if let Some(brief)=a.third_shift{format!("B42 · Rescue P. Das. {}",crate::battle_view::shift::briefing(brief))}else{a.two_taps.map_or_else(||format!("{} · {}", a.task.name(), a.task.brief()),|l|format!("Two Taps · {}",passage_brief(l)))},
                         15.,
                         INK,
                         true,
                     ));
-                    if a.vatborn_escape {
+                    if a.graft == Some(sim::city::Graft::Bulwark) {
+                        p.spawn(self.label(format!("Bulwark breach · {}", bulwark_brief(c)),14.,SEAL,true));
+                    } else if a.graft == Some(sim::city::Graft::Vatborn) {
                         p.spawn(self.label("Containment breach · A Vatborn broke out. Clear the wing to recover the body. Amarant wants it back.",14.,SEAL,true));
                     }
                     if let Some(intel) = c.stoker_intel(d.id) {
@@ -473,6 +495,7 @@ impl Layout {
                 use sim::city::Disposition;
                 p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..row(4.) })
                     .with_children(|p| {
+                        p.spawn(self.portraits.agent(sim::soldiers::TOMAS,28.));
                         let title = file.encounter.map_or("Tomas missing · Orchard Row lift", crate::battle_view::passage::outcome);
                         p.spawn(self.label(title,14.,CORAL,true));
                         self.button(p, Action::History(sim::soldiers::TOMAS,0), "Record");
@@ -494,7 +517,9 @@ impl Layout {
                     Some(Disposition::Rescued) => "J. Okoro safe · Four inspectors missing. “Tomas held the door for me.”",
                     Some(_) => "Five inspectors missing · J. Okoro’s signature is still our last lead.",
                 };
-                if let Some(e)=file.encounter.filter(|t| t.identified.is_some()){
+                if let Some(r)=file.below {
+                    p.spawn(self.label(crate::battle_view::shift::outcome(r),14.,GREEN,true));
+                }else if let Some(e)=file.encounter.filter(|t| t.identified.is_some()){
                     p.spawn(self.label(crate::battle_view::passage::evidence(e),14.,GREEN,true));
                 }else{
                     p.spawn(self.label(lead,14.,GREEN,true));
@@ -505,6 +530,7 @@ impl Layout {
                 let lead=if roster.recovery_target(*district)==Some(person.id){" · Search on next visit"}else{""};
                 p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..row(4.) })
                     .with_children(|p| {
+                        p.spawn(self.portraits.agent(person.id,28.));
                         p.spawn(self.label(format!("{} · Missing in {area}{lead}",person.id.name()),14.,CORAL,true));
                         self.button(p, Action::History(person.id,0), "Record");
                     });
@@ -525,7 +551,8 @@ impl Layout {
                 p.spawn(column(1.)).with_children(|p| {
                     p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..row(4.) })
                         .with_children(|p| {
-                            p.spawn(column(1.)).with_children(|p| {
+                            p.spawn(self.portraits.agent(soldier.id, if self.small { 30. } else { 36. }));
+                            p.spawn(Node { flex_grow: 1., ..column(1.) }).with_children(|p| {
                                 p.spawn(self.label(name, 16., INK, true));
                                 p.spawn(self.label(stats, 14., GREEN, false));
                             });
@@ -591,6 +618,7 @@ impl Layout {
                     ..cell()
                 })
                 .with_children(|p| {
+                    p.spawn(self.portraits.agent(s.id, if short { 22. } else { 30. }));
                     p.spawn(self.label(s.id.name(), if compact { 13. } else { 15. }, INK, true));
                     p.spawn(self.label(
                         format!("{} / {KNACK_CAP}", s.knacks.earned()),
@@ -980,6 +1008,8 @@ impl Layout {
             }
             Some(IncidentOpened { .. }) => ("Field intelligence".into(), "UNINVITED"),
             Some(IncidentIgnored { owner, .. }) => (names.name(*owner), "TRANSFERRED"),
+            Some(Testimony { .. }) => ("Bureau filing desk".into(), "TESTIMONY"),
+            Some(SupportSettled { .. }) => ("Bureau filing desk".into(), "SETTLED"),
             Some(MissionDebriefed { faction, .. }) => (names.name(*faction), "FILED"),
             Some(Expose { .. }) => ("Panorama".into(), "PRESS"),
             Some(InquiryOpened { .. } | InquiryClosed { .. }) => ("Pax Mutual".into(), "INQUIRY"),

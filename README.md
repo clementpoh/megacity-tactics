@@ -33,7 +33,9 @@ cargo run -- --replay playtests/<recording>.jsonl
 
 ## Playtests
 
-Choose **Developer Playtests** on the title screen to practise without opening a campaign. The list includes The Morning Shift, Orchard Row, Two Taps, creature encounters and city sections. Use **Next page** to browse and **Esc** to go back. **Esc** at the tram stop leaves the standalone Morning Shift.
+Try [The Glasshouse files](docs/design/playtests/disclosure.md) under **Developer Playtests → Next page → Selective disclosure**. File three reports and see who gets the evidence.
+
+Choose **Developer Playtests** on the title screen to practise without opening a campaign. The list includes The Morning Shift, Orchard Row, Two Taps, Below — The Third Shift, creature encounters and city sections. Use **Next page** to browse and **Esc** to go back. **Esc** at the tram stop leaves the standalone Morning Shift.
 
 Choose **Political missions** for the checkpoints below. From a running campaign’s city map, click **Playtests** or press **Enter** to open the same list. Click a row or press its displayed key.
 
@@ -65,6 +67,8 @@ price, victory payment, added heat and projected funds, heat, secrecy and spread
 | **Enter** or **1** | Suppress | Full witness and injury bill | 0 |
 | **2** | Selective disclosure | Half, rounded up | 1 |
 | **3** | Publish | Free | 3 |
+
+With witness testimony, **2** opens [three recipient previews](docs/design/campaign.md#who-gets-the-testimony). Press **1** for a named Pax referral, **2** for an anonymous Panorama story or **3** for a sealed Senate brief. **Esc** returns without filing. Your choice helps on the next mission. With injuries alone, **2** files immediately.
 
 Without witnesses or injuries, **Enter** files the report without a disclosure
 charge. All choices pay compensation to each outside owner suffering at least
@@ -152,6 +156,19 @@ cp crates/game/tests/fixtures/vatborn-escape.json "$slot"
 cargo run -- --campaign "$slot"
 ```
 
+### Bulwark breach
+
+From day 10, watch Terrace ward for **Bulwark breach** at the Glasshouse packing bay. The earlier Vatborn call must have ended. Any outcome counts, including an expired call. A completed U3 study gives the squad a field briefing before deployment.
+
+Try the day 10 save with no research. Press **3** to review the case and **Enter** to deploy. The standalone study is still available through `cargo run -- --section bulwark`.
+
+```sh
+mkdir -p saves
+slot=$(mktemp saves/bulwark-XXXXXX)
+cp crates/game/tests/fixtures/bulwark-breach.json "$slot"
+cargo run -- --campaign "$slot"
+```
+
 ### Stoker research
 
 Look for **Stoker** on a district card. Win the Combat or Investigation case to recover tissue. An investigation only requires the two evidence sites. Restore Quarters and the Laboratory, then open **B → Study heat organ**. The order costs 10 funds, adds 1 lab exposure and raises spread in the sample’s district by up to 5. After one day, every team identifies the organ on sight. [Research rules](docs/design/research.md#heat-organ-study)
@@ -186,7 +203,9 @@ The investigation restarts at the platform if you quit before **Take command**. 
 
 From day four, the next free Market ward call is [Two Taps](docs/design/opening-chapter.md#two-taps). Check **B** and Tomas’s **Record** for all five inspectors. A missed rescue leaves the manifest lead available.
 
-This build writes campaign journal version 23 and tactical recording version 24 for new missions. Older attempts keep water-only Silt. Earlier dispatches retain their original Pax bids and escort rules. Each attempt records its landing, knockback and extraction rules. Version 9 East Ward and version 10 trial recordings still resume. Old attempts keep their original injury rules through replay, resume and restart. In new deployments, civilians stick to a reachable exit. Older recordings and missions already in progress keep their original exit choices. Compatible campaign slots from versions 2 through 22 upgrade on the first successful autosave after validation. Versions through 18 keep the original fixed seed. Versions 19 through 22 keep the seed saved for that campaign. In-progress missions keep their original visiting crews. Earlier days and any mission already in progress retain their previous schedule and payments. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
+After a sighting, one intervening city day passes before [Below — The Third Shift](docs/design/opening-chapter.md#below--the-third-shift) can appear in Market ward. Without a sighting, look for an emergency from day eight. Rescue P. Das and investigate the time clock at B42.
+
+This build writes campaign journal version 26 and tactical recording version 26 for new missions. Earlier filings keep their original prices and standing without gaining a recipient. Older attempts keep water-only Silt. Earlier dispatches retain their original Pax bids and escort rules. Each attempt records its landing, knockback and extraction rules. Version 9 East Ward and version 10 trial recordings still resume. Old attempts keep their original injury rules through replay, resume and restart. In new deployments, civilians stick to a reachable exit. Older recordings and missions already in progress keep their original exit choices. Compatible campaign slots from versions 2 through 25 upgrade on the first successful autosave after validation. Versions through 18 keep the original fixed seed. Versions 19 through 25 keep the seed saved for that campaign. In-progress missions keep their original visiting crews. Earlier days and any mission already in progress retain their previous schedule and payments. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
 and mission commands. A broken file, unsupported version or mission hash
 mismatch stops loading before the game writes to that slot. The tactical
 `--replay` command remains separate. Use one running game per save file.
@@ -230,8 +249,11 @@ To retry, press **Esc**, choose **Restart mission** and confirm. Close the windo
 | `pax` | Amarant Glasshouse | [Evacuate three people while Pax prioritises a Silver occupant and Amarant assists staff](docs/design/policing.md) |
 | `excavation` | Caisson shaft from B42 to B38 | Collect evidence at the bottom and top |
 | `morning-shift` | Interview the supervisor and check the log, then search Orchard Row | Find the source of the disturbance, evacuate three and bring the team home |
+| `third-shift` | Caisson excavation at B42 with Tomas free | Rescue P. Das and try to secure the master roll |
 | `two-taps` | Caisson service concourse with a replacement squad | Evacuate three passengers and investigate the lift |
 | `orchard` | Orchard Row tram platform and irrigation gallery | Get three bystanders to safety |
+
+Run `cargo run -- --section third-shift` for the pursuit without advance leads. Press **O** to cycle markers. Step on blue to locate Das and red to secure the original before round seven ends. The blue desk still works if Tomas takes the roll. Evacuate Das and get your squad to safety.
 
 Run `cargo run -- --section two-taps` to try the encounter on its own. Press **O** to cycle markers. Step on the gold bay, then right-click your active agent for **Follow signal**. Copy the ledger at the blue archive. Reach the red lift and use **Hold lift** when Tomas arrives. Green markers are exits.
 
@@ -485,6 +507,14 @@ The intact and worn finishes use the same atlas layout.
 Civilian builds, faces and accessories in `crates/game/src/models/people.rs`
 depend on public ID and occupation. They stay on the same rig during
 evacuation. Staff keep their transit uniform.
+
+Run `scripts/build-models.sh --civilians` with Sculta and Python 3 to rebuild
+civilian heads, hair, clothes and accessories, along with the Window that
+shares them. It keeps the skeleton and clips from the shipped GLBs and blends
+reshaped clothes across the same joints. New garments, joints and poses need
+the full build with BoneDry. Civilians wear their own jacket, trousers and
+shoes from `civilian.sculta`. The squad and enemies keep the padded shapes
+in `body.sculta`.
 
 Edit the attachments in `art/sculta/gear/`. Run `scripts/build-models.sh --kits`
 to rebuild the helmets, packs and service numbers using Sculta and Python 3.

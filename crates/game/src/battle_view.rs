@@ -14,6 +14,7 @@ mod hud;
 mod icons;
 mod inspection;
 pub(crate) mod passage;
+pub(crate) mod shift;
 use crate::controls::{Bind, Bindings, CONTEXT, Keyboard, SELECT};
 pub(crate) use hud::menu::{Menu, free};
 mod creatures;
@@ -153,12 +154,18 @@ impl BattleSim {
 
     pub fn location(&self) -> Option<sim::sites::Location> {
         self.plan
-            .filter(|p| !p.is_opening() && p.two_taps.is_none())
+            .filter(|p| !p.is_opening() && p.two_taps.is_none() && p.third_shift.is_none())
             .map(|p| p.location)
     }
 
     pub(crate) fn vatborn_escape(&self) -> bool {
-        self.plan.is_some_and(|p| p.vatborn_escape)
+        self.plan
+            .is_some_and(|p| p.graft == Some(sim::city::Graft::Vatborn))
+    }
+
+    pub(crate) fn bulwark_breach(&self) -> bool {
+        self.plan
+            .is_some_and(|p| p.graft == Some(sim::city::Graft::Bulwark))
     }
 
     pub(crate) fn contact(&self) -> Option<sim::city::Contact> {
@@ -230,7 +237,7 @@ impl BattleSim {
         let state = mission.start();
         self.begin(
             mission,
-            if mission.two_taps.is_some() {
+            if mission.two_taps.is_some() || mission.third_shift.is_some() {
                 state.with_extraction(None)
             } else {
                 state
@@ -499,13 +506,17 @@ pub(crate) fn seat_name(id: UnitId, search: Option<sim::orchard::Search>) -> Str
 }
 
 /// Resolve from the dispatch, even after the agent has left the turn queue.
-pub(crate) fn field_name(battle: &Battle, id: UnitId) -> String {
-    let person = if id == sim::battle::withdrawal::SURVIVOR {
+fn field_identity(battle: &Battle, id: UnitId) -> Option<sim::soldiers::SoldierId> {
+    if id == sim::battle::withdrawal::SURVIVOR {
         battle.survivor()
     } else {
         battle.lineup().and_then(|l| l.at(id)).map(|s| s.id)
-    };
-    person.map_or_else(|| seat_name(id, battle.objective().search()), |s| s.name())
+    }
+}
+
+pub(crate) fn field_name(battle: &Battle, id: UnitId) -> String {
+    field_identity(battle, id)
+        .map_or_else(|| seat_name(id, battle.objective().search()), |s| s.name())
 }
 
 pub(crate) use hud::morning;
@@ -1027,13 +1038,18 @@ fn sync_civilians(
             continue;
         }
         transform.translation = walk.translation();
-        let calm = look.state == CivilianState::Calm && !look.press && walk.segment().is_none();
-        motion.idle = if calm {
+        let standing = !look.press && walk.segment().is_none();
+        motion.idle = if standing && look.state == CivilianState::Calm {
             Bystander::idle(c, sim.state().grid(), time.elapsed_secs())
         } else {
             default()
         };
-        motion.react(time.delta_secs(), calm);
+        // Seeing a hit starts them fleeing (ADR 0025), but they stand until the
+        // civilian phase. A witness has its own recoil.
+        motion.react(
+            time.delta_secs(),
+            standing && look.state != CivilianState::Witness,
+        );
         let yaw = if motion.faces_horror(walk.segment().is_some()) {
             let from = c.pos();
             let grid = sim.state().grid();
@@ -1342,6 +1358,7 @@ impl Plugin for BattlePlugin {
             .init_resource::<CombatPlayback>()
             .init_resource::<ShotHover>()
             .init_resource::<crate::knack_icons::KnackIcons>()
+            .init_resource::<crate::portraits::Portraits>()
             .init_resource::<FactionNames>()
             .init_resource::<CombatLogExpanded>()
             .init_resource::<hud::HudInput>()

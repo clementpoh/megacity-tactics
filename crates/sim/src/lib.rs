@@ -1,8 +1,10 @@
 pub mod ap;
 mod assembly;
 pub mod battle;
+pub mod catalogue;
 pub mod city;
 pub mod civilians;
+pub mod disclosure;
 pub mod enemy_ai;
 pub mod events;
 pub mod factions;

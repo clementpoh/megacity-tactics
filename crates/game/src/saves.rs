@@ -9,6 +9,7 @@ use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 use sim::{
     city::{MissionPlan, PROTOTYPE_SEED},
+    disclosure::{Filing, Route},
     headquarters::Room,
     heat::DistrictId,
     replay::{Command, apply, state_hash},
@@ -20,7 +21,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 23;
+const VERSION: u8 = 26;
 /// The first version to store the campaign seed. Earlier saves all used `PROTOTYPE_SEED`.
 const SEEDED: u8 = 19;
 
@@ -213,11 +214,25 @@ impl Attempt {
     }
 }
 
+// Keep the named route on the filing, never on a live tactical attempt.
+#[derive(Serialize, Deserialize)]
+#[serde(remote = "Route")]
+enum SavedRoute {
+    Suppress,
+    Pax,
+    Panorama,
+    Senate,
+    Publish,
+}
+
 #[derive(Serialize, Deserialize)]
 enum Decision {
     StudyHeatOrgan,
     StudyVatborn,
-    Appoint { id: u64, aid: bool },
+    Appoint {
+        id: u64,
+        aid: bool,
+    },
     Recruit(u64),
     SenateAid(u64),
     LegacyWait,
@@ -226,6 +241,11 @@ enum Decision {
     Debrief(Box<Attempt>),
     Selective(Box<Attempt>),
     Publish(Box<Attempt>),
+    Testimony {
+        #[serde(with = "SavedRoute")]
+        route: Route,
+        attempt: Box<Attempt>,
+    },
 }
 #[derive(Serialize, Deserialize)]
 struct Journal {
@@ -241,6 +261,9 @@ struct Journal {
     // Replay these completed dispatches before offering the new investigation.
     #[serde(default)]
     pre_taps_days: u64,
+    // Completed history of journals that predate the B42 call.
+    #[serde(default)]
+    pre_shift_days: u64,
     // The old bid and escort rules apply to this many regular dispatch days.
     #[serde(default)]
     pre_contract_days: Option<u64>,
@@ -248,6 +271,8 @@ struct Journal {
     pre_team_days: Option<u64>,
     #[serde(default)]
     escape_from: Option<u64>,
+    #[serde(default)]
+    breach_from: Option<u64>,
     history: Vec<Decision>,
     active: Option<Attempt>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -279,6 +304,7 @@ impl Journal {
                         | Decision::Debrief(_)
                         | Decision::Selective(_)
                         | Decision::Publish(_)
+                        | Decision::Testimony { .. }
                 )
             })
             .count() as u64
@@ -311,6 +337,16 @@ impl Journal {
             .filter(|&n| n <= days)
             .ok_or_else(|| invalid("invalid protection rules boundary"))?;
         if self.morning_shift {
+            if self.version < 25 {
+                self.pre_shift_days = days.saturating_sub(u64::from(self.active.is_some()));
+            }
+            if self.pre_shift_days > days {
+                return Err(invalid("invalid B42 boundary"));
+            }
+            if self.pre_shift_days > 0 {
+                city.campaign
+                    .defer_shift_until(self.pre_shift_days.saturating_add(2));
+            }
             if self.version < 22 {
                 self.pre_taps_days = days;
             }
@@ -331,27 +367,32 @@ impl Journal {
         city.campaign.preserve_pre_team_days(team_prefix);
         // Give existing calls their full two-day lifetime, including the
         // next refresh, before inserting the new case into an older city.
-        if self.version < 23 {
-            let elapsed = days.saturating_sub(u64::from(self.active.is_some()));
-            self.escape_from = Some(
-                (elapsed + 1 + u64::from(sim::city::INCIDENT_DAYS)).max(sim::city::ESCAPE_DAY),
-            );
-        }
-        let from = self
-            .escape_from
-            .filter(|&day| {
-                (sim::city::ESCAPE_DAY
-                    ..=(days + 1 + u64::from(sim::city::INCIDENT_DAYS)).max(sim::city::ESCAPE_DAY))
-                    .contains(&day)
-            })
-            .ok_or_else(|| invalid("invalid escape schedule"))?;
-        city.campaign.preserve_escape_from(from);
+        let elapsed = days.saturating_sub(u64::from(self.active.is_some()));
+        let first_free = elapsed + 1 + u64::from(sim::city::INCIDENT_DAYS);
+        let schedule = |recorded: &mut Option<u64>, version, earliest| {
+            if self.version < version {
+                *recorded = Some(first_free.max(earliest));
+            }
+            recorded
+                .filter(|&day| (earliest..=first_free.max(earliest)).contains(&day))
+                .ok_or_else(|| invalid("invalid Amarant incident schedule"))
+        };
+        city.campaign.preserve_escape_from(schedule(
+            &mut self.escape_from,
+            23,
+            sim::city::ESCAPE_DAY,
+        )?);
+        city.campaign.preserve_breach_from(schedule(
+            &mut self.breach_from,
+            24,
+            sim::city::BREACH_DAY,
+        )?);
         for action in &mut self.history {
             if self.version < 7 && matches!(action, Decision::Wait) {
                 *action = Decision::LegacyWait;
             }
             let aid = matches!(action, Decision::SenateAid(_));
-            let (attempt, policy) = match action {
+            let (attempt, filing) = match action {
                 Decision::StudyVatborn => {
                     if self.version < 23 || city.campaign.study_vatborn().is_err() {
                         return Err(invalid("invalid Vatborn study"));
@@ -406,13 +447,21 @@ impl Journal {
                         .map_err(|_| invalid("invalid work order"))?;
                     continue;
                 }
-                Decision::Debrief(a) => (a, Disclosure::Suppress),
-                Decision::Selective(a) => (a, Disclosure::Selective),
-                Decision::Publish(a) => (a, Disclosure::Publish),
+                Decision::Testimony { route, attempt } => {
+                    if self.version < 26 {
+                        return Err(invalid("testimony requires journal 26"));
+                    }
+                    (attempt, Filing::Testimony(*route))
+                }
+                Decision::Debrief(a) => (a, Filing::Account(Disclosure::Suppress)),
+                Decision::Selective(a) => (a, Filing::Account(Disclosure::Selective)),
+                Decision::Publish(a) => (a, Filing::Account(Disclosure::Publish)),
             };
             let (plan, state) = attempt.replay(&mut city, self.version)?;
             let report = mission_report(&state, plan.context);
-            if policy != Disclosure::Suppress && (self.version < 4 || report.cover_up_cost == 0) {
+            if filing.policy() != Disclosure::Suppress
+                && (self.version < 4 || report.cover_up_cost == 0)
+            {
                 return Err(invalid("invalid disclosure decision"));
             }
             let custody = attempt.retained_vatborn.map(|kept| {
@@ -424,7 +473,7 @@ impl Journal {
             });
             city.news = city
                 .campaign
-                .file_report(&report, policy, custody)
+                .file_report(&report, filing, custody)
                 .map_err(|_| invalid("unfinished debrief"))?;
         }
         if let Some(attempt) = &mut self.active {
@@ -474,16 +523,17 @@ impl Slot {
     pub fn complete(
         &mut self,
         dispatch: Dispatch<'_>,
-        policy: Disclosure,
+        filing: Filing,
         custody: Option<sim::city::SpecimenChoice>,
     ) {
         let mut attempt = Box::new(Attempt::capture(dispatch));
         attempt.retained_vatborn =
             custody.map(|choice| choice == sim::city::SpecimenChoice::Retain);
-        self.journal.history.push(match policy {
-            Disclosure::Suppress => Decision::Debrief(attempt),
-            Disclosure::Selective => Decision::Selective(attempt),
-            Disclosure::Publish => Decision::Publish(attempt),
+        self.journal.history.push(match filing {
+            Filing::Testimony(route) => Decision::Testimony { route, attempt },
+            Filing::Account(Disclosure::Suppress) => Decision::Debrief(attempt),
+            Filing::Account(Disclosure::Selective) => Decision::Selective(attempt),
+            Filing::Account(Disclosure::Publish) => Decision::Publish(attempt),
         });
     }
 }
@@ -518,10 +568,12 @@ fn fresh(opening: bool, seed: u64) -> Journal {
         morning_shift: opening,
         seed: Some(seed),
         original_days: 0,
+        pre_shift_days: 0,
         pre_taps_days: 0,
         pre_contract_days: Some(0),
         pre_team_days: Some(0),
         escape_from: Some(sim::city::ESCAPE_DAY),
+        breach_from: Some(sim::city::BREACH_DAY),
         history: vec![],
         active: None,
         explored: Vec::new(),

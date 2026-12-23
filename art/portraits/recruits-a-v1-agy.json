@@ -1,0 +1,40 @@
+{
+  "created": "2026-12-22T13:35:00+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.2",
+  "tool": "generate_image",
+  "prompt_file": "art/portraits/recruits-a.txt",
+  "prompt_sha256": "dc392b61b0a3d3842bd6c9099af642b6bb1a1ba254a2179df8e0880aa32f18d3",
+  "prompt": "Use: portrait icons for a fictional civic rescue team.\nRequest: Paint 4 distinct adult people, helmets off. Arrange equal, borderless square portraits in two columns and two rows, overall square 1:1. Each wears the same practical dark navy ribbed high-neck undersuit with broad matte ivory ceramic shoulder plates, charcoal straps and small brushed steel buckles.\nComposition: Fill each square with a centred head and shoulders, hair to chin spanning three quarters of its height, collar and both shoulder tops visible. Leave a little room over every head. Align eyes across the row with slight natural variations in head angle looking towards us. Each square has its own backdrop.\nUpper left: Woman of 46 with light brown skin and a defined jaw, crow’s feet, long straight black hair tied back low with a broad silver streak at her part. A knowing wry smile.\nUpper right: Man with dark brown skin, shaved head and a very short black boxed beard, compact strong features, a warm calm gaze slightly left.\nLower left: Woman with sun-freckled pale skin, blue eyes, a sandy blond cropped pixie cut, square jaw, a thoughtful expression and raised eyebrow.\nLower right: Clean shaven man with a long face and light tan skin, lop-sided friendly smile, tousled copper-brown hair with a cowlick, hazel eyes.\nFinish: hand-painted digital gouache, realistic human proportions and expressive painterly faces. Soft brush marks, crisp eyes, natural asymmetry and simple clean shapes easily read at thumbnail size.\nLight and palette: Warm diffuse upper left sunlight and cool reflected shadows. Behind every person, softly focused sunlit civic terraces with pale limestone arcades, hazy green trees and muted sage and sky blue. Keep silhouettes distinct from the background.\nExclude: text, logos, watermarks, badges, numbers, borders, panels, gaps, frames, helmets, hands, props, glamour retouching, hard outlines, cel shading, photography.\nOutput: one image of flush equal square paintings in two columns and two rows, overall square 1:1.\n",
+  "inputs": [],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "e3f0c26bf5a564b51eadd21ecd407565a940e588",
+    "branch": "codex/agent-portraits",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/portraits/recruits-a-v1-agy.jpg",
+    "sha256": "2db0bc62ca0d8bbd31f0f68c57e52fd579f0693be2a99cc530f89cd81cfb5f2c",
+    "width": 1024,
+    "height": 1024,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "d5a25ac2-2b5a-4a25-9d85-7ff5a5d565c6",
+    "denied_actions": null,
+    "reply": "Waiting for image generation...\n/Users/cpoh/.gemini/antigravity-cli/brain/d5a25ac2-2b5a-4a25-9d85-7ff5a5d565c6/civic_rescue_portraits_1797946537040.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/d5a25ac2-2b5a-4a25-9d85-7ff5a5d565c6/civic_rescue_portraits_1797946537040.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": false,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

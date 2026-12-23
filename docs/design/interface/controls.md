@@ -33,6 +33,8 @@ Click an option or use **↑**, **↓** or **Tab** to select it and **Enter** or
 
 The city map uses 1 to 4 to answer a district call (with squad review for personal rescues or more than four ready agents), I for the selected incident, L for landmarks, M for correspondence and B for headquarters. At headquarters, **Tour** or Enter on the restoration ledger shows the whole building. Left and right visit the rooms. Esc returns to the ledger. On other screens, left and right page through the active panel. Esc returns to the map. Space waits on the map. Enter opens [Playtests](../../../README.md#playtests) on the map and files the default report at a campaign debrief. In a trial, Esc then Enter returns to the picker. Opening a file allows dispatch only when the active case belongs to that property.
 
+At a campaign debrief with a bill, **1** or **Enter** suppresses, **2** selects disclosure and **3** publishes. If there is testimony, **2** first opens the [recipient previews](../campaign.md#who-gets-the-testimony). File with **1** for Pax, **2** for Panorama or **3** for the Senate. **Esc** or **Back** returns to the prices and keeps any pending custody choice. An injury-only bill needs no second selection. A zero bill has one **File report** button.
+
 The [campaign opening](../opening-chapter.md#play-the-connected-campaign) uses **1** or **2** for leads, **Enter** for the first option and **Esc** to restart the investigation. After filing, leave HQ with **Esc**, then press **4** for the inspector rescue or choose the competing case.
 
 ## Keyboard navigation

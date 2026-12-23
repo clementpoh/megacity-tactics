@@ -52,8 +52,12 @@ impl Layout {
             p.spawn(self.label(
                 format!(
                     "DISPATCH    /    {}    ·    {} left",
-                    if case.two_taps.is_some() {
+                    if case.third_shift.is_some() {
+                        "Below · The Third Shift"
+                    } else if case.two_taps.is_some() {
                         "Two Taps"
+                    } else if case.graft == Some(sim::city::Graft::Bulwark) {
+                        "Bulwark breach"
                     } else {
                         case.task.name()
                     },
@@ -64,7 +68,15 @@ impl Layout {
                 true,
             ));
             p.spawn(self.label(case.location.title(), 22., INK, true));
-            if let Some(lead) = case.two_taps {
+            if let Some(brief) = case.third_shift {
+                p.spawn(self.label(
+                    "Rescue P. Das at B42. Preserve the master roll if you can.",
+                    16.,
+                    SEAL,
+                    true,
+                ));
+                p.spawn(self.label(crate::battle_view::shift::briefing(brief), 15., INK, false));
+            } else if let Some(lead) = case.two_taps {
                 p.spawn(self.label(passage_brief(lead), 15., GREEN, true));
                 p.spawn(self.label(
                     "Evacuate three. Check the north lift, follow the signal or secure the ledger.",
@@ -72,6 +84,14 @@ impl Layout {
                     INK,
                     false,
                 ));
+            } else if case.graft == Some(sim::city::Graft::Bulwark) {
+                p.spawn(self.label(
+                    "Clear the packing bay. Amarant listed the Bulwark as guard equipment.",
+                    16.,
+                    SEAL,
+                    true,
+                ));
+                p.spawn(self.label(bulwark_brief(c), 15., GREEN, true));
             } else if let Some(contact) = case.contact {
                 let name = contact.agent.name();
                 p.spawn(self.label(
@@ -130,7 +150,7 @@ impl Layout {
                 }
             } else {
                 p.spawn(self.label(
-                    if case.vatborn_escape {
+                    if case.graft == Some(sim::city::Graft::Vatborn) {
                         "Vatborn escape · Clear the wing to recover the body."
                     } else {
                         case.task.brief()
@@ -152,12 +172,14 @@ impl Layout {
                 GREEN,
                 true,
             ));
+            let face = if self.small { 30. } else { 42. };
             // Share tracks across the roster so changing a slot or button never
             // shifts one agent's stats relative to the rest of the team.
             p.spawn(Node {
                 display: Display::Grid,
                 grid_template_columns: vec![
                     GridTrack::px(if self.small { 18. } else { 21. }),
+                    GridTrack::px(face),
                     GridTrack::fr(1.7),
                     RepeatedGridTrack::minmax(
                         3,
@@ -181,6 +203,7 @@ impl Layout {
                     let accent = case.contact.is_some_and(|contact| contact.agent == s.id);
                     let color = if accent { SEAL } else { INK };
                     p.spawn(self.label(selected, 17., color, true));
+                    p.spawn(self.portraits.agent(s.id, face));
                     p.spawn(self.label(s.id.name(), 17., color, true));
                     p.spawn(self.label(format!("Aim +{}", s.aim), 15., GREEN, false));
                     p.spawn(self.label(format!("Reflex +{}", s.reflex), 15., GREEN, false));
@@ -250,7 +273,12 @@ impl Layout {
                     ..row(8.)
                 })
                 .with_children(|p| {
-                    p.spawn(column(2.)).with_children(|p| {
+                    p.spawn(self.portraits.agent(id, if self.small { 34. } else { 44. }));
+                    p.spawn(Node {
+                        flex_grow: 1.,
+                        ..column(2.)
+                    })
+                    .with_children(|p| {
                         p.spawn(self.label(
                             format!(
                                 "{} {}    ·    {}",
@@ -314,22 +342,27 @@ impl Layout {
         let bio = c.roster().biography(id);
         let pages = c.history(id).count().div_ceil(HISTORY_PAGE).max(1);
         self.sheet(commands, |p| {
-            p.spawn(self.label(
-                format!(
-                    "SERVICE RECORD    /    FILE {}    ·    {} of {pages}",
-                    id.file_number(),
-                    page + 1
-                ),
-                15.,
-                GREEN,
-                true,
-            ));
-            p.spawn(self.label(
-                format!("{} {}", id.given_name(), bio.surname),
-                23.,
-                INK,
-                true,
-            ));
+            p.spawn(row(12.)).with_children(|p| {
+                p.spawn(self.portraits.agent(id, if self.small { 42. } else { 56. }));
+                p.spawn(column(3.)).with_children(|p| {
+                    p.spawn(self.label(
+                        format!(
+                            "SERVICE RECORD    /    FILE {}    ·    {} of {pages}",
+                            id.file_number(),
+                            page + 1
+                        ),
+                        15.,
+                        GREEN,
+                        true,
+                    ));
+                    p.spawn(self.label(
+                        format!("{} {}", id.given_name(), bio.surname),
+                        23.,
+                        INK,
+                        true,
+                    ));
+                });
+            });
             if id == sim::soldiers::TOMAS
                 && let Some(file) = c.opening_file()
             {
@@ -344,10 +377,33 @@ impl Layout {
                     ));
                     p.spawn(self.label(crate::battle_view::passage::evidence(t), 14., INK, false));
                 }
+                if let Some(r) = file.below {
+                    p.spawn(self.label(crate::battle_view::shift::outcome(r), 14., SEAL, true));
+                    p.spawn(self.label(
+                        crate::battle_view::shift::record(r.shift),
+                        14.,
+                        INK,
+                        false,
+                    ));
+                    if r.shift.read
+                        && c.inspector_file(sim::city::Inspector::Okoro) == Some(Finding::Safe)
+                    {
+                        p.spawn(self.label(
+                            "Okoro’s badge kept clocking in after the rescue.",
+                            14.,
+                            GREEN,
+                            true,
+                        ));
+                    }
+                }
                 rule(p);
                 p.spawn(self.label("INSPECTION CREW   /   06:42:17", 14., GREEN, true));
                 for who in INSPECTORS {
                     let status = match c.inspector_file(who) {
+                        Some(Finding::Safe) if who == sim::city::Inspector::Das => {
+                            "Safe · Returned from B42"
+                        }
+                        Some(Finding::Deceased) => "Died at B42",
                         Some(Finding::Safe) => "Safe · “He went back for the other four.”",
                         Some(Finding::LowerRegister) => "Missing · Signed in below after departure",
                         Some(Finding::MealSlip) => "Missing · Meal signature after sign-out",

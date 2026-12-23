@@ -5,6 +5,10 @@ use crate::grid::{MapPart, Material, TileGridBuilder};
 
 pub const STOKER_HP: u16 = 20;
 pub const STOKER_REGEN: u16 = 4;
+/// Agents who must see the creature at once to expose its heat organ.
+pub const ORGAN_OBSERVERS: usize = 2;
+/// Rounds from one steam release to the next, starting with the first round.
+pub const VENT_INTERVAL: u32 = 2;
 pub const STUDY_SEED: u64 = 17;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,12 +52,12 @@ impl Battle {
             if monster.kind != UnitKind::Stoker(HeatOrgan::Unknown) {
                 continue;
             }
-            let seen_twice = self
+            let exposed = self
                 .units()
                 .filter(|u| u.side == Side::Squad && u.down.is_none() && u.sees_unit(grid, monster))
-                .nth(1)
-                .is_some();
-            if seen_twice {
+                .count()
+                >= ORGAN_OBSERVERS;
+            if exposed {
                 self.units[i].0.kind = UnitKind::Stoker(HeatOrgan::Exposed);
             }
         }
@@ -74,7 +78,7 @@ impl Battle {
             }
             u.hp = u.hp.saturating_add(STOKER_REGEN).min(STOKER_HP);
             // Alternating vents leave a clear round between releases.
-            if self.round_number % 2 == 1 {
+            if self.round_number % VENT_INTERVAL == 1 {
                 events.push(Event::Vented { unit: u.id });
                 for p in u
                     .cells()

@@ -105,6 +105,12 @@ pub fn report_lines(report: &MissionReport, names: &FactionNames) -> Vec<String>
             "Contract failed"
         }
         .into();
+        if let Some(r) = field.shift {
+            use crate::battle_view::shift::{outcome, record};
+            lines[0] = "BELOW  /  THE THIRD SHIFT".into();
+            lines[1] = outcome(r);
+            lines[3] = record(r.shift).into();
+        }
         if let Some(t) = field.taps {
             use crate::battle_view::passage::{evidence, identification, outcome};
             lines[0] = "TWO TAPS  /  CAISSON".into();
@@ -415,6 +421,9 @@ pub fn show_results(
                 lines[0] = format!("MISSION RESULTS  /  {}", b.objective().task().name());
             }
             lines[1] = format!("{} / {}", location.title(), location.address());
+            if sim.bulwark_breach() {
+                lines[0] = "MISSION RESULTS  /  Bulwark breach".into();
+            }
             if sim.vatborn_escape() {
                 lines[0] = "MISSION RESULTS  /  Vatborn escape".into();
                 lines.insert(
@@ -454,11 +463,17 @@ pub fn show_results(
     if size.y < 740. {
         lines.retain(|(_, s)| !s.is_empty());
     }
-    let font_size = ((size.y - 148.) / (lines.len() as f32 * 1.35)).clamp(11., 18.);
+    // Leave room for the filing terms, a previous credit and threshold warnings.
+    let reserved = if trial.is_none() && report.has_testimony() {
+        238.
+    } else {
+        148.
+    };
+    let font_size = ((size.y - reserved) / (lines.len() as f32 * 1.35)).clamp(11., 18.);
     let font = |path: &'static str| {
         server
             .as_ref()
-            .filter(|_| trial.is_some() && fonts.is_some())
+            .filter(|_| fonts.is_some())
             .map(|s| s.load::<Font>(path))
             .unwrap_or_default()
     };

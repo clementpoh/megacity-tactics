@@ -42,7 +42,7 @@ The full design extends the [current preview](tactical-ux.md#break-a-wall-or-pro
 
 - **Evacuate.** Include the civilian’s state and chosen exit in the preview.
 - **Stabilise.** Explain the change of state and any effect on burning in the prompt.
-- **Restrain:** a click on an unconscious human enemy or Window neighbour, "Restrain, 1 AP: captive". On an unconscious civilian it reads "Restrain, 1 AP: keeps them down, not a captive".
+- **Restrain:** a click on an unconscious enemy neighbour, "Restrain, 1 AP: captive". On an unconscious civilian it reads "Restrain, 1 AP: keeps them down, not a captive".
 - **Finishing** a down enemy is never the default click. Shift + click on a down unit attacks it with a lethal weapon and says "Kills (deliberate)" in the panel.
 - **Attacking a civilian** (including an unturned Window) is never a plain click either: Shift + click, with "Civilian: deliberate harm, +2 scrutiny" in the panel and a second click to confirm.
 - **Pick up** (ADR 0024): hovering a dropped item on the same or a neighbouring cell shows "Pick up, 1 AP". Captured faction gear adds "Using it in sight of Pax Mutual costs standing".

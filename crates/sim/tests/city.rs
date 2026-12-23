@@ -726,7 +726,7 @@ fn alarm_uses_starting_secrecy_and_only_reduces_the_victory_fee() {
         ] {
             let plan = c.launch(open(&c)).unwrap();
             let events = c.debrief_with(&report(&plan, 0, 5), choice).unwrap();
-            let recovery = if plan.vatborn_escape {
+            let recovery = if plan.graft == Some(sim::city::Graft::Vatborn) {
                 sim::city::RETURN_FEE
             } else {
                 0
@@ -919,4 +919,172 @@ fn team_losses_affect_only_the_employer_and_future_cooperation() {
         Cooperation::from_standing(sim::city::HOSTILE),
         Cooperation::Reserved
     );
+}
+
+mod testimony {
+    use super::*;
+    use sim::{
+        disclosure::{Filing::Testimony, Route::*, Support::*},
+        results::Disclosure,
+        sites::{PANORAMA, PAX, SENATE},
+    };
+
+    fn witness(c: &mut Campaign, heat: u32) -> MissionReport {
+        let plan = c.launch(open(c)).expect("launch a case with witnesses");
+        let mut r = report(&plan, heat, 30);
+        r.public_witnesses = 3;
+        r
+    }
+
+    #[test]
+    fn each_route_prices_testimony_and_combines_recipient_and_host_standing() {
+        let (mut base, _) = Campaign::new(prototype_districts(), 1);
+        let r = witness(&mut base, 0);
+        for (route, fee, charge, extra, loss, host_delta, pax, press, senate) in [
+            (Suppress, 20, 30, 0, 0, 1, 0, 0, 0),
+            (Pax, 20, 15, 1, 3, -1, 2, 0, 0),
+            (Panorama, 20, 15, 1, 3, -2, 0, 2, 0),
+            (Senate, 30, 15, 1, 3, 0, 0, -2, 2),
+            (Publish, 20, 0, 3, 9, -3, 0, 0, -1),
+        ] {
+            let mut c = base.clone();
+            let events = c.debrief_with(&r, Testimony(route)).unwrap();
+            assert_eq!(c.secrecy(), 100 - loss);
+            assert_eq!(c.support(), route.support());
+            assert!(events.iter().any(|event| matches!(*event,
+                CityEvent::MissionDebriefed {payment,cover_up_paid,heat_added,..}
+                if (payment,cover_up_paid,heat_added)==(fee,charge,extra))));
+            // Compare to the same filing without the route to isolate other events on the day.
+            let mut plain = base.clone();
+            plain.debrief_with(&r, route.disclosure()).unwrap();
+            let host = r.standing.faction;
+            for faction in [host, PAX, PANORAMA, SENATE] {
+                let delta = [
+                    (host, host_delta),
+                    (PAX, pax),
+                    (PANORAMA, press),
+                    (SENATE, senate),
+                ]
+                .into_iter()
+                .filter(|(f, _)| *f == faction)
+                .map(|(_, v)| v)
+                .sum::<i32>();
+                assert_eq!(c.standing(faction), plain.standing(faction) + delta);
+            }
+        }
+        let mut press_host = r;
+        press_host.standing.faction = PANORAMA;
+        let events = base.debrief_with(&press_host, Testimony(Panorama)).unwrap();
+        assert!(
+            events
+                .iter()
+                .any(|event| matches!(event, CityEvent::MissionDebriefed { standing: 6, .. }))
+        );
+    }
+
+    #[test]
+    fn pax_survives_wait_and_refusal_then_reduces_only_new_mission_heat_once() {
+        let (mut c, _) = Campaign::new(prototype_districts(), 1);
+        let r = witness(&mut c, 0);
+        c.debrief_with(&r, Testimony(Pax)).unwrap();
+        c.wait().unwrap();
+        let mut next = witness(&mut c, 1);
+        let before = c.clone();
+        next.injury_cost = next.cover_up_cost;
+        next.public_witnesses = 0;
+        assert_eq!(
+            c.debrief_with(&next, Testimony(Senate)),
+            Err(CityError::NoTestimony)
+        );
+        assert_eq!(c, before);
+        let events = c.debrief_with(&next, Disclosure::Publish).unwrap();
+        assert!(events.contains(&CityEvent::SupportSettled {
+            support: PaxLead,
+            saved: 1
+        }));
+        assert!(
+            events
+                .iter()
+                .any(|event| matches!(event, CityEvent::MissionDebriefed { heat_added: 3, .. }))
+        );
+        assert_eq!(c.support(), None);
+        let third = witness(&mut c, 4);
+        let events = c.debrief_with(&third, Testimony(Suppress)).unwrap();
+        assert!(
+            events
+                .iter()
+                .any(|event| matches!(event, CityEvent::MissionDebriefed { heat_added: 4, .. }))
+        );
+    }
+
+    #[test]
+    fn panorama_never_pays_injuries_and_can_be_replaced_on_the_following_report() {
+        let (mut c, _) = Campaign::new(prototype_districts(), 1);
+        let r = witness(&mut c, 0);
+        c.debrief_with(&r, Testimony(Panorama)).unwrap();
+        let mut second = witness(&mut c, 2);
+        second.injury_cost = 21;
+        let dry = c.clone();
+        let events = c.debrief_with(&second, Testimony(Pax)).unwrap();
+        // Half of 30 is 15. Half of 21 rounded up is 11, so only 4 is eligible.
+        assert!(events.contains(&CityEvent::SupportSettled {
+            support: SourceProtection,
+            saved: 4
+        }));
+        assert!(events.iter().any(|event| matches!(
+            event,
+            CityEvent::MissionDebriefed {
+                cover_up_paid: 11,
+                ..
+            }
+        )));
+        assert_eq!(c.support(), Some(PaxLead));
+        let mut dry = dry;
+        second.injury_cost = 0;
+        let events = dry.debrief_with(&second, Testimony(Suppress)).unwrap();
+        assert!(events.contains(&CityEvent::SupportSettled {
+            support: SourceProtection,
+            saved: 10
+        }));
+        assert_eq!(dry.support(), None);
+    }
+
+    #[test]
+    fn senate_stipend_is_immediate_but_protection_is_only_for_the_next_case() {
+        let (mut c, _) = Campaign::new(prototype_districts(), 1);
+        let r = witness(&mut c, EXPOSE_AT);
+        let first = c.debrief_with(&r, Testimony(Senate)).unwrap();
+        assert!(first.iter().any(|e| matches!(
+            e,
+            CityEvent::Expose {
+                funding_cut: 60,
+                ..
+            }
+        )));
+        assert_eq!(c.funding(), START_FUNDING + 20 + 10 - 15 - 60 + 5);
+        let mut next = witness(&mut c, EXPOSE_AT);
+        let mut quiet = c.clone();
+        let events = c.debrief_with(&next, Testimony(Suppress)).unwrap();
+        assert!(events.iter().any(|e| matches!(
+            e,
+            CityEvent::Expose {
+                funding_cut: 30,
+                ..
+            }
+        )));
+        assert!(events.contains(&CityEvent::SupportSettled {
+            support: SenateCover,
+            saved: 30
+        }));
+        assert_eq!(c.support(), None);
+        next.heat_added = 0;
+        next.cover_up_cost = 0;
+        next.public_witnesses = 0;
+        let events = quiet.debrief(&next).unwrap();
+        assert!(events.contains(&CityEvent::SupportSettled {
+            support: SenateCover,
+            saved: 0
+        }));
+        assert_eq!(quiet.support(), None);
+    }
 }

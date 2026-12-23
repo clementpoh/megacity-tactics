@@ -441,12 +441,24 @@ fn morning_shift_reloads_at_the_lift_files_once_and_rescues_okoro() {
     two_taps_after_okoro(&dir, app);
 }
 
+// These runs always suppress. Before journal 26, even a witnessed report
+// was stored as a plain Debrief with no testimony standing change.
+fn legacy_opening(path: &std::path::Path, version: u8) -> serde_json::Value {
+    let mut old: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    old["version"] = version.into();
+    for entry in old["history"].as_array_mut().unwrap() {
+        if let Some(testimony) = entry.get_mut("Testimony") {
+            assert_eq!(testimony["route"], "Suppress");
+            *entry = serde_json::json!({"Debrief": testimony["attempt"].take()});
+        }
+    }
+    old
+}
+
 fn upgrade_day_five(day_two: &std::path::Path) {
     // Reconstruct a v21 journal that advanced through day four before Two Taps existed.
     let dir = tempfile::tempdir().unwrap();
-    let mut old: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(day_two).unwrap()).unwrap();
-    old["version"] = 21.into();
+    let mut old = legacy_opening(day_two, 21);
     old.as_object_mut().unwrap().remove("pre_taps_days");
     for _ in 0..3 {
         old["history"].as_array_mut().unwrap().push("Wait".into());
@@ -594,6 +606,171 @@ fn two_taps_after_okoro(dir: &tempfile::TempDir, mut app: App) {
     tap(&mut app, KeyCode::KeyB);
     assert_eq!(count(&mut app, "Tomas in custody"), 1);
     assert_eq!(count(&mut app, "P. Das signed in below"), 1);
+    tap(&mut app, KeyCode::Escape);
+    upgrade_before_b42(&dir.path().join("campaign.json"));
+    below_after_custody(dir, app);
+}
+
+fn walk_to(app: &mut App, target: GridPos) {
+    use sim::battle::Command;
+    let mut sim = app.world_mut().resource_mut::<BattleSim>();
+    for _ in 0..130 {
+        let b = sim.battle().unwrap();
+        let unit = UnitId(1);
+        let grid = sim.state().grid();
+        let from = b.unit(unit).unwrap().pos();
+        if from == target {
+            return;
+        }
+        let path = sim::path::find_path(grid, from, target, |p| !b.grid_free(p)).unwrap();
+        let step = Command::Move {
+            unit,
+            to: path.steps[0],
+        };
+        let cmd = if b.check(grid, step).is_ok() {
+            step
+        } else {
+            Command::EndTurn
+        };
+        sim.send(cmd);
+        assert_eq!(sim.refusal(), None);
+    }
+    panic!("could not reach {target:?}");
+}
+
+fn upgrade_before_b42(path: &std::path::Path) {
+    let dir = tempfile::tempdir().unwrap();
+    let mut old = legacy_opening(path, 24);
+    old.as_object_mut().unwrap().remove("pre_shift_days");
+    for _ in 0..2 {
+        old["history"].as_array_mut().unwrap().push("Wait".into());
+    }
+    std::fs::write(dir.path().join("campaign.json"), old.to_string()).unwrap();
+    let mut app = game(&dir, true);
+    let market = sim::sites::Building::Caisson.district();
+    let offered = |app: &App| {
+        campaign(app)
+            .incident(market)
+            .is_some_and(|i| i.third_shift.is_some())
+    };
+    assert!(!offered(&app));
+    for _ in 0..8 {
+        tap(&mut app, KeyCode::Space);
+        if offered(&app) {
+            break;
+        }
+    }
+    assert!(offered(&app));
+    assert_eq!(campaign(&app), campaign(&game(&dir, true)));
+}
+
+fn below_after_custody(dir: &tempfile::TempDir, mut app: App) {
+    use sim::{
+        battle::shift::{CLOCK, Das, Roll, Tomas},
+        city::{Finding, INSPECTORS},
+        sites::Building,
+    };
+    let market = Building::Caisson.district();
+    for _ in 0..8 {
+        if campaign(&app)
+            .incident(market)
+            .is_some_and(|a| a.third_shift.is_some())
+        {
+            break;
+        }
+        tap(&mut app, KeyCode::Space);
+    }
+    tap(&mut app, KeyCode::Digit4);
+    assert!(count(&mut app, "volunteered the east gate code") > 0);
+    tap(&mut app, KeyCode::Enter);
+    let brief = campaign(&app).mission().unwrap().third_shift.unwrap();
+    assert_eq!(brief.tomas(), Tomas::InCustody);
+    assert!(brief.ledger() && brief.traced());
+    app.update();
+    assert_eq!(count(&mut app, "Gold · East inspection post"), 1);
+    walk_to(&mut app, CLOCK);
+    app.update();
+    assert_eq!(count(&mut app, "All five clocked in"), 1);
+    let hash = state_hash(app.world().resource::<BattleSim>().state());
+    let mut app = game(dir, true);
+    assert_eq!(
+        state_hash(app.world().resource::<BattleSim>().state()),
+        hash
+    );
+    assert!(
+        std::fs::read_dir(dir.path().join("recordings"))
+            .unwrap()
+            .any(|e| state_hash(&replay_file(&e.unwrap().path()).unwrap()) == hash)
+    );
+    dispatch(&mut app);
+    for _ in 0..20 {
+        app.update();
+    }
+    assert!(count(&mut app, "P. Das safe") > 0);
+    tap(&mut app, KeyCode::Enter);
+    let mut app = game(dir, true);
+    let city = campaign(&app);
+    let file = city.opening_file().unwrap();
+    let report = file.below.unwrap();
+    assert_eq!(report.das, Das::Rescued);
+    assert_eq!(report.shift.roll, Roll::Bureau);
+    assert_eq!(
+        file.encounter.unwrap().passage,
+        sim::battle::taps::Passage::Custody
+    );
+    assert_eq!(
+        INSPECTORS.map(|i| city.inspector_file(i).unwrap()),
+        [
+            Finding::Missing,
+            Finding::Safe,
+            Finding::Safe,
+            Finding::Missing,
+            Finding::Missing
+        ]
+    );
+    tap(&mut app, KeyCode::KeyB);
+    assert_eq!(count(&mut app, "P. Das safe · Master roll secured"), 1);
+}
+
+#[test]
+fn third_shift_without_a_ledger_reveals_the_post_at_the_time_desk() {
+    use sim::battle::shift::{DESK, POST};
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = game(&dir, true);
+    app.world_mut()
+        .resource_mut::<BattleSim>()
+        .launch(megacity_tactics::playtest::third_shift());
+    let marked = |app: &App| {
+        let b = app.world().resource::<BattleSim>().battle().unwrap();
+        b.objective().markers(b).contains(&POST)
+    };
+    assert!(!marked(&app));
+    walk_to(&mut app, DESK);
+    assert!(marked(&app));
+    let sim = app.world().resource::<BattleSim>();
+    let hash = state_hash(sim.state());
+    assert!(
+        std::fs::read_dir(dir.path().join("recordings"))
+            .unwrap()
+            .any(|e| state_hash(&replay_file(&e.unwrap().path()).unwrap()) == hash)
+    );
+    app.world_mut().resource_mut::<BattleSim>().restart();
+    assert!(!marked(&app));
+    // Let Tomas take the roll. The ordinary rescue route must still work.
+    for _ in 0..60 {
+        let mut sim = app.world_mut().resource_mut::<BattleSim>();
+        if sim.battle().unwrap().round_number() >= 8 {
+            break;
+        }
+        sim.send(sim::battle::Command::EndTurn);
+    }
+    walk_to(&mut app, DESK);
+    dispatch(&mut app);
+    let b = app.world().resource::<BattleSim>().battle().unwrap();
+    let r = b.field_report().unwrap().shift.unwrap();
+    assert_eq!(r.das, sim::battle::shift::Das::Rescued);
+    assert_eq!(r.shift.roll, sim::battle::shift::Roll::Tomas);
+    assert!(r.shift.read);
 }
 
 #[test]
@@ -760,6 +937,31 @@ fn two_taps_opens_from_developer_playtests_without_creating_a_save() {
     }));
 }
 
+// Title pages select their first row on entry. Find a row by its displayed
+// caption so adding another study cannot redirect a test into the wrong case.
+fn open_title_row(app: &mut App, caption: &str) {
+    let world = app.world_mut();
+    let mut rows: Vec<_> = world
+        .query::<(&Text, &ChildOf)>()
+        .iter(world)
+        .filter_map(|(text, parent)| {
+            let node = world.get::<Node>(parent.parent())?;
+            let Val::Px(y) = node.top else { return None };
+            (node.border.left == px(1.)).then_some(())?;
+            Some((y, text.0.clone()))
+        })
+        .collect();
+    rows.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let index = rows
+        .iter()
+        .position(|(_, name)| name == caption)
+        .expect("title row");
+    for _ in 0..index {
+        tap(app, KeyCode::ArrowDown);
+    }
+    tap(app, KeyCode::Enter);
+}
+
 #[test]
 fn developer_pages_return_from_a_creature_and_a_city_section_without_saving() {
     use KeyCode::{ArrowDown, ArrowUp, Enter, Escape};
@@ -778,8 +980,15 @@ fn developer_pages_return_from_a_creature_and_a_city_section_without_saving() {
         tap(&mut app, key);
     }
     assert_eq!(count(&mut app, "Amarant"), 1);
-    tap(&mut app, Enter);
-    assert!(app.world().resource::<BattleSim>().location().is_some());
+    assert_eq!(count(&mut app, "Below — The Third Shift"), 1);
+    open_title_row(&mut app, "Amarant");
+    let (_, amarant) = megacity_tactics::playtest::sections()
+        .find(|(name, _)| *name == "amarant")
+        .unwrap();
+    assert_eq!(
+        app.world().resource::<BattleSim>().location(),
+        Some(amarant.location)
+    );
     tap(&mut app, Escape);
     tap(&mut app, Enter);
     app.update();
@@ -835,4 +1044,45 @@ fn continue_selects_the_newest_journal_and_load_can_reach_the_oldest() {
     tap(&mut app, Enter);
     app.update();
     assert_eq!(count(&mut app, "Five inspectors overdue"), 2);
+}
+
+#[test]
+fn disclosure_desk_previews_files_restarts_and_returns_without_a_save() {
+    use KeyCode::{ArrowDown, ArrowUp, Enter, Escape};
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = title(&dir);
+    for key in [ArrowDown, ArrowDown, Enter, ArrowUp, ArrowUp, Enter] {
+        tap(&mut app, key);
+    }
+    open_title_row(&mut app, "Selective disclosure");
+    app.update();
+    assert_eq!(count(&mut app, "The night register"), 1);
+    assert_eq!(count(&mut app, "File report"), 1);
+    tap(&mut app, ArrowDown);
+    assert_eq!(count(&mut app, "Pax gets the evidence"), 1);
+    assert_eq!(count(&mut app, "Filed   0 / 3"), 1);
+    tap(&mut app, Enter);
+    assert_eq!(count(&mut app, "The locked ward"), 1);
+    assert_eq!(count(&mut app, "Mission heat +1"), 1);
+    for key in [ArrowUp, ArrowUp] {
+        tap(&mut app, key);
+    }
+    assert_eq!(count(&mut app, "Stipend +10"), 1);
+    tap(&mut app, ArrowUp);
+    assert_eq!(count(&mut app, "Panorama exposes Amarant"), 1);
+    tap(&mut app, Enter);
+    assert_eq!(count(&mut app, "The discharge slips"), 1);
+    tap(&mut app, ArrowUp);
+    tap(&mut app, Enter);
+    assert_eq!(count(&mut app, "Try again"), 1);
+    assert_eq!(count(&mut app, "Panorama exposes Amarant"), 1);
+    assert_eq!(count(&mut app, "File report"), 0);
+    tap(&mut app, Enter);
+    assert_eq!(count(&mut app, "Filed   0 / 3"), 1);
+    tap(&mut app, Escape);
+    app.update();
+    assert_eq!(count(&mut app, "Selective disclosure"), 1);
+    assert_eq!(count(&mut app, "File report"), 0);
+    assert!(app.world().resource::<BattleSim>().log().is_empty());
+    assert!(std::fs::read_dir(dir.path()).unwrap().next().is_none());
 }

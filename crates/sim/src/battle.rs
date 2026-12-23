@@ -23,14 +23,17 @@ mod spotting;
 mod stoker;
 pub use spotting::SPOTTER_BONUS;
 pub use stoker::{
-    HeatOrgan, STOKER_HP, STOKER_REGEN, STUDY_SEED, large_stoker_study, stoker_study,
+    HeatOrgan, ORGAN_OBSERVERS, STOKER_HP, STOKER_REGEN, STUDY_SEED, VENT_INTERVAL,
+    large_stoker_study, stoker_study,
 };
+pub mod shift;
 pub mod taps;
 mod terrain;
 pub mod trial;
 pub mod ward;
 pub use terrain::{
-    HAYMAKER_TILES, ImpactRules, Landing, PUNCH_TILES, SHOVE_AP, STAND_AP, beyond, fall_damage,
+    HAYMAKER_TILES, ImpactRules, Landing, PUNCH_TILES, SHOVE_AP, SLAM_DAMAGE, STAND_AP, beyond,
+    fall_damage,
 };
 
 use crate::ap::{Ap, UNITS_PER_AP};
@@ -81,7 +84,7 @@ impl Side {
 pub enum UnitKind {
     #[default]
     Standard,
-    /// Moves only through flood water and dies in electrified water (ADR 0020).
+    /// Crawls slowly on dry ground, dries out there and dies in electrified water (ADR 0020).
     Silt,
     /// A civilian the sleeper sees through, turned (ADR 0021). Shares its sight with every
     /// enemy.
@@ -635,6 +638,7 @@ impl Patrol {
 
 #[derive(Clone, Debug)]
 pub struct Battle {
+    shift: Option<shift::Shift>,
     taps: Option<taps::Encounter>,
     withdrawal: Option<withdrawal::Withdrawal>,
     trial: Option<trial::Trial>,
@@ -708,6 +712,7 @@ impl Battle {
         }));
         let units = units.into_iter().map(|u| (u, Ap::empty())).collect();
         let mut battle = Self {
+            shift: None,
             taps: None,
             withdrawal: None,
             trial: None,
@@ -1279,6 +1284,7 @@ impl Battle {
             if let Some(search) = &mut self.objective.search {
                 search.visit(grid, at);
             }
+            self.visit_clock(at);
             self.visit_lift(grid, at);
             self.visit_reception(at);
         }
@@ -2173,6 +2179,7 @@ impl Battle {
     /// (ADR 0003): civilians move, then surfaces tick (ADR 0010). Then the next round
     /// starts. Every round ends here, including one that ends on a skipped turn.
     fn start_new_round(&mut self, grid: &mut TileGrid, effects: &mut ActionEffects) {
+        self.advance_shift(grid);
         self.advance_passage();
         self.crowd.health_phase(grid);
         self.turn_windows();

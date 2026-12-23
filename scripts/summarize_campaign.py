@@ -5,6 +5,8 @@ import statistics
 import sys
 
 POLICIES = ("Passive", "Aggressive", "Discreet", "Transparent", "Political")
+RECIPIENT_POLICIES = ("Suppress", "Pax", "Panorama", "Senate", "Publish", "RoutedCash", "RoutedConfidential")
+FILING_POLICIES = ("Discreet", "Selective", "Transparent", "Cash", "Confidential")
 
 
 def check_field(row):
@@ -31,7 +33,7 @@ def check_field(row):
 
 
 def cohorts(stream):
-    groups = {name: {} for name in POLICIES}
+    groups = {}
     days = set()
     schedules = set()
     variants = set()
@@ -39,7 +41,7 @@ def cohorts(stream):
         schedules.add(row.pop("cohort", "historical"))
         variant = row.pop("variant", None)
         variants.add(variant)
-        group = groups[row.pop("policy")]
+        group = groups.setdefault(row.pop("policy"), {})
         numbers = {key: int(value) for key, value in row.items()}
         seed = numbers["seed"]
         if seed in group:
@@ -68,9 +70,13 @@ def cohorts(stream):
         raise ValueError("expected one trial variant")
     if len(schedules) > 1:
         raise ValueError("expected one pacing cohort")
-    if len(days) != 1 or any(g.keys() != groups["Passive"].keys() for g in groups.values()):
+    policies = next((names for names in (POLICIES, FILING_POLICIES, RECIPIENT_POLICIES)
+                     if groups.keys() == set(names)), None)
+    if not policies:
+        raise ValueError("expected a complete campaign or filing policy set")
+    if len(days) != 1 or any(g.keys() != groups[policies[0]].keys() for g in groups.values()):
         raise ValueError("expected one horizon and the same nonempty seed set for every policy")
-    return groups
+    return {policy: groups[policy] for policy in policies}
 
 
 def summary(groups):
@@ -91,7 +97,9 @@ def summary(groups):
         print("| " + " | ".join(map(str, cells)) + " |")
 
     # Historical comparisons predate citywide secrecy and local spread.
-    if "secrecy" not in next(iter(groups["Passive"].values())):
+    first_group = next(iter(groups.values()))
+    first = next(iter(first_group.values()))
+    if "secrecy" not in first:
         return
     print()
     print("| Policy | Mean secrecy | Public | Mean spread | Reached 10 | Reached 20 | Reached 30 | Payments | Suppression | Cuts | Paid hires | Aid hires |")
@@ -109,7 +117,7 @@ def summary(groups):
         ]
         print("| " + " | ".join(map(str, cells)) + " |")
 
-    if "conflicts" in next(iter(groups["Passive"].values())):
+    if "conflicts" in first:
         print()
         print("| Policy | Days with competing deadlines | Expired | Wins under alarm |")
         print("| --- | ---: | ---: | ---: |")
@@ -117,12 +125,15 @@ def summary(groups):
             totals = [sum(r[k] for r in group.values()) for k in ("conflicts", "ignored", "alarm_wins")]
             print("| " + " | ".join(map(str, [policy, *totals])) + " |")
 
-    if "missing" in next(iter(groups["Passive"].values())):
-        for columns in [
+    if "missing" in first:
+        tables = [
             ("extracted", "secured", "left", "found", "returned", "patient_deaths", "missing", "grounded"),
             ("pax_sent", "pax_present", "listed", "fulfilled", "pax_listed", "pax_fulfilled"),
             ("skipped", "witness_filings", "hire_cost", "construction", "debt_days"),
-        ]:
+        ]
+        if "lead_heat" in first:
+            tables.append(("lead_heat", "witness_credit", "senate_cover", "stipends"))
+        for columns in tables:
             print()
             print("| Policy | " + " | ".join(k.replace("_", " ").capitalize() for k in columns) + " |")
             print("| --- |" + " ---: |" * len(columns))

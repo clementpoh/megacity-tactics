@@ -25,6 +25,21 @@ fn launch(c: &mut Campaign) -> MissionPlan {
 }
 
 #[test]
+fn regular_names_are_distinct_until_repeats_get_service_numbers() {
+    let mut names = std::collections::BTreeSet::from(FOUNDERS);
+    for n in 1..=48 {
+        let id = SoldierId(n);
+        assert!(names.insert(id.given_name()), "duplicate name at file {n}");
+        assert_eq!(id.name(), id.given_name());
+        let repeated = SoldierId(n + 48);
+        assert_eq!(repeated.given_name(), id.given_name());
+        assert_eq!(repeated.name(), format!("{} {}", id.given_name(), n + 48));
+    }
+    assert_eq!(SoldierId(13).name(), "Anja");
+    assert_eq!(SoldierId(49).name(), "Mara 49");
+}
+
+#[test]
 fn ordinary_dispatch_grows_from_four_to_six_without_changing_old_assignments() {
     let (mut c, _) = Campaign::prototype();
     let four = launch(&mut c.clone());
@@ -896,6 +911,7 @@ fn a_missing_case_stays_open_until_death_or_return_even_with_a_full_roster() {
         roster.enlist(candidate, 1);
     }
     let field = |fate| FieldReport {
+        shift: None,
         taps: None,
         search: None,
         primary_complete: false,

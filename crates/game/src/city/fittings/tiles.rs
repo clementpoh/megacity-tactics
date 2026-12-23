@@ -209,10 +209,12 @@ enum Runner {
     Braid,
     Industrial,
     Inlay,
+    Mosaic,
 }
 
 fn runner(area: Area) -> (Runner, u32) {
     let shape = match area.architecture() {
+        Arcade if area == Area::Market => Runner::Mosaic,
         Works => Runner::Industrial,
         Residential => Runner::Inlay,
         Civic if area == Area::Assembly => Runner::Braid,
@@ -249,12 +251,21 @@ impl Floors {
             );
             models.insert((Works, key), meshes.add(m.mesh()));
         }
+        for (key, stone) in [(20, 0xf2d9b2), (21, 0xecd3aa)] {
+            let mut m = Batch::enamel();
+            market::paving(&mut m, STONE.tint(stone), false);
+            models.insert((Arcade, key), meshes.add(m.mesh()));
+        }
         let mut runners = BTreeMap::new();
         for area in sim::sites::Building::all().flat_map(|b| b.areas().iter().copied()) {
             let key = runner(area);
             runners.entry(key).or_insert_with(|| {
                 let mut m = Batch::enamel();
-                paving(&mut m, area.architecture(), 2, trim(area));
+                if key.0 == Runner::Mosaic {
+                    market::paving(&mut m, STONE.tint(0xffe6bc), true);
+                } else {
+                    paving(&mut m, area.architecture(), 2, trim(area));
+                }
                 if key.0 == Runner::Braid {
                     for side in [-1., 1.] {
                         for x in [0.317, 0.395] {
@@ -377,7 +388,8 @@ impl Floors {
         {
             3
         } else {
-            ((p.x + p.y) % 2) as u8
+            let base = if site.area() == Area::Market { 20 } else { 0 };
+            base + ((p.x + p.y) % 2) as u8
         };
         self.tiles[&(site.area().architecture(), key)].clone()
     }

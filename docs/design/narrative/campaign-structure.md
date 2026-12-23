@@ -22,9 +22,9 @@ Provisional: the beats below fill in the acts above and are agreed in principle,
 
 | Act | Research reveals | Missions and events reveal |
 | --- | --- | --- |
-| 1 · Within | The strangeness has one source; witnesses and cultists share a pattern, and knowledge spreads it | Skyward's growth, the silent route, and the bicentennial incident |
-| 2 · Below | The Wellspring is tied to the horror; the tap runs both ways and understanding minds become its eyes | The Caisson crews' deep sounds and Foundation Night songs, Mara Vale and the passed sunset clause, Station Zero, and the opened archive |
-| 3 · Outside | The earlier civilization drew on the sleeper too, and what happened outside | The mine going dark, the Lamplighter's Dimming at Station Zero, and the colonies' reports starting to change |
+| 1 · Within | The strangeness leads back to one place; witnesses and cultists share a pattern, and knowledge spreads it | Skyward's growth, the silent route, and the bicentennial incident |
+| 2 · Below | The Wellspring is tied to the horror; the founders believed the tap runs both ways and understanding minds become its eyes | The Caisson crews' deep sounds and Foundation Night songs, Mara Vale and the passed sunset clause, Station Zero, and the opened archive |
+| 3 · Outside | The earlier civilization built a tap too, and what happened outside, though [not what did it](story.md#what-stays-unexplained) | The mine going dark, the Lamplighter's Dimming at Station Zero, and the colonies' reports starting to change |
 
 Start with [The Morning Shift](../opening-chapter.md). Six founders search for five missing workers. One founder disappears during the tutorial before the rescue order. The other five can all return. A [later rescue](../opening-chapter.md#the-missing-inspector) can bring back one of the five workers and shed light on the missing colleague’s actions. Each case can progress independently. [ADR 0039](../../decisions/0039-founding-squad-and-recovery.md) separates these decisions from the chapter's trial pacing.
 
@@ -40,7 +40,7 @@ Start with [The Morning Shift](../opening-chapter.md). Six founders search for f
 **Draft beats to test**
 
 - **Within.** [Two Taps](../opening-chapter.md#two-taps) is playable in the connected campaign. A rescued Okoro remembers Tomas going back for the others. A manifest gives the squad another way to find him. Keep any trace, custody and evidence from the concourse when writing later encounters.
-- **Below.** He knows the service passages and Bureau procedures. On one search he opens a way out for a stranded team, then takes the evidence they came for. Let the squad intervene. What he manages to do becomes part of the case.
+- **Below.** In [The Third Shift](../opening-chapter.md#below--the-third-shift), the five workers still clock in every morning. Tomas can help the squad reach Das and try to remove the master roll. If in custody he volunteers a gate code from HQ. Keep the rescue and the fate of the roll separate.
 - **Outside.** Give him a position on the player’s proposed ending. For example, if the Bureau plans to **Blind it**, he could fight to keep the city from forgetting the missing. At the Veil facility the squad hears two taps. The lift opens and Tomas reads out the five names from the Orchard Row register. If the other five founders are all there, he addresses each in turn. If some are absent, let the encounter reflect who survived and who actually deployed. A squad of later hires can finish the operation.
 
 Use that confrontation only if Tomas is free, alive and opposed to the plan. If he remains in care, died or agrees with the squad, let the factions contest the operation on their own terms. The [ending](story.md#endings) still depends on what happens to the tap, the Veil and the city. Defeating Tomas alone settles none of those questions.

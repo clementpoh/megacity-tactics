@@ -10,14 +10,14 @@ Provisional, agreed in principle 2026-12-12 (ADR 0018, proposed). Names and numb
 | --- | --- |
 | Campaign sections | [Silt](../decisions/0020-silt-water-only-movement.md) dart through water and crawl briefly on land. [Windows](../decisions/0021-windows-turning-and-shared-sight.md) can turn and share sight. [Spread](campaign.md#what-carries-forward) can change the encounter. |
 | Campaign Combat and Investigation | Eligible cases include a [2×2 Stoker](#stoker-field-study). A win can supply tissue for [research](research.md#heat-organ-study). |
-| Campaign Combat at House Amarant | The [Isolation Wing escape](../decisions/0047-vatborn.md#isolation-wing-escape) offers one Vatborn body on victory. |
-| Standalone field studies | Compare [one-cell and large Stokers](#stoker-field-study) or try the [Bulwark](../decisions/0046-bulwark.md) and [Vatborn](../decisions/0047-vatborn.md). The Bulwark remains standalone. |
+| Campaign Combat at House Amarant | The [Isolation Wing escape](../decisions/0047-vatborn.md#isolation-wing-escape) offers one Vatborn body on victory. The [Bulwark breach](../decisions/0046-bulwark.md#packing-bay-breach) follows in the Glasshouse from day 10. |
+| Standalone field studies | Compare [one-cell and large Stokers](#stoker-field-study) or try the [Bulwark](../decisions/0046-bulwark.md) and [Vatborn](../decisions/0047-vatborn.md). |
 
 ## Shape of the roster
 
 The acts below describe the intended roster. Story placement, evidence drops, spawning and equipment can extend beyond the [implemented rules](implemented.md#creatures).
 
-The sleeper is indifferent, not invading, so there is no alien army. Every non-human enemy is a side effect of the tap, and each act adds the family that matches its face of the horror (see [The threat](narrative/story.md#the-threat)):
+There is no alien army and no invasion plan. The Bureau's working account is that every non-human enemy is a side effect of the tap, though Husks and the Shepherd come from wastes with no tap (see [What nobody can explain](#what-nobody-can-explain)). Each act adds the family that matches its face of the horror (see [The threat](narrative/story.md#the-threat)):
 
 | Act | Face | Family | Strange ones | Creatures | Large |
 | --- | --- | --- | --- | --- | --- |
@@ -30,7 +30,22 @@ The sleeper is indifferent, not invading, so there is no alien army. Every non-h
 - **Every kind has a weakness that is a verb**, mostly from the surface system: fire, flood, electrify, steam, evacuate, flank.
 - **Hordes die fast.** Swarming kinds (Murmurations, Silt) have low HP and resolve their turns as a group, so enemy turns stay short.
 - **The sleeper is never fought.** Showing it fully would shrink it.
-- **Every kind drops evidence** that feeds research (see [How research tells the story](narrative/story.md#how-research-tells-the-story)).
+- **Every kind drops evidence** that feeds research (see [How research tells the story](narrative/story.md#how-research-tells-the-story)). Proposed: every kind also leads to its own [technology](research.md#technology-by-creature).
+- **Every kind can be captured alive,** using the same [unconscious rules](research.md#live-specimens) as people (Clement, 2026-12-22). Seep, Folds and the Regard have no body to knock out.
+
+## What nobody can explain
+
+Clement, 2026-12-23: by the end the enemies should still not be fully comprehensible. How to fight a creature is always learnable. What it is never is (proposed, [ADR 0051](../decisions/0051-unexplained-horror.md)).
+
+Each study ends with one observation that the Bureau's account cannot hold. It is never a tactical hint, never followed up by another project, and stays on file unanswered. Drafts for the five creatures already playable:
+
+| Creature | The line at the end of its file |
+| --- | --- |
+| Window | The eye has no nerve. Nothing connects it to the brain. |
+| Silt | Every specimen weighs the same, to the gram, whatever its size. |
+| Stoker | Two Stokers from opposite sides of the city carry the same scar. |
+| Vatborn | It answers to a name. Nobody at Amarant gave it one. |
+| Bulwark | The plates have growth rings. There are more rings than the Glasshouse has years. |
 
 ## Act 1: Within
 
@@ -51,7 +66,7 @@ All three [single-eye forms](../../art/concepts/window-single-eye-lineup-v1-loca
 
 **Murmurations.** Flocks of the garden city's ornamental birds, turned.
 - Fast, many, one hit kills. They fly, so walls do not stop them and they reach every level, which tests the vertical camera.
-- Fire scatters them. Very public, so they make many witnesses. Cover story: an animal attack.
+- Fire scatters them. Very public, so they make many witnesses. Cover story: an animal attack. Evidence: the lead bird.
 
 **Vatborn.** Mid-sized brutes House Amarant grows from harvested horror tissue, escaped or released.
 - The [standalone study](../decisions/0047-vatborn.md) uses Vatborn C, a one-cell brute with 8 HP. Its heavy forearm drags on the ground. Destroying it costs House Amarant 25 collateral. The campaign uses the same creature in the Isolation Wing.
@@ -59,7 +74,9 @@ All three [single-eye forms](../../art/concepts/window-single-eye-lineup-v1-loca
 - From day 4, watch Terrace ward for **Vatborn escape**. Clear the wing and finish the operation. Return the body for 15 funds and +3 Amarant standing, or retain it for [Vatborn tissue](research.md#vatborn-tissue) at −13 standing. These adjustments stack with ordinary mission results.
 - Amarant lab records are a proposed alternative source of evidence.
 
-**Bulwark (large).** An Amarant war-graft, 2×2, with a fan of gold plates. The plates stop frontal hits in melee and at range, including Guard and strays. Get behind the fan to bypass it. Shots use the usual accuracy and cover rules. Electrified water touching any one cell kills it, and its destruction costs House Amarant 50 in property. Try the [standalone field study](../decisions/0046-bulwark.md) with `cargo run -- --section bulwark`.
+**Bulwark (large).** An Amarant war-graft, 2×2, with a fan of gold plates. The plates stop frontal hits in melee and at range, including Guard and strays. Get behind the fan to bypass it. Shots use the usual accuracy and cover rules. Electrified water touching any one cell kills it, and its destruction costs House Amarant 50 in property. The breach uses ordinary filing and yields no specimen. The body and Amarant's lab records are proposed sources for U12. Try the [standalone field study](../decisions/0046-bulwark.md) with `cargo run -- --section bulwark`.
+
+The breach follows the Vatborn case regardless of how it ended. Clear the packing bay. A completed [U3 study](research.md#vatborn-tissue) reveals the vulnerabilities before deployment. Otherwise the squad learns them on sight. The Bulwark is the only large creature in the encounter.
 
 ## Act 2: Below
 
@@ -76,7 +93,7 @@ All three [single-eye forms](../../art/concepts/window-single-eye-lineup-v1-loca
 
 **Stoker (large, longer-term design).** The [playable version](#stoker-field-study) regenerates on dry ground. In the wider design fire would heal it. Steam would hide it from the squad and witnesses alike. Flooding the fire takes its healing away. Evidence: a heat organ, a lead toward the agency's own power.
 
-**Keelworm (act 2 set piece).** One tile wide, three levels tall, living in undercity shafts and moving through floors. Each segment is a target; cutting the middle segment splits it.
+**Keelworm (act 2 set piece).** One tile wide, three levels tall, living in undercity shafts and moving through floors. Each segment is a target; cutting the middle segment splits it. Evidence: a severed segment.
 
 ### Wet-trail variant (proposal)
 
@@ -90,9 +107,9 @@ Before prototyping, decide how long the trail lasts, whether it conducts electri
 
 **The Regard.** A moving cone of the sleeper's attention. It cannot be killed, only blocked by walls, steam and, later, darkness. Anything in the cone takes exposure and becomes a witness. A positional puzzle for the Station Zero set pieces. Evidence: the squad's own soldiers, debriefed at a cost to their sanity.
 
-**Husks.** Animals from the hollowed wastes that come through the ship gates and the mine. At 0 HP a Husk becomes a shell that keeps walking until burnt or electrified. Evidence: tissue that matches what the founders saw outside, a clue for the "what happened outside" revelation.
+**Husks.** Animals from the hollowed wastes that come through the ship gates and the mine. At 0 HP a Husk becomes a shell that keeps walking until burnt or electrified. Evidence: tissue that matches what the founders saw outside, a clue for the "what happened outside" revelation. It shows that the founders told the truth about what they saw, not what caused it.
 
-**Shepherd (act 3 set piece).** A 3x3 thing from the wastes that carries a Fold. It cannot be harmed while the Fold is up; the squad first breaks the anchors growing on its body. Fits the mine or the [Station Zero](narrative/story.md#station-zero) defence.
+**Shepherd (act 3 set piece).** A 3x3 thing from the wastes that carries a Fold. It cannot be harmed while the Fold is up; the squad first breaks the anchors growing on its body. Fits the mine or the [Station Zero](narrative/story.md#station-zero) defence. Evidence: its body, or a broken anchor.
 
 ## Stoker field study
 
@@ -100,7 +117,7 @@ Run `cargo run -- --section stoker`. The standalone prototype uses a **single ce
 
 The study Stoker starts with 20 HP. A working organ restores 4 HP at the end of each dry round, up to 20. On odd rounds it also vents one round of steam into neighbouring floor cells. Flooding the creature's tile suppresses both effects while it stands in water. Victory still requires defeating the creature. [ADR 0040](../decisions/0040-tactical-targeting.md) describes the limits of this experiment. Run `cargo run -- --section stoker-large` to compare the [2×2 Stoker](../decisions/0041-multi-tile-creatures.md). The narrow opening lets the agents see the creature. It has to widen the gap to reach them.
 
-Except during the Vatborn escape, campaign Combat and Investigation cases at spread 10 or higher replace one patrol member with a 2×2 Stoker on the same deck. Earlier deployments keep the smaller body. A win recovers evidence for the [heat organ study](research.md#heat-organ-study). The mission objective stays the same. A campaign agent with [Anatomist](knacks.md) can also disable an exposed organ with a direct Standard hit. The standalone study remains independent of the campaign.
+Except during the Vatborn escape and Bulwark breach, campaign Combat and Investigation cases at spread 10 or higher replace one patrol member with a 2×2 Stoker on the same deck. Earlier deployments keep the smaller body. A win recovers evidence for the [heat organ study](research.md#heat-organ-study). The mission objective stays the same. A campaign agent with [Anatomist](knacks.md) can also disable an exposed organ with a direct Standard hit. The standalone study remains independent of the campaign.
 
 ## Large enemies
 

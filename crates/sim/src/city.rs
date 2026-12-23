@@ -40,6 +40,7 @@ mod research;
 pub use research::*;
 use std::collections::BTreeMap;
 
+use crate::disclosure::{Filing, Route, Support};
 use crate::factions::{Deployment, Politics};
 use crate::grid::FactionId;
 use crate::headquarters::{Headquarters, Room, RoomStatus};
@@ -71,6 +72,14 @@ pub const DAILY_GRANT: i32 = 5;
 pub const VICTORY_PAYMENT: i32 = 20;
 /// Reduction in the base victory fee during public alarm.
 pub const ALARM_CUT: i32 = 10;
+
+pub(crate) fn current_fee(secrecy: u8) -> i32 {
+    if secrecy <= pressure::PANIC_LEVEL {
+        VICTORY_PAYMENT - ALARM_CUT
+    } else {
+        VICTORY_PAYMENT
+    }
+}
 /// Elapsed days between attempts to open a second case.
 pub const SURGE_INTERVAL: u64 = 2;
 
@@ -142,11 +151,30 @@ pub fn prototype_districts() -> Vec<District> {
     ]
 }
 
+pub const BREACH_DAY: u64 = 10;
+
+/// The two Amarant incidents share a district and a single progression.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Graft {
+    Vatborn,
+    Bulwark,
+}
+
+impl Graft {
+    pub fn location(self) -> Location {
+        match self {
+            Self::Vatborn => Location::ISOLATION_WING,
+            Self::Bulwark => Location::PACKING_BAY,
+        }
+    }
+}
+
 /// Something that needs the agency in a district.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Incident {
+    pub third_shift: Option<crate::battle::shift::Brief>,
     pub two_taps: Option<Lead>,
-    pub vatborn_escape: bool,
+    pub graft: Option<Graft>,
     pub contact: Option<Contact>,
     pub task: Task,
     pub team: Option<FactionId>,
@@ -178,8 +206,9 @@ impl ResponseRules {
 /// A mission the player has launched and not yet debriefed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MissionPlan {
-    pub vatborn_escape: bool,
+    pub graft: Option<Graft>,
     pub response: ResponseRules,
+    pub third_shift: Option<crate::battle::shift::Brief>,
     pub two_taps: Option<Lead>,
     pub contact: Option<Contact>,
     pub stoker: Option<StokerIntel>,
@@ -234,6 +263,14 @@ pub enum CityEvent {
         faction: FactionId,
         standing: i32,
     },
+    Testimony {
+        route: Route,
+        host: FactionId,
+    },
+    SupportSettled {
+        support: Support,
+        saved: i32,
+    },
     /// Panorama ran an exposé and the senate cut funding.
     Expose {
         district: DistrictId,
@@ -257,6 +294,7 @@ pub enum CityEvent {
 /// Why the campaign refused a command. A refused command changes nothing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CityError {
+    NoTestimony,
     InvalidCustody,
     LabClosed,
     NoSample,
@@ -295,6 +333,11 @@ impl MissionPlan {
     pub fn start(self) -> crate::replay::SimState {
         if self.is_opening() {
             return crate::orchard::campaign_search();
+        }
+        if let Some(brief) = self.third_shift {
+            return self.prepare(crate::battle::shift::excavation(
+                brief, self.seed, self.heat,
+            ));
         }
         if let Some(lead) = self.two_taps {
             return self.prepare(crate::battle::taps::concourse(lead, self.seed, self.heat));
@@ -356,8 +399,8 @@ impl MissionPlan {
         if let Some(lineup) = self.lineup {
             state.deploy(lineup)
         }
-        if self.vatborn_escape {
-            state.field_vatborn();
+        if let Some(graft) = self.graft {
+            state.field_graft(graft);
         }
         state.prepare(
             self.conditions,
@@ -368,6 +411,7 @@ impl MissionPlan {
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Campaign {
+    next_shift: u64,
     next_lead: u64,
     pre_contract_days: u64,
     pre_team_days: u64,
@@ -379,8 +423,10 @@ pub struct Campaign {
     roster: Roster,
     casebook: service::Casebook,
     pressure: Pressure,
+    support: Option<Support>,
     escape_from: u64,
-    escape_offered: bool,
+    breach_from: u64,
+    next_graft: Option<Graft>,
     vatborn_research: Research,
     heat_research: HeatResearch,
     districts: Vec<District>,
@@ -426,6 +472,7 @@ impl Campaign {
 
     fn empty(districts: Vec<District>, seed: u64, pacing: Pacing, roster: Roster) -> Self {
         Self {
+            next_shift: 0,
             next_lead: FIRST_LEAD_DAY,
             pre_contract_days: 0,
             pre_team_days: 0,
@@ -438,13 +485,15 @@ impl Campaign {
             roster,
             pressure: Pressure::default(),
             escape_from: ESCAPE_DAY,
-            escape_offered: false,
+            breach_from: BREACH_DAY,
+            next_graft: Some(Graft::Vatborn),
             vatborn_research: Research::Missing,
             heat_research: HeatResearch::Missing,
             districts,
             heat: DistrictHeat::new(),
             funding: START_FUNDING,
             standing: BTreeMap::new(),
+            support: None,
             incidents: BTreeMap::new(),
             records: BTreeMap::new(),
             closed: BTreeMap::new(),
@@ -456,6 +505,11 @@ impl Campaign {
     /// Preserve the incident schedule already seen in a migrated campaign.
     pub fn preserve_escape_from(&mut self, day: u64) {
         self.escape_from = day.max(ESCAPE_DAY);
+    }
+
+    /// Keep the dispatch history of journals that predate the Bulwark.
+    pub fn preserve_breach_from(&mut self, day: u64) {
+        self.breach_from = day.max(BREACH_DAY);
     }
 
     fn first_calls(&mut self, events: &mut Vec<CityEvent>) {
@@ -601,10 +655,8 @@ impl Campaign {
     /// Before Senate aid and the separate hearing deduction. Read the
     /// current secrecy before a filing can change it.
     pub fn victory_fee(&self) -> i32 {
-        if matches!(self.pacing,Pacing::CurrentFrom(first) if self.day()>=first)
-            && self.secrecy() <= pressure::PANIC_LEVEL
-        {
-            VICTORY_PAYMENT - ALARM_CUT
+        if matches!(self.pacing,Pacing::CurrentFrom(first) if self.day()>=first) {
+            current_fee(self.secrecy())
         } else {
             VICTORY_PAYMENT
         }
@@ -758,8 +810,9 @@ impl Campaign {
                     host: cooperation(incident.location.building().owner(d.owner)),
                 }
             },
+            third_shift: incident.third_shift,
             two_taps: incident.two_taps,
-            vatborn_escape: incident.vatborn_escape,
+            graft: incident.graft,
             contact: incident.contact,
             stoker,
             large_stoker: false,
@@ -797,33 +850,53 @@ impl Campaign {
         self.debrief_with(report, Disclosure::Suppress)
     }
 
+    /// Waiting, previewing or restarting never consumes an offer.
+    pub fn support(&self) -> Option<Support> {
+        self.support
+    }
+
     pub fn debrief_with(
         &mut self,
         report: &MissionReport,
-        disclosure: Disclosure,
+        filing: impl Into<Filing>,
     ) -> Result<Vec<CityEvent>, CityError> {
         // Scripted campaigns return recovered property. The game asks explicitly.
         let custody = self
             .mission
             .filter(|p| p.recovers_vatborn(report))
             .map(|_| SpecimenChoice::Return);
-        self.file_report(report, disclosure, custody)
+        self.file_report(report, filing, custody)
     }
 
     pub fn file_report(
         &mut self,
         report: &MissionReport,
-        disclosure: Disclosure,
+        filing: impl Into<Filing>,
         custody: Option<SpecimenChoice>,
     ) -> Result<Vec<CityEvent>, CityError> {
         let plan = self.mission.ok_or(CityError::NoMission)?;
         let outcome = report.outcome.ok_or(CityError::MissionUnfinished)?;
+        let filing = filing.into();
+        let disclosure = filing.policy();
+        let route = match filing {
+            Filing::Testimony(route) if report.has_testimony() => Some(route),
+            Filing::Testimony(_) => return Err(CityError::NoTestimony),
+            Filing::Account(_) => None,
+        };
         if plan.recovers_vatborn(report) != custody.is_some() {
             return Err(CityError::InvalidCustody);
         }
         let opening = plan.is_opening();
         let search = report.field.as_ref().and_then(|f| f.search);
         let taps = report.field.as_ref().and_then(|f| f.taps);
+        let shift = report.field.as_ref().and_then(|f| f.shift);
+        if shift.map(|s| s.shift.brief) != plan.third_shift
+            || shift.is_some_and(|s| {
+                (s.das == crate::battle::shift::Das::Rescued) != report.primary_complete()
+            })
+        {
+            return Err(CityError::WrongSquad);
+        }
         if taps.map(|t| t.lead) != plan.two_taps {
             return Err(CityError::WrongSquad);
         }
@@ -870,11 +943,32 @@ impl Campaign {
             self.heat_research = HeatResearch::Recovered(plan.district);
             events.push(CityEvent::HeatOrganRecovered(plan.district));
         }
+        // Consume yesterday's offer only after all refusal paths. Queue today's
+        // separately so a Senate brief can never shield its own filing.
+        let previous = self.support.take();
+        let mut bill = report.settlement(disclosure);
+        let mut cut = EXPOSE_FUNDING_CUT;
+        let saved = previous.map(|support| support.settle(report, disclosure, &mut bill, &mut cut));
         let crate::results::Settlement {
             cover_up_paid,
             compensation,
             heat_added,
-        } = report.settlement(disclosure);
+        } = bill;
+        let fallout = self.heat.record_mission(plan.district, heat_added);
+        if let (Some(support), Some(saved)) = (previous, saved) {
+            let unused = support == Support::SenateCover && !fallout.contains(&Fallout::Expose);
+            events.push(CityEvent::SupportSettled {
+                support,
+                saved: if unused { 0 } else { saved },
+            });
+        }
+        if let Some(route) = route {
+            self.support = route.support();
+            events.push(CityEvent::Testimony {
+                route,
+                host: report.standing.faction,
+            });
+        }
         let modern = plan.conditions.is_some();
         let payment = if modern {
             self.pressure.resolve(
@@ -882,12 +976,14 @@ impl Campaign {
                 plan.district,
                 plan.task,
                 outcome,
-                (report.cover_up_cost > report.injury_cost).then_some(disclosure),
+                report.has_testimony().then_some(disclosure),
             )
         } else {
             0
         };
-        let payment = payment.saturating_add(custody.map_or(0, SpecimenChoice::payment));
+        let payment = payment
+            .saturating_add(custody.map_or(0, SpecimenChoice::payment))
+            .saturating_add(route.map_or(0, Route::stipend));
         self.funding = self
             .funding
             .saturating_add(payment)
@@ -897,6 +993,19 @@ impl Campaign {
         let standing = change
             .total()
             .saturating_add(custody.map_or(0, SpecimenChoice::standing));
+        let delta = route
+            .map(|r| r.campaign_standing(change.faction))
+            .unwrap_or_default();
+        let standing = standing.saturating_add(delta.host);
+        for (faction, amount) in [
+            (crate::sites::PAX, delta.pax),
+            (crate::sites::PANORAMA, delta.panorama),
+            (crate::sites::SENATE, delta.senate),
+        ] {
+            if amount != 0 {
+                self.add_standing(faction, amount);
+            }
+        }
         self.add_standing(change.faction, standing);
         for team in &report.teams {
             if team.lost > 0 {
@@ -929,13 +1038,13 @@ impl Campaign {
             faction: change.faction,
             standing,
         });
-        for fallout in self.heat.record_mission(plan.district, heat_added) {
+        for fallout in fallout {
             match fallout {
                 Fallout::Expose => {
-                    self.funding = self.funding.saturating_sub(EXPOSE_FUNDING_CUT);
+                    self.funding = self.funding.saturating_sub(cut);
                     events.push(CityEvent::Expose {
                         district: plan.district,
-                        funding_cut: EXPOSE_FUNDING_CUT,
+                        funding_cut: cut,
                     });
                 }
                 Fallout::Inquiry => {
@@ -951,10 +1060,14 @@ impl Campaign {
             self.opening = Some(OpeningFile {
                 search,
                 disclosure,
+                below: None,
                 encounter: None,
             });
             self.first_calls(&mut events);
         } else {
+            if let (Some(file), Some(report)) = (&mut self.opening, shift) {
+                file.below = Some(report);
+            }
             if let (Some(file), Some(t)) = (&mut self.opening, taps) {
                 file.encounter = Some(t);
                 self.next_lead = self.day().saturating_add(2);
@@ -1000,6 +1113,9 @@ impl Campaign {
         }
         for (district, incident) in ignored {
             let location = incident.location;
+            if incident.third_shift.is_some() {
+                self.next_shift = self.day().saturating_add(2);
+            }
             if incident.two_taps.is_some() {
                 self.next_lead = self.day().saturating_add(2);
             }
@@ -1045,6 +1161,7 @@ impl Campaign {
         let day = self.day();
         for d in &self.districts {
             if let Some(case) = self.incidents.get_mut(&d.id)
+                && case.third_shift.is_none()
                 && case.two_taps.is_none()
                 && case.team.is_none()
                 && let Some(order) = self.politics.respond(
@@ -1092,14 +1209,21 @@ impl Campaign {
         let index = usize::try_from(roll % count).unwrap_or(0);
         let introduction = self.introduction(&free);
         // Use a regular slot. Personal introductions and live cases take priority.
-        let lab = Location::ISOLATION_WING;
-        let vatborn_escape = !self.escape_offered
-            && self.day() >= self.escape_from
-            && introduction.is_none()
-            && free.contains(&lab.building().district());
+        // Both calls use Terrace. Until the previous one resolves or expires,
+        // that district cannot be free for the next one.
+        let graft = self.next_graft.filter(|kind| {
+            let earliest = match kind {
+                Graft::Vatborn => self.escape_from,
+                Graft::Bulwark => self.breach_from,
+            };
+            self.day() >= earliest
+                && introduction.is_none()
+                && free.contains(&kind.location().building().district())
+        });
+        let facility = graft.map(Graft::location);
         let Some(district) = introduction
             .map(|(contact, _)| contact.workplace.district())
-            .or_else(|| vatborn_escape.then(|| lab.building().district()))
+            .or_else(|| facility.map(|site| site.building().district()))
             .or_else(|| free.get(index).copied())
         else {
             return;
@@ -1111,7 +1235,7 @@ impl Campaign {
         };
         let Some(location) = introduction
             .map(|(_, site)| site)
-            .or_else(|| vatborn_escape.then_some(lab))
+            .or(facility)
             .or_else(|| Location::choose(district, roll >> 4))
         else {
             return;
@@ -1121,8 +1245,11 @@ impl Campaign {
         };
         let host = location.building().owner(d.owner);
         let stance = invitation(self.standing(host)).unwrap_or(stance);
-        let task = if vatborn_escape {
-            self.escape_offered = true;
+        let task = if let Some(kind) = graft {
+            self.next_graft = match kind {
+                Graft::Vatborn => Some(Graft::Bulwark),
+                Graft::Bulwark => None,
+            };
             Task::Combat
         } else if introduction.is_some() {
             Task::Rescue
@@ -1139,12 +1266,13 @@ impl Campaign {
         self.incidents.insert(
             district,
             Incident {
-                vatborn_escape,
+                graft,
                 contact,
                 task,
                 team: None,
                 location,
                 stance,
+                third_shift: None,
                 two_taps: None,
                 days_left: INCIDENT_DAYS,
             },
@@ -1189,9 +1317,10 @@ impl crate::battle::trial::TrialKind {
 
         Some(MissionPlan {
             response: crate::city::ResponseRules::Original,
+            third_shift: None,
             two_taps: None,
             contact: None,
-            vatborn_escape: false,
+            graft: None,
             stoker: None,
             large_stoker: false,
             conditions: Some(Default::default()),

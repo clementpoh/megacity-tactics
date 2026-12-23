@@ -2,10 +2,10 @@
 use super::*;
 use bevy::text::LetterSpacing;
 
-const GOLD: Color = Color::srgb(1., 0.824, 0.53);
-const CREAM: Color = Color::srgb(1., 0.96, 0.86);
-const DIM: Color = Color::srgb(0.64, 0.75, 0.74);
-const INK: Color = Color::srgb(0.025, 0.102, 0.131);
+pub(super) const GOLD: Color = Color::srgb(1., 0.824, 0.53);
+pub(super) const CREAM: Color = Color::srgb(1., 0.96, 0.86);
+pub(super) const DIM: Color = Color::srgb(0.64, 0.75, 0.74);
+pub(super) const INK: Color = Color::srgb(0.025, 0.102, 0.131);
 
 #[derive(Component)]
 pub(super) struct Root;
@@ -13,7 +13,7 @@ pub(super) struct Root;
 #[derive(Component)]
 pub(super) struct Caption(Action);
 
-fn label(
+pub(super) fn label(
     text: impl Into<String>,
     font: &Handle<Font>,
     size: f32,

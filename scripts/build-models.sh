@@ -4,7 +4,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 command -v sculta >/dev/null || { echo 'Install the Sculta CLI to rebuild the models.' >&2; exit 1; }
-[[ "${1:-}" == --creatures || "${1:-}" == --kits || "${1:-}" == --district || "${1:-}" == --scenery ]] || command -v "${BONEDRY:-bonedry}" >/dev/null || {
+[[ "${1:-}" == --creatures || "${1:-}" == --kits || "${1:-}" == --district || "${1:-}" == --scenery || "${1:-}" == --civilians ]] || command -v "${BONEDRY:-bonedry}" >/dev/null || {
     echo 'Set BONEDRY to the BoneDry executable, or put bonedry on your path.' >&2
     exit 1
 }
@@ -93,6 +93,11 @@ figure() {
         public*|staff*) civilian=--civilian ;;
         press*) civilian=--press ;;
     esac
+    # New faces, hair, clothes and props can go onto the shipped rig.
+    if [[ -n "${refit:-}" && -n "$civilian" ]]; then
+        python3 scripts/refit-figure.py "crates/game/assets/models/$name.glb" "$staging/$name.glb"
+        return
+    fi
     case "$name" in
         squad*|enemy*|public*|staff*|press*)
             if ! python3 scripts/rig-figure.py "$staging/$name.glb" "$staging/$name.glb" ${socket:+"$socket"} ${combat:+"$combat"} ${ranged:+"$ranged"} ${civilian:+"$civilian"} >"$staging/rig.log" 2>&1; then
@@ -142,9 +147,19 @@ squad_kits() {
 
 public_coat='0.49 0.59 0.48'
 public_pants='0.65 0.59 0.46'
-creatures() {
+window() {
     figure window "$public_coat" "$public_pants" '0.46 0.32 0.45' common body civilian jacket public hands window
     python3 scripts/texture_figures.py "$staging/window.glb"
+}
+
+civilians() {
+    figure public "$public_coat" "$public_pants" '0.92 0.87 0.74' common body civilian jacket public hands
+    figure staff '0.26 0.49 0.43' '0.26 0.33 0.33' '0.92 0.87 0.74' common body civilian jacket staff hands
+    figure press '0.28 0.43 0.55' '0.21 0.27 0.33' '0.92 0.87 0.74' common body civilian jacket press hands
+}
+
+creatures() {
+    window
 
     local name
     for name in bulwark stoker vatborn; do
@@ -162,6 +177,17 @@ if [[ "${1:-}" == --creatures ]]; then
 fi
 if [[ "${1:-}" == --kits ]]; then
     squad_kits
+    mv "$staging"/*.glb crates/game/assets/models/
+    exit 0
+fi
+
+# Rebuild civilian heads, clothes and props without BoneDry. The skeleton and
+# clips are kept. A turned Window wears the same face and clothes.
+if [[ "${1:-}" == --civilians ]]; then
+    refit=1
+    civilians
+    python3 scripts/texture_figures.py "$staging"/{public,staff,press}.glb
+    window
     mv "$staging"/*.glb crates/game/assets/models/
     exit 0
 fi
@@ -224,9 +250,7 @@ fi
 figure squad '0.21 0.27 0.34' '0.19 0.25 0.31' '0.29 0.57 0.72' common body squad hands
 figure enemy '0.38 0.18 0.19' '0.20 0.22 0.26' '0.66 0.30 0.29' common body enemy hands
 figure silt "$gray" "$gray" '0.36 0.43 0.31' silt
-figure public "$public_coat" "$public_pants" '0.92 0.87 0.74' common body civilian jacket public hands
-figure staff '0.26 0.49 0.43' '0.26 0.33 0.33' '0.92 0.87 0.74' common body civilian jacket staff hands
-figure press '0.28 0.43 0.55' '0.21 0.27 0.33' '0.92 0.87 0.74' common body civilian jacket press hands
+civilians
 squad_kits
 gear carbine
 creatures

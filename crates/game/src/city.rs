@@ -26,7 +26,8 @@ pub use title::TitlePlugin;
 mod view;
 use bevy::prelude::*;
 use hud::{Action, OfficePage, Screen, Selection};
-use sim::city::{Campaign, CityError, CityEvent};
+use sim::city::{Campaign, CityError, CityEvent, Graft};
+use sim::disclosure::{Filing, Route, Support};
 use sim::heat::{EXPOSE_AT, INQUIRY_AT};
 use sim::results::{Disclosure, Stance};
 
@@ -83,6 +84,7 @@ impl Plugin for CityPlugin {
             app.insert_resource(CityLayer::prototype());
         }
         app.init_resource::<crate::knack_icons::KnackIcons>()
+            .init_resource::<crate::portraits::Portraits>()
             .init_resource::<Bindings>()
             .init_resource::<FactionNames>()
             .init_resource::<MissionResults>()
@@ -169,6 +171,11 @@ fn city_keys(
             }
             return;
         }
+        if selection.recipients && (keys.just_pressed(BACK) || click == Some(Action::Back)) {
+            keys.clear_just_pressed(BACK);
+            selection.recipients = false;
+            return;
+        }
         if recovered && (click == Some(Action::ChangeSpecimen) || keys.just_pressed(BACK)) {
             // The tactical pause menu also handles Escape later in Update.
             keys.clear_just_pressed(BACK);
@@ -178,29 +185,50 @@ fn city_keys(
         if !recovered && selection.specimen.is_some() {
             selection.specimen = None;
         }
-        let choice = match click {
-            Some(Action::Debrief(policy)) => Some(policy),
-            _ if keys.just_pressed(CONFIRM) || pressed(DISTRICTS[0]) => Some(Disclosure::Suppress),
-            _ if pressed(DISTRICTS[1]) => Some(Disclosure::Selective),
-            _ if pressed(DISTRICTS[2]) => Some(Disclosure::Publish),
-            _ => None,
+        let Some(preview) = results.0.as_ref() else {
+            if selection.recipients {
+                selection.recipients = false;
+            }
+            return;
         };
-        if let Some(policy) = choice
-            && results.0.is_some()
+        let filing = if selection.recipients {
+            let recipient = match click {
+                Some(Action::Recipient(route)) => Some(route),
+                _ => Route::RECIPIENTS
+                    .into_iter()
+                    .zip(DISTRICTS)
+                    .find_map(|(route, key)| pressed(key).then_some(route)),
+            };
+            recipient.map(Filing::Testimony)
+        } else {
+            let policy = match click {
+                Some(Action::Debrief(policy)) => policy,
+                _ if keys.just_pressed(CONFIRM) || pressed(DISTRICTS[0]) => Disclosure::Suppress,
+                _ if pressed(DISTRICTS[1]) => Disclosure::Selective,
+                _ if pressed(DISTRICTS[2]) => Disclosure::Publish,
+                _ => return,
+            };
+            if policy == Disclosure::Selective && preview.has_testimony() {
+                selection.recipients = true;
+                return;
+            }
+            Filing::from_policy(preview, policy)
+        };
+        if let Some(filing) = filing
             && let Some(dispatch) = sim.as_deref().and_then(|battle| battle.dispatch(plan))
             && let Some(report) = dispatch.report()
-            && (report.cover_up_cost > 0 || policy == Disclosure::Suppress)
         {
             let outcome = city
                 .campaign
-                .file_report(&report, policy, selection.specimen);
+                .file_report(&report, filing, selection.specimen);
             let success = outcome.is_ok();
             city.record(outcome);
             if success {
                 if let Some(slot) = save.as_mut() {
-                    slot.complete(dispatch, policy, selection.specimen);
+                    slot.complete(dispatch, filing, selection.specimen);
                 }
                 results.0 = None;
+                selection.recipients = false;
                 selection.specimen = None;
                 selection.reset_news();
                 if plan.is_opening() {
@@ -567,7 +595,7 @@ fn city_keys(
     if chosen.is_none()
         && let Some(case) = c.incident(district)
         && let Some(lineup) = c.roster().lineup(c.day())
-        && (case.two_taps.is_some() || case.contact.is_some()
+        && (case.third_shift.is_some() || case.two_taps.is_some() || case.graft == Some(Graft::Bulwark) || case.contact.is_some()
             || matches!(action, Some(Action::Review(_)))
             // Keep the opportunity to hold back a reserve on larger teams.
             || lineup.members().count() > sim::soldiers::STARTING_AGENTS)
@@ -645,10 +673,10 @@ pub fn city_lines(city: &CityLayer, names: &FactionNames) -> Vec<String> {
         } else if let Some(incident) = c.incident(d.id) {
             format!(
                 "{} ({}), {} left",
-                if incident.vatborn_escape {
-                    "VATBORN ESCAPE"
-                } else {
-                    "INCIDENT"
+                match incident.graft {
+                    Some(Graft::Vatborn) => "VATBORN ESCAPE",
+                    Some(Graft::Bulwark) => "BULWARK BREACH",
+                    None => "INCIDENT",
                 },
                 match incident.stance {
                     Stance::Requested => "they asked for us",
@@ -692,6 +720,21 @@ pub fn city_lines(city: &CityLayer, names: &FactionNames) -> Vec<String> {
     lines
 }
 
+fn support_text(support: Support) -> String {
+    use sim::disclosure::{PANORAMA_CREDIT, PAX_ASSISTANCE, SENATE_PROTECTION};
+    match support {
+        Support::PaxLead => {
+            format!("Next mission · Pax reduces mission heat by up to {PAX_ASSISTANCE}")
+        }
+        Support::SourceProtection => {
+            format!("Next mission · Panorama covers up to {PANORAMA_CREDIT} in witness costs")
+        }
+        Support::SenateCover => {
+            format!("Next mission · Senate covers up to {SENATE_PROTECTION} of an exposé cut")
+        }
+    }
+}
+
 /// One event, as a line of news.
 pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
     let district = |id| c.district(id).map_or("Unknown district", |d| d.name);
@@ -730,10 +773,16 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
             location,
             stance,
         } => {
-            if c.incident(district)
-                .is_some_and(|a| a.vatborn_escape && a.location == location)
+            if let Some(graft) = c
+                .incident(district)
+                .filter(|a| a.location == location)
+                .and_then(|a| a.graft)
             {
-                format!("Vatborn escape · {}", location.address())
+                let title = match graft {
+                    Graft::Vatborn => "Vatborn escape",
+                    Graft::Bulwark => "Bulwark breach",
+                };
+                format!("{title} · {}", location.address())
             } else if let Some(person) = c
                 .incident(district)
                 .filter(|a| a.location == location)
@@ -766,6 +815,39 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
             location.title(),
             signed(standing)
         ),
+        CityEvent::Testimony { route, host } => {
+            let host = names.name(host);
+            match route {
+                Route::Suppress => format!(
+                    "The Bureau kept witness accounts private. {host} welcomed our discretion."
+                ),
+                Route::Pax => format!(
+                    "Pax Mutual received a named referral from the {host} case. {}",
+                    support_text(Support::PaxLead)
+                ),
+                Route::Panorama => format!(
+                    "Panorama reported on the {host} case without identifying the source. {}",
+                    support_text(Support::SourceProtection)
+                ),
+                Route::Senate => format!(
+                    "The Senate sealed the {host} brief and paid {}. {}",
+                    sim::disclosure::SENATE_STIPEND,
+                    support_text(Support::SenateCover)
+                ),
+                Route::Publish => format!(
+                    "The Bureau put horror testimony from the {host} case on the public record."
+                ),
+            }
+        }
+        CityEvent::SupportSettled { support, saved } => match support {
+            Support::PaxLead => format!("Pax lead closed. Avoided {saved} mission heat."),
+            Support::SourceProtection => {
+                format!("Panorama protected its source. Witness costs reduced by {saved}.")
+            }
+            Support::SenateCover => {
+                format!("Senate protection ended. Exposé cut reduced by {saved}.")
+            }
+        },
         CityEvent::MissionDebriefed {
             location,
             district: _,
@@ -824,6 +906,7 @@ pub fn explain(e: CityError) -> &'static str {
         CityError::DistrictClosed => "a Pax Mutual inquiry keeps us out",
         CityError::MissionUnderway => "a mission is under way",
         CityError::NoMission => "no mission to debrief",
+        CityError::NoTestimony => "no witness testimony for this filing",
         CityError::MissionUnfinished => "the mission has not ended",
     }
 }
@@ -1412,6 +1495,107 @@ mod tests {
         );
     }
 
+    fn review_bulwark(app: &mut App, researched: bool) {
+        let terrace = sim::sites::Location::PACKING_BAY.building().district();
+        for _ in 0..12 {
+            if app
+                .world()
+                .resource::<CityLayer>()
+                .campaign
+                .incident(terrace)
+                .is_some_and(|a| a.graft == Some(Graft::Bulwark))
+            {
+                break;
+            }
+            click(app, Action::Wait);
+        }
+        click(app, Action::Select(2));
+        click(app, Action::Launch(2));
+        let world = app.world_mut();
+        let text = world
+            .query::<&Text>()
+            .iter(world)
+            .map(|t| t.as_str())
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(
+            text.contains("Bulwark breach") && text.contains("guard equipment"),
+            "{text}"
+        );
+        assert_eq!(text.contains("gold plates stop frontal hits"), researched);
+        assert_eq!(text.contains("Electrified water"), researched);
+        assert_eq!(text.contains("serial numbers"), !researched);
+    }
+
+    #[test]
+    fn bulwark_dispatch_without_u3_restarts_reloads_and_replays() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("breach.json");
+        let load = || {
+            let mut app = city_app();
+            crate::saves::install(&mut app, path.clone()).unwrap();
+            app.update();
+            app
+        };
+        let data = include_bytes!("../tests/fixtures/bulwark-breach.json");
+        std::fs::write(&path, data).unwrap();
+        let mut app = load();
+        let records = dir.path().join("recordings");
+        app.world_mut()
+            .resource_mut::<BattleSim>()
+            .record_to(records.clone());
+        review_bulwark(&mut app, false);
+        click(&mut app, Action::Deploy);
+        for _ in 0..20 {
+            app.update();
+        }
+        let hash = |app: &App| sim::replay::state_hash(app.world().resource::<BattleSim>().state());
+        let initial = hash(&app);
+        assert!(app.world().resource::<BattleSim>().bulwark_breach());
+        app.world_mut()
+            .resource_mut::<BattleSim>()
+            .send(sim::battle::Command::EndTurn);
+        app.update();
+        let saved = load();
+        assert!(saved.world().resource::<BattleSim>().bulwark_breach());
+        assert_ne!(hash(&saved), initial);
+        assert_eq!(hash(&saved), hash(&app));
+        let file = std::fs::read_dir(records)
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        let played = crate::playtest::replay_file(&file).unwrap();
+        assert_eq!(sim::replay::state_hash(&played), hash(&app));
+        app.world_mut().resource_mut::<BattleSim>().restart();
+        assert_eq!(hash(&app), initial);
+
+        // A version 23 city has already seen its original day-ten calls.
+        let mut old: serde_json::Value = serde_json::from_slice(data).unwrap();
+        old["version"] = 23.into();
+        old.as_object_mut().unwrap().remove("breach_from");
+        std::fs::write(&path, old.to_string()).unwrap();
+        let mut migrated = load();
+        let terrace = sim::sites::Location::PACKING_BAY.building().district();
+        for _ in 0..sim::city::INCIDENT_DAYS {
+            assert!(
+                migrated
+                    .world()
+                    .resource::<CityLayer>()
+                    .campaign
+                    .incident(terrace)
+                    .is_none_or(|a| a.graft != Some(Graft::Bulwark))
+            );
+            click(&mut migrated, Action::Wait);
+        }
+        review_bulwark(&mut migrated, false);
+        assert_eq!(
+            migrated.world().resource::<CityLayer>().campaign,
+            load().world().resource::<CityLayer>().campaign
+        );
+    }
+
     #[test]
     fn vatborn_custody_and_research_survive_filing_and_reload() {
         use sim::battle::{Command, Outcome, Side};
@@ -1433,7 +1617,7 @@ mod tests {
         let mut app = load();
         let d = sim::sites::Location::ISOLATION_WING.building().district();
         assert_eq!(campaign(&app).day(), 5);
-        assert!(campaign(&app).incident(d).unwrap().vatborn_escape);
+        assert!(campaign(&app).incident(d).unwrap().graft == Some(Graft::Vatborn));
         let records = dir.path().join("records");
         app.world_mut()
             .resource_mut::<BattleSim>()
@@ -1441,7 +1625,7 @@ mod tests {
         click(&mut app, Action::Select(2));
         click(&mut app, Action::Launch(2));
         let plan = campaign(&app).mission().unwrap();
-        assert!(plan.vatborn_escape);
+        assert!(plan.graft == Some(Graft::Vatborn));
         for _ in 0..20 {
             app.update();
         }
@@ -1563,6 +1747,8 @@ mod tests {
             Research::Complete(d)
         );
 
+        review_bulwark(&mut load(), true);
+
         // Replay the same victory from before filing and hand the body back.
         std::fs::write(&path, unfiled).unwrap();
         let mut second = load();
@@ -1580,6 +1766,7 @@ mod tests {
         let returned = campaign(&load());
         assert_eq!(returned, campaign(&second));
         assert_eq!(returned.vatborn_research(), Research::Missing);
+        review_bulwark(&mut load(), false);
         assert_eq!(
             returned.funding() - retained.funding(),
             sim::city::RETURN_FEE

@@ -23,10 +23,10 @@ const INK: Color = Color::srgb(0.045, 0.115, 0.15);
 const PANEL: Color = Color::srgba(0.04, 0.105, 0.14, 0.96);
 const RIM: Color = Color::srgba(0.58, 0.83, 0.84, 0.32);
 const SLATE: Color = Color::srgb(0.12, 0.23, 0.27);
-const WHITE: Color = Color::srgb(0.98, 0.99, 0.95);
+pub(super) const WHITE: Color = Color::srgb(0.98, 0.99, 0.95);
 const MUTED: Color = Color::srgb(0.69, 0.80, 0.82);
 pub(super) const MINT: Color = Color::srgb(0.43, 0.94, 0.78);
-const GOLD: Color = Color::srgb(1., 0.79, 0.39);
+pub(super) const GOLD: Color = Color::srgb(1., 0.79, 0.39);
 pub(super) const CORAL: Color = Color::srgb(1., 0.57, 0.49);
 
 #[derive(Resource, Default)]
@@ -34,7 +34,6 @@ pub(super) struct HudAssets {
     icons: Handle<Image>,
     regular: Handle<Font>,
     bold: Handle<Font>,
-    portraits: Option<[Handle<Image>; super::SERVICE_NUMBERS.len()]>,
 }
 
 pub(super) fn load_assets(
@@ -51,9 +50,6 @@ pub(super) fn load_assets(
         }
         if images.is_some() {
             assets.icons = server.load("ui/tactical.png");
-            assets.portraits = Some(std::array::from_fn(|i| {
-                server.load(format!("portraits/{:02}.png", i + 1))
-            }));
         }
     }
     commands.insert_resource(assets);
@@ -270,7 +266,11 @@ pub(super) fn frame_squad(
                 rig.zoom(zoom);
             }
         }
-        if start.two_taps().is_some() {
+        if start.third_shift().is_some() {
+            rig.rotate(-1.91);
+            rig.zoom(2.3);
+            focus.0 = (5.6, 4.8);
+        } else if start.two_taps().is_some() {
             // Look through the glass from the public floor, with the lift and
             // the squad together and Tomas moving toward screen right.
             rig.rotate(-1.91);
@@ -474,28 +474,6 @@ impl HudAssets {
         compact(p, &self.bold, mouse);
     }
 
-    fn portrait(&self, parent: &mut ChildSpawnerCommands, unit: &sim::battle::Unit, size: f32) {
-        if unit.side() == Side::Squad
-            && let Some(set) = self.portraits.as_ref()
-            && let Some(index) = unit
-                .soldier()
-                .map_or(u64::from(unit.id().0), |s| s.id.0)
-                .checked_sub(1)
-            && let Some(image) = set.get((index % set.len() as u64) as usize)
-        {
-            parent.spawn((
-                ImageNode::new(image.clone()),
-                Node {
-                    width: px(size),
-                    height: px(size),
-                    flex_shrink: 0.,
-                    border_radius: BorderRadius::all(px(5)),
-                    ..default()
-                },
-            ));
-        }
-    }
-
     fn label(&self, text: impl Into<String>, size: f32, color: Color, bold: bool) -> impl Bundle {
         let font = if bold { &self.bold } else { &self.regular };
         (
@@ -590,6 +568,10 @@ pub(super) fn render(
     windows: Query<&Window>,
     sim: Res<BattleSim>,
     assets: Res<HudAssets>,
+    (portraits, city): (
+        Res<crate::portraits::Portraits>,
+        Option<Res<crate::city::CityLayer>>,
+    ),
     icons: Res<crate::knack_icons::KnackIcons>,
     bindings: Res<Bindings>,
     input: Res<HudInput>,
@@ -653,6 +635,9 @@ pub(super) fn render(
     let margin = if tight { 8. } else { 18. };
     let ui = Layout {
         orchard: sim.is_orchard(),
+        portraits: city
+            .as_ref()
+            .map_or_else(|| portraits.clone(), |c| portraits.assigned(&c.campaign)),
         icons: &icons,
         assets: &assets,
         state,
@@ -688,6 +673,7 @@ pub(super) fn render(
 
 struct Layout<'a> {
     orchard: bool,
+    portraits: crate::portraits::Portraits,
     icons: &'a crate::knack_icons::KnackIcons,
     assets: &'a HudAssets,
     state: &'a Snapshot,
@@ -705,6 +691,23 @@ pub(super) fn floor_label(location: Option<sim::sites::Location>, level: Option<
     }
 }
 impl Layout<'_> {
+    fn portrait(
+        &self,
+        p: &mut ChildSpawnerCommands,
+        battle: &Battle,
+        unit: &sim::battle::Unit,
+        size: f32,
+    ) {
+        if unit.side() != Side::Squad {
+            return;
+        }
+        if let Some(id) = super::field_identity(battle, unit.id()) {
+            p.spawn(self.portraits.agent(id, size));
+        } else {
+            p.spawn(self.portraits.standalone(unit.id().0, self.orchard, size));
+        }
+    }
+
     fn founder(&self, unit: &sim::battle::Unit) -> Option<&'static str> {
         if !self.orchard || unit.side() != Side::Squad {
             return None;
@@ -775,8 +778,8 @@ impl Layout<'_> {
                         BackgroundColor(if active { tint } else { SLATE }),
                     ))
                     .with_children(|p| {
-                        if !self.tight && !self.orchard && !has_creature_rig(unit.kind()) {
-                            f.portrait(p, unit, 38.);
+                        if !self.tight && squad {
+                            self.portrait(p, battle, unit, if self.orchard { 30. } else { 38. });
                         }
                         p.spawn(Node {
                             align_items: AlignItems::Center,
@@ -1041,6 +1044,13 @@ impl Layout<'_> {
                 }
                 if let Some(b) = sim.battle().filter(|b| b.extraction_enabled()) {
                     self.departures(p, sim, b);
+                    if let Some(s)=b.third_shift(){
+                        let key=self.state.keys.label(Bind::Objective);
+                        p.spawn(f.label(format!("THIRD SHIFT  /  B42  [{key}]"),14.,GOLD,true));
+                        for (line,color) in super::shift::orders(sim,b,s) {
+                            p.spawn(f.label(line,14.,color,false));
+                        }
+                    }
                     if let Some(t)=b.two_taps(){self.passage(p,sim,b,t);}
                 }
                 if sim.is_orchard()
@@ -1123,7 +1133,8 @@ impl Layout<'_> {
                                 ));
                                 continue;
                             }
-                            p.spawn(f.label("BULWARK   /   Field study", 16., GOLD, true));
+                            let title = if sim.bulwark_breach() { "BULWARK   /   Breach" } else { "BULWARK   /   Field study" };
+                            p.spawn(f.label(title, 16., GOLD, true));
                             p.spawn(f.label("2×2 · House Amarant", 14., WHITE, true));
                             if let Some(agent) = squad_active(sim).and_then(|id| battle.unit(id)) {
                                 let (label, colour) = if u.plated_from(agent.pos()) {
@@ -1134,7 +1145,11 @@ impl Layout<'_> {
                                 p.spawn(f.label(label, 15., colour, true));
                             }
                             p.spawn(f.label(
-                                "Get behind the plates or break the blue tank, then the orange conduit.",
+                                if sim.bulwark_breach() {
+                                    "The rear is exposed. Electrified water under any one tile is lethal."
+                                } else {
+                                    "Get behind the plates or break the blue tank, then the orange conduit."
+                                },
                                 14.,
                                 WHITE,
                                 false,
@@ -1449,13 +1464,12 @@ impl Layout<'_> {
                     return;
                 }
                 let Some(unit) = active else { return };
-                if !self.orchard && self.state.size.x >= 760. {
-                    f.portrait(p, unit, if t { 40. } else { 58. });
+                if self.state.size.x >= 760. {
+                    self.portrait(p, battle, unit, if t { 40. } else { 58. });
                 }
                 let who = if squad { "AGENT" } else { "ENEMY" };
-                let name = unit
-                    .soldier()
-                    .map(|s| s.id.name())
+                let name = super::field_identity(battle, unit.id())
+                    .map(|id| id.name())
                     .or_else(|| self.founder(unit).map(str::to_owned));
                 let ap = battle.ap_units(unit.id());
                 p.spawn(column(0.)).with_children(|p| {

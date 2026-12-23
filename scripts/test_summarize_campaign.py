@@ -4,10 +4,10 @@ import csv
 from io import StringIO
 import unittest
 
-from summarize_campaign import POLICIES, cohorts
+from summarize_campaign import FILING_POLICIES, POLICIES, RECIPIENT_POLICIES, cohorts
 
 
-def sample(**changes):
+def sample(policies=POLICIES, **changes):
     # One colleague came back, another is still missing. The same patient
     # can be found on more than one dispatch.
     fields = dict(
@@ -20,7 +20,7 @@ def sample(**changes):
     stream = StringIO()
     writer = csv.DictWriter(stream, ["policy", *fields])
     writer.writeheader()
-    for policy in POLICIES:
+    for policy in policies:
         row = fields | changes if policy == "Discreet" else fields
         writer.writerow(dict(policy=policy, **row))
     stream.seek(0)
@@ -28,6 +28,18 @@ def sample(**changes):
 
 
 class CampaignTests(unittest.TestCase):
+    def test_matched_filings_exclude_different_dispatch_policies(self):
+        self.assertEqual(tuple(cohorts(sample(reversed(FILING_POLICIES)))), FILING_POLICIES)
+        for policies in [FILING_POLICIES[:-1], FILING_POLICIES + ("Political",)]:
+            with self.assertRaises(ValueError):
+                cohorts(sample(policies))
+
+    def test_recipients_require_all_seven_policies_and_no_controls(self):
+        self.assertEqual(tuple(cohorts(sample(reversed(RECIPIENT_POLICIES)))), RECIPIENT_POLICIES)
+        for policies in [RECIPIENT_POLICIES[:-1], RECIPIENT_POLICIES + ("Selective",)]:
+            with self.assertRaisesRegex(ValueError, "policy set"):
+                cohorts(sample(policies))
+
     def test_historical_csv(self):
         stream = StringIO("seed,policy,days,stalls\n" + "".join(
             f"1,{policy},25,0\n" for policy in POLICIES

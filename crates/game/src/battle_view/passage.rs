@@ -47,23 +47,27 @@ pub(super) fn gallery(
     materials: Option<ResMut<Assets<StandardMaterial>>>,
     gallery: Query<(Entity, &Gallery)>,
 ) {
-    let encounter = sim
-        .battle()
-        .and_then(Battle::two_taps)
-        .filter(|_| paused.is_none());
+    let battle = sim.battle().filter(|_| paused.is_none());
+    let present = battle.is_some_and(|b| b.two_taps().is_some() || b.third_shift().is_some());
     let mut placed = false;
     for (id, root) in &gallery {
-        if encounter.is_none() || root.0 != sim.generation() {
+        if !present || root.0 != sim.generation() {
             commands.entity(id).despawn();
         } else {
             placed = true;
         }
     }
-    if encounter.is_some()
+    if present
         && !placed
         && let (Some(mut meshes), Some(mut materials)) = (meshes, materials)
     {
-        build(&mut commands, sim.generation(), &mut meshes, &mut materials);
+        build(
+            &mut commands,
+            sim.generation(),
+            &mut meshes,
+            &mut materials,
+            battle.and_then(Battle::third_shift).is_some(),
+        );
     }
 }
 
@@ -76,11 +80,15 @@ pub(super) fn sync(
     paused: Option<Res<BattlePaused>>,
     mut heard: Local<Option<u64>>,
 ) {
-    let encounter = sim
-        .battle()
-        .and_then(Battle::two_taps)
-        .filter(|_| paused.is_none());
-    let destination = match encounter.map(|t| t.passage) {
+    let battle = sim.battle().filter(|_| paused.is_none());
+    let passage = battle.and_then(|b| {
+        b.two_taps().map(|t| t.passage).or_else(|| {
+            b.third_shift()?
+                .gallery(b.round_number())
+                .map(Passage::Walking)
+        })
+    });
+    let destination = match passage {
         Some(Passage::Walking(x)) => {
             if *heard != Some(sim.generation()) {
                 commands.insert_resource(crate::ambience::LiftCall);
@@ -119,6 +127,7 @@ fn build(
     generation: u64,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
+    below: bool,
 ) {
     let cube = meshes.add(Cuboid::default());
     let frame = materials.add(Color::srgb(0.09, 0.23, 0.26));
@@ -154,6 +163,19 @@ fn build(
             piece(&trim, [centre, 0.26, -0.04], [width, 0.07, 0.06]);
             piece(&frame, [centre, 0.29, -0.97], [width, 0.18, 0.06]);
             piece(&glass, [centre, 0.61, -0.97], [width, 0.46, 0.04]);
+            if below {
+                // Five brass slots on the clock housing, aligned to the roll bay.
+                let x = f32::from(LAST) + 0.5;
+                piece(&frame, [x, 1.13, -1.08], [1.02, 1.9, 0.14]);
+                piece(&trim, [x, 2.06, -1.04], [1.12, 0.10, 0.22]);
+                for slot in -2..=2 {
+                    piece(
+                        &light,
+                        [x + slot as f32 * 0.17, 1.85, -0.99],
+                        [0.1, 0.20, 0.04],
+                    );
+                }
+            }
             for i in LIFT..=LAST {
                 let x = f32::from(i) + 0.5;
                 piece(&trim, [x - 0.5, 0.75, -0.02], [0.035, 1.1, 0.04]);

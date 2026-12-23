@@ -8,6 +8,7 @@ use crate::{
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OpeningFile {
+    pub below: Option<crate::battle::shift::Report>,
     pub encounter: Option<crate::battle::taps::Encounter>,
     pub search: orchard::Search,
     pub disclosure: Disclosure,
@@ -36,9 +37,10 @@ impl Campaign {
         let district = location.building().district();
         city.mission = Some(MissionPlan {
             response: crate::city::ResponseRules::Original,
+            third_shift: None,
             two_taps: None,
             contact: None,
-            vatborn_escape: false,
+            graft: None,
             stoker: None,
             large_stoker: false,
             conditions: Some(city.conditions(district)),
@@ -75,6 +77,7 @@ impl Campaign {
     }
 }
 
+pub const EMERGENCY_DAY: u64 = 8;
 pub const FIRST_LEAD_DAY: u64 = 4;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Inspector {
@@ -99,6 +102,7 @@ pub enum Finding {
     Unconfirmed,
     LocalSearch,
     Safe,
+    Deceased,
     LowerRegister,
 }
 
@@ -124,6 +128,20 @@ impl Campaign {
                 Some(Disposition::HandledLocally) => Finding::LocalSearch,
                 Some(_) => Finding::Unconfirmed,
             },
+            Inspector::Das
+                if file
+                    .below
+                    .is_some_and(|r| r.das == crate::battle::shift::Das::Rescued) =>
+            {
+                Finding::Safe
+            }
+            Inspector::Das
+                if file
+                    .below
+                    .is_some_and(|r| r.das == crate::battle::shift::Das::Dead) =>
+            {
+                Finding::Deceased
+            }
             Inspector::Das if file.encounter.is_some_and(|e| e.ledger == Ledger::Secured) => {
                 Finding::LowerRegister
             }
@@ -134,6 +152,9 @@ impl Campaign {
     pub fn defer_passage_until(&mut self, day: u64) {
         self.next_lead = day.max(FIRST_LEAD_DAY);
     }
+    pub fn defer_shift_until(&mut self, day: u64) {
+        self.next_shift = day;
+    }
     pub(super) fn offer_passage(
         &mut self,
         free: &[DistrictId],
@@ -143,27 +164,44 @@ impl Campaign {
             return false;
         };
         let district = Building::Caisson.district();
-        if self.day() < self.next_lead
-            || !free.contains(&district)
-            || file
-                .encounter
-                .is_some_and(|t| t.passage != Passage::Waiting)
-        {
+        if !free.contains(&district) {
             return false;
         }
-        let location = Location::CONCOURSE;
-        let lead = if self.inspector_disposition() == Some(Disposition::Rescued) {
-            Lead::Okoro
+        let seen = file
+            .encounter
+            .is_some_and(|t| t.passage != Passage::Waiting);
+        let below = file.below.is_none()
+            && self.day() >= self.next_shift
+            && if seen {
+                self.day() >= self.next_lead
+            } else {
+                self.day() >= EMERGENCY_DAY
+            };
+        let (location, task, two_taps, third_shift) = if below {
+            (
+                Location::B42,
+                Task::Rescue,
+                None,
+                Some(crate::battle::shift::Brief::from_case(file.encounter)),
+            )
+        } else if !seen && self.day() >= self.next_lead {
+            let lead = if self.inspector_disposition() == Some(Disposition::Rescued) {
+                Lead::Okoro
+            } else {
+                Lead::Manifest
+            };
+            (Location::CONCOURSE, Task::Evacuation, Some(lead), None)
         } else {
-            Lead::Manifest
+            return false;
         };
         let stance = invitation(self.standing(crate::sites::CAISSON)).unwrap_or(Stance::Requested);
         self.incidents.insert(
             district,
             Incident {
-                task: Task::Evacuation,
-                two_taps: Some(lead),
-                vatborn_escape: false,
+                task,
+                two_taps,
+                third_shift,
+                graft: None,
                 location,
                 stance,
                 contact: None,

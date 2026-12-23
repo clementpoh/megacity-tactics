@@ -378,6 +378,35 @@ fn a_window_changes_from_the_same_commuter_to_one_moving_eye() {
     }
 }
 
+#[test]
+fn a_figure_without_an_identity_wears_no_extras() {
+    let mut app = app_with_models(state(vec![Unit::new(
+        UnitId(1),
+        Side::Squad,
+        at(2, 2),
+        10,
+        9,
+    )]));
+    let model = app
+        .world()
+        .resource::<AssetServer>()
+        .load(GltfAssetLabel::Scene(0).from_asset("models/public.glb"));
+    let visitor = app.world_mut().spawn(WorldAssetRoot(model)).id();
+    assert_eq!(wardrobe(&mut app, visitor), ["forelock"]);
+}
+
+/// The optional hair, glasses and scarf parts that this body shows.
+fn wardrobe(app: &mut App, body: Entity) -> Vec<&'static str> {
+    let mut parts = vec![
+        "forelock", "bob", "curls", "knot", "beard", "glasses", "scarf",
+    ];
+    parts.retain(|part| {
+        let node = wait_for_descendant(app, body, part);
+        *app.world().get::<Visibility>(node).unwrap() != Visibility::Hidden
+    });
+    parts
+}
+
 fn check_window_turn(seed: u64, expected: &str) {
     use sim::prototype_map::{WATER_MAIN_AT, prototype_civilians, prototype_map, prototype_units};
     use sim::windows::WINDOW_UNIT_BASE;
@@ -406,6 +435,8 @@ fn check_window_turn(seed: u64, expected: &str) {
         .0;
     let civilian_head = wait_for_descendant(&mut app, civilian, "head");
     assert!(named_descendant(&mut app, civilian, "window_eye").is_none());
+    let look = wardrobe(&mut app, civilian);
+    assert_eq!(look, ["forelock", "bob", "scarf"]);
     let mut sim = app.world_mut().resource_mut::<BattleSim>();
     for _ in 0..2 {
         sim.send(Command::AttackPart {
@@ -435,13 +466,20 @@ fn check_window_turn(seed: u64, expected: &str) {
     let head = wait_for_descendant(&mut app, window, "window_head");
     let eye = wait_for_descendant(&mut app, window, "window_eye");
     let face = wait_for_descendant(&mut app, window, "human_face");
+    // The Aperture keeps its hair, but nothing worn on the lost face.
+    for part in ["glasses", "beard"] {
+        assert!(named_descendant(&mut app, face, part).is_some(), "{part}");
+    }
     let forms =
         ["witness", "aperture", "hollow"].map(|name| wait_for_descendant(&mut app, window, name));
     let pose = |app: &App, part| *app.world().get::<Transform>(part).unwrap();
     let visible =
         |app: &App, part| *app.world().get::<Visibility>(part).unwrap() != Visibility::Hidden;
-    let scarf = wait_for_descendant(&mut app, window, "Scarf");
-    assert!(app.world().get::<Mesh3d>(scarf).is_some());
+    assert_eq!(
+        wardrobe(&mut app, window),
+        look,
+        "a turn changed their look"
+    );
     let held = pose(&app, head).rotation;
     assert!(visible(&app, face));
     assert!(!visible(&app, eye));
@@ -1583,6 +1621,14 @@ fn a_damaged_stall_frightens_the_shopper_then_collapses_and_resets() {
     };
     let root = stall_root(&mut app);
     let canopy = wait_for_descendant(&mut app, root, "cover_c");
+    let shopper_model = {
+        let world = app.world_mut();
+        world
+            .query_filtered::<Entity, With<CivilianMarker>>()
+            .single(world)
+            .unwrap()
+    };
+    wait_for_descendant(&mut app, shopper_model, "civilian lean");
     let parts = |app: &mut App, label: &str| {
         let world = app.world_mut();
         world
@@ -1596,8 +1642,21 @@ fn a_damaged_stall_frightens_the_shopper_then_collapses_and_resets() {
     let civilian = battle(&app).crowd().get(shopper).unwrap();
     assert_eq!(civilian.movement(), Movement::Fleeing);
     assert_eq!(civilian.fear(), Some(stall));
+    // The shopper ducks at the impact, then straightens up while waiting to run.
+    let lean = |app: &mut App| {
+        let body = parts(app, "civilian lean")[0];
+        let rotation = app.world().get::<Transform>(body).unwrap().rotation;
+        rotation.angle_between(Quat::IDENTITY)
+    };
+    let mut deepest = 0_f32;
+    for _ in 0..30 {
+        app.update();
+        deepest = deepest.max(lean(&mut app));
+    }
+    assert!(deepest > 0.2, "the shopper leaned {deepest}");
     // Once the first impact fades, the original canopy and its wear remain.
-    advance_frames(&mut app, 75);
+    advance_frames(&mut app, 45);
+    assert!(lean(&mut app) < 0.001);
     assert_eq!(named_descendant(&mut app, root, "cover_c"), Some(canopy));
     assert!(named_descendant(&mut app, root, "Surface wear").is_some());
     assert!(parts(&mut app, "Settling dust").is_empty());

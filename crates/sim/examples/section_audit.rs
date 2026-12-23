@@ -26,9 +26,10 @@ fn main() -> Result<(), String> {
         for task in Task::ALL {
             let plan = MissionPlan {
                 response: sim::city::ResponseRules::CURRENT,
+                third_shift: None,
                 two_taps: None,
                 contact: None,
-                vatborn_escape: false,
+                graft: None,
                 stoker: None,
                 large_stoker: false,
                 conditions: Some(Default::default()),

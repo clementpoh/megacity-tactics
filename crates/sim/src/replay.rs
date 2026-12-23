@@ -266,9 +266,12 @@ impl SimState {
         )
     }
 
-    pub(crate) fn field_vatborn(&mut self) {
+    pub(crate) fn field_graft(&mut self, kind: crate::city::Graft) {
         if let Some(battle) = &mut self.battle {
-            battle.field_vatborn();
+            match kind {
+                crate::city::Graft::Vatborn => battle.field_vatborn(),
+                crate::city::Graft::Bulwark => battle.field_bulwark(&self.grid),
+            }
         }
     }
 

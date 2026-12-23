@@ -30,8 +30,9 @@ Run `cargo run` and choose **New Campaign**. Choose **Continue** to resume the m
 4. **Choose a call.** Two cases open with their full two-day windows. Press **Esc** to leave HQ. **4** reviews the Caisson tunnels in Market ward. **Enter** sends the selected squad. Any team can rescue J. Okoro, including a replacement crew that missed the radio. The competing call and the wait action remain available. From this point, waiting and ordinary debriefs each advance one day.
 
 5. **Follow the investigation.** From day four, check Market ward for [Two Taps](#two-taps). Open **B** and choose Tomas’s **Record** to review the five names.
+6. **Go below.** Watch Market ward for [The Third Shift](#below--the-third-shift). Bring Das home and compare the clock with the names in the file.
 
-**Scripted walkthrough, 2026-12-22.** The [game test](../../crates/game/tests/morning_shift.rs) takes the register first, crosses the lift checkpoint, evacuates the arcade, brings all five agents home, files once and rescues Okoro. It reloads before and after filing, during the second dispatch and after each interaction in Two Taps. The [replacement squad tests](../../crates/sim/tests/two_taps.rs) cover the manifest, an expired call and the last lift. The [scenario tests](../../crates/sim/tests/orchard.rs) cover the radio, an abandoned search, a replacement dispatch, an expired lead and mixed casualty reports. The route script has full map knowledge. The time budgets below and whether a new player understands the choices still need a human playtest.
+**Scripted walkthrough, 2026-12-22.** The [game test](../../crates/game/tests/morning_shift.rs) takes the register first, crosses the lift checkpoint, evacuates the arcade, brings all five agents home, files once and rescues Okoro. It reloads before and after filing, during the second dispatch and after each interaction in Two Taps. It then secures the B42 roll, reloads, rescues Das and checks both safe inspectors and Tomas’s custody. A standalone run rescues Das after Tomas takes the roll. The [replacement squad tests](../../crates/sim/tests/two_taps.rs) cover the manifest, an expired call, the last lift, the B42 emergency and both outcomes at the clock. The [scenario tests](../../crates/sim/tests/orchard.rs) cover the radio, an abandoned search, a replacement dispatch, an expired lead and mixed casualty reports. The route script has full map knowledge. The time budgets below and whether a new player understands the choices still need a human playtest.
 
 ## Playable Orchard Row study
 
@@ -230,7 +231,27 @@ For a standalone run with a replacement squad use `cargo run -- --section two-ta
 
 Tomas moves one bay at each round end. He takes the departure ledger at the archive and leaves through the far lift after the last bay. Use the active agent’s menu at a marked bay. Right-click the agent or press **Enter** twice. Gold follows Tomas, blue marks the archive and red marks the far lift. **Follow signal** traces his destination to B42. **Secure ledger** copies the evidence before he reaches it. **Hold lift** stops him in the passage and recovers the ledger if he has it. Each action costs 1 AP. The trace, evidence, custody and evacuation are independent. The team can achieve all four, withdraw early or lose contact. The ledger establishes a later sighting of P. Das, leaving the inspector missing.
 
-A secured Tomas stays in custody. Later encounters and [reclamation](recovery.md#reclamation) remain planned. The bicentennial remains the climax of Act 1.
+A secured Tomas stays in custody. The investigation continues in [Below](#below--the-third-shift). [Reclamation](recovery.md#reclamation) remains planned. The bicentennial remains the climax of Act 1.
+
+## Below — The Third Shift
+
+Caisson has lost voice contact with the crew at the bottom of the excavation. Only the time clock still answers. On B42 a worker in a clean coat is checking the same joint for the third time.
+
+> P. Das · “I can come up when the morning shift gets here.”
+
+**Connected case.** Leave a city day between the sighting in Two Taps and the next available Market ward call. If the squad never made contact, an emergency can bring them below from day eight. Expired calls can return. The emergency leaves an unseen Tomas’s first encounter available.
+
+| What came home | What changes underground |
+| --- | --- |
+| Lift signal | The squad knows the west service entrance through the partition. |
+| Departure ledger | Mark Das’s inspection post immediately. Otherwise find the west time desk or search the floor. |
+| Tomas in custody | He volunteers the release code. The east gate starts open. He remains at HQ. |
+| Tomas seen and still free | He crosses the staff gallery, opens the east gate after three rounds and takes the master roll after seven unless the squad reaches it first. |
+| No sighting | The gate can be opened on site. The southern route and desk remain available. |
+
+**Field orders.** Find and evacuate P. Das. Step onto the west desk to look up the assignment or onto the north clock bay to preserve the master roll. Each shows all five inspectors clocking in at 06:42 every morning since Orchard Row. If Okoro is safe, the register has continued to record a person already home. The desk keeps a duplicate readout even if the master roll leaves. Preserve what was read, who took the original and Das’s fate independently at debrief. A rescue never clears the other crew entries. The sign-ins are evidence of an anomaly. Diagnosis and treatment come later.
+
+**Standalone playtest.** Choose **Below — The Third Shift** in Developer Playtests or run `cargo run -- --section third-shift`. Tomas is free and the team has neither the signal nor the ledger. Press **O** to cycle markers. Blue marks the desk, red the clock, gold the assigned post and green the exits. Check whether the player understands that the clock deadline affects the original roll alone. The seven-round timing still needs a human playtest.
 
 ## Playtest the chapter
 
