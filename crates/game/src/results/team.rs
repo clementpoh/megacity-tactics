@@ -2,6 +2,7 @@
 //! extraction. Identity, progress and assistance always follow the service ID.
 use super::{Assistance, Detail, MissionReport, ResultsPanel};
 use crate::{
+    battle_view::icons::Icon,
     knack_icons::KnackIcons,
     portraits::Portraits,
     symbols::{Mark, Ribbon, Symbol, Symbols},
@@ -28,9 +29,9 @@ pub(super) struct Entry {
     name: String,
     status: String,
     color: Color,
-    gains: Vec<String>,
+    gains: Vec<(Mark, String)>,
     knacks: Vec<(Knack, String, bool)>,
-    deeds: Vec<String>,
+    deeds: Vec<(Mark, String)>,
     ribbons: Vec<Ribbon>,
 }
 
@@ -95,19 +96,23 @@ impl Entry {
         if let Some(after) = service.after() {
             let old = before.proficiency;
             let new = after.proficiency;
-            for (name, from, to, mode) in [
-                ("Aim", before.aim, after.aim, false),
-                ("Toughness", before.toughness, after.toughness, false),
-                ("Quick", old.quick, new.quick, true),
-                ("Aimed", old.aimed, new.aimed, true),
-                ("Guard", old.guard, new.guard, true),
+            for (symbol, from, to) in [
+                (Symbol::Aim, before.aim, after.aim),
+                (Symbol::Toughness, before.toughness, after.toughness),
             ] {
                 if to > from {
-                    let mut gain = format!("{name} +{}", to - from);
-                    if mode {
-                        gain.push_str(&format!(" ({to}/{PROFICIENCY_CAP})"));
-                    }
-                    row.gains.push(gain);
+                    let gain = format!("{symbol:?} +{}", to - from);
+                    row.gains.push((Mark::Symbol(symbol), gain));
+                }
+            }
+            for (order, from, to) in [
+                (Icon::Quick, old.quick, new.quick),
+                (Icon::Aimed, old.aimed, new.aimed),
+                (Icon::Guard, old.guard, new.guard),
+            ] {
+                if to > from {
+                    let gain = format!("{order:?} +{} ({to}/{PROFICIENCY_CAP})", to - from);
+                    row.gains.push((Mark::Order(order), gain));
                 }
             }
             row.knacks = knack_gains(before.knacks, after.knacks);
@@ -118,10 +123,11 @@ impl Entry {
     pub(super) fn lines(self) -> Vec<String> {
         let mut lines = vec![format!("{} · {}", self.name, self.status)];
         if !self.gains.is_empty() {
-            lines.push(self.gains.join("   /   "));
+            let gains: Vec<_> = self.gains.into_iter().map(|(_, text)| text).collect();
+            lines.push(gains.join("   /   "));
         }
         lines.extend(self.knacks.into_iter().map(|(_, text, _)| text));
-        lines.extend(self.deeds);
+        lines.extend(self.deeds.into_iter().map(|(_, text)| text));
         lines
     }
 }
@@ -135,14 +141,14 @@ pub(super) fn entries(report: &MissionReport, contact: Option<sim::city::Contact
         for action in &report.assistance {
             match *action {
                 Assistance::Stabilised { helper, patient } if helper == id => {
-                    row.deeds
-                        .push(format!("{} stabilised {}", id.name(), patient.name()));
+                    let deed = format!("{} stabilised {}", id.name(), patient.name());
+                    row.deeds.push((Mark::Order(Icon::Stabilise), deed));
                 }
                 Assistance::EvacuatedStaff { helper } if helper == id => {
                     let person =
                         contact.map_or_else(|| "the staff member".to_string(), |c| c.name());
-                    row.deeds
-                        .push(format!("{} directed {person} to safety", id.name()));
+                    let deed = format!("{} directed {person} to safety", id.name());
+                    row.deeds.push((Mark::Order(Icon::DirectCivilians), deed));
                 }
                 _ => {}
             }
@@ -403,11 +409,20 @@ impl Sheet<'_> {
                     p.spawn(self.label(row.name, font + 3., WHITE, true));
                     p.spawn(self.label(row.status, font, row.color, true));
                 });
-                for deed in row.deeds {
-                    p.spawn(self.label(deed, font, MINT, true));
+                for (mark, deed) in row.deeds {
+                    self.marked(p, Some(mark), 0., &deed, font, MINT, true);
                 }
                 if !row.gains.is_empty() {
-                    p.spawn(self.label(row.gains.join("   ·   "), font, MUTED, false));
+                    p.spawn(Node {
+                        flex_wrap: FlexWrap::Wrap,
+                        column_gap: px(14),
+                        ..default()
+                    })
+                    .with_children(|p| {
+                        for (mark, gain) in row.gains {
+                            self.marked(p, Some(mark), 0., &gain, font, MUTED, false);
+                        }
+                    });
                 }
                 self.knack_labels(p, row.knacks, font);
                 for ribbon in row.ribbons {
