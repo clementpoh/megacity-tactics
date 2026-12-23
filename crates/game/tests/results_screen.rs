@@ -256,13 +256,24 @@ fn scrolling_a_long_debrief_leaves_the_map_camera_still() {
 fn the_debrief_marks_each_faction_and_figure() {
     use sim::{
         prototype_map::{DISTRICT_OWNER, WATER_MONOPOLY},
+        results::Assistance,
         sites::SENATE,
-        soldiers::{Roster, Service},
+        soldiers::{Proficiency, Roster, Service},
     };
     let mut app = app();
     let mut r = report(0);
-    let agent = Roster::default().members()[0].soldier;
-    r.soldiers.push(Service::returned(agent, 0, false));
+    let [agent, patient] = [0, 1].map(|i| Roster::default().members()[i].soldier);
+    let practice = Proficiency {
+        quick: 1,
+        aimed: 1,
+        guard: 1,
+    };
+    r.soldiers
+        .push(Service::returned_with_practice(agent, 3, false, practice));
+    r.assistance.push(Assistance::Stabilised {
+        helper: agent.id,
+        patient: patient.id,
+    });
     r.collateral = BTreeMap::from([(WATER_MONOPOLY, 40), (DISTRICT_OWNER, 20)]);
     r.faction_witnesses = BTreeMap::from([(SENATE, 1)]);
     app.world_mut().resource_mut::<MissionResults>().0 = Some(r);
@@ -301,4 +312,14 @@ fn the_debrief_marks_each_faction_and_figure() {
     assert_eq!(mark("Scrutiny"), Some("Scrutiny"));
     assert_eq!(mark("Cost to cover up"), Some("Funds"));
     assert_eq!(mark("Adds 0"), Some("Heat"));
+    for (gain, symbol) in [
+        ("Aim +", "Aim"),
+        ("Toughness +", "Toughness"),
+        ("Quick +", "Quick order"),
+        ("Aimed +", "Aimed order"),
+        ("Guard +", "Guard order"),
+        ("Mara stabilised", "Stabilise order"),
+    ] {
+        assert_eq!(mark(gain), Some(symbol));
+    }
 }
