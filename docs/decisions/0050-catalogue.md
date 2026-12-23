@@ -1,7 +1,7 @@
 # 0050. One set of cards for the in-game Catalogue and the rules reference
 
 - Date: 2026-12-22
-- Status: proposed
+- Status: accepted for the shared facts and the generated reference, both built 2026-12-23. The in-game Catalogue is proposed.
 
 ## Context
 
@@ -22,7 +22,7 @@ Option 3.
 - **Facts live in `sim`.** Each card lists typed facts, such as HP or rounds, read from the same constants the rules use. The game words them, as [ADR 0006](0006-simulation-boundaries.md) requires for events.
 - **New kinds cannot be forgotten.** Creatures, surfaces and clouds map to cards through a `match` with no catch-all arm, so adding a kind fails to compile until someone gives it a card or states that it has none.
 - **Descriptions contain no digits.** They live in the game crate, also matched exhaustively. A test rejects digits, so every number comes from a fact.
-- **The reference is generated.** A `sim` example writes `docs/design/reference.md`, with a link from each card to its decision record. A `sim` test fails when the committed page is out of date, so hosted CI catches it.
+- **The reference is generated.** A `sim` example writes `docs/design/reference.md`, with a link from each card to its decision record. A `sim` test fails when the committed page is out of date, so hosted CI catches it. Each fact names its [rules ledger](../design/implemented.md) row, and a test requires that row to be Built.
 - **Creature cards fill in by stages.** Seeing a creature, seeing what it does, defeating a number of them and studying it each add lines, under [these rules](../design/interface/catalogue.md#how-a-creatures-card-fills-in). The count never reveals a research finding. Tactical hints use the same earned lines, while forecasts and warnings always show.
 - **Progress is derived.** The battle collects the kinds and behaviours the squad has seen and the creatures defeated, and the campaign keeps them at debrief. They stay outside the state hash. Restoring a save replays its missions, which rebuilds the progress, so the journal format does not change.
 - **The player sees only earned cards,** under the [rules for when a card appears](../design/interface/catalogue.md#when-a-card-appears).

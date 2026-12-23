@@ -2,7 +2,7 @@
 
 [Design guide](../README.md) · [ADR 0050](../../decisions/0050-catalogue.md) · [Tactical UX](tactical-ux.md) · [Research](../research.md)
 
-**Proposal, not built.** An in-game encyclopedia, in the spirit of X-COM's UFOpaedia. The same data generates a rules reference for development.
+**Proposal.** An in-game encyclopedia, in the spirit of X-COM's UFOpaedia. The same data generates the [rules reference](../reference.md) for development, which is **built**. The in-game Catalogue is not.
 
 At headquarters it is the founding office's card catalogue, a cabinet of typed cards the Bureau adds to as it learns. It is separate from the [sealed archive](../research.md#the-archive-4), which stays locked behind its cipher stages, and from [evidence files](../evidence.md), which follow one case.
 
@@ -13,7 +13,7 @@ At headquarters it is the founding office's card catalogue, a cabinet of typed c
 | Shows | Cards the Bureau has earned | Every card, including spoilers |
 | Numbers | Read from the simulation | Read from the simulation |
 | Words | A short description in the Bureau's voice | A link to the decision record |
-| Lives | Headquarters, and **Look up** in a mission | `docs/design/reference.md`, generated and committed |
+| Lives | Headquarters, and **Look up** in a mission | [`reference.md`](../reference.md), generated and committed |
 
 The reference says what a rule's numbers are now. The [decision records](../../decisions/README.md) keep the reasons, and the [rules ledger](../implemented.md) keeps what is built and tested.
 
@@ -59,14 +59,14 @@ Clement, 2026-12-22: parts of a card should appear only after certain research, 
 
 Ten cards: the carbine, five creatures (Silt, Window, Stoker, Bulwark, Vatborn) and four surfaces (water, live water, fire, steam). The Vatborn escape and Bulwark breach give the campaign its encounters with the two Amarant creatures.
 
-1. **Reference first.** Gather the facts in the simulation and generate the development page. This is useful without any interface.
+1. **Reference first (built).** The [ten cards](../reference.md) come from `catalogue.rs` in the simulation. A test fails when the page is out of date.
 2. **Catalogue second.** Record sightings, observations and defeats, then add the headquarters page and **Look up** in the tile menu.
 
 Knacks, city systems and fixtures are the next candidates. Faction and history cards can wait until the story text settles.
 
 ## What the code has today
 
-Checked on `main` at `dbc490e`, 2026-12-22.
+Checked on `main` at `dbc490e`, 2026-12-22, before the reference was built.
 
 | Data | State | Work needed |
 | --- | --- | --- |
