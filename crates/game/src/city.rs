@@ -385,8 +385,8 @@ fn city_keys(
                     OfficePage::Rooms(_)
                     | OfficePage::Returnees
                     | OfficePage::Memorial(_)
-                    | OfficePage::Person(_)
-                    | OfficePage::Catalogue(_),
+                    | OfficePage::Catalogue(_)
+                    | OfficePage::Person(_),
                 ) => selection.office = OfficePage::Roster,
                 _ => selection.screen = Screen::Map,
             }
@@ -437,8 +437,8 @@ fn city_keys(
                 selection.office = OfficePage::Memorial(0);
                 return;
             }
-            if let Some(Action::Catalogue(card)) = click {
-                selection.office = OfficePage::Catalogue(card);
+            if let Some(Action::Catalogue(topic)) = click {
+                selection.office = OfficePage::Catalogue(topic);
                 return;
             }
             if let Some(Action::History(id, page)) = click {
@@ -477,8 +477,8 @@ fn city_keys(
                         let step = if next { 1 } else { pages - 1 };
                         OfficePage::History(id, (page + step) % pages)
                     }
-                    OfficePage::Catalogue(card) => {
-                        OfficePage::Catalogue(hud::adjacent_card(&city.campaign, card, next))
+                    OfficePage::Catalogue(topic) => {
+                        OfficePage::Catalogue(hud::adjacent_topic(&city.campaign, topic, next))
                     }
                     OfficePage::Person(id) => hud::adjacent_file(&city.campaign, id, next),
                     OfficePage::Roster if previous => {
@@ -1848,7 +1848,10 @@ mod tests {
         click(&mut reader, Action::Office);
         let first = hud_text(&mut reader);
         assert!(!first.iter().any(|t| t.contains("Bulwark")));
-        click(&mut reader, Action::Catalogue(Card::Vatborn));
+        click(
+            &mut reader,
+            Action::Catalogue(hud::Topic::Card(Card::Vatborn)),
+        );
         let page = hud_text(&mut reader);
         for line in [
             "Vatborn",

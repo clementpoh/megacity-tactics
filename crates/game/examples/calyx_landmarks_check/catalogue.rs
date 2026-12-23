@@ -1,4 +1,4 @@
-//! The card catalogue on day one, then after a campaign that has met three creatures.
+//! The card catalogue on day one, then every page after a campaign that has met three creatures.
 use super::*;
 use bevy::ui::UiGlobalTransform;
 use sim::{
@@ -87,6 +87,9 @@ fn veteran() -> Campaign {
     c
 }
 
+/// Eight cards and every article, six frames each.
+const END: usize = 114 + 6 * 36 + 5;
+
 pub fn drive(
     mut frame: Local<usize>,
     (mut keys, mut mouse): (
@@ -106,17 +109,25 @@ pub fn drive(
     match *frame {
         80 => keys.press(KeyCode::Escape),
         52 => keys.press(KeyCode::KeyB),
-        60 | 100 | 120 => {
-            let label = if *frame == 120 { "Stoker" } else { "Catalogue" };
-            let (_, at) = labels.iter().find(|(t, _)| t.0 == label).expect(label);
+        60 | 100 => {
+            let (_, at) = labels
+                .iter()
+                .find(|(t, _)| t.0 == "Catalogue")
+                .expect("the headquarters button");
             window.set_physical_cursor_position(Some(at.translation.as_dvec2()));
         }
-        61 | 101 | 121 => mouse.press(MouseButton::Left),
+        61 | 101 => mouse.press(MouseButton::Left),
         82 => city.campaign = veteran(),
-        59 | 75 | 95 | 115 | 135 => capture(&mut commands, &camera, &out, *frame),
-        145 => {
+        59 | 75 | 95 => capture(&mut commands, &camera, &out, *frame),
+        n if n > END => {
             exit.write(AppExit::Success);
         }
+        // Turn every page, leaving each picture time to load.
+        n if n >= 110 => match n % 6 {
+            0 => capture(&mut commands, &camera, &out, n),
+            1 if n < END - 6 => keys.press(KeyCode::ArrowRight),
+            _ => {}
+        },
         _ => {}
     }
 }

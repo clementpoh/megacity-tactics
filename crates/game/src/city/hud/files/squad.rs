@@ -20,7 +20,16 @@ impl Layout {
         commands: &mut Commands,
         build: impl FnOnce(&mut ChildSpawnerCommands),
     ) {
-        let width = (self.size.x - self.margin * 2.).min(630.);
+        self.wide_sheet(commands, 630., build);
+    }
+
+    pub(super) fn wide_sheet(
+        &self,
+        commands: &mut Commands,
+        width: f32,
+        build: impl FnOnce(&mut ChildSpawnerCommands),
+    ) {
+        let width = (self.size.x - self.margin * 2.).min(width);
         commands
             .spawn((
                 CityPanel,

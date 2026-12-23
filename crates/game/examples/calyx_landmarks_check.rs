@@ -9,6 +9,7 @@
 //! Use `disclosure` with a fresh directory for the filing desk and its final record.
 //! Use `title` with a fresh output directory for the menu, settings and first tram stop.
 //! Use `catalogue` for the card catalogue with nothing met, then with full creature cards.
+//! Use `exhibits` with a square size for the Catalogue's carbine and hazard stills.
 //! Use `playtests` for city and trial controls, including a remapped shortcut.
 //! Use `amarant` to see the Glasshouse deployment and both terrain views.
 //! Use `areas` instead for one front section per area in registry order.
@@ -36,6 +37,8 @@ mod boulevards;
 mod caisson;
 #[path = "calyx_landmarks_check/catalogue.rs"]
 mod catalogue;
+#[path = "calyx_landmarks_check/exhibits.rs"]
+mod exhibits;
 #[path = "calyx_landmarks_check/glasshouse.rs"]
 mod glasshouse;
 #[path = "calyx_landmarks_check/market.rs"]
@@ -127,6 +130,11 @@ fn main() {
     }
     if matches!(mode.as_deref(), Some("senate" | "senate-vote")) {
         senate::setup(&mut app, mode.as_deref() == Some("senate-vote"));
+        app.run();
+        return;
+    }
+    if mode.as_deref() == Some("exhibits") {
+        exhibits::setup(&mut app);
         app.run();
         return;
     }
