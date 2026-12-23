@@ -48,7 +48,7 @@ use std::collections::BTreeMap;
 use crate::disclosure::{Filing, Route, Support};
 use crate::factions::{Deployment, Politics};
 use crate::grid::FactionId;
-use crate::headquarters::{Headquarters, Room, RoomStatus};
+use crate::headquarters::{Headquarters, Order, Room, RoomStatus};
 use crate::heat::{DistrictHeat, DistrictId, Fallout, HOURS_PER_DAY};
 use crate::objectives::Task;
 use crate::pressure::{self, Conditions, Pressure};
@@ -252,6 +252,13 @@ pub enum CityEvent {
     HeatOrganCatalogued,
     TeamSent(Deployment),
     RoomOpened(Room),
+    /// The crew finished digging the level at this depth below the house.
+    LevelDug(u8),
+    /// A room opened in a bay below the house.
+    BayBuilt {
+        depth: u8,
+        room: Room,
+    },
     /// A new incident needs the agency.
     IncidentOpened {
         location: Location,
@@ -590,20 +597,45 @@ impl Campaign {
     }
     /// Pay once on approval. Failed orders spend neither time nor funding.
     pub fn restore(&mut self, room: Room) -> Result<(), CityError> {
+        self.commission_works(Order::Restore(room))
+    }
+    /// Dig the next level below the house.
+    pub fn dig(&mut self) -> Result<(), CityError> {
+        self.crew_free()?;
+        let order = self
+            .headquarters
+            .next_dig()
+            .ok_or(CityError::RoomUnavailable)?;
+        self.commission_works(order)
+    }
+    /// Build a room in the first free bay of a dug level.
+    pub fn build(&mut self, depth: u8, room: Room) -> Result<(), CityError> {
+        self.crew_free()?;
+        let bay = self
+            .headquarters
+            .free_bay(depth)
+            .ok_or(CityError::RoomUnavailable)?;
+        self.commission_works(Order::Build { depth, bay, room })
+    }
+    fn crew_free(&self) -> Result<(), CityError> {
         if self.mission.is_some() {
             return Err(CityError::MissionUnderway);
         }
-        if self.headquarters.project().is_some() {
+        if self.headquarters.busy() {
             return Err(CityError::CrewBusy);
         }
-        if self.headquarters.status(room, self.day()) != RoomStatus::Available {
+        Ok(())
+    }
+    fn commission_works(&mut self, order: Order) -> Result<(), CityError> {
+        self.crew_free()?;
+        if !self.headquarters.allows(order, self.day()) {
             return Err(CityError::RoomUnavailable);
         }
-        if self.funding < room.price() {
+        if self.funding < order.price() {
             return Err(CityError::InsufficientFunds);
         }
-        self.headquarters.start(room, self.day());
-        self.funding -= room.price();
+        self.headquarters.start(order, self.day());
+        self.funding -= order.price();
         Ok(())
     }
 
@@ -1172,8 +1204,13 @@ impl Campaign {
         self.funding = self.funding.saturating_add(amount);
         events.push(CityEvent::GrantPaid { amount });
 
-        if let Some(room) = self.headquarters.advance(self.day()) {
-            events.push(CityEvent::RoomOpened(room));
+        match self.headquarters.advance(self.day()) {
+            Some(Order::Restore(room)) => events.push(CityEvent::RoomOpened(room)),
+            Some(Order::Dig(depth)) => events.push(CityEvent::LevelDug(depth)),
+            Some(Order::Build { depth, room, .. }) => {
+                events.push(CityEvent::BayBuilt { depth, room });
+            }
+            None => {}
         }
         let mut reopened = Vec::new();
         for (district, days) in self.closed.iter_mut() {

@@ -99,8 +99,9 @@ impl Campaign {
     /// Places in use, and places there are.
     pub fn containment(&self) -> (u32, u32) {
         let used = self.captives.iter().map(|c| c.places()).sum();
-        let open = self.headquarters.status(Room::Containment, self.day()) == RoomStatus::Open;
-        (used, if open { CONTAINMENT_PLACES } else { 0 })
+        // Each containment room, in the house or a bay below it, holds the same.
+        let rooms = self.headquarters.count(Room::Containment);
+        (used, rooms.saturating_mul(CONTAINMENT_PLACES))
     }
 
     /// Captives with nowhere to stay have to be settled before the day can go on.
