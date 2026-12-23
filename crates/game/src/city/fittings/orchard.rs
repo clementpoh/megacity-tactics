@@ -254,11 +254,12 @@ fn lift(m: &mut Batch) {
 // Out of service. Ribbed jade shutters fill all four sides of the frame.
 fn shutters(m: &mut Batch) {
     for s in [-1., 1.] {
-        let x = s * 0.415;
-        m.block(v(x, 0.91, -0.045), v(0.14, 1.44, 0.7), 0., REED);
+        let x = s * 0.43;
+        // Cover the plain frame of the shutter model underneath.
+        m.block(v(x, 0.91, -0.02), v(0.15, 1.44, 0.74), 0., REED);
         for j in 0..7 {
             m.disk(
-                v(x + s * 0.07, 0.19, -0.34 + j as f32 * 0.098),
+                v(x + s * 0.07, 0.19, -0.32 + j as f32 * 0.098),
                 0.014,
                 1.42,
                 COPPER,
