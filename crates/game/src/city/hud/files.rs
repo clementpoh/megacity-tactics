@@ -839,11 +839,11 @@ impl Layout {
                 self.button(p, Action::Previous, "‹");
                 p.spawn(column(2.)).with_children(|p| {
                     p.spawn(self.label(
-                        format!(
-                            "VIGIL    /    {:02}    OF    {:02}",
-                            index + 1,
-                            office::VIEWS
-                        ),
+                        if index == 0 {
+                            "VIGIL    /    OVERVIEW".to_owned()
+                        } else {
+                            format!("VIGIL    /    {index:02}    OF    {:02}", office::VIEWS - 1)
+                        },
                         12.,
                         GOLD,
                         true,
@@ -929,7 +929,8 @@ impl Layout {
                     true,
                 ));
                 rule(p);
-                p.spawn(self.label("01    Dispatch open    /    Archive sealed", 15., INK, true));
+                p.spawn(self.label("01   Dispatch · Briefing · Archive sealed", 14., INK, true));
+                p.spawn(self.label("02   Infirmary      03   Evidence office", 14., INK, true));
                 for (i, room) in Room::ALL.into_iter().enumerate() {
                     let state = hq.status(room, c.day());
                     p.spawn(Node {

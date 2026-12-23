@@ -35,6 +35,7 @@ Each row tracks one rule from a decision record. **Built** means implemented wit
 | 0033.sites | Addresses round-trip with distinct accessible layouts | Built | `sites.rs` `venues.rs` | `every_address_round_trips_and_all_mission_occupants_can_reach_an_exit` | 2026-12-19 |
 | 0033.wards | Service runs, water, staff and civilian routines vary across districts | Built | `venues.rs` | `district_services_and_crowds_follow_the_address` | 2026-12-19 |
 | 0033.office | One crew restores funded rooms during waits and missions | Built | `headquarters.rs` `city.rs` | `restoration_is_paid_once_and_runs_during_waits_and_missions` | 2026-12-19 |
+| 0033.tour | Tour all nine rooms without spending a day or changing work orders | Built | `office.rs` `city.rs` | `vigil_tour_pages_through_the_live_rooms_without_advancing_the_campaign` | 2026-12-23 |
 | 0012.raise | Burning fire raises scrutiny once a round, however many cells burn | Built | `scrutiny.rs` | `each_round_ending_with_fire_adds_one_however_many_cells_burn` | 2026-12-19 |
 | 0012.heat | A mission's scrutiny adds to its district and decays a day at a time | Built | `heat.rs` | `a_mission_adds_its_scrutiny_to_its_district_only`, `heat_decays_one_a_day_and_stops_at_zero` | 2026-12-19 |
 | 0012.press | The press clock calls the press at a threshold during a mission | Built | `scrutiny.rs`, `civilians.rs` | `no_press_below_the_threshold`, `the_press_is_dispatched_at_the_threshold_and_arrives_after_its_travel` | 2026-12-19 |

@@ -79,13 +79,21 @@ See [ADR 0035](../decisions/0035-mission-consequences.md#campaign-recipients) fo
 
 ## Headquarters
 
-Press **B** to see VIGIL. The restoration ledger and staff list flank the office. Choose **Tour** or press **Enter** to see the whole cutaway. Use the arrows to visit Dispatch, the sealed archive and the four rooms below. **Esc** returns to the ledger. Looking around leaves the campaign clock alone.
+Press **B** to see VIGIL. The restoration ledger and staff list flank the office. Choose **Tour** or press **Enter** to see the whole cutaway. Each floor has three equal bays. Use the arrows to visit all nine rooms in floor order. **Esc** returns to the ledger. Looking around leaves the campaign clock alone.
+
+| Floor | Left | Centre | Right |
+| --- | --- | --- | --- |
+| Ground | Dispatch | Briefing room | Sealed archive |
+| Basement 1 | Quarters | Infirmary | Workshop |
+| Basement 2 | Laboratory | Evidence office | Containment |
+
+Dispatch and all three centre rooms are open on day one. The briefing room counts districts with active incidents, the infirmary counts agents still recovering and the evidence office counts creature files in the [catalogue](interface/catalogue.md). These rooms have no fees or assigned staff.
 
 At Dispatch a cup of tea still steams beside an envelope and stamp. The Bureau’s paper tick covers part of the old crest. Brass keys hang beside it. Once the Workshop and Containment open, steam rises from the kettle and bubbles move past the gauges. These details give the office a rhythm while the campaign clock is stopped.
 
 Crates and dust sheets mark rooms awaiting work. A ladder and work light appear when the crew arrives. The furnishings and lamps change when the room opens. After [The Morning Shift](opening-chapter.md#play-the-connected-campaign), look for a folded blanket and photograph on Tomas’s bunk in the restored Quarters. Below Containment, the sealed lift hints at deeper floors. It has no controls or work order. The [office studies](../../art/concepts/README.md#vigil) show the architectural references.
 
-Dispatch starts open. One crew restores rooms as days pass. The Workshop shortens later two-day jobs. Quarters unlock the Laboratory, which unlocks Containment. The [restoration table](../decisions/0033-city-sites-and-restoration.md#the-inherited-office) gives costs and durations. The archive stays sealed.
+One crew restores the four basement rooms in the wings as days pass. The Workshop shortens later two-day jobs. Quarters unlock the Laboratory, which unlocks Containment. The [restoration table](../decisions/0033-city-sites-and-restoration.md#the-inherited-office) gives costs and durations. The archive stays sealed.
 
 A successful Stoker case can supply tissue for the [heat organ study](research.md#heat-organ-study). From day 4, the first free Terrace ward slot after personal introductions can bring a [Vatborn escape](../decisions/0047-vatborn.md#isolation-wing-escape). A win lets you return the body for payment and standing or keep it for [U3](research.md#vatborn-tissue). From day 10 after that call ends, watch for the [Bulwark breach](../decisions/0046-bulwark.md#packing-bay-breach) at the Glasshouse packing bay. Completing U3 gives advance warning of the creature’s vulnerabilities. The [evidence file](evidence.md) explores what keeping a mission document might mean later.
 
