@@ -735,8 +735,7 @@ fn content(
                                 color
                             };
                             let key = keys.key(key);
-                            let small =
-                                width < 380. || crate::controls::label(key).chars().count() > 2;
+                            let small = width < 380. || keycap::length(key) > 2;
                             p.spawn(row(4.)).with_children(|p| {
                                 f.icon(p, item.icon, if small { 16. } else { 20. }, tint);
                                 p.spawn(f.label(
@@ -793,7 +792,7 @@ fn content(
                         Pick::Confirm,
                         Icon::Confirm,
                         &format!("Confirm {}", item.name),
-                        "Enter",
+                        "",
                         MINT,
                     );
                 } else {

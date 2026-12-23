@@ -215,6 +215,7 @@ pub(crate) fn arrow_rotation(key: KeyCode) -> Option<f32> {
     }
 }
 
+/// Only `keycap.rs` may draw this. Screens pass the key itself to a keycap.
 pub(crate) fn label(key: KeyCode) -> &'static str {
     use KeyCode::*;
     match key {
@@ -261,9 +262,6 @@ impl Bindings {
             .copied()
             .unwrap_or_else(|| b.default_key())
     }
-    pub fn label(&self, b: Bind) -> &'static str {
-        label(self.key(b))
-    }
     pub fn pressed(&self, keys: &ButtonInput<KeyCode>, b: Bind) -> bool {
         keys.any_just_pressed(pair(self.key(b)))
     }
@@ -277,8 +275,7 @@ impl Bindings {
                 .find(|&&o| o != b && o.scope() == b.scope() && self.key(o) == self.key(b))
             {
                 return Err(format!(
-                    "{} already used · {} / {}",
-                    self.label(b),
+                    "Key already used · {} / {}",
                     b.title(),
                     other.title()
                 ));
