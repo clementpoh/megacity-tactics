@@ -27,6 +27,7 @@ mod view;
 use bevy::prelude::*;
 use hud::{Action, OfficePage, Screen, Selection};
 use sim::city::{Campaign, CityError, CityEvent, Graft};
+use sim::disclosure::{Filing, Route, Support};
 use sim::heat::{EXPOSE_AT, INQUIRY_AT};
 use sim::results::{Disclosure, Stance};
 
@@ -166,6 +167,11 @@ fn city_keys(
             }
             return;
         }
+        if selection.recipients && (keys.just_pressed(BACK) || click == Some(Action::Back)) {
+            keys.clear_just_pressed(BACK);
+            selection.recipients = false;
+            return;
+        }
         if recovered && (click == Some(Action::ChangeSpecimen) || keys.just_pressed(BACK)) {
             // The tactical pause menu also handles Escape later in Update.
             keys.clear_just_pressed(BACK);
@@ -175,29 +181,50 @@ fn city_keys(
         if !recovered && selection.specimen.is_some() {
             selection.specimen = None;
         }
-        let choice = match click {
-            Some(Action::Debrief(policy)) => Some(policy),
-            _ if keys.just_pressed(CONFIRM) || pressed(DISTRICTS[0]) => Some(Disclosure::Suppress),
-            _ if pressed(DISTRICTS[1]) => Some(Disclosure::Selective),
-            _ if pressed(DISTRICTS[2]) => Some(Disclosure::Publish),
-            _ => None,
+        let Some(preview) = results.0.as_ref() else {
+            if selection.recipients {
+                selection.recipients = false;
+            }
+            return;
         };
-        if let Some(policy) = choice
-            && results.0.is_some()
+        let filing = if selection.recipients {
+            let recipient = match click {
+                Some(Action::Recipient(route)) => Some(route),
+                _ => Route::RECIPIENTS
+                    .into_iter()
+                    .zip(DISTRICTS)
+                    .find_map(|(route, key)| pressed(key).then_some(route)),
+            };
+            recipient.map(Filing::Testimony)
+        } else {
+            let policy = match click {
+                Some(Action::Debrief(policy)) => policy,
+                _ if keys.just_pressed(CONFIRM) || pressed(DISTRICTS[0]) => Disclosure::Suppress,
+                _ if pressed(DISTRICTS[1]) => Disclosure::Selective,
+                _ if pressed(DISTRICTS[2]) => Disclosure::Publish,
+                _ => return,
+            };
+            if policy == Disclosure::Selective && preview.has_testimony() {
+                selection.recipients = true;
+                return;
+            }
+            Filing::from_policy(preview, policy)
+        };
+        if let Some(filing) = filing
             && let Some(dispatch) = sim.as_deref().and_then(|battle| battle.dispatch(plan))
             && let Some(report) = dispatch.report()
-            && (report.cover_up_cost > 0 || policy == Disclosure::Suppress)
         {
             let outcome = city
                 .campaign
-                .file_report(&report, policy, selection.specimen);
+                .file_report(&report, filing, selection.specimen);
             let success = outcome.is_ok();
             city.record(outcome);
             if success {
                 if let Some(slot) = save.as_mut() {
-                    slot.complete(dispatch, policy, selection.specimen);
+                    slot.complete(dispatch, filing, selection.specimen);
                 }
                 results.0 = None;
+                selection.recipients = false;
                 selection.specimen = None;
                 selection.reset_news();
                 if plan.is_opening() {
@@ -673,6 +700,21 @@ pub fn city_lines(city: &CityLayer, names: &FactionNames) -> Vec<String> {
     lines
 }
 
+fn support_text(support: Support) -> String {
+    use sim::disclosure::{PANORAMA_CREDIT, PAX_ASSISTANCE, SENATE_PROTECTION};
+    match support {
+        Support::PaxLead => {
+            format!("Next mission · Pax reduces mission heat by up to {PAX_ASSISTANCE}")
+        }
+        Support::SourceProtection => {
+            format!("Next mission · Panorama covers up to {PANORAMA_CREDIT} in witness costs")
+        }
+        Support::SenateCover => {
+            format!("Next mission · Senate covers up to {SENATE_PROTECTION} of an exposé cut")
+        }
+    }
+}
+
 /// One event, as a line of news.
 pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
     let district = |id| c.district(id).map_or("Unknown district", |d| d.name);
@@ -753,6 +795,39 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
             location.title(),
             signed(standing)
         ),
+        CityEvent::Testimony { route, host } => {
+            let host = names.name(host);
+            match route {
+                Route::Suppress => format!(
+                    "The Bureau kept witness accounts private. {host} welcomed our discretion."
+                ),
+                Route::Pax => format!(
+                    "Pax Mutual received a named referral from the {host} case. {}",
+                    support_text(Support::PaxLead)
+                ),
+                Route::Panorama => format!(
+                    "Panorama reported on the {host} case without identifying the source. {}",
+                    support_text(Support::SourceProtection)
+                ),
+                Route::Senate => format!(
+                    "The Senate sealed the {host} brief and paid {}. {}",
+                    sim::disclosure::SENATE_STIPEND,
+                    support_text(Support::SenateCover)
+                ),
+                Route::Publish => format!(
+                    "The Bureau put horror testimony from the {host} case on the public record."
+                ),
+            }
+        }
+        CityEvent::SupportSettled { support, saved } => match support {
+            Support::PaxLead => format!("Pax lead closed. Avoided {saved} mission heat."),
+            Support::SourceProtection => {
+                format!("Panorama protected its source. Witness costs reduced by {saved}.")
+            }
+            Support::SenateCover => {
+                format!("Senate protection ended. Exposé cut reduced by {saved}.")
+            }
+        },
         CityEvent::MissionDebriefed {
             location,
             district: _,
@@ -811,6 +886,7 @@ pub fn explain(e: CityError) -> &'static str {
         CityError::DistrictClosed => "a Pax Mutual inquiry keeps us out",
         CityError::MissionUnderway => "a mission is under way",
         CityError::NoMission => "no mission to debrief",
+        CityError::NoTestimony => "no witness testimony for this filing",
         CityError::MissionUnfinished => "the mission has not ended",
     }
 }

@@ -33,6 +33,8 @@ cargo run -- --replay playtests/<recording>.jsonl
 
 ## Playtests
 
+Try [The Glasshouse files](docs/design/playtests/disclosure.md) under **Developer Playtests → Next page → Selective disclosure**. File three reports and see who gets the evidence.
+
 Choose **Developer Playtests** on the title screen to practise without opening a campaign. The list includes The Morning Shift, Orchard Row, Two Taps, Below — The Third Shift, creature encounters and city sections. Use **Next page** to browse and **Esc** to go back. **Esc** at the tram stop leaves the standalone Morning Shift.
 
 Choose **Political missions** for the checkpoints below. From a running campaign’s city map, click **Playtests** or press **Enter** to open the same list. Click a row or press its displayed key.
@@ -65,6 +67,8 @@ price, victory payment, added heat and projected funds, heat, secrecy and spread
 | **Enter** or **1** | Suppress | Full witness and injury bill | 0 |
 | **2** | Selective disclosure | Half, rounded up | 1 |
 | **3** | Publish | Free | 3 |
+
+With witness testimony, **2** opens [three recipient previews](docs/design/campaign.md#who-gets-the-testimony). Press **1** for a named Pax referral, **2** for an anonymous Panorama story or **3** for a sealed Senate brief. **Esc** returns without filing. Your choice helps on the next mission. With injuries alone, **2** files immediately.
 
 Without witnesses or injuries, **Enter** files the report without a disclosure
 charge. All choices pay compensation to each outside owner suffering at least
@@ -201,7 +205,7 @@ From day four, the next free Market ward call is [Two Taps](docs/design/opening-
 
 After a sighting, one intervening city day passes before [Below — The Third Shift](docs/design/opening-chapter.md#below--the-third-shift) can appear in Market ward. Without a sighting, look for an emergency from day eight. Rescue P. Das and investigate the time clock at B42.
 
-This build writes campaign journal version 25 and tactical recording version 26 for new missions. Older attempts keep water-only Silt. Earlier dispatches retain their original Pax bids and escort rules. Each attempt records its landing, knockback and extraction rules. Version 9 East Ward and version 10 trial recordings still resume. Old attempts keep their original injury rules through replay, resume and restart. In new deployments, civilians stick to a reachable exit. Older recordings and missions already in progress keep their original exit choices. Compatible campaign slots from versions 2 through 24 upgrade on the first successful autosave after validation. Versions through 18 keep the original fixed seed. Versions 19 through 24 keep the seed saved for that campaign. In-progress missions keep their original visiting crews. Earlier days and any mission already in progress retain their previous schedule and payments. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
+This build writes campaign journal version 26 and tactical recording version 26 for new missions. Earlier filings keep their original prices and standing without gaining a recipient. Older attempts keep water-only Silt. Earlier dispatches retain their original Pax bids and escort rules. Each attempt records its landing, knockback and extraction rules. Version 9 East Ward and version 10 trial recordings still resume. Old attempts keep their original injury rules through replay, resume and restart. In new deployments, civilians stick to a reachable exit. Older recordings and missions already in progress keep their original exit choices. Compatible campaign slots from versions 2 through 25 upgrade on the first successful autosave after validation. Versions through 18 keep the original fixed seed. Versions 19 through 25 keep the seed saved for that campaign. In-progress missions keep their original visiting crews. Earlier days and any mission already in progress retain their previous schedule and payments. Older attempts retain their squad and growth rules, including when restarted. Fresh dispatches use the new rules. Keep version 1 slots for the previous build and use a fresh filename here. Use the same game build when resuming. A campaign contains its decision history
 and mission commands. A broken file, unsupported version or mission hash
 mismatch stops loading before the game writes to that slot. The tactical
 `--replay` command remains separate. Use one running game per save file.

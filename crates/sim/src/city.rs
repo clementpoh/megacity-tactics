@@ -40,6 +40,7 @@ mod research;
 pub use research::*;
 use std::collections::BTreeMap;
 
+use crate::disclosure::{Filing, Route, Support};
 use crate::factions::{Deployment, Politics};
 use crate::grid::FactionId;
 use crate::headquarters::{Headquarters, Room, RoomStatus};
@@ -71,6 +72,14 @@ pub const DAILY_GRANT: i32 = 5;
 pub const VICTORY_PAYMENT: i32 = 20;
 /// Reduction in the base victory fee during public alarm.
 pub const ALARM_CUT: i32 = 10;
+
+pub(crate) fn current_fee(secrecy: u8) -> i32 {
+    if secrecy <= pressure::PANIC_LEVEL {
+        VICTORY_PAYMENT - ALARM_CUT
+    } else {
+        VICTORY_PAYMENT
+    }
+}
 /// Elapsed days between attempts to open a second case.
 pub const SURGE_INTERVAL: u64 = 2;
 
@@ -254,6 +263,14 @@ pub enum CityEvent {
         faction: FactionId,
         standing: i32,
     },
+    Testimony {
+        route: Route,
+        host: FactionId,
+    },
+    SupportSettled {
+        support: Support,
+        saved: i32,
+    },
     /// Panorama ran an exposé and the senate cut funding.
     Expose {
         district: DistrictId,
@@ -277,6 +294,7 @@ pub enum CityEvent {
 /// Why the campaign refused a command. A refused command changes nothing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CityError {
+    NoTestimony,
     InvalidCustody,
     LabClosed,
     NoSample,
@@ -405,6 +423,7 @@ pub struct Campaign {
     roster: Roster,
     casebook: service::Casebook,
     pressure: Pressure,
+    support: Option<Support>,
     escape_from: u64,
     breach_from: u64,
     next_graft: Option<Graft>,
@@ -474,6 +493,7 @@ impl Campaign {
             heat: DistrictHeat::new(),
             funding: START_FUNDING,
             standing: BTreeMap::new(),
+            support: None,
             incidents: BTreeMap::new(),
             records: BTreeMap::new(),
             closed: BTreeMap::new(),
@@ -635,10 +655,8 @@ impl Campaign {
     /// Before Senate aid and the separate hearing deduction. Read the
     /// current secrecy before a filing can change it.
     pub fn victory_fee(&self) -> i32 {
-        if matches!(self.pacing,Pacing::CurrentFrom(first) if self.day()>=first)
-            && self.secrecy() <= pressure::PANIC_LEVEL
-        {
-            VICTORY_PAYMENT - ALARM_CUT
+        if matches!(self.pacing,Pacing::CurrentFrom(first) if self.day()>=first) {
+            current_fee(self.secrecy())
         } else {
             VICTORY_PAYMENT
         }
@@ -832,27 +850,39 @@ impl Campaign {
         self.debrief_with(report, Disclosure::Suppress)
     }
 
+    /// Waiting, previewing or restarting never consumes an offer.
+    pub fn support(&self) -> Option<Support> {
+        self.support
+    }
+
     pub fn debrief_with(
         &mut self,
         report: &MissionReport,
-        disclosure: Disclosure,
+        filing: impl Into<Filing>,
     ) -> Result<Vec<CityEvent>, CityError> {
         // Scripted campaigns return recovered property. The game asks explicitly.
         let custody = self
             .mission
             .filter(|p| p.recovers_vatborn(report))
             .map(|_| SpecimenChoice::Return);
-        self.file_report(report, disclosure, custody)
+        self.file_report(report, filing, custody)
     }
 
     pub fn file_report(
         &mut self,
         report: &MissionReport,
-        disclosure: Disclosure,
+        filing: impl Into<Filing>,
         custody: Option<SpecimenChoice>,
     ) -> Result<Vec<CityEvent>, CityError> {
         let plan = self.mission.ok_or(CityError::NoMission)?;
         let outcome = report.outcome.ok_or(CityError::MissionUnfinished)?;
+        let filing = filing.into();
+        let disclosure = filing.policy();
+        let route = match filing {
+            Filing::Testimony(route) if report.has_testimony() => Some(route),
+            Filing::Testimony(_) => return Err(CityError::NoTestimony),
+            Filing::Account(_) => None,
+        };
         if plan.recovers_vatborn(report) != custody.is_some() {
             return Err(CityError::InvalidCustody);
         }
@@ -913,11 +943,32 @@ impl Campaign {
             self.heat_research = HeatResearch::Recovered(plan.district);
             events.push(CityEvent::HeatOrganRecovered(plan.district));
         }
+        // Consume yesterday's offer only after all refusal paths. Queue today's
+        // separately so a Senate brief can never shield its own filing.
+        let previous = self.support.take();
+        let mut bill = report.settlement(disclosure);
+        let mut cut = EXPOSE_FUNDING_CUT;
+        let saved = previous.map(|support| support.settle(report, disclosure, &mut bill, &mut cut));
         let crate::results::Settlement {
             cover_up_paid,
             compensation,
             heat_added,
-        } = report.settlement(disclosure);
+        } = bill;
+        let fallout = self.heat.record_mission(plan.district, heat_added);
+        if let (Some(support), Some(saved)) = (previous, saved) {
+            let unused = support == Support::SenateCover && !fallout.contains(&Fallout::Expose);
+            events.push(CityEvent::SupportSettled {
+                support,
+                saved: if unused { 0 } else { saved },
+            });
+        }
+        if let Some(route) = route {
+            self.support = route.support();
+            events.push(CityEvent::Testimony {
+                route,
+                host: report.standing.faction,
+            });
+        }
         let modern = plan.conditions.is_some();
         let payment = if modern {
             self.pressure.resolve(
@@ -925,12 +976,14 @@ impl Campaign {
                 plan.district,
                 plan.task,
                 outcome,
-                (report.cover_up_cost > report.injury_cost).then_some(disclosure),
+                report.has_testimony().then_some(disclosure),
             )
         } else {
             0
         };
-        let payment = payment.saturating_add(custody.map_or(0, SpecimenChoice::payment));
+        let payment = payment
+            .saturating_add(custody.map_or(0, SpecimenChoice::payment))
+            .saturating_add(route.map_or(0, Route::stipend));
         self.funding = self
             .funding
             .saturating_add(payment)
@@ -940,6 +993,19 @@ impl Campaign {
         let standing = change
             .total()
             .saturating_add(custody.map_or(0, SpecimenChoice::standing));
+        let delta = route
+            .map(|r| r.campaign_standing(change.faction))
+            .unwrap_or_default();
+        let standing = standing.saturating_add(delta.host);
+        for (faction, amount) in [
+            (crate::sites::PAX, delta.pax),
+            (crate::sites::PANORAMA, delta.panorama),
+            (crate::sites::SENATE, delta.senate),
+        ] {
+            if amount != 0 {
+                self.add_standing(faction, amount);
+            }
+        }
         self.add_standing(change.faction, standing);
         for team in &report.teams {
             if team.lost > 0 {
@@ -972,13 +1038,13 @@ impl Campaign {
             faction: change.faction,
             standing,
         });
-        for fallout in self.heat.record_mission(plan.district, heat_added) {
+        for fallout in fallout {
             match fallout {
                 Fallout::Expose => {
-                    self.funding = self.funding.saturating_sub(EXPOSE_FUNDING_CUT);
+                    self.funding = self.funding.saturating_sub(cut);
                     events.push(CityEvent::Expose {
                         district: plan.district,
-                        funding_cut: EXPOSE_FUNDING_CUT,
+                        funding_cut: cut,
                     });
                 }
                 Fallout::Inquiry => {

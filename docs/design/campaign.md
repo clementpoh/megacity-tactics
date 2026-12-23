@@ -59,6 +59,24 @@ An injury alone can produce a bill and disclosure heat without revealing a horro
 
 Secrecy **at dispatch** sets the victory fee. Above 40 it pays 20. At 40 or below it pays 10. At 20 or below, suppressing witness accounts on a win can cost a further 5. An outstanding [Senate recruit obligation](soldiers.md#in-the-campaign) takes the next victory payment first. Defeat pays no fee. The daily grant still arrives.
 
+### Who gets the testimony?
+
+**Playable in campaign debriefs.** With witness testimony, **2** opens three previews. Choose a recipient to file or use **Esc** to compare suppression and publication again. Injury-only reports keep all three prices without a recipient or a filing standing change. A recovered Vatborn’s custody stays provisional until you file.
+
+| Filing | Who gets the evidence | Extra standing from filing | Help on the next mission |
+| --- | --- | --- | --- |
+| Suppress | The Bureau keeps the account private | Host +1 | None |
+| Selective · 1 · Pax Mutual | Investigators get the source’s name | Pax +2, host −1 | Remove up to 2 new mission heat before threshold checks |
+| Selective · 2 · Panorama | The story runs without naming the source | Panorama +2, host −2 | Cover up to 10 of the witness charge after pricing |
+| Selective · 3 · Senate | A classified brief pays 10 immediately, even on defeat | Senate +2, Panorama −2 | Offset up to 30 of the next mission’s exposé cut |
+| Publish | Horror testimony goes on the public record | Host −3, Senate −1 | None |
+
+The host is the faction at the mission site. Add its response to the normal mission result. A referral to Pax on a Pax case gives +2 − 1 = +1. The previews show the net filing change. A Senate stipend is separate from the victory fee and any custody payment.
+
+The next settled mission spends the offer, even on defeat or when it saves nothing. Waiting, restarting and reviewing the forecast leave it intact. The new offer starts after the old one settles. Pax cannot remove existing district heat or the extra filing heat. Panorama never covers injuries. For a bill of 30 including 21 in injuries, Selective charges 15, with 11 reserved for injuries after rounding. Panorama can pay only 15 − 11 = 4. A Senate brief cannot protect its own filing.
+
+See [ADR 0035](../decisions/0035-mission-consequences.md#campaign-recipients) for settlement and [the comparison](playtests/campaign-results.md#campaign-recipients-on-2026-12-23) for the measured trade-offs. [The Glasshouse files](playtests/disclosure.md) preserve the earlier standalone experiment.
+
 ## Headquarters
 
 Dispatch starts open. One crew restores rooms as days pass. The Workshop shortens later two-day jobs. Quarters unlock the Laboratory, which unlocks Containment. The [restoration table](../decisions/0033-city-sites-and-restoration.md#the-inherited-office) gives costs and durations. The archive stays sealed.

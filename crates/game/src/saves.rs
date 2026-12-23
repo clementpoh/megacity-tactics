@@ -9,6 +9,7 @@ use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 use sim::{
     city::{MissionPlan, PROTOTYPE_SEED},
+    disclosure::{Filing, Route},
     headquarters::Room,
     heat::DistrictId,
     replay::{Command, apply, state_hash},
@@ -20,7 +21,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 25;
+const VERSION: u8 = 26;
 /// The first version to store the campaign seed. Earlier saves all used `PROTOTYPE_SEED`.
 const SEEDED: u8 = 19;
 
@@ -213,11 +214,25 @@ impl Attempt {
     }
 }
 
+// Keep the named route on the filing, never on a live tactical attempt.
+#[derive(Serialize, Deserialize)]
+#[serde(remote = "Route")]
+enum SavedRoute {
+    Suppress,
+    Pax,
+    Panorama,
+    Senate,
+    Publish,
+}
+
 #[derive(Serialize, Deserialize)]
 enum Decision {
     StudyHeatOrgan,
     StudyVatborn,
-    Appoint { id: u64, aid: bool },
+    Appoint {
+        id: u64,
+        aid: bool,
+    },
     Recruit(u64),
     SenateAid(u64),
     LegacyWait,
@@ -226,6 +241,11 @@ enum Decision {
     Debrief(Box<Attempt>),
     Selective(Box<Attempt>),
     Publish(Box<Attempt>),
+    Testimony {
+        #[serde(with = "SavedRoute")]
+        route: Route,
+        attempt: Box<Attempt>,
+    },
 }
 #[derive(Serialize, Deserialize)]
 struct Journal {
@@ -284,6 +304,7 @@ impl Journal {
                         | Decision::Debrief(_)
                         | Decision::Selective(_)
                         | Decision::Publish(_)
+                        | Decision::Testimony { .. }
                 )
             })
             .count() as u64
@@ -371,7 +392,7 @@ impl Journal {
                 *action = Decision::LegacyWait;
             }
             let aid = matches!(action, Decision::SenateAid(_));
-            let (attempt, policy) = match action {
+            let (attempt, filing) = match action {
                 Decision::StudyVatborn => {
                     if self.version < 23 || city.campaign.study_vatborn().is_err() {
                         return Err(invalid("invalid Vatborn study"));
@@ -426,13 +447,21 @@ impl Journal {
                         .map_err(|_| invalid("invalid work order"))?;
                     continue;
                 }
-                Decision::Debrief(a) => (a, Disclosure::Suppress),
-                Decision::Selective(a) => (a, Disclosure::Selective),
-                Decision::Publish(a) => (a, Disclosure::Publish),
+                Decision::Testimony { route, attempt } => {
+                    if self.version < 26 {
+                        return Err(invalid("testimony requires journal 26"));
+                    }
+                    (attempt, Filing::Testimony(*route))
+                }
+                Decision::Debrief(a) => (a, Filing::Account(Disclosure::Suppress)),
+                Decision::Selective(a) => (a, Filing::Account(Disclosure::Selective)),
+                Decision::Publish(a) => (a, Filing::Account(Disclosure::Publish)),
             };
             let (plan, state) = attempt.replay(&mut city, self.version)?;
             let report = mission_report(&state, plan.context);
-            if policy != Disclosure::Suppress && (self.version < 4 || report.cover_up_cost == 0) {
+            if filing.policy() != Disclosure::Suppress
+                && (self.version < 4 || report.cover_up_cost == 0)
+            {
                 return Err(invalid("invalid disclosure decision"));
             }
             let custody = attempt.retained_vatborn.map(|kept| {
@@ -444,7 +473,7 @@ impl Journal {
             });
             city.news = city
                 .campaign
-                .file_report(&report, policy, custody)
+                .file_report(&report, filing, custody)
                 .map_err(|_| invalid("unfinished debrief"))?;
         }
         if let Some(attempt) = &mut self.active {
@@ -494,16 +523,17 @@ impl Slot {
     pub fn complete(
         &mut self,
         dispatch: Dispatch<'_>,
-        policy: Disclosure,
+        filing: Filing,
         custody: Option<sim::city::SpecimenChoice>,
     ) {
         let mut attempt = Box::new(Attempt::capture(dispatch));
         attempt.retained_vatborn =
             custody.map(|choice| choice == sim::city::SpecimenChoice::Retain);
-        self.journal.history.push(match policy {
-            Disclosure::Suppress => Decision::Debrief(attempt),
-            Disclosure::Selective => Decision::Selective(attempt),
-            Disclosure::Publish => Decision::Publish(attempt),
+        self.journal.history.push(match filing {
+            Filing::Testimony(route) => Decision::Testimony { route, attempt },
+            Filing::Account(Disclosure::Suppress) => Decision::Debrief(attempt),
+            Filing::Account(Disclosure::Selective) => Decision::Selective(attempt),
+            Filing::Account(Disclosure::Publish) => Decision::Publish(attempt),
         });
     }
 }

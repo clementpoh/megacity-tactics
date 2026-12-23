@@ -964,6 +964,8 @@ impl Layout {
             }
             Some(IncidentOpened { .. }) => ("Field intelligence".into(), "UNINVITED"),
             Some(IncidentIgnored { owner, .. }) => (names.name(*owner), "TRANSFERRED"),
+            Some(Testimony { .. }) => ("Bureau filing desk".into(), "TESTIMONY"),
+            Some(SupportSettled { .. }) => ("Bureau filing desk".into(), "SETTLED"),
             Some(MissionDebriefed { faction, .. }) => (names.name(*faction), "FILED"),
             Some(Expose { .. }) => ("Panorama".into(), "PRESS"),
             Some(InquiryOpened { .. } | InquiryClosed { .. }) => ("Pax Mutual".into(), "INQUIRY"),

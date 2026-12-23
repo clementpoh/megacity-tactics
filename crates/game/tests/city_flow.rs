@@ -981,7 +981,7 @@ fn a_version_two_campaign_migrates_only_after_replay_validation() {
     );
     let mut json: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(json["version"], 25);
+    assert_eq!(json["version"], 26);
     assert_eq!(json["active"]["hash"], state_hash(&old_end));
     assert!(!json["terrain"].as_array().unwrap().is_empty());
     json["active"]["hash"] = sim::replay::legacy_state_hash(&old_end).into();
@@ -991,7 +991,7 @@ fn a_version_two_campaign_migrates_only_after_replay_validation() {
 
 #[test]
 fn disclosure_controls_and_reload_match_the_simulation() {
-    use sim::results::Disclosure::*;
+    use sim::disclosure::{Filing, Route};
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("disclosure.json");
     let reopen = || {
@@ -1025,17 +1025,39 @@ fn disclosure_controls_and_reload_match_the_simulation() {
     finish(&mut game);
     game.update();
     let report = game.world().resource::<MissionResults>().0.clone().unwrap();
-    assert!(report.cover_up_cost > 0);
-    let world = game.world_mut();
-    let labels = world
-        .query::<&Text>()
-        .iter(world)
-        .map(|t| t.0.clone())
-        .collect::<Vec<_>>();
-    for policy in [Suppress, Selective, Publish] {
-        let mut expected = city(&game).campaign.clone();
+    assert!(report.has_testimony());
+    let before = std::fs::read(&path).unwrap();
+    for (route, key) in [
+        (Route::Suppress, KeyCode::Enter),
+        (Route::Pax, KeyCode::Digit1),
+        (Route::Panorama, KeyCode::Digit2),
+        (Route::Senate, KeyCode::Digit3),
+        (Route::Publish, KeyCode::Digit3),
+    ] {
+        std::fs::write(&path, &before).unwrap();
+        let mut live = reopen();
+        live.update();
+        let original = city(&live).campaign.clone();
+        let mut expected = original.clone();
         let district = expected.mission().unwrap().district;
-        expected.debrief_with(&report, policy).unwrap();
+        let news = expected
+            .debrief_with(&report, Filing::Testimony(route))
+            .unwrap();
+        if route.support().is_some() {
+            tap(&mut live, KeyCode::Digit2);
+            assert_eq!(city(&live).campaign, original);
+            assert!(shortcut(&mut live, KeyCode::Digit1, "Pax Mutual").is_some());
+            tap(&mut live, KeyCode::Escape);
+            assert_eq!(city(&live).campaign, original);
+            assert!(shortcut(&mut live, KeyCode::Digit2, "Selective").is_some());
+            tap(&mut live, KeyCode::Digit2);
+        }
+        let world = live.world_mut();
+        let labels = world
+            .query::<&Text>()
+            .iter(world)
+            .map(|t| t.0.clone())
+            .collect::<Vec<_>>();
         assert!(labels.contains(&format!(
             "Secrecy {} · Spread {}",
             expected.secrecy(),
@@ -1046,23 +1068,35 @@ fn disclosure_controls_and_reload_match_the_simulation() {
             expected.funding(),
             expected.heat(district)
         )));
-    }
-    let before = std::fs::read(&path).unwrap();
-    for (key, policy) in [
-        (KeyCode::Enter, Suppress),
-        (KeyCode::Digit2, Selective),
-        (KeyCode::Digit3, Publish),
-    ] {
-        std::fs::write(&path, &before).unwrap();
-        let mut live = reopen();
-        live.update();
-        let mut expected = city(&live).campaign.clone();
-        let news = expected.debrief_with(&report, policy).unwrap();
         tap(&mut live, key);
         assert_eq!(city(&live).campaign, expected);
-        let restored = reopen();
+        let mut restored = reopen();
         assert_eq!(city(&restored).campaign, expected);
         assert_eq!(city(&restored).news, news);
+        if route.support().is_some() {
+            tap(&mut restored, KeyCode::Space);
+            assert_eq!(city(&reopen()).campaign.support(), route.support());
+        }
+        if route == Route::Pax {
+            // Rebuild an actual v25 entry. An upgrade must not invent a recipient.
+            let mut old: serde_json::Value =
+                serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+            old["version"] = 25.into();
+            let invalid = dir.path().join("premature-testimony.json");
+            std::fs::write(&invalid, old.to_string()).unwrap();
+            assert!(megacity_tactics::saves::install(&mut app(), invalid).is_err());
+            let history = old["history"].as_array_mut().unwrap();
+            history.pop(); // wait
+            let entry = history.last_mut().unwrap();
+            *entry = serde_json::json!({"Selective":entry["Testimony"]["attempt"]});
+            std::fs::write(&path, old.to_string()).unwrap();
+            let mut legacy = original.clone();
+            legacy
+                .debrief_with(&report, sim::results::Disclosure::Selective)
+                .unwrap();
+            assert_eq!(city(&reopen()).campaign, legacy);
+            assert_eq!(city(&reopen()).campaign, legacy);
+        }
     }
 }
 
@@ -1136,7 +1170,7 @@ fn clicking_a_bleeding_ally_and_reloading_preserves_the_wake_clock() {
         );
         let journal: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&prior).unwrap()).unwrap();
-        assert_eq!(journal["version"], 25);
+        assert_eq!(journal["version"], 26);
         assert_eq!(journal["active"]["hash"], upgraded_hash);
     }
     old["version"] = 15.into();
@@ -1921,7 +1955,7 @@ fn saves_from_before_campaign_seeds_keep_the_original_one() {
         assert_eq!(city(&game).campaign, expected);
     }
     let json: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(json["version"], 25);
+    assert_eq!(json["version"], 26);
     assert_eq!(json["seed"], sim::city::PROTOTYPE_SEED);
 }
 
@@ -1987,7 +2021,7 @@ fn check_coverage_upgrade(version: u8, seed: u64) {
         journal = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         assert_eq!(journal["seed"], seed);
         assert_eq!(journal["pre_team_days"], 1);
-        assert_eq!(journal["version"], 25);
+        assert_eq!(journal["version"], 26);
     }
     journal["pre_team_days"] = 2.into();
     std::fs::write(&path, journal.to_string()).unwrap();
