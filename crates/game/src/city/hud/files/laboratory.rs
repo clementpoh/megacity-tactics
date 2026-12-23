@@ -9,7 +9,8 @@ use sim::{
 impl Layout {
     pub(in crate::city::hud) fn laboratory(&self, commands: &mut Commands, c: &Campaign) {
         self.sheet(commands, |p| {
-            p.spawn(self.label("LABORATORY    /    FIELD EVIDENCE", 18., GREEN, true));
+            let heading = "LABORATORY    /    FIELD EVIDENCE";
+            self.tally(p, Symbol::LaboratoryRoom, heading, 18., GREEN, true);
             p.spawn(self.label(
                 format!(
                     "Day {}    ·    {} funds    ·    Lab exposure {}",

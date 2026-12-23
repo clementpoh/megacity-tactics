@@ -5,6 +5,7 @@ use crate::battle_view::icons::Icon;
 use bevy::prelude::*;
 use sim::{
     grid::FactionId,
+    headquarters::Room,
     objectives::Task,
     prototype_map::{BIOTECH_HOUSE, POWER_UTILITY, WATER_MONOPOLY},
     results::Disclosure,
@@ -65,6 +66,15 @@ sheet! {
         Toughness,
         Strength,
         Resolve,
+        DispatchRoom,
+        BriefingRoom,
+        ArchiveRoom,
+        QuartersRoom,
+        InfirmaryRoom,
+        WorkshopRoom,
+        LaboratoryRoom,
+        EvidenceRoom,
+        ContainmentRoom,
     }
 }
 
@@ -135,6 +145,15 @@ impl Symbol {
             Task::Containment => Self::Containment,
             Task::Infiltration => Self::Infiltration,
             Task::Evacuation => Self::Evacuation,
+        }
+    }
+
+    pub fn room(room: Room) -> Self {
+        match room {
+            Room::Quarters => Self::QuartersRoom,
+            Room::Workshop => Self::WorkshopRoom,
+            Room::Laboratory => Self::LaboratoryRoom,
+            Room::Containment => Self::ContainmentRoom,
         }
     }
 
@@ -324,7 +343,7 @@ mod tests {
         check(
             include_bytes!("../assets/ui/symbols.png"),
             include_str!("../../../art/ui/symbols.svg"),
-            UVec2::new(352, 220),
+            UVec2::new(352, 264),
             &cells,
         );
         let cells: Vec<_> = Ribbon::ALL
