@@ -175,11 +175,21 @@ impl Pending {
         // Ordinary steps and the attacker's own approach still use WalkMotion.
         let toss = if let Command::Attack { unit, target } = command
             && reaction.is_none()
-            && before.actor(unit).is_some_and(|u| u.kind() == UnitKind::Vatborn)
-            && events.iter().any(|event| matches!(event, Event::Hit { target: id, damage, .. } if *id == target && *damage > 0))
-        {
+            && before
+                .actor(unit)
+                .is_some_and(|u| u.kind() == UnitKind::Vatborn)
+            && events.iter().any(|event| match *event {
+                Event::Hit {
+                    target: id, damage, ..
+                } => id == target && damage > 0,
+                // Armour can stop the whole punch and not the throw.
+                Event::Moved { unit: id, .. } => id == target,
+                _ => false,
+            }) {
             before.actor(target).map(|u| (target, u.pos()))
-        } else { None };
+        } else {
+            None
+        };
         let mut thrown_to = None;
         let mut defeated = Vec::new();
         let mut recoil = None;
@@ -392,5 +402,57 @@ pub(super) fn visible_impact(event: &Event, before: &Before, visible: &BTreeSet<
         | Event::Watching { unit }
         | Event::TerrainMiss { unit, .. } => seen(*unit),
         _ => true,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::battle_view::BattleSim;
+    use sim::equipment::{Armour, Loadout};
+    use sim::grid::{MapPart, Material, PartKind, TileGridBuilder};
+
+    #[test]
+    fn a_haymaker_that_plate_stops_still_plays_the_throw() {
+        let at = |x| GridPos { x, y: 0, z: 0 };
+        let mut grid = TileGridBuilder::new(8, 1, 1);
+        for x in 0..8 {
+            grid.place(
+                at(x),
+                MapPart {
+                    kind: PartKind::Floor,
+                    material: Material::Concrete,
+                    owner: None,
+                    value: 0,
+                    hp: 4,
+                    embedded: None,
+                },
+            );
+        }
+        let plate = Loadout {
+            armour: Armour::Plate,
+            ..Default::default()
+        };
+        let (agent, brute) = (UnitId(1), UnitId(2));
+        let battle = sim::battle::Battle::new(vec![
+            Unit::new(agent, Side::Squad, at(2), 10, 5).with_loadout(plate),
+            Unit::new(brute, Side::Enemy, at(1), 12, 9).with_kind(UnitKind::Vatborn),
+        ]);
+        let mut sim = BattleSim::new(sim::replay::SimState::mission(grid.build(), 3, battle, 0));
+        // The brute winds up, and the agent stays where they are.
+        sim.send(Command::EndTurn);
+        sim.send(Command::EndTurn);
+        sim.pending.combat_cues.clear();
+        sim.send(Command::Attack {
+            unit: brute,
+            target: agent,
+        });
+        assert_eq!(sim.refusal(), None);
+        assert_eq!(sim.battle().unwrap().unit(agent).unwrap().hp(), 10);
+        assert!(sim.pending.combat_cues.iter().any(|c| matches!(
+            c.creature,
+            Some(CreatureAction::Fling { unit, from, to, .. })
+                if unit == agent && from == at(2) && to == at(3)
+        )));
     }
 }

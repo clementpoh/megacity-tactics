@@ -11,6 +11,8 @@ use crate::{
 const LEAD: UnitId = UnitId(1);
 const MEDIC: UnitId = UnitId(2);
 const ENEMY: UnitId = UnitId(10);
+const PLATE: crate::equipment::Item =
+    crate::equipment::Item::Armour(crate::equipment::Armour::Plate);
 fn at(x: u16, y: u16) -> GridPos {
     GridPos { x, y, z: 0 }
 }
@@ -83,6 +85,9 @@ fn ordinary_dispatch_grows_from_four_to_six_without_changing_old_assignments() {
 
 // The same deployment and report path as a campaign, on a tiny deterministic floor.
 fn field(plan: MissionPlan) -> SimState {
+    field_against(plan, Unit::new(ENEMY, Side::Enemy, at(2, 1), 8, 10))
+}
+fn field_against(plan: MissionPlan, enemy: Unit) -> SimState {
     let mut grid = TileGridBuilder::new(6, 6, 1);
     for x in 0..6 {
         for y in 0..6 {
@@ -104,7 +109,7 @@ fn field(plan: MissionPlan) -> SimState {
         Unit::new(MEDIC, Side::Squad, at(1, 2), 10, 9).with_weapon(CARBINE),
         Unit::new(UnitId(3), Side::Squad, at(4, 4), 10, 6),
         Unit::new(UnitId(4), Side::Squad, at(5, 4), 10, 5),
-        Unit::new(ENEMY, Side::Enemy, at(2, 1), 8, 10),
+        enemy,
     ]);
     // Keep the old issue, so a hit and a kill cost the same as before armour.
     b.deploy(plan.lineup.unwrap().pre_loadouts());
@@ -245,6 +250,8 @@ fn debrief_recovers_agents_promotes_reserves_and_applies_real_hits_once() {
 #[test]
 fn losing_the_squad_requires_new_people_and_never_reuses_an_identity() {
     let (mut c, _) = Campaign::prototype();
+    c.equip(SoldierId(1), PLATE).unwrap();
+    assert_eq!(c.roster().in_stores(PLATE), Some(0));
     let plan = launch(&mut c);
     assert_eq!(c.recruit(), Err(CityError::MissionUnderway));
     let mut s = plan.start();
@@ -264,6 +271,11 @@ fn losing_the_squad_requires_new_people_and_never_reuses_an_identity() {
     c.debrief(&r).unwrap();
     assert_eq!(c.roster().losses(), 4);
     assert_eq!(c.memorial().count(), 4);
+    assert_eq!(
+        c.roster().in_stores(PLATE),
+        Some(1),
+        "the dead leave their gear"
+    );
     let d = c
         .districts()
         .iter()
@@ -326,6 +338,35 @@ fn missed_shots_and_melee_give_no_aim_credit() {
     assert_eq!(s.battle().unwrap().unit(MEDIC).unwrap().hits(), 0);
     assert!(mission_report(&s, plan.context).soldiers.is_empty());
 }
+
+#[test]
+fn a_shot_that_armour_stops_still_gives_aim_credit() {
+    use crate::equipment::{Armour, Loadout, PLATE_POINTS};
+    let (mut c, _) = Campaign::prototype();
+    let plan = launch(&mut c);
+    let plated = Loadout {
+        armour: Armour::Plate,
+        ..Loadout::default()
+    };
+    let enemy = Unit::new(ENEMY, Side::Enemy, at(2, 1), 8, 10).with_loadout(plated);
+    let mut s = field_against(plan, enemy);
+    send(&mut s, Command::EndTurn);
+    send(
+        &mut s,
+        Command::Shoot {
+            unit: MEDIC,
+            target: ENEMY,
+        },
+    );
+    let b = s.battle().unwrap();
+    let enemy = b.unit(ENEMY).unwrap();
+    assert_eq!(
+        (enemy.hp(), enemy.armour()),
+        (8, PLATE_POINTS - CARBINE.damage)
+    );
+    assert_eq!(b.unit(MEDIC).unwrap().hits(), 1);
+}
+
 #[test]
 fn losing_every_standing_agent_ends_combat_before_the_timer_expires() {
     let (mut c, _) = Campaign::prototype();
@@ -808,6 +849,7 @@ fn later_death_preserves_the_intervention_without_creating_trust() {
 fn missing_agent_can_be_carried_home_in_the_same_district_with_their_original_identity() {
     use crate::battle::withdrawal::{Fate, SURVIVOR};
     let (mut c, _) = Campaign::prototype();
+    c.equip(SoldierId(1), PLATE).unwrap();
     let first = launch(&mut c);
     let lost = first.lineup.unwrap().at(LEAD).unwrap();
     let mut s = c.start_operation(first);
@@ -816,6 +858,7 @@ fn missing_agent_can_be_carried_home_in_the_same_district_with_their_original_id
     c.debrief(&report).unwrap();
     assert_eq!(c.roster().losses(), 0);
     assert_eq!(c.roster().missing().len(), STARTING_AGENTS);
+    assert_eq!(c.roster().in_stores(PLATE), Some(1));
     assert_eq!(c.memorial().count(), 0);
     assert_eq!(c.roster().recovery_target(first.district), Some(lost.id));
     assert_eq!(
@@ -905,12 +948,9 @@ fn missing_agent_can_be_carried_home_in_the_same_district_with_their_original_id
         }
     );
     assert_eq!(c.roster().members().len(), 2);
-    assert!(
-        c.roster()
-            .members()
-            .iter()
-            .any(|m| m.soldier == lost && m.ready_day == day + 1 + RECOVERY_DAYS)
-    );
+    assert!(c.roster().members().iter().any(|m| m.soldier == lost
+        && m.ready_day == day + 1 + RECOVERY_DAYS
+        && m.loadout == Loadout::default()));
     assert_eq!(c.debrief(&report), Err(CityError::NoMission));
 }
 

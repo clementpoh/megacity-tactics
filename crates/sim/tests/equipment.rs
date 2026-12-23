@@ -3,7 +3,7 @@
 
 use proptest::prelude::*;
 use sim::{
-    battle::{ATTACK_DAMAGE, Battle, BattleError, Command, Side, Unit},
+    battle::{ATTACK_DAMAGE, Battle, BattleError, Command, SUBDUE_DAMAGE, Side, Unit, UnitKind},
     city::{Campaign, CityError},
     civilians::{Affiliation, Civilian, CivilianId, Movement},
     equipment::{
@@ -290,6 +290,88 @@ fn a_vest_takes_the_first_points_and_does_not_come_back() {
     assert_eq!(me.hp(), 10 - (2 * CARBINE.damage - VEST_POINTS));
     give(&mut s, Command::EndTurn).unwrap();
     assert_eq!(unit(&s, AGENT).armour(), 0);
+}
+
+#[test]
+fn armour_soaks_melee_and_a_baton() {
+    // Enemy blow, unarmed strike and baton, each against a vest.
+    let vested = |u: Unit| u.with_loadout(Loadout::default());
+    let mut s = scene(Loadout::default(), 3);
+    give(&mut s, Command::EndTurn).unwrap();
+    let blow = Command::Attack {
+        unit: ENEMY,
+        target: AGENT,
+    };
+    give(&mut s, blow).unwrap();
+    let me = unit(&s, AGENT);
+    assert_eq!(
+        (me.hp(), me.armour()),
+        (10 - (ATTACK_DAMAGE - VEST_POINTS), 0)
+    );
+    let subdue = Command::Subdue {
+        unit: AGENT,
+        target: ENEMY,
+    };
+    for (command, damage) in [(STRIKE, UNARMED_DAMAGE), (subdue, SUBDUE_DAMAGE)] {
+        let baton = agent(with(Item::Secondary(Secondary::Baton)));
+        let battle = Battle::new(vec![baton, vested(enemy(3))]);
+        let mut s = SimState::mission(floor(&[]), 7, battle, 0);
+        give(&mut s, command).unwrap();
+        give(&mut s, command).unwrap();
+        let them = unit(&s, ENEMY);
+        assert_eq!(them.armour(), 0, "{command:?}");
+        assert_eq!(them.hp(), 30 - (2 * damage - VEST_POINTS), "{command:?}");
+    }
+}
+
+/// A Vatborn beside an agent in `armour`, with a wall three cells along.
+fn brute(armour: Armour) -> SimState {
+    let wall = MapPart {
+        hp: 8,
+        ..part(PartKind::Wall)
+    };
+    let brute = Unit::with_facing(ENEMY, Side::Enemy, at(1, 2), 12, 15, Facing::East)
+        .with_kind(UnitKind::Vatborn);
+    let battle = Battle::new(vec![agent(with(Item::Armour(armour))), brute]);
+    SimState::mission(floor(&[(at(3, 2), wall)]), 7, battle, 0)
+}
+
+const PUNCH: Command = Command::Attack {
+    unit: ENEMY,
+    target: AGENT,
+};
+
+#[test]
+fn a_slam_goes_past_armour() {
+    let mut s = brute(Armour::Vest);
+    let events = give(&mut s, PUNCH).unwrap();
+    let slam = events
+        .iter()
+        .find_map(|e| match e {
+            Event::Slam { damage, .. } => Some(*damage),
+            _ => None,
+        })
+        .unwrap();
+    assert!(slam > 0);
+    let me = unit(&s, AGENT);
+    assert_eq!(me.armour(), 0);
+    assert_eq!(me.hp(), 10 - (ATTACK_DAMAGE - VEST_POINTS) - slam);
+}
+
+#[test]
+fn a_haymaker_that_plate_stops_still_throws_its_target() {
+    let brute = Unit::with_facing(ENEMY, Side::Enemy, at(1, 2), 12, 15, Facing::East)
+        .with_kind(UnitKind::Vatborn);
+    let battle = Battle::new(vec![agent(with(Item::Armour(Armour::Plate))), brute]);
+    let mut s = SimState::mission(floor(&[]), 7, battle, 0);
+    // Wind up, let the agent stand still, then land it.
+    give(&mut s, Command::EndTurn).unwrap();
+    assert_eq!(unit(&s, ENEMY).haymaker_target(), Some(at(2, 2)));
+    give(&mut s, Command::EndTurn).unwrap();
+    give(&mut s, PUNCH).unwrap();
+    let me = unit(&s, AGENT);
+    assert_eq!((me.hp(), me.armour()), (10, PLATE_POINTS - ATTACK_DAMAGE));
+    assert_eq!(me.pos(), at(3, 2));
 }
 
 #[test]

@@ -65,7 +65,7 @@ impl Battle {
         }
         let (from, at) = actor.contact(grid, victim).ok_or(BattleError::OutOfRange)?;
         let hp = victim.hp;
-        let damage = hp.min(victim.impact_damage(from, SUBDUE_DAMAGE));
+        let impact = victim.impact_damage(from, SUBDUE_DAMAGE);
         let already_down = victim.down.is_some();
         self.set_ap(id, left);
         face_target(&mut self.units, id, from, at);
@@ -83,9 +83,10 @@ impl Battle {
             return Ok(());
         }
         if !already_down {
-            if damage > 0 {
+            if impact > 0 {
                 self.assist(id, target);
             }
+            let damage = hp.min(self.soak(target, impact, effects));
             effects.events.push(Event::Hit {
                 attacker: id,
                 target,

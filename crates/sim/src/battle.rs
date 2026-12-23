@@ -2112,11 +2112,13 @@ impl Battle {
             .unit(attacker)
             .map_or(amount, |actor| victim.impact_damage(actor.pos, amount));
         let damage = victim.hp.min(self.soak(target, impact, effects));
-        let organ_hit = damage > 0
+        // A shot that armour stops still landed.
+        let landed = impact > 0 && victim.hp > 0;
+        let organ_hit = landed
             && matches!(contact, Contact::Direct(Some(mode))
             if self.unit(attacker).is_some_and(|u| u.targets_heat_organ(victim, mode)));
         if victim.side == Side::Enemy
-            && damage > 0
+            && landed
             && let Some((shooter, _)) = self
                 .units
                 .iter_mut()
@@ -2143,7 +2145,7 @@ impl Battle {
                 }
             }
         }
-        if damage > 0 && self.unit(attacker).is_some_and(|u| u.side == Side::Squad) {
+        if landed && self.unit(attacker).is_some_and(|u| u.side == Side::Squad) {
             self.assist(attacker, target);
         }
         effects.events.push(if matches!(contact, Contact::Stray) {
