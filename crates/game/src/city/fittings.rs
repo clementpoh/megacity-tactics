@@ -19,6 +19,8 @@ use super::texture::Finish as Skin;
 mod remains;
 pub(crate) mod residence;
 pub(crate) mod senate;
+#[cfg(test)]
+mod solidity;
 mod surround;
 mod tiles;
 pub(crate) mod traces;
@@ -27,7 +29,7 @@ mod ward;
 mod work;
 use std::collections::BTreeMap;
 
-use crate::visual::{Debris, Surface};
+use crate::visual::{Debris, Model, Surface, Visual};
 use sim::grid::{GridPos, TileGrid};
 
 // Each entry defines a cached mesh and its wear surface. The compiler checks
@@ -603,6 +605,76 @@ impl Fittings {
                 Span::Steel | Span::Stair | Span::Brace => Skin::Steel,
             })),
         ))
+    }
+}
+
+/// Which map is being drawn. The renderer and the solidity check share this, so
+/// the check always sees the models that a player sees.
+#[derive(Clone, Copy)]
+pub(crate) struct Plan<'a> {
+    pub site: Option<Location>,
+    pub orchard: bool,
+    pub storey: crate::view::Storey,
+    pub original: &'a TileGrid,
+}
+impl Plan<'_> {
+    pub(crate) fn resolve(&self, pos: GridPos, look: Look) -> Option<Visual> {
+        if self.orchard && matches!(look, Look::Part(Shape::Slab | Shape::Block | Shape::Low, _)) {
+            Some(orchard::visual(self.original, pos, self.storey))
+        } else {
+            Visual::resolve(self.site, pos, self.original, look, self.storey)
+        }
+    }
+
+    /// The model for a cell's part, with its working hardware in the state seen.
+    pub(crate) fn fit_out(
+        &self,
+        pos: GridPos,
+        look: Look,
+        detail: impl FnOnce() -> Detail,
+    ) -> Option<Visual> {
+        let mut visual = self.resolve(pos, look)?;
+        if (self.orchard || self.site.is_some()) && !matches!(look, Look::Part(Shape::Heap, _)) {
+            visual.detail = detail();
+            if let Some(site) = self.site {
+                if let Model::Built(fit) = visual.model {
+                    visual.detail.story(site, pos, fit);
+                }
+                if visual.detail.replaces() {
+                    visual.model = Model::Built(Fitting::Floor(site));
+                    visual.rotation = Quat::IDENTITY;
+                }
+            }
+        }
+        Some(visual)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn install(
+        &self,
+        fittings: &Fittings,
+        kit: &mut orchard::Kit,
+        meshes: &mut Assets<Mesh>,
+        entity: &mut EntityCommands,
+        pos: GridPos,
+        fit: Fitting,
+        detail: Detail,
+    ) {
+        let next = pos.z + 1;
+        let under_deck = self.original.get(GridPos { z: next, ..pos }).is_some();
+        if next < self.original.dims().2
+            && let Some(extension) = fittings.extension(self.storey, fit, under_deck)
+        {
+            entity.with_child((
+                extension,
+                crate::CellLevel(next),
+                crate::cutaway::Extension(pos),
+            ));
+        }
+        fittings.install(entity, fit, self.site, pos, self.original, detail);
+        if self.orchard {
+            kit.install(entity, fittings, meshes, pos, fit, detail);
+        }
     }
 }
 
