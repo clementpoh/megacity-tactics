@@ -28,6 +28,7 @@ This table includes every ADR whose **status line** contains “proposed”, inc
 | 0048 | [Bureau personnel](../decisions/0048-bureau-personnel.md) | Hiring, training and treatment trials | Test the cost and timing of replacing veterans and retaining expertise. |
 | 0050 | [The Catalogue](../decisions/0050-catalogue.md) | Observed behaviours, and hints that follow the card | The headquarters cards are [playable](interface/catalogue.md). Decide whether 3 defeats (1 for the one-off Amarant creatures) is right, and whether watching a behaviour should add its line. Decide [when new pages arrive](interface/catalogue.md#when-new-pages-arrive) after day one. |
 | 0051 | [Unexplained horror](../decisions/0051-unexplained-horror.md) | The morning shift ending images, the creature file lines and the drafted accounts | Confirm which thread stays unresolved. Check that players find it eerie, not unfinished. |
+| 0052 | [Kneeling](../decisions/0052-kneeling.md) | Whole record proposed | Decide whether always being hit in melee is the right price, and whether armed enemies kneel too. |
 
 ## Story and design questions
 
