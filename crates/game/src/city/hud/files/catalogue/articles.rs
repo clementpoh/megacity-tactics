@@ -5,7 +5,9 @@
 use super::{Account, Campaign, Drawer, ap, count, said};
 use sim::{
     ap::{AP_CAP, TURN_AP, UNITS_PER_AP},
-    battle::{ATTACK_AP, DIAGONAL_STEP_UNITS, INTERACT_AP, STRAIGHT_STEP_UNITS},
+    battle::{
+        ATTACK_AP, DIAGONAL_STEP_UNITS, INTERACT_AP, STRAIGHT_STEP_UNITS, SUBDUE_AP, SUBDUE_DAMAGE,
+    },
     city::*,
     civilians::{EXPLOSION_RADIUS, GUNFIRE_RADIUS, PANIC_RADIUS},
     grid::FactionId,
@@ -589,6 +591,14 @@ impl Article {
                     ),
                 ),
                 ("Up close", format!("{ATTACK_AP} AP to strike or shove")),
+                (
+                    "Baton",
+                    format!("{SUBDUE_AP} AP for {SUBDUE_DAMAGE} damage that never kills"),
+                ),
+                (
+                    "Restrain",
+                    format!("{RESTRAIN_AP} AP, once they are unconscious"),
+                ),
                 (
                     "Guard",
                     format!(

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="352" height="396" viewBox="0 0 352 396" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" width="352" height="440" viewBox="0 0 352 440" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round">
   <g id="Quick" transform="translate(2 2) scale(1.66666667)">
     <path stroke-width="2.25" d="M5 5A10 10 0 0 0 5 19M19 5A10 10 0 0 1 19 19"/>
     <path stroke="none" fill="white" fill-rule="evenodd" d="M14.8 1L5.8 13.1H11L9.1 23L18.3 10.6H13Z"/>
@@ -320,5 +320,15 @@
   </g>
   <g id="Confirm" transform="translate(310 354) scale(1.66666667)">
     <path stroke-width="3.2" d="M3 12L9 18L21 5"/>
+  </g>
+  <g id="Subdue" transform="translate(2 398) scale(1.66666667)">
+    <path stroke-width="4.4" d="M3.6 20.4L12.6 11.4"/>
+    <path stroke-width="2.4" d="M5.6 13.6L10.4 18.4"/>
+    <path stroke-width="2.1" d="M18 2.2L14.6 7.2H20.4L17 12.4"/>
+  </g>
+  <g id="Restrain" transform="translate(46 398) scale(1.66666667)">
+    <circle cx="6.4" cy="14.8" r="4.4" stroke-width="2.4"/>
+    <circle cx="17.6" cy="14.8" r="4.4" stroke-width="2.4"/>
+    <path stroke-width="2.2" d="M8.2 8.2A5.4 5.4 0 0 1 15.8 8.2"/>
   </g>
 </svg>

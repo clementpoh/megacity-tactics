@@ -10,7 +10,7 @@ use sim::grid::{GridPos, TileGrid};
 /// click is not a one-command action. Only squad units take clicks; enemies act through
 /// the AI.
 ///
-/// - An enemy within melee reach: attack it. A legal shot is the default at range.
+/// - An enemy within melee reach: attack it, or restrain it once it is unconscious. A legal shot is the default at range.
 /// - A neighbouring control: use it. A lift pad is walkable.
 /// - A wall or prop within melee reach: attack it (it may carry a city system).
 /// - An orthogonal neighbour with a civilian: tell them to evacuate.
@@ -26,6 +26,7 @@ pub fn command_for_click(grid: &TileGrid, battle: &Battle, cell: GridPos) -> Opt
     // out, so a click never issues a command the battle would refuse for its corner.
     if !in_melee_reach(grid, me.pos(), cell) {
         return shot_for_cell(grid, battle, cell)
+            .filter(|_| battle.occupant(cell).is_none_or(|u| u.down().is_none()))
             .filter(|command| battle.check(grid, *command).is_ok());
     }
     // The caller can still request a walk to remembered terrain. A click
@@ -45,6 +46,15 @@ pub fn command_for_click(grid: &TileGrid, battle: &Battle, cell: GridPos) -> Opt
     let orthogonal = distance(me.pos(), cell) == 1;
     let occupant = battle.occupant(cell);
     if let Some(u) = occupant {
+        // A plain click never kills someone who can be taken alive (ADR 0027).
+        if let Some(down) = u.down().filter(|_| u.side() == Side::Enemy) {
+            return matches!(down, sim::soldiers::Down::Unconscious(_)).then_some(
+                Command::Restrain {
+                    unit: me.id(),
+                    target: u.id(),
+                },
+            );
+        }
         return u.side().hostile_to(me.side()).then_some(Command::Attack {
             unit: me.id(),
             target: u.id(),

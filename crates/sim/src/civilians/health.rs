@@ -101,7 +101,7 @@ impl Civilian {
                     Health::Down(Down::Bleeding(n - elapsed))
                 };
             }
-            Some(Down::Unconscious(_)) if burns => {
+            Some(Down::Unconscious(_) | Down::Restrained) if burns => {
                 self.health = Health::Down(Down::Bleeding(BLEED_OUT_TURNS));
             }
             // A passenger cannot stand up on the carrier's occupied tile.
@@ -111,6 +111,7 @@ impl Civilian {
                 self.take_fright(self.pos);
             }
             Some(Down::Unconscious(n)) => self.health = Health::Down(Down::Unconscious(n - 1)),
+            Some(Down::Restrained) => {}
             None if burns => self.hit(BURN_DAMAGE, self.pos, false),
             None => {}
         }

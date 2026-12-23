@@ -150,6 +150,8 @@ Except during the Vatborn escape and Bulwark breach, campaign Combat and Investi
 
 Provisional, agreed in principle 2026-12-13 (ADR 0022, proposed). Creatures escalate by kind; people escalate by gear. Human and half-human enemies (faction security, gangs, Skyward, Vatborn grafts) carry gear that changes over the campaign, as in X-COM, but tied to the city's politics.
 
+**Built so far:** one person on each section's patrol carries a pistol ([ADR 0023](../decisions/0023-ranged-combat-cover-and-watch.md)). Where the gun came from is not modelled yet.
+
 **Where enemy gear comes from**
 
 - **Faction issue.** Pax security, Wellspring grid wardens and Caisson crews carry what their faction can afford and license, so their gear grows with the faction's power. Energy weapons still run on Wellspring cells (see [Technology level](narrative/story.md#technology-level)).

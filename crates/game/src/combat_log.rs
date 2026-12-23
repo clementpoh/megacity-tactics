@@ -154,7 +154,15 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
             "{} drying out · {remaining} dry turn left",
             tag(units, *unit)
         ),
-        Event::Killed { unit } => format!("{} is down", tag(units, *unit)),
+        Event::Killed { unit } => format!("{} is dead", tag(units, *unit)),
+        Event::KnockedOut { unit } => format!(
+            "{} knocked out · wakes in {} turns",
+            tag(units, *unit),
+            sim::soldiers::WAKE_TURNS
+        ),
+        Event::Restrained { unit, target } => {
+            format!("{} restrained {}", tag(units, *unit), tag(units, *target))
+        }
         Event::Bleeding { unit } => format!(
             "{} bleeding · {} turns to stabilise",
             tag(units, *unit),

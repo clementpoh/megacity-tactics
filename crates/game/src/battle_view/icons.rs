@@ -87,6 +87,8 @@ sheet! {
     NewerEntries,
     Mute,
     Confirm,
+    Subdue,
+    Restrain,
 }
 
 impl Icon {
@@ -175,7 +177,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(image.width(), 352);
-        assert_eq!(image.height(), CELLS.len() as u32 / 8 * 44);
+        assert_eq!(image.height(), CELLS.len().div_ceil(8) as u32 * 44);
         assert_eq!(svg.matches("<g id=").count(), CELLS.len());
         let pixels = image.data.as_ref().unwrap();
         for &icon in CELLS {

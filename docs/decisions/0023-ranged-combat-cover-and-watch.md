@@ -88,7 +88,9 @@ Until loadouts exist (ADR 0022), the prototype gives everyone a placeholder:
 | Weapon | Who | AP | Damage | Accuracy | Optimal range | Max range |
 | --- | --- | --- | --- | --- | --- | --- |
 | Carbine | Squad | 2 | 4 | 75 | 5 | 8 |
-| Pistol | Pump-station enemies | 2 | 3 | 70 | 3 | 6 |
+| Pistol | One person on each section's patrol | 2 | 3 | 70 | 3 | 6 |
+
+Built 2026-12-23. `ARMED_PATROL` (1) sets how many people on a generated section's patrol carry a pistol. The authored missions, the standalone studies and the Pump Street map keep unarmed enemies. Enemy fire follows the same rules as the squad's, so a miss can break property or hurt a bystander, and the noise and damage count towards the mission in the usual way.
 
 Silt and Windows stay melee only, except that a Window keeps a gun it carried before turning and shoots it badly (ADR 0021, amended 2026-12-17). No weapon has ammunition or reloading in the prototype.
 

@@ -374,12 +374,17 @@ pub struct WalkMotion {
 #[derive(Component)]
 pub(crate) struct CarbineEquipped;
 
+/// Someone holding a sidearm. Their figure has no ranged clip, so the arm is raised by hand.
+#[derive(Component)]
+pub(crate) struct PistolEquipped;
+
 #[derive(Component, Default)]
 pub(crate) struct CivilianMotion {
     pub(crate) fleeing: bool,
     reaction: Option<CivilianReaction>,
     pub(crate) idle: idle::Idle,
     pub(super) flinch: Option<idle::Flinch>,
+    pub(super) hidden: f32,
 }
 
 enum CivilianReaction {
@@ -473,7 +478,7 @@ impl Locomotion {
 pub(crate) fn play_locomotion(
     motions: Query<(&WalkMotion, Option<&Stance>)>,
     mut transforms: Query<&mut Transform, With<stance::Pivot>>,
-    units: Query<(&UnitMarker, Has<CarbineEquipped>)>,
+    units: Query<(&UnitMarker, Has<CarbineEquipped>, Has<PistolEquipped>)>,
     civilians: Query<(&CivilianMotion, Option<&Bystander>)>,
     falls: Query<&UnitFall>,
     combat: Res<CombatPlayback>,
@@ -486,8 +491,14 @@ pub(crate) fn play_locomotion(
         let mut locomotion_weight = 1.;
         let clips = &figure.clips;
         let unit = units.get(figure.figure).ok();
+        let sidearm = unit
+            .filter(|(_, _, pistol)| *pistol)
+            .and_then(|(unit, _, _)| combat.pose(unit.0))
+            .filter(|(pose, _)| *pose == CombatPose::Shot)
+            .map(|(_, elapsed)| elapsed);
         let action = unit
-            .and_then(|(unit, _)| combat.pose(unit.0))
+            .filter(|_| sidearm.is_none())
+            .and_then(|(unit, _, _)| combat.pose(unit.0))
             .map(|(pose, elapsed)| {
                 // Older figures may have a melee clip and no dedicated ranged clip.
                 if pose == CombatPose::Shot && clips.ranged.is_none() {
@@ -503,7 +514,7 @@ pub(crate) fn play_locomotion(
         let mut idle = clips.idle;
         let mut gait = clips.walk;
         let mut melee = clips.combat;
-        if unit.is_some_and(|(_, armed)| armed)
+        if unit.is_some_and(|(_, armed, _)| armed)
             && let Some([carry_idle, carry_walk, attack, hit]) = clips.carry
         {
             idle = carry_idle;
@@ -626,8 +637,9 @@ pub(crate) fn play_locomotion(
                 weight * locomotion_weight,
                 breathing.seek_time() / 4.,
                 walk.distance_walked,
-                unit.is_some_and(|(_, equipped)| !equipped),
+                unit.is_some_and(|(_, equipped, _)| !equipped),
             );
+            stance.raise(&mut transforms, sidearm.map_or(0., sidearm_raise));
         }
         // The baked gait moves at RIG_WALK_SPEED. Advancing it by distance keeps
         // the foot motion in step with the body during acceleration and braking.
@@ -638,6 +650,15 @@ pub(crate) fn play_locomotion(
             .set_seek_time(walk.distance_walked / RIG_WALK_SPEED)
             .set_weight(weight * locomotion_weight);
     }
+}
+
+/// Raise the sidearm before the shot, hold it through the recoil, then lower it.
+fn sidearm_raise(elapsed: f32) -> f32 {
+    let ease = |t: f32| {
+        let t = t.clamp(0., 1.);
+        t * t * (3. - 2. * t)
+    };
+    ease(elapsed / (0.7 * FIRE_SECONDS)) * ease((SHOT_SECONDS - elapsed) / 0.2)
 }
 
 impl WalkMotion {

@@ -912,13 +912,16 @@ impl Layout<'_> {
         } else {
             p.spawn(f.label(hint, 13., WHITE, false));
         }
-        for patient in b.units().filter(|u| u.down().is_some()) {
+        for patient in b
+            .units()
+            .filter(|u| u.side() == Side::Squad && u.down().is_some())
+        {
             let (label, turns, color) = match patient.down() {
                 Some(Down::Bleeding(n)) => ("Bleeding", n, CORAL),
                 Some(Down::Unconscious(_)) if patient.id() == SURVIVOR => ("Recover", 0, GOLD),
                 Some(Down::Unconscious(_)) if patient.carrier().is_some() => ("Stable", 0, MINT),
                 Some(Down::Unconscious(n)) => ("Waking", n, MINT),
-                None => continue,
+                Some(Down::Restrained) | None => continue,
             };
             let who = super::field_name(b, patient.id());
             let at = patient.pos();
@@ -1089,6 +1092,7 @@ impl Layout<'_> {
                     patients.sort_by_key(|(_, timer)| match timer {
                         Down::Bleeding(n) => (0, *n),
                         Down::Unconscious(n) => (1, *n),
+                        Down::Restrained => (2, 0),
                     });
                     for (c, timer) in patients.iter().take(3) {
                         let (action, color) = match timer {
@@ -1101,6 +1105,7 @@ impl Layout<'_> {
                                 ("Stable · carried".to_owned(), MINT)
                             }
                             Down::Unconscious(n) => (format!("Stable · wakes in {n}"), MINT),
+                            Down::Restrained => ("Restrained".to_owned(), MINT),
                         };
                         let who = c.carrier().map_or_else(
                             || format!("C{}", c.id().0),
@@ -1186,7 +1191,8 @@ impl Layout<'_> {
                 }
                 if let Some(battle) = sim.battle() {
                     use sim::battle::{HeatOrgan, UnitKind};
-                    for u in battle.units() {
+                    // How to fight a creature stops mattering once it is down.
+                    for u in battle.units().filter(|u| u.down().is_none()) {
                         if matches!(u.kind(), UnitKind::Bulwark | UnitKind::Vatborn)
                             && battle.units().any(|a| {
                                 a.side() == Side::Squad
@@ -1351,12 +1357,14 @@ impl Layout<'_> {
                         ));
                     }
                     if let Some(b) = sim.battle() {
-                        for patient in b.units().filter(|u| !b.extraction_enabled() && u.down().is_some()) {
+                        for patient in b.units().filter(|u| {
+                            !b.extraction_enabled() && u.side() == Side::Squad && u.down().is_some()
+                        }) {
                             use sim::soldiers::Down;
                             let (label, turns, color) = match patient.down() {
                                 Some(Down::Bleeding(n)) => ("Bleeding", n, CORAL),
                                 Some(Down::Unconscious(n)) => ("Waking", n, MINT),
-                                None => continue,
+                                Some(Down::Restrained) | None => continue,
                             };
                             let name = patient.soldier().map(|s| s.id.name()).unwrap_or_default();
                             p.spawn(f.label(

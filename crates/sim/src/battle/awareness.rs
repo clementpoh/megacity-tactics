@@ -79,7 +79,7 @@ impl Battle {
             return;
         }
         for (u, _) in &self.units {
-            if u.side != Side::Enemy {
+            if u.side != Side::Enemy || u.down.is_some() {
                 continue;
             }
             if let Some(act) = acts.iter().rev().find(|a| {
@@ -97,6 +97,11 @@ impl Battle {
                 );
             }
         }
+    }
+
+    /// Someone knocked out wakes with no idea where the squad went.
+    pub(super) fn forget(&mut self, id: UnitId) {
+        self.leads.remove(&id);
     }
 
     pub(super) fn listen(&mut self, id: UnitId) {
@@ -126,14 +131,14 @@ impl Battle {
         // Only first-hand, current sightings propagate. Never relay a relay.
         let sightings: Vec<_> = self
             .units()
-            .filter(|u| u.side == Side::Enemy)
+            .filter(|u| u.side == Side::Enemy && u.down.is_none())
             .filter_map(|u| {
                 crate::enemy_ai::nearest_enemy(grid, self, u.id, u.side).map(|at| (u, at))
             })
             .collect();
         let mut updates = Vec::new();
         for (u, _) in &self.units {
-            if u.side != Side::Enemy {
+            if u.side != Side::Enemy || u.down.is_some() {
                 continue;
             }
             if let Some((_, at)) = sightings

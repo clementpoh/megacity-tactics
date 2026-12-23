@@ -4,10 +4,23 @@
 
 The navigation and economy reports run from the latest retest back to the original baseline. The separate [squad size study](#four-five-or-six-agents) follows those reports. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
 
-- **2026-12-23** · [Connected campaign](#connected-campaign-on-2026-12-23) · [Campaign recipients](#campaign-recipients-on-2026-12-23)
+- **2026-12-23** · [One pistol on the patrol](#one-pistol-on-the-patrol-on-2026-12-23) · [Connected campaign](#connected-campaign-on-2026-12-23) · [Campaign recipients](#campaign-recipients-on-2026-12-23)
 - **2026-12-22** · [Filing policies](#filing-policies-on-2026-12-22) · [Field team retest](#field-team-retest-on-2026-12-22) · [Withdrawal and recovery](#withdrawal-and-recovery-on-2026-12-22) · [Matched comparisons](#what-if-the-squad-walks-away) · [Next tests](#recommended-next-tests)
 - **2026-12-21** · [Squad size study](#four-five-or-six-agents) · [Rescue and evacuation](#rescue-and-evacuation-retest-on-2026-12-21) · [Infiltration](#infiltration-return-trips-on-2026-12-21) · [Exits and search](#exit-and-search-retest-on-2026-12-21)
 - **2026-12-20** · [Pacing](#campaign-pacing-trials-on-2026-12-20) · [Pressure](#historical-campaign-pressure-run-on-2026-12-20) · [Baseline](#historical-baseline-on-2026-12-20)
+
+## One pistol on the patrol on 2026-12-23
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The rule](../../decisions/0023-ranged-combat-cover-and-watch.md)
+
+Seeds 1–8 ran for 25 days each with the current pacing. `pre-guns` keeps the unarmed patrols and `team` adds one pistol. Each group has 8 × 4 = 32 campaigns that took cases. The passive policy takes none and is left out.
+
+| | Wins | Defeats | Defeat rate | Agents dead | Stalls |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Unarmed (`pre-guns`) | 727 | 46 | 46 / 773 = 6.0% | 41 | 22 |
+| One pistol (`team`) | 685 | 88 | 88 / 773 = 11.4% | 62 | 21 |
+
+**One pistol roughly doubles the scripted squad's defeats.** The Aggressive policy barely noticed (1 defeat against 0). The three that avoid shooting took the rest. The script never uses cover and does not react to being shot at, so a person should do better. That is why only one patrol member is armed. Playtest it before raising `ARMED_PATROL`.
 
 ## Connected campaign on 2026-12-23
 

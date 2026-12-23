@@ -28,7 +28,8 @@
 //!   (`TileGrid::is_exit`), and leaves the map from the exit tile. It never enters a
 //!   hazard cell, a unit's tile or another civilian's tile. Ties between exits break on
 //!   the lowest cell (level, then row, then column).
-//! - With no exit reachable, it steps away from the nearest hazard instead, or stays.
+//! - With no exit reachable, it hides behind the nearest cover from what it fears
+//!   (`hiding`). With none of that either, it steps away from the danger, or stays.
 //! - Witnessing is permanent: leaving the map does not unsee anything.
 //! - Casualties keep their tile and skip the civilian phase until they recover or die.
 //!
@@ -42,8 +43,10 @@
 
 mod encoding;
 mod health;
+mod hiding;
 pub use health::CIVILIAN_HP;
 use health::Health;
+pub use hiding::HIDE_CLEARANCE;
 
 use std::collections::{BTreeSet, VecDeque};
 
@@ -341,6 +344,8 @@ pub enum EvacuateError {
 pub struct Crowd {
     // Older dispatches reconsidered the exit at every step.
     pub(crate) persistent_exits: bool,
+    // Older dispatches never looked for a hiding place (ADR 0025, amended).
+    pub(crate) hides: bool,
     /// On the map, sorted by id so every phase processes them in the same order.
     present: Vec<Civilian>,
     /// Left the map by evacuating, in the order they left.
@@ -378,6 +383,7 @@ impl Crowd {
         Self {
             present,
             persistent_exits: false,
+            hides: false,
             evacuated: Vec::new(),
             dead: Vec::new(),
             legacy_injuries: false,
@@ -791,8 +797,20 @@ impl Crowd {
                     .and_then(|exit| route_to(grid, pos, &open, &|q| q == exit))
                     .or_else(|| route_to(grid, pos, &open, &|q| grid.is_exit(q) && away(q)))
                     .or_else(|| route_to(grid, pos, &open, &|q| grid.is_exit(q)));
+                // With no way out, get behind something and stay there.
+                let refuge =
+                    |q: GridPos| fear.is_some_and(|f| hiding::hides_from(grid, q, f, &hazards));
+                if self.hides && route.is_none() && refuge(pos) {
+                    self.present[i].destination = None;
+                    break;
+                }
                 let next = route
                     .map(|(_, step)| step)
+                    .or_else(|| {
+                        self.hides
+                            .then(|| step_toward(grid, pos, &open, &refuge))
+                            .flatten()
+                    })
                     .or_else(|| step_from_hazards(grid, pos, &dangers, &open));
                 if self.persistent_exits {
                     self.present[i].destination = route.map(|(exit, _)| exit);

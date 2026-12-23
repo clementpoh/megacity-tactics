@@ -7,6 +7,8 @@ const KIND_TAG: u64 = 0x5117;
 /// Marks a unit's weapon in the battle encoding (ADR 0023). Written only for an armed unit,
 /// so battles without weapons hash as they did before weapons existed.
 const WEAPON_TAG: u64 = 0x9EA0;
+/// Marks an enemy knocked out or restrained (ADR 0027).
+const DOWN_TAG: u64 = 0x444F_574E;
 
 fn encode_proficiency(h: &mut Fnv1a, p: crate::soldiers::Proficiency) {
     for points in [p.quick, p.aimed, p.guard] {
@@ -82,6 +84,17 @@ impl Unit {
                 None => 0,
                 Some(Down::Bleeding(n)) => u64::from(n),
                 Some(Down::Unconscious(n)) => 256 + u64::from(n),
+                Some(Down::Restrained) => 512,
+            });
+        } else if let Some(down) = self.down {
+            // Only a captured enemy has no service record. Written only while it is
+            // down, so battles without captures hash as they did before.
+            use crate::soldiers::Down;
+            h.write_u64(DOWN_TAG);
+            h.write_u64(match down {
+                Down::Bleeding(n) => u64::from(n),
+                Down::Unconscious(n) => 256 + u64::from(n),
+                Down::Restrained => 512,
             });
         }
         if let Some(w) = self.weapon() {

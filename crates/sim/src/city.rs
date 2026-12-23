@@ -372,6 +372,8 @@ impl MissionPlan {
         let mut state = self.prepare(state);
         if let ResponseRules::Teams { visitor, host } = self.response {
             state.deploy_teams(self.location, self.context.district_owner, visitor, host);
+            // Earlier dispatches met unarmed patrols.
+            state.arm_patrol();
         }
         state
     }
@@ -385,7 +387,7 @@ impl MissionPlan {
     }
     /// Layout 3 recordings made before civilians committed to an exit.
     pub fn start_with_legacy_exits(self) -> crate::replay::SimState {
-        let mut state = self.start();
+        let mut state = self.start().without_cover_seeking();
         state.set_persistent_exits(false);
         state
     }
