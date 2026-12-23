@@ -52,6 +52,7 @@ use crate::models::silt::{bind_silt_body, pose_silt_bodies};
 use crate::models::window::{WindowReveal, bind_window_reveal, play_window_reveals, pose_windows};
 use crate::playtest::{Recorder, Study};
 use crate::results::{FactionNames, PROTOTYPE_CONTEXT};
+use crate::symbols::Symbol;
 use crate::{CellLevel, MapGrid, View};
 
 /// The running battle. Read with `state`; change only with `send`.
@@ -1215,6 +1216,35 @@ fn unit_status(battle: &Battle, u: &sim::battle::Unit) -> String {
     parts.join(", ")
 }
 
+/// The same conditions as `unit_status`, as symbols with the turns or reactions left.
+fn unit_symbols(battle: &Battle, u: &sim::battle::Unit) -> Vec<(Symbol, Option<u8>)> {
+    let mut symbols = Vec::new();
+    if u.mark().is_some() {
+        symbols.push((Symbol::Marked, None));
+    }
+    if u.watching() {
+        symbols.push((Symbol::Guarding, Some(u.reactions_left())));
+    }
+    match u.down() {
+        Some(sim::soldiers::Down::Bleeding(n)) => symbols.push((Symbol::Bleeding, Some(n))),
+        Some(sim::soldiers::Down::Unconscious(n)) => symbols.push((Symbol::Unconscious, Some(n))),
+        None => {}
+    }
+    if u.dry_turns() > 0 {
+        let left = sim::silt::DRY_LIMIT.saturating_sub(u.dry_turns());
+        symbols.push((Symbol::Drying, Some(left)));
+    }
+    if let Some(turns) = battle.status_turns(u.id(), Status::Burning) {
+        symbols.push((Symbol::Burning, Some(turns)));
+    }
+    if battle.has_status(u.id(), Status::KnockedDown) {
+        symbols.push((Symbol::KnockedDown, None));
+    } else if battle.has_status(u.id(), Status::Prone) {
+        symbols.push((Symbol::Prone, None));
+    }
+    symbols
+}
+
 pub fn hud_lines(battle: &Battle, refusal: Option<StepError>) -> String {
     let mut lines = Vec::new();
     match battle.outcome() {
@@ -1358,6 +1388,7 @@ impl Plugin for BattlePlugin {
             .init_resource::<CombatPlayback>()
             .init_resource::<ShotHover>()
             .init_resource::<crate::knack_icons::KnackIcons>()
+            .init_resource::<crate::symbols::Symbols>()
             .init_resource::<crate::portraits::Portraits>()
             .init_resource::<FactionNames>()
             .init_resource::<CombatLogExpanded>()
@@ -1371,7 +1402,10 @@ impl Plugin for BattlePlugin {
                     .before(hud::input)
                     .run_if(not(resource_exists::<BattlePaused>)),
             )
-            .add_systems(Update, hud::menu::draw.after(hud::render))
+            .add_systems(
+                Update,
+                (hud::menu::draw, hud::name_states).after(hud::render),
+            )
             .add_systems(Startup, (hud::load_assets, unit_assets))
             .add_observer(start_figure_player)
             .add_observer(crate::models::people::bind)

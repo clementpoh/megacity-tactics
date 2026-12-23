@@ -3,7 +3,7 @@
 use super::icons::Icon;
 use super::{
     BattlePaused, BattleSim, CombatLogExpanded, Prompt, ShotHover, civic_status, explain,
-    squad_active, unit_status,
+    squad_active, unit_status, unit_symbols,
 };
 use crate::View;
 use crate::keycap::{self, ENTER, ESC, KeyButton, Keycap, cap, compact};
@@ -13,6 +13,7 @@ pub(crate) mod morning;
 use crate::camera::{CameraFocus, CameraRig, CameraTarget, squad_centre};
 use crate::controls::{Bind, Bindings, Keyboard, SELECT};
 use crate::results::MissionResults;
+use crate::symbols::Symbols;
 use bevy::prelude::*;
 use sim::ap::{AP_CAP, UNITS_PER_AP};
 use sim::battle::{Battle, Outcome, Side};
@@ -370,6 +371,39 @@ pub(super) fn frame_squad(
     }
 }
 
+/// Spells out a unit's state symbols while the pointer is over its place in the turn order.
+#[derive(Component)]
+pub(super) struct StateNames;
+
+pub(super) fn name_states(
+    windows: Query<&Window>,
+    chips: Query<(&ComputedNode, &UiGlobalTransform)>,
+    mut names: Query<(&ChildOf, &mut Visibility), With<StateNames>>,
+) {
+    let cursor = windows
+        .single()
+        .ok()
+        .and_then(Window::physical_cursor_position);
+    for (chip, mut visibility) in &mut names {
+        let over = chips.get(chip.parent()).is_ok_and(|(node, transform)| {
+            cursor.is_some_and(|p| node.contains_point(*transform, p))
+        });
+        visibility.set_if_neq(if over {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        });
+    }
+}
+
+fn name_first(status: &str) -> String {
+    let mut letters = status.chars();
+    letters
+        .next()
+        .map(|c| c.to_uppercase().chain(letters).collect())
+        .unwrap_or_default()
+}
+
 fn centre(pos: sim::grid::GridPos) -> (f32, f32) {
     (f32::from(pos.x) + 0.5, f32::from(pos.y) + 0.5)
 }
@@ -572,7 +606,7 @@ pub(super) fn render(
         Res<crate::portraits::Portraits>,
         Option<Res<crate::city::CityLayer>>,
     ),
-    icons: Res<crate::knack_icons::KnackIcons>,
+    (icons, symbols): (Res<crate::knack_icons::KnackIcons>, Res<Symbols>),
     bindings: Res<Bindings>,
     input: Res<HudInput>,
     expanded: Res<CombatLogExpanded>,
@@ -639,6 +673,7 @@ pub(super) fn render(
             .as_ref()
             .map_or_else(|| portraits.clone(), |c| portraits.assigned(&c.campaign)),
         icons: &icons,
+        symbols: &symbols,
         assets: &assets,
         state,
         tight,
@@ -675,6 +710,7 @@ struct Layout<'a> {
     orchard: bool,
     portraits: crate::portraits::Portraits,
     icons: &'a crate::knack_icons::KnackIcons,
+    symbols: &'a Symbols,
     assets: &'a HudAssets,
     state: &'a Snapshot,
     tight: bool,
@@ -797,14 +833,42 @@ impl Layout<'_> {
                             ));
                             p.spawn(f.label(hp, 12., if active { INK } else { WHITE }, false));
                             if !status.is_empty() {
-                                p.spawn(f.label(
-                                    status,
-                                    12.,
-                                    if active { INK } else { GOLD },
-                                    true,
-                                ));
+                                let ink = if active { INK } else { GOLD };
+                                p.spawn(row(4.)).with_children(|p| {
+                                    for (symbol, count) in unit_symbols(battle, unit) {
+                                        p.spawn(self.symbols.symbol(symbol, 16., ink));
+                                        if let Some(n) = count {
+                                            p.spawn(f.label(n.to_string(), 12., ink, true));
+                                        }
+                                    }
+                                });
                             }
                         });
+                        if !status.is_empty() {
+                            p.spawn((
+                                StateNames,
+                                Visibility::Hidden,
+                                GlobalZIndex(30),
+                                Node {
+                                    position_type: PositionType::Absolute,
+                                    top: percent(100.),
+                                    left: px(0),
+                                    margin: UiRect::top(px(4)),
+                                    padding: UiRect::axes(px(8), px(5)),
+                                    border: UiRect::all(px(1)),
+                                    border_radius: BorderRadius::all(px(6)),
+                                    ..default()
+                                },
+                                BackgroundColor(INK),
+                                BorderColor::all(RIM),
+                            ))
+                            .with_children(|p| {
+                                p.spawn((
+                                    f.label(name_first(&status), 13., WHITE, false),
+                                    TextLayout::no_wrap(),
+                                ));
+                            });
+                        }
                     });
                 }
             });

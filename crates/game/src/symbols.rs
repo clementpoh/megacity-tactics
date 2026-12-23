@@ -1,0 +1,264 @@
+//! Symbols and faction crests shared by the city and the battle (ADR 0030). The shape
+//! behind a symbol says what kind of thing it is. `scripts/export_icons.py` writes both
+//! sheets from the vectors in `art/ui`.
+use bevy::prelude::*;
+use sim::{
+    grid::FactionId,
+    objectives::Task,
+    prototype_map::{BIOTECH_HOUSE, POWER_UTILITY, WATER_MONOPOLY},
+    sites::*,
+};
+
+macro_rules! sheet {
+    ($(#[$doc:meta])* $sheet:ident { $($name:ident),+ $(,)? }) => {
+        $(#[$doc])*
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        pub enum $sheet { $($name),+ }
+
+        impl $sheet {
+            pub const ALL: &[Self] = &[$(Self::$name),+];
+        }
+    };
+}
+
+sheet! {
+    /// Row-major order in `art/ui/symbols.svg`, one white mask that the interface tints.
+    Symbol {
+        Suppress,
+        Selective,
+        Publish,
+        Guarding,
+        Burning,
+        Bleeding,
+        Unconscious,
+        KnockedDown,
+        Prone,
+        Marked,
+        Drying,
+        Fire,
+        Water,
+        Electrified,
+        Steam,
+        Combat,
+        Rescue,
+        Investigation,
+        Containment,
+        Infiltration,
+        Evacuation,
+        Window,
+        Silt,
+        Stoker,
+        Bulwark,
+        Vatborn,
+        Funds,
+        Standing,
+        Secrecy,
+        Heat,
+        Spread,
+        Scrutiny,
+        Witness,
+        Press,
+    }
+}
+
+sheet! {
+    /// Row-major order in `art/ui/crests.svg`, in full colour.
+    Crest {
+        Senate,
+        Pax,
+        Wellspring,
+        Conservancy,
+        Caisson,
+        Amarant,
+        Panorama,
+        Skyward,
+        Reserve,
+        Vigil,
+    }
+}
+
+fn cell(index: usize, columns: usize, size: f32) -> Rect {
+    // Two clear pixels around each cell.
+    let at = Vec2::new((index % columns) as f32, (index / columns) as f32);
+    let min = at * (size + 4.) + 2.;
+    Rect::from_corners(min, min + size)
+}
+
+impl Symbol {
+    fn rect(self) -> Rect {
+        cell(self as usize, 8, 40.)
+    }
+
+    pub fn contract(task: Task) -> Self {
+        match task {
+            Task::Combat => Self::Combat,
+            Task::Rescue => Self::Rescue,
+            Task::Investigation => Self::Investigation,
+            Task::Containment => Self::Containment,
+            Task::Infiltration => Self::Infiltration,
+            Task::Evacuation => Self::Evacuation,
+        }
+    }
+}
+
+impl Crest {
+    fn rect(self) -> Rect {
+        cell(self as usize, 5, 64.)
+    }
+
+    /// The market owner has no name yet, so it has no crest either.
+    pub fn of(faction: FactionId) -> Option<Self> {
+        Some(match faction {
+            SENATE => Self::Senate,
+            PAX => Self::Pax,
+            POWER_UTILITY => Self::Wellspring,
+            WATER_MONOPOLY => Self::Conservancy,
+            CAISSON => Self::Caisson,
+            BIOTECH_HOUSE => Self::Amarant,
+            PANORAMA => Self::Panorama,
+            SKYWARD => Self::Skyward,
+            RESERVE => Self::Reserve,
+            _ => return None,
+        })
+    }
+}
+
+#[derive(Resource, Clone)]
+pub struct Symbols {
+    symbols: Handle<Image>,
+    crests: Handle<Image>,
+}
+
+impl FromWorld for Symbols {
+    fn from_world(world: &mut World) -> Self {
+        let assets = world
+            .get_resource::<AssetServer>()
+            .filter(|_| world.contains_resource::<Assets<Image>>());
+        let load = |path: &'static str| assets.map(|s| s.load(path)).unwrap_or_default();
+        Self {
+            symbols: load("ui/symbols.png"),
+            crests: load("ui/crests.png"),
+        }
+    }
+}
+
+impl Symbols {
+    pub fn symbol(&self, symbol: Symbol, size: f32, color: Color) -> impl Bundle + use<> {
+        let image = self.symbols.clone();
+        (
+            Name::new(format!("{symbol:?}")),
+            draw(image, symbol.rect(), size, color),
+        )
+    }
+
+    pub fn crest(&self, crest: Crest, size: f32) -> impl Bundle + use<> {
+        let image = self.crests.clone();
+        (
+            Name::new(format!("{crest:?} crest")),
+            draw(image, crest.rect(), size, Color::WHITE),
+        )
+    }
+}
+
+fn draw(image: Handle<Image>, rect: Rect, size: f32, color: Color) -> impl Bundle {
+    (
+        ImageNode {
+            image,
+            rect: Some(rect),
+            color,
+            ..default()
+        },
+        Node {
+            width: px(size),
+            height: px(size),
+            flex_shrink: 0.,
+            ..default()
+        },
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bevy::image::{CompressedImageFormats, ImageType};
+
+    fn check(png: &[u8], svg: &str, size: UVec2, cells: &[(String, Rect)]) {
+        let image = Image::from_buffer(
+            png,
+            ImageType::Extension("png"),
+            CompressedImageFormats::NONE,
+            true,
+            default(),
+            default(),
+        )
+        .unwrap();
+        assert_eq!(image.size(), size);
+        assert_eq!(svg.matches("<g id=").count(), cells.len());
+        let pixels = image.data.as_ref().unwrap();
+        let mut inside = vec![false; (size.x * size.y) as usize];
+        for (name, rect) in cells {
+            let (min, max) = (rect.min.as_uvec2(), rect.max.as_uvec2());
+            assert!(svg.contains(&format!(
+                r#"<g id="{name}" transform="translate({} {}) "#,
+                min.x, min.y
+            )));
+            let mut visible = false;
+            for y in min.y..max.y {
+                for x in min.x..max.x {
+                    let i = (y * size.x + x) as usize;
+                    inside[i] = true;
+                    visible |= pixels[i * 4 + 3] > 128;
+                }
+            }
+            assert!(visible, "{name} is empty");
+        }
+        for (i, inside) in inside.into_iter().enumerate() {
+            assert!(
+                inside || pixels[i * 4 + 3] == 0,
+                "ink in the gutter at {}, {}",
+                i as u32 % size.x,
+                i as u32 / size.x
+            );
+        }
+    }
+
+    #[test]
+    fn the_sheets_match_their_vectors_and_have_clear_gutters() {
+        let cells: Vec<_> = Symbol::ALL
+            .iter()
+            .map(|s| (format!("{s:?}"), s.rect()))
+            .collect();
+        check(
+            include_bytes!("../assets/ui/symbols.png"),
+            include_str!("../../../art/ui/symbols.svg"),
+            UVec2::new(352, 220),
+            &cells,
+        );
+        let cells: Vec<_> = Crest::ALL
+            .iter()
+            .map(|c| (format!("{c:?}"), c.rect()))
+            .collect();
+        check(
+            include_bytes!("../assets/ui/crests.png"),
+            include_str!("../../../art/ui/crests.svg"),
+            UVec2::new(340, 136),
+            &cells,
+        );
+    }
+
+    #[test]
+    fn every_named_owner_of_a_landmark_has_its_own_crest() {
+        let mut seen = Vec::new();
+        for site in Building::LANDMARKS {
+            let owner = site.owner(sim::prototype_map::DISTRICT_OWNER);
+            if let Some(crest) = Crest::of(owner) {
+                seen.push((owner, crest));
+            } else {
+                assert_eq!(owner, sim::prototype_map::DISTRICT_OWNER);
+            }
+        }
+        for (owner, crest) in &seen {
+            assert!(seen.iter().all(|(o, c)| (o == owner) == (c == crest)));
+        }
+    }
+}

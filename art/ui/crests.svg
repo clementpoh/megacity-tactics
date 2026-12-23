@@ -1,50 +1,50 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="520" height="208" viewBox="0 0 520 208" fill="none">
-  <g id="Senate" transform="translate(4 4) scale(2)">
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="136" viewBox="0 0 340 136" fill="none">
+  <g id="Senate" transform="translate(2 2) scale(1.33333333)">
     <circle cx="24" cy="24" r="19.5" fill="#fff6dc"/>
     <circle cx="24" cy="24" r="22.4" fill="none" stroke="#ffba52" stroke-width="2.4"/>
     <ellipse cx="15.9" cy="34.4" rx="4.1" ry="2" transform="rotate(14 15.9 34.4)" fill="#193a48"/><ellipse cx="11.5" cy="28.3" rx="4.1" ry="2" transform="rotate(47 11.5 28.3)" fill="#193a48"/><ellipse cx="11.2" cy="20.8" rx="4.1" ry="2" transform="rotate(80 11.2 20.8)" fill="#193a48"/><ellipse cx="15" cy="14.3" rx="4.1" ry="2" transform="rotate(113 15 14.3)" fill="#193a48"/><ellipse cx="32.1" cy="34.4" rx="4.1" ry="2" transform="rotate(-14 32.1 34.4)" fill="#193a48"/><ellipse cx="36.5" cy="28.3" rx="4.1" ry="2" transform="rotate(-47 36.5 28.3)" fill="#193a48"/><ellipse cx="36.8" cy="20.8" rx="4.1" ry="2" transform="rotate(-80 36.8 20.8)" fill="#193a48"/><ellipse cx="33" cy="14.3" rx="4.1" ry="2" transform="rotate(-113 33 14.3)" fill="#193a48"/><path fill="#193a48" d="M18 20.5a6 6 0 0 1 12 0ZM22.9 11.5h2.2v4h-2.2ZM16.5 21.8h15v2.2h-15ZM18 25.2h2.4v6H18ZM22.8 25.2h2.4v6h-2.4ZM27.6 25.2H30v6h-2.4ZM16.5 32.2h15v2.4h-15Z"/>
   </g>
-  <g id="Pax" transform="translate(108 4) scale(2)">
+  <g id="Pax" transform="translate(70 2) scale(1.33333333)">
     <circle cx="24" cy="24" r="19.5" fill="#193a48"/>
     <circle cx="24" cy="24" r="22.4" fill="none" stroke="#ffba52" stroke-width="2.4"/>
     <path fill="#fff6dc" d="M24 9.5L35.5 13.5V23.5C35.5 31 30.5 35.7 24 38.7 17.5 35.7 12.5 31 12.5 23.5V13.5Z"/><path fill="#193a48" d="M9 19h30v9H9Z"/><path fill="#ffba52" d="M10 20.8h28v5.4H10Z"/>
   </g>
-  <g id="Wellspring" transform="translate(212 4) scale(2)">
+  <g id="Wellspring" transform="translate(138 2) scale(1.33333333)">
     <circle cx="24" cy="24" r="19.5" fill="#ffba52"/>
     <circle cx="24" cy="24" r="22.4" fill="none" stroke="#ffba52" stroke-width="2.4"/>
     <circle cx="24" cy="24" r="13" fill="none" stroke="#193a48" stroke-width="3.2"/><path fill="none" stroke="#193a48" stroke-width="3" stroke-linecap="round" d="M24 31.5V18.5M24 19.5Q17.8 15.5 17 24M24 19.5Q30.2 15.5 31 24"/>
   </g>
-  <g id="Conservancy" transform="translate(316 4) scale(2)">
+  <g id="Conservancy" transform="translate(206 2) scale(1.33333333)">
     <circle cx="24" cy="24" r="19.5" fill="#91cde5"/>
     <circle cx="24" cy="24" r="22.4" fill="none" stroke="#ffba52" stroke-width="2.4"/>
     <path fill="#193a48" d="M24 10.5C24 10.5 31.5 20.3 31.5 26.5a7.5 7.5 0 0 1-15 0C16.5 20.3 24 10.5 24 10.5Z"/><path stroke="#193a48" stroke-width="3" stroke-linecap="round" d="M11 17V31M37 17V31"/>
   </g>
-  <g id="Caisson" transform="translate(420 4) scale(2)">
+  <g id="Caisson" transform="translate(274 2) scale(1.33333333)">
     <circle cx="24" cy="24" r="19.5" fill="#d28a32"/>
     <circle cx="24" cy="24" r="22.4" fill="none" stroke="#ffba52" stroke-width="2.4"/>
     <path fill="#193a48" d="M8.5 13H39.5V16.5H8.5ZM13 19H18V34L15.5 37.5 13 34ZM20.3 19H27.7V34L24 38.5 20.3 34ZM30 19H35V34L32.5 37.5 30 34Z"/>
   </g>
-  <g id="Amarant" transform="translate(4 108) scale(2)">
+  <g id="Amarant" transform="translate(2 70) scale(1.33333333)">
     <circle cx="24" cy="24" r="19.5" fill="#803e66"/>
     <circle cx="24" cy="24" r="22.4" fill="none" stroke="#ffba52" stroke-width="2.4"/>
     <circle cx="24" cy="15.4" r="5" fill="#fff6dc"/><circle cx="31.4" cy="19.7" r="5" fill="#fff6dc"/><circle cx="31.4" cy="28.3" r="5" fill="#fff6dc"/><circle cx="24" cy="32.6" r="5" fill="#fff6dc"/><circle cx="16.6" cy="28.3" r="5" fill="#fff6dc"/><circle cx="16.6" cy="19.7" r="5" fill="#fff6dc"/><circle cx="24" cy="24" r="5.4" fill="#803e66"/><circle cx="24" cy="24" r="3.7" fill="#ffba52"/>
   </g>
-  <g id="Panorama" transform="translate(108 108) scale(2)">
+  <g id="Panorama" transform="translate(70 70) scale(1.33333333)">
     <circle cx="24" cy="24" r="19.5" fill="#28cdd9"/>
     <circle cx="24" cy="24" r="22.4" fill="none" stroke="#ffba52" stroke-width="2.4"/>
     <path fill="none" stroke="#193a48" stroke-width="3" d="M11 14.5H37V33.5H11Z"/><path fill="#193a48" d="M14.5 24Q24 14.5 33.5 24 24 33.5 14.5 24Z"/><circle cx="24" cy="24" r="3" fill="#28cdd9"/>
   </g>
-  <g id="Skyward" transform="translate(212 108) scale(2)">
+  <g id="Skyward" transform="translate(138 70) scale(1.33333333)">
     <circle cx="24" cy="24" r="19.5" fill="#eeeeec"/>
     <circle cx="24" cy="24" r="22.4" fill="none" stroke="#ffba52" stroke-width="2.4"/>
     <circle cx="24" cy="27.5" r="8.5" fill="none" stroke="#193a48" stroke-width="3"/><circle cx="24" cy="27.5" r="3.2" fill="#193a48"/><path stroke="#193a48" stroke-width="3" stroke-linecap="round" d="M24 14.5V9.5M15.5 17L12.5 13M32.5 17L35.5 13"/>
   </g>
-  <g id="Reserve" transform="translate(316 108) scale(2)">
+  <g id="Reserve" transform="translate(206 70) scale(1.33333333)">
     <circle cx="24" cy="24" r="19.5" fill="#241f22"/>
     <circle cx="24" cy="24" r="22.4" fill="none" stroke="#ffba52" stroke-width="2.4"/>
     <path fill="#ffba52" fill-opacity=".78" d="M9 29A15 15 0 0 1 11.9 20.2L17.5 24.3A8 8 0 0 0 16 29Z"/><path fill="#ffba52" fill-opacity=".78" d="M12.7 19.2A15 15 0 0 1 19.1 14.8L21.4 21.4A8 8 0 0 0 18 23.8Z"/><path fill="#ffba52" fill-opacity=".78" d="M28.9 14.8A15 15 0 0 1 35.3 19.2L30 23.8A8 8 0 0 0 26.6 21.4Z"/><path fill="#ffba52" fill-opacity=".78" d="M36.1 20.2A15 15 0 0 1 39 29L32 29A8 8 0 0 0 30.5 24.3Z"/><path fill="#ffba52" d="M18.5 10H29.5L26.8 23.5H21.2Z"/><path fill="#ffba52" fill-opacity=".78" d="M9 31H16V36.5H9ZM32 31H39V36.5H32Z"/>
   </g>
-  <g id="Vigil" transform="translate(420 108) scale(2)">
+  <g id="Vigil" transform="translate(274 70) scale(1.33333333)">
     <circle cx="24" cy="24" r="19.5" fill="#e3c58c"/>
     <circle cx="24" cy="24" r="22.4" fill="none" stroke="#ffba52" stroke-width="2.4"/>
     <path fill="none" stroke="#26211c" stroke-width="3.2" stroke-linecap="round" d="M11.5 25.5Q24 35.5 36.5 25.5M16 31L13.8 34.5M24 33V37.3M32 31L34.2 34.5"/><path fill="#26211c" d="M24 9.5C25 13 28.8 14.5 28.8 18.6a4.8 4.8 0 0 1-9.6 0C19.2 16 21.3 15 22 13.5 22.7 12.3 23.4 11.2 24 9.5Z"/>
