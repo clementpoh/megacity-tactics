@@ -89,14 +89,15 @@ fn veteran() -> Campaign {
 
 pub fn drive(
     mut frame: Local<usize>,
-    mut keys: ResMut<ButtonInput<KeyCode>>,
-    mut mouse: ResMut<ButtonInput<MouseButton>>,
+    (mut keys, mut mouse): (
+        ResMut<ButtonInput<KeyCode>>,
+        ResMut<ButtonInput<MouseButton>>,
+    ),
     mut city: ResMut<CityLayer>,
     mut commands: Commands,
     (camera, mut window): (Single<&RenderTarget, With<Camera3d>>, Single<&mut Window>),
     labels: Query<(&Text, &UiGlobalTransform)>,
-    out: Res<Output>,
-    mut exit: MessageWriter<AppExit>,
+    (out, mut exit): (Res<Output>, MessageWriter<AppExit>),
 ) {
     *frame += 1;
     keys.reset_all();
