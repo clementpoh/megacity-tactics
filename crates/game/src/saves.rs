@@ -21,7 +21,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 26;
+const VERSION: u8 = 27;
 /// The first version to store the campaign seed. Earlier saves all used `PROTOTYPE_SEED`.
 const SEEDED: u8 = 19;
 
@@ -227,6 +227,7 @@ enum SavedRoute {
 
 #[derive(Serialize, Deserialize)]
 enum Decision {
+    AssessExposure,
     StudyHeatOrgan,
     StudyVatborn,
     Appoint {
@@ -393,6 +394,12 @@ impl Journal {
             }
             let aid = matches!(action, Decision::SenateAid(_));
             let (attempt, filing) = match action {
+                Decision::AssessExposure => {
+                    if self.version < 27 || city.campaign.assess_exposure().is_err() {
+                        return Err(invalid("invalid exposure assessment"));
+                    }
+                    continue;
+                }
                 Decision::StudyVatborn => {
                     if self.version < 23 || city.campaign.study_vatborn().is_err() {
                         return Err(invalid("invalid Vatborn study"));
@@ -508,6 +515,9 @@ impl Slot {
     }
     pub fn wait(&mut self) {
         self.journal.history.push(Decision::Wait);
+    }
+    pub fn assess_exposure(&mut self) {
+        self.journal.history.push(Decision::AssessExposure);
     }
     pub fn study_vatborn(&mut self) {
         self.journal.history.push(Decision::StudyVatborn);

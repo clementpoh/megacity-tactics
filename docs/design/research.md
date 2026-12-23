@@ -2,15 +2,21 @@
 
 [Design guide](README.md) · [Heat organ study](#heat-organ-study) · [Technology by creature](#technology-by-creature) · [Gear suppliers](#who-owns-which-gear) · [Project counts](#count)
 
-**Playable today** · [Vatborn tissue](#vatborn-tissue) (U3) and [Heat organ study](#heat-organ-study) (U8).
+**Playable today** · [Exposure assessment](#exposure-assessment), [Vatborn tissue](#vatborn-tissue) (U3) and [Heat organ study](#heat-organ-study) (U8).
 
 **Wider design** · [ADR 0016](../decisions/0016-research-structure.md) establishes the evidence web, starting projects, sharing and archive. This page owns the draft project list, dependencies and gear suppliers. Names, counts and parents are provisional. [Story](narrative/story.md#research-structure) covers the proposed revelation boards and how research would advance the acts.
+
+## Exposure assessment
+
+**Playable case study.** [The Returnees](opening-chapter.md#the-returnees) supplies an observation at 06:42, even when the squad recovered no records. The file stays at HQ. With Quarters and the Laboratory restored, open **The Returnees** and select **Assess exposure**. The preview shows 10 funds, one day, one point of lab exposure and the increase in Market ward spread (5, capped at 100). The project draws on the same staff and risks as the tissue studies.
+
+A wait or ordinary mission debrief delivers a baseline by mail. The staff compare a second morning with the first, using separate accounts when both inspectors came home. The result establishes a recurring time and behaviour. The cause remains unknown. [Screening and treatment](recovery.md#reclamation) come later. The assessment is part of the case file, outside the provisional count of technology projects.
 
 ## Vatborn tissue
 
 Win the [Isolation Wing escape](../decisions/0047-vatborn.md#isolation-wing-escape) and keep the body when filing. The Bureau stores the sample until you restore Quarters and the Laboratory. Open HQ and select **Study Vatborn tissue**. Pay 10 funds, add 1 lab exposure and raise Terrace ward spread by 5, capped at 100. The office previews the actual increase.
 
-One wait or regular mission debrief completes U3. The lab reports that House Amarant grows Vatborn from harvested horror tissue. The finding stays on file. It adds a warning about the plates and electrified water to the [Bulwark briefing](../decisions/0046-bulwark.md#packing-bay-breach) before deployment. The proposed H6 project is still unavailable.
+One wait or regular mission debrief completes U3. The lab reports that House Amarant grows Vatborn from harvested horror tissue. The finding stays on file. It adds a warning about the plates and electrified water to the [Bulwark briefing](../decisions/0046-bulwark.md#packing-bay-breach) before deployment. The proposed [H6 project](#hybrid-15) is still unavailable.
 
 ## Heat organ study
 
@@ -22,7 +28,7 @@ One wait or a mission debrief completes the project. All later teams recognise t
 
 ## Count
 
-The draft contains 6 + 4 + 13 + 15 + 14 = **52 projects**, including U3 and U8. Eleven of them (U11 to U15 and H9 to H14) were proposed on 2026-12-22 so that every creature leads to a technology. The tables below describe the intended web. Only U3 and U8 currently appear as research orders at headquarters.
+The draft contains 6 + 4 + 13 + 15 + 15 = **53 projects**, including U3 and U8. Twelve of them (U11 to U15 and H9 to H15) were added after 2026-12-22 so that every creature leads to a technology. The tables below describe the intended web. Of those 53 projects, U3 and U8 currently appear as research orders at headquarters. The separate [exposure assessment](#exposure-assessment) is available through the case file.
 
 | Track | Projects | How they appear |
 | --- | --- | --- |
@@ -30,8 +36,8 @@ The draft contains 6 + 4 + 13 + 15 + 14 = **52 projects**, including U3 and U8. 
 | Archive | 4 | A linear spine of cipher stages; the first is open on day one |
 | Conventional | 13 | The agency licenses, trades for or captures a faction's item |
 | The unknown | 15 | A recovered item arrives |
-| Hybrid | 14 | One finished conventional, starting or archive project plus one finished unknown project |
-| **Total** | **52** | 6 + 4 + 13 + 15 + 14 |
+| Hybrid | 15 | One finished conventional, starting or archive project plus one finished unknown project |
+| **Total** | **53** | 6 + 4 + 13 + 15 + 15 |
 
 At any time the queue shows only what is open. What a project needs is shown once it has appeared, not before.
 
@@ -96,12 +102,12 @@ A project appears when the agency first gets the family's item by any route (ADR
 
 ## The unknown (15)
 
-Each needs a recovered item, and costs researcher exposure and the sleeper's attention. Mostly knowledge: reveals, weak points and clues.
+Each needs a recovered item, and costs researcher exposure and the sleeper's attention. Mostly knowledge: reveals, weak points and clues. Findings say what a creature does and how to use it, never fully what it is ([What stays unexplained](narrative/story.md#what-stays-unexplained)).
 
 | # | Project | Recovered item | Gives |
 | --- | --- | --- | --- |
 | U1 | Window autopsy | A Window's body | A tell that marks unturned Windows a soldier can see |
-| U2 | Corrupted footage | Panorama footage from an Afterimage | How witnessing makes Afterimages; the start of mental exposure |
+| U2 | Corrupted footage | Panorama footage from an Afterimage | Afterimages form where someone witnessed a horror, and last as long as that witness is on the map. Why is not known; the start of mental exposure |
 | U3 | [Vatborn tissue](#vatborn-tissue) | Retained body. Lab records proposed | Amarant is growing things from harvested horror |
 | U4 | Deep recording | A Caisson crew's recording | The sounds below are regular, and older than the city: an act 1 clue |
 | U5 | Silt sample | The first Silt killed | Flooded cells where Silt are waiting show on the map |
@@ -114,54 +120,56 @@ Each needs a recovered item, and costs researcher exposure and the sleeper's att
 | U12 | Plate graft | A Bulwark's body or Amarant lab records | An Aimed shot from the front can find the gap between the plates |
 | U13 | Keelworm segment | A severed segment | The floor it will break through next is marked a round early |
 | U14 | The Regard debrief | The account of a soldier it looked at | Its next sweep is shown a round ahead |
-| U15 | Shepherd remains | The Shepherd's body, or an anchor broken off it | How a creature can carry a Fold: a clue to what lives outside |
+| U15 | Shepherd remains | The Shepherd's body, or an anchor broken off it | The Fold was part of its body. Nobody can say how: a clue to what lives outside |
 
 Every kind in the [roster](enemies.md#shape-of-the-roster) has a project here, and each one leads to a [technology](#technology-by-creature). U4 is the exception the other way round: it comes from a recording, not a creature.
 
-## Hybrid (14)
+## Hybrid (15)
 
-One finished conventional, starting or archive parent plus one finished unknown parent. New verbs, not bigger numbers. The strongest and most dangerous tech, and factions split on whether it should exist.
+One finished conventional, starting or archive parent plus one finished unknown parent. Each one lets the squad do something new or gives it clearly better gear. The strongest and most dangerous tech, and factions split on whether it should exist.
 
 | # | Project | Parents | Gives |
 | --- | --- | --- | --- |
-| H1 | Memory haze | S2 Cordon kit + U2 Corrupted footage | Clouds witnesses' memories: the first step to Blind it |
-| H2 | Borrowed eyes | S4 Signals + U1 Window autopsy | While a Window sees a squad unit, the squad sees what it sees, at an exposure cost |
-| H3 | Seep sight | C10 Spotter drone + U6 Seep sample | Sees through walls along seeped mains |
+| H1 | Memory haze | S2 Cordon kit + U2 Corrupted footage | A cloud that blurs witnesses' memories: the first step to Blind it |
+| H2 | Linked sights | S4 Signals + U1 Window autopsy | A soldier can shoot at any enemy a teammate sees, if the shot itself is clear |
+| H3 | Living wiring | C10 Spotter drone + U6 Seep sample | Work doors, valves and lifts from a distance, along the pipes and cables that join them |
 | H4 | Heat cell | C4 Cell carbine + U8 Heat organ | The agency's own power cell; ends the Wellspring dependency |
-| H5 | Resonance charges | S5 Home-built charges + U7 Gut stone | Opens founding-era alloy doors in the Veil facility |
-| H6 | Graft knitting | C8 Field stims + U3 Vatborn tissue | A downed soldier stands up once by themselves, with exposure; Amarant is furious |
-| H7 | Anchor finder | S1 Forensics + U9 Fold survey | Shows every Fold anchor on the map |
-| H8 | Replacement Veil source | A3 Cipher III + U10 Husk tissue | A Veil that doesn't need the tap: the other route to Sever |
-| H9 | Slipskin | S3 Lean composites + U5 Silt sample | A suit liner. Live water does not knock the wearer down, so the squad can electrify water it is standing in |
-| H10 | Flock call | S4 Signals + U11 Flock dissection | A thrown lure that draws creatures to the cell where it lands |
-| H11 | Living shield | C3 Plate pattern + U12 Plate graft | A carried shield that stops frontal hits. The bearer cannot fire a main weapon while holding it |
-| H12 | Shaft lining | C6 Shaped charges + U13 Keelworm segment | Opens a floor and leaves a shaft the squad can climb |
-| H13 | Blind screen | S2 Cordon kit + U14 The Regard debrief | A placed screen the squad sees through and the sleeper does not: it blocks Windows and the Regard |
-| H14 | Carried Fold | C10 Spotter drone + U15 Shepherd remains | Once a mission, a soldier walks through a doorway and out beside the squad's drone |
+| H5 | Cutting rig | S5 Home-built charges + U7 Gut stone | Cuts through a wall or floor with no blast. Opens founding-era alloy doors in the Veil facility |
+| H6 | Muscle grafts | C8 Field stims + U3 Vatborn tissue | A soldier carries one bulky item with no movement cost and shoves a tile further, with exposure; Amarant is furious |
+| H7 | Paired doors | S1 Forensics + U9 Fold survey | Two placed anchors. Walk through one, come out of the other |
+| H8 | Last stand | C9 Sedative darts + U10 Husk tissue | A soldier at zero HP fights on for two turns before going down |
+| H9 | Sealed suit | S3 Lean composites + U5 Silt sample | Live water does not knock the wearer down, so the squad can electrify water it is standing in |
+| H10 | Flight harness | C10 Spotter drone + U11 Flock dissection | The jetpack for the [backpack slot](equipment.md#in-the-fight): up or down a level, or across a gap |
+| H11 | Bulwark plate | C3 Plate pattern + U12 Plate graft | The best armour in the game: at least as strong as heavy plate, without the bulk that slows the wearer |
+| H12 | Regrowth | C8 Field stims + U13 Keelworm segment | A soldier who takes no damage for a turn regains 1 HP. Wounded soldiers return to duty sooner |
+| H13 | Pinning gaze | S6 Training doctrine + U14 The Regard debrief | A soldier spends the turn staring and an enemy in view loses its own. The sleeper notices: spread rises |
+| H14 | Personal shield | C4 Cell carbine + U15 Shepherd remains | Absorbs every hit until its charge runs out, once a mission |
+| H15 | Replacement Veil source | A3 Cipher III + U10 Husk tissue | A Veil that doesn't need the tap: the other route to Sever |
 
 ## Technology by creature
 
-Proposed 2026-12-22, after Clement asked that every creature the squad captures or dissects lead to researchable technology.
+Clement (2026-12-22) asked that every creature the squad captures or dissects lead to researchable technology. The first set felt weak to him, so it was redrawn on 2026-12-23 from his example: a Bulwark should lead to better materials and better armour. The projects are proposals.
 
-**One creature, two rewards.** The study teaches the squad something about that creature. It also becomes one parent of a hybrid technology, which needs a finished human project as the other parent.
+**What makes the creature dangerous names the field it opens.** A player who has fought it should be able to guess what studying it will give.
 
-| Creature | Study | Technology |
-| --- | --- | --- |
-| Window | U1 | H2 Borrowed eyes |
-| Afterimage | U2 | H1 Memory haze |
-| Murmuration | U11 | H10 Flock call |
-| Vatborn | U3 | H6 Graft knitting |
-| Bulwark | U12 | H11 Living shield |
-| Silt | U5 | H9 Slipskin |
-| Seep | U6 | H3 Seep sight |
-| Borer | U7 | H5 Resonance charges |
-| Stoker | U8 | H4 Heat cell |
-| Keelworm | U13 | H12 Shaft lining |
-| Fold | U9 | H7 Anchor finder |
-| The Regard | U14 | H13 Blind screen |
-| Husk | U10 | H8 Replacement Veil source |
-| Shepherd | U15 | H14 Carried Fold |
+| Creature | What the player remembers | Field | Technology | Study |
+| --- | --- | --- | --- | --- |
+| Window | One sees you, they all know | Sensors | H2 Linked sights | U1 |
+| Afterimage | It exists because someone remembers it | Memory | H1 Memory haze | U2 |
+| Murmuration | It flies over the walls | Flight | H10 Flight harness | U11 |
+| Vatborn | It throws people | Strength | H6 Muscle grafts | U3 |
+| Bulwark | Nothing gets through the plates | Materials | H11 Bulwark plate | U12 |
+| Silt | It lives in the water | Protective suits | H9 Sealed suit | U5 |
+| Seep | It runs through the city's pipes | Control systems | H3 Living wiring | U6 |
+| Borer | It comes through the wall | Digging | H5 Cutting rig | U7 |
+| Stoker | It burns without fuel | Energy | H4 Heat cell | U8 |
+| Keelworm | Cut it and the pieces live | Healing | H12 Regrowth | U13 |
+| Fold | A doorway leads somewhere else | Space | H7 Paired doors | U9 |
+| The Regard | Being looked at damages the mind | Mind | H13 Pinning gaze | U14 |
+| Husk | It dies and keeps walking | Survival | H8 Last stand, H15 Replacement Veil source | U10 |
+| Shepherd | Nothing hurts it while the Fold is up | Shielding | H14 Personal shield | U15 |
 
+- **It takes two halves.** The study teaches the squad something about the creature, then becomes one parent of the technology. The other parent is a finished human project.
 - **A body or sample is always enough.** The technology never requires a live capture. Afterimages, Folds and the Regard leave no body, so their footage, survey or debrief takes its place.
 - **Only the first of each kind opens the study.** Later bodies can be sold, or returned where someone owns them.
 - **Owned bodies are a choice.** Returning a Vatborn or Bulwark to House Amarant earns standing instead of the study. Another body, or Amarant's lab records, can still open it later.
@@ -203,7 +211,7 @@ What differs is the fight that leads up to that last hit, and the player learns 
 
 ## What the draft shows
 
-- **The ending gates are reachable.** Blind it starts at H1. Sever has two routes, A4 and H8. Ending the Wellspring dependency is H4.
+- **The ending gates are reachable.** Blind it starts at H1. Sever has two routes, A4 and H15. Ending the Wellspring dependency is H4.
 - **Act 1 has enough work.** S1 to S6, A1 and A2, the conventional projects from early deals, and the act 1 studies (U1 to U4, U11 and U12) give up to 17 projects before act 2's enemies appear.
 - **Restraint and medicine both feed captives** (ADR 0027), so knocking creatures out at range or with a baton needs a Pax or Amarant deal, or stolen gear. An unarmed strike is non-lethal too, but slow.
 
@@ -211,8 +219,10 @@ What differs is the fight that leads up to that last hit, and the player learns 
 
 - Whether A3 and A4 wait for an act as well as time.
 - Which conventional projects anger their owner if it finds out, and how it finds out.
-- Whether hybrids that need act 3 evidence (H7, H8) arrive too late to matter.
-- Whether 52 is too many for a short campaign. Trimming conventional second projects (C2, C7, C9, C11, C13) would leave 47.
-- Whether technology from the set pieces (H12, H14) arrives with enough campaign left to use it.
+- Whether hybrids that need act 3 evidence (H7, H8, H13 to H15) arrive too late to matter.
+- Whether 53 is too many for a short campaign. Trimming conventional second projects that nothing depends on (C2, C7, C11, C13) would leave 49.
+- Whether H12 arrives with enough campaign left to use it, since it comes from the act 2 set piece.
+- Whether H8 and H12 overlap too much, since both keep a hurt soldier in the fight.
+- What each technology costs to use. Exposure or spread is named only where it is part of the idea.
 - How many places Containment has, what each creature held costs per day, and whether one can break out.
 - Whether the wake count (3 turns) gives enough time to restrain a creature without making capture free.

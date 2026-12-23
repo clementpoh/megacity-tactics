@@ -55,6 +55,7 @@ fn face_bench(at: Option<Res<AtBench>>, mut camera: Single<&mut Transform, With<
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn stage(
     mut frame: Local<usize>,
     mut grid: ResMut<MapGrid>,

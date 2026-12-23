@@ -227,12 +227,12 @@ In the full design the [six starting projects](../research.md#starting-projects-
 | --- | --- | --- | --- |
 | Conventional | Licensing, trading for or stealing a faction's gear | Gear, mostly acquired rather than invented; short lab work to reverse-engineer or upgrade it | Political: a reverse-engineered licence is cheaper, but its owner is angry if it finds out |
 | The unknown | A recovered item arrives: a notebook, a body, a Caisson recording, residue from a rule-breaking event | Mostly knowledge: story reveals, enemy weak points, clues (for the case boards, if adopted) | Researcher exposure and the sleeper's attention (spread) |
-| Hybrid | One finished conventional or starting project plus one finished unknown project | New verbs, not bigger numbers; the ending gates | The strongest and most dangerous tech; factions split on whether it should exist |
+| Hybrid | One finished conventional or starting project plus one finished unknown project | New verbs and clearly better gear; the ending gates | The strongest and most dangerous tech; factions split on whether it should exist |
 | The archive | A linear spine of 3 or 4 cipher stages on the conventional track | The agency's own history and founding-era tech | Time; each stage tells the player more than they may want to know |
 
 The [gear ownership table](../research.md#who-owns-which-gear) ties conventional projects to the factions the player depends on. Choosing a loadout also chooses a supplier.
 
-**Hybrid examples.** Placeholders that show the intended verbs: clouding witnesses' memories (the start of memory-dampening, which Blind it needs), seeing through walls, the agency's own power cell (ends the Wellspring dependency), and last a replacement Veil source (one route to Sever). The archive's final stage gives the restored founding plant's schematics, the other route to Sever.
+**Hybrid examples.** Placeholders that show the intended verbs: clouding witnesses' memories (the start of memory-dampening, which Blind it needs), walking through paired doors, the agency's own power cell (ends the Wellspring dependency), and last a replacement Veil source (one route to Sever). The archive's final stage gives the restored founding plant's schematics, the other route to Sever.
 
 **Revelation case boards (proposed, not yet accepted).** Three always-visible projects would gate the acts: the one source (act 1 to 2), the Wellspring link (the act 2 turn) and what happened outside (act 3). Each is a small board of about 5 to 8 slots.
 
