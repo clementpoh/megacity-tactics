@@ -30,9 +30,10 @@
 //!   the lowest cell (level, then row, then column).
 //! - With no exit reachable, it hides behind the nearest cover from what it fears
 //!   (`hiding`). With none of that either, it steps away from the danger, or stays.
-//! - Someone already standing in a hazard takes the shortest way out of it, through more
-//!   hazard cells if need be, and then flees as usual (`breakout`, ADR 0028). The press
-//!   step out the same way, then go back to filming.
+//! - Someone already standing in a hazard takes the shortest way out of it, through
+//!   water before fire, and then flees as usual (`breakout`, ADR 0028). Only someone
+//!   already in fire or live water runs through more of either. The press step out the
+//!   same way, then go back to filming.
 //! - Every `scrutiny::FLED_PER_SCRUTINY` bystanders who flee off the map draw scrutiny
 //!   (ADR 0028). People the squad sent out do not.
 //! - Witnessing is permanent: leaving the map does not unsee anything.

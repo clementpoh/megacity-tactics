@@ -2,13 +2,27 @@
 use super::*;
 
 /// The first step of the shortest way out of the hazard at `from`, through more of it if
-/// need be. `free` says which cells nobody stands on.
+/// need be. `free` says which cells nobody stands on. Plain water harms nobody, so a way
+/// through water alone comes first, however long, and only someone already in fire or live
+/// water runs through more of either.
 pub(super) fn step(
     grid: &TileGrid,
     from: GridPos,
     free: &impl Fn(GridPos) -> bool,
 ) -> Option<GridPos> {
-    step_toward(grid, from, free, &|q| !is_hazard(grid, q))
+    let clear = |q: GridPos| !is_hazard(grid, q);
+    step_toward(grid, from, &|q| free(q) && !harms(grid, q), &clear).or_else(|| {
+        harms(grid, from)
+            .then(|| step_toward(grid, from, free, &clear))
+            .flatten()
+    })
+}
+
+fn harms(grid: &TileGrid, p: GridPos) -> bool {
+    matches!(
+        grid.surface(p),
+        Some(Surface::Fire { .. } | Surface::ElectrifiedWater { .. })
+    )
 }
 
 impl Crowd {
@@ -29,7 +43,7 @@ impl Crowd {
 mod tests {
     use super::*;
     use crate::battle::{Battle, Command as Order, Side, Unit};
-    use crate::grid::{Material, PartKind, TileGridBuilder};
+    use crate::grid::{Element, Material, PartKind, TileGridBuilder};
     use crate::replay::{Command, SimState, apply};
     use crate::scrutiny::{FLED_PER_SCRUTINY, from_fled};
 
@@ -76,6 +90,56 @@ mod tests {
         assert_eq!(phase(&mut grid, &mut crowd), Some(at(10)));
         assert_eq!(phase(&mut grid, &mut crowd), None);
         assert_eq!(crowd.fled(), 1);
+    }
+
+    /// A wooden corridor, one cell per letter: `f` burns, `w` is under water, the last cell
+    /// is an exit.
+    fn burning(cells: &str) -> TileGrid {
+        let width = u16::try_from(cells.len()).unwrap_or(0);
+        let mut b = TileGridBuilder::new(width, 1, 1);
+        for x in 0..width {
+            b.place(
+                at(x),
+                crate::prototype_map::part(PartKind::Floor, Material::Wood, None, 0),
+            );
+        }
+        b.exit(at(width - 1));
+        let mut grid = b.build();
+        for (x, cell) in (0..).zip(cells.chars()) {
+            match cell {
+                'f' => grid.hit(at(x), Element::Fire),
+                'w' => grid.hit(at(x), Element::Water),
+                _ => {}
+            }
+        }
+        grid
+    }
+
+    #[test]
+    fn people_run_through_fire_only_when_already_in_it_with_no_other_way() {
+        let step = |cells: &str, x| super::step(&burning(cells), at(x), &|_| true);
+        // Wading: the long way through water beats one cell of fire.
+        assert_eq!(step(".fwwwww..", 2), Some(at(3)));
+        // Water with fire on both sides: stay in the water.
+        assert_eq!(step(".fwf.", 2), None);
+        // In the fire, beside water: out through the water.
+        assert_eq!(step("..ffwww..", 3), Some(at(4)));
+        // In the fire with fire on both sides: the short way through it.
+        assert_eq!(step(".fffff.", 2), Some(at(1)));
+    }
+
+    #[test]
+    fn nobody_outside_a_fire_runs_into_it_to_reach_an_exit() {
+        let mut grid = burning("...f..");
+        let runner = Civilian {
+            movement: Movement::Fleeing,
+            ..Civilian::new(ID, at(2), Affiliation::Public)
+        };
+        let mut crowd = crowd(true, [runner]);
+        for _ in 0..3 {
+            let pos = phase(&mut grid, &mut crowd);
+            assert!(pos.is_some_and(|p| p.x < 3), "{pos:?}");
+        }
     }
 
     #[test]

@@ -17,7 +17,7 @@ Clement set the guiding principle for resolving them on 2026-12-17: **things sho
 
 ### Fleeing and hazards, 2026-12-23
 
-Sections 7 and 8 are built. Bystanders who flee off the map count, in pairs, as they leave. People the squad evacuated and patients carried out do not. Someone standing in a hazard with no clear route takes the shortest way out through it, then flees as usual. The press step out of a hazard the same way and go back to filming. Live water still holds a person for the phase. Earlier recordings and missions in progress keep the old rules.
+Sections 7 and 8 are built. Bystanders who flee off the map count, in pairs, as they leave. People the squad evacuated and patients carried out do not. Someone standing in a hazard with no clear route takes the shortest way out through it, then flees as usual. They run through fire or live water only when they are already in one and there is no other way out. Someone in plain water wades the long way round, or stays there if fire closes every side. The press step out of a hazard the same way and go back to filming. Live water still holds a person for the phase. Earlier recordings and missions in progress keep the old rules.
 
 ### Civilian casualties, 2026-12-21
 
