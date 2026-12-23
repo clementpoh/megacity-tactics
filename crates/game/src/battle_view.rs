@@ -2576,11 +2576,13 @@ fn dress_markers(
                     .map_or(unit.hp(), |u| u.hp());
                 stance.set_health(playback.displayed_hp(marker.0, unit.hp()), baseline);
                 stance.follow(walk, current_yaw, target, heading, time.delta_secs());
-                let idle =
-                    walk.segment().is_none() && !fall.is_occupied() && unit.side() == Side::Squad;
-                let brace = idle
+                let resting = walk.segment().is_none() && !fall.is_occupied();
+                let idle = resting && unit.side() == Side::Squad;
+                // Someone with a gun uses cover. Nobody else on that side does.
+                let brace = resting
+                    && (idle || unit.weapon().is_some())
                     && active != Some(marker.0)
-                    && targeting::beside_wall(sim.state().grid(), unit.pos());
+                    && targeting::beside_cover(sim.state().grid(), unit.pos());
                 stance.ready(idle && aiming.is_some(), brace, time.delta_secs());
             }
             let offset = playback
