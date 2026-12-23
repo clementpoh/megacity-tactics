@@ -79,7 +79,9 @@ the sound. The green cord, crew names and exact second are draft details.
 Follow Tomas into the inspection lift. The lower doors open on an empty car.
 Read his missing-person file at your own pace. **Take command** starts the
 search with five agents. Sera is beside the lift and the other four are at
-the tram stop. Restarting the search returns here. **Replay investigation**
+the tram stop. The lift's shutters are down on both floors. Nobody can walk or
+see through them. The pool is still in view over the open edge of the
+concourse. Restarting the search returns here. **Replay investigation**
 on the file starts with all six again.
 
 Use **O** to find either stair and **X** on the landing to go downstairs.

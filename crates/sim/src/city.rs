@@ -364,6 +364,14 @@ impl MissionPlan {
         }
         state
     }
+    /// Replay an opening recorded before the lift shutters were solid.
+    pub fn start_unguarded_opening(self) -> crate::replay::SimState {
+        if self.is_opening() {
+            crate::orchard::unguarded_campaign_search()
+        } else {
+            self.start()
+        }
+    }
     /// Layout 3 recordings made before civilians committed to an exit.
     pub fn start_with_legacy_exits(self) -> crate::replay::SimState {
         let mut state = self.start();

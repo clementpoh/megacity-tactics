@@ -109,21 +109,52 @@ impl Search {
     }
 }
 
+/// The inspection lift. Its shaft is one cell on each level.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Shaft {
+    /// An open-sided platform that can be ridden.
+    Running,
+    /// Out of service. The shutters are down, so both cells are walls.
+    Shuttered,
+    /// Out of service with bare floor in its place, only for recordings made
+    /// before the shutters stopped movement and sight.
+    Unguarded,
+}
+
 pub fn mission() -> SimState {
-    build(None)
+    build(None, Shaft::Running)
 }
 
 pub fn campaign_search() -> SimState {
-    let mut state = search();
+    founders(search())
+}
+
+pub fn search() -> SimState {
+    build(Some(Search::default()), Shaft::Shuttered)
+}
+
+/// Replay a search recorded before the lift shutters were solid.
+pub fn unguarded_search() -> SimState {
+    build(Some(Search::default()), Shaft::Unguarded)
+}
+
+/// Replay a campaign search recorded before the lift shutters were solid.
+pub fn unguarded_campaign_search() -> SimState {
+    founders(unguarded_search())
+}
+
+fn founders(mut state: SimState) -> SimState {
     state.deploy(crate::soldiers::Lineup::founders());
     state
 }
 
-pub fn search() -> SimState {
-    build(Some(Search::default()))
+/// Whether the lift on this Orchard Row map is closed off by its shutters.
+pub fn shuttered(grid: &TileGrid) -> bool {
+    grid.get(LIFT)
+        .is_some_and(|part| part.kind == PartKind::Wall)
 }
 
-fn build(search: Option<Search>) -> SimState {
+fn build(search: Option<Search>, shaft: Shaft) -> SimState {
     use Fitting::*;
     let mut map = TileGridBuilder::new(WIDTH, DEPTH, 2);
     map.railings();
@@ -151,6 +182,9 @@ fn build(search: Option<Search>) -> SimState {
                     Some(Pump | Valve) => {
                         part(PartKind::Prop, Material::Metal, Some(WATER_MONOPOLY), 10)
                     }
+                    None if shaft == Shaft::Shuttered && p.x == LIFT.x && p.y == LIFT.y => {
+                        part(PartKind::Wall, Material::Metal, Some(CAISSON), 10)
+                    }
                     None if STAIRS.contains(&p) => {
                         part(PartKind::Stairs, Material::Concrete, None, 0)
                     }
@@ -162,7 +196,7 @@ fn build(search: Option<Search>) -> SimState {
                 }
             }
         }
-        if search.is_none() {
+        if shaft == Shaft::Running {
             map.install(GridPos { z, ..LIFT }, Fixture::Lift);
         }
     }

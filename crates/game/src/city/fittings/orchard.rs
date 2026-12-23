@@ -53,7 +53,9 @@ pub(crate) fn visual(g: &TileGrid, p: GridPos, storey: Storey) -> Visual {
     } else if p.z == 1 && plan::STAIRS.contains(&GridPos { z: 0, ..p }) {
         Fitting::Landing
     } else if p.x == plan::LIFT.x && p.y == plan::LIFT.y {
-        Fitting::Furniture(LiftPad)
+        // The map decides whether the lift is a platform or a closed shaft.
+        // Only the shaft may be drawn with sides.
+        Fitting::Furniture(if plan::shuttered(g) { Shutter } else { LiftPad })
     } else {
         match plan::fitting(p) {
             Some(Object::Tree) => Fitting::Furniture(Citrus),
@@ -81,6 +83,7 @@ pub(crate) fn visual(g: &TileGrid, p: GridPos, storey: Storey) -> Visual {
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Trim {
     Car,
+    Shaft,
     Pair,
     Screen,
     Pipe,
@@ -113,6 +116,7 @@ impl Kit {
             Some(Object::Radio) => KeyRack,
             Some(Object::Pump) => Pipe,
             _ if fit == Fitting::Furniture(LiftPad) => Car,
+            _ if fit == Fitting::Furniture(Shutter) => Shaft,
             _ if fit == Fitting::Landing => Steps,
             _ if p.z == 1 && p.y == 0 => Stripe,
             _ if p.z == 1 && p.y == 4 && (8..=11).contains(&p.x) => Arrival,
@@ -126,6 +130,10 @@ impl Kit {
             let mut m = Batch::enamel();
             match piece {
                 Car => lift(&mut m),
+                Shaft => {
+                    lift(&mut m);
+                    shutters(&mut m);
+                }
                 KeyRack => {
                     m.block(v(0., 1.04, -0.295), v(0.83, 0.29, 0.05), 0., OAK);
                     for x in [-0.36, 0.36] {
@@ -201,7 +209,7 @@ impl Kit {
             meshes.add(m.mesh())
         });
         e.with_child((Mesh3d(mesh.clone()), MeshMaterial3d(assets.finish.clone())));
-        if matches!(piece, Car | KeyRack | Pipe | Steps) {
+        if matches!(piece, Car | Shaft | KeyRack | Pipe | Steps) {
             e.with_child((
                 PointLight {
                     color: color(0xffc16a),
@@ -216,32 +224,13 @@ impl Kit {
     }
 }
 
-// Ribbed jade panels flank the walkable pad. The amber fan faces the queue.
+// Four corner posts carry the lintel. The platform is open on every side, as it
+// is on the map. The amber fan faces the queue.
 fn lift(m: &mut Batch) {
-    for s in [-1., 1.] {
-        let x = s * 0.415;
-        m.block(v(x, 0.91, -0.09), v(0.14, 1.44, 0.79), 0., REED);
-        for j in 0..8 {
-            m.disk(
-                v(x + s * 0.07, 0.19, -0.434 + j as f32 * 0.098),
-                0.014,
-                1.42,
-                COPPER,
-            );
-        }
-        for edge in [0.345, 0.478] {
-            m.disk(v(s * edge, 0.18, 0.315), 0.028, 1.46, BRONZE);
-        }
-        m.block(v(x, 0.84, 0.342), v(0.06, 0.17, 0.026), 0., BRASS);
-    }
-    m.block(v(0., 0.89, -0.454), v(0.82, 1.4, 0.055), 0., BRONZE);
-    for i in -6..=6 {
-        m.block(
-            v(i as f32 * 0.053, 0.86, -0.419),
-            v(0.012, 1.34, 0.022),
-            0.,
-            BRASS,
-        );
+    for (x, z) in [(-1., -1.), (1., -1.), (-1., 1.), (1., 1.)] {
+        let post = v(x * 0.445, 0.18, z * 0.38 - 0.045);
+        m.disk(post, 0.04, 1.46, BRONZE);
+        m.disk(post, 0.06, 0.07, BRASS);
     }
     m.block(v(0., 1.46, 0.265), v(0.78, 0.36, 0.13), 0., REED);
     for y in [1.25, 1.63] {
@@ -260,6 +249,35 @@ fn lift(m: &mut Batch) {
     }
     m.block(v(0., 1.671, -0.047), v(0.9, 0.055, 0.74), 0., COPPER);
     m.ring(v(0., 1.706, -0.047), 0.255, 0.034, 0.02, BRASS);
+}
+
+// Out of service. Ribbed jade shutters fill all four sides of the frame.
+fn shutters(m: &mut Batch) {
+    for s in [-1., 1.] {
+        let x = s * 0.415;
+        m.block(v(x, 0.91, -0.045), v(0.14, 1.44, 0.7), 0., REED);
+        for j in 0..7 {
+            m.disk(
+                v(x + s * 0.07, 0.19, -0.34 + j as f32 * 0.098),
+                0.014,
+                1.42,
+                COPPER,
+            );
+        }
+        // Closed doors at the front, with a brass seam between the leaves.
+        m.block(v(s * 0.187, 0.73, 0.3), v(0.36, 1.1, 0.07), 0., REED);
+        m.block(v(s * 0.187, 0.78, 0.34), v(0.23, 0.72, 0.018), 0., COPPER);
+    }
+    m.block(v(0., 0.73, 0.32), v(0.022, 1.1, 0.07), 0., BRASS);
+    m.block(v(0., 0.89, -0.425), v(0.82, 1.4, 0.055), 0., BRONZE);
+    for i in -6..=6 {
+        m.block(
+            v(i as f32 * 0.053, 0.86, -0.459),
+            v(0.012, 1.34, 0.022),
+            0.,
+            BRASS,
+        );
+    }
 }
 
 fn fruit(m: &mut Batch, p: Vec3, r: f32) {
