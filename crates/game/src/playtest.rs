@@ -131,6 +131,9 @@ pub(crate) struct Layout {
     pub(crate) amphibious_silt: bool,
     #[serde(default)]
     persistent_exits: bool,
+    /// People hide, and armed enemies pick covered positions (ADR 0003, 0025).
+    #[serde(default)]
+    uses_cover: bool,
     #[serde(default)]
     civilian_health: bool,
     #[serde(default)]
@@ -185,6 +188,11 @@ impl Layout {
         let state = state
             .with_impact_rules(self.impact_rules())
             .with_amphibious_silt(self.amphibious_silt);
+        let state = if self.uses_cover {
+            state
+        } else {
+            state.without_cover_seeking()
+        };
         if self.extraction {
             state.with_extraction(self.survivor.map(sim::soldiers::SoldierId))
         } else if self.civilian_health {
@@ -234,6 +242,7 @@ impl Layout {
                 .and_then(|b| b.two_taps())
                 .map(|t| t.lead == sim::battle::taps::Lead::Okoro),
             persistent_exits: start.persistent_exits(),
+            uses_cover: start.battle().is_some_and(|b| b.uses_cover()),
             civilian_health: start.civilian_health(),
             extraction: start.battle().is_some_and(|b| b.extraction_enabled()),
             survivor: start.battle().and_then(|b| b.survivor()).map(|id| id.0),
@@ -1324,6 +1333,26 @@ mod targeting_recordings {
                 .start(plan)
                 .amphibious_silt()
         );
+    }
+    #[test]
+    fn attempts_from_before_cover_keep_unarmed_patrols() {
+        let plan = sections().next().unwrap().1;
+        let armed = |s: &SimState| {
+            s.battle()
+                .unwrap()
+                .units()
+                .any(|u| u.side() == sim::battle::Side::Enemy && u.weapon().is_some())
+        };
+        let current = Layout::capture(plan.city_seed, &plan.start());
+        assert!(armed(&current.start(plan)));
+        let mut json = serde_json::to_value(&current).unwrap();
+        json.as_object_mut().unwrap().remove("uses_cover");
+        let old: Layout = serde_json::from_value(json).unwrap();
+        let restored = old.start(plan);
+        assert!(!armed(&restored));
+        assert!(!restored.battle().unwrap().uses_cover());
+        // Saving the attempt again keeps the rules it started with.
+        assert!(old == Layout::capture(plan.city_seed, &restored));
     }
     #[test]
     fn searches_recorded_with_an_open_lift_keep_it() {

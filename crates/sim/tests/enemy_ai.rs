@@ -424,3 +424,90 @@ fn a_wall_across_the_way_is_walked_around() {
         "the route goes round the wall's corner, not into the wall: {plan:?}"
     );
 }
+
+fn gunman(id: u16, pos: GridPos) -> Unit {
+    unit(id, Side::Enemy, pos, 9).with_weapon(sim::ranged::PISTOL)
+}
+
+/// An open floor with one crate at (4, 4). A crate gives cover without blocking sight.
+fn crated() -> TileGrid {
+    let mut b = TileGridBuilder::new(12, 9, 1);
+    for y in 0..9 {
+        for x in 0..12 {
+            let kind = if (x, y) == (4, 4) {
+                PartKind::Prop
+            } else {
+                PartKind::Floor
+            };
+            b.place(at(x, y), MapPart { kind, ..floor() });
+        }
+    }
+    b.build()
+}
+
+#[test]
+fn a_gunman_walks_behind_cover_and_shoots_from_it() {
+    use sim::ranged::{Cover, cover_against};
+    let target = at(8, 4);
+    let mut grid = crated();
+    let mut b = Battle::new(vec![gunman(1, at(3, 6)), unit(2, Side::Squad, target, 5)]);
+    assert_eq!(cover_against(&grid, at(3, 6), target), Cover::None);
+    let plan = run_active_turn(&mut grid, &mut b).unwrap();
+    assert!(
+        matches!(plan.first(), Some(Command::Move { .. })),
+        "{plan:?}"
+    );
+    assert!(
+        plan.iter().any(|c| matches!(c, Command::Shoot { .. })),
+        "{plan:?}"
+    );
+    let stand = b.unit(UnitId(1)).unwrap().pos();
+    assert_ne!(
+        cover_against(&grid, stand, target),
+        Cover::None,
+        "{stand:?}"
+    );
+}
+
+#[test]
+fn a_gunman_already_well_placed_spends_the_turn_shooting() {
+    for grid in [crated(), arena(12, 9)] {
+        let b = Battle::new(vec![gunman(1, at(3, 4)), unit(2, Side::Squad, at(8, 4), 5)]);
+        let shot = Command::Shoot {
+            unit: UnitId(1),
+            target: UnitId(2),
+        };
+        assert_eq!(plan_turn(&grid, &b), vec![shot, shot, Command::EndTurn]);
+    }
+}
+
+#[test]
+fn a_cornered_gunman_fights_hand_to_hand_and_an_unarmed_one_charges() {
+    let grid = arena(12, 5);
+    let b = Battle::new(vec![gunman(1, at(2, 2)), unit(2, Side::Squad, at(2, 3), 5)]);
+    assert!(matches!(plan_turn(&grid, &b)[0], Command::Attack { .. }));
+    let b = Battle::new(vec![
+        unit(1, Side::Enemy, at(2, 2), 9),
+        unit(2, Side::Squad, at(7, 2), 5),
+    ]);
+    assert!(
+        plan_turn(&grid, &b)
+            .iter()
+            .all(|c| !matches!(c, Command::Shoot { .. }))
+    );
+}
+
+#[test]
+fn a_gunman_out_of_range_closes_in_before_shooting() {
+    let mut grid = arena(14, 5);
+    let mut b = Battle::new(vec![gunman(1, at(1, 2)), unit(2, Side::Squad, at(9, 2), 5)]);
+    let plan = run_active_turn(&mut grid, &mut b).unwrap();
+    assert!(
+        matches!(plan.first(), Some(Command::Move { .. })),
+        "{plan:?}"
+    );
+    assert!(
+        plan.iter().any(|c| matches!(c, Command::Shoot { .. })),
+        "{plan:?}"
+    );
+}

@@ -697,3 +697,36 @@ fn independent_teams_share_initiative_but_keep_their_own_assignments() {
         );
     }
 }
+
+#[test]
+fn a_section_patrol_has_one_pistol_and_creatures_have_none() {
+    use sim::battle::{ARMED_PATROL, Side, UnitKind};
+    let plan = sim::city::prototype_districts();
+    assert!(!plan.is_empty());
+    let (campaign, _) = sim::city::Campaign::prototype();
+    let mut seen = 0;
+    for district in plan {
+        let mut campaign = campaign.clone();
+        let Ok(mission) = campaign.launch(district.id) else {
+            continue;
+        };
+        let state = mission.start();
+        let battle = state.battle().unwrap();
+        assert!(battle.uses_cover());
+        let armed: Vec<_> = battle
+            .units()
+            .filter(|u| u.side() == Side::Enemy && u.weapon().is_some())
+            .collect();
+        assert_eq!(armed.len(), ARMED_PATROL);
+        assert!(armed.iter().all(|u| u.kind() == UnitKind::Standard));
+        let old = state.without_cover_seeking();
+        let old = old.battle().unwrap();
+        assert!(!old.uses_cover());
+        assert!(
+            old.units()
+                .all(|u| u.side() != Side::Enemy || u.weapon().is_none())
+        );
+        seen += 1;
+    }
+    assert!(seen > 0);
+}

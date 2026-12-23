@@ -72,6 +72,8 @@ pub(crate) struct Stance {
     pub(super) aiming: f32,
     braced: f32,
     pivots: [Entity; 5],
+    /// The right shoulder and elbow of someone with a sidearm.
+    sidearm: [Entity; 2],
     generation: Option<u64>,
     last_target: f32,
     turn_start: f32,
@@ -83,6 +85,9 @@ pub(crate) struct Stance {
 }
 
 const STEP: f32 = 0.15;
+const SIDEARM_RAISE: f32 = 1.45;
+/// Which way the right forearm points while idle, folded in front of the chest.
+const FOLDED_FOREARM: Vec3 = Vec3::new(0.453, 0.374, 0.809);
 
 fn angle(delta: f32) -> f32 {
     delta.sin().atan2(delta.cos())
@@ -152,12 +157,21 @@ impl Stance {
         let [body, neck, left, right] =
             ["balance", "look", "step_L", "step_R"].map(|name| pivot(commands, root, name));
         let elbow = pivot(commands, body, "guard");
+        // Agents hold a carbine in both hands, so only a sidearm moves one arm alone.
+        let arm = pivot(commands, body, "sidearm");
+        let reach = pivot(commands, arm, "sidearm elbow");
+        let (right_arm, right_forearm) = if agent.is_none() {
+            (arm, reach)
+        } else {
+            (body, body)
+        };
         commands.entity(neck).insert(ChildOf(body));
         for &bone in bones {
             let Ok(name) = names.get(bone) else { continue };
             let pivot = match name.as_str() {
-                "spine" | "chest" | "upper_arm_L" | "upper_arm_R" | "forearm_R"
-                | "elbow_fold_L" | "elbow_fold_R" | "carbine_socket" => body,
+                "spine" | "chest" | "upper_arm_L" | "elbow_fold_L" | "carbine_socket" => body,
+                "upper_arm_R" | "elbow_fold_R" => right_arm,
+                "forearm_R" => right_forearm,
                 "forearm_L" => elbow,
                 "head" => neck,
                 "thigh_L" | "shin_L" | "knee_fold_L" | "foot_L" => left,
@@ -172,6 +186,7 @@ impl Stance {
             aiming: 0.,
             braced: 0.,
             pivots: [body, neck, left, right, elbow],
+            sidearm: [arm, reach],
             generation: None,
             last_target: 0.,
             turn_start: 0.,
@@ -234,6 +249,24 @@ impl Stance {
         self.turn_time = (self.turn_time + dt).min(2. * STEP);
         self.turned = angle(heading - self.turn_start);
         self.speed = speed;
+    }
+
+    /// Aim the sidearm: 0 keeps the arm folded, 1 points it ahead.
+    pub(super) fn raise(&self, transforms: &mut Query<&mut Transform, With<Pivot>>, sidearm: f32) {
+        let Ok([mut arm, mut reach]) = transforms.get_many_mut(self.sidearm) else {
+            return;
+        };
+        // Swing the upper arm to the shoulder line and unfold the forearm to point ahead.
+        *arm = around(
+            Vec3::new(-0.011, 0.222, -0.093),
+            Quat::from_rotation_z(SIDEARM_RAISE * sidearm),
+        );
+        let ahead = Quat::from_rotation_z(-SIDEARM_RAISE) * Vec3::X;
+        let unfold = Quat::from_rotation_arc(FOLDED_FOREARM.normalize(), ahead);
+        *reach = around(
+            Vec3::new(0.004, 0.07, -0.149),
+            Quat::IDENTITY.slerp(unfold, sidearm),
+        );
     }
 
     pub(super) fn pose(

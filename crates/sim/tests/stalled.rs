@@ -266,17 +266,23 @@ fn stalled_dispatches_finish_with_fog_and_real_enemy_turns() {
             },
         };
         let loud = matches!(city_seed, 7 | 16 | 23 | 28 | 36 | 80 | 88 | 183);
-        let result = orders::run(
-            plan,
-            plan.start(),
-            orders::Strategy {
-                loud,
-                ..Default::default()
-            },
-            site,
-        )
-        .unwrap()
-        .and_then(|(r, _)| r.outcome);
-        assert_eq!(result, Some(Outcome::SquadWon), "{city_seed} {site}");
+        let run = |start| {
+            orders::run(
+                plan,
+                start,
+                orders::Strategy {
+                    loud,
+                    ..Default::default()
+                },
+                site,
+            )
+            .unwrap()
+            .and_then(|(r, _)| r.outcome)
+        };
+        // These routes were frozen against unarmed patrols.
+        let unarmed = run(plan.start().without_cover_seeking());
+        assert_eq!(unarmed, Some(Outcome::SquadWon), "{city_seed} {site}");
+        // A gun can change who wins. It must not bring back the stall.
+        assert!(run(plan.start()).is_some(), "{city_seed} {site}");
     }
 }

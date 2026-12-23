@@ -101,6 +101,7 @@ enum Variant {
     PreCover,
     PreTeams,
     PreEscape,
+    PreGuns,
 }
 
 #[derive(Default, Debug, PartialEq, Eq)]
@@ -252,7 +253,14 @@ fn trial(
             let plan = attempt.launch(d).map_err(|e| format!("{e:?}"))?;
             if let Some((report, _)) = orders::run(
                 plan,
-                attempt.start_operation(plan),
+                if matches!(
+                    variant,
+                    Variant::PreGuns | Variant::PreEscape | Variant::PreCover | Variant::PreTeams
+                ) {
+                    attempt.start_operation(plan).without_cover_seeking()
+                } else {
+                    attempt.start_operation(plan)
+                },
                 orders::Strategy {
                     loud: policy == Policy::Aggressive,
                     first_out: variant == Variant::FirstOut,
@@ -386,6 +394,7 @@ fn main() -> Result<(), String> {
         "pre-cover" => Variant::PreCover,
         "pre-teams" => Variant::PreTeams,
         "pre-escape" => Variant::PreEscape,
+        "pre-guns" => Variant::PreGuns,
         _ => return Err(usage.into()),
     };
     let policies: &[Policy] = match args.next().as_deref() {
@@ -663,7 +672,7 @@ mod tests {
             3,
             Policy::Discreet,
             Pacing::CurrentFrom(1),
-            Variant::Team,
+            Variant::PreGuns,
         )?;
         assert_eq!((m.wins, m.losses, m.stalls), (2, 1, 0));
         assert_eq!(
@@ -681,7 +690,7 @@ mod tests {
             10,
             Policy::Discreet,
             Pacing::CurrentFrom(1),
-            Variant::Team,
+            Variant::PreGuns,
         )?;
         assert_eq!(
             (m.left, m.found, m.returned, m.patient_deaths),
@@ -700,7 +709,13 @@ mod tests {
 
     #[test]
     fn a_stall_replays_and_scores_as_a_wait_even_if_the_continuation_wins() -> Result<(), String> {
-        let (city, m) = trial(10, 4, Policy::Aggressive, Pacing::Original, Variant::Team)?;
+        let (city, m) = trial(
+            10,
+            4,
+            Policy::Aggressive,
+            Pacing::Original,
+            Variant::PreGuns,
+        )?;
         assert_eq!((m.wins + m.losses, m.stalls, city.day()), (3, 1, 5));
         assert_eq!(
             m.stalled_by_task[sim::objectives::Task::Infiltration as usize],

@@ -144,6 +144,9 @@ fn facing_of_step(from: GridPos, to: GridPos) -> Option<crate::fog::Facing> {
     )
 }
 
+/// How many people on a section's patrol carry a pistol.
+pub const ARMED_PATROL: usize = 1;
+
 /// What a turn costs, in quarter-points (ADR 0019): half an AP. Kept in quarter-points so the
 /// pool stays exact and the cost is one number to change. `turn` spends it like every cost.
 pub const TURN_UNITS: u16 = 2;
@@ -853,6 +856,33 @@ impl Battle {
     }
     pub(crate) fn set_persistent_exits(&mut self, enabled: bool) {
         self.crowd.persistent_exits = enabled;
+        self.crowd.hides = enabled;
+    }
+    /// Whether people use cover on their own (ADR 0025, amended 2026-12-23).
+    pub fn uses_cover(&self) -> bool {
+        self.crowd.hides
+    }
+    pub(crate) fn forget_cover(&mut self) {
+        self.crowd.hides = false;
+        for (unit, _) in &mut self.units {
+            if unit.side == Side::Enemy {
+                unit.weapon = None;
+            }
+        }
+    }
+    /// Give the last people on patrol a pistol. A creature never carries one, and the
+    /// first patrol member can be replaced by one (ADR 0022).
+    pub(crate) fn arm_patrol(&mut self) {
+        let mut people: Vec<&mut Unit> = self
+            .units
+            .iter_mut()
+            .map(|(unit, _)| unit)
+            .filter(|u| u.side == Side::Enemy && u.kind == UnitKind::Standard)
+            .collect();
+        people.sort_unstable_by_key(|u| std::cmp::Reverse(u.id));
+        for unit in people.into_iter().take(ARMED_PATROL) {
+            unit.weapon = Some(crate::ranged::PISTOL);
+        }
     }
     /// The civilians, on the map and evacuated, with what they have seen.
     pub fn crowd(&self) -> &Crowd {

@@ -15,6 +15,7 @@ pub(crate) struct Idle {
     gesture: f32,
     bend: f32,
     duck: f32,
+    crouch: f32,
 }
 
 pub(crate) struct Flinch {
@@ -36,6 +37,13 @@ impl super::CivilianMotion {
             elapsed: -0.026 * distance - 0.013 * f32::from(id.0 % 4),
             strength,
         });
+    }
+
+    /// Stay ducked behind cover for as long as the crowd says so.
+    pub(crate) fn hide(&mut self, hiding: bool, dt: f32) {
+        self.hidden += (f32::from(hiding) - self.hidden) * (1. - (-9. * dt).exp());
+        self.idle.duck = self.idle.duck.max(self.hidden);
+        self.idle.crouch = self.hidden;
     }
 
     pub(crate) fn react(&mut self, dt: f32, standing: bool) {
@@ -62,7 +70,15 @@ impl super::CivilianMotion {
 pub(crate) struct Bystander {
     pivots: [Entity; 4],
     free_arm: Option<Entity>,
+    hips: Entity,
+    legs: [(Entity, Entity); 2],
 }
+
+// A full crouch keeps both boots planted. With these angles the thigh and shin, 0.21 and
+// 0.15 long, bring the hips down by `SINK` and leave them above the boots.
+const SINK: f32 = 0.135;
+const THIGH: f32 = 0.70;
+const SHIN: f32 = 1.13;
 
 impl Bystander {
     pub(crate) fn bind(
@@ -73,7 +89,12 @@ impl Bystander {
         names: &Query<&Name>,
         free_hand: bool,
     ) {
-        let body = pivot(commands, root, "civilian lean");
+        let hips = pivot(commands, root, "civilian hips");
+        let legs = ["civilian leg_L", "civilian leg_R"].map(|name| {
+            let hip = pivot(commands, hips, name);
+            (hip, pivot(commands, hip, "civilian knee"))
+        });
+        let body = pivot(commands, hips, "civilian lean");
         let neck = pivot(commands, body, "civilian gaze");
         let arm = pivot(commands, body, "civilian gesture");
         let elbow = pivot(commands, arm, "civilian elbow");
@@ -81,6 +102,11 @@ impl Bystander {
         for &bone in bones {
             let Ok(name) = names.get(bone) else { continue };
             let parent = match name.as_str() {
+                "pelvis" => hips,
+                "thigh_L" => legs[0].0,
+                "shin_L" | "knee_fold_L" => legs[0].1,
+                "thigh_R" => legs[1].0,
+                "shin_R" | "knee_fold_R" => legs[1].1,
                 "head" => neck,
                 "spine" | "chest" | "upper_arm_L" | "elbow_fold_L" => body,
                 "forearm_L" => free_arm.unwrap_or(body),
@@ -93,6 +119,8 @@ impl Bystander {
         commands.entity(actor).insert(Self {
             pivots: [body, neck, arm, elbow],
             free_arm,
+            hips,
+            legs,
         });
     }
 
@@ -108,6 +136,7 @@ impl Bystander {
         Idle {
             yaw,
             duck: 0.,
+            crouch: 0.,
             inspect,
             glance,
             gesture: if yaw.is_some() {
@@ -139,6 +168,21 @@ impl Bystander {
                 Quat::IDENTITY.slerp(rest, weight * (1. - idle.duck)),
             );
         }
+        if let Ok(mut hips) = transforms.get_mut(self.hips) {
+            *hips = Transform::from_xyz(0., -SINK * idle.crouch, 0.);
+        }
+        for (hip, knee) in self.legs {
+            if let Ok([mut hip, mut knee]) = transforms.get_many_mut([hip, knee]) {
+                *hip = around(
+                    Vec3::new(-0.008, 0.01, 0.),
+                    Quat::from_rotation_z(THIGH * idle.crouch),
+                );
+                *knee = around(
+                    Vec3::new(0.012, -0.2, 0.),
+                    Quat::from_rotation_z(-(THIGH + SHIN) * idle.crouch),
+                );
+            }
+        }
         let Ok([mut body, mut neck, mut arm, mut elbow]) = transforms.get_many_mut(self.pivots)
         else {
             return;
@@ -146,7 +190,9 @@ impl Bystander {
         *body = around(
             Vec3::Y * 0.071,
             Quat::from_rotation_y(0.31 * idle.glance)
-                * Quat::from_rotation_z(-0.18 * idle.inspect - 0.72 * idle.duck),
+                * Quat::from_rotation_z(
+                    -0.18 * idle.inspect - 0.72 * idle.duck + 0.34 * idle.crouch,
+                ),
         );
         *neck = around(
             Vec3::new(-0.012, 0.254, 0.),

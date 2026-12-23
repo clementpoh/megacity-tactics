@@ -14,6 +14,9 @@ impl Crowd {
         if self.persistent_exits {
             h.write_u64(0x45584954);
         }
+        if self.hides {
+            h.write_u64(0x48494445);
+        }
         if !self.deliberate.is_empty() {
             h.write_u64(0x53484f5645);
             h.write_u64(self.deliberate.len() as u64);
