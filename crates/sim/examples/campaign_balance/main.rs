@@ -102,6 +102,7 @@ enum Variant {
     PreTeams,
     PreEscape,
     PreGuns,
+    PreUnrest,
     PreLoadouts,
 }
 
@@ -112,6 +113,11 @@ impl Variant {
             self,
             Self::PreGuns | Self::PreEscape | Self::PreCover | Self::PreTeams
         )
+    }
+
+    /// Rules from before agents chose their equipment, the latest change of all.
+    fn pre_loadouts(self) -> bool {
+        self.pre_guns() || matches!(self, Self::PreUnrest | Self::PreLoadouts)
     }
 }
 
@@ -261,7 +267,7 @@ fn trial(
             m.skipped += 1;
         } else if let Some(d) = policy.district(&city) {
             let mut attempt = city.clone();
-            let plan = if variant.pre_guns() || variant == Variant::PreLoadouts {
+            let plan = if variant.pre_loadouts() {
                 let ids: Vec<_> = attempt
                     .roster()
                     .lineup(attempt.day())
@@ -276,10 +282,19 @@ fn trial(
             .map_err(|e| format!("{e:?}"))?;
             if let Some((report, _)) = orders::run(
                 plan,
-                if variant.pre_guns() {
-                    attempt.start_operation(plan).without_cover_seeking()
-                } else {
-                    attempt.start_operation(plan)
+                match variant {
+                    Variant::PreGuns
+                    | Variant::PreEscape
+                    | Variant::PreCover
+                    | Variant::PreTeams => attempt
+                        .start_operation(plan)
+                        .without_cover_seeking()
+                        .without_unrest(),
+                    Variant::PreUnrest => attempt.start_operation(plan).without_unrest(),
+                    Variant::Team
+                    | Variant::FirstOut
+                    | Variant::SkipFourth
+                    | Variant::PreLoadouts => attempt.start_operation(plan),
                 },
                 orders::Strategy {
                     loud: policy == Policy::Aggressive,
@@ -386,7 +401,7 @@ fn trial(
 
 fn main() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
-    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-loadouts] [filings|recipients]";
+    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts] [filings|recipients]";
     let count = args
         .next()
         .map_or(Ok(100), |s| s.parse::<u64>())
@@ -415,6 +430,7 @@ fn main() -> Result<(), String> {
         "pre-teams" => Variant::PreTeams,
         "pre-escape" => Variant::PreEscape,
         "pre-guns" => Variant::PreGuns,
+        "pre-unrest" => Variant::PreUnrest,
         "pre-loadouts" => Variant::PreLoadouts,
         _ => return Err(usage.into()),
     };
@@ -637,7 +653,7 @@ mod tests {
         let (city, early) = run(Variant::FirstOut)?;
         assert_eq!(
             (early.left, early.recruits, city.roster().missing().len()),
-            (7, 4, 7)
+            (6, 3, 6)
         );
 
         let (_, skipped) = run(Variant::SkipFourth)?;

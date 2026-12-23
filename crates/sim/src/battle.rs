@@ -882,10 +882,18 @@ impl Battle {
     pub(crate) fn set_persistent_exits(&mut self, enabled: bool) {
         self.crowd.persistent_exits = enabled;
         self.crowd.hides = enabled;
+        self.crowd.unrest = enabled;
     }
     /// Whether people use cover on their own (ADR 0025, amended 2026-12-23).
     pub fn uses_cover(&self) -> bool {
         self.crowd.hides
+    }
+    /// Whether people run out through a hazard and a fleeing crowd draws scrutiny (ADR 0028).
+    pub fn counts_unrest(&self) -> bool {
+        self.crowd.unrest
+    }
+    pub(crate) fn forget_unrest(&mut self) {
+        self.crowd.unrest = false;
     }
     pub(crate) fn forget_cover(&mut self) {
         self.crowd.hides = false;

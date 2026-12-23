@@ -298,6 +298,15 @@ impl CombatPlayback {
         self.shot().is_some() || self.pending.iter().any(|cue| cue.shot.is_some())
     }
 
+    /// Whether a blow or a shot has yet to land, so its result should not show.
+    pub(crate) fn awaiting_contact(&self) -> bool {
+        !self.pending.is_empty()
+            || self
+                .current
+                .as_ref()
+                .is_some_and(|(cue, elapsed)| *elapsed < cue.contact())
+    }
+
     /// Keep the old scenery visible until the tracer reaches the cover.
     pub(crate) fn awaiting_cover_impact(&self) -> bool {
         let strikes_cover = |cue: &CombatCue| {

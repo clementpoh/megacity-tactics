@@ -21,12 +21,14 @@ pub(super) struct Pending {
     pub combat_cues: Vec<CombatCue>,
     pub knockdowns: BTreeSet<UnitId>,
     pub crossing: Option<UnitId>,
+    pub callouts: Vec<super::callouts::Callout>,
 }
 
 /// Keep the roster for labels and poses even when an actor leaves the map.
 pub(super) struct Before {
     pub units: Vec<Unit>,
-    civilians: Vec<sim::civilians::Civilian>,
+    pub civilians: Vec<sim::civilians::Civilian>,
+    pub grid: sim::grid::TileGrid,
     contact: Option<GridPos>,
     visible_creatures: Vec<UnitId>,
 }
@@ -37,6 +39,7 @@ impl Before {
             return Self {
                 units: vec![],
                 civilians: vec![],
+                grid: grid.clone(),
                 contact: None,
                 visible_creatures: vec![],
             };
@@ -65,6 +68,7 @@ impl Before {
         Self {
             units,
             civilians: battle.crowd().present().to_vec(),
+            grid: grid.clone(),
             contact,
             visible_creatures,
         }
@@ -93,6 +97,14 @@ impl Before {
                 if b.crowd().get(id).is_some_and(|c| c.carrier().is_none()) {
                     log.push(format!("C{} · set down", id.0));
                 }
+            }
+            // Someone who ran is news. Someone the squad sent out is not (ADR 0028).
+            if let Some(gone) = b.crowd().evacuated().iter().find(|c| c.id() == id)
+                && gone.movement() == sim::civilians::Movement::Fleeing
+                && gone.down().is_none()
+                && crate::battle_input::squad_sees(state.grid(), b, gone.pos())
+            {
+                log.push(format!("C{} · fled", id.0));
             }
             let Some(c) = b
                 .crowd()

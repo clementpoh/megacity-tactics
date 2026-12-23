@@ -56,7 +56,7 @@ enum Scene {
 }
 
 #[derive(Resource, Default)]
-struct Inquiry {
+pub(crate) struct Inquiry {
     scene: Scene,
     key: bool,
     time: bool,

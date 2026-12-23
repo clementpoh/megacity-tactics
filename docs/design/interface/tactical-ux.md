@@ -90,13 +90,31 @@ A coral cross and corner marks flag a bleeding patient. Mint marks a stable pati
 
 See [civilian harm and transport](../tactical.md#civilian-harm) for costs and deadlines.
 
+### Health on the unit
+
+**Built.** [Pips](../../../crates/game/src/battle_view/pips.rs) float over each unit in sight, one per hit point in rows of ten, green for the squad and coral for enemies. Lost health leaves a dark pip. The pips wait for a shot to land before they change.
+
+- **Down units** swap health for a countdown: red pips for the turns left to stabilise them, grey for the turns until they wake. A restrained unit shows the restraint symbol alone.
+- **Statuses** such as burning, prone and marked sit above the pips as the symbols the turn order uses, with the turns left.
+- **Civilians** show pips only when they are hurt, burning or down.
+
+### Callouts
+
+**Built.** A [stamped word](../../../crates/game/src/battle_view/callouts.rs) appears over the place where something changed state and fades within two seconds. It never carries a number, and nothing out of the squad's sight gets one.
+
+- **Combat:** Miss, Hit cover, Stray, Blocked, Armour gone, On guard, Prone, Down, Knocked out, Bleeding out, Stabilised, Restrained, Awake, Killed, Slammed, Fell, Dried out.
+- **Map:** Breached, Destroyed, Railing gone, Main burst, Tank burst, Conduit cut, Explodes, Chain, On fire, Electrified, Steam.
+- **People:** Witness in purple, Panic, Fled, Hurt, Press arrives.
+
+A unit that is hit, falls and dies in one action gets one stamp, for the gravest change. An explosion speaks for the parts it flattens, and a fire is announced where it starts, not as it spreads.
+
 ### Refused actions
 
 A click that would be refused shows its reason from `explain` before the click, not after.
 
 ## Combat log
 
-**Built.** The [combat log](../../../crates/game/src/combat_log.rs) records numbers and outcomes, including bleeding, stabilisation, revival, waking and death. See [proposed callouts and log entries](proposals.md#callouts). [The event cue tests](../../../crates/game/tests/event_cues.rs) check that every sim event the squad can see adds exactly one line, that no line appears without an event (apart from the civilian and trial lines the game still reads from the state), and that the log never names an enemy moving, guarding, fighting or falling out of sight.
+**Built.** The [combat log](../../../crates/game/src/combat_log.rs) records numbers and outcomes, including bleeding, stabilisation, revival, waking and death. See [proposed log entries](proposals.md#combat-log-additions). [The event cue tests](../../../crates/game/tests/event_cues.rs) check that every sim event the squad can see adds exactly one line, that no line appears without an event (apart from the civilian and trial lines the game still reads from the state), and that the log never names an enemy moving, guarding, fighting or falling out of sight.
 
 ## Camera focus
 
@@ -111,7 +129,7 @@ Press **Y** to focus the active agent or **O** to cycle objective markers. Both 
 
 ## Noise, fear and scrutiny
 
-Gunfire can frighten civilians and draw enemies toward the noise. A scrutiny charge for fleeing remains a proposal under [ADR 0028](../../decisions/0028-rules-consistency-fixes.md).
+Gunfire can frighten civilians and draw enemies toward the noise. Every 2 civilians who flee off the map add 1 scrutiny ([ADR 0028](../../decisions/0028-rules-consistency-fixes.md)). The scrutiny panel shows how many fled and what that added.
 
 - **Hearing preview.** Amber dashes mark the possible reach of gunfire, crashes and explosions in the preview. Each floor of separation costs four tiles of hearing distance. Count visible civilians and enemies once across overlapping areas. An unturned Window looks like any other civilian. The preview never predicts who will flee.
 - **Scrutiny change on hover.** The panel shows what the act would add: "+1 gunfire (first shot this round)", or "+0 (already fired this round)", "+2 system burst", "+2 deliberate harm". Civilians who would flee and leave are not counted ahead, since that depends on the civilian phase.

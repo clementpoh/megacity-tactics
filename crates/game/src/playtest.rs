@@ -134,6 +134,9 @@ pub(crate) struct Layout {
     /// People hide, and armed enemies pick covered positions (ADR 0003, 0025).
     #[serde(default)]
     uses_cover: bool,
+    /// People run out through a hazard, and a fleeing crowd draws scrutiny (ADR 0028).
+    #[serde(default)]
+    counts_unrest: bool,
     #[serde(default)]
     civilian_health: bool,
     #[serde(default)]
@@ -193,6 +196,11 @@ impl Layout {
         } else {
             state.without_cover_seeking()
         };
+        let state = if self.counts_unrest {
+            state
+        } else {
+            state.without_unrest()
+        };
         if self.extraction {
             state.with_extraction(self.survivor.map(sim::soldiers::SoldierId))
         } else if self.civilian_health {
@@ -243,6 +251,7 @@ impl Layout {
                 .map(|t| t.lead == sim::battle::taps::Lead::Okoro),
             persistent_exits: start.persistent_exits(),
             uses_cover: start.battle().is_some_and(|b| b.uses_cover()),
+            counts_unrest: start.battle().is_some_and(|b| b.counts_unrest()),
             civilian_health: start.civilian_health(),
             extraction: start.battle().is_some_and(|b| b.extraction_enabled()),
             survivor: start.battle().and_then(|b| b.survivor()).map(|id| id.0),
@@ -858,6 +867,10 @@ pub(crate) struct TrialStart {
     pub amphibious_silt: bool,
     pub impact_rules: ImpactRules,
     pub commands: Vec<Command>,
+    /// Civilians hide with no way out, and armed patrols use cover (ADR 0003, 0025).
+    pub uses_cover: bool,
+    /// People run out through a hazard, and who fled draws scrutiny (ADR 0028).
+    pub counts_unrest: bool,
     pub health: bool,
     pub extraction: bool,
 }
@@ -867,6 +880,8 @@ impl TrialStart {
             impact_rules: ImpactRules::Current,
             amphibious_silt: true,
             commands: vec![],
+            uses_cover: true,
+            counts_unrest: true,
             health: true,
             extraction: kind == TrialKind::LastTram,
         }
@@ -893,6 +908,8 @@ pub(crate) fn trial_commands(
             .battle()
             .map_or(ImpactRules::Current, |b| b.impact_rules()),
         commands,
+        uses_cover: state.battle().is_some_and(|b| b.uses_cover()),
+        counts_unrest: state.battle().is_some_and(|b| b.counts_unrest()),
         health: state.civilian_health(),
         extraction: state.battle().is_some_and(|b| b.extraction_enabled()),
     })
@@ -1398,6 +1415,22 @@ mod targeting_recordings {
         assert!(!restored.battle().unwrap().uses_cover());
         // Saving the attempt again keeps the rules it started with.
         assert!(old == Layout::capture(plan.city_seed, &restored));
+    }
+    #[test]
+    fn attempts_from_before_unrest_keep_their_crowd_rules() {
+        let plan = sections().next().unwrap().1;
+        let current = Layout::capture(plan.city_seed, &plan.start());
+        assert!(current.start(plan).battle().unwrap().counts_unrest());
+        let mut json = serde_json::to_value(&current).unwrap();
+        json.as_object_mut().unwrap().remove("counts_unrest");
+        let old: Layout = serde_json::from_value(json).unwrap();
+        let restored = old.start(plan);
+        let battle = restored.battle().unwrap();
+        assert!(!battle.counts_unrest());
+        // The rules from the day before still apply to it.
+        assert!(battle.uses_cover());
+        assert!(old == Layout::capture(plan.city_seed, &restored));
+        assert_ne!(state_hash(&restored), state_hash(&plan.start()));
     }
     #[test]
     fn searches_recorded_with_an_open_lift_keep_it() {

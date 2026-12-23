@@ -3,7 +3,7 @@
 use super::icons::Icon;
 use super::{
     BattlePaused, BattleSim, CombatLogExpanded, Prompt, ShotHover, civic_status, explain,
-    squad_active, unit_status, unit_symbols,
+    fled_line, squad_active, unit_status, unit_symbols,
 };
 use crate::View;
 use crate::keycap::{self, ENTER, ESC, KeyButton, Keycap, cap, compact};
@@ -20,7 +20,7 @@ use sim::battle::{Battle, Outcome, Side};
 use sim::ranged::ShotMode;
 use sim::scrutiny::Band;
 
-const INK: Color = Color::srgb(0.045, 0.115, 0.15);
+pub(super) const INK: Color = Color::srgb(0.045, 0.115, 0.15);
 const PANEL: Color = Color::srgba(0.04, 0.105, 0.14, 0.96);
 const RIM: Color = Color::srgba(0.58, 0.83, 0.84, 0.32);
 const SLATE: Color = Color::srgb(0.12, 0.23, 0.27);
@@ -521,7 +521,13 @@ impl HudAssets {
         compact(p, &self.bold, mouse);
     }
 
-    fn label(&self, text: impl Into<String>, size: f32, color: Color, bold: bool) -> impl Bundle {
+    pub(super) fn label(
+        &self,
+        text: impl Into<String>,
+        size: f32,
+        color: Color,
+        bold: bool,
+    ) -> impl Bundle {
         let font = if bold { &self.bold } else { &self.regular };
         (
             Text::new(text),
@@ -1500,6 +1506,9 @@ impl Layout<'_> {
                         false,
                     ));
                 });
+                if let Some(line) = fled_line(sim.state()) {
+                    p.spawn(f.label(line, 13., GOLD, false));
+                }
             });
     }
 

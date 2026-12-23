@@ -318,8 +318,9 @@ Coverage refers to this build. The [chapter](opening-chapter.md#playable-investi
 | 0028.harm | One worst harm row per person, press double, host standing loss on death | Built | `results.rs` | `civilian_bleedout_replays_and_replaces_the_injury_bill`, `fatal_impact_replaces_injury_and_press_deaths_cost_double` | 2026-12-21 |
 | 0028.civhp | Civilians bleed for three phases, can be stabilised and wake at one HP | Built | `battle/casualties.rs` | `first_aid_costs_two_and_the_nurse_can_escape_only_after_waking`, `click_and_tile_menu_offer_the_same_civilian_first_aid` | 2026-12-21 |
 | 0028.hunt | Enemies hear noise and turn to face it | Built | `battle/awareness.rs` | `noise_is_a_place_and_turns_the_listener_once` | 2026-12-20 |
-| 0028.fleeing | Every 2 civilians who flee off the map add one scrutiny | Not built | none | none | 2026-12-19 |
-| 0028.hazard | Civilians caught in a hazard leave by the shortest way out | Not built | none | none | 2026-12-19 |
+| 0028.fleeing | Every 2 civilians who flee off the map add one scrutiny | Built | `civilians/breakout.rs`, `scrutiny.rs` | `every_second_runaway_draws_scrutiny_and_evacuees_draw_none` | 2026-12-23 |
+| 0028.hazard | Civilians caught in a hazard leave by the shortest way out, the press included, and through fire only from fire or live water with no other way | Built | `civilians/breakout.rs` | `people_run_through_fire_only_when_already_in_it_with_no_other_way`, `nobody_outside_a_fire_runs_into_it_to_reach_an_exit`, `someone_caught_in_a_flood_wades_out_the_short_way_and_leaves`, `the_press_steps_out_of_a_hazard_it_was_filming` | 2026-12-23 |
+| 0028.unrest.legacy | Earlier recordings and missions in progress keep people inside a hazard and never count who fled | Built | `playtest.rs`, `replay.rs` | `earlier_dispatches_stay_put_inside_a_hazard`, `attempts_from_before_unrest_keep_their_crowd_rules` | 2026-12-23 |
 | 0028.order | One fixed order for the end of a round | Not built | `battle.rs` `start_new_round` runs some phases, but no test pins the order | none | 2026-12-19 |
 
 Note on 0025.1: violence seen (a hit, even one that breaks nothing) and noise heard (crashes, shots, explosions) both frighten civilians, each with its own test. Built 2026-12-19 when ADR 0025 was amended.
