@@ -112,6 +112,50 @@ fn the_secondary_slot_sets_melee_damage_and_only_a_baton_subdues() {
 }
 
 #[test]
+fn an_unarmed_strike_knocks_out_where_a_knife_kills() {
+    use sim::soldiers::Down;
+    for secondary in Secondary::ALL {
+        let weak = Unit::with_facing(ENEMY, Side::Enemy, at(3, 2), 2, 5, Facing::West);
+        // Someone else still stands, so the fight goes on.
+        let other = Unit::new(UnitId(9), Side::Enemy, at(14, 2), 9, 1);
+        let battle = Battle::new(vec![agent(with(Item::Secondary(secondary))), weak, other]);
+        let mut s = SimState::mission(floor(&[]), 7, battle, 0);
+        give(&mut s, STRIKE).unwrap();
+        let down = |s: &SimState| s.battle().unwrap().unit(ENEMY).map(Unit::down);
+        if secondary == Secondary::Knife {
+            assert_eq!(down(&s), None);
+            continue;
+        }
+        assert!(matches!(down(&s), Some(Some(Down::Unconscious(_)))));
+        // Another blow keeps them out, and nothing hits a restrained captive.
+        let rest = |s: &mut SimState| {
+            give(s, Command::EndTurn).unwrap();
+            while s.battle().unwrap().active() != Some(AGENT) {
+                give(s, Command::EndTurn).unwrap();
+            }
+        };
+        rest(&mut s);
+        let events = give(&mut s, STRIKE).unwrap();
+        assert_eq!(events, [Event::KnockedOut { unit: ENEMY }]);
+        assert!(matches!(down(&s), Some(Some(Down::Unconscious(_)))));
+        give(
+            &mut s,
+            Command::Restrain {
+                unit: AGENT,
+                target: ENEMY,
+            },
+        )
+        .unwrap();
+        rest(&mut s);
+        assert_eq!(
+            give(&mut s, STRIKE),
+            Err(StepError::Battle(BattleError::Unavailable))
+        );
+        assert_eq!(down(&s), Some(Some(Down::Restrained)));
+    }
+}
+
+#[test]
 fn a_knife_breaks_a_part_faster_than_bare_hands() {
     for (secondary, left) in [(Secondary::Knife, 16), (Secondary::Pistol, 18)] {
         let grid = floor(&[(at(3, 2), part(PartKind::Prop))]);

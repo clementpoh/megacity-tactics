@@ -2,7 +2,7 @@
 //! suit of armour. Belt items, backpacks and dropped gear are not built.
 use crate::ranged::{CARBINE, MARKSMAN_RIFLE, PISTOL, SUPPRESSED_PISTOL, Weapon};
 
-/// Melee damage without a knife.
+/// Melee damage without a knife. Non-lethal (ADR 0027).
 pub const UNARMED_DAMAGE: u16 = 2;
 pub const VEST_POINTS: u16 = 3;
 pub const PLATE_POINTS: u16 = 6;

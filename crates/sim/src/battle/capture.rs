@@ -13,6 +13,8 @@ pub const SUBDUE_DAMAGE: u16 = 3;
 pub struct Captive {
     pub unit: UnitId,
     pub kind: UnitKind,
+    /// A 2×2 body.
+    pub large: bool,
 }
 
 impl Battle {
@@ -27,6 +29,7 @@ impl Battle {
             .map(|u| Captive {
                 unit: u.id,
                 kind: u.kind,
+                large: u.footprint == Footprint::Square,
             })
             .collect()
     }
@@ -100,7 +103,7 @@ impl Battle {
     }
 
     /// Put an enemy out, or restart the count of one that is already out.
-    fn knock_out(&mut self, id: UnitId, effects: &mut ActionEffects) {
+    pub(super) fn knock_out(&mut self, id: UnitId, effects: &mut ActionEffects) {
         self.forget(id);
         if let Some((u, ap)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
             *ap = Ap::empty();

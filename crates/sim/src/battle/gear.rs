@@ -35,10 +35,17 @@ impl Unit {
         }
     }
 
+    /// An agent without a knife strikes unarmed. It knocks out and never kills (ADR 0027).
+    pub fn unarmed(&self) -> bool {
+        self.loadout
+            .is_some_and(|l| l.secondary != Secondary::Knife)
+    }
+
     pub fn melee_damage(&self) -> u16 {
-        match self.loadout {
-            Some(l) if l.secondary != Secondary::Knife => UNARMED_DAMAGE,
-            _ => ATTACK_DAMAGE,
+        if self.unarmed() {
+            UNARMED_DAMAGE
+        } else {
+            ATTACK_DAMAGE
         }
     }
 

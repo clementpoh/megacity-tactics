@@ -1865,6 +1865,9 @@ impl Battle {
         if !attacker.side.hostile_to(victim.side) {
             return Err(BattleError::FriendlyFire);
         }
+        if attacker.unarmed() && victim.down == Some(crate::soldiers::Down::Restrained) {
+            return Err(BattleError::Unavailable);
+        }
         let (from, at) = attacker
             .contact(grid, &victim)
             .ok_or(BattleError::OutOfRange)?;
@@ -1909,6 +1912,10 @@ impl Battle {
     ) {
         let id = attacker.id;
         let target = victim.id;
+        if attacker.unarmed() && victim.down.is_some() {
+            self.knock_out(target, effects);
+            return;
+        }
         let impact = victim.impact_damage(from, attacker.melee_damage());
         if impact > 0 && attacker.side == Side::Squad && victim.hp > 0 {
             self.assist(id, target);
@@ -1920,7 +1927,9 @@ impl Battle {
             target,
             damage: victim.hp - remaining,
         });
-        if remaining == 0 {
+        if remaining == 0 && attacker.unarmed() {
+            self.knock_out(target, effects);
+        } else if remaining == 0 {
             self.lethal(target, effects);
         } else if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == target) {
             u.hp = remaining;

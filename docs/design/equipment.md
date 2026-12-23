@@ -15,14 +15,14 @@ Open an agent's file at headquarters, or squad review before a mission, and pres
 | Main weapon | Carbine | 2 AP, 4 damage, 75% | Unlimited |
 | | Marksman rifle | 3 AP, 6 damage, 85%, best at 8 cells. Quick is 2.5 AP and Aimed 4 AP | 2 |
 | Secondary | Knife | 4 damage in melee | Unlimited |
-| | Stun baton | Subdue: 3 damage, never kills. The only way to take someone alive | Unlimited |
+| | Stun baton | Subdue: 3 damage, never kills. The quickest way to take someone alive | Unlimited |
 | | Pistol | A **Sidearm** shot: 2 AP, 3 damage, 70% | Unlimited |
 | | Suppressed pistol | The same shot at shorter range, heard within 3 cells, with no gunfire scrutiny | 2 |
 | Armour | None | | |
 | | Vest | Stops the first 3 damage | Unlimited |
 | | Plate | Stops the first 6 damage. Each step costs 5 units instead of 4 (diagonal 7) and shoves move the wearer one cell less | 1 |
 
-- **Everyone starts with a carbine, knife and vest.** Without a knife, melee does 2 damage, to people and to parts.
+- **Everyone starts with a carbine, knife and vest.** Without a knife, melee is an unarmed strike: 2 damage to people or parts, and it knocks out instead of killing ([ADR 0027](../decisions/0027-unconscious-bleeding-out-and-captives.md)).
 - **Guard and shots at walls use the main weapon.** The sidearm only shoots people.
 - **Armour stops attacks and blasts.** Fire, falls and slams go straight to HP.
 - **Stores are placeholders.** The gear of an agent who dies or goes missing returns to them, and armour is whole again for the next mission. Repair costs and losing gear come with recovery.

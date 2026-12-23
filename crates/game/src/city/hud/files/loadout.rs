@@ -92,7 +92,7 @@ impl Layout {
             rule(p);
             p.spawn(self.label(
                 format!(
-                    "Without a knife, melee does {UNARMED_DAMAGE} damage. Armour does not stop fire or falls. It is repaired between missions."
+                    "Without a knife, melee does {UNARMED_DAMAGE} damage and never kills. Armour does not stop fire or falls."
                 ),
                 14.,
                 INK,
