@@ -16,7 +16,7 @@ Open **B → Knacks** at headquarters to see each agent’s progress. Returning 
 | Deadeye | 6 direct Aimed hits | Halve the Aimed cover penalty from 20 to 10 or 40 to 20 percentage points. |
 | Anatomist | 2 direct Aimed hits on exposed, working Stoker heat organs | Standard hits can also disable an exposed organ. |
 
-Each symbol appears beside the name at headquarters and in relevant tactical previews. Quickdraw uses a bolt, Sentinel a shield, Medic a cross, Usher an exit arrow, Spotter an eye, Deadeye a reticle and Anatomist a heart with a pulse.
+Each symbol appears beside the name at headquarters and in relevant tactical previews. Quickdraw uses a bolt, Sentinel a shield, Medic a cross, Usher an exit arrow, Spotter an eye, Deadeye an Aimed target over cover and Anatomist a heart with a pulse.
 
 An exposed organ counts once, including when the hit defeats the Stoker. The same hit also counts toward Deadeye if a slot remains. If both milestones would fill the last slot, Anatomist takes it. [Research](research.md#heat-organ-study) gives everyone early discovery. Each agent still earns Anatomist individually.
 
