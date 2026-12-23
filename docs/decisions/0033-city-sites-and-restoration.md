@@ -54,7 +54,7 @@ The first playable part of [0017](0017-headquarters-and-outposts.md) gives the o
 
 ## Amendment 2026-12-23: digging down (proposed)
 
-Proposed, not built. Clement asked to keep the house as it looks in the [restored study](../../art/concepts/vigil/restored-v1-agy.jpg), move the sealed archive underground, and make the office extend much further below ground. The choices below that he has not made yet are marked as such and are easy to change.
+Proposed. Built in the simulation and the ledger on 2026-12-24 (`headquarters.rs`, journal version 31): digging, bays, the records stack, the archive door and containment places per room. Not built: the 3D cutaway of the dug levels and moving the archive off the ground floor in the office view. Clement asked to keep the house as it looks in the [restored study](../../art/concepts/vigil/restored-v1-agy.jpg), move the sealed archive underground, and make the office extend much further below ground. The choices below that he has not made yet are marked as such and are easy to change.
 
 - **The house stands in a hall.** The office keeps its building: its roofline, its three floors and its rooms. It stands on the floor of a founding-era undercity hall, with stripped classical concrete around and above it instead of sky. It is underground relative to the garden city, but reads as a building on its own street.
 - **The archive moves to the bottom.** The ground floor's right bay no longer holds the sealed archive. It becomes the Caretaker's office, where the archive keys are kept (Clement, 2026-12-24, "for now").
@@ -64,7 +64,7 @@ Proposed, not built. Clement asked to keep the house as it looks in the [restore
 - **Reaching the archive is not opening it.** Digging reaches the door; the archive's cipher research (ADR 0016) opens it. So the player sees the door long before act 2 and works toward it in two ways.
 - **The sealed lift stays.** It runs down past the dug levels and hints at what lies below the archive.
 
-Placeholder sizes to playtest: three bays a level and each level costing more and taking longer than the last. The archive door is at the fourth dug level (Clement, 2026-12-24, "for now").
+Placeholder sizes to playtest: three bays a level; digging costs 60, 90, 120 and 150 and takes 1, 2, 2 and 3 days, shortened by the workshop like any job. A bay takes a room already open in the house, at that room's price. Each containment room holds the same number of captives. The archive door is at the fourth dug level (Clement, 2026-12-24, "for now").
 
 Open: how many levels and story levels there are; whether deeper rooms are worth more (more containment places, faster research) or only cost more; whether the house's basement rooms move into dug levels.
 
