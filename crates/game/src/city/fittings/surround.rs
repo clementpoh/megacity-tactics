@@ -101,7 +101,7 @@ pub(crate) fn show_surround(
         .fold(0_u32, |a, b| a.wrapping_mul(31).wrapping_add(u32::from(b)));
     let palette = &assets.fittings.palette;
     let mat = match site.area().architecture() {
-        Works if site.area() == Area::Tunnels => palette.piece(Skin::Marble),
+        Works if site.area() == Area::Tunnels => palette.vault(),
         Works => palette.piece(Skin::Concrete),
         Residential => assets.fittings.finish.clone(),
         Garden | Arcade if matches!(site.area(), Area::Hospital | Area::Market) => {
@@ -126,6 +126,8 @@ pub(crate) fn show_surround(
         Area::Glasshouse => (0xaeebe7, 26000.),
         Area::Hospital => (0xc9ebff, 66000.),
         Area::Factory => (0xffad56, 82000.),
+        // Work lamps carry this shaft. The daylight here is only a trace.
+        Area::Tunnels => (0xffa04f, 265000.),
         _ => (tint, power),
     };
     let brightness = match identity::finish(site) {
@@ -135,11 +137,18 @@ pub(crate) fn show_surround(
     };
     // Keep the lobby lamps under the first gallery, even in the flats.
     let rise = crate::view::Storey::for_area(site.area()).rise();
+    // The open junction needs two more pools beside the service channels.
+    let shaft = [(5., 16.5), (19., 7.)]
+        .into_iter()
+        .filter(|_| site.area() == Area::Tunnels);
     for (x, z) in [
         (f32::from(site.entrance()) + 1., 2.),
         (12., 12.),
         (18., 17.),
-    ] {
+    ]
+    .into_iter()
+    .chain(shaft)
+    {
         commands.spawn((
             PointLight {
                 color: color(tint),

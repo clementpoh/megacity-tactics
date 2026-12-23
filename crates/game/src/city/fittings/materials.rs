@@ -8,6 +8,9 @@ use sim::sites::Building;
 
 type PaintKey = (Finish, u32);
 const WHITE: u32 = 0xffffff;
+// The lift junction's own floors. They also carry a wear map.
+const SHAFT: u32 = 0xf2ddc4;
+const TREAD: u32 = 0xfff6ea;
 
 // The floor and gallery share a family but can have different jobs. Keep
 // coloured runners, badges and brass separate from these broad tints.
@@ -15,6 +18,13 @@ fn scheme(site: Location, upper: bool) -> PaintKey {
     use Building::*;
     if site.area() == Area::Glasshouse && !upper {
         return (Porcelain, 0xffe7db);
+    }
+    if site.area() == Area::Tunnels {
+        return if upper {
+            (Steel, TREAD)
+        } else {
+            (Concrete, SHAFT)
+        };
     }
     match (site.building(), upper) {
         (Senate, false) => (Marble, 0xfff6e8),
@@ -45,6 +55,7 @@ pub(super) struct Materials {
     pieces: BTreeMap<Finish, Mat>,
     paving: BTreeMap<PaintKey, [Mat; 4]>,
     damp: [Mat; 4],
+    vault: Mat,
 }
 
 impl Materials {
@@ -59,6 +70,10 @@ impl Materials {
                 .map_or_else(StandardMaterial::default, |images| finish.material(images));
             pieces.insert(finish, materials.add(material));
         }
+        let worn: BTreeMap<_, _> = [(Concrete, SHAFT), (Steel, TREAD)]
+            .into_iter()
+            .filter_map(|key| Some((key, key.0.wear(images.as_deref_mut()?))))
+            .collect();
         let mut paving = BTreeMap::new();
         for site in Building::all().flat_map(Building::locations) {
             for upper in [false, true] {
@@ -66,6 +81,11 @@ impl Materials {
                 paving.entry(key).or_insert_with(|| {
                     let mut material = materials.get(&pieces[&key.0]).unwrap().clone();
                     material.base_color = color(key.1);
+                    if let Some(map) = worn.get(&key) {
+                        material.metallic_roughness_texture = Some(map.clone());
+                        material.perceptual_roughness = 1.;
+                        material.metallic = 1.;
+                    }
                     std::array::from_fn(|i| {
                         material.uv_transform = tile_uv(i);
                         materials.add(material.clone())
@@ -81,15 +101,23 @@ impl Materials {
             wet.uv_transform = tile_uv(i);
             materials.add(wet.clone())
         });
+        // Dry stone. A polished vault would show lamps as spots in the dark.
+        let mut stone = materials.get(&pieces[&Marble]).unwrap().clone();
+        stone.perceptual_roughness = 0.78;
         Self {
             pieces,
             paving,
             damp,
+            vault: materials.add(stone),
         }
     }
 
     pub(super) fn piece(&self, finish: Finish) -> Mat {
         self.pieces[&finish].clone()
+    }
+
+    pub(super) fn vault(&self) -> Mat {
+        self.vault.clone()
     }
 
     pub(super) fn floor(&self, site: Location, p: GridPos) -> Mat {
@@ -129,7 +157,7 @@ mod tests {
         let mut images = Assets::default();
         let mut materials = Assets::default();
         let library = Materials::new(&mut materials, Some(&mut images));
-        assert_eq!(images.len(), 5 * 2);
+        assert_eq!(images.len(), 5 * 2 + 2);
         let palettes: std::collections::BTreeSet<_> = Building::LANDMARKS
             .into_iter()
             .map(|b| {
