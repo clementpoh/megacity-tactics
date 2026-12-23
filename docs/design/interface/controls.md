@@ -47,6 +47,6 @@ The [mission controls decision](../../decisions/0034-section-operations.md) cove
 
 ## Keycaps
 
-City controls, Playtests, mission panels and filing choices use the same [keycap component](../../../crates/game/src/keycap.rs). Each shortcut takes its current key from the [binding registry](../../../crates/game/src/controls.rs). The caption stays separate, so rebinding updates the key and a literal bracket remains a single key. Click-only actions have no keycap.
+The title screen, the Morning Shift, city controls, Playtests, mission panels and filing choices use the same [keycap component](../../../crates/game/src/keycap.rs). Each shortcut takes its current key from the [binding registry](../../../crates/game/src/controls.rs). The caption stays separate, so rebinding updates the key and a literal bracket remains a single key. Click-only actions have no keycap. Captions never spell a key as text such as [1] or Esc. A test on the game source checks this.
 
 The ivory Fira Sans Bold label sits on a dark petrol key with a raised lower edge. Wider names such as Backspace expand the key. Arrows and mouse buttons use drawn symbols. A plus sign means hold the key while clicking or scrolling. “Then” means press the keys in sequence. The compact style saves space in help and smaller windows. Hover lights the rim in mint, pressing fills the key, and disabled shortcuts stay dim. The parent button owns the click. Keycaps only display input and add nothing to saves or recordings.

@@ -896,14 +896,16 @@ impl Layout<'_> {
             .is_some_and(|u| sim.state().grid().is_exit(u.pos()));
         let hint = if b.holds_field() {
             "Agent menu · Recover field"
-        } else if at_exit {
-            "At exit · Right-click your agent to leave"
         } else if b.primary_complete() || failed {
             "Stay to help or leave via an exit"
         } else {
             "Use the agent menu at an exit to leave"
         };
-        p.spawn(f.label(hint, 13., WHITE, false));
+        if at_exit && !b.holds_field() {
+            f.hint(p, &[Keycap::RightClick], "At exit · Your agent can leave");
+        } else {
+            p.spawn(f.label(hint, 13., WHITE, false));
+        }
         for patient in b.units().filter(|u| u.down().is_some()) {
             let (label, turns, color) = match patient.down() {
                 Some(Down::Bleeding(n)) => ("Bleeding", n, CORAL),
@@ -948,8 +950,10 @@ impl Layout<'_> {
         use super::passage::{identification, outcome};
         use sim::battle::taps::{ARCHIVE, LAST, Ledger, Order, Passage};
         let f = self.assets;
-        let key = self.state.keys.label(Bind::Objective);
-        p.spawn(f.label(format!("TWO TAPS   /   [{key}] Markers"), 14., GOLD, true));
+        p.spawn(hint_row()).with_children(|p| {
+            p.spawn(f.label("TWO TAPS", 14., GOLD, true));
+            f.hint(p, &[self.state.keys.key(Bind::Objective).into()], "Markers");
+        });
         p.spawn(f.label(
             format!(
                 "Evacuate 3 · {} safe",
@@ -1017,17 +1021,18 @@ impl Layout<'_> {
                 } else {
                     p.spawn(f.label("Signal traced to B42", 13., MINT, true));
                 }
-                let mut hint = "Right-click your agent on a bay";
                 if let Some(u) = squad_active(sim).and_then(|id| b.unit(id))
                     && let Some(order) = t.actions(u.pos()).next()
                 {
-                    hint = match order {
+                    let hint = match order {
                         Order::Follow => "Agent menu · Follow signal",
                         Order::Hold => "Agent menu · Hold lift",
                         Order::Copy => "Agent menu · Secure ledger",
                     };
+                    p.spawn(f.label(hint, 13., WHITE, true));
+                } else {
+                    f.hint(p, &[Keycap::RightClick], "Your agent on a bay · Actions");
                 }
-                p.spawn(f.label(hint, 13., WHITE, true));
             }
             _ => {
                 p.spawn(f.label(outcome(t), 14., GOLD, true));
@@ -1109,8 +1114,10 @@ impl Layout<'_> {
                 if let Some(b) = sim.battle().filter(|b| b.extraction_enabled()) {
                     self.departures(p, sim, b);
                     if let Some(s)=b.third_shift(){
-                        let key=self.state.keys.label(Bind::Objective);
-                        p.spawn(f.label(format!("THIRD SHIFT  /  B42  [{key}]"),14.,GOLD,true));
+                        p.spawn(hint_row()).with_children(|p| {
+                            p.spawn(f.label("THIRD SHIFT  /  B42", 14., GOLD, true));
+                            f.hint(p, &[self.state.keys.key(Bind::Objective).into()], "Markers");
+                        });
                         for (line,color) in super::shift::orders(sim,b,s) {
                             p.spawn(f.label(line,14.,color,false));
                         }
@@ -1137,7 +1144,10 @@ impl Layout<'_> {
                         p.spawn(f.label(order, 15., WHITE, true));
                         p.spawn(f.label(hint, 13., MUTED, false));
                         let target = if search.contact || obj.unattainable(b) { "Exits" } else { "Search area" };
-                        p.spawn(f.label(format!("[{}]  {target}    [{}]  Agent", self.state.keys.label(Bind::Objective), self.state.keys.label(Bind::Focus)), 13., GOLD, true));
+                        p.spawn(hint_row()).with_children(|p| {
+                            f.hint(p, &[self.state.keys.key(Bind::Objective).into()], target);
+                            f.hint(p, &[self.state.keys.key(Bind::Focus).into()], "Agent");
+                        });
                         if search.radio && self.tight {
                             p.spawn(f.label("Duty radio · The speaker retired twelve years ago.", 13., GOLD, true));
                         } else if search.radio {
@@ -1490,12 +1500,7 @@ impl Layout<'_> {
         ]
         .into_iter()
         .map(|b| {
-            self.state
-                .keys
-                .label(b)
-                .chars()
-                .count()
-                .saturating_sub(defaults.label(b).chars().count())
+            keycap::length(self.state.keys.key(b)).saturating_sub(keycap::length(defaults.key(b)))
         })
         .sum();
         let available = self.state.size.x - extra as f32 * 8.;

@@ -20,6 +20,11 @@ impl From<KeyCode> for Keycap {
 pub(crate) const ENTER: Keycap = Keycap::Key(CONFIRM);
 pub(crate) const ESC: Keycap = Keycap::Key(BACK);
 
+/// Characters on the key, for layouts that make room for long names.
+pub(crate) fn length(key: KeyCode) -> usize {
+    controls::label(key).chars().count()
+}
+
 /// Highlight the key when the pointer is anywhere on this control.
 #[derive(Component)]
 pub(crate) struct KeyButton;
