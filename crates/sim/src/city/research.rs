@@ -2,6 +2,20 @@
 //! after the knowledge has spread to every field team.
 use super::*;
 
+use crate::battle::shift::Roll;
+
+/// Further days after the B42 debrief has advanced the clock.
+pub const REPORT_DAYS: u64 = 3;
+pub const ROLL_REPORT_DAYS: u64 = 2;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Returnees {
+    DasAndOkoro,
+    Das,
+    Okoro,
+    Porter,
+}
+
 pub const STUDY_COST: i32 = 10;
 pub const STUDY_DAYS: u64 = 1;
 pub const STUDY_SPREAD: u8 = 5;
@@ -74,7 +88,7 @@ impl Campaign {
     }
 
     pub fn researcher_exposure(&self) -> u8 {
-        [self.heat_research, self.vatborn_research]
+        [self.heat_research, self.vatborn_research, self.assessment]
             .into_iter()
             .map(|r| match r {
                 Research::Missing | Research::Recovered(_) => 0,
@@ -99,6 +113,39 @@ impl Campaign {
         } else {
             StokerIntel::Unstudied
         })
+    }
+
+    pub(super) fn schedule_returnees(&mut self, roll: Roll) {
+        let delay = if roll == Roll::Bureau {
+            ROLL_REPORT_DAYS
+        } else {
+            REPORT_DAYS
+        };
+        self.returnees_due = Some(self.day().saturating_add(1 + delay));
+    }
+
+    /// Only confirmed survivors can appear in the ward report. The separate
+    /// Caisson incident never resolves anyone on the inspection register.
+    pub fn returnees(&self) -> Option<Returnees> {
+        if self.assessment == Research::Missing {
+            return None;
+        }
+        let safe = |who| self.inspector_file(who) == Some(Finding::Safe);
+        Some(match (safe(Inspector::Das), safe(Inspector::Okoro)) {
+            (true, true) => Returnees::DasAndOkoro,
+            (true, false) => Returnees::Das,
+            (false, true) => Returnees::Okoro,
+            (false, false) => Returnees::Porter,
+        })
+    }
+
+    pub fn assessment(&self) -> Research {
+        self.assessment
+    }
+
+    pub fn assess_exposure(&mut self) -> Result<(), CityError> {
+        self.assessment = self.commission(self.assessment)?;
+        Ok(())
     }
 
     pub fn study_heat_organ(&mut self) -> Result<(), CityError> {
@@ -134,7 +181,13 @@ impl Campaign {
 
     pub(super) fn advance_research(&mut self, events: &mut Vec<CityEvent>) {
         let day = self.day();
+        if self.returnees_due.is_some_and(|due| day >= due) {
+            self.returnees_due = None;
+            self.assessment = Research::Recovered(Building::Caisson.district());
+            events.push(CityEvent::ReturneesObserved);
+        }
         for (project, event) in [
+            (&mut self.assessment, CityEvent::BaselineFiled),
             (&mut self.heat_research, CityEvent::HeatOrganCatalogued),
             (&mut self.vatborn_research, CityEvent::VatbornCatalogued),
         ] {

@@ -63,3 +63,7 @@ Order the study once in the restored Laboratory. Immediately charge 10 funds, re
 ## U3 · Vatborn tissue
 
 The [Isolation Wing escape](0047-vatborn.md#isolation-wing-escape) offers one body. Retaining it opens U3 in the office. Use the same Laboratory requirements, price, duration, exposure and local spread as the heat organ study. Each project has its own state and source. Exposure accumulates across studies. The U3 finding stays at headquarters and arrives by mail. Completing U3 also briefs the squad before the [Bulwark breach](0046-bulwark.md#packing-bay-breach). Alternative evidence from lab records and H6 remain proposals.
+
+## Exposure assessment
+
+Use the existing lab costs and one-day schedule for the [first exposure assessment](../design/research.md#exposure-assessment) after B42. The case report gives the lab its evidence and Market ward is its source. Keep the report and the baseline available at HQ after mail changes. This is a step in the recovery case, outside the draft technology count. Campaign journal 27 records the order. The report itself follows from prior dispatches and the day clock.
