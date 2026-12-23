@@ -19,3 +19,7 @@ trybuild = "1"
 [[example]]
 name = "campaign_balance"
 test = true
+
+[[example]]
+name = "reference"
+test = true
