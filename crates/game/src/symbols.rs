@@ -1,6 +1,7 @@
 //! Symbols, ribbons and faction crests shared by the city and the battle (ADR 0030). The shape
 //! behind a symbol says what kind of thing it is. `scripts/export_icons.py` writes the
 //! sheets from the vectors in `art/ui`.
+use crate::battle_view::icons::Icon;
 use bevy::prelude::*;
 use sim::{
     grid::FactionId,
@@ -59,6 +60,11 @@ sheet! {
         Scrutiny,
         Witness,
         Press,
+        Aim,
+        Reflex,
+        Toughness,
+        Strength,
+        Resolve,
     }
 }
 
@@ -75,6 +81,7 @@ sheet! {
         Skyward,
         Reserve,
         Vigil,
+        Bureau,
     }
 }
 
@@ -167,11 +174,22 @@ impl Crest {
 pub(crate) enum Mark {
     Symbol(Symbol),
     Crest(Crest),
+    /// A battle order, drawn as it is on the action bar.
+    Order(Icon),
 }
 
 impl Mark {
     pub fn of(faction: FactionId) -> Option<Self> {
         Crest::of(faction).map(Self::Crest)
+    }
+
+    /// The institution someone works for. A shop or flat on a street has a landlord,
+    /// and that is not the same thing.
+    pub fn employer(site: Building) -> Option<Self> {
+        if matches!(site, Building::Street(_)) {
+            return None;
+        }
+        Self::of(site.owner(sim::prototype_map::DISTRICT_OWNER))
     }
 }
 
@@ -180,6 +198,7 @@ pub struct Symbols {
     symbols: Handle<Image>,
     crests: Handle<Image>,
     ribbons: Handle<Image>,
+    orders: Handle<Image>,
 }
 
 impl FromWorld for Symbols {
@@ -192,6 +211,7 @@ impl FromWorld for Symbols {
             symbols: load("ui/symbols.png"),
             crests: load("ui/crests.png"),
             ribbons: load("ui/commendations.png"),
+            orders: load("ui/tactical.png"),
         }
     }
 }
@@ -202,6 +222,10 @@ impl Symbols {
         match mark {
             Mark::Symbol(s) => p.spawn(self.symbol(s, size, color)),
             Mark::Crest(c) => p.spawn(self.crest(c, size)),
+            Mark::Order(o) => p.spawn((
+                Name::new(format!("{o:?} order")),
+                draw(self.orders.clone(), o.rect(), size, color),
+            )),
         };
     }
 
@@ -320,7 +344,7 @@ mod tests {
         check(
             include_bytes!("../assets/ui/crests.png"),
             include_str!("../../../art/ui/crests.svg"),
-            UVec2::new(340, 136),
+            UVec2::new(340, 204),
             &cells,
         );
     }

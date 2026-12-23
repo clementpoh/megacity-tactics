@@ -1273,7 +1273,9 @@ mod tests {
         assert!(visible(&mut app, bio.career.motive));
         assert!(visible(&mut app, "Strength +1"));
         assert!(visible(&mut app, "Resolve +1"));
-        assert!(visible(&mut app, "Aim +0     Reflex +0     Toughness +1"));
+        for stat in ["Aim +0", "Reflex +0", "Toughness +1"] {
+            assert!(visible(&mut app, stat), "{stat}");
+        }
         click(&mut app, Action::Next);
         assert!(visible(&mut app, "Mara Venn"));
         click(&mut app, Action::Previous);
@@ -1681,6 +1683,128 @@ mod tests {
         assert!(city.campaign.mission().is_none() && city.refusal.is_none());
         assert!(!app.world().contains_resource::<view::Flight>());
         assert!(app.world().contains_resource::<BattlePaused>());
+    }
+
+    #[test]
+    fn staff_files_mark_employers_figures_and_shot_practice() {
+        use crate::symbols::Mark;
+        let mut app = city_app();
+        let campaign = app.world().resource::<CityLayer>().campaign.clone();
+        let shown = |agent| {
+            let employer = campaign.roster().biography(agent).career.employer;
+            [employer, campaign.friend(agent).workplace].map(Mark::employer)
+        };
+        let drawn = |app: &mut App| -> Vec<String> {
+            let world = app.world_mut();
+            world
+                .query_filtered::<&Name, With<ImageNode>>()
+                .iter(world)
+                .map(|n| n.to_string())
+                .collect()
+        };
+        let check = |app: &mut App, names: &[&str]| {
+            let drawn = drawn(app);
+            for name in names {
+                assert!(drawn.iter().any(|d| d == name), "no {name} in {drawn:?}");
+            }
+        };
+        click(&mut app, Action::Office);
+        check(
+            &mut app,
+            &[
+                "Aim",
+                "Toughness",
+                "Quick order",
+                "Aimed order",
+                "Guard order",
+            ],
+        );
+        let agents = campaign.roster().members().iter().map(|m| m.soldier.id);
+        let mut crests = 0;
+        for agent in agents.clone() {
+            click(&mut app, Action::Personnel(agent));
+            let expected: Vec<_> = shown(agent)
+                .into_iter()
+                .flatten()
+                .map(|mark| match mark {
+                    Mark::Crest(crest) => format!("{crest:?} crest"),
+                    other => panic!("{other:?}"),
+                })
+                .collect();
+            let found: Vec<_> = drawn(&mut app)
+                .into_iter()
+                .filter(|n| n.ends_with(" crest") && n != "Vigil crest")
+                .collect();
+            assert_eq!(found.len(), expected.len(), "{found:?} {expected:?}");
+            assert!(expected.iter().all(|e| found.contains(e)));
+            crests += found.len();
+            click(&mut app, Action::Roster);
+        }
+        assert!(crests > 0);
+        let agent = agents.clone().next().unwrap();
+        click(&mut app, Action::Personnel(agent));
+        check(
+            &mut app,
+            &[
+                "Vigil crest",
+                "Aim",
+                "Reflex",
+                "Toughness",
+                "Strength",
+                "Resolve",
+            ],
+        );
+        click(&mut app, Action::History(agent, 0));
+        check(&mut app, &["Vigil crest", "Bureau crest"]);
+    }
+
+    #[test]
+    fn a_letter_opens_with_the_crest_of_whoever_sent_it() {
+        use crate::symbols::Crest;
+        use sim::sites::{PANORAMA, PAX, SENATE};
+        let mut app = city_app();
+        let district = sim::city::prototype_districts()[0].id;
+        let CityEvent::IncidentOpened { location, .. } =
+            app.world().resource::<CityLayer>().news[0]
+        else {
+            panic!("expected dispatch request");
+        };
+        let opened = |stance| CityEvent::IncidentOpened {
+            location,
+            district: location.building().district(),
+            stance,
+        };
+        let campaign = &app.world().resource::<CityLayer>().campaign;
+        let ward = campaign.district(location.building().district()).unwrap();
+        let host = Crest::of(location.building().owner(ward.owner));
+        for (letter, crest) in [
+            (opened(sim::results::Stance::Requested), host),
+            (opened(sim::results::Stance::Uninvited), Some(Crest::Bureau)),
+            (CityEvent::GrantPaid { amount: 5 }, Crest::of(SENATE)),
+            (CityEvent::InquiryClosed { district }, Crest::of(PAX)),
+            (
+                CityEvent::Expose {
+                    district,
+                    funding_cut: 5,
+                },
+                Crest::of(PANORAMA),
+            ),
+            (CityEvent::HeatOrganCatalogued, Some(Crest::Bureau)),
+            (CityEvent::ReturneesObserved, None),
+        ] {
+            app.world_mut().resource_mut::<CityLayer>().news = vec![letter];
+            app.world_mut().resource_mut::<Selection>().screen = Screen::Mail(0);
+            app.update();
+            let world = app.world_mut();
+            let drawn: Vec<String> = world
+                .query_filtered::<&Name, With<ImageNode>>()
+                .iter(world)
+                .map(|n| n.to_string())
+                .filter(|n| n.ends_with(" crest"))
+                .collect();
+            let expected: Vec<_> = crest.iter().map(|c| format!("{c:?} crest")).collect();
+            assert_eq!(drawn, expected, "{letter:?}");
+        }
     }
 
     #[test]
