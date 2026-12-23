@@ -1,0 +1,40 @@
+{
+  "created": "2026-12-23T04:06:10+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.2",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/east-ward/gallery.txt",
+  "prompt_sha256": "3f682c8bd7b4d5545253a58de61d3b12bf6cab5676381a9fda3942a0b397ac15",
+  "prompt": "Use: Environment key painting for an original, optimistic retrofuturist civic city, the East Ward hospital.\nScene: A sunlit convalescent gallery in the sky. Morning rounds stopped three minutes ago. A row of empty iron bedsteads has immaculate ivory pillows and folded sea green blankets. Suspended mint pleated privacy curtains curve on slender brass tracks around the beds, caught halfway open. Each bed has one round amber occupancy lamp burning above a dark enamel headboard. The next bed is empty too. A small bedside water carafe, a single chair. A ribbon of distant stepped gardens visible through tall ribbed windows.\nComposition: Cinematic wide horizontal view from the end of a public hospital aisle at standing height. One prominent curved curtain frames a bed on the left. See the repeated scalloped silhouettes in perspective and a stripe of deep petrol green inlaid into the ivory tiled floor leading to the pharmacy. Airy, calm and specific.\nFinish: Luminous gouache on illustration board, assured brush shapes, selective dry brush texture, crafted edges of a midcentury travel painting. Deco curves and porcelain enamel over metal. Optimistic public architecture, a hint of melancholy in a beautiful ordinary morning.\nLight and palette: Soft bands of pearly sunlight across warm ivory tile and seafoam fabric, cool inky teal shadows, amber globes, one tiny note of damson purple.\nExclude: People, injury, horror effects, clutter, modern monitors, crosses, lettering, words, digits, numbers, logos, watermarks, captions, border, UI and photorealism.\nOutput: A single landscape painting, 16:9.\n",
+  "inputs": [],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "fbbdbcec8da1d68615080d59d2bea9c87a95dd26",
+    "branch": "codex/east-ward-study",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/east-ward/gallery-v1-agy.jpg",
+    "sha256": "00c31cef9cc1eb83ed1210b9e69b3115b4b69f2b3dca526b57bf4a7b6802367e",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "782015c2-0a20-46b3-814f-2e883436fd42",
+    "denied_actions": null,
+    "reply": "Generating image...\n/Users/cpoh/.gemini/antigravity-cli/brain/782015c2-0a20-46b3-814f-2e883436fd42/east_ward_hospital_1797998832921.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/782015c2-0a20-46b3-814f-2e883436fd42/east_ward_hospital_1797998832921.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

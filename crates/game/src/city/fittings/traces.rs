@@ -166,7 +166,7 @@ fn scene(area: Area) -> (&'static str, &'static str, Option<Piece>) {
         Hospital => (
             "The pharmacy is filling prescriptions for a ward that closed years ago.",
             "Dispensary · A patient has signed for every bottle in the same unsteady hand.",
-            Some(Dispensary),
+            Some(PrescriptionDesk),
         ),
         Shop => (
             "A dressmaker called about a customer who never came out.",
@@ -218,7 +218,7 @@ pub(crate) fn inspect(sim: &crate::battle_view::BattleSim, cell: GridPos) -> Opt
         && (cell.x + cell.y * 3).is_multiple_of(7)
         && work::prop(site, cell, sim.state().grid()) == Some(Ward)
     {
-        return Some("Ward bed · The occupancy lamp is red. The sheet has no crease.");
+        return Some("Ward bed · The amber occupancy lamp is on. The sheet has no crease.");
     }
     let start = sim.start().battle()?;
     let objective = start.objective();

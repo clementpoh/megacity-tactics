@@ -1,0 +1,50 @@
+# Recognising a location from the lift
+
+[Design guide](../README.md) · [Art direction](../art-direction.md#reviewing-a-location) · [East Ward](../fittings.md#east-ward-visual-study)
+
+## Visual review, 23 December 2026
+
+I compared all 30 front sections with the HUD hidden. The strongest clues were close to the lift and large enough to see beside the squad. A fluted column or a barred screen survives the first camera angle. A bottle label disappears. These are visual judgements from one dispatch per area. Player recognition and the service wings still need separate checks.
+
+Run `cargo run --example calyx_landmarks_check -- /tmp/entrances 1440 810 audit`. The [tour](../../../crates/game/examples/calyx_landmarks_check.rs) uses the [registry order](../../../crates/game/src/playtest.rs). Each of 30 areas has three frames, giving 90 images. For area 26 compare `0260.png` at deployment with normal fog, `0261.png` with the terrain revealed and `0262.png` rotated onto the entry floor. The two revealed frames are for inspection. Floor signs, people, movement cues and dispatch props can still give clues. Ignore the floor number and ask what work happens here.
+
+## What changed and what to try next
+
+**Built.** Compare hospital 26 with laboratory 13. Their green tile, plum strip, bottles and glass made them close matches. The new ivory floor, twin green lines and ribbed partitions distinguish the hospital even when the gallery is out of sight. The plum signatures reward a closer look.
+
+**Proposals.** Start with the factory. Its entrance resembles the control hall and substation. Bring a recognisable roller conveyor into view on an existing prop socket. Then compare the reservoir with the treatment works. Try a broad water gauge at the former and a bank of filters at the latter. The nave already has tall columns and rows of pews, so it can wait. At Pump Street the front junction still needs a market cue near the squad. The delivery lane shown in the [five studies](../art-direction.md#comparing-the-five-studies) is the other wing.
+
+## Field notes
+
+| Area | At deployment | What the wider views add |
+| --- | --- | --- |
+| 00 · Assembly chamber | Crimson aisle and fluted shafts. | The curved gallery and voting seats make the chamber unmistakable. |
+| 01 · Public concourse | A red strip runs between short columns. | The scattered counters are easy to mistake for banking desks. |
+| 02 · Archives | Stacks of brown files flank the red aisle. | Rows of freestanding shelves repeat across the floor. |
+| 03 · Crown observatory | Short columns and a gold strip resemble a public lobby. | The ring of instruments appears only from above. |
+| 04 · Control hall | Pale cabinets and a gold service lane match the substation. | The ground floor has two rows of machinery. |
+| 05 · Underground substation | The same gold service lane and consoles sit in deeper shade. | Cable reels are the best clue on the lower floor. |
+| 06 · Banking hall | Black inlay distinguishes the bank from the concourse. | The dark counters still resemble an administrative office. |
+| 07 · Administrative floor | Dark paving and pale cabinets echo the bank. | Office partitions separate the work areas. |
+| 08 · Vaults | A dark strip leads past a stack of square cases. | The cases form a ring around the secure centre. |
+| 09 · Reservoir | A blue strip and pale consoles resemble the treatment works. | Look for the broad central pool. |
+| 10 · Treatment works | The small bottle rack is easy to miss beside the same blue strip. | Long narrow water channels replace the reservoir pool. |
+| 11 · Aqueduct | Trees bracket the pale blue walk. | Two long straight waterways run side by side. |
+| 12 · Glasshouse | Green paving, water and brass-edged cases mark the nursery. | The wide glazed arches frame the far gallery. |
+| 13 · Research laboratory | Green tile, a plum stripe and bottles matched the old hospital. | Parallel glass banks dominate the ground floor. |
+| 14 · Cultivation terraces | A green lane and planting trays resemble the nursery. | Rows of growing beds run along the blue channel. |
+| 15 · Security offices | A navy aisle runs between dark cabinets. | The guard desks enclose a central square. |
+| 16 · Detention centre | Tall barred screens interrupt the view from the lift. | Long rows of bars divide the visiting lanes. |
+| 17 · Broadcast studio | A turquoise runner and camera desk stand out against stone. | The stage occupies a square of low equipment. |
+| 18 · Transmission deck | A cyan stripe and small aerials sit on a dark deck. | Four diagonal rows of relay units meet in the middle. |
+| 19 · Cathedral nave | Tall white columns echo the Senate. The runner is grey. | The nave becomes clear between two banks of red pews. |
+| 20 · Canopy access gallery | A tan aisle and equipment stands resemble the plaza entrance. | A ring of stations surrounds the crossing. |
+| 21 · Assembly halls | The orange lane and packing cases resemble the excavation site. | Long ranks of machinery sit under the service walks. |
+| 22 · Maintenance tunnels | An ochre plate marks the lift above the shaft. | Iron bridges and lamps carry the eye down the shaft. |
+| 23 · Excavation site | Orange plating and crates repeat the assembly hall entrance. | The excavation opens into a central pit. |
+| 24 · Civic plaza | Planters and salmon paving flank the apron. | The stepped fountain is the clearest cue. |
+| 25 · Pump Street | The front junction opens onto a bare service apron. | Canvas awnings and the timber square emerge beyond the pump roofs. |
+| 26 · Hospital | The old green tile and plum lane echoed the lab. Look for twin green lines on ivory now. | Four groups of ribbed screens separate the beds from the pharmacy. |
+| 27 · Factory | The gold aisle and control boxes resemble the switching aisle. | The presses and production lanes are easier to find on the lower floor. |
+| 28 · Residential tower | Honey boards and a narrow teal stripe point to the flats. | Blue doors and laundry ring the court. |
+| 29 · Shop arcade | The striped kiosks identify the arcade at the lift. | The cross aisle divides the shops. |

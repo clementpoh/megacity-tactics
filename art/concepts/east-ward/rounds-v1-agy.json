@@ -1,0 +1,50 @@
+{
+  "created": "2026-12-23T04:10:11+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.3",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/east-ward/rounds.txt",
+  "prompt_sha256": "f178b89220c1f1a829aa666692c671bc51f6fa1430fdfa2610650d6d2c35354e",
+  "prompt": "Use: Architectural study of East Ward in the hospital from Image 1, same illustration style and period. Look down into the ward as if into a beautiful open dollhouse.\nScene: Four small patient rooms opening onto a shared ivory tile corridor with twin parallel deep petrol-green stripes. Ribbed mint glass partitions in ivory metal frames, individual iron bedsteads with seafoam blankets, suspended brass rails curving around part-drawn mint curtains, round amber lamps at the heads of empty beds. A small unattached rounded enamel pharmacy counter with three amber bottles at the entrance. Upper walkways along the far side with brass railings and a stair. A single nurse in a damson coat walking away through the aisle slightly taller than an iron bed is long.\nComposition: High bird's-eye three-quarter angle, cutaway of the room cluster from above the entrance, roofs removed, an unbroken passage to the stair. The contrast of the white passage and the groups of seafoam beds should read at a glance. A slice of the city sky and stepped gardens in the distance.\nFinish: Warm midcentury civic gouache illustration like Image 1 with strong silhouettes and softly textured colour.\nLight and palette: Early sky light across white tile, petrol green lines, light mint fabric and amber glass.\nExclude: Writing, captions, text, letters, numbers, logos, signs, crosses, watermarks, interface elements, diagrams, photo collage, injury, distressed patients and horror effects.\nOutput: One horizontal 16:9 painting.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/east-ward/gallery-v1-agy.jpg",
+      "role": "appearance reference for the East Ward gallery and painting technique",
+      "sha256": "00c31cef9cc1eb83ed1210b9e69b3115b4b69f2b3dca526b57bf4a7b6802367e",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "fbbdbcec8da1d68615080d59d2bea9c87a95dd26",
+    "branch": "codex/east-ward-study",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/east-ward/rounds-v1-agy.jpg",
+    "sha256": "416eb457b1ac20d46650f86367f6491c124a366a670e5246ee4975ccd18b8a8b",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "49edf044-67b5-4d68-838d-e2b72966d144",
+    "denied_actions": null,
+    "reply": "\n\n/Users/cpoh/.gemini/antigravity-cli/brain/49edf044-67b5-4d68-838d-e2b72966d144/east_ward_study_1797999047925.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/49edf044-67b5-4d68-838d-e2b72966d144/east_ward_study_1797999047925.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}
