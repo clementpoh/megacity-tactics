@@ -383,6 +383,7 @@ impl Layout {
                     ));
                 });
             });
+            self.commendations(p, c, id);
             if id == sim::soldiers::TOMAS
                 && let Some(file) = c.opening_file()
             {

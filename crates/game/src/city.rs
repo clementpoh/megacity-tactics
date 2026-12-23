@@ -1350,6 +1350,19 @@ mod tests {
                 .count(),
             1
         );
+        let mara = SoldierId(1);
+        assert!(
+            hud_text(&mut app)
+                .iter()
+                .any(|t| t == "Commendation  ·  Lifesaver")
+        );
+        assert!(
+            app.world()
+                .resource::<CityLayer>()
+                .campaign
+                .commendations(mara)
+                .is_empty()
+        );
         click(&mut app, Action::Debrief(Disclosure::Suppress));
         // A current debrief must reject a hash that omits the recorded guide.
         let mut previous: serde_json::Value =
@@ -1365,7 +1378,28 @@ mod tests {
         assert_eq!(c.volunteer(c.reference(SoldierId(1))).unwrap().agent, rin);
         assert_eq!(c.volunteer(c.reference(rin)), None);
         assert_eq!(c.history(SoldierId(4)).count(), 1);
+        assert_eq!(c.commendations(mara).len(), 1);
+        assert!(c.commendations(rin).is_empty());
         click(&mut restored, Action::Office);
+        for view in [Action::Personnel(mara), Action::History(mara, 0)] {
+            click(&mut restored, view);
+            assert!(
+                hud_text(&mut restored)
+                    .iter()
+                    .any(|t| t == "Guided Elias Tan out")
+            );
+            let world = restored.world_mut();
+            assert_eq!(
+                world
+                    .query_filtered::<&Name, With<ImageNode>>()
+                    .iter(world)
+                    .filter(|name| name.as_str() == "Lifesaver ribbon")
+                    .count(),
+                1
+            );
+        }
+        click(&mut restored, Action::Back);
+        click(&mut restored, Action::Roster);
         click(&mut restored, Action::Personnel(rin));
         click(&mut restored, Action::History(rin, 0));
         for phrase in [

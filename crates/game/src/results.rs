@@ -77,6 +77,7 @@ impl Plugin for ResultsPlugin {
         app.init_resource::<MissionResults>()
             .init_resource::<FactionNames>()
             .init_resource::<crate::portraits::Portraits>()
+            .init_resource::<crate::symbols::Symbols>()
             .init_resource::<crate::knack_icons::KnackIcons>()
             .add_systems(
                 Update,
@@ -293,6 +294,7 @@ pub struct ReportAssets<'w> {
     fonts: Option<Res<'w, Assets<Font>>>,
     portraits: Res<'w, crate::portraits::Portraits>,
     icons: Res<'w, crate::knack_icons::KnackIcons>,
+    symbols: Res<'w, crate::symbols::Symbols>,
 }
 
 /// Refresh the report when the outcome, filing, labels or window size change.
@@ -331,6 +333,7 @@ pub fn show_results(
         fonts,
         portraits,
         icons,
+        symbols,
     } = assets;
     let font = |path: &'static str| {
         server
@@ -415,12 +418,18 @@ pub fn show_results(
             }
         }
         let details = consequences(report, &names);
-        let rows = team::entries(report, sim.as_deref().and_then(BattleSim::contact));
+        let mut rows = team::entries(report, sim.as_deref().and_then(BattleSim::contact));
         if !rows.is_empty() {
+            if let Some(city) = &city
+                && city.campaign.mission().is_some()
+            {
+                team::preview_ribbons(&mut rows, &city.campaign, report);
+            }
             let assigned = city.as_ref().map(|c| portraits.assigned(&c.campaign));
             team::Sheet {
                 portraits: assigned.as_ref().unwrap_or(&portraits),
                 icons: &icons,
+                symbols: &symbols,
                 regular,
                 bold,
                 size,
