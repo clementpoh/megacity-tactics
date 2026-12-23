@@ -100,6 +100,9 @@ impl Pressure {
         let spread = self.spread.entry(id).or_default();
         *spread = spread.saturating_add(amount).min(MAX_LEVEL);
     }
+    pub(crate) fn leak(&mut self, amount: u8) {
+        self.secrecy = self.secrecy.saturating_sub(amount);
+    }
     pub fn resolve(
         &mut self,
         fee: i32,

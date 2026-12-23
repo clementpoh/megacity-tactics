@@ -379,7 +379,8 @@ fn everyone_down_when_the_field_is_held_comes_home_alive() {
         captives(&s),
         [Captive {
             unit: TARGET,
-            kind: UnitKind::Standard
+            kind: UnitKind::Standard,
+            large: false,
         }],
         "an unconscious enemy needs no restraint once nobody is left standing"
     );

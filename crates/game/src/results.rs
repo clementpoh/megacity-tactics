@@ -184,19 +184,24 @@ impl Detail {
     }
 }
 
+/// What a captive is called in reports and records.
+pub fn kind_name(kind: sim::battle::UnitKind) -> &'static str {
+    use sim::battle::UnitKind;
+    match kind {
+        UnitKind::Standard => "Gunman",
+        UnitKind::Silt => "Silt",
+        UnitKind::Window => "Window",
+        UnitKind::Stoker(_) => "Stoker",
+        UnitKind::Bulwark => "Bulwark",
+        UnitKind::Vatborn => "Vatborn",
+    }
+}
+
 /// "Silt ×2, Window", in the order they were met.
 fn captives(report: &MissionReport) -> String {
-    use sim::battle::UnitKind;
     let mut counts: Vec<(&str, usize)> = Vec::new();
     for captive in &report.captives {
-        let name = match captive.kind {
-            UnitKind::Standard => "Gunman",
-            UnitKind::Silt => "Silt",
-            UnitKind::Window => "Window",
-            UnitKind::Stoker(_) => "Stoker",
-            UnitKind::Bulwark => "Bulwark",
-            UnitKind::Vatborn => "Vatborn",
-        };
+        let name = kind_name(captive.kind);
         match counts.iter_mut().find(|(n, _)| *n == name) {
             Some((_, count)) => *count += 1,
             None => counts.push((name, 1)),
@@ -681,6 +686,7 @@ mod tests {
             .map(|(kind, id)| Captive {
                 unit: sim::turn::UnitId(id),
                 kind,
+                large: false,
             })
             .collect();
         assert!(

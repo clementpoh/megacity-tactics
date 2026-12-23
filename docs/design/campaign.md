@@ -79,7 +79,7 @@ See [ADR 0035](../decisions/0035-mission-consequences.md#campaign-recipients) fo
 
 ## Headquarters
 
-Press **B** to see VIGIL. The restoration ledger and staff list flank the office. Choose **Tour** or press **Enter** to see the whole cutaway. Each floor has three equal bays. Use the arrows to visit all nine rooms in floor order. **Esc** returns to the ledger. Looking around leaves the campaign clock alone. Enter at Dispatch opens mail, at Quarters the staff skills, at the Workshop the work orders, at the Laboratory the field evidence and at Containment the Catalogue. The sealed archive stays closed. These are shortcuts to records, so a visit never hires anyone, spends funds or starts a project.
+Press **B** to see VIGIL. The restoration ledger and staff list flank the office. Choose **Tour** or press **Enter** to see the whole cutaway. Each floor has three equal bays. Use the arrows to visit all nine rooms in floor order. **Esc** returns to the ledger. Looking around leaves the campaign clock alone. Enter at Dispatch opens mail, at Quarters the staff skills, at the Workshop the work orders, at the Laboratory the field evidence and at Containment the captives, or the Catalogue when nobody is held. The sealed archive stays closed. These are shortcuts to records, so a visit never hires anyone, spends funds or starts a project.
 
 | Floor | Left | Centre | Right |
 | --- | --- | --- | --- |
@@ -100,6 +100,17 @@ One crew restores the four basement rooms in the wings as days pass. The Worksho
 A successful Stoker case can supply tissue for the [heat organ study](research.md#heat-organ-study). From day 4, the first free Terrace ward slot after personal introductions can bring a [Vatborn escape](../decisions/0047-vatborn.md#isolation-wing-escape). A win lets you return the body for payment and standing or keep it for [U3](research.md#vatborn-tissue). From day 10 after that call ends, watch for the [Bulwark breach](../decisions/0046-bulwark.md#packing-bay-breach) at the Glasshouse packing bay. Completing U3 gives advance warning of the creature’s vulnerabilities. The [evidence file](evidence.md) explores what keeping a mission document might mean later.
 
 After the B42 rescue attempt, [The Returnees](opening-chapter.md#the-returnees) adds a report to HQ. Keeping the original roll brings it forward one day. Restore the Laboratory to compare observations through the optional [exposure assessment](research.md#exposure-assessment). [The Early Ward](opening-chapter.md#the-early-ward) can appear independently of that order. Evacuated patients and a filed baseline together enable [diagnostic screening](research.md#diagnostic-screening).
+
+### Captives
+
+Enemies [taken alive](tactical.md#downed-units-and-captives) come to headquarters when the report is filed. Open **Captives** from the ledger, or press Enter at Containment. Each one has a page that names who it is, who it belongs to and what keeping it costs, with a forecast beside every other choice:
+
+- **Keep** it by doing nothing. Containment holds four once restored and nobody before that. A Bulwark or a large Stoker takes two places. Each horror held adds 1 spread a day where it was caught and 1 lab exposure.
+- **Return** it to its owner for standing, or **Ransom** it for funds and a little standing. Gunmen belong to the rival that hired them. Vatborn and Bulwarks belong to House Amarant. Wild horrors belong to nobody and cannot be returned.
+- **Sell** a gunman to the people they raided, or a horror to House Amarant, Panorama or Skyward. An owner always finds out. Selling a horror costs secrecy and raises spread in the buyer's home district. Skyward pays most and does the most harm.
+- **Put down** a horror to free its place without a sale.
+
+If anyone has no place, the filing opens this page and the day cannot go on until you decide. An unfinished study leaves with the captive it was watching. [ADR 0027](../decisions/0027-unconscious-bleeding-out-and-captives.md#captives-after-the-mission-2026-12-23) has the prices and the reasoning.
 
 ## Standalone playtests
 

@@ -13,6 +13,8 @@ pub const SUBDUE_DAMAGE: u16 = 3;
 pub struct Captive {
     pub unit: UnitId,
     pub kind: UnitKind,
+    /// A 2×2 body.
+    pub large: bool,
 }
 
 impl Battle {
@@ -27,6 +29,7 @@ impl Battle {
             .map(|u| Captive {
                 unit: u.id,
                 kind: u.kind,
+                large: u.footprint == Footprint::Square,
             })
             .collect()
     }

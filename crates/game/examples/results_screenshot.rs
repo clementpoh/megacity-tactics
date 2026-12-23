@@ -56,10 +56,12 @@ fn sample_report(roster: &sim::soldiers::Roster, mission: MissionContext) -> Mis
             sim::battle::Captive {
                 unit: sim::turn::UnitId(12),
                 kind: sim::battle::UnitKind::Standard,
+                large: false,
             },
             sim::battle::Captive {
                 unit: sim::turn::UnitId(13),
                 kind: sim::battle::UnitKind::Silt,
+                large: false,
             },
         ],
         encounters: Default::default(),

@@ -240,6 +240,11 @@ fn city_keys(
                     selection.screen = Screen::Office;
                     selection.office = OfficePage::Roster;
                 }
+                let (used, places) = city.campaign.containment();
+                if used > places {
+                    selection.screen = Screen::Office;
+                    selection.office = OfficePage::Captives(0);
+                }
                 commands.insert_resource(BattlePaused);
                 if !roots.is_empty() {
                     commands.insert_resource(view::Flight::new(plan.location.building()));
@@ -394,6 +399,7 @@ fn city_keys(
                     Screen::Office,
                     OfficePage::Rooms(_)
                     | OfficePage::Laboratory
+                    | OfficePage::Captives(_)
                     | OfficePage::Returnees
                     | OfficePage::Memorial(_)
                     | OfficePage::Catalogue(_)
@@ -422,6 +428,7 @@ fn city_keys(
                         Desk::Staff => selection.office = OfficePage::Knacks,
                         Desk::Restoration => selection.office = OfficePage::Roster,
                         Desk::Lab => selection.office = OfficePage::Laboratory,
+                        Desk::Captives => selection.office = OfficePage::Captives(0),
                         Desk::Catalogue => {
                             let topic = city.bookmarks.opening(&city.campaign);
                             city.open_page(topic);
@@ -437,6 +444,28 @@ fn city_keys(
             }
             if click == Some(Action::Laboratory) {
                 selection.office = OfficePage::Laboratory;
+                return;
+            }
+            if click == Some(Action::Captives) {
+                selection.office = OfficePage::Captives(0);
+                return;
+            }
+            if let OfficePage::Captives(index) = selection.office {
+                if let Some(Action::Settle(id, fate)) = click {
+                    city.refusal = city.campaign.settle_captive(id, fate).err();
+                    if city.refusal.is_none()
+                        && let Some(slot) = save.as_mut()
+                    {
+                        slot.settle_captive(id, fate);
+                    }
+                }
+                let count = city.campaign.captives().len();
+                selection.office = match index {
+                    _ if count == 0 => OfficePage::Roster,
+                    i if next => OfficePage::Captives((i + 1) % count),
+                    i if previous => OfficePage::Captives((i + count - 1) % count),
+                    i => OfficePage::Captives(i.min(count - 1)),
+                };
                 return;
             }
             if selection.office == OfficePage::Returnees {
@@ -832,6 +861,10 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
                 choice.standing()
             ),
         },
+        CityEvent::CaptivesTaken { count } => format!(
+            "{count} captive{} held. Open HQ to decide what becomes of them.",
+            if count == 1 { "" } else { "s" }
+        ),
         CityEvent::ReturneesObserved => {
             "06:42 · A second report from Caisson. Read The Returnees at HQ.".into()
         }
@@ -983,6 +1016,8 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
 /// Why the campaign refused a command, in a few words.
 pub fn explain(e: CityError) -> &'static str {
     match e {
+        CityError::NoCell => "captives need a place · open HQ, Captives",
+        CityError::NoCaptive => "that choice is not open for this captive",
         CityError::InvalidCustody => "check the recovered specimen decision",
         CityError::LabClosed => "restore the laboratory first",
         CityError::NoSample => "no unstudied sample available",
@@ -1084,6 +1119,64 @@ mod tests {
         app.world_mut()
             .resource_mut::<ButtonInput<MouseButton>>()
             .reset_all();
+    }
+
+    /// Win the mission under way, killing its enemies or taking every one alive.
+    fn win(battle: &mut BattleSim, alive: bool) {
+        use sim::battle::{Command, Side};
+        use sim::soldiers::Down;
+        // Isolate filing from enemy tactics. Patrols wait while the squad
+        // approaches each occupied cell and issues legal orders.
+        for _ in 0..400 {
+            let b = battle.battle().unwrap();
+            if b.outcome().is_some() {
+                break;
+            }
+            let unit = b.active().unwrap();
+            let actor = b.unit(unit).unwrap();
+            let grid = battle.state().grid();
+            let cmd = if actor.side() != Side::Squad {
+                Command::EndTurn
+            } else if b.holds_field() {
+                Command::Secure { unit }
+            } else {
+                let enemies = || {
+                    b.units()
+                        .filter(|u| u.side() == Side::Enemy && u.down() != Some(Down::Restrained))
+                };
+                enemies()
+                    .flat_map(|u| {
+                        let target = u.id();
+                        if alive {
+                            [
+                                Command::Restrain { unit, target },
+                                Command::Subdue { unit, target },
+                            ]
+                        } else {
+                            [
+                                Command::Shoot { unit, target },
+                                Command::Attack { unit, target },
+                            ]
+                        }
+                    })
+                    .find(|&cmd| b.check(grid, cmd).is_ok())
+                    .or_else(|| {
+                        enemies()
+                            .filter_map(|u| {
+                                sim::path::find_path(grid, actor.pos(), u.pos(), |p| {
+                                    p != u.pos() && !b.grid_free(p)
+                                })
+                            })
+                            .min_by_key(|p| p.cost)
+                            .and_then(|p| p.steps.first().copied())
+                            .map(|to| Command::Move { unit, to })
+                            .filter(|&cmd| b.check(grid, cmd).is_ok())
+                    })
+                    .unwrap_or(Command::EndTurn)
+            };
+            battle.send(cmd);
+            assert_eq!(battle.refusal(), None);
+        }
     }
 
     fn hud_text(app: &mut App) -> Vec<String> {
@@ -2025,8 +2118,82 @@ mod tests {
     }
 
     #[test]
+    fn a_vatborn_taken_alive_is_held_until_it_is_sold_and_the_choice_reloads() {
+        use sim::battle::UnitKind;
+        use sim::city::{Fate, Research, SpecimenChoice};
+        use sim::sites::SKYWARD;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("escape.json");
+        let load = || {
+            let mut app = city_app();
+            crate::saves::install(&mut app, path.clone()).unwrap();
+            app.update();
+            app
+        };
+        let campaign = |a: &App| a.world().resource::<CityLayer>().campaign.clone();
+        let office = |a: &App| a.world().resource::<Selection>().office;
+        let fixture = include_bytes!("../tests/fixtures/vatborn-escape.json");
+        std::fs::write(&path, fixture).unwrap();
+        let mut app = load();
+        click(&mut app, Action::Select(2));
+        click(&mut app, Action::Launch(2));
+        for _ in 0..20 {
+            app.update();
+        }
+        let plan = campaign(&app).mission().unwrap();
+        let mut battle = app.world_mut().resource_mut::<BattleSim>();
+        win(&mut battle, true);
+        let report = battle.dispatch(plan).unwrap().report().unwrap();
+        let taken = report.captives.len();
+        assert!(report.captives.iter().any(|c| c.kind == UnitKind::Vatborn));
+        app.world_mut().resource_mut::<MissionResults>().0 = Some(report);
+        app.update();
+        assert!(hud_text(&mut app).contains(&"Keep it alive for research".to_owned()));
+        click(&mut app, Action::Specimen(SpecimenChoice::Retain));
+        assert!(hud_text(&mut app).contains(&"Captives · Decide at HQ".to_owned()));
+        click(&mut app, Action::Debrief(Disclosure::Suppress));
+
+        // Containment is not restored, so the filing leads straight to the choice.
+        assert_eq!(campaign(&app).captives().len(), taken);
+        assert_eq!(office(&app), OfficePage::Captives(0));
+        let mut app = load();
+        let before = campaign(&app);
+        assert_eq!(before.captives().len(), taken);
+        assert!(matches!(before.vatborn_research(), Research::Recovered(_)));
+        click(&mut app, Action::Wait);
+        assert_eq!(campaign(&app), before, "the day waits for the captives");
+
+        click(&mut app, Action::Office);
+        click(&mut app, Action::Captives);
+        for step in 0..taken {
+            let held = campaign(&app).captives().to_vec();
+            if held[0].kind != UnitKind::Vatborn {
+                click(&mut app, Action::Settle(held[0].id, Fate::Ransom));
+                continue;
+            }
+            if step + 1 < taken {
+                click(&mut app, Action::Previous);
+                click(&mut app, Action::Next);
+            }
+            let text = hud_text(&mut app);
+            let warning = "Ends the unfinished study";
+            assert!(text.iter().any(|t| t.starts_with("Sell to ")));
+            assert!(text.contains(&warning.to_owned()));
+            click(&mut app, Action::Settle(held[0].id, Fate::Sell(SKYWARD)));
+        }
+        let after = campaign(&app);
+        assert!(after.captives().is_empty());
+        assert_eq!(office(&app), OfficePage::Roster);
+        assert_eq!(after.vatborn_research(), Research::Missing);
+        assert!(after.funding() > before.funding());
+        assert_eq!(campaign(&load()), after);
+        click(&mut app, Action::Wait);
+        assert_eq!(campaign(&app).day(), after.day() + 1);
+    }
+
+    #[test]
     fn vatborn_custody_and_research_survive_filing_and_reload() {
-        use sim::battle::{Command, Outcome, Side};
+        use sim::battle::Outcome;
         use sim::catalogue::Card;
         use sim::city::{Research, SpecimenChoice};
         let dir = tempfile::tempdir().unwrap();
@@ -2062,48 +2229,7 @@ mod tests {
         let saved = load();
         assert_eq!(campaign(&saved), campaign(&app));
         let mut battle = app.world_mut().resource_mut::<BattleSim>();
-        // Isolate filing from enemy tactics. Patrols wait while the squad
-        // approaches each occupied cell and issues legal orders.
-        for _ in 0..400 {
-            let b = battle.battle().unwrap();
-            if b.outcome().is_some() {
-                break;
-            }
-            let unit = b.active().unwrap();
-            let actor = b.unit(unit).unwrap();
-            let grid = battle.state().grid();
-            let cmd = if actor.side() != Side::Squad {
-                Command::EndTurn
-            } else if b.holds_field() {
-                Command::Secure { unit }
-            } else {
-                let enemies = || b.units().filter(|u| u.side() == Side::Enemy);
-                enemies()
-                    .flat_map(|u| {
-                        let target = u.id();
-                        [
-                            Command::Shoot { unit, target },
-                            Command::Attack { unit, target },
-                        ]
-                    })
-                    .find(|&cmd| b.check(grid, cmd).is_ok())
-                    .or_else(|| {
-                        enemies()
-                            .filter_map(|u| {
-                                sim::path::find_path(grid, actor.pos(), u.pos(), |p| {
-                                    p != u.pos() && !b.grid_free(p)
-                                })
-                            })
-                            .min_by_key(|p| p.cost)
-                            .and_then(|p| p.steps.first().copied())
-                            .map(|to| Command::Move { unit, to })
-                            .filter(|&cmd| b.check(grid, cmd).is_ok())
-                    })
-                    .unwrap_or(Command::EndTurn)
-            };
-            battle.send(cmd);
-            assert_eq!(battle.refusal(), None);
-        }
+        win(&mut battle, false);
         let report = battle.dispatch(plan).unwrap().report().unwrap();
         assert_eq!(report.outcome, Some(Outcome::SquadWon));
         let replay = std::fs::read_dir(records)
