@@ -110,7 +110,7 @@ Enemies [taken alive](tactical.md#downed-units-and-captives) come to headquarter
 - **Sell** a gunman to the people they raided, or a horror to House Amarant, Panorama or Skyward. An owner always finds out. Selling a horror costs secrecy and raises spread in the buyer's home district. Skyward pays most and does the most harm.
 - **Put down** a horror to free its place without a sale.
 
-If anyone has no place, the filing opens this page and the day cannot go on until you decide. An unfinished study leaves with the captive it was watching. [ADR 0027](../decisions/0027-unconscious-bleeding-out-and-captives.md#captives-after-the-mission-2026-12-23) has the prices and says which rules still need confirming.
+If anyone has no place, the filing opens this page and the day cannot go on until you decide. An unfinished study leaves with the captive it was watching. [ADR 0027](../decisions/0027-unconscious-bleeding-out-and-captives.md#captives-after-the-mission-2026-12-23) has the prices and the reasoning.
 
 ## Standalone playtests
 
