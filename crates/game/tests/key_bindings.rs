@@ -5,13 +5,12 @@ use megacity_tactics::controls::{BACK, Bind, Bindings, CONFIRM, Scope};
 use std::collections::HashSet;
 
 #[test]
-fn each_context_has_unique_defaults_and_every_handler_uses_the_registry() {
+fn each_context_has_unique_defaults_and_every_screen_uses_registered_keycaps() {
     let bindings = Bindings::default();
     for scope in [Scope::Battle, Scope::City, Scope::Menu] {
         let mut seen = HashSet::from([BACK, CONFIRM]);
         for &b in Bind::ALL.iter().filter(|b| b.scope() == scope) {
             assert!(seen.insert(bindings.key(b)), "duplicate {b:?}");
-            assert_ne!(bindings.label(b), "?");
         }
     }
     let mut dirs = vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src")];
@@ -31,6 +30,29 @@ fn each_context_has_unique_defaults_and_every_handler_uses_the_registry() {
                     !handlers.contains("KeyCode::"),
                     "unregistered key in {path:?}"
                 );
+                // A key belongs in a keycap, never spelled out in a caption.
+                if path.file_name().unwrap() != "keycap.rs" {
+                    let code: String = handlers
+                        .lines()
+                        .filter(|l| !l.trim_start().starts_with("//"))
+                        .collect();
+                    for typed in [
+                        "controls::label",
+                        "[{",
+                        "[{}]",
+                        "\"Enter\"",
+                        "\"Esc\"",
+                        "Esc ",
+                        "Right-click",
+                        "↑",
+                        "↓",
+                    ] {
+                        assert!(
+                            !code.contains(typed),
+                            "{path:?} spells a key as text: {typed}"
+                        );
+                    }
+                }
             }
         }
     }
@@ -51,5 +73,5 @@ fn bindings_round_trip_conflicts_are_atomic_and_reset_persists() {
     assert_eq!(loaded.key(Bind::Use), KeyCode::KeyJ);
     assert_eq!(loaded.key(Bind::Mail), KeyCode::KeyJ);
     loaded.reset().unwrap();
-    assert_eq!(Bindings::load(path).unwrap().label(Bind::Use), "F");
+    assert_eq!(Bindings::load(path).unwrap().key(Bind::Use), KeyCode::KeyF);
 }
