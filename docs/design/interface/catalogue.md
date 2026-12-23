@@ -15,7 +15,7 @@ At headquarters it is the founding office's card catalogue, a cabinet of typed c
 | Words | A short description in the Bureau's voice | A link to the decision record |
 | Lives | Headquarters, and **Look up** in a mission | [`reference.md`](../reference.md), generated and committed |
 
-Open the Catalogue from **B** (headquarters) with the **Catalogue** button. **Left** and **Right** page through the earned cards and **Esc** returns to the ledger.
+Open the Catalogue from **B** (headquarters) with the **Catalogue** button. It has five drawers: creatures, the field manual, the Bureau, factions and the city. The creature drawer stays out of sight until there is a card in it. **Left** and **Right** page through everything the player can read and **Esc** returns to the ledger.
 
 The reference says what a rule's numbers are now. The [decision records](../../decisions/README.md) keep the reasons, and the [rules ledger](../implemented.md) keeps what is built and tested.
 
@@ -28,6 +28,29 @@ A card in the game might read:
 > 4 HP · Double AP on dry ground
 >
 > _Seen in the field:_ dies in live water
+
+## Articles
+
+Clement, 2026-12-23: there should be articles for the factions, the city and everything else as well. **Built**, 28 of them.
+
+| Drawer | Articles | Live line |
+| --- | --- | --- |
+| Field manual | Action points · Shooting and cover · Bystanders (beside the carbine and hazard cards) | None |
+| The Bureau | Assurance · Agents and wounds · Contracts · Filing a report · Standing · Heat, secrecy and spread | Funds and secrecy today |
+| Factions | All nine | Standing with the Bureau, and whether they ask it in |
+| The city | Daymark · The Canopy · The founding · Founding Day · the four wards · The undercity · The enclaves | District heat in each ward |
+
+- **Every article is there from day one,** so it may only say what Daymark already knows or tells itself. The [founding secret](../narrative/story.md#the-founding-secret) and what the faction heads are hiding stay out. A test rejects the words that would give them away. Articles that open as the story does are a later step.
+- **Prose has no digits,** like the cards. Numbers sit in the lines below it, built from the constants the rules use.
+- **Accounts disagree.** Many pages end with two short quotes from named people who do not agree, following [Accounts that disagree](../narrative/story.md#accounts-that-disagree). The page never says which to believe. They are only about people, places and what a creature is. None is about a rule, a number or how to fight something. The quotes are drafts for Clement to review.
+
+## Pictures
+
+Clement, 2026-12-23: the cards should be paired with art. **Built.** Each page has its own square picture, and a test fails if one is missing, shared or unused.
+
+- Creatures, factions, places and people are cut from the [picked concept paintings](../../../art/concepts/README.md) by `scripts/crop_catalogue.py`. The Stoker uses the state before its heat organ is exposed.
+- The carbine and the four hazards have no painting, so they use stills from the game. That shows the player what to look for on the map. Replace them if paintings are made.
+- The Bureau's page has the VIGIL mark, since this is an internal file.
 
 ## When a card appears
 
@@ -66,10 +89,11 @@ The Sighted, Experienced and Studied stages are built. The Observed stage is pro
 Ten cards: the carbine, five creatures (Silt, Window, Stoker, Bulwark, Vatborn) and four surfaces (water, live water, fire, steam). The Vatborn escape and Bulwark breach give the campaign its encounters with the two Amarant creatures.
 
 1. **Reference first (built).** The [ten cards](../reference.md) come from `catalogue.rs` in the simulation. A test fails when the page is out of date.
-2. **Cards at headquarters (built).** Sightings, defeats and finished studies fill in the cards. Restoring a save replays its missions, so earlier campaigns get their cards too. Cards have no picture yet.
-3. **Learning by watching (next).** Record observed behaviours, make hints follow the card, and add **Look up** to the tile menu.
+2. **Cards at headquarters (built).** Sightings, defeats and finished studies fill in the cards. Restoring a save replays its missions, so earlier campaigns get their cards too.
+3. **Pictures and articles (built).** Every page has a picture, and the factions, the city and the Bureau have their own drawers.
+4. **Learning by watching (next).** Record observed behaviours, make hints follow the card, and add **Look up** to the tile menu.
 
-Knacks, city systems and fixtures are the next candidates. Faction and history cards can wait until the story text settles.
+Knacks, city systems and fixtures are the next candidates.
 
 ## What the code has today
 
