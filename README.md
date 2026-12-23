@@ -147,7 +147,7 @@ Open **B → Knacks** to check each agent's progress. Use **Right** and **Left**
 
 From day 4, watch Terrace ward for **Vatborn escape** at House Amarant. Clear the Isolation Wing and secure the site. Choose **1** to return the body for 15 funds and +3 standing or **2** to keep it for research at −13 standing. Both adjustments apply on top of normal mission rewards and losses. Use **Esc** to change custody before filing.
 
-If you keep the body, restore Quarters and the Laboratory. Select **Study Vatborn tissue** at HQ. The [U3 report](docs/design/research.md#vatborn-tissue) arrives after one campaign day.
+If you keep the body, restore Quarters and the Laboratory. Select **Study Vatborn tissue** at HQ. **Field evidence** keeps the study, earned cards and any related open case together. The [U3 report](docs/design/research.md#vatborn-tissue) arrives after one campaign day.
 
 For a quick playtest, copy the day 5 save with the Laboratory open. Launch **Terrace ward** with **3**. Make a new copy to try the other decision.
 

@@ -346,9 +346,9 @@ pub fn show_results(
     let bold = font("fonts/FiraSans-Bold.ttf");
     // Leave room for the filing terms while the city panel lays itself out.
     let reserved = if trial.is_none() && report.has_testimony() {
-        238.
+        282.
     } else {
-        148.
+        198.
     };
     let mut lines = if let Some(sim) = trial {
         crate::trial::debrief(sim, report, &bindings)

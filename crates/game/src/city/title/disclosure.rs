@@ -173,7 +173,8 @@ pub(super) fn draw(
             p,
             24.,
             18.,
-            "BUREAU OF CIVIC ASSURANCE     /     GLASSHOUSE FILES     /     STANDALONE".into(),
+            "BUREAU OF CIVIC ASSURANCE     /     GLASSHOUSE FILES     /     STANDALONE RULES"
+                .into(),
             16.,
             GOLD,
         );
@@ -226,7 +227,7 @@ pub(super) fn draw(
                 }
                 Route::Pax => "Pax opens a case. No further missions in this trial.".into(),
                 Route::Senate => format!(
-                    "Stipend +{} and protection against this filing’s cut.",
+                    "Stipend +{} · Cover applies now in trials and next mission in campaigns.",
                     r.stipend
                 ),
                 Route::Panorama => [

@@ -13,7 +13,7 @@ use sim::{
     turn::UnitId,
 };
 
-#[path = "support/route.rs"]
+#[path = "../../sim/examples/support/route.rs"]
 mod route;
 mod support;
 

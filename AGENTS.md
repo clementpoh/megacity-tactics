@@ -38,7 +38,7 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 | `crates/sim/src/prototype_map.rs` | The original Pump Street mission (with an ASCII plan in its doc comment). Kept as the front section of Market hall and as a regression fixture. |
 | `crates/sim/tests/` | Scenario, property (`proptest`) and golden replay (`insta`, in `tests/snapshots/`) tests, and boundary tests. Snapshot values are pinned, not independently verified: review any change to them. |
 | `crates/sim/tests/compile_fail/` | `trybuild` cases that must not compile: private unit fields, no public grid writes, no battle-owned grid (ADR 0006). Their `.stderr` files are the expected errors. |
-| `crates/sim/examples/` | `campaign_balance` runs scripted campaigns headlessly (see `docs/design/playtests/campaign-balance.md`, summarised by `scripts/summarize_campaign.py`); `section_audit` checks the generated sections. |
+| `crates/sim/examples/` | `first_act` runs connected campaigns through the opening, personal cases and research. `campaign_balance` retains the ordinary four-agent comparison (see `docs/design/playtests/campaign-balance.md`, summarised by `scripts/summarize_campaign.py`); `section_audit` checks the generated sections. |
 | `crates/game/src/main.rs` | Bevy app (the `megacity-tactics` crate): App setup, plugin wiring and the command line (`--campaign`, `--section`, `--replay`). |
 | `crates/game/src/lib.rs` | The tactical map view: draws `MapGrid` and redraws the cells that change. |
 | `crates/game/src/battle_view.rs`, `battle_view/`, `battle_input.rs` | The playable battle: picking, the keyboard cursor and context menu, targeting forecasts (`targeting.rs`), HUD panels, inspection and terrain actions. Every command goes through `BattleSim::send`, which logs it for replay. |
@@ -86,7 +86,7 @@ Prefer mechanisms that decide deterministically over instructions that rely on j
     - The game records each tactical mission attempt to `playtests/` as its starting parameters and command log. Run `cargo run -- --replay <file>` to replay it headlessly.
 5. **Feedback loop.**
     - The pre-push hook checks ancestry against the latest `origin/main`, then runs `scripts/check.sh`: documentation links and indexes, the rules ledger check, workspace formatting, the sim dependency check, Clippy with warnings denied, and workspace tests. After each change, run `scripts/check.sh --quick` (documentation, ledger, formatting, dependency boundary, and sim tests). Each clone enables the hook once with `git config core.hooksPath .githooks`.
-    - Hosted CI runs `scripts/check.sh --sim` on pushes to `main` and on pull requests. It uses a pinned Rust version and the checked-in lockfile. This mode adds sim Clippy to the quick checks. The local hook covers the game crate.
+    - Hosted CI runs `scripts/check.sh --sim` on pushes to `main` and on pull requests. It uses a pinned Rust version and the checked-in lockfile. This mode adds sim Clippy to the quick checks. The separate campaign-ui job runs headless game library, city, opening and results tests. The local hook covers the full workspace.
     - Keep `cargo test -p sim` fast (target: under 10 seconds) and headless, so it can run after every change.
 6. **Agent judgment** (this file, reviews) only for what none of the above can decide: game feel, design intent, naming.
 
@@ -99,10 +99,10 @@ The prototype mission milestone is done: a 3D grid, a squad of 4 with AP carryov
 1. The city of Daymark on a 3D map: districts, faction landmarks, and incidents at addresses that resolve to one 24 x 24 section with 1 to 5 floors (ADR 0031 to 0034).
 2. Six contracts, visiting faction crews and interactive terrain in each section (ADR 0034, 0036).
 3. A debrief choice between suppressing, selectively disclosing and publishing, with funding, standing, heat, secrecy and district spread carried between missions (ADR 0035, 0038).
-4. A persistent roster with recovery and growth, office restoration and campaign saves (ADR 0033, 0034, 0037).
+4. The connected Morning Shift opening, squad selection for one to six ready agents, recovery and growth, office restoration and campaign saves (ADR 0033, 0034, 0037).
 5. Shot modes, Guard and read-only forecasts for targeting (ADR 0040).
 
-`docs/design/implemented.md` is the authoritative list of what is built. Out of scope for now: research beyond the Stoker heat organ study, equipment and loadouts beyond the prototype carbine and pistol, collapse, mental exposure, real-time city play, outposts and staff, and more than 2 or 3 surface types.
+`docs/design/implemented.md` is the authoritative list of what is built. Out of scope for now: research beyond the Stoker heat organ, Vatborn tissue and Returnees exposure studies, equipment and loadouts beyond the prototype carbine and pistol, collapse, mental exposure, real-time city play, outposts and staff, and more than 2 or 3 surface types.
 
 ## Commands
 

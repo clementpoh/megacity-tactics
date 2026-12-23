@@ -383,6 +383,7 @@ fn city_keys(
                 (
                     Screen::Office,
                     OfficePage::Rooms(_)
+                    | OfficePage::Laboratory
                     | OfficePage::Returnees
                     | OfficePage::Memorial(_)
                     | OfficePage::Catalogue(_)
@@ -402,11 +403,29 @@ fn city_keys(
                 return;
             }
             if let OfficePage::Rooms(i) = selection.office {
-                if next || previous {
+                if (click == Some(Action::Visit) || keys.just_pressed(CONFIRM))
+                    && let Some((desk, _)) = office::desk(&city.campaign, i).1
+                {
+                    use office::Desk;
+                    match desk {
+                        Desk::Mail => selection.screen = Screen::Mail(0),
+                        Desk::Staff => selection.office = OfficePage::Knacks,
+                        Desk::Restoration => selection.office = OfficePage::Roster,
+                        Desk::Lab => selection.office = OfficePage::Laboratory,
+                        Desk::Catalogue => {
+                            selection.office =
+                                OfficePage::Catalogue(hud::first_topic(&city.campaign))
+                        }
+                    }
+                } else if next || previous {
                     let count = office::VIEWS;
                     selection.office =
                         OfficePage::Rooms((i + if next { 1 } else { count - 1 }) % count);
                 }
+                return;
+            }
+            if click == Some(Action::Laboratory) {
+                selection.office = OfficePage::Laboratory;
                 return;
             }
             if selection.office == OfficePage::Returnees {
@@ -426,7 +445,10 @@ fn city_keys(
                 return;
             }
             if (click == Some(Action::Returnees) || pressed(Bind::One))
-                && matches!(selection.office, OfficePage::Roster | OfficePage::Knacks)
+                && matches!(
+                    selection.office,
+                    OfficePage::Roster | OfficePage::Knacks | OfficePage::Laboratory
+                )
                 && city.campaign.returnees().is_some()
             {
                 selection.office = OfficePage::Returnees;
@@ -455,6 +477,7 @@ fn city_keys(
             }
             if next || previous {
                 selection.office = match selection.office {
+                    OfficePage::Laboratory => OfficePage::Laboratory,
                     OfficePage::Memorial(page) => {
                         let pages = city
                             .campaign
@@ -1041,6 +1064,53 @@ mod tests {
         let world = app.world_mut();
         let mut text = world.query::<&Text>();
         text.iter(world).map(|t| t.0.clone()).collect()
+    }
+
+    #[test]
+    fn room_desks_open_their_own_records_without_committing_orders() {
+        for room in [
+            "Dispatch",
+            "Quarters",
+            "Workshop",
+            "Laboratory",
+            "Containment",
+            "Archive",
+        ] {
+            let mut app = city_app();
+            let before = app.world().resource::<CityLayer>().campaign.clone();
+            click(&mut app, Action::Office);
+            click(&mut app, Action::Rooms);
+            for _ in 0..office::VIEWS {
+                if hud_text(&mut app).iter().any(|text| text.starts_with(room)) {
+                    break;
+                }
+                click(&mut app, Action::Next);
+            }
+            assert!(
+                hud_text(&mut app).iter().any(|text| text.starts_with(room)),
+                "{room}"
+            );
+            if room == "Archive" {
+                let world = app.world_mut();
+                assert!(
+                    !world
+                        .query::<&Action>()
+                        .iter(world)
+                        .any(|a| *a == Action::Visit)
+                );
+            } else {
+                click(&mut app, Action::Visit);
+                let page = app.world().resource::<Selection>();
+                match room {
+                    "Dispatch" => assert_eq!(page.screen, Screen::Mail(0)),
+                    "Quarters" => assert_eq!(page.office, OfficePage::Knacks),
+                    "Workshop" => assert_eq!(page.office, OfficePage::Roster),
+                    "Laboratory" => assert_eq!(page.office, OfficePage::Laboratory),
+                    _ => assert!(matches!(page.office, OfficePage::Catalogue(_))),
+                }
+            }
+            assert_eq!(app.world().resource::<CityLayer>().campaign, before);
+        }
     }
 
     #[test]
@@ -1667,6 +1737,22 @@ mod tests {
             }
             click(app, Action::Wait);
         }
+        if researched {
+            let before = app.world().resource::<CityLayer>().campaign.clone();
+            click(app, Action::Office);
+            click(app, Action::Laboratory);
+            assert!(
+                hud_text(app)
+                    .iter()
+                    .any(|line| line.contains("gold plates stop frontal hits"))
+            );
+            click(
+                app,
+                Action::File(sim::sites::Location::PACKING_BAY.building()),
+            );
+            assert_eq!(app.world().resource::<CityLayer>().campaign, before);
+            click(app, Action::Back);
+        }
         click(app, Action::Select(2));
         click(app, Action::Launch(2));
         let world = app.world_mut();
@@ -1858,6 +1944,12 @@ mod tests {
             .reset_all();
         assert_eq!(campaign(&app).mission(), Some(plan));
         let unfiled = std::fs::read(&path).unwrap();
+        for choice in [SpecimenChoice::Return, SpecimenChoice::Retain] {
+            assert!(hud_text(&mut app).contains(&format!(
+                "Amarant {:+} for custody alone",
+                choice.standing()
+            )));
+        }
         click(&mut app, Action::Specimen(SpecimenChoice::Return));
         assert!(campaign(&app).mission().is_some());
         click(&mut app, Action::ChangeSpecimen);
@@ -1891,6 +1983,12 @@ mod tests {
         assert_eq!(campaign(&after).vatborn_research(), Research::Recovered(d));
         let retained = campaign(&after);
         click(&mut after, Action::Office);
+        click(&mut after, Action::Laboratory);
+        assert!(
+            hud_text(&mut after)
+                .iter()
+                .any(|t| t.contains("Body retained"))
+        );
         click(&mut after, Action::StudyVatborn);
         let mut studying = load();
         assert_eq!(campaign(&after), campaign(&studying));
@@ -1915,6 +2013,13 @@ mod tests {
         click(&mut reader, Action::Office);
         let first = hud_text(&mut reader);
         assert!(!first.iter().any(|t| t.contains("Bulwark")));
+        click(&mut reader, Action::Laboratory);
+        let lab = hud_text(&mut reader);
+        assert!(
+            lab.iter()
+                .any(|line| line.contains("U3 · Vatborn tissue filed"))
+        );
+        assert!(!lab.iter().any(|line| line.contains("Bulwark")));
         click(
             &mut reader,
             Action::Catalogue(hud::Topic::Card(Card::Vatborn)),
@@ -1990,6 +2095,7 @@ mod tests {
             HeatResearch::Recovered(source)
         );
         click(&mut app, Action::Office);
+        click(&mut app, Action::Laboratory);
         click(&mut app, Action::StudyHeatOrgan);
         let mut resumed = load();
         assert_eq!(campaign(&app), campaign(&resumed));

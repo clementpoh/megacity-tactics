@@ -75,13 +75,21 @@ fn bay(i: usize) -> Vec3 {
     )
 }
 
-pub(super) fn caption(c: &Campaign, index: usize) -> String {
+// A visit opens an existing desk. No tour key orders work or advances time.
+pub(super) enum Desk {
+    Mail,
+    Staff,
+    Restoration,
+    Lab,
+    Catalogue,
+}
+pub(super) fn desk(c: &Campaign, index: usize) -> (String, Option<(Desk, &'static str)>) {
     if index == 0 {
-        return "Headquarters".into();
+        return ("Headquarters".into(), None);
     }
     let plural = |n: usize| if n == 1 { "" } else { "s" };
-    match PLAN[index - 1] {
-        Space::Dispatch => "Dispatch".into(),
+    let caption = match PLAN[index - 1] {
+        Space::Dispatch => return ("Dispatch".into(), Some((Desk::Mail, "Mail"))),
         Space::Briefing => {
             let n = c
                 .districts()
@@ -112,6 +120,12 @@ pub(super) fn caption(c: &Campaign, index: usize) -> String {
             format!("Evidence office   ·   {n} creature file{}", plural(n))
         }
         Space::Project(room) => {
+            let link = match room {
+                Room::Quarters => (Desk::Staff, "Staff files"),
+                Room::Workshop => (Desk::Restoration, "Work orders"),
+                Room::Laboratory => (Desk::Lab, "Evidence"),
+                Room::Containment => (Desk::Catalogue, "Catalogue"),
+            };
             let detail = match c.headquarters().status(room, c.day()) {
                 RoomStatus::Available => "Awaiting restoration".into(),
                 RoomStatus::Restoring(days) => {
@@ -123,9 +137,10 @@ pub(super) fn caption(c: &Campaign, index: usize) -> String {
                 }
                 RoomStatus::Open => "Open".into(),
             };
-            format!("{}   ·   {detail}", room.name())
+            return (format!("{}   ·   {detail}", room.name()), Some(link));
         }
-    }
+    };
+    (caption, None)
 }
 
 pub(super) fn ledger_width(size: Vec2) -> f32 {
@@ -424,7 +439,7 @@ mod tests {
         assert_eq!(visible(&c), [true, true, false, false]);
         c.wait().unwrap();
         assert_eq!(visible(&c), [false, false, true, false]);
-        assert!(!caption(&c, 4).contains("Tomas"));
+        assert!(!desk(&c, 4).0.contains("Tomas"));
         assert!(!Layer::Building.visible(&c, Screen::Map));
 
         let mut opening = Campaign::opening(sim::city::PROTOTYPE_SEED);
@@ -441,7 +456,7 @@ mod tests {
         assert_eq!(visible(&opening), [true, true, false, false]);
         opening.wait().unwrap();
         assert_eq!(visible(&opening), [false, false, true, true]);
-        assert!(caption(&opening, 4).contains("Tomas"));
+        assert!(desk(&opening, 4).0.contains("Tomas"));
     }
 
     #[test]
@@ -451,7 +466,7 @@ mod tests {
         districts.truncate(1);
         let (mut c, _) = Campaign::new(districts, sim::city::PROTOTYPE_SEED);
         assert_eq!(
-            caption(&c, 2),
+            desk(&c, 2).0,
             "Briefing room   ·   1 district with active incidents"
         );
         let plan = c.launch(c.districts()[0].id).unwrap();
@@ -466,11 +481,11 @@ mod tests {
             .map(|(i, s)| Service::returned(s, 0, i == 0))
             .collect();
         c.debrief(&report).unwrap();
-        assert_eq!(caption(&c, 5), "Infirmary   ·   1 agent recovering");
+        assert_eq!(desk(&c, 5).0, "Infirmary   ·   1 agent recovering");
         for _ in 0..RECOVERY_DAYS {
             c.wait().unwrap();
         }
-        assert_eq!(caption(&c, 5), "Infirmary   ·   0 agents recovering");
+        assert_eq!(desk(&c, 5).0, "Infirmary   ·   0 agents recovering");
     }
 
     #[test]

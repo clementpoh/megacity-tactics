@@ -4,6 +4,8 @@
 
 The [field team retest](campaign-results.md#field-team-retest-on-2026-12-22) separates the effects of cover and independent responders. The [earlier trial](campaign-results.md#withdrawal-and-recovery-on-2026-12-22) follows the squad from dispatch through individual extraction and later recovery. Earlier trials stopped at the primary objective. These runs measure a scripted squad. [Human playtests](#what-to-playtest) can tell us whether the choices are clear.
 
+For the title menu’s New Campaign, use [the connected first fifteen days](first-act.md). The two studies have different starts, priorities and deadlines.
+
 ## Run the comparison
 
 The trials use the four-agent map start available through `--campaign`. They skip the title menu’s [Morning Shift opening](../campaign.md#starting-a-campaign) and its founder casualties. Use the same seeds, horizon and five policies for each group. The schedule and fee rules are in [ADR 0038](../../decisions/0038-campaign-pressure.md). Run from the repository root. Output goes to the ignored playtest folder. Use new filenames to keep earlier results.
