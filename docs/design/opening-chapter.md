@@ -82,7 +82,9 @@ Read his missing-person file at your own pace. **Take command** starts the
 search with five agents. Sera is beside the lift and the other four are at
 the tram stop. The lift's shutters are down on both floors. Nobody can walk or
 see through them. The pool is still in view over the open edge of the
-concourse. Restarting the search returns here. **Replay investigation**
+concourse. The gallery is drawn as a sunken court. Retaining walls run
+down either side from the street, and a dim floor shows its depth before
+anyone has seen it. The dim floor never shows the pool or who is there. Restarting the search returns here. **Replay investigation**
 on the file starts with all six again.
 
 Use **O** to find either stair and **X** on the landing to go downstairs.
