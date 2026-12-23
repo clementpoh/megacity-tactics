@@ -90,7 +90,9 @@ The agency's two crests are the cover-up in one image: the new logo is pasted ov
 - **Check at 18 pixels.** Knock out the symbol from its backing, so that one colour can tint the whole mark.
 - **Reveal creatures as the player meets them.** A creature's symbol must not appear before the player could know about it.
 
-The sources are [the symbol sheet](../../art/ui/symbols.svg), one white mask in the same 44-pixel cells as the tactical sheet, and [the crests](../../art/ui/crests.svg) in full colour. Run `python3 scripts/export_icons.py` after editing either; it needs Chrome or Chromium. The city map's ward labels show the owner's crest, the contract and the heat, and the [turn order](interface/tactical-ux.md#turn-order-states) shows unit states. The other screens still use words alone. The crests in the floors and on the cabinets are older shapes that still need to be redrawn to match.
+The sources are [the symbol sheet](../../art/ui/symbols.svg), one white mask in the same 44-pixel cells as the tactical sheet, and [the crests](../../art/ui/crests.svg) in full colour. Run `python3 scripts/export_icons.py` after editing either; it needs Chrome or Chromium. The city map's ward labels show the owner's crest, the contract and the heat, and the [turn order](interface/tactical-ux.md#turn-order-states) shows unit states. A dossier and the restoration ledger open with VIGIL's mark; the dossier also shows the owner's crest and the contract. The filing choices carry their own symbols, or the recipient's crest. The mission report, letters and staff files still use words alone.
+
+The enamel crests in the floors and on the cabinets copy the same drawings. A test compares each one with the exported sheet, so change both together.
 
 ## Tactical interiors and streets
 

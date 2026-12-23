@@ -277,39 +277,49 @@ impl Layout {
                     .position(|b| b == site)
                     .expect("registered property")
                     + 1;
-                p.spawn(self.label(
-                    format!("VIGIL     /     FILE   {number:03}"),
-                    14.,
-                    GREEN,
-                    true,
-                ));
+                p.spawn(row(8.)).with_children(|p| {
+                    self.mark(p, Mark::Crest(Crest::Vigil), if short { 22. } else { 28. }, WHITE);
+                    let title = format!("VIGIL     /     FILE   {number:03}");
+                    p.spawn(self.label(title, 14., GREEN, true));
+                });
                 rule(p);
-                p.spawn(self.label(site.name(), 24., INK, true));
                 let cover = active.map(|case| case.location.area().protection())
                     .or_else(|| site.areas().first().map(|a| a.protection())
                         .filter(|first| site.areas().iter().all(|a| a.protection() == *first)));
                 let protection = cover.map_or("Varies by area", |tier| tier.name());
-                p.spawn(self.label(
-                    format!(
-                        "{}   /   Heat {} · Spread {}",
-                        d.name,
-                        c.heat(d.id),
-                        c.conditions(d.id).spread
-                    ),
-                    16.,
-                    INK,
-                    true,
-                ));
-                p.spawn(self.label(
-                    format!(
-                        "{}   ·   Standing {}   ·   Pax {protection}",
-                        names.name(owner),
-                        signed(c.standing(owner))
-                    ),
-                    15.,
-                    INK,
-                    false,
-                ));
+                p.spawn(row(10.)).with_children(|p| {
+                    if let Some(crest) = Mark::of(owner) {
+                        self.mark(p, crest, if short { 38. } else { 48. }, WHITE);
+                    }
+                    p.spawn(column(2.)).with_children(|p| {
+                        p.spawn(self.label(site.name(), 24., INK, true));
+                        // Several landmarks share their owner's name.
+                        let host = names.name(owner);
+                        if host != site.name() {
+                            p.spawn(self.label(host, 15., INK, false));
+                        }
+                    });
+                });
+                let wrap = |gap| Node {
+                    flex_wrap: FlexWrap::Wrap,
+                    row_gap: px(3),
+                    ..row(gap)
+                };
+                p.spawn(wrap(12.)).with_children(|p| {
+                    p.spawn(self.label(d.name, 16., INK, true));
+                    let heat = format!("Heat {}", c.heat(d.id));
+                    self.fact(p, Symbol::Heat, heat, 16., INK, true);
+                    let spread = format!("Spread {}", c.conditions(d.id).spread);
+                    self.fact(p, Symbol::Spread, spread, 16., INK, true);
+                });
+                p.spawn(wrap(12.)).with_children(|p| {
+                    let standing = format!("Standing {}", signed(c.standing(owner)));
+                    self.fact(p, Symbol::Standing, standing, 15., INK, false);
+                    p.spawn(row(4.)).with_children(|p| {
+                        self.mark(p, Mark::Crest(Crest::Pax), 18., WHITE);
+                        p.spawn(self.label(format!("Pax {protection}"), 15., INK, false));
+                    });
+                });
                 if !matches!(site, Building::Street(_)) {
                     p.spawn(
                         self.label(
@@ -345,16 +355,12 @@ impl Layout {
                     children![self.label(stamp, 15., tint, true)],
                 ));
                 if let Some(a) = active {
-                    p.spawn(self.label(
-                        format!(
-                            "{}   /   {} left",
-                            a.location.area().name(),
-                            days_text(a.days_left)
-                        ),
-                        16.,
-                        SEAL,
-                        true,
-                    ));
+                    let due = format!(
+                        "{}   /   {} left",
+                        a.location.area().name(),
+                        days_text(a.days_left)
+                    );
+                    self.fact(p, Symbol::contract(a.task), due, 16., SEAL, true);
                     p.spawn(self.label(a.location.address(), 14., GREEN, true));
                     let request = if a.stance == Stance::Requested {
                         "REQUESTED"
@@ -377,9 +383,9 @@ impl Layout {
                         true,
                     ));
                     if a.graft == Some(sim::city::Graft::Bulwark) {
-                        p.spawn(self.label(format!("Bulwark breach · {}", bulwark_brief(c)),14.,SEAL,true));
+                        self.fact(p, Symbol::Bulwark, format!("Bulwark breach · {}", bulwark_brief(c)), 14., SEAL, true);
                     } else if a.graft == Some(sim::city::Graft::Vatborn) {
-                        p.spawn(self.label("Containment breach · A Vatborn broke out. Clear the wing to recover the body. Amarant wants it back.",14.,SEAL,true));
+                        self.fact(p, Symbol::Vatborn, "Containment breach · A Vatborn broke out. Clear the wing to recover the body. Amarant wants it back.", 14., SEAL, true);
                     }
                     if let Some(intel) = c.stoker_intel(d.id) {
                         let note = match intel {
@@ -387,19 +393,17 @@ impl Layout {
                             sim::city::StokerIntel::Unstudied => "Stoker · Two observers reveal the organ. Win to recover tissue.",
                             sim::city::StokerIntel::Catalogued => "Stoker · Heat organ identified on sight.",
                         };
-                        p.spawn(self.label(note, 14., SEAL, true));
+                        self.fact(p, Symbol::Stoker, note, 14., SEAL, true);
                     }
                     if let Some(team) = a.team {
-                        p.spawn(self.label(
-                            format!(
-                                "{} · ties with host {}",
-                                names.name(team),
-                                signed(i32::from(c.relation(team, owner)))
-                            ),
-                            14.,
-                            SEAL,
-                            true,
-                        ));
+                        p.spawn(row(5.)).with_children(|p| {
+                            if let Some(crest) = Mark::of(team) {
+                                self.mark(p, crest, 20., WHITE);
+                            }
+                            let ties = signed(i32::from(c.relation(team, owner)));
+                            let line = format!("{} · ties with host {ties}", names.name(team));
+                            p.spawn(self.label(line, 14., SEAL, true));
+                        });
                     } else {
                         p.spawn(self.label(dispatch_note(site), 15., INK, false));
                     }
@@ -883,11 +887,20 @@ impl Layout {
                 BackgroundColor(STOCK),
             ))
             .with_children(|p| {
-                if c.returnees().is_some() {
-                    self.button(p, Action::Returnees, "The Returnees · 06:42");
-                } else {
-                    p.spawn(self.label("VIGIL  /  So that the city may sleep.", 14., SEAL, true));
-                }
+                p.spawn(row(8.)).with_children(|p| {
+                    self.mark(
+                        p,
+                        Mark::Crest(Crest::Vigil),
+                        if short { 22. } else { 28. },
+                        WHITE,
+                    );
+                    if c.returnees().is_some() {
+                        self.button(p, Action::Returnees, "The Returnees · 06:42");
+                    } else {
+                        let motto = "VIGIL  /  So that the city may sleep.";
+                        p.spawn(self.label(motto, 14., SEAL, true));
+                    }
+                });
                 p.spawn(Node {
                     justify_content: JustifyContent::SpaceBetween,
                     ..row(4.)

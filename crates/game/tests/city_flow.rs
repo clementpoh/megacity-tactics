@@ -1058,11 +1058,23 @@ fn disclosure_controls_and_reload_match_the_simulation() {
             .iter(world)
             .map(|t| t.0.clone())
             .collect::<Vec<_>>();
-        assert!(labels.contains(&format!(
-            "Secrecy {} · Spread {}",
-            expected.secrecy(),
-            expected.conditions(district).spread
-        )));
+        assert!(labels.contains(&format!("Secrecy {}", expected.secrecy())));
+        let spread = expected.conditions(district).spread;
+        assert!(labels.contains(&format!("Spread {spread}")));
+        // Each choice keeps its words and adds a symbol, or the recipient's crest.
+        let pictures = world
+            .query_filtered::<&Name, With<ImageNode>>()
+            .iter(world)
+            .map(|n| n.to_string())
+            .collect::<Vec<_>>();
+        let choices = if route.support().is_some() {
+            ["Pax crest", "Panorama crest", "Senate crest"]
+        } else {
+            ["Suppress", "Selective", "Publish"]
+        };
+        for name in choices.into_iter().chain(["Funds", "Secrecy", "Spread"]) {
+            assert!(pictures.iter().any(|p| p == name), "{route:?}: no {name}");
+        }
         assert!(labels.contains(&format!(
             "After day: {} funds · Heat {}",
             expected.funding(),

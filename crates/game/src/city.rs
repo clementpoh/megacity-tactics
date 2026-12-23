@@ -1079,6 +1079,39 @@ mod tests {
     }
 
     #[test]
+    fn a_dossier_carries_vigils_mark_the_owner_and_the_contract() {
+        use crate::symbols::{Crest, Symbol};
+        let mut app = city_app();
+        let campaign = app.world().resource::<CityLayer>().campaign.clone();
+        let (d, case) = campaign
+            .districts()
+            .iter()
+            .find_map(|d| Some((d, campaign.incident(d.id)?)))
+            .unwrap();
+        let site = case.location.building();
+        app.world_mut().resource_mut::<Selection>().screen = Screen::File(site);
+        app.update();
+        let world = app.world_mut();
+        let drawn: Vec<String> = world
+            .query_filtered::<&Name, With<ImageNode>>()
+            .iter(world)
+            .map(|n| n.to_string())
+            .collect();
+        let owner = Crest::of(site.owner(d.owner)).unwrap();
+        let contract = Symbol::contract(case.task);
+        for name in [
+            "Vigil crest".into(),
+            format!("{owner:?} crest"),
+            format!("{contract:?}"),
+            "Heat".into(),
+            "Spread".into(),
+            "Standing".into(),
+        ] {
+            assert!(drawn.contains(&name), "no {name} in {drawn:?}");
+        }
+    }
+
+    #[test]
     fn knack_profiles_show_progress_without_changing_the_campaign() {
         let mut app = city_app();
         let before = app.world().resource::<CityLayer>().campaign.clone();
