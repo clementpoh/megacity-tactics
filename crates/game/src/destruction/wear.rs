@@ -33,7 +33,9 @@ pub(super) fn mark(
             .insert(crate::atmosphere::Detail::canvas(cell));
     }
     // These wear surfaces are on the moving head, not the fixed housing.
-    if let Model::Built(Fitting::Furniture(piece @ (Piece::Machine | Piece::Rollers))) = model.model
+    if let Model::Built(Fitting::Furniture(
+        piece @ (Piece::Machine | Piece::Rollers | Piece::ParcelTable),
+    )) = model.model
     {
         commands.entity(root).insert(Moving::Fitting(piece));
     }
@@ -52,6 +54,9 @@ pub(super) fn mark(
             Model::Scene(StationPlanter) => Vec3::new(x, h + 0.002, y * 0.55 + 0.133),
             Model::Built(Fitting::Furniture(Piece::Machine)) => {
                 Vec3::new(x * 0.18, h + 0.002, y * 0.18)
+            }
+            Model::Built(Fitting::Furniture(Piece::ParcelTable)) => {
+                Vec3::new(x * 0.46, h + 0.002, y * 0.46)
             }
             Model::Built(Fitting::Furniture(Piece::Rollers)) => {
                 Vec3::new(x * 0.46, h - 0.016, y * 0.4)

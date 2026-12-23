@@ -144,7 +144,9 @@ Run the [section tour](../../README.md#try-a-section-directly) at one resolution
 | East apartments | Honey boards with a teal strip | The four flats read through the partial upper floors. The small key needs a close view. |
 | Pump Street | Diamond paving, shutters and a delivery cart | The awnings establish the market. The open lane stays visible between the stalls. |
 
-The [entrance audit](playtests/entrances.md) adds the other 25 area types, with the front junction representing Pump Street. It led to a sixth study at [East Ward](fittings.md#east-ward-visual-study). Twin green lines on ivory tile distinguish the hospital from the research lab. The dispensary holds three bottles for a closed ward. For further studies, start with the existing interrupted routine and compare the same three views before adding more props. A useful first check is to cover the HUD and identify the space from the entrance. In the overview, follow one route through the cutaway. At counter height, look for what someone left unfinished. Small story objects can reward inspection while the architecture carries the identity at playing distance.
+The [entrance audit](playtests/entrances.md) adds the other 25 area types, with the front junction representing Pump Street. It led to a sixth study at [East Ward](fittings.md#east-ward-visual-study). Twin green lines on ivory tile distinguish the hospital from the research lab. The dispensary holds three bottles for a closed ward. The [Orchard Row factory](fittings.md#factory-visual-study) is the seventh study. A blue aisle and a cross-strapped parcel on silver rollers distinguish the factory from the control hall. The matching stamps on the parcel need a closer look.
+
+For further studies, start with the existing interrupted routine and compare the same three views before adding more props. A useful first check is to cover the HUD and identify the space from the entrance. In the overview, follow one route through the cutaway. At counter height, look for what someone left unfinished. Small story objects can reward inspection while the architecture carries the identity at playing distance.
 
 ### Vertical scale
 

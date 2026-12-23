@@ -1,0 +1,50 @@
+{
+  "created": "2026-12-23T07:32:40+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.3",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/factory/parcel.txt",
+  "prompt_sha256": "78b06d09a7f522de722d1d4268871f94c403b86972debab274e6cb3a4621b014",
+  "prompt": "Use: A close gouache study of one parcel that keeps coming back to its packer. Use the supplied painting for the materials, lighting and factory design.\nScene: Alone on polished transverse rollers sits a generous rectangular parcel in honey kraft paper. Two broad deep ultramarine bands cross over its folded ends. One ivory waybill is tucked under the bands. On it two matching cobalt circular postal stamps, each interrupted by the very same narrow stripe of missing ink. The sender and recipient have made the same mark. No writing. The rollers sit in deep cobalt enamel rails with a single rounded orange chain cover, a polished circular hub and a fine silver lip. One edge of the roller table is close enough to touch. Another gleaming empty conveyor and orange frames far behind.\nComposition: A still life looking diagonally down across the table from just above, the entire package and several rollers large and clear, sun raking across paper folds and metal in the foreground, distant detail suggested by broad blocks of warm and cool colour. The parcel casts a single strong shadow across the rollers.\nFinish: Original architectural illustration in midcentury gouache on ivory paper with restrained dry brush texture, confident graphic shapes, quietly uncanny in the morning light.\nExclude: Letters, words, digits, addresses, logos, watermarks, people, interface elements, borders, collage, photography.\nOutput: One wide 16:9 landscape painting.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/factory/line-v1-agy.jpg",
+      "role": "appearance reference for the parcel factory and gouache technique",
+      "sha256": "2ea511c77b837a960e29cd54c83f031faa8eb5dd75d4c57b8be88c761d17902e",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "b4d6bd7ae14f9e25f477fde6ff6c4f15aea5faa6",
+    "branch": "codex/factory-assembly-line",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/factory/parcel-v1-agy.jpg",
+    "sha256": "9475da420df34973b045c8e3020d0d86fd84e603c0c78eb6339d014df29228f7",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "5ca14167-8e56-49d4-9ac8-a73e7f4e7fa6",
+    "denied_actions": null,
+    "reply": "Generating the image.\n/Users/cpoh/.gemini/antigravity-cli/brain/5ca14167-8e56-49d4-9ac8-a73e7f4e7fa6/parcel_study_1798011207053.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/5ca14167-8e56-49d4-9ac8-a73e7f4e7fa6/parcel_study_1798011207053.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

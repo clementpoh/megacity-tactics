@@ -183,6 +183,21 @@ ffmpeg -framerate 30 -i /tmp/ward-film/%04d.png -frames:v 330 -c:v libx264 -pix_
 
 The [live camera](../../crates/game/examples/calyx_landmarks_check/ward.rs) keeps the HUD and fog through deployment, a half turn and Page Up. The study shows all three levels, the entry floor, the gallery, an empty bed, the lift approach and the dispensary before and after damage to the display copy. The 11-second film follows the beds and ends at the two forms. The actual register remains a separate mission objective.
 
+### Factory visual study
+
+Factory 1-05 on Orchard Row has an assembly line on F27–30 and a loading bay on F31–33. The [three paintings](../../art/concepts/factory/README.md) informed the blue enamel, the orange frames along the outer wall and the parcel at the lift. The [roller table](../../crates/game/src/city/fittings/factory.rs) occupies the existing reception tile in each wing. The parcel travels a quarter tile either side of centre. Its straps, paperwork and wear marks move together. Destroying the table removes the load.
+
+From the lift, follow the ivory-edged blue lane past the Caisson crest. At eye level look for two identical broken stamps on the waybill. The longer belts around the perimeter are scenery. Their glazed roofs, frames and lamps cut away on the near side. The reels, presses, rollers and pallet loads in the production rooms keep their own fittings.
+
+```sh
+cargo run --example calyx_landmarks_check -- /tmp/factory-live 1440 810 factory-live
+cargo run --example calyx_landmarks_check -- /tmp/factory-study 1440 810 factory
+cargo run --example calyx_landmarks_check -- /tmp/factory-film 1440 810 factory-line
+ffmpeg -framerate 30 -i /tmp/factory-film/%04d.png -frames:v 330 -c:v libx264 -pix_fmt yuv420p -crf 16 /tmp/factory.mp4
+```
+
+The [live tour](../../crates/game/examples/calyx_landmarks_check.rs) keeps fog and the HUD on for deployment, a half turn and Page Up. Compare frames 0000–0002 in the assembly hall with 0010–0012 in the loading bay. The [staged views](../../crates/game/examples/calyx_landmarks_check/factory.rs) cover the four levels, ground floor, outer belts, lift and parcel. The last frame breaks only the display copy of the table. The 11-second film ends on the matching stamps.
+
 ## Pools and channels
 
 Built-in pools and the Reservoir ward service channels have a bed at −0.090, water at 0.134 and stone coping at 0.200 with a brass strip reaching 0.204. These heights use the same local origin as the furniture. Only the outer edges of a basin have coping. The ripple pattern repeats every four tiles. Each cell keeps its own visibility and electrical effects. Narrow channels carry moving glints along the banks. Spills and charged water have no glints.
@@ -223,6 +238,7 @@ The [Glasshouse nursery](../../crates/game/src/city/fittings/glasshouse.rs) supp
 | PrescriptionDesk | 0.9805 | 0.5925 | Glass |
 | Ward | 0.9950 | 0.6110 | Chips |
 | Theatre | 1.0000 | 0.6110 | Chips |
+| ParcelTable | 0.9360 | 0.9200 | Metal |
 | Rollers | 0.8070 | 0.8070 | Metal |
 | Press | 1.0120 | 1.0120 | Metal |
 | Pallet | 0.7070 | 0.6950 | Timber |

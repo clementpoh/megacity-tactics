@@ -6,6 +6,7 @@ use bevy::prelude::*;
 use sim::sites::{Architecture, Area, Location};
 pub(crate) mod basins;
 pub(crate) mod caisson;
+mod factory;
 mod glasshouse;
 mod hardware;
 mod identity;
@@ -72,6 +73,7 @@ catalogue! {
     PrescriptionDesk => (work::TOP, Glass),
     Ward => (0.611, Chips),
     Theatre => (0.611, Chips),
+    ParcelTable => (factory::TOP, Metal),
     Rollers => (0.807, Metal),
     Press => (1.012, Metal),
     Pallet => (0.695, Timber),
@@ -137,6 +139,7 @@ fn mesh(kind: Piece) -> (Mesh, Option<Mesh>) {
         WardGlass => ward::glass(&mut m),
         PrescriptionDesk => ward::prescriptions(&mut m),
         Ward | Theatre => work::bed(&mut m, kind == Theatre),
+        ParcelTable => factory::table(&mut m, &mut moving),
         Rollers | Press => work::conveyor(&mut m, &mut moving, kind == Press),
         Cable => work::reel(&mut m),
         Pallet => work::freight(&mut m),
@@ -489,7 +492,8 @@ impl Fittings {
             paint.0 = match fit {
                 Fitting::Furniture(Column) => self.palette.piece(Skin::Marble),
                 Fitting::Furniture(
-                    Pier | Shutter | LiftPad | Bars | Machine | Press | Rollers | Cable | Relay,
+                    Pier | Shutter | LiftPad | Bars | Machine | Press | Rollers | ParcelTable
+                    | Cable | Relay,
                 ) => self.palette.piece(Skin::Steel),
                 Fitting::Furniture(
                     Partition | Counter | Stacks | Pallet | Ledger | Kitchen | Seat,
@@ -963,6 +967,9 @@ mod tests {
                         .is_none()
                 );
                 if p == desk {
+                    if site.area() == Area::Factory {
+                        assert_eq!(fitting(), Some(Fitting::Furniture(ParcelTable)));
+                    }
                     assert!(fitting().is_some());
                     continue;
                 }
