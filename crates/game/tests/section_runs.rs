@@ -307,7 +307,7 @@ fn orchard_evacuation_replays_and_restarts_on_the_platform() {
 
 #[test]
 fn five_founders_can_finish_the_search_and_replay_the_evacuation() {
-    use bevy::prelude::{App, MinimalPlugins, Text};
+    use bevy::prelude::{App, ChildOf, Children, ImageNode, MinimalPlugins, Text};
     let replay = evacuate_orchard(
         megacity_tactics::playtest::Study::OrchardSearch,
         sim::orchard::search().with_extraction(None),
@@ -331,11 +331,16 @@ fn five_founders_can_finish_the_search_and_replay_the_evacuation() {
         .add_plugins(megacity_tactics::results::ResultsPlugin)
         .insert_resource(BattleSim::new(replay));
     app.update();
-    let report = app
-        .world_mut()
+    let world = app.world_mut();
+    let report = world
         .query::<&Text>()
-        .single(app.world())
-        .unwrap();
+        .iter(world)
+        .map(|text| text.as_str())
+        .collect::<Vec<_>>()
+        .join("\n");
+    let mut children = world.query::<&Children>();
+    let mut portraits = world.query_filtered::<&ChildOf, bevy::prelude::With<ImageNode>>();
+    assert_eq!(portraits.iter(world).count(), field.agents.len());
     assert!(report.contains(&format!("Bystanders safe  {safe}")));
     assert!(report.contains("Tomas missing"));
     for ((_, fate), name) in field
@@ -343,7 +348,19 @@ fn five_founders_can_finish_the_search_and_replay_the_evacuation() {
         .iter()
         .zip(["Sera", "Imani", "Ren", "Cass", "Vale"])
     {
-        assert!(report.contains(&format!("{name} {fate:?}")));
+        let fate = format!("{fate:?}");
+        assert!(
+            portraits.iter(world).any(|parent| {
+                let labels = children
+                    .query(world)
+                    .iter_descendants(parent.parent())
+                    .filter_map(|child| world.get::<Text>(child))
+                    .map(|label| label.as_str())
+                    .collect::<Vec<_>>();
+                labels.contains(&name) && labels.contains(&fate.as_str())
+            }),
+            "missing portrait for {name} with outcome {fate}"
+        );
     }
     assert!(report.contains("Five workers unaccounted for"));
     assert!(!report.contains("Window"));

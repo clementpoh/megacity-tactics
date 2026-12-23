@@ -10,7 +10,7 @@ The roster, rescue, Aim, Toughness, mode proficiency and earned knacks are playa
 
 **Names and portraits.** The six founders have their own names and portraits. Regular files 0001 through 0048 each have a distinct first name and portrait. From file 0049 onward, repeated first names include the service number in squad lists, starting with “Mara 49”. Applications can skip file numbers when the day advances.
 
-An applicant keeps the same face from their first offer through squad review, duty, recovery and the memorial. Reordering the team changes the slot number. New hires get unused faces first. Once all 48 have served, the Bureau reuses faces from closed files before those of current or missing colleagues. The assignment follows the service record and survives reloading.
+An applicant keeps the same face from their first offer through squad review, duty, debrief, recovery and the memorial. Reordering the team changes the slot number. New hires get unused faces first. Once all 48 have served, the Bureau reuses faces from closed files before those of current or missing colleagues. The assignment follows the service record and survives reloading.
 
 A downed agent holds their cell but cannot see or complete objectives. They bleed out after three of their own skipped turns. Further lethal damage can kill them sooner. Stabilising from melee reach costs 2 AP. Normally the patient wakes at 1 HP after three more skipped turns. A [Medic](knacks.md#playable) wakes them immediately if they have a tile to themselves. A carried patient can be stabilised but must be set down before waking.
 
@@ -18,7 +18,9 @@ Extraction and field recovery bring agents home even on a failed contract. On co
 
 A recovered colleague keeps their service ID and pre-mission skills. They return in original joining order even when replacements have filled the hiring limit. They earn no practice for the rescue mission. Everyone who went down and came home needs two days of recovery. An agent wounded on day 1 misses days 2 and 3 and returns at full HP on day 4. Death permanently removes the agent.
 
-Debrief awards growth once to returning agents and reports gains after caps, along with recovery or loss. A restart discards pending progress.
+**Field team.** The debrief shows portraits in deployment order with each agent’s outcome, recovery time and actual gains after caps. Gold Knack icons mark new awards. A fraction beside an icon shows progress towards the next threshold. A helper’s row names the colleague they stabilised or the person they guided to safety. A missing colleague from an earlier case has a separate search result.
+
+Filing awards growth once to returning agents and records [who helped whom](relationships.md#what-the-player-sees). Restarting discards pending progress.
 
 ## Stats
 

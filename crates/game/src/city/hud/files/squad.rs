@@ -136,21 +136,28 @@ impl Layout {
                     ));
                 }
                 if let Some(offer) = c.volunteer(contact) {
+                    let site = offer.site.building().name();
                     let reason = match offer.helped {
-                        Helped::Colleague(_) => {
-                            format!("patched me up at {}", offer.site.building().name())
+                        Helped::Colleague(_) => format!("patched me up at {site}"),
+                        Helped::Contact(person) => {
+                            format!("helped {} get out of {site}", person.name())
                         }
-                        Helped::Contact(person) => format!("helped {} get out", person.name()),
                     };
-                    p.spawn(self.label(
-                        format!(
-                            "{}  /  “{name} {reason}. I'd like to go.”",
-                            offer.agent.name()
-                        ),
-                        15.,
-                        GREEN,
-                        true,
-                    ));
+                    p.spawn(row(8.)).with_children(|p| {
+                        p.spawn(
+                            self.portraits
+                                .agent(offer.agent, if self.small { 24. } else { 32. }),
+                        );
+                        p.spawn(self.label(
+                            format!(
+                                "{}  /  “{name} {reason}. I’d like to go.”",
+                                offer.agent.name()
+                            ),
+                            15.,
+                            GREEN,
+                            true,
+                        ));
+                    });
                 }
             } else {
                 p.spawn(self.label(

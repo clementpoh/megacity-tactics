@@ -123,3 +123,129 @@ fn the_report_appears_when_the_battle_is_decided() {
     assert_eq!(panels(&mut app), 1);
     assert!(texts(&mut app).join("\n").contains("squad victorious"));
 }
+
+#[test]
+fn debrief_follows_dispatch_order_and_preserves_recovery_and_direct_help() {
+    use sim::{
+        battle::withdrawal::{Fate, FieldReport},
+        results::Assistance,
+        soldiers::{RECOVERY_DAYS, Roster, Service},
+    };
+    let mut app = app();
+    let roster = Roster::default();
+    let mut r = report(0);
+    let sol = roster.members()[3].soldier;
+    let mara = roster.members()[0].soldier;
+    let nell = roster.members()[2].soldier;
+    r.soldiers = vec![
+        Service::returned(sol, 0, true),
+        Service::returned(mara, 0, false),
+    ];
+    r.field = Some(FieldReport {
+        agents: vec![(UnitId(1), Fate::Extracted), (UnitId(2), Fate::Recovered)],
+        survivor: Some((nell.id, Fate::Missing)),
+        search: None,
+        shift: None,
+        taps: None,
+        primary_complete: false,
+    });
+    r.assistance.push(Assistance::Stabilised {
+        helper: mara.id,
+        patient: sol.id,
+    });
+    app.world_mut().resource_mut::<MissionResults>().0 = Some(r);
+    app.update();
+
+    let world = app.world_mut();
+    let panel = world
+        .query_filtered::<Entity, With<ResultsPanel>>()
+        .single(world)
+        .unwrap();
+    let mut state = world.query::<&Children>();
+    let children = state.query(world);
+    let faces = children
+        .iter_descendants(panel)
+        .filter(|&id| world.get::<ImageNode>(id).is_some())
+        .collect::<Vec<_>>();
+    assert_eq!(faces.len(), 3);
+    let cards = faces
+        .iter()
+        .map(|&face| {
+            let card = world.get::<ChildOf>(face).unwrap().parent();
+            children
+                .iter_descendants(card)
+                .filter_map(|id| world.get::<Text>(id))
+                .map(|t| t.as_str())
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .collect::<Vec<_>>();
+    assert!(cards[0].contains("Sol Extracted"), "{cards:?}");
+    assert!(cards[0].contains(&format!("{RECOVERY_DAYS} days to recover")));
+    assert!(!cards[0].contains("stabilised"));
+    assert!(cards[1].contains("Mara Recovered") && cards[1].contains("Mara stabilised Sol"));
+    assert_eq!(cards[2], "Search  ·  Nell Missing");
+    assert!(!cards.iter().any(|s| s.contains("+0")));
+    app.world_mut().resource_mut::<MissionResults>().0 = None;
+    app.update();
+    assert_eq!(
+        app.world_mut()
+            .query::<&ImageNode>()
+            .iter(app.world())
+            .count(),
+        0
+    );
+}
+
+#[test]
+fn scrolling_a_long_debrief_leaves_the_map_camera_still() {
+    use bevy::input::mouse::AccumulatedMouseScroll;
+    use megacity_tactics::{MapViewPlugin, camera::CameraTarget};
+    use sim::soldiers::{Roster, Service};
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins)
+        .add_plugins(bevy::asset::AssetPlugin::default())
+        .init_asset::<Mesh>()
+        .init_asset::<StandardMaterial>()
+        .init_resource::<ButtonInput<KeyCode>>()
+        .add_plugins(MapViewPlugin {
+            grid: TileGrid::new(3, 3, 1),
+            focus: (1., 1.),
+        })
+        .add_plugins(ResultsPlugin);
+    let mut r = report(0);
+    r.soldiers.push(Service::returned(
+        Roster::default().members()[0].soldier,
+        0,
+        false,
+    ));
+    app.world_mut().resource_mut::<MissionResults>().0 = Some(r);
+    app.update();
+    let distance = app.world().resource::<CameraTarget>().rig.distance();
+    let body = app
+        .world_mut()
+        .query::<(Entity, &Node)>()
+        .iter(app.world())
+        .find(|(_, node)| node.overflow == Overflow::scroll_y())
+        .unwrap()
+        .0;
+    let mut node = app.world_mut().get_mut::<ComputedNode>(body).unwrap();
+    node.size.y = 400.;
+    node.content_size.y = 600.;
+    node.inverse_scale_factor = 0.5;
+    app.insert_resource(AccumulatedMouseScroll {
+        delta: Vec2::new(0., -10.),
+        ..default()
+    });
+    app.update();
+    assert_eq!(
+        app.world().resource::<CameraTarget>().rig.distance(),
+        distance
+    );
+    assert_eq!(app.world().get::<ScrollPosition>(body).unwrap().0.y, 100.);
+    app.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .press(KeyCode::PageUp);
+    app.update();
+    assert_eq!(app.world().get::<ScrollPosition>(body).unwrap().0.y, 0.);
+}

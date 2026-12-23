@@ -1,27 +1,26 @@
 //! Renders the prototype map with the results panel showing a sample report, saves one
 //! screenshot, then exits. Used to look at the results screen without a battle:
-//!   cargo run -p megacity-tactics --example results_screenshot -- <output-dir>
+//!   cargo run -p megacity-tactics --example results_screenshot -- <output-dir> [width height]
 
 use std::collections::BTreeMap;
 
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{Screenshot, save_to_disk};
-use megacity_tactics::MapViewPlugin;
-use megacity_tactics::results::{FactionNames, MissionResults, ResultsPlugin};
+use megacity_tactics::results::{MissionResults, ResultsPlugin, prototype_faction_names};
+use megacity_tactics::{
+    MapViewPlugin,
+    battle_view::BattleSim,
+    city::{CityLayer, CityPlugin},
+};
 use sim::battle::Outcome;
-use sim::grid::FactionId;
+use sim::prototype_map::WATER_MONOPOLY;
 use sim::prototype_map::prototype_map;
-use sim::results::{MissionContext, MissionReport, Stance, standing_change};
+use sim::results::{Assistance, MissionContext, MissionReport, standing_change};
 
 #[derive(Resource)]
 struct Out(String);
 
-fn sample_report() -> MissionReport {
-    let mission = MissionContext {
-        district_owner: FactionId(1),
-        stance: Stance::Uninvited,
-    };
-    let roster = sim::soldiers::Roster::default();
+fn sample_report(roster: &sim::soldiers::Roster, mission: MissionContext) -> MissionReport {
     let soldiers = roster
         .members()
         .iter()
@@ -43,21 +42,24 @@ fn sample_report() -> MissionReport {
             Service::returned_with_practice(
                 member.soldier,
                 earned.quick + earned.aimed + earned.guard,
-                i == 1,
+                i == 4,
                 earned,
             )
         })
         .collect();
     MissionReport {
-        assistance: vec![],
+        assistance: vec![Assistance::Stabilised {
+            helper: roster.members()[0].soldier.id,
+            patient: roster.members()[4].soldier.id,
+        }],
         encounters: Default::default(),
         field: None,
         soldiers,
         outcome: Some(Outcome::SquadWon),
-        collateral: BTreeMap::from([(FactionId(1), 200), (FactionId(2), 300)]),
+        collateral: BTreeMap::from([(mission.district_owner, 200), (WATER_MONOPOLY, 300)]),
         public_witnesses: 3,
         press_witnesses: 1,
-        faction_witnesses: BTreeMap::from([(FactionId(2), 1)]),
+        faction_witnesses: BTreeMap::from([(WATER_MONOPOLY, 1)]),
         evacuated: 2,
         teams: Vec::new(),
         protection: None,
@@ -76,18 +78,47 @@ fn sample_report() -> MissionReport {
 
 fn main() {
     let out = std::env::args().nth(1).unwrap_or_else(|| ".".to_string());
+    let mut args = std::env::args().skip(2).map(|s| s.parse::<u32>().unwrap());
+    let resolution = (args.next().unwrap_or(1280), args.next().unwrap_or(720));
+    let mut city = CityLayer::prototype();
+    city.campaign.recruit().unwrap();
+    city.campaign.recruit().unwrap();
+    let district = city
+        .campaign
+        .districts()
+        .iter()
+        .find(|d| city.campaign.incident(d.id).is_some())
+        .unwrap()
+        .id;
+    let plan = city.campaign.launch(district).unwrap();
+    let mut sim = BattleSim::new(plan.start());
+    sim.launch(plan);
+    let report = sample_report(city.campaign.roster(), plan.context);
     App::new()
-        .add_plugins(DefaultPlugins)
+        .add_plugins(
+            DefaultPlugins
+                .set(WindowPlugin {
+                    primary_window: Some(Window {
+                        resolution: resolution.into(),
+                        ..default()
+                    }),
+                    ..default()
+                })
+                .set(AssetPlugin {
+                    file_path: megacity_tactics::asset_root().display().to_string(),
+                    ..default()
+                }),
+        )
         .add_plugins(MapViewPlugin {
             grid: prototype_map(),
             focus: megacity_tactics::camera::start_focus(&sim::prototype_map::prototype_units()),
         })
         .add_plugins(ResultsPlugin)
-        .insert_resource(MissionResults(Some(sample_report())))
-        .insert_resource(FactionNames(BTreeMap::from([
-            (FactionId(1), "District owner".to_string()),
-            (FactionId(2), "Water monopoly".to_string()),
-        ])))
+        .insert_resource(city)
+        .insert_resource(sim)
+        .add_plugins(CityPlugin)
+        .insert_resource(MissionResults(Some(report)))
+        .insert_resource(prototype_faction_names())
         .insert_resource(Out(out))
         .add_systems(Update, drive)
         .run();
