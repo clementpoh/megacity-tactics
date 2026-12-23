@@ -11,7 +11,9 @@ use crate::symbols::{Crest, Symbol, Symbols};
 use bevy::prelude::*;
 use sim::sites::Building;
 mod files;
-pub(super) use files::adjacent_card;
+#[cfg(test)]
+pub(super) use files::Topic;
+pub(super) use files::adjacent_topic;
 use sim::soldiers::SoldierId;
 use sim::{
     city::{Campaign, CityEvent, District, Incident},
@@ -53,7 +55,7 @@ pub(super) enum OfficePage {
     Knacks,
     Rooms(usize),
     Memorial(usize),
-    Catalogue(sim::catalogue::Card),
+    Catalogue(files::Topic),
     Person(SoldierId),
     History(SoldierId, usize),
 }
@@ -118,7 +120,7 @@ pub(super) enum Action {
     Toggle(SoldierId),
     Deploy,
     Memorial,
-    Catalogue(sim::catalogue::Card),
+    Catalogue(files::Topic),
     History(SoldierId, usize),
     Personnel(SoldierId),
     Roster,
@@ -214,6 +216,7 @@ impl Mark {
 struct Layout {
     portraits: crate::portraits::Portraits,
     icons: crate::knack_icons::KnackIcons,
+    pictures: Option<AssetServer>,
     symbols: Symbols,
     keys: crate::controls::Bindings,
     size: Vec2,
@@ -1045,11 +1048,11 @@ pub(super) fn show_city(
     flight: Option<Res<view::Flight>>,
     trial: Option<Res<super::PlayingTrial>>,
     panels: Query<Entity, With<CityPanel>>,
-    icons: Res<crate::knack_icons::KnackIcons>,
-    symbols: Res<Symbols>,
+    (icons, symbols): (Res<crate::knack_icons::KnackIcons>, Res<Symbols>),
     portraits: Res<crate::portraits::Portraits>,
     server: Option<Res<AssetServer>>,
     fonts: Option<Res<Assets<Font>>>,
+    images: Option<Res<Assets<Image>>>,
     mut last: Local<Option<(Vec2, bool)>>,
 ) {
     let size = windows
@@ -1086,6 +1089,7 @@ pub(super) fn show_city(
     let ui = Layout {
         portraits: portraits.assigned(&city.campaign),
         icons: icons.clone(),
+        pictures: server.as_deref().filter(|_| images.is_some()).cloned(),
         symbols: symbols.clone(),
         keys: bindings.clone(),
         size,
@@ -1349,8 +1353,8 @@ pub(super) fn show_city(
             ui.memorial(&mut commands, &city.campaign, page);
             return;
         }
-        if let OfficePage::Catalogue(card) = selection.office {
-            ui.catalogue(&mut commands, &city.campaign, card);
+        if let OfficePage::Catalogue(topic) = selection.office {
+            ui.catalogue(&mut commands, &city.campaign, topic);
             return;
         }
         if let OfficePage::History(id, page) = selection.office {

@@ -385,8 +385,8 @@ fn city_keys(
                     OfficePage::Rooms(_)
                     | OfficePage::Returnees
                     | OfficePage::Memorial(_)
-                    | OfficePage::Person(_)
-                    | OfficePage::Catalogue(_),
+                    | OfficePage::Catalogue(_)
+                    | OfficePage::Person(_),
                 ) => selection.office = OfficePage::Roster,
                 _ => selection.screen = Screen::Map,
             }
@@ -437,8 +437,8 @@ fn city_keys(
                 selection.office = OfficePage::Memorial(0);
                 return;
             }
-            if let Some(Action::Catalogue(card)) = click {
-                selection.office = OfficePage::Catalogue(card);
+            if let Some(Action::Catalogue(topic)) = click {
+                selection.office = OfficePage::Catalogue(topic);
                 return;
             }
             if let Some(Action::History(id, page)) = click {
@@ -477,8 +477,8 @@ fn city_keys(
                         let step = if next { 1 } else { pages - 1 };
                         OfficePage::History(id, (page + step) % pages)
                     }
-                    OfficePage::Catalogue(card) => {
-                        OfficePage::Catalogue(hud::adjacent_card(&city.campaign, card, next))
+                    OfficePage::Catalogue(topic) => {
+                        OfficePage::Catalogue(hud::adjacent_topic(&city.campaign, topic, next))
                     }
                     OfficePage::Person(id) => hud::adjacent_file(&city.campaign, id, next),
                     OfficePage::Roster if previous => {
@@ -1221,6 +1221,7 @@ mod tests {
         let path = folder.path().join("rescue.json");
         let load = || {
             let mut app = city_app();
+            app.add_plugins(crate::results::ResultsPlugin);
             crate::saves::install(&mut app, path.clone()).unwrap();
             app.update();
             app
@@ -1374,6 +1375,14 @@ mod tests {
         let old_hash = sim::replay::pre_assistance_state_hash(battle.state());
         app.world_mut().resource_mut::<MissionResults>().0 = Some(report);
         app.update();
+        assert_eq!(
+            app.world_mut()
+                .query::<&Text>()
+                .iter(app.world())
+                .filter(|text| text.as_str() == "Mara directed Elias Tan to safety")
+                .count(),
+            1
+        );
         click(&mut app, Action::Debrief(Disclosure::Suppress));
         // A current debrief must reject a hash that omits the recorded guide.
         let mut previous: serde_json::Value =
@@ -1431,12 +1440,20 @@ mod tests {
                 click(&mut resumed, Action::Select(index));
                 click(&mut resumed, Action::Launch(index));
                 assert_eq!(resumed.world().resource::<Selection>().squad, suggested);
+                let world = resumed.world_mut();
+                let (_, parent) = world
+                    .query::<(&Text, &ChildOf)>()
+                    .iter(world)
+                    .find(|(s, _)| {
+                        s.contains("Rin  /  “Mara helped Elias Tan get out of Caisson Syndicate")
+                    })
+                    .expect("the volunteer recalls the earlier rescue and site");
                 assert!(
-                    resumed
-                        .world_mut()
-                        .query::<&Text>()
-                        .iter(resumed.world())
-                        .any(|s| s.contains("Mara helped Elias Tan get out"))
+                    world
+                        .get::<Children>(parent.parent())
+                        .unwrap()
+                        .iter()
+                        .any(|child| world.get::<ImageNode>(child).is_some())
                 );
                 click(&mut resumed, Action::Back);
                 assert_eq!(resumed.world().resource::<CityLayer>().campaign, before);
@@ -1864,7 +1881,10 @@ mod tests {
         click(&mut reader, Action::Office);
         let first = hud_text(&mut reader);
         assert!(!first.iter().any(|t| t.contains("Bulwark")));
-        click(&mut reader, Action::Catalogue(Card::Vatborn));
+        click(
+            &mut reader,
+            Action::Catalogue(hud::Topic::Card(Card::Vatborn)),
+        );
         let page = hud_text(&mut reader);
         for line in [
             "Vatborn",
