@@ -69,6 +69,8 @@ Each faction has a building style, an emblem and a form colour, so its property 
 
 The agency's two crests are the cover-up in one image: the new logo is pasted over the old one, and in act 2 the player learns what the old one meant.
 
+**The office is a finished interior inside the founding shell.** VIGIL's rooms have travertine, fluted piers, green tile and brass, in the civic Art Deco of the [VIGIL studies](../../art/concepts/README.md#vigil). The founding city they sit in is plain stripped classical concrete. The finish wears away as the player digs down: the top floor is the restored civic office, the floor below is plainer, and the lowest rooms are bare founding concrete, taller than those above. The office is buried. It has no roof or outside windows, and only a public stair comes down to it through the street slab. Deeper means older and closer to the horror (ADR 0017), and the sealed lift below Containment carries that on past the last room.
+
 **VIGIL has a third mark:** a closed eye under a flame, on manila (Clement, 2026-12-23). It draws the motto *So that the city may sleep.* Use it on internal files, the ledger and the radio. Outgoing letters keep the Bureau's tick. Keep the lamp crest for the old office, so that it still means something when the archive opens. Panorama, Skyward and the Window all have open eyes; VIGIL's is the only closed one.
 
 ## Symbols and crests
@@ -268,9 +270,12 @@ Short briefs for new studies. Each names what the image must prove. Write each a
 
 - **Strata.** The founding band of v3 was raw-concrete brutalist. The picked [v4](../../art/concepts/strata-v4-agy.jpg) repaints it as stripped classical concrete: plain square piers, coffered vaults, giant stairs and blank inscription bands. The other three bands stand.
 - **Headquarters** (next study) uses Strata v4 as its founding-city reference.
+- **VIGIL restored v1** shows the office above ground, with a pitched roof, outside windows and floors of equal size. [Restored v2](../../art/concepts/vigil/restored-v2.txt) retakes it buried, in the game's nine rooms, with each floor older and plainer than the one above. The playable 3D cutaway should follow it.
 - **Pump Street, Squad, Window, Silt and Daymark Eve** fit this direction as they are. The garden city can gain colonnades and counters in later studies without a retake.
 
 ## Open
+
+- The archive seal in the VIGIL studies shows a rising sun over a fluted tower, while the old office's crest is described as a lamp under a dome. Pick one, so the act 2 reveal shows the mark players saw on the door.
 
 - The faction colours above are guesses. The built colours have had a [colour-vision check](#symbols-and-crests); the squad and the UX overlays still need one.
 - How much paperwork the city map can take before it slows triage: a readable map comes first.
