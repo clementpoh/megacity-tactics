@@ -1,5 +1,7 @@
 # The Catalogue
 
+**On screen it is called the Daybook** (Clement, 2026-12-23). The code, the asset folder and these pages still say Catalogue.
+
 [Design guide](../README.md) · [ADR 0050](../../decisions/0050-catalogue.md) · [Tactical UX](tactical-ux.md) · [Research](../research.md)
 
 An in-game encyclopedia, in the spirit of X-COM's UFOpaedia. The same data generates the [rules reference](../reference.md) for development. Both have a **built** first version. Learning a line by watching it happen, hints that follow the card, and **Look up** in a mission are still **proposed**.
@@ -86,19 +88,34 @@ The Sighted, Experienced and Studied stages are built. The Observed stage is pro
 
 ## When new pages arrive
 
-**Built:** only creature cards are new after day one, five at most. Silt and an unturned Window can already be in a section with a pool on day one, and [spread](../campaign.md#what-carries-forward) brings both elsewhere. The Stoker needs spread 10. The Vatborn can escape from day 4 and the Bulwark from day 10. Defeats and studies add lines to them. All 28 articles are open from the start, so the city side never changes except for its live numbers.
+The day-one articles stay short and the campaign adds to them. New entries come from four places.
 
-**Proposed:** keep the day-one articles short and let the campaign add to them. New entries come from four places.
-
-| Source | What arrives | Waits for |
+| Source | What arrives | State |
 | --- | --- | --- |
-| Something new in the field | A creature, weapon or fixture card | That thing being built |
-| A campaign event that already exists | A short article after the first exposé, the first inquiry, the returnees' file or an opened laboratory | Nothing. This can be next |
-| A page the player has read | A new account on it, which makes the old ones look different | Nothing for events that exist |
-| The story | Articles at the calendar anchors and the three act revelations | The [acts](../narrative/campaign-structure.md) being built |
+| Something new in the field | A creature card at its first sighting, five so far. Weapon and fixture cards wait for those things to be built | Built for creatures |
+| A campaign event | Four articles: exposés, inquiries, the laboratory and the returned | Built |
+| A page the campaign already has | One more signed quote after an event, which sits badly with the first two. Thirteen pages have one | Built |
+| The story | Articles at the calendar anchors and the three act revelations | Waits for the [acts](../narrative/campaign-structure.md) |
 
-- **A changed page counts as news.** Mark new and changed pages until they are read, and mention them in the morning mail.
-- **Aim for something new or changed about every second mission** (a placeholder to test). More would be homework.
+| First time this happens | New article | Page that gains a quote |
+| --- | --- | --- |
+| A case goes unanswered | | Assurance |
+| The Bureau publishes a report | | Daymark, Silt |
+| A witness statement goes to a faction | | Window |
+| Panorama runs an exposé | Exposés | Panorama |
+| Pax opens an inquiry | Inquiries | Pax Mutual |
+| Any office room is restored | | The undercity |
+| The laboratory opens | The laboratory | |
+| The returnees' report arrives | The returned | Skyward |
+| The exposure baseline is filed | | The returned |
+| The heat organ is studied | | Stoker |
+| Someone claims the Vatborn's body | | Vatborn |
+| The Vatborn tissue is studied | | House Amarant |
+| Secrecy falls to 40 | | The Senate |
+
+- **A quote never announces itself early.** It waits for both its event and its page.
+- **A changed page counts as news.** New and changed pages carry a dot until they are opened. The headquarters button counts them and the mail names up to three. What the player has read is kept in the save. A campaign from before this change shows its earned pages as new once.
+- **Aim for something new or changed about every second mission** (a placeholder). In 32 scripted campaigns of 25 days, 2026-12-23, something arrived on about 7 days: 4 or 5 of them in the first 8 days and fewer than 1 in the last 9. The scripts never order a study and skip the opening, so a player sees a little more. The later weeks are thin until the story acts and more creatures exist.
 - **For development, a page ships with its feature.** A new creature, surface or cloud already fails to compile without a card or a stated exemption, and any page fails its test without a picture. Weapons join when loadouts give them an identity.
 
 ## First version
@@ -108,7 +125,8 @@ Ten cards: the carbine, five creatures (Silt, Window, Stoker, Bulwark, Vatborn) 
 1. **Reference first (built).** The [ten cards](../reference.md) come from `catalogue.rs` in the simulation. A test fails when the page is out of date.
 2. **Cards at headquarters (built).** Sightings, defeats and finished studies fill in the cards. Restoring a save replays its missions, so earlier campaigns get their cards too.
 3. **Pictures and articles (built).** Every page has a picture, and the factions, the city and the Bureau have their own drawers.
-4. **Learning by watching (next).** Record observed behaviours, make hints follow the card, and add **Look up** to the tile menu.
+4. **Pages that arrive (built).** Campaign events add articles and quotes, and new pages are marked.
+5. **Learning by watching (next).** Record observed behaviours, make hints follow the card, and add **Look up** to the tile menu.
 
 Knacks, city systems and fixtures are the next candidates. [When new pages arrive](#when-new-pages-arrive) covers the rest of the campaign.
 

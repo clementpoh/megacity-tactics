@@ -27,6 +27,8 @@ These have art, but it was painted for something else. They matter less than the
 | Reservoir ward | The Pax Mutual fortress, also on the Pax page | Charter Steps and the aqueducts |
 | Shooting and cover | The first Pump Street layout | An agent braced behind a low wall |
 | Action points | The Caisson cutaway | A squad moving through a room |
+| Exposés | The Panorama figure from the faction staff sheet | A city screen showing the Bureau's own door |
+| Inquiries | The Pax figure from the same sheet | A cordon across a ward street |
 
 ## Designed, not in the game yet
 

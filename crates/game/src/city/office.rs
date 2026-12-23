@@ -140,7 +140,7 @@ pub(super) fn desk(c: &Campaign, index: usize) -> (String, Option<(Desk, &'stati
                 Room::Quarters => (Desk::Staff, "Staff files"),
                 Room::Workshop => (Desk::Restoration, "Work orders"),
                 Room::Laboratory => (Desk::Lab, "Evidence"),
-                Room::Containment => (Desk::Catalogue, "Catalogue"),
+                Room::Containment => (Desk::Catalogue, "Daybook"),
             };
             let detail = match c.headquarters().status(room, c.day()) {
                 RoomStatus::Available => "Awaiting restoration".into(),

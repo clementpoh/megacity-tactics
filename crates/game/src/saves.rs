@@ -275,6 +275,8 @@ struct Journal {
     explored: Vec<(u16, u16, u8)>,
     #[serde(default)]
     terrain: Vec<crate::fog::Observation>,
+    #[serde(default)]
+    bookmarks: crate::city::Bookmarks,
 }
 impl Journal {
     fn restore(&mut self) -> io::Result<CityLayer> {
@@ -604,6 +606,7 @@ fn fresh(opening: bool, seed: u64) -> Journal {
         active: None,
         explored: Vec::new(),
         terrain: Vec::new(),
+        bookmarks: Default::default(),
     }
 }
 
@@ -686,7 +689,8 @@ fn activate(
             "ordinary campaign already exists here, choose a fresh path for --opening",
         ));
     }
-    let city = journal.restore()?;
+    let mut city = journal.restore()?;
+    city.bookmarks = journal.bookmarks.clone();
     if let (Some(plan), Some(attempt)) = (city.campaign.mission(), &journal.active) {
         let mut fog = crate::fog::FogMemory::restore(std::mem::take(&mut journal.terrain));
         let legacy_cells = std::mem::take(&mut journal.explored);
@@ -776,7 +780,8 @@ fn autosave(
                 .ok_or_else(|| invalid("battle does not match campaign assignment"))
         })
         .transpose();
-    if dispatch.is_ok() && slot.last == Some(revision) && slot.error.is_none() {
+    let read = slot.journal.bookmarks == city.bookmarks;
+    if dispatch.is_ok() && read && slot.last == Some(revision) && slot.error.is_none() {
         return;
     }
     let result = dispatch.and_then(|active| {
@@ -784,6 +789,7 @@ fn autosave(
             .and_then(|_| fog.as_ref().map(|f| f.snapshot()))
             .unwrap_or_default();
         slot.journal.active = active.map(Attempt::capture);
+        slot.journal.bookmarks = city.bookmarks.clone();
         let data = serde_json::to_vec(&slot.journal)?;
         replace(&slot.path, &data)
     });
