@@ -48,6 +48,34 @@ Clement, 2026-12-23: by the end the enemies should still not be fully comprehens
 - **Never bluff about a rule.** An oddity must not look like a tactical hint, and a choice of ending must state its price in full. The player can be unsure what they fought, never what they chose.
 - **Using is not understanding.** The Bureau can build a working Veil source and still not know why it works.
 
+#### Accounts that disagree
+
+Clement, 2026-12-23: there should be unreliable and contradictory explanations for things. The rules and examples below are proposed.
+
+People in Daymark explain what is happening to them, and they do not agree. Every big question gets two or three accounts. Each has a named author, a reason to believe it and something it cannot explain.
+
+| Question | One account | Another | What fits neither |
+| --- | --- | --- | --- |
+| Why are people turning into Windows? | **House Amarant:** an infection, and so treatable | **Skyward:** they looked up and were answered | Some were already Windows before the first incident |
+| What do the Caisson crews hear below? | **Wellspring Authority:** pipes settling under load | **Sabine Oduya:** something breathing, slower every year | A recording from before the pipes were laid has the same rhythm |
+| What emptied the world outside? | **The founders' records:** the sleeper's attention | **A sister site's log:** nothing came. People opened the gates and walked out | The two describe different years |
+| Who clocks in at 06:42? | **Caisson Syndicate:** a fault in an old clock | **Okoro:** "That's my signature. I was asleep." | The clock was replaced, and it still happens |
+
+There are three ways for an account to be unreliable:
+
+- **Honest and wrong.** A witness describes what they saw and draws the wrong conclusion.
+- **Lying, for a reason.** A faction protects itself. The Wellspring's pipes are a cover story, and Mara Vale knows it.
+- **Reliable and impossible.** Two careful sources disagree and neither made a mistake. Keep these for the horror, and keep them rare.
+
+**What the player can settle.** Lies about people can be caught: another witness, a ledger or the archive shows who lied and why. Accounts of the horror are never ranked. Evidence can rule one out, but what remains still disagrees.
+
+**How it plays**
+
+- The case file shows accounts side by side with their authors. It never marks one as true or scores how reliable a source is.
+- The Bureau disagrees with itself too. Two researchers can sign opposite conclusions to the same study. The practical finding above their signatures is the same.
+- Sharing evidence with a faction returns that faction's reading of it. What they believe explains what they do next.
+- The game's own voice never lies. Forecasts, creature weaknesses, costs, objectives and the price of an ending are always true. If a character is wrong about something the player can test, the squad's display shows the real answer before it can cost anyone.
+
 #### The morning shift
 
 The unresolved thread starts in the first hour, with five log entries at the same second. Later the player learns that at 06:42 every morning the [five Orchard Row inspectors clock in](../opening-chapter.md#below--the-third-shift), including Okoro after Okoro has come home. At least one of those sign-ins has nobody behind it. The Bureau's account is about minds and what looks through them, so it has nothing to say about a clock.
@@ -69,7 +97,7 @@ In Act 2 the player opens the sealed archive and finds **Project CALYX**, the cl
 
 The dome is not a shelter but the Veil, built as a screen to hide minds from the entity: the city was founded on a cover-up, mirroring the player's own dilemma.
 
-- An earlier civilization drew on the sleeper too. The world outside was hollowed out within a generation, and only scattered domed enclaves survive in the wastes. The founders wrote that it stirred and its attention did this. They were inside by then, and no record comes from anyone who saw it.
+- An earlier civilization drew on the sleeper too. The world outside was hollowed out within a generation, and only scattered domed enclaves survive in the wastes. The founders wrote that it stirred and its attention did this. They were inside by then and saw none of it themselves.
 - The founders built the dome to hide the survivors' minds from the entity. When the Veil's own plant began to fail, they tapped the sleeper again to keep the Veil up (see [What powers the Veil](#what-powers-the-veil)). The power utility's deepest secret is that the tap was meant to be temporary.
 - A secret founding-era office maintained the Veil and its cover story, then went dormant during the golden age. The player's agency is that office, revived without knowing it (see [The player](../README.md#the-player)).
 - The founders' guilt stays unresolved. Factions believe different versions of whether they knew they were repeating the disaster, and the game never settles it.

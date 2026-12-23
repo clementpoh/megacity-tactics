@@ -29,9 +29,21 @@ Option 3.
 
 The details are in [What stays unexplained](../design/narrative/story.md#what-stays-unexplained) and [What nobody can explain](../design/enemies.md#what-nobody-can-explain).
 
+## Addition (2026-12-23): accounts that disagree
+
+Clement, 2026-12-23: "i also feel like there should be unreliable and contradictory explanations for things".
+
+- **Characters and documents can be wrong, lie or contradict each other.** Every big question gets two or three signed accounts, each with something it cannot explain.
+- **Lies about people can be caught. Accounts of the horror cannot be settled.**
+- **The game's own voice never lies.** This keeps option 2 rejected: an unreliable speaker is part of the story, an unreliable forecast is a broken rule.
+- **Proposed: no reliability score and no "true" stamp in the case file.** Either would turn the mystery into a puzzle with an answer.
+
+The rules and drafted examples are in [Accounts that disagree](../design/narrative/story.md#accounts-that-disagree).
+
 ## Consequences
 
 - The act 3 revelation, what happened outside, becomes a record of events without a cause. It needs a strong human story to still feel like a payoff.
 - Technology from creatures works without anyone knowing why, which suits the factions' quarrel over whether it should exist.
 - The main risk is that players read an open thread as an unfinished one. Returning to it on purpose in every ending is the safeguard, and it needs a human playtest.
+- Every big question needs two or three accounts written, so the number of big questions should stay small.
 - No simulation rule changes. The clock and its register are already playable; the ending images and file lines are not built.
