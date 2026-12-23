@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export the symbol and crest sheets in art/ui to the PNGs the game loads.
+"""Export the interface artwork in art/ui to the PNGs the game loads.
 
 Run from anywhere: python3 scripts/export_icons.py
 Needs Chrome or Chromium, because the symbols are cut out with SVG masks. Set CHROME
@@ -30,6 +30,7 @@ BROWSERS = [
 SHEETS = [
     ("symbols.svg", "ui/symbols.png", True),
     ("crests.svg", "ui/crests.png", False),
+    ("commendations.svg", "ui/commendations.png", False),
     ("deadeye.svg", "knacks/deadeye.png", True),
 ]
 

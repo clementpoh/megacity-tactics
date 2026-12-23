@@ -145,6 +145,7 @@ fn debrief_follows_dispatch_order_and_preserves_recovery_and_direct_help() {
         agents: vec![(UnitId(1), Fate::Extracted), (UnitId(2), Fate::Recovered)],
         survivor: Some((nell.id, Fate::Missing)),
         search: None,
+        early_ward: None,
         shift: None,
         taps: None,
         primary_complete: false,

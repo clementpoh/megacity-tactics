@@ -29,7 +29,7 @@ pub(super) fn trim(area: Area) -> Paint {
         Hospital => ward::PETROL,
         Laboratory => work::PLUM,
         Nave | Access => GLASS.tint(0x637782),
-        Factory => livery(sim::sites::CAISSON),
+        Factory => factory::BLUE,
         _ => accent(area.architecture()),
     }
 }
@@ -212,12 +212,14 @@ enum Runner {
     Inlay,
     Mosaic,
     Twin,
+    Conveyor,
 }
 
 fn runner(area: Area) -> (Runner, u32) {
     let shape = match area.architecture() {
         Garden if area == Area::Hospital => Runner::Twin,
         Arcade if area == Area::Market => Runner::Mosaic,
+        Works if area == Area::Factory => Runner::Conveyor,
         Works => Runner::Industrial,
         Residential => Runner::Inlay,
         Civic if area == Area::Assembly => Runner::Braid,
@@ -264,12 +266,19 @@ impl Floors {
             ward::paving(&mut m, colour, false);
             models.insert((Garden, key), meshes.add(m.mesh()));
         }
+        for (key, colour) in [(22, NAVY.tint(0x657b8b)), (23, NAVY.tint(0x6c8291))] {
+            let mut m = Batch::enamel();
+            factory::paving(&mut m, colour, false);
+            models.insert((Works, key), meshes.add(m.mesh()));
+        }
         let mut runners = BTreeMap::new();
         for area in sim::sites::Building::all().flat_map(|b| b.areas().iter().copied()) {
             let key = runner(area);
             runners.entry(key).or_insert_with(|| {
                 let mut m = Batch::enamel();
-                if key.0 == Runner::Twin {
+                if key.0 == Runner::Conveyor {
+                    factory::paving(&mut m, factory::BLUE, true);
+                } else if key.0 == Runner::Twin {
                     ward::paving(&mut m, IVORY, true);
                 } else if key.0 == Runner::Mosaic {
                     market::paving(&mut m, STONE.tint(0xffe6bc), true);
@@ -398,10 +407,10 @@ impl Floors {
         {
             3
         } else {
-            let base = if matches!(site.area(), Area::Market | Area::Hospital) {
-                20
-            } else {
-                0
+            let base = match site.area() {
+                Area::Market | Area::Hospital => 20,
+                Area::Factory => 22,
+                _ => 0,
             };
             base + ((p.x + p.y) % 2) as u8
         };

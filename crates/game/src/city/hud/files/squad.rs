@@ -62,10 +62,18 @@ impl Layout {
             return;
         };
         self.sheet(commands, |p| {
-            p.spawn(self.label(
+            self.tally(
+                p,
+                match case.graft {
+                    Some(sim::city::Graft::Bulwark) => Symbol::Bulwark,
+                    Some(sim::city::Graft::Vatborn) => Symbol::Vatborn,
+                    None => Symbol::contract(case.task),
+                },
                 format!(
                     "DISPATCH    /    {}    ·    {} left",
-                    if case.third_shift.is_some() {
+                    if case.early_ward.is_some() {
+                        "The Early Ward"
+                    } else if case.third_shift.is_some() {
                         "Below · The Third Shift"
                     } else if case.two_taps.is_some() {
                         "Two Taps"
@@ -79,9 +87,12 @@ impl Layout {
                 15.,
                 GREEN,
                 true,
-            ));
+            );
             p.spawn(self.label(case.location.title(), 22., INK, true));
-            if let Some(brief) = case.third_shift {
+            if let Some(person) = case.early_ward {
+                p.spawn(self.label(crate::battle_view::early_ward::briefing(person),16.,SEAL,true));
+                p.spawn(self.label("Check the door log for a faster screening. The gold desk hands patients to the hospital.",15.,INK,false));
+            } else if let Some(brief) = case.third_shift {
                 p.spawn(self.label(
                     "Rescue P. Das at B42. Preserve the master roll if you can.",
                     16.,
@@ -225,9 +236,13 @@ impl Layout {
                     p.spawn(self.label(selected, 17., color, true));
                     p.spawn(self.portraits.agent(s.id, face));
                     p.spawn(self.label(s.id.name(), 17., color, true));
-                    p.spawn(self.label(format!("Aim +{}", s.aim), 15., GREEN, false));
-                    p.spawn(self.label(format!("Reflex +{}", s.reflex), 15., GREEN, false));
-                    p.spawn(self.label(format!("HP +{}", s.toughness), 15., GREEN, false));
+                    for (symbol, name, value) in [
+                        (Symbol::Aim, "Aim", s.aim),
+                        (Symbol::Reflex, "Reflex", s.reflex),
+                        (Symbol::Toughness, "HP", s.toughness),
+                    ] {
+                        self.tally(p, symbol, format!("{name} +{value}"), 15., GREEN, false);
+                    }
                     let recovering = member.ready_day > c.day();
                     if recovering || (slot.is_none() && squad.len() == FIELD_SIZE) {
                         let (status, color) = if recovering {
@@ -269,12 +284,14 @@ impl Layout {
     ) {
         let pages = c.memorial().count().div_ceil(MEMORIAL_PAGE);
         self.sheet(commands, |p| {
-            p.spawn(self.label(
+            self.noted(
+                p,
+                Some(Mark::Crest(Crest::Bureau)),
                 format!("BUREAU OF CIVIC ASSURANCE    /    {} of {pages}", page + 1),
                 14.,
                 GREEN,
                 true,
-            ));
+            );
             p.spawn(self.label("In memoriam", 25., INK, true));
             for loss in c.memorial().skip(page * MEMORIAL_PAGE).take(MEMORIAL_PAGE) {
                 let id = loss.agent;
@@ -365,7 +382,9 @@ impl Layout {
             p.spawn(row(12.)).with_children(|p| {
                 p.spawn(self.portraits.agent(id, if self.small { 42. } else { 56. }));
                 p.spawn(column(3.)).with_children(|p| {
-                    p.spawn(self.label(
+                    self.noted(
+                        p,
+                        Some(Mark::Crest(Crest::Vigil)),
                         format!(
                             "SERVICE RECORD    /    FILE {}    ·    {} of {pages}",
                             id.file_number(),
@@ -374,7 +393,7 @@ impl Layout {
                         15.,
                         GREEN,
                         true,
-                    ));
+                    );
                     p.spawn(self.label(
                         format!("{} {}", id.given_name(), bio.surname),
                         23.,
@@ -383,6 +402,7 @@ impl Layout {
                     ));
                 });
             });
+            self.commendations(p, c, id);
             if id == sim::soldiers::TOMAS
                 && let Some(file) = c.opening_file()
             {
@@ -398,7 +418,12 @@ impl Layout {
                     p.spawn(self.label(crate::battle_view::passage::evidence(t), 14., INK, false));
                 }
                 if let Some(r) = file.below {
-                    p.spawn(self.label(crate::battle_view::shift::outcome(r), 14., SEAL, true));
+                    p.spawn(self.label(
+                        format!("B42 · {}", crate::battle_view::shift::outcome(r)),
+                        14.,
+                        SEAL,
+                        true,
+                    ));
                     p.spawn(self.label(
                         crate::battle_view::shift::record(r.shift),
                         14.,
@@ -423,7 +448,7 @@ impl Layout {
                         Some(Finding::Safe) if who == sim::city::Inspector::Das => {
                             "Safe · Returned from B42"
                         }
-                        Some(Finding::Deceased) => "Died at B42",
+                        Some(Finding::Deceased) => "Confirmed dead",
                         Some(Finding::Safe) => "Safe · “He went back for the other four.”",
                         Some(Finding::LowerRegister) => "Missing · Signed in below after departure",
                         Some(Finding::MealSlip) => "Missing · Meal signature after sign-out",
@@ -441,6 +466,19 @@ impl Layout {
                 .take(HISTORY_PAGE)
             {
                 rule(p);
+                let mark = match entry.event {
+                    ServiceEvent::Joined => Some(Mark::Crest(Crest::Bureau)),
+                    ServiceEvent::Mission { task, .. } => {
+                        Some(Mark::Symbol(Symbol::contract(task)))
+                    }
+                    ServiceEvent::Help { helped, .. } => Some(Mark::Order(match helped {
+                        Helped::Colleague(_) => Icon::Stabilise,
+                        Helped::Contact(_) => Icon::DirectCivilians,
+                    })),
+                    ServiceEvent::MissingAtLift
+                    | ServiceEvent::Recovery { .. }
+                    | ServiceEvent::Contact { .. } => None,
+                };
                 let (heading, note) = match entry.event {
                     ServiceEvent::Help {
                         site,
@@ -521,12 +559,8 @@ impl Layout {
                         )
                     }
                 };
-                p.spawn(self.label(
-                    format!("Day {}    /    {heading}", entry.day),
-                    16.,
-                    INK,
-                    true,
-                ));
+                let heading = format!("Day {}    /    {heading}", entry.day);
+                self.noted(p, mark, heading, 16., INK, true);
                 p.spawn(self.label(note, 15., GREEN, false));
             }
             rule(p);

@@ -27,6 +27,7 @@ pub use stoker::{
     HeatOrgan, ORGAN_OBSERVERS, STOKER_HP, STOKER_REGEN, STUDY_SEED, VENT_INTERVAL,
     large_stoker_study, stoker_study,
 };
+pub mod early_ward;
 pub mod shift;
 pub mod taps;
 mod terrain;
@@ -639,6 +640,7 @@ impl Patrol {
 
 #[derive(Clone, Debug)]
 pub struct Battle {
+    early_ward: Option<early_ward::Ward>,
     shift: Option<shift::Shift>,
     taps: Option<taps::Encounter>,
     withdrawal: Option<withdrawal::Withdrawal>,
@@ -714,6 +716,7 @@ impl Battle {
         }));
         let units = units.into_iter().map(|u| (u, Ap::empty())).collect();
         let mut battle = Self {
+            early_ward: None,
             shift: None,
             taps: None,
             withdrawal: None,
@@ -1289,6 +1292,7 @@ impl Battle {
             if let Some(search) = &mut self.objective.search {
                 search.visit(grid, at);
             }
+            self.visit_ward(at);
             self.visit_clock(at);
             self.visit_lift(grid, at);
             self.visit_reception(at);
@@ -2200,6 +2204,7 @@ impl Battle {
             self.pressure
                 .is_some_and(|c| c.secrecy <= crate::pressure::PANIC_LEVEL),
         );
+        self.ward_procession(grid, &units);
         self.tram_departures();
         self.credit_evacuations(previous_exits);
         let entered: Vec<_> = self

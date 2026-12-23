@@ -747,7 +747,10 @@ impl Article {
             Self::Laboratory => vec![
                 (
                     "One study",
-                    format!("{STUDY_COST} funds and {}", count(STUDY_DAYS, "day")),
+                    format!(
+                        "{STUDY_COST} funds and at least {}",
+                        count(STUDY_DAYS, "day")
+                    ),
                 ),
                 (
                     "Risk",

@@ -6,6 +6,7 @@ use bevy::prelude::*;
 use sim::sites::{Architecture, Area, Location};
 pub(crate) mod basins;
 pub(crate) mod caisson;
+mod factory;
 mod glasshouse;
 mod hardware;
 mod identity;
@@ -19,6 +20,8 @@ use super::texture::Finish as Skin;
 mod remains;
 pub(crate) mod residence;
 pub(crate) mod senate;
+#[cfg(test)]
+mod solidity;
 mod surround;
 mod tiles;
 pub(crate) mod traces;
@@ -27,7 +30,7 @@ mod ward;
 mod work;
 use std::collections::BTreeMap;
 
-use crate::visual::{Debris, Surface};
+use crate::visual::{Debris, Model, Surface, Visual};
 use sim::grid::{GridPos, TileGrid};
 
 // Each entry defines a cached mesh and its wear surface. The compiler checks
@@ -72,6 +75,7 @@ catalogue! {
     PrescriptionDesk => (work::TOP, Glass),
     Ward => (0.611, Chips),
     Theatre => (0.611, Chips),
+    ParcelTable => (factory::TOP, Metal),
     Rollers => (0.807, Metal),
     Press => (1.012, Metal),
     Pallet => (0.695, Timber),
@@ -137,6 +141,7 @@ fn mesh(kind: Piece) -> (Mesh, Option<Mesh>) {
         WardGlass => ward::glass(&mut m),
         PrescriptionDesk => ward::prescriptions(&mut m),
         Ward | Theatre => work::bed(&mut m, kind == Theatre),
+        ParcelTable => factory::table(&mut m, &mut moving),
         Rollers | Press => work::conveyor(&mut m, &mut moving, kind == Press),
         Cable => work::reel(&mut m),
         Pallet => work::freight(&mut m),
@@ -489,7 +494,8 @@ impl Fittings {
             paint.0 = match fit {
                 Fitting::Furniture(Column) => self.palette.piece(Skin::Marble),
                 Fitting::Furniture(
-                    Pier | Shutter | LiftPad | Bars | Machine | Press | Rollers | Cable | Relay,
+                    Pier | Shutter | LiftPad | Bars | Machine | Press | Rollers | ParcelTable
+                    | Cable | Relay,
                 ) => self.palette.piece(Skin::Steel),
                 Fitting::Furniture(
                     Partition | Counter | Stacks | Pallet | Ledger | Kitchen | Seat,
@@ -606,6 +612,85 @@ impl Fittings {
     }
 }
 
+/// Which map is being drawn. The renderer and the solidity check share this, so
+/// the check always sees the models that a player sees.
+#[derive(Clone, Copy)]
+pub(crate) struct Plan<'a> {
+    pub site: Option<Location>,
+    pub orchard: bool,
+    pub early_ward: bool,
+    pub storey: crate::view::Storey,
+    pub original: &'a TileGrid,
+}
+impl Plan<'_> {
+    pub(crate) fn resolve(&self, pos: GridPos, look: Look) -> Option<Visual> {
+        if self.orchard && matches!(look, Look::Part(Shape::Slab | Shape::Block | Shape::Low, _)) {
+            Some(orchard::visual(self.original, pos, self.storey))
+        } else if self.early_ward
+            && let Some(fit) = early_ward(pos, self.original, look)
+        {
+            Some(Visual {
+                model: Model::Built(fit),
+                detail: default(),
+                rotation: Quat::IDENTITY,
+            })
+        } else {
+            Visual::resolve(self.site, pos, self.original, look, self.storey)
+        }
+    }
+
+    /// The model for a cell's part, with its working hardware in the state seen.
+    pub(crate) fn fit_out(
+        &self,
+        pos: GridPos,
+        look: Look,
+        detail: impl FnOnce() -> Detail,
+    ) -> Option<Visual> {
+        let mut visual = self.resolve(pos, look)?;
+        if (self.orchard || self.site.is_some()) && !matches!(look, Look::Part(Shape::Heap, _)) {
+            visual.detail = detail();
+            if let Some(site) = self.site {
+                if let Model::Built(fit) = visual.model {
+                    visual.detail.story(site, pos, fit);
+                }
+                if visual.detail.replaces() {
+                    visual.model = Model::Built(Fitting::Floor(site));
+                    visual.rotation = Quat::IDENTITY;
+                }
+            }
+        }
+        Some(visual)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn install(
+        &self,
+        fittings: &Fittings,
+        kit: &mut orchard::Kit,
+        meshes: &mut Assets<Mesh>,
+        entity: &mut EntityCommands,
+        pos: GridPos,
+        fit: Fitting,
+        detail: Detail,
+    ) {
+        let next = pos.z + 1;
+        let under_deck = self.original.get(GridPos { z: next, ..pos }).is_some();
+        if next < self.original.dims().2
+            && let Some(extension) = fittings.extension(self.storey, fit, under_deck)
+        {
+            entity.with_child((
+                extension,
+                crate::CellLevel(next),
+                crate::cutaway::Extension(pos),
+            ));
+        }
+        fittings.install(entity, fit, self.site, pos, self.original, detail);
+        if self.orchard {
+            kit.install(entity, fittings, meshes, pos, fit, detail);
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Fitting {
     Foot,
@@ -616,6 +701,26 @@ pub(crate) enum Fitting {
     Basin(u8),
     OrchardFloor,
 }
+/// The authored hospital has its own footprint, outside the generated section plans.
+pub(crate) fn early_ward(pos: GridPos, grid: &TileGrid, look: Look) -> Option<Fitting> {
+    let fit = match look {
+        Look::Part(Shape::Low, _) => Fitting::Furniture(match (pos.x, pos.y) {
+            (5 | 7, 2 | 8) => Ward,
+            (10, _) => Dispensary,
+            (12, 1) => LaboratoryBench,
+            _ => Seat,
+        }),
+        Look::Part(Shape::Block, _) => Fitting::Furniture(match (pos.x, pos.y) {
+            (14, 5) => Shutter,
+            (2 | 4, 0..=1) => Stacks,
+            _ => Partition,
+        }),
+        Look::Part(Shape::Slab, _) if !grid.is_exit(pos) => Fitting::Floor(Location::EAST_WARD),
+        _ => return None,
+    };
+    Some(fit)
+}
+
 impl Fitting {
     pub(crate) fn name(self) -> &'static str {
         match self {
@@ -963,6 +1068,9 @@ mod tests {
                         .is_none()
                 );
                 if p == desk {
+                    if site.area() == Area::Factory {
+                        assert_eq!(fitting(), Some(Fitting::Furniture(ParcelTable)));
+                    }
                     assert!(fitting().is_some());
                     continue;
                 }

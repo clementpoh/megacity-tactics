@@ -42,6 +42,7 @@ impl Milestone {
             CityEvent::SpecimenFiled(_) => Self::BodyClaimed,
             CityEvent::VatbornCatalogued => Self::VatbornStudied,
             CityEvent::MissionDebriefed { .. }
+            | CityEvent::ScreeningFiled
             | CityEvent::HeatOrganRecovered(_)
             | CityEvent::TeamSent(_)
             | CityEvent::IncidentOpened { .. }

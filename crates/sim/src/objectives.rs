@@ -150,6 +150,9 @@ impl Objective {
         if let Some(w) = battle.trial() {
             return w.markers(battle);
         }
+        if let Some(w) = battle.early_ward() {
+            return w.markers(battle);
+        }
         if let Some(s) = battle.third_shift() {
             return s.markers(battle);
         }

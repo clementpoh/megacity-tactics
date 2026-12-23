@@ -11,6 +11,7 @@ use crate::symbols::{Crest, Mark, Symbol, Symbols};
 use bevy::prelude::*;
 use sim::sites::Building;
 mod files;
+mod standing;
 pub use files::Bookmarks;
 pub(super) use files::{Topic, adjacent_topic};
 use sim::soldiers::SoldierId;
@@ -46,13 +47,14 @@ pub(super) enum Screen {
     File(Building),
 }
 
-#[derive(Default, Copy, Clone, PartialEq, Eq)]
+#[derive(Default, Copy, Clone, PartialEq, Eq, Debug)]
 pub(super) enum OfficePage {
     #[default]
     Roster,
     Returnees,
     Knacks,
     Rooms(usize),
+    Laboratory,
     Memorial(usize),
     Catalogue(files::Topic),
     Person(SoldierId),
@@ -124,7 +126,10 @@ pub(super) enum Action {
     Personnel(SoldierId),
     Roster,
     Rooms,
+    Visit,
+    Laboratory,
     Returnees,
+    ScreenPatients,
     AssessExposure,
     StudyHeatOrgan,
     StudyVatborn,
@@ -242,8 +247,23 @@ impl Layout {
         color: Color,
         bold: bool,
     ) {
+        self.noted(p, Some(Mark::Symbol(symbol)), text, size, color, bold);
+    }
+
+    /// A line of text that opens with a picture, if there is one for it.
+    fn noted(
+        &self,
+        p: &mut ChildSpawnerCommands,
+        mark: Option<Mark>,
+        text: impl Into<String>,
+        size: f32,
+        color: Color,
+        bold: bool,
+    ) {
         p.spawn(row(4.)).with_children(|p| {
-            self.mark(p, Mark::Symbol(symbol), size + 2., color);
+            if let Some(mark) = mark {
+                self.mark(p, mark, size + 2., color);
+            }
             p.spawn(self.label(text, size, color, bold));
         });
     }
@@ -280,7 +300,7 @@ impl Layout {
                 .position(|&r| r == route)
                 .map(|i| self.keys.key(DISTRICTS[i]).into()),
             Action::Returnees => Some(self.keys.key(Bind::One).into()),
-            Action::AssessExposure => Some(ENTER),
+            Action::ScreenPatients | Action::AssessExposure => Some(ENTER),
             Action::Deploy | Action::Debrief(Disclosure::Suppress) => Some(ENTER),
             Action::Debrief(Disclosure::Selective) => Some(self.keys.key(Bind::Two).into()),
             Action::Debrief(Disclosure::Publish) => Some(self.keys.key(Bind::Three).into()),
@@ -530,7 +550,9 @@ impl Layout {
         let (status, tint) = if let Some(days) = closed {
             (format!("Closed  {days}d"), CORAL)
         } else if let Some(a) = incident {
-            if a.third_shift.is_some() {
+            if a.early_ward.is_some() {
+                (format!("Early Ward · {}d", a.days_left), MINT)
+            } else if a.third_shift.is_some() {
                 (format!("B42 · {}d", a.days_left), MINT)
             } else if a.two_taps.is_some() {
                 (format!("Two Taps · {}d", a.days_left), MINT)
@@ -720,7 +742,9 @@ impl Layout {
             };
             format!(
                 "{}   /   {} left",
-                if a.third_shift.is_some() {
+                if a.early_ward.is_some() {
+                    "The Early Ward".into()
+                } else if a.third_shift.is_some() {
                     "Below · The Third Shift".into()
                 } else if a.two_taps.is_some() {
                     "Two Taps · Caisson".into()
@@ -1126,18 +1150,6 @@ pub(super) fn show_city(
                                 "Unlock U3 · Vatborn tissue".to_owned(),
                             ),
                         ] {
-                            let mut after = city.campaign.clone();
-                            if after
-                                .file_report(
-                                    report,
-                                    Filing::from_policy(report, Disclosure::Suppress)
-                                        .expect("can always suppress"),
-                                    Some(choice),
-                                )
-                                .is_err()
-                            {
-                                continue;
-                            }
                             let house = sim::prototype_map::BIOTECH_HOUSE;
                             p.spawn(column(3.)).with_children(|p| {
                                 let mark = match choice {
@@ -1148,9 +1160,7 @@ pub(super) fn show_city(
                                 p.spawn(ui.label(detail, 14., WHITE, true));
                                 p.spawn(ui.label(
                                     format!(
-                                        "Amarant after filing  {} → {}",
-                                        city.campaign.standing(house),
-                                        after.standing(house)
+                                        "Amarant {:+} for custody alone", choice.standing()
                                     ),
                                     14.,
                                     GOLD,
@@ -1240,19 +1250,9 @@ pub(super) fn show_city(
                                 ),
                             };
                             p.spawn(ui.label(effect, 13., GOLD, false));
-                            let d = route.campaign_standing(report.standing.faction);
-                            let changes = [
-                                ("Host", d.host),
-                                ("Pax", d.pax),
-                                ("Panorama", d.panorama),
-                                ("Senate", d.senate),
-                            ]
-                            .into_iter()
-                            .filter(|(_, value)| *value != 0)
-                            .map(|(who, value)| format!("{who} {value:+}"))
-                            .collect::<Vec<_>>()
-                            .join(" · ");
-                            let changes = if changes.is_empty() { "Standing unchanged".into() } else { changes };
+                        }
+                        if !choosing {
+                            let changes = standing::forecast(&names, &city.campaign, &after, report.standing.faction);
                             ui.tally(p, Symbol::Standing, changes, 13., WHITE, false);
                         }
                         for event in &events {
@@ -1326,6 +1326,10 @@ pub(super) fn show_city(
     if selection.screen == Screen::Office {
         if let OfficePage::Rooms(index) = selection.office {
             ui.rooms(&mut commands, &city.campaign, index);
+            return;
+        }
+        if selection.office == OfficePage::Laboratory {
+            ui.laboratory(&mut commands, &city.campaign);
             return;
         }
         if selection.office == OfficePage::Returnees

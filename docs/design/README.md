@@ -13,7 +13,7 @@ You run the Bureau of Civic Assurance in Daymark. Saving a district can cost you
 | Question | Start here | Related detail |
 | --- | --- | --- |
 | What will a day cost? | [Campaign](campaign.md) | [Deferred city systems](city-proposals.md) |
-| How did the campaign perform in trials? | [Balance and methods](playtests/campaign-balance.md) | [Dated results](playtests/campaign-results.md) |
+| How did the campaign perform in trials? | [The first fifteen days](playtests/first-act.md) · [Balance and methods](playtests/campaign-balance.md) | [Dated results](playtests/campaign-results.md) |
 | What ends a mission? | [Six contracts](tactical.md#section-objectives) | [Tactical rules](tactical.md) |
 | How do I control the squad? | [Controls and keycaps](interface/controls.md) | [Tactical previews and feedback](interface/tactical-ux.md) · [Interface proposals](interface/proposals.md) |
 | Where would players look up a rule? | [Rules reference](reference.md) (current numbers, **spoilers**) · [The Catalogue](interface/catalogue.md) (in-game cards, partly built) | [Tactical previews](interface/tactical-ux.md) |
@@ -27,7 +27,7 @@ You run the Bureau of Civic Assurance in Daymark. Saving a district can cost you
 | What did the paper trials explore? | [Political missions](political-missions.md) | [Tactics references](tactics-inspirations.md) |
 | What if we kept the evidence? | [Headquarters evidence proposal](evidence.md) | [Research and story](narrative/story.md#research-structure) |
 | Who runs Daymark and what are they hiding? | [World](world.md) · [Factions](factions.md) | [Story and endings](narrative/story.md) · [Acts and calendar](narrative/campaign-structure.md) **(spoilers)** |
-| How should a place look and read? | [Art direction](art-direction.md) · [Reviewing a location](art-direction.md#reviewing-a-location) | [Glasshouse study](fittings.md#glasshouse-visual-study) · [Senate study](fittings.md#senate-visual-study) · [Caisson study](fittings.md#caisson-visual-study) · [East apartments study](fittings.md#east-apartments-visual-study) · [Pump Street study](fittings.md#pump-street-visual-study) · [East Ward study](fittings.md#east-ward-visual-study) · [Entrance audit](playtests/entrances.md) · [Landmarks](factions.md#headquarters) · [Fitting dimensions](fittings.md) · [Terrain audit](playtests/terrain-audit.md) |
+| How should a place look and read? | [Art direction](art-direction.md) · [Reviewing a location](art-direction.md#reviewing-a-location) | [Glasshouse study](fittings.md#glasshouse-visual-study) · [Senate study](fittings.md#senate-visual-study) · [Caisson study](fittings.md#caisson-visual-study) · [East apartments study](fittings.md#east-apartments-visual-study) · [Pump Street study](fittings.md#pump-street-visual-study) · [East Ward study](fittings.md#east-ward-visual-study) · [Factory study](fittings.md#factory-visual-study) · [Entrance audit](playtests/entrances.md) · [Landmarks](factions.md#headquarters) · [Fitting dimensions](fittings.md) · [Terrain audit](playtests/terrain-audit.md) |
 
 ## How to read the design
 

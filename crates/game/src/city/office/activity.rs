@@ -14,8 +14,7 @@ pub(super) fn install(
     meshes: &mut Assets<Mesh>,
     enamel: Handle<StandardMaterial>,
     mist: Handle<StandardMaterial>,
-    dispatch: Entity,
-    restored: &[(Room, Entity)],
+    fittings: &[(Space, Entity)],
 ) {
     let mut spawn = |parent, action, mesh: Handle<Mesh>, material: &Handle<StandardMaterial>| {
         commands.spawn((
@@ -42,17 +41,19 @@ pub(super) fn install(
         );
     }
     let wisp = meshes.add(m.mesh());
-    for i in 0..2 {
-        spawn(dispatch, Movement::Tea(i as f32 / 2.), wisp.clone(), &mist);
-    }
-    for &(room, parent) in restored {
-        match room {
-            Room::Workshop => {
+    for &(space, parent) in fittings {
+        match space {
+            Space::Dispatch => {
+                for i in 0..2 {
+                    spawn(parent, Movement::Tea(i as f32 / 2.), wisp.clone(), &mist);
+                }
+            }
+            Space::Project(Room::Workshop) => {
                 for i in 0..3 {
                     spawn(parent, Movement::Steam(i as f32 / 3.), wisp.clone(), &mist);
                 }
             }
-            Room::Containment => {
+            Space::Project(Room::Containment) => {
                 let mut m = Batch::enamel();
                 m.beam(v(0., -0.021, 0.), up(0.103), 0.019, GOLD);
                 round(&mut m, Vec3::Z * 0.013, 0.023, RED);
@@ -83,7 +84,7 @@ pub(super) fn install(
                     }
                 }
             }
-            Room::Laboratory | Room::Quarters => {}
+            _ => {}
         }
     }
 }
@@ -124,7 +125,7 @@ impl Movement {
                 let x = stream + 0.051 * (t * 3.1 + phase * 24. + side).sin();
                 let z = (0.674 * 0.674 - x * x).sqrt();
                 let size = (u * (1. - u) * 16.).clamp(0.001, 1.) * (0.7 + phase);
-                Transform::from_xyz(1.26 * side + x, 0.666 + 1.41 * u, 0.13 + z)
+                Transform::from_xyz(rooms::TANK_X * side + x, 0.666 + 1.41 * u, 0.13 + z)
                     .with_rotation(Quat::from_rotation_y(x.atan2(z)))
                     .with_scale(Vec3::splat(size))
             }

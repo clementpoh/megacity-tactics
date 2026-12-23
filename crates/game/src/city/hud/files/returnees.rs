@@ -39,7 +39,97 @@ pub(super) fn baseline(account: Returnees) -> &'static str {
     }
 }
 
+pub(super) fn findings(c: &Campaign) -> Vec<String> {
+    use sim::{battle::early_ward::PATIENTS, city::Diagnosis};
+    PATIENTS
+        .into_iter()
+        .filter_map(|id| {
+            let note = match c.diagnosis(id)? {
+                Diagnosis::Trauma => "Trauma · Offer ordinary care.",
+                Diagnosis::Exposure => "Exposure · Monitor. No active link detected.",
+                Diagnosis::ActiveLink => "Active link · Keep in isolation. Treatment pending.",
+            };
+            Some(format!("C{} · {note}", id.0))
+        })
+        .collect()
+}
+
 impl Layout {
+    fn screening(
+        &self,
+        p: &mut ChildSpawnerCommands,
+        c: &Campaign,
+        r: sim::battle::early_ward::Report,
+    ) {
+        use crate::battle_view::early_ward::{outcome, record};
+        rule(p);
+        p.spawn(self.label(
+            format!("THE EARLY WARD   /   C20 {}", r.ward.returnee.name()),
+            15.,
+            GREEN,
+            true,
+        ));
+        p.spawn(self.label(outcome(r), 15., INK, false));
+        p.spawn(self.label(record(r), 15., INK, false));
+        match c.screening() {
+            Research::Missing => {}
+            Research::Recovered(_) if !matches!(c.assessment(), Research::Complete(_)) => {
+                p.spawn(self.label(
+                    "File the exposure baseline before screening.",
+                    15.,
+                    SEAL,
+                    true,
+                ));
+            }
+            Research::Recovered(source) => {
+                let mut preview = c.clone();
+                match preview.screen_patients() {
+                    Ok(()) => {
+                        if let Research::Studying { ready_day, .. } = preview.screening() {
+                            let district = c.district(source).map_or("Ward", |d| d.name);
+                            let before = c.conditions(source).spread;
+                            let after = preview.conditions(source).spread;
+                            let exposure = preview.researcher_exposure() - c.researcher_exposure();
+                            p.spawn(self.label(format!("{district} spread {before} → {after} · Lab exposure +{exposure}"),15.,SEAL,true));
+                            self.button(
+                                p,
+                                Action::ScreenPatients,
+                                format!(
+                                    "Screen patients  /  {STUDY_COST} funds  /  {}d",
+                                    ready_day - c.day()
+                                ),
+                            );
+                        }
+                    }
+                    Err(e) => {
+                        p.spawn(self.label(
+                            format!(
+                                "Screen patients · {} · {STUDY_COST} funds required",
+                                explain(e)
+                            ),
+                            15.,
+                            SEAL,
+                            true,
+                        ));
+                    }
+                }
+            }
+            Research::Studying { ready_day, .. } => {
+                p.spawn(self.label(
+                    format!("Screening in progress · Report due day {ready_day}"),
+                    15.,
+                    GREEN,
+                    true,
+                ));
+            }
+            Research::Complete(_) => {
+                for line in findings(c) {
+                    p.spawn(self.label(line, 15., SEAL, true));
+                }
+            }
+        }
+    }
+
     pub(in crate::city::hud) fn returnees(
         &self,
         commands: &mut Commands,
@@ -89,6 +179,9 @@ impl Layout {
                     p.spawn(self.label(baseline(account), 16., INK, false));
                 }
                 Research::Missing => {}
+            }
+            if let Some(r) = c.opening_file().and_then(|f| f.ward) {
+                self.screening(p,c,r);
             }
             self.button(p, Action::Back, "Back to HQ");
         });

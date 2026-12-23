@@ -38,6 +38,7 @@ The prompts, the `.json` records and only the images that were picked. Takes tha
 | [Squad](squad-sheet.txt) | [v1](squad-sheet-v1-agy.jpg) | Armour, helmet shapes and dark high collars. v2 repeated the lower row's scale and angle. Check readability with the game camera. |
 | [Window](window-single-eye.txt) | [Portraits](window-single-eye-v1-local.png) · [Lineup](window-single-eye-lineup-v1-local.png) | Witness, Aperture and Hollow. Keep the [original commuter](window-turn-v1-agy.jpg) and reserve the [many-eyed sculpt](../sculta/figures/window-advanced.sculta) for later. |
 | [Silt](silt.txt) | [v1](silt-v1-agy.jpg) | Body shape, side profile and amber slit pupils. Check the S-bend in motion in the game. |
+| [Orchard Row factory](factory/README.md) | [Assembly line](factory/line-v1-agy.jpg) · [Parcel](factory/parcel-v1-agy.jpg) · [Loading bay](factory/bay-v1-agy.jpg) | Blue enamel, orange frames and the parcel addressed to its packer. |
 | [East Ward](east-ward/README.md) | [Gallery](east-ward/gallery-v1-agy.jpg) · [Dispensary](east-ward/dispensary-v1-agy.jpg) · [Rounds](east-ward/rounds-v1-agy.jpg) | Twin aisle lines, pleated screens, empty beds and three matching bottles. |
 | [Pump Street market](pump-street/README.md) | [Morning](pump-street/morning-v1-agy.jpg) · [Scale](pump-street/scale-v1-agy.jpg) · [Lane](pump-street/lane-v1-agy.jpg) | Canvas, tile and the empty brass pan. The two playable wings keep their own plans. |
 | [Pump Street](pump-street.txt) | [v1](pump-street-v1-agy.jpg) | Utilities, civic materials and landmarks. Use the prototype map for the complete footprint and the squad sheet for the agents. |
@@ -64,7 +65,7 @@ The [residential tower studies](east-apartments/README.md) follow a breakfast de
 | [Restored](vigil/restored-v1-agy.jpg) | Six wide bays under a flat crown with sloping wings. The fluted arches, coffered ceiling and three stone footings stay in place through construction. The workshop has warm light, the lab a pale wash and the tanks a turquoise glow. |
 | [Archive](vigil/archive-v1-agy.jpg) | The sunburst and red seal should read even from the ledger. The door stays closed. |
 
-The first painting supplied the colour and architecture reference for both later studies. The game builds the rooms in 3D. Run `cargo run --example calyx_landmarks_check -- /tmp/vigil 1440 810 vigil` to photograph the ledger, work in progress, completed rooms and the bunk after Orchard Row.
+The first painting supplied the colour and architecture reference for both later studies. The playable 3D cutaway keeps the roofline of the six-bay study and divides each floor into three equal bays. Four footings support the outer walls and both partitions. Run `cargo run --example calyx_landmarks_check -- /tmp/vigil 1440 810 vigil` to photograph the ledger, work in progress, completed rooms and the bunk after Orchard Row.
 
 ## Faction headquarters
 

@@ -430,6 +430,10 @@ fn departure(sim: &BattleSim, order: Order, title: &'static str) -> Option<Scree
         } else {
             format!("Contract failed · {}", after.objective().status(after))
         });
+        if let Some(r) = field.early_ward {
+            lines.push(crate::battle_view::early_ward::outcome(r));
+            lines.push(crate::battle_view::early_ward::record(r));
+        }
         if let Some(r) = field.shift {
             lines.push(crate::battle_view::shift::outcome(r));
             lines.push(crate::battle_view::shift::record(r.shift).into());

@@ -1,0 +1,141 @@
+//! Orchard Row. Stage the packing line and break only the display copy.
+use super::*;
+use megacity_tactics::{
+    DrawnCells, MapGrid, View, battle_view::BattleSim, camera::CameraTarget, playtest,
+    view::LevelView,
+};
+
+pub(super) fn plan() -> sim::city::MissionPlan {
+    playtest::areas()
+        .find(|p| p.location.area() == sim::sites::Area::Factory)
+        .unwrap()
+}
+
+pub(super) fn setup(app: &mut App, film: bool) {
+    let plan = plan();
+    let mut sim = BattleSim::new(plan.start());
+    sim.launch(plan);
+    app.insert_resource(MapGrid(sim.start().grid().clone()))
+        .insert_resource(View(LevelView::new(plan.location.levels())))
+        .insert_resource(sim);
+    if film {
+        // The first tracking shot looks back along the far wall.
+        app.world_mut()
+            .resource_mut::<CameraTarget>()
+            .rig
+            .rotate(std::f32::consts::FRAC_PI_2);
+        app.add_systems(PostUpdate, line.before(TransformSystems::Propagate));
+    } else {
+        app.add_systems(PostUpdate, frame.before(TransformSystems::Propagate));
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn frame(
+    mut tick: Local<usize>,
+    mut camera: Single<(&mut Transform, &RenderTarget), With<Camera3d>>,
+    mut grid: ResMut<MapGrid>,
+    mut view: ResMut<View>,
+    mut target: ResMut<CameraTarget>,
+    sim: Res<BattleSim>,
+    drawn: Res<DrawnCells>,
+    mut commands: Commands,
+    out: Res<Output>,
+    pending: Query<(), With<Screenshot>>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    let v = Vec3::new;
+    let shots = [
+        (3, v(-6., 20., -0.1), v(12., 0.5, 12.)),
+        (0, v(23., 18., -4.), v(12., 0.2, 12.)),
+        (0, v(12.7, 1.35, 22.91), v(7.5, 1.86, 26.4)),
+        (0, v(11.42, 1.34, 25.24), v(7.62, 1.08, 26.1)),
+        (0, v(10.2, 4.56, -1.32), v(8.42, 0.43, 3.1)),
+        (0, v(8.09, 1.34, 3.42), v(7.5, 0.68, 2.5)),
+        (0, v(8.09, 1.34, 3.42), v(7.5, 0.68, 2.5)),
+    ];
+    *tick += 1;
+    let Some(n) = tick.checked_sub(25) else {
+        return;
+    };
+    let i = n / 20;
+    let Some(&(level, eye, aim)) = shots.get(i) else {
+        if pending.is_empty() {
+            exit.write(AppExit::Success);
+        }
+        return;
+    };
+    if n == (shots.len() - 1) * 20 {
+        let p = sim.location().unwrap().reception();
+        assert!(drawn.model(p).is_some());
+        let hp = grid.0.get(p).unwrap().hp;
+        grid.0.damage(p, hp);
+    }
+    view.0 = view.0.at(level);
+    *camera.0 = face(&mut target, eye, aim);
+    if n % 20 == 19 {
+        capture(&mut commands, camera.1, &out, i);
+    }
+}
+
+// Keep the cutaway facing the staged camera as it passes the corner.
+fn face(target: &mut CameraTarget, eye: Vec3, aim: Vec3) -> Transform {
+    let (x, z) = target.rig.screen_forward();
+    let d = aim - eye;
+    target.rig.rotate(d.z.atan2(d.x) - z.atan2(x));
+    Transform::from_translation(eye).looking_at(aim, Vec3::Y)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn line(
+    mut tick: Local<usize>,
+    mut camera: Single<(&mut Transform, &RenderTarget), With<Camera3d>>,
+    mut view: ResMut<View>,
+    mut target: ResMut<CameraTarget>,
+    mut commands: Commands,
+    out: Res<Output>,
+    pending: Query<(), With<Screenshot>>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    *tick += 1;
+    let Some(n) = tick.checked_sub(30) else {
+        return;
+    };
+    if n >= 330 {
+        if pending.is_empty() {
+            exit.write(AppExit::Success);
+        }
+        return;
+    }
+    let ease = |start: usize, duration: usize| {
+        let t = (n - start) as f32 / (duration - 1) as f32;
+        t * t * (3. - 2. * t)
+    };
+    let v = Vec3::new;
+    view.0 = view.0.at(0);
+    let (eye, aim) = match n {
+        0..=104 => {
+            let t = ease(0, 105);
+            (
+                v(12.7 - 2.6 * t, 1.38, 22.91 + 0.8 * t),
+                v(7.1 - 1.8 * t, 1.87 - 0.41 * t, 26.4),
+            )
+        }
+        105..=194 => {
+            let t = ease(105, 90);
+            (
+                v(10.2 - t, 4.56 - 1.3 * t, -1.32 + 1.8 * t),
+                v(8.42 - 0.9 * t, 0.43, 3.1 - 0.6 * t),
+            )
+        }
+        _ => {
+            let t = ease(195, 135);
+            (
+                v(8.09 - 0.86 * t, 1.34 + 0.13 * t, 3.42 + 0.07 * t),
+                v(7.5, 0.68, 2.5),
+            )
+        }
+    };
+    *camera.0 = face(&mut target, eye, aim);
+    capture(&mut commands, camera.1, &out, n);
+}

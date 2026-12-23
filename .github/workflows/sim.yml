@@ -1,8 +1,4 @@
-# Hosted gate for the simulation crate (AGENTS.md, "Feedback loop").
-#
-# Runs only what does not compile Bevy, so it stays fast and cheap on Actions
-# minutes: formatting for the whole workspace, plus clippy and tests for `sim`.
-# The full gates (including the game crate) still run locally via the pre-push hook.
+# Keep fast simulation checks independent of the headless Bevy tests.
 name: sim
 
 on:
@@ -22,3 +18,25 @@ jobs:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
       - run: scripts/check.sh --sim
+
+  campaign-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_PROFILE_TEST_INCREMENTAL: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+      - name: Install Bevy development libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev libx11-dev
+      - uses: Swatinem/rust-cache@v2
+      - name: Run campaign and debrief tests without a display
+        run: |
+          cargo test --locked -p megacity-tactics --lib --test city_flow --test morning_shift --test results_screen

@@ -5,6 +5,7 @@ mod building;
 mod details;
 mod lamps;
 mod rooms;
+mod services;
 use super::{
     CityLayer,
     geometry::*,
@@ -32,33 +33,99 @@ const fn v(x: f32, y: f32, z: f32) -> Vec3 {
     Vec3::new(x, y, z)
 }
 
-const BAYS: usize = 2 + Room::ALL.len();
-pub(super) const VIEWS: usize = 1 + BAYS;
+// The tour follows the cutaway left to right. Only the four work orders
+// have a Room in the simulation and change their fittings over time.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Space {
+    Dispatch,
+    Briefing,
+    Archive,
+    Project(Room),
+    Infirmary,
+    Evidence,
+}
 
-// The stepped roof and the three footings bound the section.
-const BAY_WIDTH: f32 = 8.4;
+const PLAN: [Space; 9] = [
+    Space::Dispatch,
+    Space::Briefing,
+    Space::Archive,
+    Space::Project(Room::Quarters),
+    Space::Infirmary,
+    Space::Project(Room::Workshop),
+    Space::Project(Room::Laboratory),
+    Space::Evidence,
+    Space::Project(Room::Containment),
+];
+pub(super) const VIEWS: usize = 1 + PLAN.len();
+
+const HALF_WIDTH: f32 = 8.4;
+const BAY_WIDTH: f32 = HALF_WIDTH * 2. / 3.;
 const EXTENT: Vec2 = Vec2::new(18., 11.4);
 const MID_HEIGHT: f32 = 0.3;
 
 fn bay_height(i: usize) -> f32 {
-    if i < 2 { 3.56 } else { 3. }
+    if i < 3 { 3.56 } else { 3. }
 }
 
 fn bay(i: usize) -> Vec3 {
     v(
-        if i.is_multiple_of(2) { -0.5 } else { 0.5 } * BAY_WIDTH,
-        1.5 - 3. * (i / 2) as f32,
+        ((i % 3) as f32 - 1.) * BAY_WIDTH,
+        1.5 - 3. * (i / 3) as f32,
         0.,
     )
 }
 
-pub(super) fn caption(c: &Campaign, index: usize) -> String {
-    match index {
-        0 => "Headquarters".into(),
-        1 => "Dispatch".into(),
-        2 => "Archive   ·   Seal intact".into(),
-        _ => {
-            let room = Room::ALL[index - 3];
+// A visit opens an existing desk. No tour key orders work or advances time.
+pub(super) enum Desk {
+    Mail,
+    Staff,
+    Restoration,
+    Lab,
+    Catalogue,
+}
+pub(super) fn desk(c: &Campaign, index: usize) -> (String, Option<(Desk, &'static str)>) {
+    if index == 0 {
+        return ("Headquarters".into(), None);
+    }
+    let plural = |n: usize| if n == 1 { "" } else { "s" };
+    let caption = match PLAN[index - 1] {
+        Space::Dispatch => return ("Dispatch".into(), Some((Desk::Mail, "Mail"))),
+        Space::Briefing => {
+            let n = c
+                .districts()
+                .iter()
+                .filter(|d| c.incident(d.id).is_some())
+                .count();
+            format!(
+                "Briefing room   ·   {n} district{} with active incidents",
+                plural(n)
+            )
+        }
+        Space::Archive => "Archive   ·   Seal intact".into(),
+        Space::Infirmary => {
+            let n = c
+                .roster()
+                .members()
+                .iter()
+                .filter(|m| m.ready_day > c.day())
+                .count();
+            format!("Infirmary   ·   {n} agent{} recovering", plural(n))
+        }
+        Space::Evidence => {
+            let n = c
+                .catalogue()
+                .iter()
+                .filter(|entry| entry.file.is_some())
+                .count();
+            format!("Evidence office   ·   {n} creature file{}", plural(n))
+        }
+        Space::Project(room) => {
+            let link = match room {
+                Room::Quarters => (Desk::Staff, "Staff files"),
+                Room::Workshop => (Desk::Restoration, "Work orders"),
+                Room::Laboratory => (Desk::Lab, "Evidence"),
+                Room::Containment => (Desk::Catalogue, "Daybook"),
+            };
             let detail = match c.headquarters().status(room, c.day()) {
                 RoomStatus::Available => "Awaiting restoration".into(),
                 RoomStatus::Restoring(days) => {
@@ -70,9 +137,10 @@ pub(super) fn caption(c: &Campaign, index: usize) -> String {
                 }
                 RoomStatus::Open => "Open".into(),
             };
-            format!("{}   ·   {detail}", room.name())
+            return (format!("{}   ·   {detail}", room.name()), Some(link));
         }
-    }
+    };
+    (caption, None)
 }
 
 pub(super) fn ledger_width(size: Vec2) -> f32 {
@@ -243,39 +311,39 @@ pub(super) fn build(
         group.id()
     };
     mount(Vec3::ZERO, building::frame(), None, &[]);
-    for i in 0..BAYS {
-        mount(bay(i), building::interior(i), None, &[]);
+    let mut fittings = Vec::new();
+    for (i, space) in PLAN.into_iter().enumerate() {
+        let p = bay(i);
+        mount(p, building::interior(i), None, &[]);
+        let group = match space {
+            Space::Dispatch => mount(p, rooms::dispatch(), None, lamps::DISPATCH),
+            Space::Briefing => mount(p, services::briefing(), None, lamps::BRIEFING),
+            Space::Archive => mount(p, rooms::archive(), None, lamps::ARCHIVE),
+            Space::Infirmary => mount(p, services::infirmary(), None, lamps::INFIRMARY),
+            Space::Evidence => mount(p, services::evidence(), None, lamps::EVIDENCE),
+            Space::Project(room) => {
+                mount(p, building::packed(i), Some(Layer::Packed(room)), &[]);
+                mount(
+                    p,
+                    building::repairs(),
+                    Some(Layer::Repairs(room)),
+                    lamps::WORK,
+                );
+                if room == Room::Quarters {
+                    mount(p, rooms::keepsake(), Some(Layer::Keepsake), &[]);
+                }
+                mount(
+                    p,
+                    rooms::furnish(room),
+                    Some(Layer::Open(room)),
+                    lamps::restored(room),
+                )
+            }
+        };
+        fittings.push((space, group));
     }
-    let dispatch = mount(bay(0), rooms::dispatch(), None, lamps::DISPATCH);
-    mount(bay(1), rooms::archive(), None, lamps::ARCHIVE);
-    let mut restored = Vec::new();
-    for (i, room) in Room::ALL.into_iter().enumerate() {
-        let p = bay(i + 2);
-        mount(p, building::packed(i), Some(Layer::Packed(room)), &[]);
-        mount(
-            p,
-            building::repairs(),
-            Some(Layer::Repairs(room)),
-            lamps::WORK,
-        );
-        let group = mount(
-            p,
-            rooms::furnish(room),
-            Some(Layer::Open(room)),
-            lamps::restored(room),
-        );
-        restored.push((room, group));
-    }
-    mount(bay(2), rooms::keepsake(), Some(Layer::Keepsake), &[]);
     // Moving parts inherit the same visibility as the fixture they belong to.
-    activity::install(
-        commands,
-        meshes,
-        material(Finish::Enamel),
-        mist,
-        dispatch,
-        &restored,
-    );
+    activity::install(commands, meshes, material(Finish::Enamel), mist, &fittings);
 }
 
 // Raised roundels face the front of the cutaway.
@@ -371,7 +439,7 @@ mod tests {
         assert_eq!(visible(&c), [true, true, false, false]);
         c.wait().unwrap();
         assert_eq!(visible(&c), [false, false, true, false]);
-        assert!(!caption(&c, 3).contains("Tomas"));
+        assert!(!desk(&c, 4).0.contains("Tomas"));
         assert!(!Layer::Building.visible(&c, Screen::Map));
 
         let mut opening = Campaign::opening(sim::city::PROTOTYPE_SEED);
@@ -388,7 +456,47 @@ mod tests {
         assert_eq!(visible(&opening), [true, true, false, false]);
         opening.wait().unwrap();
         assert_eq!(visible(&opening), [false, false, true, true]);
-        assert!(caption(&opening, 3).contains("Tomas"));
+        assert!(desk(&opening, 4).0.contains("Tomas"));
+    }
+
+    #[test]
+    fn the_centre_rooms_follow_the_live_campaign() {
+        use sim::soldiers::{RECOVERY_DAYS, Service};
+        let mut districts = sim::city::prototype_districts();
+        districts.truncate(1);
+        let (mut c, _) = Campaign::new(districts, sim::city::PROTOTYPE_SEED);
+        assert_eq!(
+            desk(&c, 2).0,
+            "Briefing room   ·   1 district with active incidents"
+        );
+        let plan = c.launch(c.districts()[0].id).unwrap();
+        let mut report = sim::results::mission_report(&c.start_operation(plan), plan.context);
+        report.outcome = Some(sim::battle::Outcome::SquadWon);
+        report.field = None;
+        report.soldiers = plan
+            .lineup
+            .unwrap()
+            .members()
+            .enumerate()
+            .map(|(i, s)| Service::returned(s, 0, i == 0))
+            .collect();
+        c.debrief(&report).unwrap();
+        assert_eq!(desk(&c, 5).0, "Infirmary   ·   1 agent recovering");
+        for _ in 0..RECOVERY_DAYS {
+            c.wait().unwrap();
+        }
+        assert_eq!(desk(&c, 5).0, "Infirmary   ·   0 agents recovering");
+    }
+
+    #[test]
+    fn each_floor_divides_the_original_span_into_equal_thirds() {
+        for floor in 0..3 {
+            let [left, centre, right] = [0, 1, 2].map(|col| bay(floor * 3 + col).x);
+            let edges = [-8.4, (left + centre) / 2., (centre + right) / 2., 8.4];
+            for pair in edges.windows(2) {
+                assert!((pair[1] - pair[0] - 5.6).abs() < 0.001);
+            }
+        }
     }
 
     #[test]

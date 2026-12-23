@@ -2,7 +2,18 @@
 //! after the knowledge has spread to every field team.
 use super::*;
 
-use crate::battle::shift::Roll;
+use crate::battle::{
+    early_ward::{Disposition, PATIENTS},
+    shift::Roll,
+};
+use crate::civilians::CivilianId;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Diagnosis {
+    Trauma,
+    Exposure,
+    ActiveLink,
+}
 
 /// Further days after the B42 debrief has advanced the clock.
 pub const REPORT_DAYS: u64 = 3;
@@ -103,13 +114,18 @@ impl Campaign {
     }
 
     pub fn researcher_exposure(&self) -> u8 {
-        [self.heat_research, self.vatborn_research, self.assessment]
-            .into_iter()
-            .map(|r| match r {
-                Research::Missing | Research::Recovered(_) => 0,
-                Research::Studying { .. } | Research::Complete(_) => STUDY_EXPOSURE,
-            })
-            .sum()
+        [
+            self.heat_research,
+            self.vatborn_research,
+            self.assessment,
+            self.screening,
+        ]
+        .into_iter()
+        .map(|r| match r {
+            Research::Missing | Research::Recovered(_) => 0,
+            Research::Studying { .. } | Research::Complete(_) => STUDY_EXPOSURE,
+        })
+        .sum()
     }
 
     pub fn vatborn_research(&self) -> Research {
@@ -145,13 +161,51 @@ impl Campaign {
         if self.assessment == Research::Missing {
             return None;
         }
-        let safe = |who| self.inspector_file(who) == Some(Finding::Safe);
+        let safe = |who| self.original_finding(who) == Some(Finding::Safe);
         Some(match (safe(Inspector::Das), safe(Inspector::Okoro)) {
             (true, true) => Returnees::DasAndOkoro,
             (true, false) => Returnees::Das,
             (false, true) => Returnees::Okoro,
             (false, false) => Returnees::Porter,
         })
+    }
+
+    pub fn screening(&self) -> Research {
+        self.screening
+    }
+
+    /// Independent of who reached an exit first or when the order was placed.
+    pub fn diagnosis(&self, patient: CivilianId) -> Option<Diagnosis> {
+        if !matches!(self.screening, Research::Complete(_)) {
+            return None;
+        }
+        let i = PATIENTS.iter().position(|&id| id == patient)?;
+        if self.opening?.ward?.patients[i] != Disposition::Evacuated {
+            return None;
+        }
+        let cases = [
+            Diagnosis::Trauma,
+            Diagnosis::Exposure,
+            Diagnosis::ActiveLink,
+        ];
+        Some(cases[(i + (self.city_seed % 3) as usize) % cases.len()])
+    }
+
+    pub fn screen_patients(&mut self) -> Result<(), CityError> {
+        let Some(report) = self.opening.and_then(|f| f.ward) else {
+            return Err(CityError::NoSample);
+        };
+        if !matches!(self.assessment, Research::Complete(_)) {
+            return Err(CityError::NoSample);
+        }
+        let mut order = self.commission(self.screening)?;
+        // Without the door log, repeat the observation. The hospital needs a day to release records.
+        if let Research::Studying { ready_day, .. } = &mut order {
+            *ready_day = ready_day
+                .saturating_add(u64::from(!report.ward.checked) + u64::from(report.ward.transfer));
+        }
+        self.screening = order;
+        Ok(())
     }
 
     pub fn assessment(&self) -> Research {
@@ -198,11 +252,13 @@ impl Campaign {
         let day = self.day();
         if self.returnees_due.is_some_and(|due| day >= due) {
             self.returnees_due = None;
+            self.next_ward = self.next_ward.max(day.saturating_add(1));
             self.assessment = Research::Recovered(Building::Caisson.district());
             events.push(CityEvent::ReturneesObserved);
         }
         for (project, event) in [
             (&mut self.assessment, CityEvent::BaselineFiled),
+            (&mut self.screening, CityEvent::ScreeningFiled),
             (&mut self.heat_research, CityEvent::HeatOrganCatalogued),
             (&mut self.vatborn_research, CityEvent::VatbornCatalogued),
         ] {

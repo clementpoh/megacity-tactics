@@ -82,15 +82,16 @@ The agency's two crests are the cover-up in one image: the new logo is pasted ov
 | Hazard | Diamond | Something on the ground or in the air: fire, water, electrified water, steam |
 | Contract | Ticket | The six contracts |
 | Creature | Arched niche | Window, Silt, Stoker, Bulwark, Vatborn |
-| Ledger | None, always beside a number | Funds, standing, secrecy, heat, spread, scrutiny, witnesses, press |
-| Faction | Round seal with a brass ring | The nine factions and VIGIL |
+| Ledger | None, always beside a number | Funds, standing, secrecy, heat, spread, scrutiny, witnesses, press, and an agent's aim, reflex, toughness, strength and resolve |
+| Faction | Round seal with a brass ring | The nine factions, VIGIL and the public Bureau |
+| Commendation | Pointed ribbon with a gold pin | [First Responder, Lifesaver and Veteran](personnel.md#recognition-and-the-memorial) |
 
 - **Keep the words.** A symbol sits beside its name the first time a screen shows it. In tight rows, such as the turn order, the symbol can stand alone with the name on hover.
 - **Never rely on colour alone.** Simulated red-blind vision makes the Conservancy and Panorama colours almost identical (a CIEDE2000 difference of 2.6), and simulated green-blind vision is little better (3.6). Wherever colour shows an owner, show the crest as well.
 - **Check at 18 pixels.** Knock out the symbol from its backing, so that one colour can tint the whole mark.
 - **Reveal creatures as the player meets them.** A creature's symbol must not appear before the player could know about it.
 
-The sources are [the symbol sheet](../../art/ui/symbols.svg), one white mask in the same 44-pixel cells as the tactical sheet, and [the crests](../../art/ui/crests.svg) in full colour. Run `python3 scripts/export_icons.py` after editing either; it needs Chrome or Chromium. The city map's ward labels show the owner's crest, the contract and the heat, and the [turn order](interface/tactical-ux.md#turn-order-states) shows unit states. A dossier and the restoration ledger open with VIGIL's mark; the dossier also shows the owner's crest and the contract. The filing choices carry their own symbols, or the recipient's crest. The mission report puts a crest beside each faction's line and a symbol beside each figure. Letters and staff files still use words alone.
+The sources are [the symbol sheet](../../art/ui/symbols.svg), one white mask in the same 44-pixel cells as the tactical sheet, then [the crests](../../art/ui/crests.svg) and [service ribbons](../../art/ui/commendations.svg) in full colour. Pair each ribbon with its name at debrief and in staff files. A cross on teal, a lifebuoy on vermilion and a star on navy distinguish the three awards by shape as well as colour. Run `python3 scripts/export_icons.py` after editing any of them; it needs Chrome or Chromium. The city map's ward labels show the owner's crest, the contract and the heat, and the [turn order](interface/tactical-ux.md#turn-order-states) shows unit states. A dossier and the restoration ledger open with VIGIL's mark; the dossier also shows the owner's crest and the contract. The filing choices carry their own symbols, or the recipient's crest. The mission report puts a crest beside each faction's line and a symbol beside each figure. A letter opens with its sender's crest. The Bureau's own desks sign with its tick on green, and the Returnees, who belong to no office, have no crest. A staff file opens with VIGIL's mark, shows a crest when the agent's old employer or a friend's workplace belongs to a faction's landmark, and puts a symbol beside each figure. Shot practice reuses the battle's own order pictograms. A service record marks each mission with its contract.
 
 The enamel crests in the floors and on the cabinets copy the same drawings. A test compares each one with the exported sheet, so change both together.
 
@@ -146,7 +147,9 @@ Run the [section tour](../../README.md#try-a-section-directly) at one resolution
 | East apartments | Honey boards with a teal strip | The four flats read through the partial upper floors. The small key needs a close view. |
 | Pump Street | Diamond paving, shutters and a delivery cart | The awnings establish the market. The open lane stays visible between the stalls. |
 
-The [entrance audit](playtests/entrances.md) adds the other 25 area types, with the front junction representing Pump Street. It led to a sixth study at [East Ward](fittings.md#east-ward-visual-study). Twin green lines on ivory tile distinguish the hospital from the research lab. The dispensary holds three bottles for a closed ward. For further studies, start with the existing interrupted routine and compare the same three views before adding more props. A useful first check is to cover the HUD and identify the space from the entrance. In the overview, follow one route through the cutaway. At counter height, look for what someone left unfinished. Small story objects can reward inspection while the architecture carries the identity at playing distance.
+The [entrance audit](playtests/entrances.md) adds the other 25 area types, with the front junction representing Pump Street. It led to a sixth study at [East Ward](fittings.md#east-ward-visual-study). Twin green lines on ivory tile distinguish the hospital from the research lab. The dispensary holds three bottles for a closed ward. The [Orchard Row factory](fittings.md#factory-visual-study) is the seventh study. A blue aisle and a cross-strapped parcel on silver rollers distinguish the factory from the control hall. The matching stamps on the parcel need a closer look.
+
+For further studies, start with the existing interrupted routine and compare the same three views before adding more props. A useful first check is to cover the HUD and identify the space from the entrance. In the overview, follow one route through the cutaway. At counter height, look for what someone left unfinished. Small story objects can reward inspection while the architecture carries the identity at playing distance.
 
 ### Vertical scale
 

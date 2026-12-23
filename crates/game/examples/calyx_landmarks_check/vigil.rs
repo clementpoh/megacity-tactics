@@ -41,10 +41,10 @@ pub(super) fn run(
     if reel.is_some() && n >= 55 {
         match n {
             60..150 => capture(&mut commands, &camera, &out, n - 60),
-            150 | 152 | 154 | 248 | 250 => keys.press(KeyCode::ArrowRight),
-            158..248 => capture(&mut commands, &camera, &out, n - 68),
-            254..344 => capture(&mut commands, &camera, &out, n - 74),
-            344.. if pending.is_empty() => {
+            150 | 152 | 154 | 156 | 158 | 252 | 254 | 256 => keys.press(KeyCode::ArrowRight),
+            162..252 => capture(&mut commands, &camera, &out, n - 72),
+            260..350 => capture(&mut commands, &camera, &out, n - 80),
+            350.. if pending.is_empty() => {
                 exit.write(AppExit::Success);
             }
             _ => {}
@@ -53,10 +53,14 @@ pub(super) fn run(
     }
     match n {
         0 => keys.press(KeyCode::KeyB),
-        8 | 21 | 30 | 40 | 50 | 60 | 70 | 80 | 90 | 100 | 110 | 120 if reel.is_none() => {
+        8 | 15 | 21 | 30 | 40 | 50 | 60 | 70 | 80 | 90 | 100 | 110 | 120 | 130 | 140 | 160
+            if reel.is_none() =>
+        {
             capture(&mut commands, &camera, &out, n)
         }
-        12 => city.campaign.restore(Room::Workshop).unwrap(),
+        10 => keys.press(KeyCode::Enter),
+        17 => keys.press(KeyCode::Escape),
+        19 => city.campaign.restore(Room::Workshop).unwrap(),
         25 => keys.press(KeyCode::ArrowRight),
         33 => {
             keys.press(KeyCode::ArrowLeft);
@@ -72,14 +76,14 @@ pub(super) fn run(
             }
         }
         44 => keys.press(KeyCode::Enter),
-        54 | 64 | 74 | 84 | 94 | 104 => keys.press(KeyCode::ArrowRight),
-        113 => {
+        54 | 64 | 74 | 84 | 94 | 104 | 114 | 124 | 134 => keys.press(KeyCode::ArrowRight),
+        143 => {
             *city = after_orchard();
             city.campaign.restore(Room::Quarters).unwrap();
             city.news = city.campaign.wait().unwrap();
         }
-        114 | 116 | 118 => keys.press(KeyCode::ArrowLeft),
-        132 => {
+        144 | 146 | 148 | 150 | 152 => keys.press(KeyCode::ArrowLeft),
+        161.. if pending.is_empty() => {
             exit.write(AppExit::Success);
         }
         _ => (),

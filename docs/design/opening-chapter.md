@@ -32,6 +32,7 @@ Run `cargo run` and choose **New Campaign**. Choose **Continue** to resume the m
 5. **Follow the investigation.** From day four, check Market ward for [Two Taps](#two-taps). Open **B** and choose Tomas’s **Record** to review the five names.
 6. **Go below.** Watch Market ward for [The Third Shift](#below--the-third-shift). Bring Das home and compare the clock with the names in the file.
 7. **Check the ward report.** Look for [The Returnees](#the-returnees) at HQ after the B42 filing.
+8. **Answer the hospital call.** [The Early Ward](#the-early-ward) opens in Terrace ward. Recover patients for [screening](research.md#diagnostic-screening).
 
 **Scripted walkthrough, 2026-12-22.** The [game test](../../crates/game/tests/morning_shift.rs) takes the register first, crosses the lift checkpoint, evacuates the arcade, brings all five agents home, files once and rescues Okoro. It reloads before and after filing, during the second dispatch and after each interaction in Two Taps. It then secures the B42 roll, reloads, rescues Das and checks both safe inspectors and Tomas’s custody. A standalone run rescues Das after Tomas takes the roll. The [replacement squad tests](../../crates/sim/tests/two_taps.rs) cover the manifest, an expired call, the last lift, the B42 emergency and both outcomes at the clock. The [scenario tests](../../crates/sim/tests/orchard.rs) cover the radio, an abandoned search, a replacement dispatch, an expired lead and mixed casualty reports. The route script has full map knowledge. The time budgets below and whether a new player understands the choices still need a human playtest.
 
@@ -79,7 +80,9 @@ the sound. The green cord, crew names and exact second are draft details.
 Follow Tomas into the inspection lift. The lower doors open on an empty car.
 Read his missing-person file at your own pace. **Take command** starts the
 search with five agents. Sera is beside the lift and the other four are at
-the tram stop. Restarting the search returns here. **Replay investigation**
+the tram stop. The lift's shutters are down on both floors. Nobody can walk or
+see through them. The pool is still in view over the open edge of the
+concourse. Restarting the search returns here. **Replay investigation**
 on the file starts with all six again.
 
 Use **O** to find either stair and **X** on the landing to go downstairs.
@@ -272,6 +275,21 @@ The orderly asks which lift Das means. The wing has never had one.
 | Neither | A Caisson night porter returns from a different service tunnel and waits at a bricked-up lift. The original five files keep their recorded outcomes. |
 
 Read the note in correspondence or press **B** for HQ and **1** for **The Returnees**. Once the lab is ready, **Enter** orders the assessment. **Esc** returns to HQ. The [optional assessment](research.md#exposure-assessment) compares a second observation with the first. The case stays available while other work continues. Leave the question of who is still connected open, including Tomas. A healthy-looking returnee can be genuinely rescued.
+
+## The Early Ward
+
+**Playable follow-up.** From the day after The Returnees arrives, watch for a free call in Terrace ward. An expired call can return. Once you file a mission the case closes. The lab can wait until after the rescue.
+
+> “All three asked me to hold the door. There’s no handle on this side.”
+
+At 06:42 three patients leave their beds and walk towards the sealed service entrance at House Amarant's hospital. C20 is Das if rescued, otherwise Okoro if rescued, otherwise the night porter. A nurse, C23, stays by the beds. Tomas has no part in this dispatch.
+
+- **Evacuate three of the four.** Get beside a patient and order evacuation to interrupt the walk. Panic and injuries still apply. Keep an eye on the flooded corner. You can stay to get the fourth person out.
+- **Press O to cycle markers.** Step on blue at the sealed entrance to read the call log. The call came from inside. Keeping that record saves one day of screening.
+- **Decide custody.** The Bureau keeps care by default. Step on the gold desk to commit to Amarant care. The hospital gives +2 standing for taking charge of one or more evacuated patients. Access to its records takes one extra day.
+- **Leave by green or secure the field.** Only patients who actually evacuated can be screened. The nurse counts towards the contract alone. A failed contract still preserves individual rescues. Check **The Returnees** at HQ for the record and [screening](research.md#diagnostic-screening).
+
+**Standalone playtest.** Choose **The Early Ward** under Developer Playtests or run `cargo run -- --section early-ward`. Das is present. The standalone run ends at debrief. Check whether players understand the gold desk commits them to a transfer before they step on it.
 
 ## Playtest the chapter
 

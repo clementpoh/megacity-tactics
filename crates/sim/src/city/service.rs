@@ -1,5 +1,6 @@
 //! Personal connections and the service record (ADR 0048). The contact is a
 //! campaign identity. STAFF is only their civilian number during this rescue.
+mod recognition;
 use super::*;
 use crate::{
     battle::{Outcome, withdrawal::Fate},
@@ -7,6 +8,7 @@ use crate::{
     sites::{Area, Wing},
     soldiers::{Knack, Service, SoldierId},
 };
+pub use recognition::*;
 
 /// The agent's permanent ID and the connection identify a contact across cases.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -517,6 +519,74 @@ mod tests {
     }
 
     #[test]
+    fn ribbons_count_distinct_patients_and_returns_once_including_failed_cases() {
+        let (mut c, _) = Campaign::prototype();
+        let mara = SoldierId(1);
+        let mut expected = Vec::new();
+        for deployment in 1..=11 {
+            while c.incidents.is_empty() {
+                c.wait().unwrap();
+            }
+            let district = *c.incidents.keys().next().unwrap();
+            let plan = c.launch(district).unwrap();
+            if deployment == 10 {
+                // Going missing on the tenth dispatch preserves the two
+                // previous citations but does not count as a tenth return.
+                let mut missing = c.clone();
+                let mut state = missing.start_operation(plan);
+                apply(
+                    &mut state,
+                    &replay::Command::Battle(Command::Abandon { unit: UnitId(1) }),
+                )
+                .unwrap();
+                missing
+                    .debrief(&mission_report(&state, plan.context))
+                    .unwrap();
+                assert!(missing.roster().missing().iter().any(|(s, _)| s.id == mara));
+                assert_eq!(missing.commendations(mara), expected);
+            }
+            let mut report = mission_report(&plan.start(), plan.context);
+            report.soldiers = plan
+                .lineup
+                .unwrap()
+                .members()
+                .map(|s| Service::returned(s, 0, false))
+                .collect();
+            report.outcome = Some(if deployment == 10 {
+                Outcome::EnemyWon
+            } else {
+                Outcome::SquadWon
+            });
+            if let Some(&id) = [2, 2, 3, 4, 4].get(deployment - 1) {
+                report.assistance.push(Assistance::Stabilised {
+                    helper: mara,
+                    patient: SoldierId(id),
+                });
+            }
+            assert_eq!(c.commendations(mara), expected);
+            let distinction = match deployment {
+                1 => Some(Distinction::Lifesaver(Helped::Colleague(SoldierId(2)))),
+                4 => Some(Distinction::FirstResponder),
+                10 => Some(Distinction::Veteran),
+                _ => None,
+            };
+            if let Some(distinction) = distinction {
+                expected.push(Commendation {
+                    distinction,
+                    day: c.day(),
+                    site: plan.location,
+                });
+            }
+            c.debrief(&report).unwrap();
+            assert_eq!(c.commendations(mara), expected);
+            assert_eq!(
+                c.commendations(SoldierId(2)).len(),
+                usize::from(deployment >= 10)
+            );
+        }
+    }
+
+    #[test]
     fn the_report_can_earn_trust_at_headquarters_but_never_self_trust() {
         let (mut city, _) = Campaign::prototype();
         let rin = city.recruit().unwrap().id;
@@ -533,6 +603,13 @@ mod tests {
             report.outcome = Some(Outcome::SquadWon);
             report.assistance = vec![Assistance::EvacuatedStaff { helper }];
             c.debrief(&report).unwrap();
+            assert_eq!(
+                c.commendations(helper)[0].distinction,
+                Distinction::Lifesaver(Helped::Contact(c.reference(rin)))
+            );
+            if helper != rin {
+                assert!(c.commendations(rin).is_empty());
+            }
             let event = c.history(rin).next_back().unwrap();
             assert_eq!(event.agent, helper);
             assert_eq!(

@@ -112,6 +112,12 @@ impl Bookmarks {
         let pages = pages(c).into_iter();
         pages.filter(|p| self.is_news(p)).map(|p| p.topic).collect()
     }
+
+    /// Where the book falls open: at the first new page, if there is one.
+    pub(in crate::city) fn opening(&self, c: &Campaign) -> Topic {
+        let news = self.news(c).first().copied();
+        news.unwrap_or_else(|| first_topic(c))
+    }
 }
 
 /// Something said by a named person. Accounts can be wrong, and they disagree. The page
@@ -439,7 +445,7 @@ fn words(fact: Fact) -> (&'static str, String) {
 }
 
 /// Open on what the Bureau has met, or on the Bureau itself before it has met anything.
-pub(in crate::city) fn first_topic(c: &Campaign) -> Topic {
+fn first_topic(c: &Campaign) -> Topic {
     let first = Drawer::Creatures.topics(&pages(c)).next();
     first.unwrap_or(Topic::Article(Article::Bureau))
 }
@@ -605,10 +611,9 @@ impl Layout {
     /// The headquarters button. It opens the first new page when there is one.
     pub(super) fn catalogue_button(&self, p: &mut ChildSpawnerCommands, city: &CityLayer) {
         let news = city.bookmarks.news(&city.campaign);
-        let topic = news.first().copied();
         self.button(
             p,
-            Action::Catalogue(topic.unwrap_or_else(|| first_topic(&city.campaign))),
+            Action::Catalogue(city.bookmarks.opening(&city.campaign)),
             match news.len() {
                 0 => "Daybook".into(),
                 n => format!("Daybook · {n} new"),
