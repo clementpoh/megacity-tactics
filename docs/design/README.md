@@ -27,7 +27,7 @@ You run the Bureau of Civic Assurance in Daymark. Saving a district can cost you
 | What did the paper trials explore? | [Political missions](political-missions.md) | [Tactics references](tactics-inspirations.md) |
 | What if we kept the evidence? | [Headquarters evidence proposal](evidence.md) | [Research and story](narrative/story.md#research-structure) |
 | Who runs Daymark and what are they hiding? | [World](world.md) · [Factions](factions.md) | [Story and endings](narrative/story.md) · [Acts and calendar](narrative/campaign-structure.md) **(spoilers)** |
-| How should a place look and read? | [Art direction](art-direction.md) · [Reviewing a location](art-direction.md#reviewing-a-location) | [Glasshouse study](fittings.md#glasshouse-visual-study) · [Senate study](fittings.md#senate-visual-study) · [Caisson study](fittings.md#caisson-visual-study) · [East apartments study](fittings.md#east-apartments-visual-study) · [Landmarks](factions.md#headquarters) · [Fitting dimensions](fittings.md) · [Terrain audit](playtests/terrain-audit.md) |
+| How should a place look and read? | [Art direction](art-direction.md) · [Reviewing a location](art-direction.md#reviewing-a-location) | [Glasshouse study](fittings.md#glasshouse-visual-study) · [Senate study](fittings.md#senate-visual-study) · [Caisson study](fittings.md#caisson-visual-study) · [East apartments study](fittings.md#east-apartments-visual-study) · [Pump Street study](fittings.md#pump-street-visual-study) · [Landmarks](factions.md#headquarters) · [Fitting dimensions](fittings.md) · [Terrain audit](playtests/terrain-audit.md) |
 
 ## How to read the design
 

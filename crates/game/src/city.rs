@@ -84,6 +84,7 @@ impl Plugin for CityPlugin {
             app.insert_resource(CityLayer::prototype());
         }
         app.init_resource::<crate::knack_icons::KnackIcons>()
+            .init_resource::<crate::portraits::Portraits>()
             .init_resource::<Bindings>()
             .init_resource::<FactionNames>()
             .init_resource::<MissionResults>()

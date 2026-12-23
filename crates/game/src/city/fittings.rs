@@ -10,6 +10,7 @@ mod glasshouse;
 mod hardware;
 mod identity;
 pub(crate) use hardware::Detail;
+pub(crate) mod market;
 mod materials;
 pub(crate) mod motion;
 pub(crate) mod orchard;
@@ -358,6 +359,7 @@ fn mesh(kind: Piece) -> (Mesh, Option<Mesh>) {
     (m.mesh(), moving.surfaces().next().map(|(_, mesh)| mesh))
 }
 pub(crate) struct Fittings {
+    market: market::Market,
     apartment: residence::Apartment,
     junction: caisson::Junction,
     chamber: senate::Furniture,
@@ -390,6 +392,7 @@ impl Fittings {
             }
         }
         Self {
+            market: market::Market::new(meshes),
             apartment: residence::Apartment::new(meshes, materials),
             junction: caisson::Junction::new(meshes, materials),
             chamber: senate::Furniture::new(meshes, materials),
@@ -509,6 +512,7 @@ impl Fittings {
             ));
         }
         let custom = match site.map(|s| s.area()) {
+            Some(Area::Market) => self.market.install(entity, fit, pos, &self.finish),
             Some(Area::Residence) => self.apartment.install(entity, fit, pos),
             Some(Area::Assembly) => self.chamber.install(entity, fit, pos),
             Some(Area::Tunnels) => self.junction.install(entity, fit, pos),
