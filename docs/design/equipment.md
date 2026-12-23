@@ -24,9 +24,38 @@ Open an agent's file at headquarters, or squad review before a mission, and pres
 
 - **Everyone starts with a carbine, knife and vest.** Without a knife, melee is an unarmed strike: 2 damage to people or parts, and it knocks out instead of killing ([ADR 0027](../decisions/0027-unconscious-bleeding-out-and-captives.md)).
 - **Guard and shots at walls use the main weapon.** The sidearm only shoots people.
-- **Armour stops attacks and blasts.** Fire, falls and slams go straight to HP.
+- **Armour stops attacks and blasts,** the baton included. Fire, falls and slams go straight to HP. It does not stop the throw from a Vatborn's blow, and a shot it stops still counts as a hit for the shooter's aim.
 - **Stores are placeholders.** The gear of an agent who dies or goes missing returns to them, and armour is whole again for the next mission. Repair costs and losing gear come with recovery.
 - **The Morning Shift, the studies and the standalone trials keep the old issue:** a carbine, a knife and a baton, with no armour. So do missions already under way in an older save.
+
+## The equipment screen
+
+**Not built.** Clement agreed on 2026-12-24 to the figure with slots around it, cards with pictures, research adding cards, and building this before belt items. The finer rules and the open points below are proposals. Clement expects equipment to have its own art, because gear comes out of research. The playable sheet is a text list with one key for each of nine items, so it has no room for pictures or for anything new. This screen replaces it before belt items are added.
+
+It is the [equipment requisition slip](art-direction.md#interface-as-paperwork) in the agent's file: cream paper, a picture for each item and the agent's name at the top.
+
+| Part | What it shows |
+| --- | --- |
+| **Agent** | A full figure in the middle, wearing the chosen armour and holding the chosen main weapon. Left and right change agent |
+| **Slots** | One frame for each built slot around the figure, with the picture and name of what is in it. An empty slot shows an outline. Belt and backpack frames appear when those rules are built |
+| **Cards** | Pick a slot to see only the items that fit it. Each card has a picture, the name, what it does in one line and how many are left |
+| **Difference** | The card under the cursor shows what would change against the item in the slot, such as damage, AP and noise |
+
+**Rules for the screen** (proposed)
+
+- **Items come from the stores, not from a fixed list.** The cards show what the Bureau owns. An item with none left stays visible and says who is carrying it.
+- **Research and deals add cards.** Finishing a project, buying a licence or recovering gear adds the item, and its card is marked new until someone opens it. An item nobody has found is not listed or hinted at. This needs the armoury below, because no research unlocks gear yet.
+- **One picture for each item, used everywhere.** The research page, the equipment screen, the Catalogue and the battle use the same picture. A research project can show its item before the project is finished.
+- **The faction shows on the card.** Its crest marks who supplies the item, so the choice stays [political](#principles).
+- **Placeholders are drawn silhouettes,** one for each item, until its art exists. Missing art never hides an item or its name.
+- **Keyboard and mouse both work.** Arrows move between slots and cards, Enter equips and Esc goes back. Number keys no longer stand for items, because the list will grow.
+- **Text stays readable without the picture,** and the screen fits a 640 x 480 window by showing the slots first and the cards after one is picked.
+
+**What stays the same.** Slots, stock counts, saved choices and the item names in saves do not change, so the new screen needs no new save version.
+
+**After belt items:** named loadouts that can be saved and given to another agent.
+
+**Still open:** the art style and size of item pictures, and whether the figure is a portrait or the tactical model.
 
 ## Principles
 
