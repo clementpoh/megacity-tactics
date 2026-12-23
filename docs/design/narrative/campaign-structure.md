@@ -67,6 +67,6 @@ Provisional. The campaign must stay fun to the last mission. The warning case is
 - **Fewer, distinct missions.** Small incidents can be handed to Pax Mutual or resolved without a battle, at a political cost, so the player fights only what is worth fighting. Calendar anchors are the set pieces.
 - **Budget mission length, not headcount.** Late missions may field more enemies if better gear makes them quick to kill; a horde of weak foes can feel powerful. What must stay short is total mission time, so enemy turns resolve fast (grouped or quick moves) even when many enemies act.
 - **Late difficulty from constraints.** Witnesses, collateral, civilians and fragile infrastructure make missions harder without making turns slower.
-- **New tech gives new verbs.** Hybrid tech changes how the player plays (for example clouding witnesses' memories or seeing through walls), not just bigger numbers.
+- **New tech gives new verbs.** Hybrid tech changes how the player plays (for example clouding witnesses' memories or walking through paired doors), not just bigger numbers.
 - **Logistics stay abstract.** Energy cells and metal are a per-mission budget; no ammo counting between missions.
 - **A short campaign** that ends before the pattern wears out. 20 to 30 hours is a guess, not validated.

@@ -38,13 +38,16 @@ Adopt [Inspect, Research, Share and Preserve](../design/evidence.md#actions-can-
 
 Clement (2026-12-22): "you should be able to get researchable technology from each of the aliens you capture/dissect". The draft web had a study for nine of the fourteen kinds in the [roster](../design/enemies.md#shape-of-the-roster) and a technology for eight.
 
-- **Every kind has one study and one technology.** The study gives a finding about the creature. The technology is a hybrid, so it still needs a finished human parent and still gives a new verb, not a bigger number.
+- **Every kind has one study and one technology.** The study gives a finding about the creature. The technology is a hybrid, so it still needs a finished human parent.
 - **A body or sample is enough.** Kinds that leave no body use the evidence they do leave.
 - **A live specimen adds a second finding** to the same study. Every enemy with hit points can be captured from the first meeting ([ADR 0027 amendment](0027-unconscious-bleeding-out-and-captives.md#amendment-2026-12-22-every-enemy-can-be-captured)).
 
-Alternatives: letting a study give its technology directly would save the six new hybrids, but it drops the human half that ties research to the factions. Requiring a live capture for the technology would make the riskier fight compulsory, when it should be a choice.
+- **The creature names the field** (Clement, 2026-12-23: the Bulwark "should lead to better materials technology and better armour"). What makes a creature dangerous decides what its technology is about. The first set, drafted the day before, was mostly gadgets with no clear link to the creature.
+- **Better gear is allowed.** This relaxes the original rule for hybrids, "new verbs rather than bigger numbers". Better armour is a bigger number, but it should still change how the squad plays: Bulwark plate protects like heavy armour without slowing the wearer.
 
-The projects are listed in [Technology by creature](../design/research.md#technology-by-creature). The draft grows from 41 projects to 52. Vatborn tissue (U3) and the heat organ study (U8) are playable.
+Alternatives: letting a study give its technology directly would save the new hybrids, but it drops the human half that ties research to the factions. Requiring a live capture for the technology would make the riskier fight compulsory, when it should be a choice.
+
+The projects are listed in [Technology by creature](../design/research.md#technology-by-creature). The draft grows from 41 projects to 53. Vatborn tissue (U3) and the heat organ study (U8) are playable.
 
 ## Consequences
 
