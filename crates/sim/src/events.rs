@@ -65,6 +65,14 @@ pub enum Event {
     Watching {
         unit: UnitId,
     },
+    /// An agent went down on one knee (ADR 0052).
+    Knelt {
+        unit: UnitId,
+    },
+    /// An agent stood up from one knee, on an order or to walk.
+    Rose {
+        unit: UnitId,
+    },
     Reaction {
         unit: UnitId,
         target: UnitId,

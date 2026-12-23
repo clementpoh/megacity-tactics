@@ -474,7 +474,8 @@ fn item(sim: &BattleSim, memory: &FogMemory, actor: &Unit, cmd: Command) -> Item
                 Icon::Stairs
             },
             "Move",
-            b.movement_cost(g, actor.id(), actor.pos(), to).unwrap_or(0),
+            b.movement_cost(g, actor.id(), actor.pos(), to)
+                .map_or(0, |cost| cost + b.rise_units(actor.id())),
         ),
         _ => {
             let (_, _, mode) = cmd.unit_shot().expect("context action");
@@ -584,7 +585,8 @@ pub(super) fn choices(
                 prev = to;
                 Some(cost)
             })
-            .sum::<Option<u16>>()?;
+            .sum::<Option<u16>>()?
+            + b.rise_units(unit);
         Some(Item {
             icon: Icon::Move,
             name: "Move here",

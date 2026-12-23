@@ -232,6 +232,7 @@ impl Battle {
             self.drop_agent(id);
             self.set_watch(id, 0);
             self.set_haymaker(id, None);
+            self.clear_kneel(id);
             let _ = self.add_condition(id, Status::Prone, 1);
             e.events.push(Event::Prone { unit: id });
         }
@@ -293,6 +294,9 @@ impl Battle {
     ) -> Step {
         if !self.movable(from) {
             return Step::Stop;
+        }
+        if let Some(id) = self.occupant(from).map(Unit::id) {
+            self.clear_kneel(id);
         }
         let rail = g.rail_to(from, to);
         let corner = crate::path::corner_blocked(g, from, to);

@@ -96,8 +96,8 @@ impl Battle {
             u.hp = 0;
             u.reactions = 0;
             u.wounded = true;
-            u.conditions
-                .retain(|c| !matches!(c.status, Status::KnockedDown | Status::Prone));
+            // Burning is the only condition that outlasts standing.
+            u.conditions.retain(|c| c.status == Status::Burning);
             u.down = Some(Down::Bleeding(BLEED_OUT_TURNS));
             effects.events.push(Event::Bleeding { unit: id });
             if self.active() == Some(id) {

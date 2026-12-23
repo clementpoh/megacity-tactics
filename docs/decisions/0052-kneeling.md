@@ -1,13 +1,13 @@
 # 0052: Kneeling
 
-- Status: proposed
+- Status: accepted, built
 - Date: 2026-12-23
 
 Numbers in this record are tunable placeholders. Changing one needs no new ADR.
 
 ## Context
 
-Clement, 2026-12-23: "xcom apocalypse had kneeling and crawling, what do you think?" He agreed to a draft of a kneeling rule. Nothing here is built.
+Clement, 2026-12-23: "xcom apocalypse had kneeling and crawling, what do you think?" He agreed to a draft of a kneeling rule. On 2026-12-24 he accepted it as recommended and asked for it to be built: melee always hits a kneeling agent, and only agents kneel for now.
 
 Cover is automatic (ADR 0040): it depends on what stands between shooter and target, and an idle agent beside cover crouches as a visual cue with no effect. Until human patrols carry guns, nothing shoots at the squad, so a smaller target has no value. The pistol on section patrols is the condition for building this.
 
@@ -27,7 +27,8 @@ Cover is automatic (ADR 0040): it depends on what stands between shooter and tar
 | The agent's own shots, Guard included | +10 to hit |
 | Shots at the agent from two or more cells away | −15 to hit, added to cover |
 | Melee against the agent | Always lands, as if from a flank |
-| Walking, climbing, shoving, carrying | Stand first |
+| Walking and climbing | The agent stands up first, as part of the order |
+| Shoving, pulling, carrying or setting down | Refused until the agent stands |
 
 - **Standing costs half an AP.** An order to walk includes it, and the route preview shows the total.
 - **Turning still costs half an AP.** Sight, facing and range do not change, and neither does which part counts as cover.
@@ -50,7 +51,7 @@ Kneeling is a way to hold a position, not a way to deal more damage. Over four t
 ## Showing it
 
 - Kneeling needs a pose nobody can confuse with the automatic crouch: one knee on the floor, weapon shouldered. The crouch beside cover stays a shallow hunch.
-- Add a **Kneeling** state tag beside the health pips, and "Kneeling" as its own line in the shot breakdown for both sides.
+- Add a **Kneeling** state tag beside the health pips, and "Kneeling" as its own line in the agent's shot breakdown. The game has no forecast of enemy shots, so the button's hint states the −15. Add a matching line for the target when enemies can kneel.
 - Put Kneel and Stand on one key, because an agent can only do one of them.
 
 ## Consequences
@@ -59,8 +60,3 @@ Kneeling is a way to hold a position, not a way to deal more damage. Over four t
 - Two postures that look alike would teach the wrong rule. If a playtest shows players reading the automatic crouch as kneeling, drop the crouch.
 - Kneeling becomes a command in the mission journal and part of the state hash. Earlier recordings never contain it.
 - The strongest use is kneel, then Guard, behind cover. Watch whether that becomes the answer to every fight. If it does, raise the cost to stand before lowering the bonus.
-
-## Questions for Clement
-
-1. Is **always hit in melee** the right price, or should kneeling only cost AP?
-2. Should the first version let **armed enemies** kneel too?

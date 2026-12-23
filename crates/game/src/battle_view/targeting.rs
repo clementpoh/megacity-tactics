@@ -401,6 +401,9 @@ pub(super) fn target(
     if parts.spotting > 0 {
         practice.push_str(&format!("   Spotter +{}", parts.spotting));
     }
+    if parts.kneeling > 0 {
+        practice.push_str(&format!("   Kneeling +{}", parts.kneeling));
+    }
     let mut risk = risk;
     if let Some(throw) = fling_risk(overlay, grid, battle, memory, agent, victim) {
         risk.push('\n');
@@ -1177,6 +1180,16 @@ mod tests {
                 .any(|l| l.dashed && l.from == agent.pos() && l.to == at(3, 5))
         );
         assert_eq!(hash, sim::replay::state_hash(sim.state()));
+    }
+
+    #[test]
+    fn the_shot_card_says_what_kneeling_changes() {
+        let (mut sim, memory) = scenario(None, Facing::East);
+        let (aim, _) = inspect(&sim, &memory);
+        assert!(!aim.text.unwrap().contains("Kneeling"));
+        sim.send(Command::Kneel { unit: UnitId(1) });
+        let (aim, _) = inspect(&sim, &memory);
+        assert!(aim.text.unwrap().contains("Kneeling +10"));
     }
 
     #[test]

@@ -331,4 +331,13 @@
     <circle cx="17.6" cy="14.8" r="4.4" stroke-width="2.4"/>
     <path stroke-width="2.2" d="M8.2 8.2A5.4 5.4 0 0 1 15.8 8.2"/>
   </g>
+  <g id="Kneel" transform="translate(90 398) scale(1.66666667)">
+    <circle cx="10" cy="4.4" r="2.9" fill="white" stroke="none"/>
+    <path stroke-width="3" d="M9.8 10V15H17V21.4M9.8 15L7.6 21.2H3"/>
+  </g>
+  <g id="Stand" transform="translate(134 398) scale(1.66666667)">
+    <circle cx="8" cy="4.4" r="2.9" fill="white" stroke="none"/>
+    <path stroke-width="3" d="M8 10V15L5.4 21.6M8 15L10.8 21.6"/>
+    <path stroke-width="2.4" d="M18.4 20V6M14.8 9.6L18.4 6L22 9.6"/>
+  </g>
 </svg>

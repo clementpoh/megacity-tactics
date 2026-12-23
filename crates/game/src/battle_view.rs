@@ -565,6 +565,35 @@ fn cross_level(sim: &BattleSim) -> Option<Command> {
         .map(|to| Command::Move { unit, to })
 }
 
+/// What the Kneel or Stand button does and costs.
+fn posture_hint(kneeling: bool) -> String {
+    let rise = terrain::ap(sim::battle::RISE_UNITS);
+    if kneeling {
+        format!("Stand · {rise}\nWalking stands up first")
+    } else {
+        format!(
+            "Kneel · {} AP · stand {rise}\nYour shots +{} · Shots at you −{} from {}+ tiles\nMelee always hits you",
+            sim::battle::KNEEL_AP,
+            sim::ranged::KNEEL_AIM,
+            sim::ranged::KNEEL_PENALTY,
+            sim::ranged::KNEEL_RANGE,
+        )
+    }
+}
+
+/// Kneel, or stand up again: an agent can only ever do one of them (ADR 0052).
+fn posture_order(sim: &BattleSim, unit: UnitId) -> Command {
+    let kneeling = sim
+        .battle()
+        .and_then(|b| b.unit(unit))
+        .is_some_and(sim::battle::Unit::kneeling);
+    if kneeling {
+        Command::Stand { unit }
+    } else {
+        Command::Kneel { unit }
+    }
+}
+
 /// Battle shortcuts and HUD buttons share the same commands.
 pub fn end_turn_and_delay_keys(
     keys: Keyboard,
@@ -579,6 +608,9 @@ pub fn end_turn_and_delay_keys(
         sim.send(Command::EndTurn);
     } else if pressed == Some(hud::Action::Watch) {
         sim.send(Command::Watch { unit: active });
+    } else if pressed == Some(hud::Action::Kneel) {
+        let order = posture_order(&sim, active);
+        sim.send(order);
     } else if keys.pressed(Bind::Cross) {
         if let Some(c) = cross_level(&sim) {
             sim.send(c);
@@ -1244,6 +1276,8 @@ fn unit_status(battle: &Battle, u: &sim::battle::Unit) -> String {
         parts.push("knocked down".to_string());
     } else if battle.has_status(u.id(), Status::Prone) {
         parts.push(format!("prone · stand {} AP", sim::battle::STAND_AP));
+    } else if u.kneeling() {
+        parts.push("kneeling".into());
     }
     parts.join(", ")
 }
@@ -1274,6 +1308,8 @@ fn unit_symbols(battle: &Battle, u: &sim::battle::Unit) -> Vec<(Symbol, Option<u
         symbols.push((Symbol::KnockedDown, None));
     } else if battle.has_status(u.id(), Status::Prone) {
         symbols.push((Symbol::Prone, None));
+    } else if u.kneeling() {
+        symbols.push((Symbol::Kneeling, None));
     }
     symbols
 }
@@ -1374,6 +1410,7 @@ pub fn explain(refusal: StepError) -> &'static str {
             BattleError::Unavailable => "Control unavailable or door already open.",
             BattleError::HandsFull => "Set the patient down first.",
             BattleError::ResistsShove => "Too heavy to shove.",
+            BattleError::Kneeling => "Stand up first.",
             BattleError::NotActive => "It is not that unit's turn.",
             BattleError::UnknownUnit => "That unit is not in the battle.",
             BattleError::NotEnoughAp => "Not enough AP.",
@@ -2670,10 +2707,12 @@ fn dress_markers(
                 let idle = resting && unit.side() == Side::Squad;
                 // Someone with a gun uses cover. Nobody else on that side does.
                 let brace = resting
+                    && !unit.kneeling()
                     && (idle || unit.weapon().is_some())
                     && active != Some(marker.0)
                     && targeting::beside_cover(sim.state().grid(), unit.pos());
                 stance.ready(idle && aiming.is_some(), brace, time.delta_secs());
+                stance.kneel(resting && unit.kneeling(), time.delta_secs());
             }
             let offset = playback
                 .flight(marker.0, sim.storey())
@@ -2847,6 +2886,14 @@ fn mouse_click(
         } else if !menu.cycle(&sim, &memory, &names, &mut aim) {
             aim.text = Some("No visible enemies".into());
         }
+        return;
+    }
+    if input.hovered == Some(hud::Action::Kneel)
+        && let Some(unit) = squad_active(&sim)
+        && let Some(actor) = sim.battle().and_then(|b| b.unit(unit))
+    {
+        aim.revision = Some((sim.generation(), sim.version()));
+        aim.text = Some(posture_hint(actor.kneeling()));
         return;
     }
     if let Some(action @ (hud::Action::Watch | hud::Action::Target)) = input.hovered

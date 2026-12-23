@@ -29,6 +29,7 @@ bindings! {
         Cross: KeyX => "Stairs or lift",
         Delay: KeyT => "Delay turn",
         Watch: KeyG => "Guard",
+        Kneel: KeyK => "Kneel or stand",
         End: Space => "End turn",
         Left: KeyQ => "Face left",
         Right: KeyE => "Face right",

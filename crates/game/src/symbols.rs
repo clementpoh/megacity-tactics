@@ -76,6 +76,7 @@ sheet! {
         EvidenceRoom,
         ContainmentRoom,
         Restrained,
+        Kneeling,
     }
 }
 

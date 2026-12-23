@@ -28,7 +28,7 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 28;
+const VERSION: u8 = 29;
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "TrialKind", rename_all = "snake_case")]
 enum TrialKindDef {
@@ -620,6 +620,14 @@ enum CommandDef {
         target: UnitId,
     },
     Watch {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+    },
+    Kneel {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+    },
+    Stand {
         #[serde(with = "UnitIdDef")]
         unit: UnitId,
     },
@@ -1488,6 +1496,8 @@ mod targeting_recordings {
             Command::QuickShot { unit, target },
             Command::AimedShot { unit, target },
             Command::Watch { unit },
+            Command::Kneel { unit },
+            Command::Stand { unit },
             Command::Shoot { unit, target },
             Command::ShootPart {
                 unit,

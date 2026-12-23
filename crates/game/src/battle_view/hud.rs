@@ -68,6 +68,7 @@ pub(super) enum Action {
     Mode(ShotMode),
     Target,
     Watch,
+    Kneel,
     Delay,
     End,
     Focus,
@@ -90,6 +91,7 @@ impl Action {
             Self::Log => Bind::Log,
             Self::Target => Bind::Target,
             Self::Watch => Bind::Watch,
+            Self::Kneel => Bind::Kneel,
             Self::Delay => Bind::Delay,
             Self::End => Bind::End,
             Self::Objective => Bind::Objective,
@@ -130,6 +132,7 @@ pub(super) fn shortcut(keys: &Keyboard) -> Option<Action> {
         Action::Mode(ShotMode::Standard),
         Action::Mode(ShotMode::Aimed),
         Action::Watch,
+        Action::Kneel,
         Action::Help,
         Action::Log,
         Action::Target,
@@ -204,7 +207,7 @@ pub(super) fn input(
 }
 
 /// Below this width the civic panel sits below the initiative strip.
-const STACKED_WIDTH: f32 = 740.;
+const STACKED_WIDTH: f32 = 800.;
 
 /// Restore the opening shot on launch/restart. During a turn the player
 /// owns the camera, including zoom and yaw when recentering on the agent.
@@ -564,7 +567,13 @@ impl HudAssets {
             ))
             .with_children(|p| {
                 let contents = |p: &mut ChildSpawnerCommands| {
-                    if let Some(icon) = Icon::binding(binding) {
+                    // The Kneel key also stands an agent up, and shows which it will do.
+                    let icon = if title == "Stand" {
+                        Some(Icon::Stand)
+                    } else {
+                        Icon::binding(binding)
+                    };
+                    if let Some(icon) = icon {
                         self.icon(p, icon, size, color);
                     }
                     if !stacked {
@@ -1518,7 +1527,7 @@ impl Layout<'_> {
     fn footer(&self, commands: &mut Commands, battle: &Battle) {
         let f = self.assets;
         let m = self.margin;
-        // Leave room for the agent panel and all six action buttons.
+        // Leave room for the agent panel and all seven action buttons.
         // Long rebound shortcuts need more space than single-letter defaults.
         let defaults = Bindings::default();
         let extra: usize = [
@@ -1526,6 +1535,7 @@ impl Layout<'_> {
             Bind::Log,
             Bind::Target,
             Bind::Watch,
+            Bind::Kneel,
             Bind::Delay,
             Bind::End,
             Bind::Focus,
@@ -1536,8 +1546,8 @@ impl Layout<'_> {
         })
         .sum();
         let available = self.state.size.x - extra as f32 * 8.;
-        let t = self.tight || available < 1280.;
-        let narrow = available < 1060.;
+        let t = self.tight || available < 1410.;
+        let narrow = available < 1150.;
         let layout = if narrow {
             ButtonLayout::Stacked
         } else if t {
@@ -1647,8 +1657,9 @@ impl Layout<'_> {
             .spawn(plate(Node {
                 bottom: px(m),
                 right: px(m),
-                padding: UiRect::all(px(7)),
-                ..row(6.)
+                // Seven buttons just fit a phone-width window.
+                padding: UiRect::all(px(if available < 480. { 4 } else { 7 })),
+                ..row(if available < 480. { 2. } else { 6. })
             }))
             .with_children(|p| {
                 f.button(
@@ -1675,6 +1686,10 @@ impl Layout<'_> {
                     if active.is_some_and(|u| u.weapon().is_some() && !battle.carrying(u.id())) {
                         f.button(p, Action::Target, &self.state.keys, "Target", layout);
                         f.button(p, Action::Watch, &self.state.keys, "Guard", layout);
+                    }
+                    if let Some(u) = active.filter(|u| !battle.carrying(u.id())) {
+                        let title = if u.kneeling() { "Stand" } else { "Kneel" };
+                        f.button(p, Action::Kneel, &self.state.keys, title, layout);
                     }
                     f.button(p, Action::Delay, &self.state.keys, "Delay", layout);
                     f.button(p, Action::End, &self.state.keys, "End turn", layout);

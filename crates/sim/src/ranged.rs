@@ -21,6 +21,12 @@ pub const HALF_COVER: u8 = 20;
 /// Lost accuracy from full cover (a concrete, metal or wood wall).
 pub const FULL_COVER: u8 = 40;
 
+/// Gained accuracy for a kneeling shooter (ADR 0052).
+pub const KNEEL_AIM: u8 = 10;
+/// Lost accuracy against a kneeling target at `KNEEL_RANGE` or further.
+pub const KNEEL_PENALTY: u8 = 15;
+pub const KNEEL_RANGE: u16 = 2;
+
 /// A weapon's fixed numbers. Damage is fixed per weapon (ADR 0023).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Weapon {
@@ -137,6 +143,9 @@ pub struct Modifiers {
     pub cover: Cover,
     pub reaction: u8,
     pub height: u8,
+    /// The shooter's own kneel, and the target's.
+    pub kneeling: u8,
+    pub low_target: u8,
 }
 
 impl Modifiers {
@@ -150,6 +159,8 @@ impl Modifiers {
             - i32::from(self.cover.penalty())
             - i32::from(self.reaction)
             + i32::from(self.height)
+            + i32::from(self.kneeling)
+            - i32::from(self.low_target)
     }
     pub fn chance(self) -> u8 {
         self.raw().clamp(i32::from(MIN_HIT), i32::from(MAX_HIT)) as u8
@@ -169,6 +180,8 @@ fn modifiers(weapon: &Weapon, range: u16, cover: Cover, watch: bool, higher: boo
         cover,
         reaction: if watch { REACTION_PENALTY } else { 0 },
         height: if higher { HEIGHT_BONUS } else { 0 },
+        kneeling: 0,
+        low_target: 0,
     }
 }
 
@@ -178,6 +191,19 @@ pub enum AimError {
     Range { distance: u16, limit: u16 },
     Facing,
     Blocked(Obstruction),
+}
+
+/// What a target on one knee costs a shooter this far away.
+fn low_target(kneeling: bool, range: u16) -> u8 {
+    if kneeling && range >= KNEEL_RANGE {
+        KNEEL_PENALTY
+    } else {
+        0
+    }
+}
+
+fn steady(shooter: &Unit) -> u8 {
+    if shooter.kneeling() { KNEEL_AIM } else { 0 }
 }
 
 fn distance(a: GridPos, b: GridPos) -> u16 {
@@ -246,6 +272,8 @@ pub fn shot_details(
     let range = distance(from, to);
     let (cover, at) = cover_source(grid, to, from);
     let mut parts = modifiers(&weapon, range, cover, false, from.z > to.z);
+    parts.kneeling = steady(attacker);
+    parts.low_target = low_target(target.kneeling(), range);
     // Keep the protecting part intact for the miss and collateral forecast.
     if mode == ShotMode::Aimed && attacker.has_knack(crate::soldiers::Knack::Deadeye) {
         parts.deadeye = cover.penalty() / 2;
@@ -275,13 +303,16 @@ pub(crate) fn chance_from(
     weapon: &Weapon,
     from: GridPos,
     to: GridPos,
+    kneeling: bool,
 ) -> Option<u8> {
     let range = distance(from, to);
     if range > weapon.max_range.min(SIGHT_RADIUS) || trace(grid, from, to).is_err() {
         return None;
     }
     let cover = cover_against(grid, to, from);
-    Some(hit_chance(weapon, range, cover, false, from.z > to.z))
+    let mut parts = modifiers(weapon, range, cover, false, from.z > to.z);
+    parts.low_target = low_target(kneeling, range);
+    Some(parts.chance())
 }
 
 /// A watch shot is prepaid. Apply the penalty before clamping.
@@ -535,6 +566,7 @@ pub fn terrain_chance(actor: &Unit, at: GridPos) -> Option<u8> {
         false,
         actor.pos().z > at.z,
     );
+    m.kneeling = steady(actor);
     if let Some(s) = actor.soldier() {
         m.aim = s.aim;
         m.proficiency = s.proficiency.bonus(ShotMode::Standard);
