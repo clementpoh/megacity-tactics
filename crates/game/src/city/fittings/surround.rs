@@ -71,7 +71,9 @@ pub(crate) fn show_surround(
         Works if site.area() == Area::Tunnels => palette.piece(Skin::Marble),
         Works => palette.piece(Skin::Concrete),
         Residential => assets.fittings.finish.clone(),
-        Arcade if site.area() == Area::Market => assets.fittings.finish.clone(),
+        Garden | Arcade if matches!(site.area(), Area::Hospital | Area::Market) => {
+            assets.fittings.finish.clone()
+        }
         Garden | Arcade => palette.piece(Skin::Porcelain),
         Civic => palette.piece(Skin::Marble),
     };
@@ -178,6 +180,23 @@ pub(crate) fn show_surround(
             i,
             address.wrapping_add(i * 7),
         );
+        if site.area() == Area::Hospital {
+            let n = Some(radial(yaw));
+            for point in ward::sconces(i == 0) {
+                commands.spawn((
+                    PointLight {
+                        color: color(0xffb650),
+                        intensity: 8500.,
+                        range: 1.63,
+                        radius: 0.18,
+                        ..default()
+                    },
+                    Transform::from_translation(transform.transform_point(point)),
+                    Edge(n),
+                    visible(n),
+                ));
+            }
+        }
         if let Some(lamps) = &lamps {
             let n = Some(radial(yaw));
             commands.spawn((
@@ -415,7 +434,7 @@ fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, quarter: 
         SHADE.tint(0xb6a086)
     };
     base.block(v(0., -0.19, -12.09), v(24., 0.51, 0.18), 0., BRASS);
-    if site.area() == Area::Residence {
+    if matches!(site.area(), Area::Residence | Area::Hospital) {
         residence::skyline(high);
     } else if site.area() == Area::Market {
         market::sky(high);
@@ -473,6 +492,8 @@ fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, quarter: 
             base.block(p + v(0., 0.095, -0.31), v(3.4, 0.035, 0.16), 0., hue);
             if site.area() == Area::Glasshouse {
                 glasshouse::bay(base, high, p, j);
+            } else if site.area() == Area::Hospital {
+                ward::bay(base, high, p, j);
             } else if site.area() == Area::Market {
                 market::bay(base, high, p, j);
             } else {
@@ -682,8 +703,8 @@ fn bay(m: &mut Batch, roof: &mut Batch, p: Vec3, area: Area, j: i32, quarter: u3
         roof.drum(sill + v(-1.38, 0.14, 1.), 0.23, 0.153, 2.59, 16, IVORY);
         cornice(roof, sill, area);
     }
-    if matches!(area, Area::Hospital | Area::Factory) && j.abs() != 2 {
-        work_bay(m, roof, p, area, j);
+    if area == Area::Factory && j.abs() != 2 {
+        factory_bay(m, roof, p, j);
         return;
     }
     // Break the rhythm of the street frontage with a shared recess
@@ -839,56 +860,26 @@ fn bay(m: &mut Batch, roof: &mut Batch, p: Vec3, area: Area, j: i32, quarter: u3
     }
 }
 
-fn work_bay(m: &mut Batch, roof: &mut Batch, p: Vec3, area: Area, j: i32) {
-    if area == Area::Hospital {
-        let bed = p + v(-0.28, 0., -2.2);
-        m.block(bed + up(0.34), v(0.97, 0.49, 1.86), 0., IRON);
-        m.block(bed + up(0.64), v(1.06, 0.16, 2.04), 0., IVORY);
-        m.block(bed + v(0., 0.747, -0.69), v(0.84, 0.17, 0.5), 0., STONE);
+fn factory_bay(m: &mut Batch, roof: &mut Batch, p: Vec3, j: i32) {
+    m.block(p + v(0., 0.45, -1.85), v(3.4, 0.68, 1.13), 0., IRON);
+    for i in 0..12 {
         m.block(
-            bed + v(0., 0.748, 0.24),
-            v(1.07, 0.085, 1.37),
+            p + v(i as f32 * 0.28 - 1.54, 0.8, -1.85),
+            v(0.205, 0.1, 1.09),
             0.,
-            work::PLUM,
+            SHADE,
         );
-        m.block(bed + v(0., 0.797, 0.6), v(1.08, 0.03, 0.12), 0., IVORY);
-        let tray = bed + v(1., 0., -0.56);
-        m.block(tray + up(0.45), v(0.62, 0.74, 0.62), 0., IVORY);
-        m.disk(tray + up(0.83), 0.128, 0.231, COPPER);
-        roof.block(p + v(-1.26, 2.38, -2.11), v(0.066, 0.07, 2.83), 0., BRASS);
-        for i in 0..if j > 0 { 6 } else { 11 } {
-            roof.block(
-                p + v(
-                    -1.26 + (i % 2) as f32 * 0.055,
-                    1.4,
-                    -3.32 + i as f32 * 0.231,
-                ),
-                v(0.09, 1.93, 0.24),
-                0.,
-                if i % 2 == 0 { COPPER } else { GLASS },
-            );
-        }
-    } else {
-        m.block(p + v(0., 0.45, -1.85), v(3.4, 0.68, 1.13), 0., IRON);
-        for i in 0..12 {
-            m.block(
-                p + v(i as f32 * 0.28 - 1.54, 0.8, -1.85),
-                v(0.205, 0.1, 1.09),
-                0.,
-                SHADE,
-            );
-        }
-        let parcel = p + v(j as f32 * 0.24, 1.18, -1.85);
-        m.block(parcel, v(0.91, 0.65, 0.71), 0., CLAY);
-        m.block(parcel, v(0.12, 0.67, 0.72), 0., STONE);
-        for s in [-1., 1.] {
-            roof.block(p + v(s * 1.48, 1.62, -1.86), v(0.19, 3.15, 0.32), 0., IRON);
-        }
-        roof.block(p + v(0., 3.04, -1.86), v(3.46, 0.32, 0.42), 0., LIGHT);
-        roof.block(p + v(0., 2.76, -1.86), v(0.69, 0.32, 0.48), 0., IRON);
-        roof.disk(p + v(0., 2.17, -1.86), 0.058, 0.47, BRASS);
-        roof.disk(p + v(0., 2.09, -1.86), 0.32, 0.13, CLAY);
     }
+    let parcel = p + v(j as f32 * 0.24, 1.18, -1.85);
+    m.block(parcel, v(0.91, 0.65, 0.71), 0., CLAY);
+    m.block(parcel, v(0.12, 0.67, 0.72), 0., STONE);
+    for s in [-1., 1.] {
+        roof.block(p + v(s * 1.48, 1.62, -1.86), v(0.19, 3.15, 0.32), 0., IRON);
+    }
+    roof.block(p + v(0., 3.04, -1.86), v(3.46, 0.32, 0.42), 0., LIGHT);
+    roof.block(p + v(0., 2.76, -1.86), v(0.69, 0.32, 0.48), 0., IRON);
+    roof.disk(p + v(0., 2.17, -1.86), 0.058, 0.47, BRASS);
+    roof.disk(p + v(0., 2.09, -1.86), 0.32, 0.13, CLAY);
 }
 
 fn rails(rail: &mut Batch, p: Vec3) {

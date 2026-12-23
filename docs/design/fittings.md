@@ -168,6 +168,21 @@ ffmpeg -framerate 30 -i /tmp/pump-scale/%04d.png -frames:v 390 -c:v libx264 -pix
 | Front 0000–0003 | Check the upper deck and timber square, then the same scale before and after damage. |
 | Live 0000–0002 | Check normal deployment with fog and HUD, then the revealed terrain before and after rotation. |
 
+### East Ward visual study
+
+Run `cargo run -- --section east-ward` for the [hospital rescue](playtests/east-ward.md). The [three paintings](../../art/concepts/east-ward/README.md) put two petrol-green lines in the ivory floor. The previous green paving and plum runner made the entrance look like the research laboratory in the [entrance audit](playtests/entrances.md). Both hospital wings now share the new floor, opaque ribbed glass and [prescription desk](../../crates/game/src/city/fittings/ward.rs). The upper walkways retain their green deck and brass rails.
+
+A round light hangs over each empty bed beyond the perimeter. The curtains fold around two bends in the rail. Turning the camera cuts the near curtains, skylights and lights away together. The low beds and bedside water stay. On the map, look for the small amber occupancy light over an occasional empty bed. The folded prescription and clipped stack repeat the same stroke in plum ink.
+
+```sh
+cargo run --example calyx_landmarks_check -- /tmp/ward-live 1440 810 ward-live
+cargo run --example calyx_landmarks_check -- /tmp/ward-study 1440 810 ward
+cargo run --example calyx_landmarks_check -- /tmp/ward-film 1440 810 ward-rounds
+ffmpeg -framerate 30 -i /tmp/ward-film/%04d.png -frames:v 330 -c:v libx264 -pix_fmt yuv420p -crf 16 /tmp/ward.mp4
+```
+
+The [live camera](../../crates/game/examples/calyx_landmarks_check/ward.rs) keeps the HUD and fog through deployment, a half turn and Page Up. The study shows all three levels, the entry floor, the gallery, an empty bed, the lift approach and the dispensary before and after damage to the display copy. The 11-second film follows the beds and ends at the two forms. The actual register remains a separate mission objective.
+
 ## Pools and channels
 
 Built-in pools and the Reservoir ward service channels have a bed at −0.090, water at 0.134 and stone coping at 0.200 with a brass strip reaching 0.204. These heights use the same local origin as the furniture. Only the outer edges of a basin have coping. The ripple pattern repeats every four tiles. Each cell keeps its own visibility and electrical effects. Narrow channels carry moving glints along the banks. Spills and charged water have no glints.
@@ -204,6 +219,8 @@ The [Glasshouse nursery](../../crates/game/src/city/fittings/glasshouse.rs) supp
 | Partition | 1.3245 | 1.3245 | Timber |
 | Fern | 1.3436 | 0.4500 | Timber |
 | Ledger | 0.9600 | 0.6880 | Timber |
+| WardGlass | 1.3640 | 1.3440 | Glass |
+| PrescriptionDesk | 0.9805 | 0.5925 | Glass |
 | Ward | 0.9950 | 0.6110 | Chips |
 | Theatre | 1.0000 | 0.6110 | Chips |
 | Rollers | 0.8070 | 0.8070 | Metal |
