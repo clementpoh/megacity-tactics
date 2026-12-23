@@ -11,7 +11,7 @@
 //! Use `catalogue` for the card catalogue with nothing met, then with full creature cards.
 //! Use `playtests` for city and trial controls, including a remapped shortcut.
 //! Use `amarant` to see the Glasshouse deployment and both terrain views.
-//! Use `areas` instead for one front section per area in registry order.
+//! Use `areas` for one front section per area in registry order, or `audit` to hide the HUD.
 //! Frame 0 of each set uses normal fog. Frames 1 and 2 are terrain studies.
 //! Use `cutaways` for the seven studies with fog on throughout. Compare
 //! the opening, a reverse angle toward the squad and explicit Page Up.
@@ -20,6 +20,7 @@
 //! Use `readability` for both wings with fog, reverse views and explicit floor selection.
 //! Use `glasshouse` for fixed street, gallery, overview and damage comparisons.
 //! Use `glasshouse-window` for a staged daylight reveal at 30 fps.
+//! Use `ward` for East Ward close views, `ward-live` for the rescue and `ward-rounds` for the film.
 //! Use `market` and `market-front` for Pump Street, `market-live` for gameplay or `market-scale` for the film.
 //! Use `residence` for the East apartments, `residence-live` for infiltration, or `residence-breakfast` for the film.
 //! Use `caisson` for the lift junction, `caisson-live` for the rescue or `caisson-shift` for the film.
@@ -50,6 +51,8 @@ mod residence;
 mod senate;
 #[path = "calyx_landmarks_check/vigil.rs"]
 mod vigil;
+#[path = "calyx_landmarks_check/ward.rs"]
+mod ward;
 
 use bevy::{
     camera::{RenderTarget, ShadowLodOrigin},
@@ -105,6 +108,11 @@ fn main() {
         std::time::Duration::from_secs_f32(1. / 30.),
     ))
     .add_systems(PostStartup, setup);
+    if matches!(mode.as_deref(), Some("ward" | "ward-rounds")) {
+        ward::setup(&mut app, mode.as_deref() == Some("ward-rounds"));
+        app.run();
+        return;
+    }
     if let Some(mode @ ("market" | "market-front" | "market-scale")) = mode.as_deref() {
         market::setup(&mut app, mode);
         app.run();
@@ -153,6 +161,8 @@ fn main() {
                 .after(bevy::input::InputSystems)
                 .before(bevy::ui::UiSystems::Focus),
         );
+    } else if mode.as_deref() == Some("ward-live") {
+        ward::live(&mut app);
     } else if mode.as_deref() == Some("morning-shift") {
         app.add_plugins(megacity_tactics::battle_view::MorningShiftPlugin)
             .add_systems(PreUpdate, morning_shift.after(bevy::input::InputSystems));
@@ -196,6 +206,7 @@ fn main() {
                 | "amarant"
                 | "sections"
                 | "areas"
+                | "audit"
                 | "cutaways"
                 | "floors"
                 | "finishes"
@@ -237,7 +248,7 @@ fn main() {
                         .map(move |location| sim::city::MissionPlan { location, ..plan })
                 })
                 .collect()
-        } else if mode.as_deref() == Some("areas") {
+        } else if matches!(mode.as_deref(), Some("areas" | "audit")) {
             megacity_tactics::playtest::areas().collect()
         } else {
             megacity_tactics::playtest::sections()
@@ -252,6 +263,12 @@ fn main() {
                 .map(|(_, p)| p)
                 .collect()
         };
+        if mode.as_deref() == Some("audit") {
+            app.add_systems(
+                PostUpdate,
+                hide_hud.before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
+            );
+        }
         app.insert_resource(Tour {
             plans,
             finishes,
@@ -303,6 +320,13 @@ fn main() {
         );
     }
     app.run();
+}
+
+// Keep the ordinary deployment, fog and movement overlays. Only hide the UI roots.
+fn hide_hud(mut roots: Query<&mut Visibility, (With<Node>, Without<ChildOf>)>) {
+    for mut visibility in &mut roots {
+        *visibility = Visibility::Hidden;
+    }
 }
 
 #[derive(Resource)]
