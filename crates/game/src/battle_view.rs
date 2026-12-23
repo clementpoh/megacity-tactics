@@ -285,6 +285,16 @@ impl BattleSim {
         let state = state
             .with_impact_rules(start.impact_rules)
             .with_amphibious_silt(start.amphibious_silt);
+        let state = if start.uses_cover {
+            state
+        } else {
+            state.without_cover_seeking()
+        };
+        let state = if start.counts_unrest {
+            state
+        } else {
+            state.without_unrest()
+        };
         self.begin(
             plan,
             if start.extraction {

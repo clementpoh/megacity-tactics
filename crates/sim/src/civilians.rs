@@ -30,6 +30,11 @@
 //!   the lowest cell (level, then row, then column).
 //! - With no exit reachable, it hides behind the nearest cover from what it fears
 //!   (`hiding`). With none of that either, it steps away from the danger, or stays.
+//! - Someone already standing in a hazard takes the shortest way out of it, through more
+//!   hazard cells if need be, and then flees as usual (`breakout`, ADR 0028). The press
+//!   step out the same way, then go back to filming.
+//! - Every `scrutiny::FLED_PER_SCRUTINY` bystanders who flee off the map draw scrutiny
+//!   (ADR 0028). People the squad sent out do not.
 //! - Witnessing is permanent: leaving the map does not unsee anything.
 //! - Casualties keep their tile and skip the civilian phase until they recover or die.
 //!
@@ -41,6 +46,7 @@
 //! anyone else, so steam blocks their view, but a press witness counts `PRESS_WEIGHT`
 //! times in the cover-up (`Civilian::witness_weight`).
 
+mod breakout;
 mod encoding;
 mod health;
 mod hiding;
@@ -346,6 +352,8 @@ pub struct Crowd {
     pub(crate) persistent_exits: bool,
     // Older dispatches never looked for a hiding place (ADR 0025, amended).
     pub(crate) hides: bool,
+    // Older dispatches kept people inside a hazard and never counted who fled (ADR 0028).
+    pub(crate) unrest: bool,
     /// On the map, sorted by id so every phase processes them in the same order.
     present: Vec<Civilian>,
     /// Left the map by evacuating, in the order they left.
@@ -384,6 +392,7 @@ impl Crowd {
             present,
             persistent_exits: false,
             hides: false,
+            unrest: false,
             evacuated: Vec::new(),
             dead: Vec::new(),
             legacy_injuries: false,
@@ -659,6 +668,16 @@ impl Crowd {
                     break;
                 };
                 let pos = self.present[i].pos;
+                if self.unrest && is_hazard(grid, pos) {
+                    let free = |q: GridPos| {
+                        Some(q) != reserved && !units.contains(&q) && !self.occupies(q)
+                    };
+                    let Some(next) = breakout::step(grid, pos, &free) else {
+                        break;
+                    };
+                    self.walk(grid, i, next);
+                    continue;
+                }
                 if near_chaos(pos) {
                     break;
                 }
@@ -669,16 +688,19 @@ impl Crowd {
                         && !self.occupies(q)
                 };
                 match step_toward(grid, pos, &open, &near_chaos) {
-                    Some(next) => {
-                        if grid.walk_door(next) {
-                            grid.change_door(next);
-                        }
-                        self.present[i].pos = next;
-                    }
+                    Some(next) => self.walk(grid, i, next),
                     None => break,
                 }
             }
         }
+    }
+
+    /// Step onto `next`, opening a door in the way.
+    fn walk(&mut self, grid: &mut TileGrid, i: usize, next: GridPos) {
+        if grid.walk_door(next) {
+            grid.change_door(next);
+        }
+        self.present[i].pos = next;
     }
 
     /// Idle shoppers keep to their stall (ADR 0014): a staying civilian with a home cell
@@ -804,8 +826,16 @@ impl Crowd {
                     self.present[i].destination = None;
                     break;
                 }
+                // A clear route starts with a clear cell, so it is already the shortest way
+                // out of a hazard. Without one, push through (ADR 0028).
                 let next = route
                     .map(|(_, step)| step)
+                    .or_else(|| {
+                        let free = |q: GridPos| !unit_at(q) && !self.occupies(q);
+                        (self.unrest && is_hazard(grid, pos))
+                            .then(|| breakout::step(grid, pos, &free))
+                            .flatten()
+                    })
                     .or_else(|| {
                         self.hides
                             .then(|| step_toward(grid, pos, &open, &refuge))
@@ -816,12 +846,7 @@ impl Crowd {
                     self.present[i].destination = route.map(|(exit, _)| exit);
                 }
                 match next {
-                    Some(next) => {
-                        if grid.walk_door(next) {
-                            grid.change_door(next);
-                        }
-                        self.present[i].pos = next;
-                    }
+                    Some(next) => self.walk(grid, i, next),
                     None => break,
                 }
             }

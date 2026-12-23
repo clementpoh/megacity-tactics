@@ -15,6 +15,10 @@ Clement set the guiding principle for resolving them on 2026-12-17: **things sho
 
 [ADR 0035](0035-mission-consequences.md) adopts section 1 and the accidental injury row of section 3. The prototype now uses 80% frontal melee and 100% flanks. ADR 0036 also adopts the deliberate harm rate for a shove that injures its civilian target. The civilian rules below adopt section 2, the costs in section 3, the civilian effects of fire and electricity in sections 5 and 8, and the wake rule in section 9. Armour, direct attacks on civilians and restraint remain proposals.
 
+### Fleeing and hazards, 2026-12-23
+
+Sections 7 and 8 are built. Bystanders who flee off the map count, in pairs, as they leave. People the squad evacuated and patients carried out do not. Someone standing in a hazard with no clear route takes the shortest way out through it, then flees as usual. The press step out of a hazard the same way and go back to filming. Live water still holds a person for the phase. Earlier recordings and missions in progress keep the old rules.
+
 ### Civilian casualties, 2026-12-21
 
 Civilians have 3 HP. Ordinary impact damage applies once, including strays, each blast, falls, slams and dropped loads. A forced landing on fire or live water inflicts at least 1 damage. A down person occupies their tile, cannot be pushed and takes no actions. [Civilian transport](0027-unconscious-bleeding-out-and-captives.md#civilian-transport-2026-12-21) lets an agent pull or carry them and delays waking until set down. Another damaging impact kills them. Previous witness testimony remains on record.
