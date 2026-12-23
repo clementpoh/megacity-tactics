@@ -1,0 +1,40 @@
+{
+  "created": "2026-12-23T07:20:17+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.3",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/factory/line.txt",
+  "prompt_sha256": "1aa3f1635d209d88973e6476ecead2eb88a7c572edcec921d35797196a44a4ec",
+  "prompt": "Use: A key painting of a civic parcel factory in an optimistic retrofuture city. An industrial building worth visiting, lit by the morning sun.\nScene: A packaging hall among the terraced gardens of a high city. Looking along a long bank of silver rollers at waist height in the left foreground with a single ochre kraft parcel tied twice with deep ultramarine ribbon, a cream shipping slip beneath the knot. The machinery is heavy blue enamel with wide curved orange cheeks and polished hubs. A run of massive burnt orange overhead portal frames spans the line. Above are short cream pendant lamps, dark steel triangular roof trusses and a serrated glazed sawtooth skylight. A pair of distant packers in indigo aprons beside a waist-high work table give scale. Through the far glass, pale stepped towers and trees.\nComposition: Single wide landscape scene from the near end of the roller table. Strong perspective down the working aisle. Repeat the orange gantries in silhouette. Pools of cool shadow interrupted by golden shafts across the slate-blue floor. A strange moment of stillness in an orderly working building.\nFinish: Architectural gouache illustration with a fine tooth of paper, assured broad brush shapes, crisp light catching the edges of machinery, midcentury optimism and restrained colour.\nLight and palette: Pale morning light, deep cobalt enamel, international orange, clean ivory highlights, blue-grey steel. Large simple shapes distinguish the building at small scale.\nExclude: Lettering, words, digits, numbers, signatures, logos, legible print, watermarks, pictograms, hazard signs, interface elements, neon, grime, distressed workers, horror imagery, photography, borders and collage.\nOutput: One 16:9 landscape painting.\n",
+  "inputs": [],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "b4d6bd7ae14f9e25f477fde6ff6c4f15aea5faa6",
+    "branch": "codex/factory-assembly-line",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/factory/line-v1-agy.jpg",
+    "sha256": "2ea511c77b837a960e29cd54c83f031faa8eb5dd75d4c57b8be88c761d17902e",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "0bda087e-31ef-4944-a9db-3349bd823e61",
+    "denied_actions": null,
+    "reply": "Generating image...\n/Users/cpoh/.gemini/antigravity-cli/brain/0bda087e-31ef-4944-a9db-3349bd823e61/civic_parcel_factory_1798010503675.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/0bda087e-31ef-4944-a9db-3349bd823e61/civic_parcel_factory_1798010503675.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}
