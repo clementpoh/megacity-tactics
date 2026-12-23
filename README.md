@@ -129,6 +129,8 @@ To [compare five campaign strategies](docs/design/playtests/campaign-balance.md)
 cargo run --release -p sim --example campaign_balance -- 100 25 1 current > balance.csv 2> stalls.log
 ```
 
+Open **B → Catalogue** to read the Bureau's cards. The carbine and the hazards are there from day one. A creature's card appears once an agent has seen one, and fills in with defeats and finished studies. See [the Catalogue](docs/design/interface/catalogue.md).
+
 Open **B → Knacks** to check each agent's progress. Use **Right** and **Left** to switch between Knacks and the roster. Look for the same icons in action previews to see which abilities apply. The first three milestones each agent reaches become permanent at debrief. Their effects apply automatically from the next mission. See the [knack catalogue](docs/design/knacks.md) for the full list and proposed additions.
 
 | Knack | Earn it with | Effect |

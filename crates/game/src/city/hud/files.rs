@@ -1,9 +1,11 @@
 //! Paper records are views of the same addresses and cases used by dispatch.
 use super::*;
+mod catalogue;
 mod personnel;
 mod returnees;
 mod squad;
 use crate::city::{landmarks, office, skyline};
+pub(in crate::city) use catalogue::{adjacent_card, first_card};
 use sim::{battle::Outcome, sites::Area};
 
 const STOCK: Color = Color::srgb(0.97, 0.93, 0.81);
@@ -997,8 +999,14 @@ impl Layout {
                 };
                 p.spawn(self.label(message, 15., INK, false));
                 p.spawn(self.label("Waiting advances all incident deadlines.", 14., SEAL, true));
-                p.spawn(row(6.)).with_children(|p| {
+                p.spawn(Node {
+                    flex_wrap: FlexWrap::Wrap,
+                    row_gap: px(5),
+                    ..row(6.)
+                })
+                .with_children(|p| {
                     self.control(p, Action::Wait, "Wait a day", None);
+                    self.button(p, Action::Catalogue(first_card(c)), "Catalogue");
                     self.button(p, Action::Back, "City map");
                 });
             });

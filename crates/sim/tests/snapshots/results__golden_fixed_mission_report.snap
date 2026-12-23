@@ -7,6 +7,11 @@ MissionReport {
     field: None,
     soldiers: [],
     assistance: [],
+    encounters: Encounters(
+        {
+            Window: 1,
+        },
+    ),
     outcome: Some(
         SquadWon,
     ),

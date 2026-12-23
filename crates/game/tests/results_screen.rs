@@ -19,6 +19,7 @@ fn report(damage: u32) -> MissionReport {
     };
     MissionReport {
         assistance: vec![],
+        encounters: Default::default(),
         field: None,
         soldiers: vec![],
         outcome: None,

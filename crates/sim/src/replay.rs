@@ -301,6 +301,11 @@ impl SimState {
         }
         call_press(self);
     }
+    pub(crate) fn restart_encounters(&mut self) {
+        if let Some(b) = &mut self.battle {
+            b.restart_encounters(&self.grid);
+        }
+    }
     pub fn press_due(&self) -> Option<u32> {
         self.press_due
     }
@@ -329,6 +334,7 @@ impl SimState {
         battle.notice_horrors(&state.grid);
         battle.scout(&state.grid, None);
         battle.observe_organ(&state.grid);
+        battle.record_sightings(&state.grid);
         state.battle = Some(battle);
         state.district_heat = district_heat;
         // A district already past the threshold has the press waiting: no travel.

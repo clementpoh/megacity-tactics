@@ -87,6 +87,21 @@ impl Campaign {
         self.heat_research
     }
 
+    /// The Catalogue cards this campaign has earned (ADR 0050).
+    pub fn catalogue(&self) -> Vec<crate::catalogue::Entry> {
+        use crate::catalogue::Card;
+        let complete = |research| matches!(research, Research::Complete(_));
+        let mut studied = std::collections::BTreeSet::new();
+        if complete(self.heat_research) {
+            studied.insert(Card::Stoker);
+        }
+        // U3 also explains the Bulwark's grafts (ADR 0046).
+        if complete(self.vatborn_research) {
+            studied.extend([Card::Vatborn, Card::Bulwark]);
+        }
+        crate::catalogue::entries(&self.creatures, &studied)
+    }
+
     pub fn researcher_exposure(&self) -> u8 {
         [self.heat_research, self.vatborn_research, self.assessment]
             .into_iter()
