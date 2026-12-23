@@ -7,7 +7,7 @@ use super::{
 use crate::controls::{Bind, DISTRICTS};
 use crate::keycap::{self, ENTER, ESC, KeyButton, Keycap};
 use crate::results::{FactionNames, MissionResults};
-use crate::symbols::{Crest, Symbol, Symbols};
+use crate::symbols::{Crest, Mark, Symbol, Symbols};
 use bevy::prelude::*;
 use sim::sites::Building;
 mod files;
@@ -189,18 +189,7 @@ fn plate(node: Node) -> impl Bundle {
     )
 }
 
-/// A picture beside a label or inside a button.
-#[derive(Clone, Copy)]
-enum Mark {
-    Symbol(Symbol),
-    Crest(Crest),
-}
-
 impl Mark {
-    fn of(faction: sim::grid::FactionId) -> Option<Self> {
-        Crest::of(faction).map(Self::Crest)
-    }
-
     fn recipient(route: Route) -> Option<Self> {
         use sim::sites::{PANORAMA, PAX, SENATE};
         match route {
@@ -241,10 +230,7 @@ impl Layout {
         )
     }
     fn mark(&self, p: &mut ChildSpawnerCommands, mark: Mark, size: f32, color: Color) {
-        match mark {
-            Mark::Symbol(s) => p.spawn(self.symbols.symbol(s, size, color)),
-            Mark::Crest(c) => p.spawn(self.symbols.crest(c, size)),
-        };
+        self.symbols.mark(p, mark, size, color);
     }
 
     /// A line of text that opens with the symbol for what it counts.
