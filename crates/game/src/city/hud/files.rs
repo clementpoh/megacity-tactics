@@ -499,6 +499,7 @@ impl Layout {
                 use sim::city::Disposition;
                 p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..row(4.) })
                     .with_children(|p| {
+                        p.spawn(self.portraits.agent(sim::soldiers::TOMAS,28.));
                         let title = file.encounter.map_or("Tomas missing · Orchard Row lift", crate::battle_view::passage::outcome);
                         p.spawn(self.label(title,14.,CORAL,true));
                         self.button(p, Action::History(sim::soldiers::TOMAS,0), "Record");
@@ -533,6 +534,7 @@ impl Layout {
                 let lead=if roster.recovery_target(*district)==Some(person.id){" · Search on next visit"}else{""};
                 p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..row(4.) })
                     .with_children(|p| {
+                        p.spawn(self.portraits.agent(person.id,28.));
                         p.spawn(self.label(format!("{} · Missing in {area}{lead}",person.id.name()),14.,CORAL,true));
                         self.button(p, Action::History(person.id,0), "Record");
                     });
@@ -553,7 +555,8 @@ impl Layout {
                 p.spawn(column(1.)).with_children(|p| {
                     p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..row(4.) })
                         .with_children(|p| {
-                            p.spawn(column(1.)).with_children(|p| {
+                            p.spawn(self.portraits.agent(soldier.id, if self.small { 30. } else { 36. }));
+                            p.spawn(Node { flex_grow: 1., ..column(1.) }).with_children(|p| {
                                 p.spawn(self.label(name, 16., INK, true));
                                 p.spawn(self.label(stats, 14., GREEN, false));
                             });
@@ -619,6 +622,7 @@ impl Layout {
                     ..cell()
                 })
                 .with_children(|p| {
+                    p.spawn(self.portraits.agent(s.id, if short { 22. } else { 30. }));
                     p.spawn(self.label(s.id.name(), if compact { 13. } else { 15. }, INK, true));
                     p.spawn(self.label(
                         format!("{} / {KNACK_CAP}", s.knacks.earned()),

@@ -1,0 +1,40 @@
+{
+  "created": "2026-12-23T01:35:59+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.2",
+  "tool": "generate_image",
+  "prompt_file": "art/portraits/recruits-d.txt",
+  "prompt_sha256": "1a69faf3cc679672357b55507238e416f5e96276d72333b3f4a736117495a3b9",
+  "prompt": "Use: portrait icons for a fictional civic rescue team.\nRequest: Paint 6 distinct adult people, helmets off. Arrange equal, borderless square portraits in three columns and two rows, overall landscape 3:2. Each wears the same practical dark navy ribbed high-neck undersuit with broad matte ivory ceramic shoulder plates, charcoal straps and small brushed steel buckles.\nComposition: Fill each square with a centred head and shoulders, hair to chin spanning three quarters of its height, collar and both shoulder tops visible. Leave a little room over every head. Align eyes across the row with slight natural variations in head angle looking towards us. Each square has its own backdrop.\nUpper left: Korean man, 28, clean shaven, warm tan skin, broad bright half-smile, glossy straight black hair with a loose centre part and tapered sides. Face turned a touch left.\nUpper centre: Palestinian woman, 39, medium olive skin, muted terracotta close-wrapped headscarf tucked into the collar, oval face with a few faint freckles, dark expressive eyes, steady and self-possessed.\nUpper right: Greek man, 44, sun-browned olive complexion, close dark curly hair with silver on the sides, deeply set green eyes, angular bony face, light stubble, fine scar across an eyebrow. Alert, glancing right.\nLower left: Scottish woman, 33, strawberry blond hair in a loose single side braid coming forward, pale skin, grey eyes, wide cheekbones and chin dimple, small smile and wry lifted eyebrow.\nLower centre: Iraqi man, 36, strong neck, deep warm tan skin, shaved head and neat dark goatee, round wire glasses, intent but kind expression. Broad nose, soft cheeks.\nLower right: Sri Lankan Tamil woman, 27, deep brown skin, dark thick single braid pulled back from a tidy centre part, athletic jaw and bright, lively smile that crinkles her eyes.\nFinish: hand-painted digital gouache, realistic human proportions and expressive painterly faces. Soft brush marks, crisp eyes, natural asymmetry and simple clean shapes easily read at thumbnail size.\nLight and palette: Warm diffuse upper left sunlight and cool reflected shadows. Behind every person, softly focused sunlit civic terraces with pale limestone arcades, hazy green trees and muted sage and sky blue. Keep silhouettes distinct from the background.\nExclude: text, logos, watermarks, badges, numbers, borders, panels, gaps, frames, helmets, hands, props, glamour retouching, hard outlines, cel shading, photography.\nOutput: one image of flush equal square paintings in three columns and two rows, overall landscape 3:2.\n",
+  "inputs": [],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "e3f0c26bf5a564b51eadd21ecd407565a940e588",
+    "branch": "codex/agent-portraits",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/portraits/recruits-d-v1-agy.jpg",
+    "sha256": "bba8c9fa3c1fa260785300275168656fc6684575293b1e16cce65a6e47ac23d5",
+    "width": 1248,
+    "height": 832,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "3e2697cb-512c-4f75-b362-68ec448e1ec6",
+    "denied_actions": null,
+    "reply": "Generating the image.\n/Users/cpoh/.gemini/antigravity-cli/brain/3e2697cb-512c-4f75-b362-68ec448e1ec6/civic_rescue_team_portraits_1797989802333.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/3e2697cb-512c-4f75-b362-68ec448e1ec6/civic_rescue_team_portraits_1797989802333.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "created": "2026-12-22T12:40:48+00:00",
+  "status": "selected interior reference, reviewed at crop and thumbnail scales",
+  "generator": "Antigravity CLI 1.6.2",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/pump-street/lane.txt",
+  "prompt_sha256": "4e28e7f160afec42c3357c9cea969b659ea9bfd5d0ecab188384896581f0a61d",
+  "prompt": "Use: High oblique tactical cutaway painting for an original game. Keep the colours, objects and distinctive stalls of the Pump Street market in Image 1. Now study the single-storey delivery lane from above.\nScene: Four compact open stalls, each with low counters and a strip of tomato-red and cream awning, flank a generous paved cross aisle. Distinct goods give each stall a silhouette: oranges and green leaves, honey loaves, jewel-coloured rolls of cloth and striped melons. Glazed teal tile, brass corner posts, honey oak crates. On the approach beside the lift an unattended jade fruit scale with a brass pan stands near two small inspectors in dark petrol work coats. A fruit seller hurries away. The people stand a little taller than the counters. An apricot and blue diamond border edges the long sunlit walkway. Handcarts and storefronts at the far margin. An orange-shaped hanging sign.\nComposition: look down at 45 degrees from the entrance. The central open lane and junction take priority. Cut the near canvas roofs away above the goods. Leave breathing room around the people, the four distinct stalls and the approaches. Clear, graphic silhouettes readable at thumbnail size.\nFinish: confident architectural gouache on textured paper as Image 1, vivid Mediterranean morning, small highlights on the brass, large shapes of warm sunlight and cool shade. Intentionally painted.\nExclude: text, letters, numerals, logos, signatures, watermarks, line grids, user interface, icons, labels, overlays, photography, split frames.\nOutput: one wide 16:9 landscape painting.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/pump-street/morning-v1-agy.jpg",
+      "role": "Pump Street morning market appearance reference",
+      "sha256": "56a0fa930a3b7dddd2a8b8d7485de765312d5a6bf4b88b3cf8176b07912133e0",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "61fb2e1b9d1fe7d613b1d3d51b675042d4891644",
+    "branch": "codex/pump-street-market",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/pump-street/lane-v1-agy.jpg",
+    "sha256": "16f69aa3af7efdc38897cf38e8aec3fd1111a8d9dab8ccd0097389c30bbc7c9d",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "denied_actions": null,
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "no visible watermark found on inspection"
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "created": "2026-12-22T13:33:50+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.2",
+  "tool": "generate_image",
+  "prompt_file": "art/portraits/founders.txt",
+  "prompt_sha256": "98c6ad02f2d36d9ca0599b4238a33f82424f0e66727b90e656e197cbca2af0c7",
+  "prompt": "Use: portrait icons for a fictional civic rescue team.\nRequest: Paint 6 distinct adult people, helmets off. Arrange equal, borderless square portraits in three columns and two rows, overall landscape 3:2. Each wears the same practical dark navy ribbed high-neck undersuit with broad matte ivory ceramic shoulder plates, charcoal straps and small brushed steel buckles.\nComposition: Fill each square with a centred head and shoulders, hair to chin spanning three quarters of its height, collar and both shoulder tops visible. Leave a little room over every head. Align eyes across the row with slight natural variations in head angle looking towards us. Each square has its own backdrop.\nUpper left: Pragmatic woman of 38, honey olive skin, strong dark brows and pronounced cheekbones, black hair in a sleek short asymmetric bob tucked behind one ear. A frank steady look.\nUpper centre: Warm brown man of 34 with a broad nose, thick dark chestnut curls, a cropped short beard, deep smile lines and a slight wary squint, turned a little right.\nUpper right: Attentive woman of 31, deep umber skin, rounded face and full lips, neat short black twists pulled back in a braided crown. Soft empathetic half smile.\nLower left: Thoughtful East Asian man of 46 with an angular narrow face, fine metal round glasses, silver at the temples of neat parted black hair, clean shaven, serious.\nLower centre: Cheerful woman of 29 with a tawny complexion, freckles and a halo of short coppery curls, slightly tilted chin, a friendly confident grin.\nLower right: Young adult of 23 with pale warm skin, ash blond floppy cropped hair, clean shaven with a slim jaw, curious wide eyes and an eager expression.\nFinish: hand-painted digital gouache, realistic human proportions and expressive painterly faces. Soft brush marks, crisp eyes, natural asymmetry and simple clean shapes easily read at thumbnail size.\nLight and palette: Warm diffuse upper left sunlight and cool reflected shadows. Behind every person, softly focused sunlit civic terraces with pale limestone arcades, hazy green trees and muted sage and sky blue. Keep silhouettes distinct from the background.\nExclude: text, logos, watermarks, badges, numbers, borders, panels, gaps, frames, helmets, hands, props, glamour retouching, hard outlines, cel shading, photography.\nOutput: one image of flush equal square paintings in three columns and two rows, overall landscape 3:2.\n",
+  "inputs": [],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "e3f0c26bf5a564b51eadd21ecd407565a940e588",
+    "branch": "codex/agent-portraits",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/portraits/founders-v1-agy.jpg",
+    "sha256": "74b7187bc2c6054ab2a0ed696d09039c8784f7907dbdb6a91bf5f020ca859940",
+    "width": 1248,
+    "height": 832,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "0ea37e5a-bcac-45b5-955e-e32ea343b918",
+    "denied_actions": null,
+    "reply": "Generating image...\n/Users/cpoh/.gemini/antigravity-cli/brain/0ea37e5a-bcac-45b5-955e-e32ea343b918/civic_rescue_team_portraits_1797946481079.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/0ea37e5a-bcac-45b5-955e-e32ea343b918/civic_rescue_team_portraits_1797946481079.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}
