@@ -6,6 +6,8 @@ use bevy::prelude::*;
 use sim::sites::{Architecture, Area, Location};
 pub(crate) mod basins;
 pub(crate) mod caisson;
+#[cfg(test)]
+mod drops;
 mod factory;
 mod glasshouse;
 mod hardware;

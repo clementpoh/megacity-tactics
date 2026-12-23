@@ -19,6 +19,24 @@ pub(crate) struct Edge(Option<Vec3>);
 #[derive(Component)]
 pub(crate) struct Tram(Vec3);
 
+/// What to build around the map for the mission in play.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Scene {
+    Section(Location, sim::objectives::Task),
+    /// A map with upper decks and no scenery of its own.
+    Bare(u16, u16),
+}
+
+fn scene(sim: &crate::battle_view::BattleSim) -> Option<Scene> {
+    let start = sim.start();
+    let battle = start.battle()?;
+    if let Some(site) = sim.location() {
+        return Some(Scene::Section(site, battle.objective().task()));
+    }
+    let (width, depth, levels) = start.grid().dims();
+    (levels > 1 && !sim.is_orchard()).then_some(Scene::Bare(width, depth))
+}
+
 pub(crate) fn pass_trams(time: Res<Time>, mut cars: Query<(&Tram, &mut Transform)>) {
     let t = time.elapsed_secs();
     for (line, mut transform) in &mut cars {
@@ -30,15 +48,13 @@ pub(crate) fn pass_trams(time: Res<Time>, mut cars: Query<(&Tram, &mut Transform
 pub(crate) fn show_surround(
     sim: Option<Res<crate::battle_view::BattleSim>>,
     rig: Res<crate::camera::CameraRig>,
-    mut last: Local<Option<(Location, sim::objectives::Task)>>,
+    mut last: Local<Option<Scene>>,
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     assets: Res<crate::MapAssets>,
     mut edges: Query<(Entity, &Edge, &mut Visibility)>,
 ) {
-    let dispatch = sim
-        .as_ref()
-        .and_then(|s| Some((s.location()?, s.start().battle()?.objective().task())));
+    let dispatch = sim.as_deref().and_then(scene);
     let (x, z) = rig.screen_forward();
     let visible = |normal: Option<Vec3>| {
         if normal.is_none_or(|n| n.dot(v(x, 0., z)) < 0.08) {
@@ -57,7 +73,23 @@ pub(crate) fn show_surround(
     for (e, _, _) in &edges {
         commands.entity(e).despawn();
     }
-    let Some((site, task)) = dispatch else { return };
+    let (site, task) = match dispatch {
+        None => return,
+        Some(Scene::Section(site, task)) => (site, task),
+        Some(Scene::Bare(width, depth)) => {
+            let mut m = Batch::enamel();
+            ground(&mut m, width, depth, true);
+            commands.spawn((
+                Name::new("Ground"),
+                Edge(None),
+                Mesh3d(meshes.add(m.mesh())),
+                MeshMaterial3d(assets.fittings.finish.clone()),
+                Transform::from_xyz(f32::from(width) / 2., 0., f32::from(depth) / 2.),
+                bevy::light::NotShadowCaster,
+            ));
+            return;
+        }
+    };
     let owner = sim
         .as_ref()
         .and_then(|s| s.start().grid().get(traces::desk(site)))
@@ -168,11 +200,7 @@ pub(crate) fn show_surround(
         let mut base = Batch::enamel();
         let mut high = Batch::enamel();
         if i == 0 {
-            // A neutral shadow plane conceals the void under unseen cells.
-            base.block(up(-0.24), v(24., 0.32, 24.), 0., DARK);
-            if site.levels() > 1 {
-                paving(&mut base);
-            }
+            ground(&mut base, 24, 24, site.levels() > 1);
             threshold(&mut base, site, owner);
             traces::incident(&mut base, site, task);
         }
@@ -256,13 +284,22 @@ pub(crate) fn show_surround(
     }
 }
 
-// Joints one cell apart, so the plane reads as a floor below the open edges of the
-// upper decks. The grid is the same everywhere and says nothing about unseen cells.
-fn paving(m: &mut Batch) {
-    for i in -12..=12 {
-        let at = i as f32;
-        m.block(v(at, -0.08, 0.), v(0.03, 0.02, 24.), 0., JOINT);
-        m.block(v(0., -0.08, at), v(24., 0.02, 0.03), 0., JOINT);
+// A neutral shadow plane conceals the void under unseen cells. Joints one cell apart
+// make it read as a floor below the open edges of any upper decks. They are the same
+// everywhere and say nothing about unseen cells.
+fn ground(m: &mut Batch, width: u16, depth: u16, paved: bool) {
+    let (w, d) = (f32::from(width), f32::from(depth));
+    m.block(up(-0.24), v(w, 0.32, d), 0., DARK);
+    if !paved {
+        return;
+    }
+    for x in 0..=width {
+        let at = f32::from(x) - w / 2.;
+        m.block(v(at, -0.08, 0.), v(0.03, 0.02, d), 0., JOINT);
+    }
+    for z in 0..=depth {
+        let at = f32::from(z) - d / 2.;
+        m.block(v(0., -0.08, at), v(w, 0.02, 0.03), 0., JOINT);
     }
 }
 

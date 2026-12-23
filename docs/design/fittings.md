@@ -266,10 +266,12 @@ The [Glasshouse nursery](../../crates/game/src/city/fittings/glasshouse.rs) supp
 
 Movement and sight read the map and never the models. A fitting with sides on a floor cell can therefore be walked and seen through. The [solidity check](../../crates/game/src/city/fittings/solidity.rs) measures the finished models of all 958 sections and every authored mission, and fails when a cell people can enter is drawn with a wall towards somewhere the map leaves open. Posts, bars and railings pass. When it fails, make the cell a wall in the simulation or draw the fitting open. Run it alone with `cargo test -p megacity-tactics --lib solidity`.
 
+## Open edges must show the floor below
+
+Cells nobody has seen are not drawn, so the drop past an open edge can look like the end of the map. Every map with upper decks has a dark ground plane with paving joints one cell apart, which reads as a floor below. The joints cover the whole map evenly and give nothing away about unseen rooms. A new map gets this ground by default. Orchard Row draws its own sunken court instead. The [drop check](../../crates/game/src/city/fittings/drops.rs) looks down through every opening on every section and authored mission, and fails when there is no ground below or only a blank sheet. Run it alone with `cargo test -p megacity-tactics --lib drops`.
+
 ## Interactive fittings
 
 [Hardware](../../crates/game/src/city/fittings/hardware.rs) caches the movable furniture, door frames, valves, controls, grate and deck inserts. The map retains the last visible model and rail mask in fog. The cart and shelves use the same caster and tray construction. A trolley reaches 0.735, a rolling shelf 1.255, a folded curtain 1.2225 and a doorway 1.335. Keep controls near the corner of walkable cells. See [interactive terrain](tactical.md#interactive-terrain-pushing-and-falling) for commands.
 
 The entrance desk is reserved for the local clue. Look for matching ticket numbers in the Concourse, red seals in the Archives, crumbs on café plates and an occupancy light over occasional empty ward beds. Lift-bank directories beyond the brass line use the building’s actual floor labels. The exterior walkways cut away with the far facade and never contribute to the pathfinder.
-
-Cells nobody has seen show the dark plane under the section. Where a section has upper decks, that plane has paving joints one cell apart, so the drop past an open edge reads as a floor below. The joints cover the whole section evenly and give nothing away about unseen rooms.
