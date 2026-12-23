@@ -362,29 +362,42 @@ fn no_generated_section_draws_a_wall_you_can_walk_or_see_through() {
     });
 }
 
-#[test]
-fn no_authored_mission_draws_a_wall_you_can_walk_or_see_through() {
+/// Every mission with a map of its own. Add new ones here for all the map checks.
+pub(super) fn authored_missions() -> Vec<(String, BattleSim)> {
     use crate::playtest::{Study, early_ward, third_shift, two_taps};
     use sim::battle::trial::TrialKind::*;
-    let mut eye = Inspector::new();
     // The original Pump Street mission is the default battle.
-    let mut game = BattleSim::new(sim::prototype_map::prototype_mission(
-        sim::prototype_map::DISTRICT_OWNER,
-        0,
-        17,
-    ));
-    check("Pump Street", &mut eye, staged(&game));
+    let fresh = || {
+        BattleSim::new(sim::prototype_map::prototype_mission(
+            sim::prototype_map::DISTRICT_OWNER,
+            0,
+            17,
+        ))
+    };
+    let mut out = vec![("Pump Street".to_string(), fresh())];
     for study in Study::ALL {
+        let mut game = fresh();
         game.launch_study(study);
-        check(&format!("{study:?}"), &mut eye, staged(&game));
+        out.push((format!("{study:?}"), game));
     }
     for plan in [two_taps(), third_shift(), early_ward()] {
+        let mut game = fresh();
         game.launch(plan);
-        check(&plan.location.key(), &mut eye, staged(&game));
+        out.push((plan.location.key(), game));
     }
     for kind in [EastWard, LastTram, DryLedger] {
+        let mut game = fresh();
         game.launch_trial(kind, None).unwrap();
-        check(&format!("{kind:?}"), &mut eye, staged(&game));
+        out.push((format!("{kind:?}"), game));
+    }
+    out
+}
+
+#[test]
+fn no_authored_mission_draws_a_wall_you_can_walk_or_see_through() {
+    let mut eye = Inspector::new();
+    for (label, game) in authored_missions() {
+        check(&label, &mut eye, staged(&game));
     }
 }
 

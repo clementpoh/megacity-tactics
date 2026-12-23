@@ -1,9 +1,16 @@
 use super::*;
+const DIM: Paint = GLASS.tint(0x121d23);
+const JOINT: Paint = GLASS.tint(0x2a3f48);
+
 #[derive(Component)]
 pub(crate) enum Backdrop {
     Platform,
     Works,
     Outlet,
+    /// The unlit gallery floor, seen from the concourse before anyone has a view of it.
+    Well,
+    WestWall,
+    EastWall,
 }
 
 impl Backdrop {
@@ -13,6 +20,9 @@ impl Backdrop {
             Self::Platform => view.0.shows(1) && y < 0.12,
             Self::Works => !view.0.shows(1) && y < 0.12,
             Self::Outlet => x > -0.18,
+            Self::EastWall => view.0.shows(1) && x > -0.18,
+            Self::WestWall => view.0.shows(1) && x < 0.18,
+            Self::Well => view.0.shows(1),
         };
         if shown {
             Visibility::Inherited
@@ -51,6 +61,9 @@ pub(crate) fn backdrop(
         (Backdrop::Platform, "West platform", 1, platform()),
         (Backdrop::Works, "Irrigation header", 0, gallery()),
         (Backdrop::Outlet, "Service passage", 0, outlet()),
+        (Backdrop::Well, "Light well", 0, well()),
+        (Backdrop::WestWall, "West well wall", 0, well_wall(-1.)),
+        (Backdrop::EastWall, "East well wall", 0, well_wall(1.)),
     ] {
         commands.spawn((
             Name::new(name),
@@ -236,6 +249,80 @@ fn gallery() -> Mesh {
             );
         }
     }
+    m.mesh()
+}
+
+// A dim paved floor under the whole gallery. Seen cells are drawn over it. It gives
+// away the depth and extent of the room, never the pool, the pumps or the people.
+fn well() -> Mesh {
+    let mut m = Batch::enamel();
+    let (w, d) = (f32::from(plan::WIDTH), f32::from(plan::DEPTH));
+    let y = -0.42;
+    m.block(v(w / 2., y, (3. + d) / 2.), v(w, 0.1, d - 3.), 0., DIM);
+    for x in 0..=plan::WIDTH {
+        m.block(
+            v(f32::from(x), y + 0.05, (3. + d) / 2.),
+            v(0.03, 0.02, d - 3.),
+            0.,
+            JOINT,
+        );
+    }
+    for z in 3..=plan::DEPTH {
+        m.block(
+            v(w / 2., y + 0.05, f32::from(z)),
+            v(w, 0.02, 0.03),
+            0.,
+            JOINT,
+        );
+    }
+    m.mesh()
+}
+
+// Retaining walls join the street to the gallery floor on either side of the opening,
+// outside the playable cells. The lit arches show how far down the floor is.
+fn well_wall(side: f32) -> Mesh {
+    let mut m = Batch::enamel();
+    let d = f32::from(plan::DEPTH);
+    let x = if side < 0. {
+        0.
+    } else {
+        f32::from(plan::WIDTH)
+    };
+    let rise = Storey::Hall.base(1);
+    let at = |out: f32, h: f32, z: f32| v(x + side * out, h, z);
+    for bay in 0..6 {
+        let z = 3. + bay as f32 * 2.;
+        // The service passage leaves through the east wall.
+        let gate = side > 0. && bay == 4;
+        if !gate {
+            m.block(
+                at(0.42, rise / 2. - 0.2, z),
+                v(0.5, rise + 0.4, 2.),
+                0.,
+                STONE,
+            );
+            m.block(at(0.16, 0.85, z), v(0.04, 1.2, 1.), 0., NAVY);
+            m.block(at(0.14, 1.52, z), v(0.05, 0.12, 0.7), 0., LIGHT);
+        } else {
+            m.block(at(0.42, rise - 0.3, z), v(0.5, 0.6, 2.), 0., STONE);
+        }
+        for end in [-1., 1.] {
+            m.block(
+                at(0.2, rise / 2., z + end * 0.93),
+                v(0.2, rise, 0.14),
+                0.,
+                IVORY,
+            );
+        }
+    }
+    // The street carries on at concourse height, with a kerb around the opening.
+    m.block(at(1.1, rise + 0.03, d / 2.), v(2., 0.22, d), 0., STONE);
+    m.block(
+        at(0.2, rise + 0.17, (8. + d) / 2.),
+        v(0.24, 0.08, d - 8.),
+        0.,
+        BRASS,
+    );
     m.mesh()
 }
 
