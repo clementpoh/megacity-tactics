@@ -245,7 +245,7 @@ impl Layout {
     }
 
     /// A line of text that opens with the symbol for what it counts.
-    fn fact(
+    fn tally(
         &self,
         p: &mut ChildSpawnerCommands,
         symbol: Symbol,
@@ -393,9 +393,9 @@ impl Layout {
                 p.spawn(self.label("DAYMARK", 25., WHITE, true));
                 p.spawn(self.label(format!("Day {}", c.day()), 17., GOLD, true));
                 let funds = format!("Funding  {}", c.funding());
-                self.fact(p, Symbol::Funds, funds, 16., MINT, true);
+                self.tally(p, Symbol::Funds, funds, 16., MINT, true);
                 if self.size.x > 900. {
-                    self.fact(
+                    self.tally(
                         p,
                         Symbol::Secrecy,
                         format!("Secrecy  {}", c.secrecy()),
@@ -1264,7 +1264,7 @@ pub(super) fn show_city(
                             .collect::<Vec<_>>()
                             .join(" · ");
                             let changes = if changes.is_empty() { "Standing unchanged".into() } else { changes };
-                            ui.fact(p, Symbol::Standing, changes, 13., WHITE, false);
+                            ui.tally(p, Symbol::Standing, changes, 13., WHITE, false);
                         }
                         for event in &events {
                             if let CityEvent::SupportSettled { support, saved } = *event {
@@ -1284,8 +1284,8 @@ pub(super) fn show_city(
                             } else {
                                 format!("Filing {charge} · Pay +{payment}")
                             };
-                            ui.fact(p, Symbol::Funds, money, 14., WHITE, false);
-                            ui.fact(p, Symbol::Heat, format!("Heat +{heat}"), 14., WHITE, false);
+                            ui.tally(p, Symbol::Funds, money, 14., WHITE, false);
+                            ui.tally(p, Symbol::Heat, format!("Heat +{heat}"), 14., WHITE, false);
                         });
                         if !choosing {
                             p.spawn(ui.label(
@@ -1306,9 +1306,9 @@ pub(super) fn show_city(
                         }
                         p.spawn(row(9.)).with_children(|p| {
                             let secrecy = format!("Secrecy {}", after.secrecy());
-                            ui.fact(p, Symbol::Secrecy, secrecy, 14., GOLD, false);
+                            ui.tally(p, Symbol::Secrecy, secrecy, 14., GOLD, false);
                             let spread = after.conditions(plan.district).spread;
-                            ui.fact(p, Symbol::Spread, format!("Spread {spread}"), 14., GOLD, false);
+                            ui.tally(p, Symbol::Spread, format!("Spread {spread}"), 14., GOLD, false);
                         });
                         if after.victory_fee() < city.campaign.victory_fee() {
                             p.spawn(ui.label(

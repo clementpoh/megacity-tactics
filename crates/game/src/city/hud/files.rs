@@ -310,13 +310,13 @@ impl Layout {
                 p.spawn(wrap(12.)).with_children(|p| {
                     p.spawn(self.label(d.name, 16., INK, true));
                     let heat = format!("Heat {}", c.heat(d.id));
-                    self.fact(p, Symbol::Heat, heat, 16., INK, true);
+                    self.tally(p, Symbol::Heat, heat, 16., INK, true);
                     let spread = format!("Spread {}", c.conditions(d.id).spread);
-                    self.fact(p, Symbol::Spread, spread, 16., INK, true);
+                    self.tally(p, Symbol::Spread, spread, 16., INK, true);
                 });
                 p.spawn(wrap(12.)).with_children(|p| {
                     let standing = format!("Standing {}", signed(c.standing(owner)));
-                    self.fact(p, Symbol::Standing, standing, 15., INK, false);
+                    self.tally(p, Symbol::Standing, standing, 15., INK, false);
                     p.spawn(row(4.)).with_children(|p| {
                         self.mark(p, Mark::Crest(Crest::Pax), 18., WHITE);
                         p.spawn(self.label(format!("Pax {protection}"), 15., INK, false));
@@ -362,7 +362,7 @@ impl Layout {
                         a.location.area().name(),
                         days_text(a.days_left)
                     );
-                    self.fact(p, Symbol::contract(a.task), due, 16., SEAL, true);
+                    self.tally(p, Symbol::contract(a.task), due, 16., SEAL, true);
                     p.spawn(self.label(a.location.address(), 14., GREEN, true));
                     let request = if a.stance == Stance::Requested {
                         "REQUESTED"
@@ -385,9 +385,9 @@ impl Layout {
                         true,
                     ));
                     if a.graft == Some(sim::city::Graft::Bulwark) {
-                        self.fact(p, Symbol::Bulwark, format!("Bulwark breach · {}", bulwark_brief(c)), 14., SEAL, true);
+                        self.tally(p, Symbol::Bulwark, format!("Bulwark breach · {}", bulwark_brief(c)), 14., SEAL, true);
                     } else if a.graft == Some(sim::city::Graft::Vatborn) {
-                        self.fact(p, Symbol::Vatborn, "Containment breach · A Vatborn broke out. Clear the wing to recover the body. Amarant wants it back.", 14., SEAL, true);
+                        self.tally(p, Symbol::Vatborn, "Containment breach · A Vatborn broke out. Clear the wing to recover the body. Amarant wants it back.", 14., SEAL, true);
                     }
                     if let Some(intel) = c.stoker_intel(d.id) {
                         let note = match intel {
@@ -395,7 +395,7 @@ impl Layout {
                             sim::city::StokerIntel::Unstudied => "Stoker · Two observers reveal the organ. Win to recover tissue.",
                             sim::city::StokerIntel::Catalogued => "Stoker · Heat organ identified on sight.",
                         };
-                        self.fact(p, Symbol::Stoker, note, 14., SEAL, true);
+                        self.tally(p, Symbol::Stoker, note, 14., SEAL, true);
                     }
                     if let Some(team) = a.team {
                         p.spawn(row(5.)).with_children(|p| {
