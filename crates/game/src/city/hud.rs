@@ -7,12 +7,13 @@ use super::{
 use crate::controls::{Bind, DISTRICTS};
 use crate::keycap::{self, ENTER, ESC, KeyButton, Keycap};
 use crate::results::{FactionNames, MissionResults};
+use crate::symbols::{Crest, Symbol, Symbols};
 use bevy::prelude::*;
 use sim::sites::Building;
 mod files;
 use sim::soldiers::SoldierId;
 use sim::{
-    city::{Campaign, CityEvent, District},
+    city::{Campaign, CityEvent, District, Incident},
     disclosure::{
         Filing, PANORAMA_CREDIT, PAX_ASSISTANCE, Route, SENATE_PROTECTION, SENATE_STIPEND, Support,
     },
@@ -180,6 +181,7 @@ fn plate(node: Node) -> impl Bundle {
 
 struct Layout {
     icons: crate::knack_icons::KnackIcons,
+    symbols: Symbols,
     keys: crate::controls::Bindings,
     size: Vec2,
     margin: f32,
@@ -477,7 +479,7 @@ impl Layout {
             } else if a.days_left == 1 {
                 ("Due today".to_owned(), CORAL)
             } else {
-                (format!("Incident  {}d", a.days_left), GOLD)
+                (format!("{}d", a.days_left), GOLD)
             }
         } else {
             ("Quiet".to_owned(), MUTED)
@@ -550,20 +552,31 @@ impl Layout {
             ))
             .with_children(|p| {
                 keycap::cap(p, &self.bold, self.keys.key(DISTRICTS[i]));
+                if let Some(crest) = Crest::of(d.owner) {
+                    p.spawn(
+                        self.symbols
+                            .crest(crest, if self.small { 24. } else { 32. }),
+                    );
+                }
                 p.spawn(column(2.)).with_children(|p| {
                     p.spawn(self.label(d.name, 17., if selected { MINT } else { WHITE }, true));
                     p.spawn(row(9.)).with_children(|p| {
-                        p.spawn(self.label(status, 13., tint, true));
-                        p.spawn(self.label(
-                            format!("Heat {heat}"),
-                            13.,
-                            if heat >= c.press_threshold() {
-                                CORAL
-                            } else {
-                                MUTED
-                            },
-                            false,
-                        ));
+                        p.spawn(row(5.)).with_children(|p| {
+                            if let Some(a) = incident.filter(|_| closed.is_none()) {
+                                let symbol = incident_symbol(c, d.id, a);
+                                p.spawn(self.symbols.symbol(symbol, 18., tint));
+                            }
+                            p.spawn(self.label(status, 13., tint, true));
+                        });
+                        let hot = if heat >= c.press_threshold() {
+                            CORAL
+                        } else {
+                            MUTED
+                        };
+                        p.spawn(row(4.)).with_children(|p| {
+                            p.spawn(self.symbols.symbol(Symbol::Heat, 15., hot));
+                            p.spawn(self.label(heat.to_string(), 13., hot, false));
+                        });
                     });
                 });
             });
@@ -675,6 +688,12 @@ impl Layout {
             ..layout
         })
         .with_children(|p| {
+            if let Some(crest) = Crest::of(faction).filter(|_| !narrow) {
+                p.spawn(
+                    self.symbols
+                        .crest(crest, if self.small { 36. } else { 48. }),
+                );
+            }
             p.spawn(column(2.)).with_children(|p| {
                 p.spawn(self.label(
                     incident.map_or_else(|| d.name.to_string(), |a| a.location.building().name()),
@@ -700,24 +719,34 @@ impl Layout {
                     if standing < 0 { CORAL } else { MUTED },
                     false,
                 ));
-                p.spawn(self.label(
-                    format!(
-                        "Spread {} · {}",
-                        conditions.spread,
-                        conditions.district_status()
-                    ),
-                    13.,
-                    if conditions.spread >= sim::pressure::INFILTRATED {
-                        CORAL
-                    } else {
-                        MUTED
-                    },
-                    false,
-                ));
+                // Name the newspaper symbol that the ward labels show alone.
+                let warm = conditions.spread >= sim::pressure::INFILTRATED
+                    || c.heat(d.id) >= c.press_threshold();
+                let tint = if warm { CORAL } else { MUTED };
+                p.spawn(row(4.)).with_children(|p| {
+                    p.spawn(self.symbols.symbol(Symbol::Heat, 14., tint));
+                    p.spawn(self.label(
+                        format!(
+                            "Heat {} · Spread {} · {}",
+                            c.heat(d.id),
+                            conditions.spread,
+                            conditions.district_status()
+                        ),
+                        13.,
+                        tint,
+                        false,
+                    ));
+                });
             });
             p.spawn(column(2.)).with_children(|p| {
                 let tint = if city.refusal.is_some() { CORAL } else { GOLD };
-                p.spawn(self.label(summary, 16., tint, true));
+                p.spawn(row(6.)).with_children(|p| {
+                    if let Some(a) = incident.filter(|_| city.refusal.is_none()) {
+                        let symbol = incident_symbol(c, d.id, a);
+                        p.spawn(self.symbols.symbol(symbol, 20., tint));
+                    }
+                    p.spawn(self.label(summary, 16., tint, true));
+                });
                 p.spawn(self.label(
                     format!(
                         "Secrecy {} · {} · Base fee {}",
@@ -811,11 +840,28 @@ fn projected(size: Vec2, target: Vec3) -> Vec2 {
     size * 0.5 + Vec2::new(p.x, -p.y) * focal / (-p.z)
 }
 
+/// A creature the label already names, or else the contract.
+fn incident_symbol(c: &Campaign, district: sim::heat::DistrictId, a: Incident) -> Symbol {
+    use sim::city::Graft;
+    match a.graft {
+        Some(Graft::Bulwark) => Symbol::Bulwark,
+        Some(Graft::Vatborn) => Symbol::Vatborn,
+        None if a.third_shift.is_none()
+            && a.two_taps.is_none()
+            && a.contact.is_none()
+            && c.stoker_intel(district).is_some() =>
+        {
+            Symbol::Stoker
+        }
+        None => Symbol::contract(a.task),
+    }
+}
+
 fn marker_size(small: bool) -> Vec2 {
     if small {
-        Vec2::new(170., 51.)
+        Vec2::new(184., 51.)
     } else {
-        Vec2::new(202., 63.)
+        Vec2::new(226., 63.)
     }
 }
 
@@ -917,6 +963,7 @@ pub(super) fn show_city(
     trial: Option<Res<super::PlayingTrial>>,
     panels: Query<Entity, With<CityPanel>>,
     icons: Res<crate::knack_icons::KnackIcons>,
+    symbols: Res<Symbols>,
     server: Option<Res<AssetServer>>,
     fonts: Option<Res<Assets<Font>>>,
     mut last: Local<Option<(Vec2, bool)>>,
@@ -954,6 +1001,7 @@ pub(super) fn show_city(
     };
     let ui = Layout {
         icons: icons.clone(),
+        symbols: symbols.clone(),
         keys: bindings.clone(),
         size,
         small,

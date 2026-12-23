@@ -27,6 +27,7 @@ mod lighting;
 mod mechanisms;
 mod models;
 pub mod playtest;
+pub mod symbols;
 mod trial;
 pub use models::{required_models, scenery_finish::scenery_textures};
 pub mod results;

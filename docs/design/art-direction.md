@@ -90,7 +90,7 @@ The agency's two crests are the cover-up in one image: the new logo is pasted ov
 - **Check at 18 pixels.** Knock out the symbol from its backing, so that one colour can tint the whole mark.
 - **Reveal creatures as the player meets them.** A creature's symbol must not appear before the player could know about it.
 
-The sources are [the symbol sheet](../../art/ui/symbols.svg), one white mask in the same 44-pixel cells as the tactical sheet, and [the crests](../../art/ui/crests.svg) in full colour. The game does not draw them yet. The crests in the floors and on the cabinets are older shapes. Redraw them to match when the interface starts using these.
+The sources are [the symbol sheet](../../art/ui/symbols.svg), one white mask in the same 44-pixel cells as the tactical sheet, and [the crests](../../art/ui/crests.svg) in full colour. Run `python3 scripts/export_icons.py` after editing either; it needs Chrome or Chromium. The city map's ward labels show the owner's crest, the contract and the heat, and the [turn order](interface/tactical-ux.md#turn-order-states) shows unit states. The other screens still use words alone. The crests in the floors and on the cabinets are older shapes that still need to be redrawn to match.
 
 ## Tactical interiors and streets
 

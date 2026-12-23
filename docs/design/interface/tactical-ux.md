@@ -41,6 +41,10 @@ The menu chooses each symbol together with its action. A hidden bridge, hatch or
 
 Edit [the SVG sheet](../../../art/ui/tactical.svg) and run `swift scripts/tactical-icons.swift` on macOS to export [the shared white mask](../../../crates/game/assets/ui/tactical.png). The game loads the PNG directly. [The icon tests](../../../crates/game/src/battle_view/icons.rs) check the named cells, transparent margins and battle binding coverage.
 
+### Turn order states
+
+Each unit in the turn order shows its states as [square tags](../art-direction.md#symbols-and-crests), with the turns or reactions left beside them. Point at a unit to read the names and any extra detail, such as the AP needed to stand.
+
 ## Hover preview
 
 The preview shows what a click would do, using the current battle state each frame. The panel uses a lower corner away from the cursor. The map shows the route and affected areas.
