@@ -40,7 +40,7 @@ Clement, 2026-12-23: there should be articles for the factions, the city and eve
 | Factions | All nine, each with its crest | Standing with the Bureau, and whether they ask it in |
 | The city | Daymark · The Canopy · The founding · Founding Day · the four wards · The undercity · The enclaves | District heat in each ward |
 
-- **Every article is there from day one,** so it may only say what Daymark already knows or tells itself. The [founding secret](../narrative/story.md#the-founding-secret) and what the faction heads are hiding stay out. A test rejects the words that would give them away. Articles that open as the story does are a later step.
+- **Every article is there from day one,** so it may only say what Daymark already knows or tells itself. The [founding secret](../narrative/story.md#the-founding-secret) and what the faction heads are hiding stay out. A test rejects the words that would give them away. Articles that open during the campaign are [proposed](#when-new-pages-arrive).
 - **Prose has no digits,** like the cards. Numbers sit in the lines below it, built from the constants the rules use.
 - **Accounts disagree.** Many pages end with two short quotes from named people who do not agree, following [Accounts that disagree](../narrative/story.md#accounts-that-disagree). The page never says which to believe. They are only about people, places and what a creature is. None is about a rule, a number or how to fight something. The quotes are drafts for Clement to review.
 
@@ -49,7 +49,7 @@ Clement, 2026-12-23: there should be articles for the factions, the city and eve
 Clement, 2026-12-23: the cards should be paired with art. **Built.** Each page has its own square picture, and a test fails if one is missing, shared or unused.
 
 - Creatures, factions, places and people are cut from the [picked concept paintings](../../../art/concepts/README.md) by `scripts/crop_catalogue.py`. The Stoker uses the state before its heat organ is exposed.
-- The carbine and the four hazards have no painting, so they use stills from the game. That shows the player what to look for on the map. Replace them if paintings are made.
+- The carbine and the four hazards have no painting, so they use stills from the game. That shows the player what to look for on the map. [Pictures still to paint](../../../art/catalogue/README.md) lists them, and a test keeps that list complete.
 - The Bureau's page has the VIGIL mark, since this is an internal file.
 
 ## When a card appears
@@ -84,6 +84,23 @@ The Sighted, Experienced and Studied stages are built. The Observed stage is pro
 - **Windows need care.** Their card appears once an agent sees one turn. It says that anyone could be a Window and never marks, counts or hints at an unturned one. Only turned Windows count as defeated. The Veil and the sleeper have no card until the story reveals them.
 - **Restarting an attempt** discards its sightings, observations and defeats, like its other events. Standalone studies add nothing to a campaign.
 
+## When new pages arrive
+
+**Built:** only creature cards are new after day one, five at most. Silt and an unturned Window can already be in a section with a pool on day one, and [spread](../campaign.md#what-carries-forward) brings both elsewhere. The Stoker needs spread 10. The Vatborn can escape from day 4 and the Bulwark from day 10. Defeats and studies add lines to them. All 28 articles are open from the start, so the city side never changes except for its live numbers.
+
+**Proposed:** keep the day-one articles short and let the campaign add to them. New entries come from four places.
+
+| Source | What arrives | Waits for |
+| --- | --- | --- |
+| Something new in the field | A creature, weapon or fixture card | That thing being built |
+| A campaign event that already exists | A short article after the first exposé, the first inquiry, the returnees' file or an opened laboratory | Nothing. This can be next |
+| A page the player has read | A new account on it, which makes the old ones look different | Nothing for events that exist |
+| The story | Articles at the calendar anchors and the three act revelations | The [acts](../narrative/campaign-structure.md) being built |
+
+- **A changed page counts as news.** Mark new and changed pages until they are read, and mention them in the morning mail.
+- **Aim for something new or changed about every second mission** (a placeholder to test). More would be homework.
+- **For development, a page ships with its feature.** A new creature, surface or cloud already fails to compile without a card or a stated exemption, and any page fails its test without a picture. Weapons join when loadouts give them an identity.
+
 ## First version
 
 Ten cards: the carbine, five creatures (Silt, Window, Stoker, Bulwark, Vatborn) and four surfaces (water, live water, fire, steam). The Vatborn escape and Bulwark breach give the campaign its encounters with the two Amarant creatures.
@@ -93,7 +110,7 @@ Ten cards: the carbine, five creatures (Silt, Window, Stoker, Bulwark, Vatborn) 
 3. **Pictures and articles (built).** Every page has a picture, and the factions, the city and the Bureau have their own drawers.
 4. **Learning by watching (next).** Record observed behaviours, make hints follow the card, and add **Look up** to the tile menu.
 
-Knacks, city systems and fixtures are the next candidates.
+Knacks, city systems and fixtures are the next candidates. [When new pages arrive](#when-new-pages-arrive) covers the rest of the campaign.
 
 ## What the code has today
 

@@ -567,6 +567,26 @@ mod tests {
     }
 
     #[test]
+    fn every_stand_in_picture_is_listed_as_still_to_paint() {
+        let art = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../art/catalogue");
+        let list = std::fs::read_to_string(art.join("README.md")).unwrap();
+        let (_, table) = list.split_once("## No painting").unwrap();
+        let (table, _) = table.split_once("\n## ").unwrap();
+        let mut files: Vec<_> = std::fs::read_dir(&art)
+            .unwrap()
+            .map(|file| file.unwrap().file_name().into_string().unwrap())
+            .filter(|name| name.ends_with(".jpg"))
+            .collect();
+        files.sort();
+        let mut listed: Vec<_> = table
+            .split('`')
+            .filter(|name| name.ends_with(".jpg"))
+            .collect();
+        listed.sort();
+        assert_eq!(files, listed);
+    }
+
+    #[test]
     fn article_numbers_come_only_from_facts_and_secrets_stay_out() {
         // Act two and three material. An article may only say what the city already knows.
         const SECRET: [&str; 9] = [
