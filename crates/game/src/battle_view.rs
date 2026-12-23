@@ -9,12 +9,14 @@ use crate::models::actors::has_creature_rig;
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::time::Duration;
 
+mod callouts;
 pub(crate) mod early_ward;
 mod feedback;
 mod hud;
 pub(crate) mod icons;
 mod inspection;
 pub(crate) mod passage;
+mod pips;
 pub(crate) mod shift;
 use crate::controls::{Bind, Bindings, CONTEXT, Keyboard, SELECT};
 pub(crate) use hud::menu::{Menu, free};
@@ -404,7 +406,7 @@ impl BattleSim {
         let c = SimCommand::Battle(command);
         self.refusal = match apply_with_events(&mut self.state, &c) {
             Ok(mut events) => {
-                if let Some(visible) = visible {
+                if let Some(visible) = &visible {
                     let moved = events.iter().find_map(|e| match e {
                         sim::events::Event::Reaction { target, at, .. } if visible.contains(at) => {
                             Some(*target)
@@ -413,7 +415,7 @@ impl BattleSim {
                     });
                     events.retain(|event| {
                         matches!(event, sim::events::Event::Killed {unit} if Some(*unit)==moved)
-                            || feedback::visible_impact(event, &before, &visible)
+                            || feedback::visible_impact(event, &before, visible)
                     });
                 }
                 if let Command::Trial { unit, order } = command {
@@ -453,6 +455,10 @@ impl BattleSim {
                     _ => {}
                 }
                 before.log_casualties(&self.state, &mut self.combat_log);
+                if let Some(visible) = &visible {
+                    let new = callouts::collect(&before, &self.state, &events, visible);
+                    self.pending.callouts.extend(new);
+                }
                 self.pending.process(before, command, &events);
                 None
             }
@@ -1316,10 +1322,24 @@ pub fn hud_lines(battle: &Battle, refusal: Option<StepError>) -> String {
 /// civilians evacuated.
 pub fn mission_line(state: &SimState) -> String {
     let (report, band, witnesses, press) = civic_status(state, PROTOTYPE_CONTEXT);
-    format!(
+    let mut line = format!(
         "Scrutiny {} ({band})  |  {press}  |  Witnesses {witnesses}  |  Evacuated {}",
         report.scrutiny, report.evacuated,
-    )
+    );
+    if let Some(fled) = fled_line(state) {
+        line.push_str(&format!("  |  {fled}"));
+    }
+    line
+}
+
+/// How many people ran off the map, and the scrutiny that drew (ADR 0028). They are part of
+/// the evacuated count too, since they are safe.
+fn fled_line(state: &SimState) -> Option<String> {
+    let fled = state.battle()?.crowd().fled();
+    (fled > 0).then(|| {
+        let drawn = sim::scrutiny::from_fled(fled);
+        format!("Fled {fled} · +{drawn} scrutiny")
+    })
 }
 
 fn civic_status(
@@ -1493,6 +1513,7 @@ impl Plugin for BattlePlugin {
                         .run_if(free)
                         .run_if(not(resource_exists::<BattlePaused>)),
                     hud::render.in_set(TacticalControls),
+                    (pips::show, callouts::show),
                 )
                     .chain(),
             )
