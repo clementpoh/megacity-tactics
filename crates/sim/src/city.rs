@@ -29,6 +29,8 @@
 //! (`prototype_districts`) is a placeholder too: names, count and owners are open in the
 //! design.
 
+mod captives;
+pub use captives::*;
 mod opening;
 use crate::battle::taps::Lead;
 pub use opening::{FIRST_LEAD_DAY, Finding, INSPECTORS, Inspector, OpeningFile};
@@ -237,6 +239,10 @@ pub struct MissionPlan {
 /// What happened in the city, for the player to read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CityEvent {
+    /// Enemies taken alive reached headquarters.
+    CaptivesTaken {
+        count: u32,
+    },
     SpecimenFiled(SpecimenChoice),
     ScreeningFiled,
     ReturneesObserved,
@@ -302,6 +308,10 @@ pub enum CityEvent {
 /// Why the campaign refused a command. A refused command changes nothing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CityError {
+    /// A captive has nowhere to stay: settle it before the day goes on.
+    NoCell,
+    /// No such captive, or that choice is not open for it.
+    NoCaptive,
     NoTestimony,
     InvalidCustody,
     LabClosed,
@@ -457,6 +467,8 @@ pub struct Campaign {
     screening: Research,
     assessment: Research,
     heat_research: HeatResearch,
+    captives: Vec<Held>,
+    next_captive: u32,
     creatures: crate::catalogue::Files,
     milestones: BTreeMap<Milestone, u64>,
     districts: Vec<District>,
@@ -523,6 +535,8 @@ impl Campaign {
             screening: Research::Missing,
             assessment: Research::Missing,
             heat_research: HeatResearch::Missing,
+            captives: Vec::new(),
+            next_captive: 0,
             creatures: Default::default(),
             milestones: BTreeMap::new(),
             districts,
@@ -703,6 +717,7 @@ impl Campaign {
         if self.mission.is_some() {
             return Err(CityError::MissionUnderway);
         }
+        self.cells_ready()?;
         Ok(self.pass_day(true))
     }
     /// Old journal entries keep their original grant and incident sequence.
@@ -822,6 +837,7 @@ impl Campaign {
         if self.mission.is_some() {
             return Err(CityError::MissionUnderway);
         }
+        self.cells_ready()?;
         let d = self.district(district).ok_or(CityError::UnknownDistrict)?;
         if self.closed.contains_key(&district) {
             return Err(CityError::DistrictClosed);
@@ -991,10 +1007,10 @@ impl Campaign {
             }
             events.push(CityEvent::SpecimenFiled(choice));
         }
-        if plan.stoker.is_some()
+        let organ = plan.stoker.is_some()
             && outcome == crate::battle::Outcome::SquadWon
-            && self.heat_research == HeatResearch::Missing
-        {
+            && self.heat_research == HeatResearch::Missing;
+        if organ {
             self.heat_research = HeatResearch::Recovered(plan.district);
             events.push(CityEvent::HeatOrganRecovered(plan.district));
         }
@@ -1138,6 +1154,7 @@ impl Campaign {
             }
             events.extend(self.end_day(MISSION_HOURS, modern));
         }
+        self.take_in(plan, report, custody, organ, &mut events);
         self.remember(&events);
         Ok(events)
     }
@@ -1150,6 +1167,7 @@ impl Campaign {
             modern && self.pacing.overlap(self.day()) && self.day().is_multiple_of(SURGE_INTERVAL);
         self.heat.advance(hours);
         self.advance_research(&mut events);
+        self.hold_captives();
         let amount = if modern { DAILY_GRANT } else { OLD_GRANT };
         self.funding = self.funding.saturating_add(amount);
         events.push(CityEvent::GrantPaid { amount });

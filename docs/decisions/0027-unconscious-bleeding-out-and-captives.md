@@ -186,8 +186,35 @@ Clement (2026-12-23) asked for capture to be built, starting with knocking out a
 - **An unconscious Stoker** neither heals nor vents. It starts again if it wakes.
 - **A plain click never kills an unconscious enemy.** It restrains one within reach. Killing it takes the Melee or shot order from the tile menu.
 - **The mission report lists who was taken alive:** every enemy down when the squad holds the field, restrained or not (section 4). A captive counts as a defeat for the Daybook, and costs its owner nothing in property loss.
-- **Not built:** what happens to captives afterwards (section 5: research, return, ransom and sale, and the Containment room), and knocking out civilians (section 6). A captive has no effect after the report yet.
+- **Not built:** knocking out civilians (section 6). What happens to captives after the report followed the same day, below.
 - Campaign journal 29 and tactical recording 28 add the two orders. An enemy's down state enters the state hash only while it is down, so earlier recordings keep their hashes.
+
+## Captives after the mission (2026-12-23)
+
+Clement (2026-12-23) asked for the agreed ideas that were not built yet. This section records how section 5 and its amendment work in the campaign. The rules marked *proposed* fill gaps in the text above and wait for Clement's confirmation. All numbers are placeholders.
+
+- **Keep is the default.** A filed report brings every captive to headquarters. The other choices are orders given there at any time between missions, one captive at a time. They are final.
+- **Places** (proposed). Captives live in the Containment room, which has four places once it is restored and none before. A 2×2 creature takes two. While there are more captives than places, the Bureau can neither wait a day nor launch a mission, so the player has to decide.
+- **Owners** (proposed). A gunman is a hired hand. The employer is the faction with the worst relations with the owner of the address, leaving out the Senate and the crew that visited. The mission seed breaks ties. Vatborn and Bulwarks are House Amarant's property, as [research.md](../design/research.md#technology-by-creature) already treats their bodies, so they can be returned or ransomed too. Silt, Windows and Stokers have no owner and can never be returned.
+
+| Choice | Open for | Funds | Standing with the owner | Other effects |
+| --- | --- | --- | --- | --- |
+| Keep | everyone | none | none | A horror adds 1 spread a day where it was caught and 1 lab exposure |
+| Return | owned captives | none | +4 | none |
+| Ransom | owned captives | base price | +1 | none |
+| Sell a person | the owner of the raided address | 2 × base | −5 | no spread and no loss of secrecy |
+| Sell a horror to House Amarant or Panorama | horrors the buyer does not own | 1.5 × base | −5 if owned | Secrecy −3, spread +5 in the buyer's home district |
+| Sell a horror to Skyward | horrors | 2 × base | −5 if owned | Secrecy −3, spread +10 in Skyward's home district |
+| Put down | horrors | none | none | Frees the place. The body still serves a study |
+
+- **Base prices:** gunman 10, Silt 10, Window 15, Stoker 20, Vatborn 20, Bulwark 30.
+- **The owner always learns of a sale to someone else** (proposed). Section 5 says "if the owner learns of it"; a hidden roll would make the price impossible to judge.
+- **A faction with Reserved terms buys nothing,** but still takes its own people and property back. Pax never bids for a horror.
+- **Putting a horror down** (proposed) comes from [research.md](../design/research.md#live-specimens). People cannot be put down.
+- **An unfinished study leaves with its captive.** The retained Vatborn and the first captured Stoker are the laboratory's samples. Returning, ransoming or selling one before its study is filed closes the study. A finished study stays.
+- **The Vatborn's custody question stays in the debrief** ([ADR 0047](0047-vatborn.md)). Taken alive, a Vatborn that is returned there never reaches the cells. One that is kept needs a place like any other captive.
+- **Not built:** interrogations and the second finding from a live specimen, buyers moving toward an ending, trades for gear or research, and breakouts.
+- Campaign journal 30 records each choice. Reports filed under earlier versions keep their results: their captives were listed and let go.
 
 ## Consequences
 
