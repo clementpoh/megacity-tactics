@@ -1567,6 +1567,55 @@ mod tests {
     }
 
     #[test]
+    fn a_letter_opens_with_the_crest_of_whoever_sent_it() {
+        use crate::symbols::Crest;
+        use sim::sites::{PANORAMA, PAX, SENATE};
+        let mut app = city_app();
+        let district = sim::city::prototype_districts()[0].id;
+        let CityEvent::IncidentOpened { location, .. } =
+            app.world().resource::<CityLayer>().news[0]
+        else {
+            panic!("expected dispatch request");
+        };
+        let opened = |stance| CityEvent::IncidentOpened {
+            location,
+            district: location.building().district(),
+            stance,
+        };
+        let campaign = &app.world().resource::<CityLayer>().campaign;
+        let ward = campaign.district(location.building().district()).unwrap();
+        let host = Crest::of(location.building().owner(ward.owner));
+        for (letter, crest) in [
+            (opened(sim::results::Stance::Requested), host),
+            (opened(sim::results::Stance::Uninvited), Some(Crest::Bureau)),
+            (CityEvent::GrantPaid { amount: 5 }, Crest::of(SENATE)),
+            (CityEvent::InquiryClosed { district }, Crest::of(PAX)),
+            (
+                CityEvent::Expose {
+                    district,
+                    funding_cut: 5,
+                },
+                Crest::of(PANORAMA),
+            ),
+            (CityEvent::HeatOrganCatalogued, Some(Crest::Bureau)),
+            (CityEvent::ReturneesObserved, None),
+        ] {
+            app.world_mut().resource_mut::<CityLayer>().news = vec![letter];
+            app.world_mut().resource_mut::<Selection>().screen = Screen::Mail(0);
+            app.update();
+            let world = app.world_mut();
+            let drawn: Vec<String> = world
+                .query_filtered::<&Name, With<ImageNode>>()
+                .iter(world)
+                .map(|n| n.to_string())
+                .filter(|n| n.ends_with(" crest"))
+                .collect();
+            let expected: Vec<_> = crest.iter().map(|c| format!("{c:?} crest")).collect();
+            assert_eq!(drawn, expected, "{letter:?}");
+        }
+    }
+
+    #[test]
     fn mail_and_dossiers_open_the_right_property_and_only_dispatch_its_case() {
         let mut app = city_app();
         let before = app.world().resource::<CityLayer>().clone();

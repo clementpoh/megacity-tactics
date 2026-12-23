@@ -1020,10 +1020,13 @@ impl Layout {
         index: usize,
     ) {
         use sim::city::CityEvent::*;
+        use sim::sites::{PANORAMA, PAX, SENATE};
         let c = &city.campaign;
         let event = city.news.get(index);
-        let (from, stamp) = match event {
-            Some(TeamSent(order)) => (names.name(order.faction), "DEPLOYED"),
+        let house = |f| (names.name(f), Mark::of(f));
+        let desk = |name: &str| (name.into(), Some(Mark::Crest(Crest::Bureau)));
+        let ((from, crest), stamp) = match event {
+            Some(TeamSent(order)) => (house(order.faction), "DEPLOYED"),
             Some(IncidentOpened {
                 location,
                 district,
@@ -1033,26 +1036,26 @@ impl Layout {
                     .district(*district)
                     .map(|d| location.building().owner(d.owner));
                 (
-                    owner.map_or_else(|| "District office".into(), |f| names.name(f)),
+                    owner.map_or_else(|| desk("District office"), house),
                     "REQUEST",
                 )
             }
-            Some(IncidentOpened { .. }) => ("Field intelligence".into(), "UNINVITED"),
-            Some(IncidentIgnored { owner, .. }) => (names.name(*owner), "TRANSFERRED"),
-            Some(Testimony { .. }) => ("Bureau filing desk".into(), "TESTIMONY"),
-            Some(SupportSettled { .. }) => ("Bureau filing desk".into(), "SETTLED"),
-            Some(MissionDebriefed { faction, .. }) => (names.name(*faction), "FILED"),
-            Some(Expose { .. }) => ("Panorama".into(), "PRESS"),
-            Some(InquiryOpened { .. } | InquiryClosed { .. }) => ("Pax Mutual".into(), "INQUIRY"),
-            Some(GrantPaid { .. }) => (Building::Senate.name(), "PAID"),
-            Some(SpecimenFiled(_)) => ("Vatborn custody".into(), "FILED"),
-            Some(ReturneesObserved) => ("The Returnees · 06:42".into(), "RECEIVED"),
-            Some(BaselineFiled) => ("Exposure assessment".into(), "FILED"),
-            Some(VatbornCatalogued) => ("Laboratory".into(), "FILED"),
-            Some(HeatOrganRecovered(_)) => ("Field recovery".into(), "RECEIVED"),
-            Some(HeatOrganCatalogued) => ("Laboratory".into(), "FILED"),
-            Some(RoomOpened(_)) => ("Office of Works".into(), "COMPLETE"),
-            None => ("Registry".into(), "CLEAR"),
+            Some(IncidentOpened { .. }) => (desk("Field intelligence"), "UNINVITED"),
+            Some(IncidentIgnored { owner, .. }) => (house(*owner), "TRANSFERRED"),
+            Some(Testimony { .. }) => (desk("Bureau filing desk"), "TESTIMONY"),
+            Some(SupportSettled { .. }) => (desk("Bureau filing desk"), "SETTLED"),
+            Some(MissionDebriefed { faction, .. }) => (house(*faction), "FILED"),
+            Some(Expose { .. }) => (house(PANORAMA), "PRESS"),
+            Some(InquiryOpened { .. } | InquiryClosed { .. }) => (house(PAX), "INQUIRY"),
+            Some(GrantPaid { .. }) => (house(SENATE), "PAID"),
+            Some(SpecimenFiled(_)) => (desk("Vatborn custody"), "FILED"),
+            // The Returnees belong to no office.
+            Some(ReturneesObserved) => (("The Returnees · 06:42".into(), None), "RECEIVED"),
+            Some(BaselineFiled) => (desk("Exposure assessment"), "FILED"),
+            Some(VatbornCatalogued | HeatOrganCatalogued) => (desk("Laboratory"), "FILED"),
+            Some(HeatOrganRecovered(_)) => (desk("Field recovery"), "RECEIVED"),
+            Some(RoomOpened(_)) => (desk("Office of Works"), "COMPLETE"),
+            None => (desk("Registry"), "CLEAR"),
         };
         let w = (self.size.x - 32.).min(550.);
         commands
@@ -1085,13 +1088,20 @@ impl Layout {
                     true,
                 ));
                 rule(p);
-                p.spawn(self.label(&from, 24., INK, true));
-                p.spawn(self.label(
-                    "To the Director, Bureau of Civic Assurance",
-                    16.,
-                    INK,
-                    false,
-                ));
+                p.spawn(row(14.)).with_children(|p| {
+                    if let Some(crest) = crest {
+                        self.mark(p, crest, 56., WHITE);
+                    }
+                    p.spawn(column(4.)).with_children(|p| {
+                        p.spawn(self.label(&from, 24., INK, true));
+                        p.spawn(self.label(
+                            "To the Director, Bureau of Civic Assurance",
+                            16.,
+                            INK,
+                            false,
+                        ));
+                    });
+                });
                 p.spawn(self.label(
                     event.map_or_else(|| "No new correspondence.".into(), |e| letter(e, c, names)),
                     19.,

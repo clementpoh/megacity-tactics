@@ -75,6 +75,7 @@ sheet! {
         Skyward,
         Reserve,
         Vigil,
+        Bureau,
     }
 }
 
@@ -271,7 +272,7 @@ mod tests {
         check(
             include_bytes!("../assets/ui/crests.png"),
             include_str!("../../../art/ui/crests.svg"),
-            UVec2::new(340, 136),
+            UVec2::new(340, 204),
             &cells,
         );
     }
