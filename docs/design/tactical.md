@@ -22,7 +22,7 @@ A burst main floods nearby cells. A broken conduit can electrify connected water
 
 ### Ranged combat
 
-[Targeting and automatic cover](../decisions/0040-tactical-targeting.md). Hold Alt over the agent or a destination to inspect sight and possible shots against currently visible enemies. Aiming on hover leaves the agent's facing unchanged in the simulation. Cover is automatic from the moment an agent arrives. Between turns an agent beside a wall visibly braces without moving or spending AP. An enemy on the open side can still have a clear shot.
+[Targeting and automatic cover](../decisions/0040-tactical-targeting.md). Hold Alt over the agent or a destination to inspect sight and possible shots against currently visible enemies. Aiming on hover leaves the agent's facing unchanged in the simulation. Cover is automatic from the moment an agent arrives. Between turns an agent beside a wall, prop or rubble visibly crouches without moving or spending AP. An enemy on the open side can still have a clear shot.
 
 The prototype uses the ranged rules in [ADR 0023](../decisions/0023-ranged-combat-cover-and-watch.md) and the exposure test in ADR 0040.
 
@@ -37,19 +37,21 @@ The prototype uses the ranged rules in [ADR 0023](../decisions/0023-ranged-comba
 - **No ammunition or reloading** in the prototype.
 - **Melee.** The base is 80%. Outside the target’s front arc a flank adds 20 points, capped at 100%. Both cost 2 AP and deal 4 damage on a hit. Enemy attacks require personal sight or a turned Window sharing sight.
 
+**Armed patrols.** One person on each section's patrol carries a pistol: 2 AP, 3 damage, 70% up to 3 cells and 6 cells at most. They prefer a covered position within reach and shoot from there, crouched between turns. Get around the cover or break it. Creatures and everyone else still close in. Hover an armed enemy to see the weapon ([ADR 0003](../decisions/0003-ap-carryover-and-initiative.md), [ADR 0023](../decisions/0023-ranged-combat-cover-and-watch.md)).
+
 **Investigation.** A patrol remembers the place it last saw someone for three rounds, counting the observation round. Nearby standard enemies exchange fresh sightings within six hearing tiles. A crash, shot or blast can draw an enemy out of position. On its next fresh activation it faces a remembered sound for free. It can walk toward the location and spend half an AP to look around. A report alone cannot authorize an attack. Silt still need water to move. Without fresh evidence the patrol heads back to its route. [ADR 0038](../decisions/0038-campaign-pressure.md) gives the hearing and search rules.
 
-### Downed agents and proposed captives
+### Downed units and captives
 
 A downed agent holds their tile until someone carries them. If nobody stands and nobody got out, the contract fails. See [rescue and recovery](soldiers.md#in-the-campaign) for bleeding, waking, Medic and the consequences at debrief.
 
-Civilians use the same rescue timers, counted in civilian phases. See [Civilian harm](#civilian-harm). Non-lethal attacks, restraint and captives in the wider ADR 0027 proposal below remain pending.
+Civilians use the same rescue timers, counted in civilian phases. See [Civilian harm](#civilian-harm). Enemies can be [knocked out and restrained](../decisions/0027-unconscious-bleeding-out-and-captives.md#capturing-enemies-2026-12-23). After the report, each captive is [kept, returned, ransomed or sold](campaign.md#captives) from headquarters. Knocking out a civilian is agreed but not built.
 
-- **Lethal or non-lethal.** Every hit is one or the other, from the same HP pool. A non-lethal last hit (stun baton, unarmed strike) knocks a human out; a lethal one leaves a soldier or civilian bleeding out and kills a human enemy outright. Creatures and horrors can't be knocked out unless their kind allows it.
+- **Lethal or non-lethal.** Every hit is one or the other, from the same HP pool. A non-lethal last hit knocks an enemy of any kind out. A lethal one kills it, and leaves a soldier or civilian bleeding out. **Subdue** in the tile menu is the baton: 2 AP, 3 damage, the ordinary melee chance. Every agent carries one until loadouts exist.
 - **Unconscious** units wake after 3 of their turns with 1 HP: their HP was used up, and waking doesn't heal. **Bleeding-out** units die after 3 of their turns unless a squad unit next to them stabilises them (2 AP), which leaves them unconscious.
 - **Down means blind.** A down unit sees nothing: no fog, no watch, no witnessing, and a down Window shares no sight. Any lethal hit on a down unit kills it.
-- **Captives.** A squad unit next to an unconscious enemy can restrain it (1 AP) so it stays down. If the agency holds the field, everyone down comes home: soldiers saved, enemies as captives, which are evidence worth more than a body and political leverage over their faction.
-- **Knocking out a civilian** stops them witnessing, but it is a takedown of a member of the public, so it counts as deliberate harm: a horror sighting traded for an assault complaint.
+- **Captives.** A squad unit next to an unconscious enemy can **Restrain** it (1 AP) so it stays down. A plain click on an unconscious enemy restrains it and never kills it. If the agency holds the field, everyone down comes home: soldiers saved, enemies as captives, which are evidence worth more than a body and political leverage over their faction.
+- **Knocking out a civilian** (not built) stops them witnessing, but it is a takedown of a member of the public, so it counts as deliberate harm: a horror sighting traded for an assault complaint.
 - **Taking someone alive costs more.** With placeholder numbers a baton needs 3 hits and a restraint (7 AP) where a knife kills in 2 hits (4 AP).
 
 ## Maps and destruction
@@ -140,6 +142,7 @@ A civilian who sees a Silt, turned Window, Stoker, Vatborn or Bulwark can become
 
 - Evacuate civilians, block sight with steam or doors, or finish before more people see a horror. Evacuees move in the civilian phase.
 - On new deployments, fleeing and evacuating civilians remember the chosen exit. They check the path against current hazards and occupants before each step. They select another exit only if the first becomes unreachable ([ADR 0025](../decisions/0025-civilians-flee-violence-and-noise.md)).
+- A frightened civilian with no way out hides behind the nearest wall, prop or rubble and ducks there until an exit opens.
 - Civilians flee fire, floods and any horror they witness on their own, heading for the map's exit points; evacuated civilians use the same exits (ADR 0008, amended). Built (ADR 0025): they also flee violence they see and noise they hear (crashes, gunfire, explosions; melee is quiet), run for an exit away from the danger, and panic spreads one ring per round. Fear never makes a witness. Unturned Windows ignore violence and noise, which is their tell. Chaos can clear a street before the horror appears, at a cost in collateral and scrutiny, but a panicking crowd may run into view, and a blocked exit traps people where they can see.
 
 ### Scrutiny and the press

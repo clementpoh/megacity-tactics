@@ -149,7 +149,9 @@ pub struct MissionReport {
     pub field: Option<crate::battle::withdrawal::FieldReport>,
     pub soldiers: Vec<crate::soldiers::Service>,
     pub assistance: Vec<Assistance>,
-    /// Creatures seen and defeated, for the Catalogue (ADR 0050).
+    /// Enemies brought in alive (ADR 0027).
+    pub captives: Vec<crate::battle::Captive>,
+    /// Creatures seen and defeated, for the Catalogue (ADR 0050). A captive is a defeat.
     pub encounters: crate::catalogue::Encounters,
     /// `None` when there is no battle, or it has not ended.
     pub outcome: Option<Outcome>,
@@ -320,7 +322,11 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
         assistance: assistance(state),
         encounters: state
             .battle()
-            .map(|b| b.encounters().clone())
+            .map(crate::battle::Battle::reported_encounters)
+            .unwrap_or_default(),
+        captives: state
+            .battle()
+            .map(crate::battle::Battle::captives)
             .unwrap_or_default(),
         field: state.battle().and_then(|b| b.field_report()),
         soldiers: state

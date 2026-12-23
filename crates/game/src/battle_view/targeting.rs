@@ -51,9 +51,9 @@ pub(super) fn clear_stale(sim: Res<BattleSim>, mut hover: ResMut<ShotHover>) {
     }
 }
 
-pub(super) fn beside_wall(grid: &TileGrid, at: GridPos) -> bool {
-    neighbours(at)
-        .any(|p| p.z == at.z && grid.get(p).is_some_and(|part| part.kind == PartKind::Wall))
+/// Whether a part beside this cell gives cover, from the rule that a shot and the edge bars read.
+pub(super) fn beside_cover(grid: &TileGrid, at: GridPos) -> bool {
+    neighbours(at).any(|p| p.z == at.z && ranged::cover_at(grid, p) != Cover::None)
 }
 
 pub(super) fn mode_name(mode: ShotMode) -> &'static str {
@@ -1333,14 +1333,36 @@ mod tests {
     }
 
     #[test]
-    fn wall_brace_follows_the_grid_without_a_cover_command() {
+    fn crouch_follows_the_cover_rule_without_a_command() {
         let (sim, _) = scenario(Some(at(1, 1)), Facing::East);
         let mut grid = sim.state().grid().clone();
-        assert!(beside_wall(&grid, at(1, 2)));
-        assert!(!beside_wall(&grid, at(2, 2)));
+        assert!(beside_cover(&grid, at(1, 2)));
+        assert!(!beside_cover(&grid, at(2, 2)));
+        // Rubble still gives half cover, so the agent stays down behind it.
         grid.damage(at(1, 1), 99);
-        assert!(!beside_wall(&grid, at(1, 2)));
         assert_eq!(ranged::cover_at(&grid, at(1, 1)), Cover::Half);
+        assert!(beside_cover(&grid, at(1, 2)));
+        for (kind, covered) in [
+            (PartKind::Prop, true),
+            (PartKind::Wall, true),
+            (PartKind::Floor, false),
+        ] {
+            let mut b = TileGridBuilder::new(2, 1, 1);
+            for (x, kind) in [(0, PartKind::Floor), (1, kind)] {
+                b.place(
+                    at(x, 0),
+                    MapPart {
+                        kind,
+                        material: Material::Wood,
+                        owner: None,
+                        value: 0,
+                        hp: 4,
+                        embedded: None,
+                    },
+                );
+            }
+            assert_eq!(beside_cover(&b.build(), at(0, 0)), covered, "{kind:?}");
+        }
     }
 }
 

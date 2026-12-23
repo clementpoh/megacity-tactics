@@ -44,9 +44,9 @@ fn a_miss_says_so() {
 }
 
 #[test]
-fn a_kill_says_the_unit_is_down() {
+fn a_kill_says_the_unit_is_dead() {
     let line = line_for(&Event::Killed { unit: UnitId(11) }, &units());
-    assert_eq!(line, "E11 is down");
+    assert_eq!(line, "E11 is dead");
 }
 
 #[test]

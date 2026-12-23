@@ -215,7 +215,7 @@ What differs is the fight that leads up to that last hit, and the player learns 
 - **The squad has to hold the field.** Large bodies cannot be carried out, so a withdrawal leaves them behind.
 - **Live is harder than dead.** The last hit has to be a weak one from the next cell, and the quick kills are ruled out: electrified water kills Silt and a Bulwark.
 
-**Holding them.** Live creatures go to the headquarters Containment room, which must be restored first. It has few places, and large creatures take more than one, so the player chooses what to keep. Each creature held adds researcher exposure and daily spread. Without a free place, a captured creature is killed for its body or sold. Selling it before the study finishes loses the study, as ADR 0027 already says.
+**Holding them.** Live creatures go to the headquarters Containment room, which must be restored first. It has few places, and large creatures take more than one, so the player chooses what to keep. Each creature held adds researcher exposure and daily spread. Without a free place, a captured creature is killed for its body or sold. Selling it before the study finishes loses the study, as ADR 0027 already says. The places, daily costs, sales and lost studies are [built](campaign.md#captives) for the creatures in the prototype. The second finding is not.
 
 ## What the draft shows
 
@@ -232,5 +232,5 @@ What differs is the fight that leads up to that last hit, and the player learns 
 - Whether H12 arrives with enough campaign left to use it, since it comes from the act 2 set piece.
 - Whether H8 and H12 overlap too much, since both keep a hurt soldier in the fight.
 - What each technology costs to use. Exposure or spread is named only where it is part of the idea.
-- How many places Containment has, what each creature held costs per day, and whether one can break out.
+- Whether four Containment places and the daily costs of holding a creature feel right, and whether one can break out.
 - Whether the wake count (3 turns) gives enough time to restrain a creature without making capture free.

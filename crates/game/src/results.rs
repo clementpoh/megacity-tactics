@@ -184,9 +184,49 @@ impl Detail {
     }
 }
 
+/// What a captive is called in reports and records.
+pub fn kind_name(kind: sim::battle::UnitKind) -> &'static str {
+    use sim::battle::UnitKind;
+    match kind {
+        UnitKind::Standard => "Gunman",
+        UnitKind::Silt => "Silt",
+        UnitKind::Window => "Window",
+        UnitKind::Stoker(_) => "Stoker",
+        UnitKind::Bulwark => "Bulwark",
+        UnitKind::Vatborn => "Vatborn",
+    }
+}
+
+/// "Silt ×2, Window", in the order they were met.
+fn captives(report: &MissionReport) -> String {
+    let mut counts: Vec<(&str, usize)> = Vec::new();
+    for captive in &report.captives {
+        let name = kind_name(captive.kind);
+        match counts.iter_mut().find(|(n, _)| *n == name) {
+            Some((_, count)) => *count += 1,
+            None => counts.push((name, 1)),
+        }
+    }
+    let names: Vec<_> = counts
+        .into_iter()
+        .map(|(name, count)| match count {
+            1 => name.to_owned(),
+            _ => format!("{name} ×{count}"),
+        })
+        .collect();
+    names.join(", ")
+}
+
 /// Sections of figures, split by empty lines.
 fn consequences(report: &MissionReport, names: &FactionNames) -> Vec<Detail> {
     let mut lines = Vec::new();
+    if !report.captives.is_empty() {
+        lines.push(Detail::symbol(
+            Symbol::Restrained,
+            format!("Taken alive  ·  {}", captives(report)),
+        ));
+        lines.push(Detail::plain(""));
+    }
     lines.push(Detail::plain("Collateral damage by faction"));
     if report.collateral.is_empty() {
         lines.push(Detail::plain("  none"));
@@ -600,6 +640,7 @@ mod tests {
     fn report() -> MissionReport {
         MissionReport {
             assistance: vec![],
+            captives: vec![],
             encounters: Default::default(),
             field: None,
             soldiers: vec![],
@@ -627,6 +668,30 @@ mod tests {
             scrutiny_band: Band::Medium,
             cover_up_cost: 60,
         }
+    }
+
+    #[test]
+    fn enemies_taken_alive_are_named_and_counted_by_kind() {
+        use sim::battle::{Captive, UnitKind};
+        let names = prototype_faction_names();
+        let mut report = report();
+        assert!(
+            !report_lines(&report, &names)
+                .join("\n")
+                .contains("Taken alive")
+        );
+        report.captives = [UnitKind::Standard, UnitKind::Silt, UnitKind::Standard]
+            .into_iter()
+            .zip(10..)
+            .map(|(kind, id)| Captive {
+                unit: sim::turn::UnitId(id),
+                kind,
+                large: false,
+            })
+            .collect();
+        assert!(
+            report_lines(&report, &names).contains(&"Taken alive  ·  Gunman ×2, Silt".to_owned())
+        );
     }
 
     #[test]

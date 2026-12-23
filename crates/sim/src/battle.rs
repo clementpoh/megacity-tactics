@@ -12,6 +12,8 @@ mod bulwark;
 mod vatborn;
 pub use bulwark::{BULWARK_HP, BULWARK_SEED, BULWARK_VALUE, bulwark_study};
 pub use vatborn::{VATBORN_HP, VATBORN_SEED, VATBORN_VALUE, vatborn_study};
+mod capture;
+pub use capture::{Captive, SUBDUE_AP, SUBDUE_DAMAGE};
 mod casualties;
 mod encoding;
 mod encounters;
@@ -143,6 +145,9 @@ fn facing_of_step(from: GridPos, to: GridPos) -> Option<crate::fog::Facing> {
         i32::from(to.y) - i32::from(from.y),
     )
 }
+
+/// How many people on a section's patrol carry a pistol.
+pub const ARMED_PATROL: usize = 1;
 
 /// What a turn costs, in quarter-points (ADR 0019): half an AP. Kept in quarter-points so the
 /// pool stays exact and the cost is one number to change. `turn` spends it like every cost.
@@ -480,6 +485,16 @@ pub enum Command {
         to: GridPos,
     },
     Attack {
+        unit: UnitId,
+        target: UnitId,
+    },
+    /// Strike an enemy in melee reach without killing it (ADR 0027).
+    Subdue {
+        unit: UnitId,
+        target: UnitId,
+    },
+    /// Turn an adjacent unconscious enemy into a captive (ADR 0027).
+    Restrain {
         unit: UnitId,
         target: UnitId,
     },
@@ -853,6 +868,33 @@ impl Battle {
     }
     pub(crate) fn set_persistent_exits(&mut self, enabled: bool) {
         self.crowd.persistent_exits = enabled;
+        self.crowd.hides = enabled;
+    }
+    /// Whether people use cover on their own (ADR 0025, amended 2026-12-23).
+    pub fn uses_cover(&self) -> bool {
+        self.crowd.hides
+    }
+    pub(crate) fn forget_cover(&mut self) {
+        self.crowd.hides = false;
+        for (unit, _) in &mut self.units {
+            if unit.side == Side::Enemy {
+                unit.weapon = None;
+            }
+        }
+    }
+    /// Give the last people on patrol a pistol. A creature never carries one, and the
+    /// first patrol member can be replaced by one (ADR 0022).
+    pub(crate) fn arm_patrol(&mut self) {
+        let mut people: Vec<&mut Unit> = self
+            .units
+            .iter_mut()
+            .map(|(unit, _)| unit)
+            .filter(|u| u.side == Side::Enemy && u.kind == UnitKind::Standard)
+            .collect();
+        people.sort_unstable_by_key(|u| std::cmp::Reverse(u.id));
+        for unit in people.into_iter().take(ARMED_PATROL) {
+            unit.weapon = Some(crate::ranged::PISTOL);
+        }
     }
     /// The civilians, on the map and evacuated, with what they have seen.
     pub fn crowd(&self) -> &Crowd {
@@ -1153,7 +1195,7 @@ impl Battle {
             Command::ShootRail { unit, deck: at, .. } | Command::TerrainShot { unit, at } => {
                 Some((crate::ranged::terrain_chance(self.unit(unit)?, at)?, None))
             }
-            Command::Attack { unit, target } => {
+            Command::Attack { unit, target } | Command::Subdue { unit, target } => {
                 let victim = self.unit(target)?;
                 let (from, at) = self.unit(unit)?.contact(grid, victim)?;
                 Some((victim.melee_chance(from, at), None))
@@ -1367,6 +1409,10 @@ impl Battle {
             Command::Attack { unit, target } => self
                 .require_up(unit)
                 .and_then(|()| self.attack(grid, effects, unit, target, roll == AttackRoll::Hit)),
+            Command::Subdue { unit, target } => {
+                self.subdue(grid, effects, unit, target, roll == AttackRoll::Hit)
+            }
+            Command::Restrain { unit, target } => self.restrain(grid, effects, unit, target),
             Command::Shoot { unit, target }
             | Command::QuickShot { unit, target }
             | Command::AimedShot { unit, target }
@@ -2162,7 +2208,7 @@ impl Battle {
                     continue;
                 }
             }
-            if self.skip_down(id, effects) {
+            if self.skip_down(grid, id, effects) {
                 continue;
             }
             if self.is_knocked_down(id) {

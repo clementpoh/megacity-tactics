@@ -125,7 +125,8 @@ impl Campaign {
             Research::Missing | Research::Recovered(_) => 0,
             Research::Studying { .. } | Research::Complete(_) => STUDY_EXPOSURE,
         })
-        .sum()
+        .sum::<u8>()
+        .saturating_add(self.held_exposure())
     }
 
     pub fn vatborn_research(&self) -> Research {

@@ -40,6 +40,15 @@ pub const CARBINE: Weapon = Weapon {
     max_range: 8,
 };
 
+/// What an armed patrol carries (ADR 0023, section 7).
+pub const PISTOL: Weapon = Weapon {
+    ap: 2,
+    damage: 3,
+    accuracy: 70,
+    optimal_range: 3,
+    max_range: 6,
+};
+
 /// Voluntary unit shots. Map shots and Watch always cost the standard AP.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ShotMode {
@@ -257,6 +266,22 @@ pub fn shot_details(
         },
         parts,
     ))
+}
+
+/// The chance of a standard shot from a cell nobody has walked to yet, or `None` when the
+/// target is out of range or sight from there. The caller still has to face the target.
+pub(crate) fn chance_from(
+    grid: &TileGrid,
+    weapon: &Weapon,
+    from: GridPos,
+    to: GridPos,
+) -> Option<u8> {
+    let range = distance(from, to);
+    if range > weapon.max_range.min(SIGHT_RADIUS) || trace(grid, from, to).is_err() {
+        return None;
+    }
+    let cover = cover_against(grid, to, from);
+    Some(hit_chance(weapon, range, cover, false, from.z > to.z))
 }
 
 /// A watch shot is prepaid. Apply the penalty before clamping.

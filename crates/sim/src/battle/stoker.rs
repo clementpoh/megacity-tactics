@@ -65,6 +65,10 @@ impl Battle {
 
     pub(super) fn pulse(&mut self, grid: &mut TileGrid, events: &mut Vec<Event>) {
         for (u, _) in &mut self.units {
+            // An unconscious creature neither heals nor vents (ADR 0027).
+            if u.down.is_some() {
+                continue;
+            }
             if !matches!(
                 u.kind,
                 UnitKind::Stoker(HeatOrgan::Unknown | HeatOrgan::Exposed)

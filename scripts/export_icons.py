@@ -3,8 +3,7 @@
 
 Run from anywhere: python3 scripts/export_icons.py
 Needs Chrome or Chromium, because the symbols are cut out with SVG masks. Set CHROME
-if the browser is not in a usual place. scripts/tactical-icons.swift exports the older
-sheet of battle orders.
+if the browser is not in a usual place.
 """
 
 import os
@@ -28,6 +27,7 @@ BROWSERS = [
 ]
 # Source, output and whether the game tints it (a white mask) or shows its own colours.
 SHEETS = [
+    ("tactical.svg", "ui/tactical.png", True),
     ("symbols.svg", "ui/symbols.png", True),
     ("crests.svg", "ui/crests.png", False),
     ("commendations.svg", "ui/commendations.png", False),

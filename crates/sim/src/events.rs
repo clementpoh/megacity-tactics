@@ -45,6 +45,14 @@ pub enum Event {
     Woke {
         unit: UnitId,
     },
+    /// A non-lethal hit put an enemy out, or kept it out for longer.
+    KnockedOut {
+        unit: UnitId,
+    },
+    Restrained {
+        unit: UnitId,
+        target: UnitId,
+    },
     /// A unit stepped to `to`.
     Moved {
         unit: UnitId,

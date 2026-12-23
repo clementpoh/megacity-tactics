@@ -21,12 +21,17 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 28;
+const VERSION: u8 = 30;
 /// The first version to store the campaign seed. Earlier saves all used `PROTOTYPE_SEED`.
 const SEEDED: u8 = 19;
+/// The first version to bring captives home. Older reports listed them and let them go.
+const CAPTIVES: u8 = 30;
 
 #[derive(Serialize, Deserialize)]
 struct Attempt {
+    /// Whether the captives in its report reached headquarters.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    captives: bool,
     /// Only completed escape victories have a decision. False means return.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     retained_vatborn: Option<bool>,
@@ -63,6 +68,7 @@ impl Attempt {
     fn capture(dispatch: Dispatch<'_>) -> Self {
         let (plan, sim) = dispatch.parts();
         Self {
+            captives: true,
             retained_vatborn: None,
             chosen: plan
                 .lineup
@@ -217,12 +223,49 @@ enum SavedRoute {
     Publish,
 }
 
+/// What became of a captive. Factions are saved by number.
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum SavedFate {
+    Return,
+    Ransom,
+    Sell(u8),
+    PutDown,
+}
+
+impl From<sim::city::Fate> for SavedFate {
+    fn from(fate: sim::city::Fate) -> Self {
+        use sim::city::Fate;
+        match fate {
+            Fate::Return => Self::Return,
+            Fate::Ransom => Self::Ransom,
+            Fate::Sell(buyer) => Self::Sell(buyer.0),
+            Fate::PutDown => Self::PutDown,
+        }
+    }
+}
+
+impl From<SavedFate> for sim::city::Fate {
+    fn from(fate: SavedFate) -> Self {
+        match fate {
+            SavedFate::Return => Self::Return,
+            SavedFate::Ransom => Self::Ransom,
+            SavedFate::Sell(buyer) => Self::Sell(sim::grid::FactionId(buyer)),
+            SavedFate::PutDown => Self::PutDown,
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 enum Decision {
     ScreenPatients,
     AssessExposure,
     StudyHeatOrgan,
     StudyVatborn,
+    Captive {
+        id: u32,
+        fate: SavedFate,
+    },
     Appoint {
         id: u64,
         aid: bool,
@@ -414,6 +457,15 @@ impl Journal {
                     }
                     continue;
                 }
+                Decision::Captive { id, fate } => {
+                    let id = sim::city::CaptiveId(*id);
+                    if self.version < CAPTIVES
+                        || city.campaign.settle_captive(id, (*fate).into()).is_err()
+                    {
+                        return Err(invalid("invalid choice for a captive"));
+                    }
+                    continue;
+                }
                 Decision::StudyVatborn => {
                     if self.version < 23 || city.campaign.study_vatborn().is_err() {
                         return Err(invalid("invalid Vatborn study"));
@@ -479,7 +531,12 @@ impl Journal {
                 Decision::Publish(a) => (a, Filing::Account(Disclosure::Publish)),
             };
             let (plan, state) = attempt.replay(&mut city, self.version)?;
-            let report = mission_report(&state, plan.context);
+            let mut report = mission_report(&state, plan.context);
+            // Settle this once, so a later reload does not bring them home.
+            attempt.captives &= self.version >= CAPTIVES;
+            if !attempt.captives {
+                report.captives.clear();
+            }
             if filing.policy() != Disclosure::Suppress
                 && (self.version < 4 || report.cover_up_cost == 0)
             {
@@ -535,6 +592,12 @@ impl Slot {
     }
     pub fn assess_exposure(&mut self) {
         self.journal.history.push(Decision::AssessExposure);
+    }
+    pub fn settle_captive(&mut self, id: sim::city::CaptiveId, fate: sim::city::Fate) {
+        self.journal.history.push(Decision::Captive {
+            id: id.0,
+            fate: fate.into(),
+        });
     }
     pub fn study_vatborn(&mut self) {
         self.journal.history.push(Decision::StudyVatborn);

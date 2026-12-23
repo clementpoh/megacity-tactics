@@ -1,5 +1,6 @@
 //! Paper records are views of the same addresses and cases used by dispatch.
 use super::*;
+mod captives;
 mod catalogue;
 mod laboratory;
 mod personnel;
@@ -234,6 +235,10 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
         VatbornCatalogued => "U3 · Vatborn tissue. The grafts predate the breach. House Amarant has been growing these creatures from harvested horror tissue.".into(),
         HeatOrganRecovered(_) => "The recovery team sealed a sample of heat organ tissue. It is still warm. Open HQ to commission a laboratory study. Until then, two agents must see a Stoker together to identify the organ.".into(),
         HeatOrganCatalogued => "The organ generates heat without fuel. We have circulated its anatomy to every team. One observer can now identify it. The engineers are looking into a power source of our own.".into(),
+        CaptivesTaken { count } => format!(
+            "{} brought in alive and under guard. Tell us who stays, who goes back and who is worth a price. Open Captives at HQ to decide.",
+            if count == 1 { "One captive".into() } else { format!("{count} captives") }
+        ),
         RoomOpened(room) => format!(
             "{} is ready for use. We have returned the keys to Dispatch and await your next order.",
             room.name()
@@ -953,6 +958,11 @@ impl Layout {
                     GREEN,
                     true,
                 ));
+                if !c.captives().is_empty() {
+                    let label = format!("Captives · {} held", c.captives().len());
+                    let mark = Some(Mark::Symbol(Symbol::Restrained));
+                    self.choice(p, Action::Captives, label, mark);
+                }
                 rule(p);
                 let size = if self.small { 13. } else { 14. };
                 for rooms in [
@@ -1099,6 +1109,7 @@ impl Layout {
             Some(IncidentOpened { .. }) => (desk("Field intelligence"), "UNINVITED"),
             Some(IncidentIgnored { owner, .. }) => (house(*owner), "TRANSFERRED"),
             Some(Testimony { .. }) => (desk("Bureau filing desk"), "TESTIMONY"),
+            Some(CaptivesTaken { .. }) => (desk("Containment"), "HELD"),
             Some(SupportSettled { .. }) => (desk("Bureau filing desk"), "SETTLED"),
             Some(MissionDebriefed { faction, .. }) => (house(*faction), "FILED"),
             Some(Expose { .. }) => (house(PANORAMA), "PRESS"),
