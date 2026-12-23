@@ -6,6 +6,7 @@ use sim::{
     grid::FactionId,
     objectives::Task,
     prototype_map::{BIOTECH_HOUSE, POWER_UTILITY, WATER_MONOPOLY},
+    results::Disclosure,
     sites::*,
 };
 
@@ -99,10 +100,18 @@ impl Symbol {
             Task::Evacuation => Self::Evacuation,
         }
     }
+
+    pub fn filing(choice: Disclosure) -> Self {
+        match choice {
+            Disclosure::Suppress => Self::Suppress,
+            Disclosure::Selective => Self::Selective,
+            Disclosure::Publish => Self::Publish,
+        }
+    }
 }
 
 impl Crest {
-    fn rect(self) -> Rect {
+    pub(crate) fn rect(self) -> Rect {
         cell(self as usize, 5, 64.)
     }
 
