@@ -42,7 +42,7 @@ Follow an activation from initiative to movement, personal sight, squad knowledg
 
 Use 0040 for the current targeting interface. See 0035 and 0036 for specific consequences adopted from the wider proposals in 0028.
 
-[0023 Ranged combat, cover and Guard](0023-ranged-combat-cover-and-watch.md) · [0040 Targeting and forecasts](0040-tactical-targeting.md) · [0008 Civilians and witnesses](0008-prototype-civilians-witnesses-and-standing.md) · [0025 Fear and evacuation routes](0025-civilians-flee-violence-and-noise.md) · [0028 Proposed consistency fixes](0028-rules-consistency-fixes.md)
+[0023 Ranged combat, cover and Guard](0023-ranged-combat-cover-and-watch.md) · [0040 Targeting and forecasts](0040-tactical-targeting.md) · [0008 Civilians and witnesses](0008-prototype-civilians-witnesses-and-standing.md) · [0025 Fear and evacuation routes](0025-civilians-flee-violence-and-noise.md) · [0052 Proposed kneeling](0052-kneeling.md) · [0028 Proposed consistency fixes](0028-rules-consistency-fixes.md)
 
 [Design](../design/interface/tactical-ux.md) · [Rules and tests](../design/implemented.md#combat-and-civilians)
 
