@@ -18,6 +18,8 @@ pub const ELECTRIFIED_ROUNDS: u8 = 1;
 pub const FIRE_ROUNDS: u8 = 3;
 /// Rounds steam hangs before it clears.
 pub const STEAM_ROUNDS: u8 = 2;
+/// Rounds steam from a Stoker hangs before it clears.
+pub const VENT_STEAM_ROUNDS: u8 = 1;
 /// Damage a fire deals each round to flammable parts in its cell and next to it.
 pub const FIRE_PART_DAMAGE: u16 = 5;
 
@@ -35,7 +37,9 @@ impl TileGrid {
             && self.holds_surface(i)
             && self.clouds[i].is_none()
         {
-            self.clouds[i] = Some(Cloud::Steam { rounds: 1 });
+            self.clouds[i] = Some(Cloud::Steam {
+                rounds: VENT_STEAM_ROUNDS,
+            });
         }
     }
 

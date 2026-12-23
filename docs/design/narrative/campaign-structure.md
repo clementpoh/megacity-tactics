@@ -22,9 +22,9 @@ Provisional: the beats below fill in the acts above and are agreed in principle,
 
 | Act | Research reveals | Missions and events reveal |
 | --- | --- | --- |
-| 1 · Within | The strangeness has one source; witnesses and cultists share a pattern, and knowledge spreads it | Skyward's growth, the silent route, and the bicentennial incident |
-| 2 · Below | The Wellspring is tied to the horror; the tap runs both ways and understanding minds become its eyes | The Caisson crews' deep sounds and Foundation Night songs, Mara Vale and the passed sunset clause, Station Zero, and the opened archive |
-| 3 · Outside | The earlier civilization drew on the sleeper too, and what happened outside | The mine going dark, the Lamplighter's Dimming at Station Zero, and the colonies' reports starting to change |
+| 1 · Within | The strangeness leads back to one place; witnesses and cultists share a pattern, and knowledge spreads it | Skyward's growth, the silent route, and the bicentennial incident |
+| 2 · Below | The Wellspring is tied to the horror; the founders believed the tap runs both ways and understanding minds become its eyes | The Caisson crews' deep sounds and Foundation Night songs, Mara Vale and the passed sunset clause, Station Zero, and the opened archive |
+| 3 · Outside | The earlier civilization built a tap too, and what happened outside, though [not what did it](story.md#what-stays-unexplained) | The mine going dark, the Lamplighter's Dimming at Station Zero, and the colonies' reports starting to change |
 
 Start with [The Morning Shift](../opening-chapter.md). Six founders search for five missing workers. One founder disappears during the tutorial before the rescue order. The other five can all return. A [later rescue](../opening-chapter.md#the-missing-inspector) can bring back one of the five workers and shed light on the missing colleague’s actions. Each case can progress independently. [ADR 0039](../../decisions/0039-founding-squad-and-recovery.md) separates these decisions from the chapter's trial pacing.
 

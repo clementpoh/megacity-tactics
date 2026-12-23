@@ -1,0 +1,302 @@
+//! The facts behind the Catalogue and the generated rules reference (ADR 0050).
+//!
+//! A card lists typed facts read from the constants the rules use. Wording belongs to the
+//! reader: the game for players, `examples/reference.rs` for developers. Nothing here is
+//! state. The matches have no catch-all arm, so a new kind cannot be added without
+//! deciding on its card.
+
+use crate::ap::UNITS_PER_AP;
+use crate::battle::{
+    ATTACK_AP, ATTACK_DAMAGE, BASE_HIT_CHANCE, BULWARK_HP, BULWARK_VALUE, BURN_DAMAGE, BURN_TURNS,
+    FLANK_HIT_BONUS, HAYMAKER_TILES, KNOCKDOWN_TURNS, ORGAN_OBSERVERS, PUNCH_TILES, SLAM_DAMAGE,
+    STOKER_HP, STOKER_REGEN, UnitKind, VATBORN_HP, VATBORN_VALUE, VENT_INTERVAL,
+};
+use crate::grid::{
+    Cloud, ELECTRIFIED_ROUNDS, FIRE_PART_DAMAGE, FIRE_ROUNDS, STEAM_ROUNDS, Surface,
+    VENT_STEAM_ROUNDS,
+};
+use crate::ranged::{CARBINE, ShotMode};
+use crate::silt::{DRY_FACTOR, DRY_LIMIT, SILT_HP};
+use crate::windows::{WINDOW_HP, WINDOW_INITIATIVE};
+
+/// Declares the cards once, so the list of all cards cannot miss one.
+macro_rules! cards {
+    ($($card:ident),+ $(,)?) => {
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+        pub enum Card {
+            $($card),+
+        }
+
+        impl Card {
+            pub const ALL: &'static [Self] = &[$(Self::$card),+];
+        }
+    };
+}
+
+cards! {
+    Carbine,
+    Silt,
+    Window,
+    Stoker,
+    Bulwark,
+    Vatborn,
+    Water,
+    LiveWater,
+    Fire,
+    Steam,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Subject {
+    Weapon,
+    Creature,
+    Surface,
+}
+
+/// One thing that is true under the current rules. AP is in quarter-points
+/// (`ap::UNITS_PER_AP`), chances are percentages.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fact {
+    Hp(u16),
+    Initiative(u8),
+    /// The same attack for every unit.
+    Melee {
+        ap_units: u16,
+        damage: u16,
+        front: u8,
+        flank: u8,
+    },
+    /// Occupies 2×2 cells.
+    LargeBody,
+    /// Property charged to House Amarant when it is destroyed.
+    AmarantLoss(u32),
+    KilledByLiveWater,
+
+    ShotDamage(u16),
+    Range {
+        optimal: u16,
+        max: u16,
+    },
+    Shot {
+        mode: ShotMode,
+        ap_units: u16,
+        accuracy: u8,
+    },
+
+    DryStepFactor(u16),
+    DryTurnsToLive(u8),
+
+    TurnsOnWitnessingHorror,
+    SharesSight,
+
+    BreaksWalls,
+    HealsOnDryGround(u16),
+    VentsSteam {
+        every: u32,
+        rounds: u8,
+    },
+    CooledByWater,
+    OrganNeedsObservers(usize),
+    OrganStoppedByAimedHit,
+
+    FrontPlate,
+
+    PunchTiles(u16),
+    HaymakerTiles(u16),
+    WallSlamDamage(u16),
+    ResistsDisplacement,
+
+    CarriesCurrent,
+    BoilsToSteam,
+    Lasts(u8),
+    KnocksDown {
+        turns: u8,
+    },
+    Burns {
+        damage: u16,
+        turns: u8,
+    },
+    DamagesFlammableParts(u16),
+    BlocksSight,
+}
+
+/// A fact and the ID of the row in `docs/design/implemented.md` that names its test.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Line {
+    pub fact: Fact,
+    pub rule: &'static str,
+}
+
+fn line(rule: &'static str, fact: Fact) -> Line {
+    Line { fact, rule }
+}
+
+fn melee() -> Line {
+    line(
+        "0035.flank",
+        Fact::Melee {
+            ap_units: u16::from(ATTACK_AP) * UNITS_PER_AP,
+            damage: ATTACK_DAMAGE,
+            front: BASE_HIT_CHANCE,
+            flank: BASE_HIT_CHANCE.saturating_add(FLANK_HIT_BONUS),
+        },
+    )
+}
+
+fn shot(mode: ShotMode) -> Line {
+    line(
+        "0040.modes",
+        Fact::Shot {
+            mode,
+            ap_units: mode.ap_units(CARBINE),
+            accuracy: mode.base_accuracy(CARBINE),
+        },
+    )
+}
+
+impl Card {
+    /// `None` states that a kind has no card. Standard enemies are ordinary people, who
+    /// get cards when factions field their own rosters.
+    pub fn of_unit(kind: UnitKind) -> Option<Self> {
+        match kind {
+            UnitKind::Standard => None,
+            UnitKind::Silt => Some(Self::Silt),
+            UnitKind::Window => Some(Self::Window),
+            UnitKind::Stoker(_) => Some(Self::Stoker),
+            UnitKind::Bulwark => Some(Self::Bulwark),
+            UnitKind::Vatborn => Some(Self::Vatborn),
+        }
+    }
+
+    pub fn of_surface(surface: Surface) -> Self {
+        match surface {
+            Surface::Water => Self::Water,
+            Surface::ElectrifiedWater { .. } => Self::LiveWater,
+            Surface::Fire { .. } => Self::Fire,
+        }
+    }
+
+    pub fn of_cloud(cloud: Cloud) -> Self {
+        match cloud {
+            Cloud::Steam { .. } => Self::Steam,
+        }
+    }
+
+    pub fn subject(self) -> Subject {
+        match self {
+            Self::Carbine => Subject::Weapon,
+            Self::Silt | Self::Window | Self::Stoker | Self::Bulwark | Self::Vatborn => {
+                Subject::Creature
+            }
+            Self::Water | Self::LiveWater | Self::Fire | Self::Steam => Subject::Surface,
+        }
+    }
+
+    /// The number of the decision record that explains this card's rules.
+    pub fn decision(self) -> &'static str {
+        match self {
+            Self::Carbine => "0023",
+            Self::Silt => "0020",
+            Self::Window => "0021",
+            Self::Stoker => "0041",
+            Self::Bulwark => "0046",
+            Self::Vatborn => "0047",
+            Self::Water | Self::LiveWater | Self::Fire | Self::Steam => "0010",
+        }
+    }
+
+    pub fn lines(self) -> Vec<Line> {
+        use Fact::*;
+        match self {
+            Self::Carbine => vec![
+                line("0023.7", ShotDamage(CARBINE.damage)),
+                line(
+                    "0023.7",
+                    Range {
+                        optimal: CARBINE.optimal_range,
+                        max: CARBINE.max_range,
+                    },
+                ),
+                shot(ShotMode::Quick),
+                shot(ShotMode::Standard),
+                shot(ShotMode::Aimed),
+            ],
+            Self::Silt => vec![
+                line("0020.fragile", Hp(SILT_HP)),
+                melee(),
+                line("0020.water", DryStepFactor(DRY_FACTOR)),
+                line("0020.dry", DryTurnsToLive(DRY_LIMIT)),
+                line("0020.live", KilledByLiveWater),
+            ],
+            Self::Window => vec![
+                line("0021.turn", Hp(WINDOW_HP)),
+                line("0021.turn", Initiative(WINDOW_INITIATIVE)),
+                melee(),
+                line("0021.turn", TurnsOnWitnessingHorror),
+                line("0021.shared", SharesSight),
+            ],
+            Self::Stoker => vec![
+                line("0040.stoker", Hp(STOKER_HP)),
+                melee(),
+                line("0041.placement", LargeBody),
+                line("0041.movement", BreaksWalls),
+                line("0040.stoker", HealsOnDryGround(STOKER_REGEN)),
+                line(
+                    "0040.stoker",
+                    VentsSteam {
+                        every: VENT_INTERVAL,
+                        rounds: VENT_STEAM_ROUNDS,
+                    },
+                ),
+                line("0040.stoker", CooledByWater),
+                line("0040.stoker", OrganNeedsObservers(ORGAN_OBSERVERS)),
+                line("0040.stoker", OrganStoppedByAimedHit),
+            ],
+            Self::Bulwark => vec![
+                line("0046.loss", Hp(BULWARK_HP)),
+                melee(),
+                line("0046.plate", LargeBody),
+                line("0046.plate", FrontPlate),
+                line("0046.water", KilledByLiveWater),
+                line("0046.loss", AmarantLoss(BULWARK_VALUE)),
+            ],
+            Self::Vatborn => vec![
+                line("0047.body", Hp(VATBORN_HP)),
+                melee(),
+                line("0047.throw", PunchTiles(PUNCH_TILES)),
+                line("0047.haymaker", HaymakerTiles(HAYMAKER_TILES)),
+                line("0047.throw", WallSlamDamage(SLAM_DAMAGE)),
+                line("0036.resistance", ResistsDisplacement),
+                line("0047.body", AmarantLoss(VATBORN_VALUE)),
+            ],
+            Self::Water => vec![
+                line("0010.water", CarriesCurrent),
+                line("0010.steam", BoilsToSteam),
+            ],
+            Self::LiveWater => vec![
+                line("0010.timed", Lasts(ELECTRIFIED_ROUNDS)),
+                line(
+                    "0009.knock",
+                    KnocksDown {
+                        turns: KNOCKDOWN_TURNS,
+                    },
+                ),
+            ],
+            Self::Fire => vec![
+                line("0010.timed", Lasts(FIRE_ROUNDS)),
+                line(
+                    "0009.burn",
+                    Burns {
+                        damage: BURN_DAMAGE,
+                        turns: BURN_TURNS,
+                    },
+                ),
+                line("0010.fire", DamagesFlammableParts(FIRE_PART_DAMAGE)),
+            ],
+            Self::Steam => vec![
+                line("0010.timed", Lasts(STEAM_ROUNDS)),
+                line("0010.steam", BlocksSight),
+            ],
+        }
+    }
+}

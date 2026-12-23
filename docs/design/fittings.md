@@ -144,6 +144,30 @@ cargo run --example calyx_landmarks_check -- /tmp/east-breakfast 1440 810 reside
 ffmpeg -framerate 30 -i /tmp/east-breakfast/%04d.png -frames:v 390 -c:v libx264 -pix_fmt yuv420p -crf 16 /tmp/east-breakfast.mp4
 ```
 
+### Pump Street visual study
+
+On the delivery lane (`cargo run -- --section market`), hold the seal through two round ends. On the [original junction](../../crates/sim/src/prototype_map.rs) the office deck and pump station roof sit above the street. The scale occupies the first stall of the timber square there. The delivery lane puts it near the lift.
+
+The [morning paintings](../../art/concepts/pump-street/README.md) informed the [shopfronts](../../crates/game/src/city/fittings/market/street.rs) and [stall fittings](../../crates/game/src/city/fittings/market.rs). The high awnings leave with the near edge. The low counters and handcarts stay beyond the playable perimeter. The original junction keeps its street paving and stall models around the scale.
+
+The [empty scale](../../crates/game/src/city/fittings/market/scale.rs) carries a deflected needle and a hanging receipt. Both move slightly in sight and freeze in fog memory. Breaking the desk removes both parts. The [13-second film](../../crates/game/examples/calyx_landmarks_check/market.rs) stages the needle swinging across the dial and three advances of the paper. These commands reproduce the silent picture.
+
+```sh
+cargo run --example calyx_landmarks_check -- /tmp/pump-study 1440 810 market
+cargo run --example calyx_landmarks_check -- /tmp/pump-front 1440 810 market-front
+cargo run --example calyx_landmarks_check -- /tmp/pump-live 1440 810 market-live
+cargo run --example calyx_landmarks_check -- /tmp/pump-scale 1440 810 market-scale
+ffmpeg -framerate 30 -i /tmp/pump-scale/%04d.png -frames:v 390 -c:v libx264 -pix_fmt yuv420p -crf 16 /tmp/pump-scale.mp4
+```
+
+| Capture | What to check |
+| --- | --- |
+| Study 0000–0002 | Look across the shops, find the cart below the hanging orange, then compare the empty brass pan with the reading on the dial. |
+| Study 0003–0005 | Check the four approaches, the bakery and the diamond borders down the long lane. |
+| Study 0006–0007 | The desk breaks in a display copy. The paper and needle leave with it. |
+| Front 0000–0003 | Check the upper deck and timber square, then the same scale before and after damage. |
+| Live 0000–0002 | Check normal deployment with fog and HUD, then the revealed terrain before and after rotation. |
+
 ## Pools and channels
 
 Built-in pools and the Reservoir ward service channels have a bed at −0.090, water at 0.134 and stone coping at 0.200 with a brass strip reaching 0.204. These heights use the same local origin as the furniture. Only the outer edges of a basin have coping. The ripple pattern repeats every four tiles. Each cell keeps its own visibility and electrical effects. Narrow channels carry moving glints along the banks. Spills and charged water have no glints.

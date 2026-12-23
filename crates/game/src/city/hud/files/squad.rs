@@ -15,7 +15,11 @@ fn recognition(helper: SoldierId, helped: Helped) -> String {
 }
 
 impl Layout {
-    fn sheet(&self, commands: &mut Commands, build: impl FnOnce(&mut ChildSpawnerCommands)) {
+    pub(super) fn sheet(
+        &self,
+        commands: &mut Commands,
+        build: impl FnOnce(&mut ChildSpawnerCommands),
+    ) {
         let width = (self.size.x - self.margin * 2.).min(630.);
         commands
             .spawn((
@@ -172,12 +176,14 @@ impl Layout {
                 GREEN,
                 true,
             ));
+            let face = if self.small { 30. } else { 42. };
             // Share tracks across the roster so changing a slot or button never
             // shifts one agent's stats relative to the rest of the team.
             p.spawn(Node {
                 display: Display::Grid,
                 grid_template_columns: vec![
                     GridTrack::px(if self.small { 18. } else { 21. }),
+                    GridTrack::px(face),
                     GridTrack::fr(1.7),
                     RepeatedGridTrack::minmax(
                         3,
@@ -201,6 +207,7 @@ impl Layout {
                     let accent = case.contact.is_some_and(|contact| contact.agent == s.id);
                     let color = if accent { SEAL } else { INK };
                     p.spawn(self.label(selected, 17., color, true));
+                    p.spawn(self.portraits.agent(s.id, face));
                     p.spawn(self.label(s.id.name(), 17., color, true));
                     p.spawn(self.label(format!("Aim +{}", s.aim), 15., GREEN, false));
                     p.spawn(self.label(format!("Reflex +{}", s.reflex), 15., GREEN, false));
@@ -270,7 +277,12 @@ impl Layout {
                     ..row(8.)
                 })
                 .with_children(|p| {
-                    p.spawn(column(2.)).with_children(|p| {
+                    p.spawn(self.portraits.agent(id, if self.small { 34. } else { 44. }));
+                    p.spawn(Node {
+                        flex_grow: 1.,
+                        ..column(2.)
+                    })
+                    .with_children(|p| {
                         p.spawn(self.label(
                             format!(
                                 "{} {}    ·    {}",
@@ -334,22 +346,27 @@ impl Layout {
         let bio = c.roster().biography(id);
         let pages = c.history(id).count().div_ceil(HISTORY_PAGE).max(1);
         self.sheet(commands, |p| {
-            p.spawn(self.label(
-                format!(
-                    "SERVICE RECORD    /    FILE {}    ·    {} of {pages}",
-                    id.file_number(),
-                    page + 1
-                ),
-                15.,
-                GREEN,
-                true,
-            ));
-            p.spawn(self.label(
-                format!("{} {}", id.given_name(), bio.surname),
-                23.,
-                INK,
-                true,
-            ));
+            p.spawn(row(12.)).with_children(|p| {
+                p.spawn(self.portraits.agent(id, if self.small { 42. } else { 56. }));
+                p.spawn(column(3.)).with_children(|p| {
+                    p.spawn(self.label(
+                        format!(
+                            "SERVICE RECORD    /    FILE {}    ·    {} of {pages}",
+                            id.file_number(),
+                            page + 1
+                        ),
+                        15.,
+                        GREEN,
+                        true,
+                    ));
+                    p.spawn(self.label(
+                        format!("{} {}", id.given_name(), bio.surname),
+                        23.,
+                        INK,
+                        true,
+                    ));
+                });
+            });
             if id == sim::soldiers::TOMAS
                 && let Some(file) = c.opening_file()
             {

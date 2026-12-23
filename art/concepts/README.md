@@ -38,6 +38,7 @@ The prompts, the `.json` records and only the images that were picked. Takes tha
 | [Squad](squad-sheet.txt) | [v1](squad-sheet-v1-agy.jpg) | Armour, helmet shapes and dark high collars. v2 repeated the lower row's scale and angle. Check readability with the game camera. |
 | [Window](window-single-eye.txt) | [Portraits](window-single-eye-v1-local.png) · [Lineup](window-single-eye-lineup-v1-local.png) | Witness, Aperture and Hollow. Keep the [original commuter](window-turn-v1-agy.jpg) and reserve the [many-eyed sculpt](../sculta/figures/window-advanced.sculta) for later. |
 | [Silt](silt.txt) | [v1](silt-v1-agy.jpg) | Body shape, side profile and amber slit pupils. Check the S-bend in motion in the game. |
+| [Pump Street market](pump-street/README.md) | [Morning](pump-street/morning-v1-agy.jpg) · [Scale](pump-street/scale-v1-agy.jpg) · [Lane](pump-street/lane-v1-agy.jpg) | Canvas, tile and the empty brass pan. The two playable wings keep their own plans. |
 | [Pump Street](pump-street.txt) | [v1](pump-street-v1-agy.jpg) | Utilities, civic materials and landmarks. Use the prototype map for the complete footprint and the squad sheet for the agents. |
 | [Strata](strata.txt) | [v3 local retouch](strata-v3-local.png) | Four layers, intact opaque Canopy, clean plaques and terrace farms. |
 | [Daymark Eve](calyx-eve.txt) | [v3 local retouch](calyx-eve-v3-local.png) | Title-screen reference with the hairline inside one panel and the departing liner framed by storm sky. |

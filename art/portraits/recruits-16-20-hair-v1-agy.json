@@ -1,0 +1,40 @@
+{
+  "created": "2026-12-23T02:04:45+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.2",
+  "tool": "generate_image",
+  "prompt_file": "art/portraits/recruits-16-20-hair.txt",
+  "prompt_sha256": "233c2606d9012b3483a32124fecb3d79f7d6d19bb716d16ef0035ac6650487c2",
+  "prompt": "Use: two portrait icons for fictional adult civic rescue workers.\nRequest: Paint two distinct bareheaded adults, fully visible natural hair. Two equal borderless square portraits in one horizontal row. Each wears the same practical dark navy ribbed high-neck undersuit with broad matte ivory ceramic shoulder plates, charcoal straps and small brushed steel buckles.\nComposition: Tight head and shoulders, symmetrical frontal faces looking directly at the viewer with level heads. Hair to chin about three quarters of the square, eye line at 42 percent from the top, a little background over the hair. Show both ears. Fully visible navy collar and white shoulder tops. Each portrait occupies one square and has its own background.\nLeft: Punjabi Indian man, 39, warm brown skin. Thick black hair neatly swept back in short soft waves, a little silver at the temples and sideburns blending into a full dark beard with a few silver strands and a tidy moustache. Broad nose, strong neck, friendly brown eyes with smile creases. Relaxed, slight closed mouth smile.\nRight: Palestinian woman, 39, medium olive skin, dark chestnut hair swept back from a side part into a low bun visible beside her neck, a few loose strands by each temple. High arched brows, oval face with a few faint freckles, dark expressive eyes, straight nose and warm brown eyes. Slight closed mouth smile, steady and self-possessed.\nFinish: hand-painted digital gouache, realistic human proportions and expressive painterly faces. Soft brush marks, crisp eyes, natural asymmetry and simple clean shapes easily read at thumbnail size.\nLight and palette: Warm diffuse upper left sunlight and cool reflected shadows. Behind every person, softly focused sunlit civic terraces with pale limestone arcades, hazy green trees and muted sage and sky blue. Keep silhouettes distinct from the background.\nExclude: all head coverings, scarves, hats, fabric on the head, hair accessories, text, logos, watermarks, insignia, numbers, borders, gaps, frames, helmets, hands, props, jewellery, glamour retouching, hard outlines, cel shading, photography.\nOutput: one landscape image with two flush square paintings side by side, overall 2:1.\n",
+  "inputs": [],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "e3f0c26bf5a564b51eadd21ecd407565a940e588",
+    "branch": "codex/agent-portraits",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/portraits/recruits-16-20-hair-v1-agy.jpg",
+    "sha256": "3181fa7435690d020a910cb06c986372e44b19844360d1984a26a83f9e0c0167",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "cf25e83f-7092-4f58-8e5d-58fbbf1b59a5",
+    "denied_actions": null,
+    "reply": "Generating image...\n/Users/cpoh/.gemini/antigravity-cli/brain/cf25e83f-7092-4f58-8e5d-58fbbf1b59a5/civic_rescue_portraits_1797991530052.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/cf25e83f-7092-4f58-8e5d-58fbbf1b59a5/civic_rescue_portraits_1797991530052.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

@@ -22,6 +22,7 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 | `crates/sim/src/los.rs`, `path.rs`, `fog.rs` | Line of sight, movement and fog of war (ADR 0007, 0013). |
 | `crates/sim/src/ap.rs`, `turn.rs`, `battle.rs`, `battle/` | Action points with carryover, initiative order with delay, and the `Battle` (units, commands, rounds). `battle/terrain.rs` is displacement and falling (ADR 0036), `battle/casualties.rs` downed agents (ADR 0027, 0037), `battle/awareness.rs` enemy leads from sight and noise (ADR 0038). |
 | `crates/sim/src/ranged.rs` | Hit chance, directional cover and shot modes (ADR 0023, 0040). Previews read the grid without consuming a roll. |
+| `crates/sim/src/catalogue.rs` | Facts about weapons, creatures and surfaces, read from the rule constants (ADR 0050). `examples/reference.rs` writes them to `docs/design/reference.md`. |
 | `crates/sim/src/enemy_ai.rs` | Deterministic enemy turn planning (`plan_turn` is pure). |
 | `crates/sim/src/events.rs` | What a command caused, as values for the combat log and callouts. Not state, not hashed. |
 | `crates/sim/src/civilians.rs` | Civilians, the civilian phase, evacuation, fleeing, panic, the press crew and witnesses (ADR 0008, 0025). Owned by `Battle`. |
@@ -111,6 +112,7 @@ cargo run -- --campaign <file>  # use another campaign save
 cargo run -- --opening <file>   # start or resume The Morning Shift campaign (ADR 0039)
 cargo run -- --section <name>   # play one standalone section case
 cargo run -- --replay <file>    # replay a tactical recording headlessly
+cargo run -p sim --example reference  # regenerate docs/design/reference.md after changing a number
 cargo test --workspace # run tests (simulation logic must be covered)
 cargo clippy --workspace -- -D warnings
 cargo fmt

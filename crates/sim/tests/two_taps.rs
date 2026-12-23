@@ -6,7 +6,10 @@ use sim::{
         shift::{self, Brief, Das, Roll, Tomas},
         taps::{GATE, Identification, LAST, LIFT, Lead, Ledger, Order, Passage, bay},
     },
-    city::{Campaign, FIRST_LEAD_DAY, Finding, INCIDENT_DAYS, Inspector},
+    city::{
+        Campaign, CityError, CityEvent, FIRST_LEAD_DAY, Finding, INCIDENT_DAYS, Inspector,
+        Research, Returnees, STUDY_COST, STUDY_EXPOSURE, STUDY_SPREAD,
+    },
     grid::{GridPos, PartKind},
     path::find_path,
     replay::{self, SimState},
@@ -344,6 +347,12 @@ fn free_tomas_opens_the_gate_then_takes_only_an_unsecured_roll() {
     let copy = s.battle().unwrap().third_shift().unwrap();
     assert!(copy.read);
     assert_eq!(copy.roll, Roll::Tomas);
+    send(&mut s, Command::Abandon { unit: UNIT });
+    c.debrief(&mission_report(&s, plan.context)).unwrap();
+    check_report(&mut c, Returnees::Porter);
+    let case = c.opening_file().unwrap().below.unwrap();
+    assert_eq!(case.shift.roll, Roll::Tomas);
+    assert!(case.shift.read);
 }
 
 #[test]
@@ -385,6 +394,82 @@ fn das_stays_safe_when_the_last_agent_is_lost_without_reading_the_clock() {
     assert!(!r.shift.read);
     assert_eq!(r.shift.roll, Roll::AtClock);
     assert_eq!(c.inspector_file(Inspector::Das), Some(Finding::Safe));
+    check_report(&mut c, Returnees::Das);
+}
+
+fn check_report(c: &mut Campaign, account: Returnees) {
+    let file = c.opening_file();
+    let filed = c.day();
+    for _ in 0..2 {
+        assert!(!c.wait().unwrap().contains(&CityEvent::ReturneesObserved));
+        assert_eq!(c.returnees(), None);
+    }
+    assert!(c.wait().unwrap().contains(&CityEvent::ReturneesObserved));
+    assert_eq!(c.day(), filed + 3);
+    assert_eq!(c.returnees(), Some(account));
+    assert!(!c.wait().unwrap().contains(&CityEvent::ReturneesObserved));
+    assert_eq!(c.opening_file(), file);
+}
+
+#[test]
+fn a_separate_incident_opens_one_assessment_without_evidence_or_rescues() {
+    use sim::headquarters::Room;
+    let mut c = replacement();
+    let district = Building::Caisson.district();
+    await_shift(&mut c);
+    assert_eq!(c.assess_exposure(), Err(CityError::NoSample));
+    let plan = c.launch(district).unwrap();
+    let mut s = c.start_operation(plan);
+    send(&mut s, Command::Abandon { unit: UNIT });
+    c.debrief(&mission_report(&s, plan.context)).unwrap();
+    let file = c.opening_file();
+    assert!(!file.unwrap().below.unwrap().shift.read);
+    check_report(&mut c, Returnees::Porter);
+    assert_eq!(c.assessment(), Research::Recovered(district));
+    let before = c.clone();
+    assert_eq!(c.assess_exposure(), Err(CityError::LabClosed));
+    assert_eq!(c, before);
+    for room in [Room::Quarters, Room::Laboratory] {
+        while c.funding() < room.price() {
+            let before = c.funding();
+            c.wait().unwrap();
+            assert!(c.funding() > before);
+        }
+        c.restore(room).unwrap();
+        for _ in 0..room.days() {
+            c.wait().unwrap();
+        }
+    }
+    while c.funding() < STUDY_COST {
+        let before = c.clone();
+        assert_eq!(c.assess_exposure(), Err(CityError::InsufficientFunds));
+        assert_eq!(c, before);
+        c.wait().unwrap();
+        assert!(c.funding() > before.funding());
+    }
+    let before = c.clone();
+    c.assess_exposure().unwrap();
+    assert_eq!(c.funding(), before.funding() - STUDY_COST);
+    assert_eq!(
+        c.conditions(district).spread,
+        (before.conditions(district).spread + STUDY_SPREAD).min(100)
+    );
+    assert_eq!(c.researcher_exposure(), STUDY_EXPOSURE);
+    let ordered = c.clone();
+    assert_eq!(c.assess_exposure(), Err(CityError::NoSample));
+    assert_eq!(c, ordered);
+    let events = c.wait().unwrap();
+    assert!(events.contains(&CityEvent::BaselineFiled));
+    assert_eq!(c.assessment(), Research::Complete(district));
+    assert_eq!(c.returnees(), Some(Returnees::Porter));
+    assert_eq!(c.inspector_file(Inspector::Das), Some(Finding::Missing));
+    assert_eq!(
+        c.inspector_file(Inspector::Okoro),
+        Some(Finding::LocalSearch)
+    );
+    assert_eq!(c.opening_file(), file);
+    assert_eq!(c.assess_exposure(), Err(CityError::NoSample));
+    assert!(!c.wait().unwrap().contains(&CityEvent::BaselineFiled));
 }
 
 #[test]

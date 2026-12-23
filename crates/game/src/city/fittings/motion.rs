@@ -10,6 +10,7 @@ pub(crate) enum Moving {
     Fitting(Piece),
     Irrigation,
     TeaSteam(u8),
+    Scale(market::ScalePart),
 }
 
 impl Moving {
@@ -18,6 +19,12 @@ impl Moving {
         let piece = match *self {
             Self::Fitting(piece) => piece,
             Self::Irrigation => return glasshouse::drip(t + phase),
+            Self::Scale(part) => {
+                return part.pose(
+                    0.88 + 0.026 * (t * 3.4).sin(),
+                    0.979 + 0.017 * (t * 2.1).sin(),
+                );
+            }
             Self::TeaSteam(i) => return residence::steam(i, t),
         };
         match piece {
@@ -119,6 +126,8 @@ mod tests {
             Moving::Fitting(Rollers),
             Moving::Irrigation,
             Moving::TeaSteam(0),
+            Moving::Scale(market::ScalePart::Needle),
+            Moving::Scale(market::ScalePart::Receipt),
         ]
         .map(|motion| {
             app.world_mut()

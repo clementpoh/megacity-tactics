@@ -47,6 +47,7 @@ pub(super) enum Screen {
 pub(super) enum OfficePage {
     #[default]
     Roster,
+    Returnees,
     Knacks,
     Memorial(usize),
     Person(SoldierId),
@@ -116,6 +117,8 @@ pub(super) enum Action {
     History(SoldierId, usize),
     Personnel(SoldierId),
     Roster,
+    Returnees,
+    AssessExposure,
     StudyHeatOrgan,
     StudyVatborn,
     Specimen(sim::city::SpecimenChoice),
@@ -179,6 +182,7 @@ fn plate(node: Node) -> impl Bundle {
 }
 
 struct Layout {
+    portraits: crate::portraits::Portraits,
     icons: crate::knack_icons::KnackIcons,
     keys: crate::controls::Bindings,
     size: Vec2,
@@ -221,6 +225,8 @@ impl Layout {
                 .iter()
                 .position(|&r| r == route)
                 .map(|i| self.keys.key(DISTRICTS[i]).into()),
+            Action::Returnees => Some(self.keys.key(Bind::One).into()),
+            Action::AssessExposure => Some(ENTER),
             Action::Deploy | Action::Debrief(Disclosure::Suppress) => Some(ENTER),
             Action::Debrief(Disclosure::Selective) => Some(self.keys.key(Bind::Two).into()),
             Action::Debrief(Disclosure::Publish) => Some(self.keys.key(Bind::Three).into()),
@@ -917,6 +923,7 @@ pub(super) fn show_city(
     trial: Option<Res<super::PlayingTrial>>,
     panels: Query<Entity, With<CityPanel>>,
     icons: Res<crate::knack_icons::KnackIcons>,
+    portraits: Res<crate::portraits::Portraits>,
     server: Option<Res<AssetServer>>,
     fonts: Option<Res<Assets<Font>>>,
     mut last: Local<Option<(Vec2, bool)>>,
@@ -953,6 +960,7 @@ pub(super) fn show_city(
             .unwrap_or_default()
     };
     let ui = Layout {
+        portraits: portraits.assigned(&city.campaign),
         icons: icons.clone(),
         keys: bindings.clone(),
         size,
@@ -1195,6 +1203,12 @@ pub(super) fn show_city(
         return;
     }
     if selection.screen == Screen::Office {
+        if selection.office == OfficePage::Returnees
+            && let Some(account) = city.campaign.returnees()
+        {
+            ui.returnees(&mut commands, &city.campaign, account);
+            return;
+        }
         if let OfficePage::Memorial(page) = selection.office {
             ui.memorial(&mut commands, &city.campaign, page);
             return;

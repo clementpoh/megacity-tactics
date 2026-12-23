@@ -1,6 +1,7 @@
 //! Paper records are views of the same addresses and cases used by dispatch.
 use super::*;
 mod personnel;
+mod returnees;
 mod squad;
 use crate::city::{landmarks, skyline};
 use sim::{battle::Outcome, sites::Area};
@@ -217,6 +218,10 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
         ),
         SpecimenFiled(sim::city::SpecimenChoice::Return) => "Amarant signed for the body at the service lift. Its courier paid the recovery fee and left with the only sample.".into(),
         SpecimenFiled(sim::city::SpecimenChoice::Retain) => "House Amarant has lodged a claim for its property. The Bureau has sealed the body for study. Open HQ to commission the tissue report.".into(),
+        ReturneesObserved => c.returnees().map_or_else(String::new, |account|
+            format!("{} Open The Returnees at HQ to request a second observation.", returnees::observation(account))),
+        BaselineFiled => c.returnees().map_or_else(String::new, |account|
+            format!("{} The pattern is repeatable. Its cause is unknown.", returnees::baseline(account))),
         VatbornCatalogued => "U3 · Vatborn tissue. The grafts predate the breach. House Amarant has been growing these creatures from harvested horror tissue.".into(),
         HeatOrganRecovered(_) => "The recovery team sealed a sample of heat organ tissue. It is still warm. Open HQ to commission a laboratory study. Until then, two agents must see a Stoker together to identify the organ.".into(),
         HeatOrganCatalogued => "The organ generates heat without fuel. We have circulated its anatomy to every team. One observer can now identify it. The engineers are looking into a power source of our own.".into(),
@@ -499,6 +504,7 @@ impl Layout {
                 use sim::city::Disposition;
                 p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..row(4.) })
                     .with_children(|p| {
+                        p.spawn(self.portraits.agent(sim::soldiers::TOMAS,28.));
                         let title = file.encounter.map_or("Tomas missing · Orchard Row lift", crate::battle_view::passage::outcome);
                         p.spawn(self.label(title,14.,CORAL,true));
                         self.button(p, Action::History(sim::soldiers::TOMAS,0), "Record");
@@ -533,6 +539,7 @@ impl Layout {
                 let lead=if roster.recovery_target(*district)==Some(person.id){" · Search on next visit"}else{""};
                 p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..row(4.) })
                     .with_children(|p| {
+                        p.spawn(self.portraits.agent(person.id,28.));
                         p.spawn(self.label(format!("{} · Missing in {area}{lead}",person.id.name()),14.,CORAL,true));
                         self.button(p, Action::History(person.id,0), "Record");
                     });
@@ -553,7 +560,8 @@ impl Layout {
                 p.spawn(column(1.)).with_children(|p| {
                     p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..row(4.) })
                         .with_children(|p| {
-                            p.spawn(column(1.)).with_children(|p| {
+                            p.spawn(self.portraits.agent(soldier.id, if self.small { 30. } else { 36. }));
+                            p.spawn(Node { flex_grow: 1., ..column(1.) }).with_children(|p| {
                                 p.spawn(self.label(name, 16., INK, true));
                                 p.spawn(self.label(stats, 14., GREEN, false));
                             });
@@ -619,6 +627,7 @@ impl Layout {
                     ..cell()
                 })
                 .with_children(|p| {
+                    p.spawn(self.portraits.agent(s.id, if short { 22. } else { 30. }));
                     p.spawn(self.label(s.id.name(), if compact { 13. } else { 15. }, INK, true));
                     p.spawn(self.label(
                         format!("{} / {KNACK_CAP}", s.knacks.earned()),
@@ -833,7 +842,8 @@ impl Layout {
                     border: UiRect::top(px(6)),
                     ..column(if short {
                         5.
-                    } else if c.heat_research() != sim::city::HeatResearch::Missing
+                    } else if c.returnees().is_some()
+                        || c.heat_research() != sim::city::HeatResearch::Missing
                         || c.vatborn_research() != sim::city::Research::Missing
                     {
                         7.
@@ -845,7 +855,11 @@ impl Layout {
                 BackgroundColor(STOCK),
             ))
             .with_children(|p| {
-                p.spawn(self.label("VIGIL  /  So that the city may sleep.", 14., SEAL, true));
+                if c.returnees().is_some() {
+                    self.button(p, Action::Returnees, "The Returnees · 06:42");
+                } else {
+                    p.spawn(self.label("VIGIL  /  So that the city may sleep.", 14., SEAL, true));
+                }
                 p.spawn(self.label("Restoration ledger", 24., INK, true));
                 p.spawn(self.label(
                     format!(
@@ -971,6 +985,8 @@ impl Layout {
             Some(InquiryOpened { .. } | InquiryClosed { .. }) => ("Pax Mutual".into(), "INQUIRY"),
             Some(GrantPaid { .. }) => (Building::Senate.name(), "PAID"),
             Some(SpecimenFiled(_)) => ("Vatborn custody".into(), "FILED"),
+            Some(ReturneesObserved) => ("The Returnees · 06:42".into(), "RECEIVED"),
+            Some(BaselineFiled) => ("Exposure assessment".into(), "FILED"),
             Some(VatbornCatalogued) => ("Laboratory".into(), "FILED"),
             Some(HeatOrganRecovered(_)) => ("Field recovery".into(), "RECEIVED"),
             Some(HeatOrganCatalogued) => ("Laboratory".into(), "FILED"),
