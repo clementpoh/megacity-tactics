@@ -1,0 +1,50 @@
+{
+  "created": "2026-12-22T12:39:33+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.2",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/vigil/archive.txt",
+  "prompt_sha256": "fdbf8d37464e50dc23832f5e467c3018e5fc9ae5349841fe0e43749579739028",
+  "prompt": "Use Image 1 as the visual reference. Paint a new intimate story insert in the same hand. Camera facing the green archive double door dead on, at the height of the seal. Tight, meticulously observed crop. The vertical seam bisects a patinated brass sun, with long slender raised golden rays fanning out across both green door leaves. At its exact centre one unbroken large vermilion wax seal, pressed with a delicate geometric emblem of a rising sun over a fluted tower. Thick irregular scalloped meniscus in the wax, a pair of small hardened drips. Warm pinpoint highlight. A lifetime of dust has settled on the upper edges of the brass rays. One clean crescent has just been wiped from the dust below the seal. No glimpse beyond the door.\nUse negative space and a diagonal blade of pale morning light edged by cool blue green shadow. Positive, quiet civic Deco architecture, soft gouache and dry-brush illustration with an extraordinary degree of tactile detail in wax, chipped enamel and burnished brass. Solemn, secretive, eerily still. No people, eyes, hands, writing, lettering, symbols outside the embossed relief, captions, UI, black frame, watermark or photorealism. One landscape 16:9 painting.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/vigil/first-day-v1-agy.jpg",
+      "role": "VIGIL first day architectural and colour reference",
+      "sha256": "96a361cf2fae0628fc22c5087cc2a288d1f74377c1506b3c575288f8df58099b",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "61fb2e1b9d1fe7d613b1d3d51b675042d4891644",
+    "branch": "codex/daymark-hq",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/vigil/archive-v1-agy.jpg",
+    "sha256": "1115f7fbcc4955f6bfbf1cb95da6f3ea04d235d1394aa86fd05a913fd949a39e",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "7e15e828-6ce0-4c34-83db-d97834fa77e1",
+    "denied_actions": null,
+    "reply": "Generating image...\n/Users/cpoh/.gemini/antigravity-cli/brain/7e15e828-6ce0-4c34-83db-d97834fa77e1/archive_door_wax_seal_1797943226096.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/7e15e828-6ce0-4c34-83db-d97834fa77e1/archive_door_wax_seal_1797943226096.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

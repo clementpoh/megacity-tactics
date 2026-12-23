@@ -109,7 +109,10 @@ impl Plugin for CityPlugin {
             .add_systems(Last, view::advance.run_if(resource_exists::<view::Flight>));
         if app.is_plugin_added::<bevy::render::RenderPlugin>() {
             app.add_systems(Startup, view::build)
-                .add_systems(Update, (office::update, view::dusk))
+                .add_systems(
+                    Update,
+                    (office::update, office::activity::animate, view::dusk),
+                )
                 .add_systems(
                     Update,
                     motion::animate.run_if(resource_exists::<BattlePaused>),
@@ -378,7 +381,8 @@ fn city_keys(
                 }
                 (
                     Screen::Office,
-                    OfficePage::Returnees
+                    OfficePage::Rooms(_)
+                    | OfficePage::Returnees
                     | OfficePage::Memorial(_)
                     | OfficePage::Catalogue(_)
                     | OfficePage::Person(_),
@@ -390,6 +394,20 @@ fn city_keys(
         let next = pressed(Bind::Next) || click == Some(Action::Next);
         let previous = pressed(Bind::Previous) || click == Some(Action::Previous);
         if selection.screen == Screen::Office {
+            if matches!(selection.office, OfficePage::Roster | OfficePage::Knacks)
+                && (click == Some(Action::Rooms) || keys.just_pressed(CONFIRM))
+            {
+                selection.office = OfficePage::Rooms(0);
+                return;
+            }
+            if let OfficePage::Rooms(i) = selection.office {
+                if next || previous {
+                    let count = office::VIEWS;
+                    selection.office =
+                        OfficePage::Rooms((i + if next { 1 } else { count - 1 }) % count);
+                }
+                return;
+            }
             if selection.office == OfficePage::Returnees {
                 if (click == Some(Action::AssessExposure) || keys.just_pressed(CONFIRM))
                     && matches!(

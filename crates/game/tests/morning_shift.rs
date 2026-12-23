@@ -826,6 +826,15 @@ fn returnee_assessment(dir: &tempfile::TempDir, mut app: App) {
             RoomStatus::Open
         );
     }
+    // Enter on the ledger tours the office even when an assessment is available.
+    let before_tour = campaign(&app).clone();
+    tap(&mut app, KeyCode::Enter);
+    assert_eq!(count(&mut app, "Headquarters"), 1);
+    tap(&mut app, KeyCode::Digit1);
+    tap(&mut app, KeyCode::Enter);
+    assert_eq!(count(&mut app, "Headquarters"), 1);
+    tap(&mut app, KeyCode::Escape);
+    assert_eq!(campaign(&app), &before_tour);
     click_hq(&mut app, "The Returnees");
     assert_eq!(count(&mut app, "Lab exposure +1"), 1);
     assert_eq!(count(&mut app, "Assess exposure"), 1);
