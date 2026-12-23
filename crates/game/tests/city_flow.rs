@@ -2098,16 +2098,21 @@ fn vigil_tour_pages_through_the_live_rooms_without_advancing_the_campaign() {
     tap(&mut app, KeyCode::KeyB);
     tap(&mut app, KeyCode::Enter);
     assert!(!shows(&mut app, "Restoration ledger"));
+    assert!(shows(&mut app, "VIGIL    /    OVERVIEW"));
     tap(&mut app, KeyCode::ArrowLeft);
+    assert!(shows(&mut app, "VIGIL    /    09    OF    09"));
     assert!(shows(&mut app, "Needs Laboratory"));
     for title in [
         "Headquarters",
         "Dispatch",
-        "Seal intact",
-        "Awaiting restoration",
-        "Work in progress",
-        "Needs Quarters",
-        "Needs Laboratory",
+        "Briefing room   ·   2 districts with active incidents",
+        "Archive   ·   Seal intact",
+        "Quarters   ·   Awaiting restoration",
+        "Infirmary   ·   0 agents recovering",
+        "Workshop   ·   Work in progress",
+        "Laboratory   ·   Needs Quarters",
+        "Evidence office   ·   0 creature files",
+        "Containment   ·   Needs Laboratory",
         "Headquarters",
     ] {
         tap(&mut app, KeyCode::ArrowRight);

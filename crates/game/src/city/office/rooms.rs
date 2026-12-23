@@ -88,9 +88,9 @@ pub(super) fn dispatch() -> Batch {
         }
     }
     dial(&mut m, v(0., 2.08, -1.11), 0.29);
-    let map = v(-2.67, 1.83, -1.11);
-    m.block(map, v(1.69, 0.88, 0.095), 0., DARK);
-    m.block(map + Vec3::Z * 0.05, v(1.6, 0.79, 0.024), 0., LINEN);
+    let map = v(-1.88, 1.83, -1.11);
+    m.block(map, v(1.35, 0.88, 0.095), 0., DARK);
+    m.block(map + Vec3::Z * 0.05, v(1.28, 0.79, 0.024), 0., LINEN);
     // Traced tram rings and the boulevard spokes beneath the pins.
     for r in [0.18, 0.32] {
         let on_ring = |k: usize| {
@@ -104,30 +104,30 @@ pub(super) fn dispatch() -> Batch {
             }
         }
     }
-    for (x, y) in [(-0.6, 0.26), (-0.45, -0.19), (0.63, 0.17), (0.41, -0.23)] {
+    for (x, y) in [(-0.6, 0.26), (-0.45, -0.19), (0.58, 0.17), (0.41, -0.23)] {
         m.beam(map + v(x, y, 0.08), map + v(0., 0., 0.08), 0.019, RED);
         round(&mut m, map + v(x, y, 0.102), 0.033, RED);
     }
-    for x in [2.32, 2.54, 2.76] {
+    for x in [1.66, 1.88, 2.1] {
         m.disk(v(x, 0.35, -1.03), 0.047, 1.76, BRASS);
         m.beam(v(x, 2.11, -1.03), v(x, 2.11, -1.34), 0.09, BRASS);
     }
-    m.block(v(2.56, 0.82, -0.82), v(1.35, 1.33, 0.48), 0., IRON);
+    m.block(v(1.88, 0.82, -0.82), v(1.35, 1.33, 0.48), 0., IRON);
     for i in 0..3 {
-        dial(&mut m, v(2.27 + 0.29 * i as f32, 1.25, -0.55), 0.109);
+        dial(&mut m, v(1.59 + 0.29 * i as f32, 1.25, -0.55), 0.109);
     }
-    m.block(v(0., 0.534, 0.54), v(5.92, 0.763, 0.85), 0., TEAL);
+    m.block(v(0., 0.534, 0.54), v(4.29, 0.763, 0.85), 0., TEAL);
     for j in -30..=30 {
         m.block(
-            v(j as f32 * 0.098, 0.56, 0.989),
+            v(j as f32 * 0.071, 0.56, 0.989),
             v(0.033, 0.68, 0.041),
             0.,
             if j % 10 == 0 { GOLD } else { TILE },
         );
     }
-    m.block(v(0., 0.204, 0.99), v(6.01, 0.102, 0.083), 0., BRASS);
-    m.block(v(0., 0.94, 0.54), v(6.14, 0.1, 0.98), 0., OAK);
-    for x in [-2.19, 2.19] {
+    m.block(v(0., 0.204, 0.99), v(4.32, 0.102, 0.083), 0., BRASS);
+    m.block(v(0., 0.94, 0.54), v(4.4, 0.1, 0.98), 0., OAK);
+    for x in [-1.91, 1.91] {
         let foot = v(x, 0.99, 0.59);
         m.disk(foot, 0.125, 0.051, BRASS);
         m.disk(foot, 0.026, 0.427, BRASS);
@@ -137,7 +137,7 @@ pub(super) fn dispatch() -> Batch {
     photo(&mut m, v(-1.307, 1.17, 0.86));
     for j in 0..5 {
         m.block(
-            v(-1.72, 1.016 + j as f32 * 0.048, 0.48),
+            v(-1.55, 1.016 + j as f32 * 0.048, 0.48),
             v(0.46, 0.046, 0.46),
             0.057 * j as f32,
             if j % 2 == 0 { IVORY } else { OAK },
@@ -146,23 +146,23 @@ pub(super) fn dispatch() -> Batch {
     m.disk(v(0.551, 0.992, 0.71), 0.084, 0.179, LINEN);
     m.disk(TEA, 0.069, 0.006, DARK);
     m.block(v(0.91, 1., 0.56), v(0.55, 0.016, 0.41), -0.26, LINEN);
-    plant(&mut m, v(3.42, 0.16, 0.86));
-    crate_box(&mut m, v(-3.27, 0.16, 1.2), 0.78);
+    plant(&mut m, v(2.38, 0.16, 0.86));
+    crate_box(&mut m, v(-2.19, 0.16, 1.34), 0.71);
     details::dispatch(&mut m);
     m
 }
 
 pub(super) fn archive() -> Batch {
     let mut m = Batch::default();
-    for x in [-3.37, -2.33, 2.33, 3.37] {
-        m.block(v(x, 1.32, -0.71), v(0.97, 2.31, 0.7), 0., DARK);
+    for x in [-2.226, -1.59, 1.59, 2.226] {
+        m.block(v(x, 1.32, -0.71), v(0.62, 2.31, 0.7), 0., DARK);
         for j in 0..6 {
             let y = 0.2 + j as f32 * 0.375;
-            m.block(v(x, y, -0.34), v(0.98, 0.05, 0.15), 0., OAK);
+            m.block(v(x, y, -0.34), v(0.62, 0.05, 0.15), 0., OAK);
             for k in -2..=2 {
                 let colour = [TEAL, DARK, OAK, IRON, TEAL][(k + 2 + j) as usize % 5];
-                let spine = v(x + k as f32 * 0.172, y + 0.182, -0.311);
-                m.block(spine, v(0.154, 0.299, 0.23), 0., colour);
+                let spine = v(x + k as f32 * 0.114, y + 0.182, -0.311);
+                m.block(spine, v(0.101, 0.299, 0.23), 0., colour);
                 m.block(spine + v(0., 0.06, 0.122), v(0.098, 0.04, 0.015), 0., SHADE);
             }
         }
@@ -243,11 +243,11 @@ pub(super) fn furnish(room: Room) -> Batch {
     m
 }
 
-const LAST_BUNK: f32 = 2.64;
+const LAST_BUNK: f32 = 1.91;
 
 fn quarters(m: &mut Batch) {
     details::quarters(m);
-    for (i, x) in [-2.64, -0.55, LAST_BUNK].into_iter().enumerate() {
+    for (i, x) in [-1.92, -0.42, LAST_BUNK].into_iter().enumerate() {
         for y in [0.53, 1.53] {
             m.block(v(x, y, 0.), v(1.27, 0.1, 2.04), 0., IRON);
             m.block(v(x, y + 0.136, 0.), v(1.19, 0.172, 1.97), 0., LINEN);
@@ -289,29 +289,29 @@ fn quarters(m: &mut Batch) {
             m.block(v(x, 0.302, 0.63), v(0.86, 0.242, 0.712), 0., OAK);
         }
     }
-    plant(m, v(-3.435, 0.15, 0.942));
-    photo(m, v(-3.308, 2.26, -1.188));
-    plant(m, v(0.39, 0.15, 0.49));
-    m.block(v(-1.63, 1.49, 0.), v(0.134, 2.83, 2.96), 0., PLASTER);
-    m.block(v(-1.63, 1.49, 1.49), v(0.165, 2.83, 0.111), 0., DARK);
-    for x in [-2.64, -0.55, LAST_BUNK] {
+    plant(m, v(-2.11, 0.15, 1.29));
+    photo(m, v(-2.12, 2.26, -1.188));
+    plant(m, v(0.52, 0.15, 0.49));
+    m.block(v(-1.17, 1.49, 0.), v(0.134, 2.83, 2.96), 0., PLASTER);
+    m.block(v(-1.17, 1.49, 1.49), v(0.165, 2.83, 0.111), 0., DARK);
+    for x in [-1.92, -0.42, LAST_BUNK] {
         let p = v(x, 2.13, -0.69);
         m.beam(p, p - Vec3::Z * 0.66, 0.059, BRASS);
         m.drum(p, 0.129, 0.06, 0.128, 12, BRASS);
         m.disk(p - up(0.034), 0.113, 0.042, LIGHT);
     }
-    m.block(v(1.03, 1.16, -0.7), v(1.37, 2.02, 0.81), 0., DARK);
-    m.block(v(1.03, 2.19, -0.7), v(1.48, 0.108, 0.91), 0., OAK);
+    m.block(v(0.75, 1.16, -0.7), v(0.94, 2.02, 0.81), 0., DARK);
+    m.block(v(0.75, 2.19, -0.7), v(1., 0.108, 0.91), 0., OAK);
     for s in [-1., 1.] {
         m.block(
-            v(1.03 + s * 0.323, 1.16, -0.271),
-            v(0.609, 1.83, 0.068),
+            v(0.75 + s * 0.223, 1.16, -0.271),
+            v(0.406, 1.83, 0.068),
             0.,
             OAK,
         );
-        m.disk(v(1.03 + s * 0.109, 1., -0.218), 0.033, 0.281, BRASS);
+        m.disk(v(0.75 + s * 0.109, 1., -0.218), 0.033, 0.281, BRASS);
     }
-    pendant(m, 1.49, 2.391, TEAL);
+    pendant(m, 0.85, 2.391, TEAL);
     let reading = v(LAST_BUNK + 0.256, 1.39, -0.767);
     m.beam(reading, reading - Vec3::Z * 0.554, 0.043, BRASS);
     m.drum(reading, 0.112, 0.05, 0.092, 12, BRASS);
@@ -389,14 +389,14 @@ fn workshop(m: &mut Batch) {
         );
     }
     // Drill press on the return bench.
-    let p = v(1.93, 0.15, -0.36);
+    let p = v(1.53, 0.15, -0.78);
     m.block(p + up(0.4), v(0.885, 0.786, 0.88), 0., TEAL);
     m.block(p + up(0.83), v(0.95, 0.12, 0.96), 0., IRON);
     m.disk(p + up(0.86), 0.095, 1.19, BRASS);
     m.block(p + v(0., 1.928, 0.191), v(0.435, 0.27, 0.84), 0., TEAL);
     m.drum(p + v(0., 1.411, 0.444), 0.021, 0.102, 0.394, 10, IRON);
     m.block(p + v(0., 1.287, 0.32), v(0.54, 0.055, 0.63), 0., IRON);
-    for x in [-1.91, -1.66] {
+    for x in [-1.35, -1.15] {
         m.disk(v(x, 0.15, -0.95), 0.096, 2.719, BRASS);
     }
     // Suspended work light, parts bins, and a small potbelly stove behind the press.
@@ -405,12 +405,12 @@ fn workshop(m: &mut Batch) {
     }
     m.block(v(0., 2.51, 0.06), v(1.94, 0.099, 0.34), 0., DARK);
     m.block(v(0., 2.42, 0.06), v(1.8, 0.105, 0.26), 0., LIGHT);
-    let bench = v(-2.86, 0.15, -0.69);
-    m.block(bench + up(0.4), v(1.76, 0.8, 0.81), 0., DARK);
+    let bench = v(-1.96, 0.15, -0.69);
+    m.block(bench + up(0.4), v(1.1, 0.8, 0.81), 0., DARK);
     for h in [0.84, 1.52, 2.08] {
-        m.block(bench + up(h), v(1.85, 0.084, 0.9), 0., OAK);
-        for j in -2..=2 {
-            let p = bench + v(j as f32 * 0.322, h + 0.043, 0.08);
+        m.block(bench + up(h), v(1.15, 0.084, 0.9), 0., OAK);
+        for j in -1..=1 {
+            let p = bench + v(j as f32 * 0.351, h + 0.043, 0.08);
             m.disk(
                 p,
                 0.127,
@@ -420,7 +420,7 @@ fn workshop(m: &mut Batch) {
             m.disk(p + up(0.11), 0.131, 0.057, LINEN);
         }
     }
-    let stove = v(3.16, 0.15, 0.09);
+    let stove = v(2.085, 0.15, 0.31);
     m.disk(stove, 0.48, 0.126, IRON);
     m.drum(stove + up(0.12), 0.405, 0.34, 0.86, 16, IRON);
     m.disk(stove + up(0.98), 0.43, 0.089, BRASS);
@@ -441,30 +441,30 @@ fn lab(m: &mut Batch) {
     let china = Paint(Finish::Porcelain, 0xfff8dc);
     for s in [-1., 1.] {
         // The return benches wrap around both walls of the laboratory.
-        let p = v(3.29 * s, 0.15, -0.11);
-        m.block(p + up(0.4), v(1.23, 0.8, 2.15), 0., china);
-        m.block(p + up(0.84), v(1.3, 0.089, 2.22), 0., TEAL);
+        let p = v(2.16 * s, 0.15, -0.11);
+        m.block(p + up(0.4), v(0.78, 0.8, 2.15), 0., china);
+        m.block(p + up(0.84), v(0.83, 0.089, 2.22), 0., TEAL);
         for i in -1..=1 {
-            let x = s * 3.23 + 0.276 * i as f32;
+            let x = s * 2.16 + 0.276 * i as f32;
             let jar = v(x, 1.04, 0.36 * i as f32);
             m.drum(jar, 0.116, 0.055, 0.24, 12, TILE);
             m.disk(jar + up(0.24), 0.054, 0.17, IVORY);
             m.disk(v(x, 1.04, -0.96), 0.036, 1.22, BRASS);
         }
-        m.block(v(s * 3.23, 2.24, -0.96), v(0.94, 0.08, 0.12), 0., BRASS);
+        m.block(v(s * 2.16, 2.24, -0.96), v(0.94, 0.08, 0.12), 0., BRASS);
     }
-    for x in [-1.757, 0., 1.757] {
-        m.block(v(x, 0.547, -0.81), v(1.66, 0.79, 0.735), 0., china);
-        m.block(v(x, 0.953, -0.81), v(1.69, 0.079, 0.792), 0., TEAL);
-        m.block(v(x, 1.956, -1.083), v(1.45, 0.581, 0.409), 0., OAK);
+    for x in [-1.144, 0., 1.144] {
+        m.block(v(x, 0.547, -0.81), v(1.08, 0.79, 0.735), 0., china);
+        m.block(v(x, 0.953, -0.81), v(1.11, 0.079, 0.792), 0., TEAL);
+        m.block(v(x, 1.956, -1.083), v(1.09, 0.581, 0.409), 0., OAK);
         for i in -2..=2 {
-            let jar = v(x + 0.256 * i as f32, 1.765, -0.85);
+            let jar = v(x + 0.208 * i as f32, 1.765, -0.85);
             m.disk(jar, 0.083, 0.255, if i % 2 == 0 { TILE } else { CLAY });
             m.disk(jar + up(0.255), 0.086, 0.071, IVORY);
         }
-        m.block(v(x, 1.716, -0.831), v(1.46, 0.096, 0.36), 0., OAK);
+        m.block(v(x, 1.716, -0.831), v(1.1, 0.096, 0.36), 0., OAK);
         m.block(v(x, 0.555, 0.712), v(0.971, 0.791, 0.673), 0., china);
-        m.block(v(x, 0.98, 0.712), v(1.155, 0.084, 0.793), 0., TEAL);
+        m.block(v(x, 0.98, 0.712), v(1.045, 0.084, 0.793), 0., TEAL);
         for j in 0..3 {
             m.block(
                 v(x, 0.36 + 0.212 * j as f32, 1.067),
@@ -486,7 +486,7 @@ fn lab(m: &mut Batch) {
         BRASS,
     );
     m.beam(p + v(0.094, 0.866, 0.), p + v(0.19, 1.04, 0.), 0.101, IRON);
-    for x in [-1.94, -1.67, 1.52, 1.831] {
+    for x in [-1.28, -0.99, 0.985, 1.29] {
         let foot = v(x, 1.03, 0.75);
         m.drum(
             foot,
@@ -500,18 +500,20 @@ fn lab(m: &mut Batch) {
     }
 }
 
+pub(super) const TANK_X: f32 = 0.96;
+
 pub(super) fn meter(j: i32) -> Vec3 {
-    v(3.13 + 0.354 * j as f32, 1.46, 0.13)
+    v(2.055 + 0.335 * j as f32, 1.46, 0.13)
 }
 
 fn containment(m: &mut Batch) {
     details::containment(m);
     // The service door and metering desk sit behind the two observation tanks.
-    let door = v(-3.07, 1.15, -1.13);
-    m.block(door, v(1.41, 2.08, 0.21), 0., IRON);
+    let door = v(-1.91, 1.15, -1.13);
+    m.block(door, v(1.17, 2.08, 0.21), 0., IRON);
     m.block(
         door + Vec3::Z * 0.12,
-        v(1.26, 1.98, 0.078),
+        v(1.06, 1.98, 0.078),
         0.,
         BRASS.tint(0xa8824a),
     );
@@ -524,9 +526,9 @@ fn containment(m: &mut Batch) {
         0.,
         IRON,
     );
-    let desk = v(3.13, 0.15, -0.26);
-    m.block(desk + up(0.48), v(1.26, 0.96, 1.01), 0., TEAL);
-    m.block(desk + up(1.22), v(1.21, 0.64, 0.76), 0., IRON);
+    let desk = v(2.055, 0.15, -0.26);
+    m.block(desk + up(0.48), v(1.01, 0.96, 1.01), 0., TEAL);
+    m.block(desk + up(1.22), v(1.02, 0.64, 0.76), 0., IRON);
     for j in -1..=1 {
         let p = meter(j);
         face(m, p, 0.146);
@@ -537,12 +539,12 @@ fn containment(m: &mut Batch) {
             if j == 0 { RED } else { LIGHT },
         );
     }
-    m.beam(v(-3.79, 2.7, -0.62), v(3.8, 2.7, -0.62), 0.203, BRASS);
-    for x in [-3.73, 3.73] {
+    m.beam(v(-2.49, 2.7, -0.62), v(2.49, 2.7, -0.62), 0.203, BRASS);
+    for x in [-2.43, 2.43] {
         m.disk(v(x, 0.15, -0.62), 0.084, 2.55, BRASS);
     }
     for s in [-1., 1.] {
-        let p = v(1.26 * s, 0.15, 0.13);
+        let p = v(TANK_X * s, 0.15, 0.13);
         let bronze = BRASS.tint(0xbc8446);
         for h in [0.32, 0.412, 1.968, 2.113] {
             m.disk(p + up(h), 0.767, 0.031, IRON);
