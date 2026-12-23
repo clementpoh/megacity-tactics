@@ -162,6 +162,19 @@ impl Crest {
     }
 }
 
+/// A picture beside a label or inside a button.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Mark {
+    Symbol(Symbol),
+    Crest(Crest),
+}
+
+impl Mark {
+    pub fn of(faction: FactionId) -> Option<Self> {
+        Crest::of(faction).map(Self::Crest)
+    }
+}
+
 #[derive(Resource, Clone)]
 pub struct Symbols {
     symbols: Handle<Image>,
@@ -184,6 +197,14 @@ impl FromWorld for Symbols {
 }
 
 impl Symbols {
+    /// A crest keeps its own colours, so only a symbol takes the tint.
+    pub(crate) fn mark(&self, p: &mut ChildSpawnerCommands, mark: Mark, size: f32, color: Color) {
+        match mark {
+            Mark::Symbol(s) => p.spawn(self.symbol(s, size, color)),
+            Mark::Crest(c) => p.spawn(self.crest(c, size)),
+        };
+    }
+
     pub fn symbol(&self, symbol: Symbol, size: f32, color: Color) -> impl Bundle + use<> {
         let image = self.symbols.clone();
         (

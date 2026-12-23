@@ -307,7 +307,9 @@ fn orchard_evacuation_replays_and_restarts_on_the_platform() {
 
 #[test]
 fn five_founders_can_finish_the_search_and_replay_the_evacuation() {
-    use bevy::prelude::{App, ChildOf, Children, ImageNode, MinimalPlugins, Text};
+    use bevy::prelude::{
+        App, ChildOf, Children, ImageNode, MinimalPlugins, Name, Text, With, Without,
+    };
     let replay = evacuate_orchard(
         megacity_tactics::playtest::Study::OrchardSearch,
         sim::orchard::search().with_extraction(None),
@@ -339,7 +341,8 @@ fn five_founders_can_finish_the_search_and_replay_the_evacuation() {
         .collect::<Vec<_>>()
         .join("\n");
     let mut children = world.query::<&Children>();
-    let mut portraits = world.query_filtered::<&ChildOf, bevy::prelude::With<ImageNode>>();
+    // Symbols and crests carry a name; portraits do not.
+    let mut portraits = world.query_filtered::<&ChildOf, (With<ImageNode>, Without<Name>)>();
     assert_eq!(portraits.iter(world).count(), field.agents.len());
     assert!(report.contains(&format!("Bystanders safe  {safe}")));
     assert!(report.contains("Tomas missing"));

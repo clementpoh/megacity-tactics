@@ -1,10 +1,10 @@
 //! The field report and the service list share dispatch order, even after
 //! extraction. Identity, progress and assistance always follow the service ID.
-use super::{Assistance, MissionReport, ResultsPanel};
+use super::{Assistance, Detail, MissionReport, ResultsPanel};
 use crate::{
     knack_icons::KnackIcons,
     portraits::Portraits,
-    symbols::{Ribbon, Symbols},
+    symbols::{Mark, Ribbon, Symbol, Symbols},
 };
 use bevy::prelude::*;
 use sim::{
@@ -200,6 +200,8 @@ pub(super) struct Sheet<'a> {
     pub portraits: &'a Portraits,
     pub icons: &'a KnackIcons,
     pub symbols: &'a Symbols,
+    /// The contract, or the creature that replaced it.
+    pub contract: Option<Symbol>,
     pub bold: Handle<Font>,
     pub regular: Handle<Font>,
     pub size: Vec2,
@@ -220,7 +222,7 @@ impl Sheet<'_> {
         &self,
         commands: &mut Commands,
         lines: Vec<String>,
-        details: Vec<String>,
+        details: Vec<Detail>,
         rows: Vec<Entry>,
     ) {
         let width = (self.size.x - 24.).min(1160.);
@@ -283,15 +285,29 @@ impl Sheet<'_> {
                         ..default()
                     };
                     p.spawn(column(0.46)).with_children(|p| {
-                        p.spawn(self.label(&lines[0], font + 2., MINT, true));
+                        let contract = self.contract.map(Mark::Symbol);
+                        self.marked(p, contract, 0., &lines[0], font + 2., MINT, true);
                         for line in lines[1..].iter().filter(|s| !s.is_empty()) {
                             p.spawn(self.label(line, font + 1., WHITE, true));
                         }
-                        for section in details.split(String::is_empty).filter(|s| !s.is_empty()) {
-                            p.spawn(self.label(&section[0], font, GOLD, true));
-                            if section.len() > 1 {
-                                p.spawn(self.label(section[1..].join("\n"), font, MUTED, false));
-                            }
+                        for section in details.split(|d| d.text.is_empty()) {
+                            let [title, figures @ ..] = section else {
+                                continue;
+                            };
+                            self.marked(p, title.mark, 0., &title.text, font, GOLD, true);
+                            p.spawn(Node {
+                                flex_direction: FlexDirection::Column,
+                                row_gap: px(1),
+                                ..default()
+                            })
+                            .with_children(|p| {
+                                // Unmarked figures line up with the marked ones.
+                                let gutter = font + 9.;
+                                for d in figures {
+                                    let text = d.text.trim_start();
+                                    self.marked(p, d.mark, gutter, text, font, MUTED, false);
+                                }
+                            });
                         }
                     });
                     p.spawn(column(0.54)).with_children(|p| {
@@ -312,6 +328,40 @@ impl Sheet<'_> {
                     BackgroundColor(MINT),
                 ));
             });
+    }
+
+    /// A line of text after its picture. `gutter` is the least room kept for the picture.
+    #[allow(clippy::too_many_arguments)]
+    fn marked(
+        &self,
+        p: &mut ChildSpawnerCommands,
+        mark: Option<Mark>,
+        gutter: f32,
+        text: &str,
+        size: f32,
+        color: Color,
+        bold: bool,
+    ) {
+        p.spawn(Node {
+            align_items: AlignItems::Center,
+            ..default()
+        })
+        .with_children(|p| {
+            if mark.is_some() || gutter > 0. {
+                p.spawn(Node {
+                    min_width: px(gutter),
+                    padding: UiRect::right(px(6)),
+                    flex_shrink: 0.,
+                    ..default()
+                })
+                .with_children(|p| {
+                    if let Some(mark) = mark {
+                        self.symbols.mark(p, mark, size + 3., color);
+                    }
+                });
+            }
+            p.spawn(self.label(text, size, color, bold));
+        });
     }
 
     fn card(&self, p: &mut ChildSpawnerCommands, row: Entry, compact: bool, font: f32, face: f32) {
