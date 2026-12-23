@@ -4,9 +4,35 @@
 
 The navigation and economy reports run from the latest retest back to the original baseline. The separate [squad size study](#four-five-or-six-agents) follows those reports. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
 
+- **2026-12-23** · [Campaign recipients](#campaign-recipients-on-2026-12-23)
 - **2026-12-22** · [Filing policies](#filing-policies-on-2026-12-22) · [Field team retest](#field-team-retest-on-2026-12-22) · [Withdrawal and recovery](#withdrawal-and-recovery-on-2026-12-22) · [Matched comparisons](#what-if-the-squad-walks-away) · [Next tests](#recommended-next-tests)
 - **2026-12-21** · [Squad size study](#four-five-or-six-agents) · [Rescue and evacuation](#rescue-and-evacuation-retest-on-2026-12-21) · [Infiltration](#infiltration-return-trips-on-2026-12-21) · [Exits and search](#exit-and-search-retest-on-2026-12-21)
 - **2026-12-20** · [Pacing](#campaign-pacing-trials-on-2026-12-20) · [Pressure](#historical-campaign-pressure-run-on-2026-12-20) · [Baseline](#historical-baseline-on-2026-12-20)
+
+## Campaign recipients on 2026-12-23
+
+[Matched commands](campaign-balance.md#run-the-comparison) · [Campaign terms](../campaign.md#who-gets-the-testimony) · [Standalone study](disclosure.md)
+
+On the campaign recipient build based on `d5a8ec7`, seeds 1–20 ran for 25 days each. The earlier prices supplied 20 × 5 = 100 controls and the new rules supplied 20 × 7 = 140 campaigns. Both runs used the same four-agent start, team withdrawal and dispatch priorities. Each CSV reproduced byte for byte on repeat. Stalled attempts counted as waits, 81 across the controls and 102 across the recipient runs. Outcomes can change the next available case.
+
+| Policy | Median final funds | In debt / 20 | HQ complete / 20 | Mean secrecy | Stalls |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Control · Suppress | −295.5 | 20 | 0 | 100.00 | 17 |
+| Control · Selective | −38.5 | 12 | 3 | 61.45 | 16 |
+| Control · Publish | 72.5 | 2 | 8 | 4.35 | 17 |
+| Control · Cash | 62.5 | 2 | 10 | 4.70 | 15 |
+| Control · Confidential | −42.5 | 12 | 8 | 43.00 | 16 |
+| Suppress | −295.5 | 20 | 0 | 100.00 | 17 |
+| Pax | −33.5 | 12 | 7 | 64.00 | 12 |
+| Panorama | −10.5 | 11 | 5 | 61.45 | 15 |
+| Senate | 39 | 3 | 11 | 61.75 | 13 |
+| Publish | 72.5 | 2 | 8 | 4.35 | 17 |
+| RoutedCash | 84 | 1 | 12 | 11.45 | 14 |
+| RoutedConfidential | −2.5 | 10 | 9 | 43.00 | 14 |
+
+**The Senate was the strongest financial recipient.** It beat undirected Selective on final funds in 20 of 20 paired seeds. Its 255 briefs paid 255 × 10 = 2,550 and cover saved another 1,350. Publishing beat the Senate on 13 of 20 seeds, but left 14 campaigns at zero secrecy. The Senate finished HQ in 11 campaigns against publication’s 8. Construction spends funds, so final cash alone misses part of the difference.
+
+**Pax and Panorama saved different resources.** Pax prevented 457 heat and beat undirected Selective on funds in 12 seeds. Panorama paid 1,087 in witness charges and beat it in 16. RoutedCash beat publication in 11 seeds, tied in 2 and lost in 7. The scripts cannot value source anonymity or judge how clear a promise feels to a player. A useful human test is whether someone chooses a named referral near 12 heat when an anonymous account is also affordable.
 
 ## Filing policies on 2026-12-22
 

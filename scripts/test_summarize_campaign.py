@@ -4,7 +4,7 @@ import csv
 from io import StringIO
 import unittest
 
-from summarize_campaign import FILING_POLICIES, POLICIES, cohorts
+from summarize_campaign import FILING_POLICIES, POLICIES, RECIPIENT_POLICIES, cohorts
 
 
 def sample(policies=POLICIES, **changes):
@@ -32,6 +32,12 @@ class CampaignTests(unittest.TestCase):
         self.assertEqual(tuple(cohorts(sample(reversed(FILING_POLICIES)))), FILING_POLICIES)
         for policies in [FILING_POLICIES[:-1], FILING_POLICIES + ("Political",)]:
             with self.assertRaises(ValueError):
+                cohorts(sample(policies))
+
+    def test_recipients_require_all_seven_policies_and_no_controls(self):
+        self.assertEqual(tuple(cohorts(sample(reversed(RECIPIENT_POLICIES)))), RECIPIENT_POLICIES)
+        for policies in [RECIPIENT_POLICIES[:-1], RECIPIENT_POLICIES + ("Selective",)]:
+            with self.assertRaisesRegex(ValueError, "policy set"):
                 cohorts(sample(policies))
 
     def test_historical_csv(self):

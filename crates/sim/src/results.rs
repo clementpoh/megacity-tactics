@@ -218,6 +218,10 @@ pub struct Settlement {
 }
 
 impl MissionReport {
+    pub fn has_testimony(&self) -> bool {
+        self.cover_up_cost > self.injury_cost
+    }
+
     /// Rescue contacts can be safe even if the last agent never made it out.
     pub fn primary_complete(&self) -> bool {
         self.field

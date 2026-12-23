@@ -12,7 +12,10 @@ use sim::sites::Building;
 mod files;
 use sim::soldiers::SoldierId;
 use sim::{
-    city::{Campaign, District},
+    city::{Campaign, CityEvent, District},
+    disclosure::{
+        Filing, PANORAMA_CREDIT, PAX_ASSISTANCE, Route, SENATE_PROTECTION, SENATE_STIPEND, Support,
+    },
     heat::{DECAY_PER_DAY, EXPOSE_AT, INQUIRY_AT},
     results::{Disclosure, Stance},
 };
@@ -71,6 +74,7 @@ pub(super) fn adjacent_file(c: &Campaign, id: SoldierId, next: bool) -> OfficePa
 #[derive(Resource, Default)]
 pub(super) struct Selection {
     pub specimen: Option<sim::city::SpecimenChoice>,
+    pub recipients: bool,
     pub index: Option<usize>,
     pub news: usize,
     pub heat: bool,
@@ -126,13 +130,14 @@ pub(super) enum Action {
     News,
     Heat,
     Debrief(Disclosure),
+    Recipient(Route),
 }
 
 impl Action {
     pub fn background(self, over: bool) -> Color {
         match (self, over) {
-            (Self::Launch(_) | Self::Debrief(_), true) => WHITE,
-            (Self::Launch(_) | Self::Debrief(_), false) => MINT,
+            (Self::Launch(_) | Self::Debrief(_) | Self::Recipient(_), true) => WHITE,
+            (Self::Launch(_) | Self::Debrief(_) | Self::Recipient(_), false) => MINT,
             (Self::Select(_), false) => PANEL,
             (_, true) => Color::srgb(0.16, 0.35, 0.39),
             _ => Color::srgb(0.12, 0.23, 0.27),
@@ -212,6 +217,10 @@ impl Layout {
                 Some(self.keys.key(Bind::Two).into())
             }
             Action::Play(i) | Action::Launch(i) => Some(self.keys.key(DISTRICTS[i]).into()),
+            Action::Recipient(route) => Route::RECIPIENTS
+                .iter()
+                .position(|&r| r == route)
+                .map(|i| self.keys.key(DISTRICTS[i]).into()),
             Action::Deploy | Action::Debrief(Disclosure::Suppress) => Some(ENTER),
             Action::Debrief(Disclosure::Selective) => Some(self.keys.key(Bind::Two).into()),
             Action::Debrief(Disclosure::Publish) => Some(self.keys.key(Bind::Three).into()),
@@ -227,7 +236,10 @@ impl Layout {
         text: impl Into<String>,
         key: Option<Keycap>,
     ) {
-        let primary = matches!(action, Action::Launch(_) | Action::Debrief(_));
+        let primary = matches!(
+            action,
+            Action::Launch(_) | Action::Debrief(_) | Action::Recipient(_)
+        );
         let pad = if self.small { 7. } else { 13. };
         parent
             .spawn((
@@ -717,6 +729,9 @@ impl Layout {
                     MINT,
                     false,
                 ));
+                if let Some(support) = c.support() {
+                    p.spawn(self.label(super::support_text(support), 13., GOLD, true));
+                }
                 if !narrow {
                     let line = if let Some(a) = incident {
                         format!(
@@ -960,7 +975,9 @@ pub(super) fn show_city(
                 ..row(4.)
             }))
             .with_children(|p| {
-                if plan.recovers_vatborn(report) {
+                if selection.recipients {
+                    ui.button(p, Action::Back, "Back");
+                } else if plan.recovers_vatborn(report) {
                     use sim::city::SpecimenChoice::*;
                     if let Some(choice) = selection.specimen {
                         p.spawn(column(3.)).with_children(|p| {
@@ -989,7 +1006,12 @@ pub(super) fn show_city(
                         ] {
                             let mut after = city.campaign.clone();
                             if after
-                                .file_report(report, Disclosure::Suppress, Some(choice))
+                                .file_report(
+                                    report,
+                                    Filing::from_policy(report, Disclosure::Suppress)
+                                        .expect("can always suppress"),
+                                    Some(choice),
+                                )
                                 .is_err()
                             {
                                 continue;
@@ -1013,31 +1035,45 @@ pub(super) fn show_city(
                         return;
                     }
                 }
-                let choices = &[
-                    (Disclosure::Suppress, "Suppress"),
-                    (Disclosure::Selective, "Selective"),
-                    (Disclosure::Publish, "Publish"),
-                ];
-                let options: &[_] = if report.cover_up_cost == 0 {
-                    &[(Disclosure::Suppress, "File report")]
+                let options: &[(Action, &str)] = if selection.recipients {
+                    &[
+                        (Action::Recipient(Route::Pax), "Pax Mutual"),
+                        (Action::Recipient(Route::Panorama), "Panorama"),
+                        (Action::Recipient(Route::Senate), "Senate"),
+                    ]
+                } else if report.cover_up_cost == 0 {
+                    &[(Action::Debrief(Disclosure::Suppress), "File report")]
                 } else {
-                    choices
+                    &[
+                        (Action::Debrief(Disclosure::Suppress), "Suppress"),
+                        (Action::Debrief(Disclosure::Selective), "Selective"),
+                        (Action::Debrief(Disclosure::Publish), "Publish"),
+                    ]
                 };
-                for &(policy, label) in options {
-                    let bill = report.settlement(policy);
+                for &(action, label) in options {
+                    let filing = match action {
+                        Action::Recipient(route) => Filing::Testimony(route),
+                        // Preview only the common price and pressure until the
+                        // player picks a recipient. The Senate also pays a stipend.
+                        Action::Debrief(policy) => Filing::from_policy(report, policy)
+                            .unwrap_or(Filing::Account(policy)),
+                        _ => continue,
+                    };
                     let mut after = city.campaign.clone();
-                    let Ok(events) = after.file_report(report, policy, selection.specimen) else {
+                    let Ok(events) = after.file_report(report, filing, selection.specimen) else {
                         continue;
                     };
-                    let payment = events
-                        .iter()
-                        .find_map(|e| match e {
-                            sim::city::CityEvent::MissionDebriefed { payment, .. } => {
-                                Some(*payment)
-                            }
-                            _ => None,
-                        })
-                        .unwrap_or_default();
+                    let Some((payment, charge, heat)) = events.iter().find_map(|e| match *e {
+                        CityEvent::MissionDebriefed {
+                            payment,
+                            cover_up_paid,
+                            heat_added,
+                            ..
+                        } => Some((payment, cover_up_paid, heat_added)),
+                        _ => None,
+                    }) else {
+                        continue;
+                    };
                     let expose = events
                         .iter()
                         .any(|e| matches!(e, sim::city::CityEvent::Expose { .. }));
@@ -1051,31 +1087,79 @@ pub(super) fn show_city(
                         _ => "",
                     };
                     p.spawn(column(3.)).with_children(|p| {
-                        ui.button(p, Action::Debrief(policy), label);
+                        ui.button(p, action, label);
+                        let choosing = report.has_testimony() && filing == Filing::Account(Disclosure::Selective);
+                        if choosing {
+                            p.spawn(ui.label("Choose a recipient", 14., GOLD, true));
+                            p.spawn(ui.label("Pax · Panorama · Senate", 14., WHITE, false));
+                        }
+                        if let Filing::Testimony(route) = filing {
+                            let effect = match route {
+                                Route::Suppress => "Private account".into(),
+                                Route::Publish => "Public testimony".into(),
+                                Route::Pax => format!("Named · Next mission heat −{PAX_ASSISTANCE} max"),
+                                Route::Panorama => {
+                                    format!("Anonymous · Next witness bill −{PANORAMA_CREDIT} max")
+                                }
+                                Route::Senate => format!(
+                                    "Sealed +{SENATE_STIPEND} · Next exposé cut −{SENATE_PROTECTION} max"
+                                ),
+                            };
+                            p.spawn(ui.label(effect, 13., GOLD, false));
+                            let d = route.campaign_standing(report.standing.faction);
+                            let changes = [
+                                ("Host", d.host),
+                                ("Pax", d.pax),
+                                ("Panorama", d.panorama),
+                                ("Senate", d.senate),
+                            ]
+                            .into_iter()
+                            .filter(|(_, value)| *value != 0)
+                            .map(|(who, value)| format!("{who} {value:+}"))
+                            .collect::<Vec<_>>()
+                            .join(" · ");
+                            let changes = if changes.is_empty() { "Standing unchanged".into() } else { changes };
+                            p.spawn(ui.label(changes, 13., WHITE, false));
+                        }
+                        for event in &events {
+                            if let CityEvent::SupportSettled { support, saved } = *event {
+                                let credit = match support {
+                                    Support::PaxLead => format!("Pax · {saved} heat avoided"),
+                                    Support::SourceProtection => {
+                                        format!("Panorama · {saved} covered")
+                                    }
+                                    Support::SenateCover => format!("Senate · {saved} protected"),
+                                };
+                                p.spawn(ui.label(credit, 13., MINT, false));
+                            }
+                        }
                         p.spawn(ui.label(
-                            format!(
-                                "Filing {} · Pay +{payment} · Heat +{}",
-                                bill.cover_up_paid, bill.heat_added
-                            ),
+                            if choosing {
+                                format!("Filing {charge} · Heat +{heat}")
+                            } else {
+                                format!("Filing {charge} · Pay +{payment} · Heat +{heat}")
+                            },
                             14.,
                             WHITE,
                             false,
                         ));
-                        p.spawn(ui.label(
-                            format!(
-                                "{}: {} funds · Heat {}",
-                                if plan.is_opening() {
-                                    "Day 1"
-                                } else {
-                                    "After day"
-                                },
-                                after.funding(),
-                                after.heat(plan.district)
-                            ),
-                            14.,
-                            MINT,
-                            true,
-                        ));
+                        if !choosing {
+                            p.spawn(ui.label(
+                                format!(
+                                    "{}: {} funds · Heat {}",
+                                    if plan.is_opening() {
+                                        "Day 1"
+                                    } else {
+                                        "After day"
+                                    },
+                                    after.funding(),
+                                    after.heat(plan.district)
+                                ),
+                                14.,
+                                MINT,
+                                true,
+                            ));
+                        }
                         p.spawn(ui.label(
                             format!(
                                 "Secrecy {} · Spread {}",

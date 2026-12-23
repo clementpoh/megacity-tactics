@@ -32,7 +32,7 @@ Ask the player to draw a route, name who goes and choose a point at which they w
 
 ## What changes
 
-Today the [six contracts](../decisions/0034-section-operations.md#contracts) end on success or defeat. Visiting teams can do their own work. [Debrief](../decisions/0035-mission-consequences.md) settles one host standing change, compensation, disclosure and district heat.
+Today the [six contracts](../decisions/0034-section-operations.md#contracts) end on success or defeat. Visiting teams can do their own work. [Debrief](../decisions/0035-mission-consequences.md) settles host and faction standing, compensation, [witness testimony](campaign.md#who-gets-the-testimony) and district heat.
 
 For these trials, separate **what was achieved**, **who got out** and **what can be said afterwards**. Completing the primary objective opens a choice to leave or continue. A private request can succeed on a failed operation. An independent source can contradict the official bulletin. Keep ordinary campaign missions on their current rules until the trial warrants a change.
 

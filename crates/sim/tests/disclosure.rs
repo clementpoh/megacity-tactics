@@ -50,7 +50,7 @@ fn pax_lead_cools_one_followup_and_panorama_keeps_its_redacted_story() {
     assert_eq!(
         story.standing,
         Standing {
-            amarant: -3,
+            host: -3,
             pax: 2,
             panorama: 2,
             senate: 0
@@ -61,7 +61,7 @@ fn pax_lead_cools_one_followup_and_panorama_keeps_its_redacted_story() {
     assert_eq!(run.preview(Pax).unwrap().assistance, 0);
     let quiet = run.file(Suppress).unwrap();
     assert_eq!(quiet.route.record(), Record::CoverStory);
-    assert_eq!(quiet.standing.amarant, -2);
+    assert_eq!(quiet.standing.host, -2);
     assert_eq!(run.history()[1].route.record(), Record::RedactedStory);
 }
 
@@ -85,7 +85,7 @@ fn senate_protection_only_offsets_a_current_cut_and_publicity_rearms_it() {
     assert_eq!(
         protected.standing,
         Standing {
-            amarant: -3,
+            host: -3,
             pax: 0,
             panorama: -2,
             senate: 1

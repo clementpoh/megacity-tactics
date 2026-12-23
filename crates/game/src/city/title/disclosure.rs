@@ -162,7 +162,7 @@ pub(super) fn draw(
             397.,
             format!(
                 "Amarant {:+}     Pax {:+}     Panorama {:+}     Senate {:+}",
-                a.amarant, a.pax, a.panorama, a.senate
+                a.host, a.pax, a.panorama, a.senate
             ),
             18.,
             CREAM,

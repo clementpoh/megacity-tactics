@@ -463,11 +463,17 @@ pub fn show_results(
     if size.y < 740. {
         lines.retain(|(_, s)| !s.is_empty());
     }
-    let font_size = ((size.y - 148.) / (lines.len() as f32 * 1.35)).clamp(11., 18.);
+    // Leave room for the filing terms, a previous credit and threshold warnings.
+    let reserved = if trial.is_none() && report.has_testimony() {
+        238.
+    } else {
+        148.
+    };
+    let font_size = ((size.y - reserved) / (lines.len() as f32 * 1.35)).clamp(11., 18.);
     let font = |path: &'static str| {
         server
             .as_ref()
-            .filter(|_| trial.is_some() && fonts.is_some())
+            .filter(|_| fonts.is_some())
             .map(|s| s.load::<Font>(path))
             .unwrap_or_default()
     };

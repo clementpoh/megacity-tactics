@@ -441,12 +441,24 @@ fn morning_shift_reloads_at_the_lift_files_once_and_rescues_okoro() {
     two_taps_after_okoro(&dir, app);
 }
 
+// These runs always suppress. Before journal 26, even a witnessed report
+// was stored as a plain Debrief with no testimony standing change.
+fn legacy_opening(path: &std::path::Path, version: u8) -> serde_json::Value {
+    let mut old: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    old["version"] = version.into();
+    for entry in old["history"].as_array_mut().unwrap() {
+        if let Some(testimony) = entry.get_mut("Testimony") {
+            assert_eq!(testimony["route"], "Suppress");
+            *entry = serde_json::json!({"Debrief": testimony["attempt"].take()});
+        }
+    }
+    old
+}
+
 fn upgrade_day_five(day_two: &std::path::Path) {
     // Reconstruct a v21 journal that advanced through day four before Two Taps existed.
     let dir = tempfile::tempdir().unwrap();
-    let mut old: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(day_two).unwrap()).unwrap();
-    old["version"] = 21.into();
+    let mut old = legacy_opening(day_two, 21);
     old.as_object_mut().unwrap().remove("pre_taps_days");
     for _ in 0..3 {
         old["history"].as_array_mut().unwrap().push("Wait".into());
@@ -628,8 +640,7 @@ fn walk_to(app: &mut App, target: GridPos) {
 
 fn upgrade_before_b42(path: &std::path::Path) {
     let dir = tempfile::tempdir().unwrap();
-    let mut old: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
-    old["version"] = 24.into();
+    let mut old = legacy_opening(path, 24);
     old.as_object_mut().unwrap().remove("pre_shift_days");
     for _ in 0..2 {
         old["history"].as_array_mut().unwrap().push("Wait".into());

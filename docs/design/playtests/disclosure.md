@@ -4,7 +4,7 @@
 
 **Playable standalone trial.** Choose **Developer Playtests → Next page → Selective disclosure**. A clerk, a porter and a nurse have evidence that House Amarant falsified records. Read each report and decide who gets the evidence. Click a route or use the arrow keys to preview tomorrow. Choose **File report** or press Enter to commit. After three reports, review the record and choose **Try again**. Esc returns to the same menu page and discards the trial.
 
-The trial starts after three scripted investigation successes, presented one day at a time. It opens no campaign, changes no saves and has no tactical commands. The ordinary campaign keeps one undirected selective filing.
+The trial starts after three scripted investigation successes, presented one day at a time. It opens no campaign, changes no saves and has no tactical commands. The [campaign version](../campaign.md#who-gets-the-testimony) uses the actual host, gives Panorama a witness credit, reduces mission heat directly for Pax and moves Senate protection to the next mission.
 
 ## Who learns what?
 
@@ -28,7 +28,7 @@ Use the [campaign pressure rules](../../decisions/0038-campaign-pressure.md). A 
 
 **Try this comparison.** Send the register to Pax. Tomorrow you have 65 + 20 + 5 − 15 = 75 funds and 7 + 2 + 1 − 1 = 9 heat. Panorama can now run the porter’s account at 9 + (3 − 2) + 1 = 11 heat before cooling. Start over with Panorama, then file the same second report. At 9 + 3 + 1 = 13 heat the cut applies. Would you identify the clerk to avoid that cut? Would you take the Senate’s money if the porter’s account stayed sealed?
 
-The three-report sequence tests whether a named recipient changes the choice. The separate campaign runs measure the existing three prices over 25 days. Neither establishes how often a human player would protect a source.
+The three-report sequence tests whether a named recipient changes the choice. The [campaign runs](campaign-results.md#campaign-recipients-on-2026-12-23) compare these prices with and without recipient effects over 25 days. Neither establishes how often a human player would protect a source.
 
 ## All routes on 2026-12-22
 
