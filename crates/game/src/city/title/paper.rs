@@ -1,5 +1,6 @@
 //! One menu layout for keyboard and pointer. The moving miniature stays behind it.
 use super::*;
+use crate::keycap::{ENTER, ESC, Keycap, compact};
 use bevy::text::LetterSpacing;
 
 pub(super) const GOLD: Color = Color::srgb(1., 0.824, 0.53);
@@ -211,6 +212,19 @@ pub(super) fn draw(
                     ));
                 });
             }
+            let keys = |p: &mut ChildSpawnerCommands, keys: &[Keycap], text: &str| {
+                p.spawn(Node {
+                    align_items: AlignItems::Center,
+                    column_gap: px(6. * scale),
+                    ..default()
+                })
+                .with_children(|p| {
+                    for &key in keys {
+                        compact(p, &bold, key);
+                    }
+                    p.spawn(label(text, &regular, 14. * scale, 0.25 * scale, DIM));
+                });
+            };
             p.spawn(block(left, top + 538. * scale, width, 24. * scale))
                 .with_children(|p| {
                     p.spawn((
@@ -228,16 +242,14 @@ pub(super) fn draw(
                         ),
                     ));
                 });
-            p.spawn(block(left, size.y - 47. * scale, width, 23. * scale))
-                .with_children(|p| {
-                    p.spawn(label(
-                        "↑ ↓   Select       Enter   Confirm       Esc   Back",
-                        &regular,
-                        14. * scale,
-                        0.25 * scale,
-                        DIM,
-                    ));
-                });
+            let mut footer = block(left, size.y - 47. * scale, width, 23. * scale);
+            footer.column_gap = px(26. * scale);
+            p.spawn(footer).with_children(|p| {
+                let select = [TITLE_PREVIOUS, TITLE_NEXT[0]].map(Keycap::from);
+                keys(p, &select, "Select");
+                keys(p, &[ENTER], "Confirm");
+                keys(p, &[ESC], "Back");
+            });
             if size.x > 850. * scale {
                 p.spawn((
                     Node {
@@ -278,7 +290,7 @@ pub(super) fn highlight(
         ),
         Action::New => "The Morning Shift   ·   Begin in a new save".into(),
         Action::Scenario(0) => "East Ward   ·   The Last Tram   ·   The Dry Ledger".into(),
-        Action::Scenario(_) => "Standalone   ·   Esc to leave or pause".into(),
+        Action::Scenario(_) => "Standalone   ·   No campaign changes".into(),
         Action::Trials => "Standalone scenarios   ·   No campaign changes".into(),
         Action::Slot(i) => menu.saves[i]
             .path

@@ -3,6 +3,7 @@ use bevy::prelude::*;
 use megacity_tactics::{
     MapViewPlugin,
     battle_view::{BattlePlugin, BattleSim, MorningShiftPlugin},
+    keycap::Keycap,
     playtest::replay_file,
 };
 use sim::{
@@ -14,6 +15,7 @@ use sim::{
 
 #[path = "support/route.rs"]
 mod route;
+mod support;
 
 fn investigation(dir: &tempfile::TempDir) -> App {
     game(dir, false)
@@ -250,7 +252,8 @@ fn orchard_clues_use_the_displayed_shortcuts_and_accept_map_clicks() {
         .rebind(Bind::Two, KeyCode::KeyJ)
         .unwrap();
     app.update();
-    assert_eq!(count(&mut app, "[J]   Read"), 1);
+    assert!(support::shortcut(&mut app, KeyCode::KeyJ, "Read").is_some());
+    assert!(support::shortcut(&mut app, KeyCode::Escape, "Restart").is_some());
     tap(&mut app, KeyCode::Digit2);
     assert_eq!(count(&mut app, "06:42"), 0);
     tap(&mut app, KeyCode::KeyJ);
@@ -260,9 +263,12 @@ fn orchard_clues_use_the_displayed_shortcuts_and_accept_map_clicks() {
     // Supply the rectangle a UI layout pass would have placed over the supervisor.
     let world = app.world_mut();
     let pin = world
-        .query::<(&Text, &ChildOf)>()
+        .query::<(&Keycap, &ChildOf)>()
         .iter(world)
-        .find(|(text, _)| text.0 == "1")
+        .find(|(cap, parent)| {
+            **cap == Keycap::Key(KeyCode::Digit1)
+                && world.get::<Children>(parent.parent()).unwrap().len() == 1
+        })
         .unwrap()
         .1
         .parent();
