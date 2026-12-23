@@ -1,6 +1,7 @@
 //! Every sim event the squad can see gets exactly one cue, and no cue appears without an event
-//! (docs/design/interface/tactical-ux.md, "Combat log"). Callouts are still a proposal, so today
-//! the cue is the combat log line that `combat_log::line_for` writes for the event.
+//! (docs/design/interface/tactical-ux.md, "Combat log"). Here the
+//! cue is the combat log line that `combat_log::line_for` writes for the event. Callouts have
+//! their own tests beside `battle_view/callouts.rs`.
 //!
 //! The check runs each command twice: once on a copy of the state through
 //! `sim::events::apply_with_events`, which gives the raw event list, and once through

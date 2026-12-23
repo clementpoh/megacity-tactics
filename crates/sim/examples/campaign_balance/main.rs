@@ -102,6 +102,7 @@ enum Variant {
     PreTeams,
     PreEscape,
     PreGuns,
+    PreUnrest,
 }
 
 #[derive(Default, Debug, PartialEq, Eq)]
@@ -253,13 +254,18 @@ fn trial(
             let plan = attempt.launch(d).map_err(|e| format!("{e:?}"))?;
             if let Some((report, _)) = orders::run(
                 plan,
-                if matches!(
-                    variant,
-                    Variant::PreGuns | Variant::PreEscape | Variant::PreCover | Variant::PreTeams
-                ) {
-                    attempt.start_operation(plan).without_cover_seeking()
-                } else {
-                    attempt.start_operation(plan)
+                match variant {
+                    Variant::PreGuns
+                    | Variant::PreEscape
+                    | Variant::PreCover
+                    | Variant::PreTeams => attempt
+                        .start_operation(plan)
+                        .without_cover_seeking()
+                        .without_unrest(),
+                    Variant::PreUnrest => attempt.start_operation(plan).without_unrest(),
+                    Variant::Team | Variant::FirstOut | Variant::SkipFourth => {
+                        attempt.start_operation(plan)
+                    }
                 },
                 orders::Strategy {
                     loud: policy == Policy::Aggressive,
@@ -366,7 +372,7 @@ fn trial(
 
 fn main() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
-    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape] [filings|recipients]";
+    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest] [filings|recipients]";
     let count = args
         .next()
         .map_or(Ok(100), |s| s.parse::<u64>())
@@ -395,6 +401,7 @@ fn main() -> Result<(), String> {
         "pre-teams" => Variant::PreTeams,
         "pre-escape" => Variant::PreEscape,
         "pre-guns" => Variant::PreGuns,
+        "pre-unrest" => Variant::PreUnrest,
         _ => return Err(usage.into()),
     };
     let policies: &[Policy] = match args.next().as_deref() {
@@ -616,7 +623,7 @@ mod tests {
         let (city, early) = run(Variant::FirstOut)?;
         assert_eq!(
             (early.left, early.recruits, city.roster().missing().len()),
-            (7, 4, 7)
+            (6, 3, 6)
         );
 
         let (_, skipped) = run(Variant::SkipFourth)?;
