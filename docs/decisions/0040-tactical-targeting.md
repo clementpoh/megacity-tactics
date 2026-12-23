@@ -9,7 +9,7 @@ Make the current sight and cover rules legible before tuning them. Keep the inte
 
 The simulation supplies the shot modifiers, damage, AP, source of cover and the extra scrutiny from the noise alone. A forecast spends no AP, consumes no random draw and issues no commands to the live battle. For a destination, try the actual click sequence on a copy, then use the arrival facing and remaining quarter points. Restrict the forecast to current squad knowledge. A preview never expands fog memory.
 
-Cover applies immediately and depends on the incoming direction. An idle off-turn agent beside a wall braces automatically. This is a visual cue. The agent keeps the same cell, facing and AP, gains no extra modifier and releases the pose if the wall breaks. Rubble can still grant half cover. Aiming on hover also changes only the pose.
+Cover applies immediately and depends on the incoming direction. An idle off-turn agent crouches automatically beside any part that gives cover: a wall, glass, a prop or rubble (props and rubble added 2026-12-23). This is a visual cue. The agent keeps the same cell, facing and AP and gains no extra modifier. A broken wall leaves rubble, which still gives half cover, so the agent stays down. Aiming on hover also changes only the pose.
 
 ## Target selection and confirmation
 

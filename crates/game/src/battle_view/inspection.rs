@@ -54,6 +54,12 @@ pub(super) fn describe(
                 }
             }
             facts.push(format!("{who} {} · {}", u.id().0, unit_condition(b, u)));
+            if let Some(w) = u.weapon().filter(|_| u.side() == Side::Enemy) {
+                facts.push(format!(
+                    "Pistol · {} damage · {} cells",
+                    w.damage, w.max_range
+                ));
+            }
             if let Some(patient) = b.agent_passenger(u.id()) {
                 facts.push(format!("Carrying S{} · 2× move", patient.id().0));
             }
@@ -75,6 +81,7 @@ pub(super) fn describe(
                 "Civilian"
             };
             let state = match c.movement() {
+                _ if b.crowd().is_hiding(g, c.id()) => "hiding",
                 Movement::Staying => "calm",
                 Movement::Fleeing => "fleeing",
                 Movement::Evacuating => "evacuating",

@@ -129,6 +129,21 @@ impl SimState {
             b.set_persistent_exits(enabled);
         }
     }
+    /// Restore a dispatch from before people used cover on their own. Only a starting
+    /// state can select old rules.
+    pub fn without_cover_seeking(mut self) -> Self {
+        if self.tick == 0
+            && let Some(b) = &mut self.battle
+        {
+            b.forget_cover();
+        }
+        self
+    }
+    pub(crate) fn arm_patrol(&mut self) {
+        if let Some(b) = &mut self.battle {
+            b.arm_patrol();
+        }
+    }
     /// Restore a pre-HP dispatch. Only a starting state can select old rules.
     pub fn with_legacy_injuries(mut self) -> Self {
         if self.tick == 0

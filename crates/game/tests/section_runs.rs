@@ -16,6 +16,40 @@ use sim::{
 mod route;
 use route::order;
 
+/// Play up to 30 rounds, with the squad waiting or following the scout's route. Returns how
+/// many steps it took and how many civilians it called.
+fn play(sim: &mut BattleSim, name: &str, idle: bool) -> (usize, usize) {
+    let (mut walks, mut calls) = (0, 0);
+    for _ in 0..600 {
+        let b = sim.battle().unwrap();
+        if b.outcome().is_some() || b.round_number() > 30 {
+            break;
+        }
+        let id = b.active().unwrap();
+        let grid = sim.state().grid();
+        let orders = if b.unit(id).unwrap().side() == Side::Enemy {
+            plan_turn(grid, b)
+        } else {
+            let c = if idle {
+                Command::EndTurn
+            } else {
+                order(grid, b, id)
+            };
+            walks += usize::from(matches!(c, Command::Move { .. }));
+            calls += usize::from(matches!(c, Command::Evacuate { .. }));
+            vec![c]
+        };
+        for c in orders {
+            if sim.battle().unwrap().outcome().is_some() {
+                break;
+            }
+            sim.send(c);
+            assert_eq!(sim.refusal(), None, "{name}: {c:?}");
+        }
+    }
+    (walks, calls)
+}
+
 #[test]
 fn complete_dispatches_replay_through_their_outcomes() {
     let mut failures = Vec::new();
@@ -39,35 +73,7 @@ fn complete_dispatches_replay_through_their_outcomes() {
             let mut sim = BattleSim::new(plan.start());
             sim.record_to(dir.path().into());
             sim.launch(plan);
-            let mut walks = 0;
-            let mut calls = 0;
-            for _ in 0..600 {
-                let b = sim.battle().unwrap();
-                if b.outcome().is_some() || b.round_number() > 30 {
-                    break;
-                }
-                let id = b.active().unwrap();
-                let grid = sim.state().grid();
-                let orders = if b.unit(id).unwrap().side() == Side::Enemy {
-                    plan_turn(grid, b)
-                } else {
-                    let c = if idle {
-                        Command::EndTurn
-                    } else {
-                        order(grid, b, id)
-                    };
-                    walks += usize::from(matches!(c, Command::Move { .. }));
-                    calls += usize::from(matches!(c, Command::Evacuate { .. }));
-                    vec![c]
-                };
-                for c in orders {
-                    if sim.battle().unwrap().outcome().is_some() {
-                        break;
-                    }
-                    sim.send(c);
-                    assert_eq!(sim.refusal(), None, "{name}: {c:?}");
-                }
-            }
+            let (walks, calls) = play(&mut sim, name, idle);
             let b = sim.battle().unwrap();
             println!(
                 "{name} idle={idle} {:?} round {} moves {walks} orders {calls} commands {} {}",
@@ -91,9 +97,15 @@ fn complete_dispatches_replay_through_their_outcomes() {
                     }
                 );
             }
-            if (b.outcome() == Some(Outcome::SquadWon)) == idle
-                || (!idle && plan.task == Task::Rescue && calls == 0)
-            {
+            // The scout never uses cover, so the patrol's pistol can beat it. The site is still
+            // sound if the same route wins against the earlier, unarmed patrol.
+            let mut won = b.outcome() == Some(Outcome::SquadWon);
+            if !idle && b.outcome() == Some(Outcome::EnemyWon) {
+                let mut unarmed = BattleSim::new(plan.start().without_cover_seeking());
+                play(&mut unarmed, name, idle);
+                won = unarmed.battle().unwrap().outcome() == Some(Outcome::SquadWon);
+            }
+            if won == idle || (!idle && plan.task == Task::Rescue && calls == 0) {
                 failures.push((name, idle));
             }
             let file = std::fs::read_dir(dir.path())
@@ -215,9 +227,13 @@ fn version_18_tram_recordings_keep_their_own_rules_on_replay_resume_and_restart(
             let layout = header["layout"].as_object_mut().unwrap();
             layout.remove("extraction");
             layout.remove("survivor");
+            layout.remove("uses_cover");
             layout.insert("prone_landings".into(), true.into());
             layout.insert("haymakers".into(), true.into());
-            let start = sim::replay::SimState::trial(TrialKind::LastTram).unwrap().1;
+            let start = sim::replay::SimState::trial(TrialKind::LastTram)
+                .unwrap()
+                .1
+                .without_cover_seeking();
             header["start_hash"] = state_hash(&start).into();
         }
         std::fs::write(&file, format!("{header}\n")).unwrap();

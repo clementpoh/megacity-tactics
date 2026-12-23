@@ -1,0 +1,138 @@
+//! Armed people fight from cover (ADR 0003, amended 2026-12-23). Creatures have no gun
+//! and never come here, so they keep charging.
+use super::*;
+use crate::battle::TURN_UNITS;
+use crate::fog::{Facing, in_front_arc};
+use crate::ranged::{Cover, ShotMode, chance_from, cover_against};
+use crate::turn::UnitId;
+use std::collections::{BTreeMap, BinaryHeap};
+
+/// The lowest chance worth a bullet. Below this it looks for another position.
+pub const MIN_SHOT: u8 = 20;
+
+/// Points of aim or cover that a quarter-point of AP must buy, so a small gain is not worth
+/// giving up a shot for.
+const STEP_WORTH: i32 = 2;
+
+/// The rest of this turn for an armed enemy who can see a target: at most one walk to a
+/// better position, a turn to face, then as many shots as the AP allows. An empty list
+/// holds the position. `None` leaves the turn to the ordinary approach, because it is
+/// unarmed, sees nobody, has someone in reach, or has nowhere in range to shoot from.
+///
+/// A position is worth its hit chance plus the cover it gives against the most exposed
+/// angle, less the AP to reach it. So a point of cover counts as much as a point of aim,
+/// and an enemy already behind something good stays there.
+pub(super) fn orders(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option<Vec<Command>> {
+    let me = battle.unit(id)?;
+    let weapon = me.weapon()?;
+    if adjacent_enemy(grid, battle, id, me.side()).is_some() {
+        return None;
+    }
+    let targets: Vec<(UnitId, GridPos)> = visible_enemies(grid, battle, id, me.side())
+        .map(|u| (u.id(), u.pos()))
+        .collect();
+    let shot = ShotMode::Standard.ap_units(weapon);
+    let budget = battle.ap_units(id);
+    let mut best: Option<(i32, GridPos, UnitId, GridPos)> = None;
+    let paths = walks(grid, battle, me, budget);
+    // Lowest cost first, then the lowest cell, so equal positions never cause a move.
+    let mut cells: Vec<(u16, GridPos)> = paths.iter().map(|(p, (cost, _))| (*cost, *p)).collect();
+    cells.sort_unstable();
+    for (cost, at) in cells {
+        let moved = at != me.pos();
+        // Facing after a walk is wherever the last step pointed. Budget the turn as well.
+        if moved
+            && (cost + TURN_UNITS + shot > budget
+                || targets.iter().any(|(_, t)| in_melee_reach(grid, at, *t)))
+        {
+            continue;
+        }
+        let Some((chance, target, to)) = targets
+            .iter()
+            .filter_map(|&(t, to)| Some((chance_from(grid, &weapon, at, to)?, t, to)))
+            .filter(|(chance, _, _)| *chance >= MIN_SHOT)
+            .max_by_key(|&(chance, t, _)| (chance, std::cmp::Reverse(t)))
+        else {
+            continue;
+        };
+        let cover = targets
+            .iter()
+            .map(|(_, t)| cover_against(grid, at, *t).penalty())
+            .min()
+            .unwrap_or(Cover::None.penalty());
+        let worth = i32::from(chance) + i32::from(cover) - i32::from(cost) * STEP_WORTH;
+        if best.is_none_or(|(score, _, _, _)| worth > score) {
+            best = Some((worth, at, target, to));
+        }
+    }
+    let (_, at, target, to) = best?;
+    let mut orders = Vec::new();
+    let mut steps = vec![];
+    let mut cell = at;
+    while let Some((_, Some(previous))) = paths.get(&cell) {
+        steps.push(cell);
+        cell = *previous;
+    }
+    steps.reverse();
+    let mut facing = me.facing();
+    let mut from = me.pos();
+    for &to in &steps {
+        orders.push(Command::Move { unit: id, to });
+        facing = heading(from, to).unwrap_or(facing);
+        from = to;
+    }
+    let mut left = budget - paths.get(&at).map_or(0, |(cost, _)| *cost);
+    if !in_front_arc(at, to, facing)
+        && let Some(facing) = heading(at, to)
+    {
+        orders.push(Command::Turn { unit: id, facing });
+        left = left.saturating_sub(TURN_UNITS);
+    }
+    for _ in 0..left / shot.max(1) {
+        orders.push(Command::Shoot { unit: id, target });
+    }
+    Some(orders)
+}
+
+/// The nearest of the eight facings from one cell to another. A climb keeps the old one.
+fn heading(from: GridPos, to: GridPos) -> Option<Facing> {
+    let step = |a: u16, b: u16| (i32::from(b) - i32::from(a)).signum();
+    Facing::from_step(step(from.x, to.x), step(from.y, to.y))
+}
+
+/// Where each cell in reach was walked from, with the cheapest cost to it. Never steps
+/// into fire, live water or an occupied cell.
+fn walks(
+    grid: &TileGrid,
+    battle: &Battle,
+    me: &Unit,
+    budget: u16,
+) -> BTreeMap<GridPos, (u16, Option<GridPos>)> {
+    let mut best = BTreeMap::from([(me.pos(), (0, None))]);
+    let mut open = BinaryHeap::from([std::cmp::Reverse((0u16, me.pos()))]);
+    while let Some(std::cmp::Reverse((cost, from))) = open.pop() {
+        if best.get(&from).is_some_and(|(c, _)| *c < cost) {
+            continue;
+        }
+        for to in crate::path::neighbours(grid, from) {
+            if crate::path::corner_blocked(grid, from, to)
+                || !battle.grid_free(to)
+                || is_hazard(grid, to)
+            {
+                continue;
+            }
+            let Some(next) = battle
+                .movement_cost(grid, me.id(), from, to)
+                .map(|step| cost + step)
+                .filter(|next| *next <= budget)
+            else {
+                continue;
+            };
+            if best.get(&to).is_none_or(|(c, _)| next < *c) {
+                best.insert(to, (next, Some(from)));
+                open.push(std::cmp::Reverse((next, to)));
+            }
+        }
+    }
+    best
+}

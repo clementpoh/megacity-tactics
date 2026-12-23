@@ -47,7 +47,7 @@ use crate::models::fall::UnitFall;
 use crate::models::gear::{KitMount, SERVICE_NUMBERS, SQUAD_GEAR, mount_kit_part};
 use crate::models::motion::{
     Bystander, CarbineEquipped, CivilianMotion, CombatCue, CombatPlayback, FIRE_SECONDS,
-    Locomotion, SHOT_FLIGHT, ShotCue, ShotEnd, Stance, WalkMotion, play_locomotion,
+    Locomotion, PistolEquipped, SHOT_FLIGHT, ShotCue, ShotEnd, Stance, WalkMotion, play_locomotion,
 };
 use crate::models::silt::{bind_silt_body, pose_silt_bodies};
 use crate::models::window::{WindowReveal, bind_window_reveal, play_window_reveals, pose_windows};
@@ -883,6 +883,8 @@ pub fn sync_units(
                 ));
                 if unit.side() == Side::Squad && unit.weapon().is_some() {
                     entity.insert(CarbineEquipped);
+                } else if unit.weapon().is_some() {
+                    entity.insert(PistolEquipped);
                 }
                 if assets.is_some()
                     && unit.kind() == UnitKind::Window
@@ -1059,6 +1061,10 @@ fn sync_civilians(
         motion.react(
             time.delta_secs(),
             standing && look.state != CivilianState::Witness,
+        );
+        motion.hide(
+            standing && crowd.is_hiding(sim.state().grid(), c.id()),
+            time.delta_secs(),
         );
         let yaw = if motion.faces_horror(walk.segment().is_some()) {
             let from = c.pos();
@@ -2145,6 +2151,7 @@ pub struct UnitAssets {
     locomotion: HashMap<AssetId<WorldAsset>, Locomotion>,
     kits: BTreeMap<&'static str, Handle<WorldAsset>>,
     carbine: Handle<WorldAsset>,
+    pistol: (Handle<Mesh>, Handle<StandardMaterial>),
 }
 
 impl UnitAssets {
@@ -2187,6 +2194,15 @@ fn unit_assets(
         locomotion: HashMap::new(),
         kits,
         carbine: crate::models::scene(&server, "carbine"),
+        pistol: (
+            server.add(Cuboid::default().into()),
+            server.add(StandardMaterial {
+                base_color: Color::srgb(0.11, 0.12, 0.14),
+                metallic: 0.6,
+                perceptual_roughness: 0.42,
+                ..default()
+            }),
+        ),
     });
 }
 
@@ -2281,6 +2297,7 @@ type FigureModels<'w, 's> = Query<
         &'static ActorLook,
         Option<&'static UnitMarker>,
         Has<CarbineEquipped>,
+        Has<PistolEquipped>,
     ),
     With<WalkMotion>,
 >;
@@ -2295,7 +2312,8 @@ fn start_figure_player(
     names: Query<&Name>,
 ) {
     let entity = event.entity;
-    let (Some(assets), Ok((model, look, marker, armed))) = (assets, models.get(entity)) else {
+    let (Some(assets), Ok((model, look, marker, armed, pistol))) = (assets, models.get(entity))
+    else {
         return;
     };
     if let Some(locomotion) = assets.locomotion.get(&model.id())
@@ -2348,10 +2366,33 @@ fn start_figure_player(
     {
         commands.spawn((
             ChildOf(socket),
-            CarbineVisual(marker.0),
+            GunVisual(marker.0, Vec3::new(0., 0.047, 0.245)),
             WorldAssetRoot(assets.carbine.clone()),
             Visibility::Inherited,
         ));
+    }
+    if pistol
+        && let Some(marker) = marker
+        && let Some(hand) = children
+            .iter_descendants(entity)
+            .find(|&child| names.get(child).is_ok_and(|n| n.as_str() == "forearm_R"))
+    {
+        let grip = commands
+            .spawn((
+                ChildOf(hand),
+                GunVisual(marker.0, PISTOL_MUZZLE),
+                PISTOL_GRIP,
+                Visibility::Inherited,
+            ))
+            .id();
+        for (size, at) in PISTOL_PARTS {
+            commands.spawn((
+                ChildOf(grip),
+                Mesh3d(assets.pistol.0.clone()),
+                MeshMaterial3d(assets.pistol.1.clone()),
+                Transform::from_translation(at).with_scale(size),
+            ));
+        }
     }
 }
 
@@ -2372,8 +2413,23 @@ fn sync_kits(
     }
 }
 
+/// A held gun and its muzzle in the gun's own space. Shots leave from there.
 #[derive(Component)]
-struct CarbineVisual(UnitId);
+struct GunVisual(UnitId, Vec3);
+
+/// A slide and a grip, small enough to read as a sidearm next to the carbine.
+const PISTOL_PARTS: [(Vec3, Vec3); 2] = [
+    (Vec3::new(0.026, 0.032, 0.125), Vec3::new(0., 0.022, 0.045)),
+    (Vec3::new(0.022, 0.066, 0.034), Vec3::new(0., -0.022, 0.)),
+];
+const PISTOL_MUZZLE: Vec3 = Vec3::new(0., 0.022, 0.11);
+/// In the palm at the end of the right forearm bone, with the barrel along the forearm and
+/// upright once the arm is raised.
+const PISTOL_GRIP: Transform = Transform {
+    translation: Vec3::new(0., 0.155, 0.),
+    rotation: Quat::from_xyzw(-0.6722, 0.2165, 0.2147, 0.6733),
+    scale: Vec3::ONE,
+};
 
 fn impact_point(storey: crate::view::Storey, at: GridPos, end: ShotEnd) -> Vec3 {
     let mut target = storey.centre(at);
@@ -2390,7 +2446,7 @@ fn draw_shot(
     sim: Res<BattleSim>,
     playback: Res<CombatPlayback>,
     view: Option<Res<View>>,
-    guns: Query<(&CarbineVisual, &GlobalTransform, &InheritedVisibility)>,
+    guns: Query<(&GunVisual, &GlobalTransform, &InheritedVisibility)>,
     mut origin: Local<Option<Vec3>>,
     mut gizmos: Gizmos,
 ) {
@@ -2406,13 +2462,13 @@ fn draw_shot(
     if view.as_deref().is_some_and(|view| !view.0.shows(shot.to.z)) {
         return;
     }
-    let Some((_, gun, _)) = guns
+    let Some((held, gun, _)) = guns
         .iter()
         .find(|(gun, _, visible)| gun.0 == shooter && visible.get())
     else {
         return;
     };
-    let muzzle = gun.transform_point(Vec3::new(0., 0.047, 0.245));
+    let muzzle = gun.transform_point(held.1);
     let start = *origin.get_or_insert(muzzle);
     let mut target = impact_point(sim.storey(), shot.to, shot.end);
     if matches!(shot.end, ShotEnd::Miss(_)) {
@@ -2579,11 +2635,13 @@ fn dress_markers(
                     .map_or(unit.hp(), |u| u.hp());
                 stance.set_health(playback.displayed_hp(marker.0, unit.hp()), baseline);
                 stance.follow(walk, current_yaw, target, heading, time.delta_secs());
-                let idle =
-                    walk.segment().is_none() && !fall.is_occupied() && unit.side() == Side::Squad;
-                let brace = idle
+                let resting = walk.segment().is_none() && !fall.is_occupied();
+                let idle = resting && unit.side() == Side::Squad;
+                // Someone with a gun uses cover. Nobody else on that side does.
+                let brace = resting
+                    && (idle || unit.weapon().is_some())
                     && active != Some(marker.0)
-                    && targeting::beside_wall(sim.state().grid(), unit.pos());
+                    && targeting::beside_cover(sim.state().grid(), unit.pos());
                 stance.ready(idle && aiming.is_some(), brace, time.delta_secs());
             }
             let offset = playback

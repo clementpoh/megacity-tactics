@@ -22,7 +22,7 @@ A burst main floods nearby cells. A broken conduit can electrify connected water
 
 ### Ranged combat
 
-[Targeting and automatic cover](../decisions/0040-tactical-targeting.md). Hold Alt over the agent or a destination to inspect sight and possible shots against currently visible enemies. Aiming on hover leaves the agent's facing unchanged in the simulation. Cover is automatic from the moment an agent arrives. Between turns an agent beside a wall visibly braces without moving or spending AP. An enemy on the open side can still have a clear shot.
+[Targeting and automatic cover](../decisions/0040-tactical-targeting.md). Hold Alt over the agent or a destination to inspect sight and possible shots against currently visible enemies. Aiming on hover leaves the agent's facing unchanged in the simulation. Cover is automatic from the moment an agent arrives. Between turns an agent beside a wall, prop or rubble visibly crouches without moving or spending AP. An enemy on the open side can still have a clear shot.
 
 The prototype uses the ranged rules in [ADR 0023](../decisions/0023-ranged-combat-cover-and-watch.md) and the exposure test in ADR 0040.
 
@@ -36,6 +36,8 @@ The prototype uses the ranged rules in [ADR 0023](../decisions/0023-ranged-comba
 - **Shooting a Window before it turns** is proposed, but to onlookers the agency shot a civilian, so it counts as deliberate harm.
 - **No ammunition or reloading** in the prototype.
 - **Melee.** The base is 80%. Outside the target’s front arc a flank adds 20 points, capped at 100%. Both cost 2 AP and deal 4 damage on a hit. Enemy attacks require personal sight or a turned Window sharing sight.
+
+**Armed patrols.** One person on each section's patrol carries a pistol: 2 AP, 3 damage, 70% up to 3 cells and 6 cells at most. They prefer a covered position within reach and shoot from there, crouched between turns. Get around the cover or break it. Creatures and everyone else still close in. Hover an armed enemy to see the weapon ([ADR 0003](../decisions/0003-ap-carryover-and-initiative.md), [ADR 0023](../decisions/0023-ranged-combat-cover-and-watch.md)).
 
 **Investigation.** A patrol remembers the place it last saw someone for three rounds, counting the observation round. Nearby standard enemies exchange fresh sightings within six hearing tiles. A crash, shot or blast can draw an enemy out of position. On its next fresh activation it faces a remembered sound for free. It can walk toward the location and spend half an AP to look around. A report alone cannot authorize an attack. Silt still need water to move. Without fresh evidence the patrol heads back to its route. [ADR 0038](../decisions/0038-campaign-pressure.md) gives the hearing and search rules.
 
@@ -140,6 +142,7 @@ A civilian who sees a Silt, turned Window, Stoker, Vatborn or Bulwark can become
 
 - Evacuate civilians, block sight with steam or doors, or finish before more people see a horror. Evacuees move in the civilian phase.
 - On new deployments, fleeing and evacuating civilians remember the chosen exit. They check the path against current hazards and occupants before each step. They select another exit only if the first becomes unreachable ([ADR 0025](../decisions/0025-civilians-flee-violence-and-noise.md)).
+- A frightened civilian with no way out hides behind the nearest wall, prop or rubble and ducks there until an exit opens.
 - Civilians flee fire, floods and any horror they witness on their own, heading for the map's exit points; evacuated civilians use the same exits (ADR 0008, amended). Built (ADR 0025): they also flee violence they see and noise they hear (crashes, gunfire, explosions; melee is quiet), run for an exit away from the danger, and panic spreads one ring per round. Fear never makes a witness. Unturned Windows ignore violence and noise, which is their tell. Chaos can clear a street before the horror appears, at a cost in collateral and scrutiny, but a panicking crowd may run into view, and a blocked exit traps people where they can see.
 
 ### Scrutiny and the press

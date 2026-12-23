@@ -22,10 +22,13 @@
 //!    as seen for approach and melee.
 //! 6. With no visible target, investigate a recent location and search on arrival (ADR 0038).
 //!    With no lead, patrol or wait.
-//! 7. Stop planning as soon as the battle is decided, and end the turn otherwise.
+//! 7. Someone with a gun who sees a target walks to the best position in reach, preferring
+//!    cover, and shoots from there (`gunner`). They fight hand to hand only when cornered.
+//! 8. Stop planning as soon as the battle is decided, and end the turn otherwise.
 //!
 //! No randomness and no clock, so the same battle always gets the same plan.
 
+mod gunner;
 mod large;
 use crate::ap::UNITS_PER_AP;
 use crate::battle::{
@@ -34,6 +37,7 @@ use crate::battle::{
 use crate::grid::Surface;
 use crate::grid::{GridPos, TileGrid};
 use crate::path::find_path_weighted;
+pub use gunner::MIN_SHOT;
 
 /// Extra route-search cost of entering a hazard cell, in quarter-points (10 AP). Larger than
 /// any short detour, so enemies go round; finite, so they still cross when they must.
@@ -153,6 +157,15 @@ pub fn plan_turn(grid: &TileGrid, battle: &Battle) -> Vec<Command> {
         let Some(pos) = work.unit(me_id).map(Unit::pos) else {
             break;
         };
+        // An armed enemy that can see a target settles the rest of its turn at once.
+        if let Some(orders) = gunner::orders(grid, &work, me_id) {
+            for order in orders {
+                if !take(&mut work, &mut plan, order) {
+                    return plan;
+                }
+            }
+            break;
+        }
         let seen = nearest_enemy(grid, &work, me_id, me_side);
         let lead = work.lead(me_id);
         if seen.is_none() && lead.is_some_and(|p| p == pos || in_melee_reach(grid, pos, p)) {
