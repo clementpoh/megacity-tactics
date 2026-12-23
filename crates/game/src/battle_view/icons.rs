@@ -7,7 +7,7 @@ use sim::ranged::ShotMode;
 macro_rules! sheet {
     ($($name:ident),+ $(,)?) => {
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-        pub(super) enum Icon { $($name),+ }
+        pub(crate) enum Icon { $($name),+ }
 
         #[cfg(test)]
         const CELLS: &[Icon] = &[$(Icon::$name),+];

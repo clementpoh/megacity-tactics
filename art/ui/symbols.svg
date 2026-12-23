@@ -124,4 +124,19 @@
   <g id="Press" transform="translate(46 178) scale(1.66666667)">
     <path fill="white" fill-rule="evenodd" d="M7.5 3.5H16.5L18 6.5H20.5Q23 6.5 23 9V18.5Q23 21 20.5 21H3.5Q1 21 1 18.5V9Q1 6.5 3.5 6.5H6ZM7 13.3a5 5 0 1 0 10 0a5 5 0 1 0-10 0Z"/><circle cx="12" cy="13.3" r="2.7" fill="white"/>
   </g>
+  <g id="Aim" transform="translate(90 178) scale(1.66666667)">
+    <circle cx="10" cy="14" r="8" fill="none" stroke="white" stroke-width="2.3"/><circle cx="10" cy="14" r="2.8" fill="white"/><path fill="none" stroke="white" stroke-linecap="round" stroke-width="2.2" d="M10 14L18.5 5.5"/><path fill="white" d="M16.6 7.4V3.4L20 0V4H24L20.6 7.4Z"/>
+  </g>
+  <g id="Reflex" transform="translate(134 178) scale(1.66666667)">
+    <circle cx="12" cy="14" r="8.3" fill="none" stroke="white" stroke-width="2.3"/><path fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 1.8H15M12 2V5.5M19 5.2L21 7.2M12 14L15.3 10"/>
+  </g>
+  <g id="Toughness" transform="translate(178 178) scale(1.66666667)">
+    <path fill="white" d="M12 22C5 16.8 1.2 13 1.2 8.2A5.7 5.7 0 0 1 12 5.6 5.7 5.7 0 0 1 22.8 8.2C22.8 13 19 16.8 12 22Z"/>
+  </g>
+  <g id="Strength" transform="translate(222 178) scale(1.66666667)">
+    <path stroke="white" stroke-width="3" d="M8 12H16"/><path fill="white" d="M5 4.5H8.8V19.5H5ZM15.2 4.5H19V19.5H15.2ZM.8 8H3.8V16H.8ZM20.2 8H23.2V16H20.2Z"/>
+  </g>
+  <g id="Resolve" transform="translate(266 178) scale(1.66666667)">
+    <path fill="white" d="M.5 22L9 8.5L13.5 15L16 11.5L23.5 22Z"/><path stroke="white" stroke-width="1.9" stroke-linecap="round" d="M9 9V1.8"/><path fill="white" d="M9 .9L16 3.6L9 6.3Z"/>
+  </g>
 </svg>

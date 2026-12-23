@@ -12,7 +12,7 @@ use std::time::Duration;
 pub(crate) mod early_ward;
 mod feedback;
 mod hud;
-mod icons;
+pub(crate) mod icons;
 mod inspection;
 pub(crate) mod passage;
 pub(crate) mod shift;

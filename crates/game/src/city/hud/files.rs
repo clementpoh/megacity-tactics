@@ -5,6 +5,7 @@ mod laboratory;
 mod personnel;
 mod returnees;
 mod squad;
+use crate::battle_view::icons::Icon;
 use crate::city::{landmarks, office, skyline};
 pub(in crate::city) use catalogue::{Topic, adjacent_topic, first_topic};
 use sim::{battle::Outcome, sites::Area};
@@ -564,7 +565,6 @@ impl Layout {
                     "Reserve".into()
                 };
                 let name = format!("{}   ·   {status}", soldier.id.name());
-                let stats = format!("Aim +{}    Toughness +{}", soldier.aim, soldier.toughness);
                 let skill = soldier.proficiency;
                 p.spawn(column(1.)).with_children(|p| {
                     p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..row(4.) })
@@ -572,15 +572,18 @@ impl Layout {
                             p.spawn(self.portraits.agent(soldier.id, if self.small { 30. } else { 36. }));
                             p.spawn(Node { flex_grow: 1., ..column(1.) }).with_children(|p| {
                                 p.spawn(self.label(name, 16., INK, true));
-                                p.spawn(self.label(stats, 14., GREEN, false));
+                                p.spawn(row(10.)).with_children(|p| {
+                                    self.tally(p, Symbol::Aim, format!("Aim +{}", soldier.aim), 14., GREEN, false);
+                                    self.tally(p, Symbol::Toughness, format!("Toughness +{}", soldier.toughness), 14., GREEN, false);
+                                });
                             });
                             self.button(p, Action::Personnel(soldier.id), "File");
                         });
                     p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..row(4.) })
                         .with_children(|p| {
-                            for (label, value) in [("Quick", skill.quick), ("Aimed", skill.aimed), ("Guard", skill.guard)] {
+                            for (order, value) in [(Icon::Quick, skill.quick), (Icon::Aimed, skill.aimed), (Icon::Guard, skill.guard)] {
                                 let capped = value == PROFICIENCY_CAP;
-                                p.spawn(self.label(format!("{label} +{value}"), 14., if capped { SEAL } else { INK }, capped));
+                                self.noted(p, Some(Mark::Order(order)), format!("{order:?} +{value}"), 14., if capped { SEAL } else { INK }, capped);
                             }
                         });
                 });
