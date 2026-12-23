@@ -260,7 +260,11 @@ The [Glasshouse nursery](../../crates/game/src/city/fittings/glasshouse.rs) supp
 | CitrusCart | 1.3728 | 0.5400 | Metal |
 | DutyDesk | 1.2941 | 0.6700 | Metal |
 
-[Orchard Row](opening-chapter.md#playable-orchard-row-study) uses the Hall rise of 2.5. The lift surround is a separate fitting over the walkable LiftPad on each floor. Its brass roof ring reaches 1.726. The taller tree sits on the open platform. The trolley uses a shorter tree to keep the queue visible.
+[Orchard Row](opening-chapter.md#playable-orchard-row-study) uses the Hall rise of 2.5. The lift surround is a separate fitting on each floor. While the lift runs it is four posts and a roof over the walkable LiftPad. Once the lift is out of service the cell becomes a wall and jade shutters close all four sides. Its brass roof ring reaches 1.726. The taller tree sits on the open platform. The trolley uses a shorter tree to keep the queue visible.
+
+## Drawn walls must be real walls
+
+Movement and sight read the map and never the models. A fitting with sides on a floor cell can therefore be walked and seen through. The [solidity check](../../crates/game/src/city/fittings/solidity.rs) measures the finished models of all 958 sections and every authored mission, and fails when a cell people can enter is drawn with a wall towards somewhere the map leaves open. Posts, bars and railings pass. When it fails, make the cell a wall in the simulation or draw the fitting open. Run it alone with `cargo test -p megacity-tactics --lib solidity`.
 
 ## Interactive fittings
 

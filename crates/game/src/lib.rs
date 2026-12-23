@@ -420,19 +420,14 @@ fn sync_map(
     let original = sim
         .as_ref()
         .map_or(&blueprint.0, |battle| battle.start().grid());
-    let resolve = |pos, look| {
-        if is_orchard && matches!(look, Look::Part(Shape::Slab | Shape::Block | Shape::Low, _)) {
-            Some(city::fittings::orchard::visual(original, pos, storey))
-        } else if early_ward && let Some(fit) = city::fittings::early_ward(pos, original, look) {
-            Some(Visual {
-                model: Model::Built(fit),
-                detail: default(),
-                rotation: Quat::IDENTITY,
-            })
-        } else {
-            Visual::resolve(site, pos, original, look, storey)
-        }
+    let plan = city::fittings::Plan {
+        site,
+        orchard: is_orchard,
+        early_ward,
+        storey,
+        original,
     };
+    let resolve = |pos, look| plan.resolve(pos, look);
     let mut wanted = BTreeMap::new();
     for (pos, _) in grid.0.iter() {
         let live;
@@ -444,26 +439,16 @@ fn sync_map(
             }
         };
         for &(layer, look) in looks {
-            let mut model = resolve(pos, look);
-            if let Some(visual) = &mut model
-                && (is_orchard || site.is_some())
-                && layer == Layer::Part
-                && !matches!(look, Look::Part(Shape::Heap, _))
-            {
-                visual.detail = memory
-                    .as_ref()
-                    .and_then(|m| m.detail(pos))
-                    .unwrap_or_else(|| city::fittings::Detail::observe(&grid.0, pos));
-                if let Some(site) = site {
-                    if let Model::Built(fit) = visual.model {
-                        visual.detail.story(site, pos, fit);
-                    }
-                    if visual.detail.replaces() {
-                        visual.model = Model::Built(city::fittings::Fitting::Floor(site));
-                        visual.rotation = Quat::IDENTITY;
-                    }
-                }
-            }
+            let model = if layer == Layer::Part {
+                plan.fit_out(pos, look, || {
+                    memory
+                        .as_ref()
+                        .and_then(|m| m.detail(pos))
+                        .unwrap_or_else(|| city::fittings::Detail::observe(&grid.0, pos))
+                })
+            } else {
+                resolve(pos, look)
+            };
             wanted.insert((pos, layer), (look, model));
         }
     }
@@ -549,19 +534,15 @@ fn sync_map(
             ..
         }) = model
         {
-            let next = pos.z + 1;
-            let under_deck = original.get(GridPos { z: next, ..pos }).is_some();
-            if next < original.dims().2
-                && let Some(extension) = assets.fittings.extension(storey, fit, under_deck)
-            {
-                entity.with_child((extension, CellLevel(next), crate::cutaway::Extension(pos)));
-            }
-            assets
-                .fittings
-                .install(&mut entity, fit, site, pos, original, detail);
-            if is_orchard {
-                orchard.install(&mut entity, &assets.fittings, &mut meshes, pos, fit, detail);
-            }
+            plan.install(
+                &assets.fittings,
+                &mut orchard,
+                &mut meshes,
+                &mut entity,
+                pos,
+                fit,
+                detail,
+            );
         } else if let Some(Visual {
             model: Model::Scene(model),
             ..

@@ -124,15 +124,7 @@ impl Attempt {
                 || district != plan.district
                 || self.chosen.as_ref() != Some(&badges)
                 || !(self.specialists && self.spotting && self.layout.extraction)
-                || self.layout
-                    != Layout::capture(
-                        plan.city_seed,
-                        &city
-                            .campaign
-                            .start_operation(plan)
-                            .with_impact_rules(self.layout.impact_rules())
-                            .with_amphibious_silt(self.layout.amphibious_silt),
-                    )
+                || self.layout != Layout::capture(plan.city_seed, &self.layout.start(plan))
             {
                 return Err(invalid("invalid Morning Shift checkpoint"));
             }
@@ -821,5 +813,38 @@ fn autosave(
             );
         }
         Err(_) => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sim::{city::Campaign, grid::GridPos, orchard::LIFT, turn::UnitId};
+
+    /// Before the shutters were solid, Sera could walk through the dead lift.
+    /// A campaign saved after doing that must still load.
+    #[test]
+    fn an_opening_saved_inside_the_open_lift_still_loads() {
+        let mut city = CityLayer::new(Campaign::opening(PROTOTYPE_SEED), Vec::new());
+        let plan = city.campaign.mission().unwrap();
+        let old = Layout::capture(
+            plan.city_seed,
+            &plan.start_unguarded_opening().with_extraction(None),
+        );
+        let unit = UnitId(1);
+        let route = [LIFT, GridPos { x: 9, y: 4, z: 1 }];
+        let walk = route.map(|to| Entry(sim::battle::Command::Move { unit, to }));
+        let mut sim = BattleSim::new(plan.start());
+        sim.resume(plan, &old, &walk);
+        assert_eq!(sim.refusal(), None);
+        let mut saved = Attempt::capture(sim.dispatch(plan).unwrap());
+        assert_eq!(saved.commands.len(), 2);
+        let (_, state) = saved.replay(&mut city, VERSION).unwrap();
+        assert_eq!(state.battle().unwrap().unit(unit).unwrap().pos(), route[1]);
+
+        // The same walk is refused in a new campaign.
+        let new = Layout::capture(plan.city_seed, &city.campaign.start_operation(plan));
+        sim.resume(plan, &new, &walk[..1]);
+        assert!(sim.refusal().is_some());
     }
 }

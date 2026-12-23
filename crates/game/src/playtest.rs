@@ -57,7 +57,7 @@ enum DisclosureDef {
 }
 
 /// Standalone studies share the battle UI and replay log, outside campaign saves.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Study {
     Stoker,
     LargeStoker,
@@ -69,6 +69,16 @@ pub enum Study {
 }
 
 impl Study {
+    #[cfg(test)]
+    pub(crate) const ALL: [Self; 7] = [
+        Self::Stoker,
+        Self::LargeStoker,
+        Self::Bulwark,
+        Self::Vatborn,
+        Self::Orchard,
+        Self::OrchardSearch,
+        Self::Founders,
+    ];
     pub(crate) fn start(self) -> SimState {
         match self {
             Self::Orchard => sim::orchard::mission(),
@@ -79,6 +89,15 @@ impl Study {
             Self::Stoker => sim::battle::stoker_study(),
             Self::LargeStoker => sim::battle::large_stoker_study(),
         }
+    }
+    /// Searches recorded before the lift shutters were solid keep their open cell.
+    fn replay(self, layout: &Layout) -> SimState {
+        let state = match self {
+            Self::OrchardSearch if !layout.lift_shutters => sim::orchard::unguarded_search(),
+            Self::Founders if !layout.lift_shutters => sim::orchard::unguarded_campaign_search(),
+            _ => self.start(),
+        };
+        layout.apply_rules(state)
     }
     fn seed(self) -> u64 {
         match self {
@@ -94,6 +113,9 @@ impl Study {
 /// installed controls separately so a wiring change cannot silently replay.
 #[derive(Serialize, Deserialize, PartialEq)]
 pub(crate) struct Layout {
+    /// The Morning Shift search closes the dead lift with solid shutters.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    lift_shutters: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     ward_patient: Option<u8>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -131,7 +153,9 @@ impl Layout {
         self.version == 1
     }
     pub(crate) fn start(&self, plan: MissionPlan) -> SimState {
-        let state = if plan.is_opening()
+        let state = if plan.is_opening() && !self.lift_shutters {
+            plan.start_unguarded_opening()
+        } else if plan.is_opening()
             || plan.early_ward.is_some()
             || plan.two_taps.is_some()
             || plan.third_shift.is_some()
@@ -191,7 +215,9 @@ impl Layout {
         let rules = start
             .battle()
             .map_or(ImpactRules::Current, |b| b.impact_rules());
+        let search = start.battle().and_then(|b| b.objective().search());
         Self {
+            lift_shutters: search.is_some() && sim::orchard::shuttered(grid),
             prone_landings: rules != ImpactRules::Original,
             haymakers: rules == ImpactRules::Current,
             amphibious_silt: start.amphibious_silt(),
@@ -968,10 +994,11 @@ fn read_recording(
         _ => None,
     };
     let mut state = if let Some(kind) = standalone {
-        let study = layout
-            .as_ref()
-            .ok_or_else(|| io::Error::other("missing study layout"))?
-            .apply_rules(kind.start());
+        let study = kind.replay(
+            layout
+                .as_ref()
+                .ok_or_else(|| io::Error::other("missing study layout"))?,
+        );
         if east_ward
             || trial.is_some()
             || version < 9
@@ -1297,6 +1324,28 @@ mod targeting_recordings {
                 .start(plan)
                 .amphibious_silt()
         );
+    }
+    #[test]
+    fn searches_recorded_with_an_open_lift_keep_it() {
+        let hash = |l: &Layout, study: Study| state_hash(&study.replay(l));
+        for (study, bare) in [
+            (Study::OrchardSearch, sim::orchard::unguarded_search()),
+            (Study::Founders, sim::orchard::unguarded_campaign_search()),
+        ] {
+            let bare = bare.with_extraction(None);
+            let old = Layout::capture(0, &bare);
+            // Files from before the fix have no such field.
+            let json = serde_json::to_value(&old).unwrap();
+            assert!(json.get("lift_shutters").is_none());
+            assert_eq!(hash(&old, study), state_hash(&bare));
+            let current = study.start().with_extraction(None);
+            let new = Layout::capture(0, &current);
+            assert!(new.lift_shutters);
+            assert_eq!(hash(&new, study), state_hash(&current));
+            assert_ne!(state_hash(&bare), state_hash(&current));
+        }
+        // The working lift in the introduction was never closed.
+        assert!(!Layout::capture(0, &sim::orchard::mission()).lift_shutters);
     }
     #[test]
     fn layout_version_selects_the_original_grid_for_replay() {

@@ -112,6 +112,14 @@ impl Detail {
             _ => None,
         }
     }
+    /// The same door standing open. Play can open any door that starts shut.
+    #[cfg(test)]
+    pub(super) fn opened(self) -> Option<Self> {
+        matches!(self.model, Some(Door | Secure)).then_some(Self {
+            model: Some(Open),
+            ..self
+        })
+    }
     pub(crate) fn rack(self) -> bool {
         self.model == Some(Rack)
     }
