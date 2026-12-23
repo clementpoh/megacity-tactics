@@ -1,0 +1,40 @@
+{
+  "created": "2026-12-23T01:37:05+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.2",
+  "tool": "generate_image",
+  "prompt_file": "art/portraits/recruits-e.txt",
+  "prompt_sha256": "2946a4ea111630e4eceda39b1991085edcaef04879cb978b085710200c2dd1ae",
+  "prompt": "Use: portrait icons for a fictional civic rescue team.\nRequest: Paint 6 distinct adult people, helmets off. Arrange equal, borderless square portraits in three columns and two rows, overall landscape 3:2. Each wears the same practical dark navy ribbed high-neck undersuit with broad matte ivory ceramic shoulder plates, charcoal straps and small brushed steel buckles.\nComposition: Fill each square with a centred head and shoulders, hair to chin spanning three quarters of its height, collar and both shoulder tops visible. Leave a little room over every head. Align eyes across the row with slight natural variations in head angle looking towards us. Each square has its own backdrop.\nUpper left: Syrian woman, 46, pale olive skin, wavy steel grey and dark brown hair cut just below the ears, dramatic widow’s peak, dark arched eyebrows, warm thoughtful gaze. Subtle age lines.\nUpper centre: Vietnamese man, 40, sun-tanned skin, tall cheekbones, close buzz cut, wiry black moustache and faint chin stubble. Narrow face, slightly crooked nose, steady serious expression.\nUpper right: Italian woman, 29, Mediterranean complexion, heart-shaped face, chestnut hair in a loose short shag with wispy curtain bangs. Large round tortoiseshell glasses, warm brown eyes, easygoing grin.\nLower left: Swedish man, 35, fair complexion, long narrow face, very pale blond hair slicked back into a small knot above shaved sides, close cropped blond beard and cool grey eyes. Quiet, attentive.\nLower centre: Filipina woman, 38, warm brown complexion, strong round jaw, thick black hair worn in a high swept-back ponytail with copper highlights, soft laughter lines, head tilted, confident smile.\nLower right: Omani man, 32, deep bronze complexion, thick black hair cropped in short tight curls with high fade, neatly trimmed black beard, broad square chin and prominent cheekbones. Relaxed, patient eyes.\nFinish: hand-painted digital gouache, realistic human proportions and expressive painterly faces. Soft brush marks, crisp eyes, natural asymmetry and simple clean shapes easily read at thumbnail size.\nLight and palette: Warm diffuse upper left sunlight and cool reflected shadows. Behind every person, softly focused sunlit civic terraces with pale limestone arcades, hazy green trees and muted sage and sky blue. Keep silhouettes distinct from the background.\nExclude: text, logos, watermarks, badges, numbers, borders, panels, gaps, frames, helmets, hands, props, glamour retouching, hard outlines, cel shading, photography.\nOutput: one image of flush equal square paintings in three columns and two rows, overall landscape 3:2.\n",
+  "inputs": [],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "e3f0c26bf5a564b51eadd21ecd407565a940e588",
+    "branch": "codex/agent-portraits",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/portraits/recruits-e-v1-agy.jpg",
+    "sha256": "2850b6b7357cbb73becc58b2dc2789db2a553b161461be2999f6f7723da19b92",
+    "width": 1248,
+    "height": 832,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "486d8ee4-350a-4fd0-9f95-8e7817c6e1a3",
+    "denied_actions": null,
+    "reply": "Generating image.\n/Users/cpoh/.gemini/antigravity-cli/brain/486d8ee4-350a-4fd0-9f95-8e7817c6e1a3/civic_rescue_team_portraits_1797989877481.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/486d8ee4-350a-4fd0-9f95-8e7817c6e1a3/civic_rescue_team_portraits_1797989877481.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": false,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

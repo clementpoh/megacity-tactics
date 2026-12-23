@@ -1,0 +1,37 @@
+{
+  "created": "2026-12-22T12:37:38+00:00",
+  "status": "selected interior reference, reviewed at crop and thumbnail scales",
+  "generator": "Antigravity CLI 1.6.2",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/pump-street/morning.txt",
+  "prompt_sha256": "025f4686df24bbb8b241bb645acd6b61f7a7ea6be23ffd3f91d1ec00911d9475",
+  "prompt": "Use: Establishing painting for an original tactical game. Pump Street, the fruit market under the great sun dome. A city you want to spend a morning in.\nScene: A Mediterranean public market in the far future. Across a broad walk of warm ivory terrazzo with an inlaid petrol-blue and apricot diamond border stand three open-front shops under generous sloping cloth awnings with bold tomato-red and buttercream stripes and scalloped hems. Round glazed turquoise piers with brass collars, light honey joinery, pale limestone arches and narrow clerestory glass. Handcarts with big spoked wheels park against the displays, blue tile dados, deep trays of citrus, rows of purple plums, leaf greens and striped melons, loaves in baskets, a dangling enamel sign shaped like an orange with a single green leaf. Two aproned sellers setting out produce, an elderly customer walking away with a bag. High above the roofline, an ivory tram crosses in front of garden terraces and the faint ribs of a luminous dome.\nComposition: standing in the open lane, looking obliquely along the sunlit storefronts toward the right. At left foreground in cool shade an unattended low oak fruit counter carries a vintage jade mechanical scale with an empty brass pan, a big round ivory face, a red needle, and a paper strip trailing over the edge. A pool of sunlight on the empty pavement leads the eye into the distance. A bit of paper on the ground casts a long shadow.\nFinish: expressive architectural gouache on paper, confidently simplified volumes, broken edges of dry paint, crisp brass pinpoints, broad shapes of colour. Civic optimism slightly unsettled by the abandoned scale.\nLight and palette: morning sunlight filtered by the dome, apricot bounced light, cool jade shadows. A lively rhythm of vermilion and cream canvas against turquoise tile and orange fruit.\nExclude: typography, readable text or numbers, logos, real brands, signatures, collage, watermarks, overlaid interface, photography, neon, grime, obvious horror.\nOutput: one wide 16:9 landscape painting.\n",
+  "inputs": [],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "61fb2e1b9d1fe7d613b1d3d51b675042d4891644",
+    "branch": "codex/pump-street-market",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/pump-street/morning-v1-agy.jpg",
+    "sha256": "56a0fa930a3b7dddd2a8b8d7485de765312d5a6bf4b88b3cf8176b07912133e0",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "denied_actions": null,
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "no visible watermark found on inspection"
+  }
+}

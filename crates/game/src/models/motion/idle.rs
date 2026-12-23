@@ -38,10 +38,10 @@ impl super::CivilianMotion {
         });
     }
 
-    pub(crate) fn react(&mut self, dt: f32, calm: bool) {
+    pub(crate) fn react(&mut self, dt: f32, standing: bool) {
         let Some(f) = &mut self.flinch else { return };
         f.elapsed += dt;
-        if !calm || f.elapsed >= 0.94 {
+        if !standing || f.elapsed >= 0.94 {
             self.flinch = None;
             return;
         }

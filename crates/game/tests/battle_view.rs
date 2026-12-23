@@ -1621,6 +1621,14 @@ fn a_damaged_stall_frightens_the_shopper_then_collapses_and_resets() {
     };
     let root = stall_root(&mut app);
     let canopy = wait_for_descendant(&mut app, root, "cover_c");
+    let shopper_model = {
+        let world = app.world_mut();
+        world
+            .query_filtered::<Entity, With<CivilianMarker>>()
+            .single(world)
+            .unwrap()
+    };
+    wait_for_descendant(&mut app, shopper_model, "civilian lean");
     let parts = |app: &mut App, label: &str| {
         let world = app.world_mut();
         world
@@ -1634,8 +1642,21 @@ fn a_damaged_stall_frightens_the_shopper_then_collapses_and_resets() {
     let civilian = battle(&app).crowd().get(shopper).unwrap();
     assert_eq!(civilian.movement(), Movement::Fleeing);
     assert_eq!(civilian.fear(), Some(stall));
+    // The shopper ducks at the impact, then straightens up while waiting to run.
+    let lean = |app: &mut App| {
+        let body = parts(app, "civilian lean")[0];
+        let rotation = app.world().get::<Transform>(body).unwrap().rotation;
+        rotation.angle_between(Quat::IDENTITY)
+    };
+    let mut deepest = 0_f32;
+    for _ in 0..30 {
+        app.update();
+        deepest = deepest.max(lean(&mut app));
+    }
+    assert!(deepest > 0.2, "the shopper leaned {deepest}");
     // Once the first impact fades, the original canopy and its wear remain.
-    advance_frames(&mut app, 75);
+    advance_frames(&mut app, 45);
+    assert!(lean(&mut app) < 0.001);
     assert_eq!(named_descendant(&mut app, root, "cover_c"), Some(canopy));
     assert!(named_descendant(&mut app, root, "Surface wear").is_some());
     assert!(parts(&mut app, "Settling dust").is_empty());

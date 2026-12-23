@@ -507,13 +507,17 @@ pub(crate) fn seat_name(id: UnitId, search: Option<sim::orchard::Search>) -> Str
 }
 
 /// Resolve from the dispatch, even after the agent has left the turn queue.
-pub(crate) fn field_name(battle: &Battle, id: UnitId) -> String {
-    let person = if id == sim::battle::withdrawal::SURVIVOR {
+fn field_identity(battle: &Battle, id: UnitId) -> Option<sim::soldiers::SoldierId> {
+    if id == sim::battle::withdrawal::SURVIVOR {
         battle.survivor()
     } else {
         battle.lineup().and_then(|l| l.at(id)).map(|s| s.id)
-    };
-    person.map_or_else(|| seat_name(id, battle.objective().search()), |s| s.name())
+    }
+}
+
+pub(crate) fn field_name(battle: &Battle, id: UnitId) -> String {
+    field_identity(battle, id)
+        .map_or_else(|| seat_name(id, battle.objective().search()), |s| s.name())
 }
 
 pub(crate) use hud::morning;
@@ -1035,13 +1039,18 @@ fn sync_civilians(
             continue;
         }
         transform.translation = walk.translation();
-        let calm = look.state == CivilianState::Calm && !look.press && walk.segment().is_none();
-        motion.idle = if calm {
+        let standing = !look.press && walk.segment().is_none();
+        motion.idle = if standing && look.state == CivilianState::Calm {
             Bystander::idle(c, sim.state().grid(), time.elapsed_secs())
         } else {
             default()
         };
-        motion.react(time.delta_secs(), calm);
+        // Seeing a hit starts them fleeing (ADR 0025), but they stand until the
+        // civilian phase. A witness has its own recoil.
+        motion.react(
+            time.delta_secs(),
+            standing && look.state != CivilianState::Witness,
+        );
         let yaw = if motion.faces_horror(walk.segment().is_some()) {
             let from = c.pos();
             let grid = sim.state().grid();
@@ -1380,6 +1389,7 @@ impl Plugin for BattlePlugin {
             .init_resource::<ShotHover>()
             .init_resource::<crate::knack_icons::KnackIcons>()
             .init_resource::<crate::symbols::Symbols>()
+            .init_resource::<crate::portraits::Portraits>()
             .init_resource::<FactionNames>()
             .init_resource::<CombatLogExpanded>()
             .init_resource::<hud::HudInput>()

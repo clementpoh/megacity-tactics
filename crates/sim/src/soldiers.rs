@@ -46,12 +46,17 @@ pub const REN: SoldierId = SoldierId(FOUNDER_BASE + 4);
 pub const TOMAS: SoldierId = SoldierId(FOUNDER_BASE + 2);
 pub const FOUNDERS: [&str; FIELD_SIZE] = ["Sera", "Tomas", "Imani", "Ren", "Cass", "Vale"];
 impl SoldierId {
-    fn founder(self) -> Option<usize> {
+    pub fn founder(self) -> Option<usize> {
         let index = usize::try_from(self.0.checked_sub(FOUNDER_BASE + 1)?).ok()?;
         (index < FOUNDERS.len()).then_some(index)
     }
-    const NAMES: [&str; 12] = [
+    // Service IDs index these names in order. Append new names to keep existing files stable.
+    const NAMES: [&str; 48] = [
         "Mara", "Ivo", "Nell", "Sol", "Rin", "Tavi", "Ada", "Kit", "Juno", "Basil", "Uma", "Teo",
+        "Anja", "Karim", "Yui", "Arjun", "Shirin", "Cian", "Jiho", "Rania", "Nikos", "Freya",
+        "Samir", "Kavya", "Salma", "Minh", "Lucia", "Oskar", "Lani", "Rami", "Aki", "Mads", "Jian",
+        "Bruna", "Minho", "Edda", "Jules", "Yating", "Petra", "Kenji", "Rhys", "Xinyi", "Jiwon",
+        "Eero", "Pilar", "Wei", "Nao", "Radu",
     ];
     pub fn file_number(self) -> String {
         match self.founder() {

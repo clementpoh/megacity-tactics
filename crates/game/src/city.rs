@@ -85,6 +85,7 @@ impl Plugin for CityPlugin {
         }
         app.init_resource::<crate::knack_icons::KnackIcons>()
             .init_resource::<crate::symbols::Symbols>()
+            .init_resource::<crate::portraits::Portraits>()
             .init_resource::<Bindings>()
             .init_resource::<FactionNames>()
             .init_resource::<MissionResults>()
