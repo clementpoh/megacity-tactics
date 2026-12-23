@@ -31,7 +31,9 @@ Click an option or use **↑**, **↓** or **Tab** to select it and **Enter** or
 
 ## City and debrief
 
-The city map uses 1 to 4 to answer a district call (with squad review for personal rescues or more than four ready agents), I for the selected incident, L for landmarks, M for correspondence and B for headquarters. Left and right page through the active panel. Esc returns to the map. Space waits on the map. Enter opens [Playtests](../../../README.md#playtests) on the map and files the default report at a campaign debrief. In a trial, Esc then Enter returns to the picker. Opening a file allows dispatch only when the active case belongs to that property.
+The city map uses 1 to 4 to answer a district call (with squad review for personal rescues or more than four ready agents), I for the selected incident, L for landmarks, M for correspondence and B for headquarters. At headquarters, **Tour** or Enter on the restoration ledger shows the whole building. Left and right cycle through the overview and all nine rooms in floor order. Enter follows the displayed [room shortcut](../campaign.md#headquarters). Esc from the tour or Field evidence returns to the ledger. On other screens, left and right page through the active panel. Esc returns to the map. Space waits on the map. Enter opens [Playtests](../../../README.md#playtests) on the map and files the default report at a campaign debrief. In a trial, Esc then Enter returns to the picker. Opening a file allows dispatch only when the active case belongs to that property.
+
+The [field team report](../soldiers.md#in-the-campaign) scrolls with the wheel, **Page Up** and **Page Down**, or **,** and **.** using the floor bindings. The filing choices stay in place.
 
 At a campaign debrief with a bill, **1** or **Enter** suppresses, **2** selects disclosure and **3** publishes. If there is testimony, **2** first opens the [recipient previews](../campaign.md#who-gets-the-testimony). File with **1** for Pax, **2** for Panorama or **3** for the Senate. **Esc** or **Back** returns to the prices and keeps any pending custody choice. An injury-only bill needs no second selection. A zero bill has one **File report** button.
 
@@ -45,6 +47,6 @@ The [mission controls decision](../../decisions/0034-section-operations.md) cove
 
 ## Keycaps
 
-City controls, Playtests, mission panels and filing choices use the same [keycap component](../../../crates/game/src/keycap.rs). Each shortcut takes its current key from the [binding registry](../../../crates/game/src/controls.rs). The caption stays separate, so rebinding updates the key and a literal bracket remains a single key. Click-only actions have no keycap.
+The title screen, the Morning Shift, city controls, Playtests, mission panels and filing choices use the same [keycap component](../../../crates/game/src/keycap.rs). Each shortcut takes its current key from the [binding registry](../../../crates/game/src/controls.rs). The caption stays separate, so rebinding updates the key and a literal bracket remains a single key. Click-only actions have no keycap. Captions never spell a key as text such as [1] or Esc. A test on the game source checks this.
 
 The ivory Fira Sans Bold label sits on a dark petrol key with a raised lower edge. Wider names such as Backspace expand the key. Arrows and mouse buttons use drawn symbols. A plus sign means hold the key while clicking or scrolling. “Then” means press the keys in sequence. The compact style saves space in help and smaller windows. Hover lights the rim in mint, pressing fills the key, and disabled shortcuts stay dim. The parent button owns the click. Keycaps only display input and add nothing to saves or recordings.

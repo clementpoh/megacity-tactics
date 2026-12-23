@@ -144,6 +144,60 @@ cargo run --example calyx_landmarks_check -- /tmp/east-breakfast 1440 810 reside
 ffmpeg -framerate 30 -i /tmp/east-breakfast/%04d.png -frames:v 390 -c:v libx264 -pix_fmt yuv420p -crf 16 /tmp/east-breakfast.mp4
 ```
 
+### Pump Street visual study
+
+On the delivery lane (`cargo run -- --section market`), hold the seal through two round ends. On the [original junction](../../crates/sim/src/prototype_map.rs) the office deck and pump station roof sit above the street. The scale occupies the first stall of the timber square there. The delivery lane puts it near the lift.
+
+The [morning paintings](../../art/concepts/pump-street/README.md) informed the [shopfronts](../../crates/game/src/city/fittings/market/street.rs) and [stall fittings](../../crates/game/src/city/fittings/market.rs). The high awnings leave with the near edge. The low counters and handcarts stay beyond the playable perimeter. The original junction keeps its street paving and stall models around the scale.
+
+The [empty scale](../../crates/game/src/city/fittings/market/scale.rs) carries a deflected needle and a hanging receipt. Both move slightly in sight and freeze in fog memory. Breaking the desk removes both parts. The [13-second film](../../crates/game/examples/calyx_landmarks_check/market.rs) stages the needle swinging across the dial and three advances of the paper. These commands reproduce the silent picture.
+
+```sh
+cargo run --example calyx_landmarks_check -- /tmp/pump-study 1440 810 market
+cargo run --example calyx_landmarks_check -- /tmp/pump-front 1440 810 market-front
+cargo run --example calyx_landmarks_check -- /tmp/pump-live 1440 810 market-live
+cargo run --example calyx_landmarks_check -- /tmp/pump-scale 1440 810 market-scale
+ffmpeg -framerate 30 -i /tmp/pump-scale/%04d.png -frames:v 390 -c:v libx264 -pix_fmt yuv420p -crf 16 /tmp/pump-scale.mp4
+```
+
+| Capture | What to check |
+| --- | --- |
+| Study 0000–0002 | Look across the shops, find the cart below the hanging orange, then compare the empty brass pan with the reading on the dial. |
+| Study 0003–0005 | Check the four approaches, the bakery and the diamond borders down the long lane. |
+| Study 0006–0007 | The desk breaks in a display copy. The paper and needle leave with it. |
+| Front 0000–0003 | Check the upper deck and timber square, then the same scale before and after damage. |
+| Live 0000–0002 | Check normal deployment with fog and HUD, then the revealed terrain before and after rotation. |
+
+### East Ward visual study
+
+Run `cargo run -- --section east-ward` for the [hospital rescue](playtests/east-ward.md). The [three paintings](../../art/concepts/east-ward/README.md) put two petrol-green lines in the ivory floor. The previous green paving and plum runner made the entrance look like the research laboratory in the [entrance audit](playtests/entrances.md). Both hospital wings now share the new floor, opaque ribbed glass and [prescription desk](../../crates/game/src/city/fittings/ward.rs). The upper walkways retain their green deck and brass rails.
+
+A round light hangs over each empty bed beyond the perimeter. The curtains fold around two bends in the rail. Turning the camera cuts the near curtains, skylights and lights away together. The low beds and bedside water stay. On the map, look for the small amber occupancy light over an occasional empty bed. The folded prescription and clipped stack repeat the same stroke in plum ink.
+
+```sh
+cargo run --example calyx_landmarks_check -- /tmp/ward-live 1440 810 ward-live
+cargo run --example calyx_landmarks_check -- /tmp/ward-study 1440 810 ward
+cargo run --example calyx_landmarks_check -- /tmp/ward-film 1440 810 ward-rounds
+ffmpeg -framerate 30 -i /tmp/ward-film/%04d.png -frames:v 330 -c:v libx264 -pix_fmt yuv420p -crf 16 /tmp/ward.mp4
+```
+
+The [live camera](../../crates/game/examples/calyx_landmarks_check/ward.rs) keeps the HUD and fog through deployment, a half turn and Page Up. The study shows all three levels, the entry floor, the gallery, an empty bed, the lift approach and the dispensary before and after damage to the display copy. The 11-second film follows the beds and ends at the two forms. The actual register remains a separate mission objective.
+
+### Factory visual study
+
+Factory 1-05 on Orchard Row has an assembly line on F27–30 and a loading bay on F31–33. The [three paintings](../../art/concepts/factory/README.md) informed the blue enamel, the orange frames along the outer wall and the parcel at the lift. The [roller table](../../crates/game/src/city/fittings/factory.rs) occupies the existing reception tile in each wing. The parcel travels a quarter tile either side of centre. Its straps, paperwork and wear marks move together. Destroying the table removes the load.
+
+From the lift, follow the ivory-edged blue lane past the Caisson crest. At eye level look for two identical broken stamps on the waybill. The longer belts around the perimeter are scenery. Their glazed roofs, frames and lamps cut away on the near side. The reels, presses, rollers and pallet loads in the production rooms keep their own fittings.
+
+```sh
+cargo run --example calyx_landmarks_check -- /tmp/factory-live 1440 810 factory-live
+cargo run --example calyx_landmarks_check -- /tmp/factory-study 1440 810 factory
+cargo run --example calyx_landmarks_check -- /tmp/factory-film 1440 810 factory-line
+ffmpeg -framerate 30 -i /tmp/factory-film/%04d.png -frames:v 330 -c:v libx264 -pix_fmt yuv420p -crf 16 /tmp/factory.mp4
+```
+
+The [live tour](../../crates/game/examples/calyx_landmarks_check.rs) keeps fog and the HUD on for deployment, a half turn and Page Up. Compare frames 0000–0002 in the assembly hall with 0010–0012 in the loading bay. The [staged views](../../crates/game/examples/calyx_landmarks_check/factory.rs) cover the four levels, ground floor, outer belts, lift and parcel. The last frame breaks only the display copy of the table. The 11-second film ends on the matching stamps.
+
 ## Pools and channels
 
 Built-in pools and the Reservoir ward service channels have a bed at −0.090, water at 0.134 and stone coping at 0.200 with a brass strip reaching 0.204. These heights use the same local origin as the furniture. Only the outer edges of a basin have coping. The ripple pattern repeats every four tiles. Each cell keeps its own visibility and electrical effects. Narrow channels carry moving glints along the banks. Spills and charged water have no glints.
@@ -180,8 +234,11 @@ The [Glasshouse nursery](../../crates/game/src/city/fittings/glasshouse.rs) supp
 | Partition | 1.3245 | 1.3245 | Timber |
 | Fern | 1.3436 | 0.4500 | Timber |
 | Ledger | 0.9600 | 0.6880 | Timber |
+| WardGlass | 1.3640 | 1.3440 | Glass |
+| PrescriptionDesk | 0.9805 | 0.5925 | Glass |
 | Ward | 0.9950 | 0.6110 | Chips |
 | Theatre | 1.0000 | 0.6110 | Chips |
+| ParcelTable | 0.9360 | 0.9200 | Metal |
 | Rollers | 0.8070 | 0.8070 | Metal |
 | Press | 1.0120 | 1.0120 | Metal |
 | Pallet | 0.7070 | 0.6950 | Timber |
@@ -203,7 +260,15 @@ The [Glasshouse nursery](../../crates/game/src/city/fittings/glasshouse.rs) supp
 | CitrusCart | 1.3728 | 0.5400 | Metal |
 | DutyDesk | 1.2941 | 0.6700 | Metal |
 
-[Orchard Row](opening-chapter.md#playable-orchard-row-study) uses the Hall rise of 2.5. The lift surround is a separate fitting over the walkable LiftPad on each floor. Its brass roof ring reaches 1.726. The taller tree sits on the open platform. The trolley uses a shorter tree to keep the queue visible.
+[Orchard Row](opening-chapter.md#playable-orchard-row-study) uses the Hall rise of 2.5. The lift surround is a separate fitting on each floor. While the lift runs it is four posts and a roof over the walkable LiftPad. Once the lift is out of service the cell becomes a wall and jade shutters close all four sides. Its brass roof ring reaches 1.726. The taller tree sits on the open platform. The trolley uses a shorter tree to keep the queue visible.
+
+## Drawn walls must be real walls
+
+Movement and sight read the map and never the models. A fitting with sides on a floor cell can therefore be walked and seen through. The [solidity check](../../crates/game/src/city/fittings/solidity.rs) measures the finished models of all 958 sections and every authored mission, and fails when a cell people can enter is drawn with a wall towards somewhere the map leaves open. Posts, bars and railings pass. When it fails, make the cell a wall in the simulation or draw the fitting open. Run it alone with `cargo test -p megacity-tactics --lib solidity`.
+
+## Open edges must show the floor below
+
+Cells nobody has seen are not drawn, so the drop past an open edge can look like the end of the map. Every map with upper decks has a dark ground plane with paving joints one cell apart, which reads as a floor below. The joints cover the whole map evenly and give nothing away about unseen rooms. A new map gets this ground by default. Orchard Row draws its own sunken court instead. The [drop check](../../crates/game/src/city/fittings/drops.rs) looks down through every opening on every section and authored mission, and fails when there is no ground below or only a blank sheet. Run it alone with `cargo test -p megacity-tactics --lib drops`.
 
 ## Interactive fittings
 

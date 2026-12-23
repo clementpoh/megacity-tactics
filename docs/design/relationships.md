@@ -8,8 +8,8 @@
 
 | Moment | What changes |
 | --- | --- |
-| Mara stabilises Rin in the Caisson tunnels. Both return. | The debrief names both employees. Both service records show the intervention, site and “Rin trusts Mara”. |
-| A later call concerns someone in Mara's file. Rin is ready. | Rin offers to go in squad review and recalls where Mara helped her. The player can take someone else. Neither employee loses trust. |
+| Mara stabilises Rin in the Caisson tunnels. Both return. | Mara’s debrief portrait shows “Mara stabilised Rin”. Rin’s row shows her recovery time. Both service records show the intervention, site and “Rin trusts Mara”. |
+| A later call concerns someone in Mara's file. Rin is ready. | Rin’s portrait appears beside her offer in squad review. She recalls where Mara helped her. The player can take someone else. Neither employee loses trust. |
 | A new dispatcher directs Mara's missing colleague to an exit. | If the colleague gets out and the report confirms who gave the order, Mara has a reason to trust the dispatcher on their first day together. |
 | **Proposed.** The dispatcher later completes an Engineering foundation with a field engineer. | Both files name the course and their part in it. The dispatcher keeps the qualification progress even if the mentor leaves. |
 

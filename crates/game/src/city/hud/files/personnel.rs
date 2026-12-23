@@ -1,8 +1,70 @@
 //! Bureau personnel files. Preview and service use one view of the campaign.
 use super::*;
+use crate::symbols::Ribbon;
+use sim::city::{Distinction, FIRST_RESPONDER_PATIENTS, Helped, VETERAN_RETURNS};
 use sim::soldiers::RECRUIT_COST;
 
 impl Layout {
+    pub(super) fn commendations(&self, p: &mut ChildSpawnerCommands, c: &Campaign, id: SoldierId) {
+        let awards = c.commendations(id);
+        if awards.is_empty() {
+            return;
+        }
+        p.spawn((
+            Node {
+                padding: UiRect::all(px(if self.small { 4. } else { 7. })),
+                border: UiRect::vertical(px(1)),
+                flex_wrap: FlexWrap::Wrap,
+                row_gap: px(4),
+                ..row(6.)
+            },
+            BorderColor::all(RULE),
+            BackgroundColor(Color::srgb(0.93, 0.88, 0.74)),
+        ))
+        .with_children(|p| {
+            for award in awards {
+                let ribbon = Ribbon::from(award.distinction);
+                let citation = match award.distinction {
+                    Distinction::FirstResponder => {
+                        format!("Stabilised {FIRST_RESPONDER_PATIENTS} colleagues")
+                    }
+                    Distinction::Lifesaver(Helped::Colleague(patient)) => {
+                        format!("{} returned safely", patient.name())
+                    }
+                    Distinction::Lifesaver(Helped::Contact(person)) => {
+                        format!("Guided {} out", person.name())
+                    }
+                    Distinction::Veteran => format!("{VETERAN_RETURNS} safe returns"),
+                };
+                p.spawn(Node {
+                    flex_basis: px(164),
+                    flex_grow: 1.,
+                    ..row(5.)
+                })
+                .with_children(|p| {
+                    p.spawn(
+                        self.symbols
+                            .ribbon(ribbon, if self.small { 32. } else { 40. }),
+                    );
+                    p.spawn(Node {
+                        min_width: px(0),
+                        ..column(1.)
+                    })
+                    .with_children(|p| {
+                        p.spawn(self.label(ribbon.title(), 15., GREEN, true));
+                        p.spawn(self.label(citation, 13., INK, false));
+                        p.spawn(self.label(
+                            format!("Day {} · {}", award.day, award.site.section()),
+                            12.,
+                            SEAL,
+                            false,
+                        ));
+                    });
+                });
+            }
+        });
+    }
+
     pub(super) fn offer(
         &self,
         p: &mut ChildSpawnerCommands,
@@ -25,6 +87,9 @@ impl Layout {
             format!("Hire {}   /   {RECRUIT_COST}", id.name())
         };
         p.spawn(row(6.)).with_children(|p| {
+            if preview {
+                p.spawn(self.portraits.agent(id, if self.small { 28. } else { 36. }));
+            }
             self.button(p, Action::Recruit, hire);
             if preview {
                 self.button(p, Action::Personnel(id), "File");
@@ -88,33 +153,46 @@ impl Layout {
                         self.button(p, Action::History(id, 0), "Service record");
                     }
                 });
-                p.spawn(self.label(
-                    format!(
-                        "{status}    /    FILE {}    ·    Day {}",
-                        id.file_number(),
-                        c.day()
-                    ),
-                    14.,
-                    GREEN,
-                    true,
-                ));
-                p.spawn(self.label(
-                    format!("{} {}    ·    {}", id.given_name(), bio.surname, bio.age),
-                    25.,
-                    INK,
-                    true,
-                ));
-                p.spawn(self.label(
-                    format!(
-                        "{}    /    {} years at {}",
-                        job.occupation,
-                        bio.years,
-                        job.employer.name()
-                    ),
-                    18.,
-                    GREEN,
-                    true,
-                ));
+                p.spawn(row(14.)).with_children(|p| {
+                    p.spawn(self.portraits.agent(id, if self.small { 68. } else { 88. }));
+                    p.spawn(column(4.)).with_children(|p| {
+                        let vigil = Some(Mark::Crest(Crest::Vigil));
+                        self.noted(
+                            p,
+                            vigil,
+                            format!(
+                                "{status}    /    FILE {}    ·    Day {}",
+                                id.file_number(),
+                                c.day()
+                            ),
+                            14.,
+                            GREEN,
+                            true,
+                        );
+                        p.spawn(self.label(
+                            format!("{} {}    ·    {}", id.given_name(), bio.surname, bio.age),
+                            25.,
+                            INK,
+                            true,
+                        ));
+                        self.noted(
+                            p,
+                            Mark::employer(job.employer),
+                            format!(
+                                "{}    /    {} years at {}",
+                                job.occupation,
+                                bio.years,
+                                job.employer.name()
+                            ),
+                            18.,
+                            GREEN,
+                            true,
+                        );
+                    });
+                });
+                if member.is_some() {
+                    self.commendations(p, c, id);
+                }
                 p.spawn(self.label(
                     format!(
                         "{}    ·    {}    /    {}",
@@ -141,7 +219,9 @@ impl Layout {
                     false,
                 ));
                 let friend = c.friend(id);
-                p.spawn(self.label(
+                self.noted(
+                    p,
+                    Mark::employer(friend.workplace),
                     format!(
                         "{}    /    {}    ·    {} at {}",
                         friend.relationship,
@@ -152,7 +232,7 @@ impl Layout {
                     15.,
                     GREEN,
                     true,
-                ));
+                );
                 let [first, second] = bio.values;
                 p.spawn(self.label(
                     format!(
@@ -165,31 +245,27 @@ impl Layout {
                     false,
                 ));
                 rule(p);
-                p.spawn(self.label(
-                    format!(
-                        "Aim +{}     Reflex +{}     Toughness +{}",
-                        s.aim, s.reflex, s.toughness
-                    ),
-                    17.,
-                    GREEN,
-                    true,
-                ));
-                p.spawn(self.label(
-                    format!(
-                        "Strength +{}     Resolve +{}    ·    No field effect yet",
-                        bio.strength, bio.resolve
-                    ),
-                    15.,
-                    INK,
-                    false,
-                ));
+                p.spawn(row(18.)).with_children(|p| {
+                    for (symbol, name, value) in [
+                        (Symbol::Aim, "Aim", s.aim),
+                        (Symbol::Reflex, "Reflex", s.reflex),
+                        (Symbol::Toughness, "Toughness", s.toughness),
+                    ] {
+                        self.tally(p, symbol, format!("{name} +{value}"), 17., GREEN, true);
+                    }
+                });
+                p.spawn(row(18.)).with_children(|p| {
+                    for (symbol, name, value) in [
+                        (Symbol::Strength, "Strength", bio.strength),
+                        (Symbol::Resolve, "Resolve", bio.resolve),
+                    ] {
+                        self.tally(p, symbol, format!("{name} +{value}"), 15., INK, false);
+                    }
+                    p.spawn(self.label("No field effect yet", 15., INK, false));
+                });
                 if member.is_none() {
-                    p.spawn(self.label(
-                        format!("Funding {}    ·    Available immediately", c.funding()),
-                        15.,
-                        SEAL,
-                        true,
-                    ));
+                    let funding = format!("Funding {}    ·    Available immediately", c.funding());
+                    self.tally(p, Symbol::Funds, funding, 15., SEAL, true);
                     self.offer(p, c, id, false);
                     if let Some(error) = city.refusal {
                         p.spawn(self.label(explain(error), 14., SEAL, true));

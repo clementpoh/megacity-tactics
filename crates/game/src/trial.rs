@@ -116,6 +116,14 @@ pub fn warning(sim: &BattleSim, actor: &Unit, order: TrialOrder) -> String {
 }
 
 pub fn station(b: &Battle, at: GridPos) -> Option<&'static str> {
+    if b.early_ward().is_some() {
+        use sim::battle::early_ward::{DESK, ENTRANCE};
+        return match at {
+            ENTRANCE => Some("Sealed service entrance · Check call log"),
+            DESK => Some("Amarant desk · Transfer patient custody"),
+            _ => None,
+        };
+    }
     if let Some(s) = b.third_shift() {
         use sim::battle::shift::{CLOCK, DESK, ENTRY, GATE, POST};
         return match at {
@@ -165,6 +173,14 @@ pub fn station(b: &Battle, at: GridPos) -> Option<&'static str> {
     }
 }
 pub fn marker_colour(b: &Battle, at: GridPos) -> Color {
+    if b.early_ward().is_some() {
+        use sim::battle::early_ward::{DESK, ENTRANCE};
+        return match at {
+            ENTRANCE => BLUE,
+            DESK => GOLD,
+            _ => MINT,
+        };
+    }
     if b.third_shift().is_some() {
         use sim::battle::shift::{CLOCK, DESK, ENTRY, POST};
         return match at {

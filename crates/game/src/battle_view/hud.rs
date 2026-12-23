@@ -3,7 +3,7 @@
 use super::icons::Icon;
 use super::{
     BattlePaused, BattleSim, CombatLogExpanded, Prompt, ShotHover, civic_status, explain,
-    squad_active, unit_status,
+    squad_active, unit_status, unit_symbols,
 };
 use crate::View;
 use crate::keycap::{self, ENTER, ESC, KeyButton, Keycap, cap, compact};
@@ -13,6 +13,7 @@ pub(crate) mod morning;
 use crate::camera::{CameraFocus, CameraRig, CameraTarget, squad_centre};
 use crate::controls::{Bind, Bindings, Keyboard, SELECT};
 use crate::results::MissionResults;
+use crate::symbols::Symbols;
 use bevy::prelude::*;
 use sim::ap::{AP_CAP, UNITS_PER_AP};
 use sim::battle::{Battle, Outcome, Side};
@@ -34,7 +35,6 @@ pub(super) struct HudAssets {
     icons: Handle<Image>,
     regular: Handle<Font>,
     bold: Handle<Font>,
-    portraits: Option<[Handle<Image>; super::SERVICE_NUMBERS.len()]>,
 }
 
 pub(super) fn load_assets(
@@ -51,9 +51,6 @@ pub(super) fn load_assets(
         }
         if images.is_some() {
             assets.icons = server.load("ui/tactical.png");
-            assets.portraits = Some(std::array::from_fn(|i| {
-                server.load(format!("portraits/{:02}.png", i + 1))
-            }));
         }
     }
     commands.insert_resource(assets);
@@ -270,7 +267,13 @@ pub(super) fn frame_squad(
                 rig.zoom(zoom);
             }
         }
-        if start.third_shift().is_some() {
+        if start.early_ward().is_some() {
+            // Keep the blue entrance clear of the order board and the nurse above the controls.
+            let narrow = windows.single().is_ok_and(|w| w.width() / w.height() < 1.7);
+            rig.rotate(-1.91);
+            rig.zoom(if narrow { 4.5 } else { 3.7 });
+            focus.0 = (if narrow { 9.4 } else { 8.8 }, 8.1);
+        } else if start.third_shift().is_some() {
             rig.rotate(-1.91);
             rig.zoom(2.3);
             focus.0 = (5.6, 4.8);
@@ -372,6 +375,39 @@ pub(super) fn frame_squad(
             }
         }
     }
+}
+
+/// Spells out a unit's state symbols while the pointer is over its place in the turn order.
+#[derive(Component)]
+pub(super) struct StateNames;
+
+pub(super) fn name_states(
+    windows: Query<&Window>,
+    chips: Query<(&ComputedNode, &UiGlobalTransform)>,
+    mut names: Query<(&ChildOf, &mut Visibility), With<StateNames>>,
+) {
+    let cursor = windows
+        .single()
+        .ok()
+        .and_then(Window::physical_cursor_position);
+    for (chip, mut visibility) in &mut names {
+        let over = chips.get(chip.parent()).is_ok_and(|(node, transform)| {
+            cursor.is_some_and(|p| node.contains_point(*transform, p))
+        });
+        visibility.set_if_neq(if over {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        });
+    }
+}
+
+fn name_first(status: &str) -> String {
+    let mut letters = status.chars();
+    letters
+        .next()
+        .map(|c| c.to_uppercase().chain(letters).collect())
+        .unwrap_or_default()
 }
 
 fn centre(pos: sim::grid::GridPos) -> (f32, f32) {
@@ -478,28 +514,6 @@ impl HudAssets {
         compact(p, &self.bold, mouse);
     }
 
-    fn portrait(&self, parent: &mut ChildSpawnerCommands, unit: &sim::battle::Unit, size: f32) {
-        if unit.side() == Side::Squad
-            && let Some(set) = self.portraits.as_ref()
-            && let Some(index) = unit
-                .soldier()
-                .map_or(u64::from(unit.id().0), |s| s.id.0)
-                .checked_sub(1)
-            && let Some(image) = set.get((index % set.len() as u64) as usize)
-        {
-            parent.spawn((
-                ImageNode::new(image.clone()),
-                Node {
-                    width: px(size),
-                    height: px(size),
-                    flex_shrink: 0.,
-                    border_radius: BorderRadius::all(px(5)),
-                    ..default()
-                },
-            ));
-        }
-    }
-
     fn label(&self, text: impl Into<String>, size: f32, color: Color, bold: bool) -> impl Bundle {
         let font = if bold { &self.bold } else { &self.regular };
         (
@@ -594,7 +608,11 @@ pub(super) fn render(
     windows: Query<&Window>,
     sim: Res<BattleSim>,
     assets: Res<HudAssets>,
-    icons: Res<crate::knack_icons::KnackIcons>,
+    (portraits, city): (
+        Res<crate::portraits::Portraits>,
+        Option<Res<crate::city::CityLayer>>,
+    ),
+    (icons, symbols): (Res<crate::knack_icons::KnackIcons>, Res<Symbols>),
     bindings: Res<Bindings>,
     input: Res<HudInput>,
     expanded: Res<CombatLogExpanded>,
@@ -657,7 +675,11 @@ pub(super) fn render(
     let margin = if tight { 8. } else { 18. };
     let ui = Layout {
         orchard: sim.is_orchard(),
+        portraits: city
+            .as_ref()
+            .map_or_else(|| portraits.clone(), |c| portraits.assigned(&c.campaign)),
         icons: &icons,
+        symbols: &symbols,
         assets: &assets,
         state,
         tight,
@@ -692,7 +714,9 @@ pub(super) fn render(
 
 struct Layout<'a> {
     orchard: bool,
+    portraits: crate::portraits::Portraits,
     icons: &'a crate::knack_icons::KnackIcons,
+    symbols: &'a Symbols,
     assets: &'a HudAssets,
     state: &'a Snapshot,
     tight: bool,
@@ -709,6 +733,23 @@ pub(super) fn floor_label(location: Option<sim::sites::Location>, level: Option<
     }
 }
 impl Layout<'_> {
+    fn portrait(
+        &self,
+        p: &mut ChildSpawnerCommands,
+        battle: &Battle,
+        unit: &sim::battle::Unit,
+        size: f32,
+    ) {
+        if unit.side() != Side::Squad {
+            return;
+        }
+        if let Some(id) = super::field_identity(battle, unit.id()) {
+            p.spawn(self.portraits.agent(id, size));
+        } else {
+            p.spawn(self.portraits.standalone(unit.id().0, self.orchard, size));
+        }
+    }
+
     fn founder(&self, unit: &sim::battle::Unit) -> Option<&'static str> {
         if !self.orchard || unit.side() != Side::Squad {
             return None;
@@ -779,8 +820,8 @@ impl Layout<'_> {
                         BackgroundColor(if active { tint } else { SLATE }),
                     ))
                     .with_children(|p| {
-                        if !self.tight && !self.orchard && !has_creature_rig(unit.kind()) {
-                            f.portrait(p, unit, 38.);
+                        if !self.tight && squad {
+                            self.portrait(p, battle, unit, if self.orchard { 30. } else { 38. });
                         }
                         p.spawn(Node {
                             align_items: AlignItems::Center,
@@ -798,14 +839,42 @@ impl Layout<'_> {
                             ));
                             p.spawn(f.label(hp, 12., if active { INK } else { WHITE }, false));
                             if !status.is_empty() {
-                                p.spawn(f.label(
-                                    status,
-                                    12.,
-                                    if active { INK } else { GOLD },
-                                    true,
-                                ));
+                                let ink = if active { INK } else { GOLD };
+                                p.spawn(row(4.)).with_children(|p| {
+                                    for (symbol, count) in unit_symbols(battle, unit) {
+                                        p.spawn(self.symbols.symbol(symbol, 16., ink));
+                                        if let Some(n) = count {
+                                            p.spawn(f.label(n.to_string(), 12., ink, true));
+                                        }
+                                    }
+                                });
                             }
                         });
+                        if !status.is_empty() {
+                            p.spawn((
+                                StateNames,
+                                Visibility::Hidden,
+                                GlobalZIndex(30),
+                                Node {
+                                    position_type: PositionType::Absolute,
+                                    top: percent(100.),
+                                    left: px(0),
+                                    margin: UiRect::top(px(4)),
+                                    padding: UiRect::axes(px(8), px(5)),
+                                    border: UiRect::all(px(1)),
+                                    border_radius: BorderRadius::all(px(6)),
+                                    ..default()
+                                },
+                                BackgroundColor(INK),
+                                BorderColor::all(RIM),
+                            ))
+                            .with_children(|p| {
+                                p.spawn((
+                                    f.label(name_first(&status), 13., WHITE, false),
+                                    TextLayout::no_wrap(),
+                                ));
+                            });
+                        }
                     });
                 }
             });
@@ -833,14 +902,16 @@ impl Layout<'_> {
             .is_some_and(|u| sim.state().grid().is_exit(u.pos()));
         let hint = if b.holds_field() {
             "Agent menu · Recover field"
-        } else if at_exit {
-            "At exit · Right-click your agent to leave"
         } else if b.primary_complete() || failed {
             "Stay to help or leave via an exit"
         } else {
             "Use the agent menu at an exit to leave"
         };
-        p.spawn(f.label(hint, 13., WHITE, false));
+        if at_exit && !b.holds_field() {
+            f.hint(p, &[Keycap::RightClick], "At exit · Your agent can leave");
+        } else {
+            p.spawn(f.label(hint, 13., WHITE, false));
+        }
         for patient in b.units().filter(|u| u.down().is_some()) {
             let (label, turns, color) = match patient.down() {
                 Some(Down::Bleeding(n)) => ("Bleeding", n, CORAL),
@@ -885,8 +956,10 @@ impl Layout<'_> {
         use super::passage::{identification, outcome};
         use sim::battle::taps::{ARCHIVE, LAST, Ledger, Order, Passage};
         let f = self.assets;
-        let key = self.state.keys.label(Bind::Objective);
-        p.spawn(f.label(format!("TWO TAPS   /   [{key}] Markers"), 14., GOLD, true));
+        p.spawn(hint_row()).with_children(|p| {
+            p.spawn(f.label("TWO TAPS", 14., GOLD, true));
+            f.hint(p, &[self.state.keys.key(Bind::Objective).into()], "Markers");
+        });
         p.spawn(f.label(
             format!(
                 "Evacuate 3 · {} safe",
@@ -954,17 +1027,18 @@ impl Layout<'_> {
                 } else {
                     p.spawn(f.label("Signal traced to B42", 13., MINT, true));
                 }
-                let mut hint = "Right-click your agent on a bay";
                 if let Some(u) = squad_active(sim).and_then(|id| b.unit(id))
                     && let Some(order) = t.actions(u.pos()).next()
                 {
-                    hint = match order {
+                    let hint = match order {
                         Order::Follow => "Agent menu · Follow signal",
                         Order::Hold => "Agent menu · Hold lift",
                         Order::Copy => "Agent menu · Secure ledger",
                     };
+                    p.spawn(f.label(hint, 13., WHITE, true));
+                } else {
+                    f.hint(p, &[Keycap::RightClick], "Your agent on a bay · Actions");
                 }
-                p.spawn(f.label(hint, 13., WHITE, true));
             }
             _ => {
                 p.spawn(f.label(outcome(t), 14., GOLD, true));
@@ -1045,9 +1119,20 @@ impl Layout<'_> {
                 }
                 if let Some(b) = sim.battle().filter(|b| b.extraction_enabled()) {
                     self.departures(p, sim, b);
+                    if let Some(w)=b.early_ward(){
+                        p.spawn(hint_row()).with_children(|p| {
+                            p.spawn(f.label("THE EARLY WARD  /  06:42", 14., GOLD, true));
+                            f.hint(p, &[self.state.keys.key(Bind::Objective).into()], "Markers");
+                        });
+                        for line in super::early_ward::orders(w) {
+                            p.spawn(f.label(line,14.,WHITE,false));
+                        }
+                    }
                     if let Some(s)=b.third_shift(){
-                        let key=self.state.keys.label(Bind::Objective);
-                        p.spawn(f.label(format!("THIRD SHIFT  /  B42  [{key}]"),14.,GOLD,true));
+                        p.spawn(hint_row()).with_children(|p| {
+                            p.spawn(f.label("THIRD SHIFT  /  B42", 14., GOLD, true));
+                            f.hint(p, &[self.state.keys.key(Bind::Objective).into()], "Markers");
+                        });
                         for (line,color) in super::shift::orders(sim,b,s) {
                             p.spawn(f.label(line,14.,color,false));
                         }
@@ -1074,7 +1159,10 @@ impl Layout<'_> {
                         p.spawn(f.label(order, 15., WHITE, true));
                         p.spawn(f.label(hint, 13., MUTED, false));
                         let target = if search.contact || obj.unattainable(b) { "Exits" } else { "Search area" };
-                        p.spawn(f.label(format!("[{}]  {target}    [{}]  Agent", self.state.keys.label(Bind::Objective), self.state.keys.label(Bind::Focus)), 13., GOLD, true));
+                        p.spawn(hint_row()).with_children(|p| {
+                            f.hint(p, &[self.state.keys.key(Bind::Objective).into()], target);
+                            f.hint(p, &[self.state.keys.key(Bind::Focus).into()], "Agent");
+                        });
                         if search.radio && self.tight {
                             p.spawn(f.label("Duty radio · The speaker retired twelve years ago.", 13., GOLD, true));
                         } else if search.radio {
@@ -1427,12 +1515,7 @@ impl Layout<'_> {
         ]
         .into_iter()
         .map(|b| {
-            self.state
-                .keys
-                .label(b)
-                .chars()
-                .count()
-                .saturating_sub(defaults.label(b).chars().count())
+            keycap::length(self.state.keys.key(b)).saturating_sub(keycap::length(defaults.key(b)))
         })
         .sum();
         let available = self.state.size.x - extra as f32 * 8.;
@@ -1465,13 +1548,12 @@ impl Layout<'_> {
                     return;
                 }
                 let Some(unit) = active else { return };
-                if !self.orchard && self.state.size.x >= 760. {
-                    f.portrait(p, unit, if t { 40. } else { 58. });
+                if self.state.size.x >= 760. {
+                    self.portrait(p, battle, unit, if t { 40. } else { 58. });
                 }
                 let who = if squad { "AGENT" } else { "ENEMY" };
-                let name = unit
-                    .soldier()
-                    .map(|s| s.id.name())
+                let name = super::field_identity(battle, unit.id())
+                    .map(|id| id.name())
                     .or_else(|| self.founder(unit).map(str::to_owned));
                 let ap = battle.ap_units(unit.id());
                 p.spawn(column(0.)).with_children(|p| {

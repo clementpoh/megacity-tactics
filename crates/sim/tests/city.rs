@@ -21,6 +21,7 @@ use sim::scrutiny::{Band, PRESS_ARRIVES};
 fn report(plan: &sim::city::MissionPlan, heat_added: u32, cover_up_cost: u32) -> MissionReport {
     MissionReport {
         assistance: vec![],
+        encounters: Default::default(),
         field: None,
         soldiers: plan
             .lineup
@@ -204,6 +205,39 @@ fn an_inquiry_closes_the_district_until_it_ends() {
         c.wait().expect("no mission");
     }
     assert_eq!(c.closed_for(d), None, "the inquiry has ended");
+}
+
+#[test]
+fn the_campaign_remembers_the_day_each_kind_of_event_first_happened() {
+    use sim::city::Milestone::*;
+    let (mut c, _) = Campaign::prototype();
+    let d = open(&c);
+    let before = [Expose, Inquiry, Published, MissedCall, Alarm].map(|m| c.reached(m));
+    assert_eq!(before, [None; 5]);
+    let plan = c.launch(d).expect("incident");
+    c.debrief(&report(&plan, EXPOSE_AT, 0)).expect("mission");
+    assert_eq!(c.reached(Expose), Some(c.day()));
+    assert_eq!(c.reached(Inquiry), None, "the heat stopped short of it");
+    assert_eq!(c.reached(Published), None, "the report was suppressed");
+
+    let first = c.day();
+    for _ in 0..INCIDENT_DAYS {
+        c.wait().expect("no mission");
+    }
+    let missed = c
+        .reached(MissedCall)
+        .expect("nobody answered the other case");
+    let plan = loop {
+        if let Some(d) = c.districts().iter().find(|d| c.incident(d.id).is_some()) {
+            break c.launch(d.id).expect("incident");
+        }
+        c.wait().expect("no mission");
+    };
+    c.debrief(&report(&plan, 2 * INQUIRY_AT, 0))
+        .expect("mission");
+    assert_eq!(c.reached(Expose), Some(first), "only the first one counts");
+    assert_eq!(c.reached(Inquiry), Some(c.day()));
+    assert_eq!(c.reached(MissedCall), Some(missed));
 }
 
 #[test]

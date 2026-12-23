@@ -149,6 +149,8 @@ pub struct MissionReport {
     pub field: Option<crate::battle::withdrawal::FieldReport>,
     pub soldiers: Vec<crate::soldiers::Service>,
     pub assistance: Vec<Assistance>,
+    /// Creatures seen and defeated, for the Catalogue (ADR 0050).
+    pub encounters: crate::catalogue::Encounters,
     /// `None` when there is no battle, or it has not ended.
     pub outcome: Option<Outcome>,
     /// Value of destroyed property, per owning faction.
@@ -316,6 +318,10 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
             .battle()
             .and_then(crate::battle::Battle::contract_result),
         assistance: assistance(state),
+        encounters: state
+            .battle()
+            .map(|b| b.encounters().clone())
+            .unwrap_or_default(),
         field: state.battle().and_then(|b| b.field_report()),
         soldiers: state
             .battle()

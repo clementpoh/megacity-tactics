@@ -790,6 +790,13 @@ fn stoker_study_shows_discovery_and_records_the_same_encounter_after_restart() {
     app.update();
     assert!(shows(&mut app, "Anatomy unknown"));
     assert!(shows(&mut app, "Marked"));
+    let world = app.world_mut();
+    let symbols = world
+        .query_filtered::<&Name, With<ImageNode>>()
+        .iter(world)
+        .filter(|n| n.as_str() == "Marked")
+        .count();
+    assert!(symbols > 0, "the turn order shows the mark as a symbol");
     press(&mut app, KeyCode::Space);
     press(&mut app, KeyCode::KeyQ);
     assert!(shows(&mut app, "Heat organ exposed"));
@@ -862,7 +869,8 @@ fn changing_a_binding_in_the_menu_changes_the_hud_and_actual_input() {
     press(&mut app, KeyCode::Space);
     assert!(shows(&mut app, "already used"));
     press(&mut app, KeyCode::KeyJ);
-    assert_eq!(app.world().resource::<Bindings>().label(Bind::Delay), "J");
+    let bindings = app.world().resource::<Bindings>();
+    assert_eq!(bindings.key(Bind::Delay), KeyCode::KeyJ);
     press(&mut app, KeyCode::Escape);
     press(&mut app, KeyCode::Escape);
     press(&mut app, KeyCode::KeyH);
@@ -1518,6 +1526,7 @@ fn two_taps_standalone_marks_the_lift_and_traces_from_the_agent_menu() {
     }
     app.update();
     assert!(shows(&mut app, "Lift log matches Tomas"));
+    assert!(support::shortcut(&mut app, KeyCode::KeyO, "Markers").is_some());
     press(&mut app, KeyCode::Enter);
     press(&mut app, KeyCode::Enter);
     assert!(shows(&mut app, "Follow signal"));

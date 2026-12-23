@@ -3,6 +3,7 @@ use bevy::prelude::*;
 use megacity_tactics::{
     MapViewPlugin,
     battle_view::{BattlePlugin, BattleSim, MorningShiftPlugin},
+    keycap::Keycap,
     playtest::replay_file,
 };
 use sim::{
@@ -12,8 +13,9 @@ use sim::{
     turn::UnitId,
 };
 
-#[path = "support/route.rs"]
+#[path = "../../sim/examples/support/route.rs"]
 mod route;
+mod support;
 
 fn investigation(dir: &tempfile::TempDir) -> App {
     game(dir, false)
@@ -250,7 +252,8 @@ fn orchard_clues_use_the_displayed_shortcuts_and_accept_map_clicks() {
         .rebind(Bind::Two, KeyCode::KeyJ)
         .unwrap();
     app.update();
-    assert_eq!(count(&mut app, "[J]   Read"), 1);
+    assert!(support::shortcut(&mut app, KeyCode::KeyJ, "Read").is_some());
+    assert!(support::shortcut(&mut app, KeyCode::Escape, "Restart").is_some());
     tap(&mut app, KeyCode::Digit2);
     assert_eq!(count(&mut app, "06:42"), 0);
     tap(&mut app, KeyCode::KeyJ);
@@ -260,9 +263,12 @@ fn orchard_clues_use_the_displayed_shortcuts_and_accept_map_clicks() {
     // Supply the rectangle a UI layout pass would have placed over the supervisor.
     let world = app.world_mut();
     let pin = world
-        .query::<(&Text, &ChildOf)>()
+        .query::<(&Keycap, &ChildOf)>()
         .iter(world)
-        .find(|(text, _)| text.0 == "1")
+        .find(|(cap, parent)| {
+            **cap == Keycap::Key(KeyCode::Digit1)
+                && world.get::<Children>(parent.parent()).unwrap().len() == 1
+        })
         .unwrap()
         .1
         .parent();
@@ -687,6 +693,35 @@ fn below_after_custody(dir: &tempfile::TempDir, mut app: App) {
     assert_eq!(brief.tomas(), Tomas::InCustody);
     assert!(brief.ledger() && brief.traced());
     app.update();
+    // Fork the live operation and leave Das behind. Only Okoro can testify.
+    let mut solo = campaign(&app).clone();
+    let plan = solo.mission().unwrap();
+    let mut lost = solo.start_operation(plan);
+    sim::replay::apply(
+        &mut lost,
+        &sim::replay::Command::Battle(sim::battle::Command::Abandon { unit: UnitId(1) }),
+    )
+    .unwrap();
+    solo.debrief(&sim::results::mission_report(&lost, plan.context))
+        .unwrap();
+    for _ in 0..3 {
+        solo.wait().unwrap();
+    }
+    assert_eq!(solo.returnees(), Some(sim::city::Returnees::Okoro));
+    let terrace = Building::Amarant.district();
+    for _ in 0..8 {
+        if solo
+            .incident(terrace)
+            .is_some_and(|i| i.early_ward.is_some())
+        {
+            break;
+        }
+        solo.wait().unwrap();
+    }
+    assert_eq!(
+        solo.incident(terrace).unwrap().early_ward,
+        Some(sim::battle::early_ward::Returnee::Okoro)
+    );
     assert_eq!(count(&mut app, "Gold · East inspection post"), 1);
     walk_to(&mut app, CLOCK);
     app.update();
@@ -730,6 +765,283 @@ fn below_after_custody(dir: &tempfile::TempDir, mut app: App) {
     );
     tap(&mut app, KeyCode::KeyB);
     assert_eq!(count(&mut app, "P. Das safe · Master roll secured"), 1);
+    tap(&mut app, KeyCode::Escape);
+    returnee_assessment(dir, app);
+}
+
+// Use the actual HQ buttons, with the rectangle supplied by the headless test.
+fn click_hq(app: &mut App, caption: &str) {
+    let world = app.world_mut();
+    let control = world
+        .query::<(&Text, &ChildOf)>()
+        .iter(world)
+        .find(|(text, _)| text.0.starts_with(caption))
+        .unwrap_or_else(|| panic!("missing control {caption}"))
+        .1
+        .parent();
+    let point = Vec2::new(320., 200.);
+    world.get_mut::<ComputedNode>(control).unwrap().size = Vec2::splat(34.);
+    world
+        .entity_mut(control)
+        .insert(UiGlobalTransform::from_translation(point));
+    world
+        .query::<&mut Window>()
+        .single_mut(world)
+        .unwrap()
+        .set_cursor_position(Some(point));
+    world
+        .resource_mut::<ButtonInput<MouseButton>>()
+        .press(MouseButton::Left);
+    app.update();
+    app.world_mut()
+        .resource_mut::<ButtonInput<MouseButton>>()
+        .reset_all();
+}
+
+fn returnee_assessment(dir: &tempfile::TempDir, mut app: App) {
+    use sim::{
+        city::{CityEvent, Research, Returnees, STUDY_COST},
+        headquarters::{Room, RoomStatus},
+    };
+    let file = campaign(&app).opening_file();
+    let path = dir.path().join("campaign.json");
+    // Replay a pre-assessment journal after the roll was secured.
+    let mut old: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    old["version"] = 26.into();
+    std::fs::write(&path, old.to_string()).unwrap();
+    app = game(dir, true);
+    tap(&mut app, KeyCode::Space);
+    assert!(campaign(&app).returnees().is_none());
+    tap(&mut app, KeyCode::Space);
+    assert_eq!(campaign(&app).returnees(), Some(Returnees::DasAndOkoro));
+    assert!(
+        app.world()
+            .resource::<megacity_tactics::city::CityLayer>()
+            .news
+            .contains(&CityEvent::ReturneesObserved)
+    );
+    tap(&mut app, KeyCode::KeyB);
+    tap(&mut app, KeyCode::Digit1);
+    assert_eq!(count(&mut app, "blank wall"), 1);
+    assert_eq!(count(&mut app, "Across town"), 1);
+    assert_eq!(count(&mut app, "day early"), 1);
+    assert_eq!(count(&mut app, "restore the laboratory"), 1);
+    tap(&mut app, KeyCode::Escape);
+    for room in [Room::Quarters, Room::Laboratory] {
+        while campaign(&app).funding() < room.price() + STUDY_COST {
+            let before = campaign(&app).funding();
+            click_hq(&mut app, "Wait a day");
+            assert!(campaign(&app).funding() > before);
+        }
+        click_hq(&mut app, &format!("Restore  {}", room.price()));
+        assert_eq!(campaign(&app).headquarters().project(), Some(room));
+        for _ in 0..room.days() {
+            click_hq(&mut app, "Wait a day");
+        }
+        assert_eq!(
+            campaign(&app)
+                .headquarters()
+                .status(room, campaign(&app).day()),
+            RoomStatus::Open
+        );
+    }
+    // Enter on the ledger tours the office even when an assessment is available.
+    let before_tour = campaign(&app).clone();
+    tap(&mut app, KeyCode::Enter);
+    assert_eq!(count(&mut app, "Headquarters"), 1);
+    tap(&mut app, KeyCode::Digit1);
+    tap(&mut app, KeyCode::Enter);
+    assert_eq!(count(&mut app, "Headquarters"), 1);
+    tap(&mut app, KeyCode::Escape);
+    assert_eq!(campaign(&app), &before_tour);
+    click_hq(&mut app, "The Returnees");
+    assert_eq!(count(&mut app, "Lab exposure +1"), 1);
+    assert_eq!(count(&mut app, "Assess exposure"), 1);
+    let funds = campaign(&app).funding();
+    tap(&mut app, KeyCode::Enter);
+    assert_eq!(count(&mut app, "Observation in progress"), 1);
+    tap(&mut app, KeyCode::Enter);
+    assert_eq!(campaign(&app).funding(), funds - STUDY_COST);
+    let mut resumed = game(dir, true);
+    assert_eq!(campaign(&resumed), campaign(&app));
+    assert!(matches!(
+        campaign(&resumed).assessment(),
+        Research::Studying { .. }
+    ));
+    let mut invalid: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    assert_eq!(invalid["version"], 28);
+    invalid["version"] = 26.into();
+    let premature = dir.path().join("premature.json");
+    std::fs::write(&premature, invalid.to_string()).unwrap();
+    assert!(megacity_tactics::saves::install_opening(&mut App::new(), premature).is_err());
+    invalid["version"] = 27.into();
+    invalid["history"]
+        .as_array_mut()
+        .unwrap()
+        .push("AssessExposure".into());
+    let duplicate = dir.path().join("duplicate.json");
+    std::fs::write(&duplicate, invalid.to_string()).unwrap();
+    assert!(megacity_tactics::saves::install_opening(&mut App::new(), duplicate).is_err());
+    // Filing a normal deployment also completes the work, even with no survivors.
+    let mut active = campaign(&resumed).clone();
+    let ward = active
+        .districts()
+        .iter()
+        .find(|d| active.incident(d.id).is_some())
+        .unwrap()
+        .id;
+    let plan = active.launch(ward).unwrap();
+    let mut state = active.start_operation(plan);
+    sim::replay::apply(
+        &mut state,
+        &sim::replay::Command::Battle(sim::battle::Command::Abandon { unit: UnitId(1) }),
+    )
+    .unwrap();
+    let events = active
+        .debrief(&sim::results::mission_report(&state, plan.context))
+        .unwrap();
+    assert!(events.contains(&CityEvent::BaselineFiled));
+    assert!(matches!(active.assessment(), Research::Complete(_)));
+    tap(&mut resumed, KeyCode::Space);
+    assert!(
+        resumed
+            .world()
+            .resource::<megacity_tactics::city::CityLayer>()
+            .news
+            .contains(&CityEvent::BaselineFiled)
+    );
+    let mut restored = game(dir, true);
+    assert_eq!(campaign(&restored), campaign(&resumed));
+    assert_eq!(campaign(&restored).opening_file(), file);
+    tap(&mut restored, KeyCode::KeyB);
+    tap(&mut restored, KeyCode::Digit1);
+    assert_eq!(count(&mut restored, "Baseline filed · Cause unknown"), 1);
+    assert_eq!(count(&mut restored, "separate interview"), 1);
+    assert_eq!(count(&mut restored, "Assess exposure"), 0);
+    tap(&mut restored, KeyCode::Escape);
+    tap(&mut restored, KeyCode::Escape);
+    early_ward_and_screening(dir, restored);
+}
+
+fn early_ward_and_screening(dir: &tempfile::TempDir, mut app: App) {
+    use sim::{
+        battle::early_ward::{DESK, Disposition, PATIENTS, Returnee},
+        city::{CityEvent, Research, STUDY_COST},
+        sites::Building,
+    };
+    let district = Building::Amarant.district();
+    for _ in 0..16 {
+        if campaign(&app)
+            .incident(district)
+            .is_some_and(|a| a.early_ward.is_some())
+            && campaign(&app).funding() >= STUDY_COST
+        {
+            break;
+        }
+        tap(&mut app, KeyCode::Space);
+    }
+    assert_eq!(
+        campaign(&app).incident(district).unwrap().early_ward,
+        Some(Returnee::Das)
+    );
+    let tomas = campaign(&app).opening_file().unwrap().encounter;
+    // The register changes on a second loss, the previous observations do not.
+    let mut missed = campaign(&app).clone();
+    let plan = missed.launch(district).unwrap();
+    let mut state = missed.start_operation(plan);
+    sim::replay::apply(
+        &mut state,
+        &sim::replay::Command::Battle(sim::battle::Command::Abandon { unit: UnitId(1) }),
+    )
+    .unwrap();
+    missed
+        .debrief(&sim::results::mission_report(&state, plan.context))
+        .unwrap();
+    assert_eq!(
+        missed.inspector_file(sim::city::Inspector::Das),
+        Some(sim::city::Finding::Unconfirmed)
+    );
+    assert_eq!(missed.returnees(), Some(sim::city::Returnees::DasAndOkoro));
+    assert_eq!(missed.screening(), Research::Missing);
+    tap(&mut app, KeyCode::Digit3);
+    assert!(count(&mut app, "Amarant wants custody") > 0);
+    tap(&mut app, KeyCode::Enter);
+    app.update();
+    assert_eq!(count(&mut app, "C20 P. Das"), 1);
+    walk_to(&mut app, DESK);
+    app.update();
+    let hash = state_hash(app.world().resource::<BattleSim>().state());
+    let mut app = game(dir, true);
+    assert_eq!(
+        state_hash(app.world().resource::<BattleSim>().state()),
+        hash
+    );
+    assert!(
+        std::fs::read_dir(dir.path().join("recordings"))
+            .unwrap()
+            .any(|e| state_hash(&replay_file(&e.unwrap().path()).unwrap()) == hash)
+    );
+    dispatch(&mut app);
+    for _ in 0..20 {
+        app.update();
+    }
+    assert!(count(&mut app, "Amarant care") > 0);
+    tap(&mut app, KeyCode::Enter);
+    let mut app = game(dir, true);
+    let file = campaign(&app).opening_file().unwrap();
+    assert_eq!(file.encounter, tomas);
+    let report = file.ward.unwrap();
+    assert!(report.ward.transfer && report.recovered() >= 2);
+    assert_eq!(campaign(&app).screening(), Research::Recovered(district));
+    while campaign(&app).funding() < STUDY_COST {
+        tap(&mut app, KeyCode::Space);
+    }
+    tap(&mut app, KeyCode::KeyB);
+    tap(&mut app, KeyCode::Digit1);
+    assert_eq!(count(&mut app, "Screen patients"), 1);
+    let funds = campaign(&app).funding();
+    click_hq(&mut app, "Screen patients");
+    tap(&mut app, KeyCode::Enter);
+    assert_eq!(campaign(&app).funding(), funds - STUDY_COST);
+    assert_eq!(count(&mut app, "Screening in progress"), 1);
+    assert_eq!(count(&mut app, "Active link"), 0);
+    let mut resumed = game(dir, true);
+    assert_eq!(campaign(&app), campaign(&resumed));
+    let Research::Studying { ready_day, .. } = campaign(&resumed).screening() else {
+        panic!()
+    };
+    assert_eq!(ready_day, campaign(&resumed).day() + 3);
+    for _ in 0..3 {
+        tap(&mut resumed, KeyCode::Space);
+    }
+    assert!(
+        resumed
+            .world()
+            .resource::<megacity_tactics::city::CityLayer>()
+            .news
+            .contains(&CityEvent::ScreeningFiled)
+    );
+    let mut reviewed = game(dir, true);
+    assert_eq!(campaign(&reviewed), campaign(&resumed));
+    tap(&mut reviewed, KeyCode::KeyB);
+    tap(&mut reviewed, KeyCode::Digit1);
+    assert_eq!(count(&mut reviewed, "Screen patients"), 0);
+    for (id, fate) in PATIENTS.into_iter().zip(report.patients) {
+        assert_eq!(
+            campaign(&reviewed).diagnosis(id).is_some(),
+            fate == Disposition::Evacuated
+        );
+    }
+    let labels = ["Trauma ·", "Exposure ·", "Active link ·"];
+    assert_eq!(
+        labels
+            .map(|l| count(&mut reviewed, l))
+            .into_iter()
+            .sum::<usize>(),
+        report.recovered()
+    );
 }
 
 #[test]
@@ -955,7 +1267,7 @@ fn open_title_row(app: &mut App, caption: &str) {
     let index = rows
         .iter()
         .position(|(_, name)| name == caption)
-        .expect("title row");
+        .unwrap_or_else(|| panic!("missing {caption} in {rows:?}"));
     for _ in 0..index {
         tap(app, KeyCode::ArrowDown);
     }
@@ -979,8 +1291,28 @@ fn developer_pages_return_from_a_creature_and_a_city_section_without_saving() {
     for key in [ArrowUp, ArrowUp, Enter] {
         tap(&mut app, key);
     }
-    assert_eq!(count(&mut app, "Amarant"), 1);
     assert_eq!(count(&mut app, "Below — The Third Shift"), 1);
+    app.update();
+    open_title_row(&mut app, "The Early Ward");
+    app.update();
+    assert!(
+        app.world()
+            .resource::<BattleSim>()
+            .battle()
+            .unwrap()
+            .early_ward()
+            .is_some()
+    );
+    tap(&mut app, Escape);
+    tap(&mut app, Enter);
+    app.update();
+    assert_eq!(count(&mut app, "The Early Ward"), 1);
+    // Returning preserves the highlighted ward row. Next page is two rows below.
+    for key in [ArrowDown, ArrowDown, Enter] {
+        tap(&mut app, key);
+    }
+    app.update();
+    assert_eq!(count(&mut app, "Amarant"), 1);
     open_title_row(&mut app, "Amarant");
     let (_, amarant) = megacity_tactics::playtest::sections()
         .find(|(name, _)| *name == "amarant")

@@ -436,3 +436,41 @@ fn the_opening_is_authored_and_the_seed_varies_what_follows() {
     assert_ne!(first.1, second.1);
     assert_eq!(after(7), first);
 }
+
+#[test]
+fn the_dead_lift_is_solid_on_both_floors() {
+    use sim::{los, path};
+    let shaft = [LIFT, GridPos { z: 0, ..LIFT }];
+    let state = sim::orchard::search();
+    let grid = state.grid();
+    let unit = UnitId(1);
+    // Sera starts on the landing, right beside the west shutter.
+    assert_eq!(
+        state.battle().unwrap().unit(unit).unwrap().pos(),
+        at(7, 5, 1)
+    );
+    assert!(
+        state
+            .battle()
+            .unwrap()
+            .check(grid, Command::Move { unit, to: LIFT })
+            .is_err()
+    );
+    for p in shaft {
+        assert!(!path::is_standable(grid, p), "{p:?}");
+        let (west, east) = (GridPos { x: 7, ..p }, GridPos { x: 9, ..p });
+        assert_eq!(los::trace(grid, west, east), Err(los::Obstruction::Wall(p)));
+    }
+    // The pool stays in view over the open edge, but never through the lift.
+    let pool = at(10, 9, 0);
+    assert_eq!(
+        los::trace(grid, at(7, 3, 1), pool),
+        Err(los::Obstruction::Wall(LIFT))
+    );
+    // The working lift is an open platform on the same cells.
+    let working = mission();
+    assert!(shaft.iter().all(|&p| path::is_standable(working.grid(), p)));
+    // Recordings made before the shutters were solid keep their open cells.
+    let old = sim::orchard::unguarded_search();
+    assert!(shaft.iter().all(|&p| path::is_standable(old.grid(), p)));
+}

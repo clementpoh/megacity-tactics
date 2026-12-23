@@ -21,12 +21,14 @@ use sim::{
 };
 
 mod visitors;
-pub use crate::city::fittings::{caisson::ClockPart, residence::FlatKey, senate::VotingLight};
+pub use crate::city::fittings::{
+    caisson::ClockPart, market::ScalePart, residence::FlatKey, senate::VotingLight,
+};
 pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 26;
+const VERSION: u8 = 27;
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "TrialKind", rename_all = "snake_case")]
 enum TrialKindDef {
@@ -55,7 +57,7 @@ enum DisclosureDef {
 }
 
 /// Standalone studies share the battle UI and replay log, outside campaign saves.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Study {
     Stoker,
     LargeStoker,
@@ -67,6 +69,16 @@ pub enum Study {
 }
 
 impl Study {
+    #[cfg(test)]
+    pub(crate) const ALL: [Self; 7] = [
+        Self::Stoker,
+        Self::LargeStoker,
+        Self::Bulwark,
+        Self::Vatborn,
+        Self::Orchard,
+        Self::OrchardSearch,
+        Self::Founders,
+    ];
     pub(crate) fn start(self) -> SimState {
         match self {
             Self::Orchard => sim::orchard::mission(),
@@ -77,6 +89,15 @@ impl Study {
             Self::Stoker => sim::battle::stoker_study(),
             Self::LargeStoker => sim::battle::large_stoker_study(),
         }
+    }
+    /// Searches recorded before the lift shutters were solid keep their open cell.
+    fn replay(self, layout: &Layout) -> SimState {
+        let state = match self {
+            Self::OrchardSearch if !layout.lift_shutters => sim::orchard::unguarded_search(),
+            Self::Founders if !layout.lift_shutters => sim::orchard::unguarded_campaign_search(),
+            _ => self.start(),
+        };
+        layout.apply_rules(state)
     }
     fn seed(self) -> u64 {
         match self {
@@ -92,6 +113,11 @@ impl Study {
 /// installed controls separately so a wiring change cannot silently replay.
 #[derive(Serialize, Deserialize, PartialEq)]
 pub(crate) struct Layout {
+    /// The Morning Shift search closes the dead lift with solid shutters.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    lift_shutters: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    ward_patient: Option<u8>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     shift_brief: Option<u8>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -127,7 +153,13 @@ impl Layout {
         self.version == 1
     }
     pub(crate) fn start(&self, plan: MissionPlan) -> SimState {
-        let state = if plan.is_opening() || plan.two_taps.is_some() || plan.third_shift.is_some() {
+        let state = if plan.is_opening() && !self.lift_shutters {
+            plan.start_unguarded_opening()
+        } else if plan.is_opening()
+            || plan.early_ward.is_some()
+            || plan.two_taps.is_some()
+            || plan.third_shift.is_some()
+        {
             plan.start()
         } else if self.legacy() {
             plan.start_legacy()
@@ -183,10 +215,16 @@ impl Layout {
         let rules = start
             .battle()
             .map_or(ImpactRules::Current, |b| b.impact_rules());
+        let search = start.battle().and_then(|b| b.objective().search());
         Self {
+            lift_shutters: search.is_some() && sim::orchard::shuttered(grid),
             prone_landings: rules != ImpactRules::Original,
             haymakers: rules == ImpactRules::Current,
             amphibious_silt: start.amphibious_silt(),
+            ward_patient: start
+                .battle()
+                .and_then(|b| b.early_ward())
+                .map(|w| w.returnee.code()),
             shift_brief: start
                 .battle()
                 .and_then(|b| b.third_shift())
@@ -283,6 +321,16 @@ pub fn third_shift() -> MissionPlan {
     mission
 }
 
+pub fn early_ward() -> MissionPlan {
+    let mut mission = preview(
+        sim::sites::Location::EAST_WARD,
+        sim::objectives::Task::Evacuation,
+    );
+    mission.early_ward = Some(sim::battle::early_ward::Returnee::Das);
+    mission.lineup = sim::city::Campaign::prototype().0.roster().lineup(1);
+    mission
+}
+
 fn preview(location: sim::sites::Location, task: sim::objectives::Task) -> MissionPlan {
     use sim::results::{MissionContext, Stance};
     let host = location.building();
@@ -292,6 +340,7 @@ fn preview(location: sim::sites::Location, task: sim::objectives::Task) -> Missi
         .expect("site district");
     MissionPlan {
         response: sim::city::ResponseRules::CURRENT,
+        early_ward: None,
         third_shift: None,
         two_taps: None,
         contact: None,
@@ -871,7 +920,21 @@ fn read_recording(
                 || conditions.is_none()
         })
         || layout.as_ref().is_some_and(|l| {
-            l.shift_brief.is_some_and(|code| {
+            l.ward_patient.is_some_and(|code| {
+                version < 27
+                    || sim::battle::early_ward::Returnee::decode(code).is_none()
+                    || graft.is_some()
+                    || l.shift_brief.is_some()
+                    || l.okoro_lead.is_some()
+                    || !l.extraction
+                    || squad.is_none()
+                    || trial.is_some()
+                    || site.as_ref() != Some(&sim::sites::Location::EAST_WARD.key())
+                    || task.as_deref() != Some(sim::objectives::Task::Evacuation.name())
+                    || team.is_some()
+                    || stoker_known.is_some()
+                    || owner != sim::prototype_map::BIOTECH_HOUSE.0
+            }) || l.shift_brief.is_some_and(|code| {
                 version < 26
                     || graft.is_some()
                     || sim::battle::shift::Brief::decode(code).is_none()
@@ -931,10 +994,11 @@ fn read_recording(
         _ => None,
     };
     let mut state = if let Some(kind) = standalone {
-        let study = layout
-            .as_ref()
-            .ok_or_else(|| io::Error::other("missing study layout"))?
-            .apply_rules(kind.start());
+        let study = kind.replay(
+            layout
+                .as_ref()
+                .ok_or_else(|| io::Error::other("missing study layout"))?,
+        );
         if east_ward
             || trial.is_some()
             || version < 9
@@ -1097,6 +1161,10 @@ fn read_recording(
                     .map(|r| if r { Reserved } else { Open });
                 sim::city::ResponseRules::Teams { visitor, host }
             },
+            early_ward: layout
+                .as_ref()
+                .and_then(|l| l.ward_patient)
+                .and_then(sim::battle::early_ward::Returnee::decode),
             third_shift: layout
                 .as_ref()
                 .and_then(|l| l.shift_brief)
@@ -1256,6 +1324,28 @@ mod targeting_recordings {
                 .start(plan)
                 .amphibious_silt()
         );
+    }
+    #[test]
+    fn searches_recorded_with_an_open_lift_keep_it() {
+        let hash = |l: &Layout, study: Study| state_hash(&study.replay(l));
+        for (study, bare) in [
+            (Study::OrchardSearch, sim::orchard::unguarded_search()),
+            (Study::Founders, sim::orchard::unguarded_campaign_search()),
+        ] {
+            let bare = bare.with_extraction(None);
+            let old = Layout::capture(0, &bare);
+            // Files from before the fix have no such field.
+            let json = serde_json::to_value(&old).unwrap();
+            assert!(json.get("lift_shutters").is_none());
+            assert_eq!(hash(&old, study), state_hash(&bare));
+            let current = study.start().with_extraction(None);
+            let new = Layout::capture(0, &current);
+            assert!(new.lift_shutters);
+            assert_eq!(hash(&new, study), state_hash(&current));
+            assert_ne!(state_hash(&bare), state_hash(&current));
+        }
+        // The working lift in the introduction was never closed.
+        assert!(!Layout::capture(0, &sim::orchard::mission()).lift_shutters);
     }
     #[test]
     fn layout_version_selects_the_original_grid_for_replay() {

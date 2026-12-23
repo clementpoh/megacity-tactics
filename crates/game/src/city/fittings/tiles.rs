@@ -26,9 +26,10 @@ pub(super) fn trim(area: Area) -> Paint {
         Reservoir | Treatment | Aqueduct => livery(sim::prototype_map::WATER_MONOPOLY),
         Security | Detention => livery(sim::sites::PAX),
         Studio | Transmission => GLASS.tint(0x228897),
-        Hospital | Laboratory => work::PLUM,
+        Hospital => ward::PETROL,
+        Laboratory => work::PLUM,
         Nave | Access => GLASS.tint(0x637782),
-        Factory => livery(sim::sites::CAISSON),
+        Factory => factory::BLUE,
         _ => accent(area.architecture()),
     }
 }
@@ -209,10 +210,16 @@ enum Runner {
     Braid,
     Industrial,
     Inlay,
+    Mosaic,
+    Twin,
+    Conveyor,
 }
 
 fn runner(area: Area) -> (Runner, u32) {
     let shape = match area.architecture() {
+        Garden if area == Area::Hospital => Runner::Twin,
+        Arcade if area == Area::Market => Runner::Mosaic,
+        Works if area == Area::Factory => Runner::Conveyor,
         Works => Runner::Industrial,
         Residential => Runner::Inlay,
         Civic if area == Area::Assembly => Runner::Braid,
@@ -249,12 +256,35 @@ impl Floors {
             );
             models.insert((Works, key), meshes.add(m.mesh()));
         }
+        for (key, stone) in [(20, 0xf2d9b2), (21, 0xecd3aa)] {
+            let mut m = Batch::enamel();
+            market::paving(&mut m, STONE.tint(stone), false);
+            models.insert((Arcade, key), meshes.add(m.mesh()));
+        }
+        for (key, colour) in [(20, IVORY), (21, STONE.tint(0xf6f1de))] {
+            let mut m = Batch::enamel();
+            ward::paving(&mut m, colour, false);
+            models.insert((Garden, key), meshes.add(m.mesh()));
+        }
+        for (key, colour) in [(22, NAVY.tint(0x657b8b)), (23, NAVY.tint(0x6c8291))] {
+            let mut m = Batch::enamel();
+            factory::paving(&mut m, colour, false);
+            models.insert((Works, key), meshes.add(m.mesh()));
+        }
         let mut runners = BTreeMap::new();
         for area in sim::sites::Building::all().flat_map(|b| b.areas().iter().copied()) {
             let key = runner(area);
             runners.entry(key).or_insert_with(|| {
                 let mut m = Batch::enamel();
-                paving(&mut m, area.architecture(), 2, trim(area));
+                if key.0 == Runner::Conveyor {
+                    factory::paving(&mut m, factory::BLUE, true);
+                } else if key.0 == Runner::Twin {
+                    ward::paving(&mut m, IVORY, true);
+                } else if key.0 == Runner::Mosaic {
+                    market::paving(&mut m, STONE.tint(0xffe6bc), true);
+                } else {
+                    paving(&mut m, area.architecture(), 2, trim(area));
+                }
                 if key.0 == Runner::Braid {
                     for side in [-1., 1.] {
                         for x in [0.317, 0.395] {
@@ -377,7 +407,12 @@ impl Floors {
         {
             3
         } else {
-            ((p.x + p.y) % 2) as u8
+            let base = match site.area() {
+                Area::Market | Area::Hospital => 20,
+                Area::Factory => 22,
+                _ => 0,
+            };
+            base + ((p.x + p.y) % 2) as u8
         };
         self.tiles[&(site.area().architecture(), key)].clone()
     }

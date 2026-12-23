@@ -154,7 +154,7 @@ pub(super) fn bed(m: &mut Batch, surgical: bool) {
         v(0., 0.585, 0.13),
         v(0.57, 0.052, 0.59),
         0.,
-        if surgical { COPPER } else { PLUM },
+        if surgical { COPPER } else { ward::MINT },
     );
     m.block(v(0., 0.62, 0.32), v(0.58, 0.024, 0.07), 0., IVORY);
     let arm = v(0.41, 0., -0.2);
@@ -164,6 +164,7 @@ pub(super) fn bed(m: &mut Batch, surgical: bool) {
         m.drum(up(0.87), 0.21, 0.11, 0.11, 12, IVORY);
         m.ring(up(0.86), 0.21, 0.04, 0.032, BRASS);
     } else {
+        ward::bed_ends(m);
         m.block(arm + v(-0.064, 0.89, 0.), v(0.17, 0.21, 0.075), 0., GLASS);
         m.block(arm + v(-0.064, 0.91, 0.), v(0.175, 0.069, 0.08), 0., IVORY);
     }

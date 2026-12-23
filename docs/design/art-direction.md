@@ -82,15 +82,19 @@ The agency's two crests are the cover-up in one image: the new logo is pasted ov
 | Hazard | Diamond | Something on the ground or in the air: fire, water, electrified water, steam |
 | Contract | Ticket | The six contracts |
 | Creature | Arched niche | Window, Silt, Stoker, Bulwark, Vatborn |
-| Ledger | None, always beside a number | Funds, standing, secrecy, heat, spread, scrutiny, witnesses, press |
-| Faction | Round seal with a brass ring | The nine factions and VIGIL |
+| Ledger | None, always beside a number | Funds, standing, secrecy, heat, spread, scrutiny, witnesses, press, and an agent's aim, reflex, toughness, strength and resolve |
+| Room | Gabled front | The nine rooms at headquarters |
+| Faction | Round seal with a brass ring | The nine factions, VIGIL and the public Bureau |
+| Commendation | Pointed ribbon with a gold pin | [First Responder, Lifesaver and Veteran](personnel.md#recognition-and-the-memorial) |
 
 - **Keep the words.** A symbol sits beside its name the first time a screen shows it. In tight rows, such as the turn order, the symbol can stand alone with the name on hover.
 - **Never rely on colour alone.** Simulated red-blind vision makes the Conservancy and Panorama colours almost identical (a CIEDE2000 difference of 2.6), and simulated green-blind vision is little better (3.6). Wherever colour shows an owner, show the crest as well.
 - **Check at 18 pixels.** Knock out the symbol from its backing, so that one colour can tint the whole mark.
 - **Reveal creatures as the player meets them.** A creature's symbol must not appear before the player could know about it.
 
-The sources are [the symbol sheet](../../art/ui/symbols.svg), one white mask in the same 44-pixel cells as the tactical sheet, and [the crests](../../art/ui/crests.svg) in full colour. The game does not draw them yet. The crests in the floors and on the cabinets are older shapes. Redraw them to match when the interface starts using these.
+The sources are [the symbol sheet](../../art/ui/symbols.svg), one white mask in the same 44-pixel cells as the tactical sheet, then [the crests](../../art/ui/crests.svg) and [service ribbons](../../art/ui/commendations.svg) in full colour. Pair each ribbon with its name at debrief and in staff files. A cross on teal, a lifebuoy on vermilion and a star on navy distinguish the three awards by shape as well as colour. Run `python3 scripts/export_icons.py` after editing any of them; it needs Chrome or Chromium. The city map's ward labels show the owner's crest, the contract and the heat, and the [turn order](interface/tactical-ux.md#turn-order-states) shows unit states. A dossier and the restoration ledger open with VIGIL's mark; the dossier also shows the owner's crest and the contract. The filing choices carry their own symbols, or the recipient's crest. The mission report puts a crest beside each faction's line and a symbol beside each figure. Beside each agent it marks what they gained and whom they helped. A letter opens with its sender's crest. The Bureau's own desks sign with its tick on green, and the Returnees, who belong to no office, have no crest. A staff file opens with VIGIL's mark, shows a crest when the agent's old employer or a friend's workplace belongs to a faction's landmark, and puts a symbol beside each figure. Shot practice reuses the battle's own order pictograms. A service record marks each mission with its contract. The restoration ledger and the tour show a symbol beside each room.
+
+The enamel crests in the floors and on the cabinets copy the same drawings. A test compares each one with the exported sheet, so change both together.
 
 ## Tactical interiors and streets
 
@@ -108,7 +112,7 @@ These five studies establish the circulation patterns. The work being done in a 
 
 Repeat the owner's emblem on the lift apron and in the paving. Calm staff wear the colours of their own institution, including when visiting a rival. Witness and evacuation colours take priority. Brass inlay, uneven repairs and brighter or dimmer work lamps suggest the upkeep of an address. Keep these differences stable across visits. Lighted windows, passing trams and work continuing beyond the brass edge suggest the scale of the city. Deep sections look across a braced shaft.
 
-Each of the 30 area types has an interrupted routine. In the five studies a ballot desk, seedling tray, time clock, breakfast tray or fruit scale marks the interruption. The incident letter describes what stopped. The object and the original objective position offer short details on hover while in sight. Keep these details on their grid cells so cutaways, fog and destruction still work. Cyan crosses identify working controls. Gold marks the assignment.
+Each of the 30 area types has an interrupted routine. In the six studies a ballot desk, seedling tray, time clock, breakfast tray, fruit scale or prescription slip marks the interruption. The incident letter describes what stopped. The object and the original objective position offer short details on hover while in sight. Keep these details on their grid cells so cutaways, fog and destruction still work. Cyan crosses identify working controls. Gold marks the assignment.
 
 The lift carries the floor number. The apron changes with the dispatch. Look for abandoned luggage during an evacuation, a medical case during a rescue, loose documents during an investigation, passes during infiltration, a cordon during containment or an overturned stool during combat. Cut away the near ceiling as the player rotates. Keep the brass perimeter visible so adjoining spaces read as continuations. Check once with normal fog and again with the full terrain visible in the [section studies](../../README.md#try-a-section-directly).
 
@@ -122,6 +126,8 @@ The [Caisson lift junction](fittings.md#caisson-visual-study) follows the [three
 
 At the [East apartments](fittings.md#east-apartments-visual-study), look across the court for washing, flower boxes and a row of blue doors under round lamps. One door has a pale patch where the nameplate should be. The [breakfast paintings](../../art/concepts/east-apartments/README.md) put the tray outside that door. In play the delivery waits at the lift. Two cups are still steaming beside a single key.
 
+On [Pump Street](fittings.md#pump-street-visual-study), the [market paintings](../../art/concepts/pump-street/README.md) put red and cream canvas above counters faced in turquoise tile. The long aisle has a narrow diamond border on each side. At the counter the dial registers a weight while the brass pan sits empty.
+
 Use the same review process for each major location in Daymark.
 
 1. **Write a short scene brief.** Pick architectural or photographic references and say what each contributes. Describe the scale, materials, source of light and signs of use. Who comes here on an ordinary day? What did they leave unfinished?
@@ -129,6 +135,22 @@ Use the same review process for each major location in Daymark.
 3. **Compare materials and light.** Put matching frames side by side. Check whether the owner, main route and depth between floors still read at playing distance. Use the close view to catch problems such as brass trim flickering through a glass lid.
 4. **Watch it in play.** Review movement at normal speed. Rotate the camera, change floors and break the fitting. With fog and the HUD on, check that the squad, civilians, cover, exits and movement previews stay legible. Use the [inspection tools](fittings.md#inspection-tools) for motion and frame timing.
 5. **Keep the strongest pass.** Save each pass separately. Record what improved, what regressed and what the next change should preserve. If a new arch hides a route, compare it with the last clear view before adding more detail.
+
+### Comparing the five studies
+
+Run the [section tour](../../README.md#try-a-section-directly) at one resolution and compare the first five stops. The first view shows deployment. The next two reveal terrain and rotate to the entry floor. The strongest cue changes with the camera.
+
+| Location | Visible at deployment | What the wider view adds |
+| --- | --- | --- |
+| Senate | Crimson aisle and fluted columns | The curve of the chamber frames the voting seats. |
+| Glasshouse | Green walk beside water and brass cases | The arches show the width of the greenhouse above the galleries. |
+| Caisson | Ochre plates against a dark shaft | The narrow return walks overlap. Rotate to check which floor carries a crossing. |
+| East apartments | Honey boards with a teal strip | The four flats read through the partial upper floors. The small key needs a close view. |
+| Pump Street | Diamond paving, shutters and a delivery cart | The awnings establish the market. The open lane stays visible between the stalls. |
+
+The [entrance audit](playtests/entrances.md) adds the other 25 area types, with the front junction representing Pump Street. It led to a sixth study at [East Ward](fittings.md#east-ward-visual-study). Twin green lines on ivory tile distinguish the hospital from the research lab. The dispensary holds three bottles for a closed ward. The [Orchard Row factory](fittings.md#factory-visual-study) is the seventh study. A blue aisle and a cross-strapped parcel on silver rollers distinguish the factory from the control hall. The matching stamps on the parcel need a closer look.
+
+For further studies, start with the existing interrupted routine and compare the same three views before adding more props. A useful first check is to cover the HUD and identify the space from the entrance. In the overview, follow one route through the cutaway. At counter height, look for what someone left unfinished. Small story objects can reward inspection while the architecture carries the identity at playing distance.
 
 ### Vertical scale
 

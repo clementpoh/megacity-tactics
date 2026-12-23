@@ -1,53 +1,290 @@
-//! A section through the founding office. The archive stays behind the old seal.
-use super::{CityLayer, geometry::*, texture::Finish};
-use bevy::prelude::*;
-use sim::headquarters::{Room, RoomStatus};
+//! VIGIL, a cutaway through the inherited office. Each bay shares its floor and
+//! walls across all stages. The campaign alone determines what is inside it.
+pub(super) mod activity;
+mod building;
+mod details;
+mod lamps;
+mod rooms;
+mod services;
+use super::{
+    CityLayer,
+    geometry::*,
+    hud::{OfficePage, Screen, Selection},
+    texture::Finish,
+};
+use crate::symbols::{Crest, Mark, Symbol};
+use bevy::{post_process::bloom::Bloom, prelude::*};
+use sim::{
+    city::Campaign,
+    headquarters::{Room, RoomStatus},
+};
+use std::f32::consts::{FRAC_PI_2, TAU};
 
 const CENTRE: Vec3 = Vec3::new(0., 0., -185.);
-const IRON: Paint = BRASS.tint(0x343c42);
-const OAK: Paint = SHADE.tint(0x99532e);
-const TEAL: Paint = COPPER.tint(0x286259);
-const PLASTER: Paint = STONE.tint(0xceb998);
-
-#[derive(Component)]
-pub(super) struct Shutter(Room);
-#[derive(Component)]
-pub(super) struct Contents(Room);
-
-pub(super) fn camera(size: Vec2) -> Transform {
-    let panel = (size.x * 0.31).clamp(265., 372.) + 24.;
-    let distance = (16.4 * size.y / (size.x - panel).max(1.)).max(13.6);
-    let focus = CENTRE + Vec3::new(-panel * distance * 0.415 / size.y.max(1.), 0., 0.);
-    Transform::from_translation(focus + Vec3::new(0., 0.128, 1.) * distance)
-        .looking_at(focus, Vec3::Y)
+const IRON: Paint = Paint(Finish::Steel, 0x243b42);
+const OAK: Paint = Paint(Finish::Oak, 0xbd723e);
+const DARK: Paint = Paint(Finish::Oak, 0x693b2a);
+const TEAL: Paint = Paint(Finish::Enamel, 0x15575a);
+const TILE: Paint = Paint(Finish::Porcelain, 0x49847c);
+const RED: Paint = Paint(Finish::Enamel, 0xc23723);
+const LINEN: Paint = Paint(Finish::Canvas, 0xf1ddba);
+const PLASTER: Paint = Paint(Finish::Concrete, 0xffebc6);
+const GOLD: Paint = BRASS.tint(0xffce76);
+const fn v(x: f32, y: f32, z: f32) -> Vec3 {
+    Vec3::new(x, y, z)
 }
+
+// The tour follows the cutaway left to right. Only the four work orders
+// have a Room in the simulation and change their fittings over time.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Space {
+    Dispatch,
+    Briefing,
+    Archive,
+    Project(Room),
+    Infirmary,
+    Evidence,
+}
+
+const PLAN: [Space; 9] = [
+    Space::Dispatch,
+    Space::Briefing,
+    Space::Archive,
+    Space::Project(Room::Quarters),
+    Space::Infirmary,
+    Space::Project(Room::Workshop),
+    Space::Project(Room::Laboratory),
+    Space::Evidence,
+    Space::Project(Room::Containment),
+];
+pub(super) const VIEWS: usize = 1 + PLAN.len();
+
+const HALF_WIDTH: f32 = 8.4;
+const BAY_WIDTH: f32 = HALF_WIDTH * 2. / 3.;
+const EXTENT: Vec2 = Vec2::new(18., 11.4);
+const MID_HEIGHT: f32 = 0.3;
+
+fn bay_height(i: usize) -> f32 {
+    if i < 3 { 3.56 } else { 3. }
+}
+
+fn bay(i: usize) -> Vec3 {
+    v(
+        ((i % 3) as f32 - 1.) * BAY_WIDTH,
+        1.5 - 3. * (i / 3) as f32,
+        0.,
+    )
+}
+
+/// The picture beside a stop's caption. The first stop is the whole building.
+pub(super) fn mark(index: usize) -> Mark {
+    let Some(space) = index.checked_sub(1).and_then(|i| PLAN.get(i)) else {
+        return Mark::Crest(Crest::Vigil);
+    };
+    Mark::Symbol(match *space {
+        Space::Dispatch => Symbol::DispatchRoom,
+        Space::Briefing => Symbol::BriefingRoom,
+        Space::Archive => Symbol::ArchiveRoom,
+        Space::Project(room) => Symbol::room(room),
+        Space::Infirmary => Symbol::InfirmaryRoom,
+        Space::Evidence => Symbol::EvidenceRoom,
+    })
+}
+
+// A visit opens an existing desk. No tour key orders work or advances time.
+pub(super) enum Desk {
+    Mail,
+    Staff,
+    Restoration,
+    Lab,
+    Catalogue,
+}
+pub(super) fn desk(c: &Campaign, index: usize) -> (String, Option<(Desk, &'static str)>) {
+    if index == 0 {
+        return ("Headquarters".into(), None);
+    }
+    let plural = |n: usize| if n == 1 { "" } else { "s" };
+    let caption = match PLAN[index - 1] {
+        Space::Dispatch => return ("Dispatch".into(), Some((Desk::Mail, "Mail"))),
+        Space::Briefing => {
+            let n = c
+                .districts()
+                .iter()
+                .filter(|d| c.incident(d.id).is_some())
+                .count();
+            format!(
+                "Briefing room   ·   {n} district{} with active incidents",
+                plural(n)
+            )
+        }
+        Space::Archive => "Archive   ·   Seal intact".into(),
+        Space::Infirmary => {
+            let n = c
+                .roster()
+                .members()
+                .iter()
+                .filter(|m| m.ready_day > c.day())
+                .count();
+            format!("Infirmary   ·   {n} agent{} recovering", plural(n))
+        }
+        Space::Evidence => {
+            let n = c
+                .catalogue()
+                .iter()
+                .filter(|entry| entry.file.is_some())
+                .count();
+            format!("Evidence office   ·   {n} creature file{}", plural(n))
+        }
+        Space::Project(room) => {
+            let link = match room {
+                Room::Quarters => (Desk::Staff, "Staff files"),
+                Room::Workshop => (Desk::Restoration, "Work orders"),
+                Room::Laboratory => (Desk::Lab, "Evidence"),
+                Room::Containment => (Desk::Catalogue, "Daybook"),
+            };
+            let detail = match c.headquarters().status(room, c.day()) {
+                RoomStatus::Available => "Awaiting restoration".into(),
+                RoomStatus::Restoring(days) => {
+                    format!("Work in progress   ·   {} left", super::days_text(days))
+                }
+                RoomStatus::Sealed(r) => format!("Needs {}", r.name()),
+                RoomStatus::Open if room == Room::Quarters && c.opening_file().is_some() => {
+                    "Tomas’s bunk is empty".into()
+                }
+                RoomStatus::Open => "Open".into(),
+            };
+            return (format!("{}   ·   {detail}", room.name()), Some(link));
+        }
+    };
+    (caption, None)
+}
+
+pub(super) fn ledger_width(size: Vec2) -> f32 {
+    (size.x * 0.31).clamp(265., 372.)
+}
+pub(super) fn staff_width(size: Vec2, knacks: bool, margin: f32) -> f32 {
+    if knacks {
+        (size.x * 0.4)
+            .clamp(360., 506.)
+            .min((size.x - ledger_width(size) - 3. * margin).max(0.))
+    } else {
+        (size.x * 0.32).clamp(278., 352.)
+    }
+}
+
+// Fit the nearest face, including the cornice, inside the space between the two sheets.
+// A tour puts its controls below the model and frames one bay at a time.
+pub(super) fn camera(size: Vec2, page: OfficePage) -> Transform {
+    let margin = if size.x < 985. || size.y < 625. {
+        8.
+    } else {
+        16.
+    };
+    let focal = 0.5 * size.y.max(1.) / (PerspectiveProjection::default().fov * 0.5).tan();
+    let centre = up(MID_HEIGHT);
+    let full = EXTENT + Vec2::splat(0.24);
+    let (width, height, shift, origin, span) = match page {
+        OfficePage::Rooms(n) => {
+            let (origin, span) = if n == 0 {
+                (centre, full)
+            } else {
+                let h = bay_height(n - 1);
+                (
+                    bay(n - 1) + up(h * 0.5),
+                    Vec2::new(BAY_WIDTH + 0.18, h + 0.3),
+                )
+            };
+            (
+                size.x - 2. * margin,
+                size.y - 108.,
+                Vec2::new(0., -42.),
+                origin,
+                span,
+            )
+        }
+        _ => {
+            let left = ledger_width(size) + 2. * margin;
+            let right = staff_width(size, page == OfficePage::Knacks, margin) + 2. * margin;
+            (
+                size.x - left - right,
+                size.y - 2. * margin,
+                Vec2::new((left - right) * 0.5, 0.),
+                centre,
+                full,
+            )
+        }
+    };
+    // Cap the pullback when the two sheets touch at very narrow widths.
+    let distance = ((span.x / width.max(1.)).max(span.y / height.max(1.)) * focal + 1.98).min(106.);
+    let offset = v(-shift.x, shift.y, 0.) * (distance / focal);
+    let aim = CENTRE + origin + offset;
+    let tilt = if matches!(page, OfficePage::Rooms(1..)) {
+        0.105
+    } else {
+        0.026
+    };
+    Transform::from_translation(aim + v(0., tilt, 1.) * distance).looking_at(aim, Vec3::Y)
+}
+
+#[derive(Component, Clone, Copy)]
+pub(super) enum Layer {
+    Building,
+    Packed(Room),
+    Repairs(Room),
+    Open(Room),
+    Keepsake,
+}
+
+impl Layer {
+    fn visible(self, c: &Campaign, screen: Screen) -> bool {
+        let status = |r| c.headquarters().status(r, c.day());
+        match self {
+            Self::Building => screen == Screen::Office,
+            Self::Packed(r) => status(r) != RoomStatus::Open,
+            Self::Repairs(r) => matches!(status(r), RoomStatus::Restoring(_)),
+            Self::Open(r) => status(r) == RoomStatus::Open,
+            Self::Keepsake => {
+                c.opening_file().is_some() && status(Room::Quarters) == RoomStatus::Open
+            }
+        }
+    }
+}
+
+// This camera also shows the streets and missions. Only remove the glow we own.
+#[derive(Component)]
+pub(super) struct OfficeGlow;
+
 pub(super) fn update(
     city: Res<CityLayer>,
-    mut doors: Query<(&Shutter, &mut Visibility)>,
-    mut rooms: Query<(&Contents, &mut Visibility), Without<Shutter>>,
+    selection: Res<Selection>,
+    mut layers: Query<(&Layer, &mut Visibility)>,
+    mut commands: Commands,
+    cameras: Query<(Entity, Has<Bloom>, Has<OfficeGlow>), With<Camera3d>>,
 ) {
-    if !city.is_changed() {
-        return;
+    if selection.is_changed() {
+        for (camera, bloom, ours) in &cameras {
+            if selection.screen == Screen::Office && !bloom {
+                commands.entity(camera).insert((
+                    OfficeGlow,
+                    Bloom {
+                        intensity: 0.085,
+                        low_frequency_boost: 0.37,
+                        ..Bloom::OLD_SCHOOL
+                    },
+                ));
+            } else if selection.screen != Screen::Office && ours {
+                commands.entity(camera).remove::<(OfficeGlow, Bloom)>();
+            }
+        }
     }
-    let open = |room| {
-        city.campaign
-            .headquarters()
-            .status(room, city.campaign.day())
-            == RoomStatus::Open
-    };
-    for (door, mut visible) in &mut doors {
-        *visible = if open(door.0) {
-            Visibility::Hidden
-        } else {
-            Visibility::Inherited
-        };
-    }
-    for (room, mut visible) in &mut rooms {
-        *visible = if open(room.0) {
-            Visibility::Inherited
-        } else {
-            Visibility::Hidden
-        };
+    if city.is_changed() || selection.is_changed() {
+        for (&layer, mut vis) in &mut layers {
+            vis.set_if_neq(if layer.visible(&city.campaign, selection.screen) {
+                Visibility::Inherited
+            } else {
+                Visibility::Hidden
+            });
+        }
     }
 }
 
@@ -56,195 +293,281 @@ pub(super) fn build(
     root: Entity,
     meshes: &mut Assets<Mesh>,
     mut material: impl FnMut(Finish) -> Handle<StandardMaterial>,
+    mist: Handle<StandardMaterial>,
 ) {
-    let v = Vec3::new;
-    let mut structure = Batch::default();
-    structure.block(v(0., 0., -2.06), v(42., 30., 0.8), 0., IRON);
-    for (i, room) in [None, None]
-        .into_iter()
-        .chain(Room::ALL.map(Some))
-        .enumerate()
-    {
-        let p = v(
-            if i % 2 == 0 { -2.81 } else { 2.81 },
-            1.5 - 3. * (i / 2) as f32,
-            0.,
-        );
-        let m = &mut structure;
-        m.block(p + up(1.5) - Vec3::Z * 1.49, v(5.61, 3., 0.3), 0., PLASTER);
-        m.block(p, v(5.63, 0.27, 3.2), 0., SHADE);
-        m.block(p + v(0., 0., 1.62), v(5.62, 0.11, 0.13), 0., BRASS);
-        m.block(p + up(3.), v(5.64, 0.3, 3.2), 0., IRON);
-        for s in [-1., 1.] {
-            let side = p + Vec3::X * 2.65 * s;
-            m.block(side + up(1.50), v(0.28, 3., 3.24), 0., PLASTER);
-            for h in [0.2, 2.66] {
-                m.block(side + up(h), v(0.42, 0.21, 3.35), 0., SHADE);
-            }
-            m.beam(
-                side + v(0., 2.1, 1.46),
-                side + v(-s * 0.86, 2.87, 1.46),
-                0.23,
-                PLASTER,
-            );
-            for j in 0..3 {
-                m.block(
-                    p + v(2.26 * s, 1.46, -1.06 + j as f32 * 0.21),
-                    v(0.115, 2.8, 0.115),
-                    0.,
-                    BRASS,
-                );
-            }
-        }
-        for j in -2..=2 {
-            let x = j as f32 * 0.92;
-            m.block(p + v(x, 2.47, -1.27), v(0.83, 0.38, 0.12), 0., TEAL);
-            m.block(p + v(x, 2.47, -1.18), v(0.035, 0.38, 0.05), 0., BRASS);
-        }
-        m.block(p + up(2.72), v(2.43, 0.12, 0.47), 0., IRON);
-        m.block(p + up(2.64), v(2.16, 0.05, 0.34), 0., LIGHT);
-        commands.spawn((
+    let building = commands
+        .spawn((
             ChildOf(root),
-            Transform::from_translation(CENTRE + p + v(0., 2.4, 0.64)),
-            PointLight {
-                intensity: 64000.,
-                range: 4.2,
-                color: Color::srgb(1., 0.74, 0.42),
-                ..default()
-            },
-        ));
-        if i == 0 {
-            // Dispatch counter, pigeonholes and green-shaded desk lamps.
-            for j in 0..7 {
-                for k in 0..4 {
-                    let drawer = p + v(j as f32 * 0.54 - 1.62, 0.39 + k as f32 * 0.44, -0.94);
-                    m.block(drawer, v(0.52, 0.42, 0.58), 0., OAK);
-                    m.block(drawer + Vec3::Z * 0.3, v(0.21, 0.065, 0.046), 0., BRASS);
-                }
-            }
-            m.block(p + v(0., 0.51, 0.62), v(3.84, 0.77, 0.8), 0., TEAL);
-            m.block(p + v(0., 0.93, 0.62), v(4., 0.093, 0.92), 0., OAK);
-            for x in [-1.37, 1.37] {
-                let foot = p + v(x, 0.97, 0.6);
-                m.disk(foot, 0.034, 0.38, BRASS);
-                m.drum(foot + up(0.38), 0.24, 0.14, 0.15, 12, JADE);
-                m.block(
-                    foot + v(-0.42, 0.039, 0.1),
-                    v(0.36, 0.08, 0.51),
-                    0.24,
-                    IVORY,
-                );
-            }
-            continue;
-        }
-        let mut shutter = Batch::default();
-        for j in 0..12 {
-            let x = j as f32 * 0.405 - 2.225;
-            shutter.block(
-                p + v(x, 1.48, 1.13),
-                v(0.399, 2.65, 0.19),
-                0.,
-                if i == 1 { TEAL } else { IRON },
-            );
-        }
-        for h in [0.34, 2.58] {
-            shutter.block(p + v(0., h, 1.27), v(4.92, 0.09, 0.11), 0., BRASS);
-        }
-        for s in [-1., 1.] {
-            shutter.beam(
-                p + v(s * 1.97, 0.52, 1.34),
-                p + v(-s * 1.97, 2.39, 1.34),
-                0.12,
-                if i == 1 { CLAY } else { SHADE },
-            );
-        }
-        shutter.block(p + v(0., 1.48, 1.45), v(0.65, 0.65, 0.13), 0., BRASS);
-        shutter.block(
-            p + v(0., 1.48, 1.53),
-            v(0.46, 0.46, 0.08),
-            0.,
-            if i == 1 { CLAY } else { TEAL },
-        );
-        for (finish, mesh) in shutter.surfaces() {
-            let mut e = commands.spawn((
-                ChildOf(root),
-                Transform::from_translation(CENTRE),
-                Mesh3d(meshes.add(mesh)),
-                MeshMaterial3d(material(finish)),
-            ));
-            if let Some(r) = room {
-                e.insert(Shutter(r));
-            }
-        }
-        if let Some(r) = room {
-            let mut contents = Batch::default();
-            furnish(&mut contents, p, r);
-            for (finish, mesh) in contents.surfaces() {
-                commands.spawn((
-                    ChildOf(root),
-                    Transform::from_translation(CENTRE),
-                    Mesh3d(meshes.add(mesh)),
-                    MeshMaterial3d(material(finish)),
-                    Contents(r),
-                    Visibility::Hidden,
-                ));
-            }
-        }
-    }
-    for (finish, mesh) in structure.surfaces() {
-        commands.spawn((
-            ChildOf(root),
+            Layer::Building,
             Transform::from_translation(CENTRE),
-            Mesh3d(meshes.add(mesh)),
-            MeshMaterial3d(material(finish)),
+            Visibility::Hidden,
+        ))
+        .id();
+    let mut mount = |at: Vec3, mut batch: Batch, layer: Option<Layer>, lighting: &[lamps::Lamp]| {
+        if at != Vec3::ZERO {
+            // Recess the fittings into the same shadow as the surrounding masonry.
+            batch.shade_vertices(building::recess);
+        }
+        let mut group = commands.spawn((
+            ChildOf(building),
+            Transform::from_translation(at),
+            Visibility::Inherited,
         ));
+        if let Some(layer) = layer {
+            group.insert((layer, Visibility::Hidden));
+        }
+        group.with_children(|p| {
+            for (finish, mesh) in batch.surfaces() {
+                p.spawn((Mesh3d(meshes.add(mesh)), MeshMaterial3d(material(finish))));
+            }
+            for light in lighting {
+                p.spawn(light.bundle());
+            }
+        });
+        group.id()
+    };
+    mount(Vec3::ZERO, building::frame(), None, &[]);
+    let mut fittings = Vec::new();
+    for (i, space) in PLAN.into_iter().enumerate() {
+        let p = bay(i);
+        mount(p, building::interior(i), None, &[]);
+        let group = match space {
+            Space::Dispatch => mount(p, rooms::dispatch(), None, lamps::DISPATCH),
+            Space::Briefing => mount(p, services::briefing(), None, lamps::BRIEFING),
+            Space::Archive => mount(p, rooms::archive(), None, lamps::ARCHIVE),
+            Space::Infirmary => mount(p, services::infirmary(), None, lamps::INFIRMARY),
+            Space::Evidence => mount(p, services::evidence(), None, lamps::EVIDENCE),
+            Space::Project(room) => {
+                mount(p, building::packed(i), Some(Layer::Packed(room)), &[]);
+                mount(
+                    p,
+                    building::repairs(),
+                    Some(Layer::Repairs(room)),
+                    lamps::WORK,
+                );
+                if room == Room::Quarters {
+                    mount(p, rooms::keepsake(), Some(Layer::Keepsake), &[]);
+                }
+                mount(
+                    p,
+                    rooms::furnish(room),
+                    Some(Layer::Open(room)),
+                    lamps::restored(room),
+                )
+            }
+        };
+        fittings.push((space, group));
+    }
+    // Moving parts inherit the same visibility as the fixture they belong to.
+    activity::install(commands, meshes, material(Finish::Enamel), mist, &fittings);
+}
+
+// Raised roundels face the front of the cutaway.
+fn round(m: &mut Batch, p: Vec3, r: f32, paint: Paint) {
+    let point = |i: usize| {
+        let a = i as f32 * TAU / 32.;
+        p + v(a.cos(), a.sin(), 0.) * r
+    };
+    for i in 0..32 {
+        m.quad([p, point(i), point(i + 1), p], paint);
     }
 }
-fn furnish(m: &mut Batch, p: Vec3, room: Room) {
-    let v = Vec3::new;
-    for x in [-1.34, 1.34] {
-        let p = p + Vec3::X * x;
-        match room {
-            Room::Quarters => {
-                for h in [0.48, 1.56] {
-                    m.block(p + up(h), v(1.56, 0.12, 2.12), 0., IRON);
-                    m.block(p + up(h + 0.14), v(1.42, 0.18, 2.), 0., TEAL);
-                    m.block(p + v(0., h + 0.26, -0.69), v(1.15, 0.12, 0.45), 0., IVORY);
-                }
-                for s in [-1., 1.] {
-                    m.block(p + v(s * 0.73, 1., 0.99), v(0.08, 1.85, 0.09), 0., BRASS);
-                }
+fn pendant(m: &mut Batch, x: f32, y: f32, paint: Paint) {
+    let p = v(x, y, -0.16);
+    m.disk(p, 0.022, 2.88 - y, BRASS);
+    m.drum(p, 0.24, 0.068, 0.16, 16, paint);
+    m.disk(p - up(0.03), 0.235, 0.036, GOLD);
+    m.drum(p - up(0.104), 0.072, 0.156, 0.076, 12, LIGHT);
+}
+fn crate_box(m: &mut Batch, p: Vec3, w: f32) {
+    m.block(p + up(0.32), v(w, 0.62, 0.7), 0., OAK);
+    for sign in [-1., 1.] {
+        m.block(
+            p + v(0., 0.32 + 0.26 * sign, 0.37),
+            v(w, 0.075, 0.07),
+            0.,
+            DARK,
+        );
+        m.block(
+            p + v((w * 0.5 - 0.06) * sign, 0.32, 0.375),
+            v(0.09, 0.6, 0.08),
+            0.,
+            DARK,
+        );
+    }
+    m.beam(
+        p + v(-w * 0.42, 0.08, 0.39),
+        p + v(w * 0.42, 0.56, 0.39),
+        0.08,
+        DARK,
+    );
+    m.block(
+        p + v(w * 0.23, 0.24, 0.373),
+        v(0.18, 0.14, 0.036),
+        0.,
+        IVORY,
+    );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn leaving_headquarters_removes_only_the_glow_added_by_the_office() {
+        let mut app = App::new();
+        app.insert_resource(CityLayer::prototype())
+            .init_resource::<Selection>()
+            .add_systems(Update, update);
+        let shared = app.world_mut().spawn(Camera3d::default()).id();
+        let already_lit = app
+            .world_mut()
+            .spawn((Camera3d::default(), Bloom::NATURAL))
+            .id();
+
+        app.world_mut().resource_mut::<Selection>().screen = Screen::Office;
+        app.update();
+        assert!(app.world().entity(shared).contains::<Bloom>());
+        assert!(!app.world().entity(already_lit).contains::<OfficeGlow>());
+
+        app.world_mut().resource_mut::<Selection>().screen = Screen::Map;
+        app.update();
+        assert!(!app.world().entity(shared).contains::<Bloom>());
+        assert!(!app.world().entity(shared).contains::<OfficeGlow>());
+        assert!(app.world().entity(already_lit).contains::<Bloom>());
+    }
+
+    #[test]
+    fn work_order_changes_the_furniture_only_when_the_crew_finishes() {
+        let (mut c, _) = Campaign::prototype();
+        let room = Room::Quarters;
+        let visible = |c: &Campaign| {
+            [
+                Layer::Packed(room),
+                Layer::Repairs(room),
+                Layer::Open(room),
+                Layer::Keepsake,
+            ]
+            .map(|layer| layer.visible(c, Screen::Office))
+        };
+        assert_eq!(visible(&c), [true, false, false, false]);
+        c.restore(room).unwrap();
+        assert_eq!(visible(&c), [true, true, false, false]);
+        c.wait().unwrap();
+        assert_eq!(visible(&c), [false, false, true, false]);
+        assert!(!desk(&c, 4).0.contains("Tomas"));
+        assert!(!Layer::Building.visible(&c, Screen::Map));
+
+        let mut opening = Campaign::opening(sim::city::PROTOTYPE_SEED);
+        let plan = opening.mission().unwrap();
+        let mut state = opening.start_operation(plan);
+        let withdraw = sim::battle::Command::Abandon {
+            unit: sim::turn::UnitId(1),
+        };
+        sim::replay::apply(&mut state, &sim::replay::Command::Battle(withdraw)).unwrap();
+        opening
+            .debrief(&sim::results::mission_report(&state, plan.context))
+            .unwrap();
+        opening.restore(room).unwrap();
+        assert_eq!(visible(&opening), [true, true, false, false]);
+        opening.wait().unwrap();
+        assert_eq!(visible(&opening), [false, false, true, true]);
+        assert!(desk(&opening, 4).0.contains("Tomas"));
+    }
+
+    #[test]
+    fn the_centre_rooms_follow_the_live_campaign() {
+        use sim::soldiers::{RECOVERY_DAYS, Service};
+        let mut districts = sim::city::prototype_districts();
+        districts.truncate(1);
+        let (mut c, _) = Campaign::new(districts, sim::city::PROTOTYPE_SEED);
+        assert_eq!(
+            desk(&c, 2).0,
+            "Briefing room   ·   1 district with active incidents"
+        );
+        let plan = c.launch(c.districts()[0].id).unwrap();
+        let mut report = sim::results::mission_report(&c.start_operation(plan), plan.context);
+        report.outcome = Some(sim::battle::Outcome::SquadWon);
+        report.field = None;
+        report.soldiers = plan
+            .lineup
+            .unwrap()
+            .members()
+            .enumerate()
+            .map(|(i, s)| Service::returned(s, 0, i == 0))
+            .collect();
+        c.debrief(&report).unwrap();
+        assert_eq!(desk(&c, 5).0, "Infirmary   ·   1 agent recovering");
+        for _ in 0..RECOVERY_DAYS {
+            c.wait().unwrap();
+        }
+        assert_eq!(desk(&c, 5).0, "Infirmary   ·   0 agents recovering");
+    }
+
+    #[test]
+    fn each_floor_divides_the_original_span_into_equal_thirds() {
+        for floor in 0..3 {
+            let [left, centre, right] = [0, 1, 2].map(|col| bay(floor * 3 + col).x);
+            let edges = [-8.4, (left + centre) / 2., (centre + right) / 2., 8.4];
+            for pair in edges.windows(2) {
+                assert!((pair[1] - pair[0] - 5.6).abs() < 0.001);
             }
-            Room::Workshop => {
-                m.block(p + up(0.59), v(1.84, 0.94, 1.38), 0., CLAY);
-                m.block(p + up(1.11), v(2., 0.12, 1.52), 0., IRON);
-                for j in 0..4 {
-                    m.drum(
-                        p + v(-0.65 + j as f32 * 0.43, 1.17, 0.),
-                        0.18,
-                        0.13,
-                        0.38,
-                        8,
-                        BRASS,
+        }
+    }
+
+    #[test]
+    fn cutaway_clears_staff_panels_and_tour_controls() {
+        let mut vertices = Vec::new();
+        for (finish, mesh) in building::frame().surfaces() {
+            // Only the canvas backdrop and ground continue off-screen.
+            if finish != Finish::Canvas {
+                let positions = mesh
+                    .attribute(Mesh::ATTRIBUTE_POSITION)
+                    .unwrap()
+                    .as_float3()
+                    .unwrap();
+                vertices.extend(positions.iter().copied().map(Vec3::from));
+            }
+        }
+        let low = vertices.iter().copied().fold(Vec3::MAX, Vec3::min);
+        let high = vertices.iter().copied().fold(Vec3::MIN, Vec3::max);
+        let ratio = (high.x - low.x) / (high.y - low.y);
+        // The restored study spans roughly 1050 by 664 pixels from eaves to feet.
+        assert!((1.54..1.62).contains(&ratio), "cutaway proportions {ratio}");
+        for (w, h) in [
+            (800., 600.),
+            (960., 540.),
+            (1024., 768.),
+            (1280., 720.),
+            (1440., 810.),
+            (1920., 1080.),
+        ] {
+            let size = Vec2::new(w, h);
+            let margin = if w < 985. { 8. } else { 16. };
+            for page in [OfficePage::Roster, OfficePage::Knacks, OfficePage::Rooms(0)] {
+                let view = camera(size, page).to_matrix().inverse();
+                let focal = h * 0.5 / (PerspectiveProjection::default().fov * 0.5).tan();
+                let (left, right, bottom) = if page == OfficePage::Rooms(0) {
+                    (margin, w - margin, h - 84.)
+                } else {
+                    (
+                        ledger_width(size) + margin,
+                        w - staff_width(size, page == OfficePage::Knacks, margin) - margin,
+                        h,
+                    )
+                };
+                for &vertex in &vertices {
+                    let p = view.transform_point3(CENTRE + vertex);
+                    let px = w * 0.5 - p.x * focal / p.z;
+                    let py = h * 0.5 + p.y * focal / p.z;
+                    assert!(
+                        (left..right).contains(&px),
+                        "{w}x{h} at {px}, expected {left} to {right}"
                     );
-                }
-            }
-            Room::Laboratory => {
-                m.block(p + up(0.64), v(1.95, 1., 1.29), 0., IVORY);
-                for j in 0..3 {
-                    let f = p + v(j as f32 * 0.58 - 0.58, 1.14, 0.);
-                    m.disk(f, 0.225, 0.8, GLASS);
-                    m.disk(f + up(0.78), 0.24, 0.07, LIGHT);
-                }
-            }
-            Room::Containment => {
-                m.disk(p + up(0.1), 0.93, 0.27, IRON);
-                m.disk(p + up(0.37), 0.77, 1.76, GLASS);
-                for h in [0.48, 1.9, 2.12] {
-                    m.disk(p + up(h), 0.89, 0.13, BRASS);
-                }
-                for (_, a) in super::skyline::angles(8) {
-                    m.disk(p + up(0.38) + radial(a) * 0.78, 0.055, 1.74, IRON);
+                    assert!(
+                        (0.0..bottom).contains(&py),
+                        "{w}x{h} at {py}, expected above {bottom}"
+                    );
                 }
             }
         }

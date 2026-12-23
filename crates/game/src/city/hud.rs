@@ -7,12 +7,16 @@ use super::{
 use crate::controls::{Bind, DISTRICTS};
 use crate::keycap::{self, ENTER, ESC, KeyButton, Keycap};
 use crate::results::{FactionNames, MissionResults};
+use crate::symbols::{Crest, Mark, Symbol, Symbols};
 use bevy::prelude::*;
 use sim::sites::Building;
 mod files;
+mod standing;
+pub use files::Bookmarks;
+pub(super) use files::{Topic, adjacent_topic};
 use sim::soldiers::SoldierId;
 use sim::{
-    city::{Campaign, CityEvent, District},
+    city::{Campaign, CityEvent, District, Incident},
     disclosure::{
         Filing, PANORAMA_CREDIT, PAX_ASSISTANCE, Route, SENATE_PROTECTION, SENATE_STIPEND, Support,
     },
@@ -43,12 +47,16 @@ pub(super) enum Screen {
     File(Building),
 }
 
-#[derive(Default, Copy, Clone, PartialEq, Eq)]
+#[derive(Default, Copy, Clone, PartialEq, Eq, Debug)]
 pub(super) enum OfficePage {
     #[default]
     Roster,
+    Returnees,
     Knacks,
+    Rooms(usize),
+    Laboratory,
     Memorial(usize),
+    Catalogue(files::Topic),
     Person(SoldierId),
     History(SoldierId, usize),
 }
@@ -113,9 +121,16 @@ pub(super) enum Action {
     Toggle(SoldierId),
     Deploy,
     Memorial,
+    Catalogue(files::Topic),
     History(SoldierId, usize),
     Personnel(SoldierId),
     Roster,
+    Rooms,
+    Visit,
+    Laboratory,
+    Returnees,
+    ScreenPatients,
+    AssessExposure,
     StudyHeatOrgan,
     StudyVatborn,
     Specimen(sim::city::SpecimenChoice),
@@ -178,8 +193,24 @@ fn plate(node: Node) -> impl Bundle {
     )
 }
 
+impl Mark {
+    fn recipient(route: Route) -> Option<Self> {
+        use sim::sites::{PANORAMA, PAX, SENATE};
+        match route {
+            Route::Pax => Self::of(PAX),
+            Route::Panorama => Self::of(PANORAMA),
+            Route::Senate => Self::of(SENATE),
+            Route::Suppress => Some(Self::Symbol(Symbol::Suppress)),
+            Route::Publish => Some(Self::Symbol(Symbol::Publish)),
+        }
+    }
+}
+
 struct Layout {
+    portraits: crate::portraits::Portraits,
     icons: crate::knack_icons::KnackIcons,
+    pictures: Option<AssetServer>,
+    symbols: Symbols,
     keys: crate::controls::Bindings,
     size: Vec2,
     margin: f32,
@@ -202,8 +233,55 @@ impl Layout {
             TextColor(color),
         )
     }
+    fn mark(&self, p: &mut ChildSpawnerCommands, mark: Mark, size: f32, color: Color) {
+        self.symbols.mark(p, mark, size, color);
+    }
+
+    /// A line of text that opens with the symbol for what it counts.
+    fn tally(
+        &self,
+        p: &mut ChildSpawnerCommands,
+        symbol: Symbol,
+        text: impl Into<String>,
+        size: f32,
+        color: Color,
+        bold: bool,
+    ) {
+        self.noted(p, Some(Mark::Symbol(symbol)), text, size, color, bold);
+    }
+
+    /// A line of text that opens with a picture, if there is one for it.
+    fn noted(
+        &self,
+        p: &mut ChildSpawnerCommands,
+        mark: Option<Mark>,
+        text: impl Into<String>,
+        size: f32,
+        color: Color,
+        bold: bool,
+    ) {
+        p.spawn(row(4.)).with_children(|p| {
+            if let Some(mark) = mark {
+                self.mark(p, mark, size + 2., color);
+            }
+            p.spawn(self.label(text, size, color, bold));
+        });
+    }
+
     fn button(&self, parent: &mut ChildSpawnerCommands, action: Action, text: impl Into<String>) {
+        self.choice(parent, action, text, None);
+    }
+
+    /// A button with a picture between its key and its words.
+    fn choice(
+        &self,
+        parent: &mut ChildSpawnerCommands,
+        action: Action,
+        text: impl Into<String>,
+        mark: Option<Mark>,
+    ) {
         let key = match action {
+            Action::Rooms if self.size.x >= 1100. => Some(ENTER),
             Action::Playtests if self.size.x > 1080. => Some(ENTER),
             Action::Office if self.size.x > 1140. => Some(self.keys.key(Bind::Office).into()),
             Action::Mail if self.size.x > 1140. => Some(self.keys.key(Bind::Mail).into()),
@@ -221,12 +299,14 @@ impl Layout {
                 .iter()
                 .position(|&r| r == route)
                 .map(|i| self.keys.key(DISTRICTS[i]).into()),
+            Action::Returnees => Some(self.keys.key(Bind::One).into()),
+            Action::ScreenPatients | Action::AssessExposure => Some(ENTER),
             Action::Deploy | Action::Debrief(Disclosure::Suppress) => Some(ENTER),
             Action::Debrief(Disclosure::Selective) => Some(self.keys.key(Bind::Two).into()),
             Action::Debrief(Disclosure::Publish) => Some(self.keys.key(Bind::Three).into()),
             _ => None,
         };
-        self.control(parent, action, text, key);
+        self.marked(parent, action, text, key, mark);
     }
 
     fn control(
@@ -235,6 +315,17 @@ impl Layout {
         action: Action,
         text: impl Into<String>,
         key: Option<Keycap>,
+    ) {
+        self.marked(parent, action, text, key, None);
+    }
+
+    fn marked(
+        &self,
+        parent: &mut ChildSpawnerCommands,
+        action: Action,
+        text: impl Into<String>,
+        key: Option<Keycap>,
+        mark: Option<Mark>,
     ) {
         let primary = matches!(
             action,
@@ -266,12 +357,11 @@ impl Layout {
                         keycap::cap(p, &self.bold, key);
                     }
                 }
-                p.spawn(self.label(
-                    text,
-                    if primary { 17. } else { 15. },
-                    if primary { INK } else { WHITE },
-                    true,
-                ));
+                let color = if primary { INK } else { WHITE };
+                if let Some(mark) = mark {
+                    self.mark(p, mark, if self.small { 18. } else { 22. }, color);
+                }
+                p.spawn(self.label(text, if primary { 17. } else { 15. }, color, true));
             });
     }
 
@@ -310,9 +400,12 @@ impl Layout {
                 }
                 p.spawn(self.label("DAYMARK", 25., WHITE, true));
                 p.spawn(self.label(format!("Day {}", c.day()), 17., GOLD, true));
-                p.spawn(self.label(format!("Funding  {}", c.funding()), 16., MINT, true));
+                let funds = format!("Funding  {}", c.funding());
+                self.tally(p, Symbol::Funds, funds, 16., MINT, true);
                 if self.size.x > 900. {
-                    p.spawn(self.label(
+                    self.tally(
+                        p,
+                        Symbol::Secrecy,
                         format!("Secrecy  {}", c.secrecy()),
                         16.,
                         if c.secrecy() <= sim::pressure::PANIC_LEVEL {
@@ -321,7 +414,7 @@ impl Layout {
                             WHITE
                         },
                         true,
-                    ));
+                    );
                 }
             });
         commands
@@ -457,7 +550,9 @@ impl Layout {
         let (status, tint) = if let Some(days) = closed {
             (format!("Closed  {days}d"), CORAL)
         } else if let Some(a) = incident {
-            if a.third_shift.is_some() {
+            if a.early_ward.is_some() {
+                (format!("Early Ward · {}d", a.days_left), MINT)
+            } else if a.third_shift.is_some() {
                 (format!("B42 · {}d", a.days_left), MINT)
             } else if a.two_taps.is_some() {
                 (format!("Two Taps · {}d", a.days_left), MINT)
@@ -477,7 +572,7 @@ impl Layout {
             } else if a.days_left == 1 {
                 ("Due today".to_owned(), CORAL)
             } else {
-                (format!("Incident  {}d", a.days_left), GOLD)
+                (format!("{}d", a.days_left), GOLD)
             }
         } else {
             ("Quiet".to_owned(), MUTED)
@@ -550,20 +645,31 @@ impl Layout {
             ))
             .with_children(|p| {
                 keycap::cap(p, &self.bold, self.keys.key(DISTRICTS[i]));
+                if let Some(crest) = Crest::of(d.owner) {
+                    p.spawn(
+                        self.symbols
+                            .crest(crest, if self.small { 24. } else { 32. }),
+                    );
+                }
                 p.spawn(column(2.)).with_children(|p| {
                     p.spawn(self.label(d.name, 17., if selected { MINT } else { WHITE }, true));
                     p.spawn(row(9.)).with_children(|p| {
-                        p.spawn(self.label(status, 13., tint, true));
-                        p.spawn(self.label(
-                            format!("Heat {heat}"),
-                            13.,
-                            if heat >= c.press_threshold() {
-                                CORAL
-                            } else {
-                                MUTED
-                            },
-                            false,
-                        ));
+                        p.spawn(row(5.)).with_children(|p| {
+                            if let Some(a) = incident.filter(|_| closed.is_none()) {
+                                let symbol = incident_symbol(c, d.id, a);
+                                p.spawn(self.symbols.symbol(symbol, 18., tint));
+                            }
+                            p.spawn(self.label(status, 13., tint, true));
+                        });
+                        let hot = if heat >= c.press_threshold() {
+                            CORAL
+                        } else {
+                            MUTED
+                        };
+                        p.spawn(row(4.)).with_children(|p| {
+                            p.spawn(self.symbols.symbol(Symbol::Heat, 15., hot));
+                            p.spawn(self.label(heat.to_string(), 13., hot, false));
+                        });
                     });
                 });
             });
@@ -636,7 +742,9 @@ impl Layout {
             };
             format!(
                 "{}   /   {} left",
-                if a.third_shift.is_some() {
+                if a.early_ward.is_some() {
+                    "The Early Ward".into()
+                } else if a.third_shift.is_some() {
                     "Below · The Third Shift".into()
                 } else if a.two_taps.is_some() {
                     "Two Taps · Caisson".into()
@@ -675,6 +783,12 @@ impl Layout {
             ..layout
         })
         .with_children(|p| {
+            if let Some(crest) = Crest::of(faction).filter(|_| !narrow) {
+                p.spawn(
+                    self.symbols
+                        .crest(crest, if self.small { 36. } else { 48. }),
+                );
+            }
             p.spawn(column(2.)).with_children(|p| {
                 p.spawn(self.label(
                     incident.map_or_else(|| d.name.to_string(), |a| a.location.building().name()),
@@ -700,24 +814,34 @@ impl Layout {
                     if standing < 0 { CORAL } else { MUTED },
                     false,
                 ));
-                p.spawn(self.label(
-                    format!(
-                        "Spread {} · {}",
-                        conditions.spread,
-                        conditions.district_status()
-                    ),
-                    13.,
-                    if conditions.spread >= sim::pressure::INFILTRATED {
-                        CORAL
-                    } else {
-                        MUTED
-                    },
-                    false,
-                ));
+                // Name the newspaper symbol that the ward labels show alone.
+                let warm = conditions.spread >= sim::pressure::INFILTRATED
+                    || c.heat(d.id) >= c.press_threshold();
+                let tint = if warm { CORAL } else { MUTED };
+                p.spawn(row(4.)).with_children(|p| {
+                    p.spawn(self.symbols.symbol(Symbol::Heat, 14., tint));
+                    p.spawn(self.label(
+                        format!(
+                            "Heat {} · Spread {} · {}",
+                            c.heat(d.id),
+                            conditions.spread,
+                            conditions.district_status()
+                        ),
+                        13.,
+                        tint,
+                        false,
+                    ));
+                });
             });
             p.spawn(column(2.)).with_children(|p| {
                 let tint = if city.refusal.is_some() { CORAL } else { GOLD };
-                p.spawn(self.label(summary, 16., tint, true));
+                p.spawn(row(6.)).with_children(|p| {
+                    if let Some(a) = incident.filter(|_| city.refusal.is_none()) {
+                        let symbol = incident_symbol(c, d.id, a);
+                        p.spawn(self.symbols.symbol(symbol, 20., tint));
+                    }
+                    p.spawn(self.label(summary, 16., tint, true));
+                });
                 p.spawn(self.label(
                     format!(
                         "Secrecy {} · {} · Base fee {}",
@@ -811,11 +935,28 @@ fn projected(size: Vec2, target: Vec3) -> Vec2 {
     size * 0.5 + Vec2::new(p.x, -p.y) * focal / (-p.z)
 }
 
+/// A creature the label already names, or else the contract.
+fn incident_symbol(c: &Campaign, district: sim::heat::DistrictId, a: Incident) -> Symbol {
+    use sim::city::Graft;
+    match a.graft {
+        Some(Graft::Bulwark) => Symbol::Bulwark,
+        Some(Graft::Vatborn) => Symbol::Vatborn,
+        None if a.third_shift.is_none()
+            && a.two_taps.is_none()
+            && a.contact.is_none()
+            && c.stoker_intel(district).is_some() =>
+        {
+            Symbol::Stoker
+        }
+        None => Symbol::contract(a.task),
+    }
+}
+
 fn marker_size(small: bool) -> Vec2 {
     if small {
-        Vec2::new(170., 51.)
+        Vec2::new(184., 51.)
     } else {
-        Vec2::new(202., 63.)
+        Vec2::new(226., 63.)
     }
 }
 
@@ -916,9 +1057,11 @@ pub(super) fn show_city(
     flight: Option<Res<view::Flight>>,
     trial: Option<Res<super::PlayingTrial>>,
     panels: Query<Entity, With<CityPanel>>,
-    icons: Res<crate::knack_icons::KnackIcons>,
+    (icons, symbols): (Res<crate::knack_icons::KnackIcons>, Res<Symbols>),
+    portraits: Res<crate::portraits::Portraits>,
     server: Option<Res<AssetServer>>,
     fonts: Option<Res<Assets<Font>>>,
+    images: Option<Res<Assets<Image>>>,
     mut last: Local<Option<(Vec2, bool)>>,
 ) {
     let size = windows
@@ -953,7 +1096,10 @@ pub(super) fn show_city(
             .unwrap_or_default()
     };
     let ui = Layout {
+        portraits: portraits.assigned(&city.campaign),
         icons: icons.clone(),
+        pictures: server.as_deref().filter(|_| images.is_some()).cloned(),
+        symbols: symbols.clone(),
         keys: bindings.clone(),
         size,
         small,
@@ -1004,27 +1150,17 @@ pub(super) fn show_city(
                                 "Unlock U3 · Vatborn tissue".to_owned(),
                             ),
                         ] {
-                            let mut after = city.campaign.clone();
-                            if after
-                                .file_report(
-                                    report,
-                                    Filing::from_policy(report, Disclosure::Suppress)
-                                        .expect("can always suppress"),
-                                    Some(choice),
-                                )
-                                .is_err()
-                            {
-                                continue;
-                            }
                             let house = sim::prototype_map::BIOTECH_HOUSE;
                             p.spawn(column(3.)).with_children(|p| {
-                                ui.button(p, Action::Specimen(choice), label);
+                                let mark = match choice {
+                                    Return => Mark::of(house),
+                                    Retain => Some(Mark::Symbol(Symbol::Vatborn)),
+                                };
+                                ui.choice(p, Action::Specimen(choice), label, mark);
                                 p.spawn(ui.label(detail, 14., WHITE, true));
                                 p.spawn(ui.label(
                                     format!(
-                                        "Amarant after filing  {} → {}",
-                                        city.campaign.standing(house),
-                                        after.standing(house)
+                                        "Amarant {:+} for custody alone", choice.standing()
                                     ),
                                     14.,
                                     GOLD,
@@ -1087,7 +1223,15 @@ pub(super) fn show_city(
                         _ => "",
                     };
                     p.spawn(column(3.)).with_children(|p| {
-                        ui.button(p, action, label);
+                        let mark = match action {
+                            Action::Recipient(route) => Mark::recipient(route),
+                            // An uneventful report has nothing to suppress.
+                            Action::Debrief(policy) if report.cover_up_cost > 0 => {
+                                Some(Mark::Symbol(Symbol::filing(policy)))
+                            }
+                            _ => None,
+                        };
+                        ui.choice(p, action, label, mark);
                         let choosing = report.has_testimony() && filing == Filing::Account(Disclosure::Selective);
                         if choosing {
                             p.spawn(ui.label("Choose a recipient", 14., GOLD, true));
@@ -1106,20 +1250,10 @@ pub(super) fn show_city(
                                 ),
                             };
                             p.spawn(ui.label(effect, 13., GOLD, false));
-                            let d = route.campaign_standing(report.standing.faction);
-                            let changes = [
-                                ("Host", d.host),
-                                ("Pax", d.pax),
-                                ("Panorama", d.panorama),
-                                ("Senate", d.senate),
-                            ]
-                            .into_iter()
-                            .filter(|(_, value)| *value != 0)
-                            .map(|(who, value)| format!("{who} {value:+}"))
-                            .collect::<Vec<_>>()
-                            .join(" · ");
-                            let changes = if changes.is_empty() { "Standing unchanged".into() } else { changes };
-                            p.spawn(ui.label(changes, 13., WHITE, false));
+                        }
+                        if !choosing {
+                            let changes = standing::forecast(&names, &city.campaign, &after, report.standing.faction);
+                            ui.tally(p, Symbol::Standing, changes, 13., WHITE, false);
                         }
                         for event in &events {
                             if let CityEvent::SupportSettled { support, saved } = *event {
@@ -1133,16 +1267,15 @@ pub(super) fn show_city(
                                 p.spawn(ui.label(credit, 13., MINT, false));
                             }
                         }
-                        p.spawn(ui.label(
-                            if choosing {
-                                format!("Filing {charge} · Heat +{heat}")
+                        p.spawn(row(9.)).with_children(|p| {
+                            let money = if choosing {
+                                format!("Filing {charge}")
                             } else {
-                                format!("Filing {charge} · Pay +{payment} · Heat +{heat}")
-                            },
-                            14.,
-                            WHITE,
-                            false,
-                        ));
+                                format!("Filing {charge} · Pay +{payment}")
+                            };
+                            ui.tally(p, Symbol::Funds, money, 14., WHITE, false);
+                            ui.tally(p, Symbol::Heat, format!("Heat +{heat}"), 14., WHITE, false);
+                        });
                         if !choosing {
                             p.spawn(ui.label(
                                 format!(
@@ -1160,16 +1293,12 @@ pub(super) fn show_city(
                                 true,
                             ));
                         }
-                        p.spawn(ui.label(
-                            format!(
-                                "Secrecy {} · Spread {}",
-                                after.secrecy(),
-                                after.conditions(plan.district).spread
-                            ),
-                            14.,
-                            GOLD,
-                            false,
-                        ));
+                        p.spawn(row(9.)).with_children(|p| {
+                            let secrecy = format!("Secrecy {}", after.secrecy());
+                            ui.tally(p, Symbol::Secrecy, secrecy, 14., GOLD, false);
+                            let spread = after.conditions(plan.district).spread;
+                            ui.tally(p, Symbol::Spread, format!("Spread {spread}"), 14., GOLD, false);
+                        });
                         if after.victory_fee() < city.campaign.victory_fee() {
                             p.spawn(ui.label(
                                 format!("Alarm · Next base fee {}", after.victory_fee()),
@@ -1195,8 +1324,26 @@ pub(super) fn show_city(
         return;
     }
     if selection.screen == Screen::Office {
+        if let OfficePage::Rooms(index) = selection.office {
+            ui.rooms(&mut commands, &city.campaign, index);
+            return;
+        }
+        if selection.office == OfficePage::Laboratory {
+            ui.laboratory(&mut commands, &city.campaign);
+            return;
+        }
+        if selection.office == OfficePage::Returnees
+            && let Some(account) = city.campaign.returnees()
+        {
+            ui.returnees(&mut commands, &city.campaign, account);
+            return;
+        }
         if let OfficePage::Memorial(page) = selection.office {
             ui.memorial(&mut commands, &city.campaign, page);
+            return;
+        }
+        if let OfficePage::Catalogue(topic) = selection.office {
+            ui.catalogue(&mut commands, &city, topic);
             return;
         }
         if let OfficePage::History(id, page) = selection.office {

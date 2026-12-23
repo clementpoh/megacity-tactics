@@ -1,0 +1,50 @@
+{
+  "created": "2026-12-22T12:38:02+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.2",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/vigil/restored.txt",
+  "prompt_sha256": "7f57f74fb3d20e5425cd6839a459c9d1a254b48f91540f42fd910daed89d264a",
+  "prompt": "Paint the restored headquarters of the same agency as Image 1 as an architectural dollhouse. One coherent, perfectly frontal wide orthographic cutaway, very slight view down onto floors, dark petrol shadow outside, show entire building. Strong golden lamplight against deep sea green. Exactly two columns and three stacked storeys of equal size. Six open rectangular rooms share pale travertine arches, green tiled dados, brass pipes, copper skirting, fluted columns and honey terrazzo floors. The art direction and atmosphere match Image 1. Lovingly lived-in, miniature, plausible. Give each room one memorable large silhouette and distinctive light.\nTop left the same dispatch office with green bankers' lamps, full oak pigeonholes, big brass clock and framed photograph. Top right the very same sealed green archive door with golden sunburst and single red seal from Image 1, in an otherwise dark vestibule. Middle left agents' quarters with teal bunk beds, striped blankets, little bedside lamps, plants and an empty bunk with a neatly folded red blanket. Middle right warm workshop with a central oak bench, grid of hanging hand tools, ivory work lamp and industrial machinery. Bottom left medical research laboratory with ivory ceramic benches, a big brass microscope, specimen jars and mint task lights. Bottom right containment, two luminous turquoise observation cylinders in heavy brass retaining hoops with thick overhead pipes. Empty glass catches reflections. Nothing monstrous.\nFinish as rich painterly gouache concept art, fine dry brush edges, architectural precision, broad pools of warm light and cool shadow, tiny everyday objects. No writing, numbers, captions, HUD, borders, people, logos or watermark. One 16:9 landscape painting.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/vigil/first-day-v1-agy.jpg",
+      "role": "VIGIL first day architectural and colour reference",
+      "sha256": "96a361cf2fae0628fc22c5087cc2a288d1f74377c1506b3c575288f8df58099b",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "61fb2e1b9d1fe7d613b1d3d51b675042d4891644",
+    "branch": "codex/daymark-hq",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/vigil/restored-v1-agy.jpg",
+    "sha256": "5a9ae032eb13826e758a9da5656fd6c088498e09f5008523ada89bfe6541e0c3",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "25c5d4b5-4a83-4c37-ac0b-e28ff5b90f13",
+    "denied_actions": null,
+    "reply": "Generating image...\n/Users/cpoh/.gemini/antigravity-cli/brain/25c5d4b5-4a83-4c37-ac0b-e28ff5b90f13/restored_hq_cutaway_1797943121963.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/25c5d4b5-4a83-4c37-ac0b-e28ff5b90f13/restored_hq_cutaway_1797943121963.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

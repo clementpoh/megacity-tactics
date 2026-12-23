@@ -34,8 +34,11 @@ use crate::battle::taps::Lead;
 pub use opening::{FIRST_LEAD_DAY, Finding, INSPECTORS, Inspector, OpeningFile};
 mod service;
 pub use service::{
-    Connection, Contact, Disposition, Helped, ServiceEntry, ServiceEvent, Volunteer,
+    Commendation, Connection, Contact, Disposition, Distinction, FIRST_RESPONDER_PATIENTS, Helped,
+    ServiceEntry, ServiceEvent, VETERAN_RETURNS, Volunteer,
 };
+mod milestones;
+pub use milestones::Milestone;
 mod research;
 pub use research::*;
 use std::collections::BTreeMap;
@@ -172,6 +175,7 @@ impl Graft {
 /// Something that needs the agency in a district.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Incident {
+    pub early_ward: Option<crate::battle::early_ward::Returnee>,
     pub third_shift: Option<crate::battle::shift::Brief>,
     pub two_taps: Option<Lead>,
     pub graft: Option<Graft>,
@@ -208,6 +212,7 @@ impl ResponseRules {
 pub struct MissionPlan {
     pub graft: Option<Graft>,
     pub response: ResponseRules,
+    pub early_ward: Option<crate::battle::early_ward::Returnee>,
     pub third_shift: Option<crate::battle::shift::Brief>,
     pub two_taps: Option<Lead>,
     pub contact: Option<Contact>,
@@ -233,6 +238,9 @@ pub struct MissionPlan {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CityEvent {
     SpecimenFiled(SpecimenChoice),
+    ScreeningFiled,
+    ReturneesObserved,
+    BaselineFiled,
     VatbornCatalogued,
     HeatOrganRecovered(DistrictId),
     HeatOrganCatalogued,
@@ -334,6 +342,11 @@ impl MissionPlan {
         if self.is_opening() {
             return crate::orchard::campaign_search();
         }
+        if let Some(person) = self.early_ward {
+            return self.prepare(crate::battle::early_ward::hospital(
+                person, self.seed, self.heat,
+            ));
+        }
         if let Some(brief) = self.third_shift {
             return self.prepare(crate::battle::shift::excavation(
                 brief, self.seed, self.heat,
@@ -361,6 +374,14 @@ impl MissionPlan {
             state.deploy_teams(self.location, self.context.district_owner, visitor, host);
         }
         state
+    }
+    /// Replay an opening recorded before the lift shutters were solid.
+    pub fn start_unguarded_opening(self) -> crate::replay::SimState {
+        if self.is_opening() {
+            crate::orchard::unguarded_campaign_search()
+        } else {
+            self.start()
+        }
     }
     /// Layout 3 recordings made before civilians committed to an exit.
     pub fn start_with_legacy_exits(self) -> crate::replay::SimState {
@@ -406,11 +427,13 @@ impl MissionPlan {
             self.conditions,
             self.stoker.map(|intel| (intel, self.large_stoker)),
         );
+        state.restart_encounters();
         state
     }
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Campaign {
+    next_ward: u64,
     next_shift: u64,
     next_lead: u64,
     pre_contract_days: u64,
@@ -428,7 +451,12 @@ pub struct Campaign {
     breach_from: u64,
     next_graft: Option<Graft>,
     vatborn_research: Research,
+    returnees_due: Option<u64>,
+    screening: Research,
+    assessment: Research,
     heat_research: HeatResearch,
+    creatures: crate::catalogue::Files,
+    milestones: BTreeMap<Milestone, u64>,
     districts: Vec<District>,
     heat: DistrictHeat,
     funding: i32,
@@ -472,6 +500,7 @@ impl Campaign {
 
     fn empty(districts: Vec<District>, seed: u64, pacing: Pacing, roster: Roster) -> Self {
         Self {
+            next_ward: 0,
             next_shift: 0,
             next_lead: FIRST_LEAD_DAY,
             pre_contract_days: 0,
@@ -488,7 +517,12 @@ impl Campaign {
             breach_from: BREACH_DAY,
             next_graft: Some(Graft::Vatborn),
             vatborn_research: Research::Missing,
+            returnees_due: None,
+            screening: Research::Missing,
+            assessment: Research::Missing,
             heat_research: HeatResearch::Missing,
+            creatures: Default::default(),
+            milestones: BTreeMap::new(),
             districts,
             heat: DistrictHeat::new(),
             funding: START_FUNDING,
@@ -667,14 +701,20 @@ impl Campaign {
         if self.mission.is_some() {
             return Err(CityError::MissionUnderway);
         }
-        Ok(self.end_day(HOURS_PER_DAY, true))
+        Ok(self.pass_day(true))
     }
     /// Old journal entries keep their original grant and incident sequence.
     pub fn wait_legacy(&mut self) -> Result<Vec<CityEvent>, CityError> {
         if self.mission.is_some() {
             return Err(CityError::MissionUnderway);
         }
-        Ok(self.end_day(HOURS_PER_DAY, false))
+        Ok(self.pass_day(false))
+    }
+
+    fn pass_day(&mut self, modern: bool) -> Vec<CityEvent> {
+        let events = self.end_day(HOURS_PER_DAY, modern);
+        self.remember(&events);
+        events
     }
 
     /// Send the squad to answer the incident in `district`. The incident is taken; the
@@ -810,6 +850,7 @@ impl Campaign {
                     host: cooperation(incident.location.building().owner(d.owner)),
                 }
             },
+            early_ward: incident.early_ward,
             third_shift: incident.third_shift,
             two_taps: incident.two_taps,
             graft: incident.graft,
@@ -889,6 +930,17 @@ impl Campaign {
         let opening = plan.is_opening();
         let search = report.field.as_ref().and_then(|f| f.search);
         let taps = report.field.as_ref().and_then(|f| f.taps);
+        let ward = report.field.as_ref().and_then(|f| f.early_ward);
+        if ward.map(|r| r.ward.returnee) != plan.early_ward
+            || ward.is_some_and(|r| {
+                let safe = r.recovered()
+                    + usize::from(r.nurse == crate::battle::early_ward::Disposition::Evacuated);
+                u32::try_from(safe).ok() != Some(report.evacuated)
+                    || (safe >= crate::objectives::EVACUATION_TARGET) != report.primary_complete()
+            })
+        {
+            return Err(CityError::WrongSquad);
+        }
         let shift = report.field.as_ref().and_then(|f| f.shift);
         if shift.map(|s| s.shift.brief) != plan.third_shift
             || shift.is_some_and(|s| {
@@ -928,6 +980,7 @@ impl Campaign {
         }
         self.casebook
             .finish(self.day(), plan, report, outcome, &self.roster);
+        self.creatures.report(self.day(), &report.encounters);
         self.mission = None;
         let mut events = Vec::new();
         if let Some(choice) = custody {
@@ -992,6 +1045,7 @@ impl Campaign {
         let change = report.standing;
         let standing = change
             .total()
+            .saturating_add(ward.map_or(0, |r| r.standing()))
             .saturating_add(custody.map_or(0, SpecimenChoice::standing));
         let delta = route
             .map(|r| r.campaign_standing(change.faction))
@@ -1060,13 +1114,21 @@ impl Campaign {
             self.opening = Some(OpeningFile {
                 search,
                 disclosure,
+                ward: None,
                 below: None,
                 encounter: None,
             });
             self.first_calls(&mut events);
         } else {
+            if let (Some(file), Some(report)) = (&mut self.opening, ward) {
+                file.ward = Some(report);
+                if report.recovered() > 0 {
+                    self.screening = Research::Recovered(plan.district);
+                }
+            }
             if let (Some(file), Some(report)) = (&mut self.opening, shift) {
                 file.below = Some(report);
+                self.schedule_returnees(report.shift.roll);
             }
             if let (Some(file), Some(t)) = (&mut self.opening, taps) {
                 file.encounter = Some(t);
@@ -1074,6 +1136,7 @@ impl Campaign {
             }
             events.extend(self.end_day(MISSION_HOURS, modern));
         }
+        self.remember(&events);
         Ok(events)
     }
 
@@ -1113,6 +1176,9 @@ impl Campaign {
         }
         for (district, incident) in ignored {
             let location = incident.location;
+            if incident.early_ward.is_some() {
+                self.next_ward = self.day().saturating_add(2);
+            }
             if incident.third_shift.is_some() {
                 self.next_shift = self.day().saturating_add(2);
             }
@@ -1161,6 +1227,7 @@ impl Campaign {
         let day = self.day();
         for d in &self.districts {
             if let Some(case) = self.incidents.get_mut(&d.id)
+                && case.early_ward.is_none()
                 && case.third_shift.is_none()
                 && case.two_taps.is_none()
                 && case.team.is_none()
@@ -1202,7 +1269,7 @@ impl Campaign {
         if count == 0 {
             return;
         }
-        if self.offer_passage(&free, events) {
+        if self.offer_ward(&free, events) || self.offer_passage(&free, events) {
             return;
         }
         let roll = self.rng.next_u64();
@@ -1272,6 +1339,7 @@ impl Campaign {
                 team: None,
                 location,
                 stance,
+                early_ward: None,
                 third_shift: None,
                 two_taps: None,
                 days_left: INCIDENT_DAYS,
@@ -1317,6 +1385,7 @@ impl crate::battle::trial::TrialKind {
 
         Some(MissionPlan {
             response: crate::city::ResponseRules::Original,
+            early_ward: None,
             third_shift: None,
             two_taps: None,
             contact: None,

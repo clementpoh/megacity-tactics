@@ -71,7 +71,7 @@ Secrecy **at dispatch** sets the victory fee. Above 40 it pays 20. At 40 or belo
 | Selective · 3 · Senate | A classified brief pays 10 immediately, even on defeat | Senate +2, Panorama −2 | Offset up to 30 of the next mission’s exposé cut |
 | Publish | Horror testimony goes on the public record | Host −3, Senate −1 | None |
 
-The host is the faction at the mission site. Add its response to the normal mission result. A referral to Pax on a Pax case gives +2 − 1 = +1. The previews show the net filing change. A Senate stipend is separate from the victory fee and any custody payment.
+The host is the faction at the mission site. Add its response to the normal mission result. A referral to Pax on a Pax case gives +2 − 1 = +1. Custody shows the Amarant adjustment for the body alone. A final filing preview shows the host and every other faction whose balance changes, once each. It compares current standing with standing after settlement, including losses and any other calls expiring that day. Friendly, neutral and hostile labels mark threshold crossings. Existing invitations stay fixed. A Senate stipend is separate from the victory fee and any custody payment.
 
 The next settled mission spends the offer, even on defeat or when it saves nothing. Waiting, restarting and reviewing the forecast leave it intact. The new offer starts after the old one settles. Pax cannot remove existing district heat or the extra filing heat. Panorama never covers injuries. For a bill of 30 including 21 in injuries, Selective charges 15, with 11 reserved for injuries after rounding. Panorama can pay only 15 − 11 = 4. A Senate brief cannot protect its own filing.
 
@@ -79,9 +79,27 @@ See [ADR 0035](../decisions/0035-mission-consequences.md#campaign-recipients) fo
 
 ## Headquarters
 
-Dispatch starts open. One crew restores rooms as days pass. The Workshop shortens later two-day jobs. Quarters unlock the Laboratory, which unlocks Containment. The [restoration table](../decisions/0033-city-sites-and-restoration.md#the-inherited-office) gives costs and durations. The archive stays sealed.
+Press **B** to see VIGIL. The restoration ledger and staff list flank the office. Choose **Tour** or press **Enter** to see the whole cutaway. Each floor has three equal bays. Use the arrows to visit all nine rooms in floor order. **Esc** returns to the ledger. Looking around leaves the campaign clock alone. Enter at Dispatch opens mail, at Quarters the staff skills, at the Workshop the work orders, at the Laboratory the field evidence and at Containment the Catalogue. The sealed archive stays closed. These are shortcuts to records, so a visit never hires anyone, spends funds or starts a project.
+
+| Floor | Left | Centre | Right |
+| --- | --- | --- | --- |
+| Ground | Dispatch | Briefing room | Sealed archive |
+| Basement 1 | Quarters | Infirmary | Workshop |
+| Basement 2 | Laboratory | Evidence office | Containment |
+
+Dispatch and all three centre rooms are open on day one. The briefing room counts districts with active incidents, the infirmary counts agents still recovering and the evidence office counts creature files in the [catalogue](interface/catalogue.md). These rooms have no fees or assigned staff.
+
+**Field evidence** on the ledger brings together the available tissue studies, earned creature cards and The Returnees. Ready tissue orders remain on the ledger. Open a filed U3 report while the packing bay call is active to follow its findings directly to the property file. The report reveals no future call.
+
+At Dispatch a cup of tea still steams beside an envelope and stamp. The Bureau’s paper tick covers part of the old crest. Brass keys hang beside it. Once the Workshop and Containment open, steam rises from the kettle and bubbles move past the gauges. These details give the office a rhythm while the campaign clock is stopped.
+
+Crates and dust sheets mark rooms awaiting work. A ladder and work light appear when the crew arrives. The furnishings and lamps change when the room opens. After [The Morning Shift](opening-chapter.md#play-the-connected-campaign), look for a folded blanket and photograph on Tomas’s bunk in the restored Quarters. Below Containment, the sealed lift hints at deeper floors. It has no controls or work order. The [office studies](../../art/concepts/README.md#vigil) show the architectural references.
+
+One crew restores the four basement rooms in the wings as days pass. The Workshop shortens later two-day jobs. Quarters unlock the Laboratory, which unlocks Containment. The [restoration table](../decisions/0033-city-sites-and-restoration.md#the-inherited-office) gives costs and durations. The archive stays sealed.
 
 A successful Stoker case can supply tissue for the [heat organ study](research.md#heat-organ-study). From day 4, the first free Terrace ward slot after personal introductions can bring a [Vatborn escape](../decisions/0047-vatborn.md#isolation-wing-escape). A win lets you return the body for payment and standing or keep it for [U3](research.md#vatborn-tissue). From day 10 after that call ends, watch for the [Bulwark breach](../decisions/0046-bulwark.md#packing-bay-breach) at the Glasshouse packing bay. Completing U3 gives advance warning of the creature’s vulnerabilities. The [evidence file](evidence.md) explores what keeping a mission document might mean later.
+
+After the B42 rescue attempt, [The Returnees](opening-chapter.md#the-returnees) adds a report to HQ. Keeping the original roll brings it forward one day. Restore the Laboratory to compare observations through the optional [exposure assessment](research.md#exposure-assessment). [The Early Ward](opening-chapter.md#the-early-ward) can appear independently of that order. Evacuated patients and a filed baseline together enable [diagnostic screening](research.md#diagnostic-screening).
 
 ## Standalone playtests
 
@@ -97,7 +115,7 @@ The [Orchard Row study](opening-chapter.md) runs separately with the ordinary ev
 
 ## Longer-term direction
 
-[ADR 0002](../decisions/0002-real-time-city-on-fixed-ticks.md) describes pausable real time over fixed simulation ticks. The intended city clock offers several speeds and pauses on new incidents, finished research and faction offers. Missions remain turn-based. Funding, faction standing, secrecy and district spread are the four core resources. Scrutiny is a condition that the player cannot spend. The longer campaign also envisages squad selection, [manufacturing and sales](narrative/story.md#research-and-technology), and [persistent city systems](city-proposals.md).
+[ADR 0002](../decisions/0002-real-time-city-on-fixed-ticks.md) describes pausable real time over fixed simulation ticks. The intended city clock offers several speeds and pauses on new incidents, finished research and faction offers. Missions remain turn-based. Funding, faction standing, secrecy and district spread are the four core resources. Scrutiny is a condition that the player cannot spend. The longer campaign also envisages [manufacturing and sales](narrative/story.md#research-and-technology), and [persistent city systems](city-proposals.md).
 
 - **Bases.** [Proposal for the full campaign](../decisions/0017-headquarters-and-outposts.md). One headquarters plus a few leased outposts would support the agency. Staff housing would stay abstract.
     - **The headquarters** is the inherited founding-era office in the undercity. The agency expands it by digging down, unsealing or restoring labs, a workshop, quarters and containment rooms. Deeper rooms are older and larger but closer to the horror, so containment belongs deep, and digging down runs alongside the archive's reveal.

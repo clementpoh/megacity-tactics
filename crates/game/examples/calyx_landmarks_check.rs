@@ -3,12 +3,16 @@
 //! Append `orchard` for the opening, both decks, four details and a live descent.
 //! Use "morning-shift" for the investigation and search, or "personnel" for hiring and squad review.
 //! Append `sections` after the dimensions for all tactical views, or `pax` for the evacuation.
+//! Use `vigil` to inspect headquarters before, during and after restoration.
+//! Use `vigil-motion` for Dispatch, the kettle and the tanks at 30 fps.
 //! Use `boulevards` for a 14-second city flyover at 30 fps.
 //! Use `disclosure` with a fresh directory for the filing desk and its final record.
 //! Use `title` with a fresh output directory for the menu, settings and first tram stop.
+//! Use `catalogue` for the card catalogue with nothing met, then with full creature cards.
+//! Use `exhibits` with a square size for the Catalogue's carbine and hazard stills.
 //! Use `playtests` for city and trial controls, including a remapped shortcut.
 //! Use `amarant` to see the Glasshouse deployment and both terrain views.
-//! Use `areas` instead for one front section per area in registry order.
+//! Use `areas` for one front section per area in registry order, or `audit` to hide the HUD.
 //! Frame 0 of each set uses normal fog. Frames 1 and 2 are terrain studies.
 //! Use `cutaways` for the seven studies with fog on throughout. Compare
 //! the opening, a reverse angle toward the squad and explicit Page Up.
@@ -17,6 +21,9 @@
 //! Use `readability` for both wings with fog, reverse views and explicit floor selection.
 //! Use `glasshouse` for fixed street, gallery, overview and damage comparisons.
 //! Use `glasshouse-window` for a staged daylight reveal at 30 fps.
+//! Use `factory-live` for both wings, `factory` for fixed views or `factory-line` for the film.
+//! Use `ward` for East Ward close views, `ward-live` for the rescue and `ward-rounds` for the film.
+//! Use `market` and `market-front` for Pump Street, `market-live` for gameplay or `market-scale` for the film.
 //! Use `residence` for the East apartments, `residence-live` for infiltration, or `residence-breakfast` for the film.
 //! Use `caisson` for the lift junction, `caisson-live` for the rescue or `caisson-shift` for the film.
 //! Use `senate` for the chamber study or `senate-live` for the evacuation.
@@ -30,8 +37,16 @@
 mod boulevards;
 #[path = "calyx_landmarks_check/caisson.rs"]
 mod caisson;
+#[path = "calyx_landmarks_check/catalogue.rs"]
+mod catalogue;
+#[path = "calyx_landmarks_check/exhibits.rs"]
+mod exhibits;
+#[path = "calyx_landmarks_check/factory.rs"]
+mod factory;
 #[path = "calyx_landmarks_check/glasshouse.rs"]
 mod glasshouse;
+#[path = "calyx_landmarks_check/market.rs"]
+mod market;
 #[path = "calyx_landmarks_check/motion.rs"]
 mod motion;
 #[path = "calyx_landmarks_check/profile.rs"]
@@ -40,6 +55,10 @@ mod profile;
 mod residence;
 #[path = "calyx_landmarks_check/senate.rs"]
 mod senate;
+#[path = "calyx_landmarks_check/vigil.rs"]
+mod vigil;
+#[path = "calyx_landmarks_check/ward.rs"]
+mod ward;
 
 use bevy::{
     camera::{RenderTarget, ShadowLodOrigin},
@@ -95,6 +114,21 @@ fn main() {
         std::time::Duration::from_secs_f32(1. / 30.),
     ))
     .add_systems(PostStartup, setup);
+    if matches!(mode.as_deref(), Some("factory" | "factory-line")) {
+        factory::setup(&mut app, mode.as_deref() == Some("factory-line"));
+        app.run();
+        return;
+    }
+    if matches!(mode.as_deref(), Some("ward" | "ward-rounds")) {
+        ward::setup(&mut app, mode.as_deref() == Some("ward-rounds"));
+        app.run();
+        return;
+    }
+    if let Some(mode @ ("market" | "market-front" | "market-scale")) = mode.as_deref() {
+        market::setup(&mut app, mode);
+        app.run();
+        return;
+    }
     if matches!(mode.as_deref(), Some("residence" | "residence-breakfast")) {
         residence::setup(&mut app, mode.as_deref() == Some("residence-breakfast"));
         app.run();
@@ -115,6 +149,11 @@ fn main() {
         app.run();
         return;
     }
+    if mode.as_deref() == Some("exhibits") {
+        exhibits::setup(&mut app);
+        app.run();
+        return;
+    }
     if mode.as_deref() == Some("fixtures") {
         motion::fixtures(&mut app);
         app.run();
@@ -131,7 +170,16 @@ fn main() {
     })
     .add_plugins(ResultsPlugin)
     .insert_resource(prototype_faction_names());
-    if mode.as_deref() == Some("morning-shift") {
+    if mode.as_deref() == Some("catalogue") {
+        app.add_plugins(CityPlugin).add_systems(
+            PreUpdate,
+            catalogue::drive
+                .after(bevy::input::InputSystems)
+                .before(bevy::ui::UiSystems::Focus),
+        );
+    } else if mode.as_deref() == Some("ward-live") {
+        ward::live(&mut app);
+    } else if mode.as_deref() == Some("morning-shift") {
         app.add_plugins(megacity_tactics::battle_view::MorningShiftPlugin)
             .add_systems(PreUpdate, morning_shift.after(bevy::input::InputSystems));
     } else if matches!(mode.as_deref(), Some("two-taps" | "third-shift")) {
@@ -167,12 +215,15 @@ fn main() {
         mode.as_deref(),
         Some(
             "pax"
+                | "factory-live"
                 | "caisson-live"
+                | "market-live"
                 | "residence-live"
                 | "senate-live"
                 | "amarant"
                 | "sections"
                 | "areas"
+                | "audit"
                 | "cutaways"
                 | "floors"
                 | "finishes"
@@ -182,7 +233,15 @@ fn main() {
         let readability = mode.as_deref() == Some("readability");
         let floors = mode.as_deref() == Some("floors");
         let finishes = mode.as_deref() == Some("finishes");
-        let plans = if finishes {
+        let plans = if mode.as_deref() == Some("factory-live") {
+            let plan = factory::plan();
+            plan.location
+                .building()
+                .locations()
+                .filter(|site| site.area() == plan.location.area())
+                .map(|location| sim::city::MissionPlan { location, ..plan })
+                .collect()
+        } else if finishes {
             use sim::sites::Area::*;
             megacity_tactics::playtest::areas()
                 .filter(|p| {
@@ -214,11 +273,12 @@ fn main() {
                         .map(move |location| sim::city::MissionPlan { location, ..plan })
                 })
                 .collect()
-        } else if mode.as_deref() == Some("areas") {
+        } else if matches!(mode.as_deref(), Some("areas" | "audit")) {
             megacity_tactics::playtest::areas().collect()
         } else {
             megacity_tactics::playtest::sections()
                 .filter(|(name, _)| match mode.as_deref() {
+                    Some("market-live") => *name == "market",
                     Some("residence-live") => *name == "residence",
                     Some("caisson-live") => *name == "caisson",
                     Some("senate-live") => *name == "senate",
@@ -228,17 +288,33 @@ fn main() {
                 .map(|(_, p)| p)
                 .collect()
         };
+        if mode.as_deref() == Some("audit") {
+            app.add_systems(
+                PostUpdate,
+                hide_hud.before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
+            );
+        }
         app.insert_resource(Tour {
             plans,
             finishes,
             floors,
-            cutaways: readability || mode.as_deref() == Some("cutaways"),
+            cutaways: readability || matches!(mode.as_deref(), Some("cutaways" | "factory-live")),
         });
         app.add_systems(PreUpdate, tour.after(bevy::input::InputSystems))
             .add_systems(
                 Update,
                 study.after(megacity_tactics::fog::apply_terrain_fog),
             );
+    } else if matches!(mode.as_deref(), Some("vigil" | "vigil-motion")) {
+        if mode.as_deref() == Some("vigil-motion") {
+            app.insert_resource(vigil::Reel);
+        }
+        app.add_plugins(CityPlugin).add_systems(
+            PreUpdate,
+            vigil::run
+                .after(bevy::input::InputSystems)
+                .before(bevy::ui::UiSystems::Focus),
+        );
     } else if mode.as_deref() == Some("boulevards") {
         boulevards::setup(&mut app);
     } else if matches!(mode.as_deref(), Some("title" | "disclosure")) {
@@ -269,6 +345,13 @@ fn main() {
         );
     }
     app.run();
+}
+
+// Keep the ordinary deployment, fog and movement overlays. Only hide the UI roots.
+fn hide_hud(mut roots: Query<&mut Visibility, (With<Node>, Without<ChildOf>)>) {
+    for mut visibility in &mut roots {
+        *visibility = Visibility::Hidden;
+    }
 }
 
 #[derive(Resource)]

@@ -250,11 +250,14 @@ fn trial(
         } else if let Some(d) = policy.district(&city) {
             let mut attempt = city.clone();
             let plan = attempt.launch(d).map_err(|e| format!("{e:?}"))?;
-            if let Some(report) = orders::run(
+            if let Some((report, _)) = orders::run(
                 plan,
                 attempt.start_operation(plan),
-                policy == Policy::Aggressive,
-                variant == Variant::FirstOut,
+                orders::Strategy {
+                    loud: policy == Policy::Aggressive,
+                    first_out: variant == Variant::FirstOut,
+                    continuous: false,
+                },
                 format_args!("policy={policy:?} day={day} pacing={pacing:?} variant={variant:?}"),
             )? {
                 m.record_field(&report, plan.team == Some(sim::sites::PAX))?;

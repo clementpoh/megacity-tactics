@@ -25,6 +25,7 @@ pub(crate) mod title;
 pub use title::TitlePlugin;
 mod view;
 use bevy::prelude::*;
+pub use hud::Bookmarks;
 use hud::{Action, OfficePage, Screen, Selection};
 use sim::city::{Campaign, CityError, CityEvent, Graft};
 use sim::disclosure::{Filing, Route, Support};
@@ -45,6 +46,8 @@ pub struct CityLayer {
     pub news: Vec<CityEvent>,
     /// Why the last command was refused, if it was.
     pub refusal: Option<CityError>,
+    /// Which Catalogue pages the player has read.
+    pub bookmarks: hud::Bookmarks,
 }
 
 impl CityLayer {
@@ -53,6 +56,7 @@ impl CityLayer {
             campaign,
             news,
             refusal: None,
+            bookmarks: Default::default(),
         }
     }
 
@@ -84,6 +88,8 @@ impl Plugin for CityPlugin {
             app.insert_resource(CityLayer::prototype());
         }
         app.init_resource::<crate::knack_icons::KnackIcons>()
+            .init_resource::<crate::symbols::Symbols>()
+            .init_resource::<crate::portraits::Portraits>()
             .init_resource::<Bindings>()
             .init_resource::<FactionNames>()
             .init_resource::<MissionResults>()
@@ -108,7 +114,10 @@ impl Plugin for CityPlugin {
             .add_systems(Last, view::advance.run_if(resource_exists::<view::Flight>));
         if app.is_plugin_added::<bevy::render::RenderPlugin>() {
             app.add_systems(Startup, view::build)
-                .add_systems(Update, (office::update, view::dusk))
+                .add_systems(
+                    Update,
+                    (office::update, office::activity::animate, view::dusk),
+                )
                 .add_systems(
                     Update,
                     motion::animate.run_if(resource_exists::<BattlePaused>),
@@ -294,6 +303,12 @@ fn city_keys(
         city.refusal = None;
         return;
     }
+    if let Some(Action::Catalogue(topic)) = click {
+        selection.screen = Screen::Office;
+        selection.office = OfficePage::Catalogue(topic);
+        city.open_page(topic);
+        return;
+    }
     if pressed(Bind::Mail) || click == Some(Action::Mail) {
         selection.screen = if matches!(selection.screen, Screen::Mail(_)) {
             Screen::Map
@@ -375,8 +390,15 @@ fn city_keys(
                             OfficePage::Memorial(i / hud::MEMORIAL_PAGE)
                         })
                 }
-                (Screen::Office, OfficePage::Memorial(_)) => selection.office = OfficePage::Roster,
-                (Screen::Office, OfficePage::Person(_)) => selection.office = OfficePage::Roster,
+                (
+                    Screen::Office,
+                    OfficePage::Rooms(_)
+                    | OfficePage::Laboratory
+                    | OfficePage::Returnees
+                    | OfficePage::Memorial(_)
+                    | OfficePage::Catalogue(_)
+                    | OfficePage::Person(_),
+                ) => selection.office = OfficePage::Roster,
                 _ => selection.screen = Screen::Map,
             }
             return;
@@ -384,6 +406,76 @@ fn city_keys(
         let next = pressed(Bind::Next) || click == Some(Action::Next);
         let previous = pressed(Bind::Previous) || click == Some(Action::Previous);
         if selection.screen == Screen::Office {
+            if matches!(selection.office, OfficePage::Roster | OfficePage::Knacks)
+                && (click == Some(Action::Rooms) || keys.just_pressed(CONFIRM))
+            {
+                selection.office = OfficePage::Rooms(0);
+                return;
+            }
+            if let OfficePage::Rooms(i) = selection.office {
+                if (click == Some(Action::Visit) || keys.just_pressed(CONFIRM))
+                    && let Some((desk, _)) = office::desk(&city.campaign, i).1
+                {
+                    use office::Desk;
+                    match desk {
+                        Desk::Mail => selection.screen = Screen::Mail(0),
+                        Desk::Staff => selection.office = OfficePage::Knacks,
+                        Desk::Restoration => selection.office = OfficePage::Roster,
+                        Desk::Lab => selection.office = OfficePage::Laboratory,
+                        Desk::Catalogue => {
+                            let topic = city.bookmarks.opening(&city.campaign);
+                            city.open_page(topic);
+                            selection.office = OfficePage::Catalogue(topic);
+                        }
+                    }
+                } else if next || previous {
+                    let count = office::VIEWS;
+                    selection.office =
+                        OfficePage::Rooms((i + if next { 1 } else { count - 1 }) % count);
+                }
+                return;
+            }
+            if click == Some(Action::Laboratory) {
+                selection.office = OfficePage::Laboratory;
+                return;
+            }
+            if selection.office == OfficePage::Returnees {
+                if (click == Some(Action::ScreenPatients) || keys.just_pressed(CONFIRM))
+                    && matches!(city.campaign.assessment(), sim::city::Research::Complete(_))
+                    && matches!(city.campaign.screening(), sim::city::Research::Recovered(_))
+                {
+                    city.refusal = city.campaign.screen_patients().err();
+                    if city.refusal.is_none()
+                        && let Some(slot) = save.as_mut()
+                    {
+                        slot.screen_patients();
+                    }
+                } else if (click == Some(Action::AssessExposure) || keys.just_pressed(CONFIRM))
+                    && matches!(
+                        city.campaign.assessment(),
+                        sim::city::Research::Recovered(_)
+                    )
+                {
+                    city.refusal = city.campaign.assess_exposure().err();
+                    if city.refusal.is_none()
+                        && let Some(slot) = save.as_mut()
+                    {
+                        slot.assess_exposure();
+                    }
+                }
+                return;
+            }
+            if (click == Some(Action::Returnees) || pressed(Bind::One))
+                && matches!(
+                    selection.office,
+                    OfficePage::Roster | OfficePage::Knacks | OfficePage::Laboratory
+                )
+                && city.campaign.returnees().is_some()
+            {
+                selection.office = OfficePage::Returnees;
+                city.refusal = None;
+                return;
+            }
             if click == Some(Action::Memorial) {
                 selection.office = OfficePage::Memorial(0);
                 return;
@@ -402,6 +494,7 @@ fn city_keys(
             }
             if next || previous {
                 selection.office = match selection.office {
+                    OfficePage::Laboratory => OfficePage::Laboratory,
                     OfficePage::Memorial(page) => {
                         let pages = city
                             .campaign
@@ -423,6 +516,11 @@ fn city_keys(
                             .max(1);
                         let step = if next { 1 } else { pages - 1 };
                         OfficePage::History(id, (page + step) % pages)
+                    }
+                    OfficePage::Catalogue(topic) => {
+                        let topic = hud::adjacent_topic(&city.campaign, topic, next);
+                        city.open_page(topic);
+                        OfficePage::Catalogue(topic)
                     }
                     OfficePage::Person(id) => hud::adjacent_file(&city.campaign, id, next),
                     OfficePage::Roster if previous => {
@@ -575,7 +673,7 @@ fn city_keys(
     if chosen.is_none()
         && let Some(case) = c.incident(district)
         && let Some(lineup) = c.roster().lineup(c.day())
-        && (case.third_shift.is_some() || case.two_taps.is_some() || case.graft == Some(Graft::Bulwark) || case.contact.is_some()
+        && (case.early_ward.is_some() || case.third_shift.is_some() || case.two_taps.is_some() || case.graft == Some(Graft::Bulwark) || case.contact.is_some()
             || matches!(action, Some(Action::Review(_)))
             // Keep the opportunity to hold back a reserve on larger teams.
             || lineup.members().count() > sim::soldiers::STARTING_AGENTS)
@@ -614,6 +712,10 @@ fn city_keys(
 }
 
 impl CityLayer {
+    fn open_page(&mut self, topic: hud::Topic) {
+        self.bookmarks.read(&self.campaign, topic);
+    }
+
     fn record(&mut self, outcome: Result<Vec<CityEvent>, CityError>) {
         match outcome {
             Ok(events) => {
@@ -730,6 +832,15 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
                 choice.standing()
             ),
         },
+        CityEvent::ReturneesObserved => {
+            "06:42 · A second report from Caisson. Read The Returnees at HQ.".into()
+        }
+        CityEvent::ScreeningFiled => {
+            "The Early Ward · Patient findings filed in The Returnees at HQ.".into()
+        }
+        CityEvent::BaselineFiled => {
+            "The Returnees · 06:42 recurred. The lab filed a baseline at HQ.".into()
+        }
         CityEvent::VatbornCatalogued => {
             "U3 filed · House Amarant grows Vatborn from harvested horror tissue.".into()
         }
@@ -975,6 +1086,63 @@ mod tests {
             .reset_all();
     }
 
+    fn hud_text(app: &mut App) -> Vec<String> {
+        let world = app.world_mut();
+        let mut text = world.query::<&Text>();
+        text.iter(world).map(|t| t.0.clone()).collect()
+    }
+
+    #[test]
+    fn room_desks_open_their_own_records_without_committing_orders() {
+        for room in [
+            "Dispatch",
+            "Quarters",
+            "Workshop",
+            "Laboratory",
+            "Containment",
+            "Archive",
+        ] {
+            let mut app = city_app();
+            let before = app.world().resource::<CityLayer>().campaign.clone();
+            click(&mut app, Action::Office);
+            click(&mut app, Action::Rooms);
+            for _ in 0..office::VIEWS {
+                if hud_text(&mut app).iter().any(|text| text.starts_with(room)) {
+                    break;
+                }
+                click(&mut app, Action::Next);
+            }
+            assert!(
+                hud_text(&mut app).iter().any(|text| text.starts_with(room)),
+                "{room}"
+            );
+            if room == "Archive" {
+                let world = app.world_mut();
+                assert!(
+                    !world
+                        .query::<&Action>()
+                        .iter(world)
+                        .any(|a| *a == Action::Visit)
+                );
+            } else {
+                click(&mut app, Action::Visit);
+                let page = app.world().resource::<Selection>();
+                match room {
+                    "Dispatch" => assert_eq!(page.screen, Screen::Mail(0)),
+                    "Quarters" => assert_eq!(page.office, OfficePage::Knacks),
+                    "Workshop" => assert_eq!(page.office, OfficePage::Roster),
+                    "Laboratory" => assert_eq!(page.office, OfficePage::Laboratory),
+                    _ => {
+                        assert!(matches!(page.office, OfficePage::Catalogue(_)));
+                        let read = &app.world().resource::<CityLayer>().bookmarks;
+                        assert_ne!(*read, Default::default(), "the open page counts as read");
+                    }
+                }
+            }
+            assert_eq!(app.world().resource::<CityLayer>().campaign, before);
+        }
+    }
+
     #[test]
     fn playtest_buttons_cancel_and_launch_without_a_campaign_dispatch() {
         let mut app = city_app();
@@ -996,6 +1164,65 @@ mod tests {
                 .count(),
             0
         );
+    }
+
+    #[test]
+    fn ward_labels_show_the_owner_the_contract_and_the_heat() {
+        use crate::symbols::{Crest, Symbol};
+        let mut app = city_app();
+        app.update();
+        let campaign = app.world().resource::<CityLayer>().campaign.clone();
+        let world = app.world_mut();
+        let drawn: Vec<String> = world
+            .query_filtered::<&Name, With<ImageNode>>()
+            .iter(world)
+            .map(|n| n.to_string())
+            .collect();
+        for d in campaign.districts() {
+            if let Some(crest) = Crest::of(d.owner) {
+                assert!(drawn.contains(&format!("{crest:?} crest")), "{}", d.name);
+            }
+            if let Some(a) = campaign.incident(d.id) {
+                let contract = format!("{:?}", Symbol::contract(a.task));
+                assert!(drawn.contains(&contract), "{contract}: {drawn:?}");
+            }
+        }
+        // One on each label, and one beside the word in the panel below.
+        let heat = drawn.iter().filter(|n| *n == "Heat").count();
+        assert_eq!(heat, campaign.districts().len() + 1);
+    }
+
+    #[test]
+    fn a_dossier_carries_vigils_mark_the_owner_and_the_contract() {
+        use crate::symbols::{Crest, Symbol};
+        let mut app = city_app();
+        let campaign = app.world().resource::<CityLayer>().campaign.clone();
+        let (d, case) = campaign
+            .districts()
+            .iter()
+            .find_map(|d| Some((d, campaign.incident(d.id)?)))
+            .unwrap();
+        let site = case.location.building();
+        app.world_mut().resource_mut::<Selection>().screen = Screen::File(site);
+        app.update();
+        let world = app.world_mut();
+        let drawn: Vec<String> = world
+            .query_filtered::<&Name, With<ImageNode>>()
+            .iter(world)
+            .map(|n| n.to_string())
+            .collect();
+        let owner = Crest::of(site.owner(d.owner)).unwrap();
+        let contract = Symbol::contract(case.task);
+        for name in [
+            "Vigil crest".into(),
+            format!("{owner:?} crest"),
+            format!("{contract:?}"),
+            "Heat".into(),
+            "Spread".into(),
+            "Standing".into(),
+        ] {
+            assert!(drawn.contains(&name), "no {name} in {drawn:?}");
+        }
     }
 
     #[test]
@@ -1063,7 +1290,9 @@ mod tests {
         assert!(visible(&mut app, bio.career.motive));
         assert!(visible(&mut app, "Strength +1"));
         assert!(visible(&mut app, "Resolve +1"));
-        assert!(visible(&mut app, "Aim +0     Reflex +0     Toughness +1"));
+        for stat in ["Aim +0", "Reflex +0", "Toughness +1"] {
+            assert!(visible(&mut app, stat), "{stat}");
+        }
         click(&mut app, Action::Next);
         assert!(visible(&mut app, "Mara Venn"));
         click(&mut app, Action::Previous);
@@ -1094,6 +1323,7 @@ mod tests {
         let path = folder.path().join("rescue.json");
         let load = || {
             let mut app = city_app();
+            app.add_plugins(crate::results::ResultsPlugin);
             crate::saves::install(&mut app, path.clone()).unwrap();
             app.update();
             app
@@ -1247,6 +1477,27 @@ mod tests {
         let old_hash = sim::replay::pre_assistance_state_hash(battle.state());
         app.world_mut().resource_mut::<MissionResults>().0 = Some(report);
         app.update();
+        assert_eq!(
+            app.world_mut()
+                .query::<&Text>()
+                .iter(app.world())
+                .filter(|text| text.as_str() == "Mara directed Elias Tan to safety")
+                .count(),
+            1
+        );
+        let mara = SoldierId(1);
+        assert!(
+            hud_text(&mut app)
+                .iter()
+                .any(|t| t == "Commendation  ·  Lifesaver")
+        );
+        assert!(
+            app.world()
+                .resource::<CityLayer>()
+                .campaign
+                .commendations(mara)
+                .is_empty()
+        );
         click(&mut app, Action::Debrief(Disclosure::Suppress));
         // A current debrief must reject a hash that omits the recorded guide.
         let mut previous: serde_json::Value =
@@ -1262,7 +1513,28 @@ mod tests {
         assert_eq!(c.volunteer(c.reference(SoldierId(1))).unwrap().agent, rin);
         assert_eq!(c.volunteer(c.reference(rin)), None);
         assert_eq!(c.history(SoldierId(4)).count(), 1);
+        assert_eq!(c.commendations(mara).len(), 1);
+        assert!(c.commendations(rin).is_empty());
         click(&mut restored, Action::Office);
+        for view in [Action::Personnel(mara), Action::History(mara, 0)] {
+            click(&mut restored, view);
+            assert!(
+                hud_text(&mut restored)
+                    .iter()
+                    .any(|t| t == "Guided Elias Tan out")
+            );
+            let world = restored.world_mut();
+            assert_eq!(
+                world
+                    .query_filtered::<&Name, With<ImageNode>>()
+                    .iter(world)
+                    .filter(|name| name.as_str() == "Lifesaver ribbon")
+                    .count(),
+                1
+            );
+        }
+        click(&mut restored, Action::Back);
+        click(&mut restored, Action::Roster);
         click(&mut restored, Action::Personnel(rin));
         click(&mut restored, Action::History(rin, 0));
         for phrase in [
@@ -1304,12 +1576,20 @@ mod tests {
                 click(&mut resumed, Action::Select(index));
                 click(&mut resumed, Action::Launch(index));
                 assert_eq!(resumed.world().resource::<Selection>().squad, suggested);
+                let world = resumed.world_mut();
+                let (_, parent) = world
+                    .query::<(&Text, &ChildOf)>()
+                    .iter(world)
+                    .find(|(s, _)| {
+                        s.contains("Rin  /  “Mara helped Elias Tan get out of Caisson Syndicate")
+                    })
+                    .expect("the volunteer recalls the earlier rescue and site");
                 assert!(
-                    resumed
-                        .world_mut()
-                        .query::<&Text>()
-                        .iter(resumed.world())
-                        .any(|s| s.contains("Mara helped Elias Tan get out"))
+                    world
+                        .get::<Children>(parent.parent())
+                        .unwrap()
+                        .iter()
+                        .any(|child| world.get::<ImageNode>(child).is_some())
                 );
                 click(&mut resumed, Action::Back);
                 assert_eq!(resumed.world().resource::<CityLayer>().campaign, before);
@@ -1423,6 +1703,158 @@ mod tests {
     }
 
     #[test]
+    fn staff_files_mark_employers_figures_and_shot_practice() {
+        use crate::symbols::Mark;
+        let mut app = city_app();
+        let campaign = app.world().resource::<CityLayer>().campaign.clone();
+        let shown = |agent| {
+            let employer = campaign.roster().biography(agent).career.employer;
+            [employer, campaign.friend(agent).workplace].map(Mark::employer)
+        };
+        let drawn = |app: &mut App| -> Vec<String> {
+            let world = app.world_mut();
+            world
+                .query_filtered::<&Name, With<ImageNode>>()
+                .iter(world)
+                .map(|n| n.to_string())
+                .collect()
+        };
+        let check = |app: &mut App, names: &[&str]| {
+            let drawn = drawn(app);
+            for name in names {
+                assert!(drawn.iter().any(|d| d == name), "no {name} in {drawn:?}");
+            }
+        };
+        click(&mut app, Action::Office);
+        check(
+            &mut app,
+            &[
+                "Aim",
+                "Toughness",
+                "Quick order",
+                "Aimed order",
+                "Guard order",
+            ],
+        );
+        let agents = campaign.roster().members().iter().map(|m| m.soldier.id);
+        let mut crests = 0;
+        for agent in agents.clone() {
+            click(&mut app, Action::Personnel(agent));
+            let expected: Vec<_> = shown(agent)
+                .into_iter()
+                .flatten()
+                .map(|mark| match mark {
+                    Mark::Crest(crest) => format!("{crest:?} crest"),
+                    other => panic!("{other:?}"),
+                })
+                .collect();
+            let found: Vec<_> = drawn(&mut app)
+                .into_iter()
+                .filter(|n| n.ends_with(" crest") && n != "Vigil crest")
+                .collect();
+            assert_eq!(found.len(), expected.len(), "{found:?} {expected:?}");
+            assert!(expected.iter().all(|e| found.contains(e)));
+            crests += found.len();
+            click(&mut app, Action::Roster);
+        }
+        assert!(crests > 0);
+        let agent = agents.clone().next().unwrap();
+        click(&mut app, Action::Personnel(agent));
+        check(
+            &mut app,
+            &[
+                "Vigil crest",
+                "Aim",
+                "Reflex",
+                "Toughness",
+                "Strength",
+                "Resolve",
+            ],
+        );
+        click(&mut app, Action::History(agent, 0));
+        check(&mut app, &["Vigil crest", "Bureau crest"]);
+    }
+
+    #[test]
+    fn the_ledger_and_the_tour_show_a_symbol_for_every_room() {
+        let mut app = city_app();
+        let drawn = |app: &mut App| -> Vec<String> {
+            let world = app.world_mut();
+            world
+                .query_filtered::<&Name, With<ImageNode>>()
+                .iter(world)
+                .map(|n| n.to_string())
+                .filter(|n| n.ends_with("Room"))
+                .collect()
+        };
+        click(&mut app, Action::Office);
+        let mut ledger = drawn(&mut app);
+        click(&mut app, Action::Rooms);
+        assert!(drawn(&mut app).is_empty(), "the overview is no one room");
+        let mut tour = Vec::new();
+        for _ in 1..office::VIEWS {
+            click(&mut app, Action::Next);
+            let shown = drawn(&mut app);
+            assert_eq!(shown.len(), 1, "{shown:?}");
+            tour.extend(shown);
+        }
+        ledger.sort();
+        tour.sort();
+        assert_eq!(ledger, tour);
+        tour.dedup();
+        assert_eq!(tour.len(), office::VIEWS - 1);
+    }
+
+    #[test]
+    fn a_letter_opens_with_the_crest_of_whoever_sent_it() {
+        use crate::symbols::Crest;
+        use sim::sites::{PANORAMA, PAX, SENATE};
+        let mut app = city_app();
+        let district = sim::city::prototype_districts()[0].id;
+        let CityEvent::IncidentOpened { location, .. } =
+            app.world().resource::<CityLayer>().news[0]
+        else {
+            panic!("expected dispatch request");
+        };
+        let opened = |stance| CityEvent::IncidentOpened {
+            location,
+            district: location.building().district(),
+            stance,
+        };
+        let campaign = &app.world().resource::<CityLayer>().campaign;
+        let ward = campaign.district(location.building().district()).unwrap();
+        let host = Crest::of(location.building().owner(ward.owner));
+        for (letter, crest) in [
+            (opened(sim::results::Stance::Requested), host),
+            (opened(sim::results::Stance::Uninvited), Some(Crest::Bureau)),
+            (CityEvent::GrantPaid { amount: 5 }, Crest::of(SENATE)),
+            (CityEvent::InquiryClosed { district }, Crest::of(PAX)),
+            (
+                CityEvent::Expose {
+                    district,
+                    funding_cut: 5,
+                },
+                Crest::of(PANORAMA),
+            ),
+            (CityEvent::HeatOrganCatalogued, Some(Crest::Bureau)),
+            (CityEvent::ReturneesObserved, None),
+        ] {
+            app.world_mut().resource_mut::<CityLayer>().news = vec![letter];
+            app.world_mut().resource_mut::<Selection>().screen = Screen::Mail(0);
+            app.update();
+            let world = app.world_mut();
+            let drawn: Vec<String> = world
+                .query_filtered::<&Name, With<ImageNode>>()
+                .iter(world)
+                .map(|n| n.to_string())
+                .filter(|n| n.ends_with(" crest"))
+                .collect();
+            let expected: Vec<_> = crest.iter().map(|c| format!("{c:?} crest")).collect();
+            assert_eq!(drawn, expected, "{letter:?}");
+        }
+    }
+
+    #[test]
     fn mail_and_dossiers_open_the_right_property_and_only_dispatch_its_case() {
         let mut app = city_app();
         let before = app.world().resource::<CityLayer>().clone();
@@ -1488,6 +1920,22 @@ mod tests {
                 break;
             }
             click(app, Action::Wait);
+        }
+        if researched {
+            let before = app.world().resource::<CityLayer>().campaign.clone();
+            click(app, Action::Office);
+            click(app, Action::Laboratory);
+            assert!(
+                hud_text(app)
+                    .iter()
+                    .any(|line| line.contains("gold plates stop frontal hits"))
+            );
+            click(
+                app,
+                Action::File(sim::sites::Location::PACKING_BAY.building()),
+            );
+            assert_eq!(app.world().resource::<CityLayer>().campaign, before);
+            click(app, Action::Back);
         }
         click(app, Action::Select(2));
         click(app, Action::Launch(2));
@@ -1579,6 +2027,7 @@ mod tests {
     #[test]
     fn vatborn_custody_and_research_survive_filing_and_reload() {
         use sim::battle::{Command, Outcome, Side};
+        use sim::catalogue::Card;
         use sim::city::{Research, SpecimenChoice};
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("escape.json");
@@ -1679,6 +2128,12 @@ mod tests {
             .reset_all();
         assert_eq!(campaign(&app).mission(), Some(plan));
         let unfiled = std::fs::read(&path).unwrap();
+        for choice in [SpecimenChoice::Return, SpecimenChoice::Retain] {
+            assert!(hud_text(&mut app).contains(&format!(
+                "Amarant {:+} for custody alone",
+                choice.standing()
+            )));
+        }
         click(&mut app, Action::Specimen(SpecimenChoice::Return));
         assert!(campaign(&app).mission().is_some());
         click(&mut app, Action::ChangeSpecimen);
@@ -1712,6 +2167,12 @@ mod tests {
         assert_eq!(campaign(&after).vatborn_research(), Research::Recovered(d));
         let retained = campaign(&after);
         click(&mut after, Action::Office);
+        click(&mut after, Action::Laboratory);
+        assert!(
+            hud_text(&mut after)
+                .iter()
+                .any(|t| t.contains("Body retained"))
+        );
         click(&mut after, Action::StudyVatborn);
         let mut studying = load();
         assert_eq!(campaign(&after), campaign(&studying));
@@ -1726,6 +2187,72 @@ mod tests {
             campaign(&finished).vatborn_research(),
             Research::Complete(d)
         );
+
+        // The replayed journal rebuilds the card, with the laboratory's line on it.
+        let mut reader = load();
+        assert_eq!(
+            campaign(&reader).catalogue(),
+            campaign(&finished).catalogue()
+        );
+        click(&mut reader, Action::Office);
+        let first = hud_text(&mut reader);
+        assert!(!first.iter().any(|t| t.contains("Bulwark")));
+        click(&mut reader, Action::Laboratory);
+        let lab = hud_text(&mut reader);
+        assert!(
+            lab.iter()
+                .any(|line| line.contains("U3 · Vatborn tissue filed"))
+        );
+        assert!(!lab.iter().any(|line| line.contains("Bulwark")));
+        click(
+            &mut reader,
+            Action::Catalogue(hud::Topic::Card(Card::Vatborn)),
+        );
+        let page = hud_text(&mut reader);
+        for line in [
+            "Vatborn",
+            "1 defeated",
+            "Haymaker",
+            "FROM THE LABORATORY",
+            "House Amarant",
+        ] {
+            assert!(page.iter().any(|t| t.contains(line)), "{line} in {page:?}");
+        }
+        for unearned in ["Bulwark", "Window", "Stoker"] {
+            assert!(!page.iter().any(|t| t.contains(unearned)), "{unearned}");
+        }
+        click(&mut reader, Action::Next);
+        assert!(
+            !hud_text(&mut reader)
+                .iter()
+                .any(|t| t.contains("1 defeated"))
+        );
+        click(&mut reader, Action::Back);
+        assert!(
+            hud_text(&mut reader)
+                .iter()
+                .any(|t| t == "Restoration ledger")
+        );
+
+        // Reading is saved without a campaign command, so the page stays read.
+        let count = |app: &mut App| {
+            let texts = hud_text(app);
+            let button = texts.iter().find(|t| t.starts_with("Daybook")).cloned();
+            button.expect("the headquarters button")
+        };
+        let before = first.iter().find(|t| t.starts_with("Daybook")).unwrap();
+        let left = count(&mut reader);
+        assert_ne!(&left, before);
+        let mut again = load();
+        click(&mut again, Action::Mail);
+        assert!(
+            hud_text(&mut again)
+                .iter()
+                .any(|t| t.starts_with("New in the Daybook: ") && !t.contains("Vatborn"))
+        );
+        click(&mut again, Action::Back);
+        click(&mut again, Action::Office);
+        assert_eq!(count(&mut again), left);
 
         review_bulwark(&mut load(), true);
 
@@ -1776,6 +2303,7 @@ mod tests {
             HeatResearch::Recovered(source)
         );
         click(&mut app, Action::Office);
+        click(&mut app, Action::Laboratory);
         click(&mut app, Action::StudyHeatOrgan);
         let mut resumed = load();
         assert_eq!(campaign(&app), campaign(&resumed));

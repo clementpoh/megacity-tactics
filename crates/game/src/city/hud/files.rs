@@ -1,8 +1,14 @@
 //! Paper records are views of the same addresses and cases used by dispatch.
 use super::*;
+mod catalogue;
+mod laboratory;
 mod personnel;
+mod returnees;
 mod squad;
-use crate::city::{landmarks, skyline};
+use crate::battle_view::icons::Icon;
+use crate::city::{landmarks, office, skyline};
+pub use catalogue::Bookmarks;
+pub(in crate::city) use catalogue::{Topic, adjacent_topic};
 use sim::{battle::Outcome, sites::Area};
 
 const STOCK: Color = Color::srgb(0.97, 0.93, 0.81);
@@ -131,6 +137,9 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
             stance,
         } => {
             let address = format!("{} · {}", location.title(), location.section());
+            if let Some(person)=c.incident(district).filter(|a|a.location==location).and_then(|a|a.early_ward){
+                return format!("The Early Ward · {address}. {}",crate::battle_view::early_ward::briefing(person));
+            }
             if let Some(brief)=c.incident(district).filter(|a|a.location==location).and_then(|a|a.third_shift){
                 return format!("Below · The Third Shift. Rescue P. Das at B42. {}",crate::battle_view::shift::briefing(brief));
             }
@@ -217,6 +226,11 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
         ),
         SpecimenFiled(sim::city::SpecimenChoice::Return) => "Amarant signed for the body at the service lift. Its courier paid the recovery fee and left with the only sample.".into(),
         SpecimenFiled(sim::city::SpecimenChoice::Retain) => "House Amarant has lodged a claim for its property. The Bureau has sealed the body for study. Open HQ to commission the tissue report.".into(),
+        ReturneesObserved => c.returnees().map_or_else(String::new, |account|
+            format!("{} Open The Returnees at HQ to request a second observation.", returnees::observation(account))),
+        ScreeningFiled => returnees::findings(c).join("  "),
+        BaselineFiled => c.returnees().map_or_else(String::new, |account|
+            format!("{} The pattern is repeatable. Its cause is unknown.", returnees::baseline(account))),
         VatbornCatalogued => "U3 · Vatborn tissue. The grafts predate the breach. House Amarant has been growing these creatures from harvested horror tissue.".into(),
         HeatOrganRecovered(_) => "The recovery team sealed a sample of heat organ tissue. It is still warm. Open HQ to commission a laboratory study. Until then, two agents must see a Stoker together to identify the organ.".into(),
         HeatOrganCatalogued => "The organ generates heat without fuel. We have circulated its anatomy to every team. One observer can now identify it. The engineers are looking into a power source of our own.".into(),
@@ -272,39 +286,49 @@ impl Layout {
                     .position(|b| b == site)
                     .expect("registered property")
                     + 1;
-                p.spawn(self.label(
-                    format!("VIGIL     /     FILE   {number:03}"),
-                    14.,
-                    GREEN,
-                    true,
-                ));
+                p.spawn(row(8.)).with_children(|p| {
+                    self.mark(p, Mark::Crest(Crest::Vigil), if short { 22. } else { 28. }, WHITE);
+                    let title = format!("VIGIL     /     FILE   {number:03}");
+                    p.spawn(self.label(title, 14., GREEN, true));
+                });
                 rule(p);
-                p.spawn(self.label(site.name(), 24., INK, true));
                 let cover = active.map(|case| case.location.area().protection())
                     .or_else(|| site.areas().first().map(|a| a.protection())
                         .filter(|first| site.areas().iter().all(|a| a.protection() == *first)));
                 let protection = cover.map_or("Varies by area", |tier| tier.name());
-                p.spawn(self.label(
-                    format!(
-                        "{}   /   Heat {} · Spread {}",
-                        d.name,
-                        c.heat(d.id),
-                        c.conditions(d.id).spread
-                    ),
-                    16.,
-                    INK,
-                    true,
-                ));
-                p.spawn(self.label(
-                    format!(
-                        "{}   ·   Standing {}   ·   Pax {protection}",
-                        names.name(owner),
-                        signed(c.standing(owner))
-                    ),
-                    15.,
-                    INK,
-                    false,
-                ));
+                p.spawn(row(10.)).with_children(|p| {
+                    if let Some(crest) = Mark::of(owner) {
+                        self.mark(p, crest, if short { 38. } else { 48. }, WHITE);
+                    }
+                    p.spawn(column(2.)).with_children(|p| {
+                        p.spawn(self.label(site.name(), 24., INK, true));
+                        // Several landmarks share their owner's name.
+                        let host = names.name(owner);
+                        if host != site.name() {
+                            p.spawn(self.label(host, 15., INK, false));
+                        }
+                    });
+                });
+                let wrap = |gap| Node {
+                    flex_wrap: FlexWrap::Wrap,
+                    row_gap: px(3),
+                    ..row(gap)
+                };
+                p.spawn(wrap(12.)).with_children(|p| {
+                    p.spawn(self.label(d.name, 16., INK, true));
+                    let heat = format!("Heat {}", c.heat(d.id));
+                    self.tally(p, Symbol::Heat, heat, 16., INK, true);
+                    let spread = format!("Spread {}", c.conditions(d.id).spread);
+                    self.tally(p, Symbol::Spread, spread, 16., INK, true);
+                });
+                p.spawn(wrap(12.)).with_children(|p| {
+                    let standing = format!("Standing {}", signed(c.standing(owner)));
+                    self.tally(p, Symbol::Standing, standing, 15., INK, false);
+                    p.spawn(row(4.)).with_children(|p| {
+                        self.mark(p, Mark::Crest(Crest::Pax), 18., WHITE);
+                        p.spawn(self.label(format!("Pax {protection}"), 15., INK, false));
+                    });
+                });
                 if !matches!(site, Building::Street(_)) {
                     p.spawn(
                         self.label(
@@ -340,16 +364,12 @@ impl Layout {
                     children![self.label(stamp, 15., tint, true)],
                 ));
                 if let Some(a) = active {
-                    p.spawn(self.label(
-                        format!(
-                            "{}   /   {} left",
-                            a.location.area().name(),
-                            days_text(a.days_left)
-                        ),
-                        16.,
-                        SEAL,
-                        true,
-                    ));
+                    let due = format!(
+                        "{}   /   {} left",
+                        a.location.area().name(),
+                        days_text(a.days_left)
+                    );
+                    self.tally(p, Symbol::contract(a.task), due, 16., SEAL, true);
                     p.spawn(self.label(a.location.address(), 14., GREEN, true));
                     let request = if a.stance == Stance::Requested {
                         "REQUESTED"
@@ -366,15 +386,15 @@ impl Layout {
                         true,
                     ));
                     p.spawn(self.label(
-                        if let Some(brief)=a.third_shift{format!("B42 · Rescue P. Das. {}",crate::battle_view::shift::briefing(brief))}else{a.two_taps.map_or_else(||format!("{} · {}", a.task.name(), a.task.brief()),|l|format!("Two Taps · {}",passage_brief(l)))},
+                        if let Some(person)=a.early_ward {crate::battle_view::early_ward::briefing(person)}else if let Some(brief)=a.third_shift{format!("B42 · Rescue P. Das. {}",crate::battle_view::shift::briefing(brief))}else{a.two_taps.map_or_else(||format!("{} · {}", a.task.name(), a.task.brief()),|l|format!("Two Taps · {}",passage_brief(l)))},
                         15.,
                         INK,
                         true,
                     ));
                     if a.graft == Some(sim::city::Graft::Bulwark) {
-                        p.spawn(self.label(format!("Bulwark breach · {}", bulwark_brief(c)),14.,SEAL,true));
+                        self.tally(p, Symbol::Bulwark, format!("Bulwark breach · {}", bulwark_brief(c)), 14., SEAL, true);
                     } else if a.graft == Some(sim::city::Graft::Vatborn) {
-                        p.spawn(self.label("Containment breach · A Vatborn broke out. Clear the wing to recover the body. Amarant wants it back.",14.,SEAL,true));
+                        self.tally(p, Symbol::Vatborn, "Containment breach · A Vatborn broke out. Clear the wing to recover the body. Amarant wants it back.", 14., SEAL, true);
                     }
                     if let Some(intel) = c.stoker_intel(d.id) {
                         let note = match intel {
@@ -382,19 +402,17 @@ impl Layout {
                             sim::city::StokerIntel::Unstudied => "Stoker · Two observers reveal the organ. Win to recover tissue.",
                             sim::city::StokerIntel::Catalogued => "Stoker · Heat organ identified on sight.",
                         };
-                        p.spawn(self.label(note, 14., SEAL, true));
+                        self.tally(p, Symbol::Stoker, note, 14., SEAL, true);
                     }
                     if let Some(team) = a.team {
-                        p.spawn(self.label(
-                            format!(
-                                "{} · ties with host {}",
-                                names.name(team),
-                                signed(i32::from(c.relation(team, owner)))
-                            ),
-                            14.,
-                            SEAL,
-                            true,
-                        ));
+                        p.spawn(row(5.)).with_children(|p| {
+                            if let Some(crest) = Mark::of(team) {
+                                self.mark(p, crest, 20., WHITE);
+                            }
+                            let ties = signed(i32::from(c.relation(team, owner)));
+                            let line = format!("{} · ties with host {ties}", names.name(team));
+                            p.spawn(self.label(line, 14., SEAL, true));
+                        });
                     } else {
                         p.spawn(self.label(dispatch_note(site), 15., INK, false));
                     }
@@ -457,11 +475,7 @@ impl Layout {
             position_type: PositionType::Absolute,
             top: px(self.margin),
             right: px(self.margin),
-            width: px(if knacks {
-                (self.size.x - (self.size.x * 0.31).clamp(265., 372.) - 3. * self.margin).min(506.)
-            } else {
-                (self.size.x * 0.32).clamp(278., 352.)
-            }),
+            width: px(office::staff_width(self.size, knacks, self.margin)),
             padding: UiRect::all(px(if self.size.y < 640. { 9 } else { 14 })),
             border: UiRect::top(px(6)),
             ..column(if knacks || self.size.y < 640. { 3. } else { 6. })
@@ -499,6 +513,7 @@ impl Layout {
                 use sim::city::Disposition;
                 p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..row(4.) })
                     .with_children(|p| {
+                        p.spawn(self.portraits.agent(sim::soldiers::TOMAS,28.));
                         let title = file.encounter.map_or("Tomas missing · Orchard Row lift", crate::battle_view::passage::outcome);
                         p.spawn(self.label(title,14.,CORAL,true));
                         self.button(p, Action::History(sim::soldiers::TOMAS,0), "Record");
@@ -520,7 +535,9 @@ impl Layout {
                     Some(Disposition::Rescued) => "J. Okoro safe · Four inspectors missing. “Tomas held the door for me.”",
                     Some(_) => "Five inspectors missing · J. Okoro’s signature is still our last lead.",
                 };
-                if let Some(r)=file.below {
+                if let Some(r)=file.ward {
+                    p.spawn(self.label(crate::battle_view::early_ward::outcome(r),14.,GREEN,true));
+                }else if let Some(r)=file.below {
                     p.spawn(self.label(crate::battle_view::shift::outcome(r),14.,GREEN,true));
                 }else if let Some(e)=file.encounter.filter(|t| t.identified.is_some()){
                     p.spawn(self.label(crate::battle_view::passage::evidence(e),14.,GREEN,true));
@@ -533,6 +550,7 @@ impl Layout {
                 let lead=if roster.recovery_target(*district)==Some(person.id){" · Search on next visit"}else{""};
                 p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..row(4.) })
                     .with_children(|p| {
+                        p.spawn(self.portraits.agent(person.id,28.));
                         p.spawn(self.label(format!("{} · Missing in {area}{lead}",person.id.name()),14.,CORAL,true));
                         self.button(p, Action::History(person.id,0), "Record");
                     });
@@ -548,22 +566,25 @@ impl Layout {
                     "Reserve".into()
                 };
                 let name = format!("{}   ·   {status}", soldier.id.name());
-                let stats = format!("Aim +{}    Toughness +{}", soldier.aim, soldier.toughness);
                 let skill = soldier.proficiency;
                 p.spawn(column(1.)).with_children(|p| {
                     p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..row(4.) })
                         .with_children(|p| {
-                            p.spawn(column(1.)).with_children(|p| {
+                            p.spawn(self.portraits.agent(soldier.id, if self.small { 30. } else { 36. }));
+                            p.spawn(Node { flex_grow: 1., ..column(1.) }).with_children(|p| {
                                 p.spawn(self.label(name, 16., INK, true));
-                                p.spawn(self.label(stats, 14., GREEN, false));
+                                p.spawn(row(10.)).with_children(|p| {
+                                    self.tally(p, Symbol::Aim, format!("Aim +{}", soldier.aim), 14., GREEN, false);
+                                    self.tally(p, Symbol::Toughness, format!("Toughness +{}", soldier.toughness), 14., GREEN, false);
+                                });
                             });
                             self.button(p, Action::Personnel(soldier.id), "File");
                         });
                     p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..row(4.) })
                         .with_children(|p| {
-                            for (label, value) in [("Quick", skill.quick), ("Aimed", skill.aimed), ("Guard", skill.guard)] {
+                            for (order, value) in [(Icon::Quick, skill.quick), (Icon::Aimed, skill.aimed), (Icon::Guard, skill.guard)] {
                                 let capped = value == PROFICIENCY_CAP;
-                                p.spawn(self.label(format!("{label} +{value}"), 14., if capped { SEAL } else { INK }, capped));
+                                self.noted(p, Some(Mark::Order(order)), format!("{order:?} +{value}"), 14., if capped { SEAL } else { INK }, capped);
                             }
                         });
                 });
@@ -588,7 +609,7 @@ impl Layout {
     fn knack_profiles(&self, p: &mut ChildSpawnerCommands, roster: &sim::soldiers::Roster) {
         use sim::soldiers::{KNACK_CAP, Knack};
         let short = self.size.y < 620.;
-        let compact = self.size.x < 815.;
+        let compact = self.size.x < 1200.;
         let name_width = if compact { 95. } else { 136. };
         let name = || Node {
             width: px(name_width),
@@ -619,6 +640,7 @@ impl Layout {
                     ..cell()
                 })
                 .with_children(|p| {
+                    p.spawn(self.portraits.agent(s.id, if short { 22. } else { 30. }));
                     p.spawn(self.label(s.id.name(), if compact { 13. } else { 15. }, INK, true));
                     p.spawn(self.label(
                         format!("{} / {KNACK_CAP}", s.knacks.earned()),
@@ -812,6 +834,52 @@ impl Layout {
         rule(p);
     }
 
+    pub(super) fn rooms(&self, commands: &mut Commands, c: &Campaign, index: usize) {
+        let (title, link) = office::desk(c, index);
+        let width = (self.size.x - 2. * self.margin).min(790.);
+        commands
+            .spawn(plate(Node {
+                bottom: px(self.margin),
+                left: px((self.size.x - width) * 0.5),
+                width: px(width),
+                padding: UiRect::all(px(8)),
+                justify_content: JustifyContent::SpaceBetween,
+                ..row(4.)
+            }))
+            .with_children(|p| {
+                self.button(p, Action::Previous, "‹");
+                p.spawn(row(10.)).with_children(|p| {
+                    self.mark(
+                        p,
+                        office::mark(index),
+                        if self.small { 30. } else { 36. },
+                        GOLD,
+                    );
+                    p.spawn(column(2.)).with_children(|p| {
+                        p.spawn(self.label(
+                            if index == 0 {
+                                "VIGIL    /    OVERVIEW".to_owned()
+                            } else {
+                                format!(
+                                    "VIGIL    /    {index:02}    OF    {:02}",
+                                    office::VIEWS - 1
+                                )
+                            },
+                            12.,
+                            GOLD,
+                            true,
+                        ));
+                        p.spawn(self.label(title, if self.small { 15. } else { 18. }, WHITE, true));
+                    });
+                });
+                self.button(p, Action::Next, "›");
+                if let Some((_, label)) = link {
+                    self.control(p, Action::Visit, label, Some(ENTER));
+                }
+                self.button(p, Action::Back, "Ledger");
+            });
+    }
+
     pub(super) fn office(&self, commands: &mut Commands, city: &CityLayer, knacks: bool) {
         use sim::headquarters::{Room, RoomStatus};
         let c = &city.campaign;
@@ -828,12 +896,13 @@ impl Layout {
                     position_type: PositionType::Absolute,
                     top: px(m),
                     left: px(m),
-                    width: px((self.size.x * 0.31).clamp(265., 372.)),
+                    width: px(office::ledger_width(self.size)),
                     padding: UiRect::all(px(if short { 10. } else { 18. })),
                     border: UiRect::top(px(6)),
                     ..column(if short {
                         5.
-                    } else if c.heat_research() != sim::city::HeatResearch::Missing
+                    } else if c.returnees().is_some()
+                        || c.heat_research() != sim::city::HeatResearch::Missing
                         || c.vatborn_research() != sim::city::Research::Missing
                     {
                         7.
@@ -845,8 +914,33 @@ impl Layout {
                 BackgroundColor(STOCK),
             ))
             .with_children(|p| {
-                p.spawn(self.label("VIGIL  /  So that the city may sleep.", 14., SEAL, true));
-                p.spawn(self.label("Restoration ledger", 24., INK, true));
+                p.spawn(row(8.)).with_children(|p| {
+                    self.mark(
+                        p,
+                        Mark::Crest(Crest::Vigil),
+                        if short { 22. } else { 28. },
+                        WHITE,
+                    );
+                    if c.returnees().is_some() {
+                        self.button(p, Action::Returnees, "The Returnees · 06:42");
+                    } else {
+                        let motto = "VIGIL  /  So that the city may sleep.";
+                        p.spawn(self.label(motto, 14., SEAL, true));
+                    }
+                });
+                p.spawn(Node {
+                    justify_content: JustifyContent::SpaceBetween,
+                    ..row(4.)
+                })
+                .with_children(|p| {
+                    p.spawn(self.label(
+                        "Restoration ledger",
+                        if self.size.x < 1100. { 17. } else { 21. },
+                        INK,
+                        true,
+                    ));
+                    self.button(p, Action::Rooms, "Tour");
+                });
                 p.spawn(self.label(
                     format!(
                         "Day {} · Funding {} · +{} daily · Base fee {}",
@@ -860,7 +954,28 @@ impl Layout {
                     true,
                 ));
                 rule(p);
-                p.spawn(self.label("01    Dispatch open    /    Archive sealed", 15., INK, true));
+                let size = if self.small { 13. } else { 14. };
+                for rooms in [
+                    &[
+                        ("01", Symbol::DispatchRoom, "Dispatch"),
+                        ("", Symbol::BriefingRoom, "Briefing"),
+                        ("", Symbol::ArchiveRoom, "Archive sealed"),
+                    ][..],
+                    &[
+                        ("02", Symbol::InfirmaryRoom, "Infirmary"),
+                        ("03", Symbol::EvidenceRoom, "Evidence office"),
+                    ],
+                ] {
+                    p.spawn(row(if self.small { 4. } else { 8. }))
+                        .with_children(|p| {
+                            for &(floor, symbol, name) in rooms {
+                                if !floor.is_empty() {
+                                    p.spawn(self.label(floor, size, INK, true));
+                                }
+                                self.tally(p, symbol, name, size, INK, true);
+                            }
+                        });
+                }
                 for (i, room) in Room::ALL.into_iter().enumerate() {
                     let state = hq.status(room, c.day());
                     p.spawn(Node {
@@ -868,12 +983,10 @@ impl Layout {
                         ..row(3.)
                     })
                     .with_children(|p| {
-                        p.spawn(self.label(
-                            format!("0{}    {}", i / 2 + 2, room.name()),
-                            16.,
-                            INK,
-                            true,
-                        ));
+                        p.spawn(row(8.)).with_children(|p| {
+                            p.spawn(self.label(format!("0{}", i / 2 + 2), 16., INK, true));
+                            self.tally(p, Symbol::room(room), room.name(), 16., INK, true);
+                        });
                         match state {
                             RoomStatus::Open => {
                                 p.spawn(self.label("OPEN", 15., GREEN, true));
@@ -910,8 +1023,20 @@ impl Layout {
                     });
                     rule(p);
                 }
-                self.vatborn_project(p, c);
-                self.heat_project(p, c);
+                if c.vatborn_research() != sim::city::Research::Missing
+                    || c.heat_research() != sim::city::Research::Missing
+                    || c.returnees().is_some()
+                {
+                    self.button(p, Action::Laboratory, "Field evidence");
+                    // Keep ready orders one click away. Filed studies and
+                    // background information live in the evidence file.
+                    if matches!(c.vatborn_research(), sim::city::Research::Recovered(_)) {
+                        self.vatborn_project(p, c);
+                    }
+                    if matches!(c.heat_research(), sim::city::Research::Recovered(_)) {
+                        self.heat_project(p, c);
+                    }
+                }
                 let message = if let Some(e) = city.refusal {
                     explain(e).to_string()
                 } else if let Some(r) = hq.project() {
@@ -930,8 +1055,14 @@ impl Layout {
                 };
                 p.spawn(self.label(message, 15., INK, false));
                 p.spawn(self.label("Waiting advances all incident deadlines.", 14., SEAL, true));
-                p.spawn(row(6.)).with_children(|p| {
+                p.spawn(Node {
+                    flex_wrap: FlexWrap::Wrap,
+                    row_gap: px(5),
+                    ..row(6.)
+                })
+                .with_children(|p| {
                     self.control(p, Action::Wait, "Wait a day", None);
+                    self.catalogue_button(p, city);
                     self.button(p, Action::Back, "City map");
                 });
             });
@@ -945,10 +1076,13 @@ impl Layout {
         index: usize,
     ) {
         use sim::city::CityEvent::*;
+        use sim::sites::{PANORAMA, PAX, SENATE};
         let c = &city.campaign;
         let event = city.news.get(index);
-        let (from, stamp) = match event {
-            Some(TeamSent(order)) => (names.name(order.faction), "DEPLOYED"),
+        let house = |f| (names.name(f), Mark::of(f));
+        let desk = |name: &str| (name.into(), Some(Mark::Crest(Crest::Bureau)));
+        let ((from, crest), stamp) = match event {
+            Some(TeamSent(order)) => (house(order.faction), "DEPLOYED"),
             Some(IncidentOpened {
                 location,
                 district,
@@ -958,24 +1092,27 @@ impl Layout {
                     .district(*district)
                     .map(|d| location.building().owner(d.owner));
                 (
-                    owner.map_or_else(|| "District office".into(), |f| names.name(f)),
+                    owner.map_or_else(|| desk("District office"), house),
                     "REQUEST",
                 )
             }
-            Some(IncidentOpened { .. }) => ("Field intelligence".into(), "UNINVITED"),
-            Some(IncidentIgnored { owner, .. }) => (names.name(*owner), "TRANSFERRED"),
-            Some(Testimony { .. }) => ("Bureau filing desk".into(), "TESTIMONY"),
-            Some(SupportSettled { .. }) => ("Bureau filing desk".into(), "SETTLED"),
-            Some(MissionDebriefed { faction, .. }) => (names.name(*faction), "FILED"),
-            Some(Expose { .. }) => ("Panorama".into(), "PRESS"),
-            Some(InquiryOpened { .. } | InquiryClosed { .. }) => ("Pax Mutual".into(), "INQUIRY"),
-            Some(GrantPaid { .. }) => (Building::Senate.name(), "PAID"),
-            Some(SpecimenFiled(_)) => ("Vatborn custody".into(), "FILED"),
-            Some(VatbornCatalogued) => ("Laboratory".into(), "FILED"),
-            Some(HeatOrganRecovered(_)) => ("Field recovery".into(), "RECEIVED"),
-            Some(HeatOrganCatalogued) => ("Laboratory".into(), "FILED"),
-            Some(RoomOpened(_)) => ("Office of Works".into(), "COMPLETE"),
-            None => ("Registry".into(), "CLEAR"),
+            Some(IncidentOpened { .. }) => (desk("Field intelligence"), "UNINVITED"),
+            Some(IncidentIgnored { owner, .. }) => (house(*owner), "TRANSFERRED"),
+            Some(Testimony { .. }) => (desk("Bureau filing desk"), "TESTIMONY"),
+            Some(SupportSettled { .. }) => (desk("Bureau filing desk"), "SETTLED"),
+            Some(MissionDebriefed { faction, .. }) => (house(*faction), "FILED"),
+            Some(Expose { .. }) => (house(PANORAMA), "PRESS"),
+            Some(InquiryOpened { .. } | InquiryClosed { .. }) => (house(PAX), "INQUIRY"),
+            Some(GrantPaid { .. }) => (house(SENATE), "PAID"),
+            Some(SpecimenFiled(_)) => (desk("Vatborn custody"), "FILED"),
+            // The Returnees belong to no office.
+            Some(ReturneesObserved) => (("The Returnees · 06:42".into(), None), "RECEIVED"),
+            Some(ScreeningFiled) => (desk("The Early Ward · Screening"), "FILED"),
+            Some(BaselineFiled) => (desk("Exposure assessment"), "FILED"),
+            Some(VatbornCatalogued | HeatOrganCatalogued) => (desk("Laboratory"), "FILED"),
+            Some(HeatOrganRecovered(_)) => (desk("Field recovery"), "RECEIVED"),
+            Some(RoomOpened(_)) => (desk("Office of Works"), "COMPLETE"),
+            None => (desk("Registry"), "CLEAR"),
         };
         let w = (self.size.x - 32.).min(550.);
         commands
@@ -1008,13 +1145,20 @@ impl Layout {
                     true,
                 ));
                 rule(p);
-                p.spawn(self.label(&from, 24., INK, true));
-                p.spawn(self.label(
-                    "To the Director, Bureau of Civic Assurance",
-                    16.,
-                    INK,
-                    false,
-                ));
+                p.spawn(row(14.)).with_children(|p| {
+                    if let Some(crest) = crest {
+                        self.mark(p, crest, 56., WHITE);
+                    }
+                    p.spawn(column(4.)).with_children(|p| {
+                        p.spawn(self.label(&from, 24., INK, true));
+                        p.spawn(self.label(
+                            "To the Director, Bureau of Civic Assurance",
+                            16.,
+                            INK,
+                            false,
+                        ));
+                    });
+                });
                 p.spawn(self.label(
                     event.map_or_else(|| "No new correspondence.".into(), |e| letter(e, c, names)),
                     19.,
@@ -1032,6 +1176,7 @@ impl Layout {
                     BorderColor::all(SEAL),
                     children![self.label(stamp, 19., SEAL, true)],
                 ));
+                self.catalogue_note(p, city);
                 rule(p);
                 p.spawn(row(7.)).with_children(|p| {
                     if city.news.len() > 1 {

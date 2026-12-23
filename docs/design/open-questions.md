@@ -12,7 +12,7 @@ This table includes every ADR whose **status line** contains “proposed”, inc
 | 0015 | [Minimal city layer](../decisions/0015-minimal-city-layer.md) | Original district and clock model | Evaluate the four-district prototype against the longer city plan. The daily clock is playable. |
 | 0016 | [Research web](../decisions/0016-research-structure.md) | Revelation case boards | Decide whether evidence gates the acts. The heat organ and Vatborn tissue studies are playable. |
 | 0017 | [Bases](../decisions/0017-headquarters-and-outposts.md) | Expansion and outposts | Room restoration works under ADR 0033. Evaluate staffing against [individual personnel](personnel.md). |
-| 0018 | [Non-human enemy roster](../decisions/0018-non-human-enemy-roster.md) | Roster and act order | Evaluate the remaining roster alongside Silt, Windows, campaign Stokers and both Amarant incidents. |
+| 0018 | [Non-human enemy roster](../decisions/0018-non-human-enemy-roster.md) | Roster and first appearances | Evaluate the remaining roster alongside Silt, Windows, campaign Stokers and both Amarant incidents. |
 | 0019 | [Facing and sight arcs](../decisions/0019-facing-and-sight-arcs.md) | Blind reactions and tuning | Review the current 80% front and 100% flank melee chances. |
 | 0020 | [Silt](../decisions/0020-silt-water-only-movement.md) | Spawning and swarm pacing | Decide how swarms grow and whether a [wet-trail variant](enemies.md#wet-trail-variant-proposal) should lead them across dry ground. |
 | 0021 | [Windows](../decisions/0021-windows-turning-and-shared-sight.md) | Window loadouts | Turning and shared sight work. Review what a Window keeps when it turns. |
@@ -26,7 +26,8 @@ This table includes every ADR whose **status line** contains “proposed”, inc
 | 0030 | [Art direction](../decisions/0030-art-direction.md) | Palette and individual visual choices | Evaluate the proposed treatments against the agreed overall direction. |
 | 0040 | [Tactical targeting](../decisions/0040-tactical-targeting.md) | Wider phases 4B and 4C | Playtest the implemented knacks, anatomy research and multi-tile encounters before expanding them. |
 | 0048 | [Bureau personnel](../decisions/0048-bureau-personnel.md) | Hiring, training and treatment trials | Test the cost and timing of replacing veterans and retaining expertise. |
-| 0050 | [The Catalogue](../decisions/0050-catalogue.md) | The in-game Catalogue | The [rules reference](reference.md) is built. Decide the stages of a creature's card and how many defeats fill it in. |
+| 0050 | [The Catalogue](../decisions/0050-catalogue.md) | Observed behaviours, and hints that follow the card | The headquarters cards are [playable](interface/catalogue.md). Decide whether 3 defeats (1 for the one-off Amarant creatures) is right, and whether watching a behaviour should add its line. Decide [when new pages arrive](interface/catalogue.md#when-new-pages-arrive) after day one. |
+| 0051 | [Unexplained horror](../decisions/0051-unexplained-horror.md) | The morning shift ending images, the creature file lines and the drafted accounts | Confirm which thread stays unresolved. Check that players find it eerie, not unfinished. |
 
 ## Story and design questions
 
@@ -43,6 +44,7 @@ This table includes every ADR whose **status line** contains “proposed”, inc
 - [ ] Whether general AI exists. Option: the founders banned thinking machines, since understanding minds become the sleeper's eyes; tidy, but adds a rule and may feel derivative.
 - [ ] How should the [wider city plan](world.md#the-city) grow from four playable districts toward the proposed seven? Which factions would control them?
 - [ ] Whether research or events gate the acts. Leaning toward research: revelation case boards could gate the acts, with calendar anchors dropping key clues so players do not stall (proposed, see [Research structure](narrative/story.md#research-structure), ADR 0016). Needs playtesting before it is decided.
+- [ ] Whether the player ever chooses which [conflicting account](narrative/story.md#accounts-that-disagree) the Bureau puts on file, and what each faction does about it.
 - [ ] How a case board shows links and limits them, and how many false leads it allows.
 - [ ] Whether the headquarters can be raided, and whether outposts speed response in their districts (ADR 0017).
 - [ ] Campaign length in in-game days, which sets where the [calendar anchors](narrative/campaign-structure.md#calendar-anchors) fall and whether a second natural Dimming occurs (see [Station Zero](narrative/story.md#station-zero)).

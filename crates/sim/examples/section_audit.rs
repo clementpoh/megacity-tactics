@@ -26,6 +26,7 @@ fn main() -> Result<(), String> {
         for task in Task::ALL {
             let plan = MissionPlan {
                 response: sim::city::ResponseRules::CURRENT,
+                early_ward: None,
                 third_shift: None,
                 two_taps: None,
                 contact: None,
@@ -47,8 +48,16 @@ fn main() -> Result<(), String> {
                 seed: 17,
             };
             let hash = sim::replay::state_hash(&plan.start());
-            let result = orders::run(plan, plan.start(), true, false, "policy=Aggressive")?
-                .and_then(|r| r.outcome);
+            let result = orders::run(
+                plan,
+                plan.start(),
+                orders::Strategy {
+                    loud: true,
+                    ..Default::default()
+                },
+                "policy=Aggressive",
+            )?
+            .and_then(|(r, _)| r.outcome);
             println!(
                 "{area:?},{wing:?},{},{},{task:?},{hash},{}",
                 location.key(),

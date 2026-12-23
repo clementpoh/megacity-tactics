@@ -3,6 +3,7 @@
 use super::*;
 use crate::battle_view::{TacticalControls, UnitMarker};
 use crate::controls::{BACK, CONFIRM};
+use crate::keycap::{ENTER, ESC, KeyButton, Keycap, compact as keycap};
 use crate::models::motion::WalkMotion;
 use crate::playtest::Study;
 use crate::view::Storey;
@@ -524,7 +525,7 @@ fn display(
         body,
         small,
         fonts: &fonts,
-        choices: [bindings.label(Bind::One), bindings.label(Bind::Two)],
+        choices: [Bind::One, Bind::Two].map(|b| bindings.key(b).into()),
     };
     layout.notes(&mut commands, &case);
     layout.markers(&mut commands, &case);
@@ -539,7 +540,7 @@ struct SheetLayout<'a> {
     body: f32,
     small: f32,
     fonts: &'a HudAssets,
-    choices: [&'static str; 2],
+    choices: [Keycap; 2],
 }
 
 impl SheetLayout<'_> {
@@ -698,6 +699,7 @@ impl SheetLayout<'_> {
                     Sheet,
                     Pin::Lead(pos),
                     action,
+                    KeyButton,
                     Node {
                         position_type: PositionType::Absolute,
                         width: px(34),
@@ -711,7 +713,7 @@ impl SheetLayout<'_> {
                     BorderColor::all(INK),
                     BackgroundColor(if i == 0 { MINT } else { PAPER }),
                 ))
-                .with_child(fonts.label(self.choices[i], 16., INK, true));
+                .with_children(|p| keycap(p, &fonts.bold, self.choices[i]));
         }
     }
     fn dialogue(self, commands: &mut Commands, case: &Inquiry) {
@@ -779,10 +781,11 @@ impl SheetLayout<'_> {
                         let key = if second.is_some() {
                             self.choices[i]
                         } else {
-                            "Enter"
+                            ENTER
                         };
                         p.spawn((
                             action,
+                            KeyButton,
                             Node {
                                 padding: UiRect::axes(px(12), px(8)),
                                 border_radius: BorderRadius::all(px(5)),
@@ -791,16 +794,12 @@ impl SheetLayout<'_> {
                             BackgroundColor(if primary { MINT } else { PAPER }),
                         ))
                         .with_children(|p| {
-                            p.spawn(fonts.label(
-                                format!("[{key}]   {}", action.label()),
-                                small,
-                                INK,
-                                true,
-                            ));
+                            keycap(p, &fonts.bold, key);
+                            p.spawn(fonts.label(action.label(), small, INK, true));
                         });
                     }
                     if !compact {
-                        p.spawn(fonts.label("Esc   Restart", 13., MUTED, false));
+                        fonts.hint(p, &[ESC], "Restart");
                     }
                 });
             });

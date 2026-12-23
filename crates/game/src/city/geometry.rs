@@ -159,6 +159,21 @@ impl Batch {
             .mesh()
     }
 
+    /// Bake a soft falloff into the linear vertex colours before uploading the meshes.
+    pub fn shade_vertices(&mut self, shade: impl Fn(Vec3) -> f32) {
+        for (finish, surface) in &mut self.groups {
+            if *finish == Finish::Daylight {
+                continue;
+            }
+            for (position, rgba) in surface.points.iter().zip(&mut surface.colors) {
+                let scale = shade(Vec3::from(*position));
+                for channel in &mut rgba[..3] {
+                    *channel *= scale;
+                }
+            }
+        }
+    }
+
     pub fn surfaces(self) -> impl Iterator<Item = (Finish, Mesh)> {
         self.groups
             .into_iter()

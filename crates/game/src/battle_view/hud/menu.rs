@@ -430,6 +430,10 @@ fn departure(sim: &BattleSim, order: Order, title: &'static str) -> Option<Scree
         } else {
             format!("Contract failed · {}", after.objective().status(after))
         });
+        if let Some(r) = field.early_ward {
+            lines.push(crate::battle_view::early_ward::outcome(r));
+            lines.push(crate::battle_view::early_ward::record(r));
+        }
         if let Some(r) = field.shift {
             lines.push(crate::battle_view::shift::outcome(r));
             lines.push(crate::battle_view::shift::record(r.shift).into());
@@ -735,8 +739,7 @@ fn content(
                                 color
                             };
                             let key = keys.key(key);
-                            let small =
-                                width < 380. || crate::controls::label(key).chars().count() > 2;
+                            let small = width < 380. || keycap::length(key) > 2;
                             p.spawn(row(4.)).with_children(|p| {
                                 f.icon(p, item.icon, if small { 16. } else { 20. }, tint);
                                 p.spawn(f.label(
@@ -793,7 +796,7 @@ fn content(
                         Pick::Confirm,
                         Icon::Confirm,
                         &format!("Confirm {}", item.name),
-                        "Enter",
+                        "",
                         MINT,
                     );
                 } else {

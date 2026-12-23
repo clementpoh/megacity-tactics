@@ -161,12 +161,12 @@ fn scene(area: Area) -> (&'static str, &'static str, Option<Piece>) {
         Factory => (
             "The line has been packing the same parcel since dawn.",
             "Roller table · The parcel is addressed to the worker who packed it.",
-            Some(Rollers),
+            Some(ParcelTable),
         ),
         Hospital => (
             "The pharmacy is filling prescriptions for a ward that closed years ago.",
             "Dispensary · A patient has signed for every bottle in the same unsteady hand.",
-            Some(Dispensary),
+            Some(PrescriptionDesk),
         ),
         Shop => (
             "A dressmaker called about a customer who never came out.",
@@ -218,7 +218,7 @@ pub(crate) fn inspect(sim: &crate::battle_view::BattleSim, cell: GridPos) -> Opt
         && (cell.x + cell.y * 3).is_multiple_of(7)
         && work::prop(site, cell, sim.state().grid()) == Some(Ward)
     {
-        return Some("Ward bed · The occupancy lamp is red. The sheet has no crease.");
+        return Some("Ward bed · The amber occupancy lamp is on. The sheet has no crease.");
     }
     let start = sim.start().battle()?;
     let objective = start.objective();
@@ -285,21 +285,7 @@ pub(super) fn model(style: Architecture) -> Mesh {
             }
         }
         Residential => return residence::shelf(),
-        Arcade => {
-            m.drum(up(0.67), 0.21, 0.28, 0.13, 12, COPPER);
-            for i in 0..7 {
-                m.drum(
-                    up(0.79) + radial(i as f32 * 0.9) * 0.18,
-                    0.086,
-                    0.062,
-                    0.138,
-                    8,
-                    if i % 2 == 0 { LIGHT } else { CLAY },
-                );
-            }
-            m.disk(up(0.88), 0.102, 0.12, LIME);
-            m.block(v(0.32, 0.71, 0.22), v(0.12, 0.02, 0.4), 0.21, STONE);
-        }
+        Arcade => return market::counter(),
     }
     m.mesh()
 }

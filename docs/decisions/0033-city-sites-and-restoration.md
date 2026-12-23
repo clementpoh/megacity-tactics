@@ -43,7 +43,7 @@ Dossiers, correspondence and the landmark tour share the registry. The latest ci
 
 ## The inherited office
 
-The first playable part of [0017](0017-headquarters-and-outposts.md) gives the office one crew. Dispatch opens on day one and the archive remains sealed. Work is charged once on approval. The workshop reduces subsequent two-day jobs to one day.
+The first playable part of [0017](0017-headquarters-and-outposts.md) gives the office one crew. The [nine-room cutaway](../design/campaign.md#headquarters) starts with Dispatch, the briefing room, the infirmary and the evidence office open. The three centre rooms report existing campaign information without spending funds or adding staff assignments. The archive remains sealed. Only the four rooms below take work orders. Work is charged once on approval. The workshop reduces subsequent two-day jobs to one day.
 
 | Room | Cost | Days | Requires |
 | --- | ---: | ---: | --- |

@@ -1,6 +1,7 @@
 //! Exercise the dispatched isolation wing, including extraction and replay.
 #[path = "../examples/campaign_balance/orders.rs"]
 mod orders;
+use sim::catalogue::{Card, Entry, Fact};
 use sim::{
     battle::{Outcome, UnitKind, VATBORN_HP, VATBORN_VALUE},
     city::{Campaign, CityError, CityEvent, ESCAPE_DAY, Research, STUDY_COST, SpecimenChoice},
@@ -64,9 +65,17 @@ fn cleared_wing_offers_exactly_one_body_and_the_lab_can_file_u3() {
         assert_eq!(escaped.next().unwrap().hp(), VATBORN_HP);
         assert!(escaped.next().is_none());
     }
-    let report = orders::run(plan, start, true, false, "isolation wing")
-        .unwrap()
-        .unwrap();
+    let (report, _) = orders::run(
+        plan,
+        start,
+        orders::Strategy {
+            loud: true,
+            ..Default::default()
+        },
+        "isolation wing",
+    )
+    .unwrap()
+    .unwrap();
     assert_eq!(report.outcome, Some(Outcome::SquadWon));
     assert!(report.collateral.get(&BIOTECH_HOUSE).copied().unwrap_or(0) >= VATBORN_VALUE);
     let policy = Disclosure::Publish;
@@ -106,6 +115,18 @@ fn cleared_wing_offers_exactly_one_body_and_the_lab_can_file_u3() {
     assert_eq!(c.study_vatborn(), Err(CityError::NoSample));
     assert!(c.wait().unwrap().contains(&CityEvent::VatbornCatalogued));
     assert_eq!(c.vatborn_research(), Research::Complete(d));
+    // The team met it in the wing, and the study names its owner on the card.
+    let card = |c: &Campaign| {
+        let mut known = c.catalogue().into_iter();
+        known.find(|e| e.card == Card::Vatborn).expect("seen")
+    };
+    let finding = |e: &Entry| {
+        e.lines
+            .iter()
+            .any(|l| l.fact == Fact::AmarantLoss(VATBORN_VALUE))
+    };
+    assert_eq!(card(&c).file.expect("reported").defeated, 1);
+    assert!(finding(&card(&c)) && !finding(&card(&give)));
     assert_eq!(c.heat_research(), Research::Missing);
     assert_eq!(c.study_vatborn(), Err(CityError::NoSample));
 }
@@ -225,9 +246,17 @@ fn clearing_the_breach_charges_one_graft_and_offers_no_vatborn_body() {
     }
     let plan = city.launch(d).unwrap();
     assert_eq!(plan.graft, Some(Graft::Bulwark));
-    let report = orders::run(plan, city.start_operation(plan), true, false, "packing bay")
-        .unwrap()
-        .unwrap();
+    let (report, _) = orders::run(
+        plan,
+        city.start_operation(plan),
+        orders::Strategy {
+            loud: true,
+            ..Default::default()
+        },
+        "packing bay",
+    )
+    .unwrap()
+    .unwrap();
     assert_eq!(report.outcome, Some(Outcome::SquadWon));
     assert_eq!(
         report.collateral.get(&BIOTECH_HOUSE),

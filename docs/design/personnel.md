@@ -66,6 +66,16 @@ The register lists the newest entries first. It records joining, deployments, wo
 
 When both employees survive, the person who benefited can volunteer on a later rescue involving the helper's own contact. The offer explains the connection. Ignore it or adjust the squad as usual. The campaign schedules no extra incident to force a reunion.
 
+**Service commendations.** The debrief previews new ribbons beside the person who earned them. Filing the case makes them permanent. The personnel file and service record show the reason, day and section of the first qualifying case, including when you open the record through the memorial.
+
+| Ribbon | Qualification |
+| --- | --- |
+| First Responder · teal cross | Stabilise three different colleagues. Repeat care for the same person counts once across the whole career. |
+| Lifesaver · vermilion lifebuoy | Stabilise a colleague who returns from that mission, or directly guide a named contact to a confirmed exit. The citation names the person saved. |
+| Veteran · navy star | Return from ten deployments. A safe return counts even if the case failed. |
+
+Each ribbon is automatic and belongs to the employee who acted. It carries no bonus, occupies no Knack slot and leaves trust unchanged. A shared service entry can appear in two files while only one person earns the ribbon.
+
 After a permanent loss, **B → Memorial** lists the employee's name, former occupation, service dates, final site and latest recorded act of help if there is one. Select their file number for the original service record. A short career deserves a place even without a distinction.
 
 Only confirmed deaths appear here. Keep [missing people](recovery.md#a-missing-persons-case) in open cases and people receiving care in recovery. A failed rescue or a closed Pax contract cannot establish a death. A return resumes the original file. Replaying the debrief must leave one entry per person. Give the player a quiet place to revisit these records without adding a ceremony, a reward or a compulsory decision.

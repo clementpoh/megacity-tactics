@@ -106,6 +106,13 @@ pub(super) fn build(
             Visibility::Inherited,
         ))
         .id();
+    let mist = materials.add(StandardMaterial {
+        base_color: Color::linear_rgba(1., 1.38, 1.62, 0.54),
+        alpha_mode: AlphaMode::Add,
+        unlit: true,
+        cull_mode: None,
+        ..default()
+    });
     let mut finishes = BTreeMap::new();
     let mut material = |finish: Finish| {
         finishes
@@ -115,7 +122,7 @@ pub(super) fn build(
     };
     super::motion::populate(&mut commands, root, &mut meshes, material(Finish::Enamel));
     landmarks::hall_lights(&mut commands, root);
-    super::office::build(&mut commands, root, &mut meshes, &mut material);
+    super::office::build(&mut commands, root, &mut meshes, &mut material, mist);
     for (label, batch, rotation) in [
         ("Inner wards", skyline::district(), Quat::IDENTITY),
         ("Outer city", skyline::rim(), landmarks::rim_rotation()),
@@ -208,6 +215,7 @@ pub(super) fn overview(size: Vec2) -> Transform {
 #[derive(Default)]
 pub(super) struct Street {
     dusk: bool,
+    indoors: bool,
     saved: Option<(DistanceFog, Transform, Color, f32)>,
 }
 #[allow(clippy::too_many_arguments)]
@@ -275,13 +283,15 @@ pub(super) fn frame(
             light.illuminance = 7200.;
             return;
         }
-        if entering || street.dusk {
+        let indoors = selection.screen == super::hud::Screen::Office;
+        if entering || street.dusk || indoors != street.indoors {
+            street.indoors = indoors;
             street.dusk = false;
             *fog = DistanceFog {
                 color: Color::srgb(0.95, 0.83, 0.69),
                 falloff: FogFalloff::Linear {
-                    start: 36.,
-                    end: 108.,
+                    start: if indoors { 115. } else { 36. },
+                    end: if indoors { 145. } else { 108. },
                 },
                 ..default()
             };
@@ -290,8 +300,10 @@ pub(super) fn frame(
             *sun = Transform::from_xyz(-14., 10., -3.).looking_at(Vec3::ZERO, Vec3::Y);
         }
         light.illuminance = 14500. + 900. * (time.elapsed_secs() * 0.37).sin();
-        let mut pose = if selection.screen == super::hud::Screen::Office {
-            super::office::camera(window.size())
+        let mut pose = if indoors {
+            // The undercity is lit by the room lamps. Keep some fill on the stone frame.
+            light.illuminance = 2800.;
+            super::office::camera(window.size(), selection.office)
         } else if let super::hud::Screen::File(site) = selection.screen {
             let mut camera = landmarks::address(site).camera(window.size());
             // Shift the subject into the open part of the frame beside the dossier.

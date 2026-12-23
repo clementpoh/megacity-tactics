@@ -310,6 +310,11 @@ impl Location {
         area: Area::Glasshouse,
         wing: Wing::Service,
     };
+    pub const EAST_WARD: Self = Self {
+        building: Building::Amarant,
+        area: Area::Laboratory,
+        wing: Wing::Front,
+    };
     pub const ISOLATION_WING: Self = Self {
         building: Building::Amarant,
         area: Area::Laboratory,

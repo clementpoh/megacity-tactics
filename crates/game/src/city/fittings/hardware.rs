@@ -112,6 +112,14 @@ impl Detail {
             _ => None,
         }
     }
+    /// The same door standing open. Play can open any door that starts shut.
+    #[cfg(test)]
+    pub(super) fn opened(self) -> Option<Self> {
+        matches!(self.model, Some(Door | Secure)).then_some(Self {
+            model: Some(Open),
+            ..self
+        })
+    }
     pub(crate) fn rack(self) -> bool {
         self.model == Some(Rack)
     }
@@ -216,7 +224,8 @@ fn make(k: Kit) -> Mesh {
         Occupied => {
             m.block(v(-0.22, 0.76, -0.42), v(0.041, 0.63, 0.04), 0., BRASS);
             m.block(v(-0.22, 1.09, -0.42), v(0.36, 0.14, 0.07), 0., NAVY);
-            m.block(v(-0.22, 1.09, -0.42), v(0.29, 0.078, 0.081), 0., RED);
+            m.block(v(-0.22, 1.09, -0.42), v(0.29, 0.078, 0.081), 0., LIGHT);
+            m.disk(v(-0.22, 1.16, -0.42), 0.067, 0.042, LIGHT);
         }
         Tickets => {
             for x in [-0.26, 0., 0.26] {

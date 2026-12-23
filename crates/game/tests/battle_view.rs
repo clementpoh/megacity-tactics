@@ -1621,6 +1621,14 @@ fn a_damaged_stall_frightens_the_shopper_then_collapses_and_resets() {
     };
     let root = stall_root(&mut app);
     let canopy = wait_for_descendant(&mut app, root, "cover_c");
+    let shopper_model = {
+        let world = app.world_mut();
+        world
+            .query_filtered::<Entity, With<CivilianMarker>>()
+            .single(world)
+            .unwrap()
+    };
+    wait_for_descendant(&mut app, shopper_model, "civilian lean");
     let parts = |app: &mut App, label: &str| {
         let world = app.world_mut();
         world
@@ -1634,8 +1642,21 @@ fn a_damaged_stall_frightens_the_shopper_then_collapses_and_resets() {
     let civilian = battle(&app).crowd().get(shopper).unwrap();
     assert_eq!(civilian.movement(), Movement::Fleeing);
     assert_eq!(civilian.fear(), Some(stall));
+    // The shopper ducks at the impact, then straightens up while waiting to run.
+    let lean = |app: &mut App| {
+        let body = parts(app, "civilian lean")[0];
+        let rotation = app.world().get::<Transform>(body).unwrap().rotation;
+        rotation.angle_between(Quat::IDENTITY)
+    };
+    let mut deepest = 0_f32;
+    for _ in 0..30 {
+        app.update();
+        deepest = deepest.max(lean(&mut app));
+    }
+    assert!(deepest > 0.2, "the shopper leaned {deepest}");
     // Once the first impact fades, the original canopy and its wear remain.
-    advance_frames(&mut app, 75);
+    advance_frames(&mut app, 45);
+    assert!(lean(&mut app) < 0.001);
     assert_eq!(named_descendant(&mut app, root, "cover_c"), Some(canopy));
     assert!(named_descendant(&mut app, root, "Surface wear").is_some());
     assert!(parts(&mut app, "Settling dust").is_empty());
@@ -2273,4 +2294,50 @@ fn vatborn_drags_the_loaded_fist_then_strikes_and_recovers() {
     advance_frames(&mut app, 46);
     let victim = marker(&mut app, UnitId(1));
     assert!((app.world().get::<Transform>(victim).unwrap().rotation * Vec3::Y).y > 0.99);
+}
+
+#[test]
+fn a_hurt_agent_guards_their_side_until_restart_without_moving_the_marker() {
+    let (agent, enemy) = (UnitId(1), UnitId(2));
+    let from = at(2, 2);
+    let mut app = app_with_models(state(vec![
+        Unit::new(agent, Side::Squad, from, 5, 8),
+        Unit::new(enemy, Side::Enemy, at(2, 1), 10, 9),
+    ]));
+    app.update();
+    let model = marker(&mut app, agent);
+    let guard = wait_for_descendant(&mut app, model, "guard");
+    let plate = wait_for_descendant(&mut app, model, "left_plate");
+    let finish = |app: &App| {
+        let world = app.world();
+        world
+            .get::<Children>(plate)
+            .unwrap()
+            .iter()
+            .find_map(|e| world.get::<MeshMaterial3d<StandardMaterial>>(e))
+            .unwrap()
+            .0
+            .clone()
+    };
+    let clean = finish(&app);
+    app.world_mut()
+        .resource_mut::<BattleSim>()
+        .send(Command::Attack {
+            unit: enemy,
+            target: agent,
+        });
+    assert_eq!(battle(&app).unit(agent).unwrap().hp(), 1);
+    app.update();
+    assert_eq!(finish(&app), clean);
+    for _ in 0..35 {
+        app.update();
+    }
+    assert_ne!(finish(&app), clean);
+    let pose = |app: &App, e| *app.world().get::<Transform>(e).unwrap();
+    assert_ne!(pose(&app, guard), Transform::IDENTITY);
+    assert_eq!(pose(&app, model).translation, cell_centre(from));
+    app.world_mut().resource_mut::<BattleSim>().restart();
+    app.update();
+    assert_eq!(pose(&app, guard), Transform::IDENTITY);
+    assert_eq!(finish(&app), clean);
 }

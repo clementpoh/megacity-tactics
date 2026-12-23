@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="204" height="68" viewBox="0 0 204 68">
+  <title>Daymark Bureau service ribbons</title>
+  <defs>
+    <path id="ribbon" d="M9 3H55V45L32 62 9 45Z" stroke="#143341" stroke-width="3" stroke-linejoin="round"/>
+    <path id="pin" d="M6 2H58V10H6Z" fill="#f9bd58" stroke="#173a45" stroke-width="2.5" stroke-linejoin="round"/>
+    <path id="edge" d="M13 43L32 57 51 43" fill="none" stroke="#ffcc6e" stroke-width="3"/>
+  </defs>
+  <g id="FirstResponder" transform="translate(2 2) scale(1)">
+    <use href="#ribbon" fill="#087365"/>
+    <path fill="#70dac1" d="M13 10H18V46L13 42ZM46 10H51V42L46 46Z"/>
+    <use href="#edge"/>
+    <path fill="#fff6dc" d="M26 15H38V24H47V36H38V45H26V36H17V24H26Z"/>
+    <use href="#pin"/>
+  </g>
+  <g id="Lifesaver" transform="translate(70 2) scale(1)">
+    <use href="#ribbon" fill="#b44329"/>
+    <path fill="#722d23" d="M25 10H39V49L32 55 25 49Z"/>
+    <use href="#edge"/>
+    <circle cx="32" cy="30" r="17" fill="#143341" stroke="#143341" stroke-width="2"/>
+    <circle cx="32" cy="30" r="12" fill="none" stroke="#fff6dc" stroke-width="8"/>
+    <path fill="none" stroke="#ee6641" stroke-width="8" d="M28 18H36M44 26V34M28 42H36M20 26V34"/>
+    <use href="#pin"/>
+  </g>
+  <g id="Veteran" transform="translate(138 2) scale(1)">
+    <use href="#ribbon" fill="#183e57"/>
+    <path fill="#386b83" d="M13 10H21V46L13 40ZM43 10H51V40L43 46Z"/>
+    <use href="#edge"/>
+    <path fill="#ffca63" d="M32 12L37 23 49 24 40 32 43 44 32 37 21 44 24 32 15 24 27 23Z"/>
+    <path fill="#fff3c7" d="M32 12V29L15 24 27 23ZM32 29L49 24 40 32ZM32 29V37L21 44Z"/>
+    <use href="#pin"/>
+  </g>
+</svg>

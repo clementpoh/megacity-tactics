@@ -14,6 +14,7 @@ pub use bulwark::{BULWARK_HP, BULWARK_SEED, BULWARK_VALUE, bulwark_study};
 pub use vatborn::{VATBORN_HP, VATBORN_SEED, VATBORN_VALUE, vatborn_study};
 mod casualties;
 mod encoding;
+mod encounters;
 mod footprint;
 pub mod rescue;
 pub mod withdrawal;
@@ -26,6 +27,7 @@ pub use stoker::{
     HeatOrgan, ORGAN_OBSERVERS, STOKER_HP, STOKER_REGEN, STUDY_SEED, VENT_INTERVAL,
     large_stoker_study, stoker_study,
 };
+pub mod early_ward;
 pub mod shift;
 pub mod taps;
 mod terrain;
@@ -638,10 +640,12 @@ impl Patrol {
 
 #[derive(Clone, Debug)]
 pub struct Battle {
+    early_ward: Option<early_ward::Ward>,
     shift: Option<shift::Shift>,
     taps: Option<taps::Encounter>,
     withdrawal: Option<withdrawal::Withdrawal>,
     trial: Option<trial::Trial>,
+    encounters: crate::catalogue::Encounters,
     pub(crate) amphibious_silt: bool,
     pub(crate) impact_rules: ImpactRules,
     pub(crate) pressure: Option<crate::pressure::Conditions>,
@@ -712,10 +716,12 @@ impl Battle {
         }));
         let units = units.into_iter().map(|u| (u, Ap::empty())).collect();
         let mut battle = Self {
+            early_ward: None,
             shift: None,
             taps: None,
             withdrawal: None,
             trial: None,
+            encounters: Default::default(),
             amphibious_silt: true,
             impact_rules: ImpactRules::Current,
             pressure: None,
@@ -1225,6 +1231,8 @@ impl Battle {
                 before[i] = mover.pos;
             }
             self.scout(grid, initial);
+            // A creature shot on the way in was still seen.
+            self.record_sightings(grid);
             // Resolve each watcher against the terrain left by the previous shot.
             // Defer advancing a killed mover's turn until damage has settled.
             let mut watchers: Vec<_> = self
@@ -1284,6 +1292,7 @@ impl Battle {
             if let Some(search) = &mut self.objective.search {
                 search.visit(grid, at);
             }
+            self.visit_ward(at);
             self.visit_clock(at);
             self.visit_lift(grid, at);
             self.visit_reception(at);
@@ -1307,6 +1316,7 @@ impl Battle {
         self.observe(grid);
         self.scout(grid, initial);
         self.observe_organ(grid);
+        self.record_sightings(grid);
         Ok(effects)
     }
 
@@ -2194,6 +2204,7 @@ impl Battle {
             self.pressure
                 .is_some_and(|c| c.secrecy <= crate::pressure::PANIC_LEVEL),
         );
+        self.ward_procession(grid, &units);
         self.tram_departures();
         self.credit_evacuations(previous_exits);
         let entered: Vec<_> = self
@@ -2408,7 +2419,11 @@ impl Battle {
         }
         self.drop_agent(id);
         self.drop_register(id);
-        let loss = match self.unit(id).map(Unit::kind) {
+        let kind = self.unit(id).map(Unit::kind);
+        if let Some(kind) = kind {
+            self.encounters.defeat(kind);
+        }
+        let loss = match kind {
             Some(UnitKind::Bulwark) => BULWARK_VALUE,
             Some(UnitKind::Vatborn) => VATBORN_VALUE,
             _ => 0,

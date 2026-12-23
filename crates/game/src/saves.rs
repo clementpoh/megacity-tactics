@@ -21,7 +21,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 26;
+const VERSION: u8 = 28;
 /// The first version to store the campaign seed. Earlier saves all used `PROTOTYPE_SEED`.
 const SEEDED: u8 = 19;
 
@@ -124,15 +124,7 @@ impl Attempt {
                 || district != plan.district
                 || self.chosen.as_ref() != Some(&badges)
                 || !(self.specialists && self.spotting && self.layout.extraction)
-                || self.layout
-                    != Layout::capture(
-                        plan.city_seed,
-                        &city
-                            .campaign
-                            .start_operation(plan)
-                            .with_impact_rules(self.layout.impact_rules())
-                            .with_amphibious_silt(self.layout.amphibious_silt),
-                    )
+                || self.layout != Layout::capture(plan.city_seed, &self.layout.start(plan))
             {
                 return Err(invalid("invalid Morning Shift checkpoint"));
             }
@@ -227,6 +219,8 @@ enum SavedRoute {
 
 #[derive(Serialize, Deserialize)]
 enum Decision {
+    ScreenPatients,
+    AssessExposure,
     StudyHeatOrgan,
     StudyVatborn,
     Appoint {
@@ -264,6 +258,8 @@ struct Journal {
     // Completed history of journals that predate the B42 call.
     #[serde(default)]
     pre_shift_days: u64,
+    #[serde(default)]
+    pre_ward_days: u64,
     // The old bid and escort rules apply to this many regular dispatch days.
     #[serde(default)]
     pre_contract_days: Option<u64>,
@@ -279,6 +275,8 @@ struct Journal {
     explored: Vec<(u16, u16, u8)>,
     #[serde(default)]
     terrain: Vec<crate::fog::Observation>,
+    #[serde(default)]
+    bookmarks: crate::city::Bookmarks,
 }
 impl Journal {
     fn restore(&mut self) -> io::Result<CityLayer> {
@@ -337,6 +335,17 @@ impl Journal {
             .filter(|&n| n <= days)
             .ok_or_else(|| invalid("invalid protection rules boundary"))?;
         if self.morning_shift {
+            let elapsed = days.saturating_sub(u64::from(self.active.is_some()));
+            if self.version < 28 {
+                self.pre_ward_days = elapsed;
+            }
+            if self.pre_ward_days > elapsed {
+                return Err(invalid("invalid Early Ward boundary"));
+            }
+            if self.pre_ward_days > 0 {
+                city.campaign
+                    .defer_ward_until(self.pre_ward_days.saturating_add(2));
+            }
             if self.version < 25 {
                 self.pre_shift_days = days.saturating_sub(u64::from(self.active.is_some()));
             }
@@ -393,6 +402,18 @@ impl Journal {
             }
             let aid = matches!(action, Decision::SenateAid(_));
             let (attempt, filing) = match action {
+                Decision::ScreenPatients => {
+                    if self.version < 28 || city.campaign.screen_patients().is_err() {
+                        return Err(invalid("invalid diagnostic screening"));
+                    }
+                    continue;
+                }
+                Decision::AssessExposure => {
+                    if self.version < 27 || city.campaign.assess_exposure().is_err() {
+                        return Err(invalid("invalid exposure assessment"));
+                    }
+                    continue;
+                }
                 Decision::StudyVatborn => {
                     if self.version < 23 || city.campaign.study_vatborn().is_err() {
                         return Err(invalid("invalid Vatborn study"));
@@ -509,6 +530,12 @@ impl Slot {
     pub fn wait(&mut self) {
         self.journal.history.push(Decision::Wait);
     }
+    pub fn screen_patients(&mut self) {
+        self.journal.history.push(Decision::ScreenPatients);
+    }
+    pub fn assess_exposure(&mut self) {
+        self.journal.history.push(Decision::AssessExposure);
+    }
     pub fn study_vatborn(&mut self) {
         self.journal.history.push(Decision::StudyVatborn);
     }
@@ -569,6 +596,7 @@ fn fresh(opening: bool, seed: u64) -> Journal {
         seed: Some(seed),
         original_days: 0,
         pre_shift_days: 0,
+        pre_ward_days: 0,
         pre_taps_days: 0,
         pre_contract_days: Some(0),
         pre_team_days: Some(0),
@@ -578,6 +606,7 @@ fn fresh(opening: bool, seed: u64) -> Journal {
         active: None,
         explored: Vec::new(),
         terrain: Vec::new(),
+        bookmarks: Default::default(),
     }
 }
 
@@ -660,7 +689,8 @@ fn activate(
             "ordinary campaign already exists here, choose a fresh path for --opening",
         ));
     }
-    let city = journal.restore()?;
+    let mut city = journal.restore()?;
+    city.bookmarks = journal.bookmarks.clone();
     if let (Some(plan), Some(attempt)) = (city.campaign.mission(), &journal.active) {
         let mut fog = crate::fog::FogMemory::restore(std::mem::take(&mut journal.terrain));
         let legacy_cells = std::mem::take(&mut journal.explored);
@@ -750,7 +780,8 @@ fn autosave(
                 .ok_or_else(|| invalid("battle does not match campaign assignment"))
         })
         .transpose();
-    if dispatch.is_ok() && slot.last == Some(revision) && slot.error.is_none() {
+    let read = slot.journal.bookmarks == city.bookmarks;
+    if dispatch.is_ok() && read && slot.last == Some(revision) && slot.error.is_none() {
         return;
     }
     let result = dispatch.and_then(|active| {
@@ -758,6 +789,7 @@ fn autosave(
             .and_then(|_| fog.as_ref().map(|f| f.snapshot()))
             .unwrap_or_default();
         slot.journal.active = active.map(Attempt::capture);
+        slot.journal.bookmarks = city.bookmarks.clone();
         let data = serde_json::to_vec(&slot.journal)?;
         replace(&slot.path, &data)
     });
@@ -787,5 +819,38 @@ fn autosave(
             );
         }
         Err(_) => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sim::{city::Campaign, grid::GridPos, orchard::LIFT, turn::UnitId};
+
+    /// Before the shutters were solid, Sera could walk through the dead lift.
+    /// A campaign saved after doing that must still load.
+    #[test]
+    fn an_opening_saved_inside_the_open_lift_still_loads() {
+        let mut city = CityLayer::new(Campaign::opening(PROTOTYPE_SEED), Vec::new());
+        let plan = city.campaign.mission().unwrap();
+        let old = Layout::capture(
+            plan.city_seed,
+            &plan.start_unguarded_opening().with_extraction(None),
+        );
+        let unit = UnitId(1);
+        let route = [LIFT, GridPos { x: 9, y: 4, z: 1 }];
+        let walk = route.map(|to| Entry(sim::battle::Command::Move { unit, to }));
+        let mut sim = BattleSim::new(plan.start());
+        sim.resume(plan, &old, &walk);
+        assert_eq!(sim.refusal(), None);
+        let mut saved = Attempt::capture(sim.dispatch(plan).unwrap());
+        assert_eq!(saved.commands.len(), 2);
+        let (_, state) = saved.replay(&mut city, VERSION).unwrap();
+        assert_eq!(state.battle().unwrap().unit(unit).unwrap().pos(), route[1]);
+
+        // The same walk is refused in a new campaign.
+        let new = Layout::capture(plan.city_seed, &city.campaign.start_operation(plan));
+        sim.resume(plan, &new, &walk[..1]);
+        assert!(sim.refusal().is_some());
     }
 }

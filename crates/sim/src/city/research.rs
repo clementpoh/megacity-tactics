@@ -2,6 +2,31 @@
 //! after the knowledge has spread to every field team.
 use super::*;
 
+use crate::battle::{
+    early_ward::{Disposition, PATIENTS},
+    shift::Roll,
+};
+use crate::civilians::CivilianId;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Diagnosis {
+    Trauma,
+    Exposure,
+    ActiveLink,
+}
+
+/// Further days after the B42 debrief has advanced the clock.
+pub const REPORT_DAYS: u64 = 3;
+pub const ROLL_REPORT_DAYS: u64 = 2;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Returnees {
+    DasAndOkoro,
+    Das,
+    Okoro,
+    Porter,
+}
+
 pub const STUDY_COST: i32 = 10;
 pub const STUDY_DAYS: u64 = 1;
 pub const STUDY_SPREAD: u8 = 5;
@@ -73,14 +98,34 @@ impl Campaign {
         self.heat_research
     }
 
+    /// The Catalogue cards this campaign has earned (ADR 0050).
+    pub fn catalogue(&self) -> Vec<crate::catalogue::Entry> {
+        use crate::catalogue::Card;
+        let complete = |research| matches!(research, Research::Complete(_));
+        let mut studied = std::collections::BTreeSet::new();
+        if complete(self.heat_research) {
+            studied.insert(Card::Stoker);
+        }
+        // U3 also explains the Bulwark's grafts (ADR 0046).
+        if complete(self.vatborn_research) {
+            studied.extend([Card::Vatborn, Card::Bulwark]);
+        }
+        crate::catalogue::entries(&self.creatures, &studied)
+    }
+
     pub fn researcher_exposure(&self) -> u8 {
-        [self.heat_research, self.vatborn_research]
-            .into_iter()
-            .map(|r| match r {
-                Research::Missing | Research::Recovered(_) => 0,
-                Research::Studying { .. } | Research::Complete(_) => STUDY_EXPOSURE,
-            })
-            .sum()
+        [
+            self.heat_research,
+            self.vatborn_research,
+            self.assessment,
+            self.screening,
+        ]
+        .into_iter()
+        .map(|r| match r {
+            Research::Missing | Research::Recovered(_) => 0,
+            Research::Studying { .. } | Research::Complete(_) => STUDY_EXPOSURE,
+        })
+        .sum()
     }
 
     pub fn vatborn_research(&self) -> Research {
@@ -99,6 +144,77 @@ impl Campaign {
         } else {
             StokerIntel::Unstudied
         })
+    }
+
+    pub(super) fn schedule_returnees(&mut self, roll: Roll) {
+        let delay = if roll == Roll::Bureau {
+            ROLL_REPORT_DAYS
+        } else {
+            REPORT_DAYS
+        };
+        self.returnees_due = Some(self.day().saturating_add(1 + delay));
+    }
+
+    /// Only confirmed survivors can appear in the ward report. The separate
+    /// Caisson incident never resolves anyone on the inspection register.
+    pub fn returnees(&self) -> Option<Returnees> {
+        if self.assessment == Research::Missing {
+            return None;
+        }
+        let safe = |who| self.original_finding(who) == Some(Finding::Safe);
+        Some(match (safe(Inspector::Das), safe(Inspector::Okoro)) {
+            (true, true) => Returnees::DasAndOkoro,
+            (true, false) => Returnees::Das,
+            (false, true) => Returnees::Okoro,
+            (false, false) => Returnees::Porter,
+        })
+    }
+
+    pub fn screening(&self) -> Research {
+        self.screening
+    }
+
+    /// Independent of who reached an exit first or when the order was placed.
+    pub fn diagnosis(&self, patient: CivilianId) -> Option<Diagnosis> {
+        if !matches!(self.screening, Research::Complete(_)) {
+            return None;
+        }
+        let i = PATIENTS.iter().position(|&id| id == patient)?;
+        if self.opening?.ward?.patients[i] != Disposition::Evacuated {
+            return None;
+        }
+        let cases = [
+            Diagnosis::Trauma,
+            Diagnosis::Exposure,
+            Diagnosis::ActiveLink,
+        ];
+        Some(cases[(i + (self.city_seed % 3) as usize) % cases.len()])
+    }
+
+    pub fn screen_patients(&mut self) -> Result<(), CityError> {
+        let Some(report) = self.opening.and_then(|f| f.ward) else {
+            return Err(CityError::NoSample);
+        };
+        if !matches!(self.assessment, Research::Complete(_)) {
+            return Err(CityError::NoSample);
+        }
+        let mut order = self.commission(self.screening)?;
+        // Without the door log, repeat the observation. The hospital needs a day to release records.
+        if let Research::Studying { ready_day, .. } = &mut order {
+            *ready_day = ready_day
+                .saturating_add(u64::from(!report.ward.checked) + u64::from(report.ward.transfer));
+        }
+        self.screening = order;
+        Ok(())
+    }
+
+    pub fn assessment(&self) -> Research {
+        self.assessment
+    }
+
+    pub fn assess_exposure(&mut self) -> Result<(), CityError> {
+        self.assessment = self.commission(self.assessment)?;
+        Ok(())
     }
 
     pub fn study_heat_organ(&mut self) -> Result<(), CityError> {
@@ -134,7 +250,15 @@ impl Campaign {
 
     pub(super) fn advance_research(&mut self, events: &mut Vec<CityEvent>) {
         let day = self.day();
+        if self.returnees_due.is_some_and(|due| day >= due) {
+            self.returnees_due = None;
+            self.next_ward = self.next_ward.max(day.saturating_add(1));
+            self.assessment = Research::Recovered(Building::Caisson.district());
+            events.push(CityEvent::ReturneesObserved);
+        }
         for (project, event) in [
+            (&mut self.assessment, CityEvent::BaselineFiled),
+            (&mut self.screening, CityEvent::ScreeningFiled),
             (&mut self.heat_research, CityEvent::HeatOrganCatalogued),
             (&mut self.vatborn_research, CityEvent::VatbornCatalogued),
         ] {

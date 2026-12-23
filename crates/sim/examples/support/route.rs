@@ -9,7 +9,9 @@ use sim::{
 };
 
 pub(super) fn order(grid: &TileGrid, b: &Battle, id: UnitId) -> Command {
-    let from = b.unit(id).unwrap().pos();
+    let Some(from) = b.unit(id).map(|u| u.pos()) else {
+        return Command::EndTurn;
+    };
     let obj = b.objective();
     let task = obj.task();
     let markers = obj.markers(b);

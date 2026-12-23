@@ -38,13 +38,16 @@ Adopt [Inspect, Research, Share and Preserve](../design/evidence.md#actions-can-
 
 Clement (2026-12-22): "you should be able to get researchable technology from each of the aliens you capture/dissect". The draft web had a study for nine of the fourteen kinds in the [roster](../design/enemies.md#shape-of-the-roster) and a technology for eight.
 
-- **Every kind has one study and one technology.** The study gives a finding about the creature. The technology is a hybrid, so it still needs a finished human parent and still gives a new verb, not a bigger number.
+- **Every kind has one study and one technology.** The study gives a finding about the creature. The technology is a hybrid, so it still needs a finished human parent.
 - **A body or sample is enough.** Kinds that leave no body use the evidence they do leave.
 - **A live specimen adds a second finding** to the same study. Every enemy with hit points can be captured from the first meeting ([ADR 0027 amendment](0027-unconscious-bleeding-out-and-captives.md#amendment-2026-12-22-every-enemy-can-be-captured)).
 
-Alternatives: letting a study give its technology directly would save the six new hybrids, but it drops the human half that ties research to the factions. Requiring a live capture for the technology would make the riskier fight compulsory, when it should be a choice.
+- **The creature names the field** (Clement, 2026-12-23: the Bulwark "should lead to better materials technology and better armour"). What makes a creature dangerous decides what its technology is about. The first set, drafted the day before, was mostly gadgets with no clear link to the creature.
+- **Better gear is allowed.** This relaxes the original rule for hybrids, "new verbs rather than bigger numbers". Better armour is a bigger number, but it should still change how the squad plays: Bulwark plate protects like heavy armour without slowing the wearer.
 
-The projects are listed in [Technology by creature](../design/research.md#technology-by-creature). The draft grows from 41 projects to 52. Vatborn tissue (U3) and the heat organ study (U8) are playable.
+Alternatives: letting a study give its technology directly would save the new hybrids, but it drops the human half that ties research to the factions. Requiring a live capture for the technology would make the riskier fight compulsory, when it should be a choice.
+
+The projects are listed in [Technology by creature](../design/research.md#technology-by-creature). The draft grows from 41 projects to 53. Vatborn tissue (U3) and the heat organ study (U8) are playable.
 
 ## Consequences
 
@@ -63,3 +66,11 @@ Order the study once in the restored Laboratory. Immediately charge 10 funds, re
 ## U3 · Vatborn tissue
 
 The [Isolation Wing escape](0047-vatborn.md#isolation-wing-escape) offers one body. Retaining it opens U3 in the office. Use the same Laboratory requirements, price, duration, exposure and local spread as the heat organ study. Each project has its own state and source. Exposure accumulates across studies. The U3 finding stays at headquarters and arrives by mail. Completing U3 also briefs the squad before the [Bulwark breach](0046-bulwark.md#packing-bay-breach). Alternative evidence from lab records and H6 remain proposals.
+
+## Exposure assessment
+
+Use the existing lab costs and one-day schedule for the [first exposure assessment](../design/research.md#exposure-assessment) after B42. The case report gives the lab its evidence and Market ward is its source. Keep the report and the baseline available at HQ after mail changes. This is a step in the recovery case, outside the draft technology count. Campaign journal 27 records the order. The report itself follows from prior dispatches and the day clock.
+
+## Diagnostic screening
+
+Require both the baseline and living evacuees for [civilian screening](../design/research.md#diagnostic-screening). Charge one laboratory order for the group in Terrace ward. Add one day to the usual one day for a missing door log and one for hospital records. Retain access under either custodian. For the prototype rotate trauma, exposure and active link across the three patient IDs using the campaign seed. The lab reports only on people evacuated and only once the order completes. Screening establishes care needs without explaining the phenomenon or deciding allegiance.

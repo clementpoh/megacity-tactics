@@ -1,6 +1,6 @@
 # Enemies
 
-[Design guide](README.md) · [Playable encounters](#playable-encounters) · [Roster by act](#shape-of-the-roster) · [Field studies](#stoker-field-study)
+[Design guide](README.md) · [Playable encounters](#playable-encounters) · [Roster](#shape-of-the-roster) · [First appearances](#first-appearances) · [Field studies](#stoker-field-study)
 
 Provisional, agreed in principle 2026-12-12 (ADR 0018, proposed). Names and numbers are placeholders. The human enemies (faction security, undercity gangs, Skyward's Lidless) are in [factions.md](factions.md); this file covers what the agency fights that is not a human faction.
 
@@ -15,25 +15,60 @@ Provisional, agreed in principle 2026-12-12 (ADR 0018, proposed). Names and numb
 
 ## Shape of the roster
 
-The acts below describe the intended roster. Story placement, evidence drops, spawning and equipment can extend beyond the [implemented rules](implemented.md#creatures).
+The families below describe the intended roster. Story placement, evidence drops, spawning and equipment can extend beyond the [implemented rules](implemented.md#creatures).
 
-The sleeper is indifferent, not invading, so there is no alien army. Every non-human enemy is a side effect of the tap, and each act adds the family that matches its face of the horror (see [The threat](narrative/story.md#the-threat)):
+There is no alien army and no invasion plan. The Bureau's working account is that every non-human enemy is a side effect of the tap, though Husks and the Shepherd come from wastes with no tap (see [What nobody can explain](#what-nobody-can-explain)). There are three families, one for each face of the horror (see [The threat](narrative/story.md#the-threat)):
 
-| Act | Face | Family | Strange ones | Creatures | Large |
-| --- | --- | --- | --- | --- | --- |
-| 1 | Within | People it looks through, and the city's own animals | Windows, Afterimages | Murmurations, Vatborn | Bulwark |
-| 2 | Below | Things grown along the tap | Seep | Silt, Borers | Stoker; Keelworm (set piece) |
-| 3 | Outside | Its attention, and what lives in the hollowed wastes | Folds, the Regard | Husks | Shepherd (set piece) |
+| Family | What it is | Strange ones | Creatures | Large |
+| --- | --- | --- | --- | --- |
+| Within | People it looks through, and the city's own animals | Windows, Afterimages | Murmurations, Vatborn | Bulwark |
+| Below | Things grown along the tap | Seep | Silt, Borers | Stoker; Keelworm (set piece) |
+| Outside | Its attention, and what lives in the hollowed wastes | Folds, the Regard | Husks | Shepherd (set piece) |
+
+### First appearances
+
+**A family says where a creature comes from, not when the squad meets it** (Clement, 2026-12-23). Each act still turns the story toward one face, but a creature from any family can appear before the story explains it.
+
+| Creature | First appears | Status |
+| --- | --- | --- |
+| Silt | The first mission, in the flooded gallery of [The Morning Shift](opening-chapter.md) | Built |
+| Window | Hidden in some sections from day one, elsewhere from 10 [spread](campaign.md#what-carries-forward) | Built |
+| Vatborn | From day 4, at House Amarant | Built |
+| Bulwark | From day 10, after the Vatborn case | Built |
+| Stoker | From 10 spread in a district, in Combat and Investigation | Built |
+| Afterimages, Murmurations | Act 1 | Draft |
+| Seep, Borers | Act 2 | Draft |
+| Keelworm | Act 2 set piece | Draft |
+| Folds, the Regard, Husks | Act 3 | Draft |
+| Shepherd | Act 3 set piece | Draft |
+
+The draft rows keep the earlier act order until each creature gets its own answer.
+
+### Shared rules
 
 - **Creatures are the bulk of most fights.** The strange ones are mixed in and carry the rule-breaking (see [Tactical layer](tactical.md#tactical-layer)).
-- **Escalate by kind, not stats** ([Fun to the end](narrative/campaign-structure.md#fun-to-the-end)). Older families stay beatable in later acts. Enemies do not adapt to the player's tactics.
+- **Escalate by kind, not stats** ([Fun to the end](narrative/campaign-structure.md#fun-to-the-end)). Creatures met early stay beatable in later acts. Enemies do not adapt to the player's tactics.
 - **Every kind has a weakness that is a verb**, mostly from the surface system: fire, flood, electrify, steam, evacuate, flank.
 - **Hordes die fast.** Swarming kinds (Murmurations, Silt) have low HP and resolve their turns as a group, so enemy turns stay short.
 - **The sleeper is never fought.** Showing it fully would shrink it.
 - **Every kind drops evidence** that feeds research (see [How research tells the story](narrative/story.md#how-research-tells-the-story)). Proposed: every kind also leads to its own [technology](research.md#technology-by-creature).
 - **Every kind can be captured alive,** using the same [unconscious rules](research.md#live-specimens) as people (Clement, 2026-12-22). Seep, Folds and the Regard have no body to knock out.
 
-## Act 1: Within
+## What nobody can explain
+
+Clement, 2026-12-23: by the end the enemies should still not be fully comprehensible. How to fight a creature is always learnable. What it is never is (proposed, [ADR 0051](../decisions/0051-unexplained-horror.md)).
+
+Each study ends with one observation that the Bureau's account cannot hold. It is never a tactical hint, never followed up by another project, and stays on file unanswered. Drafts for the five creatures already playable:
+
+| Creature | The line at the end of its file |
+| --- | --- |
+| Window | The eye has no nerve. Nothing connects it to the brain. |
+| Silt | Every specimen weighs the same, to the gram, whatever its size. |
+| Stoker | Two Stokers from opposite sides of the city carry the same scar. |
+| Vatborn | It answers to a name. Nobody at Amarant gave it one. |
+| Bulwark | The plates have growth rings. There are more rings than the Glasshouse has years. |
+
+## Within
 
 **Windows.** People the sleeper sees through. They look like civilians until they turn.
 
@@ -64,9 +99,9 @@ All three [single-eye forms](../../art/concepts/window-single-eye-lineup-v1-loca
 
 The breach follows the Vatborn case regardless of how it ended. Clear the packing bay. A completed [U3 study](research.md#vatborn-tissue) reveals the vulnerabilities before deployment. Otherwise the squad learns them on sight. The Bulwark is the only large creature in the encounter.
 
-## Act 2: Below
+## Below
 
-**Silt.** Small amphibious swarmers. They move at normal cost in water and pay double to crawl onto dry cells. On land they arch twice per step and lose their shine. The first turn they end on land leaves them drying. They seek water on their next turn. A second consecutive dry turn kills them. Reaching water immediately resets the count. A single ordinary hit or contact with live water kills them. They start on the map in the prototype. Rising from newly flooded cells remains a proposal.
+**Silt.** Small amphibious swarmers, and the first creature the squad meets: one waits in the flooded gallery of [The Morning Shift](opening-chapter.md). They come up through the city's water, so a flooded room can hold one from the start. To the Bureau they are something in the flood water until the story goes below. They move at normal cost in water and pay double to crawl onto dry cells. On land they arch twice per step and lose their shine. The first turn they end on land leaves them drying. They seek water on their next turn. A second consecutive dry turn kills them. Reaching water immediately resets the count. A single ordinary hit or contact with live water kills them. They start on the map in the prototype. Rising from newly flooded cells remains a proposal.
 
 **Seep.** A growth inside walls, a map part rather than a unit.
 - Each environment phase it spreads one tile along connected water mains and conduits.
@@ -87,13 +122,13 @@ A later Silt variant could leave temporary wet tiles behind it as it crawls. Oth
 
 Before prototyping, decide how long the trail lasts, whether it conducts electricity, and how it interacts with drains and permanent pools. Test whether cutting off the leader gives the squad time to escape. Keep this separate from the proposed spawning rule.
 
-## Act 3: Outside
+## Outside
 
 **Folds.** Zones where rooms do not stay mapped: doorways lead elsewhere and remembered cells are wrong. Destroying the anchor ends the Fold. Evidence: survey data that does not match the map.
 
 **The Regard.** A moving cone of the sleeper's attention. It cannot be killed, only blocked by walls, steam and, later, darkness. Anything in the cone takes exposure and becomes a witness. A positional puzzle for the Station Zero set pieces. Evidence: the squad's own soldiers, debriefed at a cost to their sanity.
 
-**Husks.** Animals from the hollowed wastes that come through the ship gates and the mine. At 0 HP a Husk becomes a shell that keeps walking until burnt or electrified. Evidence: tissue that matches what the founders saw outside, a clue for the "what happened outside" revelation.
+**Husks.** Animals from the hollowed wastes that come through the ship gates and the mine. At 0 HP a Husk becomes a shell that keeps walking until burnt or electrified. Evidence: tissue that matches what the founders saw outside, a clue for the "what happened outside" revelation. It shows that the founders told the truth about what they saw, not what caused it.
 
 **Shepherd (act 3 set piece).** A 3x3 thing from the wastes that carries a Fold. It cannot be harmed while the Fold is up; the squad first breaks the anchors growing on its body. Fits the mine or the [Station Zero](narrative/story.md#station-zero) defence. Evidence: its body, or a broken anchor.
 

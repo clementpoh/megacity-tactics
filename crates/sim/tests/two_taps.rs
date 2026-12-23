@@ -6,7 +6,10 @@ use sim::{
         shift::{self, Brief, Das, Roll, Tomas},
         taps::{GATE, Identification, LAST, LIFT, Lead, Ledger, Order, Passage, bay},
     },
-    city::{Campaign, FIRST_LEAD_DAY, Finding, INCIDENT_DAYS, Inspector},
+    city::{
+        Campaign, CityError, CityEvent, FIRST_LEAD_DAY, Finding, INCIDENT_DAYS, Inspector,
+        Research, Returnees, STUDY_COST, STUDY_EXPOSURE, STUDY_SPREAD,
+    },
     grid::{GridPos, PartKind},
     path::find_path,
     replay::{self, SimState},
@@ -344,6 +347,12 @@ fn free_tomas_opens_the_gate_then_takes_only_an_unsecured_roll() {
     let copy = s.battle().unwrap().third_shift().unwrap();
     assert!(copy.read);
     assert_eq!(copy.roll, Roll::Tomas);
+    send(&mut s, Command::Abandon { unit: UNIT });
+    c.debrief(&mission_report(&s, plan.context)).unwrap();
+    check_report(&mut c, Returnees::Porter);
+    let case = c.opening_file().unwrap().below.unwrap();
+    assert_eq!(case.shift.roll, Roll::Tomas);
+    assert!(case.shift.read);
 }
 
 #[test]
@@ -385,6 +394,82 @@ fn das_stays_safe_when_the_last_agent_is_lost_without_reading_the_clock() {
     assert!(!r.shift.read);
     assert_eq!(r.shift.roll, Roll::AtClock);
     assert_eq!(c.inspector_file(Inspector::Das), Some(Finding::Safe));
+    check_report(&mut c, Returnees::Das);
+}
+
+fn check_report(c: &mut Campaign, account: Returnees) {
+    let file = c.opening_file();
+    let filed = c.day();
+    for _ in 0..2 {
+        assert!(!c.wait().unwrap().contains(&CityEvent::ReturneesObserved));
+        assert_eq!(c.returnees(), None);
+    }
+    assert!(c.wait().unwrap().contains(&CityEvent::ReturneesObserved));
+    assert_eq!(c.day(), filed + 3);
+    assert_eq!(c.returnees(), Some(account));
+    assert!(!c.wait().unwrap().contains(&CityEvent::ReturneesObserved));
+    assert_eq!(c.opening_file(), file);
+}
+
+#[test]
+fn a_separate_incident_opens_one_assessment_without_evidence_or_rescues() {
+    use sim::headquarters::Room;
+    let mut c = replacement();
+    let district = Building::Caisson.district();
+    await_shift(&mut c);
+    assert_eq!(c.assess_exposure(), Err(CityError::NoSample));
+    let plan = c.launch(district).unwrap();
+    let mut s = c.start_operation(plan);
+    send(&mut s, Command::Abandon { unit: UNIT });
+    c.debrief(&mission_report(&s, plan.context)).unwrap();
+    let file = c.opening_file();
+    assert!(!file.unwrap().below.unwrap().shift.read);
+    check_report(&mut c, Returnees::Porter);
+    assert_eq!(c.assessment(), Research::Recovered(district));
+    let before = c.clone();
+    assert_eq!(c.assess_exposure(), Err(CityError::LabClosed));
+    assert_eq!(c, before);
+    for room in [Room::Quarters, Room::Laboratory] {
+        while c.funding() < room.price() {
+            let before = c.funding();
+            c.wait().unwrap();
+            assert!(c.funding() > before);
+        }
+        c.restore(room).unwrap();
+        for _ in 0..room.days() {
+            c.wait().unwrap();
+        }
+    }
+    while c.funding() < STUDY_COST {
+        let before = c.clone();
+        assert_eq!(c.assess_exposure(), Err(CityError::InsufficientFunds));
+        assert_eq!(c, before);
+        c.wait().unwrap();
+        assert!(c.funding() > before.funding());
+    }
+    let before = c.clone();
+    c.assess_exposure().unwrap();
+    assert_eq!(c.funding(), before.funding() - STUDY_COST);
+    assert_eq!(
+        c.conditions(district).spread,
+        (before.conditions(district).spread + STUDY_SPREAD).min(100)
+    );
+    assert_eq!(c.researcher_exposure(), STUDY_EXPOSURE);
+    let ordered = c.clone();
+    assert_eq!(c.assess_exposure(), Err(CityError::NoSample));
+    assert_eq!(c, ordered);
+    let events = c.wait().unwrap();
+    assert!(events.contains(&CityEvent::BaselineFiled));
+    assert_eq!(c.assessment(), Research::Complete(district));
+    assert_eq!(c.returnees(), Some(Returnees::Porter));
+    assert_eq!(c.inspector_file(Inspector::Das), Some(Finding::Missing));
+    assert_eq!(
+        c.inspector_file(Inspector::Okoro),
+        Some(Finding::LocalSearch)
+    );
+    assert_eq!(c.opening_file(), file);
+    assert_eq!(c.assess_exposure(), Err(CityError::NoSample));
+    assert!(!c.wait().unwrap().contains(&CityEvent::BaselineFiled));
 }
 
 #[test]
@@ -397,4 +482,165 @@ fn shift_recordings_keep_all_seven_combinations_of_prior_leads() {
         assert_eq!(brief.tomas() == Tomas::InCustody, code >= 5);
     }
     assert_eq!(Brief::decode(7), None);
+}
+
+fn await_ward(c: &mut Campaign) {
+    for _ in 0..12 {
+        if c.incident(Building::Amarant.district())
+            .is_some_and(|i| i.early_ward.is_some())
+        {
+            return;
+        }
+        c.wait().unwrap();
+    }
+    panic!("no ward call");
+}
+
+fn porter_call() -> Campaign {
+    let mut c = replacement();
+    await_shift(&mut c);
+    let plan = c.launch(Building::Caisson.district()).unwrap();
+    let mut s = c.start_operation(plan);
+    send(&mut s, Command::Abandon { unit: UNIT });
+    c.debrief(&mission_report(&s, plan.context)).unwrap();
+    check_report(&mut c, Returnees::Porter);
+    c.recruit().unwrap();
+    await_ward(&mut c);
+    c
+}
+
+#[test]
+fn the_early_ward_repeats_until_filed_and_an_empty_transfer_earns_nothing() {
+    use sim::battle::early_ward::{DESK, NURSE, PATIENTS, Returnee};
+    let mut c = porter_call();
+    let district = Building::Amarant.district();
+    for _ in 0..INCIDENT_DAYS {
+        c.wait().unwrap();
+    }
+    assert!(c.incident(district).is_none_or(|i| i.early_ward.is_none()));
+    await_ward(&mut c);
+    let plan = c.launch(district).unwrap();
+    assert_eq!(plan.early_ward, Some(Returnee::Porter));
+    let mut s = c.start_operation(plan);
+    let pos = |s: &SimState, id| s.battle().unwrap().crowd().get(id).unwrap().pos();
+    let starts = PATIENTS.map(|id| pos(&s, id));
+    let nurse = pos(&s, NURSE);
+    until_round(&mut s, 2);
+    for (id, start) in PATIENTS.into_iter().zip(starts) {
+        assert!(
+            pos(&s, id).x > start.x,
+            "{id:?} {:?}",
+            s.battle().unwrap().crowd().present()
+        );
+    }
+    assert_eq!(pos(&s, NURSE), nurse);
+    walk_to(&mut s, DESK);
+    send(&mut s, Command::Abandon { unit: UNIT });
+    let mut report = mission_report(&s, plan.context);
+    let r = report.field.as_mut().unwrap().early_ward.take().unwrap();
+    assert!(r.ward.transfer);
+    assert_eq!(r.standing(), 0);
+    let before = c.clone();
+    assert_eq!(c.debrief(&report), Err(CityError::WrongSquad));
+    assert_eq!(c, before);
+    report.field.as_mut().unwrap().early_ward = Some(r);
+    c.debrief(&report).unwrap();
+    assert_eq!(c.screening(), Research::Missing);
+    assert_eq!(c.screen_patients(), Err(CityError::NoSample));
+    for _ in 0..8 {
+        c.wait().unwrap();
+        assert!(c.incident(district).is_none_or(|i| i.early_ward.is_none()));
+    }
+}
+
+#[test]
+fn a_patient_can_be_screened_after_a_failed_evacuation_with_either_custodian() {
+    use sim::{
+        battle::early_ward::{DESK, ENTRANCE, NURSE, PATIENTS, TRANSFER_STANDING},
+        headquarters::Room,
+        prototype_map::BIOTECH_HOUSE,
+    };
+    let mut c = porter_call();
+    for room in [Room::Quarters, Room::Laboratory] {
+        while c.funding() < room.price() {
+            c.wait().unwrap();
+        }
+        c.restore(room).unwrap();
+        for _ in 0..room.days() {
+            c.wait().unwrap();
+        }
+    }
+    while c.funding() < STUDY_COST * 2 {
+        c.wait().unwrap();
+    }
+    await_ward(&mut c);
+    for (check, transfer, days) in [
+        (true, false, 1),
+        (true, true, 2),
+        (false, false, 2),
+        (false, true, 3),
+    ] {
+        let mut c = c.clone();
+        let district = Building::Amarant.district();
+        let plan = c.launch(district).unwrap();
+        let mut s = c.start_operation(plan);
+        walk_to(&mut s, GridPos { x: 4, y: 4, z: 0 });
+        send(
+            &mut s,
+            Command::Evacuate {
+                unit: UNIT,
+                civilian: PATIENTS[0],
+            },
+        );
+        if transfer {
+            walk_to(&mut s, DESK);
+        }
+        if check {
+            walk_to(&mut s, ENTRANCE);
+        }
+        until_round(&mut s, 7);
+        send(&mut s, Command::Abandon { unit: UNIT });
+        let report = mission_report(&s, plan.context);
+        let r = report.field.as_ref().unwrap().early_ward.unwrap();
+        assert_eq!(r.recovered(), 1, "{r:?}");
+        assert_eq!(r.ward.checked, check);
+        assert_eq!(r.ward.transfer, transfer);
+        assert!(!report.primary_complete());
+        let before = c.standing(BIOTECH_HOUSE);
+        c.debrief(&report).unwrap();
+        assert_eq!(
+            c.standing(BIOTECH_HOUSE),
+            before + report.standing.total() + if transfer { TRANSFER_STANDING } else { 0 }
+        );
+        assert_eq!(c.screening(), Research::Recovered(district));
+        assert_eq!(c.screen_patients(), Err(CityError::NoSample));
+        c.assess_exposure().unwrap();
+        c.wait().unwrap();
+        let before = c.clone();
+        c.screen_patients().unwrap();
+        assert_eq!(c.funding(), before.funding() - STUDY_COST);
+        assert_eq!(c.researcher_exposure(), STUDY_EXPOSURE * 2);
+        assert_eq!(
+            c.conditions(district).spread,
+            (before.conditions(district).spread + STUDY_SPREAD).min(100)
+        );
+        let started = c.clone();
+        assert_eq!(c.screen_patients(), Err(CityError::NoSample));
+        assert_eq!(c, started);
+        for elapsed in 1..=days {
+            assert!(c.diagnosis(PATIENTS[0]).is_none());
+            assert_eq!(
+                c.wait().unwrap().contains(&CityEvent::ScreeningFiled),
+                elapsed == days
+            );
+        }
+        assert_eq!(
+            c.diagnosis(PATIENTS[0]),
+            Some(sim::city::Diagnosis::Exposure)
+        );
+        for id in [PATIENTS[1], PATIENTS[2], NURSE] {
+            assert!(c.diagnosis(id).is_none());
+        }
+        assert!(!c.wait().unwrap().contains(&CityEvent::ScreeningFiled));
+    }
 }
