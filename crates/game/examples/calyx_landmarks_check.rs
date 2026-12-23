@@ -3,6 +3,7 @@
 //! Append `orchard` for the opening, both decks, four details and a live descent.
 //! Use "morning-shift" for the investigation and search, or "personnel" for hiring and squad review.
 //! Append `sections` after the dimensions for all tactical views, or `pax` for the evacuation.
+//! Use `vigil` to inspect headquarters before, during and after restoration.
 //! Use `boulevards` for a 14-second city flyover at 30 fps.
 //! Use `title` with a fresh output directory for the menu, settings and first tram stop.
 //! Use `playtests` for city and trial controls, including a remapped shortcut.
@@ -39,6 +40,8 @@ mod profile;
 mod residence;
 #[path = "calyx_landmarks_check/senate.rs"]
 mod senate;
+#[path = "calyx_landmarks_check/vigil.rs"]
+mod vigil;
 
 use bevy::{
     camera::{RenderTarget, ShadowLodOrigin},
@@ -233,6 +236,13 @@ fn main() {
                 Update,
                 study.after(megacity_tactics::fog::apply_terrain_fog),
             );
+    } else if mode.as_deref() == Some("vigil") {
+        app.add_plugins(CityPlugin).add_systems(
+            PreUpdate,
+            vigil::run
+                .after(bevy::input::InputSystems)
+                .before(bevy::ui::UiSystems::Focus),
+        );
     } else if mode.as_deref() == Some("boulevards") {
         boulevards::setup(&mut app);
     } else if mode.as_deref() == Some("title") {

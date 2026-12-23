@@ -79,7 +79,7 @@ See [the complete rules and worked examples](docs/decisions/0035-mission-consequ
 | **Dossier** or **I** | The selected district's incident file. The button also opens the directory in quiet districts. |
 | **M** | Correspondence from the latest campaign update. **Open file** follows a case to its property. |
 | **L** | Tour of the [nine faction headquarters](docs/design/factions.md#headquarters), including Skyward on the Rim and Caisson underground. **File** opens the property. |
-| **B** | Headquarters. Hire an agent for 40 funding or pay for one restoration at a time. Waiting or completing a mission advances construction. |
+| **B** | Headquarters. Hire an agent for 40 funding or pay for one restoration at a time. Waiting or completing a mission advances construction. **Enter** opens the [room tour](docs/design/campaign.md#headquarters). Use **←** and **→** to browse and **Esc** to return to the ledger. |
 | **←** and **→** | Browse buildings in the same district, letters or landmarks |
 | **Esc** | Return to the map |
 

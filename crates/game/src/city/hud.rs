@@ -45,6 +45,7 @@ pub(super) enum OfficePage {
     #[default]
     Roster,
     Knacks,
+    Rooms(usize),
     Memorial(usize),
     Person(SoldierId),
     History(SoldierId, usize),
@@ -112,6 +113,7 @@ pub(super) enum Action {
     History(SoldierId, usize),
     Personnel(SoldierId),
     Roster,
+    Rooms,
     StudyHeatOrgan,
     StudyVatborn,
     Specimen(sim::city::SpecimenChoice),
@@ -199,6 +201,7 @@ impl Layout {
     }
     fn button(&self, parent: &mut ChildSpawnerCommands, action: Action, text: impl Into<String>) {
         let key = match action {
+            Action::Rooms if self.size.x >= 1100. => Some(ENTER),
             Action::Playtests if self.size.x > 1080. => Some(ENTER),
             Action::Office if self.size.x > 1140. => Some(self.keys.key(Bind::Office).into()),
             Action::Mail if self.size.x > 1140. => Some(self.keys.key(Bind::Mail).into()),
@@ -1103,6 +1106,10 @@ pub(super) fn show_city(
         return;
     }
     if selection.screen == Screen::Office {
+        if let OfficePage::Rooms(index) = selection.office {
+            ui.rooms(&mut commands, &city.campaign, index);
+            return;
+        }
         if let OfficePage::Memorial(page) = selection.office {
             ui.memorial(&mut commands, &city.campaign, page);
             return;

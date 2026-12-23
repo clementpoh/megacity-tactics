@@ -61,6 +61,10 @@ Secrecy **at dispatch** sets the victory fee. Above 40 it pays 20. At 40 or belo
 
 ## Headquarters
 
+Press **B** to see VIGIL. The restoration ledger and staff list flank the office. Choose **Tour** or press **Enter** to see the whole cutaway. Use the arrows to visit Dispatch, the sealed archive and the four rooms below. **Esc** returns to the ledger. Looking around leaves the campaign clock alone.
+
+Crates and dust sheets mark rooms awaiting work. A ladder and work light appear when the crew arrives. The furnishings and lamps change when the room opens. After [The Morning Shift](opening-chapter.md#play-the-connected-campaign), look for a folded blanket and photograph on Tomas’s bunk in the restored Quarters. Below Containment, the sealed lift hints at deeper floors. It has no controls or work order. The [office studies](../../art/concepts/README.md#vigil) show the architectural references.
+
 Dispatch starts open. One crew restores rooms as days pass. The Workshop shortens later two-day jobs. Quarters unlock the Laboratory, which unlocks Containment. The [restoration table](../decisions/0033-city-sites-and-restoration.md#the-inherited-office) gives costs and durations. The archive stays sealed.
 
 A successful Stoker case can supply tissue for the [heat organ study](research.md#heat-organ-study). From day 4, the first free Terrace ward slot after personal introductions can bring a [Vatborn escape](../decisions/0047-vatborn.md#isolation-wing-escape). A win lets you return the body for payment and standing or keep it for [U3](research.md#vatborn-tissue). The [evidence file](evidence.md) explores what keeping a mission document might mean later.

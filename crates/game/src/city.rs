@@ -349,7 +349,9 @@ fn city_keys(
                         })
                 }
                 (Screen::Office, OfficePage::Memorial(_)) => selection.office = OfficePage::Roster,
-                (Screen::Office, OfficePage::Person(_)) => selection.office = OfficePage::Roster,
+                (Screen::Office, OfficePage::Person(_) | OfficePage::Rooms(_)) => {
+                    selection.office = OfficePage::Roster
+                }
                 _ => selection.screen = Screen::Map,
             }
             return;
@@ -357,6 +359,20 @@ fn city_keys(
         let next = pressed(Bind::Next) || click == Some(Action::Next);
         let previous = pressed(Bind::Previous) || click == Some(Action::Previous);
         if selection.screen == Screen::Office {
+            if matches!(selection.office, OfficePage::Roster | OfficePage::Knacks)
+                && (click == Some(Action::Rooms) || keys.just_pressed(CONFIRM))
+            {
+                selection.office = OfficePage::Rooms(0);
+                return;
+            }
+            if let OfficePage::Rooms(i) = selection.office {
+                if next || previous {
+                    let count = office::VIEWS;
+                    selection.office =
+                        OfficePage::Rooms((i + if next { 1 } else { count - 1 }) % count);
+                }
+                return;
+            }
             if click == Some(Action::Memorial) {
                 selection.office = OfficePage::Memorial(0);
                 return;

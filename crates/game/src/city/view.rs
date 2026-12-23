@@ -208,6 +208,7 @@ pub(super) fn overview(size: Vec2) -> Transform {
 #[derive(Default)]
 pub(super) struct Street {
     dusk: bool,
+    indoors: bool,
     saved: Option<(DistanceFog, Transform, Color, f32)>,
 }
 #[allow(clippy::too_many_arguments)]
@@ -275,13 +276,15 @@ pub(super) fn frame(
             light.illuminance = 7200.;
             return;
         }
-        if entering || street.dusk {
+        let indoors = selection.screen == super::hud::Screen::Office;
+        if entering || street.dusk || indoors != street.indoors {
+            street.indoors = indoors;
             street.dusk = false;
             *fog = DistanceFog {
                 color: Color::srgb(0.95, 0.83, 0.69),
                 falloff: FogFalloff::Linear {
-                    start: 36.,
-                    end: 108.,
+                    start: if indoors { 115. } else { 36. },
+                    end: if indoors { 145. } else { 108. },
                 },
                 ..default()
             };
@@ -290,8 +293,10 @@ pub(super) fn frame(
             *sun = Transform::from_xyz(-14., 10., -3.).looking_at(Vec3::ZERO, Vec3::Y);
         }
         light.illuminance = 14500. + 900. * (time.elapsed_secs() * 0.37).sin();
-        let mut pose = if selection.screen == super::hud::Screen::Office {
-            super::office::camera(window.size())
+        let mut pose = if indoors {
+            // The undercity is lit by the room lamps. Keep some fill on the stone frame.
+            light.illuminance = 2800.;
+            super::office::camera(window.size(), selection.office)
         } else if let super::hud::Screen::File(site) = selection.screen {
             let mut camera = landmarks::address(site).camera(window.size());
             // Shift the subject into the open part of the frame beside the dossier.
