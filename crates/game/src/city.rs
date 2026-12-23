@@ -25,6 +25,7 @@ pub(crate) mod title;
 pub use title::TitlePlugin;
 mod view;
 use bevy::prelude::*;
+pub use hud::Bookmarks;
 use hud::{Action, OfficePage, Screen, Selection};
 use sim::city::{Campaign, CityError, CityEvent, Graft};
 use sim::disclosure::{Filing, Route, Support};
@@ -45,6 +46,8 @@ pub struct CityLayer {
     pub news: Vec<CityEvent>,
     /// Why the last command was refused, if it was.
     pub refusal: Option<CityError>,
+    /// Which Catalogue pages the player has read.
+    pub bookmarks: hud::Bookmarks,
 }
 
 impl CityLayer {
@@ -53,6 +56,7 @@ impl CityLayer {
             campaign,
             news,
             refusal: None,
+            bookmarks: Default::default(),
         }
     }
 
@@ -299,6 +303,12 @@ fn city_keys(
         city.refusal = None;
         return;
     }
+    if let Some(Action::Catalogue(topic)) = click {
+        selection.screen = Screen::Office;
+        selection.office = OfficePage::Catalogue(topic);
+        city.open_page(topic);
+        return;
+    }
     if pressed(Bind::Mail) || click == Some(Action::Mail) {
         selection.screen = if matches!(selection.screen, Screen::Mail(_)) {
             Screen::Map
@@ -437,10 +447,6 @@ fn city_keys(
                 selection.office = OfficePage::Memorial(0);
                 return;
             }
-            if let Some(Action::Catalogue(topic)) = click {
-                selection.office = OfficePage::Catalogue(topic);
-                return;
-            }
             if let Some(Action::History(id, page)) = click {
                 selection.office = OfficePage::History(id, page);
                 return;
@@ -478,7 +484,9 @@ fn city_keys(
                         OfficePage::History(id, (page + step) % pages)
                     }
                     OfficePage::Catalogue(topic) => {
-                        OfficePage::Catalogue(hud::adjacent_topic(&city.campaign, topic, next))
+                        let topic = hud::adjacent_topic(&city.campaign, topic, next);
+                        city.open_page(topic);
+                        OfficePage::Catalogue(topic)
                     }
                     OfficePage::Person(id) => hud::adjacent_file(&city.campaign, id, next),
                     OfficePage::Roster if previous => {
@@ -670,6 +678,10 @@ fn city_keys(
 }
 
 impl CityLayer {
+    fn open_page(&mut self, topic: hud::Topic) {
+        self.bookmarks.read(&self.campaign, topic);
+    }
+
     fn record(&mut self, outcome: Result<Vec<CityEvent>, CityError>) {
         match outcome {
             Ok(events) => {
@@ -1872,7 +1884,31 @@ mod tests {
                 .any(|t| t.contains("1 defeated"))
         );
         click(&mut reader, Action::Back);
-        assert_eq!(hud_text(&mut reader), first);
+        assert!(
+            hud_text(&mut reader)
+                .iter()
+                .any(|t| t == "Restoration ledger")
+        );
+
+        // Reading is saved without a campaign command, so the page stays read.
+        let count = |app: &mut App| {
+            let texts = hud_text(app);
+            let button = texts.iter().find(|t| t.starts_with("Catalogue")).cloned();
+            button.expect("the headquarters button")
+        };
+        let before = first.iter().find(|t| t.starts_with("Catalogue")).unwrap();
+        let left = count(&mut reader);
+        assert_ne!(&left, before);
+        let mut again = load();
+        click(&mut again, Action::Mail);
+        assert!(
+            hud_text(&mut again)
+                .iter()
+                .any(|t| t.starts_with("New in the Catalogue: ") && !t.contains("Vatborn"))
+        );
+        click(&mut again, Action::Back);
+        click(&mut again, Action::Office);
+        assert_eq!(count(&mut again), left);
 
         review_bulwark(&mut load(), true);
 

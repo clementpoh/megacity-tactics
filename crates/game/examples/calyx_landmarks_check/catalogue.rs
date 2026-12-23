@@ -1,4 +1,5 @@
-//! The card catalogue on day one, then every page after a campaign that has met three creatures.
+//! The card catalogue on day one, then the mail, the headquarters button and every page
+//! after a campaign that has met three creatures and drawn an inquiry.
 use super::*;
 use bevy::ui::UiGlobalTransform;
 use sim::{
@@ -41,7 +42,7 @@ fn hunt(kind: UnitKind) -> SimState {
 }
 
 /// Win whichever case is open, reporting `kind` as what the team met there.
-fn win(c: &mut Campaign, kind: UnitKind) {
+fn win(c: &mut Campaign, kind: UnitKind, heat: u32) {
     let district = loop {
         if let Some(d) = c.districts().iter().find(|d| c.incident(d.id).is_some()) {
             break d.id;
@@ -52,6 +53,7 @@ fn win(c: &mut Campaign, kind: UnitKind) {
     let mut report = mission_report(&c.start_operation(plan), plan.context);
     report.outcome = Some(Outcome::SquadWon);
     report.field = None;
+    report.heat_added = heat;
     let squad = plan.lineup.into_iter().flat_map(|l| l.members());
     report.soldiers = squad.map(|s| Service::returned(s, 0, false)).collect();
     report.encounters = hunt(kind).battle().expect("battle").encounters().clone();
@@ -70,9 +72,10 @@ fn veteran() -> Campaign {
         if c.heat_research() != HeatResearch::Missing && c.catalogue().len() == 8 && c.day() > 9 {
             break;
         }
-        win(&mut c, kind);
+        win(&mut c, kind, 0);
         c.wait().expect("a day");
     }
+    win(&mut c, UnitKind::Silt, sim::heat::INQUIRY_AT);
     for room in [Room::Quarters, Room::Laboratory] {
         while c.restore(room).is_err() {
             c.wait().expect("a day");
@@ -87,8 +90,8 @@ fn veteran() -> Campaign {
     c
 }
 
-/// Eight cards and every article, six frames each.
-const END: usize = 114 + 6 * 36 + 5;
+/// Eight cards and every article but the returned, six frames each.
+const END: usize = 114 + 6 * 39 + 5;
 
 pub fn drive(
     mut frame: Local<usize>,
@@ -107,18 +110,19 @@ pub fn drive(
     mouse.reset_all();
     // Give fonts and materials time to load first.
     match *frame {
-        80 => keys.press(KeyCode::Escape),
-        52 => keys.press(KeyCode::KeyB),
+        80 | 84 => keys.press(KeyCode::Escape),
+        86 | 94 => keys.press(KeyCode::KeyM),
+        52 | 96 => keys.press(KeyCode::KeyB),
         60 | 100 => {
             let (_, at) = labels
                 .iter()
-                .find(|(t, _)| t.0 == "Catalogue")
+                .find(|(t, _)| t.0.starts_with("Catalogue"))
                 .expect("the headquarters button");
             window.set_physical_cursor_position(Some(at.translation.as_dvec2()));
         }
         61 | 101 => mouse.press(MouseButton::Left),
         82 => city.campaign = veteran(),
-        59 | 75 | 95 => capture(&mut commands, &camera, &out, *frame),
+        59 | 75 | 92 | 99 => capture(&mut commands, &camera, &out, *frame),
         n if n > END => {
             exit.write(AppExit::Success);
         }

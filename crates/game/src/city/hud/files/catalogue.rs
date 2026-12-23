@@ -1,18 +1,19 @@
 //! The Bureau's card catalogue (ADR 0050). The simulation decides which cards and lines
 //! are earned. This file only words them: a card says how to deal with a thing, never
-//! what it is. `articles` holds the pages about the city, which nobody has to earn.
+//! what it is. `articles` holds the pages about the city and the Bureau's work.
 use super::*;
 use sim::{
     ap::UNITS_PER_AP,
     catalogue::{Card, Entry, Fact, Learned, Line, Subject},
+    city::Milestone,
     ranged::ShotMode,
 };
 
 mod articles;
 use articles::Article;
 
-/// A page of the catalogue. Cards are earned. Articles hold what anyone in Daymark
-/// could look up, so all of them are there from the first day.
+/// A page of the catalogue. Creature cards are earned, and a few articles wait for the
+/// event they describe. The rest are there from the first day.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::city) enum Topic {
     Card(Card),
@@ -47,13 +48,69 @@ impl Drawer {
         }
     }
 
-    fn topics(self, known: &[Entry]) -> Vec<Topic> {
-        Article::ALL
-            .iter()
-            .map(|&a| Topic::Article(a))
-            .chain(known.iter().map(|e| Topic::Card(e.card)))
-            .filter(|t| t.drawer() == self)
-            .collect()
+    fn topics(self, pages: &[Page]) -> impl Iterator<Item = Topic> {
+        let topics = pages.iter().map(|page| page.topic);
+        topics.filter(move |t| t.drawer() == self)
+    }
+}
+
+/// A page the campaign has, and how much is on it.
+#[derive(Clone, Copy)]
+struct Page {
+    topic: Topic,
+    revision: usize,
+    /// What was on it on day one. Nothing, for a page that arrived later.
+    issued: usize,
+}
+
+/// The pages the campaign has, in drawer order.
+fn pages(c: &Campaign) -> Vec<Page> {
+    let articles = Article::ALL.iter().filter_map(|&article| {
+        let waits = article.waits_for();
+        waits.is_none_or(|m| c.reached(m).is_some()).then_some((
+            Topic::Article(article),
+            1,
+            waits.is_none(),
+        ))
+    });
+    let cards = c.catalogue().into_iter().map(|entry| {
+        let text = 1 + entry.lines.len();
+        (Topic::Card(entry.card), text, entry.file.is_none())
+    });
+    let mut pages: Vec<_> = articles
+        .chain(cards)
+        .map(|(topic, text, issued)| Page {
+            topic,
+            revision: text + usize::from(topic.heard(c).is_some()),
+            issued: if issued { text } else { 0 },
+        })
+        .collect();
+    pages.sort_by_key(|page| page.topic.drawer() as usize);
+    pages
+}
+
+/// How much of each page the player has read, by the name of its picture. Pages only ever
+/// gain text, so more of it than last time is news. Saved beside the journal's history,
+/// because reading is not a campaign command.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Bookmarks(std::collections::BTreeMap<String, usize>);
+
+impl Bookmarks {
+    pub(in crate::city) fn read(&mut self, c: &Campaign, topic: Topic) {
+        if let Some(page) = pages(c).iter().find(|page| page.topic == topic) {
+            self.0.insert(topic.picture().into(), page.revision);
+        }
+    }
+
+    fn is_news(&self, page: &Page) -> bool {
+        let read = self.0.get(page.topic.picture()).copied();
+        page.revision > read.unwrap_or(page.issued)
+    }
+
+    /// New and changed pages, in drawer order.
+    pub(super) fn news(&self, c: &Campaign) -> Vec<Topic> {
+        let pages = pages(c).into_iter();
+        pages.filter(|p| self.is_news(p)).map(|p| p.topic).collect()
     }
 }
 
@@ -99,6 +156,58 @@ impl Topic {
             Self::Article(article) => article.accounts(),
             Self::Card(card) => accounts(card),
         }
+    }
+
+    fn later(self) -> Option<(Milestone, Account)> {
+        match self {
+            Self::Article(article) => article.later(),
+            Self::Card(card) => later(card),
+        }
+    }
+
+    /// The later quote, once the campaign has reached its event, and the day it came.
+    fn heard(self, c: &Campaign) -> Option<(u64, Account)> {
+        let (milestone, account) = self.later()?;
+        Some((c.reached(milestone)?, account))
+    }
+}
+
+fn later(card: Card) -> Option<(Milestone, Account)> {
+    match card {
+        Card::Silt => Some((
+            Milestone::Published,
+            said(
+                "Conservancy meter reader",
+                "The meter ran backwards that night. I wrote it down as a fault.",
+            ),
+        )),
+        Card::Window => Some((
+            Milestone::Testimony,
+            said(
+                "Neighbour of the deceased",
+                "Same voice, same jokes. For a month nobody noticed.",
+            ),
+        )),
+        Card::Stoker => Some((
+            Milestone::HeatOrganStudied,
+            said(
+                "Bureau laboratory",
+                "No fuel and no furnace. The sample is still warm.",
+            ),
+        )),
+        Card::Vatborn => Some((
+            Milestone::BodyClaimed,
+            said(
+                "Lio Ferrant, House Amarant",
+                "We have never made such a thing, and it belongs to us.",
+            ),
+        )),
+        Card::Bulwark
+        | Card::Carbine
+        | Card::Water
+        | Card::LiveWater
+        | Card::Fire
+        | Card::Steam => None,
     }
 }
 
@@ -331,34 +440,33 @@ fn words(fact: Fact) -> (&'static str, String) {
 
 /// Open on what the Bureau has met, or on the Bureau itself before it has met anything.
 pub(in crate::city) fn first_topic(c: &Campaign) -> Topic {
-    Drawer::Creatures
-        .topics(&c.catalogue())
-        .first()
-        .copied()
-        .unwrap_or(Topic::Article(Article::Bureau))
+    let first = Drawer::Creatures.topics(&pages(c)).next();
+    first.unwrap_or(Topic::Article(Article::Bureau))
 }
 
 /// The next page the campaign can open, in drawer order.
 pub(in crate::city) fn adjacent_topic(c: &Campaign, topic: Topic, next: bool) -> Topic {
-    let known = c.catalogue();
-    let order: Vec<_> = Drawer::ALL
-        .iter()
-        .flat_map(|drawer| drawer.topics(&known))
-        .collect();
-    let Some(i) = order.iter().position(|&other| other == topic) else {
+    let order = pages(c);
+    let Some(i) = order.iter().position(|page| page.topic == topic) else {
         return first_topic(c);
     };
-    order[(i + if next { 1 } else { order.len() - 1 }) % order.len()]
+    order[(i + if next { 1 } else { order.len() - 1 }) % order.len()].topic
+}
+
+fn marked(name: &str, news: bool) -> String {
+    let mark = if news { "• " } else { "" };
+    format!("{mark}{name}")
 }
 
 impl Layout {
     pub(in crate::city::hud) fn catalogue(
         &self,
         commands: &mut Commands,
-        c: &Campaign,
+        city: &CityLayer,
         topic: Topic,
     ) {
-        let known = c.catalogue();
+        let c = &city.campaign;
+        let (pages, unread) = (pages(c), city.bookmarks.news(c));
         let wrapped = || Node {
             flex_wrap: FlexWrap::Wrap,
             row_gap: px(if self.small { 2. } else { 5. }),
@@ -380,16 +488,20 @@ impl Layout {
             p.spawn(wrapped()).with_children(|p| {
                 for drawer in Drawer::ALL {
                     // An empty drawer would announce that there is something to find.
-                    let Some(&first) = drawer.topics(&known).first() else {
+                    let Some(first) = drawer.topics(&pages).next() else {
                         continue;
                     };
-                    self.tab(p, drawer == topic.drawer(), first, drawer.title());
+                    let news = unread.iter().copied().find(|t| t.drawer() == drawer);
+                    let title = marked(drawer.title(), news.is_some());
+                    let target = news.unwrap_or(first);
+                    self.tab(p, drawer == topic.drawer(), target, title);
                 }
             });
             rule(p);
             p.spawn(wrapped()).with_children(|p| {
-                for other in topic.drawer().topics(&known) {
-                    self.tab(p, other == topic, other, other.name());
+                for other in topic.drawer().topics(&pages) {
+                    let name = marked(other.name(), unread.contains(&other));
+                    self.tab(p, other == topic, other, name);
                 }
             });
             rule(p);
@@ -416,18 +528,22 @@ impl Layout {
                     });
                     match topic {
                         Topic::Article(article) => {
+                            if let Some(day) = article.waits_for().and_then(|m| c.reached(m)) {
+                                let added = format!("Added day {day}");
+                                p.spawn(self.label(added, 15., GREEN, true));
+                            }
                             p.spawn(self.label(article.text(), 17., INK, false));
                             for (label, value) in article.facts(c) {
                                 self.fact(p, label, value);
                             }
                         }
                         Topic::Card(card) => {
-                            if let Some(entry) = known.iter().find(|e| e.card == card) {
+                            if let Some(entry) = c.catalogue().iter().find(|e| e.card == card) {
                                 self.card(p, entry);
                             }
                         }
                     }
-                    self.accounts(p, topic.accounts());
+                    self.accounts(p, topic, c);
                 });
                 if let Some(server) = &self.pictures {
                     let side = px(if self.small { 200. } else { 320. });
@@ -447,7 +563,7 @@ impl Layout {
         });
     }
 
-    fn tab(&self, p: &mut ChildSpawnerCommands, open: bool, topic: Topic, text: &str) {
+    fn tab(&self, p: &mut ChildSpawnerCommands, open: bool, topic: Topic, text: String) {
         if open {
             p.spawn((
                 Node {
@@ -461,22 +577,67 @@ impl Layout {
         }
     }
 
-    fn accounts(&self, p: &mut ChildSpawnerCommands, accounts: Option<[Account; 2]>) {
-        let Some(accounts) = accounts else {
+    fn accounts(&self, p: &mut ChildSpawnerCommands, topic: Topic, c: &Campaign) {
+        let first = topic.accounts().into_iter().flatten().map(|a| (None, a));
+        let later = topic.heard(c).map(|(day, a)| (Some(day), a));
+        let accounts: Vec<_> = first.chain(later).collect();
+        if accounts.is_empty() {
             return;
-        };
+        }
         rule(p);
         p.spawn(self.label("WHAT PEOPLE SAY", 13., SEAL, true));
-        for account in accounts {
+        for (day, account) in accounts {
+            let speaker = match day {
+                Some(day) => format!("{} · Day {day}", account.speaker),
+                None => account.speaker.into(),
+            };
             p.spawn(Node {
                 flex_wrap: FlexWrap::Wrap,
                 ..row(8.)
             })
             .with_children(|p| {
                 p.spawn(self.label(format!("“{}”", account.words), 16., INK, false));
-                p.spawn(self.label(account.speaker, 13., GREEN, true));
+                p.spawn(self.label(speaker, 13., GREEN, true));
             });
         }
+    }
+
+    /// The headquarters button. It opens the first new page when there is one.
+    pub(super) fn catalogue_button(&self, p: &mut ChildSpawnerCommands, city: &CityLayer) {
+        let news = city.bookmarks.news(&city.campaign);
+        let topic = news.first().copied();
+        self.button(
+            p,
+            Action::Catalogue(topic.unwrap_or_else(|| first_topic(&city.campaign))),
+            match news.len() {
+                0 => "Catalogue".into(),
+                n => format!("Catalogue · {n} new"),
+            },
+        );
+    }
+
+    /// The morning mail's note about pages that are new or have changed.
+    pub(super) fn catalogue_note(&self, p: &mut ChildSpawnerCommands, city: &CityLayer) {
+        const NAMED: usize = 3;
+        let news = city.bookmarks.news(&city.campaign);
+        let Some(&first) = news.first() else {
+            return;
+        };
+        let names: Vec<_> = news.iter().take(NAMED).map(|t| t.name()).collect();
+        let more = match news.len().saturating_sub(NAMED) {
+            0 => String::new(),
+            n => format!(" and {n} more"),
+        };
+        rule(p);
+        p.spawn(Node {
+            justify_content: JustifyContent::SpaceBetween,
+            ..row(8.)
+        })
+        .with_children(|p| {
+            let note = format!("New in the Catalogue: {}{more}", names.join(", "));
+            p.spawn(self.label(note, 15., GREEN, true));
+            self.button(p, Action::Catalogue(first), "Read");
+        });
     }
 
     fn card(&self, p: &mut ChildSpawnerCommands, entry: &Entry) {
@@ -603,7 +764,8 @@ mod tests {
         let (c, _) = Campaign::prototype();
         for topic in every_topic() {
             let mut texts = vec![topic.name().to_string()];
-            for account in topic.accounts().into_iter().flatten() {
+            let later = topic.later().map(|(_, account)| account);
+            for account in topic.accounts().into_iter().flatten().chain(later) {
                 texts.extend([account.words.into(), account.speaker.into()]);
             }
             if let Topic::Article(article) = topic {
@@ -632,17 +794,26 @@ mod tests {
     #[test]
     fn accounts_come_from_different_people_and_every_faction_has_them() {
         for topic in every_topic() {
+            let name = topic.name();
             if let Some([a, b]) = topic.accounts() {
-                assert_ne!(a.speaker, b.speaker, "{}", topic.name());
+                assert_ne!(a.speaker, b.speaker, "{name}");
+                if let Some((_, later)) = topic.later() {
+                    assert!(![a.speaker, b.speaker].contains(&later.speaker), "{name}");
+                }
+            } else {
+                // A later quote has to have something to disagree with.
+                assert!(topic.later().is_none(), "{name}");
             }
         }
-        let factions = Drawer::Factions.topics(&[]);
+        let factions: Vec<_> = every_topic()
+            .filter(|t| t.drawer() == Drawer::Factions)
+            .collect();
         assert_eq!(factions.len(), sim::factions::TEAMS.len());
         assert!(factions.iter().all(|t| t.accounts().is_some()));
     }
 
     #[test]
-    fn paging_visits_every_article_and_only_earned_cards() {
+    fn paging_visits_only_issued_articles_and_earned_cards() {
         let (c, _) = Campaign::prototype();
         let start = first_topic(&c);
         assert_eq!(start, Topic::Article(Article::Bureau));
@@ -655,7 +826,37 @@ mod tests {
             }
             seen.push(next);
         }
-        assert_eq!(seen.len(), c.catalogue().len() + Article::ALL.len());
+        let waiting = Article::ALL.iter().filter(|a| a.waits_for().is_some());
+        let issued = Article::ALL.len() - waiting.count();
+        assert_eq!(seen.len(), c.catalogue().len() + issued);
         assert!(seen.iter().all(|t| t.drawer() != Drawer::Creatures));
+    }
+
+    #[test]
+    fn an_event_adds_its_page_and_a_quote_and_both_are_news_until_read() {
+        use sim::{battle::Outcome, heat::EXPOSE_AT, results::mission_report};
+        let (mut c, _) = Campaign::prototype();
+        let mut bookmarks = Bookmarks::default();
+        assert!(bookmarks.news(&c).is_empty(), "day one is not news");
+
+        let mut wards = c.districts().iter();
+        let open = wards.find(|d| c.incident(d.id).is_some()).unwrap().id;
+        let plan = c.launch(open).unwrap();
+        let mut report = mission_report(&c.start_operation(plan), plan.context);
+        report.outcome = Some(Outcome::SquadWon);
+        report.heat_added = EXPOSE_AT;
+        report.field = None;
+        let squad = plan.lineup.into_iter().flat_map(|l| l.members());
+        report.soldiers = squad
+            .map(|s| sim::soldiers::Service::returned(s, 0, false))
+            .collect();
+        c.debrief(&report).unwrap();
+
+        let expected = [Article::Expose, Article::Panorama].map(Topic::Article);
+        assert_eq!(bookmarks.news(&c), expected);
+        bookmarks.read(&c, expected[0]);
+        assert_eq!(bookmarks.news(&c), expected[1..]);
+        bookmarks.read(&c, expected[1]);
+        assert!(bookmarks.news(&c).is_empty());
     }
 }

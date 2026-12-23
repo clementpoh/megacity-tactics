@@ -11,9 +11,8 @@ use crate::symbols::{Crest, Symbol, Symbols};
 use bevy::prelude::*;
 use sim::sites::Building;
 mod files;
-#[cfg(test)]
-pub(super) use files::Topic;
-pub(super) use files::adjacent_topic;
+pub use files::Bookmarks;
+pub(super) use files::{Topic, adjacent_topic};
 use sim::soldiers::SoldierId;
 use sim::{
     city::{Campaign, CityEvent, District, Incident},
@@ -1276,7 +1275,7 @@ pub(super) fn show_city(
             return;
         }
         if let OfficePage::Catalogue(topic) = selection.office {
-            ui.catalogue(&mut commands, &city.campaign, topic);
+            ui.catalogue(&mut commands, &city, topic);
             return;
         }
         if let OfficePage::History(id, page) = selection.office {

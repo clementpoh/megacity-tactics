@@ -5,7 +5,8 @@ mod personnel;
 mod returnees;
 mod squad;
 use crate::city::{landmarks, office, skyline};
-pub(in crate::city) use catalogue::{Topic, adjacent_topic, first_topic};
+pub use catalogue::Bookmarks;
+pub(in crate::city) use catalogue::{Topic, adjacent_topic};
 use sim::{battle::Outcome, sites::Area};
 
 const STOCK: Color = Color::srgb(0.97, 0.93, 0.81);
@@ -993,7 +994,7 @@ impl Layout {
                 })
                 .with_children(|p| {
                     self.control(p, Action::Wait, "Wait a day", None);
-                    self.button(p, Action::Catalogue(first_topic(c)), "Catalogue");
+                    self.catalogue_button(p, city);
                     self.button(p, Action::Back, "City map");
                 });
             });
@@ -1096,6 +1097,7 @@ impl Layout {
                     BorderColor::all(SEAL),
                     children![self.label(stamp, 19., SEAL, true)],
                 ));
+                self.catalogue_note(p, city);
                 rule(p);
                 p.spawn(row(7.)).with_children(|p| {
                     if city.news.len() > 1 {

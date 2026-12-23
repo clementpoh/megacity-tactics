@@ -1,7 +1,7 @@
 # 0050. One set of cards for the in-game Catalogue and the rules reference
 
 - Date: 2026-12-22
-- Status: accepted for the shared facts, the generated reference and the headquarters cards (sighted, experienced and studied stages), the articles and the pictures, built 2026-12-23. Observed behaviours and hints that follow the card are proposed.
+- Status: accepted for the shared facts, the generated reference and the headquarters cards (sighted, experienced and studied stages), the articles, the pictures and the pages that arrive with campaign events, built 2026-12-23. Observed behaviours and hints that follow the card are proposed.
 
 ## Context
 
@@ -26,7 +26,8 @@ Option 3.
 - **Creature cards fill in by stages.** Seeing a creature, seeing what it does, defeating a number of them and studying it each add lines, under [these rules](../design/interface/catalogue.md#how-a-creatures-card-fills-in). The count never reveals a research finding. Tactical hints use the same earned lines, while forecasts and warnings always show.
 - **Progress is derived.** The battle collects the kinds and behaviours the squad has seen and the creatures defeated, and the campaign keeps them at debrief. They stay outside the state hash. Restoring a save replays its missions, which rebuilds the progress, so the journal format does not change.
 - **Cards never explain the horrors.** A full card says how to fight a creature, never what it is. Clement, 2026-12-23: something supernatural stays unresolved.
-- **Articles are public knowledge.** Pages about the factions, the city, the Bureau and the rules are open from day one, so they hold only what Daymark already knows. They live in the game crate because no rule depends on them, and a test rejects the story's secrets. Clement asked for them on 2026-12-23.
+- **Articles are public knowledge.** Pages about the factions, the city, the Bureau and the rules are open from day one, apart from the four that wait for an event. They hold only what Daymark or the Bureau already knows. They live in the game crate because no rule depends on them, and a test rejects the story's secrets. Clement asked for them on 2026-12-23.
+- **The campaign adds pages.** Agreed by Clement, 2026-12-23. The first time a kind of event happens, it can add an article or a third quote that disagrees with the first two. The campaign derives those dates from replayed commands, like the sightings. Which pages the player has read is not a command, so the save keeps it beside the history.
 - **People may be wrong on a page, the page may not.** Quotes carry a name and can contradict each other ([ADR 0051](0051-unexplained-horror.md)). Everything unsigned is true under the current rules.
 - **Every page has its own picture,** cut from the picked concept art where there is any and from the game where there is none.
 - **The player sees only earned cards,** under the [rules for when a card appears](../design/interface/catalogue.md#when-a-card-appears).

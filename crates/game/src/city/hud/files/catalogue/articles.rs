@@ -1,5 +1,6 @@
-//! Articles anyone in Daymark could read. They hold what the city already knows or says
-//! about itself, so nothing the story reveals later belongs here. The prose has no digits:
+//! Articles about the city, the Bureau and its work. They hold what is already public or
+//! on the Bureau's own desk, so nothing the story reveals later belongs here. Most are
+//! there from the first day. Four wait for the event they describe. The prose has no digits:
 //! every number is a fact built from the constant the rule uses.
 use super::{Account, Campaign, Drawer, ap, count, said};
 use sim::{
@@ -43,6 +44,10 @@ articles! {
     Reports,
     Standing,
     Heat,
+    Expose,
+    Inquiry,
+    Laboratory,
+    Returnees,
     Senate,
     Wellspring,
     Reserve,
@@ -87,7 +92,8 @@ impl Article {
         use Article::*;
         match self {
             ActionPoints | Shooting | Bystanders => Drawer::Field,
-            Bureau | Agents | Contracts | Reports | Standing | Heat => Drawer::Bureau,
+            Bureau | Agents | Contracts | Reports | Standing | Heat | Expose | Inquiry
+            | Laboratory | Returnees => Drawer::Bureau,
             Senate | Wellspring | Reserve | Conservancy | Amarant | Pax | Panorama | Caisson
             | Skyward => Drawer::Factions,
             Daymark | Canopy | Founding | FoundingDay | Hub | Reservoir | Terrace | Market
@@ -106,6 +112,10 @@ impl Article {
             Self::Reports => "Filing a report",
             Self::Standing => "Standing",
             Self::Heat => "Heat, secrecy and spread",
+            Self::Expose => "Exposés",
+            Self::Inquiry => "Inquiries",
+            Self::Laboratory => "The laboratory",
+            Self::Returnees => "The returned",
             Self::Senate => "The Senate",
             Self::Wellspring => "Wellspring Authority",
             Self::Reserve => "Founders’ Reserve",
@@ -139,6 +149,10 @@ impl Article {
             Self::Reports => "reports",
             Self::Standing => "faction-staff",
             Self::Heat => "street",
+            Self::Expose => "expose",
+            Self::Inquiry => "inquiry",
+            Self::Laboratory => "laboratory",
+            Self::Returnees => "returnees",
             Self::Senate => "senate",
             Self::Wellspring => "wellspring",
             Self::Reserve => "reserve",
@@ -189,6 +203,18 @@ impl Article {
             }
             Self::Heat => {
                 "Heat is how closely a district is being watched. Secrecy is how little the whole city knows. Spread is how far the trouble itself has got. Heat fades by itself. The other two do not."
+            }
+            Self::Expose => {
+                "When a district gets hot enough, Panorama puts our work there on the evening bulletin. The Senate has to answer for us, so it takes the embarrassment out of our funds."
+            }
+            Self::Inquiry => {
+                "Hotter still, and Pax Mutual closes the district and asks what we were doing there. We can take no calls inside until it reopens."
+            }
+            Self::Laboratory => {
+                "Somewhere to find out what we brought back. What we learn here goes out to every team. Opening a sample is not free of risk to the district it came from."
+            }
+            Self::Returnees => {
+                "Someone who came back from below stopped one morning to let other people past. Nobody else saw anyone there. The doctors say there is nothing wrong with them."
             }
             Self::Senate => {
                 "The elected government of Daymark. It meets in the round hall in the Hub, writes the laws and pays the Bureau’s grant. It has been in debt since before anyone now sitting was born."
@@ -260,6 +286,43 @@ impl Article {
                 said(
                     "Dorian Kessane, Pax Mutual",
                     "Then why does it have its own lift?",
+                ),
+            ]),
+            Self::Expose => Some([
+                said(
+                    "Speaker Ines Halloran",
+                    "I heard about it when everyone else did.",
+                ),
+                said(
+                    "Senate usher",
+                    "The Speaker had that file a week ago. I carried it in.",
+                ),
+            ]),
+            Self::Inquiry => Some([
+                said(
+                    "Dorian Kessane, Pax Mutual",
+                    "The cordon is there to protect the public.",
+                ),
+                said(
+                    "Tenant inside the cordon",
+                    "Then why are they all facing inwards?",
+                ),
+            ]),
+            Self::Laboratory => Some([
+                said(
+                    "Office of Works",
+                    "An ordinary washroom, suitable for conversion.",
+                ),
+                said(
+                    "Bureau technician",
+                    "It had specimen drains before we asked for any.",
+                ),
+            ]),
+            Self::Returnees => Some([
+                said("Ward doctor", "Habit. The body remembers a shift."),
+                said(
+                    "Caisson shift clerk",
+                    "It is nobody’s shift. I checked the rota.",
                 ),
             ]),
             Self::Senate => Some([
@@ -395,6 +458,87 @@ impl Article {
             ]),
             _ => None,
         }
+    }
+
+    /// What has to happen before the page exists. `None` for the ones issued on day one.
+    pub(super) fn waits_for(self) -> Option<Milestone> {
+        match self {
+            Self::Expose => Some(Milestone::Expose),
+            Self::Inquiry => Some(Milestone::Inquiry),
+            Self::Laboratory => Some(Milestone::LaboratoryOpen),
+            Self::Returnees => Some(Milestone::Returnees),
+            _ => None,
+        }
+    }
+
+    /// A quote that arrives after an event and sits badly with the ones above it.
+    pub(super) fn later(self) -> Option<(Milestone, Account)> {
+        Some(match self {
+            Self::Bureau => (
+                Milestone::MissedCall,
+                said(
+                    "Resident, Charter Steps",
+                    "We rang the Bureau. Somebody else came.",
+                ),
+            ),
+            Self::Returnees => (
+                Milestone::Baseline,
+                said(
+                    "Bureau observer",
+                    "We took the clocks away. It made no difference.",
+                ),
+            ),
+            Self::Senate => (
+                Milestone::Alarm,
+                said(
+                    "Senate circular",
+                    "There is no cause for alarm. Citizens may prefer to stay indoors.",
+                ),
+            ),
+            Self::Amarant => (
+                Milestone::VatbornStudied,
+                said(
+                    "Bureau laboratory",
+                    "The grafts had healed long before it got out.",
+                ),
+            ),
+            Self::Pax => (
+                Milestone::Inquiry,
+                said(
+                    "Pax constable",
+                    "They told us what the inquiry would find before it opened.",
+                ),
+            ),
+            Self::Panorama => (
+                Milestone::Expose,
+                said(
+                    "Panorama sound engineer",
+                    "There was a noise on the recording. We were told to broadcast it without.",
+                ),
+            ),
+            Self::Skyward => (
+                Milestone::Returnees,
+                said(
+                    "Skyward volunteer",
+                    "We sat with one who came back. They asked us to make room.",
+                ),
+            ),
+            Self::Daymark => (
+                Milestone::Published,
+                said(
+                    "Panorama, late bulletin",
+                    "We are looking into the reports. Dusk will be on time.",
+                ),
+            ),
+            Self::Undercity => (
+                Milestone::RoomRestored,
+                said(
+                    "Office of Works surveyor",
+                    "Pipes do not settle in time with each other.",
+                ),
+            ),
+            _ => return None,
+        })
     }
 
     pub(super) fn faction(self) -> Option<(FactionId, &'static str)> {
@@ -587,6 +731,38 @@ impl Article {
                     format!(
                         "+{IGNORED_SPREAD} for a missed call, +{DEFEAT_SPREAD} for a loss. A win takes off {CONTAINMENT_REDUCTION} for Containment and {INVESTIGATION_REDUCTION} for Investigation"
                     ),
+                ),
+            ],
+            Self::Expose => vec![
+                ("Runs at", format!("Heat {EXPOSE_AT} in one district")),
+                ("Usual cost", format!("{EXPOSE_FUNDING_CUT} funds")),
+            ],
+            Self::Inquiry => vec![
+                ("Opens at", format!("Heat {INQUIRY_AT} in one district")),
+                (
+                    "District closed",
+                    format!("For {}", count(INQUIRY_DAYS, "day")),
+                ),
+            ],
+            Self::Laboratory => vec![
+                (
+                    "One study",
+                    format!("{STUDY_COST} funds and {}", count(STUDY_DAYS, "day")),
+                ),
+                (
+                    "Risk",
+                    format!("+{STUDY_SPREAD} spread where the sample came from"),
+                ),
+            ],
+            Self::Returnees => vec![
+                ("Time", "06:42".into()),
+                (
+                    "Assessment",
+                    match c.assessment() {
+                        Research::Missing | Research::Recovered(_) => "Not started".into(),
+                        Research::Studying { ready_day, .. } => format!("Due on day {ready_day}"),
+                        Research::Complete(_) => "It happens again. Cause unknown".into(),
+                    },
                 ),
             ],
             Self::Hub => heat(0),
