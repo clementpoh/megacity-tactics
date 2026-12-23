@@ -220,7 +220,7 @@ What differs is the fight that leads up to that last hit, and the player learns 
 ## What the draft shows
 
 - **The ending gates are reachable.** Blind it starts at H1. Sever has two routes, A4 and H15. Ending the Wellspring dependency is H4.
-- **Act 1 has enough work.** S1 to S6, A1 and A2, the conventional projects from early deals, and the act 1 studies (U1 to U4, U11 and U12) give up to 17 projects before act 2's enemies appear.
+- **Act 1 has enough work.** S1 to S6, A1 and A2, the conventional projects from early deals, and the act 1 studies (U1 to U5, U11 and U12) give up to 18 projects before act 2's enemies appear.
 - **Restraint and medicine both feed captives** (ADR 0027), so knocking creatures out at range or with a baton needs a Pax or Amarant deal, or stolen gear. An unarmed strike is non-lethal too, but slow.
 
 ## Open

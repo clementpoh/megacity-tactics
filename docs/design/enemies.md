@@ -21,10 +21,11 @@ There is no alien army and no invasion plan. The Bureau's working account is tha
 
 | Act | Face | Family | Strange ones | Creatures | Large |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Within | People it looks through, and the city's own animals | Windows, Afterimages | Murmurations, Vatborn | Bulwark |
-| 2 | Below | Things grown along the tap | Seep | Silt, Borers | Stoker; Keelworm (set piece) |
+| 1 | Within | People it looks through, and the city's own animals | Windows, Afterimages | Silt, Murmurations, Vatborn | Bulwark |
+| 2 | Below | Things grown along the tap | Seep | Borers | Stoker; Keelworm (set piece) |
 | 3 | Outside | Its attention, and what lives in the hollowed wastes | Folds, the Regard | Husks | Shepherd (set piece) |
 
+- **Silt come early.** They are a Below creature, but they first appear in act 1, in the first mission (Clement, 2026-12-23). To the Bureau they are something in the flood water. Act 2 shows where they come from.
 - **Creatures are the bulk of most fights.** The strange ones are mixed in and carry the rule-breaking (see [Tactical layer](tactical.md#tactical-layer)).
 - **Escalate by kind, not stats** ([Fun to the end](narrative/campaign-structure.md#fun-to-the-end)). Older families stay beatable in later acts. Enemies do not adapt to the player's tactics.
 - **Every kind has a weakness that is a verb**, mostly from the surface system: fire, flood, electrify, steam, evacuate, flank.
@@ -78,9 +79,15 @@ All three [single-eye forms](../../art/concepts/window-single-eye-lineup-v1-loca
 
 The breach follows the Vatborn case regardless of how it ended. Clear the packing bay. A completed [U3 study](research.md#vatborn-tissue) reveals the vulnerabilities before deployment. Otherwise the squad learns them on sight. The Bulwark is the only large creature in the encounter.
 
-## Act 2: Below
+**Silt.** Small amphibious swarmers, and the first creature the squad meets: one waits in the flooded gallery of [The Morning Shift](opening-chapter.md). They belong to the horror's Below face and come up through the city's water, so any flooded room can hold one from the start. They stay in the mix through every act. They move at normal cost in water and pay double to crawl onto dry cells. On land they arch twice per step and lose their shine. The first turn they end on land leaves them drying. They seek water on their next turn. A second consecutive dry turn kills them. Reaching water immediately resets the count. A single ordinary hit or contact with live water kills them. They start on the map in the prototype. Rising from newly flooded cells remains a proposal.
 
-**Silt.** Small amphibious swarmers. They move at normal cost in water and pay double to crawl onto dry cells. On land they arch twice per step and lose their shine. The first turn they end on land leaves them drying. They seek water on their next turn. A second consecutive dry turn kills them. Reaching water immediately resets the count. A single ordinary hit or contact with live water kills them. They start on the map in the prototype. Rising from newly flooded cells remains a proposal.
+### Wet-trail variant (proposal)
+
+A later Silt variant could leave temporary wet tiles behind it as it crawls. Other Silt could follow at water speed and recover moisture, carrying a swarm across a gap that would strand a lone crawler. Give the trail a visible fading edge so a player can tell when the route will close. Ordinary Silt leave no trail.
+
+Before prototyping, decide how long the trail lasts, whether it conducts electricity, and how it interacts with drains and permanent pools. Test whether cutting off the leader gives the squad time to escape. Keep this separate from the proposed spawning rule.
+
+## Act 2: Below
 
 **Seep.** A growth inside walls, a map part rather than a unit.
 - Each environment phase it spreads one tile along connected water mains and conduits.
@@ -94,12 +101,6 @@ The breach follows the Vatborn case regardless of how it ended. Clear the packin
 **Stoker (large, longer-term design).** The [playable version](#stoker-field-study) regenerates on dry ground. In the wider design fire would heal it. Steam would hide it from the squad and witnesses alike. Flooding the fire takes its healing away. Evidence: a heat organ, a lead toward the agency's own power.
 
 **Keelworm (act 2 set piece).** One tile wide, three levels tall, living in undercity shafts and moving through floors. Each segment is a target; cutting the middle segment splits it. Evidence: a severed segment.
-
-### Wet-trail variant (proposal)
-
-A later Silt variant could leave temporary wet tiles behind it as it crawls. Other Silt could follow at water speed and recover moisture, carrying a swarm across a gap that would strand a lone crawler. Give the trail a visible fading edge so a player can tell when the route will close. Ordinary Silt leave no trail.
-
-Before prototyping, decide how long the trail lasts, whether it conducts electricity, and how it interacts with drains and permanent pools. Test whether cutting off the leader gives the squad time to escape. Keep this separate from the proposed spawning rule.
 
 ## Act 3: Outside
 
