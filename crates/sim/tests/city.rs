@@ -208,6 +208,39 @@ fn an_inquiry_closes_the_district_until_it_ends() {
 }
 
 #[test]
+fn the_campaign_remembers_the_day_each_kind_of_event_first_happened() {
+    use sim::city::Milestone::*;
+    let (mut c, _) = Campaign::prototype();
+    let d = open(&c);
+    let before = [Expose, Inquiry, Published, MissedCall, Alarm].map(|m| c.reached(m));
+    assert_eq!(before, [None; 5]);
+    let plan = c.launch(d).expect("incident");
+    c.debrief(&report(&plan, EXPOSE_AT, 0)).expect("mission");
+    assert_eq!(c.reached(Expose), Some(c.day()));
+    assert_eq!(c.reached(Inquiry), None, "the heat stopped short of it");
+    assert_eq!(c.reached(Published), None, "the report was suppressed");
+
+    let first = c.day();
+    for _ in 0..INCIDENT_DAYS {
+        c.wait().expect("no mission");
+    }
+    let missed = c
+        .reached(MissedCall)
+        .expect("nobody answered the other case");
+    let plan = loop {
+        if let Some(d) = c.districts().iter().find(|d| c.incident(d.id).is_some()) {
+            break c.launch(d.id).expect("incident");
+        }
+        c.wait().expect("no mission");
+    };
+    c.debrief(&report(&plan, 2 * INQUIRY_AT, 0))
+        .expect("mission");
+    assert_eq!(c.reached(Expose), Some(first), "only the first one counts");
+    assert_eq!(c.reached(Inquiry), Some(c.day()));
+    assert_eq!(c.reached(MissedCall), Some(missed));
+}
+
+#[test]
 fn an_incident_left_too_long_goes_to_its_owner_at_a_cost_in_standing() {
     let (mut c, _) = Campaign::prototype();
     let d = open(&c);

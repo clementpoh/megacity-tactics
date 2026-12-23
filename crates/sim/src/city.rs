@@ -37,6 +37,8 @@ pub use service::{
     Commendation, Connection, Contact, Disposition, Distinction, FIRST_RESPONDER_PATIENTS, Helped,
     ServiceEntry, ServiceEvent, VETERAN_RETURNS, Volunteer,
 };
+mod milestones;
+pub use milestones::Milestone;
 mod research;
 pub use research::*;
 use std::collections::BTreeMap;
@@ -454,6 +456,7 @@ pub struct Campaign {
     assessment: Research,
     heat_research: HeatResearch,
     creatures: crate::catalogue::Files,
+    milestones: BTreeMap<Milestone, u64>,
     districts: Vec<District>,
     heat: DistrictHeat,
     funding: i32,
@@ -519,6 +522,7 @@ impl Campaign {
             assessment: Research::Missing,
             heat_research: HeatResearch::Missing,
             creatures: Default::default(),
+            milestones: BTreeMap::new(),
             districts,
             heat: DistrictHeat::new(),
             funding: START_FUNDING,
@@ -697,14 +701,20 @@ impl Campaign {
         if self.mission.is_some() {
             return Err(CityError::MissionUnderway);
         }
-        Ok(self.end_day(HOURS_PER_DAY, true))
+        Ok(self.pass_day(true))
     }
     /// Old journal entries keep their original grant and incident sequence.
     pub fn wait_legacy(&mut self) -> Result<Vec<CityEvent>, CityError> {
         if self.mission.is_some() {
             return Err(CityError::MissionUnderway);
         }
-        Ok(self.end_day(HOURS_PER_DAY, false))
+        Ok(self.pass_day(false))
+    }
+
+    fn pass_day(&mut self, modern: bool) -> Vec<CityEvent> {
+        let events = self.end_day(HOURS_PER_DAY, modern);
+        self.remember(&events);
+        events
     }
 
     /// Send the squad to answer the incident in `district`. The incident is taken; the
@@ -1126,6 +1136,7 @@ impl Campaign {
             }
             events.extend(self.end_day(MISSION_HOURS, modern));
         }
+        self.remember(&events);
         Ok(events)
     }
 
