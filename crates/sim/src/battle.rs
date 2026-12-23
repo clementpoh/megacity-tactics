@@ -12,6 +12,8 @@ mod bulwark;
 mod vatborn;
 pub use bulwark::{BULWARK_HP, BULWARK_SEED, BULWARK_VALUE, bulwark_study};
 pub use vatborn::{VATBORN_HP, VATBORN_SEED, VATBORN_VALUE, vatborn_study};
+mod capture;
+pub use capture::{Captive, SUBDUE_AP, SUBDUE_DAMAGE};
 mod casualties;
 mod encoding;
 mod encounters;
@@ -480,6 +482,16 @@ pub enum Command {
         to: GridPos,
     },
     Attack {
+        unit: UnitId,
+        target: UnitId,
+    },
+    /// Strike an enemy in melee reach without killing it (ADR 0027).
+    Subdue {
+        unit: UnitId,
+        target: UnitId,
+    },
+    /// Turn an adjacent unconscious enemy into a captive (ADR 0027).
+    Restrain {
         unit: UnitId,
         target: UnitId,
     },
@@ -1153,7 +1165,7 @@ impl Battle {
             Command::ShootRail { unit, deck: at, .. } | Command::TerrainShot { unit, at } => {
                 Some((crate::ranged::terrain_chance(self.unit(unit)?, at)?, None))
             }
-            Command::Attack { unit, target } => {
+            Command::Attack { unit, target } | Command::Subdue { unit, target } => {
                 let victim = self.unit(target)?;
                 let (from, at) = self.unit(unit)?.contact(grid, victim)?;
                 Some((victim.melee_chance(from, at), None))
@@ -1367,6 +1379,10 @@ impl Battle {
             Command::Attack { unit, target } => self
                 .require_up(unit)
                 .and_then(|()| self.attack(grid, effects, unit, target, roll == AttackRoll::Hit)),
+            Command::Subdue { unit, target } => {
+                self.subdue(grid, effects, unit, target, roll == AttackRoll::Hit)
+            }
+            Command::Restrain { unit, target } => self.restrain(grid, effects, unit, target),
             Command::Shoot { unit, target }
             | Command::QuickShot { unit, target }
             | Command::AimedShot { unit, target }
@@ -2162,7 +2178,7 @@ impl Battle {
                     continue;
                 }
             }
-            if self.skip_down(id, effects) {
+            if self.skip_down(grid, id, effects) {
                 continue;
             }
             if self.is_knocked_down(id) {

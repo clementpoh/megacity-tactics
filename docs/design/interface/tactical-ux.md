@@ -35,7 +35,7 @@ This page covers what the player sees before and after an action. Check the [rul
 
 ### Tactical action icons
 
-The tile menu, targeting panel, footer, controls and battle key bindings share 72 pictograms. Names stay visible alongside the icons. Costs align on the right, and shot choices keep their hit chances and current shortcut. Narrow windows stack footer labels below the icons and shortcuts. The full button accepts a click.
+The tile menu, targeting panel, footer, controls and battle key bindings share 74 pictograms. Names stay visible alongside the icons. Costs align on the right, and shot choices keep their hit chances and current shortcut. Narrow windows stack footer labels below the icons and shortcuts. The full button accepts a click.
 
 The menu chooses each symbol together with its action. A hidden bridge, hatch or utility line gets a neutral toggle until the squad can see the other end. Evacuating a civilian, handing over a patient and extracting an agent have distinct symbols.
 

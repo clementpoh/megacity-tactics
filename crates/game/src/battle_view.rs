@@ -1206,6 +1206,7 @@ fn unit_status(battle: &Battle, u: &sim::battle::Unit) -> String {
     match u.down() {
         Some(sim::soldiers::Down::Bleeding(n)) => parts.push(format!("Bleed {n}")),
         Some(sim::soldiers::Down::Unconscious(n)) => parts.push(format!("Wake {n}")),
+        Some(sim::soldiers::Down::Restrained) => parts.push("Restrained".into()),
         None => {}
     }
     if u.dry_turns() > 0 {
@@ -1237,6 +1238,7 @@ fn unit_symbols(battle: &Battle, u: &sim::battle::Unit) -> Vec<(Symbol, Option<u
     match u.down() {
         Some(sim::soldiers::Down::Bleeding(n)) => symbols.push((Symbol::Bleeding, Some(n))),
         Some(sim::soldiers::Down::Unconscious(n)) => symbols.push((Symbol::Unconscious, Some(n))),
+        Some(sim::soldiers::Down::Restrained) => symbols.push((Symbol::Restrained, None)),
         None => {}
     }
     if u.dry_turns() > 0 {
@@ -1954,6 +1956,7 @@ fn draw_highlights(
             Command::Interact { .. } => hud::MINT,
             Command::Stabilise { .. }
             | Command::StabiliseCivilian { .. }
+            | Command::Restrain { .. }
             | Command::Evacuate { .. } => Color::srgb(1.0, 1.0, 1.0),
             _ => continue,
         };
@@ -3045,7 +3048,9 @@ fn mouse_click(
     }
     if !force_shot
         && let Some(b) = sim.battle()
-        && let Some(patient) = b.units().find(|u| u.pos() == cell && u.down().is_some())
+        && let Some(patient) = b
+            .units()
+            .find(|u| u.side() == Side::Squad && u.pos() == cell && u.down().is_some())
         && let Some(agent) = squad_active(&sim)
     {
         use sim::soldiers::{Down, STABILISE_AP};
@@ -3056,6 +3061,7 @@ fn mouse_click(
         aim.prompts.clear();
         aim.text = match patient.down() {
             Some(Down::Unconscious(n)) => Some(format!("Stable · wakes in {n} turns")),
+            Some(Down::Restrained) => Some("Restrained".into()),
             Some(Down::Bleeding(n)) => Some(match b.check(grid, save) {
                 Ok(()) if b.medic_revives(agent, patient.id()) => {
                     aim.knacks.push(sim::soldiers::Knack::Medic);

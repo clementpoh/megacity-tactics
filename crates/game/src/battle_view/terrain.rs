@@ -216,6 +216,30 @@ impl Item {
                         aim.text = Some(text);
                     }
                 }
+                Command::Subdue { target, .. } => {
+                    if let Some(t) = b.unit(target) {
+                        let (from, at) = actor.contact(g, t).unwrap_or((actor.pos(), t.pos()));
+                        let effect = if t.plated_from(from) {
+                            "Front plate · 0 damage".into()
+                        } else if t.hp() <= sim::battle::SUBDUE_DAMAGE {
+                            format!(
+                                "{}% hit · unconscious for {} turns",
+                                t.melee_chance(from, at),
+                                sim::soldiers::WAKE_TURNS
+                            )
+                        } else {
+                            format!(
+                                "{}% hit · {} damage, never kills",
+                                t.melee_chance(from, at),
+                                sim::battle::SUBDUE_DAMAGE
+                            )
+                        };
+                        aim.text = Some(format!("{} · {effect}", self.title()));
+                    }
+                }
+                Command::Restrain { .. } => {
+                    aim.text = Some(format!("{} · Stays down · Taken alive", self.title()));
+                }
                 _ => {
                     forecast(sim, memory, aim, cmd, &self.title());
                 }
@@ -423,6 +447,16 @@ fn item(sim: &BattleSim, memory: &FogMemory, actor: &Unit, cmd: Command) -> Item
         Command::AttackPart { .. } => (Icon::StrikeCover, "Strike cover", attack),
         Command::TerrainShot { .. } => (Icon::ShootPart, "Shoot part", shot(ShotMode::Standard)),
         Command::Attack { .. } => (Icon::Melee, "Melee", attack),
+        Command::Subdue { .. } => (
+            Icon::Subdue,
+            "Subdue",
+            sim::battle::SUBDUE_AP * UNITS_PER_AP,
+        ),
+        Command::Restrain { .. } => (
+            Icon::Restrain,
+            "Restrain",
+            sim::soldiers::RESTRAIN_AP * UNITS_PER_AP,
+        ),
         Command::Evacuate { .. } => (
             Icon::Evacuate,
             "Evacuate",
@@ -625,10 +659,15 @@ pub(super) fn choices(
         if let Some(enemy) = occupant.filter(|u| u.side().hostile_to(actor.side()))
             && actor.contact(g, enemy).is_some()
         {
-            add(Command::Attack {
-                unit,
-                target: enemy.id(),
-            });
+            use sim::soldiers::Down;
+            let target = enemy.id();
+            if matches!(enemy.down(), Some(Down::Unconscious(_))) {
+                add(Command::Restrain { unit, target });
+            }
+            add(Command::Attack { unit, target });
+            if enemy.down() != Some(Down::Restrained) {
+                add(Command::Subdue { unit, target });
+            }
         } else if let Some(
             cmd @ (Command::Stabilise { .. }
             | Command::StabiliseCivilian { .. }
@@ -1045,6 +1084,79 @@ mod tests {
             melee.preview(&sim, &memory, &names, &mut aim);
             assert!(aim.text.unwrap().contains("100% hit"));
         }
+    }
+
+    #[test]
+    fn a_standing_enemy_offers_subdue_and_one_knocked_out_offers_restrain() {
+        let (unit, target) = (UnitId(1), UnitId(2));
+        let (here, at) = (cell(1, 0), cell(2, 0));
+        let mut map = TileGridBuilder::new(5, 2, 1);
+        for x in 0..5 {
+            map.place(
+                cell(x, 0),
+                MapPart {
+                    kind: PartKind::Floor,
+                    material: Material::Concrete,
+                    hp: 20,
+                    owner: None,
+                    value: 0,
+                    embedded: None,
+                },
+            );
+        }
+        // The enemy looks away, so the flank bonus makes the baton certain to land.
+        let battle = Battle::new(vec![
+            Unit::with_facing(unit, Side::Squad, here, 10, 9, Facing::East),
+            Unit::with_facing(target, Side::Enemy, at, 3, 2, Facing::East),
+            Unit::with_facing(UnitId(3), Side::Enemy, cell(4, 0), 8, 1, Facing::East),
+        ]);
+        let mut sim = BattleSim::new(SimState::mission(map.build(), 0, battle, 0));
+        let names = crate::results::prototype_faction_names();
+        let mut memory = FogMemory::default();
+        memory.refresh(&sim);
+        let menu = |sim: &BattleSim| {
+            choices(sim, &memory, &names, at, None, None, ShotMode::Standard)
+                .map(|m| m.items)
+                .unwrap_or_default()
+        };
+        let find = |sim: &BattleSim, icon| menu(sim).into_iter().find(|i| i.icon == icon);
+        let preview = |sim: &BattleSim, item: &Item| {
+            let mut aim = ShotHover::default();
+            item.preview(sim, &memory, &names, &mut aim);
+            aim.text.unwrap()
+        };
+
+        assert!(find(&sim, Icon::Melee).unwrap().enabled);
+        assert!(find(&sim, Icon::Restrain).is_none());
+        let subdue = find(&sim, Icon::Subdue).unwrap();
+        assert!(subdue.enabled && subdue.title().contains("2 AP"));
+        assert!(preview(&sim, &subdue).contains("100% hit · unconscious for 3 turns"));
+        subdue.issue(&mut sim);
+
+        // A plain click holds someone who is out, and only the menu can kill them.
+        let restrain = Command::Restrain { unit, target };
+        assert_eq!(
+            command_for_click(sim.state().grid(), sim.battle().unwrap(), at),
+            Some(restrain)
+        );
+        assert!(find(&sim, Icon::Melee).is_some());
+        let item = find(&sim, Icon::Restrain).unwrap();
+        assert_eq!(item.commands, vec![restrain]);
+        assert!(item.title().contains("1 AP"));
+        assert!(preview(&sim, &item).contains("Taken alive"));
+        assert_eq!(
+            sim.combat_log().all().last().unwrap(),
+            "E2 knocked out · wakes in 3 turns"
+        );
+
+        // Nothing but a killing blow is left to offer once they are held.
+        item.issue(&mut sim);
+        assert!(find(&sim, Icon::Restrain).is_none() && find(&sim, Icon::Subdue).is_none());
+        assert_eq!(
+            command_for_click(sim.state().grid(), sim.battle().unwrap(), at),
+            None
+        );
+        assert_eq!(sim.combat_log().all().last().unwrap(), "S1 restrained E2");
     }
 
     #[test]

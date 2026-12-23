@@ -5,7 +5,7 @@
 
 Numbers in this record are tunable placeholders in named constants. Changing a number needs no new ADR: change the constant and update the number here. A new or amended ADR is needed only when a rule changes.
 
-The [campaign roster decision](0037-campaign-soldiers.md) records the subset implemented on 2026-12-20. The [civilian casualty amendment](0028-rules-consistency-fixes.md#implementation-status) implements HP, stabilisation, wake and death for civilians. Remaining proposals are tracked in the [rules ledger](../design/implemented.md).
+The [capture amendment](#capturing-enemies-2026-12-23) records what is built for enemies. The [campaign roster decision](0037-campaign-soldiers.md) records the subset implemented on 2026-12-20. The [civilian casualty amendment](0028-rules-consistency-fixes.md#implementation-status) implements HP, stabilisation, wake and death for civilians. Remaining proposals are tracked in the [rules ledger](../design/implemented.md).
 
 [ADR 0039](0039-founding-squad-and-recovery.md#scope-and-consequences) covers the future recovery of missing agents. The playable roster still uses [ADR 0037](0037-campaign-soldiers.md).
 
@@ -174,6 +174,20 @@ An agent can reach someone in time to stop bleeding but leave them on a burning 
 - **Set down** costs 1 AP and requires a free, safe, reachable adjacent tile on the same floor. A stabilised passenger counts down to one phase remaining, then wakes on the ground at the next civilian phase. If the carrier falls, another agent can take or pull the patient. If the carrier dies, the patient stays on the vacated tile.
 - **Evacuate patient** hands the passenger over for free when the agent stands on an exit. A trial departure includes that handover. A passenger can still be bleeding. Only bystanders count toward the evacuation objective. A carried press member stays on the witness roll and the crew cannot be dispatched again. The Last Tram settles receipts at handover.
 - The rules amend ADRs 0008, 0012, 0028, 0043 and 0044. Campaign journal 14 and tactical recording 16 share the new commands. A passenger records the carrier ID in the state hash only while attached. Previous recordings have no passengers and retain their original hashes.
+
+## Capturing enemies (2026-12-23)
+
+Clement (2026-12-23) asked for capture to be built, starting with knocking out and restraining enemies in a mission. This section records what the game now does and where it differs from the text above.
+
+- **Subdue** is the baton hit: the ordinary melee roll, 2 AP, 3 damage, non-lethal. A hit that takes the last hit point leaves the enemy unconscious. Another hit on an unconscious enemy restarts its wake count. It works on every enemy kind, and a Bulwark's front plate stops it as it stops a knife.
+- **Restrain** costs 1 AP next to an unconscious enemy and keeps it down until the mission ends.
+- **Proposed: every agent carries the baton as well as the knife until loadouts exist.** Section 7 gives it to one soldier in place of the knife. There is no loadout to choose that soldier with, and fixing it to one agent would leave squads without that agent unable to capture anyone. The unarmed strike waits for loadouts too, because an agent with a baton has no use for it.
+- **A restrained Silt stops drying,** as section 2 proposed. An unconscious one still dries out, and dies if it runs out of turns.
+- **An unconscious Stoker** neither heals nor vents. It starts again if it wakes.
+- **A plain click never kills an unconscious enemy.** It restrains one within reach. Killing it takes the Melee or shot order from the tile menu.
+- **The mission report lists who was taken alive:** every enemy down when the squad holds the field, restrained or not (section 4). A captive counts as a defeat for the Daybook, and costs its owner nothing in property loss.
+- **Not built:** what happens to captives afterwards (section 5: research, return, ransom and sale, and the Containment room), and knocking out civilians (section 6). A captive has no effect after the report yet.
+- Campaign journal 29 and tactical recording 28 add the two orders. An enemy's down state enters the state hash only while it is down, so earlier recordings keep their hashes.
 
 ## Consequences
 

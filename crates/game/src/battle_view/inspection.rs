@@ -18,6 +18,7 @@ pub(super) fn civilian_status(sim: &BattleSim, c: &Civilian) -> String {
         }
         Some(Down::Unconscious(_)) if c.carrier().is_some() => "Stable · set down to wake".into(),
         Some(Down::Unconscious(n)) => format!("Stable · wakes in {n}"),
+        Some(Down::Restrained) => "Restrained".into(),
         None => format!("{}/{} HP", c.hp(), sim::civilians::CIVILIAN_HP),
     };
     if c.threatened_by_fire(sim.state().grid()) && !matches!(c.down(), Some(Down::Unconscious(_))) {

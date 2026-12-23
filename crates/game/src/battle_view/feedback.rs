@@ -208,8 +208,14 @@ impl Pending {
                         .push(to);
                 }
                 Event::Killed { unit } => defeated.push(unit),
-                Event::Stabilised { .. } | Event::Woke { .. } | Event::Stood { .. } => {}
-                Event::Bleeding { unit } | Event::KnockedDown { unit } | Event::Prone { unit } => {
+                Event::Stabilised { .. }
+                | Event::Restrained { .. }
+                | Event::Woke { .. }
+                | Event::Stood { .. } => {}
+                Event::Bleeding { unit }
+                | Event::KnockedOut { unit }
+                | Event::KnockedDown { unit }
+                | Event::Prone { unit } => {
                     self.knockdowns.insert(unit);
                 }
                 Event::HitCover(impact) | Event::ShotPart(impact) | Event::StrayPart(impact) => {
@@ -289,20 +295,20 @@ impl Pending {
                 }
                 Some(unit)
             }
-            Command::Attack { unit, .. } | Command::AttackPart { unit, .. } => {
-                match before.actor(unit).map(Unit::kind) {
-                    Some(UnitKind::Bulwark | UnitKind::Stoker(_) | UnitKind::Vatborn) => {
-                        creature = Some(if matches!(action, Command::AttackPart { .. }) {
-                            CreatureAction::Breach
-                        } else {
-                            CreatureAction::Strike
-                        });
-                        Some(unit)
-                    }
-                    Some(UnitKind::Standard | UnitKind::Window) => Some(unit),
-                    _ => None,
+            Command::Attack { unit, .. }
+            | Command::Subdue { unit, .. }
+            | Command::AttackPart { unit, .. } => match before.actor(unit).map(Unit::kind) {
+                Some(UnitKind::Bulwark | UnitKind::Stoker(_) | UnitKind::Vatborn) => {
+                    creature = Some(if matches!(action, Command::AttackPart { .. }) {
+                        CreatureAction::Breach
+                    } else {
+                        CreatureAction::Strike
+                    });
+                    Some(unit)
                 }
-            }
+                Some(UnitKind::Standard | UnitKind::Window) => Some(unit),
+                _ => None,
+            },
             _ => None,
         };
         if let Some((unit, from)) = toss {
@@ -365,6 +371,8 @@ pub(super) fn visible_impact(event: &Event, before: &Before, visible: &BTreeSet<
         | Event::HaymakerMiss { unit }
         | Event::Prone { unit }
         | Event::Stood { unit }
+        | Event::Woke { unit }
+        | Event::KnockedOut { unit }
         | Event::Killed { unit }
         | Event::KnockedDown { unit }
         | Event::Watching { unit }

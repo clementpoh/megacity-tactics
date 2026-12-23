@@ -26,7 +26,7 @@ use sim::turn::UnitId;
 /// The number of `Event` variants. `variant` below matches every one, so a new variant does not
 /// compile until it has a name there, and then fails `every_event_kind_has_its_own_line` until
 /// it has a sample and this count is raised.
-const VARIANTS: usize = 26;
+const VARIANTS: usize = 28;
 
 fn variant(event: &Event) -> (usize, &'static str) {
     match event {
@@ -56,6 +56,8 @@ fn variant(event: &Event) -> (usize, &'static str) {
         Event::Prone { .. } => (23, "Prone"),
         Event::Stood { .. } => (24, "Stood"),
         Event::Drying { .. } => (25, "Drying"),
+        Event::KnockedOut { .. } => (26, "KnockedOut"),
+        Event::Restrained { .. } => (27, "Restrained"),
     }
 }
 
@@ -142,6 +144,8 @@ fn samples() -> Vec<Event> {
             unit: e,
             remaining: 1,
         },
+        Event::KnockedOut { unit: e },
+        Event::Restrained { unit: s, target: e },
     ]
 }
 
@@ -228,6 +232,8 @@ fn hidden(event: &Event, view: &BTreeSet<GridPos>, units: &[Unit], events: &[Eve
         }
         | Event::Missed { attacker, target } => unseen_unit(*attacker) && unseen_unit(*target),
         Event::Killed { unit }
+        | Event::KnockedOut { unit }
+        | Event::Woke { unit }
         | Event::Drying { unit, .. }
         | Event::HaymakerMiss { unit }
         | Event::Prone { unit }
@@ -476,6 +482,8 @@ fn candidates(sim: &BattleSim) -> Vec<Vec<Command>> {
                     Command::QuickShot { unit, target },
                     Command::AimedShot { unit, target },
                     Command::Attack { unit, target },
+                    Command::Subdue { unit, target },
+                    Command::Restrain { unit, target },
                     Command::Stabilise { unit, target },
                 ]
             })
@@ -972,6 +980,6 @@ fn drying_silt_warn_once_then_report_death_only_in_view() {
             lines.iter().filter(|l| l.contains("dried out")).count(),
             usize::from(visible)
         );
-        assert!(lines.iter().all(|l| !l.contains("is down")));
+        assert!(lines.iter().all(|l| !l.contains("is dead")));
     }
 }

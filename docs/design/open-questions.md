@@ -20,7 +20,7 @@ This table includes every ADR whose **status line** contains “proposed”, inc
 | 0023 | [Ranged combat](../decisions/0023-ranged-combat-cover-and-watch.md) | Enemy AI choosing Guard, heavy weapons and bulk | Review separately from implemented Guard, shot modes, cover, strays, map shots and noise |
 | 0025 | [Civilians flee](../decisions/0025-civilians-flee-violence-and-noise.md) | Fleeing and noise amendments | Test the proposed Muffled row against current fear and exit selection. |
 | 0026 | [Tanks and blasts](../decisions/0026-gas-and-water-tanks.md) | Oil tanks, barrels and leaks | Gas and water tanks already use the shared blast and flooding rules. Review the extensions. |
-| 0027 | [Unconscious and captives](../decisions/0027-unconscious-bleeding-out-and-captives.md) | Campaign agents and civilian first aid implemented | Review non-lethal actions and captives |
+| 0027 | [Unconscious and captives](../decisions/0027-unconscious-bleeding-out-and-captives.md) | Campaign agents, civilian first aid and capturing enemies implemented | Confirm the baton for every agent. Build captive fates and civilian knockouts |
 | 0028 | [Consistency fixes](../decisions/0028-rules-consistency-fixes.md) | Horror classification, hearing, civilian HP and casualty costs implemented | Review armour, flight costs, hazard routing and the remaining proposals |
 | 0029 | [Soldier progression](../decisions/0029-soldier-progression.md) | Reflex, backgrounds and training | Test veteran growth and late recruits against the playable stats, proficiency and knacks in ADR 0037. |
 | 0030 | [Art direction](../decisions/0030-art-direction.md) | Palette and individual visual choices | Evaluate the proposed treatments against the agreed overall direction. |

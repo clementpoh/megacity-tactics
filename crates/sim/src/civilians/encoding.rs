@@ -94,6 +94,7 @@ fn write_civilian(h: &mut Fnv1a, c: &Civilian, legacy: bool) {
             Health::Active(hp) => (1, hp),
             Health::Down(Down::Bleeding(n)) => (2, u16::from(n)),
             Health::Down(Down::Unconscious(n)) => (3, u16::from(n)),
+            Health::Down(Down::Restrained) => (5, 0),
             Health::Dead | Health::LegacyHurt => (4, 0),
         };
         h.write_u64(state);

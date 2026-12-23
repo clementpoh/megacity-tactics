@@ -7,7 +7,7 @@
 //!   on the map, it leaves the crowd and becomes an enemy unit of kind `Window` on its
 //!   cell, joining the next round. Blocking its view (steam, walls) or getting it off the
 //!   map first stops it turning.
-//! - Shared sight: while a living Window sees a squad unit (`fog::sees`), every enemy
+//! - Shared sight: while a conscious Window sees a squad unit (`fog::sees`), every enemy
 //!   knows where that unit is and may approach it. ADR 0038 also lets nearby standard
 //!   enemies report a location, which alone never grants sight.
 //!
@@ -39,12 +39,12 @@ pub fn turned(c: &Civilian) -> Unit {
     .with_kind(UnitKind::Window)
 }
 
-/// Whether any living Window sees the cell `p`, so every enemy knows what stands there.
+/// Whether any conscious Window sees the cell `p`, so every enemy knows what stands there.
 pub fn window_sees(grid: &TileGrid, battle: &Battle, p: GridPos) -> bool {
     battle
         .unit_ids()
         .into_iter()
         .filter_map(|id| battle.unit(id))
-        .filter(|u| u.kind() == UnitKind::Window)
+        .filter(|u| u.kind() == UnitKind::Window && u.down().is_none())
         .any(|u| sees(grid, u.pos(), p))
 }

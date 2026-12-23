@@ -52,6 +52,16 @@ fn sample_report(roster: &sim::soldiers::Roster, mission: MissionContext) -> Mis
             helper: roster.members()[0].soldier.id,
             patient: roster.members()[4].soldier.id,
         }],
+        captives: vec![
+            sim::battle::Captive {
+                unit: sim::turn::UnitId(12),
+                kind: sim::battle::UnitKind::Standard,
+            },
+            sim::battle::Captive {
+                unit: sim::turn::UnitId(13),
+                kind: sim::battle::UnitKind::Silt,
+            },
+        ],
         encounters: Default::default(),
         field: None,
         soldiers,
