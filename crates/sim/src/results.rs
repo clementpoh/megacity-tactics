@@ -192,6 +192,18 @@ pub enum Disclosure {
     Publish,
 }
 
+impl Disclosure {
+    /// Suppression charge and extra district heat, before claims and fallout.
+    pub(crate) fn terms(self, bill: u32) -> (u32, u32) {
+        match (self, bill) {
+            (_, 0) => (0, 0),
+            (Disclosure::Suppress, n) => (n, 0),
+            (Disclosure::Selective, n) => (n.div_ceil(SELECTIVE_DIVISOR), SELECTIVE_HEAT),
+            (Disclosure::Publish, _) => (0, PUBLIC_HEAT),
+        }
+    }
+}
+
 pub const SELECTIVE_HEAT: u32 = 1;
 pub const PUBLIC_HEAT: u32 = 3;
 pub const SELECTIVE_DIVISOR: u32 = 2;
@@ -226,12 +238,7 @@ impl MissionReport {
     /// The preview and campaign ledger use the same figures. With nothing
     /// to suppress all three choices have the same effect.
     pub fn settlement(&self, choice: Disclosure) -> Settlement {
-        let (price, extra) = match (choice, self.cover_up_cost) {
-            (_, 0) => (0, 0),
-            (Disclosure::Suppress, n) => (n, 0),
-            (Disclosure::Selective, n) => (n.div_ceil(SELECTIVE_DIVISOR), SELECTIVE_HEAT),
-            (Disclosure::Publish, _) => (0, PUBLIC_HEAT),
-        };
+        let (price, extra) = choice.terms(self.cover_up_cost);
         let claims = self
             .claims()
             .map(|(_, cost)| cost)

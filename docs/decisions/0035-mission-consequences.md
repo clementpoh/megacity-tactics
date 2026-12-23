@@ -43,3 +43,9 @@ For example, starting from 10 heat with 1 mission heat and one ordinary witness 
 Campaign journal version 4 introduced filing choices. Older debrief entries mean suppression. See [ADR 0038](0038-campaign-pressure.md) for journal upgrades, historical prices and tactical recordings. An incompatible layout, hash or work order can prevent loading.
 
 The rules ledger links the scenarios. Run `scripts/check.sh` and `cargo test -p megacity-tactics --test section_runs -- --nocapture`. The scripted missions know the map. They test completion and replay, with idle squads as controls. They cannot establish human difficulty.
+
+## Standalone recipient trial
+
+On 2026-12-22 we agreed to test who receives a selective filing before changing campaign rules. A single middle price tells us little about whether players value assistance, source protection or political cover. [The Glasshouse files](../design/playtests/disclosure.md) hold the evidence and mission results fixed for three debriefs. Suppress and Publish remain available on the same screen as the three selective routes.
+
+Pax receives a named referral for help on the next investigation. Panorama exposes misconduct with a redacted story. The Senate seals a brief in exchange for funds and limited protection against an exposé. The trial previews the account, standing, funding, heat and secrecy before filing and retains earlier accounts through the last report. Its [provisional numbers](../design/playtests/disclosure.md#trial-settings) and [standing effects](../design/playtests/disclosure.md#who-learns-what) apply only inside the trial. Ordinary campaigns, custody choices, saves and recordings keep their existing rules.

@@ -47,6 +47,10 @@ Each row tracks one rule from a decision record. **Built** means implemented wit
 | 0035.exit | Press respect the courier exit | Built | `civilians.rs` | `press_keeps_the_courier_exit_clear` | 2026-12-19 |
 | 0035.host | Standing affects future host invitations | Built | `city.rs` | `reputation_changes_future_invitations_at_the_property_owner` | 2026-12-19 |
 | 0035.filing | Three filing choices, outside claims and heat fallout | Built | `results.rs` | `disclosure_forecasts_match_payment_heat_and_fallout` | 2026-12-19 |
+| 0035.desk | Standalone Glasshouse trial forecasts and replays all three filings | Built | `disclosure.rs` | `glasshouse_forecasts_replay_every_filing_and_stop_after_three` | 2026-12-22 |
+| 0035.sources | Named Pax lead helps once and a redacted Panorama story survives later suppression | Built | `disclosure.rs` | `pax_lead_cools_one_followup_and_panorama_keeps_its_redacted_story` | 2026-12-22 |
+| 0035.brief | Sealed brief buys a stipend and current cut protection, publication can trigger an inquiry | Built | `disclosure.rs` | `senate_protection_only_offsets_a_current_cut_and_publicity_rearms_it` | 2026-12-22 |
+| 0035.desk_ui | Standalone menu entry, previews, filing, restart and exit without a save | Built | `city/title/disclosure.rs` | `disclosure_desk_previews_files_restarts_and_returns_without_a_save` | 2026-12-22 |
 | 0035.save | Filing controls and journal replay | Built | `saves.rs` | `disclosure_controls_and_reload_match_the_simulation` | 2026-12-19 |
 | 0035.grant | Daily grant of 5 and 25-day restoration route | Built | `city.rs` | `restoring_the_office_on_grants_alone_takes_twenty_five_days` | 2026-12-20 |
 | 0038.deadlines | Two eligible openings on even days, expiry and the map warning | Built | `city.rs`, `city/hud.rs` | `competing_cases_share_a_deadline_and_respect_district_capacity`, `both_expiring_cases_are_marked_on_the_city_map` | 2026-12-20 |

@@ -4,9 +4,25 @@
 
 The navigation and economy reports run from the latest retest back to the original baseline. The separate [squad size study](#four-five-or-six-agents) follows those reports. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
 
-- **2026-12-22** · [Field team retest](#field-team-retest-on-2026-12-22) · [Withdrawal and recovery](#withdrawal-and-recovery-on-2026-12-22) · [Matched comparisons](#what-if-the-squad-walks-away) · [Next tests](#recommended-next-tests)
+- **2026-12-22** · [Filing policies](#filing-policies-on-2026-12-22) · [Field team retest](#field-team-retest-on-2026-12-22) · [Withdrawal and recovery](#withdrawal-and-recovery-on-2026-12-22) · [Matched comparisons](#what-if-the-squad-walks-away) · [Next tests](#recommended-next-tests)
 - **2026-12-21** · [Squad size study](#four-five-or-six-agents) · [Rescue and evacuation](#rescue-and-evacuation-retest-on-2026-12-21) · [Infiltration](#infiltration-return-trips-on-2026-12-21) · [Exits and search](#exit-and-search-retest-on-2026-12-21)
 - **2026-12-20** · [Pacing](#campaign-pacing-trials-on-2026-12-20) · [Pressure](#historical-campaign-pressure-run-on-2026-12-20) · [Baseline](#historical-baseline-on-2026-12-20)
+
+## Filing policies on 2026-12-22
+
+[Matched method and commands](campaign-balance.md#run-the-comparison) · [Standalone recipient trial](disclosure.md)
+
+On the Vatborn custody build (`61fb2e1`) with the filing comparison added, seeds 1–20 × five policies gave 100 scripted campaigns of 25 days each. Only the filing policy varies directly. The existing Political policy also favours a particular host, so these runs replace it with a selective policy that follows the common dispatch order. The same stall rule scores an unfinished attempt as a wait.
+
+| Filing | Median final funds | Ended in debt / 20 | HQ complete / 20 | Mean secrecy | Secrecy zero / 20 | Stalls |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Suppress | −246 | 20 | 0 | 100 | 0 | 11 |
+| Selective | 12.5 | 9 | 3 | 62.95 | 0 | 9 |
+| Publish | 75 | 0 | 8 | 3.45 | 14 | 14 |
+| Cash | 65 | 0 | 10 | 4.15 | 15 | 14 |
+| Confidential | −45 | 16 | 7 | 43.15 | 0 | 14 |
+
+Publishing ended with more funds than either fixed alternative in all 20 matched seeds. Cash beat publication on five seeds, tied on 13 and lost on two. Selective preserved more secrecy on average than Confidential. Spending secrecy freely until the alarm threshold can leave expensive late reports to suppress. The 11 + 9 + 14 + 14 + 14 = 62 stalls limit conclusions about human play. The trial gives a reason to test a nonfinancial benefit for selective filing. It does not measure the three new recipients or justify changing ordinary prices.
 
 ## Field team retest on 2026-12-22
 

@@ -926,6 +926,31 @@ fn two_taps_opens_from_developer_playtests_without_creating_a_save() {
     }));
 }
 
+// Title pages select their first row on entry. Find a row by its displayed
+// caption so adding another study cannot redirect a test into the wrong case.
+fn open_title_row(app: &mut App, caption: &str) {
+    let world = app.world_mut();
+    let mut rows: Vec<_> = world
+        .query::<(&Text, &ChildOf)>()
+        .iter(world)
+        .filter_map(|(text, parent)| {
+            let node = world.get::<Node>(parent.parent())?;
+            let Val::Px(y) = node.top else { return None };
+            (node.border.left == px(1.)).then_some(())?;
+            Some((y, text.0.clone()))
+        })
+        .collect();
+    rows.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let index = rows
+        .iter()
+        .position(|(_, name)| name == caption)
+        .expect("title row");
+    for _ in 0..index {
+        tap(app, KeyCode::ArrowDown);
+    }
+    tap(app, KeyCode::Enter);
+}
+
 #[test]
 fn developer_pages_return_from_a_creature_and_a_city_section_without_saving() {
     use KeyCode::{ArrowDown, ArrowUp, Enter, Escape};
@@ -945,9 +970,14 @@ fn developer_pages_return_from_a_creature_and_a_city_section_without_saving() {
     }
     assert_eq!(count(&mut app, "Amarant"), 1);
     assert_eq!(count(&mut app, "Below — The Third Shift"), 1);
-    tap(&mut app, ArrowDown);
-    tap(&mut app, Enter);
-    assert!(app.world().resource::<BattleSim>().location().is_some());
+    open_title_row(&mut app, "Amarant");
+    let (_, amarant) = megacity_tactics::playtest::sections()
+        .find(|(name, _)| *name == "amarant")
+        .unwrap();
+    assert_eq!(
+        app.world().resource::<BattleSim>().location(),
+        Some(amarant.location)
+    );
     tap(&mut app, Escape);
     tap(&mut app, Enter);
     app.update();
@@ -1003,4 +1033,45 @@ fn continue_selects_the_newest_journal_and_load_can_reach_the_oldest() {
     tap(&mut app, Enter);
     app.update();
     assert_eq!(count(&mut app, "Five inspectors overdue"), 2);
+}
+
+#[test]
+fn disclosure_desk_previews_files_restarts_and_returns_without_a_save() {
+    use KeyCode::{ArrowDown, ArrowUp, Enter, Escape};
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = title(&dir);
+    for key in [ArrowDown, ArrowDown, Enter, ArrowUp, ArrowUp, Enter] {
+        tap(&mut app, key);
+    }
+    open_title_row(&mut app, "Selective disclosure");
+    app.update();
+    assert_eq!(count(&mut app, "The night register"), 1);
+    assert_eq!(count(&mut app, "File report"), 1);
+    tap(&mut app, ArrowDown);
+    assert_eq!(count(&mut app, "Pax gets the evidence"), 1);
+    assert_eq!(count(&mut app, "Filed   0 / 3"), 1);
+    tap(&mut app, Enter);
+    assert_eq!(count(&mut app, "The locked ward"), 1);
+    assert_eq!(count(&mut app, "Mission heat +1"), 1);
+    for key in [ArrowUp, ArrowUp] {
+        tap(&mut app, key);
+    }
+    assert_eq!(count(&mut app, "Stipend +10"), 1);
+    tap(&mut app, ArrowUp);
+    assert_eq!(count(&mut app, "Panorama exposes Amarant"), 1);
+    tap(&mut app, Enter);
+    assert_eq!(count(&mut app, "The discharge slips"), 1);
+    tap(&mut app, ArrowUp);
+    tap(&mut app, Enter);
+    assert_eq!(count(&mut app, "Try again"), 1);
+    assert_eq!(count(&mut app, "Panorama exposes Amarant"), 1);
+    assert_eq!(count(&mut app, "File report"), 0);
+    tap(&mut app, Enter);
+    assert_eq!(count(&mut app, "Filed   0 / 3"), 1);
+    tap(&mut app, Escape);
+    app.update();
+    assert_eq!(count(&mut app, "Selective disclosure"), 1);
+    assert_eq!(count(&mut app, "File report"), 0);
+    assert!(app.world().resource::<BattleSim>().log().is_empty());
+    assert!(std::fs::read_dir(dir.path()).unwrap().next().is_none());
 }

@@ -33,6 +33,8 @@ cargo run -- --replay playtests/<recording>.jsonl
 
 ## Playtests
 
+Try [The Glasshouse files](docs/design/playtests/disclosure.md) under **Developer Playtests → Next page → Selective disclosure**. File three reports and see who gets the evidence.
+
 Choose **Developer Playtests** on the title screen to practise without opening a campaign. The list includes The Morning Shift, Orchard Row, Two Taps, Below — The Third Shift, creature encounters and city sections. Use **Next page** to browse and **Esc** to go back. **Esc** at the tram stop leaves the standalone Morning Shift.
 
 Choose **Political missions** for the checkpoints below. From a running campaign’s city map, click **Playtests** or press **Enter** to open the same list. Click a row or press its displayed key.

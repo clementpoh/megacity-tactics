@@ -16,6 +16,9 @@ enum Policy {
     Discreet,
     Transparent,
     Political,
+    Selective,
+    Cash,
+    Confidential,
 }
 impl Policy {
     fn district(self, city: &Campaign) -> Option<DistrictId> {
@@ -36,11 +39,34 @@ impl Policy {
             .min()
             .map(|(_, _, id)| id)
     }
-    fn disclosure(self) -> Disclosure {
+    fn disclosure(
+        self,
+        city: &Campaign,
+        report: &sim::results::MissionReport,
+    ) -> Result<Disclosure, String> {
+        use Disclosure::*;
+        if report.cover_up_cost == 0 {
+            return Ok(Suppress);
+        }
         match self {
-            Self::Transparent => Disclosure::Publish,
-            Self::Political => Disclosure::Selective,
-            _ => Disclosure::Suppress,
+            Self::Transparent => Ok(Publish),
+            Self::Political | Self::Selective => Ok(Selective),
+            Self::Cash | Self::Confidential => {
+                // Include fallout, hearings and grants. Prefer privacy on equal funds.
+                let mut best = None;
+                for choice in [Suppress, Selective, Publish] {
+                    let mut next = city.clone();
+                    next.debrief_with(report, choice)
+                        .map_err(|e| format!("{e:?}"))?;
+                    let safe = self == Self::Cash || next.secrecy() > sim::pressure::PANIC_LEVEL;
+                    let score = (safe, if safe { 0 } else { next.secrecy() }, next.funding());
+                    if best.is_none_or(|(high, _)| score > high) {
+                        best = Some((score, choice));
+                    }
+                }
+                Ok(best.map_or(Suppress, |(_, choice)| choice))
+            }
+            _ => Ok(Suppress),
         }
     }
 }
@@ -227,11 +253,7 @@ fn trial(
                         .copied()
                         .map(u64::from)
                         .sum::<u64>();
-                let filing = if report.cover_up_cost == 0 {
-                    Disclosure::Suppress
-                } else {
-                    policy.disclosure()
-                };
+                let filing = policy.disclosure(&attempt, &report)?;
                 settled = Some(
                     attempt
                         .debrief_with(&report, filing)
@@ -299,7 +321,7 @@ fn trial(
 
 fn main() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
-    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape]";
+    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape] [filings]";
     let count = args
         .next()
         .map_or(Ok(100), |s| s.parse::<u64>())
@@ -329,17 +351,28 @@ fn main() -> Result<(), String> {
         "pre-escape" => Variant::PreEscape,
         _ => return Err(usage.into()),
     };
-    if count == 0 || days == 0 || args.next().is_some() {
-        return Err(usage.into());
-    }
-    for seed in start..=start.checked_add(count - 1).ok_or(usage)? {
-        for policy in [
+    let policies = match args.next().as_deref() {
+        None => [
             Policy::Passive,
             Policy::Aggressive,
             Policy::Discreet,
             Policy::Transparent,
             Policy::Political,
-        ] {
+        ],
+        Some("filings") => [
+            Policy::Discreet,
+            Policy::Selective,
+            Policy::Transparent,
+            Policy::Cash,
+            Policy::Confidential,
+        ],
+        _ => return Err(usage.into()),
+    };
+    if count == 0 || days == 0 || args.next().is_some() {
+        return Err(usage.into());
+    }
+    for seed in start..=start.checked_add(count - 1).ok_or(usage)? {
+        for policy in policies {
             let (c, m) = trial(seed, days, policy, pacing, variant)?;
             let standing = c.standings().map(|(_, s)| i64::from(s)).sum::<i64>();
             let heat = c
@@ -436,7 +469,7 @@ fn main() -> Result<(), String> {
                 ("witness_filings", m.witness_filings.to_string()),
                 ("construction", m.construction.to_string()),
             ];
-            if seed == start && policy == Policy::Passive {
+            if seed == start && policy == policies[0] {
                 println!("{}", row.each_ref().map(|(key, _)| *key).join(","));
             }
             println!("{}", row.map(|(_, value)| value).join(","));

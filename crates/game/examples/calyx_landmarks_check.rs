@@ -4,6 +4,7 @@
 //! Use "morning-shift" for the investigation and search, or "personnel" for hiring and squad review.
 //! Append `sections` after the dimensions for all tactical views, or `pax` for the evacuation.
 //! Use `boulevards` for a 14-second city flyover at 30 fps.
+//! Use `disclosure` with a fresh directory for the filing desk and its final record.
 //! Use `title` with a fresh output directory for the menu, settings and first tram stop.
 //! Use `playtests` for city and trial controls, including a remapped shortcut.
 //! Use `amarant` to see the Glasshouse deployment and both terrain views.
@@ -240,7 +241,10 @@ fn main() {
             );
     } else if mode.as_deref() == Some("boulevards") {
         boulevards::setup(&mut app);
-    } else if mode.as_deref() == Some("title") {
+    } else if matches!(mode.as_deref(), Some("title" | "disclosure")) {
+        if mode.as_deref() == Some("disclosure") {
+            app.insert_resource(DisclosureTour);
+        }
         let saves = app.world().resource::<Output>().0.join("saves");
         app.add_plugins((CityPlugin, megacity_tactics::city::TitlePlugin(saves)))
             .add_systems(
@@ -514,6 +518,9 @@ fn setup(
     ));
 }
 
+#[derive(Resource)]
+struct DisclosureTour;
+
 fn title(
     mut window: Single<&mut Window>,
     (mut keys, mut mouse): (
@@ -523,11 +530,37 @@ fn title(
     mut frame: Local<usize>,
     mut commands: Commands,
     camera: Single<&RenderTarget, With<Camera3d>>,
-    out: Res<Output>,
+    (out, disclosure): (Res<Output>, Option<Res<DisclosureTour>>),
     mut exit: MessageWriter<AppExit>,
 ) {
     *frame += 1;
     keys.reset_all();
+    if disclosure.is_some() {
+        match *frame {
+            46 | 48 | 58 | 62 => keys.press(KeyCode::ArrowDown),
+            52 | 54 | 104 => keys.press(KeyCode::ArrowUp),
+            50 | 56 | 60 | 80 | 106 => keys.press(KeyCode::Enter),
+            84 | 102 => {
+                // Preview Panorama, then click File report on the logical render target.
+                let size = window.size();
+                let scale = (size.y / 700.).min(size.x / 1040.);
+                let offset = if *frame == 84 {
+                    Vec2::new(-308., 0.)
+                } else {
+                    Vec2::new(339., 259.)
+                };
+                window.set_physical_cursor_position(Some((size * 0.5 + offset * scale).as_dvec2()));
+                mouse.press(MouseButton::Left);
+            }
+            85 | 103 => mouse.reset_all(),
+            75 | 97 | 119 => capture(&mut commands, &camera, &out, *frame),
+            130 => {
+                exit.write(AppExit::Success);
+            }
+            _ => {}
+        }
+        return;
+    }
     match *frame {
         48 | 95 | 117 | 156 => capture(&mut commands, &camera, &out, *frame),
         98 => keys.press(KeyCode::ArrowDown),

@@ -18,6 +18,15 @@ do
 done
 ```
 
+For the [matched filing comparison](campaign-results.md#filing-policies-on-2026-12-22), append `filings` after the variant. It replaces the five standard policies with five that share Discreet’s dispatch, tactics, withdrawal, hiring and construction. Every seed starts identically. Subsequent missions can differ when filing changes district access or resources.
+
+```sh
+cargo run --quiet -p sim --example campaign_balance -- 20 25 1 current team filings > playtests/filings.csv 2> playtests/filings.log
+python3 scripts/summarize_campaign.py < playtests/filings.csv
+```
+
+Discreet suppresses, Selective pays half and Transparent publishes. Cash maximises next-morning funds after all fallout. Confidential maximises funds while keeping secrecy above 40 if possible, otherwise favouring highest secrecy then funds. Ties favour suppression, then selective, then publication. A zero bill always gets the routine filing. This uses ordinary campaign rules. [Named recipients](disclosure.md) are a separate standalone experiment.
+
 Arguments are seed count, days, first seed, pacing cohort and trial variant. The default is `100 25 1 current team`. The example runs the simulation without opening a window or accessing campaign saves. It writes one CSV row per seed and policy. The summariser rejects duplicate seeds, incomplete groups, mixed horizons, mixed cohorts and mixed variants. It checks the roster and cover totals. The simulator reconciles the day and funding balance for each row.
 
 | Cohort | Calls at day end, subject to capacity | Victory fee before withholding |

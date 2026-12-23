@@ -71,6 +71,14 @@ pub const DAILY_GRANT: i32 = 5;
 pub const VICTORY_PAYMENT: i32 = 20;
 /// Reduction in the base victory fee during public alarm.
 pub const ALARM_CUT: i32 = 10;
+
+pub(crate) fn current_fee(secrecy: u8) -> i32 {
+    if secrecy <= pressure::PANIC_LEVEL {
+        VICTORY_PAYMENT - ALARM_CUT
+    } else {
+        VICTORY_PAYMENT
+    }
+}
 /// Elapsed days between attempts to open a second case.
 pub const SURGE_INTERVAL: u64 = 2;
 
@@ -635,10 +643,8 @@ impl Campaign {
     /// Before Senate aid and the separate hearing deduction. Read the
     /// current secrecy before a filing can change it.
     pub fn victory_fee(&self) -> i32 {
-        if matches!(self.pacing,Pacing::CurrentFrom(first) if self.day()>=first)
-            && self.secrecy() <= pressure::PANIC_LEVEL
-        {
-            VICTORY_PAYMENT - ALARM_CUT
+        if matches!(self.pacing,Pacing::CurrentFrom(first) if self.day()>=first) {
+            current_fee(self.secrecy())
         } else {
             VICTORY_PAYMENT
         }
