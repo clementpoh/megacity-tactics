@@ -10,6 +10,7 @@ const fn v(x: f32, y: f32, z: f32) -> Vec3 {
 
 const IRON: Paint = NAVY.tint(0x34444e);
 const DARK: Paint = NAVY.tint(0x152931);
+const JOINT: Paint = NAVY.tint(0x324d57);
 const LAMP: Paint = IVORY.tint(0xffdf83);
 
 #[derive(Component)]
@@ -169,6 +170,9 @@ pub(crate) fn show_surround(
         if i == 0 {
             // A neutral shadow plane conceals the void under unseen cells.
             base.block(up(-0.24), v(24., 0.32, 24.), 0., DARK);
+            if site.levels() > 1 {
+                paving(&mut base);
+            }
             threshold(&mut base, site, owner);
             traces::incident(&mut base, site, task);
         }
@@ -249,6 +253,16 @@ pub(crate) fn show_surround(
                 bevy::light::NotShadowCaster,
             ));
         }
+    }
+}
+
+// Joints one cell apart, so the plane reads as a floor below the open edges of the
+// upper decks. The grid is the same everywhere and says nothing about unseen cells.
+fn paving(m: &mut Batch) {
+    for i in -12..=12 {
+        let at = i as f32;
+        m.block(v(at, -0.08, 0.), v(0.03, 0.02, 24.), 0., JOINT);
+        m.block(v(0., -0.08, at), v(24., 0.02, 0.03), 0., JOINT);
     }
 }
 
