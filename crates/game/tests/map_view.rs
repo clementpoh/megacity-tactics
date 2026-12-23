@@ -741,3 +741,49 @@ fn pump_street_scale_loses_and_recovers_both_moving_parts_with_the_counter() {
     }
     assert_eq!(wings, 2);
 }
+
+#[test]
+fn hospital_prescriptions_stay_at_reception_and_break_with_the_counter() {
+    use megacity_tactics::{battle_view::BattleSim, playtest};
+    use sim::sites::Area::Hospital;
+    let mut plan = playtest::areas()
+        .find(|p| p.location.area() == Hospital)
+        .unwrap();
+    let mut wings = 0;
+    for site in plan
+        .location
+        .building()
+        .locations()
+        .filter(|s| s.area() == Hospital)
+    {
+        wings += 1;
+        plan.location = site;
+        let mut sim = BattleSim::new(plan.start());
+        sim.launch(plan);
+        let grid = sim.start().grid().clone();
+        let mut app = map_app(grid.clone());
+        app.insert_resource(sim);
+        app.update();
+        let model = |app: &App| app.world().resource::<DrawnCells>().model(site.reception());
+        let drawn = app.world().resource::<DrawnCells>();
+        assert_eq!(model(&app), Some("PrescriptionDesk"));
+        assert!(
+            grid.iter()
+                .any(|(p, _)| drawn.model(p) == Some("WardGlass"))
+        );
+        assert!(
+            grid.iter()
+                .any(|(p, _)| drawn.model(p) == Some("Dispensary"))
+        );
+        app.world_mut()
+            .resource_mut::<MapGrid>()
+            .0
+            .damage(site.reception(), 100);
+        app.update();
+        assert_eq!(model(&app), Some("rubble"));
+        app.world_mut().resource_mut::<MapGrid>().0 = grid;
+        app.update();
+        assert_eq!(model(&app), Some("PrescriptionDesk"));
+    }
+    assert_eq!(wings, 2);
+}

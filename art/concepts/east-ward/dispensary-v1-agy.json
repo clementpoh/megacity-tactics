@@ -1,0 +1,50 @@
+{
+  "created": "2026-12-23T04:08:40+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.3",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/east-ward/dispensary.txt",
+  "prompt_sha256": "d31d3157ee0b263e5c67f32b239eaca73ad3fc197adc3c4d9c18eeb1d85bf138",
+  "prompt": "Use: Detail painting for the same East Ward hospital as Image 1. Keep its gouache brushwork, soft ivory and seafoam palette and morning light.\nScene: The unmanned dispensary is still filling prescriptions for a ward which closed years ago. On the little warm white counter sit three identical amber apothecary bottles with cream labels and ribbed brass caps. A shallow petrol green enamel tray contains a pile of pale prescription slips held by a brass clip, a fountain pen set down at an angle. A loose slip hangs over the near edge. One opened bottle of plum coloured ink, a single ink spot. The bottles are the subject.\nComposition: Single close-up from just above countertop height. Focus sharply on three broad bottle shoulders, each with a bright golden rim of light. Under the rounded lip of the counter, two mint drawers with brass pulls. Behind, glimpse a few iron beds, round amber wall lamps and the high curved curtain rails from Image 1, softly out of focus.\nFinish: Beautifully observed tactile midcentury gouache illustration on board, broad shapes with precise details catching sunlight.\nExclude: People, hands, logos, crosses, letters, numbers, writing, text, signatures, watermarks, labels with print, modern electronics, neon, border, speech bubbles or UI. Paper and labels have abstract colour marks only.\nOutput: One widescreen painting in 16:9.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/east-ward/gallery-v1-agy.jpg",
+      "role": "appearance reference for the East Ward gallery and painting technique",
+      "sha256": "00c31cef9cc1eb83ed1210b9e69b3115b4b69f2b3dca526b57bf4a7b6802367e",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "fbbdbcec8da1d68615080d59d2bea9c87a95dd26",
+    "branch": "codex/east-ward-study",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/east-ward/dispensary-v1-agy.jpg",
+    "sha256": "9bea8e3ca7666558b4ddea43043d706b6a9f758c6e64c8f5b7bfa377808f7046",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "4bc03efd-e8ab-4bf4-907e-ade9726c39ce",
+    "denied_actions": null,
+    "reply": "Generating image.\n/Users/cpoh/.gemini/antigravity-cli/brain/4bc03efd-e8ab-4bf4-907e-ade9726c39ce/east_ward_dispensary_1797998961044.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/4bc03efd-e8ab-4bf4-907e-ade9726c39ce/east_ward_dispensary_1797998961044.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}
