@@ -116,7 +116,7 @@ pub fn drive(
         60 | 100 => {
             let (_, at) = labels
                 .iter()
-                .find(|(t, _)| t.0.starts_with("Catalogue"))
+                .find(|(t, _)| t.0.starts_with("Daybook"))
                 .expect("the headquarters button");
             window.set_physical_cursor_position(Some(at.translation.as_dvec2()));
         }

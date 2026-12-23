@@ -7,7 +7,7 @@ the VIGIL mark from art/ui/crests.svg.
 """
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT / "art"
@@ -49,8 +49,8 @@ CROPS = [
     ("squad-ready", "concepts/caisson/tactical-cutaway-v1-agy.jpg", 0.13, 0.15, 0.40),
     ("street", "concepts/morning-shift/orchard-row-v1-agy.jpg", 0.02, 0.0, 0.5625),
     ("vigil", "catalogue/vigil.png", 0.0, 0.0, 1.0),
-    ("expose", "concepts/morning-shift/faction-staff-v1-agy.jpg", 0.635, 0.085, 0.15),
-    ("inquiry", "concepts/morning-shift/faction-staff-v1-agy.jpg", 0.335, 0.075, 0.14),
+    ("expose", "concepts/morning-shift/faction-staff-v1-agy.jpg", 0.6448, 0.1116, 0.124),
+    ("inquiry", "concepts/morning-shift/faction-staff-v1-agy.jpg", 0.3311, 0.0918, 0.1178),
     ("laboratory", "concepts/vigil/restored-v1-agy.jpg", 0.17, 0.362, 0.19),
     ("returnees", "concepts/caisson/interrupted-shift-v1-agy.jpg", 0.05, 0.03, 0.53),
     ("residents", "concepts/morning-shift/residents-v1-agy.jpg", 0.21, 0.08, 0.46),
@@ -59,6 +59,29 @@ CROPS = [
     ("ground", "concepts/pump-street-v1-agy.jpg", 0.10, 0.0, 0.5625),
     ("reports", "concepts/pump-street/scale-v1-agy.jpg", 0.40, 0.03, 0.50),
 ]
+
+# Neighbours to paint out of a group portrait, as outlines in fractions of the square.
+COVER = {
+    "expose": [
+        [(0, 0.3), (0.06, 0.36), (0.1, 0.52), (0.112, 0.8), (0.112, 1), (0, 1)],
+        [(1, 0.3), (0.93, 0.5), (0.89, 0.69), (0.898, 0.8), (0.911, 0.86), (0.93, 0.9), (0.958, 1), (1, 1)],
+    ],
+}
+
+
+def cover(tile, image, x, outlines):
+    """Fill each outline with the plain backdrop above everyone's heads."""
+    n, up = tile.width, 4
+    height = round(0.09 * image.width)
+    clean = image.crop((x, 0, x + n, height))
+    backdrop = Image.new("RGB", tile.size)
+    for i, top in enumerate(range(0, n, height)):
+        flip = clean.transpose(Image.Transpose.FLIP_TOP_BOTTOM) if i % 2 else clean
+        backdrop.paste(flip, (0, top))
+    mask = Image.new("L", (n * up, n * up))
+    for outline in outlines:
+        ImageDraw.Draw(mask).polygon([(a * n * up, b * n * up) for a, b in outline], fill=255)
+    tile.paste(backdrop, (0, 0), mask.resize(tile.size, Image.Resampling.LANCZOS))
 
 
 def crop(name, source, left, top, side):
@@ -72,6 +95,8 @@ def crop(name, source, left, top, side):
         if spare:
             edge = tile.crop((n - spare - 1, 0, n - spare, n))
             tile.paste(edge.resize((spare, n)), (n - spare, 0))
+        if name in COVER:
+            cover(tile, image, x, COVER[name])
     tile = tile.resize((SIZE, SIZE), Image.Resampling.LANCZOS)
     # A palette keeps the whole set to a few megabytes.
     tile.quantize(256, method=Image.Quantize.MAXCOVERAGE).save(OUT / f"{name}.png", optimize=True)

@@ -1,5 +1,7 @@
 # The Catalogue
 
+**On screen it is called the Daybook** (2026-12-23, name awaiting Clement's pick). The code, the asset folder and these pages still say Catalogue.
+
 [Design guide](../README.md) · [ADR 0050](../../decisions/0050-catalogue.md) · [Tactical UX](tactical-ux.md) · [Research](../research.md)
 
 An in-game encyclopedia, in the spirit of X-COM's UFOpaedia. The same data generates the [rules reference](../reference.md) for development. Both have a **built** first version. Learning a line by watching it happen, hints that follow the card, and **Look up** in a mission are still **proposed**.

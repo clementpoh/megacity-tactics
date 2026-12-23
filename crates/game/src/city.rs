@@ -1926,10 +1926,10 @@ mod tests {
         // Reading is saved without a campaign command, so the page stays read.
         let count = |app: &mut App| {
             let texts = hud_text(app);
-            let button = texts.iter().find(|t| t.starts_with("Catalogue")).cloned();
+            let button = texts.iter().find(|t| t.starts_with("Daybook")).cloned();
             button.expect("the headquarters button")
         };
-        let before = first.iter().find(|t| t.starts_with("Catalogue")).unwrap();
+        let before = first.iter().find(|t| t.starts_with("Daybook")).unwrap();
         let left = count(&mut reader);
         assert_ne!(&left, before);
         let mut again = load();
@@ -1937,7 +1937,7 @@ mod tests {
         assert!(
             hud_text(&mut again)
                 .iter()
-                .any(|t| t.starts_with("New in the Catalogue: ") && !t.contains("Vatborn"))
+                .any(|t| t.starts_with("New in the Daybook: ") && !t.contains("Vatborn"))
         );
         click(&mut again, Action::Back);
         click(&mut again, Action::Office);

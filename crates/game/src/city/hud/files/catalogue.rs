@@ -1,4 +1,4 @@
-//! The Bureau's card catalogue (ADR 0050). The simulation decides which cards and lines
+//! The Bureau's card catalogue (ADR 0050), which the player knows as the Daybook. The simulation decides which cards and lines
 //! are earned. This file only words them: a card says how to deal with a thing, never
 //! what it is. `articles` holds the pages about the city and the Bureau's work.
 use super::*;
@@ -478,7 +478,7 @@ impl Layout {
                 ..row(6.)
             })
             .with_children(|p| {
-                p.spawn(self.label("Card catalogue", 25., INK, true));
+                p.spawn(self.label("The Daybook", 25., INK, true));
                 p.spawn(row(6.)).with_children(|p| {
                     self.button(p, Action::Previous, "‹ Prev");
                     self.button(p, Action::Next, "Next ›");
@@ -610,8 +610,8 @@ impl Layout {
             p,
             Action::Catalogue(topic.unwrap_or_else(|| first_topic(&city.campaign))),
             match news.len() {
-                0 => "Catalogue".into(),
-                n => format!("Catalogue · {n} new"),
+                0 => "Daybook".into(),
+                n => format!("Daybook · {n} new"),
             },
         );
     }
@@ -634,7 +634,7 @@ impl Layout {
             ..row(8.)
         })
         .with_children(|p| {
-            let note = format!("New in the Catalogue: {}{more}", names.join(", "));
+            let note = format!("New in the Daybook: {}{more}", names.join(", "));
             p.spawn(self.label(note, 15., GREEN, true));
             self.button(p, Action::Catalogue(first), "Read");
         });
