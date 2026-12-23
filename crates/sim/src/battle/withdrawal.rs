@@ -16,6 +16,7 @@ pub enum Fate {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FieldReport {
+    pub early_ward: Option<super::early_ward::Report>,
     pub shift: Option<super::shift::Report>,
     pub taps: Option<super::taps::Encounter>,
     pub search: Option<crate::orchard::Search>,
@@ -129,6 +130,7 @@ impl Battle {
         let w = self.withdrawal.as_ref()?;
         self.outcome()?;
         Some(FieldReport {
+            early_ward: self.ward_report(),
             shift: self.shift_report(),
             taps: self.two_taps(),
             search: self.objective().search(),

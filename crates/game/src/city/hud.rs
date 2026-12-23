@@ -124,6 +124,7 @@ pub(super) enum Action {
     Roster,
     Rooms,
     Returnees,
+    ScreenPatients,
     AssessExposure,
     StudyHeatOrgan,
     StudyVatborn,
@@ -234,7 +235,7 @@ impl Layout {
                 .position(|&r| r == route)
                 .map(|i| self.keys.key(DISTRICTS[i]).into()),
             Action::Returnees => Some(self.keys.key(Bind::One).into()),
-            Action::AssessExposure => Some(ENTER),
+            Action::ScreenPatients | Action::AssessExposure => Some(ENTER),
             Action::Deploy | Action::Debrief(Disclosure::Suppress) => Some(ENTER),
             Action::Debrief(Disclosure::Selective) => Some(self.keys.key(Bind::Two).into()),
             Action::Debrief(Disclosure::Publish) => Some(self.keys.key(Bind::Three).into()),
@@ -471,7 +472,9 @@ impl Layout {
         let (status, tint) = if let Some(days) = closed {
             (format!("Closed  {days}d"), CORAL)
         } else if let Some(a) = incident {
-            if a.third_shift.is_some() {
+            if a.early_ward.is_some() {
+                (format!("Early Ward · {}d", a.days_left), MINT)
+            } else if a.third_shift.is_some() {
                 (format!("B42 · {}d", a.days_left), MINT)
             } else if a.two_taps.is_some() {
                 (format!("Two Taps · {}d", a.days_left), MINT)
@@ -661,7 +664,9 @@ impl Layout {
             };
             format!(
                 "{}   /   {} left",
-                if a.third_shift.is_some() {
+                if a.early_ward.is_some() {
+                    "The Early Ward".into()
+                } else if a.third_shift.is_some() {
                     "Below · The Third Shift".into()
                 } else if a.two_taps.is_some() {
                     "Two Taps · Caisson".into()

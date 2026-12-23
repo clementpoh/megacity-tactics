@@ -267,7 +267,13 @@ pub(super) fn frame_squad(
                 rig.zoom(zoom);
             }
         }
-        if start.third_shift().is_some() {
+        if start.early_ward().is_some() {
+            // Keep the blue entrance clear of the order board and the nurse above the controls.
+            let narrow = windows.single().is_ok_and(|w| w.width() / w.height() < 1.7);
+            rig.rotate(-1.91);
+            rig.zoom(if narrow { 4.5 } else { 3.7 });
+            focus.0 = (if narrow { 9.4 } else { 8.8 }, 8.1);
+        } else if start.third_shift().is_some() {
             rig.rotate(-1.91);
             rig.zoom(2.3);
             focus.0 = (5.6, 4.8);
@@ -1108,6 +1114,13 @@ impl Layout<'_> {
                 }
                 if let Some(b) = sim.battle().filter(|b| b.extraction_enabled()) {
                     self.departures(p, sim, b);
+                    if let Some(w)=b.early_ward(){
+                        let key=self.state.keys.label(Bind::Objective);
+                        p.spawn(f.label(format!("THE EARLY WARD  /  06:42  [{key}]"),14.,GOLD,true));
+                        for line in super::early_ward::orders(w) {
+                            p.spawn(f.label(line,14.,WHITE,false));
+                        }
+                    }
                     if let Some(s)=b.third_shift(){
                         let key=self.state.keys.label(Bind::Objective);
                         p.spawn(f.label(format!("THIRD SHIFT  /  B42  [{key}]"),14.,GOLD,true));

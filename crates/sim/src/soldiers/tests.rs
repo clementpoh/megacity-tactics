@@ -911,6 +911,7 @@ fn a_missing_case_stays_open_until_death_or_return_even_with_a_full_roster() {
         roster.enlist(candidate, 1);
     }
     let field = |fate| FieldReport {
+        early_ward: None,
         shift: None,
         taps: None,
         search: None,

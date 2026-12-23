@@ -28,7 +28,7 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 26;
+const VERSION: u8 = 27;
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "TrialKind", rename_all = "snake_case")]
 enum TrialKindDef {
@@ -95,6 +95,8 @@ impl Study {
 #[derive(Serialize, Deserialize, PartialEq)]
 pub(crate) struct Layout {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    ward_patient: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     shift_brief: Option<u8>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     okoro_lead: Option<bool>,
@@ -129,7 +131,11 @@ impl Layout {
         self.version == 1
     }
     pub(crate) fn start(&self, plan: MissionPlan) -> SimState {
-        let state = if plan.is_opening() || plan.two_taps.is_some() || plan.third_shift.is_some() {
+        let state = if plan.is_opening()
+            || plan.early_ward.is_some()
+            || plan.two_taps.is_some()
+            || plan.third_shift.is_some()
+        {
             plan.start()
         } else if self.legacy() {
             plan.start_legacy()
@@ -189,6 +195,10 @@ impl Layout {
             prone_landings: rules != ImpactRules::Original,
             haymakers: rules == ImpactRules::Current,
             amphibious_silt: start.amphibious_silt(),
+            ward_patient: start
+                .battle()
+                .and_then(|b| b.early_ward())
+                .map(|w| w.returnee.code()),
             shift_brief: start
                 .battle()
                 .and_then(|b| b.third_shift())
@@ -285,6 +295,16 @@ pub fn third_shift() -> MissionPlan {
     mission
 }
 
+pub fn early_ward() -> MissionPlan {
+    let mut mission = preview(
+        sim::sites::Location::EAST_WARD,
+        sim::objectives::Task::Evacuation,
+    );
+    mission.early_ward = Some(sim::battle::early_ward::Returnee::Das);
+    mission.lineup = sim::city::Campaign::prototype().0.roster().lineup(1);
+    mission
+}
+
 fn preview(location: sim::sites::Location, task: sim::objectives::Task) -> MissionPlan {
     use sim::results::{MissionContext, Stance};
     let host = location.building();
@@ -294,6 +314,7 @@ fn preview(location: sim::sites::Location, task: sim::objectives::Task) -> Missi
         .expect("site district");
     MissionPlan {
         response: sim::city::ResponseRules::CURRENT,
+        early_ward: None,
         third_shift: None,
         two_taps: None,
         contact: None,
@@ -873,7 +894,21 @@ fn read_recording(
                 || conditions.is_none()
         })
         || layout.as_ref().is_some_and(|l| {
-            l.shift_brief.is_some_and(|code| {
+            l.ward_patient.is_some_and(|code| {
+                version < 27
+                    || sim::battle::early_ward::Returnee::decode(code).is_none()
+                    || graft.is_some()
+                    || l.shift_brief.is_some()
+                    || l.okoro_lead.is_some()
+                    || !l.extraction
+                    || squad.is_none()
+                    || trial.is_some()
+                    || site.as_ref() != Some(&sim::sites::Location::EAST_WARD.key())
+                    || task.as_deref() != Some(sim::objectives::Task::Evacuation.name())
+                    || team.is_some()
+                    || stoker_known.is_some()
+                    || owner != sim::prototype_map::BIOTECH_HOUSE.0
+            }) || l.shift_brief.is_some_and(|code| {
                 version < 26
                     || graft.is_some()
                     || sim::battle::shift::Brief::decode(code).is_none()
@@ -1099,6 +1134,10 @@ fn read_recording(
                     .map(|r| if r { Reserved } else { Open });
                 sim::city::ResponseRules::Teams { visitor, host }
             },
+            early_ward: layout
+                .as_ref()
+                .and_then(|l| l.ward_patient)
+                .and_then(sim::battle::early_ward::Returnee::decode),
             third_shift: layout
                 .as_ref()
                 .and_then(|l| l.shift_brief)

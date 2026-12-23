@@ -125,6 +125,12 @@ fn heading(report: &MissionReport) -> Vec<String> {
             "Contract failed"
         }
         .into();
+        if let Some(r) = field.early_ward {
+            use crate::battle_view::early_ward::{outcome, record};
+            lines[0] = "THE EARLY WARD  /  06:42".into();
+            lines[1] = outcome(r);
+            lines[3] = record(r);
+        }
         if let Some(r) = field.shift {
             use crate::battle_view::shift::{outcome, record};
             lines[0] = "BELOW  /  THE THIRD SHIFT".into();
@@ -228,6 +234,11 @@ fn consequences(report: &MissionReport, names: &FactionNames) -> Vec<String> {
     ));
     lines.push(String::new());
     let s = report.standing;
+    let transfer = report
+        .field
+        .as_ref()
+        .and_then(|f| f.early_ward)
+        .map_or(0, |r| r.standing());
     lines.push(format!(
         "Standing with {} ({}): {}",
         names.name(s.faction),
@@ -235,13 +246,16 @@ fn consequences(report: &MissionReport, names: &FactionNames) -> Vec<String> {
             Stance::Requested => "requested the mission",
             Stance::Uninvited => "uninvited",
         },
-        signed(s.total())
+        signed(s.total().saturating_add(transfer))
     ));
     lines.push(format!("  Outcome: {}", signed(s.from_outcome)));
     lines.push(format!(
         "  Damage to their property: {}",
         signed(s.from_collateral)
     ));
+    if transfer != 0 {
+        lines.push(format!("  Patient transfer  +{transfer}"));
+    }
     if s.from_deaths != 0 {
         lines.push(format!("  Civilian deaths  {}", signed(s.from_deaths)));
     }
