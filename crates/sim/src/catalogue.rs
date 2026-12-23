@@ -1,8 +1,8 @@
 //! The facts behind the Catalogue and the generated rules reference (ADR 0050).
 //!
 //! A card lists typed facts read from the constants the rules use. Wording belongs to the
-//! reader: the game for players, `examples/reference.rs` for developers. Nothing here is
-//! state. The matches have no catch-all arm, so a new kind cannot be added without
+//! reader: the game for players, `examples/reference.rs` for developers. `progress` decides
+//! which cards and lines a campaign has earned. The matches have no catch-all arm, so a new kind cannot be added without
 //! deciding on its card.
 
 use crate::ap::UNITS_PER_AP;
@@ -18,6 +18,10 @@ use crate::grid::{
 use crate::ranged::{CARBINE, ShotMode};
 use crate::silt::{DRY_FACTOR, DRY_LIMIT, SILT_HP};
 use crate::windows::{WINDOW_HP, WINDOW_INITIATIVE};
+
+mod progress;
+pub(crate) use progress::entries;
+pub use progress::{CreatureFile, EXPERIENCE, Encounters, Entry, Files, RARE_EXPERIENCE};
 
 /// Declares the cards once, so the list of all cards cannot miss one.
 macro_rules! cards {
@@ -120,19 +124,38 @@ pub enum Fact {
     BlocksSight,
 }
 
+/// What puts a line on the player's card. A study is never replaced by defeats, so killing
+/// enough creatures cannot stand in for the laboratory.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Learned {
+    /// Known from the first day.
+    Issued,
+    Sight,
+    /// `Card::experience` defeats.
+    Experience,
+    Study,
+    ExperienceOrStudy,
+}
+
 /// A fact and the ID of the row in `docs/design/implemented.md` that names its test.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Line {
     pub fact: Fact,
     pub rule: &'static str,
+    pub learned: Learned,
 }
 
-fn line(rule: &'static str, fact: Fact) -> Line {
-    Line { fact, rule }
+fn line(learned: Learned, rule: &'static str, fact: Fact) -> Line {
+    Line {
+        fact,
+        rule,
+        learned,
+    }
 }
 
 fn melee() -> Line {
     line(
+        Learned::Experience,
         "0035.flank",
         Fact::Melee {
             ap_units: u16::from(ATTACK_AP) * UNITS_PER_AP,
@@ -145,6 +168,7 @@ fn melee() -> Line {
 
 fn shot(mode: ShotMode) -> Line {
     line(
+        Learned::Issued,
         "0040.modes",
         Fact::Shot {
             mode,
@@ -207,10 +231,12 @@ impl Card {
 
     pub fn lines(self) -> Vec<Line> {
         use Fact::*;
+        use Learned::*;
         match self {
             Self::Carbine => vec![
-                line("0023.7", ShotDamage(CARBINE.damage)),
+                line(Issued, "0023.7", ShotDamage(CARBINE.damage)),
                 line(
+                    Issued,
                     "0023.7",
                     Range {
                         optimal: CARBINE.optimal_range,
@@ -222,60 +248,62 @@ impl Card {
                 shot(ShotMode::Aimed),
             ],
             Self::Silt => vec![
-                line("0020.fragile", Hp(SILT_HP)),
+                line(Sight, "0020.fragile", Hp(SILT_HP)),
                 melee(),
-                line("0020.water", DryStepFactor(DRY_FACTOR)),
-                line("0020.dry", DryTurnsToLive(DRY_LIMIT)),
-                line("0020.live", KilledByLiveWater),
+                line(Sight, "0020.water", DryStepFactor(DRY_FACTOR)),
+                line(Experience, "0020.dry", DryTurnsToLive(DRY_LIMIT)),
+                line(Experience, "0020.live", KilledByLiveWater),
             ],
             Self::Window => vec![
-                line("0021.turn", Hp(WINDOW_HP)),
-                line("0021.turn", Initiative(WINDOW_INITIATIVE)),
+                line(Sight, "0021.turn", Hp(WINDOW_HP)),
+                line(Experience, "0021.turn", Initiative(WINDOW_INITIATIVE)),
                 melee(),
-                line("0021.turn", TurnsOnWitnessingHorror),
-                line("0021.shared", SharesSight),
+                line(Experience, "0021.turn", TurnsOnWitnessingHorror),
+                line(Experience, "0021.shared", SharesSight),
             ],
             Self::Stoker => vec![
-                line("0040.stoker", Hp(STOKER_HP)),
+                line(Sight, "0040.stoker", Hp(STOKER_HP)),
                 melee(),
-                line("0041.placement", LargeBody),
-                line("0041.movement", BreaksWalls),
-                line("0040.stoker", HealsOnDryGround(STOKER_REGEN)),
+                line(Sight, "0041.placement", LargeBody),
+                line(Sight, "0041.movement", BreaksWalls),
+                line(Experience, "0040.stoker", HealsOnDryGround(STOKER_REGEN)),
                 line(
+                    Experience,
                     "0040.stoker",
                     VentsSteam {
                         every: VENT_INTERVAL,
                         rounds: VENT_STEAM_ROUNDS,
                     },
                 ),
-                line("0040.stoker", CooledByWater),
-                line("0040.stoker", OrganNeedsObservers(ORGAN_OBSERVERS)),
-                line("0040.stoker", OrganStoppedByAimedHit),
+                line(Experience, "0040.stoker", CooledByWater),
+                line(Study, "0040.stoker", OrganNeedsObservers(ORGAN_OBSERVERS)),
+                line(Study, "0040.stoker", OrganStoppedByAimedHit),
             ],
             Self::Bulwark => vec![
-                line("0046.loss", Hp(BULWARK_HP)),
+                line(Sight, "0046.loss", Hp(BULWARK_HP)),
                 melee(),
-                line("0046.plate", LargeBody),
-                line("0046.plate", FrontPlate),
-                line("0046.water", KilledByLiveWater),
-                line("0046.loss", AmarantLoss(BULWARK_VALUE)),
+                line(Sight, "0046.plate", LargeBody),
+                line(ExperienceOrStudy, "0046.plate", FrontPlate),
+                line(ExperienceOrStudy, "0046.water", KilledByLiveWater),
+                line(Study, "0046.loss", AmarantLoss(BULWARK_VALUE)),
             ],
             Self::Vatborn => vec![
-                line("0047.body", Hp(VATBORN_HP)),
+                line(Sight, "0047.body", Hp(VATBORN_HP)),
                 melee(),
-                line("0047.throw", PunchTiles(PUNCH_TILES)),
-                line("0047.haymaker", HaymakerTiles(HAYMAKER_TILES)),
-                line("0047.throw", WallSlamDamage(SLAM_DAMAGE)),
-                line("0036.resistance", ResistsDisplacement),
-                line("0047.body", AmarantLoss(VATBORN_VALUE)),
+                line(Experience, "0047.throw", PunchTiles(PUNCH_TILES)),
+                line(Experience, "0047.haymaker", HaymakerTiles(HAYMAKER_TILES)),
+                line(Experience, "0047.throw", WallSlamDamage(SLAM_DAMAGE)),
+                line(Experience, "0036.resistance", ResistsDisplacement),
+                line(Study, "0047.body", AmarantLoss(VATBORN_VALUE)),
             ],
             Self::Water => vec![
-                line("0010.water", CarriesCurrent),
-                line("0010.steam", BoilsToSteam),
+                line(Issued, "0010.water", CarriesCurrent),
+                line(Issued, "0010.steam", BoilsToSteam),
             ],
             Self::LiveWater => vec![
-                line("0010.timed", Lasts(ELECTRIFIED_ROUNDS)),
+                line(Issued, "0010.timed", Lasts(ELECTRIFIED_ROUNDS)),
                 line(
+                    Issued,
                     "0009.knock",
                     KnocksDown {
                         turns: KNOCKDOWN_TURNS,
@@ -283,19 +311,20 @@ impl Card {
                 ),
             ],
             Self::Fire => vec![
-                line("0010.timed", Lasts(FIRE_ROUNDS)),
+                line(Issued, "0010.timed", Lasts(FIRE_ROUNDS)),
                 line(
+                    Issued,
                     "0009.burn",
                     Burns {
                         damage: BURN_DAMAGE,
                         turns: BURN_TURNS,
                     },
                 ),
-                line("0010.fire", DamagesFlammableParts(FIRE_PART_DAMAGE)),
+                line(Issued, "0010.fire", DamagesFlammableParts(FIRE_PART_DAMAGE)),
             ],
             Self::Steam => vec![
-                line("0010.timed", Lasts(STEAM_ROUNDS)),
-                line("0010.steam", BlocksSight),
+                line(Issued, "0010.timed", Lasts(STEAM_ROUNDS)),
+                line(Issued, "0010.steam", BlocksSight),
             ],
         }
     }

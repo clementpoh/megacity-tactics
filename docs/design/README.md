@@ -16,7 +16,7 @@ You run the Bureau of Civic Assurance in Daymark. Saving a district can cost you
 | How did the campaign perform in trials? | [Balance and methods](playtests/campaign-balance.md) | [Dated results](playtests/campaign-results.md) |
 | What ends a mission? | [Six contracts](tactical.md#section-objectives) | [Tactical rules](tactical.md) |
 | How do I control the squad? | [Controls and keycaps](interface/controls.md) | [Tactical previews and feedback](interface/tactical-ux.md) · [Interface proposals](interface/proposals.md) |
-| Where would players look up a rule? | [Rules reference](reference.md) (current numbers, **spoilers**) · [The Catalogue](interface/catalogue.md) (in-game proposal) | [Tactical previews](interface/tactical-ux.md) |
+| Where would players look up a rule? | [Rules reference](reference.md) (current numbers, **spoilers**) · [The Catalogue](interface/catalogue.md) (in-game cards, partly built) | [Tactical previews](interface/tactical-ux.md) |
 | Who comes back stronger? | [Soldiers and recovery](soldiers.md) | [Knacks](knacks.md) · [Equipment design](equipment.md) |
 | Who founded the Bureau? | [The founding squad](opening-chapter.md#the-founding-squad) | [Recovery and reclamation](recovery.md) · [Tomas and the finale](narrative/campaign-structure.md#tomas-and-the-finale) **(spoilers)** |
 | How would the Bureau grow? | [Personnel roadmap](personnel.md) | [Recruitment and careers](recruitment.md) · [Shared memories](relationships.md) |

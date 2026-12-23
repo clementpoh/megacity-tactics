@@ -408,6 +408,7 @@ impl MissionPlan {
             self.conditions,
             self.stoker.map(|intel| (intel, self.large_stoker)),
         );
+        state.restart_encounters();
         state
     }
 }
@@ -433,6 +434,7 @@ pub struct Campaign {
     returnees_due: Option<u64>,
     assessment: Research,
     heat_research: HeatResearch,
+    creatures: crate::catalogue::Files,
     districts: Vec<District>,
     heat: DistrictHeat,
     funding: i32,
@@ -495,6 +497,7 @@ impl Campaign {
             returnees_due: None,
             assessment: Research::Missing,
             heat_research: HeatResearch::Missing,
+            creatures: Default::default(),
             districts,
             heat: DistrictHeat::new(),
             funding: START_FUNDING,
@@ -934,6 +937,7 @@ impl Campaign {
         }
         self.casebook
             .finish(self.day(), plan, report, outcome, &self.roster);
+        self.creatures.report(self.day(), &report.encounters);
         self.mission = None;
         let mut events = Vec::new();
         if let Some(choice) = custody {

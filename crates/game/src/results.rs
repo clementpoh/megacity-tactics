@@ -542,6 +542,7 @@ mod tests {
     fn report() -> MissionReport {
         MissionReport {
             assistance: vec![],
+            encounters: Default::default(),
             field: None,
             soldiers: vec![],
             outcome: Some(Outcome::SquadWon),
