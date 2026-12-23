@@ -46,7 +46,7 @@ A squad-based tactical game set in one domed megacity, in the spirit of X-COM: A
 - **A city worth saving.** The megacity is bright, working and hopeful. The horror matters because there is something to lose.
 - **Missions are politics.** Where you fight, what you break, who sees it and who gets the credit all move faction relations.
 - **Knowledge has a cost.** Research is how the truth comes out, and learning it is dangerous.
-- **One horror, three faces.** The threat appears within people, below the city and beyond the dome, revealed in that order.
+- **One horror, three faces.** The threat appears within people, below the city and beyond the dome, revealed in that order. The player learns how to fight it and never fully [what it is](narrative/story.md#what-stays-unexplained).
 - **Tactical at heart.** The squad layer is the main game; the city and research layers feed it.
 
 Inspirations: X-COM: Apocalypse (single city, faction relations, manufacturing for sale), Phoenix Point (faction-owned tech, adaptive enemies, Lovecraftian horror), and the X-COM tradition of research as story.
