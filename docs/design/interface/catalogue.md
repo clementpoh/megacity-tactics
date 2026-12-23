@@ -1,6 +1,6 @@
 # The Catalogue
 
-**On screen it is called the Daybook** (2026-12-23, name awaiting Clement's pick). The code, the asset folder and these pages still say Catalogue.
+**On screen it is called the Daybook** (Clement, 2026-12-23). The code, the asset folder and these pages still say Catalogue.
 
 [Design guide](../README.md) · [ADR 0050](../../decisions/0050-catalogue.md) · [Tactical UX](tactical-ux.md) · [Research](../research.md)
 
