@@ -31,6 +31,7 @@ Run `cargo run` and choose **New Campaign**. Choose **Continue** to resume the m
 
 5. **Follow the investigation.** From day four, check Market ward for [Two Taps](#two-taps). Open **B** and choose Tomas’s **Record** to review the five names.
 6. **Go below.** Watch Market ward for [The Third Shift](#below--the-third-shift). Bring Das home and compare the clock with the names in the file.
+7. **Check the ward report.** Look for [The Returnees](#the-returnees) at HQ after the B42 filing.
 
 **Scripted walkthrough, 2026-12-22.** The [game test](../../crates/game/tests/morning_shift.rs) takes the register first, crosses the lift checkpoint, evacuates the arcade, brings all five agents home, files once and rescues Okoro. It reloads before and after filing, during the second dispatch and after each interaction in Two Taps. It then secures the B42 roll, reloads, rescues Das and checks both safe inspectors and Tomas’s custody. A standalone run rescues Das after Tomas takes the roll. The [replacement squad tests](../../crates/sim/tests/two_taps.rs) cover the manifest, an expired call, the last lift, the B42 emergency and both outcomes at the clock. The [scenario tests](../../crates/sim/tests/orchard.rs) cover the radio, an abandoned search, a replacement dispatch, an expired lead and mixed casualty reports. The route script has full map knowledge. The time budgets below and whether a new player understands the choices still need a human playtest.
 
@@ -252,6 +253,25 @@ Caisson has lost voice contact with the crew at the bottom of the excavation. On
 **Field orders.** Find and evacuate P. Das. Step onto the west desk to look up the assignment or onto the north clock bay to preserve the master roll. Each shows all five inspectors clocking in at 06:42 every morning since Orchard Row. If Okoro is safe, the register has continued to record a person already home. The desk keeps a duplicate readout even if the master roll leaves. Preserve what was read, who took the original and Das’s fate independently at debrief. A rescue never clears the other crew entries. The sign-ins are evidence of an anomaly. Diagnosis and treatment come later.
 
 **Standalone playtest.** Choose **Below — The Third Shift** in Developer Playtests or run `cargo run -- --section third-shift`. Tomas is free and the team has neither the signal nor the ledger. Press **O** to cycle markers. Blue marks the desk, red the clock, gold the assigned post and green the exits. Check whether the player understands that the clock deadline affects the original roll alone. The seven-round timing still needs a human playtest.
+
+## The Returnees
+
+**Playable follow-up to B42.** Count from the first city day shown after filing. Advance two more days with the master roll or three without it. A wait and an ordinary debrief both advance the clock. The original lets the Bureau match the time sooner. A duplicate preserves the sign-ins. If Tomas took the roll, he has the only original.
+
+If Das came home, a hospital orderly finds P. Das standing at a blank wall at 06:42.
+
+> “I’ll let the others out first.”
+
+The orderly asks which lift Das means. The wing has never had one.
+
+| Who came home | First report |
+| --- | --- |
+| Das and Okoro | Das waits for a lift. Across town Okoro hears two taps and steps aside to let the crew out. |
+| Das alone | The orderly reports the blank wall. |
+| Okoro alone | Okoro hears two taps at home and holds the front door for an empty landing. |
+| Neither | A Caisson night porter returns from a different service tunnel and waits at a bricked-up lift. The original five files keep their recorded outcomes. |
+
+Read the note in correspondence or press **B** for HQ and **1** for **The Returnees**. Once the lab is ready, **Enter** orders the assessment. **Esc** returns to HQ. The [optional assessment](research.md#exposure-assessment) compares a second observation with the first. The case stays available while other work continues. Leave the question of who is still connected open, including Tomas. A healthy-looking returnee can be genuinely rescued.
 
 ## Playtest the chapter
 

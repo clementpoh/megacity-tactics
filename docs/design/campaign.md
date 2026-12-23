@@ -89,6 +89,8 @@ Dispatch starts open. One crew restores rooms as days pass. The Workshop shorten
 
 A successful Stoker case can supply tissue for the [heat organ study](research.md#heat-organ-study). From day 4, the first free Terrace ward slot after personal introductions can bring a [Vatborn escape](../decisions/0047-vatborn.md#isolation-wing-escape). A win lets you return the body for payment and standing or keep it for [U3](research.md#vatborn-tissue). From day 10 after that call ends, watch for the [Bulwark breach](../decisions/0046-bulwark.md#packing-bay-breach) at the Glasshouse packing bay. Completing U3 gives advance warning of the creature’s vulnerabilities. The [evidence file](evidence.md) explores what keeping a mission document might mean later.
 
+After the B42 rescue attempt, [The Returnees](opening-chapter.md#the-returnees) adds a report to HQ. Keeping the original roll brings it forward one day. Restore the Laboratory to compare observations through the optional [exposure assessment](research.md#exposure-assessment).
+
 ## Standalone playtests
 
 Open [Playtests](../../README.md#playtests) from the city to try a full mission or jump to a decision. The campaign stays paused. These cases allow individual departures and play after the main objective. Their receipts and morning editions stay within the attempt.

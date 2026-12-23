@@ -2,7 +2,7 @@
 
 [Design guide](README.md) · [Founders](opening-chapter.md#the-founding-squad) · [Current rescue rules](tactical.md#civilian-harm) · [Reclamation](#reclamation)
 
-**Playable prototype.** New campaign deployments, The Last Tram and the search in The Morning Shift support individual departures, carrying, staying after the objective and recovery on a held field. Only the campaign tracks missing colleagues across missions. In the [connected opening](opening-chapter.md#play-the-connected-campaign), Tomas stays on a separate enquiry outside the routine district rescue queue. Equipment custody, requests for help, changed returnees and reclamation below are planned under [ADR 0039](../decisions/0039-founding-squad-and-recovery.md).
+**Playable prototype.** New campaign deployments, The Last Tram and the search in The Morning Shift support individual departures, carrying, staying after the objective and recovery on a held field. Only the campaign tracks missing colleagues across missions. In the [connected opening](opening-chapter.md#play-the-connected-campaign), Tomas stays on a separate enquiry outside the routine district rescue queue. [The Returnees](opening-chapter.md#the-returnees) introduces the first observation and optional baseline assessment. Equipment custody, requests for help, diagnostic screening and reclamation below are planned under [ADR 0039](../decisions/0039-founding-squad-and-recovery.md).
 
 ## Leaving the section
 
@@ -88,7 +88,7 @@ Treat these as clinical milestones. The project names, prerequisites and costs s
 
 | Milestone | What the Bureau gains |
 | --- | --- |
-| Exposure assessment | Notice anomalies and establish a baseline. |
+| [Exposure assessment](research.md#exposure-assessment) | Notice anomalies and establish a baseline. |
 | Diagnostic screening | Distinguish trauma, exposure and an active connection in a recoverable patient. |
 | Suppression therapy | Stabilise the patient while a cure is beyond reach. |
 | Neural isolation | Interrupt the link under supervised conditions. |
