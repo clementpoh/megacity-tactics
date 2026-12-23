@@ -1,6 +1,6 @@
 # Art direction
 
-[Design guide](README.md) · [Strata](#strata-the-order-gets-older-as-you-go-down) · [Palette](#palette) · [Interfaces](#interface-as-paperwork) · [Concept briefs](#concept-art-briefs)
+[Design guide](README.md) · [Strata](#strata-the-order-gets-older-as-you-go-down) · [Palette](#palette) · [Symbols and crests](#symbols-and-crests) · [Interfaces](#interface-as-paperwork) · [Concept briefs](#concept-art-briefs)
 
 _Draft, 2026-12-18, for Clement's review. Proposed in ADR 0030. Names, colours and references are placeholders to react to. The concept studies already picked are in [art/concepts](../../art/concepts/README.md); this file sets the direction they follow, and [Picked art this changes](#picked-art-this-changes) lists where they differ._
 
@@ -60,14 +60,37 @@ Each faction has a building style, an emblem and a form colour, so its property 
 | Pax Mutual | Polished service fronts on old civic buildings: help desks, tier plaques, glass booths | A shield with a tier ribbon (bronze, silver, gold) | Navy, tier-coloured stripe |
 | Wellspring Authority | Temple-like substations, fluted cooling towers, meter halls with giant dials | A spring rising in a ring | Amber on slate |
 | Watershed Conservancy | Fountains, reservoirs and baths in marble; ration offices with ledgers chained to desks | A drop inside a ledger | Pale blue and navy |
-| Caisson Syndicate | Founding-era concrete, painted with shift numbers and union notices; tool cages and tally boards | A caisson and a load line | Hazard ochre |
+| Caisson Syndicate | Founding-era concrete, painted with shift numbers and union notices; tool cages and tally boards | Three caisson piles under a load line | Hazard ochre |
 | House Amarant | Glasshouses on classical frames, terraced farms, sterile white labs behind | A flower that never fades | Plum and ivory |
 | Panorama | Screens everywhere; a broadcast hall like an opera house | An open eye in a frame | Bright cyan |
-| Skyward | No buildings of its own: chalked eyes and graffiti on others' walls, open-air gatherings at the Rim | An eye with no lid | Chalk white on any colour |
+| Skyward | No buildings of its own: chalked eyes and graffiti on others' walls, open-air gatherings at the Rim | An eye with no lid, looking up | Chalk white on any colour |
 | Founders' Reserve | A vault-bank with a columned front and no windows; bonds and seals | A keystone | Black and gold |
-| The agency | The inherited founding-era office: brass, card catalogues, sealed doors; the new Bureau of Civic Assurance logo stuck over the old Office of Civic Continuity crest | Old crest: a lamp under a dome. New logo: a tick in a circle | Manila; redaction black |
+| The agency | The inherited founding-era office: brass, card catalogues, sealed doors; the new Bureau of Civic Assurance logo stuck over the old Office of Civic Continuity crest | Old crest: a lamp under a dome. New logo: a tick in a circle. VIGIL: a closed eye under a flame | Manila; redaction black |
 
 The agency's two crests are the cover-up in one image: the new logo is pasted over the old one, and in act 2 the player learns what the old one meant.
+
+**VIGIL has a third mark:** a closed eye under a flame, on manila (Clement, 2026-12-23). It draws the motto *So that the city may sleep.* Use it on internal files, the ledger and the radio. Outgoing letters keep the Bureau's tick. Keep the lamp crest for the old office, so that it still means something when the archive opens. Panorama, Skyward and the Window all have open eyes; VIGIL's is the only closed one.
+
+## Symbols and crests
+
+**The shape behind a symbol says what kind of thing it is.** A flame on a square tag means that someone is burning. The same flame on a diamond means that the floor is.
+
+| Kind | Backing | Used for |
+| --- | --- | --- |
+| Order | None | Something the player can do: the [tactical pictograms](interface/tactical-ux.md#tactical-action-icons) and the three filing choices |
+| State | Square tag | Something true of a unit: guarding, burning, bleeding, unconscious, knocked down, prone, marked, drying |
+| Hazard | Diamond | Something on the ground or in the air: fire, water, electrified water, steam |
+| Contract | Ticket | The six contracts |
+| Creature | Arched niche | Window, Silt, Stoker, Bulwark, Vatborn |
+| Ledger | None, always beside a number | Funds, standing, secrecy, heat, spread, scrutiny, witnesses, press |
+| Faction | Round seal with a brass ring | The nine factions and VIGIL |
+
+- **Keep the words.** A symbol sits beside its name the first time a screen shows it. In tight rows, such as the turn order, the symbol can stand alone with the name on hover.
+- **Never rely on colour alone.** Simulated red-blind vision makes the Conservancy and Panorama colours almost identical (a CIEDE2000 difference of 2.6), and simulated green-blind vision is little better (3.6). Wherever colour shows an owner, show the crest as well.
+- **Check at 18 pixels.** Knock out the symbol from its backing, so that one colour can tint the whole mark.
+- **Reveal creatures as the player meets them.** A creature's symbol must not appear before the player could know about it.
+
+The sources are [the symbol sheet](../../art/ui/symbols.svg), one white mask in the same 44-pixel cells as the tactical sheet, and [the crests](../../art/ui/crests.svg) in full colour. The game does not draw them yet. The crests in the floors and on the cabinets are older shapes. Redraw them to match when the interface starts using these.
 
 ## Tactical interiors and streets
 
@@ -227,6 +250,6 @@ Short briefs for new studies. Each names what the image must prove. Write each a
 
 ## Open
 
-- The faction colours above are guesses; they need a check that all of them, plus the squad and the UX overlays, stay distinct for common colour-vision deficiencies.
+- The faction colours above are guesses. The built colours have had a [colour-vision check](#symbols-and-crests); the squad and the UX overlays still need one.
 - How much paperwork the city map can take before it slows triage: a readable map comes first.
 - Whether the stamp callouts in battle feel right in motion, or read as a joke. Needs a test in the prototype.
