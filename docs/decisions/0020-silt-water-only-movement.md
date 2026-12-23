@@ -7,7 +7,7 @@ Numbers in this record are tunable placeholders in named constants. Changing a n
 
 ## Context
 
-The original roster placed Silt in Act 2 as fragile swarmers confined to flood water. The first prototype used that restriction to distinguish them from ordinary units under ADR 0007. A single dry tile could contain the entire encounter, so the amended rule allows short excursions onto land. The [enemy guide](../design/enemies.md) separates current behaviour from proposed variants.
+The original roster placed Silt in Act 2 as fragile swarmers confined to flood water. The first prototype used that restriction to distinguish them from ordinary units under ADR 0007. A single dry tile could contain the entire encounter, so the amended rule allows short excursions onto land. The [enemy guide](../design/enemies.md) separates current behaviour from proposed variants. Silt now appear from the first mission ([ADR 0018](0018-non-human-enemy-roster.md), amended 2026-12-23).
 
 ## Decision
 

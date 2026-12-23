@@ -5,7 +5,7 @@
 
 ## Decision
 
-Try the [Amarant war-graft](../design/enemies.md#act-1-within) in an isolated study before changing campaign encounters. It shares the 2×2 movement, collision and targeting rules of [ADR 0041](0041-multi-tile-creatures.md). The agents start on opposite sides so passing the first turn shows how the same body looks to the second agent.
+Try the [Amarant war-graft](../design/enemies.md#within) in an isolated study before changing campaign encounters. It shares the 2×2 movement, collision and targeting rules of [ADR 0041](0041-multi-tile-creatures.md). The agents start on opposite sides so passing the first turn shows how the same body looks to the second agent.
 
 The gold plates cover the front half of the body, including the boundary. Measure from the centre of the occupied square to the attacking cell so choosing a different corner cannot change protection. Use the facing after movement or turning. A frontal hit spends the action and deals zero damage. The usual flank bonus applies in melee. The Bulwark has 8 shared HP.
 
