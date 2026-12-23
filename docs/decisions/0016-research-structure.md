@@ -70,3 +70,7 @@ The [Isolation Wing escape](0047-vatborn.md#isolation-wing-escape) offers one bo
 ## Exposure assessment
 
 Use the existing lab costs and one-day schedule for the [first exposure assessment](../design/research.md#exposure-assessment) after B42. The case report gives the lab its evidence and Market ward is its source. Keep the report and the baseline available at HQ after mail changes. This is a step in the recovery case, outside the draft technology count. Campaign journal 27 records the order. The report itself follows from prior dispatches and the day clock.
+
+## Diagnostic screening
+
+Require both the baseline and living evacuees for [civilian screening](../design/research.md#diagnostic-screening). Charge one laboratory order for the group in Terrace ward. Add one day to the usual one day for a missing door log and one for hospital records. Retain access under either custodian. For the prototype rotate trauma, exposure and active link across the three patient IDs using the campaign seed. The lab reports only on people evacuated and only once the order completes. Screening establishes care needs without explaining the phenomenon or deciding allegiance.

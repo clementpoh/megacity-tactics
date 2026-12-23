@@ -65,7 +65,9 @@ impl Layout {
             p.spawn(self.label(
                 format!(
                     "DISPATCH    /    {}    ·    {} left",
-                    if case.third_shift.is_some() {
+                    if case.early_ward.is_some() {
+                        "The Early Ward"
+                    } else if case.third_shift.is_some() {
                         "Below · The Third Shift"
                     } else if case.two_taps.is_some() {
                         "Two Taps"
@@ -81,7 +83,10 @@ impl Layout {
                 true,
             ));
             p.spawn(self.label(case.location.title(), 22., INK, true));
-            if let Some(brief) = case.third_shift {
+            if let Some(person) = case.early_ward {
+                p.spawn(self.label(crate::battle_view::early_ward::briefing(person),16.,SEAL,true));
+                p.spawn(self.label("Check the door log for a faster screening. The gold desk hands patients to the hospital.",15.,INK,false));
+            } else if let Some(brief) = case.third_shift {
                 p.spawn(self.label(
                     "Rescue P. Das at B42. Preserve the master roll if you can.",
                     16.,
@@ -399,7 +404,12 @@ impl Layout {
                     p.spawn(self.label(crate::battle_view::passage::evidence(t), 14., INK, false));
                 }
                 if let Some(r) = file.below {
-                    p.spawn(self.label(crate::battle_view::shift::outcome(r), 14., SEAL, true));
+                    p.spawn(self.label(
+                        format!("B42 · {}", crate::battle_view::shift::outcome(r)),
+                        14.,
+                        SEAL,
+                        true,
+                    ));
                     p.spawn(self.label(
                         crate::battle_view::shift::record(r.shift),
                         14.,
@@ -424,7 +434,7 @@ impl Layout {
                         Some(Finding::Safe) if who == sim::city::Inspector::Das => {
                             "Safe · Returned from B42"
                         }
-                        Some(Finding::Deceased) => "Died at B42",
+                        Some(Finding::Deceased) => "Confirmed dead",
                         Some(Finding::Safe) => "Safe · “He went back for the other four.”",
                         Some(Finding::LowerRegister) => "Missing · Signed in below after departure",
                         Some(Finding::MealSlip) => "Missing · Meal signature after sign-out",

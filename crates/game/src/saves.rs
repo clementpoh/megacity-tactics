@@ -21,7 +21,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 27;
+const VERSION: u8 = 28;
 /// The first version to store the campaign seed. Earlier saves all used `PROTOTYPE_SEED`.
 const SEEDED: u8 = 19;
 
@@ -227,6 +227,7 @@ enum SavedRoute {
 
 #[derive(Serialize, Deserialize)]
 enum Decision {
+    ScreenPatients,
     AssessExposure,
     StudyHeatOrgan,
     StudyVatborn,
@@ -265,6 +266,8 @@ struct Journal {
     // Completed history of journals that predate the B42 call.
     #[serde(default)]
     pre_shift_days: u64,
+    #[serde(default)]
+    pre_ward_days: u64,
     // The old bid and escort rules apply to this many regular dispatch days.
     #[serde(default)]
     pre_contract_days: Option<u64>,
@@ -338,6 +341,17 @@ impl Journal {
             .filter(|&n| n <= days)
             .ok_or_else(|| invalid("invalid protection rules boundary"))?;
         if self.morning_shift {
+            let elapsed = days.saturating_sub(u64::from(self.active.is_some()));
+            if self.version < 28 {
+                self.pre_ward_days = elapsed;
+            }
+            if self.pre_ward_days > elapsed {
+                return Err(invalid("invalid Early Ward boundary"));
+            }
+            if self.pre_ward_days > 0 {
+                city.campaign
+                    .defer_ward_until(self.pre_ward_days.saturating_add(2));
+            }
             if self.version < 25 {
                 self.pre_shift_days = days.saturating_sub(u64::from(self.active.is_some()));
             }
@@ -394,6 +408,12 @@ impl Journal {
             }
             let aid = matches!(action, Decision::SenateAid(_));
             let (attempt, filing) = match action {
+                Decision::ScreenPatients => {
+                    if self.version < 28 || city.campaign.screen_patients().is_err() {
+                        return Err(invalid("invalid diagnostic screening"));
+                    }
+                    continue;
+                }
                 Decision::AssessExposure => {
                     if self.version < 27 || city.campaign.assess_exposure().is_err() {
                         return Err(invalid("invalid exposure assessment"));
@@ -516,6 +536,9 @@ impl Slot {
     pub fn wait(&mut self) {
         self.journal.history.push(Decision::Wait);
     }
+    pub fn screen_patients(&mut self) {
+        self.journal.history.push(Decision::ScreenPatients);
+    }
     pub fn assess_exposure(&mut self) {
         self.journal.history.push(Decision::AssessExposure);
     }
@@ -579,6 +602,7 @@ fn fresh(opening: bool, seed: u64) -> Journal {
         seed: Some(seed),
         original_days: 0,
         pre_shift_days: 0,
+        pre_ward_days: 0,
         pre_taps_days: 0,
         pre_contract_days: Some(0),
         pre_team_days: Some(0),

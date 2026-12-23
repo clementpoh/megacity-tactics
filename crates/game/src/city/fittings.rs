@@ -620,6 +620,26 @@ pub(crate) enum Fitting {
     Basin(u8),
     OrchardFloor,
 }
+/// The authored hospital has its own footprint, outside the generated section plans.
+pub(crate) fn early_ward(pos: GridPos, grid: &TileGrid, look: Look) -> Option<Fitting> {
+    let fit = match look {
+        Look::Part(Shape::Low, _) => Fitting::Furniture(match (pos.x, pos.y) {
+            (5 | 7, 2 | 8) => Ward,
+            (10, _) => Dispensary,
+            (12, 1) => LaboratoryBench,
+            _ => Seat,
+        }),
+        Look::Part(Shape::Block, _) => Fitting::Furniture(match (pos.x, pos.y) {
+            (14, 5) => Shutter,
+            (2 | 4, 0..=1) => Stacks,
+            _ => Partition,
+        }),
+        Look::Part(Shape::Slab, _) if !grid.is_exit(pos) => Fitting::Floor(Location::EAST_WARD),
+        _ => return None,
+    };
+    Some(fit)
+}
+
 impl Fitting {
     pub(crate) fn name(self) -> &'static str {
         match self {

@@ -429,7 +429,17 @@ fn city_keys(
                 return;
             }
             if selection.office == OfficePage::Returnees {
-                if (click == Some(Action::AssessExposure) || keys.just_pressed(CONFIRM))
+                if (click == Some(Action::ScreenPatients) || keys.just_pressed(CONFIRM))
+                    && matches!(city.campaign.assessment(), sim::city::Research::Complete(_))
+                    && matches!(city.campaign.screening(), sim::city::Research::Recovered(_))
+                {
+                    city.refusal = city.campaign.screen_patients().err();
+                    if city.refusal.is_none()
+                        && let Some(slot) = save.as_mut()
+                    {
+                        slot.screen_patients();
+                    }
+                } else if (click == Some(Action::AssessExposure) || keys.just_pressed(CONFIRM))
                     && matches!(
                         city.campaign.assessment(),
                         sim::city::Research::Recovered(_)
@@ -654,7 +664,7 @@ fn city_keys(
     if chosen.is_none()
         && let Some(case) = c.incident(district)
         && let Some(lineup) = c.roster().lineup(c.day())
-        && (case.third_shift.is_some() || case.two_taps.is_some() || case.graft == Some(Graft::Bulwark) || case.contact.is_some()
+        && (case.early_ward.is_some() || case.third_shift.is_some() || case.two_taps.is_some() || case.graft == Some(Graft::Bulwark) || case.contact.is_some()
             || matches!(action, Some(Action::Review(_)))
             // Keep the opportunity to hold back a reserve on larger teams.
             || lineup.members().count() > sim::soldiers::STARTING_AGENTS)
@@ -811,6 +821,9 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
         },
         CityEvent::ReturneesObserved => {
             "06:42 · A second report from Caisson. Read The Returnees at HQ.".into()
+        }
+        CityEvent::ScreeningFiled => {
+            "The Early Ward · Patient findings filed in The Returnees at HQ.".into()
         }
         CityEvent::BaselineFiled => {
             "The Returnees · 06:42 recurred. The lab filed a baseline at HQ.".into()

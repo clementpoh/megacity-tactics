@@ -26,6 +26,7 @@ fn main() -> Result<(), String> {
         for task in Task::ALL {
             let plan = MissionPlan {
                 response: sim::city::ResponseRules::CURRENT,
+                early_ward: None,
                 third_shift: None,
                 two_taps: None,
                 contact: None,
