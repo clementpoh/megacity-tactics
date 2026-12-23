@@ -26,7 +26,8 @@ pub(super) fn trim(area: Area) -> Paint {
         Reservoir | Treatment | Aqueduct => livery(sim::prototype_map::WATER_MONOPOLY),
         Security | Detention => livery(sim::sites::PAX),
         Studio | Transmission => GLASS.tint(0x228897),
-        Hospital | Laboratory => work::PLUM,
+        Hospital => ward::PETROL,
+        Laboratory => work::PLUM,
         Nave | Access => GLASS.tint(0x637782),
         Factory => livery(sim::sites::CAISSON),
         _ => accent(area.architecture()),
@@ -210,10 +211,12 @@ enum Runner {
     Industrial,
     Inlay,
     Mosaic,
+    Twin,
 }
 
 fn runner(area: Area) -> (Runner, u32) {
     let shape = match area.architecture() {
+        Garden if area == Area::Hospital => Runner::Twin,
         Arcade if area == Area::Market => Runner::Mosaic,
         Works => Runner::Industrial,
         Residential => Runner::Inlay,
@@ -256,12 +259,19 @@ impl Floors {
             market::paving(&mut m, STONE.tint(stone), false);
             models.insert((Arcade, key), meshes.add(m.mesh()));
         }
+        for (key, colour) in [(20, IVORY), (21, STONE.tint(0xf6f1de))] {
+            let mut m = Batch::enamel();
+            ward::paving(&mut m, colour, false);
+            models.insert((Garden, key), meshes.add(m.mesh()));
+        }
         let mut runners = BTreeMap::new();
         for area in sim::sites::Building::all().flat_map(|b| b.areas().iter().copied()) {
             let key = runner(area);
             runners.entry(key).or_insert_with(|| {
                 let mut m = Batch::enamel();
-                if key.0 == Runner::Mosaic {
+                if key.0 == Runner::Twin {
+                    ward::paving(&mut m, IVORY, true);
+                } else if key.0 == Runner::Mosaic {
                     market::paving(&mut m, STONE.tint(0xffe6bc), true);
                 } else {
                     paving(&mut m, area.architecture(), 2, trim(area));
@@ -388,7 +398,11 @@ impl Floors {
         {
             3
         } else {
-            let base = if site.area() == Area::Market { 20 } else { 0 };
+            let base = if matches!(site.area(), Area::Market | Area::Hospital) {
+                20
+            } else {
+                0
+            };
             base + ((p.x + p.y) % 2) as u8
         };
         self.tiles[&(site.area().architecture(), key)].clone()

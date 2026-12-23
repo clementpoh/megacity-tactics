@@ -315,7 +315,8 @@ for inspection. The standalone missions use normal visibility throughout.
 Replace the final `sections` with `areas` to capture a front section of each
 of the 30 area types. The log pairs the area index with its address. For
 index 7 the opening, cutaway and lower floor are `0070.png`, `0071.png` and
-`0072.png`. Use `cutaways` to compare the seven opening views with a reverse
+`0072.png`. Use `audit` for the [same 30 locations without the HUD](docs/design/playtests/entrances.md).
+Use `cutaways` to compare the seven opening views with a reverse
 angle and the same angle after pressing **Page Up**. Fog stays on in all three.
 Use `floors` for a revealed view of every floor in both wings of each area
 type. The last digit is the local level, counting up from zero. For example,

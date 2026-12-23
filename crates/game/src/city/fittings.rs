@@ -23,6 +23,7 @@ mod surround;
 mod tiles;
 pub(crate) mod traces;
 mod vertical;
+mod ward;
 mod work;
 use std::collections::BTreeMap;
 
@@ -67,6 +68,8 @@ catalogue! {
     Partition => (1.3245, Timber),
     Fern => (0.45, Timber),
     Ledger => (work::CABINET, Timber),
+    WardGlass => (1.344, Glass),
+    PrescriptionDesk => (work::TOP, Glass),
     Ward => (0.611, Chips),
     Theatre => (0.611, Chips),
     Rollers => (0.807, Metal),
@@ -131,6 +134,8 @@ fn mesh(kind: Piece) -> (Mesh, Option<Mesh>) {
     let v = Vec3::new;
     m.block(up(0.075), v(1., 0.15, 1.), 0., STONE);
     match kind {
+        WardGlass => ward::glass(&mut m),
+        PrescriptionDesk => ward::prescriptions(&mut m),
         Ward | Theatre => work::bed(&mut m, kind == Theatre),
         Rollers | Press => work::conveyor(&mut m, &mut moving, kind == Press),
         Cable => work::reel(&mut m),
@@ -713,9 +718,8 @@ impl Fitting {
             {
                 Stacks
             }
-            Look::Part(Shape::Block, Shade::Glass)
-                if matches!(area, Glasshouse | Laboratory | Hospital) =>
-            {
+            Look::Part(Shape::Block, Shade::Glass) if area == Hospital => WardGlass,
+            Look::Part(Shape::Block, Shade::Glass) if matches!(area, Glasshouse | Laboratory) => {
                 Window
             }
             Look::Part(Shape::Block, Shade::Wood) if area == Residence => Partition,
