@@ -248,8 +248,23 @@ impl Layout {
         color: Color,
         bold: bool,
     ) {
+        self.noted(p, Some(Mark::Symbol(symbol)), text, size, color, bold);
+    }
+
+    /// A line of text that opens with a picture, if there is one for it.
+    fn noted(
+        &self,
+        p: &mut ChildSpawnerCommands,
+        mark: Option<Mark>,
+        text: impl Into<String>,
+        size: f32,
+        color: Color,
+        bold: bool,
+    ) {
         p.spawn(row(4.)).with_children(|p| {
-            self.mark(p, Mark::Symbol(symbol), size + 2., color);
+            if let Some(mark) = mark {
+                self.mark(p, mark, size + 2., color);
+            }
             p.spawn(self.label(text, size, color, bold));
         });
     }

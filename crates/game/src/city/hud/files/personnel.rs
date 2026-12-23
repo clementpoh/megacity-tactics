@@ -156,7 +156,10 @@ impl Layout {
                 p.spawn(row(14.)).with_children(|p| {
                     p.spawn(self.portraits.agent(id, if self.small { 68. } else { 88. }));
                     p.spawn(column(4.)).with_children(|p| {
-                        p.spawn(self.label(
+                        let vigil = Some(Mark::Crest(Crest::Vigil));
+                        self.noted(
+                            p,
+                            vigil,
                             format!(
                                 "{status}    /    FILE {}    ·    Day {}",
                                 id.file_number(),
@@ -165,14 +168,16 @@ impl Layout {
                             14.,
                             GREEN,
                             true,
-                        ));
+                        );
                         p.spawn(self.label(
                             format!("{} {}    ·    {}", id.given_name(), bio.surname, bio.age),
                             25.,
                             INK,
                             true,
                         ));
-                        p.spawn(self.label(
+                        self.noted(
+                            p,
+                            Mark::employer(job.employer),
                             format!(
                                 "{}    /    {} years at {}",
                                 job.occupation,
@@ -182,7 +187,7 @@ impl Layout {
                             18.,
                             GREEN,
                             true,
-                        ));
+                        );
                     });
                 });
                 if member.is_some() {
@@ -214,7 +219,9 @@ impl Layout {
                     false,
                 ));
                 let friend = c.friend(id);
-                p.spawn(self.label(
+                self.noted(
+                    p,
+                    Mark::employer(friend.workplace),
                     format!(
                         "{}    /    {}    ·    {} at {}",
                         friend.relationship,
@@ -225,7 +232,7 @@ impl Layout {
                     15.,
                     GREEN,
                     true,
-                ));
+                );
                 let [first, second] = bio.values;
                 p.spawn(self.label(
                     format!(
@@ -238,31 +245,27 @@ impl Layout {
                     false,
                 ));
                 rule(p);
-                p.spawn(self.label(
-                    format!(
-                        "Aim +{}     Reflex +{}     Toughness +{}",
-                        s.aim, s.reflex, s.toughness
-                    ),
-                    17.,
-                    GREEN,
-                    true,
-                ));
-                p.spawn(self.label(
-                    format!(
-                        "Strength +{}     Resolve +{}    ·    No field effect yet",
-                        bio.strength, bio.resolve
-                    ),
-                    15.,
-                    INK,
-                    false,
-                ));
+                p.spawn(row(18.)).with_children(|p| {
+                    for (symbol, name, value) in [
+                        (Symbol::Aim, "Aim", s.aim),
+                        (Symbol::Reflex, "Reflex", s.reflex),
+                        (Symbol::Toughness, "Toughness", s.toughness),
+                    ] {
+                        self.tally(p, symbol, format!("{name} +{value}"), 17., GREEN, true);
+                    }
+                });
+                p.spawn(row(18.)).with_children(|p| {
+                    for (symbol, name, value) in [
+                        (Symbol::Strength, "Strength", bio.strength),
+                        (Symbol::Resolve, "Resolve", bio.resolve),
+                    ] {
+                        self.tally(p, symbol, format!("{name} +{value}"), 15., INK, false);
+                    }
+                    p.spawn(self.label("No field effect yet", 15., INK, false));
+                });
                 if member.is_none() {
-                    p.spawn(self.label(
-                        format!("Funding {}    ·    Available immediately", c.funding()),
-                        15.,
-                        SEAL,
-                        true,
-                    ));
+                    let funding = format!("Funding {}    ·    Available immediately", c.funding());
+                    self.tally(p, Symbol::Funds, funding, 15., SEAL, true);
                     self.offer(p, c, id, false);
                     if let Some(error) = city.refusal {
                         p.spawn(self.label(explain(error), 14., SEAL, true));
