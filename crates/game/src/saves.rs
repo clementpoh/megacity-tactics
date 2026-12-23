@@ -21,7 +21,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 28;
+const VERSION: u8 = 29;
 /// The first version to store the campaign seed. Earlier saves all used `PROTOTYPE_SEED`.
 const SEEDED: u8 = 19;
 

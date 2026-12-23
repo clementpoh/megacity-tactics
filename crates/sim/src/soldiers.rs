@@ -31,11 +31,14 @@ pub const BLEED_OUT_TURNS: u8 = 3;
 pub const WAKE_TURNS: u8 = 3;
 pub const WAKE_HP: u16 = 1;
 pub const STABILISE_AP: u16 = 2;
+pub const RESTRAIN_AP: u16 = 1;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Down {
     Bleeding(u8),
     Unconscious(u8),
+    /// Unconscious for the rest of the mission (ADR 0027).
+    Restrained,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

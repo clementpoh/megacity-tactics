@@ -75,6 +75,7 @@ sheet! {
         LaboratoryRoom,
         EvidenceRoom,
         ContainmentRoom,
+        Restrained,
     }
 }
 
@@ -343,7 +344,7 @@ mod tests {
         check(
             include_bytes!("../assets/ui/symbols.png"),
             include_str!("../../../art/ui/symbols.svg"),
-            UVec2::new(352, 264),
+            UVec2::new(352, 308),
             &cells,
         );
         let cells: Vec<_> = Ribbon::ALL

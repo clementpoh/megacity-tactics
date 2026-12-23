@@ -191,7 +191,12 @@ impl Battle {
             })
     }
 
-    pub(super) fn skip_down(&mut self, id: UnitId, effects: &mut ActionEffects) -> bool {
+    pub(super) fn skip_down(
+        &mut self,
+        grid: &TileGrid,
+        id: UnitId,
+        effects: &mut ActionEffects,
+    ) -> bool {
         let blocked = self.unit(id).is_some_and(|p| {
             p.down == Some(Down::Unconscious(1))
                 && self.units().any(|other| {
@@ -205,6 +210,11 @@ impl Battle {
         };
         match u.down {
             None => return false,
+            // A captive's turns no longer count, so a restrained Silt stops drying.
+            Some(Down::Restrained) => {
+                self.round.finish_turn();
+                return true;
+            }
             Some(Down::Bleeding(1)) => {
                 self.remove(id, effects);
                 return true;
@@ -218,7 +228,7 @@ impl Battle {
             Some(Down::Bleeding(n)) => u.down = Some(Down::Bleeding(n - 1)),
             Some(Down::Unconscious(n)) => u.down = Some(Down::Unconscious(n - 1)),
         }
-        self.round.finish_turn();
+        self.finish_activation(grid, effects);
         true
     }
 }
