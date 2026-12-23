@@ -48,6 +48,7 @@ pub(super) enum Screen {
 pub(super) enum OfficePage {
     #[default]
     Roster,
+    Returnees,
     Knacks,
     Memorial(usize),
     Person(SoldierId),
@@ -117,6 +118,8 @@ pub(super) enum Action {
     History(SoldierId, usize),
     Personnel(SoldierId),
     Roster,
+    Returnees,
+    AssessExposure,
     StudyHeatOrgan,
     StudyVatborn,
     Specimen(sim::city::SpecimenChoice),
@@ -224,6 +227,8 @@ impl Layout {
                 .iter()
                 .position(|&r| r == route)
                 .map(|i| self.keys.key(DISTRICTS[i]).into()),
+            Action::Returnees => Some(self.keys.key(Bind::One).into()),
+            Action::AssessExposure => Some(ENTER),
             Action::Deploy | Action::Debrief(Disclosure::Suppress) => Some(ENTER),
             Action::Debrief(Disclosure::Selective) => Some(self.keys.key(Bind::Two).into()),
             Action::Debrief(Disclosure::Publish) => Some(self.keys.key(Bind::Three).into()),
@@ -1246,6 +1251,12 @@ pub(super) fn show_city(
         return;
     }
     if selection.screen == Screen::Office {
+        if selection.office == OfficePage::Returnees
+            && let Some(account) = city.campaign.returnees()
+        {
+            ui.returnees(&mut commands, &city.campaign, account);
+            return;
+        }
         if let OfficePage::Memorial(page) = selection.office {
             ui.memorial(&mut commands, &city.campaign, page);
             return;

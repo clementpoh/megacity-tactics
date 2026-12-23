@@ -18,6 +18,7 @@ WAIVED: dict[str, str] = {
     "0001": "a tooling choice (Rust and Bevy): its decision is the choice itself, with no rule for code to check",
     "0030": "art direction: a visual record, with no rule in code",
     "0031": "landmark art direction: a visual record; its individual designs are provisional and not rules in code",
+    "0051": "story direction: what the writing may explain, with no rule in code",
 }
 
 

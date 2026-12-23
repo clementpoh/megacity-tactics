@@ -233,6 +233,8 @@ pub struct MissionPlan {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CityEvent {
     SpecimenFiled(SpecimenChoice),
+    ReturneesObserved,
+    BaselineFiled,
     VatbornCatalogued,
     HeatOrganRecovered(DistrictId),
     HeatOrganCatalogued,
@@ -428,6 +430,8 @@ pub struct Campaign {
     breach_from: u64,
     next_graft: Option<Graft>,
     vatborn_research: Research,
+    returnees_due: Option<u64>,
+    assessment: Research,
     heat_research: HeatResearch,
     districts: Vec<District>,
     heat: DistrictHeat,
@@ -488,6 +492,8 @@ impl Campaign {
             breach_from: BREACH_DAY,
             next_graft: Some(Graft::Vatborn),
             vatborn_research: Research::Missing,
+            returnees_due: None,
+            assessment: Research::Missing,
             heat_research: HeatResearch::Missing,
             districts,
             heat: DistrictHeat::new(),
@@ -1067,6 +1073,7 @@ impl Campaign {
         } else {
             if let (Some(file), Some(report)) = (&mut self.opening, shift) {
                 file.below = Some(report);
+                self.schedule_returnees(report.shift.roll);
             }
             if let (Some(file), Some(t)) = (&mut self.opening, taps) {
                 file.encounter = Some(t);

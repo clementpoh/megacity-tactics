@@ -66,3 +66,7 @@ Use the existing opening report and service history to derive the five records. 
 Carry the trace, ledger and custody from Two Taps into a [B42 rescue](../design/opening-chapter.md#below--the-third-shift) as route access, location knowledge and a change in Tomas’s behaviour. Keep an emergency route for a team with no leads. Respect custody and let a free Tomas act on the clock. Players can both save Das and secure the roll. A local readout preserves the discovery even if Tomas gets the original. Record confirmed evacuation or death even on a failed contract. No automatic diagnosis or return to service follows from a time stamp.
 
 Campaign journal 25 keeps B42 out of previous dispatch histories. Tactical recording 26 stores the starting leads so that the entrance, gate and staff gallery replay consistently.
+
+## The Returnees
+
+After filing B42, deliver one [ward report](../design/opening-chapter.md#the-returnees). Allow two further city days with the original roll and three otherwise. The delay is provisional. Choose the account from confirmed rescues, even if the mission failed. Use a separate incident if neither inspector is safe. Preserve the rescue, the evidence and Tomas’s status. An observation permits a voluntary baseline assessment. It cannot diagnose a connection, remove a squad member from duty or settle allegiance.

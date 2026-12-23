@@ -1,6 +1,7 @@
 //! Paper records are views of the same addresses and cases used by dispatch.
 use super::*;
 mod personnel;
+mod returnees;
 mod squad;
 use crate::city::{landmarks, skyline};
 use sim::{battle::Outcome, sites::Area};
@@ -217,6 +218,10 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
         ),
         SpecimenFiled(sim::city::SpecimenChoice::Return) => "Amarant signed for the body at the service lift. Its courier paid the recovery fee and left with the only sample.".into(),
         SpecimenFiled(sim::city::SpecimenChoice::Retain) => "House Amarant has lodged a claim for its property. The Bureau has sealed the body for study. Open HQ to commission the tissue report.".into(),
+        ReturneesObserved => c.returnees().map_or_else(String::new, |account|
+            format!("{} Open The Returnees at HQ to request a second observation.", returnees::observation(account))),
+        BaselineFiled => c.returnees().map_or_else(String::new, |account|
+            format!("{} The pattern is repeatable. Its cause is unknown.", returnees::baseline(account))),
         VatbornCatalogued => "U3 · Vatborn tissue. The grafts predate the breach. House Amarant has been growing these creatures from harvested horror tissue.".into(),
         HeatOrganRecovered(_) => "The recovery team sealed a sample of heat organ tissue. It is still warm. Open HQ to commission a laboratory study. Until then, two agents must see a Stoker together to identify the organ.".into(),
         HeatOrganCatalogued => "The organ generates heat without fuel. We have circulated its anatomy to every team. One observer can now identify it. The engineers are looking into a power source of our own.".into(),
@@ -837,7 +842,8 @@ impl Layout {
                     border: UiRect::top(px(6)),
                     ..column(if short {
                         5.
-                    } else if c.heat_research() != sim::city::HeatResearch::Missing
+                    } else if c.returnees().is_some()
+                        || c.heat_research() != sim::city::HeatResearch::Missing
                         || c.vatborn_research() != sim::city::Research::Missing
                     {
                         7.
@@ -849,7 +855,11 @@ impl Layout {
                 BackgroundColor(STOCK),
             ))
             .with_children(|p| {
-                p.spawn(self.label("VIGIL  /  So that the city may sleep.", 14., SEAL, true));
+                if c.returnees().is_some() {
+                    self.button(p, Action::Returnees, "The Returnees · 06:42");
+                } else {
+                    p.spawn(self.label("VIGIL  /  So that the city may sleep.", 14., SEAL, true));
+                }
                 p.spawn(self.label("Restoration ledger", 24., INK, true));
                 p.spawn(self.label(
                     format!(
@@ -975,6 +985,8 @@ impl Layout {
             Some(InquiryOpened { .. } | InquiryClosed { .. }) => ("Pax Mutual".into(), "INQUIRY"),
             Some(GrantPaid { .. }) => (Building::Senate.name(), "PAID"),
             Some(SpecimenFiled(_)) => ("Vatborn custody".into(), "FILED"),
+            Some(ReturneesObserved) => ("The Returnees · 06:42".into(), "RECEIVED"),
+            Some(BaselineFiled) => ("Exposure assessment".into(), "FILED"),
             Some(VatbornCatalogued) => ("Laboratory".into(), "FILED"),
             Some(HeatOrganRecovered(_)) => ("Field recovery".into(), "RECEIVED"),
             Some(HeatOrganCatalogued) => ("Laboratory".into(), "FILED"),

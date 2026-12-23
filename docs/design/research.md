@@ -2,9 +2,15 @@
 
 [Design guide](README.md) · [Heat organ study](#heat-organ-study) · [Technology by creature](#technology-by-creature) · [Gear suppliers](#who-owns-which-gear) · [Project counts](#count)
 
-**Playable today** · [Vatborn tissue](#vatborn-tissue) (U3) and [Heat organ study](#heat-organ-study) (U8).
+**Playable today** · [Exposure assessment](#exposure-assessment), [Vatborn tissue](#vatborn-tissue) (U3) and [Heat organ study](#heat-organ-study) (U8).
 
 **Wider design** · [ADR 0016](../decisions/0016-research-structure.md) establishes the evidence web, starting projects, sharing and archive. This page owns the draft project list, dependencies and gear suppliers. Names, counts and parents are provisional. [Story](narrative/story.md#research-structure) covers the proposed revelation boards and how research would advance the acts.
+
+## Exposure assessment
+
+**Playable case study.** [The Returnees](opening-chapter.md#the-returnees) supplies an observation at 06:42, even when the squad recovered no records. The file stays at HQ. With Quarters and the Laboratory restored, open **The Returnees** and select **Assess exposure**. The preview shows 10 funds, one day, one point of lab exposure and the increase in Market ward spread (5, capped at 100). The project draws on the same staff and risks as the tissue studies.
+
+A wait or ordinary mission debrief delivers a baseline by mail. The staff compare a second morning with the first, using separate accounts when both inspectors came home. The result establishes a recurring time and behaviour. The cause remains unknown. [Screening and treatment](recovery.md#reclamation) come later. The assessment is part of the case file, outside the provisional count of technology projects.
 
 ## Vatborn tissue
 
@@ -22,7 +28,7 @@ One wait or a mission debrief completes the project. All later teams recognise t
 
 ## Count
 
-The draft contains 6 + 4 + 13 + 15 + 14 = **52 projects**, including U3 and U8. Eleven of them (U11 to U15 and H9 to H14) were proposed on 2026-12-22 so that every creature leads to a technology. The tables below describe the intended web. Only U3 and U8 currently appear as research orders at headquarters.
+The draft contains 6 + 4 + 13 + 15 + 14 = **52 projects**, including U3 and U8. Eleven of them (U11 to U15 and H9 to H14) were proposed on 2026-12-22 so that every creature leads to a technology. The tables below describe the intended web. Of those 52 projects, U3 and U8 currently appear as research orders at headquarters. The separate [exposure assessment](#exposure-assessment) is available through the case file.
 
 | Track | Projects | How they appear |
 | --- | --- | --- |

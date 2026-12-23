@@ -53,7 +53,7 @@ Dates use the city's calendar, AF (After Founding). All numbers are placeholders
 
 | Era | Official history | True history |
 | --- | --- | --- |
-| Before the founding | The Collapse: war and climate made the world uninhabitable | An earlier civilization drew on the sleeper; it stirred, and its attention hollowed out the world |
+| Before the founding | The Collapse: war and climate made the world uninhabitable | An earlier civilization built a tap, and the world outside was hollowed out. The founders blamed the sleeper's attention; [nobody can confirm it](narrative/story.md#what-stays-unexplained) |
 | AF 0, the founding | Visionary founders built the dome to shelter survivors from poisoned air | The dome was built as the Veil, a screen to hide survivors' minds from the entity; whether the founders fully understood is disputed |
 | Around AF 30, the Wellspring | A deep-energy breakthrough powers the city | The Veil's own plant was failing, so the founders tapped the sleeper to keep the Veil up, meant to be temporary; the daylight is the surplus, and the power utility's charter hides a sealed sunset clause |
 | Around AF 60 to 120, the network | Contact with other survivor enclaves; air routes open; the city becomes the hub exporting power | True as told, but the whole network now depends on the tap without knowing it; some routes are avoided "for weather" where attention lingers |
@@ -102,4 +102,4 @@ A few off-world colonies exist, kept offscreen: they appear through ships, trade
 - **Origin:** founded by the old world before the collapse; they survived because they were far from the sleeper's attention. The city regained contact during the network era and may power their supply ships.
 - **The escape dream:** citizens long to emigrate, and leaving becomes a political promise the beyond-the-dome movement champions.
 - **Class tension:** passage off-world is expensive, so the senate and finance elites quietly hold tickets, a secret the media house could expose.
-- **Act 3 question:** does distance protect anyone? Whether the colonies are truly safe stays ambiguous until late; the leaning is that their reports start to change, revealing that the sleeper's reach is bigger than the planet.
+- **Act 3 question:** does distance protect anyone? Whether the colonies are truly safe stays ambiguous until late; the leaning is that their reports start to change, suggesting a reach bigger than the planet.
