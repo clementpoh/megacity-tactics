@@ -21,7 +21,7 @@ fn plant(m: &mut Batch, p: Vec3) {
     m.fronds(p + up(0.24), Vec2::new(0.39, 0.53), 13, JADE);
 }
 
-pub(super) fn dial(m: &mut Batch, p: Vec3, r: f32) {
+fn face(m: &mut Batch, p: Vec3, r: f32) {
     round(m, p, r, IRON);
     round(m, p + Vec3::Z * 0.014, r * 0.94, GOLD);
     let c = p + Vec3::Z * 0.026;
@@ -36,6 +36,11 @@ pub(super) fn dial(m: &mut Batch, p: Vec3, r: f32) {
             GOLD,
         );
     }
+}
+
+pub(super) fn dial(m: &mut Batch, p: Vec3, r: f32) {
+    face(m, p, r);
+    let c = p + Vec3::Z * 0.026;
     let angle = if r > 0.25 { -0.92 } else { p.x * 3. };
     for hand in [v(angle.sin(), angle.cos(), 0.) * 0.48, v(0.37, 0.53, 0.)] {
         m.beam(
@@ -46,6 +51,8 @@ pub(super) fn dial(m: &mut Batch, p: Vec3, r: f32) {
         );
     }
 }
+
+pub(super) const TEA: Vec3 = v(0.551, 1.17, 0.71);
 
 pub(super) fn dispatch() -> Batch {
     let mut m = Batch::default();
@@ -127,17 +134,17 @@ pub(super) fn dispatch() -> Batch {
         m.block(foot + up(0.414), v(0.384, 0.064, 0.208), 0., LIGHT);
         m.block(foot + up(0.49), v(0.433, 0.132, 0.237), 0., TEAL);
     }
-    photo(&mut m, v(-0.306, 1.17, 0.86));
+    photo(&mut m, v(-1.307, 1.17, 0.86));
     for j in 0..5 {
         m.block(
-            v(-0.956, 1.016 + j as f32 * 0.048, 0.48),
+            v(-1.72, 1.016 + j as f32 * 0.048, 0.48),
             v(0.46, 0.046, 0.46),
             0.057 * j as f32,
             if j % 2 == 0 { IVORY } else { OAK },
         );
     }
-    m.disk(v(0.325, 0.992, 0.71), 0.084, 0.179, LINEN);
-    m.disk(v(0.325, 1.17, 0.71), 0.069, 0.006, DARK);
+    m.disk(v(0.551, 0.992, 0.71), 0.084, 0.179, LINEN);
+    m.disk(TEA, 0.069, 0.006, DARK);
     m.block(v(0.91, 1., 0.56), v(0.55, 0.016, 0.41), -0.26, LINEN);
     plant(&mut m, v(3.42, 0.16, 0.86));
     crate_box(&mut m, v(-3.27, 0.16, 1.2), 0.78);
@@ -493,6 +500,10 @@ fn lab(m: &mut Batch) {
     }
 }
 
+pub(super) fn meter(j: i32) -> Vec3 {
+    v(3.13 + 0.354 * j as f32, 1.46, 0.13)
+}
+
 fn containment(m: &mut Batch) {
     details::containment(m);
     // The service door and metering desk sit behind the two observation tanks.
@@ -517,8 +528,8 @@ fn containment(m: &mut Batch) {
     m.block(desk + up(0.48), v(1.26, 0.96, 1.01), 0., TEAL);
     m.block(desk + up(1.22), v(1.21, 0.64, 0.76), 0., IRON);
     for j in -1..=1 {
-        let p = desk + v(0.354 * j as f32, 1.31, 0.39);
-        dial(m, p, 0.146);
+        let p = meter(j);
+        face(m, p, 0.146);
         m.block(
             p - up(0.216),
             v(0.148, 0.073, 0.07),

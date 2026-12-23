@@ -106,6 +106,13 @@ pub(super) fn build(
             Visibility::Inherited,
         ))
         .id();
+    let mist = materials.add(StandardMaterial {
+        base_color: Color::linear_rgba(1., 1.38, 1.62, 0.54),
+        alpha_mode: AlphaMode::Add,
+        unlit: true,
+        cull_mode: None,
+        ..default()
+    });
     let mut finishes = BTreeMap::new();
     let mut material = |finish: Finish| {
         finishes
@@ -115,7 +122,7 @@ pub(super) fn build(
     };
     super::motion::populate(&mut commands, root, &mut meshes, material(Finish::Enamel));
     landmarks::hall_lights(&mut commands, root);
-    super::office::build(&mut commands, root, &mut meshes, &mut material);
+    super::office::build(&mut commands, root, &mut meshes, &mut material, mist);
     for (label, batch, rotation) in [
         ("Inner wards", skyline::district(), Quat::IDENTITY),
         ("Outer city", skyline::rim(), landmarks::rim_rotation()),

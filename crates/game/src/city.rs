@@ -107,7 +107,10 @@ impl Plugin for CityPlugin {
             .add_systems(Last, view::advance.run_if(resource_exists::<view::Flight>));
         if app.is_plugin_added::<bevy::render::RenderPlugin>() {
             app.add_systems(Startup, view::build)
-                .add_systems(Update, (office::update, view::dusk))
+                .add_systems(
+                    Update,
+                    (office::update, office::activity::animate, view::dusk),
+                )
                 .add_systems(
                     Update,
                     motion::animate.run_if(resource_exists::<BattlePaused>),

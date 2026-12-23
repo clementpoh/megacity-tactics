@@ -1,5 +1,6 @@
 //! VIGIL, a cutaway through the inherited office. Each bay shares its floor and
 //! walls across all stages. The campaign alone determines what is inside it.
+pub(super) mod activity;
 mod building;
 mod details;
 mod lamps;
@@ -208,6 +209,7 @@ pub(super) fn build(
     root: Entity,
     meshes: &mut Assets<Mesh>,
     mut material: impl FnMut(Finish) -> Handle<StandardMaterial>,
+    mist: Handle<StandardMaterial>,
 ) {
     let building = commands
         .spawn((
@@ -238,13 +240,15 @@ pub(super) fn build(
                 p.spawn(light.bundle());
             }
         });
+        group.id()
     };
     mount(Vec3::ZERO, building::frame(), None, &[]);
     for i in 0..BAYS {
         mount(bay(i), building::interior(i), None, &[]);
     }
-    mount(bay(0), rooms::dispatch(), None, lamps::DISPATCH);
+    let dispatch = mount(bay(0), rooms::dispatch(), None, lamps::DISPATCH);
     mount(bay(1), rooms::archive(), None, lamps::ARCHIVE);
+    let mut restored = Vec::new();
     for (i, room) in Room::ALL.into_iter().enumerate() {
         let p = bay(i + 2);
         mount(p, building::packed(i), Some(Layer::Packed(room)), &[]);
@@ -254,14 +258,24 @@ pub(super) fn build(
             Some(Layer::Repairs(room)),
             lamps::WORK,
         );
-        mount(
+        let group = mount(
             p,
             rooms::furnish(room),
             Some(Layer::Open(room)),
             lamps::restored(room),
         );
+        restored.push((room, group));
     }
     mount(bay(2), rooms::keepsake(), Some(Layer::Keepsake), &[]);
+    // Moving parts inherit the same visibility as the fixture they belong to.
+    activity::install(
+        commands,
+        meshes,
+        material(Finish::Enamel),
+        mist,
+        dispatch,
+        &restored,
+    );
 }
 
 // Raised roundels face the front of the cutaway.

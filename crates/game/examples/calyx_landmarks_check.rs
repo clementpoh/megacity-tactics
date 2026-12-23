@@ -4,6 +4,7 @@
 //! Use "morning-shift" for the investigation and search, or "personnel" for hiring and squad review.
 //! Append `sections` after the dimensions for all tactical views, or `pax` for the evacuation.
 //! Use `vigil` to inspect headquarters before, during and after restoration.
+//! Use `vigil-motion` for Dispatch, the kettle and the tanks at 30 fps.
 //! Use `boulevards` for a 14-second city flyover at 30 fps.
 //! Use `title` with a fresh output directory for the menu, settings and first tram stop.
 //! Use `playtests` for city and trial controls, including a remapped shortcut.
@@ -236,7 +237,10 @@ fn main() {
                 Update,
                 study.after(megacity_tactics::fog::apply_terrain_fog),
             );
-    } else if mode.as_deref() == Some("vigil") {
+    } else if matches!(mode.as_deref(), Some("vigil" | "vigil-motion")) {
+        if mode.as_deref() == Some("vigil-motion") {
+            app.insert_resource(vigil::Reel);
+        }
         app.add_plugins(CityPlugin).add_systems(
             PreUpdate,
             vigil::run

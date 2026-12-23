@@ -227,10 +227,10 @@ impl Finish {
                     (a + 0.53).cos().max(0.).powi(128) + 0.6 * (a - 0.84).cos().max(0.).powi(272);
                 let glow = (p.y * TAU - 0.985).cos().max(0.).powi(3);
                 let tint = Vec3::new(0.145, 0.684, 0.674);
-                // Pinpoint bubbles in the liquid follow the cylinder's UVs.
+                // Faint suspended flecks behind the moving streams of bubbles.
                 let bubbles = ((fine + 0.21 * grain - 0.352) * 9.).clamp(0., 1.);
                 let liquid = tint * (0.36 + glow * 0.59 + 0.36 * broad + 0.19 * grain);
-                (liquid + grey(0.518 * stripe + bubbles), fine * 0.022)
+                (liquid + grey(0.518 * stripe + 0.33 * bubbles), fine * 0.022)
             }
             Self::Pool => {
                 let a = (p.dot(Vec2::new(3., 5.)) * TAU + 2. * broad).sin();

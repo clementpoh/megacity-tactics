@@ -71,14 +71,13 @@ pub(super) fn dispatch(m: &mut Batch) {
     for j in -4..=4 {
         m.disk(p + v(j as f32 * 0.054, 0.144, 0.123), 0.02, 0.028, LINEN);
     }
-    // A brass call bell, filing stamp, and the handle of the tea cup.
-    let bell = v(-1.606, 0.99, 0.809);
+    // A brass call bell and the handle of the tea cup.
+    let bell = v(-0.954, 0.99, 0.828);
     m.disk(bell, 0.144, 0.034, DARK);
     m.drum(bell + up(0.034), 0.122, 0.054, 0.094, 12, GOLD);
     m.disk(bell + up(0.123), 0.022, 0.044, BRASS);
-    m.block(v(0.715, 1.027, 0.561), v(0.146, 0.042, 0.098), 0., DARK);
-    m.drum(v(0.715, 1.046, 0.561), 0.025, 0.053, 0.106, 10, RED);
-    m.block(v(0.43, 1.086, 0.71), v(0.083, 0.087, 0.028), 0., LINEN);
+    m.block(v(0.656, 1.086, 0.71), v(0.083, 0.087, 0.028), 0., LINEN);
+    counter(m);
     // Pneumatic mail. The brass tubes disappear into the wall above the gauges.
     for x in [2.32, 2.54, 2.76] {
         for h in [1.54, 2.02] {
@@ -150,17 +149,14 @@ pub(super) fn quarters(m: &mut Batch) {
     }
 }
 
+pub(super) const SPOUT: Vec3 = v(2.854, 1.47, 0.329);
+
 pub(super) fn workshop(m: &mut Batch) {
     // An enamel kettle on the stove and firewood waiting beside it.
     let pot = v(3.135, 1.221, 0.329);
     m.drum(pot, 0.192, 0.141, 0.217, 16, TEAL);
     m.disk(pot + up(0.22), 0.151, 0.037, BRASS);
-    m.beam(
-        pot + v(-0.117, 0.09, 0.),
-        pot + v(-0.281, 0.249, 0.),
-        0.061,
-        TEAL,
-    );
+    m.beam(pot + v(-0.117, 0.09, 0.), SPOUT, 0.061, TEAL);
     m.beam(
         pot + v(-0.128, 0.21, 0.),
         pot + v(0., 0.394, 0.),
@@ -256,4 +252,101 @@ pub(super) fn containment(m: &mut Batch) {
             TILE,
         );
     }
+}
+
+fn hoop(m: &mut Batch, p: Vec3, r: f32, width: f32, paint: Paint) {
+    let at = |i: usize| {
+        let a = TAU * i as f32 / 24.;
+        p + v(a.cos(), a.sin(), 0.) * r
+    };
+    for i in 0..24 {
+        m.beam(at(i), at(i + 1), width, paint);
+    }
+}
+
+fn counter(m: &mut Batch) {
+    // The old domed lamp peeks out behind the Bureau's pasted-on tick.
+    let crest = v(0., 0.553, 1.022);
+    round(m, crest, 0.306, GOLD);
+    round(m, crest + Vec3::Z * 0.009, 0.276, IRON);
+    let c = crest + v(-0.074, 0., 0.025);
+    for i in 0..14 {
+        let arch = |k: usize| {
+            let a = k as f32 * TAU / 28.;
+            c + v(0.159 * a.cos(), 0.136 * a.sin(), 0.)
+        };
+        m.beam(arch(i), arch(i + 1), 0.021, GOLD);
+    }
+    m.beam(c - Vec3::X * 0.182, c + Vec3::X * 0.182, 0.023, GOLD);
+    m.disk(c - up(0.142), 0.021, 0.142, GOLD);
+    round(m, c + up(0.061), 0.039, GOLD);
+    let sign = crest + v(0.154, -0.014, 0.066);
+    m.block(sign, v(0.399, 0.425, 0.021), 0., LINEN);
+    let logo = sign + Vec3::Z * 0.021;
+    hoop(m, logo, 0.143, 0.021, TEAL);
+    m.beam(
+        logo + v(-0.09, 0., 0.),
+        logo + v(-0.024, -0.061, 0.),
+        0.031,
+        TEAL,
+    );
+    m.beam(
+        logo + v(-0.024, -0.061, 0.),
+        logo + v(0.088, 0.073, 0.),
+        0.031,
+        TEAL,
+    );
+    for s in [-1., 1.] {
+        let corner = sign + v(0.16 * s, 0.172, 0.018);
+        m.beam(
+            corner + v(-0.067 * s, 0.053, 0.),
+            corner + v(0.067 * s, -0.053, 0.),
+            0.043,
+            SHADE,
+        );
+    }
+    // The archive keys are close enough to reach, on the public side of the desk.
+    let ring = v(0.766, 0.771, 1.065);
+    round(m, ring + up(0.079), 0.035, GOLD);
+    hoop(m, ring, 0.108, 0.021, GOLD);
+    for j in -1..=1 {
+        let s = j as f32;
+        let bow = ring + v(s * 0.059, -0.119 + s.abs() * 0.024, 0.022 * s);
+        let end = bow + v(s * 0.061, -0.277 + s.abs() * 0.061, 0.);
+        hoop(m, bow, 0.044, 0.017, GOLD);
+        m.beam(bow - up(0.039), end, 0.024, GOLD);
+        for y in [0.016, 0.064] {
+            m.beam(end + up(y), end + v(0.056, y, 0.), 0.024, GOLD);
+        }
+    }
+    // A letter left against the in-tray, its stamp still out on the counter.
+    let tray = v(0.035, 0.99, 0.4);
+    m.block(tray + up(0.024), v(0.56, 0.048, 0.415), 0., DARK);
+    for j in 0..4 {
+        m.block(
+            tray + up(0.062 + j as f32 * 0.026),
+            v(0.48, 0.024, 0.326),
+            j as f32 * 0.045,
+            LINEN,
+        );
+    }
+    // The brass slip holder keeps the envelope upright.
+    m.block(v(-0.25, 1.011, 0.691), v(0.53, 0.042, 0.134), 0., DARK);
+    m.block(v(-0.25, 1.064, 0.666), v(0.478, 0.142, 0.032), 0., GOLD);
+    m.block(v(-0.25, 1.04, 0.727), v(0.53, 0.033, 0.026), 0., GOLD);
+    let letter = v(-0.25, 1.19, 0.696);
+    m.block(letter, v(0.49, 0.314, 0.02), 0., IVORY);
+    for s in [-1., 1.] {
+        m.beam(
+            letter + v(s * 0.238, 0.146, 0.015),
+            letter + v(0., -0.028, 0.015),
+            0.009,
+            SHADE,
+        );
+    }
+    round(m, letter + v(0., -0.028, 0.024), 0.038, RED);
+    let stamp = v(-0.65, 0.99, 0.54);
+    m.block(stamp + up(0.022), v(0.155, 0.044, 0.107), 0., DARK);
+    m.block(stamp + up(0.05), v(0.139, 0.015, 0.098), 0., GOLD);
+    m.drum(stamp + up(0.057), 0.027, 0.051, 0.118, 12, RED);
 }

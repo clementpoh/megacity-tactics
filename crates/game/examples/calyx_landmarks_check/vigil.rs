@@ -16,7 +16,13 @@ fn after_orchard() -> CityLayer {
     CityLayer::new(campaign, news)
 }
 
+#[derive(Resource)]
+pub(super) struct Reel;
+
+#[allow(clippy::too_many_arguments)]
 pub(super) fn run(
+    reel: Option<Res<Reel>>,
+    pending: Query<(), With<Screenshot>>,
     mut frame: Local<usize>,
     mut keys: ResMut<ButtonInput<KeyCode>>,
     mut city: ResMut<CityLayer>,
@@ -30,9 +36,24 @@ pub(super) fn run(
     let Some(n) = frame.checked_sub(38) else {
         return;
     };
+    // Hold on each room after the ordinary restoration sequence. Use the
+    // live tour controls so the framing and visibility match the game.
+    if reel.is_some() && n >= 55 {
+        match n {
+            60..150 => capture(&mut commands, &camera, &out, n - 60),
+            150 | 152 | 154 | 248 | 250 => keys.press(KeyCode::ArrowRight),
+            158..248 => capture(&mut commands, &camera, &out, n - 68),
+            254..344 => capture(&mut commands, &camera, &out, n - 74),
+            344.. if pending.is_empty() => {
+                exit.write(AppExit::Success);
+            }
+            _ => {}
+        }
+        return;
+    }
     match n {
         0 => keys.press(KeyCode::KeyB),
-        8 | 21 | 30 | 40 | 50 | 60 | 70 | 80 | 90 | 100 | 110 | 120 => {
+        8 | 21 | 30 | 40 | 50 | 60 | 70 | 80 | 90 | 100 | 110 | 120 if reel.is_none() => {
             capture(&mut commands, &camera, &out, n)
         }
         12 => city.campaign.restore(Room::Workshop).unwrap(),
