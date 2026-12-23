@@ -148,7 +148,9 @@ pub use terrain::{DOOR_STEP_UNITS, Device, HYDRANT_FLOOD_RADIUS, RAIL_HP};
 mod surfaces;
 pub use fixtures::Fixture;
 
-pub use surfaces::{ELECTRIFIED_ROUNDS, Element, FIRE_PART_DAMAGE, FIRE_ROUNDS, STEAM_ROUNDS};
+pub use surfaces::{
+    ELECTRIFIED_ROUNDS, Element, FIRE_PART_DAMAGE, FIRE_ROUNDS, STEAM_ROUNDS, VENT_STEAM_ROUNDS,
+};
 
 mod blast;
 
