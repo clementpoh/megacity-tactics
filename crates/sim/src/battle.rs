@@ -23,7 +23,8 @@ mod spotting;
 mod stoker;
 pub use spotting::SPOTTER_BONUS;
 pub use stoker::{
-    HeatOrgan, STOKER_HP, STOKER_REGEN, STUDY_SEED, large_stoker_study, stoker_study,
+    HeatOrgan, ORGAN_OBSERVERS, STOKER_HP, STOKER_REGEN, STUDY_SEED, VENT_INTERVAL,
+    large_stoker_study, stoker_study,
 };
 pub mod shift;
 pub mod taps;
@@ -31,7 +32,8 @@ mod terrain;
 pub mod trial;
 pub mod ward;
 pub use terrain::{
-    HAYMAKER_TILES, ImpactRules, Landing, PUNCH_TILES, SHOVE_AP, STAND_AP, beyond, fall_damage,
+    HAYMAKER_TILES, ImpactRules, Landing, PUNCH_TILES, SHOVE_AP, SLAM_DAMAGE, STAND_AP, beyond,
+    fall_damage,
 };
 
 use crate::ap::{Ap, UNITS_PER_AP};
@@ -82,7 +84,7 @@ impl Side {
 pub enum UnitKind {
     #[default]
     Standard,
-    /// Moves only through flood water and dies in electrified water (ADR 0020).
+    /// Crawls slowly on dry ground, dries out there and dies in electrified water (ADR 0020).
     Silt,
     /// A civilian the sleeper sees through, turned (ADR 0021). Shares its sight with every
     /// enemy.
