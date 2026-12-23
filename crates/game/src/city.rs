@@ -84,6 +84,7 @@ impl Plugin for CityPlugin {
             app.insert_resource(CityLayer::prototype());
         }
         app.init_resource::<crate::knack_icons::KnackIcons>()
+            .init_resource::<crate::symbols::Symbols>()
             .init_resource::<crate::portraits::Portraits>()
             .init_resource::<Bindings>()
             .init_resource::<FactionNames>()
@@ -1063,6 +1064,32 @@ mod tests {
                 .count(),
             0
         );
+    }
+
+    #[test]
+    fn ward_labels_show_the_owner_the_contract_and_the_heat() {
+        use crate::symbols::{Crest, Symbol};
+        let mut app = city_app();
+        app.update();
+        let campaign = app.world().resource::<CityLayer>().campaign.clone();
+        let world = app.world_mut();
+        let drawn: Vec<String> = world
+            .query_filtered::<&Name, With<ImageNode>>()
+            .iter(world)
+            .map(|n| n.to_string())
+            .collect();
+        for d in campaign.districts() {
+            if let Some(crest) = Crest::of(d.owner) {
+                assert!(drawn.contains(&format!("{crest:?} crest")), "{}", d.name);
+            }
+            if let Some(a) = campaign.incident(d.id) {
+                let contract = format!("{:?}", Symbol::contract(a.task));
+                assert!(drawn.contains(&contract), "{contract}: {drawn:?}");
+            }
+        }
+        // One on each label, and one beside the word in the panel below.
+        let heat = drawn.iter().filter(|n| *n == "Heat").count();
+        assert_eq!(heat, campaign.districts().len() + 1);
     }
 
     #[test]

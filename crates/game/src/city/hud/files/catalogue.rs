@@ -405,7 +405,15 @@ impl Layout {
                     ..column(if self.small { 4. } else { 8. })
                 })
                 .with_children(|p| {
-                    p.spawn(self.label(topic.name(), 22., INK, true));
+                    p.spawn(row(8.)).with_children(|p| {
+                        if let Topic::Article(article) = topic
+                            && let Some(crest) = article.faction().and_then(|(f, _)| Crest::of(f))
+                        {
+                            let size = if self.small { 28. } else { 40. };
+                            p.spawn(self.symbols.crest(crest, size));
+                        }
+                        p.spawn(self.label(topic.name(), 22., INK, true));
+                    });
                     match topic {
                         Topic::Article(article) => {
                             p.spawn(self.label(article.text(), 17., INK, false));

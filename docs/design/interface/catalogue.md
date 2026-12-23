@@ -37,7 +37,7 @@ Clement, 2026-12-23: there should be articles for the factions, the city and eve
 | --- | --- | --- |
 | Field manual | Action points · Shooting and cover · Bystanders (beside the carbine and hazard cards) | None |
 | The Bureau | Assurance · Agents and wounds · Contracts · Filing a report · Standing · Heat, secrecy and spread | Funds and secrecy today |
-| Factions | All nine | Standing with the Bureau, and whether they ask it in |
+| Factions | All nine, each with its crest | Standing with the Bureau, and whether they ask it in |
 | The city | Daymark · The Canopy · The founding · Founding Day · the four wards · The undercity · The enclaves | District heat in each ward |
 
 - **Every article is there from day one,** so it may only say what Daymark already knows or tells itself. The [founding secret](../narrative/story.md#the-founding-secret) and what the faction heads are hiding stay out. A test rejects the words that would give them away. Articles that open as the story does are a later step.

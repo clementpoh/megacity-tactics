@@ -397,7 +397,7 @@ impl Article {
         }
     }
 
-    fn faction(self) -> Option<(FactionId, &'static str)> {
+    pub(super) fn faction(self) -> Option<(FactionId, &'static str)> {
         Some(match self {
             Self::Senate => (SENATE, "Speaker Ines Halloran"),
             Self::Wellspring => (POWER_UTILITY, "Director Mara Vale"),
