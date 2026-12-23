@@ -96,12 +96,12 @@ A project appears when the agency first gets the family's item by any route (ADR
 
 ## The unknown (15)
 
-Each needs a recovered item, and costs researcher exposure and the sleeper's attention. Mostly knowledge: reveals, weak points and clues.
+Each needs a recovered item, and costs researcher exposure and the sleeper's attention. Mostly knowledge: reveals, weak points and clues. Findings say what a creature does and how to use it, never fully what it is (Clement, 2026-12-23: by the end the enemies should still not be fully comprehensible).
 
 | # | Project | Recovered item | Gives |
 | --- | --- | --- | --- |
 | U1 | Window autopsy | A Window's body | A tell that marks unturned Windows a soldier can see |
-| U2 | Corrupted footage | Panorama footage from an Afterimage | How witnessing makes Afterimages; the start of mental exposure |
+| U2 | Corrupted footage | Panorama footage from an Afterimage | Afterimages form where someone witnessed a horror, and last as long as that witness is on the map. Why is not known; the start of mental exposure |
 | U3 | [Vatborn tissue](#vatborn-tissue) | Retained body. Lab records proposed | Amarant is growing things from harvested horror |
 | U4 | Deep recording | A Caisson crew's recording | The sounds below are regular, and older than the city: an act 1 clue |
 | U5 | Silt sample | The first Silt killed | Flooded cells where Silt are waiting show on the map |
@@ -114,7 +114,7 @@ Each needs a recovered item, and costs researcher exposure and the sleeper's att
 | U12 | Plate graft | A Bulwark's body or Amarant lab records | An Aimed shot from the front can find the gap between the plates |
 | U13 | Keelworm segment | A severed segment | The floor it will break through next is marked a round early |
 | U14 | The Regard debrief | The account of a soldier it looked at | Its next sweep is shown a round ahead |
-| U15 | Shepherd remains | The Shepherd's body, or an anchor broken off it | How a creature can carry a Fold: a clue to what lives outside |
+| U15 | Shepherd remains | The Shepherd's body, or an anchor broken off it | The Fold was part of its body. Nobody can say how: a clue to what lives outside |
 
 Every kind in the [roster](enemies.md#shape-of-the-roster) has a project here, and each one leads to a [technology](#technology-by-creature). U4 is the exception the other way round: it comes from a recording, not a creature.
 
