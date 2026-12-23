@@ -1759,6 +1759,36 @@ mod tests {
     }
 
     #[test]
+    fn the_ledger_and_the_tour_show_a_symbol_for_every_room() {
+        let mut app = city_app();
+        let drawn = |app: &mut App| -> Vec<String> {
+            let world = app.world_mut();
+            world
+                .query_filtered::<&Name, With<ImageNode>>()
+                .iter(world)
+                .map(|n| n.to_string())
+                .filter(|n| n.ends_with("Room"))
+                .collect()
+        };
+        click(&mut app, Action::Office);
+        let mut ledger = drawn(&mut app);
+        click(&mut app, Action::Rooms);
+        assert!(drawn(&mut app).is_empty(), "the overview is no one room");
+        let mut tour = Vec::new();
+        for _ in 1..office::VIEWS {
+            click(&mut app, Action::Next);
+            let shown = drawn(&mut app);
+            assert_eq!(shown.len(), 1, "{shown:?}");
+            tour.extend(shown);
+        }
+        ledger.sort();
+        tour.sort();
+        assert_eq!(ledger, tour);
+        tour.dedup();
+        assert_eq!(tour.len(), office::VIEWS - 1);
+    }
+
+    #[test]
     fn a_letter_opens_with_the_crest_of_whoever_sent_it() {
         use crate::symbols::Crest;
         use sim::sites::{PANORAMA, PAX, SENATE};

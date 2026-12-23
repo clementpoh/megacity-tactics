@@ -847,18 +847,29 @@ impl Layout {
             }))
             .with_children(|p| {
                 self.button(p, Action::Previous, "‹");
-                p.spawn(column(2.)).with_children(|p| {
-                    p.spawn(self.label(
-                        if index == 0 {
-                            "VIGIL    /    OVERVIEW".to_owned()
-                        } else {
-                            format!("VIGIL    /    {index:02}    OF    {:02}", office::VIEWS - 1)
-                        },
-                        12.,
+                p.spawn(row(10.)).with_children(|p| {
+                    self.mark(
+                        p,
+                        office::mark(index),
+                        if self.small { 30. } else { 36. },
                         GOLD,
-                        true,
-                    ));
-                    p.spawn(self.label(title, if self.small { 15. } else { 18. }, WHITE, true));
+                    );
+                    p.spawn(column(2.)).with_children(|p| {
+                        p.spawn(self.label(
+                            if index == 0 {
+                                "VIGIL    /    OVERVIEW".to_owned()
+                            } else {
+                                format!(
+                                    "VIGIL    /    {index:02}    OF    {:02}",
+                                    office::VIEWS - 1
+                                )
+                            },
+                            12.,
+                            GOLD,
+                            true,
+                        ));
+                        p.spawn(self.label(title, if self.small { 15. } else { 18. }, WHITE, true));
+                    });
                 });
                 self.button(p, Action::Next, "›");
                 if let Some((_, label)) = link {
@@ -942,8 +953,28 @@ impl Layout {
                     true,
                 ));
                 rule(p);
-                p.spawn(self.label("01   Dispatch · Briefing · Archive sealed", 14., INK, true));
-                p.spawn(self.label("02   Infirmary      03   Evidence office", 14., INK, true));
+                let size = if self.small { 13. } else { 14. };
+                for rooms in [
+                    &[
+                        ("01", Symbol::DispatchRoom, "Dispatch"),
+                        ("", Symbol::BriefingRoom, "Briefing"),
+                        ("", Symbol::ArchiveRoom, "Archive sealed"),
+                    ][..],
+                    &[
+                        ("02", Symbol::InfirmaryRoom, "Infirmary"),
+                        ("03", Symbol::EvidenceRoom, "Evidence office"),
+                    ],
+                ] {
+                    p.spawn(row(if self.small { 4. } else { 8. }))
+                        .with_children(|p| {
+                            for &(floor, symbol, name) in rooms {
+                                if !floor.is_empty() {
+                                    p.spawn(self.label(floor, size, INK, true));
+                                }
+                                self.tally(p, symbol, name, size, INK, true);
+                            }
+                        });
+                }
                 for (i, room) in Room::ALL.into_iter().enumerate() {
                     let state = hq.status(room, c.day());
                     p.spawn(Node {
@@ -951,12 +982,10 @@ impl Layout {
                         ..row(3.)
                     })
                     .with_children(|p| {
-                        p.spawn(self.label(
-                            format!("0{}    {}", i / 2 + 2, room.name()),
-                            16.,
-                            INK,
-                            true,
-                        ));
+                        p.spawn(row(8.)).with_children(|p| {
+                            p.spawn(self.label(format!("0{}", i / 2 + 2), 16., INK, true));
+                            self.tally(p, Symbol::room(room), room.name(), 16., INK, true);
+                        });
                         match state {
                             RoomStatus::Open => {
                                 p.spawn(self.label("OPEN", 15., GREEN, true));

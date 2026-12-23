@@ -12,6 +12,7 @@ use super::{
     hud::{OfficePage, Screen, Selection},
     texture::Finish,
 };
+use crate::symbols::{Crest, Mark, Symbol};
 use bevy::{post_process::bloom::Bloom, prelude::*};
 use sim::{
     city::Campaign,
@@ -73,6 +74,21 @@ fn bay(i: usize) -> Vec3 {
         1.5 - 3. * (i / 3) as f32,
         0.,
     )
+}
+
+/// The picture beside a stop's caption. The first stop is the whole building.
+pub(super) fn mark(index: usize) -> Mark {
+    let Some(space) = index.checked_sub(1).and_then(|i| PLAN.get(i)) else {
+        return Mark::Crest(Crest::Vigil);
+    };
+    Mark::Symbol(match *space {
+        Space::Dispatch => Symbol::DispatchRoom,
+        Space::Briefing => Symbol::BriefingRoom,
+        Space::Archive => Symbol::ArchiveRoom,
+        Space::Project(room) => Symbol::room(room),
+        Space::Infirmary => Symbol::InfirmaryRoom,
+        Space::Evidence => Symbol::EvidenceRoom,
+    })
 }
 
 // A visit opens an existing desk. No tour key orders work or advances time.
