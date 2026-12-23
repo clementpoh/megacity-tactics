@@ -47,28 +47,17 @@ The full design extends the [current preview](tactical-ux.md#break-a-wall-or-pro
 - **Attacking a civilian** (including an unturned Window) is never a plain click either: Shift + click, with "Civilian: deliberate harm, +2 scrutiny" in the panel and a second click to confirm.
 - **Pick up** (ADR 0024): hovering a dropped item on the same or a neighbouring cell shows "Pick up, 1 AP". Captured faction gear adds "Using it in sight of Pax Mutual costs standing".
 
-## Health, down units and callouts
+## Health and callouts
 
-### Health on the unit
+[Pips and callouts](tactical-ux.md#health-on-the-unit) are built. These parts are not:
 
-The following marker treatments cover the wider design, including armour and captives.
+- **Armour.** A second row of pips for armour points, and an "Armour holds" callout, once ADR 0024's armour exists. No body diagram: ADR 0024 settled on no location damage.
+- **Fire beside a down unit.** Flash the pips it is about to take off (ADR 0028).
+- **Weapon statuses.** Callouts such as "Slowed" and "Disarmed", once weapons cause them.
 
-- Each unit shows health as pips on its marker, with a second row for armour points (ADR 0024). No body diagram: ADR 0024 settled on no location damage.
-- **Down units** (ADR 0027) lie down, and their pips are replaced by a countdown of their own turns: grey pips for an unconscious unit's wake count, red pips for a bleeding-out unit's count. Fire next to a down unit takes a pip off each tick (ADR 0028), so a burning body's pips flash.
-- **Captives** show a restraint icon instead of a countdown.
-- The turn order lists down units with their countdown ("S2 bleeding 2"), so the player sees who needs a medic without looking for the body.
-- **Statuses** (burning, knocked down, slowed later) are small icons under the pips, with turns left.
+### Combat log additions
 
-### Callouts
-
-A short word or two over the cell where something changed, fading over about a second. Never a number.
-
-- Combat: "Miss", "Hit cover", "Stray: hit water main" (ADR 0023), "Armour holds" when armour soaks the whole hit, "Down", "Bleeding out", "Stabilised", "Restrained", "Woke", "Killed".
-- Map: "Breached", "Destroyed", "Main burst", "Electrified", "On fire", "Explodes", "Chain".
-- People: "Witness" in purple over a civilian who saw a horror, "Panic" over a civilian who starts fleeing from violence or noise, "Press arrives".
-- Statuses from weapons, when they exist: "Slowed", "Disarmed".
-
-Proposed additions to the [combat log](tactical-ux.md#combat-log) include blast chains, fear and flight counts, harm categories and restraint.
+Proposed additions to the [combat log](tactical-ux.md#combat-log) include blast chains, fear and harm categories.
 
 ## Camera follow and speed
 
@@ -89,7 +78,7 @@ Proposed additions to the [combat log](tactical-ux.md#combat-log) include blast 
 ## Fear and harm on the HUD
 
 - **Civilian colours:** add orange for afraid and fleeing, next to white calm, green evacuating and purple witness. Fear spreading one ring per round (ADR 0025) then shows as a wave.
-- **HUD scrutiny line:** add "Fled 3 (+1)" for ADR 0028's fled count, and the next band's threshold ("4 to high").
+- **HUD scrutiny line:** add the next band's threshold ("4 to high"). The fled count is built.
 - **Harm on the HUD:** a count of civilians harmed, split into accidental, deliberate and deaths, as the results screen will show (ADR 0028).
 
 ## Mission results

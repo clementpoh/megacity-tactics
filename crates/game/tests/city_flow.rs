@@ -1663,6 +1663,10 @@ fn old_active_slot_and_recording_retain_stepwise_exit_choices() {
     active["layout"]
         .as_object_mut()
         .unwrap()
+        .remove("counts_unrest");
+    active["layout"]
+        .as_object_mut()
+        .unwrap()
         .remove("civilian_health");
     active["layout"]
         .as_object_mut()
@@ -1687,6 +1691,10 @@ fn old_active_slot_and_recording_retain_stepwise_exit_choices() {
         .as_object_mut()
         .unwrap()
         .remove("uses_cover");
+    header["layout"]
+        .as_object_mut()
+        .unwrap()
+        .remove("counts_unrest");
     header["layout"]
         .as_object_mut()
         .unwrap()

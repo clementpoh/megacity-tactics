@@ -4,10 +4,23 @@
 
 The navigation and economy reports run from the latest retest back to the original baseline. The separate [squad size study](#four-five-or-six-agents) follows those reports. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
 
-- **2026-12-23** · [One pistol on the patrol](#one-pistol-on-the-patrol-on-2026-12-23) · [Connected campaign](#connected-campaign-on-2026-12-23) · [Campaign recipients](#campaign-recipients-on-2026-12-23)
+- **2026-12-23** · [A fleeing crowd](#a-fleeing-crowd-on-2026-12-23) · [One pistol on the patrol](#one-pistol-on-the-patrol-on-2026-12-23) · [Connected campaign](#connected-campaign-on-2026-12-23) · [Campaign recipients](#campaign-recipients-on-2026-12-23)
 - **2026-12-22** · [Filing policies](#filing-policies-on-2026-12-22) · [Field team retest](#field-team-retest-on-2026-12-22) · [Withdrawal and recovery](#withdrawal-and-recovery-on-2026-12-22) · [Matched comparisons](#what-if-the-squad-walks-away) · [Next tests](#recommended-next-tests)
 - **2026-12-21** · [Squad size study](#four-five-or-six-agents) · [Rescue and evacuation](#rescue-and-evacuation-retest-on-2026-12-21) · [Infiltration](#infiltration-return-trips-on-2026-12-21) · [Exits and search](#exit-and-search-retest-on-2026-12-21)
 - **2026-12-20** · [Pacing](#campaign-pacing-trials-on-2026-12-20) · [Pressure](#historical-campaign-pressure-run-on-2026-12-20) · [Baseline](#historical-baseline-on-2026-12-20)
+
+## A fleeing crowd on 2026-12-23
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The rule](../../decisions/0028-rules-consistency-fixes.md#7-a-crowd-running-away-is-news)
+
+Seeds 1–8 ran for 25 days each with the current pacing, 8 × 4 = 32 campaigns that took cases in each group. `pre-unrest` never counts who fled and keeps people standing in a hazard. It reproduces the pistol run below exactly.
+
+| | Wins | Defeats | Defeat rate | Agents dead | Final heat, all districts | Exposés | Inquiries |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Not counted (`pre-unrest`) | 685 | 88 | 88 / 773 = 11.4% | 62 | 6,064 | 173 | 180 |
+| Counted (`team`) | 665 | 107 | 107 / 772 = 13.9% | 67 | 6,759 | 170 | 169 |
+
+**Districts end about 11% hotter** (6,759 / 6,064 = 1.115), without more exposés or inquiries. The rule does not touch combat. The extra defeats come through hotter districts and different later cases, and 2.5 points is about 1.5 standard errors on samples this size, so it may be chance. The script never evacuates anyone to avoid the charge, which a person can. `FLED_PER_SCRUTINY` is the number to raise if missions feel too loud.
 
 ## One pistol on the patrol on 2026-12-23
 

@@ -31,6 +31,7 @@
 //! Use `motion` for a 30 fps inspection reel of moving scenery and damage.
 //! Use `fixtures` for before, midpoint and settled frames of five interactions.
 //! Use `profile` for CSV frame intervals (area, levels, view, samples, mean, median, p95 in ms).
+//! Add a section name to time only that one, for example `profile caisson`.
 //! The offscreen target keeps the capture size independent of display scaling.
 
 #[path = "calyx_landmarks_check/boulevards.rs"]
@@ -210,7 +211,7 @@ fn main() {
                 .before(bevy::ui::UiSystems::Focus),
         );
     } else if mode.as_deref() == Some("profile") {
-        profile::setup(&mut app);
+        profile::setup(&mut app, args.next().as_deref());
     } else if matches!(
         mode.as_deref(),
         Some(
