@@ -65,13 +65,13 @@ Each faction has a building style, an emblem and a form colour, so its property 
 | Panorama | Screens everywhere; a broadcast hall like an opera house | An open eye in a frame | Bright cyan |
 | Skyward | No buildings of its own: chalked eyes and graffiti on others' walls, open-air gatherings at the Rim | An eye with no lid, looking up | Chalk white on any colour |
 | Founders' Reserve | A vault-bank with a columned front and no windows; bonds and seals | A keystone | Black and gold |
-| The agency | The inherited founding-era office: brass, card catalogues, sealed doors; the new Bureau of Civic Assurance logo stuck over the old Office of Civic Continuity crest | Old crest: a lamp under a dome. New logo: a tick in a circle. VIGIL: a closed eye under a flame | Manila; redaction black |
+| The agency | The inherited founding-era office: brass, card catalogues, sealed doors; the new Bureau of Civic Assurance logo stuck over the old Office of Civic Continuity crest | Old crest: a rising sun over a fluted tower, as on the archive seal. New logo: a tick in a circle. VIGIL: a closed eye under a flame | Manila; redaction black |
 
 The agency's two crests are the cover-up in one image: the new logo is pasted over the old one, and in act 2 the player learns what the old one meant.
 
 **The office is a house in a hall, with the dig below it.** VIGIL's building keeps the civic Art Deco of the [VIGIL studies](../../art/concepts/README.md#vigil): travertine, fluted piers, green tile and brass. It stands on the floor of a founding-era undercity hall, so stripped classical concrete surrounds it instead of sky. Below it, each dug level is older, taller and plainer, and the finish wears back to bare founding concrete. The sealed archive door waits at the bottom. This follows the [proposed digging amendment](../decisions/0033-city-sites-and-restoration.md#amendment-2026-12-23-digging-down-proposed).
 
-**VIGIL has a third mark:** a closed eye under a flame, on manila (Clement, 2026-12-23). It draws the motto *So that the city may sleep.* Use it on internal files, the ledger and the radio. Outgoing letters keep the Bureau's tick. Keep the lamp crest for the old office, so that it still means something when the archive opens. Panorama, Skyward and the Window all have open eyes; VIGIL's is the only closed one.
+**VIGIL has a third mark:** a closed eye under a flame, on manila (Clement, 2026-12-23). It draws the motto *So that the city may sleep.* Use it on internal files, the ledger and the radio. Outgoing letters keep the Bureau's tick. Keep the sun-and-tower crest for the old office, so that it still means something when the archive opens. Panorama, Skyward and the Window all have open eyes; VIGIL's is the only closed one.
 
 ## Symbols and crests
 
@@ -275,7 +275,6 @@ Short briefs for new studies. Each names what the image must prove. Write each a
 
 ## Open
 
-- The archive seal in the VIGIL studies shows a rising sun over a fluted tower, while the old office's crest is described as a lamp under a dome. Pick one, so the act 2 reveal shows the mark players saw on the door.
 
 - The faction colours above are guesses. The built colours have had a [colour-vision check](#symbols-and-crests); the squad and the UX overlays still need one.
 - How much paperwork the city map can take before it slows triage: a readable map comes first.

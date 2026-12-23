@@ -57,16 +57,16 @@ The first playable part of [0017](0017-headquarters-and-outposts.md) gives the o
 Proposed, not built. Clement asked to keep the house as it looks in the [restored study](../../art/concepts/vigil/restored-v1-agy.jpg), move the sealed archive underground, and make the office extend much further below ground. The choices below that he has not made yet are marked as such and are easy to change.
 
 - **The house stands in a hall.** The office keeps its building: its roofline, its three floors and its rooms. It stands on the floor of a founding-era undercity hall, with stripped classical concrete around and above it instead of sky. It is underground relative to the garden city, but reads as a building on its own street.
-- **The archive moves to the bottom.** The ground floor's right bay no longer holds the sealed archive. It becomes the Caretaker's office (a guess, open below), where the archive keys are kept.
+- **The archive moves to the bottom.** The ground floor's right bay no longer holds the sealed archive. It becomes the Caretaker's office, where the archive keys are kept (Clement, 2026-12-24, "for now").
 - **Digging is the progression.** Below the house, the agency digs one level at a time, as a work order for the same crew, with a cost and days like a room. Each level is deeper, older, taller and plainer than the one above, so the finish wears back to bare founding concrete (ADR 0017: deeper means older and closer to the horror). The current four basement rooms keep their places in the house.
 - **The player chooses what most levels become.** A dug level has bays, and the player assigns each bay a room type, such as more quarters, another workshop or a larger containment. This is the coordinator's recommendation, written as a proposal: Clement agreed to go ahead but has not picked between chosen and fixed levels.
 - **A few levels are fixed story levels.** These come at set depths on the way down, for example a founding records stack that holds evidence and an old Veil maintenance gallery. The last of them is the sealed archive door.
 - **Reaching the archive is not opening it.** Digging reaches the door; the archive's cipher research (ADR 0016) opens it. So the player sees the door long before act 2 and works toward it in two ways.
 - **The sealed lift stays.** It runs down past the dug levels and hints at what lies below the archive.
 
-Placeholder sizes to playtest: three bays a level, the archive door at the fourth dug level, each level costing more and taking longer than the last.
+Placeholder sizes to playtest: three bays a level and each level costing more and taking longer than the last. The archive door is at the fourth dug level (Clement, 2026-12-24, "for now").
 
-Open: what replaces the archive on the ground floor; how many levels and story levels there are; whether deeper rooms are worth more (more containment places, faster research) or only cost more; whether the house's basement rooms move into dug levels.
+Open: how many levels and story levels there are; whether deeper rooms are worth more (more containment places, faster research) or only cost more; whether the house's basement rooms move into dug levels.
 
 ## Consequences
 
