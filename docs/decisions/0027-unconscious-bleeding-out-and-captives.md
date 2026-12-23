@@ -181,7 +181,7 @@ Clement (2026-12-23) asked for capture to be built, starting with knocking out a
 
 - **Subdue** is the baton hit: the ordinary melee roll, 2 AP, 3 damage, non-lethal. A hit that takes the last hit point leaves the enemy unconscious. Another hit on an unconscious enemy restarts its wake count. It works on every enemy kind, and a Bulwark's front plate stops it as it stops a knife.
 - **Restrain** costs 1 AP next to an unconscious enemy and keeps it down until the mission ends.
-- **Proposed: every agent carries the baton as well as the knife until loadouts exist.** Section 7 gives it to one soldier in place of the knife. There is no loadout to choose that soldier with, and fixing it to one agent would leave squads without that agent unable to capture anyone. The unarmed strike waits for loadouts too, because an agent with a baton has no use for it.
+- **Every agent carries the baton as well as the knife until loadouts exist** (Clement, 2026-12-23). Section 7 gives it to one soldier in place of the knife. There is no loadout to choose that soldier with, and fixing it to one agent would leave squads without that agent unable to capture anyone. The unarmed strike waits for loadouts too, because an agent with a baton has no use for it.
 - **A restrained Silt stops drying,** as section 2 proposed. An unconscious one still dries out, and dies if it runs out of turns.
 - **An unconscious Stoker** neither heals nor vents. It starts again if it wakes.
 - **A plain click never kills an unconscious enemy.** It restrains one within reach. Killing it takes the Melee or shot order from the tile menu.
