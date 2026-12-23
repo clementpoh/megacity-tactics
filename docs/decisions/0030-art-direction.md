@@ -24,6 +24,10 @@ Public signs and the Senate use **Daymark**. Residents call the dome the **Canop
 
 The player sees the city’s pride in its daylight long before learning where it comes from. Keep **Project CALYX**, the **Office of Civic Continuity** and the **Veil** in the founding records for the [Act 2 reveal](../design/narrative/story.md#the-founding-secret). The old crest can appear earlier without the office’s name.
 
+## Symbols (agreed 2026-12-23)
+
+The backing shape of a symbol says what kind of thing it is, and every faction has a round crest. VIGIL's own mark is a closed eye under a flame, separate from the Bureau's tick and the old office's lamp under a dome. Colour never identifies an owner by itself. Details are in the [art direction](../design/art-direction.md#symbols-and-crests).
+
 ## Consequences
 
 - The picked Strata v3 study needs a retake for the founding band (see `docs/design/art-direction.md`).
