@@ -285,21 +285,7 @@ pub(super) fn model(style: Architecture) -> Mesh {
             }
         }
         Residential => return residence::shelf(),
-        Arcade => {
-            m.drum(up(0.67), 0.21, 0.28, 0.13, 12, COPPER);
-            for i in 0..7 {
-                m.drum(
-                    up(0.79) + radial(i as f32 * 0.9) * 0.18,
-                    0.086,
-                    0.062,
-                    0.138,
-                    8,
-                    if i % 2 == 0 { LIGHT } else { CLAY },
-                );
-            }
-            m.disk(up(0.88), 0.102, 0.12, LIME);
-            m.block(v(0.32, 0.71, 0.22), v(0.12, 0.02, 0.4), 0.21, STONE);
-        }
+        Arcade => return market::counter(),
     }
     m.mesh()
 }

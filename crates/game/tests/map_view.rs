@@ -692,3 +692,52 @@ fn residence_key_stays_on_the_tray_and_leaves_with_the_shelf_in_both_wings() {
     }
     assert_eq!(wings, 2);
 }
+
+#[test]
+fn pump_street_scale_loses_and_recovers_both_moving_parts_with_the_counter() {
+    use megacity_tactics::{
+        CellPos,
+        battle_view::BattleSim,
+        playtest::{self, ScalePart},
+    };
+    let (_, mut plan) = playtest::sections()
+        .find(|(name, _)| *name == "market")
+        .unwrap();
+    let mut wings = 0;
+    for site in sim::sites::Building::Market.locations() {
+        wings += 1;
+        plan.location = site;
+        let mut sim = BattleSim::new(plan.start());
+        sim.launch(plan);
+        let grid = sim.start().grid().clone();
+        let mut app = map_app(grid.clone());
+        app.register_required_components::<Mesh3d, Visibility>();
+        app.insert_resource(sim);
+        let parts = |world: &mut World| {
+            let mut found = [0; 2];
+            for (part, parent) in world.query::<(&ScalePart, &ChildOf)>().iter(world) {
+                assert_eq!(
+                    world.get::<CellPos>(parent.parent()).unwrap().0,
+                    site.reception()
+                );
+                found[match part {
+                    ScalePart::Needle => 0,
+                    ScalePart::Receipt => 1,
+                }] += 1;
+            }
+            found
+        };
+        app.update();
+        assert_eq!(parts(app.world_mut()), [1, 1]);
+        app.world_mut()
+            .resource_mut::<MapGrid>()
+            .0
+            .damage(site.reception(), 100);
+        app.update();
+        assert_eq!(parts(app.world_mut()), [0, 0]);
+        app.world_mut().resource_mut::<MapGrid>().0 = grid;
+        app.update();
+        assert_eq!(parts(app.world_mut()), [1, 1]);
+    }
+    assert_eq!(wings, 2);
+}
