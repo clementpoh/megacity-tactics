@@ -15,7 +15,11 @@ fn recognition(helper: SoldierId, helped: Helped) -> String {
 }
 
 impl Layout {
-    fn sheet(&self, commands: &mut Commands, build: impl FnOnce(&mut ChildSpawnerCommands)) {
+    pub(super) fn sheet(
+        &self,
+        commands: &mut Commands,
+        build: impl FnOnce(&mut ChildSpawnerCommands),
+    ) {
         let width = (self.size.x - self.margin * 2.).min(630.);
         commands
             .spawn((

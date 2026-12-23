@@ -1,6 +1,7 @@
 //! Exercise the dispatched isolation wing, including extraction and replay.
 #[path = "../examples/campaign_balance/orders.rs"]
 mod orders;
+use sim::catalogue::{Card, Entry, Fact};
 use sim::{
     battle::{Outcome, UnitKind, VATBORN_HP, VATBORN_VALUE},
     city::{Campaign, CityError, CityEvent, ESCAPE_DAY, Research, STUDY_COST, SpecimenChoice},
@@ -106,6 +107,18 @@ fn cleared_wing_offers_exactly_one_body_and_the_lab_can_file_u3() {
     assert_eq!(c.study_vatborn(), Err(CityError::NoSample));
     assert!(c.wait().unwrap().contains(&CityEvent::VatbornCatalogued));
     assert_eq!(c.vatborn_research(), Research::Complete(d));
+    // The team met it in the wing, and the study names its owner on the card.
+    let card = |c: &Campaign| {
+        let mut known = c.catalogue().into_iter();
+        known.find(|e| e.card == Card::Vatborn).expect("seen")
+    };
+    let finding = |e: &Entry| {
+        e.lines
+            .iter()
+            .any(|l| l.fact == Fact::AmarantLoss(VATBORN_VALUE))
+    };
+    assert_eq!(card(&c).file.expect("reported").defeated, 1);
+    assert!(finding(&card(&c)) && !finding(&card(&give)));
     assert_eq!(c.heat_research(), Research::Missing);
     assert_eq!(c.study_vatborn(), Err(CityError::NoSample));
 }

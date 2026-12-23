@@ -50,6 +50,7 @@ fn sample_report() -> MissionReport {
         .collect();
     MissionReport {
         assistance: vec![],
+        encounters: Default::default(),
         field: None,
         soldiers,
         outcome: Some(Outcome::SquadWon),

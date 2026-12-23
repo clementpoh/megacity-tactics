@@ -14,6 +14,7 @@ pub use bulwark::{BULWARK_HP, BULWARK_SEED, BULWARK_VALUE, bulwark_study};
 pub use vatborn::{VATBORN_HP, VATBORN_SEED, VATBORN_VALUE, vatborn_study};
 mod casualties;
 mod encoding;
+mod encounters;
 mod footprint;
 pub mod rescue;
 pub mod withdrawal;
@@ -642,6 +643,7 @@ pub struct Battle {
     taps: Option<taps::Encounter>,
     withdrawal: Option<withdrawal::Withdrawal>,
     trial: Option<trial::Trial>,
+    encounters: crate::catalogue::Encounters,
     pub(crate) amphibious_silt: bool,
     pub(crate) impact_rules: ImpactRules,
     pub(crate) pressure: Option<crate::pressure::Conditions>,
@@ -716,6 +718,7 @@ impl Battle {
             taps: None,
             withdrawal: None,
             trial: None,
+            encounters: Default::default(),
             amphibious_silt: true,
             impact_rules: ImpactRules::Current,
             pressure: None,
@@ -1225,6 +1228,8 @@ impl Battle {
                 before[i] = mover.pos;
             }
             self.scout(grid, initial);
+            // A creature shot on the way in was still seen.
+            self.record_sightings(grid);
             // Resolve each watcher against the terrain left by the previous shot.
             // Defer advancing a killed mover's turn until damage has settled.
             let mut watchers: Vec<_> = self
@@ -1307,6 +1312,7 @@ impl Battle {
         self.observe(grid);
         self.scout(grid, initial);
         self.observe_organ(grid);
+        self.record_sightings(grid);
         Ok(effects)
     }
 
@@ -2408,7 +2414,11 @@ impl Battle {
         }
         self.drop_agent(id);
         self.drop_register(id);
-        let loss = match self.unit(id).map(Unit::kind) {
+        let kind = self.unit(id).map(Unit::kind);
+        if let Some(kind) = kind {
+            self.encounters.defeat(kind);
+        }
+        let loss = match kind {
             Some(UnitKind::Bulwark) => BULWARK_VALUE,
             Some(UnitKind::Vatborn) => VATBORN_VALUE,
             _ => 0,

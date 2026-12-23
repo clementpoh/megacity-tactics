@@ -3,7 +3,7 @@
 
 use sim::{
     ap::UNITS_PER_AP,
-    catalogue::{Card, Fact, Subject},
+    catalogue::{Card, Fact, Learned, Subject},
     ranged::ShotMode,
 };
 use std::{
@@ -30,7 +30,7 @@ const INTRO: &str = "# Rules reference
 
 **Generated from the simulation, so do not edit it by hand.** After changing a number or a card, run `cargo run -p sim --example reference`. A test fails while this page is out of date.
 
-This page says what the numbers are now, **including spoilers**. Each card links to the decision record that explains why. The last column is the row in the [rules ledger](implemented.md) that names the code and its test.
+This page says what the numbers are now, **including spoilers**. Each card links to the decision record that explains why. **On the player's card** says what adds the line to the in-game Catalogue. The last column is the row in the [rules ledger](implemented.md) that names the code and its test.
 
 Ordinary human enemies have no card yet. The [Catalogue design](interface/catalogue.md#first-version) lists what may come next.
 ";
@@ -48,13 +48,18 @@ fn page() -> io::Result<String> {
             let number = card.decision();
             let _ = write!(
                 out,
-                "\n### {}\n\n[ADR {number}](../decisions/{})\n\n| Fact | Value | Rule |\n| --- | --- | --- |\n",
+                "\n### {}\n\n[ADR {number}](../decisions/{})\n\n| Fact | Value | On the player's card | Rule |\n| --- | --- | --- | --- |\n",
                 name(card),
                 record(number)?
             );
             for line in card.lines() {
                 let (label, value) = words(line.fact);
-                let _ = writeln!(out, "| {label} | {value} | {} |", line.rule);
+                let _ = writeln!(
+                    out,
+                    "| {label} | {value} | {} | {} |",
+                    earned(card, line.learned),
+                    line.rule
+                );
             }
         }
     }
@@ -67,6 +72,17 @@ fn record(number: &str) -> io::Result<String> {
         .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
         .find(|name| name.starts_with(&format!("{number}-")))
         .ok_or_else(|| io::Error::other(format!("no decision record {number}")))
+}
+
+fn earned(card: Card, learned: Learned) -> String {
+    let defeats = card.experience();
+    match learned {
+        Learned::Issued => "Day one".into(),
+        Learned::Sight => "On sight".into(),
+        Learned::Experience => format!("{defeats} defeated"),
+        Learned::Study => "Study".into(),
+        Learned::ExperienceOrStudy => format!("{defeats} defeated or study"),
+    }
 }
 
 fn name(card: Card) -> &'static str {

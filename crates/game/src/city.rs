@@ -375,7 +375,9 @@ fn city_keys(
                             OfficePage::Memorial(i / hud::MEMORIAL_PAGE)
                         })
                 }
-                (Screen::Office, OfficePage::Memorial(_)) => selection.office = OfficePage::Roster,
+                (Screen::Office, OfficePage::Memorial(_) | OfficePage::Catalogue(_)) => {
+                    selection.office = OfficePage::Roster
+                }
                 (Screen::Office, OfficePage::Person(_)) => selection.office = OfficePage::Roster,
                 _ => selection.screen = Screen::Map,
             }
@@ -386,6 +388,10 @@ fn city_keys(
         if selection.screen == Screen::Office {
             if click == Some(Action::Memorial) {
                 selection.office = OfficePage::Memorial(0);
+                return;
+            }
+            if let Some(Action::Catalogue(card)) = click {
+                selection.office = OfficePage::Catalogue(card);
                 return;
             }
             if let Some(Action::History(id, page)) = click {
@@ -423,6 +429,9 @@ fn city_keys(
                             .max(1);
                         let step = if next { 1 } else { pages - 1 };
                         OfficePage::History(id, (page + step) % pages)
+                    }
+                    OfficePage::Catalogue(card) => {
+                        OfficePage::Catalogue(hud::adjacent_card(&city.campaign, card, next))
                     }
                     OfficePage::Person(id) => hud::adjacent_file(&city.campaign, id, next),
                     OfficePage::Roster if previous => {
@@ -973,6 +982,12 @@ mod tests {
         app.world_mut()
             .resource_mut::<ButtonInput<MouseButton>>()
             .reset_all();
+    }
+
+    fn hud_text(app: &mut App) -> Vec<String> {
+        let world = app.world_mut();
+        let mut text = world.query::<&Text>();
+        text.iter(world).map(|t| t.0.clone()).collect()
     }
 
     #[test]
@@ -1579,6 +1594,7 @@ mod tests {
     #[test]
     fn vatborn_custody_and_research_survive_filing_and_reload() {
         use sim::battle::{Command, Outcome, Side};
+        use sim::catalogue::Card;
         use sim::city::{Research, SpecimenChoice};
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("escape.json");
@@ -1726,6 +1742,38 @@ mod tests {
             campaign(&finished).vatborn_research(),
             Research::Complete(d)
         );
+
+        // The replayed journal rebuilds the card, with the laboratory's line on it.
+        let mut reader = load();
+        assert_eq!(
+            campaign(&reader).catalogue(),
+            campaign(&finished).catalogue()
+        );
+        click(&mut reader, Action::Office);
+        let first = hud_text(&mut reader);
+        assert!(!first.iter().any(|t| t.contains("Bulwark")));
+        click(&mut reader, Action::Catalogue(Card::Vatborn));
+        let page = hud_text(&mut reader);
+        for line in [
+            "Vatborn",
+            "1 defeated",
+            "Haymaker",
+            "FROM THE LABORATORY",
+            "House Amarant",
+        ] {
+            assert!(page.iter().any(|t| t.contains(line)), "{line} in {page:?}");
+        }
+        for unearned in ["Bulwark", "Window", "Stoker"] {
+            assert!(!page.iter().any(|t| t.contains(unearned)), "{unearned}");
+        }
+        click(&mut reader, Action::Next);
+        assert!(
+            !hud_text(&mut reader)
+                .iter()
+                .any(|t| t.contains("1 defeated"))
+        );
+        click(&mut reader, Action::Back);
+        assert_eq!(hud_text(&mut reader), first);
 
         review_bulwark(&mut load(), true);
 

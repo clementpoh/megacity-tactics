@@ -21,6 +21,7 @@ use sim::scrutiny::{Band, PRESS_ARRIVES};
 fn report(plan: &sim::city::MissionPlan, heat_added: u32, cover_up_cost: u32) -> MissionReport {
     MissionReport {
         assistance: vec![],
+        encounters: Default::default(),
         field: None,
         soldiers: plan
             .lineup

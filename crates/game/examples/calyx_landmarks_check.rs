@@ -6,6 +6,7 @@
 //! Use `boulevards` for a 14-second city flyover at 30 fps.
 //! Use `disclosure` with a fresh directory for the filing desk and its final record.
 //! Use `title` with a fresh output directory for the menu, settings and first tram stop.
+//! Use `catalogue` for the card catalogue with nothing met, then with full creature cards.
 //! Use `playtests` for city and trial controls, including a remapped shortcut.
 //! Use `amarant` to see the Glasshouse deployment and both terrain views.
 //! Use `areas` instead for one front section per area in registry order.
@@ -30,6 +31,8 @@
 mod boulevards;
 #[path = "calyx_landmarks_check/caisson.rs"]
 mod caisson;
+#[path = "calyx_landmarks_check/catalogue.rs"]
+mod catalogue;
 #[path = "calyx_landmarks_check/glasshouse.rs"]
 mod glasshouse;
 #[path = "calyx_landmarks_check/motion.rs"]
@@ -131,7 +134,14 @@ fn main() {
     })
     .add_plugins(ResultsPlugin)
     .insert_resource(prototype_faction_names());
-    if mode.as_deref() == Some("morning-shift") {
+    if mode.as_deref() == Some("catalogue") {
+        app.add_plugins(CityPlugin).add_systems(
+            PreUpdate,
+            catalogue::drive
+                .after(bevy::input::InputSystems)
+                .before(bevy::ui::UiSystems::Focus),
+        );
+    } else if mode.as_deref() == Some("morning-shift") {
         app.add_plugins(megacity_tactics::battle_view::MorningShiftPlugin)
             .add_systems(PreUpdate, morning_shift.after(bevy::input::InputSystems));
     } else if matches!(mode.as_deref(), Some("two-taps" | "third-shift")) {

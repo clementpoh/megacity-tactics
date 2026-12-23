@@ -10,6 +10,7 @@ use crate::results::{FactionNames, MissionResults};
 use bevy::prelude::*;
 use sim::sites::Building;
 mod files;
+pub(super) use files::adjacent_card;
 use sim::soldiers::SoldierId;
 use sim::{
     city::{Campaign, CityEvent, District},
@@ -49,6 +50,7 @@ pub(super) enum OfficePage {
     Roster,
     Knacks,
     Memorial(usize),
+    Catalogue(sim::catalogue::Card),
     Person(SoldierId),
     History(SoldierId, usize),
 }
@@ -113,6 +115,7 @@ pub(super) enum Action {
     Toggle(SoldierId),
     Deploy,
     Memorial,
+    Catalogue(sim::catalogue::Card),
     History(SoldierId, usize),
     Personnel(SoldierId),
     Roster,
@@ -1197,6 +1200,10 @@ pub(super) fn show_city(
     if selection.screen == Screen::Office {
         if let OfficePage::Memorial(page) = selection.office {
             ui.memorial(&mut commands, &city.campaign, page);
+            return;
+        }
+        if let OfficePage::Catalogue(card) = selection.office {
+            ui.catalogue(&mut commands, &city.campaign, card);
             return;
         }
         if let OfficePage::History(id, page) = selection.office {
