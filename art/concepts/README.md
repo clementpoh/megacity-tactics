@@ -55,6 +55,16 @@ The [lift junction studies](caisson/README.md) follow the night shift from the l
 
 The [residential tower studies](east-apartments/README.md) follow a breakfast delivery to a vacant flat. Compare the landing at eye level, the tea tray up close and the shared hall from the tactical camera.
 
+## VIGIL
+
+| Study | Reference for the [playable office](../../docs/design/campaign.md#headquarters) |
+| --- | --- |
+| [First day](vigil/first-day-v1-agy.jpg) | The ribbed counter, pigeonholes, high windows and brass lines in the terrazzo. |
+| [Restored](vigil/restored-v1-agy.jpg) | Six wide bays under a flat crown with sloping wings. The fluted arches, coffered ceiling and three stone footings stay in place through construction. The workshop has warm light, the lab a pale wash and the tanks a turquoise glow. |
+| [Archive](vigil/archive-v1-agy.jpg) | The sunburst and red seal should read even from the ledger. The door stays closed. |
+
+The first painting supplied the colour and architecture reference for both later studies. The game builds the rooms in 3D. Run `cargo run --example calyx_landmarks_check -- /tmp/vigil 1440 810 vigil` to photograph the ledger, work in progress, completed rooms and the bunk after Orchard Row.
+
 ## Faction headquarters
 
 Start with the Hub. The three institutions share a plaza, so compare them in one view. The other groups are visual comparisons. Their pairings do not assign districts or imply that both buildings share a site. The [landmark designs](../../docs/design/factions.md#headquarters) and [ADR 0031](../../docs/decisions/0031-faction-landmarks.md) describe what each shape should communicate.

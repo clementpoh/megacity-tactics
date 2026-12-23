@@ -3,7 +3,7 @@ use super::*;
 mod personnel;
 mod returnees;
 mod squad;
-use crate::city::{landmarks, skyline};
+use crate::city::{landmarks, office, skyline};
 use sim::{battle::Outcome, sites::Area};
 
 const STOCK: Color = Color::srgb(0.97, 0.93, 0.81);
@@ -462,11 +462,7 @@ impl Layout {
             position_type: PositionType::Absolute,
             top: px(self.margin),
             right: px(self.margin),
-            width: px(if knacks {
-                (self.size.x - (self.size.x * 0.31).clamp(265., 372.) - 3. * self.margin).min(506.)
-            } else {
-                (self.size.x * 0.32).clamp(278., 352.)
-            }),
+            width: px(office::staff_width(self.size, knacks, self.margin)),
             padding: UiRect::all(px(if self.size.y < 640. { 9 } else { 14 })),
             border: UiRect::top(px(6)),
             ..column(if knacks || self.size.y < 640. { 3. } else { 6. })
@@ -596,7 +592,7 @@ impl Layout {
     fn knack_profiles(&self, p: &mut ChildSpawnerCommands, roster: &sim::soldiers::Roster) {
         use sim::soldiers::{KNACK_CAP, Knack};
         let short = self.size.y < 620.;
-        let compact = self.size.x < 815.;
+        let compact = self.size.x < 1200.;
         let name_width = if compact { 95. } else { 136. };
         let name = || Node {
             width: px(name_width),
@@ -821,6 +817,38 @@ impl Layout {
         rule(p);
     }
 
+    pub(super) fn rooms(&self, commands: &mut Commands, c: &Campaign, index: usize) {
+        let title = office::caption(c, index);
+        let width = (self.size.x - 2. * self.margin).min(790.);
+        commands
+            .spawn(plate(Node {
+                bottom: px(self.margin),
+                left: px((self.size.x - width) * 0.5),
+                width: px(width),
+                padding: UiRect::all(px(8)),
+                justify_content: JustifyContent::SpaceBetween,
+                ..row(4.)
+            }))
+            .with_children(|p| {
+                self.button(p, Action::Previous, "‹");
+                p.spawn(column(2.)).with_children(|p| {
+                    p.spawn(self.label(
+                        format!(
+                            "VIGIL    /    {:02}    OF    {:02}",
+                            index + 1,
+                            office::VIEWS
+                        ),
+                        12.,
+                        GOLD,
+                        true,
+                    ));
+                    p.spawn(self.label(title, if self.small { 15. } else { 18. }, WHITE, true));
+                });
+                self.button(p, Action::Next, "›");
+                self.button(p, Action::Back, "Ledger");
+            });
+    }
+
     pub(super) fn office(&self, commands: &mut Commands, city: &CityLayer, knacks: bool) {
         use sim::headquarters::{Room, RoomStatus};
         let c = &city.campaign;
@@ -837,7 +865,7 @@ impl Layout {
                     position_type: PositionType::Absolute,
                     top: px(m),
                     left: px(m),
-                    width: px((self.size.x * 0.31).clamp(265., 372.)),
+                    width: px(office::ledger_width(self.size)),
                     padding: UiRect::all(px(if short { 10. } else { 18. })),
                     border: UiRect::top(px(6)),
                     ..column(if short {
@@ -860,7 +888,19 @@ impl Layout {
                 } else {
                     p.spawn(self.label("VIGIL  /  So that the city may sleep.", 14., SEAL, true));
                 }
-                p.spawn(self.label("Restoration ledger", 24., INK, true));
+                p.spawn(Node {
+                    justify_content: JustifyContent::SpaceBetween,
+                    ..row(4.)
+                })
+                .with_children(|p| {
+                    p.spawn(self.label(
+                        "Restoration ledger",
+                        if self.size.x < 1100. { 17. } else { 21. },
+                        INK,
+                        true,
+                    ));
+                    self.button(p, Action::Rooms, "Tour");
+                });
                 p.spawn(self.label(
                     format!(
                         "Day {} · Funding {} · +{} daily · Base fee {}",

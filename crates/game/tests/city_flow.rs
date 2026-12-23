@@ -2066,3 +2066,46 @@ fn v22_waits_keep_existing_calls_before_the_vatborn_escape() {
     assert!(escape(&game));
     assert_eq!(city(&game).campaign, city(&load()).campaign);
 }
+
+#[test]
+fn vigil_tour_pages_through_the_live_rooms_without_advancing_the_campaign() {
+    use sim::headquarters::Room;
+    let mut app = app();
+    app.world_mut()
+        .resource_mut::<CityLayer>()
+        .campaign
+        .restore(Room::Workshop)
+        .unwrap();
+    let before = city(&app).campaign.clone();
+    let shows = |app: &mut App, name: &str| {
+        app.world_mut()
+            .query::<&Text>()
+            .iter(app.world())
+            .any(|t| t.as_str().contains(name))
+    };
+    tap(&mut app, KeyCode::KeyB);
+    tap(&mut app, KeyCode::Enter);
+    assert!(!shows(&mut app, "Restoration ledger"));
+    tap(&mut app, KeyCode::ArrowLeft);
+    assert!(shows(&mut app, "Needs Laboratory"));
+    for title in [
+        "Headquarters",
+        "Dispatch",
+        "Seal intact",
+        "Awaiting restoration",
+        "Work in progress",
+        "Needs Quarters",
+        "Needs Laboratory",
+        "Headquarters",
+    ] {
+        tap(&mut app, KeyCode::ArrowRight);
+        assert!(shows(&mut app, title), "missing {title}");
+        assert!(!shows(&mut app, "CALYX"));
+        assert!(!shows(&mut app, "Office of Civic Continuity"));
+    }
+    tap(&mut app, KeyCode::Space);
+    tap(&mut app, KeyCode::Digit1);
+    tap(&mut app, KeyCode::Escape);
+    assert!(shows(&mut app, "Restoration ledger"));
+    assert_eq!(city(&app).campaign, before);
+}
