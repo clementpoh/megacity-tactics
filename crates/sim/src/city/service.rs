@@ -135,6 +135,26 @@ pub struct ServiceEntry {
 }
 
 impl ServiceEntry {
+    /// A missing colleague remains an open case until death or recovery.
+    /// Legacy reports used a missing return record only for confirmed deaths.
+    pub fn is_loss(&self) -> bool {
+        match self.event {
+            ServiceEvent::Mission {
+                fate: Some(Fate::Dead),
+                ..
+            }
+            | ServiceEvent::Recovery {
+                fate: Fate::Dead, ..
+            } => true,
+            ServiceEvent::Mission {
+                fate: None,
+                service,
+                ..
+            } => service.after().is_none(),
+            _ => false,
+        }
+    }
+
     pub fn earned(self) -> impl Iterator<Item = Knack> {
         Knack::ALL.into_iter().filter(move |&k| {
             matches!(self.event, ServiceEvent::Mission { service, .. }
@@ -287,36 +307,20 @@ impl Casebook {
 
 impl Campaign {
     pub fn history(&self, agent: SoldierId) -> impl DoubleEndedIterator<Item = ServiceEntry> + '_ {
-        self.casebook.entries.iter().copied().filter(move |e| {
+        self.service_entries().filter(move |e| {
             e.agent == agent
                 || matches!(e.event,
                 ServiceEvent::Help { helped, .. } if helped.beneficiary() == agent)
         })
     }
 
-    /// A missing colleague remains an open case until death or recovery.
-    /// Legacy reports used a missing return record only for confirmed deaths.
+    /// Entries in filing order, including hires and losses on the same day.
+    pub fn service_entries(&self) -> impl DoubleEndedIterator<Item = ServiceEntry> + '_ {
+        self.casebook.entries.iter().copied()
+    }
+
     pub fn memorial(&self) -> impl DoubleEndedIterator<Item = ServiceEntry> + '_ {
-        self.casebook
-            .entries
-            .iter()
-            .rev()
-            .copied()
-            .filter(|entry| match entry.event {
-                ServiceEvent::Mission {
-                    fate: Some(Fate::Dead),
-                    ..
-                }
-                | ServiceEvent::Recovery {
-                    fate: Fate::Dead, ..
-                } => true,
-                ServiceEvent::Mission {
-                    fate: None,
-                    service,
-                    ..
-                } => service.after().is_none(),
-                _ => false,
-            })
+        self.service_entries().rev().filter(ServiceEntry::is_loss)
     }
 
     /// Show a single optional offer on a personal call. The most recent case

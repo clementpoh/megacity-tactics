@@ -179,6 +179,7 @@ fn plate(node: Node) -> impl Bundle {
 }
 
 struct Layout {
+    portraits: crate::portraits::Portraits,
     icons: crate::knack_icons::KnackIcons,
     keys: crate::controls::Bindings,
     size: Vec2,
@@ -917,6 +918,7 @@ pub(super) fn show_city(
     trial: Option<Res<super::PlayingTrial>>,
     panels: Query<Entity, With<CityPanel>>,
     icons: Res<crate::knack_icons::KnackIcons>,
+    portraits: Res<crate::portraits::Portraits>,
     server: Option<Res<AssetServer>>,
     fonts: Option<Res<Assets<Font>>>,
     mut last: Local<Option<(Vec2, bool)>>,
@@ -953,6 +955,7 @@ pub(super) fn show_city(
             .unwrap_or_default()
     };
     let ui = Layout {
+        portraits: portraits.assigned(&city.campaign),
         icons: icons.clone(),
         keys: bindings.clone(),
         size,

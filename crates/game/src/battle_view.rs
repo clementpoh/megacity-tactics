@@ -506,13 +506,17 @@ pub(crate) fn seat_name(id: UnitId, search: Option<sim::orchard::Search>) -> Str
 }
 
 /// Resolve from the dispatch, even after the agent has left the turn queue.
-pub(crate) fn field_name(battle: &Battle, id: UnitId) -> String {
-    let person = if id == sim::battle::withdrawal::SURVIVOR {
+fn field_identity(battle: &Battle, id: UnitId) -> Option<sim::soldiers::SoldierId> {
+    if id == sim::battle::withdrawal::SURVIVOR {
         battle.survivor()
     } else {
         battle.lineup().and_then(|l| l.at(id)).map(|s| s.id)
-    };
-    person.map_or_else(|| seat_name(id, battle.objective().search()), |s| s.name())
+    }
+}
+
+pub(crate) fn field_name(battle: &Battle, id: UnitId) -> String {
+    field_identity(battle, id)
+        .map_or_else(|| seat_name(id, battle.objective().search()), |s| s.name())
 }
 
 pub(crate) use hud::morning;
@@ -1354,6 +1358,7 @@ impl Plugin for BattlePlugin {
             .init_resource::<CombatPlayback>()
             .init_resource::<ShotHover>()
             .init_resource::<crate::knack_icons::KnackIcons>()
+            .init_resource::<crate::portraits::Portraits>()
             .init_resource::<FactionNames>()
             .init_resource::<CombatLogExpanded>()
             .init_resource::<hud::HudInput>()

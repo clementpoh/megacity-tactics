@@ -1,0 +1,40 @@
+{
+  "created": "2026-12-23T02:13:37+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.2",
+  "tool": "generate_image",
+  "prompt_file": "art/portraits/recruits-h.txt",
+  "prompt_sha256": "af99b5136da3634ca4ecaa9d1d0725dd6f21984953282e27d54c2eb4556d8d3d",
+  "prompt": "Use: portrait icons for a fictional civic rescue team.\nRequest: Paint 6 distinct adult people, helmets off. Arrange equal, borderless square portraits in three columns and two rows, overall landscape 3:2. Each wears the same practical dark navy ribbed high-neck undersuit with broad matte ivory ceramic shoulder plates, charcoal straps and small brushed steel buckles.\nComposition: Fill each square with a centred head and shoulders, hair to chin spanning three quarters of its height, collar and both shoulder tops visible. Leave a little room over every head. Align eyes across the row with slight natural variations in head angle looking towards us. Each square has its own backdrop.\nCharacter direction: Everyday working adults, as if painted from local municipal staff portraits. Reflect each individual’s own city through contemporary everyday grooming. A variety of faces, skin textures, jaw shapes and builds. Candid, unretouched, visually distinct at small scale. All bareheaded, natural hair visible. The occupations inform character only. Everyone wears the same uniform.\nUpper left: Korean woman, 40, a transit supervisor from Busan. Prominent cheekbones, softly hooded eyes, practical cropped dark brown layered hair with a subtle wave and side-swept fringe, smile lines, one cheek dimple. A warm broad laugh just fading.\nUpper centre: Finnish man, 32, a forestry surveyor. Broad cheekbones, grey-green eyes, straight light ash-blond hair hanging in a long side fringe over a short cut, heavy brow, sparse pale moustache. Relaxed and slightly sceptical.\nUpper right: Spanish woman, 47, a dispatch coordinator from Valencia. Warm tan complexion, long curved nose, striking brown eyes with crow’s feet, dark hair with a wide silver streak pulled into a high coil, square dark burgundy spectacles. Appraising gaze.\nLower left: Chinese man, 33, a Pearl River ferry pilot from Guangzhou. Compact strong build, wide cheekbones, sun-tanned face, black buzz cut just long enough to show the hairline, straight dark brows, slight asymmetry to his lips. Clean shaven. Looking directly ahead with a serious, concentrated expression.\nLower centre: Japanese woman, 25, a trainee maintenance engineer in Yokohama. Soft oval face, faint cheek freckles, warm dark eyes, short layered black hair in a practical shag with a light eyebrow-length fringe and longer ends flicking out at the nape. Slightly nervous grin, chin gently tucked.\nLower right: Romanian man, 38, a city electrician. Fair olive skin, narrow angular cheeks, thick dark wavy hair brushed back, neat dark moustache, wire-rimmed rectangular glasses. Head turned a little towards the left, calm, dry humour.\nFinish: hand-painted digital gouache, realistic human proportions and expressive painterly faces. Soft brush marks, crisp eyes, natural asymmetry and simple clean shapes easily read at thumbnail size.\nLight and palette: Warm diffuse upper left sunlight and cool reflected shadows. Behind every person, softly focused sunlit civic terraces with pale limestone arcades, hazy green trees and muted sage and sky blue. Keep silhouettes distinct from the background.\nExclude: head coverings of any kind, hats, helmets, scarves, headbands, costume, flags, badges, lettering, jewellery, watermarks, numbers, logos, borders, frames, hands, props, heavy makeup, glamorisation, cartoon exaggeration, airbrushed skin, hard outlines, cel shading, photography.\nOutput: one image of flush equal square paintings in three columns and two rows, overall landscape 3:2.\n",
+  "inputs": [],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "e3f0c26bf5a564b51eadd21ecd407565a940e588",
+    "branch": "codex/agent-portraits",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/portraits/recruits-h-v1-agy.jpg",
+    "sha256": "2210f1b6f4b39509f5fc3328f761e051fc33f9b884f298a21a5785d2f93c976b",
+    "width": 1248,
+    "height": 832,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "861a43bc-f506-4952-a74b-e721711d5996",
+    "denied_actions": null,
+    "reply": "\n\n/Users/cpoh/.gemini/antigravity-cli/brain/861a43bc-f506-4952-a74b-e721711d5996/civic_rescue_portraits_1797992066024.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/861a43bc-f506-4952-a74b-e721711d5996/civic_rescue_portraits_1797992066024.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": false,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}
