@@ -243,6 +243,7 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
             "{} is ready for use. We have returned the keys to Dispatch and await your next order.",
             room.name()
         ),
+        LevelDug(depth) => crate::city::dug_line(depth),
         _ => event_line(event, c, names),
     }
 }
@@ -1019,7 +1020,7 @@ impl Layout {
                             }
                             RoomStatus::Available => {
                                 let quote = format!("{}  /  {}d", room.price(), hq.duration(room));
-                                if hq.project().is_none() && c.funding() >= room.price() {
+                                if !hq.busy() && c.funding() >= room.price() {
                                     self.button(
                                         p,
                                         Action::Restore(room),
@@ -1033,6 +1034,7 @@ impl Layout {
                     });
                     rule(p);
                 }
+                self.dig_rows(p, c);
                 if c.vatborn_research() != sim::city::Research::Missing
                     || c.heat_research() != sim::city::Research::Missing
                     || c.returnees().is_some()
@@ -1049,10 +1051,10 @@ impl Layout {
                 }
                 let message = if let Some(e) = city.refusal {
                     explain(e).to_string()
-                } else if let Some(r) = hq.project() {
+                } else if let Some((order, _)) = hq.order(c.day()) {
                     format!(
                         "Crew assigned to {}. Work continues during missions.",
-                        r.name()
+                        works_name(order)
                     )
                 } else if Room::ALL
                     .iter()
@@ -1122,7 +1124,9 @@ impl Layout {
             Some(BaselineFiled) => (desk("Exposure assessment"), "FILED"),
             Some(VatbornCatalogued | HeatOrganCatalogued) => (desk("Laboratory"), "FILED"),
             Some(HeatOrganRecovered(_)) => (desk("Field recovery"), "RECEIVED"),
-            Some(RoomOpened(_)) => (desk("Office of Works"), "COMPLETE"),
+            Some(RoomOpened(_) | LevelDug(_) | BayBuilt { .. }) => {
+                (desk("Office of Works"), "COMPLETE")
+            }
             None => (desk("Registry"), "CLEAR"),
         };
         let w = (self.size.x - 32.).min(550.);
@@ -1206,6 +1210,83 @@ impl Layout {
                     self.button(p, Action::Back, "City map");
                 });
             });
+    }
+}
+
+/// How the ledger names a work order.
+fn works_name(order: sim::headquarters::Order) -> String {
+    use sim::headquarters::Order;
+    match order {
+        Order::Restore(room) => room.name().into(),
+        Order::Dig(depth) => format!("digging level {depth}"),
+        Order::Build { depth, room, .. } => format!("a {} on level {depth}", room.name()),
+    }
+}
+
+impl Layout {
+    /// The levels dug below the house, the next dig and the first free bay.
+    fn dig_rows(&self, p: &mut ChildSpawnerCommands, c: &Campaign) {
+        use sim::headquarters::{BAYS, Level, Order};
+        let hq = c.headquarters();
+        let day = c.day();
+        let affordable = |order: Order| !hq.busy() && c.funding() >= order.price();
+        for depth in 1..=hq.depth() {
+            let text = match hq.level(depth) {
+                Some(Level::RecordsStack) => format!("L{depth}  Records stack"),
+                Some(Level::Archive) => format!("L{depth}  Archive door  ·  Seal intact"),
+                _ => {
+                    let bays: Vec<&str> = (0..BAYS)
+                        .map(|b| hq.bay(depth, b).map_or("empty", |r| r.name()))
+                        .collect();
+                    format!("L{depth}  {}", bays.join("  ·  "))
+                }
+            };
+            p.spawn(self.label(text, 14., INK, false));
+        }
+        // Offer rooms for the shallowest free bay only, to keep the ledger short.
+        if let Some(depth) = (1..=hq.depth()).find(|d| hq.free_bay(*d).is_some()) {
+            p.spawn(Node {
+                flex_wrap: FlexWrap::Wrap,
+                row_gap: px(4),
+                ..row(6.)
+            })
+            .with_children(|p| {
+                for room in hq.buildable(depth) {
+                    let Some(bay) = hq.free_bay(depth) else {
+                        continue;
+                    };
+                    let order = Order::Build { depth, bay, room };
+                    let quote = format!("{}  /  {}d", order.price(), hq.days(order));
+                    if affordable(order) {
+                        self.button(
+                            p,
+                            Action::Build(depth, room),
+                            format!("L{depth} {}  {quote}", room.name()),
+                        );
+                    }
+                }
+            });
+        }
+        match (hq.order(day), hq.next_dig()) {
+            (Some((Order::Dig(depth), left)), _) => {
+                p.spawn(self.label(
+                    format!("Digging level {depth}  ·  {} left", days_text(left)),
+                    15.,
+                    SEAL,
+                    true,
+                ));
+            }
+            (_, Some(order @ Order::Dig(depth))) => {
+                let quote = format!("{}  /  {}d", order.price(), hq.days(order));
+                if affordable(order) {
+                    self.button(p, Action::Dig, format!("Dig level {depth}  {quote}"));
+                } else {
+                    p.spawn(self.label(format!("Dig level {depth}  {quote}"), 14., SEAL, true));
+                }
+            }
+            _ => {}
+        }
+        rule(p);
     }
 }
 
