@@ -1120,8 +1120,10 @@ impl Layout<'_> {
                 if let Some(b) = sim.battle().filter(|b| b.extraction_enabled()) {
                     self.departures(p, sim, b);
                     if let Some(w)=b.early_ward(){
-                        let key=self.state.keys.label(Bind::Objective);
-                        p.spawn(f.label(format!("THE EARLY WARD  /  06:42  [{key}]"),14.,GOLD,true));
+                        p.spawn(hint_row()).with_children(|p| {
+                            p.spawn(f.label("THE EARLY WARD  /  06:42", 14., GOLD, true));
+                            f.hint(p, &[self.state.keys.key(Bind::Objective).into()], "Markers");
+                        });
                         for line in super::early_ward::orders(w) {
                             p.spawn(f.label(line,14.,WHITE,false));
                         }
