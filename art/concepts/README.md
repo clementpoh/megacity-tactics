@@ -42,7 +42,7 @@ The prompts, the `.json` records and only the images that were picked. Takes tha
 | [East Ward](east-ward/README.md) | [Gallery](east-ward/gallery-v1-agy.jpg) · [Dispensary](east-ward/dispensary-v1-agy.jpg) · [Rounds](east-ward/rounds-v1-agy.jpg) | Twin aisle lines, pleated screens, empty beds and three matching bottles. |
 | [Pump Street market](pump-street/README.md) | [Morning](pump-street/morning-v1-agy.jpg) · [Scale](pump-street/scale-v1-agy.jpg) · [Lane](pump-street/lane-v1-agy.jpg) | Canvas, tile and the empty brass pan. The two playable wings keep their own plans. |
 | [Pump Street](pump-street.txt) | [v1](pump-street-v1-agy.jpg) | Utilities, civic materials and landmarks. Use the prototype map for the complete footprint and the squad sheet for the agents. |
-| [Strata](strata.txt) | [v3 local retouch](strata-v3-local.png) | Four layers, intact opaque Canopy, clean plaques and terrace farms. The founding band is still brutalist; [v4](strata-v4.txt) retakes it as stripped classical with the [Caisson descent](caisson/descent-v1-agy.jpg) as reference (not yet generated). |
+| [Strata](strata-v4.txt) | [v4](strata-v4-agy.jpg) | Four layers, intact opaque Canopy and terrace farms. v4 repaints only the founding band of [v3](strata-v3-local.png), as stripped classical concrete after the [Caisson descent](caisson/descent-v1-agy.jpg). Its workers are about twice the height of v3’s, so make the hall more colossal than it looks here. Hang the lamps in one row and make the doors bronze. |
 | [Daymark Eve](calyx-eve.txt) | [v3 local retouch](calyx-eve-v3-local.png) | Title-screen reference with the hairline inside one panel and the departing liner framed by storm sky. |
 
 ## The Morning Shift
@@ -89,6 +89,6 @@ The first Bevy study of the Hub widened the upper terrace to fit both public bui
 ## Other studies
 
 1. [Faction heads](faction-heads.txt) for Mara Vale, Augustin Calder and Lio Ferrant. Crop each portrait and check it at thumbnail size.
-2. [Agency headquarters](headquarters.txt) with Strata v3 as the founding-city reference.
+2. [Agency headquarters](headquarters.txt) with [Strata v4](strata-v4-agy.jpg) as the founding-city reference.
 3. [Murmurations](murmurations.txt) with Pump Street v1 as the garden-city reference.
 4. [Vatborn](vatborn.txt), then [Bulwark](bulwark.txt) with the selected Vatborn and Squad v1 as appearance references.

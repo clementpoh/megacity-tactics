@@ -266,8 +266,8 @@ Short briefs for new studies. Each names what the image must prove. Write each a
 
 ## Picked art this changes
 
-- **Strata v3.** Its founding band was prompted as raw-concrete brutalist. It needs a retake with stripped classical concrete: colossal plain pillars, coffered vaults, giant stairs and blank inscription bands. The other three bands stand.
-- **Headquarters** (next study) uses Strata v3 as its founding-city reference, so retake Strata first.
+- **Strata.** The founding band of v3 was raw-concrete brutalist. The picked [v4](../../art/concepts/strata-v4-agy.jpg) repaints it as stripped classical concrete: plain square piers, coffered vaults, giant stairs and blank inscription bands. The other three bands stand.
+- **Headquarters** (next study) uses Strata v4 as its founding-city reference.
 - **Pump Street, Squad, Window, Silt and Daymark Eve** fit this direction as they are. The garden city can gain colonnades and counters in later studies without a retake.
 
 ## Open
