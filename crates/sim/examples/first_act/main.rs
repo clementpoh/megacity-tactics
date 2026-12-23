@@ -1,0 +1,373 @@
+//! New Campaign through the first fifteen days. Each CSV row is a settled day.
+//! Long missions continue to the extended deadline and then withdraw.
+#[path = "../campaign_balance/orders.rs"]
+mod orders;
+use sim::{
+    battle::Outcome,
+    city::{
+        Campaign, CityError, CityEvent, MissionPlan, Research, STUDY_COST, SpecimenChoice,
+        invitation,
+    },
+    disclosure::{Filing, Route},
+    headquarters::{Room, RoomStatus},
+    prototype_map::BIOTECH_HOUSE,
+    results::{Disclosure, MissionReport, Stance},
+    sites::{CAISSON, PANORAMA, PAX, SENATE},
+    soldiers::{FIELD_SIZE, RECRUIT_COST, STARTING_AGENTS},
+};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Policy {
+    Fixed(Route),
+    Allies,
+}
+
+fn accepted<T>(result: Result<T, CityError>) -> Result<T, String> {
+    result.map_err(|e| format!("campaign refused {e:?}"))
+}
+
+fn prepare(c: &mut Campaign) -> Result<(), String> {
+    while c.roster().members().len() < STARTING_AGENTS
+        && (c.aid_available() || c.funding() >= RECRUIT_COST)
+        && c.roster().candidate(c.day()).is_some()
+    {
+        accepted(c.recruit())?;
+    }
+    if c.headquarters().status(Room::Laboratory, c.day()) == RoomStatus::Open {
+        for (sample, commission) in [
+            (
+                c.vatborn_research(),
+                Campaign::study_vatborn as fn(&mut Campaign) -> Result<(), CityError>,
+            ),
+            (c.assessment(), Campaign::assess_exposure),
+            (c.heat_research(), Campaign::study_heat_organ),
+        ] {
+            if matches!(sample, Research::Recovered(_)) && c.funding() >= STUDY_COST {
+                accepted(commission(c))?;
+            }
+        }
+    }
+    if c.headquarters().project().is_none()
+        && let Some(room) = [
+            Room::Quarters,
+            Room::Laboratory,
+            Room::Workshop,
+            Room::Containment,
+        ]
+        .into_iter()
+        .find(|&r| c.headquarters().status(r, c.day()) == RoomStatus::Available)
+        && c.funding() >= room.price()
+    {
+        accepted(c.restore(room))?;
+    }
+    Ok(())
+}
+
+fn dispatch(c: &mut Campaign) -> Result<Option<MissionPlan>, String> {
+    let case = c
+        .districts()
+        .iter()
+        .filter_map(|d| {
+            let i = c.incident(d.id)?;
+            Some((
+                i.two_taps.is_none() && i.third_shift.is_none(),
+                i.graft.is_none(),
+                i.contact.is_none(),
+                i.days_left,
+                d.id,
+            ))
+        })
+        .min();
+    let Some((_, _, _, _, district)) = case else {
+        return Ok(None);
+    };
+    let contact = c.incident(district).and_then(|i| i.contact);
+    let volunteer = contact.and_then(|p| c.volunteer(p)).map(|v| v.agent);
+    let mut team: Vec<_> = c
+        .roster()
+        .members()
+        .iter()
+        .filter(|m| m.ready_day <= c.day())
+        .map(|m| m.soldier.id)
+        .collect();
+    team.sort_by_key(|id| {
+        (
+            Some(*id) != contact.map(|p| p.agent),
+            Some(*id) != volunteer,
+        )
+    });
+    team.truncate(FIELD_SIZE);
+    if team.is_empty() {
+        return Ok(None);
+    }
+    accepted(c.launch_with_squad(district, &team)).map(Some)
+}
+
+fn choose(
+    c: &Campaign,
+    report: &MissionReport,
+    choice: Option<SpecimenChoice>,
+    policy: Policy,
+) -> Result<Filing, String> {
+    if !report.has_testimony() {
+        let price = match policy {
+            Policy::Fixed(route) => route.disclosure(),
+            Policy::Allies => Disclosure::Selective,
+        };
+        return Ok(
+            Filing::from_policy(report, price).unwrap_or(Filing::Account(Disclosure::Suppress))
+        );
+    }
+    if let Policy::Fixed(route) = policy {
+        return Ok(Filing::Testimony(route));
+    }
+    // Preserve cooperation first, then invitations, then cash. Count each
+    // faction once even when the host is also a recipient.
+    let mut best = None;
+    for route in Route::ALL {
+        let mut after = c.clone();
+        accepted(after.file_report(report, Filing::Testimony(route), choice))?;
+        let count = |stance| {
+            after
+                .standings()
+                .filter(|&(_, s)| invitation(s) == Some(stance))
+                .count()
+        };
+        let score = (
+            std::cmp::Reverse(count(Stance::Uninvited)),
+            count(Stance::Requested),
+            after.funding(),
+        );
+        if best.is_none_or(|(high, _)| score > high) {
+            best = Some((score, route));
+        }
+    }
+    best.map(|(_, route)| Filing::Testimony(route))
+        .ok_or_else(|| "no route".into())
+}
+
+fn complete(r: Research) -> bool {
+    matches!(r, Research::Complete(_))
+}
+
+fn trial(
+    seed: u64,
+    days: u32,
+    policy: Policy,
+    custody: SpecimenChoice,
+    mut emit: impl FnMut(String),
+) -> Result<Campaign, String> {
+    let mut c = Campaign::opening(seed);
+    let name = match policy {
+        Policy::Fixed(r) => format!("{r:?}"),
+        Policy::Allies => "Allies".into(),
+    };
+    for day in 0..=days {
+        if day > 0 {
+            prepare(&mut c)?;
+        }
+        let mut next = c.clone();
+        let mission = if day == 0 {
+            Some(next.mission().ok_or("missing opening")?)
+        } else {
+            dispatch(&mut next)?
+        };
+        let mut site = "wait".into();
+        let mut action = "wait".into();
+        let mut result = "wait";
+        let mut advance = false;
+        let mut contacts = 0;
+        let mut volunteers = 0;
+        let mut offers = 0;
+        let mut inspection = 0;
+        let mut breach = 0;
+        let events = if let Some(plan) = mission {
+            site = plan.location.key();
+            breach = i32::from(plan.graft == Some(sim::city::Graft::Bulwark));
+            advance =
+                plan.graft == Some(sim::city::Graft::Bulwark) && complete(c.vatborn_research());
+            if let Some(person) = plan.contact {
+                contacts = 1;
+                inspection = i32::from(person.connection == sim::city::Connection::InspectionCrew);
+                offers = i32::from(c.volunteer(person).is_some());
+                volunteers = u8::from(c.volunteer(person).is_some_and(|v| {
+                    plan.lineup
+                        .is_some_and(|l| l.members().any(|s| s.id == v.agent))
+                }));
+            }
+            let report = orders::run(
+                plan,
+                next.start_operation(plan),
+                orders::Strategy {
+                    loud: false,
+                    first_out: false,
+                    continuous: true,
+                },
+                format_args!("{name} {custody:?} day={day}"),
+            )?;
+            let Some((report, withdrew)) = report else {
+                return Err(format!(
+                    "stall seed={seed} policy={name} custody={custody:?} day={day} site={site}"
+                ));
+            };
+            let choice = plan.recovers_vatborn(&report).then_some(custody);
+            let filing = choose(&next, &report, choice, policy)?;
+            action = match filing {
+                Filing::Testimony(r) => format!("{r:?}"),
+                Filing::Account(a) => format!("Bill{a:?}"),
+            };
+            result = match (withdrew, report.outcome == Some(Outcome::SquadWon)) {
+                (true, true) => "withdraw_win",
+                (true, false) => "withdraw_loss",
+                (false, true) => "win",
+                (false, false) => "loss",
+            };
+            accepted(next.file_report(&report, filing, choice))?
+        } else {
+            accepted(next.wait())?
+        };
+        let mut delta = 0i64;
+        let mut ignored = 0;
+        for e in events {
+            match e {
+                CityEvent::MissionDebriefed {
+                    payment,
+                    cover_up_paid,
+                    compensation,
+                    ..
+                } => {
+                    delta += i64::from(payment) - i64::from(cover_up_paid) - i64::from(compensation)
+                }
+                CityEvent::GrantPaid { amount } => delta += i64::from(amount),
+                CityEvent::Expose { funding_cut, .. } => delta -= i64::from(funding_cut),
+                CityEvent::IncidentIgnored { .. } => ignored += 1,
+                _ => {}
+            }
+        }
+        if next.day() != u64::from(day) + 1
+            || i64::from(next.funding()) != i64::from(c.funding()) + delta
+        {
+            return Err(format!("settlement mismatch day {day}"));
+        }
+        c = next;
+        let stances = |s| {
+            c.standings()
+                .filter(|&(_, n)| invitation(n) == Some(s))
+                .count()
+        };
+        let file = c.opening_file().ok_or("missing opening file")?;
+        let metrics = [
+            c.funding(),
+            i32::from(c.secrecy()),
+            c.standing(PAX),
+            c.standing(PANORAMA),
+            c.standing(SENATE),
+            c.standing(BIOTECH_HOUSE),
+            c.standing(CAISSON),
+            stances(Stance::Requested) as i32,
+            stances(Stance::Uninvited) as i32,
+            i32::from(file.encounter.is_some()),
+            i32::from(file.below.is_some()),
+            i32::from(c.returnees().is_some()),
+            i32::from(complete(c.assessment())),
+            i32::from(complete(c.vatborn_research())),
+            i32::from(complete(c.heat_research())),
+            i32::from(advance),
+            contacts,
+            i32::from(volunteers),
+            ignored,
+            c.roster().members().len() as i32,
+            c.roster().missing().len() as i32,
+            c.districts()
+                .iter()
+                .map(|d| i32::from(c.conditions(d.id).spread))
+                .sum(),
+            Room::ALL
+                .into_iter()
+                .filter(|&r| c.headquarters().status(r, c.day()) == RoomStatus::Open)
+                .count() as i32,
+            c.service_entries()
+                .filter(|e| {
+                    matches!(
+                        e.event,
+                        sim::city::ServiceEvent::Help {
+                            earned_trust: true,
+                            ..
+                        }
+                    )
+                })
+                .count() as i32,
+            inspection,
+            offers,
+            breach,
+            i32::from(
+                c.inspector_file(sim::city::Inspector::Okoro) == Some(sim::city::Finding::Safe),
+            ),
+            i32::from(
+                c.inspector_file(sim::city::Inspector::Das) == Some(sim::city::Finding::Safe),
+            ),
+        ];
+        let values = metrics.map(|n| n.to_string()).join(",");
+        emit(format!(
+            "{seed},{name},{custody:?},{day},{site},{result},{action},{values}"
+        ));
+    }
+    Ok(c)
+}
+
+fn main() -> Result<(), String> {
+    let mut args = std::env::args().skip(1);
+    let usage = "first_act [seed count] [days] [first seed]";
+    let count = args
+        .next()
+        .map_or(Ok(1), |n| n.parse::<u64>())
+        .map_err(|_| usage)?;
+    let days = args
+        .next()
+        .map_or(Ok(15), |n| n.parse::<u32>())
+        .map_err(|_| usage)?;
+    let start = args
+        .next()
+        .map_or(Ok(1), |n| n.parse::<u64>())
+        .map_err(|_| usage)?;
+    if count == 0 || days == 0 || args.next().is_some() {
+        return Err(usage.into());
+    }
+    println!(
+        "seed,policy,custody,day,site,result,filing,funds,secrecy,pax,panorama,senate,amarant,caisson,friendly,hostile,taps,b42,returnees,assessment,u3,u8,warned,contact,volunteer,ignored,roster,missing,spread,rooms,trust,inspector,offers,breach,okoro,das"
+    );
+    for seed in start..=start.checked_add(count - 1).ok_or(usage)? {
+        for (policy, custody) in Route::ALL
+            .into_iter()
+            .map(Policy::Fixed)
+            .chain([Policy::Allies])
+            .map(|p| (p, SpecimenChoice::Retain))
+            .chain([(Policy::Allies, SpecimenChoice::Return)])
+        {
+            trial(seed, days, policy, custody, |row| println!("{row}"))?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn connected_opening_settles_before_the_first_city_day() -> Result<(), String> {
+        let mut rows = Vec::new();
+        let city = trial(1, 1, Policy::Allies, SpecimenChoice::Retain, |row| {
+            rows.push(row)
+        })?;
+        assert_eq!(city.day(), 2);
+        assert!(city.opening_file().is_some());
+        assert_eq!(rows.len(), 2);
+        assert!(rows[0].starts_with("1,Allies,Retain,0,Glasshouse,win,"));
+        assert_eq!(
+            city.inspector_file(sim::city::Inspector::Okoro),
+            Some(sim::city::Finding::Safe)
+        );
+        Ok(())
+    }
+}

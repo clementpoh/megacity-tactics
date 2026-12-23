@@ -52,13 +52,27 @@ fn bay(i: usize) -> Vec3 {
     )
 }
 
-pub(super) fn caption(c: &Campaign, index: usize) -> String {
+// A visit opens an existing desk. No tour key orders work or advances time.
+pub(super) enum Desk {
+    Mail,
+    Staff,
+    Restoration,
+    Lab,
+    Catalogue,
+}
+pub(super) fn desk(c: &Campaign, index: usize) -> (String, Option<(Desk, &'static str)>) {
     match index {
-        0 => "Headquarters".into(),
-        1 => "Dispatch".into(),
-        2 => "Archive   ·   Seal intact".into(),
+        0 => ("Headquarters".into(), None),
+        1 => ("Dispatch".into(), Some((Desk::Mail, "Mail"))),
+        2 => ("Archive   ·   Seal intact".into(), None),
         _ => {
             let room = Room::ALL[index - 3];
+            let link = match room {
+                Room::Quarters => (Desk::Staff, "Staff files"),
+                Room::Workshop => (Desk::Restoration, "Work orders"),
+                Room::Laboratory => (Desk::Lab, "Evidence"),
+                Room::Containment => (Desk::Catalogue, "Catalogue"),
+            };
             let detail = match c.headquarters().status(room, c.day()) {
                 RoomStatus::Available => "Awaiting restoration".into(),
                 RoomStatus::Restoring(days) => {
@@ -70,7 +84,7 @@ pub(super) fn caption(c: &Campaign, index: usize) -> String {
                 }
                 RoomStatus::Open => "Open".into(),
             };
-            format!("{}   ·   {detail}", room.name())
+            (format!("{}   ·   {detail}", room.name()), Some(link))
         }
     }
 }
@@ -371,7 +385,7 @@ mod tests {
         assert_eq!(visible(&c), [true, true, false, false]);
         c.wait().unwrap();
         assert_eq!(visible(&c), [false, false, true, false]);
-        assert!(!caption(&c, 3).contains("Tomas"));
+        assert!(!desk(&c, 3).0.contains("Tomas"));
         assert!(!Layer::Building.visible(&c, Screen::Map));
 
         let mut opening = Campaign::opening(sim::city::PROTOTYPE_SEED);
@@ -388,7 +402,7 @@ mod tests {
         assert_eq!(visible(&opening), [true, true, false, false]);
         opening.wait().unwrap();
         assert_eq!(visible(&opening), [false, false, true, true]);
-        assert!(caption(&opening, 3).contains("Tomas"));
+        assert!(desk(&opening, 3).0.contains("Tomas"));
     }
 
     #[test]

@@ -1068,6 +1068,36 @@ fn disclosure_controls_and_reload_match_the_simulation() {
             expected.funding(),
             expected.heat(district)
         )));
+        let names = live
+            .world()
+            .resource::<megacity_tactics::results::FactionNames>();
+        let host = report.standing.faction;
+        let projected = |id| {
+            format!(
+                "{} {:+} → {:+}",
+                names.name(id),
+                original.standing(id),
+                expected.standing(id)
+            )
+        };
+        // Match one complete column, including the other factions affected
+        // overnight. The same host can feature in several filing options.
+        let mut changes = vec![projected(host)];
+        for (id, _) in original.standings().chain(expected.standings()) {
+            if original.standing(id) != expected.standing(id) && !changes.contains(&projected(id)) {
+                changes.push(projected(id));
+            }
+        }
+        assert!(
+            labels.iter().any(|text| {
+                text.starts_with(&changes[0])
+                    && text.lines().count() == changes.len()
+                    && changes
+                        .iter()
+                        .all(|entry| text.lines().any(|line| line.starts_with(entry)))
+            }),
+            "{route:?} expected {changes:?}"
+        );
         tap(&mut live, key);
         assert_eq!(city(&live).campaign, expected);
         let mut restored = reopen();
@@ -2105,6 +2135,16 @@ fn vigil_tour_pages_through_the_live_rooms_without_advancing_the_campaign() {
     }
     tap(&mut app, KeyCode::Space);
     tap(&mut app, KeyCode::Digit1);
+    for _ in 0..12 {
+        tap(&mut app, KeyCode::ArrowRight);
+        if shows(&mut app, "Laboratory   ·") {
+            break;
+        }
+    }
+    assert!(shows(&mut app, "Laboratory   ·"));
+    tap(&mut app, KeyCode::Enter);
+    assert!(shows(&mut app, "FIELD EVIDENCE"));
+    assert!(shows(&mut app, "No tissue"));
     tap(&mut app, KeyCode::Escape);
     assert!(shows(&mut app, "Restoration ledger"));
     assert_eq!(city(&app).campaign, before);

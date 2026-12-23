@@ -1,6 +1,7 @@
 //! Paper records are views of the same addresses and cases used by dispatch.
 use super::*;
 mod catalogue;
+mod laboratory;
 mod personnel;
 mod returnees;
 mod squad;
@@ -820,7 +821,7 @@ impl Layout {
     }
 
     pub(super) fn rooms(&self, commands: &mut Commands, c: &Campaign, index: usize) {
-        let title = office::caption(c, index);
+        let (title, link) = office::desk(c, index);
         let width = (self.size.x - 2. * self.margin).min(790.);
         commands
             .spawn(plate(Node {
@@ -847,6 +848,9 @@ impl Layout {
                     p.spawn(self.label(title, if self.small { 15. } else { 18. }, WHITE, true));
                 });
                 self.button(p, Action::Next, "›");
+                if let Some((_, label)) = link {
+                    self.control(p, Action::Visit, label, Some(ENTER));
+                }
                 self.button(p, Action::Back, "Ledger");
             });
     }
@@ -966,8 +970,20 @@ impl Layout {
                     });
                     rule(p);
                 }
-                self.vatborn_project(p, c);
-                self.heat_project(p, c);
+                if c.vatborn_research() != sim::city::Research::Missing
+                    || c.heat_research() != sim::city::Research::Missing
+                    || c.returnees().is_some()
+                {
+                    self.button(p, Action::Laboratory, "Field evidence");
+                    // Keep ready orders one click away. Filed studies and
+                    // background information live in the evidence file.
+                    if matches!(c.vatborn_research(), sim::city::Research::Recovered(_)) {
+                        self.vatborn_project(p, c);
+                    }
+                    if matches!(c.heat_research(), sim::city::Research::Recovered(_)) {
+                        self.heat_project(p, c);
+                    }
+                }
                 let message = if let Some(e) = city.refusal {
                     explain(e).to_string()
                 } else if let Some(r) = hq.project() {

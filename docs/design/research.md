@@ -14,6 +14,8 @@ A wait or ordinary mission debrief delivers a baseline by mail. The staff compar
 
 ## Vatborn tissue
 
+**Field evidence at HQ** follows the case from Isolation Wing custody to the laboratory. It links only cards the Bureau has earned. After U3, an active packing bay call adds the advance warning and a link to its dossier. That link disappears when the case closes. The finding stays on file. The [Catalogue](interface/catalogue.md) records learned facts. Inspecting, sharing and preserving arbitrary documents remain [proposed](evidence.md).
+
 Win the [Isolation Wing escape](../decisions/0047-vatborn.md#isolation-wing-escape) and keep the body when filing. The Bureau stores the sample until you restore Quarters and the Laboratory. Open HQ and select **Study Vatborn tissue**. Pay 10 funds, add 1 lab exposure and raise Terrace ward spread by 5, capped at 100. The office previews the actual increase.
 
 One wait or regular mission debrief completes U3. The lab reports that House Amarant grows Vatborn from harvested horror tissue. The finding stays on file. It adds a warning about the plates and electrified water to the [Bulwark briefing](../decisions/0046-bulwark.md#packing-bay-breach) before deployment. The proposed [H6 project](#hybrid-15) is still unavailable.

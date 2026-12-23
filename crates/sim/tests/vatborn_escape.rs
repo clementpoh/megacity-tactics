@@ -65,9 +65,17 @@ fn cleared_wing_offers_exactly_one_body_and_the_lab_can_file_u3() {
         assert_eq!(escaped.next().unwrap().hp(), VATBORN_HP);
         assert!(escaped.next().is_none());
     }
-    let report = orders::run(plan, start, true, false, "isolation wing")
-        .unwrap()
-        .unwrap();
+    let (report, _) = orders::run(
+        plan,
+        start,
+        orders::Strategy {
+            loud: true,
+            ..Default::default()
+        },
+        "isolation wing",
+    )
+    .unwrap()
+    .unwrap();
     assert_eq!(report.outcome, Some(Outcome::SquadWon));
     assert!(report.collateral.get(&BIOTECH_HOUSE).copied().unwrap_or(0) >= VATBORN_VALUE);
     let policy = Disclosure::Publish;
@@ -238,9 +246,17 @@ fn clearing_the_breach_charges_one_graft_and_offers_no_vatborn_body() {
     }
     let plan = city.launch(d).unwrap();
     assert_eq!(plan.graft, Some(Graft::Bulwark));
-    let report = orders::run(plan, city.start_operation(plan), true, false, "packing bay")
-        .unwrap()
-        .unwrap();
+    let (report, _) = orders::run(
+        plan,
+        city.start_operation(plan),
+        orders::Strategy {
+            loud: true,
+            ..Default::default()
+        },
+        "packing bay",
+    )
+    .unwrap()
+    .unwrap();
     assert_eq!(report.outcome, Some(Outcome::SquadWon));
     assert_eq!(
         report.collateral.get(&BIOTECH_HOUSE),
