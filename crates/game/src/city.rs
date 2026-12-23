@@ -282,6 +282,55 @@ fn city_keys(
         }
         return;
     }
+    // The sheet covers the page it opened from, so it takes every key first.
+    if let Some(id) = selection.loadout {
+        let previous = pressed(Bind::Previous) || click == Some(Action::Previous);
+        let item = match click {
+            Some(Action::Equip(item)) => Some(item),
+            _ => DISTRICTS
+                .iter()
+                .position(|&key| pressed(key))
+                .and_then(|i| sim::equipment::Item::all().nth(i)),
+        };
+        let members = city.campaign.roster().members();
+        let Some(at) = members.iter().position(|m| m.soldier.id == id) else {
+            selection.loadout = None;
+            return;
+        };
+        if keys.just_pressed(BACK) || pressed(Bind::Equipment) || click == Some(Action::Back) {
+            selection.loadout = None;
+            city.refusal = None;
+        } else if previous || pressed(Bind::Next) || click == Some(Action::Next) {
+            let step = if previous { members.len() - 1 } else { 1 };
+            selection.loadout = Some(members[(at + step) % members.len()].soldier.id);
+            city.refusal = None;
+        } else if let Some(item) = item.filter(|&item| !members[at].loadout.carries(item)) {
+            city.refusal = city.campaign.equip(id, item).err();
+            if city.refusal.is_none()
+                && let Some(slot) = save.as_mut()
+            {
+                slot.equip(id, item);
+            }
+        }
+        return;
+    }
+    let first = match (selection.screen, selection.office) {
+        (Screen::Squad(_), _) => selection.squad.first().copied().or_else(|| {
+            let members = city.campaign.roster().members();
+            members.first().map(|m| m.soldier.id)
+        }),
+        (Screen::Office, OfficePage::Person(id)) => Some(id),
+        _ => None,
+    };
+    if first.is_some() && (pressed(Bind::Equipment) || matches!(click, Some(Action::Loadout(_)))) {
+        // An applicant has a personnel file but no equipment yet.
+        selection.loadout = first.filter(|&id| {
+            let mut members = city.campaign.roster().members().iter();
+            members.any(|m| m.soldier.id == id)
+        });
+        city.refusal = None;
+        return;
+    }
     if selection.screen == Screen::Map
         && (keys.just_pressed(CONFIRM) || click == Some(Action::Playtests))
     {
@@ -986,6 +1035,7 @@ pub fn explain(e: CityError) -> &'static str {
         CityError::InvalidCustody => "check the recovered specimen decision",
         CityError::LabClosed => "restore the laboratory first",
         CityError::NoSample => "no unstudied sample available",
+        CityError::OutOfStock => "none left in the stores",
         CityError::RosterFull => "all six places filled",
         CityError::NoReadySoldiers => "no agents ready · open HQ to hire or wait",
         CityError::WrongSquad => "check the deployed agents and their availability",

@@ -456,7 +456,8 @@ impl Battle {
         if g.rail_hp(deck, to) == 0 {
             return Err(BattleError::Unavailable);
         }
-        e.part_damage(deck, Some(from), g.strike_rail(deck, to, ATTACK_DAMAGE));
+        let damage = self.unit(id).map_or(ATTACK_DAMAGE, Unit::melee_damage);
+        e.part_damage(deck, Some(from), g.strike_rail(deck, to, damage));
         e.events.push(Event::Rail { at: deck });
         self.set_ap(id, ap);
         Ok(())

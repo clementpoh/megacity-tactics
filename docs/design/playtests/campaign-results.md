@@ -4,10 +4,23 @@
 
 The navigation and economy reports run from the latest retest back to the original baseline. The separate [squad size study](#four-five-or-six-agents) follows those reports. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
 
-- **2026-12-23** · [One pistol on the patrol](#one-pistol-on-the-patrol-on-2026-12-23) · [Connected campaign](#connected-campaign-on-2026-12-23) · [Campaign recipients](#campaign-recipients-on-2026-12-23)
+- **2026-12-23** · [Starting vests](#starting-vests-on-2026-12-23) · [One pistol on the patrol](#one-pistol-on-the-patrol-on-2026-12-23) · [Connected campaign](#connected-campaign-on-2026-12-23) · [Campaign recipients](#campaign-recipients-on-2026-12-23)
 - **2026-12-22** · [Filing policies](#filing-policies-on-2026-12-22) · [Field team retest](#field-team-retest-on-2026-12-22) · [Withdrawal and recovery](#withdrawal-and-recovery-on-2026-12-22) · [Matched comparisons](#what-if-the-squad-walks-away) · [Next tests](#recommended-next-tests)
 - **2026-12-21** · [Squad size study](#four-five-or-six-agents) · [Rescue and evacuation](#rescue-and-evacuation-retest-on-2026-12-21) · [Infiltration](#infiltration-return-trips-on-2026-12-21) · [Exits and search](#exit-and-search-retest-on-2026-12-21)
 - **2026-12-20** · [Pacing](#campaign-pacing-trials-on-2026-12-20) · [Pressure](#historical-campaign-pressure-run-on-2026-12-20) · [Baseline](#historical-baseline-on-2026-12-20)
+
+## Starting vests on 2026-12-23
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The items](../equipment.md#what-you-can-play)
+
+Seeds 1–8 ran for 25 days each with the current pacing, 8 × 4 = 32 campaigns that took cases. `pre-loadouts` keeps the old issue and `team` gives every agent the starting carbine, knife and vest. The script never changes a loadout.
+
+| | Wins | Defeats | Defeat rate | Agents dead | Stalls |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Old issue (`pre-loadouts`) | 685 | 88 | 88 / 773 = 11.4% | 62 | 21 |
+| With a vest (`team`) | 727 | 50 | 50 / 777 = 6.4% | 52 | 18 |
+
+**Free vests undo most of what the patrol's pistol added.** The old issue reproduces the previous run exactly, so the change comes from the new gear alone. If missions feel too easy, start without vests or lower `VEST_POINTS` before arming more of the patrol.
 
 ## One pistol on the patrol on 2026-12-23
 

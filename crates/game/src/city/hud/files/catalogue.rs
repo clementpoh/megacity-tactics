@@ -371,6 +371,7 @@ fn words(fact: Fact) -> (&'static str, String) {
                 ShotMode::Quick => "Quick shot",
                 ShotMode::Standard => "Standard shot",
                 ShotMode::Aimed => "Aimed shot",
+                ShotMode::Sidearm => "Sidearm shot",
             },
             format!("{} · {accuracy}% before range and cover", ap(ap_units)),
         ),

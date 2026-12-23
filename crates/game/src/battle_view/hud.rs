@@ -85,6 +85,7 @@ impl Action {
             Self::Mode(ShotMode::Quick) => Bind::Quick,
             Self::Mode(ShotMode::Standard) => Bind::Standard,
             Self::Mode(ShotMode::Aimed) => Bind::Aimed,
+            Self::Mode(ShotMode::Sidearm) => Bind::Sidearm,
             Self::Focus => Bind::Focus,
             Self::Help => Bind::Help,
             Self::Log => Bind::Log,
@@ -129,6 +130,7 @@ pub(super) fn shortcut(keys: &Keyboard) -> Option<Action> {
         Action::Mode(ShotMode::Quick),
         Action::Mode(ShotMode::Standard),
         Action::Mode(ShotMode::Aimed),
+        Action::Mode(ShotMode::Sidearm),
         Action::Watch,
         Action::Help,
         Action::Log,
@@ -189,7 +191,12 @@ pub(super) fn input(
     }
     state.pressed = state.pressed.or_else(|| shortcut(&keys));
     match state.pressed {
-        Some(Action::Mode(mode)) if activation.is_some() => state.mode = mode,
+        Some(Action::Mode(mode)) => {
+            let armed = |(_, id)| sim.battle()?.unit(id)?.gun(mode);
+            if activation.and_then(armed).is_some() {
+                state.mode = mode;
+            }
+        }
         Some(Action::Close | Action::Log | Action::Help) => {
             state.help = state.pressed == Some(Action::Help) && !state.help;
             state.page = 0;
@@ -1576,6 +1583,11 @@ impl Layout<'_> {
                     ));
                     p.spawn(row(7.)).with_children(|p| {
                         p.spawn(f.label(format!("{} HP", unit.hp()), 14., WHITE, true));
+                        if unit.loadout().is_some_and(|l| l.armour.points() > 0) {
+                            let left = unit.armour();
+                            let tint = if left > 0 { WHITE } else { MUTED };
+                            p.spawn(f.label(format!("Armour {left}"), 13., tint, true));
+                        }
                         if let Some(patient) = battle.agent_passenger(unit.id()) {
                             p.spawn(f.label(
                                 format!("{} · 2× move", super::field_name(battle, patient.id())),
@@ -1585,7 +1597,23 @@ impl Layout<'_> {
                             ));
                         } else if let Some(c) = battle.crowd().passenger(unit.id()) {
                             p.spawn(f.label(format!("C{} · 2× move", c.id().0), 13., GOLD, true));
-                        } else if squad && unit.weapon().is_some() && !narrow {
+                        }
+                    });
+                });
+                p.spawn(column(5.)).with_children(|p| {
+                    p.spawn(Node {
+                        align_items: AlignItems::Baseline,
+                        ..row(6.)
+                    })
+                    .with_children(|p| {
+                        p.spawn(f.label(
+                            format!("{} / {AP_CAP} AP", f32::from(ap) / f32::from(UNITS_PER_AP)),
+                            if t { 15. } else { 18. },
+                            WHITE,
+                            true,
+                        ));
+                        let shoots = squad && unit.weapon().is_some();
+                        if shoots && !narrow && !battle.carrying(unit.id()) {
                             p.spawn(f.label(
                                 super::targeting::mode_name(self.state.mode),
                                 13.,
@@ -1594,14 +1622,6 @@ impl Layout<'_> {
                             ));
                         }
                     });
-                });
-                p.spawn(column(5.)).with_children(|p| {
-                    p.spawn(f.label(
-                        format!("{} / {AP_CAP} AP", f32::from(ap) / f32::from(UNITS_PER_AP)),
-                        if t { 15. } else { 18. },
-                        WHITE,
-                        true,
-                    ));
                     p.spawn(row(3.)).with_children(|p| {
                         for i in 0..AP_CAP {
                             let unspent = ap

@@ -4,7 +4,7 @@ use super::*;
 use crate::catalogue::Encounters;
 use crate::soldiers::{Down, RESTRAIN_AP, WAKE_TURNS};
 
-/// The stun baton every agent carries until loadouts exist (ADR 0024).
+/// The stun baton (ADR 0024). An agent without a loadout has one too.
 pub const SUBDUE_AP: u16 = 2;
 pub const SUBDUE_DAMAGE: u16 = 3;
 
@@ -50,6 +50,9 @@ impl Battle {
     ) -> Result<(), BattleError> {
         let (_, left) = self.terrain_actor(id, SUBDUE_AP * UNITS_PER_AP)?;
         let actor = self.unit(id).ok_or(BattleError::UnknownUnit)?;
+        if !actor.has_baton() {
+            return Err(BattleError::Unavailable);
+        }
         let victim = self.unit(target).ok_or(BattleError::UnknownUnit)?;
         if victim.side != Side::Enemy {
             return Err(BattleError::FriendlyFire);

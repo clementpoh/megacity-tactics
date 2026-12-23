@@ -61,19 +61,24 @@ pub(super) fn mode_name(mode: ShotMode) -> &'static str {
         ShotMode::Quick => "Quick",
         ShotMode::Standard => "Standard",
         ShotMode::Aimed => "Aimed",
+        ShotMode::Sidearm => "Sidearm",
     }
 }
 
-pub(in crate::battle_view) const MODES: [(Bind, ShotMode); 3] = [
+pub(in crate::battle_view) const MODES: [(Bind, ShotMode); 4] = [
     (Bind::Quick, ShotMode::Quick),
     (Bind::Standard, ShotMode::Standard),
     (Bind::Aimed, ShotMode::Aimed),
+    (Bind::Sidearm, ShotMode::Sidearm),
 ];
 
-pub(super) fn mode_hint(weapon: ranged::Weapon, actor: &Unit) -> Vec<(Prompt, String)> {
+pub(super) fn mode_hint(actor: &Unit) -> Vec<(Prompt, String)> {
     let proficiency = actor.soldier().map(|s| s.proficiency).unwrap_or_default();
     let mut lines = vec![(Prompt::Action(Bind::Target), "Cycle visible enemies".into())];
     for (key, mode) in MODES {
+        let Some(weapon) = actor.gun(mode) else {
+            continue;
+        };
         let cost = f32::from(mode.cost_for(weapon, actor)) / f32::from(UNITS_PER_AP);
         let mut hint = format!(
             "{} · {cost} AP · {}% base",
@@ -138,7 +143,8 @@ fn aim_line(
         dashed: true,
         end,
     };
-    let weapon = match ranged::sight(grid, agent, to) {
+    let mode = command.unit_shot().map_or(ShotMode::Standard, |s| s.2);
+    let weapon = match ranged::sight_with(grid, agent, to, mode) {
         Err(reason) => {
             let message = match reason {
                 AimError::Range { distance, limit } => {
@@ -186,9 +192,17 @@ fn aim_line(
         return None;
     }
     line.dashed = false;
-    overlay.sound(from, Noise::Gunfire);
+    overlay.sound(from, weapon.noise());
     overlay.aim = Some((agent.id(), to));
     Some((line, weapon))
+}
+
+fn gunfire(weapon: ranged::Weapon) -> &'static str {
+    if weapon.suppressed {
+        "Suppressed"
+    } else {
+        "Gunfire"
+    }
 }
 
 fn shot_knacks(
@@ -369,6 +383,7 @@ pub(super) fn target(
         },
         1,
     );
+    let scrutiny = sim.state().shot_scrutiny_of(weapon);
     let label = match parts.cover {
         Cover::None => "In the open".to_string(),
         Cover::Half => format!("Half cover −{}", parts.cover.penalty()),
@@ -382,7 +397,7 @@ pub(super) fn target(
     let risk = if !risk.is_empty() {
         let mut risk = risk.to_owned();
         if let Some(at) = preview.cover {
-            consequences(overlay, sim, memory, at, weapon.damage, &mut risk);
+            consequences(overlay, sim, memory, at, weapon.damage, scrutiny, &mut risk);
         }
         risk
     } else if parts.cover == Cover::None {
@@ -407,14 +422,14 @@ pub(super) fn target(
         risk.push_str(&throw);
     }
     hover.text = Some(format!(
-        "{title} · {} damage\nBase {}   Aim +{}{practice}   Range −{}   Height +{}\n{label}{clamp}   ·   Target {}\n{risk}\nGunfire +{} scrutiny",
+        "{title} · {} damage\nBase {}   Aim +{}{practice}   Range −{}   Height +{}\n{label}{clamp}   ·   Target {}\n{risk}\n{} +{scrutiny} scrutiny",
         preview.damage,
         parts.accuracy,
         parts.aim,
         parts.range_cost,
         parts.height,
         unit_condition(battle, victim),
-        sim.state().shot_scrutiny()
+        gunfire(weapon)
     ));
     true
 }
@@ -476,6 +491,7 @@ pub(super) fn consequences(
     memory: &FogMemory,
     at: GridPos,
     damage: u16,
+    shot: u32,
     text: &mut String,
 ) {
     use sim::grid::{DamageOutcome, EmbeddedSystem::*};
@@ -486,7 +502,7 @@ pub(super) fn consequences(
     }
     let mut scratch = grid.observed_terrain(memory.visible.iter().copied());
     let changes = scratch.damage_chain(at, damage);
-    let scrutiny = sim.state().impact_scrutiny(&changes);
+    let scrutiny = sim.state().impact_scrutiny(&changes, shot);
     let mut loss = changes
         .isolated
         .iter()
@@ -658,18 +674,17 @@ pub(super) fn part(
             text.push_str(&format!(" · {} ({})", names.name(owner), system.value));
         }
     }
+    let scrutiny = sim.state().shot_scrutiny_of(weapon);
     consequences(
         &mut hover.overlay,
         sim,
         memory,
         at,
         weapon.damage,
+        scrutiny,
         &mut text,
     );
-    text.push_str(&format!(
-        "\nGunfire +{} scrutiny",
-        sim.state().shot_scrutiny()
-    ));
+    text.push_str(&format!("\n{} +{scrutiny} scrutiny", gunfire(weapon)));
     hover.text = Some(text);
     true
 }
@@ -1435,7 +1450,7 @@ mod impact_tests {
             .extend(sim.state().grid().iter().map(|(p, _)| p));
         let forecast = |sim: &BattleSim, memory: &FogMemory| {
             let mut text = String::new();
-            consequences(&mut Overlay::default(), sim, memory, at(5), 4, &mut text);
+            consequences(&mut Overlay::default(), sim, memory, at(5), 4, 0, &mut text);
             text
         };
         assert!(!forecast(&sim, &memory).contains("Bulwark"));

@@ -4,6 +4,7 @@ use crate::{
         Battle, Outcome,
         withdrawal::{Fate, FieldReport},
     },
+    equipment::{Item, Loadout},
     heat::DistrictId,
     turn::UnitId,
 };
@@ -97,7 +98,7 @@ impl Proficiency {
         match mode {
             ShotMode::Quick => self.quick,
             ShotMode::Aimed => self.aimed,
-            ShotMode::Standard => 0,
+            ShotMode::Standard | ShotMode::Sidearm => 0,
         }
     }
 
@@ -107,7 +108,7 @@ impl Proficiency {
         let points = match mode {
             Some(ShotMode::Quick) => &mut self.quick,
             Some(ShotMode::Aimed) => &mut self.aimed,
-            Some(ShotMode::Standard) => return,
+            Some(ShotMode::Standard | ShotMode::Sidearm) => return,
             None => &mut self.guard,
         };
         *points = points.saturating_add(1).min(PROFICIENCY_PER_MISSION);
@@ -175,6 +176,8 @@ enum Growth {
 pub struct Lineup {
     slots: [Option<Soldier>; FIELD_SIZE],
     growth: Growth,
+    /// `None` for a dispatch from before loadouts, where every agent had the same issue.
+    loadouts: Option<[Loadout; FIELD_SIZE]>,
 }
 impl Lineup {
     // Only the authored search can have a vacant seat in the middle.
@@ -185,6 +188,7 @@ impl Lineup {
                 (id != TOMAS.0).then(|| Soldier::green(id))
             }),
             growth: Growth::Specialists,
+            loadouts: None,
         }
     }
     pub(crate) fn is_opening(self) -> bool {
@@ -206,6 +210,7 @@ impl Lineup {
         Self {
             slots: [Some(scout), Some(Soldier::green(2)), None, None, None, None],
             growth: Growth::Spotting,
+            loadouts: None,
         }
     }
 
@@ -236,15 +241,45 @@ impl Lineup {
         Some(Self {
             slots,
             growth: Growth::Specialists,
+            loadouts: None,
         })
     }
     pub fn tracks_proficiency(self) -> bool {
         self.growth != Growth::Original
     }
+    fn outfitted(mut self, members: &[Member]) -> Self {
+        let loadout = |s: Option<Soldier>| {
+            members
+                .iter()
+                .find(|m| s.is_some_and(|s| s.id == m.soldier.id))
+                .map_or_else(Loadout::default, |m| m.loadout)
+        };
+        self.loadouts = Some(self.slots.map(loadout));
+        self
+    }
+    /// Restore the loadouts of a recorded dispatch, in deployment order.
+    pub fn with_loadouts(mut self, loadouts: [Loadout; FIELD_SIZE]) -> Self {
+        self.loadouts = Some(loadouts);
+        self
+    }
+    /// Dispatches from before loadouts keep the standard issue.
+    pub fn pre_loadouts(mut self) -> Self {
+        self.loadouts = None;
+        self
+    }
+    pub fn has_loadouts(self) -> bool {
+        self.loadouts.is_some()
+    }
+    pub fn loadout(self, id: UnitId) -> Option<Loadout> {
+        self.at(id)?;
+        self.loadouts?
+            .get(usize::from(id.0.checked_sub(1)?))
+            .copied()
+    }
     /// Before explicit squad selection, dispatch took the first four ready agents.
     pub(crate) fn pre_selection(mut self) -> Self {
         self.slots[LEGACY_FIELD_SIZE..].fill(None);
-        self
+        self.pre_loadouts()
     }
     pub fn tracks_knacks(self) -> bool {
         matches!(
@@ -307,6 +342,8 @@ impl Lineup {
 pub struct Member {
     pub soldier: Soldier,
     pub ready_day: u64,
+    /// Kept between missions (ADR 0024).
+    pub loadout: Loadout,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -330,6 +367,7 @@ impl Roster {
                 .map(|soldier| Member {
                     soldier,
                     ready_day: 1,
+                    loadout: Loadout::default(),
                 })
                 .collect(),
             ..Self::new(seed)
@@ -341,6 +379,7 @@ impl Roster {
             .map(|id| Member {
                 soldier: Soldier::green(id),
                 ready_day: 1,
+                loadout: Loadout::default(),
             })
             .collect();
         Self {
@@ -368,6 +407,7 @@ impl Roster {
             .filter(|m| m.ready_day <= day)
             .map(|m| m.soldier);
         Lineup::checked::<FIELD_SIZE>(std::array::from_fn(|_| ready.next()))
+            .map(|l| l.outfitted(&self.members))
     }
     pub(crate) fn selected(&self, day: u64, ids: &[SoldierId]) -> Option<Lineup> {
         let mut slots = [None; FIELD_SIZE];
@@ -378,7 +418,29 @@ impl Roster {
                 .find(|m| m.soldier.id == id && m.ready_day <= day)?;
             *slots.get_mut(i)? = Some(member.soldier);
         }
-        Lineup::checked(slots)
+        Lineup::checked(slots).map(|l| l.outfitted(&self.members))
+    }
+    /// How many of `item` nobody on the roster holds, or `None` if it never runs short.
+    pub fn in_stores(&self, item: Item) -> Option<usize> {
+        let held = self
+            .members
+            .iter()
+            .filter(|m| m.loadout.carries(item))
+            .count();
+        Some(item.stock()?.saturating_sub(held))
+    }
+    /// Swap `item` into its slot. The old item goes back to the stores. False if the agent
+    /// is unknown or the stores have none left.
+    pub(crate) fn equip(&mut self, id: SoldierId, item: Item) -> bool {
+        let spare = self.in_stores(item) != Some(0);
+        let Some(member) = self.members.iter_mut().find(|m| m.soldier.id == id) else {
+            return false;
+        };
+        if !spare && !member.loadout.carries(item) {
+            return false;
+        }
+        member.loadout = member.loadout.with(item);
+        true
     }
     pub fn candidate(&self, day: u64) -> Option<Soldier> {
         self.candidate_id(day)
@@ -396,6 +458,7 @@ impl Roster {
         self.members.push(Member {
             soldier,
             ready_day: day,
+            loadout: Loadout::default(),
         });
     }
     pub fn missing(&self) -> &[(Soldier, DistrictId)] {
@@ -441,6 +504,7 @@ impl Roster {
                         Member {
                             soldier,
                             ready_day: day + 1 + RECOVERY_DAYS,
+                            loadout: Loadout::default(),
                         },
                     );
                 }

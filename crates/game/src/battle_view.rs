@@ -1193,12 +1193,15 @@ pub fn hud_text(
 /// A unit's HP and any statuses (ADR 0009), for the turn order: "10 HP" with no status,
 /// "10 HP, burning 3" or "10 HP, down" with one, both when it has both.
 fn unit_condition(battle: &Battle, u: &sim::battle::Unit) -> String {
-    let status = unit_status(battle, u);
-    if status.is_empty() {
-        format!("{} HP", u.hp())
-    } else {
-        format!("{} HP, {status}", u.hp())
+    let mut text = format!("{} HP", u.hp());
+    if u.armour() > 0 {
+        text.push_str(&format!(", {} armour", u.armour()));
     }
+    let status = unit_status(battle, u);
+    if !status.is_empty() {
+        text.push_str(&format!(", {status}"));
+    }
+    text
 }
 
 fn unit_status(battle: &Battle, u: &sim::battle::Unit) -> String {
@@ -1956,6 +1959,7 @@ fn draw_highlights(
         let colour = match command {
             Command::QuickShot { .. }
             | Command::AimedShot { .. }
+            | Command::SidearmShot { .. }
             | Command::Attack { .. }
             | Command::Shoot { .. } => Color::srgb(1.0, 0.25, 0.2),
             Command::AttackPart { .. } => Color::srgb(1.0, 0.55, 0.1),
@@ -2831,7 +2835,7 @@ fn mouse_click(
             if actor.quickdraw_ready() {
                 aim.knacks.push(sim::soldiers::Knack::Quickdraw);
             }
-            aim.prompts = targeting::mode_hint(weapon, actor);
+            aim.prompts = targeting::mode_hint(actor);
             return;
         }
         aim.overlay.watch = true;

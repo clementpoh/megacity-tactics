@@ -56,7 +56,9 @@ fn ordinary_dispatch_grows_from_four_to_six_without_changing_old_assignments() {
     assert_eq!(sixth.id, SoldierId(6));
     let six = launch(&mut c.clone());
     assert_eq!(six.lineup.unwrap().at(UnitId(6)), Some(sixth));
-    assert_eq!(c.clone().launch_pre_selection(four.district).unwrap(), four);
+    let mut old = four;
+    old.lineup = four.lineup.map(Lineup::pre_loadouts);
+    assert_eq!(c.clone().launch_pre_selection(four.district).unwrap(), old);
     assert_eq!(
         c.clone()
             .launch_pre_proficiency(four.district)
@@ -104,7 +106,8 @@ fn field(plan: MissionPlan) -> SimState {
         Unit::new(UnitId(4), Side::Squad, at(5, 4), 10, 5),
         Unit::new(ENEMY, Side::Enemy, at(2, 1), 8, 10),
     ]);
-    b.deploy(plan.lineup.unwrap());
+    // Keep the old issue, so a hit and a kill cost the same as before armour.
+    b.deploy(plan.lineup.unwrap().pre_loadouts());
     SimState::mission(grid.build(), 42, b, 0)
 }
 fn send(s: &mut SimState, c: Command) {

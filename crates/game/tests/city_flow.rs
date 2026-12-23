@@ -344,7 +344,7 @@ fn a_playtest_recording_replays_after_a_restart() {
     let site = city(&app).campaign.mission().unwrap().location;
     let data = std::fs::read_to_string(&first).unwrap();
     let header: serde_json::Value = serde_json::from_str(data.lines().next().unwrap()).unwrap();
-    assert_eq!(header["version"], 28);
+    assert_eq!(header["version"], 29);
     assert_eq!(
         header["task"],
         city(&app).campaign.mission().unwrap().task.name()
@@ -744,7 +744,7 @@ fn six_agent_dispatch_keeps_seat_order_through_recording_restart_reload_and_debr
     let text = std::fs::read_to_string(recording).unwrap();
     let (header, log) = text.split_once('\n').unwrap();
     let mut old: serde_json::Value = serde_json::from_str(header).unwrap();
-    assert_eq!(old["version"], 28);
+    assert_eq!(old["version"], 29);
     old["version"] = 16.into();
     let old_file = dir.path().join("older.jsonl");
     std::fs::write(&old_file, format!("{old}\n{log}")).unwrap();
@@ -793,6 +793,91 @@ fn six_agent_dispatch_keeps_seat_order_through_recording_restart_reload_and_debr
     assert!(roster.members().is_empty());
     assert_eq!(campaign.memorial().count() as u64, roster.losses());
     assert_eq!(roster.losses() + roster.missing().len() as u64, 6);
+}
+
+#[test]
+fn chosen_equipment_survives_a_reload_and_reaches_the_field_and_the_recording() {
+    use sim::equipment::{Armour, Loadout, MainWeapon, Secondary};
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("campaign.json");
+    let records = dir.path().join("records");
+    let load = || {
+        let mut game = app();
+        megacity_tactics::saves::install(&mut game, path.clone()).unwrap();
+        game
+    };
+    let kits = |game: &App| -> Vec<_> {
+        let roster = city(game).campaign.roster();
+        roster.members().iter().map(|m| m.loadout).collect()
+    };
+    let mut game = load();
+    // Headquarters, the last file, then its equipment sheet.
+    for key in [KeyCode::KeyB, KeyCode::ArrowLeft, KeyCode::KeyE] {
+        tap(&mut game, key);
+    }
+    // The applicant on file has nothing to equip.
+    tap(&mut game, KeyCode::Digit9);
+    assert!(kits(&game).iter().all(|kit| *kit == Loadout::default()));
+    // The next file is the first agent. Rifle, suppressed pistol and plate, then the
+    // second agent: plate is already out, so they keep the vest.
+    for key in [
+        KeyCode::ArrowRight,
+        KeyCode::KeyE,
+        KeyCode::Digit2,
+        KeyCode::Digit6,
+        KeyCode::Digit9,
+        KeyCode::ArrowRight,
+        KeyCode::Digit9,
+    ] {
+        tap(&mut game, key);
+    }
+    let chosen = Loadout {
+        main: MainWeapon::MarksmanRifle,
+        secondary: Secondary::SuppressedPistol,
+        armour: Armour::Plate,
+    };
+    let mut expected = vec![Loadout::default(); kits(&game).len()];
+    expected[0] = chosen;
+    assert_eq!(kits(&game), expected);
+    assert_eq!(
+        city(&game).refusal,
+        Some(sim::city::CityError::OutOfStock),
+        "the sheet says why"
+    );
+
+    let mut game = load();
+    assert_eq!(kits(&game), expected);
+    game.world_mut()
+        .resource_mut::<BattleSim>()
+        .record_to(records.clone());
+    let (key, _) = open_district(&game);
+    tap(&mut game, key);
+    let mut sim = game.world_mut().resource_mut::<BattleSim>();
+    let unit = |sim: &BattleSim| sim.battle().unwrap().unit(UnitId(1)).unwrap().clone();
+    assert_eq!(unit(&sim).loadout(), Some(chosen));
+    sim.send(Command::EndTurn);
+    let hash = state_hash(sim.state());
+    game.update();
+    let recording = std::fs::read_dir(records).unwrap().next().unwrap();
+    let recording = recording.unwrap().path();
+    assert_eq!(state_hash(&replay_file(&recording).unwrap()), hash);
+    let restored = load();
+    let sim = restored.world().resource::<BattleSim>();
+    assert_eq!(state_hash(sim.state()), hash);
+    assert_eq!(unit(sim).loadout(), Some(chosen));
+
+    // An older journal cannot hold an equipment order, and an unknown item is refused.
+    let journal: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    let mut old = journal.clone();
+    old["version"] = 29.into();
+    let mut unknown = journal;
+    unknown["history"][0]["Equip"]["item"] = "anvil".into();
+    for (name, broken) in [("old.json", old), ("unknown.json", unknown)] {
+        let file = dir.path().join(name);
+        std::fs::write(&file, broken.to_string()).unwrap();
+        assert!(megacity_tactics::saves::install(&mut app(), file).is_err());
+    }
 }
 
 #[test]
@@ -957,6 +1042,7 @@ fn a_version_two_campaign_migrates_only_after_replay_validation() {
         "knacks",
         "spotting",
         "specialists",
+        "loadouts",
     ] {
         json["active"].as_object_mut().unwrap().remove(field);
     }
@@ -981,7 +1067,7 @@ fn a_version_two_campaign_migrates_only_after_replay_validation() {
     );
     let mut json: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(json["version"], 29);
+    assert_eq!(json["version"], 30);
     assert_eq!(json["active"]["hash"], state_hash(&old_end));
     assert!(!json["terrain"].as_array().unwrap().is_empty());
     json["active"]["hash"] = sim::replay::legacy_state_hash(&old_end).into();
@@ -1182,6 +1268,7 @@ fn clicking_a_bleeding_ally_and_reloading_preserves_the_wake_clock() {
     game.update();
     let mut prior_plan = city(&game).campaign.mission().unwrap();
     prior_plan.response = sim::city::ResponseRules::Original;
+    prior_plan.lineup = prior_plan.lineup.map(sim::soldiers::Lineup::pre_loadouts);
     let pre_start = prior_plan.start();
     let pre_end = sim::replay::replay(
         pre_start.clone(),
@@ -1194,7 +1281,9 @@ fn clicking_a_bleeding_ally_and_reloading_preserves_the_wake_clock() {
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
     let prior = dir.path().join("v14.json");
     old["version"] = 14.into();
-    old["active"].as_object_mut().unwrap().remove("chosen");
+    for field in ["chosen", "loadouts"] {
+        old["active"].as_object_mut().unwrap().remove(field);
+    }
     old["active"]["layout"]
         .as_object_mut()
         .unwrap()
@@ -1212,7 +1301,7 @@ fn clicking_a_bleeding_ally_and_reloading_preserves_the_wake_clock() {
         );
         let journal: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&prior).unwrap()).unwrap();
-        assert_eq!(journal["version"], 29);
+        assert_eq!(journal["version"], 30);
         assert_eq!(journal["active"]["hash"], upgraded_hash);
     }
     old["version"] = 15.into();
@@ -1241,7 +1330,10 @@ fn clicking_a_bleeding_ally_and_reloading_preserves_the_wake_clock() {
         .remove("extraction");
     header["start_hash"] = state_hash(&pre_start).into();
     for soldier in header["squad"].as_array_mut().unwrap() {
-        assert_eq!(soldier.as_array_mut().unwrap().pop(), Some(0.into()));
+        // Before v17 a soldier had no reflex, and before v29 no equipment.
+        let fields = soldier.as_array_mut().unwrap();
+        assert!(fields.pop().unwrap().is_array());
+        assert_eq!(fields.pop(), Some(0.into()));
     }
     std::fs::write(&file, format!("{header}\n{commands}")).unwrap();
     assert_eq!(state_hash(&replay_file(&file).unwrap()), upgraded_hash);
@@ -1279,6 +1371,7 @@ fn anonymous_v4_attempt_keeps_its_original_squad_on_upgrade() {
         "knacks",
         "spotting",
         "specialists",
+        "loadouts",
     ] {
         attempt.as_object_mut().unwrap().remove(field);
     }
@@ -1357,6 +1450,7 @@ fn check_staffed_lineup(version: u8) {
         ("knacks", 8),
         ("spotting", 9),
         ("specialists", 11),
+        ("loadouts", 30),
     ] {
         if version < since {
             attempt.as_object_mut().unwrap().remove(field);
@@ -1574,7 +1668,7 @@ fn v7_active_mission_keeps_its_original_day_until_settled() {
     }
     json["active"]["start_hash"] = state_hash(&start).into();
     json["active"]["hash"] = hash.into();
-    for field in ["knacks", "spotting", "specialists"] {
+    for field in ["knacks", "spotting", "specialists", "loadouts"] {
         json["active"].as_object_mut().unwrap().remove(field);
     }
     json.as_object_mut().unwrap().remove("original_days");
@@ -1653,7 +1747,7 @@ fn old_active_slot_and_recording_retain_stepwise_exit_choices() {
             .remove(field);
     }
     let active = &mut json["active"];
-    for field in ["knacks", "spotting", "specialists"] {
+    for field in ["knacks", "spotting", "specialists", "loadouts"] {
         active.as_object_mut().unwrap().remove(field);
     }
     active["layout"]
@@ -2005,7 +2099,7 @@ fn saves_from_before_campaign_seeds_keep_the_original_one() {
         assert_eq!(city(&game).campaign, expected);
     }
     let json: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(json["version"], 29);
+    assert_eq!(json["version"], 30);
     assert_eq!(json["seed"], sim::city::PROTOTYPE_SEED);
 }
 
@@ -2047,9 +2141,17 @@ fn check_coverage_upgrade(version: u8, seed: u64) {
         city(&game).campaign.mission().unwrap().response,
         ResponseRules::Coverage
     );
-    let hash = state_hash(game.world().resource::<BattleSim>().state());
+    let mut plan = city(&game).campaign.mission().unwrap();
+    plan.lineup = plan.lineup.map(sim::soldiers::Lineup::pre_loadouts);
+    let hash = state_hash(&city(&game).campaign.start_operation(plan));
     let mut journal: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    journal["active"]
+        .as_object_mut()
+        .unwrap()
+        .remove("loadouts");
+    journal["active"]["start_hash"] = hash.into();
+    journal["active"]["hash"] = hash.into();
     journal["version"] = version.into();
     if version < 19 {
         journal.as_object_mut().unwrap().remove("seed");
@@ -2071,7 +2173,7 @@ fn check_coverage_upgrade(version: u8, seed: u64) {
         journal = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         assert_eq!(journal["seed"], seed);
         assert_eq!(journal["pre_team_days"], 1);
-        assert_eq!(journal["version"], 29);
+        assert_eq!(journal["version"], 30);
     }
     journal["pre_team_days"] = 2.into();
     std::fs::write(&path, journal.to_string()).unwrap();

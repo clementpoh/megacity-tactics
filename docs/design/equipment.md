@@ -4,7 +4,29 @@
 
 Provisional (ADR 0024, accepted by Clement 2026-12-17). How weapons, armour and items work in a fight and how they move between the city and the battle. Builds on ranged combat (ADR 0023, proposed), enemy gear and procurement (ADR 0022, proposed, see [Enemy gear](enemies.md#enemy-gear)) and the research web (ADR 0016). Every number here is a tunable placeholder.
 
-**Playable scope.** The [current combat rules](tactical.md#ranged-combat) use fixed issue gear. [ADR 0024](../decisions/0024-equipment-and-loadouts.md) describes the intended equipment system. The six slots, armour management, pickups and the [candidate prototype set](#prototype-set) below are design targets. Check the [ledger](implemented.md#squad-and-headquarters) for partial coverage.
+**Playable scope.** Three of the six slots are built: main weapon, secondary and armour. See [What you can play](#what-you-can-play). Belt items, backpacks, dropped gear, repair, provenance and heavy weapons below are design targets. Check the [ledger](implemented.md#squad-and-headquarters) for coverage.
+
+## What you can play
+
+Open an agent's file at headquarters, or squad review before a mission, and press **E**. Keys 1 to 9 pick an item and the left and right arrows change agent. A choice stays with the agent until you change it. Nobody can change gear during a mission.
+
+| Slot | Item | What it does | Stores |
+| --- | --- | --- | --- |
+| Main weapon | Carbine | 2 AP, 4 damage, 75% | Unlimited |
+| | Marksman rifle | 3 AP, 6 damage, 85%, best at 8 cells. Quick is 2.5 AP and Aimed 4 AP | 2 |
+| Secondary | Knife | 4 damage in melee | Unlimited |
+| | Stun baton | Subdue: 3 damage, never kills. The only way to take someone alive | Unlimited |
+| | Pistol | A **Sidearm** shot: 2 AP, 3 damage, 70% | Unlimited |
+| | Suppressed pistol | The same shot at shorter range, heard within 3 cells, with no gunfire scrutiny | 2 |
+| Armour | None | | |
+| | Vest | Stops the first 3 damage | Unlimited |
+| | Plate | Stops the first 6 damage. Each step costs 5 units instead of 4 (diagonal 7) and shoves move the wearer one cell less | 1 |
+
+- **Everyone starts with a carbine, knife and vest.** Without a knife, melee does 2 damage, to people and to parts.
+- **Guard and shots at walls use the main weapon.** The sidearm only shoots people.
+- **Armour stops attacks and blasts.** Fire, falls and slams go straight to HP.
+- **Stores are placeholders.** The gear of an agent who dies or goes missing returns to them, and armour is whole again for the next mission. Repair costs and losing gear come with recovery.
+- **The Morning Shift, the studies and the standalone trials keep the old issue:** a carbine, a knife and a baton, with no armour. So do missions already under way in an older save.
 
 ## Principles
 

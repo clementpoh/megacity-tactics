@@ -185,6 +185,7 @@ impl Pending {
                 | Event::Slam { .. }
                 | Event::Displaced { .. }
                 | Event::Watching { .. }
+                | Event::ArmourHit { .. }
                 | Event::Reaction { .. } => {}
                 Event::Moved { unit, to } => {
                     let Some(actor) = before.actor(unit) else {
@@ -264,6 +265,7 @@ impl Pending {
         let swing = match action {
             Command::QuickShot { unit, target }
             | Command::AimedShot { unit, target }
+            | Command::SidearmShot { unit, target }
             | Command::Shoot { unit, target }
             | Command::LegacyShoot { unit, target } => {
                 if let (Some(actor), Some(victim)) = (before.actor(unit), before.actor(target)) {

@@ -7,6 +7,8 @@ const KIND_TAG: u64 = 0x5117;
 /// Marks a unit's weapon in the battle encoding (ADR 0023). Written only for an armed unit,
 /// so battles without weapons hash as they did before weapons existed.
 const WEAPON_TAG: u64 = 0x9EA0;
+/// Marks a chosen loadout and the armour left (ADR 0024).
+const LOADOUT_TAG: u64 = 0x4C4F_4144;
 /// Marks an enemy knocked out or restrained (ADR 0027).
 const DOWN_TAG: u64 = 0x444F_574E;
 
@@ -104,6 +106,11 @@ impl Unit {
             h.write_u64(u64::from(w.accuracy));
             h.write_u64(u64::from(w.optimal_range));
             h.write_u64(u64::from(w.max_range));
+        }
+        if let Some(loadout) = self.loadout {
+            h.write_u64(LOADOUT_TAG);
+            h.write_u64(loadout.code());
+            h.write_u64(u64::from(self.armour));
         }
         // Only kinds other than standard are written, so battles without them hash
         // as they did before kinds existed. The tag keeps it apart from the AP after.

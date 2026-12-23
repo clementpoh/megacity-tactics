@@ -2,6 +2,7 @@
 use super::*;
 mod catalogue;
 mod laboratory;
+mod loadout;
 mod personnel;
 mod returnees;
 mod squad;

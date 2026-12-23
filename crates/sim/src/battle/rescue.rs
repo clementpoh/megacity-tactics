@@ -22,6 +22,13 @@ impl Battle {
     ) -> Option<u16> {
         let mut cost = step_cost(grid, from, to)?;
         if let Some(actor) = self.unit(unit) {
+            let rubble = grid.get(to).is_some_and(|p| p.kind == PartKind::Rubble);
+            cost += actor.bulk()
+                * if rubble {
+                    crate::path::RUBBLE_FACTOR as u16
+                } else {
+                    1
+                };
             if actor.side() == Side::Enemy && grid.walk_door(to) {
                 cost = cost.saturating_sub(crate::grid::DOOR_STEP_UNITS as u16);
             }

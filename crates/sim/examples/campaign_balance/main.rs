@@ -102,6 +102,17 @@ enum Variant {
     PreTeams,
     PreEscape,
     PreGuns,
+    PreLoadouts,
+}
+
+impl Variant {
+    /// Rules from before enemies took cover and carried pistols.
+    fn pre_guns(self) -> bool {
+        matches!(
+            self,
+            Self::PreGuns | Self::PreEscape | Self::PreCover | Self::PreTeams
+        )
+    }
 }
 
 #[derive(Default, Debug, PartialEq, Eq)]
@@ -250,13 +261,22 @@ fn trial(
             m.skipped += 1;
         } else if let Some(d) = policy.district(&city) {
             let mut attempt = city.clone();
-            let plan = attempt.launch(d).map_err(|e| format!("{e:?}"))?;
+            let plan = if variant.pre_guns() || variant == Variant::PreLoadouts {
+                let ids: Vec<_> = attempt
+                    .roster()
+                    .lineup(attempt.day())
+                    .into_iter()
+                    .flat_map(sim::soldiers::Lineup::members)
+                    .map(|s| s.id)
+                    .collect();
+                attempt.launch_pre_loadouts(d, &ids)
+            } else {
+                attempt.launch(d)
+            }
+            .map_err(|e| format!("{e:?}"))?;
             if let Some((report, _)) = orders::run(
                 plan,
-                if matches!(
-                    variant,
-                    Variant::PreGuns | Variant::PreEscape | Variant::PreCover | Variant::PreTeams
-                ) {
+                if variant.pre_guns() {
                     attempt.start_operation(plan).without_cover_seeking()
                 } else {
                     attempt.start_operation(plan)
@@ -366,7 +386,7 @@ fn trial(
 
 fn main() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
-    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape] [filings|recipients]";
+    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-loadouts] [filings|recipients]";
     let count = args
         .next()
         .map_or(Ok(100), |s| s.parse::<u64>())
@@ -395,6 +415,7 @@ fn main() -> Result<(), String> {
         "pre-teams" => Variant::PreTeams,
         "pre-escape" => Variant::PreEscape,
         "pre-guns" => Variant::PreGuns,
+        "pre-loadouts" => Variant::PreLoadouts,
         _ => return Err(usage.into()),
     };
     let policies: &[Policy] = match args.next().as_deref() {

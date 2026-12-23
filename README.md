@@ -121,6 +121,8 @@ In that campaign, hire Rin on day one, wait one day and open Market ward with **
 
 Stabilising a colleague also appears in both files. After a permanent loss, open **B → Memorial** and choose a file to read the agent's service record. [How personal cases work](docs/design/personnel.md#a-call-from-the-tunnels).
 
+Choose what each agent carries with **E** in squad review or on their file at headquarters: a main weapon, a knife, baton or sidearm, and armour. See [the items](docs/design/equipment.md#what-you-can-play).
+
 Returning agents improve through practice. Direct hits on enemies with **Quick**, **Aimed** or **Guard** add one percentage point to that mode at debrief, up to two per mission and ten in total per mode. Check each agent's bonuses at headquarters with **B**. The [soldier rules](docs/design/soldiers.md) explain how these bonuses combine with general Aim and how Toughness grows.
 
 To [compare five campaign strategies](docs/design/playtests/campaign-balance.md) without opening a window or touching your save, run the following command for 100 seeds and 25 days starting at seed 1.
@@ -383,7 +385,7 @@ could hit, including allies and civilians. A solid tracer shows a shot in flight
 
 **Select an enemy** by clicking it or pressing **Tab** to cycle through enemies
 the squad can see. Compare **1 Quick**, **2 Standard** and **3 Aimed** side by
-side. Each shows the current chance and AP cost. Hover for details or select
+side, and **4 Sidearm** if the agent carries one. Each shows the current chance and AP cost. Hover for details or select
 with a number key or the arrows. Standard is the initial choice each turn.
 An unavailable action stays visible so you can inspect the reason.
 

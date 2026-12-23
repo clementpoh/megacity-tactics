@@ -468,13 +468,14 @@ fn shooting_a_prop_forecasts_only_observed_chain_reactions() {
     assert_eq!(forecast.blasts.len(), 1);
     assert!(!burning(&partial, at(7, 2)));
     assert_eq!(
-        s.impact_scrutiny(&forecast),
+        s.impact_scrutiny(&forecast, s.shot_scrutiny()),
         BURST + EXPLOSION_ROUND - s.event_scrutiny()
     );
     let mut seen = s.grid().clone();
     let chain = seen.damage_chain(target, damage);
     assert_eq!(chain.blasts.len(), 2);
-    let expected = s.event_scrutiny() + s.shot_scrutiny() + s.impact_scrutiny(&chain);
+    let expected =
+        s.event_scrutiny() + s.shot_scrutiny() + s.impact_scrutiny(&chain, s.shot_scrutiny());
     apply(&mut s, &order).unwrap();
     assert_eq!(s.event_scrutiny(), expected);
     assert_eq!(expected, 2 * BURST + EXPLOSION_ROUND + 2 * INJURY);

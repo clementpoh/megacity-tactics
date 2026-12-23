@@ -63,6 +63,8 @@ pub const CRASH_RADIUS: u16 = 6;
 pub const GUNFIRE_RADIUS: u16 = 8;
 /// How far an explosion (a gas line or tank, later grenades and charges) is heard.
 pub const EXPLOSION_RADIUS: u16 = 12;
+/// How far a suppressed shot is heard.
+pub const MUFFLED_RADIUS: u16 = 3;
 /// What one level of height difference counts as, in tiles, for hearing.
 pub const LEVEL_NOISE: u16 = 4;
 /// How far panic spreads from a civilian who starts fleeing, in tiles, in sight.
@@ -73,6 +75,8 @@ pub const PANIC_RADIUS: u16 = 3;
 pub enum Noise {
     /// Melee, or a part damaged but not broken: only seen, never heard.
     Quiet,
+    /// A suppressed shot.
+    Muffled,
     Crash,
     Gunfire,
     Explosion,
@@ -83,6 +87,7 @@ impl Noise {
     pub fn radius(self) -> Option<u16> {
         match self {
             Noise::Quiet => None,
+            Noise::Muffled => Some(MUFFLED_RADIUS),
             Noise::Crash => Some(CRASH_RADIUS),
             Noise::Gunfire => Some(GUNFIRE_RADIUS),
             Noise::Explosion => Some(EXPLOSION_RADIUS),

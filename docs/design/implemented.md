@@ -198,15 +198,17 @@ Coverage refers to this build. The [chapter](opening-chapter.md#playable-investi
 | 0016.revelation | Three revelations gate the acts as case boards | Not built | none (proposed, not decided) | none | 2026-12-19 |
 | 0016.creatures | Every creature kind has a study and a hybrid technology | Not built | none (proposed; U8's study only) | none | 2026-12-22 |
 | 0016.live | A live specimen adds a second finding to its kind's study | Not built | none (proposed) | none | 2026-12-22 |
-| 0024.1 | Six slots, no weight, no swapping: main weapon, secondary, armour, two belt, backpack | Partly | `battle.rs` `Unit::weapon` (main weapon only) | `weapon_is_a_plain_value` | 2026-12-18 |
-| 0024.1b | The secondary slot holds a sidearm or a melee weapon, not both | Not built | none | none | 2026-12-18 |
-| 0024.2 | Ablative armour: armour points soak damage before HP | Not built | none | none | 2026-12-18 |
+| 0024.1 | Six slots, no weight, no swapping: main weapon, secondary, armour, two belt, backpack | Partly | `equipment.rs` `Loadout` (main weapon, secondary and armour; no belt or backpack) | `each_shot_uses_the_gun_in_the_slot_it_names`, `a_loadout_persists_and_deploys_with_its_owner` | 2026-12-23 |
+| 0024.1b | The secondary slot holds a sidearm or a melee weapon, not both | Built | `equipment.rs` `Secondary`, `battle/gear.rs` | `the_secondary_slot_sets_melee_damage_and_only_a_baton_subdues`, `a_sidearm_shot_needs_a_sidearm_and_keeps_its_own_range` | 2026-12-23 |
+| 0024.1c | Plate armour slows every step, before rubble doubles it | Built | `battle/gear.rs`, `battle/rescue.rs` `movement_cost` | `plate_slows_every_step_and_stands_firm` | 2026-12-23 |
+| 0024.2 | Ablative armour: armour points soak damage before HP and do not return in the mission. Repair for funding and time is not built: armour comes back whole | Partly | `battle/gear.rs` `soak` | `a_vest_takes_the_first_points_and_does_not_come_back`, `armour_soaks_a_blast_but_not_a_burn` | 2026-12-23 |
 | 0024.3 | Belt items are used up; throws land exactly; charges go off next turn | Not built | none | none | 2026-12-18 |
 | 0024.4 | Magazines for every gun in the main game; none in the prototype | Not built | none (prototype has no ammunition, as intended) | none | 2026-12-18 |
 | 0024.5 | Dropped gear can be picked up for 1 AP | Not built | none | none | 2026-12-18 |
-| 0024.6 | Armoury with provenance; loadouts refill from stock | Not built | none | none | 2026-12-18 |
+| 0024.6 | Armoury with provenance; loadouts refill from stock. Loadouts persist and scarce items are counted; provenance is not built | Partly | `soldiers.rs` `Roster::in_stores`, `city.rs` `Campaign::equip` | `the_stores_run_out_and_a_swap_returns_the_old_item`, `a_loadout_persists_and_deploys_with_its_owner` | 2026-12-23 |
 | 0024.7 | Recovery depends on holding the field | Not built | none | none | 2026-12-18 |
-| 0024.8 | Prototype set: carbine, pistol, knife, unarmed strike, vest, canister, charge | Partly | `ranged.rs` `CARBINE`; melee constants in `battle.rs` | `weapon_is_a_plain_value`, `a_diagonal_attack_lands_and_keeps_its_whole_ap_cost` | 2026-12-18 |
+| 0024.8 | Prototype set: carbine, pistol, knife, unarmed strike, vest, canister, charge | Partly | `equipment.rs`, `ranged.rs` (no canister or charge) | `the_secondary_slot_sets_melee_damage_and_only_a_baton_subdues`, `each_shot_uses_the_gun_in_the_slot_it_names`, `a_knife_breaks_a_part_faster_than_bare_hands` | 2026-12-23 |
+| 0024.loudness | A weapon's loudness sets how far a shot is heard and the scrutiny it draws. No weapon is as loud as an explosion yet | Partly | `ranged.rs` `Weapon::noise`, `civilians.rs` `Noise::Muffled` | `a_suppressed_shot_draws_no_scrutiny_and_carries_three_cells` | 2026-12-23 |
 | 0022.escalate | Creatures escalate by kind (built); humans escalate by gear (not built) | Partly | `battle.rs` `UnitKind` covers the kind half; no human gear exists | `a_window_that_witnesses_turns_into_an_enemy_at_the_end_of_the_round` | 2026-12-18 |
 | 0022.sources | Enemy gear from issue, the black market and horror kit | Not built | none | none | 2026-12-18 |
 | 0022.verbs | Each gear step adds a verb, not a damage tier | Not built | none | none | 2026-12-18 |

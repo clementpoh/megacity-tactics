@@ -21,6 +21,7 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 | `crates/sim/src/grid.rs`, `grid/` | The tactical map grid: authoritative map data (parts, owners, city systems), destruction and flooding. `surfaces.rs` is ADR 0010's element table and environment tick, `blast.rs` the one explosion rule (ADR 0026), `fixtures.rs` and `terrain.rs` the installed controls and interactive fittings (ADR 0034, 0036). |
 | `crates/sim/src/los.rs`, `path.rs`, `fog.rs` | Line of sight, movement and fog of war (ADR 0007, 0013). |
 | `crates/sim/src/ap.rs`, `turn.rs`, `battle.rs`, `battle/` | Action points with carryover, initiative order with delay, and the `Battle` (units, commands, rounds). `battle/terrain.rs` is displacement and falling (ADR 0036), `battle/casualties.rs` downed agents (ADR 0027, 0037), `battle/capture.rs` knocking out and restraining enemies (ADR 0027), `battle/awareness.rs` enemy leads from sight and noise (ADR 0038). |
+| `crates/sim/src/equipment.rs`, `battle/gear.rs` | The three equipment slots, what each item is and how many the stores hold (ADR 0024), and what a unit's gear does in a fight: melee damage, armour and bulk. |
 | `crates/sim/src/ranged.rs` | Hit chance, directional cover and shot modes (ADR 0023, 0040). Previews read the grid without consuming a roll. |
 | `crates/sim/src/catalogue.rs` | Facts about weapons, creatures and surfaces, read from the rule constants (ADR 0050). `examples/reference.rs` writes them to `docs/design/reference.md`. `catalogue/progress.rs` decides which cards a campaign has earned, and `city/hud/files/catalogue.rs` in the game words them, beside `catalogue/articles.rs` for the factions, the city and the Bureau. |
 | `crates/sim/src/enemy_ai.rs` | Deterministic enemy turn planning (`plan_turn` is pure). |
@@ -102,7 +103,7 @@ The prototype mission milestone is done: a 3D grid, a squad of 4 with AP carryov
 4. The connected Morning Shift opening, squad selection for one to six ready agents, recovery and growth, office restoration and campaign saves (ADR 0033, 0034, 0037).
 5. Shot modes, Guard and read-only forecasts for targeting (ADR 0040).
 
-`docs/design/implemented.md` is the authoritative list of what is built. Out of scope for now: research beyond the Stoker heat organ, Vatborn tissue and Returnees exposure studies, equipment and loadouts beyond the prototype carbine and pistol, collapse, mental exposure, real-time city play, outposts and staff, and more than 2 or 3 surface types.
+`docs/design/implemented.md` is the authoritative list of what is built. Out of scope for now: research beyond the Stoker heat organ, Vatborn tissue and Returnees exposure studies, belt items, backpacks, dropped gear and equipment repair (main weapon, secondary and armour are built), collapse, mental exposure, real-time city play, outposts and staff, and more than 2 or 3 surface types.
 
 ## Commands
 

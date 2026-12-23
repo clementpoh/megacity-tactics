@@ -183,7 +183,8 @@ impl Item {
                         sim,
                         memory,
                         at,
-                        sim::battle::ATTACK_DAMAGE,
+                        actor.melee_damage(),
+                        0,
                         &mut text,
                     );
                     aim.text = Some(text);
@@ -205,7 +206,11 @@ impl Item {
                         let mut text = if t.plated_from(from) {
                             format!("{} · Front plate · 0 damage", self.title())
                         } else {
-                            format!("{} · {chance}% hit", self.title())
+                            format!(
+                                "{} · {chance}% hit · {} damage",
+                                self.title(),
+                                actor.melee_damage()
+                            )
                         };
                         if let Some(risk) =
                             targeting::fling_risk(&mut aim.overlay, g, b, memory, actor, t)
@@ -358,7 +363,7 @@ fn item(sim: &BattleSim, memory: &FogMemory, actor: &Unit, cmd: Command) -> Item
     let g = sim.state().grid();
     let b = sim.battle().unwrap();
     let attack = u16::from(ATTACK_AP) * UNITS_PER_AP;
-    let shot = |mode: ShotMode| actor.weapon().map_or(0, |w| mode.cost_for(w, actor));
+    let shot = |mode: ShotMode| actor.gun(mode).map_or(0, |w| mode.cost_for(w, actor));
     let (icon, name, cost) = match cmd {
         Command::Passage { order, .. } => {
             use sim::battle::taps::{ACTION_AP, Order};
@@ -395,7 +400,7 @@ fn item(sim: &BattleSim, memory: &FogMemory, actor: &Unit, cmd: Command) -> Item
             let step = b
                 .pull_destination(g, unit, civilian)
                 .ok()
-                .and_then(|to| sim::battle::step_cost(g, actor.pos(), to))
+                .and_then(|to| b.movement_cost(g, unit, actor.pos(), to))
                 .unwrap_or(STRAIGHT_STEP_UNITS);
             (
                 Icon::PullBack,
@@ -446,7 +451,15 @@ fn item(sim: &BattleSim, memory: &FogMemory, actor: &Unit, cmd: Command) -> Item
         }
         Command::AttackPart { .. } => (Icon::StrikeCover, "Strike cover", attack),
         Command::TerrainShot { .. } => (Icon::ShootPart, "Shoot part", shot(ShotMode::Standard)),
-        Command::Attack { .. } => (Icon::Melee, "Melee", attack),
+        Command::Attack { .. } => {
+            use sim::equipment::Secondary;
+            let name = match actor.loadout().map(|l| l.secondary) {
+                None => "Melee",
+                Some(Secondary::Knife) => "Knife",
+                Some(_) => "Unarmed strike",
+            };
+            (Icon::Melee, name, attack)
+        }
         Command::Subdue { .. } => (
             Icon::Subdue,
             "Subdue",
@@ -497,7 +510,8 @@ fn item(sim: &BattleSim, memory: &FogMemory, actor: &Unit, cmd: Command) -> Item
         let target = b.unit(id).expect("visible target");
         let chance = sim::ranged::shot_details(g, actor, target, mode)
             .filter(|_| {
-                sim::ranged::sight(g, actor, sim::ranged::target_cell(g, actor, target)).is_ok()
+                let cell = sim::ranged::target_cell(g, actor, target);
+                sim::ranged::sight_with(g, actor, cell, mode).is_ok()
             })
             .map_or_else(
                 || "—".to_owned(),
@@ -665,7 +679,7 @@ pub(super) fn choices(
                 add(Command::Restrain { unit, target });
             }
             add(Command::Attack { unit, target });
-            if enemy.down() != Some(Down::Restrained) {
+            if enemy.down() != Some(Down::Restrained) && actor.has_baton() {
                 add(Command::Subdue { unit, target });
             }
         } else if let Some(
@@ -709,10 +723,11 @@ pub(super) fn choices(
         if let Some(u) = occupant
             && !b.carrying(unit)
             && u.side() == Side::Enemy
-            && actor.weapon().is_some()
         {
-            for shot in [ShotMode::Quick, ShotMode::Standard, ShotMode::Aimed] {
-                add(shot.command(unit, u.id()));
+            for (_, shot) in targeting::MODES {
+                if actor.gun(shot).is_some() {
+                    add(shot.command(unit, u.id()));
+                }
             }
         }
         if near
