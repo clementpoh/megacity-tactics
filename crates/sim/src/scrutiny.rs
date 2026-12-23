@@ -12,6 +12,8 @@
 //!   fire would otherwise count every cell it reaches.
 //! - Each round past `GRACE_ROUNDS`: 1, worked out from the round number at the end.
 //! - The loudest act counts once per round. A blast supersedes a shot.
+//! - Every `FLED_PER_SCRUTINY` civilians who flee off the map add 1 (ADR 0028). People the
+//!   squad evacuated add nothing.
 //! - Each injured civilian counts once. Injury to the press counts double.
 
 use crate::battle::Battle;
@@ -27,6 +29,8 @@ pub const GUNFIRE_ROUND: u32 = 1;
 pub const EXPLOSION_ROUND: u32 = 2;
 pub const INJURY: u32 = 1;
 pub const DEATH: u32 = 3;
+/// How many civilians must flee off the map to add 1 (ADR 0028, section 7).
+pub const FLED_PER_SCRUTINY: u32 = 2;
 pub const DEATH_COVER_UP: u32 = 40;
 pub const INJURY_COVER_UP: u32 = 10;
 /// Rounds a mission can run before each further round adds 1.
@@ -88,6 +92,11 @@ pub fn from_damage(outcome: &DamageOutcome) -> u32 {
         } => BURST,
         _ => 0,
     }
+}
+
+/// Scrutiny from `fled` civilians who have run off the map.
+pub fn from_fled(fled: u32) -> u32 {
+    fled / FLED_PER_SCRUTINY
 }
 
 /// Scrutiny for a long mission, from the round it has reached.

@@ -139,6 +139,16 @@ impl SimState {
         }
         self
     }
+    /// Restore a dispatch from before people ran out through a hazard and a fleeing crowd
+    /// made news (ADR 0028). Only a starting state can select old rules.
+    pub fn without_unrest(mut self) -> Self {
+        if self.tick == 0
+            && let Some(b) = &mut self.battle
+        {
+            b.forget_unrest();
+        }
+        self
+    }
     pub(crate) fn arm_patrol(&mut self) {
         if let Some(b) = &mut self.battle {
             b.arm_patrol();
@@ -451,6 +461,7 @@ pub(crate) fn apply_recording_effects(
             Some(battle) => {
                 let round_before = battle.round_number();
                 let injury_before = battle.crowd().harm_scrutiny();
+                let fled_before = scrutiny::from_fled(battle.crowd().fled());
                 // Only a legal, uncovered miss under the new rules consumes
                 // the extra draw. Legacy map shots consume neither draw.
                 let resolution = if let Some((chance, cover)) =
@@ -495,9 +506,11 @@ pub(crate) fn apply_recording_effects(
                     );
                 }
                 let injuries = battle.crowd().harm_scrutiny().saturating_sub(injury_before);
+                let fled = scrutiny::from_fled(battle.crowd().fled()).saturating_sub(fled_before);
                 result
                     .map(|effects| {
                         state.scrutiny = state.scrutiny.saturating_add(injuries);
+                        state.scrutiny = state.scrutiny.saturating_add(fled);
                         if battle_command.unit_shot().is_some()
                             || matches!(
                                 battle_command,
