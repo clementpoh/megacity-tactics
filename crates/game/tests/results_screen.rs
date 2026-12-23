@@ -165,7 +165,8 @@ fn debrief_follows_dispatch_order_and_preserves_recovery_and_direct_help() {
     let children = state.query(world);
     let faces = children
         .iter_descendants(panel)
-        .filter(|&id| world.get::<ImageNode>(id).is_some())
+        // Symbols and crests carry a name; portraits do not.
+        .filter(|&id| world.get::<ImageNode>(id).is_some() && world.get::<Name>(id).is_none())
         .collect::<Vec<_>>();
     assert_eq!(faces.len(), 3);
     let cards = faces
@@ -248,4 +249,55 @@ fn scrolling_a_long_debrief_leaves_the_map_camera_still() {
         .press(KeyCode::PageUp);
     app.update();
     assert_eq!(app.world().get::<ScrollPosition>(body).unwrap().0.y, 0.);
+}
+
+#[test]
+fn the_debrief_marks_each_faction_and_figure() {
+    use sim::{
+        prototype_map::{DISTRICT_OWNER, WATER_MONOPOLY},
+        sites::SENATE,
+        soldiers::{Roster, Service},
+    };
+    let mut app = app();
+    let mut r = report(0);
+    let agent = Roster::default().members()[0].soldier;
+    r.soldiers.push(Service::returned(agent, 0, false));
+    r.collateral = BTreeMap::from([(WATER_MONOPOLY, 40), (DISTRICT_OWNER, 20)]);
+    r.faction_witnesses = BTreeMap::from([(SENATE, 1)]);
+    app.world_mut().resource_mut::<MissionResults>().0 = Some(r);
+    app.update();
+
+    // Each picture stands in the same row as the line it explains.
+    let world = app.world_mut();
+    let mut rows = BTreeMap::new();
+    for (id, text) in world.query::<(Entity, &Text)>().iter(world) {
+        let row = world.get::<ChildOf>(id).unwrap().parent();
+        let mark = world.get::<Children>(row).unwrap().iter().find_map(|c| {
+            let picture = world.get::<Children>(c)?.first()?;
+            Some(world.get::<Name>(*picture)?.to_string())
+        });
+        rows.insert(text.0.clone(), mark);
+    }
+    let mark = |start: &str| {
+        let (_, mark) = rows
+            .iter()
+            .find(|(text, _)| text.starts_with(start))
+            .unwrap_or_else(|| panic!("no {start} in {rows:?}"));
+        mark.as_deref()
+    };
+    let owner = |id: FactionId| format!("Faction {}", id.0);
+    assert_eq!(
+        mark(&format!("{}: 40", owner(WATER_MONOPOLY))),
+        Some("Conservancy crest")
+    );
+    assert_eq!(mark(&format!("{}: 20", owner(DISTRICT_OWNER))), None);
+    assert_eq!(
+        mark(&format!("{} personnel", owner(SENATE))),
+        Some("Senate crest")
+    );
+    assert_eq!(mark("Citizens"), Some("Witness"));
+    assert_eq!(mark("Press"), Some("Press"));
+    assert_eq!(mark("Scrutiny"), Some("Scrutiny"));
+    assert_eq!(mark("Cost to cover up"), Some("Funds"));
+    assert_eq!(mark("Adds 0"), Some("Heat"));
 }

@@ -18,6 +18,7 @@ use sim::scrutiny::Band;
 
 use crate::battle_view::{BattlePaused, BattleSim, UnitAssets};
 use crate::models::motion::CombatPlayback;
+use crate::symbols::{Mark, Symbol, Symbols};
 
 /// The report to show, if the mission has ended.
 #[derive(Resource, Clone, Debug, Default)]
@@ -78,6 +79,7 @@ impl Plugin for ResultsPlugin {
             .init_resource::<FactionNames>()
             .init_resource::<crate::portraits::Portraits>()
             .init_resource::<crate::knack_icons::KnackIcons>()
+            .init_resource::<Symbols>()
             .add_systems(
                 Update,
                 (team::fit, team::scroll).run_if(any_with_component::<ReportBody>),
@@ -103,7 +105,7 @@ pub fn report_lines(report: &MissionReport, names: &FactionNames) -> Vec<String>
             .into_iter()
             .flat_map(team::Entry::lines),
     );
-    lines.extend(consequences(report, names));
+    lines.extend(consequences(report, names).into_iter().map(|d| d.text));
     lines
 }
 
@@ -145,36 +147,82 @@ fn heading(report: &MissionReport) -> Vec<String> {
     lines
 }
 
-fn consequences(report: &MissionReport, names: &FactionNames) -> Vec<String> {
+/// One line of the report's figures, with the picture for what it counts.
+struct Detail {
+    mark: Option<Mark>,
+    text: String,
+}
+
+impl Detail {
+    fn plain(text: impl Into<String>) -> Self {
+        Self {
+            mark: None,
+            text: text.into(),
+        }
+    }
+
+    fn symbol(symbol: Symbol, text: impl Into<String>) -> Self {
+        Self {
+            mark: Some(Mark::Symbol(symbol)),
+            text: text.into(),
+        }
+    }
+
+    /// The market owner has no crest, so its lines stay plain.
+    fn faction(id: FactionId, text: impl Into<String>) -> Self {
+        Self {
+            mark: Mark::of(id),
+            text: text.into(),
+        }
+    }
+}
+
+/// Sections of figures, split by empty lines.
+fn consequences(report: &MissionReport, names: &FactionNames) -> Vec<Detail> {
     let mut lines = Vec::new();
-    lines.push("Collateral damage by faction".to_string());
+    lines.push(Detail::plain("Collateral damage by faction"));
     if report.collateral.is_empty() {
-        lines.push("  none".to_string());
+        lines.push(Detail::plain("  none"));
     }
     for (faction, value) in &report.collateral {
-        lines.push(format!("  {}: {}", names.name(*faction), value));
-    }
-    for (owner, amount) in report.claims() {
-        lines.push(format!("  Compensation to {}: {amount}", names.name(owner)));
-    }
-    lines.push(String::new());
-    lines.push("Witnesses".to_string());
-    lines.push(format!(
-        "  Citizens (lower city secrecy): {}",
-        report.public_witnesses
-    ));
-    for (faction, count) in &report.faction_witnesses {
-        lines.push(format!(
-            "  {} personnel (report to their faction): {}",
-            names.name(*faction),
-            count
+        lines.push(Detail::faction(
+            *faction,
+            format!("  {}: {}", names.name(*faction), value),
         ));
     }
-    lines.push(format!(
-        "  Press (count double): {}",
-        report.press_witnesses
+    for (owner, amount) in report.claims() {
+        lines.push(Detail::symbol(
+            Symbol::Funds,
+            format!("  Compensation to {}: {amount}", names.name(owner)),
+        ));
+    }
+    lines.push(Detail::plain(""));
+    lines.push(Detail::plain("Witnesses"));
+    lines.push(Detail::symbol(
+        Symbol::Witness,
+        format!(
+            "  Citizens (lower city secrecy): {}",
+            report.public_witnesses
+        ),
     ));
-    lines.push(format!("  Civilians evacuated: {}", report.evacuated));
+    for (faction, count) in &report.faction_witnesses {
+        lines.push(Detail::faction(
+            *faction,
+            format!(
+                "  {} personnel (report to their faction): {}",
+                names.name(*faction),
+                count
+            ),
+        ));
+    }
+    lines.push(Detail::symbol(
+        Symbol::Press,
+        format!("  Press (count double): {}", report.press_witnesses),
+    ));
+    lines.push(Detail::plain(format!(
+        "  Civilians evacuated: {}",
+        report.evacuated
+    )));
     for team in &report.teams {
         let status = sim::factions::FieldTeam {
             faction: team.faction,
@@ -186,12 +234,15 @@ fn consequences(report: &MissionReport, names: &FactionNames) -> Vec<String> {
             }
             _ => status.status(),
         };
-        lines.push(format!(
-            "  {} · {} · {} lost · standing {}",
-            names.name(team.faction),
-            job,
-            team.lost,
-            signed(team.standing())
+        lines.push(Detail::faction(
+            team.faction,
+            format!(
+                "  {} · {} · {} lost · standing {}",
+                names.name(team.faction),
+                job,
+                team.lost,
+                signed(team.standing())
+            ),
         ));
     }
     if let Some(contract) = report.protection {
@@ -200,50 +251,71 @@ fn consequences(report: &MissionReport, names: &FactionNames) -> Vec<String> {
         } else {
             "open · evacuation unconfirmed"
         };
-        lines.push(format!("  Pax {} · {result}", contract.tier.name()));
-    }
-    if report.civilians_hurt + report.civilians_dead > 0 {
-        lines.push(format!(
-            "  Injured {}  /  Dead {}  /  suppression cost {}",
-            report.civilians_hurt, report.civilians_dead, report.injury_cost
+        lines.push(Detail::faction(
+            sim::sites::PAX,
+            format!("  Pax {} · {result}", contract.tier.name()),
         ));
     }
-    lines.push(String::new());
-    lines.push(format!(
-        "Scrutiny: {} ({})",
-        report.scrutiny,
-        match report.scrutiny_band {
-            Band::Low => "low, cover-ups x1",
-            Band::Medium => "medium, cover-ups x1.5",
-            Band::High => "high, cover-ups x2",
-        }
+    if report.civilians_hurt + report.civilians_dead > 0 {
+        lines.push(Detail::plain(format!(
+            "  Injured {}  /  Dead {}  /  suppression cost {}",
+            report.civilians_hurt, report.civilians_dead, report.injury_cost
+        )));
+    }
+    lines.push(Detail::plain(""));
+    lines.push(Detail::symbol(
+        Symbol::Scrutiny,
+        format!(
+            "Scrutiny: {} ({})",
+            report.scrutiny,
+            match report.scrutiny_band {
+                Band::Low => "low, cover-ups x1",
+                Band::Medium => "medium, cover-ups x1.5",
+                Band::High => "high, cover-ups x2",
+            }
+        ),
     ));
-    lines.push(format!(
-        "  Cost to cover up every witness: {}",
-        report.cover_up_cost.saturating_sub(report.injury_cost)
+    lines.push(Detail::symbol(
+        Symbol::Funds,
+        format!(
+            "  Cost to cover up every witness: {}",
+            report.cover_up_cost.saturating_sub(report.injury_cost)
+        ),
     ));
-    lines.push(format!(
-        "  Adds {} to the district's heat, which fades a point a day",
-        report.heat_added
+    lines.push(Detail::symbol(
+        Symbol::Heat,
+        format!(
+            "  Adds {} to the district's heat, which fades a point a day",
+            report.heat_added
+        ),
     ));
-    lines.push(String::new());
+    lines.push(Detail::plain(""));
     let s = report.standing;
-    lines.push(format!(
-        "Standing with {} ({}): {}",
-        names.name(s.faction),
-        match s.stance {
-            Stance::Requested => "requested the mission",
-            Stance::Uninvited => "uninvited",
-        },
-        signed(s.total())
+    lines.push(Detail::faction(
+        s.faction,
+        format!(
+            "Standing with {} ({}): {}",
+            names.name(s.faction),
+            match s.stance {
+                Stance::Requested => "requested the mission",
+                Stance::Uninvited => "uninvited",
+            },
+            signed(s.total())
+        ),
     ));
-    lines.push(format!("  Outcome: {}", signed(s.from_outcome)));
-    lines.push(format!(
+    lines.push(Detail::plain(format!(
+        "  Outcome: {}",
+        signed(s.from_outcome)
+    )));
+    lines.push(Detail::plain(format!(
         "  Damage to their property: {}",
         signed(s.from_collateral)
-    ));
+    )));
     if s.from_deaths != 0 {
-        lines.push(format!("  Civilian deaths  {}", signed(s.from_deaths)));
+        lines.push(Detail::plain(format!(
+            "  Civilian deaths  {}",
+            signed(s.from_deaths)
+        )));
     }
     lines
 }
@@ -293,6 +365,7 @@ pub struct ReportAssets<'w> {
     fonts: Option<Res<'w, Assets<Font>>>,
     portraits: Res<'w, crate::portraits::Portraits>,
     icons: Res<'w, crate::knack_icons::KnackIcons>,
+    symbols: Res<'w, Symbols>,
 }
 
 /// Refresh the report when the outcome, filing, labels or window size change.
@@ -331,6 +404,7 @@ pub fn show_results(
         fonts,
         portraits,
         icons,
+        symbols,
     } = assets;
     let font = |path: &'static str| {
         server
@@ -351,6 +425,7 @@ pub fn show_results(
         crate::trial::debrief(sim, report, &bindings)
     } else {
         let mut lines = heading(report);
+        let mut contract = None;
         if let Some(b) = sim.as_deref().and_then(BattleSim::battle)
             && let Some(search) = b.objective().search()
         {
@@ -383,14 +458,18 @@ pub fn show_results(
             && let Some(location) = sim.location()
         {
             if let Some(b) = sim.battle() {
-                lines[0] = format!("MISSION RESULTS  /  {}", b.objective().task().name());
+                let task = b.objective().task();
+                lines[0] = format!("MISSION RESULTS  /  {}", task.name());
+                contract = Some(Symbol::contract(task));
             }
             lines[1] = format!("{} / {}", location.title(), location.address());
             if sim.bulwark_breach() {
                 lines[0] = "MISSION RESULTS  /  Bulwark breach".into();
+                contract = Some(Symbol::Bulwark);
             }
             if sim.vatborn_escape() {
                 lines[0] = "MISSION RESULTS  /  Vatborn escape".into();
+                contract = Some(Symbol::Vatborn);
                 lines.insert(
                     3,
                     if report.outcome == Some(sim::battle::Outcome::SquadWon) {
@@ -421,6 +500,8 @@ pub fn show_results(
             team::Sheet {
                 portraits: assigned.as_ref().unwrap_or(&portraits),
                 icons: &icons,
+                symbols: &symbols,
+                contract,
                 regular,
                 bold,
                 size,
@@ -429,7 +510,7 @@ pub fn show_results(
             .draw(&mut commands, lines, details, rows);
             return;
         }
-        lines.extend(details);
+        lines.extend(details.into_iter().map(|d| d.text));
         lines.into_iter().map(|line| (None, line)).collect()
     };
     if size.y < 740. {
