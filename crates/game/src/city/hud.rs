@@ -55,6 +55,7 @@ pub(super) enum OfficePage {
     Knacks,
     Rooms(usize),
     Laboratory,
+    Captives(usize),
     Memorial(usize),
     Catalogue(files::Topic),
     Person(SoldierId),
@@ -128,6 +129,8 @@ pub(super) enum Action {
     Rooms,
     Visit,
     Laboratory,
+    Captives,
+    Settle(sim::city::CaptiveId, sim::city::Fate),
     Returnees,
     ScreenPatients,
     AssessExposure,
@@ -1125,14 +1128,21 @@ pub(super) fn show_city(
                     ui.button(p, Action::Back, "Back");
                 } else if plan.recovers_vatborn(report) {
                     use sim::city::SpecimenChoice::*;
+                    // Taken alive, it is a prisoner rather than a body.
+                    let alive = report
+                        .captives
+                        .iter()
+                        .any(|c| c.kind == sim::battle::UnitKind::Vatborn);
                     if let Some(choice) = selection.specimen {
                         p.spawn(column(3.)).with_children(|p| {
                             ui.button(
                                 p,
                                 Action::ChangeSpecimen,
-                                match choice {
-                                    Return => "Return body",
-                                    Retain => "Keep body",
+                                match (choice, alive) {
+                                    (Return, false) => "Return body",
+                                    (Retain, false) => "Keep body",
+                                    (Return, true) => "Return Vatborn",
+                                    (Retain, true) => "Keep Vatborn",
                                 },
                             );
                             p.spawn(ui.label("Change decision", 14., WHITE, false));
@@ -1141,13 +1151,25 @@ pub(super) fn show_city(
                         for (choice, label, detail) in [
                             (
                                 Return,
-                                "Return body to Amarant",
+                                if alive {
+                                    "Return it to Amarant alive"
+                                } else {
+                                    "Return body to Amarant"
+                                },
                                 format!("+{} funds · No sample", Return.payment()),
                             ),
                             (
                                 Retain,
-                                "Keep body for research",
-                                "Unlock U3 · Vatborn tissue".to_owned(),
+                                if alive {
+                                    "Keep it alive for research"
+                                } else {
+                                    "Keep body for research"
+                                },
+                                if alive {
+                                    "Unlock U3 · Needs a place at HQ".to_owned()
+                                } else {
+                                    "Unlock U3 · Vatborn tissue".to_owned()
+                                },
                             ),
                         ] {
                             let house = sim::prototype_map::BIOTECH_HOUSE;
@@ -1310,6 +1332,10 @@ pub(super) fn show_city(
                         if !warning.is_empty() {
                             p.spawn(ui.label(warning, 14., CORAL, true));
                         }
+                        let (used, places) = after.containment();
+                        if used > places {
+                            p.spawn(ui.label("Captives · Decide at HQ", 14., GOLD, true));
+                        }
                     });
                 }
             });
@@ -1330,6 +1356,10 @@ pub(super) fn show_city(
         }
         if selection.office == OfficePage::Laboratory {
             ui.laboratory(&mut commands, &city.campaign);
+            return;
+        }
+        if let OfficePage::Captives(index) = selection.office {
+            ui.captives(&mut commands, &city.campaign, &names, index);
             return;
         }
         if selection.office == OfficePage::Returnees

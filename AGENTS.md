@@ -30,6 +30,7 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 | `crates/sim/src/objectives.rs` | The six contracts (combat, rescue, investigation, containment, infiltration, evacuation) and their progress (ADR 0034). |
 | `crates/sim/src/scrutiny.rs`, `results.rs` | Mission scrutiny, the press threshold and witness and injury prices (ADR 0012, 0035, 0038); the mission report with per-faction collateral and standing. |
 | `crates/sim/src/city.rs` | The campaign (ADR 0015, 0033, 0038): districts, incidents and deadlines, funding, standing, filing choices, the day clock. Tunables such as `SURGE_INTERVAL` and `VICTORY_PAYMENT` live here. |
+| `crates/sim/src/city/captives.rs` | Captives after the mission (ADR 0027): owners, Containment places, and keeping, returning, ransoming or selling each one. |
 | `crates/sim/src/heat.rs`, `pressure.rs` | District heat with exposé and inquiry fallout (ADR 0012); secrecy and district spread (ADR 0038). |
 | `crates/sim/src/factions.rs` | Outside factions bidding for unanswered cases and sending visiting crews (ADR 0034). |
 | `crates/sim/src/soldiers.rs` | The roster: identities, hiring, recovery, aim and mode proficiency (ADR 0037). |

@@ -45,7 +45,7 @@ The prototype uses the ranged rules in [ADR 0023](../decisions/0023-ranged-comba
 
 A downed agent holds their tile until someone carries them. If nobody stands and nobody got out, the contract fails. See [rescue and recovery](soldiers.md#in-the-campaign) for bleeding, waking, Medic and the consequences at debrief.
 
-Civilians use the same rescue timers, counted in civilian phases. See [Civilian harm](#civilian-harm). Enemies can be [knocked out and restrained](../decisions/0027-unconscious-bleeding-out-and-captives.md#capturing-enemies-2026-12-23). Knocking out a civilian, and what happens to a captive after the report, are agreed but not built.
+Civilians use the same rescue timers, counted in civilian phases. See [Civilian harm](#civilian-harm). Enemies can be [knocked out and restrained](../decisions/0027-unconscious-bleeding-out-and-captives.md#capturing-enemies-2026-12-23). After the report, each captive is [kept, returned, ransomed or sold](campaign.md#captives) from headquarters. Knocking out a civilian is agreed but not built.
 
 - **Lethal or non-lethal.** Every hit is one or the other, from the same HP pool. A non-lethal last hit knocks an enemy of any kind out. A lethal one kills it, and leaves a soldier or civilian bleeding out. **Subdue** in the tile menu is the baton: 2 AP, 3 damage, the ordinary melee chance. Every agent carries one until loadouts exist.
 - **Unconscious** units wake after 3 of their turns with 1 HP: their HP was used up, and waking doesn't heal. **Bleeding-out** units die after 3 of their turns unless a squad unit next to them stabilises them (2 AP), which leaves them unconscious.

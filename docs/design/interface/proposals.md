@@ -87,7 +87,7 @@ Proposed additions to the [combat log](tactical-ux.md#combat-log) include blast 
 
 ### The captive choice
 
-**Proposal.** After the results, show the options available for each captive under [ADR 0027](../../decisions/0027-unconscious-bleeding-out-and-captives.md).
+**Partly built.** Headquarters has [one page per captive](../campaign.md#captives) with every choice and its forecast. The debrief leads there when someone has no place. Still proposed: offers of standing, gear or research, the projects that holding a captive opens, and the line about released civilians. The original proposal, under [ADR 0027](../../decisions/0027-unconscious-bleeding-out-and-captives.md):
 
 - **One card per captive:** who they are (faction agent, turned Window, horror kind) and what holding them opens in research (interrogation, autopsy).
 - **Fates on each card:**
@@ -144,5 +144,5 @@ Further tooltip detail proposed for the full interface includes the following.
 ## Open questions
 
 - Should undo exist on every difficulty?
-- Should the captive choice be forced at the debrief, or always deferrable to the city layer as proposed?
+- Is it right that a captive can wait at headquarters only while Containment has a place?
 - Is a second click enough for area harm to civilians, or should it be a held key so it can't be done by a double click?

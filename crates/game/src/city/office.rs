@@ -93,6 +93,7 @@ pub(super) fn mark(index: usize) -> Mark {
 
 // A visit opens an existing desk. No tour key orders work or advances time.
 pub(super) enum Desk {
+    Captives,
     Mail,
     Staff,
     Restoration,
@@ -136,10 +137,12 @@ pub(super) fn desk(c: &Campaign, index: usize) -> (String, Option<(Desk, &'stati
             format!("Evidence office   ·   {n} creature file{}", plural(n))
         }
         Space::Project(room) => {
+            let holding = !c.captives().is_empty();
             let link = match room {
                 Room::Quarters => (Desk::Staff, "Staff files"),
                 Room::Workshop => (Desk::Restoration, "Work orders"),
                 Room::Laboratory => (Desk::Lab, "Evidence"),
+                Room::Containment if holding => (Desk::Captives, "Captives"),
                 Room::Containment => (Desk::Catalogue, "Daybook"),
             };
             let detail = match c.headquarters().status(room, c.day()) {
@@ -150,6 +153,10 @@ pub(super) fn desk(c: &Campaign, index: usize) -> (String, Option<(Desk, &'stati
                 RoomStatus::Sealed(r) => format!("Needs {}", r.name()),
                 RoomStatus::Open if room == Room::Quarters && c.opening_file().is_some() => {
                     "Tomas’s bunk is empty".into()
+                }
+                RoomStatus::Open if holding && room == Room::Containment => {
+                    let (used, places) = c.containment();
+                    format!("{used} of {places} places in use")
                 }
                 RoomStatus::Open => "Open".into(),
             };
