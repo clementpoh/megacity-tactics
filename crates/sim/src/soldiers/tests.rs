@@ -729,6 +729,15 @@ fn shared_rescue_uses_permanent_ids_and_a_volunteer_waits_for_recovery() {
     }
     c.debrief(&report).unwrap();
     assert_eq!(c.debrief(&report), Err(CityError::NoMission));
+    assert_eq!(
+        c.commendations(rin),
+        [crate::city::Commendation {
+            distinction: crate::city::Distinction::Lifesaver(Helped::Colleague(sol)),
+            day: before.day(),
+            site: plan.location,
+        }]
+    );
+    assert!(c.commendations(sol).is_empty());
     let memory = c.history(sol).next_back().unwrap();
     assert_eq!(Some(memory), c.history(rin).next_back());
     assert!(matches!(memory.event, ServiceEvent::Help {
@@ -789,6 +798,7 @@ fn later_death_preserves_the_intervention_without_creating_trust() {
         }
     ));
     assert!(c.volunteer(c.reference(SoldierId(2))).is_none());
+    assert!(c.commendations(SoldierId(2)).is_empty());
 }
 
 #[test]

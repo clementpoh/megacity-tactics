@@ -34,7 +34,8 @@ use crate::battle::taps::Lead;
 pub use opening::{FIRST_LEAD_DAY, Finding, INSPECTORS, Inspector, OpeningFile};
 mod service;
 pub use service::{
-    Connection, Contact, Disposition, Helped, ServiceEntry, ServiceEvent, Volunteer,
+    Commendation, Connection, Contact, Disposition, Distinction, FIRST_RESPONDER_PATIENTS, Helped,
+    ServiceEntry, ServiceEvent, VETERAN_RETURNS, Volunteer,
 };
 mod research;
 pub use research::*;

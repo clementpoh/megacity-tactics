@@ -1,5 +1,5 @@
-//! Symbols and faction crests shared by the city and the battle (ADR 0030). The shape
-//! behind a symbol says what kind of thing it is. `scripts/export_icons.py` writes both
+//! Symbols, ribbons and faction crests shared by the city and the battle (ADR 0030). The shape
+//! behind a symbol says what kind of thing it is. `scripts/export_icons.py` writes the
 //! sheets from the vectors in `art/ui`.
 use bevy::prelude::*;
 use sim::{
@@ -78,6 +78,36 @@ sheet! {
     }
 }
 
+sheet! {
+    /// The three full-colour service ribbons in `art/ui/commendations.svg`.
+    Ribbon { FirstResponder, Lifesaver, Veteran }
+}
+
+impl Ribbon {
+    fn rect(self) -> Rect {
+        cell(self as usize, 3, 64.)
+    }
+
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::FirstResponder => "First Responder",
+            Self::Lifesaver => "Lifesaver",
+            Self::Veteran => "Veteran",
+        }
+    }
+}
+
+impl From<sim::city::Distinction> for Ribbon {
+    fn from(distinction: sim::city::Distinction) -> Self {
+        use sim::city::Distinction::*;
+        match distinction {
+            FirstResponder => Self::FirstResponder,
+            Lifesaver(_) => Self::Lifesaver,
+            Veteran => Self::Veteran,
+        }
+    }
+}
+
 fn cell(index: usize, columns: usize, size: f32) -> Rect {
     // Two clear pixels around each cell.
     let at = Vec2::new((index % columns) as f32, (index / columns) as f32);
@@ -136,6 +166,7 @@ impl Crest {
 pub struct Symbols {
     symbols: Handle<Image>,
     crests: Handle<Image>,
+    ribbons: Handle<Image>,
 }
 
 impl FromWorld for Symbols {
@@ -147,6 +178,7 @@ impl FromWorld for Symbols {
         Self {
             symbols: load("ui/symbols.png"),
             crests: load("ui/crests.png"),
+            ribbons: load("ui/commendations.png"),
         }
     }
 }
@@ -157,6 +189,13 @@ impl Symbols {
         (
             Name::new(format!("{symbol:?}")),
             draw(image, symbol.rect(), size, color),
+        )
+    }
+
+    pub fn ribbon(&self, ribbon: Ribbon, size: f32) -> impl Bundle + use<> {
+        (
+            Name::new(format!("{} ribbon", ribbon.title())),
+            draw(self.ribbons.clone(), ribbon.rect(), size, Color::WHITE),
         )
     }
 
@@ -241,6 +280,16 @@ mod tests {
             include_bytes!("../assets/ui/symbols.png"),
             include_str!("../../../art/ui/symbols.svg"),
             UVec2::new(352, 220),
+            &cells,
+        );
+        let cells: Vec<_> = Ribbon::ALL
+            .iter()
+            .map(|r| (format!("{r:?}"), r.rect()))
+            .collect();
+        check(
+            include_bytes!("../assets/ui/commendations.png"),
+            include_str!("../../../art/ui/commendations.svg"),
+            UVec2::new(204, 68),
             &cells,
         );
         let cells: Vec<_> = Crest::ALL

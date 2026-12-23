@@ -1,7 +1,11 @@
 //! The field report and the service list share dispatch order, even after
 //! extraction. Identity, progress and assistance always follow the service ID.
 use super::{Assistance, MissionReport, ResultsPanel};
-use crate::{knack_icons::KnackIcons, portraits::Portraits};
+use crate::{
+    knack_icons::KnackIcons,
+    portraits::Portraits,
+    symbols::{Ribbon, Symbols},
+};
 use bevy::prelude::*;
 use sim::{
     battle::withdrawal::Fate,
@@ -27,6 +31,7 @@ pub(super) struct Entry {
     gains: Vec<String>,
     knacks: Vec<(Knack, String, bool)>,
     deeds: Vec<String>,
+    ribbons: Vec<Ribbon>,
 }
 
 pub(super) fn knack_gains(before: Knacks, after: Knacks) -> Vec<(Knack, String, bool)> {
@@ -71,6 +76,7 @@ impl Entry {
             gains: vec![],
             knacks: vec![],
             deeds: vec![],
+            ribbons: vec![],
         }
     }
 
@@ -166,9 +172,34 @@ pub(super) fn entries(report: &MissionReport, contact: Option<sim::city::Contact
     rows
 }
 
+/// Filing choices change the political settlement but share a service record.
+/// Use the same settlement path as the filing desk without committing the attempt.
+pub(super) fn preview_ribbons(
+    rows: &mut [Entry],
+    campaign: &sim::city::Campaign,
+    report: &MissionReport,
+) {
+    let mut filed = campaign.clone();
+    if filed.debrief(report).is_err() {
+        return;
+    }
+    for row in rows {
+        if let Face::File(id) = row.face {
+            let previous = campaign.commendations(id).len();
+            row.ribbons = filed
+                .commendations(id)
+                .into_iter()
+                .skip(previous)
+                .map(|award| Ribbon::from(award.distinction))
+                .collect();
+        }
+    }
+}
+
 pub(super) struct Sheet<'a> {
     pub portraits: &'a Portraits,
     pub icons: &'a KnackIcons,
+    pub symbols: &'a Symbols,
     pub bold: Handle<Font>,
     pub regular: Handle<Font>,
     pub size: Vec2,
@@ -329,6 +360,22 @@ impl Sheet<'_> {
                     p.spawn(self.label(row.gains.join("   ·   "), font, MUTED, false));
                 }
                 self.knack_labels(p, row.knacks, font);
+                for ribbon in row.ribbons {
+                    p.spawn(Node {
+                        align_items: AlignItems::Center,
+                        column_gap: px(5),
+                        ..default()
+                    })
+                    .with_children(|p| {
+                        p.spawn(self.symbols.ribbon(ribbon, font + 7.));
+                        p.spawn(self.label(
+                            format!("Commendation  ·  {}", ribbon.title()),
+                            font,
+                            GOLD,
+                            true,
+                        ));
+                    });
+                }
             });
         });
     }

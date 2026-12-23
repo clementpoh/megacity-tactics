@@ -84,13 +84,14 @@ The agency's two crests are the cover-up in one image: the new logo is pasted ov
 | Creature | Arched niche | Window, Silt, Stoker, Bulwark, Vatborn |
 | Ledger | None, always beside a number | Funds, standing, secrecy, heat, spread, scrutiny, witnesses, press |
 | Faction | Round seal with a brass ring | The nine factions and VIGIL |
+| Commendation | Pointed ribbon with a gold pin | [First Responder, Lifesaver and Veteran](personnel.md#recognition-and-the-memorial) |
 
 - **Keep the words.** A symbol sits beside its name the first time a screen shows it. In tight rows, such as the turn order, the symbol can stand alone with the name on hover.
 - **Never rely on colour alone.** Simulated red-blind vision makes the Conservancy and Panorama colours almost identical (a CIEDE2000 difference of 2.6), and simulated green-blind vision is little better (3.6). Wherever colour shows an owner, show the crest as well.
 - **Check at 18 pixels.** Knock out the symbol from its backing, so that one colour can tint the whole mark.
 - **Reveal creatures as the player meets them.** A creature's symbol must not appear before the player could know about it.
 
-The sources are [the symbol sheet](../../art/ui/symbols.svg), one white mask in the same 44-pixel cells as the tactical sheet, and [the crests](../../art/ui/crests.svg) in full colour. Run `python3 scripts/export_icons.py` after editing either; it needs Chrome or Chromium. The city map's ward labels show the owner's crest, the contract and the heat, and the [turn order](interface/tactical-ux.md#turn-order-states) shows unit states. A dossier and the restoration ledger open with VIGIL's mark; the dossier also shows the owner's crest and the contract. The filing choices carry their own symbols, or the recipient's crest. The mission report, letters and staff files still use words alone.
+The sources are [the symbol sheet](../../art/ui/symbols.svg), one white mask in the same 44-pixel cells as the tactical sheet, then [the crests](../../art/ui/crests.svg) and [service ribbons](../../art/ui/commendations.svg) in full colour. Pair each ribbon with its name at debrief and in staff files. A cross on teal, a lifebuoy on vermilion and a star on navy distinguish the three awards by shape as well as colour. Run `python3 scripts/export_icons.py` after editing any of them; it needs Chrome or Chromium. The city map's ward labels show the owner's crest, the contract and the heat, and the [turn order](interface/tactical-ux.md#turn-order-states) shows unit states. A dossier and the restoration ledger open with VIGIL's mark; the dossier also shows the owner's crest and the contract. The filing choices carry their own symbols, or the recipient's crest. Apart from the service ribbons, the mission report, letters and staff files still use words alone.
 
 The enamel crests in the floors and on the cabinets copy the same drawings. A test compares each one with the exported sheet, so change both together.
 
