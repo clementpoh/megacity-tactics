@@ -790,6 +790,13 @@ fn stoker_study_shows_discovery_and_records_the_same_encounter_after_restart() {
     app.update();
     assert!(shows(&mut app, "Anatomy unknown"));
     assert!(shows(&mut app, "Marked"));
+    let world = app.world_mut();
+    let symbols = world
+        .query_filtered::<&Name, With<ImageNode>>()
+        .iter(world)
+        .filter(|n| n.as_str() == "Marked")
+        .count();
+    assert!(symbols > 0, "the turn order shows the mark as a symbol");
     press(&mut app, KeyCode::Space);
     press(&mut app, KeyCode::KeyQ);
     assert!(shows(&mut app, "Heat organ exposed"));

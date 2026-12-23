@@ -25,6 +25,9 @@ impl Layout {
             format!("Hire {}   /   {RECRUIT_COST}", id.name())
         };
         p.spawn(row(6.)).with_children(|p| {
+            if preview {
+                p.spawn(self.portraits.agent(id, if self.small { 28. } else { 36. }));
+            }
             self.button(p, Action::Recruit, hire);
             if preview {
                 self.button(p, Action::Personnel(id), "File");
@@ -88,33 +91,38 @@ impl Layout {
                         self.button(p, Action::History(id, 0), "Service record");
                     }
                 });
-                p.spawn(self.label(
-                    format!(
-                        "{status}    /    FILE {}    ·    Day {}",
-                        id.file_number(),
-                        c.day()
-                    ),
-                    14.,
-                    GREEN,
-                    true,
-                ));
-                p.spawn(self.label(
-                    format!("{} {}    ·    {}", id.given_name(), bio.surname, bio.age),
-                    25.,
-                    INK,
-                    true,
-                ));
-                p.spawn(self.label(
-                    format!(
-                        "{}    /    {} years at {}",
-                        job.occupation,
-                        bio.years,
-                        job.employer.name()
-                    ),
-                    18.,
-                    GREEN,
-                    true,
-                ));
+                p.spawn(row(14.)).with_children(|p| {
+                    p.spawn(self.portraits.agent(id, if self.small { 68. } else { 88. }));
+                    p.spawn(column(4.)).with_children(|p| {
+                        p.spawn(self.label(
+                            format!(
+                                "{status}    /    FILE {}    ·    Day {}",
+                                id.file_number(),
+                                c.day()
+                            ),
+                            14.,
+                            GREEN,
+                            true,
+                        ));
+                        p.spawn(self.label(
+                            format!("{} {}    ·    {}", id.given_name(), bio.surname, bio.age),
+                            25.,
+                            INK,
+                            true,
+                        ));
+                        p.spawn(self.label(
+                            format!(
+                                "{}    /    {} years at {}",
+                                job.occupation,
+                                bio.years,
+                                job.employer.name()
+                            ),
+                            18.,
+                            GREEN,
+                            true,
+                        ));
+                    });
+                });
                 p.spawn(self.label(
                     format!(
                         "{}    ·    {}    /    {}",

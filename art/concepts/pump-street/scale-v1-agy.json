@@ -1,0 +1,47 @@
+{
+  "created": "2026-12-22T12:39:12+00:00",
+  "status": "selected interior reference, reviewed at crop and thumbnail scales",
+  "generator": "Antigravity CLI 1.6.2",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/pump-street/scale.txt",
+  "prompt_sha256": "ac2d85a630d8204544e54614eb9939cccbeb9fc42fccaab2404075c938e3c6bf",
+  "prompt": "Use: Story insert for an original game. \"The weight of an empty street.\" Image 1 shows this very market, its lighting, furnishings and colour. Come in close on the counting desk.\nScene: A beautifully cared-for mechanical fruit scale on a honey oak market counter. The jade enamel body has a fan-shaped ivory dial in a tall jade housing just like Image 1, a brass bezel with fine radial calibration ticks and a single vermilion needle leaning far to the right. The shallow polished brass weighing bowl at the left end of its base is completely empty. Beside the dial a small matching mechanical printer has just fed a long ivory receipt out over the edge of the counter. Two older curled paper receipts on the worktop behind. Only abstract tiny dot patterns on the paper. At one edge a crate of oranges with two leaves, well clear of that empty pan. Nobody is here.\nComposition: intimate three-quarter closeup from slightly above, front face toward us. Show inside the whole empty pan against a quiet band of cool shade. The curling white slip catches bright morning light against a dark apron of wood. The brass rim and the paper are the brightest things in the picture. A suggestion of red and cream striped awning, blue tile and the sunlit empty lane behind in soft, loose strokes.\nFinish: the same painterly architectural gouache on paper as Image 1, dry brush, expressive shapes and a few very sharp highlights. Quiet uncanny tension under the glorious colours of an ordinary morning.\nExclude: human figures or hands, objects in the pan, digital displays, typography, letters, numerals, logos, signatures, watermarks, interface graphics, panels, photography.\nOutput: one wide 16:9 landscape painting.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/pump-street/morning-v1-agy.jpg",
+      "role": "Pump Street morning market appearance reference",
+      "sha256": "56a0fa930a3b7dddd2a8b8d7485de765312d5a6bf4b88b3cf8176b07912133e0",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "61fb2e1b9d1fe7d613b1d3d51b675042d4891644",
+    "branch": "codex/pump-street-market",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/pump-street/scale-v1-agy.jpg",
+    "sha256": "80b76f07156ab3186b532d9885fed2e7b47a90270c4914131759f75797e9f210",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "denied_actions": null,
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "no visible watermark found on inspection"
+  }
+}

@@ -981,7 +981,7 @@ fn a_version_two_campaign_migrates_only_after_replay_validation() {
     );
     let mut json: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(json["version"], 26);
+    assert_eq!(json["version"], 27);
     assert_eq!(json["active"]["hash"], state_hash(&old_end));
     assert!(!json["terrain"].as_array().unwrap().is_empty());
     json["active"]["hash"] = sim::replay::legacy_state_hash(&old_end).into();
@@ -1170,7 +1170,7 @@ fn clicking_a_bleeding_ally_and_reloading_preserves_the_wake_clock() {
         );
         let journal: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&prior).unwrap()).unwrap();
-        assert_eq!(journal["version"], 26);
+        assert_eq!(journal["version"], 27);
         assert_eq!(journal["active"]["hash"], upgraded_hash);
     }
     old["version"] = 15.into();
@@ -1955,7 +1955,7 @@ fn saves_from_before_campaign_seeds_keep_the_original_one() {
         assert_eq!(city(&game).campaign, expected);
     }
     let json: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(json["version"], 26);
+    assert_eq!(json["version"], 27);
     assert_eq!(json["seed"], sim::city::PROTOTYPE_SEED);
 }
 
@@ -2021,7 +2021,7 @@ fn check_coverage_upgrade(version: u8, seed: u64) {
         journal = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         assert_eq!(journal["seed"], seed);
         assert_eq!(journal["pre_team_days"], 1);
-        assert_eq!(journal["version"], 26);
+        assert_eq!(journal["version"], 27);
     }
     journal["pre_team_days"] = 2.into();
     std::fs::write(&path, journal.to_string()).unwrap();
@@ -2065,4 +2065,47 @@ fn v22_waits_keep_existing_calls_before_the_vatborn_escape() {
     }
     assert!(escape(&game));
     assert_eq!(city(&game).campaign, city(&load()).campaign);
+}
+
+#[test]
+fn vigil_tour_pages_through_the_live_rooms_without_advancing_the_campaign() {
+    use sim::headquarters::Room;
+    let mut app = app();
+    app.world_mut()
+        .resource_mut::<CityLayer>()
+        .campaign
+        .restore(Room::Workshop)
+        .unwrap();
+    let before = city(&app).campaign.clone();
+    let shows = |app: &mut App, name: &str| {
+        app.world_mut()
+            .query::<&Text>()
+            .iter(app.world())
+            .any(|t| t.as_str().contains(name))
+    };
+    tap(&mut app, KeyCode::KeyB);
+    tap(&mut app, KeyCode::Enter);
+    assert!(!shows(&mut app, "Restoration ledger"));
+    tap(&mut app, KeyCode::ArrowLeft);
+    assert!(shows(&mut app, "Needs Laboratory"));
+    for title in [
+        "Headquarters",
+        "Dispatch",
+        "Seal intact",
+        "Awaiting restoration",
+        "Work in progress",
+        "Needs Quarters",
+        "Needs Laboratory",
+        "Headquarters",
+    ] {
+        tap(&mut app, KeyCode::ArrowRight);
+        assert!(shows(&mut app, title), "missing {title}");
+        assert!(!shows(&mut app, "CALYX"));
+        assert!(!shows(&mut app, "Office of Civic Continuity"));
+    }
+    tap(&mut app, KeyCode::Space);
+    tap(&mut app, KeyCode::Digit1);
+    tap(&mut app, KeyCode::Escape);
+    assert!(shows(&mut app, "Restoration ledger"));
+    assert_eq!(city(&app).campaign, before);
 }

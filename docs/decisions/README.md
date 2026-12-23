@@ -12,6 +12,12 @@ For current dispatch, filing and payment rules, read 0033, 0035 and 0038 togethe
 
 [Design](../design/campaign.md) · [Rules and tests](../design/implemented.md#campaign-and-consequences)
 
+## Story
+
+[0051 Keep the horror partly unexplained](0051-unexplained-horror.md) sets what research, revelations and endings may explain.
+
+[Design](../design/narrative/story.md#what-stays-unexplained)
+
 ## Squad and headquarters
 
 Use 0037 for the playable roster and earned knacks. See 0033 for room restoration and 0016 for the heat organ and Vatborn tissue studies.

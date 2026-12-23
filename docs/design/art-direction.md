@@ -90,7 +90,7 @@ The agency's two crests are the cover-up in one image: the new logo is pasted ov
 - **Check at 18 pixels.** Knock out the symbol from its backing, so that one colour can tint the whole mark.
 - **Reveal creatures as the player meets them.** A creature's symbol must not appear before the player could know about it.
 
-The sources are [the symbol sheet](../../art/ui/symbols.svg), one white mask in the same 44-pixel cells as the tactical sheet, and [the crests](../../art/ui/crests.svg) in full colour. The game does not draw them yet. The crests in the floors and on the cabinets are older shapes. Redraw them to match when the interface starts using these.
+The sources are [the symbol sheet](../../art/ui/symbols.svg), one white mask in the same 44-pixel cells as the tactical sheet, and [the crests](../../art/ui/crests.svg) in full colour. Run `python3 scripts/export_icons.py` after editing either; it needs Chrome or Chromium. The city map's ward labels show the owner's crest, the contract and the heat, and the [turn order](interface/tactical-ux.md#turn-order-states) shows unit states. The other screens still use words alone. The crests in the floors and on the cabinets are older shapes that still need to be redrawn to match.
 
 ## Tactical interiors and streets
 
@@ -122,6 +122,8 @@ The [Caisson lift junction](fittings.md#caisson-visual-study) follows the [three
 
 At the [East apartments](fittings.md#east-apartments-visual-study), look across the court for washing, flower boxes and a row of blue doors under round lamps. One door has a pale patch where the nameplate should be. The [breakfast paintings](../../art/concepts/east-apartments/README.md) put the tray outside that door. In play the delivery waits at the lift. Two cups are still steaming beside a single key.
 
+On [Pump Street](fittings.md#pump-street-visual-study), the [market paintings](../../art/concepts/pump-street/README.md) put red and cream canvas above counters faced in turquoise tile. The long aisle has a narrow diamond border on each side. At the counter the dial registers a weight while the brass pan sits empty.
+
 Use the same review process for each major location in Daymark.
 
 1. **Write a short scene brief.** Pick architectural or photographic references and say what each contributes. Describe the scale, materials, source of light and signs of use. Who comes here on an ordinary day? What did they leave unfinished?
@@ -129,6 +131,20 @@ Use the same review process for each major location in Daymark.
 3. **Compare materials and light.** Put matching frames side by side. Check whether the owner, main route and depth between floors still read at playing distance. Use the close view to catch problems such as brass trim flickering through a glass lid.
 4. **Watch it in play.** Review movement at normal speed. Rotate the camera, change floors and break the fitting. With fog and the HUD on, check that the squad, civilians, cover, exits and movement previews stay legible. Use the [inspection tools](fittings.md#inspection-tools) for motion and frame timing.
 5. **Keep the strongest pass.** Save each pass separately. Record what improved, what regressed and what the next change should preserve. If a new arch hides a route, compare it with the last clear view before adding more detail.
+
+### Comparing the five studies
+
+Run the [section tour](../../README.md#try-a-section-directly) at one resolution and compare the first five stops. The first view shows deployment. The next two reveal terrain and rotate to the entry floor. The strongest cue changes with the camera.
+
+| Location | Visible at deployment | What the wider view adds |
+| --- | --- | --- |
+| Senate | Crimson aisle and fluted columns | The curve of the chamber frames the voting seats. |
+| Glasshouse | Green walk beside water and brass cases | The arches show the width of the greenhouse above the galleries. |
+| Caisson | Ochre plates against a dark shaft | The narrow return walks overlap. Rotate to check which floor carries a crossing. |
+| East apartments | Honey boards with a teal strip | The four flats read through the partial upper floors. The small key needs a close view. |
+| Pump Street | Diamond paving, shutters and a delivery cart | The awnings establish the market. The open lane stays visible between the stalls. |
+
+For the other 25 area types, start with the existing interrupted routine and compare the same three views before adding more props. A useful first check is to cover the HUD and identify the space from the entrance. In the overview, follow one route through the cutaway. At counter height, look for what someone left unfinished. Small story objects can reward inspection while the architecture carries the identity at playing distance.
 
 ### Vertical scale
 

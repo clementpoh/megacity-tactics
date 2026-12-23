@@ -1,41 +1,108 @@
 # Story
 
-[Design guide](../README.md) · [Threat](#the-threat) · [Research structure](#research-structure) · [Acts and calendar](campaign-structure.md) · [Endings](#endings)
+[Design guide](../README.md) · [Threat](#the-threat) · [What stays unexplained](#what-stays-unexplained) · [Research structure](#research-structure) · [Acts and calendar](campaign-structure.md) · [Endings](#endings)
 
 **Story spoilers.** This is the intended three-act campaign. For the playable day cycle and the limits of the prototype, see [the campaign guide](../campaign.md).
 
 ## The threat
 
-The horror has one source with three faces, revealed in turn so that each discovery reframes the last. Three unrelated threats would muddy the mystery; one source makes every reveal land harder.
+The horror has three faces, revealed in turn so that each discovery reframes the last. All three lead back to the tap, which keeps the mystery in one piece. What is on the other side of the tap [stays unexplained](#what-stays-unexplained).
 
 - **Within.** It spreads through people and ideas: odd behavior, cult growth, beliefs that move like an infection.
 - **Below.** Its foothold is in the city's foundations, tied to the energy source that made the dome possible. The city's prosperity is the bait.
 - **Outside.** What lies below is a point of contact with something vast beyond the dome. The scale shifts from the city to the cosmos.
 
-Proposed, not yet decided: the enemies adapt to how the player fights, as in Phoenix Point, so the threat feels like one intelligence that is learning. The entity behind all three faces is described below.
+Enemies do not adapt to how the player fights (see [Fun to the end](campaign-structure.md#fun-to-the-end)). The Bureau's best account of what lies behind the three faces is below.
 
 ### The sleeper
 
-The city runs on a tap into something vast and asleep beyond the dome, and the three faces are one mechanism.
+The city runs on a tap into something beyond the dome. The founders called it the sleeper. The tap is a fact the player can visit. The rest of this section is the account the founders left and the Bureau adopts, because acting on it works. The game never confirms it.
 
 - **Below: the tap.** The founding energy source is not a reactor; it draws power from the entity. That power is why the city can afford to be optimistic.
-- **Outside: the sleeper.** The entity is vast, ancient and indifferent rather than evil. The city is an insect drinking from something that is starting to stir.
-- **Within: its eyes.** The tap runs both ways: the entity perceives through minds that understand it. Witnesses, researchers and cultists all become its eyes, which is why knowledge spreads it and why it learns as it wakes.
+- **Outside: the sleeper.** By this account the entity is vast, ancient and indifferent rather than evil. The city is an insect drinking from something that is starting to stir. "Asleep" is the founders' word for it.
+- **Within: its eyes.** Knowledge spreads the horror. That much is a rule the player can rely on. The account says why: the tap runs both ways, and the entity perceives through minds that understand it, so witnesses, researchers and cultists become its eyes.
 
-Research reveals how the entity works, never fully what it is or what it wants. The gap is deliberate: a full explanation would shrink it.
+### What stays unexplained
+
+Clement, 2026-12-23: by the end the enemies should still not be fully comprehensible, and something supernatural should be left unresolved. The treatment below is proposed ([ADR 0051](../../decisions/0051-unexplained-horror.md)).
+
+**The game explains what the horror does and what people did about it. It never explains what the horror is.**
+
+| | Who can the player trust? | Examples |
+| --- | --- | --- |
+| **Rules** | The game. Always clear, and never changed by a twist | Live water kills Silt. Witnesses raise spread. Cutting the tap drops the Veil. |
+| **People** | The evidence. Most of these questions get an answer | What the Veil is for, who hid the sunset clause, what the agency used to be |
+| **The horror** | Nobody. The Bureau has an account that works, with pieces that do not fit | The sleeper, its eyes, why it is stirring |
+
+**Never answered, in any ending:**
+
+- What the sleeper is, whether it is one thing, and whether "asleep" describes it.
+- Whether it wants anything. Skyward, House Amarant and the Bureau each read the same evidence differently, and each reading fits.
+- Whether the creatures are parts of it, servants of it or strangers that came through the same opening.
+- How a clock can record people who are not there (see [The morning shift](#the-morning-shift)).
+
+**How to write it**
+
+- **Leave something over.** Each big discovery settles a question about people or the city and adds one fact that the account cannot hold. Contradiction keeps a mystery alive. A character refusing to say what they know only annoys.
+- **Theories have authors.** A finding about the horror's nature is signed by whoever believes it. Findings about what it does are plain statements.
+- **Never bluff about a rule.** An oddity must not look like a tactical hint, and a choice of ending must state its price in full. The player can be unsure what they fought, never what they chose.
+- **Using is not understanding.** The Bureau can build a working Veil source and still not know why it works.
+
+#### Accounts that disagree
+
+Clement, 2026-12-23: there should be unreliable and contradictory explanations for things. The rules and examples below are proposed.
+
+People in Daymark explain what is happening to them, and they do not agree. Every big question gets two or three accounts. Each has a named author, a reason to believe it and something it cannot explain.
+
+| Question | One account | Another | What fits neither |
+| --- | --- | --- | --- |
+| Why are people turning into Windows? | **House Amarant:** an infection, and so treatable | **Skyward:** they looked up and were answered | Some were already Windows before the first incident |
+| What do the Caisson crews hear below? | **Wellspring Authority:** pipes settling under load | **Sabine Oduya:** something breathing, slower every year | A recording from before the pipes were laid has the same rhythm |
+| What emptied the world outside? | **The founders' records:** the sleeper's attention | **A sister site's log:** nothing came. People opened the gates and walked out | The two describe different years |
+| Who clocks in at 06:42? | **Caisson Syndicate:** a fault in an old clock | **Okoro:** "That's my signature. I was asleep." | The clock was replaced, and it still happens |
+
+There are three ways for an account to be unreliable:
+
+- **Honest and wrong.** A witness describes what they saw and draws the wrong conclusion.
+- **Lying, for a reason.** A faction protects itself. The Wellspring's pipes are a cover story, and Mara Vale knows it.
+- **Reliable and impossible.** Two careful sources disagree and neither made a mistake. Keep these for the horror, and keep them rare.
+
+**What the player can settle.** Lies about people can be caught: another witness, a ledger or the archive shows who lied and why. Accounts of the horror are never ranked. Evidence can rule one out, but what remains still disagrees.
+
+**How it plays**
+
+- The case file shows accounts side by side with their authors. It never marks one as true or scores how reliable a source is.
+- The Bureau disagrees with itself too. Two researchers can sign opposite conclusions to the same study. The practical finding above their signatures is the same.
+- Sharing evidence with a faction returns that faction's reading of it. What they believe explains what they do next.
+- The game's own voice never lies. Forecasts, creature weaknesses, costs, objectives and the price of an ending are always true. If a character is wrong about something the player can test, the squad's display shows the real answer before it can cost anyone.
+
+#### The morning shift
+
+The unresolved thread starts in the first hour, with five log entries at the same second. Later the player learns that at 06:42 every morning the [five Orchard Row inspectors clock in](../opening-chapter.md#below--the-third-shift), including Okoro after Okoro has come home. At least one of those sign-ins has nobody behind it. The Bureau's account is about minds and what looks through them, so it has nothing to say about a clock.
+
+The Bureau can rescue the workers, copy the register and take the clock away. It never learns what is signing in. The last image of each ending returns to 06:42:
+
+| Ending | At 06:42 the next morning |
+| --- | --- |
+| Sever the tap | The city is dark and the clock has no power. It stamps five names. |
+| Blind it | It stamps five names. Nobody at the Bureau can say whose they are. |
+| Keep drawing | It stamps six names. The sixth is not on any staff list. |
+| Wake it | For the first time, it stamps nothing. |
+
+Nothing is said about it. A player who skipped that case sees it on the Orchard Row access log, where the five names first appeared.
 
 ### The founding secret
 
 In Act 2 the player opens the sealed archive and finds **Project CALYX**, the classified project behind Daymark’s Veil. A calyx is the protective cup around a flower bud. The founders chose the name for what the dome protected. The charter bears the seal of the **Office of Civic Continuity**. For the first time the player can read VIGIL’s motto, *So that the city may sleep*, knowing what must stay asleep below it.
 
-The dome is not a shelter but the Veil, a screen that hides minds from the entity: the city was founded on a cover-up, mirroring the player's own dilemma.
+The dome is not a shelter but the Veil, built as a screen to hide minds from the entity: the city was founded on a cover-up, mirroring the player's own dilemma.
 
-- An earlier civilization drew on the sleeper too. It stirred, and its attention hollowed out the world, which is why only scattered domed enclaves survive in the hollowed wastes.
+- An earlier civilization drew on the sleeper too. The world outside was hollowed out within a generation, and only scattered domed enclaves survive in the wastes. The founders wrote that it stirred and its attention did this. They were inside by then and saw none of it themselves.
 - The founders built the dome to hide the survivors' minds from the entity. When the Veil's own plant began to fail, they tapped the sleeper again to keep the Veil up (see [What powers the Veil](#what-powers-the-veil)). The power utility's deepest secret is that the tap was meant to be temporary.
 - A secret founding-era office maintained the Veil and its cover story, then went dormant during the golden age. The player's agency is that office, revived without knowing it (see [The player](../README.md#the-player)).
 - The founders' guilt stays unresolved. Factions believe different versions of whether they knew they were repeating the disaster, and the game never settles it.
 
-Reveals are staggered so the late game is not an explanation dump: act 1 hints that the official history has gaps, act 2 reveals the tap and the agency's own past, act 3 reveals what happened outside.
+Reveals are staggered so the late game is not an explanation dump: act 1 hints that the official history has gaps, act 2 reveals the tap and the agency's own past, act 3 reveals what happened outside: what people did, in what order, and what was left. It does not reveal what did it.
 
 ### Who controls the dome
 
@@ -100,16 +167,18 @@ The ending turns on the tap the city depends on. These four families are a draft
 
 | Ending | What happens | Likely backers |
 | --- | --- | --- |
-| Sever the tap | The entity loses its hold; the golden age ends and the city survives dimmer and poorer | Labor syndicate, media house |
+| Sever the tap | The tap closes and new incidents stop; the golden age ends and the city survives dimmer and poorer | Labor syndicate, media house |
 | Blind it | Memory-dampening tech wipes knowledge citywide; the city stays bright, built on a permanent lie | Police corporation, senate |
 | Keep drawing | Prosperity continues at a managed cost that someone pays | Finance house, biotech house, power utility |
 | Wake it | The cult gets its wish; the bad ending | Dome cult |
+
+No ending explains or defeats the sleeper. Each settles what the city does about it (see [What stays unexplained](#what-stays-unexplained)).
 
 The [confrontation with Tomas](campaign-structure.md#tomas-and-the-finale) depends on his fate and the squad’s choice. The outcome of that encounter alone never selects an ending.
 
 ## Research and technology
 
-Research is how the agency learns what the horror is: the lab reveals the sleeper, and every step toward the truth carries a risk. Investigation in the field is a separate activity that feeds it (see How research tells the story).
+Research is how the agency learns what the horror does and how to use it, never fully [what it is](#what-stays-unexplained). Every step toward the truth carries a risk. Investigation in the field is a separate activity that feeds it (see How research tells the story).
 
 - **Forbidden knowledge.** Researching the horror gives power but raises risk: scientists' mental state, containment breaches, and drawing the horror's attention. The sleeper's attention is not a separate meter: it is part of what drives spread. Public attention is a different thing, called scrutiny (ADR 0012).
 - **Technology is political.** Factions own human tech, which the agency can license, trade for or steal. Sharing a discovery strengthens that faction's system and tells it part of the truth. The routes and their costs, and how enemy gear changes over the campaign, are in [Enemy gear](../enemies.md#enemy-gear).
@@ -139,7 +208,7 @@ Provisional. The city's technology is **near-future plus, energy-rich and matter
 
 Provisional: agreed in principle, details to refine.
 
-- **Research reveals the sleeper; missions reveal the people.** The lab uncovers how the entity works. Missions, events and faction politics uncover who knew, who lied and who profits.
+- **Research reveals the sleeper; missions reveal the people.** The lab uncovers what the horror does and builds the account of the sleeper. Missions, events and faction politics uncover who knew, who lied and who profits.
 - **Investigation feeds research through evidence.** Investigation is field work: missions, witnesses and faction politics answer who knew, lied or profits. What the squad recovers (a cultist's notebook, a Caisson recording, a body) unlocks research projects, as captures did in X-COM, so the field has its own reward and the lab has its inputs. A successful two-site Stoker investigation already supplies tissue for the [heat organ study](../research.md#heat-organ-study). Broader [evidence custody](../evidence.md) remains a proposal.
 - **The archive is a research project.** Unsealing the agency's archive means breaking a founding-era cipher on the conventional track, so the agency's own history comes out through the lab, when the player chooses.
 - **Every reveal has a price.** The unknown track raises exposure and draws attention, so learning faster feeds the sleeper (as spread).
@@ -158,16 +227,16 @@ In the full design the [six starting projects](../research.md#starting-projects-
 | --- | --- | --- | --- |
 | Conventional | Licensing, trading for or stealing a faction's gear | Gear, mostly acquired rather than invented; short lab work to reverse-engineer or upgrade it | Political: a reverse-engineered licence is cheaper, but its owner is angry if it finds out |
 | The unknown | A recovered item arrives: a notebook, a body, a Caisson recording, residue from a rule-breaking event | Mostly knowledge: story reveals, enemy weak points, clues (for the case boards, if adopted) | Researcher exposure and the sleeper's attention (spread) |
-| Hybrid | One finished conventional or starting project plus one finished unknown project | New verbs, not bigger numbers; the ending gates | The strongest and most dangerous tech; factions split on whether it should exist |
+| Hybrid | One finished conventional or starting project plus one finished unknown project | New verbs and clearly better gear; the ending gates | The strongest and most dangerous tech; factions split on whether it should exist |
 | The archive | A linear spine of 3 or 4 cipher stages on the conventional track | The agency's own history and founding-era tech | Time; each stage tells the player more than they may want to know |
 
 The [gear ownership table](../research.md#who-owns-which-gear) ties conventional projects to the factions the player depends on. Choosing a loadout also chooses a supplier.
 
-**Hybrid examples.** Placeholders that show the intended verbs: clouding witnesses' memories (the start of memory-dampening, which Blind it needs), seeing through walls, the agency's own power cell (ends the Wellspring dependency), and last a replacement Veil source (one route to Sever). The archive's final stage gives the restored founding plant's schematics, the other route to Sever.
+**Hybrid examples.** Placeholders that show the intended verbs: clouding witnesses' memories (the start of memory-dampening, which Blind it needs), walking through paired doors, the agency's own power cell (ends the Wellspring dependency), and last a replacement Veil source (one route to Sever). The archive's final stage gives the restored founding plant's schematics, the other route to Sever.
 
 **Revelation case boards (proposed, not yet accepted).** Three always-visible projects would gate the acts: the one source (act 1 to 2), the Wellspring link (the act 2 turn) and what happened outside (act 3). Each is a small board of about 5 to 8 slots.
 
-- The player fills slots with specific evidence from research and missions, and links them. A correct link fills the board; a full board finishes the revelation and advances the act.
+- The player fills slots with specific evidence from research and missions, and links them. A correct link fills the board; a full board finishes the revelation and advances the act. Each full board leaves one piece of evidence that fits no slot, and it stays pinned at the edge for the rest of the campaign.
 - A wrong link is a false lead: it costs researcher time and exposure, and can send the squad on a bad mission.
 - A slot that needs a piece the player lacks shows as a half-finished thread that says where to look next.
 - Each slot accepts 2 or 3 possible pieces of evidence, so one missed mission does not stall the campaign.

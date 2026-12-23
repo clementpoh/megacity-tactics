@@ -1,0 +1,40 @@
+{
+  "created": "2026-12-22T12:34:48+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.2",
+  "tool": "generate_image",
+  "prompt_file": "art/concepts/vigil/first-day.txt",
+  "prompt_sha256": "3b3048507270c5297a80a562878dd4fd7a47c343607da1830950bba10518cb8c",
+  "prompt": "A single cinematic environment painting for an original retrofuturist tactics game. The first day in a forgotten municipal dispatch office, a founding-era subterranean bureau beneath a sunlit garden city. A sense of profound, human absence, as if the night staff just stepped away.\nView from the public side of a modest double-height room, almost straight on, slightly above the counter, wide landscape composition. Left two thirds are dispatch. Tall fluted pale travertine piers round gently into a coffered ceiling. Narrow high amber clerestories cast blade-shaped pools of luminous dust through cool petrol-blue shadows. Sea-green tiled dado and chipped ivory plaster above it. Honey oak pigeonholes full of folded reports, a large teal wall clock with brass hands, a cream paper city diagram pinned with red thread. A ribbed dark teal reception counter with brass kick plate, green banker’s lamps, three uneven trays of case files, a small framed group photograph, a single used cup. Terrazzo inlaid with two parallel lines of brass. Foreground crates, packed belongings under ivory dust sheets, one open carton and curled leaves peeking over the side.\nFar right, one recessed, monumental bottle-green double archive door with a stepped brass sunburst around one unmistakable round vermilion wax seal at the seam. All lights by this door are off. Behind it, silence. Keep the atmosphere intimate and the machinery plausible. Carefully arranged architectural silhouettes in an optimistic 1930s civic Art Deco style.\nRich narrative gouache illustration, visible dry brush, hard-edged shapes in light and simplified shapes in shadow, delicate painted details that reward looking closer. Deep forest green, parchment, ochre and restrained scarlet. No legible writing, no labels, no title, no border, no game UI, no logos, no characters, no photographic realism. One 16:9 horizontal painting.\n",
+  "inputs": [],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "61fb2e1b9d1fe7d613b1d3d51b675042d4891644",
+    "branch": "codex/daymark-hq",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/concepts/vigil/first-day-v1-agy.jpg",
+    "sha256": "96a361cf2fae0628fc22c5087cc2a288d1f74377c1506b3c575288f8df58099b",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "287431ec-5771-48bd-9fa9-7ca68a75e189",
+    "denied_actions": null,
+    "reply": "Generating the image now.\n/Users/cpoh/.gemini/antigravity-cli/brain/287431ec-5771-48bd-9fa9-7ca68a75e189/municipal_dispatch_office_1797942962834.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/287431ec-5771-48bd-9fa9-7ca68a75e189/municipal_dispatch_office_1797942962834.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": false,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

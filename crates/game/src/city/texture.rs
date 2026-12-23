@@ -19,9 +19,11 @@ pub(super) enum Finish {
     Canvas,
     Canopy,
     Pool,
+    TankGlass,
     Enamel,
     Daylight,
     Marble,
+    Terrazzo,
     Oak,
     Steel,
     Porcelain,
@@ -64,11 +66,12 @@ impl Finish {
             Self::Paving => 2.45,
             Self::Windows => 1.56,
             Self::Copper => 1.6,
-            Self::Brass => 1.,
+            Self::Brass | Self::Terrazzo => 1.,
             Self::Leaves => 1.15,
             Self::Canvas => 0.64,
             Self::Canopy => 15.,
             Self::Pool => 2.8,
+            Self::TankGlass => 4.2,
             Self::Enamel | Self::Daylight => 1.25,
             Self::Marble | Self::Oak | Self::Steel | Self::Porcelain | Self::Concrete => 2.,
         }
@@ -83,6 +86,18 @@ impl Finish {
         let grey = Vec3::splat;
         let warm = Vec3::new(1., 0.95, 0.84);
         match self {
+            Self::Terrazzo => {
+                // Polished chips of dark green stone and pale shell in warm cement.
+                let chips = grain + 0.43 * fine;
+                let base = warm * (0.84 + 0.11 * broad + 0.09 * fine);
+                let green = (chips - 0.19).max(0.) * 5.;
+                let shell = (-chips - 0.19).max(0.) * 5.;
+                (
+                    base.lerp(Vec3::new(0.13, 0.28, 0.24), green.min(1.))
+                        .lerp(Vec3::ONE, shell.min(1.)),
+                    0.012 * fine,
+                )
+            }
             Self::Marble => {
                 // Calcite seams bend across several stones. Only the joints
                 // have appreciable depth in a polished slab.
@@ -204,6 +219,19 @@ impl Finish {
                 let cloud = broad * 0.42 + grain * 0.17 + fine * 0.05;
                 (warm * (0.82 + cloud), 0.)
             }
+            Self::TankGlass => {
+                // A single wrap of curved glass. Two long window reflections
+                // and the light from the base show through the tinted liquid.
+                let a = p.x * TAU;
+                let stripe =
+                    (a + 0.53).cos().max(0.).powi(128) + 0.6 * (a - 0.84).cos().max(0.).powi(272);
+                let glow = (p.y * TAU - 0.985).cos().max(0.).powi(3);
+                let tint = Vec3::new(0.145, 0.684, 0.674);
+                // Faint suspended flecks behind the moving streams of bubbles.
+                let bubbles = ((fine + 0.21 * grain - 0.352) * 9.).clamp(0., 1.);
+                let liquid = tint * (0.36 + glow * 0.59 + 0.36 * broad + 0.19 * grain);
+                (liquid + grey(0.518 * stripe + 0.33 * bubbles), fine * 0.022)
+            }
             Self::Pool => {
                 let a = (p.dot(Vec2::new(3., 5.)) * TAU + 2. * broad).sin();
                 let b = (p.dot(Vec2::new(-4., 7.)) * TAU + 3. * broad).sin();
@@ -219,7 +247,7 @@ impl Finish {
 
     pub fn material(self, images: &mut Assets<Image>) -> StandardMaterial {
         let (roughness, metallic) = match self {
-            Self::Marble => (0.32, 0.),
+            Self::Marble | Self::Terrazzo => (0.32, 0.),
             Self::Oak => (0.58, 0.),
             Self::Steel => (0.44, 0.44),
             Self::Porcelain => (0.25, 0.),
@@ -227,7 +255,7 @@ impl Finish {
             Self::Windows => (0.22, 0.29),
             Self::Brass => (0.31, 0.68),
             Self::Copper => (0.47, 0.37),
-            Self::Pool => (0.16, 0.12),
+            Self::Pool | Self::TankGlass => (0.16, 0.12),
             Self::Enamel => (0.39, 0.19),
             Self::Leaves | Self::Canvas => (0.89, 0.),
             _ => (0.72, 0.),
@@ -235,10 +263,13 @@ impl Finish {
         let samples: Vec<_> = (0..SIDE * SIDE)
             .map(|i| self.sample(Vec2::new((i % SIDE) as f32, (i / SIDE) as f32) / SIDE as f32))
             .collect();
-        let base = tile(samples.iter().map(|s| s.0).collect());
+        let base = images.add(tile(samples.iter().map(|s| s.0).collect()));
         let mut material = StandardMaterial {
-            base_color_texture: Some(images.add(base)),
-            emissive: if self == Self::Daylight {
+            base_color_texture: Some(base.clone()),
+            emissive_texture: (self == Self::TankGlass).then_some(base),
+            emissive: if self == Self::TankGlass {
+                LinearRgba::rgb(0.88, 1.55, 1.31)
+            } else if self == Self::Daylight {
                 LinearRgba::rgb(5.5, 2.05, 0.16)
             } else {
                 LinearRgba::BLACK
@@ -350,9 +381,11 @@ mod tests {
             Finish::Canvas,
             Finish::Canopy,
             Finish::Pool,
+            Finish::TankGlass,
             Finish::Enamel,
             Finish::Daylight,
             Finish::Marble,
+            Finish::Terrazzo,
             Finish::Oak,
             Finish::Steel,
             Finish::Porcelain,

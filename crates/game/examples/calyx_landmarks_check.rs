@@ -3,6 +3,8 @@
 //! Append `orchard` for the opening, both decks, four details and a live descent.
 //! Use "morning-shift" for the investigation and search, or "personnel" for hiring and squad review.
 //! Append `sections` after the dimensions for all tactical views, or `pax` for the evacuation.
+//! Use `vigil` to inspect headquarters before, during and after restoration.
+//! Use `vigil-motion` for Dispatch, the kettle and the tanks at 30 fps.
 //! Use `boulevards` for a 14-second city flyover at 30 fps.
 //! Use `disclosure` with a fresh directory for the filing desk and its final record.
 //! Use `title` with a fresh output directory for the menu, settings and first tram stop.
@@ -18,6 +20,7 @@
 //! Use `readability` for both wings with fog, reverse views and explicit floor selection.
 //! Use `glasshouse` for fixed street, gallery, overview and damage comparisons.
 //! Use `glasshouse-window` for a staged daylight reveal at 30 fps.
+//! Use `market` and `market-front` for Pump Street, `market-live` for gameplay or `market-scale` for the film.
 //! Use `residence` for the East apartments, `residence-live` for infiltration, or `residence-breakfast` for the film.
 //! Use `caisson` for the lift junction, `caisson-live` for the rescue or `caisson-shift` for the film.
 //! Use `senate` for the chamber study or `senate-live` for the evacuation.
@@ -35,6 +38,8 @@ mod caisson;
 mod catalogue;
 #[path = "calyx_landmarks_check/glasshouse.rs"]
 mod glasshouse;
+#[path = "calyx_landmarks_check/market.rs"]
+mod market;
 #[path = "calyx_landmarks_check/motion.rs"]
 mod motion;
 #[path = "calyx_landmarks_check/profile.rs"]
@@ -43,6 +48,8 @@ mod profile;
 mod residence;
 #[path = "calyx_landmarks_check/senate.rs"]
 mod senate;
+#[path = "calyx_landmarks_check/vigil.rs"]
+mod vigil;
 
 use bevy::{
     camera::{RenderTarget, ShadowLodOrigin},
@@ -98,6 +105,11 @@ fn main() {
         std::time::Duration::from_secs_f32(1. / 30.),
     ))
     .add_systems(PostStartup, setup);
+    if let Some(mode @ ("market" | "market-front" | "market-scale")) = mode.as_deref() {
+        market::setup(&mut app, mode);
+        app.run();
+        return;
+    }
     if matches!(mode.as_deref(), Some("residence" | "residence-breakfast")) {
         residence::setup(&mut app, mode.as_deref() == Some("residence-breakfast"));
         app.run();
@@ -178,6 +190,7 @@ fn main() {
         Some(
             "pax"
                 | "caisson-live"
+                | "market-live"
                 | "residence-live"
                 | "senate-live"
                 | "amarant"
@@ -229,6 +242,7 @@ fn main() {
         } else {
             megacity_tactics::playtest::sections()
                 .filter(|(name, _)| match mode.as_deref() {
+                    Some("market-live") => *name == "market",
                     Some("residence-live") => *name == "residence",
                     Some("caisson-live") => *name == "caisson",
                     Some("senate-live") => *name == "senate",
@@ -249,6 +263,16 @@ fn main() {
                 Update,
                 study.after(megacity_tactics::fog::apply_terrain_fog),
             );
+    } else if matches!(mode.as_deref(), Some("vigil" | "vigil-motion")) {
+        if mode.as_deref() == Some("vigil-motion") {
+            app.insert_resource(vigil::Reel);
+        }
+        app.add_plugins(CityPlugin).add_systems(
+            PreUpdate,
+            vigil::run
+                .after(bevy::input::InputSystems)
+                .before(bevy::ui::UiSystems::Focus),
+        );
     } else if mode.as_deref() == Some("boulevards") {
         boulevards::setup(&mut app);
     } else if matches!(mode.as_deref(), Some("title" | "disclosure")) {

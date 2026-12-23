@@ -2,8 +2,9 @@
 use super::*;
 mod catalogue;
 mod personnel;
+mod returnees;
 mod squad;
-use crate::city::{landmarks, skyline};
+use crate::city::{landmarks, office, skyline};
 pub(in crate::city) use catalogue::{adjacent_card, first_card};
 use sim::{battle::Outcome, sites::Area};
 
@@ -219,6 +220,10 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
         ),
         SpecimenFiled(sim::city::SpecimenChoice::Return) => "Amarant signed for the body at the service lift. Its courier paid the recovery fee and left with the only sample.".into(),
         SpecimenFiled(sim::city::SpecimenChoice::Retain) => "House Amarant has lodged a claim for its property. The Bureau has sealed the body for study. Open HQ to commission the tissue report.".into(),
+        ReturneesObserved => c.returnees().map_or_else(String::new, |account|
+            format!("{} Open The Returnees at HQ to request a second observation.", returnees::observation(account))),
+        BaselineFiled => c.returnees().map_or_else(String::new, |account|
+            format!("{} The pattern is repeatable. Its cause is unknown.", returnees::baseline(account))),
         VatbornCatalogued => "U3 · Vatborn tissue. The grafts predate the breach. House Amarant has been growing these creatures from harvested horror tissue.".into(),
         HeatOrganRecovered(_) => "The recovery team sealed a sample of heat organ tissue. It is still warm. Open HQ to commission a laboratory study. Until then, two agents must see a Stoker together to identify the organ.".into(),
         HeatOrganCatalogued => "The organ generates heat without fuel. We have circulated its anatomy to every team. One observer can now identify it. The engineers are looking into a power source of our own.".into(),
@@ -459,11 +464,7 @@ impl Layout {
             position_type: PositionType::Absolute,
             top: px(self.margin),
             right: px(self.margin),
-            width: px(if knacks {
-                (self.size.x - (self.size.x * 0.31).clamp(265., 372.) - 3. * self.margin).min(506.)
-            } else {
-                (self.size.x * 0.32).clamp(278., 352.)
-            }),
+            width: px(office::staff_width(self.size, knacks, self.margin)),
             padding: UiRect::all(px(if self.size.y < 640. { 9 } else { 14 })),
             border: UiRect::top(px(6)),
             ..column(if knacks || self.size.y < 640. { 3. } else { 6. })
@@ -501,6 +502,7 @@ impl Layout {
                 use sim::city::Disposition;
                 p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..row(4.) })
                     .with_children(|p| {
+                        p.spawn(self.portraits.agent(sim::soldiers::TOMAS,28.));
                         let title = file.encounter.map_or("Tomas missing · Orchard Row lift", crate::battle_view::passage::outcome);
                         p.spawn(self.label(title,14.,CORAL,true));
                         self.button(p, Action::History(sim::soldiers::TOMAS,0), "Record");
@@ -535,6 +537,7 @@ impl Layout {
                 let lead=if roster.recovery_target(*district)==Some(person.id){" · Search on next visit"}else{""};
                 p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..row(4.) })
                     .with_children(|p| {
+                        p.spawn(self.portraits.agent(person.id,28.));
                         p.spawn(self.label(format!("{} · Missing in {area}{lead}",person.id.name()),14.,CORAL,true));
                         self.button(p, Action::History(person.id,0), "Record");
                     });
@@ -555,7 +558,8 @@ impl Layout {
                 p.spawn(column(1.)).with_children(|p| {
                     p.spawn(Node { justify_content: JustifyContent::SpaceBetween, ..row(4.) })
                         .with_children(|p| {
-                            p.spawn(column(1.)).with_children(|p| {
+                            p.spawn(self.portraits.agent(soldier.id, if self.small { 30. } else { 36. }));
+                            p.spawn(Node { flex_grow: 1., ..column(1.) }).with_children(|p| {
                                 p.spawn(self.label(name, 16., INK, true));
                                 p.spawn(self.label(stats, 14., GREEN, false));
                             });
@@ -590,7 +594,7 @@ impl Layout {
     fn knack_profiles(&self, p: &mut ChildSpawnerCommands, roster: &sim::soldiers::Roster) {
         use sim::soldiers::{KNACK_CAP, Knack};
         let short = self.size.y < 620.;
-        let compact = self.size.x < 815.;
+        let compact = self.size.x < 1200.;
         let name_width = if compact { 95. } else { 136. };
         let name = || Node {
             width: px(name_width),
@@ -621,6 +625,7 @@ impl Layout {
                     ..cell()
                 })
                 .with_children(|p| {
+                    p.spawn(self.portraits.agent(s.id, if short { 22. } else { 30. }));
                     p.spawn(self.label(s.id.name(), if compact { 13. } else { 15. }, INK, true));
                     p.spawn(self.label(
                         format!("{} / {KNACK_CAP}", s.knacks.earned()),
@@ -814,6 +819,38 @@ impl Layout {
         rule(p);
     }
 
+    pub(super) fn rooms(&self, commands: &mut Commands, c: &Campaign, index: usize) {
+        let title = office::caption(c, index);
+        let width = (self.size.x - 2. * self.margin).min(790.);
+        commands
+            .spawn(plate(Node {
+                bottom: px(self.margin),
+                left: px((self.size.x - width) * 0.5),
+                width: px(width),
+                padding: UiRect::all(px(8)),
+                justify_content: JustifyContent::SpaceBetween,
+                ..row(4.)
+            }))
+            .with_children(|p| {
+                self.button(p, Action::Previous, "‹");
+                p.spawn(column(2.)).with_children(|p| {
+                    p.spawn(self.label(
+                        format!(
+                            "VIGIL    /    {:02}    OF    {:02}",
+                            index + 1,
+                            office::VIEWS
+                        ),
+                        12.,
+                        GOLD,
+                        true,
+                    ));
+                    p.spawn(self.label(title, if self.small { 15. } else { 18. }, WHITE, true));
+                });
+                self.button(p, Action::Next, "›");
+                self.button(p, Action::Back, "Ledger");
+            });
+    }
+
     pub(super) fn office(&self, commands: &mut Commands, city: &CityLayer, knacks: bool) {
         use sim::headquarters::{Room, RoomStatus};
         let c = &city.campaign;
@@ -830,12 +867,13 @@ impl Layout {
                     position_type: PositionType::Absolute,
                     top: px(m),
                     left: px(m),
-                    width: px((self.size.x * 0.31).clamp(265., 372.)),
+                    width: px(office::ledger_width(self.size)),
                     padding: UiRect::all(px(if short { 10. } else { 18. })),
                     border: UiRect::top(px(6)),
                     ..column(if short {
                         5.
-                    } else if c.heat_research() != sim::city::HeatResearch::Missing
+                    } else if c.returnees().is_some()
+                        || c.heat_research() != sim::city::HeatResearch::Missing
                         || c.vatborn_research() != sim::city::Research::Missing
                     {
                         7.
@@ -847,8 +885,24 @@ impl Layout {
                 BackgroundColor(STOCK),
             ))
             .with_children(|p| {
-                p.spawn(self.label("VIGIL  /  So that the city may sleep.", 14., SEAL, true));
-                p.spawn(self.label("Restoration ledger", 24., INK, true));
+                if c.returnees().is_some() {
+                    self.button(p, Action::Returnees, "The Returnees · 06:42");
+                } else {
+                    p.spawn(self.label("VIGIL  /  So that the city may sleep.", 14., SEAL, true));
+                }
+                p.spawn(Node {
+                    justify_content: JustifyContent::SpaceBetween,
+                    ..row(4.)
+                })
+                .with_children(|p| {
+                    p.spawn(self.label(
+                        "Restoration ledger",
+                        if self.size.x < 1100. { 17. } else { 21. },
+                        INK,
+                        true,
+                    ));
+                    self.button(p, Action::Rooms, "Tour");
+                });
                 p.spawn(self.label(
                     format!(
                         "Day {} · Funding {} · +{} daily · Base fee {}",
@@ -979,6 +1033,8 @@ impl Layout {
             Some(InquiryOpened { .. } | InquiryClosed { .. }) => ("Pax Mutual".into(), "INQUIRY"),
             Some(GrantPaid { .. }) => (Building::Senate.name(), "PAID"),
             Some(SpecimenFiled(_)) => ("Vatborn custody".into(), "FILED"),
+            Some(ReturneesObserved) => ("The Returnees · 06:42".into(), "RECEIVED"),
+            Some(BaselineFiled) => ("Exposure assessment".into(), "FILED"),
             Some(VatbornCatalogued) => ("Laboratory".into(), "FILED"),
             Some(HeatOrganRecovered(_)) => ("Field recovery".into(), "RECEIVED"),
             Some(HeatOrganCatalogued) => ("Laboratory".into(), "FILED"),

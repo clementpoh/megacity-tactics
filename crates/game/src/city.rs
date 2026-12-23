@@ -84,6 +84,8 @@ impl Plugin for CityPlugin {
             app.insert_resource(CityLayer::prototype());
         }
         app.init_resource::<crate::knack_icons::KnackIcons>()
+            .init_resource::<crate::symbols::Symbols>()
+            .init_resource::<crate::portraits::Portraits>()
             .init_resource::<Bindings>()
             .init_resource::<FactionNames>()
             .init_resource::<MissionResults>()
@@ -108,7 +110,10 @@ impl Plugin for CityPlugin {
             .add_systems(Last, view::advance.run_if(resource_exists::<view::Flight>));
         if app.is_plugin_added::<bevy::render::RenderPlugin>() {
             app.add_systems(Startup, view::build)
-                .add_systems(Update, (office::update, view::dusk))
+                .add_systems(
+                    Update,
+                    (office::update, office::activity::animate, view::dusk),
+                )
                 .add_systems(
                     Update,
                     motion::animate.run_if(resource_exists::<BattlePaused>),
@@ -375,10 +380,14 @@ fn city_keys(
                             OfficePage::Memorial(i / hud::MEMORIAL_PAGE)
                         })
                 }
-                (Screen::Office, OfficePage::Memorial(_) | OfficePage::Catalogue(_)) => {
-                    selection.office = OfficePage::Roster
-                }
-                (Screen::Office, OfficePage::Person(_)) => selection.office = OfficePage::Roster,
+                (
+                    Screen::Office,
+                    OfficePage::Rooms(_)
+                    | OfficePage::Returnees
+                    | OfficePage::Memorial(_)
+                    | OfficePage::Person(_)
+                    | OfficePage::Catalogue(_),
+                ) => selection.office = OfficePage::Roster,
                 _ => selection.screen = Screen::Map,
             }
             return;
@@ -386,6 +395,44 @@ fn city_keys(
         let next = pressed(Bind::Next) || click == Some(Action::Next);
         let previous = pressed(Bind::Previous) || click == Some(Action::Previous);
         if selection.screen == Screen::Office {
+            if matches!(selection.office, OfficePage::Roster | OfficePage::Knacks)
+                && (click == Some(Action::Rooms) || keys.just_pressed(CONFIRM))
+            {
+                selection.office = OfficePage::Rooms(0);
+                return;
+            }
+            if let OfficePage::Rooms(i) = selection.office {
+                if next || previous {
+                    let count = office::VIEWS;
+                    selection.office =
+                        OfficePage::Rooms((i + if next { 1 } else { count - 1 }) % count);
+                }
+                return;
+            }
+            if selection.office == OfficePage::Returnees {
+                if (click == Some(Action::AssessExposure) || keys.just_pressed(CONFIRM))
+                    && matches!(
+                        city.campaign.assessment(),
+                        sim::city::Research::Recovered(_)
+                    )
+                {
+                    city.refusal = city.campaign.assess_exposure().err();
+                    if city.refusal.is_none()
+                        && let Some(slot) = save.as_mut()
+                    {
+                        slot.assess_exposure();
+                    }
+                }
+                return;
+            }
+            if (click == Some(Action::Returnees) || pressed(Bind::One))
+                && matches!(selection.office, OfficePage::Roster | OfficePage::Knacks)
+                && city.campaign.returnees().is_some()
+            {
+                selection.office = OfficePage::Returnees;
+                city.refusal = None;
+                return;
+            }
             if click == Some(Action::Memorial) {
                 selection.office = OfficePage::Memorial(0);
                 return;
@@ -739,6 +786,12 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
                 choice.standing()
             ),
         },
+        CityEvent::ReturneesObserved => {
+            "06:42 · A second report from Caisson. Read The Returnees at HQ.".into()
+        }
+        CityEvent::BaselineFiled => {
+            "The Returnees · 06:42 recurred. The lab filed a baseline at HQ.".into()
+        }
         CityEvent::VatbornCatalogued => {
             "U3 filed · House Amarant grows Vatborn from harvested horror tissue.".into()
         }
@@ -1011,6 +1064,32 @@ mod tests {
                 .count(),
             0
         );
+    }
+
+    #[test]
+    fn ward_labels_show_the_owner_the_contract_and_the_heat() {
+        use crate::symbols::{Crest, Symbol};
+        let mut app = city_app();
+        app.update();
+        let campaign = app.world().resource::<CityLayer>().campaign.clone();
+        let world = app.world_mut();
+        let drawn: Vec<String> = world
+            .query_filtered::<&Name, With<ImageNode>>()
+            .iter(world)
+            .map(|n| n.to_string())
+            .collect();
+        for d in campaign.districts() {
+            if let Some(crest) = Crest::of(d.owner) {
+                assert!(drawn.contains(&format!("{crest:?} crest")), "{}", d.name);
+            }
+            if let Some(a) = campaign.incident(d.id) {
+                let contract = format!("{:?}", Symbol::contract(a.task));
+                assert!(drawn.contains(&contract), "{contract}: {drawn:?}");
+            }
+        }
+        // One on each label, and one beside the word in the panel below.
+        let heat = drawn.iter().filter(|n| *n == "Heat").count();
+        assert_eq!(heat, campaign.districts().len() + 1);
     }
 
     #[test]

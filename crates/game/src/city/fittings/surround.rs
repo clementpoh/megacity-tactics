@@ -71,6 +71,7 @@ pub(crate) fn show_surround(
         Works if site.area() == Area::Tunnels => palette.piece(Skin::Marble),
         Works => palette.piece(Skin::Concrete),
         Residential => assets.fittings.finish.clone(),
+        Arcade if site.area() == Area::Market => assets.fittings.finish.clone(),
         Garden | Arcade => palette.piece(Skin::Porcelain),
         Civic => palette.piece(Skin::Marble),
     };
@@ -416,6 +417,8 @@ fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, quarter: 
     base.block(v(0., -0.19, -12.09), v(24., 0.51, 0.18), 0., BRASS);
     if site.area() == Area::Residence {
         residence::skyline(high);
+    } else if site.area() == Area::Market {
+        market::sky(high);
     }
     if north {
         lift_bank(high, site, gate);
@@ -470,12 +473,17 @@ fn edge(base: &mut Batch, high: &mut Batch, site: Location, gate: f32, quarter: 
             base.block(p + v(0., 0.095, -0.31), v(3.4, 0.035, 0.16), 0., hue);
             if site.area() == Area::Glasshouse {
                 glasshouse::bay(base, high, p, j);
+            } else if site.area() == Area::Market {
+                market::bay(base, high, p, j);
             } else {
                 bay(base, high, p, site.area(), j, quarter);
             }
         }
         if site.area() == Area::Residence {
             residence::opposite(high, p, j);
+            continue;
+        }
+        if site.area() == Area::Market {
             continue;
         }
         let distance = if site.floor() < 0 {
