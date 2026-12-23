@@ -787,3 +787,121 @@ fn hospital_prescriptions_stay_at_reception_and_break_with_the_counter() {
     }
     assert_eq!(wings, 2);
 }
+
+#[test]
+fn comma_and_period_switch_levels_without_page_keys() {
+    // Laptop keyboards often have no PageUp or PageDown.
+    let mut app = app();
+    press(&mut app, KeyCode::Period);
+    press(&mut app, KeyCode::Period);
+    assert_eq!(app.world().resource::<View>().0.level(), 0);
+    press(&mut app, KeyCode::Comma);
+    assert_eq!(app.world().resource::<View>().0.level(), 1);
+    assert_eq!(visible_levels(&mut app), vec![0, 1]);
+}
+
+#[test]
+fn glass_and_concrete_shed_distinct_fragments_and_clear_dust_even_on_slow_frames() {
+    let mut grid = TileGridBuilder::new(4, 4, 1);
+    let glass = GridPos { x: 1, y: 1, z: 0 };
+    let wall = GridPos { x: 2, ..glass };
+    grid.place(
+        glass,
+        MapPart {
+            material: Material::Glass,
+            ..part(PartKind::Wall)
+        },
+    );
+    grid.place(wall, part(PartKind::Wall));
+    let mut app = map_app(grid.build());
+    app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
+        std::time::Duration::from_millis(200),
+    ));
+    app.update();
+    let count = |app: &mut App, label: &str| {
+        let world = app.world_mut();
+        world
+            .query::<&Name>()
+            .iter(world)
+            .filter(|n| n.as_str() == label)
+            .count()
+    };
+    for pos in [glass, wall] {
+        app.world_mut().resource_mut::<MapGrid>().0.damage(pos, 100);
+    }
+    app.update();
+    let shards = count(&mut app, "Glass shard");
+    let chips = count(&mut app, "Masonry chip");
+    assert!(shards > 0 && chips > 0 && count(&mut app, "Settling dust") > 0);
+    for _ in 0..8 {
+        app.update();
+    }
+    assert_eq!(count(&mut app, "Settling dust"), 0);
+    assert!((1..shards).contains(&count(&mut app, "Glass shard")));
+    assert!((1..chips).contains(&count(&mut app, "Masonry chip")));
+}
+
+#[test]
+fn market_fronts_leave_the_utility_visible_and_collapse_with_their_own_walls() {
+    use sim::prototype_map::{KITCHEN_X, KITCHEN_Y};
+    let mut app = map_app(prototype_map());
+    app.update();
+    let row = |app: &App| {
+        KITCHEN_X
+            .map(|x| {
+                app.world().resource::<DrawnCells>().model(GridPos {
+                    x,
+                    y: KITCHEN_Y,
+                    z: 0,
+                })
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        row(&app),
+        ["shop-tea", "gas-line", "shop-bakery", "shop-florist"].map(Some)
+    );
+    for x in [1, 3, 4] {
+        app.world_mut().resource_mut::<MapGrid>().0.damage(
+            GridPos {
+                x,
+                y: KITCHEN_Y,
+                z: 0,
+            },
+            PART_HP,
+        );
+    }
+    app.update();
+    assert_eq!(
+        row(&app),
+        ["rubble", "gas-line", "rubble", "rubble"].map(Some)
+    );
+}
+
+#[test]
+fn revealing_a_damaged_floor_shows_wear_without_replaying_the_impact() {
+    let mut grid = TileGridBuilder::new(3, 3, 2);
+    let pos = GridPos { x: 1, y: 1, z: 1 };
+    grid.place(pos, part(PartKind::Floor));
+    let original = grid.build();
+    let mut app = map_app(original.clone());
+    app.update();
+    let has = |app: &mut App, label: &str| {
+        let world = app.world_mut();
+        world
+            .query::<&Name>()
+            .iter(world)
+            .any(|n| n.as_str() == label)
+    };
+    press(&mut app, KeyCode::PageDown);
+    app.world_mut().resource_mut::<MapGrid>().0.damage(pos, 2);
+    app.update();
+    assert!(!has(&mut app, "Surface wear"));
+    assert!(!has(&mut app, "Scenery impact"));
+    press(&mut app, KeyCode::PageUp);
+    assert!(has(&mut app, "Surface wear"));
+    assert!(!has(&mut app, "Scenery impact"));
+    app.world_mut().resource_mut::<MapGrid>().0 = original;
+    app.update();
+    assert!(!has(&mut app, "Surface wear"));
+}
