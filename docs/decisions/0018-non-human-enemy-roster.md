@@ -26,7 +26,7 @@ Option 1, agreed in principle by Clement on 2026-12-12. Within each family:
 - **Every kind drops evidence** for the research web (ADR 0016, proposed).
 - **The sleeper is never fought.**
 
-**Amended 2026-12-23 (Clement):** Silt are not an act 2 creature. They keep their Below origin but appear from act 1, starting with the first mission, as the game already plays.
+**Amended 2026-12-23 (Clement):** A family says where a creature comes from, not when the squad meets it. This replaces the part of option 1 where each act adds its family. Each creature has its own [first appearance](../design/enemies.md#first-appearances). Silt appear in the first mission and the Stoker can come early, as the game already plays.
 
 ## Consequences
 
