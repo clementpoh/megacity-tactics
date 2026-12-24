@@ -72,7 +72,7 @@ fn main() {
             let mut state = office::mission(seed);
             let mut stolen = false;
             for _ in 0..4000 {
-                let b = state.battle().expect("a battle");
+                let Some(b) = state.battle() else { break };
                 stolen |= matches!(
                     b.raid().map(|r| r.custody()),
                     Some(Custody::Taken { .. } | Custody::Lost)
@@ -80,7 +80,7 @@ fn main() {
                 if b.outcome().is_some() || b.round_number() > 60 {
                     break;
                 }
-                let id = b.active().expect("someone to act");
+                let Some(id) = b.active() else { break };
                 let orders = if b.unit(id).is_some_and(|u| u.side() == Side::Enemy) {
                     plan_turn(state.grid(), b)
                 } else {
@@ -92,7 +92,7 @@ fn main() {
                     }
                 }
             }
-            let b = state.battle().expect("a battle");
+            let Some(b) = state.battle() else { continue };
             match b.outcome() {
                 Some(Outcome::SquadWon) => won += 1,
                 Some(Outcome::EnemyWon) => {}
