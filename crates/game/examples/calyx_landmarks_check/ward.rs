@@ -18,6 +18,7 @@ fn deploy(
     mut tick: Local<usize>,
     mut camera: ResMut<megacity_tactics::camera::CameraTarget>,
     mut keys: ResMut<ButtonInput<KeyCode>>,
+    mut view: ResMut<View>,
     mut commands: Commands,
     target: Single<&RenderTarget, With<Camera3d>>,
     out: Res<Output>,
@@ -28,7 +29,10 @@ fn deploy(
     match *tick {
         45 | 85 | 125 => capture(&mut commands, &target, &out, (*tick - 45) / 40),
         46 => camera.rig.rotate(std::f32::consts::PI),
-        86 => keys.press(KeyCode::PageUp),
+        86 => {
+            view.0 = view.0.at(u8::MAX);
+            keys.press(KeyCode::PageUp);
+        }
         87 => keys.release(KeyCode::PageUp),
         126.. if pending.is_empty() => {
             exit.write(AppExit::Success);

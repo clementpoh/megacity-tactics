@@ -721,12 +721,17 @@ fn automatic_cut_clears_multiple_decks_above_an_upper_agent() {
         })
     };
     assert_eq!(shown(&mut app), [true, false, false]);
+    // The first step counts from the agent's floor, not from the top of the building.
+    press(&mut app, KeyCode::PageUp);
+    assert_eq!(shown(&mut app), [true, true, false]);
     press(&mut app, KeyCode::PageUp);
     assert_eq!(shown(&mut app), [true, true, true]);
     press(&mut app, KeyCode::PageDown);
     assert_eq!(shown(&mut app), [true, true, false]);
     press(&mut app, KeyCode::Home);
     assert_eq!(shown(&mut app), [true, false, false]);
+    press(&mut app, KeyCode::PageDown);
+    assert_eq!(app.world().resource::<View>().0.focused_level(), Some(0));
 }
 
 #[test]
@@ -776,7 +781,9 @@ fn deck_selection_frames_known_terrain_even_when_the_sight_cone_includes_empty_a
                 );
             }
             let opening = memory.clone();
-            press(&mut app, KeyCode::PageUp);
+            for _ in 0..location.levels() {
+                press(&mut app, KeyCode::PageUp);
+            }
             assert_eq!(
                 app.world().resource::<View>().0.focused_level(),
                 Some(location.levels() - 1)

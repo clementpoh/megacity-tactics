@@ -467,6 +467,7 @@ fn tour(
                 target.focus = (12., 11.);
                 target.rig = default();
                 target.rig.zoom(10.);
+                view.0 = view.0.at(u8::MAX);
                 keys.press(KeyCode::PageUp);
             } else if n > 2 && (n - 2).is_multiple_of(26) {
                 keys.press(KeyCode::PageDown);
@@ -484,6 +485,7 @@ fn tour(
                 target.focus = (12., 11.);
                 target.rig = default();
                 target.rig.zoom(10.);
+                view.0 = view.0.at(u8::MAX);
                 keys.press(KeyCode::PageUp);
             }
             34 => keys.release(KeyCode::PageUp),
@@ -521,7 +523,10 @@ fn tour(
             target.rig.zoom(9.);
         }
         69 => capture(&mut commands, &camera, &out, index * 10 + 1),
-        70 if tour.cutaways => keys.press(KeyCode::PageUp),
+        70 if tour.cutaways => {
+            view.0 = view.0.at(u8::MAX);
+            keys.press(KeyCode::PageUp);
+        }
         71 if tour.cutaways => keys.release(KeyCode::PageUp),
         70 => {
             view.0 = view.0.at(0);
