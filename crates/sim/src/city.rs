@@ -52,6 +52,7 @@ use std::collections::BTreeMap;
 pub use web::{ProjectStatus, Supply};
 
 use crate::boards::{Board, Clue};
+use crate::crews::Crew;
 use crate::disclosure::{Filing, Route, Support};
 use crate::equipment::Item;
 use crate::factions::{Deployment, Politics};
@@ -234,6 +235,9 @@ pub struct MissionPlan {
     /// Who sent the patrol and how it is equipped (ADR 0022). `None` for a scripted case,
     /// or a dispatch from before this rule: one pistol and nobody turned.
     pub issue: Option<Issue>,
+    /// The gang or private force on the ground (ADR 0053). `None` for the opening, a
+    /// standalone trial, or a dispatch from before they had names.
+    pub crew: Option<Crew>,
     /// Whether the dead drop their gear and the stores feel it (ADR 0024). False for the
     /// opening, a standalone trial, or a dispatch from before this rule.
     pub salvage: bool,
@@ -536,6 +540,7 @@ impl MissionPlan {
             self.stoker.map(|intel| (intel, self.large_stoker)),
         );
         state.restart_encounters();
+        state.name_patrol(self.crew);
         state
     }
 }
@@ -1048,6 +1053,7 @@ impl Campaign {
             stoker,
             large_stoker: false,
             issue: None,
+            crew: None,
             salvage: false,
             conditions: modern.then(|| self.conditions(district)),
             lineup,
@@ -1069,6 +1075,9 @@ impl Campaign {
     fn equip_patrol(&mut self) -> Result<MissionPlan, CityError> {
         let mut plan = self.mission.ok_or(CityError::NoMission)?;
         plan.issue = self.issue_for(plan);
+        plan.crew = self.employer(plan).and_then(|client| {
+            Crew::hired(client, plan.context.district_owner, self.day(), plan.seed)
+        });
         plan.salvage = true;
         self.mission = Some(plan);
         Ok(plan)
@@ -1097,6 +1106,14 @@ impl Campaign {
     pub fn recall_issue(&mut self) -> Result<MissionPlan, CityError> {
         let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
         plan.issue = None;
+        Ok(*plan)
+    }
+
+    /// Return the current mission to the anonymous patrols of journals through v40, whose
+    /// captives could go straight back to whoever hired them. Call it before it starts.
+    pub fn recall_crew(&mut self) -> Result<MissionPlan, CityError> {
+        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
+        plan.crew = None;
         Ok(*plan)
     }
 
@@ -1650,6 +1667,7 @@ impl crate::battle::trial::TrialKind {
             stoker: None,
             large_stoker: false,
             issue: None,
+            crew: None,
             salvage: false,
             conditions: Some(Default::default()),
             lineup: None,

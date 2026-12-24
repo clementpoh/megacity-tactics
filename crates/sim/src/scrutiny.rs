@@ -74,6 +74,16 @@ impl Band {
         }
     }
 
+    /// The next band up, and how much more scrutiny reaches it from `scrutiny`.
+    pub fn next(scrutiny: u32) -> Option<(Self, u32)> {
+        let (band, last) = match Self::of(scrutiny) {
+            Band::Low => (Band::Medium, LOW_MAX),
+            Band::Medium => (Band::High, MEDIUM_MAX),
+            Band::High => return None,
+        };
+        Some((band, (last + 1).saturating_sub(scrutiny)))
+    }
+
     /// Apply the band's multiplier to `cost`, in integers (x1.5 is x3 / 2, rounded down).
     pub fn multiply(self, cost: u32) -> u32 {
         match self {
@@ -166,6 +176,19 @@ mod tests {
             bands,
             vec![Low, Low, Low, Medium, Medium, Medium, High, High]
         );
+    }
+
+    #[test]
+    fn the_next_band_starts_after_the_rest_of_this_one() {
+        for scrutiny in 0..=8 {
+            match Band::next(scrutiny) {
+                Some((band, more)) => {
+                    assert_eq!(Band::of(scrutiny + more), band);
+                    assert_eq!(Band::of(scrutiny + more - 1), Band::of(scrutiny));
+                }
+                None => assert_eq!(Band::of(scrutiny), Band::High),
+            }
+        }
     }
 
     /// ADR 0012's worked example: a burst (+2), a fire burning 3 rounds (+3) and an

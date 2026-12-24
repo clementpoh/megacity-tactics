@@ -9,7 +9,8 @@ use crate::sites::{PANORAMA, SENATE, SKYWARD};
 pub const CONTAINMENT_PLACES: u32 = 4;
 /// Standing with the owner for handing a captive back unasked.
 pub const CAPTIVE_RETURN_STANDING: i32 = 4;
-/// Standing with the owner when they had to pay.
+/// Standing with the owner when they had to pay. A named group pays for its own people,
+/// so its client owes nothing.
 pub const RANSOM_STANDING: i32 = 1;
 /// Standing with the owner when someone else bought their captive.
 pub const SOLD_AWAY_STANDING: i32 = -5;
@@ -33,8 +34,12 @@ pub struct Held {
     pub id: CaptiveId,
     pub kind: UnitKind,
     pub large: bool,
-    /// Whose employee or property it is. A wild horror has none.
+    /// Whose employee or property it is. A wild horror has none. For a hired hand, ask
+    /// `Campaign::client_known` before showing it.
     pub owner: Option<FactionId>,
+    /// The group a hired hand belongs to. `None` for a creature, and for anyone caught
+    /// before the groups had names, whose employer was no secret.
+    pub crew: Option<Crew>,
     /// The owner of the address where it was caught.
     pub host: FactionId,
     pub district: DistrictId,
@@ -121,6 +126,12 @@ impl Campaign {
         Ok(())
     }
 
+    /// Whether the Bureau knows who a captive answers to. A hired hand's client is unknown
+    /// until somebody from the same raid has talked (ADR 0053).
+    pub fn client_known(&self, held: Held) -> bool {
+        held.crew.is_none() || self.raid_told(held.day)
+    }
+
     /// Every choice open for a captive besides keeping it.
     pub fn fates(&self, id: CaptiveId) -> Vec<Fate> {
         let Some(held) = self.captives.iter().find(|c| c.id == id) else {
@@ -128,7 +139,10 @@ impl Campaign {
         };
         let mut fates = Vec::new();
         if held.owner.is_some() {
-            fates.extend([Fate::Return, Fate::Ransom]);
+            if self.client_known(*held) {
+                fates.push(Fate::Return);
+            }
+            fates.push(Fate::Ransom);
         }
         let horror = held.kind.is_horror();
         let buyers = if horror {
@@ -169,6 +183,7 @@ impl Campaign {
         let (owner_standing, payment) = match fate {
             Fate::Return if held.talked => (TALKED_RETURN_STANDING, 0),
             Fate::Return => (CAPTIVE_RETURN_STANDING, 0),
+            Fate::Ransom if held.crew.is_some() => (0, held.ransom()),
             Fate::Ransom => (RANSOM_STANDING, held.ransom()),
             Fate::Sell(buyer) => {
                 if held.kind.is_horror() {
@@ -270,6 +285,7 @@ impl Campaign {
                     UnitKind::Vatborn | UnitKind::Bulwark => Some(BIOTECH_HOUSE),
                     UnitKind::Silt | UnitKind::Window | UnitKind::Stoker(_) => None,
                 },
+                crew: plan.crew.filter(|_| captive.kind == UnitKind::Standard),
                 host,
                 district: plan.district,
                 sample: (vatborn && custody == Some(SpecimenChoice::Retain)) || first || opened,

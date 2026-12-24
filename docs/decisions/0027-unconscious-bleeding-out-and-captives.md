@@ -207,6 +207,7 @@ Clement (2026-12-23) asked for the agreed ideas that were not built yet. This se
 | Sell a horror to Skyward | horrors | 2 × base | −5 if owned | Secrecy −3, spread +10 in Skyward's home district |
 | Put down | horrors | none | none | Frees the place. The body still serves a study |
 
+- **Hired hands since journal 41** ([ADR 0053](0053-armed-groups.md), proposed): their group pays the ransom, with no standing, and a return waits until a statement has named the employer.
 - **Base prices:** gunman 10, Silt 10, Window 15, Stoker 20, Vatborn 20, Bulwark 30.
 - **The owner always learns of a sale to someone else.** Section 5 says "if the owner learns of it"; a hidden roll would make the price impossible to judge.
 - **A faction with Reserved terms buys nothing,** but still takes its own people and property back. Pax never bids for a horror.

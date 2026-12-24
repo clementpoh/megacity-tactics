@@ -1,6 +1,6 @@
 # Campaign structure
 
-[Design guide](../README.md) · [Story and endings](story.md) · [Story arc](#story-arc) · [Tomas](#tomas-and-the-finale) · [Calendar anchors](#calendar-anchors) · [Fun to the end](#fun-to-the-end)
+[Design guide](../README.md) · [Story and endings](story.md) · [Story arc](#story-arc) · [The changed worker](#the-changed-worker-and-the-finale) · [Calendar anchors](#calendar-anchors) · [Fun to the end](#fun-to-the-end)
 
 **Story spoilers.** This is the intended three-act campaign. For the playable day cycle and the limits of the prototype, see [the campaign guide](../campaign.md).
 
@@ -26,24 +26,24 @@ Provisional: the beats below fill in the acts above and are agreed in principle,
 | 2 · Below | The Wellspring is tied to the horror; the founders believed the tap runs both ways and understanding minds become its eyes | The Caisson crews' deep sounds and Foundation Night songs, Mara Vale and the passed sunset clause, Station Zero, and the opened archive |
 | 3 · Outside | The earlier civilization built a tap too, and what happened outside, though [not what did it](story.md#what-stays-unexplained) | The mine going dark, the Lamplighter's Dimming at Station Zero, and the colonies' reports starting to change |
 
-Start with [The Morning Shift](../opening-chapter.md). Six founders search for five missing workers. One founder disappears during the tutorial before the rescue order. The other five can all return. A [later rescue](../opening-chapter.md#the-missing-inspector) can bring back one of the five workers and shed light on the missing colleague’s actions. Each case can progress independently. [ADR 0039](../../decisions/0039-founding-squad-and-recovery.md) separates these decisions from the chapter's trial pacing.
+Start with [The Morning Shift](../opening-chapter.md). The founders search for five missing workers, and every founder can return. The proposed squad is [four, with two more to hire](../opening-chapter.md#the-changed-worker). [Later rescues](../opening-chapter.md#the-missing-inspector) can bring back two of the five. One of the others [comes back changed](#the-changed-worker-and-the-finale). Each case can progress independently. [ADR 0039](../../decisions/0039-founding-squad-and-recovery.md) separates these decisions from the chapter's trial pacing. In the playable version one founder, Tomas, still disappears during the tutorial.
 
 - **Act 1, a city at its brightest.** The new Bureau of Civic Assurance is eager; the Caretaker hints at a past they won't explain. **It opens with missing people** (agreed 2026-12-17): the agency's first incidents are missing-person reports, and the early missions are searches. The player first meets Windows hidden in crowds, and later finds the people they were looking for among the pre-turned Windows the enemy fields as foot soldiers (ADR 0021). The truth is learned by fighting the missing. Each mission teaches that hiding things keeps the peace. The climax is the bicentennial (see [Founding Day](../world.md#founding-day)): an incident during the Hush or the Lighting creates the most witnesses of the campaign, and the silent enclave's delegation never lands.
 - **Act 2, the agency's own past.** The Project CALYX files reveal the Office of Civic Continuity, the Veil and the sister sites. The turn: the player learns that they are the cover-up. Factions learn different amounts of the truth and begin sorting toward the endings.
 - **Act 3, what a failed Veil looks like.** A mission to the silent mine shows Daymark its own future, and changing colony reports show that distance protects no one.
 - **Endings.** Which ending families are open depends on faction standings, how much the city knows, and research: severing the tap needs the Caisson Syndicate and Panorama on side; blinding the city needs Pax Mutual and the Senate.
 
-## Tomas and the finale
+## The changed worker and the finale
 
-**Agreed direction.** Tomas returns as a recurring antagonist and can be the final opponent. The sleeper remains the threat behind the crisis. Whether Tomas speaks for it, understands something the Bureau has missed or has chosen a course of his own remains open. His role depends on what happened to him and which future the player chooses for Daymark.
+**Agreed direction, not built** ([ADR 0054](../../decisions/0054-changed-worker.md)). One of the workers missing since the first mission keeps turning up, changed. Each campaign casts Silva, Yip or Bell. They keep a few habits and never say what they want or why. The sleeper remains the threat behind the crisis. The playable campaign still uses Tomas, a founder, in this role.
 
 **Draft beats to test**
 
-- **Within.** [Two Taps](../opening-chapter.md#two-taps) is playable in the connected campaign. A rescued Okoro remembers Tomas going back for the others. A manifest gives the squad another way to find him. Keep any trace, custody and evidence from the concourse when writing later encounters.
-- **Below.** In [The Third Shift](../opening-chapter.md#below--the-third-shift), the five workers still clock in every morning. Tomas can help the squad reach Das and try to remove the master roll. If in custody he volunteers a gate code from HQ. Keep the rescue and the fate of the roll separate.
-- **Outside.** Give him a position on the player’s proposed ending. For example, if the Bureau plans to **Blind it**, he could fight to keep the city from forgetting the missing. At the Veil facility the squad hears two taps. The lift opens and Tomas reads out the five names from the Orchard Row register. If the other five founders are all there, he addresses each in turn. If some are absent, let the encounter reflect who survived and who actually deployed. A squad of later hires can finish the operation.
+- **Within.** [Two Taps](../opening-chapter.md#two-taps) is the first sighting. A rescued Okoro remembers someone holding the door, but not who. A manifest gives the squad another way there. Keep any trace, custody and evidence for later encounters.
+- **Below.** In [The Third Shift](../opening-chapter.md#below--the-third-shift), the five workers still clock in every morning. The changed worker opens the gate, then carries the master roll away. If they are in custody, their badge opens the gate instead. Keep the rescue of Das and the fate of the roll separate.
+- **Outside.** At the Veil facility the squad hears two taps. The lift opens and the worker holds the door. They do what they have always done, whichever ending the player chose, and give no speech. Whether that helps or hinders depends on where the squad needs to go.
 
-Use that confrontation only if Tomas is free, alive and opposed to the plan. If he remains in care, died or agrees with the squad, let the factions contest the operation on their own terms. The [ending](story.md#endings) still depends on what happens to the tap, the Veil and the city. Defeating Tomas alone settles none of those questions.
+Use the last encounter only if the worker is alive and free. The argument about the player's plan belongs to the factions, whose reasons the player can read. The [ending](story.md#endings) depends on what happens to the tap, the Veil and the city. Stopping one worker settles none of those questions.
 
 ## Calendar anchors
 

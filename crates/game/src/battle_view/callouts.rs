@@ -454,12 +454,14 @@ pub(super) struct Covered<'w> {
     paused: Option<Res<'w, BattlePaused>>,
     results: Option<Res<'w, crate::results::MissionResults>>,
     inquiry: Option<Res<'w, morning::Inquiry>>,
+    menu: Option<Res<'w, Menu>>,
 }
 
 impl Covered<'_> {
     pub fn get(&self) -> bool {
         self.paused.is_some()
             || self.inquiry.is_some()
+            || self.menu.as_ref().is_some_and(|m| m.overview().is_some())
             || self.results.as_ref().is_some_and(|r| r.0.is_some())
     }
 }

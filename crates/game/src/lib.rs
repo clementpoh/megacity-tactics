@@ -33,6 +33,7 @@ mod trial;
 pub use models::{required_models, scenery_finish::scenery_textures};
 pub mod results;
 pub mod saves;
+pub mod settings;
 mod utilities;
 pub mod view;
 mod visual;

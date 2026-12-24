@@ -23,15 +23,18 @@ Click an option or use **↑**, **↓** or **Tab** to select it and **Enter** or
 | Preview sight | Hold Alt |
 | Quick, Standard, Aimed / Sidearm / Guard | 1, 2, 3 / 4 / G |
 | Turn / delay / end turn | Q and E / T / Space |
+| Skip an enemy turn | Hold Space |
 | Cycle visible enemies / focus agent / objective | Tab / Y / O |
 | Start tile cursor / open actions / confirm | Enter |
 | Move cursor or select action | Arrows |
 | Pan / rotate / zoom | WASD or arrows / Z and C / wheel or minus and equals |
 | Select floor / automatic cutaway | Ctrl-wheel, PageUp and PageDown, comma and period, or the up and down buttons by the floor name / Home |
+| Map overview | M |
 | Controls / log / log pages | H / L / left and right brackets |
 | Mute / steady lighting | V / N |
 | Close a panel or open the mission menu | Esc |
 | Change keys / restart from the menu | B / R followed by Enter |
+| Enemy turn speed / camera follows turns, from the menu | E / C |
 
 ## City and debrief
 

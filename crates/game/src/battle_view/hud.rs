@@ -659,7 +659,8 @@ pub(super) fn render(
     results: Option<Res<MissionResults>>,
     mut previous: Local<Option<Snapshot>>,
 ) {
-    let visible = paused.is_none() && results.is_none_or(|r| r.0.is_none());
+    let visible =
+        paused.is_none() && menu.overview().is_none() && results.is_none_or(|r| r.0.is_none());
     let battle = sim.battle().filter(|_| visible);
     let size = windows
         .single()
@@ -1564,6 +1565,10 @@ impl Layout<'_> {
                         true,
                     ));
                 });
+                if let Some((next, more)) = Band::next(report.scrutiny) {
+                    let next = if next == Band::High { "high" } else { "medium" };
+                    p.spawn(f.label(format!("{more} more to {next}"), 13., MUTED, false));
+                }
                 p.spawn(f.label(press, 14., WHITE, false));
                 p.spawn(Node {
                     justify_content: JustifyContent::SpaceBetween,
@@ -1578,6 +1583,14 @@ impl Layout<'_> {
                         false,
                     ));
                 });
+                if let Some(line) = super::harm_line(sim.state(), &report) {
+                    p.spawn(f.label(line, 13., CORAL, true));
+                }
+                if let Some(b) = sim.battle() {
+                    for charge in b.charges() {
+                        p.spawn(f.label(super::charge_line(b, charge.placer, charge.round), 13., GOLD, true));
+                    }
+                }
                 if let Some(line) = fled_line(sim.state()) {
                     p.spawn(f.label(line, 13., GOLD, false));
                 }
@@ -1784,6 +1797,8 @@ impl Layout<'_> {
                     }
                     f.button(p, Action::Delay, &self.state.keys, "Delay", layout);
                     f.button(p, Action::End, &self.state.keys, "End turn", layout);
+                } else if active.is_some_and(|u| u.side() == Side::Enemy) && !narrow {
+                    f.hint(p, &[self.state.keys.key(Bind::End).into()], "Hold to skip");
                 }
             });
     }
@@ -1809,8 +1824,9 @@ impl Layout<'_> {
             ..column(if short { 3. } else { 6. })
         };
         let background = BackgroundColor(Color::srgb(0.04, 0.105, 0.14));
-        let legend = "MAP KEY    ·    Green 3+ AP    ·    Yellow 1–2    ·    Red 0";
-        let map = "Blue water    ·    Orange power    ·    Yellow gas    ·    Green leaving    ·    Purple witness";
+        let legend =
+            "MAP KEY    ·    Green tile 3+ AP left    ·    Faint yellow 1–2    ·    Hollow red 0";
+        let map = "Blue water    ·    Orange power    ·    Yellow gas    ·    Green leaving    ·    Orange afraid    ·    Purple witness";
         commands
             .spawn((HudRoot, Panel, card, background))
             .with_children(|p| {

@@ -65,11 +65,11 @@ impl Layout {
     ) {
         let horror = held.kind.is_horror();
         p.spawn(row(10.)).with_children(|p| {
-            if let Some(mark) = held.owner.and_then(Mark::of) {
+            if let Some(mark) = owner(c, held).and_then(Mark::of) {
                 self.mark(p, mark, 40., WHITE);
             }
             p.spawn(column(2.)).with_children(|p| {
-                p.spawn(self.label(kind_name(held.kind), 22., INK, true));
+                p.spawn(self.label(title(held), 22., INK, true));
                 p.spawn(self.label(origin(c, names, held), 15., INK, false));
             });
         });
@@ -85,7 +85,8 @@ impl Layout {
         rule(p);
         for fate in c.fates(held.id) {
             let mark = match fate {
-                Fate::Return | Fate::Ransom => held.owner.and_then(Mark::of),
+                Fate::Ransom if held.crew.is_some() => None,
+                Fate::Return | Fate::Ransom => owner(c, held).and_then(Mark::of),
                 Fate::Sell(buyer) => Mark::of(buyer),
                 Fate::PutDown => None,
             };
@@ -188,8 +189,12 @@ impl Layout {
                 } else {
                     "Ask who hired them"
                 };
-                let gives = match (finding, held.owner) {
+                let gives = match (finding, owner(c, held)) {
                     (Some(f), _) => promise(f).into(),
+                    (None, None) if held.crew.is_some() => format!(
+                        "A statement naming who paid, which {} would like to see",
+                        names.name(held.host)
+                    ),
                     (None, Some(owner)) => format!(
                         "A statement against {}, which {} would like to see",
                         names.name(owner),
@@ -278,7 +283,10 @@ impl Layout {
             )
         } else {
             (
-                format!("{accused} hired gunmen"),
+                match statement.crew {
+                    Some(crew) => format!("{accused} hired {}", crew.name()),
+                    None => format!("{accused} hired gunmen"),
+                },
                 format!("A captive says they were paid to raid {recipient} in {place}."),
             )
         };
@@ -377,9 +385,23 @@ fn ward(c: &Campaign, id: DistrictId) -> &str {
     c.district(id).map_or("an unknown district", |d| d.name)
 }
 
+/// Whose captive this is, as far as the Bureau knows.
+fn owner(c: &Campaign, held: Held) -> Option<FactionId> {
+    held.owner.filter(|_| c.client_known(held))
+}
+
+fn title(held: Held) -> &'static str {
+    held.crew
+        .map_or_else(|| kind_name(held.kind), |crew| crew.member())
+}
+
 fn origin(c: &Campaign, names: &FactionNames, held: Held) -> String {
     let place = ward(c, held.district);
-    match held.owner {
+    match owner(c, held) {
+        None if held.crew.is_some() => format!(
+            "Taken in {place}. Hired to work against {}. We do not know who paid.",
+            names.name(held.host)
+        ),
         Some(owner) if held.kind.is_horror() => {
             format!("Taken in {place}. {} claims it.", names.name(owner))
         }
@@ -396,7 +418,10 @@ fn choice(names: &FactionNames, held: Held, fate: Fate) -> String {
     let owner = || held.owner.map_or_else(String::new, |f| names.name(f));
     match fate {
         Fate::Return => format!("Return to {}", owner()),
-        Fate::Ransom => format!("Ransom to {}", owner()),
+        Fate::Ransom => match held.crew {
+            Some(crew) => format!("Ransom to {}", crew.name()),
+            None => format!("Ransom to {}", owner()),
+        },
         Fate::Sell(buyer) => format!("Sell to {}", names.name(buyer)),
         Fate::PutDown => "Put it down".into(),
     }
@@ -408,7 +433,17 @@ fn outcome(c: &Campaign, names: &FactionNames, held: Held, fate: Fate) -> Vec<St
     if after.settle_captive(held.id, fate).is_err() {
         return Vec::new();
     }
-    let mut parts = changes(c, &after, names, held.owner.as_slice());
+    let known = owner(c, held);
+    let mut parts = changes(c, &after, names, known.as_slice());
+    // Say what it costs without saying with whom.
+    if known.is_none()
+        && let Some(client) = held.owner
+    {
+        let change = after.standing(client) - c.standing(client);
+        if change != 0 {
+            parts.push(format!("{} standing with whoever paid", signed(change)));
+        }
+    }
     if fate == Fate::PutDown {
         let body = if held.sample {
             "Frees its place. The body stays for the study"

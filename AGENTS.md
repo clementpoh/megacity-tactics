@@ -24,6 +24,7 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 | `crates/sim/src/equipment.rs`, `battle/gear.rs` | The equipment slots, what each item is and how many the stores hold (ADR 0024), and what a unit's gear does in a fight: melee damage, armour and bulk. `battle/belt.rs` is throwing canisters and placing charges. `battle/salvage.rs` is gear on the floor, and what comes home or is lost. |
 | `crates/sim/src/makers.rs` | Who makes each item and its price (ADR 0022). `Campaign::buy` in `city/web.rs` is the order. |
 | `crates/sim/src/issue.rs`, `battle/patrol.rs` | What a patrol was sent out with (ADR 0022): the grade by campaign day, the kit by employer, and who has already turned (ADR 0021). |
+| `crates/sim/src/crews.rs` | The gangs and private forces a faction can hire (ADR 0053), and which one a raid gets. |
 | `crates/sim/src/ranged.rs` | Hit chance, directional cover and shot modes (ADR 0023, 0040). Previews read the grid without consuming a roll. |
 | `crates/sim/src/catalogue.rs` | Facts about weapons, creatures and surfaces, read from the rule constants (ADR 0050). `examples/reference.rs` writes them to `docs/design/reference.md`. `catalogue/progress.rs` decides which cards a campaign has earned, and `city/hud/files/catalogue.rs` in the game words them, beside `catalogue/articles.rs` for the factions, the city and the Bureau. |
 | `crates/sim/src/enemy_ai.rs` | Deterministic enemy turn planning (`plan_turn` is pure). |
@@ -48,14 +49,14 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 | `crates/sim/examples/` | `first_act` runs connected campaigns through the opening, personal cases and research. `campaign_balance` retains the ordinary four-agent comparison (see `docs/design/playtests/campaign-balance.md`, summarised by `scripts/summarize_campaign.py`); `section_audit` checks the generated sections. |
 | `crates/game/src/main.rs` | Bevy app (the `megacity-tactics` crate): App setup, plugin wiring and the command line (`--campaign`, `--section`, `--replay`). |
 | `crates/game/src/lib.rs` | The tactical map view: draws `MapGrid` and redraws the cells that change. |
-| `crates/game/src/battle_view.rs`, `battle_view/`, `battle_input.rs` | The playable battle: picking, the keyboard cursor and context menu, targeting forecasts (`targeting.rs`), health pips (`pips.rs`), callouts (`callouts.rs`), HUD panels, inspection and terrain actions. Every command goes through `BattleSim::send`, which logs it for replay. |
+| `crates/game/src/battle_view.rs`, `battle_view/`, `battle_input.rs` | The playable battle: picking, the keyboard cursor and context menu, targeting forecasts (`targeting.rs`), health pips (`pips.rs`), callouts (`callouts.rs`), the solid shapes painted over the map (`paint.rs`), following turns (`follow.rs`), HUD panels, inspection and terrain actions. Every command goes through `BattleSim::send`, which logs it for replay. |
 | `crates/game/src/view.rs`, `camera.rs`, `cutaway.rs` | Which level is shown, the orbit camera and the cutaway of obstructing scenery. Presentation state only (ADR 0006): none of it changes sight or fog memory. |
 | `crates/game/src/fog.rs`, `combat_log.rs`, `results.rs` | Fog drawing and terrain memory, the combat log from sim events, and the results and filing screen. |
 | `crates/game/src/models/`, `destruction/`, `mechanisms.rs`, `lighting.rs`, `atmosphere.rs`, `ambience.rs`, `water.rs` | Visuals and sound: Sculta-authored models (source in `art/sculta/`), animation, debris and wear, moving fixtures, daylight, weather and room tone. Presentation only. |
 | `crates/game/src/city.rs`, `city/` | The city map of Daymark: districts, landmarks, the HUD with dossiers and correspondence, the office, and `fittings/`, the reusable pieces for tactical interiors. The title menu in `city/title.rs` shares the city view. |
 | `crates/game/src/saves.rs` | The versioned campaign journal (new slots in `saves/`), replayed through the same command boundaries as live play. |
 | `crates/game/src/playtest.rs` | Tactical recordings in `playtests/`, the standalone `--section` cases and `--replay`. |
-| `crates/game/src/controls.rs` | Keyboard bindings and the overrides in `saves/controls.json`. Only commands enter mission journals. |
+| `crates/game/src/controls.rs` | Keyboard bindings and the overrides in `saves/controls.json`. Only commands enter mission journals. `settings.rs` keeps enemy turn speed and camera following in `saves/settings.json`. |
 | `art/`, `scripts/` | Concept art, portraits and model sources; asset build scripts (`build-models.sh`, `texture_*.py`) and the gates (`check.sh`, `check_implemented.py`). |
 
 ## Key decisions (see `docs/decisions/` for reasoning)

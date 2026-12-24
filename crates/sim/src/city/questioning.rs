@@ -59,6 +59,8 @@ pub struct Statement {
     pub accused: FactionId,
     /// Who would most like to see it.
     pub recipient: FactionId,
+    /// The group it paid, if it had a name.
+    pub crew: Option<Crew>,
     /// Where the captive was caught.
     pub district: DistrictId,
 }
@@ -102,6 +104,7 @@ impl Questions {
             horror: held.kind.is_horror(),
             accused,
             recipient,
+            crew: held.crew,
             district: held.district,
         });
     }
@@ -125,6 +128,11 @@ impl Campaign {
     pub fn questioning(&self, id: CaptiveId) -> Option<u64> {
         let ready = self.questions.asking.get(&id)?;
         Some(ready.saturating_sub(self.day()))
+    }
+
+    /// Whether somebody from the raid filed on `day` has said who hired them.
+    pub(super) fn raid_told(&self, day: u64) -> bool {
+        self.questions.raids.contains(&day)
     }
 
     /// The study that has to be finished before a creature is worth watching.
@@ -165,7 +173,7 @@ impl Campaign {
                 return Err(CityError::LabClosed);
             }
         } else if held.owner.is_none()
-            || self.questions.raids.contains(&held.day)
+            || self.raid_told(held.day)
             || asked(&|c| !c.kind.is_horror() && c.day == held.day)
         {
             // Everyone on a raid was hired for the same job.
