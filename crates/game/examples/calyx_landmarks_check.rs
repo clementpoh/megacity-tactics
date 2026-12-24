@@ -15,6 +15,7 @@
 //! Use `areas` for one front section per area in registry order, or `audit` to hide the HUD.
 //! Use `underground` for the front section of every area below street level.
 //! Use `streets` for the flats, the shops and Pump Street.
+//! Use `civic` for every other front section at or above street level.
 //! Frame 0 of each set uses normal fog. Frames 1 and 2 are terrain studies.
 //! Use `cutaways` for the seven studies with fog on throughout. Compare
 //! the opening, a reverse angle toward the squad and explicit Page Up.
@@ -228,6 +229,7 @@ fn main() {
                 | "areas"
                 | "underground"
                 | "streets"
+                | "civic"
                 | "audit"
                 | "cutaways"
                 | "floors"
@@ -284,6 +286,14 @@ fn main() {
             use sim::sites::Area::*;
             megacity_tactics::playtest::areas()
                 .filter(|p| matches!(p.location.area(), Residence | Shop | Market))
+                .collect()
+        } else if mode.as_deref() == Some("civic") {
+            use sim::sites::Architecture::{Arcade, Residential};
+            megacity_tactics::playtest::areas()
+                .filter(|p| {
+                    p.location.floor() >= 0
+                        && !matches!(p.location.area().architecture(), Residential | Arcade)
+                })
                 .collect()
         } else if mode.as_deref() == Some("underground") {
             megacity_tactics::playtest::areas()
