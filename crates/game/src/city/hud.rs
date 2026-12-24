@@ -142,7 +142,7 @@ pub(super) enum Action {
     Slot(sim::equipment::Slot),
     Slots,
     Equip(sim::equipment::Item),
-    Buy(sim::equipment::Belt),
+    Buy(sim::equipment::Item),
     Roster,
     Rooms,
     Visit,

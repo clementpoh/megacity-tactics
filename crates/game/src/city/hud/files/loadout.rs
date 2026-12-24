@@ -8,6 +8,7 @@ use sim::{
     civilians::{GUNFIRE_RADIUS, MUFFLED_RADIUS},
     equipment::{Armour, BULK_STEP, Belt, Item, Loadout, Pouch, Secondary, Slot, UNARMED_DAMAGE},
     grid::{CHARGE_BLAST, STEAM_ROUNDS},
+    makers,
     ranged::Weapon,
 };
 
@@ -462,13 +463,15 @@ impl Layout {
             if let Some(note) = note {
                 p.spawn(self.label(note, 14., INK, false));
             }
-            if let Some(Item::Belt(_, kind)) = rack.card
-                && let Some(price) = kind.price()
+            if let Some(card) = rack.card
+                && let Some(maker) = makers::maker(card)
+                && let Some(price) = makers::price(card)
+                && city.campaign.supply(card) != Supply::Unlimited
             {
                 p.spawn(row(12.)).with_children(|p| {
                     let key = self.keys.key(Bind::Buy).into();
-                    let text = format!("Buy one more · {price} funds");
-                    self.control(p, Action::Buy(kind), text, Some(key));
+                    let text = format!("Buy from {} · {price} funds", maker.label());
+                    self.control(p, Action::Buy(card), text, Some(key));
                     let funds = format!("{} funds left", city.campaign.funding());
                     p.spawn(self.label(funds, 14., INK, false));
                 });

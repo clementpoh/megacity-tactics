@@ -1,6 +1,6 @@
 # 0022: Enemy gear and how the agency procures gear
 
-- Status: faction issue accepted and built 2026-12-24, the rest proposed
+- Status: faction issue accepted and built 2026-12-24, makers and buying agreed 2026-12-24, the rest proposed
 - Date: 2026-12-13
 
 ## Context
@@ -38,3 +38,18 @@ Clement asked for "faction gear that improves over time" on 2026-12-24. The reco
 - **Vests are a number without a verb.** They come with the last grade for the employers whose verb is a gun or a drill. This bends the rule above that better numbers never come alone.
 
 Not built: the black market, horror-derived kit, smoke, breaching charges and jammers, picking up or bringing home enemy gear, and gear that follows a faction's power.
+
+## Amendment (2026-12-24): makers and buying
+
+Clement asked on 2026-12-24 that weapons have a brand name: "who manufactured the weapon (and who you buy it from)". He was shown the makers and buying rules below, with a product name for each item, and answered "okay sounds good" the same day. He then asked whether the product names were too much, so this record uses the maker and the plain item name ("Greaves carbine"). The numbers are placeholders.
+
+- **One make for each item, and the maker is the seller.** Greaves Ordnance makes the carbine, marksman rifle, pistol and vest. Pax Mutual makes the suppressed pistol and stun baton. Caisson makes the knife, plate and breaching charge. What research invents, and the steam canister, are the Bureau's own.
+- **Ownership moved.** The design gave the suppressed pistol, knife and plate to Greaves. Spreading them means a loadout depends on three sellers, and Caisson patrols already wear plate.
+- **Patrol sealed suits are the Conservancy's own make.** Patrols have them from day 6, before the Bureau can have invented its suit.
+- **Only scarce items are sold:** the marksman rifle, suppressed pistol and plate, at `PRICE` (15) funds each, delivered at once between missions. The breaching charge keeps its price of 30 ([ADR 0024](0024-equipment-and-loadouts.md)) and now comes from Caisson, so Caisson can refuse it. Basic issue stays free, so the squad is never unarmed.
+- **A maker refuses at hostile standing** (`HOSTILE`, −6), the level at which a host already treats the Bureau as uninvited. Greaves is a minor organization, so it follows the Founders' Reserve.
+- **The matching pattern research ends the need to buy.**
+
+Considered: product names such as "Greaves Watchman", which give the player a second name to learn for every item; makers alone without buying, which leaves the choice of maker without consequence, and rival makes of the same gun, which needs far more balancing and turns the choice into comparing numbers.
+
+Not built: makers on the item cards and on enemies' gear, licences, trading findings for gear, a price for using captured gear, and any reaction from a maker whose pattern the Bureau copies.

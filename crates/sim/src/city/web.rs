@@ -2,7 +2,8 @@
 //! studies beside it, and the stores that finished work fills.
 use super::*;
 use crate::battle::{GearReport, UnitKind};
-use crate::equipment::{Belt, Item, Slot};
+use crate::equipment::{Belt, Item, Pouch, Slot};
+use crate::makers;
 use crate::projects::{Briefing, Project, SIGNALS_DAYS, Track};
 use crate::soldiers::SoldierId;
 use std::collections::BTreeSet;
@@ -14,8 +15,8 @@ pub(super) struct Web {
     /// Projects under way, with the day each is ready.
     working: BTreeMap<Project, u64>,
     done: BTreeSet<Project>,
-    /// Belt items bought on top of the first stock.
-    bought: BTreeMap<Belt, usize>,
+    /// Items bought from their makers, on top of the first stock.
+    bought: BTreeMap<Item, usize>,
     /// What missions added to the stores, less what they lost. Only items with a fixed
     /// stock are counted.
     moved: BTreeMap<Item, i32>,
@@ -204,15 +205,13 @@ impl Campaign {
         if item.pattern().is_some_and(|p| self.researched(p)) {
             return None;
         }
+        let bought = self.web.bought.get(&item.stored()).copied();
+        let bought = bought.unwrap_or_default();
         let first = match item {
             Item::Belt(_, Belt::SteamCanister) => self.roster.members().len(),
-            Item::Belt(_, kind) => {
-                let bought = self.web.bought.get(&kind).copied().unwrap_or_default();
-                item.stock()?.saturating_add(bought)
-            }
             // Someone else's prototype, taken before the Bureau can make its own.
             _ if item.invention().is_some_and(|p| !self.researched(p)) => 0,
-            _ => item.stock()?,
+            _ => item.stock()?.saturating_add(bought),
         };
         let change = usize::try_from(moved.unsigned_abs()).unwrap_or(usize::MAX);
         Some(if moved < 0 {
@@ -292,24 +291,54 @@ impl Campaign {
         }
     }
 
-    /// Whether the Bureau can buy one more of `kind` today, and what it costs.
-    pub fn can_buy(&self, kind: Belt) -> Result<i32, CityError> {
+    /// Whether the Bureau can buy one more `item` today, and what it costs. The error is the
+    /// first thing in the way.
+    pub fn can_buy(&self, item: Item) -> Result<i32, CityError> {
+        let price = self.quote(item)?;
+        let seller = makers::maker(item).and_then(|m| m.faction());
+        if seller.is_some_and(|f| self.standing(f) <= HOSTILE) {
+            return Err(CityError::SupplierRefuses);
+        }
+        self.afford(price)
+    }
+
+    fn quote(&self, item: Item) -> Result<i32, CityError> {
         if self.mission.is_some() {
             return Err(CityError::MissionUnderway);
         }
-        let price = kind.price().ok_or(CityError::NotForSale)?;
+        if self.supply(item) == Supply::Unlimited {
+            return Err(CityError::NotForSale);
+        }
+        makers::price(item).ok_or(CityError::NotForSale)
+    }
+
+    fn afford(&self, price: i32) -> Result<i32, CityError> {
         if self.funding < price {
             return Err(CityError::InsufficientFunds);
         }
         Ok(price)
     }
 
-    /// Buy one more for the stores. It is kept for good: used belt items come back free
-    /// between missions. That refill is a stopgap (ADR 0024, amended 2026-12-24).
-    pub fn buy(&mut self, kind: Belt) -> Result<(), CityError> {
-        self.funding -= self.can_buy(kind)?;
-        *self.web.bought.entry(kind).or_default() += 1;
+    /// Buy one more from its maker for the stores, where it can be lost like the rest. Used
+    /// belt items come back free between missions. That refill is a stopgap (ADR 0024,
+    /// amended 2026-12-24).
+    pub fn buy(&mut self, item: Item) -> Result<(), CityError> {
+        let price = self.can_buy(item)?;
+        self.deliver(item, price);
         Ok(())
+    }
+
+    /// Replay a belt item bought before makers could refuse.
+    pub fn buy_pre_makers(&mut self, kind: Belt) -> Result<(), CityError> {
+        let item = Item::Belt(Pouch::First, kind);
+        let price = self.quote(item).and_then(|price| self.afford(price))?;
+        self.deliver(item, price);
+        Ok(())
+    }
+
+    fn deliver(&mut self, item: Item, price: i32) {
+        self.funding -= price;
+        *self.web.bought.entry(item.stored()).or_default() += 1;
     }
 
     /// Give an agent an item from the stores. Loadouts are fixed during a mission.
@@ -376,10 +405,13 @@ mod tests {
         assert_eq!(news, [lost, found], "ordinary issue is not news");
         assert_eq!(c.supply(RIFLE), limited(1, 1));
         assert_eq!(c.supply(PLATE), limited(3, 3));
+        // Buying replaces what was lost.
+        c.buy(RIFLE).unwrap();
+        assert_eq!(c.supply(RIFLE), limited(2, 2));
         assert_eq!(c.supply(carbine), Supply::Unlimited);
         // Bought charges and lost ones share one count.
         let charge = Item::Belt(Pouch::Second, Belt::BreachingCharge);
-        c.buy(Belt::BreachingCharge).unwrap();
+        c.buy(charge).unwrap();
         settle(&mut c, &[(charge.stored(), -2)], &[]);
         assert_eq!(c.supply(charge), limited(1, 1));
     }

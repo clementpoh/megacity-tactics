@@ -238,7 +238,8 @@ Coverage refers to this build. The [chapter](opening-chapter.md#playable-investi
 | 0022.escalate | Creatures escalate by kind, people by gear: patrols improve on days 6 and 14 | Built | `issue.rs` `Grade`, `battle/patrol.rs` | `employers_equip_their_patrols_from_day_six_and_again_from_day_fourteen`, `a_patrol_carries_its_employers_kit` | 2026-12-24 |
 | 0022.sources | Enemy gear from issue (built), the black market and horror kit (not built) | Partly | `issue.rs` `Kit::of` | `a_patrol_carries_its_employers_kit`, `a_dispatch_without_an_issue_keeps_the_old_patrol` | 2026-12-24 |
 | 0022.verbs | Each gear step adds a verb: Guard and lanes, reach, live water, resisting shoves. Smoke, breaching and jamming are not built | Partly | `issue.rs` `Kit`, `enemy_ai/gunner.rs` | `a_drilled_gunman_keeps_a_shot_for_whoever_moves_next`, `a_drilled_gunman_holds_its_lane_when_it_only_hears_the_squad`, `an_undrilled_gunman_fires_everything`, `a_sealed_patrol_keeps_its_feet_in_live_water`, `a_plated_patrol_resists_a_shove_and_walks_slowly` | 2026-12-24 |
-| 0022.procure | Agency gear by licence, trade or capture, each with its cost | Not built | none | none | 2026-12-18 |
+| 0022.procure | Agency gear by purchase, trade or capture, each with its cost. Scarce gear and charges can be bought, and an angry maker refuses. Captured gear joins the stores ([0024.7](#squad-and-headquarters)) at no cost yet; trade is not built | Partly | `city/web.rs` `Campaign::buy` | `a_bought_item_joins_the_stores`, `a_maker_the_bureau_has_angered_refuses`, `only_scarce_items_with_an_outside_maker_are_sold`, `chosen_equipment_survives_a_reload_and_reaches_the_field_and_the_recording` | 2026-12-24 |
+| 0022.makers | Every item has one maker, who is also its seller. Only the buying line shows it | Partly | `makers.rs` | `every_item_has_a_maker_and_a_patrol_suit_has_its_own` | 2026-12-24 |
 
 ## Turns and perception
 

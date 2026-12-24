@@ -801,7 +801,8 @@ fn six_agent_dispatch_keeps_seat_order_through_recording_restart_reload_and_debr
 
 #[test]
 fn chosen_equipment_survives_a_reload_and_reaches_the_field_and_the_recording() {
-    use sim::equipment::{Armour, Belt, CHARGE_PRICE, Loadout, MainWeapon, Secondary};
+    use sim::equipment::{Armour, Belt, Loadout, MainWeapon, Secondary};
+    use sim::makers::{CHARGE_PRICE, PRICE};
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("campaign.json");
     let records = dir.path().join("records");
@@ -827,9 +828,10 @@ fn chosen_equipment_survives_a_reload_and_reaches_the_field_and_the_recording() 
     for key in [
         KeyCode::ArrowRight,
         KeyCode::KeyE,
-        // Main weapon: one card along.
+        // Main weapon: one card along. Buy one from its maker and take one.
         KeyCode::Enter,
         KeyCode::ArrowRight,
+        KeyCode::KeyP,
         KeyCode::Enter,
         KeyCode::Escape,
         // Secondary: the row below.
@@ -885,7 +887,14 @@ fn chosen_equipment_survives_a_reload_and_reaches_the_field_and_the_recording() 
         campaign.supply(charge),
         sim::city::Supply::Limited { free: 2, owned: 3 }
     );
-    assert_eq!(campaign.funding(), sim::city::START_FUNDING - CHARGE_PRICE);
+    assert_eq!(
+        campaign.funding(),
+        sim::city::START_FUNDING - CHARGE_PRICE - PRICE
+    );
+    assert_eq!(
+        campaign.supply(sim::equipment::Item::Main(MainWeapon::MarksmanRifle)),
+        sim::city::Supply::Limited { free: 2, owned: 3 }
+    );
     game.world_mut()
         .resource_mut::<BattleSim>()
         .record_to(records.clone());
@@ -921,7 +930,18 @@ fn chosen_equipment_survives_a_reload_and_reaches_the_field_and_the_recording() 
         early["version"] = 34.into();
         early
     };
-    let (belt, buy) = (only("belt-2-breaching-charge"), only("Buy"));
+    let (belt, buy) = (
+        only(r#""item":"belt-2-breaching-charge""#),
+        only(r#""Purchase":"belt"#),
+    );
+    // Version 36 wrote belt purchases under another name, and they still load.
+    let mut v36 = buy.clone();
+    v36["version"] = 36.into();
+    assert!(v36["history"][0].is_object());
+    v36["history"][0] = serde_json::json!({ "Buy": "belt-1-breaching-charge" });
+    let file = dir.path().join("v36.json");
+    std::fs::write(&file, v36.to_string()).unwrap();
+    assert!(megacity_tactics::saves::install(&mut app(), file).is_ok());
     let mut old = journal.clone();
     old["version"] = 30.into();
     let mut unknown = journal;
@@ -976,7 +996,7 @@ fn a_v30_dispatch_keeps_the_old_issue_through_two_reloads() {
         assert_eq!(city(&game).campaign.mission(), Some(plan));
         let sim = game.world().resource::<BattleSim>();
         assert_eq!(state_hash(sim.state()), hash);
-        assert_eq!(read()["version"], 39);
+        assert_eq!(read()["version"], 40);
     }
 }
 
@@ -1017,7 +1037,7 @@ fn a_v34_dispatch_keeps_its_empty_belts_through_two_reloads() {
         assert_eq!(city(&game).campaign.mission(), Some(plan));
         let sim = game.world().resource::<BattleSim>();
         assert_eq!(state_hash(sim.state()), hash);
-        assert_eq!(read()["version"], 39);
+        assert_eq!(read()["version"], 40);
     }
 }
 
@@ -1051,7 +1071,7 @@ fn a_v36_dispatch_loses_no_gear_and_the_next_one_can() {
     for _ in 0..2 {
         let game = load();
         assert_eq!(city(&game).campaign.mission(), Some(plan));
-        assert_eq!(read()["version"], 39);
+        assert_eq!(read()["version"], 40);
     }
     std::fs::write(&path, journal.to_string()).unwrap();
     assert!(city(&load()).campaign.mission().unwrap().salvage);
@@ -1112,7 +1132,7 @@ fn a_dispatch_keeps_the_patrol_it_was_saved_with() {
         assert_eq!(city(&game).campaign.mission(), Some(old_plan));
         let sim = game.world().resource::<BattleSim>();
         assert_eq!(state_hash(sim.state()), old_hash);
-        assert_eq!(read()["version"], 39);
+        assert_eq!(read()["version"], 40);
     }
 }
 
@@ -1307,7 +1327,7 @@ fn a_version_two_campaign_migrates_only_after_replay_validation() {
     );
     let mut json: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(json["version"], 39);
+    assert_eq!(json["version"], 40);
     assert_eq!(json["active"]["hash"], state_hash(&old_end));
     assert!(!json["terrain"].as_array().unwrap().is_empty());
     json["active"]["hash"] = sim::replay::legacy_state_hash(&old_end).into();
@@ -1546,7 +1566,7 @@ fn clicking_a_bleeding_ally_and_reloading_preserves_the_wake_clock() {
         );
         let journal: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&prior).unwrap()).unwrap();
-        assert_eq!(journal["version"], 39);
+        assert_eq!(journal["version"], 40);
         assert_eq!(journal["active"]["hash"], upgraded_hash);
     }
     old["version"] = 15.into();
@@ -2380,7 +2400,7 @@ fn saves_from_before_campaign_seeds_keep_the_original_one() {
         assert_eq!(city(&game).campaign, expected);
     }
     let json: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(json["version"], 39);
+    assert_eq!(json["version"], 40);
     assert_eq!(json["seed"], sim::city::PROTOTYPE_SEED);
 }
 
@@ -2453,7 +2473,7 @@ fn check_coverage_upgrade(version: u8, seed: u64) {
         journal = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         assert_eq!(journal["seed"], seed);
         assert_eq!(journal["pre_team_days"], 1);
-        assert_eq!(journal["version"], 39);
+        assert_eq!(journal["version"], 40);
     }
     journal["pre_team_days"] = 2.into();
     std::fs::write(&path, journal.to_string()).unwrap();

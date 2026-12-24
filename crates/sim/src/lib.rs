@@ -16,6 +16,7 @@ pub mod headquarters;
 pub mod heat;
 pub mod issue;
 pub mod los;
+pub mod makers;
 pub mod objectives;
 pub mod orchard;
 pub mod path;

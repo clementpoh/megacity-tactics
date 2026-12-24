@@ -21,7 +21,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 39;
+const VERSION: u8 = 40;
 /// First version whose patrols carry their employer's kit (ADR 0022).
 const ISSUED: u8 = 35;
 /// The first journal that can dig below the office.
@@ -40,6 +40,8 @@ const LOADOUTS: u8 = 31;
 const BELTS: u8 = 36;
 /// The first version whose missions can cost the Bureau gear.
 const SALVAGE: u8 = 39;
+/// First version with makers, who sell more than belt items and can refuse.
+const MAKERS: u8 = 40;
 /// First version with the research web (ADR 0016).
 const RESEARCH: u8 = 32;
 
@@ -353,8 +355,11 @@ enum Decision {
         id: u64,
         item: String,
     },
-    /// One more belt item for the stores, by its key in the first slot.
+    /// One more belt item for the stores, by its key in the first slot, bought before
+    /// `MAKERS`.
     Buy(String),
+    /// One more item for the stores, by its key.
+    Purchase(String),
     /// A project's number in the research web, such as "S3".
     Research(String),
     /// Evidence checked against a question on a case board.
@@ -626,7 +631,16 @@ impl Journal {
                         return Err(invalid("unknown purchase"));
                     };
                     city.campaign
-                        .buy(kind)
+                        .buy_pre_makers(kind)
+                        .map_err(|_| invalid("invalid purchase"))?;
+                    continue;
+                }
+                Decision::Purchase(item) => {
+                    let item = sim::equipment::Item::from_key(item)
+                        .filter(|_| self.version >= MAKERS)
+                        .ok_or_else(|| invalid("unknown purchase"))?;
+                    city.campaign
+                        .buy(item)
                         .map_err(|_| invalid("invalid purchase"))?;
                     continue;
                 }
@@ -768,10 +782,9 @@ impl Slot {
             item: item.key().into(),
         });
     }
-    pub fn buy(&mut self, kind: sim::equipment::Belt) {
-        use sim::equipment::{Item, Pouch};
-        let key = Item::Belt(Pouch::First, kind).key().into();
-        self.journal.history.push(Decision::Buy(key));
+    pub fn buy(&mut self, item: sim::equipment::Item) {
+        let key = item.key().into();
+        self.journal.history.push(Decision::Purchase(key));
     }
     pub fn research(&mut self, project: sim::projects::Project) {
         let code = project.code().into();

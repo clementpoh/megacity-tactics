@@ -13,8 +13,6 @@ pub const COMPOSITE_POINTS: u16 = 4;
 pub const BULWARK_POINTS: u16 = 6;
 /// Extra quarter-points per step in plate, before rubble doubles it.
 pub const BULK_STEP: u16 = 1;
-/// Funding for one more breaching charge, for good.
-pub const CHARGE_PRICE: i32 = 30;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum MainWeapon {
@@ -119,14 +117,6 @@ pub enum Belt {
 
 impl Belt {
     pub const ALL: [Self; 3] = [Self::None, Self::SteamCanister, Self::BreachingCharge];
-
-    /// Funding for one more, for good. `None` if the Bureau cannot buy it.
-    pub fn price(self) -> Option<i32> {
-        match self {
-            Self::BreachingCharge => Some(CHARGE_PRICE),
-            Self::None | Self::SteamCanister => None,
-        }
-    }
 }
 
 /// The two belt slots work the same.

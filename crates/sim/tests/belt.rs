@@ -4,13 +4,14 @@
 use sim::{
     battle::{Battle, BattleError, Command, PLACE_AP, Side, THROW_AP, THROW_RANGE, Unit},
     city::{Campaign, CityError, START_FUNDING, Supply},
-    equipment::{Armour, Belt, CHARGE_PRICE, Item, Loadout, Pouch, VEST_POINTS},
+    equipment::{Armour, Belt, Item, Loadout, Pouch, VEST_POINTS},
     events::{Event, apply_with_events_decided},
     fog::Facing,
     grid::{
         CHARGE_BLAST, Cloud, GridPos, MapPart, Material, PartKind, STEAM_ROUNDS, TileGridBuilder,
     },
     los::has_line_of_sight,
+    makers::CHARGE_PRICE,
     replay::{Command::Battle as Order, SimState, StepError, state_hash},
     scrutiny::{EXPLOSION_ROUND, total},
     soldiers::SoldierId,
@@ -294,19 +295,16 @@ fn everyone_has_one_canister_and_two_charges_are_shared_until_more_are_bought() 
     c.equip(b, charge).unwrap();
     assert_eq!(c.equip(d, charge), Err(CityError::OutOfStock));
 
-    assert_eq!(c.buy(Belt::SteamCanister), Err(CityError::NotForSale));
-    c.buy(Belt::BreachingCharge).unwrap();
+    assert_eq!(c.buy(canister), Err(CityError::NotForSale));
+    c.buy(charge).unwrap();
     assert_eq!(c.funding(), START_FUNDING - CHARGE_PRICE);
     assert_eq!(c.supply(charge), limited(1, 3));
     c.equip(d, charge).unwrap();
-    while c.can_buy(Belt::BreachingCharge).is_ok() {
-        c.buy(Belt::BreachingCharge).unwrap();
+    while c.can_buy(charge).is_ok() {
+        c.buy(charge).unwrap();
     }
     assert!((0..CHARGE_PRICE).contains(&c.funding()));
-    assert_eq!(
-        c.buy(Belt::BreachingCharge),
-        Err(CityError::InsufficientFunds)
-    );
+    assert_eq!(c.buy(charge), Err(CityError::InsufficientFunds));
 }
 
 #[test]
@@ -327,10 +325,7 @@ fn a_belt_goes_into_the_field_unless_the_dispatch_is_older() {
     let plan = c.launch_with_squad(district, &[a]).unwrap();
     assert!(plan.lineup.unwrap().has_belts());
     assert_eq!(belt(plan), [Belt::SteamCanister, Belt::BreachingCharge]);
-    assert_eq!(
-        c.buy(Belt::BreachingCharge),
-        Err(CityError::MissionUnderway)
-    );
+    assert_eq!(c.buy(charge), Err(CityError::MissionUnderway));
 
     let plan = old.launch_pre_belts(district, &[a]).unwrap();
     assert!(!plan.lineup.unwrap().has_belts());
