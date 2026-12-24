@@ -143,11 +143,8 @@ pub(super) fn section_light(
 }
 pub(crate) fn section_sun(site: sim::sites::Location) -> (Color, f32) {
     use sim::sites::Architecture::*;
-    if Mood::of(site).is_some() {
-        return (Color::srgb(0.62, 0.76, 1.), 1500.);
-    }
-    if site.floor() < 0 {
-        return (Color::srgb(0.71, 0.79, 0.97), 2500.);
+    if let Some(mood) = Mood::of(site) {
+        return mood.sun;
     }
     match site.area().architecture() {
         Residential => (Color::srgb(1., 0.81, 0.64), 7810.),
@@ -174,8 +171,9 @@ fn daylight_haze() -> DistanceFog {
 
 /// Lamp light for an address with no daylight of its own. Fill and reflections
 /// drop so the lamps set the contrast, and haze separates the lower crossings.
-/// Every other address keeps the Canopy settings.
+/// Addresses above ground keep the Canopy settings.
 struct Mood {
+    sun: (Color, f32),
     fill: f32,
     reflection: f32,
     haze: Color,
@@ -185,11 +183,25 @@ struct Mood {
 
 impl Mood {
     fn of(site: sim::sites::Location) -> Option<Self> {
-        (site.area() == sim::sites::Area::Tunnels).then_some(Self {
+        if site.floor() >= 0 {
+            return None;
+        }
+        let shaft = Self {
+            sun: (Color::srgb(0.62, 0.76, 1.), 1500.),
             fill: 200.,
             reflection: 380.,
             haze: Color::srgba(0.25, 0.31, 0.34, 0.55),
             reach: (6., 40.),
+        };
+        Some(match site.area() {
+            // Pax keeps its cells evenly lit, with nowhere to hide.
+            sim::sites::Area::Detention => Self {
+                sun: (Color::srgb(0.80, 0.88, 1.), 2300.),
+                fill: 235.,
+                haze: Color::srgba(0.30, 0.35, 0.37, 0.45),
+                ..shaft
+            },
+            _ => shaft,
         })
     }
 
@@ -502,7 +514,7 @@ mod tests {
     }
 
     #[test]
-    fn only_the_lift_junction_changes_the_camera_and_a_pause_puts_it_back() {
+    fn only_a_basement_changes_the_camera_and_a_pause_puts_it_back() {
         let plan = |name| {
             crate::playtest::sections()
                 .find(|(section, _)| *section == name)
@@ -548,6 +560,13 @@ mod tests {
         app.insert_resource(BattlePaused);
         app.update();
         assert_eq!(state(&app), canopy);
+    }
+
+    #[test]
+    fn every_basement_is_lamp_lit_and_nothing_above_ground_is() {
+        for site in sim::sites::Building::all().flat_map(sim::sites::Building::locations) {
+            assert_eq!(Mood::of(site).is_some(), site.floor() < 0, "{site:?}");
+        }
     }
 
     #[test]
