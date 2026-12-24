@@ -97,11 +97,18 @@ fn complete_dispatches_replay_through_their_outcomes() {
                     }
                 );
             }
-            // The scout never uses cover, so the patrol's pistol can beat it. The site is still
+            // The scout never uses cover, so an armed patrol can beat it. The site is still
             // sound if the same route wins against the earlier, unarmed patrol.
             let mut won = b.outcome() == Some(Outcome::SquadWon);
             if !idle && b.outcome() == Some(Outcome::EnemyWon) {
-                let mut unarmed = BattleSim::new(plan.start().without_cover_seeking());
+                let mut unarmed = BattleSim::new(
+                    sim::city::MissionPlan {
+                        issue: None,
+                        ..plan
+                    }
+                    .start()
+                    .without_cover_seeking(),
+                );
                 play(&mut unarmed, name, idle);
                 won = unarmed.battle().unwrap().outcome() == Some(Outcome::SquadWon);
             }

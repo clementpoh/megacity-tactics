@@ -25,6 +25,7 @@ pub mod withdrawal;
 pub use footprint::Footprint;
 mod knacks;
 mod kneeling;
+mod patrol;
 pub use kneeling::{KNEEL_AP, RISE_UNITS};
 mod spotting;
 mod stoker;
@@ -294,6 +295,9 @@ pub struct Unit {
     weapon: Option<crate::ranged::Weapon>,
     loadout: Option<crate::equipment::Loadout>,
     briefing: crate::projects::Briefing,
+    /// An enemy's own suit, and whether it holds a lane on Guard (`patrol`).
+    worn: crate::equipment::Armour,
+    drilled: bool,
     armour: u16,
     sighting: Option<spotting::Sighting>,
     reactions: u8,
@@ -331,6 +335,8 @@ impl Unit {
             weapon: None,
             loadout: None,
             briefing: crate::projects::Briefing::default(),
+            worn: crate::equipment::Armour::None,
+            drilled: false,
             armour: 0,
             sighting: None,
             reactions: 0,
@@ -689,6 +695,8 @@ pub struct Battle {
     withdrawal: Option<withdrawal::Withdrawal>,
     trial: Option<trial::Trial>,
     encounters: crate::catalogue::Encounters,
+    // Not hashed: its effects are on the units.
+    issue: Option<crate::issue::Issue>,
     pub(crate) amphibious_silt: bool,
     pub(crate) impact_rules: ImpactRules,
     pub(crate) pressure: Option<crate::pressure::Conditions>,
@@ -765,6 +773,7 @@ impl Battle {
             withdrawal: None,
             trial: None,
             encounters: Default::default(),
+            issue: None,
             amphibious_silt: true,
             impact_rules: ImpactRules::Current,
             pressure: None,
@@ -916,20 +925,6 @@ impl Battle {
             if unit.side == Side::Enemy {
                 unit.weapon = None;
             }
-        }
-    }
-    /// Give the last people on patrol a pistol. A creature never carries one, and the
-    /// first patrol member can be replaced by one (ADR 0022).
-    pub(crate) fn arm_patrol(&mut self) {
-        let mut people: Vec<&mut Unit> = self
-            .units
-            .iter_mut()
-            .map(|(unit, _)| unit)
-            .filter(|u| u.side == Side::Enemy && u.kind == UnitKind::Standard)
-            .collect();
-        people.sort_unstable_by_key(|u| std::cmp::Reverse(u.id));
-        for unit in people.into_iter().take(ARMED_PATROL) {
-            unit.weapon = Some(crate::ranged::PISTOL);
         }
     }
     /// The civilians, on the map and evacuated, with what they have seen.

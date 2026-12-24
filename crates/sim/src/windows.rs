@@ -11,6 +11,10 @@
 //!   knows where that unit is and may approach it. ADR 0038 also lets nearby standard
 //!   enemies report a location, which alone never grants sight.
 //!
+//! - A turned Window keeps the gun it carried. It takes `WINDOW_AIM_PENALTY` off every shot,
+//!   and never looks for cover or goes on Guard (`enemy_ai`).
+//! - Some patrol members have already turned when the squad arrives (`issue::Grade::turned`).
+//!
 //! The numbers are named constants, to be tuned by playtesting.
 
 use crate::battle::{Battle, Side, Unit, UnitKind};
@@ -23,20 +27,27 @@ use crate::turn::UnitId;
 pub const WINDOW_HP: u16 = 8;
 /// A turned Window's initiative.
 pub const WINDOW_INITIATIVE: u8 = 5;
+/// Accuracy a turned Window loses with any gun: the sleeper drives a body it does not
+/// understand.
+pub const WINDOW_AIM_PENALTY: u8 = 30;
 /// A turned Window's unit id is this plus its civilian id, clear of the ids a map hands out
 /// and of the press's civilian ids.
 pub const WINDOW_UNIT_BASE: u16 = 2000;
 
-/// The enemy a Window civilian turns into, on its cell.
+/// The enemy a Window civilian turns into, on its cell, still holding what it carried.
 pub fn turned(c: &Civilian) -> Unit {
-    Unit::new(
+    let unit = Unit::new(
         UnitId(WINDOW_UNIT_BASE.saturating_add(c.id().0)),
         Side::Enemy,
         c.pos(),
         WINDOW_HP,
         WINDOW_INITIATIVE,
     )
-    .with_kind(UnitKind::Window)
+    .with_kind(UnitKind::Window);
+    match c.weapon() {
+        Some(gun) => unit.with_weapon(gun),
+        None => unit,
+    }
 }
 
 /// Whether any conscious Window sees the cell `p`, so every enemy knows what stands there.
