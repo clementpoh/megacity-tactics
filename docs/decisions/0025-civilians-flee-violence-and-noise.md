@@ -116,6 +116,18 @@ Built in `sim::civilians` (`Act`, `Noise`, `Crowd::alarm`, panic in the civilian
 - **When fear lands.** Acts in a unit's turn reach the crowd when the command ends. Acts in the environment phase (a fire bringing a stall down) reach it after civilians have moved, so those civilians start running in the next phase.
 - **Panic spreads from the cell where the civilian started fleeing,** which is where it stands when the next civilian phase begins, before anyone moves. Staying bystanders within `PANIC_RADIUS` on that level who can see that cell become afraid of the same cell at the end of that phase, and run from the next one.
 
+## Waiting for an exit (2026-12-24)
+
+"Keep the destination" gave up an exit whenever its path was blocked, even by another person on the way out through it. Someone one step behind in a corridor turned round and committed to the far exit.
+
+A fleeing or evacuating civilian now waits, or closes up, while the only thing in the way is people leaving by the same exit. Everyone in such a line is nearer to the exit than the person behind, so it always moves. These still make a person choose again:
+
+- a unit, a hazard or a broken path;
+- someone heading for a different exit, staying put, or unable to move;
+- standing in a hazard, where nobody waits.
+
+In 2,326 scripted missions played both ways, 7,118 civilians got out against 6,228 before. The squad won 1,961 against 1,967. Attempts and recordings without the layout flag `queues_at_exits` keep the old choice.
+
 ## Proposed amendment (2026-12-17): bulk, loudness and heavy weapons
 
 ADR 0024's proposed amendment of 2026-12-17 (bulk, loudness and heavy weapons) amends this record too: a Muffled row (radius 3) for suppressed weapons, and heavy weapons' shots are Explosion loud (section 2). Until it is accepted, the text above stands.

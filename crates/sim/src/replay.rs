@@ -149,6 +149,16 @@ impl SimState {
         }
         self
     }
+    /// Restore a dispatch from before people waited their turn at an exit (ADR 0025). Only a
+    /// starting state can select old rules.
+    pub fn without_exit_queues(mut self) -> Self {
+        if self.tick == 0
+            && let Some(b) = &mut self.battle
+        {
+            b.forget_queues();
+        }
+        self
+    }
     /// `issue` is `None` for a dispatch from before employers equipped their patrols.
     pub(crate) fn arm_patrol(&mut self, issue: Option<crate::issue::Issue>, seed: u64) {
         if let Some(b) = &mut self.battle {

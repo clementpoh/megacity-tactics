@@ -965,6 +965,7 @@ impl Battle {
         self.crowd.persistent_exits = enabled;
         self.crowd.hides = enabled;
         self.crowd.unrest = enabled;
+        self.crowd.queues = enabled;
     }
     /// Whether people use cover on their own (ADR 0025, amended 2026-12-23).
     pub fn uses_cover(&self) -> bool {
@@ -973,6 +974,13 @@ impl Battle {
     /// Whether people run out through a hazard and a fleeing crowd draws scrutiny (ADR 0028).
     pub fn counts_unrest(&self) -> bool {
         self.crowd.unrest
+    }
+    /// Whether people wait behind others leaving by the same exit (ADR 0025).
+    pub fn queues_at_exits(&self) -> bool {
+        self.crowd.queues
+    }
+    pub(crate) fn forget_queues(&mut self) {
+        self.crowd.queues = false;
     }
     pub(crate) fn forget_unrest(&mut self) {
         self.crowd.unrest = false;

@@ -309,6 +309,11 @@ impl BattleSim {
         } else {
             state.without_unrest()
         };
+        let state = if start.queues_at_exits {
+            state
+        } else {
+            state.without_exit_queues()
+        };
         self.begin(
             plan,
             if start.extraction {
