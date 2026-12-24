@@ -98,6 +98,40 @@ impl TileGrid {
         }
     }
 
+    /// Current from a cell carbine striking whatever stands at `p`: the water it touches
+    /// goes live. For a wall or prop, that is the water beside it. Unlike a cut conduit, it
+    /// lights nothing. Returns how many cells are live because of it.
+    pub(crate) fn discharge(&mut self, p: GridPos) -> usize {
+        let pool = self.pool_at(p);
+        for &q in &self.wet_beside(p) {
+            self.hit(q, Element::Electricity);
+        }
+        pool.len()
+    }
+
+    /// The connected water that `discharge` would make live.
+    pub(crate) fn pool_at(&self, p: GridPos) -> Vec<GridPos> {
+        let mut pool = self.wet_beside(p);
+        let mut next = 0;
+        while let Some(&at) = pool.get(next) {
+            next += 1;
+            for q in neighbours_on_level(at) {
+                if crate::silt::is_water(self, q) && !pool.contains(&q) {
+                    pool.push(q);
+                }
+            }
+        }
+        pool
+    }
+
+    fn wet_beside(&self, p: GridPos) -> Vec<GridPos> {
+        let solid = self.get(p).is_some_and(|part| part.blocks());
+        std::iter::once(p)
+            .chain(neighbours_on_level(p).filter(|_| solid))
+            .filter(|&q| crate::silt::is_water(self, q))
+            .collect()
+    }
+
     /// What a released city system does to the area around `p`. A gas tank's blast is
     /// reported in `out`, with everything it breaks.
     pub(crate) fn release(&mut self, p: GridPos, system: EmbeddedSystem, out: &mut Damage) {

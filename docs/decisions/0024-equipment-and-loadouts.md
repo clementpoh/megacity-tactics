@@ -183,3 +183,15 @@ Sections 5 and 7 are built, except the parts listed at the end. These choices fi
 - **Agents keep their chosen loadout.** If the stores no longer cover it, whoever came home without the item goes back to ordinary issue first.
 
 **Not built:** provenance tags, the standing cost of using captured gear in its owner's sight, projects opened by a first capture, enemies picking things up, and factions learning from what was left behind.
+
+## Implementation note (2026-12-24): cell carbine and field stim
+
+Two items from this record's lists are built, because the [Stoker's and Vatborn's technology](0016-research-structure.md#implementation-note-2026-12-24-stoker-and-vatborn-technology) starts from them. The details are Claude's choices and open to review:
+
+- **The cell carbine has the carbine's numbers.** Its verb is the water, not a better shot.
+- **It is the only gun with a shot count:** 4 a mission, as the placeholder sizes above give for energy weapons. The cell is whole again for the next mission.
+- **Current goes where the bullet goes.** A stray electrifies the water it lands in. A bullet lost beyond the map does nothing. A shot at a wall or prop reaches the water beside it.
+- **It never lights a fire,** unlike a cut conduit, so a dry shot is only a shot.
+- **The field stim is a belt item with the usual rules:** one use, and it comes back free. [ADR 0027](0027-unconscious-bleeding-out-and-captives.md#field-stims-2026-12-24) says what it does to a downed agent.
+
+Not built: recharging, reloading, spare cells and the Wellspring throttling them.

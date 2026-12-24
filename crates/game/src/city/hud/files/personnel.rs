@@ -1,8 +1,10 @@
 //! Bureau personnel files. Preview and service use one view of the campaign.
 use super::*;
 use crate::symbols::Ribbon;
+use sim::battle::GRAFTED_SHOVE_TILES;
 use sim::city::{Distinction, FIRST_RESPONDER_PATIENTS, Helped, VETERAN_RETURNS};
-use sim::soldiers::RECRUIT_COST;
+use sim::projects::Project;
+use sim::soldiers::{GRAFT_COST, GRAFT_DAYS, RECRUIT_COST};
 
 impl Layout {
     pub(super) fn commendations(&self, p: &mut ChildSpawnerCommands, c: &Campaign, id: SoldierId) {
@@ -95,6 +97,34 @@ impl Layout {
                 self.button(p, Action::Personnel(id), "File");
             }
         });
+    }
+
+    /// Muscle grafts (research H6): what they do, and the operation if this agent can have it.
+    fn grafts(&self, p: &mut ChildSpawnerCommands, city: &CityLayer, id: SoldierId, has: bool) {
+        let c = &city.campaign;
+        if !has && !c.researched(Project::MuscleGrafts) {
+            return;
+        }
+        let gives = format!(
+            "Plate and a carried person do not slow them. Shoves push {GRAFTED_SHOVE_TILES} tiles."
+        );
+        rule(p);
+        if has {
+            let text = format!("Muscle grafts · {gives}");
+            p.spawn(self.label(text, 15., GREEN, true));
+            return;
+        }
+        p.spawn(self.label(format!("{gives} For good."), 14., INK, false));
+        let quote = format!(
+            "Muscle grafts · {GRAFT_COST} funds · off duty {}",
+            days_text(GRAFT_DAYS)
+        );
+        match city.refusal.or(c.can_graft(id).err()) {
+            None => self.button(p, Action::Graft(id), quote),
+            Some(e) => {
+                p.spawn(self.label(format!("{quote} · {}", explain(e)), 14., SEAL, true));
+            }
+        }
     }
 
     pub(in crate::city::hud) fn personnel(
@@ -264,6 +294,9 @@ impl Layout {
                     }
                     p.spawn(self.label("No field effect yet", 15., INK, false));
                 });
+                if member.is_some() {
+                    self.grafts(p, city, id, s.grafted);
+                }
                 if member.is_none() {
                     let funding = format!("Funding {}    ·    Available immediately", c.funding());
                     self.tally(p, Symbol::Funds, funding, 15., SEAL, true);

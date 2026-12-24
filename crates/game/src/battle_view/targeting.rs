@@ -160,6 +160,7 @@ fn aim_line(
                     format!("Out of range · {distance} cells / max {limit}")
                 }
                 AimError::Facing => "Outside facing · turn toward the target".into(),
+                AimError::Unarmed if agent.charge() == Some(0) => "The cell is empty".into(),
                 AimError::Unarmed => "No ranged attack".into(),
                 AimError::Blocked(block) => {
                     let (label, cells) = match block {
@@ -424,6 +425,9 @@ pub(super) fn target(
     } else {
         "Cover outside view".to_owned()
     };
+    let mut risk = risk;
+    let struck = victim.cells().collect::<Vec<_>>();
+    live_water(overlay, sim, memory, agent, hover.mode, &struck, &mut risk);
     let mut practice = if parts.proficiency > 0 {
         format!("   {} +{}", mode_name(hover.mode), parts.proficiency)
     } else {
@@ -441,7 +445,6 @@ pub(super) fn target(
     if ranged::sight_with(grid, agent, to, hover.mode).is_err() {
         practice.push_str("   Linked sights");
     }
-    let mut risk = risk;
     if let Some(throw) = fling_risk(overlay, grid, battle, memory, agent, victim) {
         risk.push('\n');
         risk.push_str(&throw);
@@ -506,6 +509,35 @@ fn stray_warning(
         .map(|(name, n)| format!("{name} ×{n}"))
         .collect::<Vec<_>>();
     format!("Miss may hit · {}", labels.join(", "))
+}
+
+/// The water in sight that a hit from a cell carbine would make live, and who stands in it.
+fn live_water(
+    overlay: &mut Overlay,
+    sim: &BattleSim,
+    memory: &FogMemory,
+    agent: &Unit,
+    mode: ShotMode,
+    struck: &[GridPos],
+    text: &mut String,
+) {
+    let Some(battle) = sim.battle() else { return };
+    let struck = struck.iter().copied();
+    let mut pool = battle.live_water(sim.state().grid(), agent.id(), mode, struck);
+    pool.retain(|p| memory.visible.contains(p));
+    if pool.is_empty() {
+        return;
+    }
+    let people = battle.crowd().present().iter();
+    let people = people.filter(|c| pool.contains(&c.pos())).count();
+    let squad = battle.units().filter(|u| u.side() == Side::Squad);
+    let allies = squad.filter(|u| pool.contains(&u.pos())).count();
+    let (tiles, s) = (pool.len(), if pool.len() == 1 { "" } else { "s" });
+    text.push_str(&format!("\nHit makes water live · {tiles} tile{s}"));
+    if allies + people > 0 {
+        text.push_str(&format!(" · civilians {people} · squad {allies}"));
+    }
+    overlay.risks.extend(pool);
 }
 
 /// Where a steam canister's cloud would hang, and who would be in it.
@@ -768,6 +800,16 @@ pub(super) fn part(
         at,
         weapon.damage,
         scrutiny,
+        &mut text,
+    );
+    let overlay = &mut hover.overlay;
+    live_water(
+        overlay,
+        sim,
+        memory,
+        agent,
+        ShotMode::Standard,
+        &[at],
         &mut text,
     );
     text.push_str(&format!("\n{} +{scrutiny} scrutiny", gunfire(weapon)));
@@ -1278,6 +1320,58 @@ mod tests {
                 .any(|l| l.dashed && l.from == agent.pos() && l.to == at(3, 5))
         );
         assert_eq!(hash, sim::replay::state_hash(sim.state()));
+    }
+
+    #[test]
+    fn a_cell_shot_forecast_counts_the_live_water_in_sight() {
+        use sim::civilians::{Affiliation, Civilian, CivilianId};
+        use sim::equipment::{Item, Loadout, MainWeapon};
+        let (agent, foe) = (UnitId(1), UnitId(3));
+        let scene = |main| {
+            let mut grid = TileGridBuilder::new(9, 3, 1);
+            for (x, y) in (0..9).flat_map(|x| (0..3).map(move |y| (x, y))) {
+                let floor = MapPart {
+                    kind: PartKind::Floor,
+                    material: Material::Concrete,
+                    owner: None,
+                    value: 0,
+                    hp: 5,
+                    embedded: None,
+                };
+                grid.place(at(x, y), floor);
+            }
+            for x in 4..7 {
+                grid.water(at(x, 1));
+            }
+            let kit = Loadout::default().with(Item::Main(main));
+            let battle = Battle::with_civilians(
+                vec![
+                    Unit::with_facing(agent, Side::Squad, at(1, 1), 10, 9, Facing::East)
+                        .with_loadout(kit),
+                    Unit::new(foe, Side::Enemy, at(4, 1), 8, 5),
+                ],
+                vec![Civilian::new(CivilianId(1), at(6, 1), Affiliation::Public)],
+            );
+            BattleSim::new(SimState::mission(grid.build(), 2, battle, 0))
+        };
+        let sim = scene(MainWeapon::CellCarbine);
+        let mut memory = FogMemory::default();
+        memory.refresh(&sim);
+        let (aim, legal) = inspect(&sim, &memory);
+        let text = aim.text.unwrap();
+        assert!(legal, "{text}");
+        let line = "Hit makes water live · 3 tiles · civilians 1 · squad 0";
+        assert!(text.contains(line), "{text}");
+        assert!((4..7).all(|x| aim.overlay.risks.contains(&at(x, 1))));
+        // Water nobody can see is not counted.
+        memory.visible.remove(&at(6, 1));
+        let text = inspect(&sim, &memory).0.text.unwrap();
+        assert!(text.contains("live · 2 tiles\n"), "{text}");
+
+        let sim = scene(MainWeapon::Carbine);
+        memory.refresh(&sim);
+        let text = inspect(&sim, &memory).0.text.unwrap();
+        assert!(!text.contains("water"), "{text}");
     }
 
     #[test]

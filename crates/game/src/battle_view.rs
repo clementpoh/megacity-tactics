@@ -1439,6 +1439,7 @@ pub fn explain(refusal: StepError) -> &'static str {
             BattleError::Unavailable => "Control unavailable or door already open.",
             BattleError::HandsFull => "Set the patient down first.",
             BattleError::ResistsShove => "Too heavy to shove.",
+            BattleError::EmptyCell => "The cell is empty. It lasts until headquarters.",
             BattleError::Kneeling => "Stand up first.",
             BattleError::NotActive => "It is not that unit's turn.",
             BattleError::UnknownUnit => "That unit is not in the battle.",
@@ -2074,6 +2075,7 @@ fn draw_highlights(
             Command::AttackPart { .. } => Color::srgb(1.0, 0.55, 0.1),
             Command::Interact { .. } => hud::MINT,
             Command::Stabilise { .. }
+            | Command::Stim { .. }
             | Command::StabiliseCivilian { .. }
             | Command::Restrain { .. }
             | Command::Evacuate { .. } => Color::srgb(1.0, 1.0, 1.0),

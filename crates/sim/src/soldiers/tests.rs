@@ -1006,3 +1006,18 @@ fn drills_double_growth_below_half_the_cap_and_keep_the_mission_limits() {
     assert_eq!((s.aim, s.credit), (AIM_CAP / 2, 1));
     assert_eq!(s.toughness, TOUGHNESS_CAP / 2 + 1);
 }
+
+#[test]
+fn grafts_wait_for_an_agent_who_is_ready_for_duty() {
+    let mut roster = Roster::default();
+    let id = roster.members[0].soldier.id;
+    roster.members[0].ready_day = 5;
+    let before = roster.clone();
+    assert!(!roster.graft(id, 4) && !roster.graft(SoldierId(99), 4));
+    assert_eq!(roster, before);
+    assert!(roster.graft(id, 5));
+    assert_eq!(roster.members[0].ready_day, 5 + GRAFT_DAYS);
+    assert!(!roster.graft(id, 5 + GRAFT_DAYS), "once only");
+    // Growth keeps them.
+    assert!(roster.members[0].soldier.veteran(4, false).grafted);
+}

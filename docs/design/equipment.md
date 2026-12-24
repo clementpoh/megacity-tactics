@@ -14,6 +14,7 @@ Open an agent's file at headquarters, or squad review before a mission, and pres
 | --- | --- | --- | --- |
 | Main weapon | Carbine | 2 AP, 4 damage, 75% | Unlimited |
 | | Marksman rifle | 3 AP, 6 damage, 85%, best at 8 cells. Quick is 2.5 AP and Aimed 4 AP | 2 |
+| | Cell carbine | The carbine's numbers, 4 shots a mission. A hit makes the water under its target live | None. 30 funding each |
 | Secondary | Knife | 4 damage in melee | Unlimited |
 | | Stun baton | Subdue: 2 AP, 3 damage. An ordinary attack is still an unarmed strike: 2 AP, 2 damage. Neither kills, and Subdue is the quickest way to take someone alive | Unlimited |
 | | Pistol | A **Sidearm** shot: 2 AP, 3 damage, 70% | Unlimited |
@@ -26,6 +27,7 @@ Open an agent's file at headquarters, or squad review before a mission, and pres
 | | Plate | Stops the first 6 damage. Each step costs 5 units instead of 4 (diagonal 7) and shoves move the wearer one cell less | 1 |
 | Belt 1, Belt 2 | Steam canister | Thrown up to 6 cells for 2 AP. Lands exactly where aimed and fills a radius of 1 with steam, which blocks sight for 2 rounds | One for each agent |
 | | Breaching charge | Placed on an adjacent wall or prop for 1 AP. Goes off at the start of the placer's next turn: 20 damage to it, 4 to anyone beside it | 2, then 30 funding for each one more |
+| | Field stim | Used on a downed agent beside you for 1 AP. They get up at once with 4 HP | None. 30 funding each |
 
 - **Every item has a maker.** See [Makers and sellers](#makers-and-sellers).
 - **Research adds to the stores.** Gear that nobody has invented is not listed, and its card is marked new until you look at it. Finishing the Carbine pattern, Quiet rounds or Plate pattern means that item never runs out.
@@ -33,6 +35,9 @@ Open an agent's file at headquarters, or squad review before a mission, and pres
 - **Right-click a tile to use a belt item.** The menu offers a throw on open tiles in range and a charge on a wall or prop beside the agent. Choosing it shows the area, who is in it and what would break before you confirm. Neither is ever the default order.
 - **A throw needs the thrower's own view of the tile,** facing included. A tile only a teammate can see is refused.
 - **A charge goes off even if its placer is down or dead.** Its cell stays marked in red until then. Delaying a turn does not set it off early. The blast is as loud as any explosion and adds 2 scrutiny.
+- **A cell carbine electrifies water.** Whatever the shot strikes, hit or stray, the connected water there goes live for the usual rounds. That knocks people down and kills Silt and Bulwarks. A dry target only takes the bullet. The forecast counts the tiles, civilians and agents in the pool before you fire.
+- **A cell holds 4 shots and cannot be recharged in the field.** Guard and shots at walls use them too. An empty one cannot fire or go on Guard. A gun taken from the floor has the shots its owner left. [Heat cell](research.md#what-you-can-research) ends the limit.
+- **A field stim works on the bleeding and the unconscious,** squad members only. Stabilising costs 2 AP and leaves them out for three turns. The patient still needs days to recover after the mission, and treating someone who is bleeding counts as a save for a medic.
 - **Belt items work once each mission, then come back free.** This is a known stopgap: the design wants [spent charges to cost money](#principles). It ends when repair and restocking get their prices.
 - **A bought charge is spent only if it is lost.** With a charge card open, **P** buys one more from its [maker](#makers-and-sellers). Because used charges come back, 30 funding buys one more charge for every later mission.
 - **Guard and shots at walls use the main weapon.** The sidearm only shoots people.
@@ -56,8 +61,9 @@ Clement asked on 2026-12-24 for weapons to say who made them and who you buy the
 | Maker and seller | Free issue | Sold at 15 funds each |
 | --- | --- | --- |
 | Greaves Ordnance | Greaves carbine, Greaves pistol, Greaves vest | Greaves marksman rifle |
-| Pax Mutual | Pax stun baton | Pax suppressed pistol |
+| Pax Mutual | Pax stun baton | Pax suppressed pistol. A Pax cell carbine costs 30 |
 | Caisson Syndicate | Caisson knife | Caisson plate. A Caisson breaching charge costs 30 |
+| House Amarant | | An Amarant field stim costs 30 |
 | Watershed Conservancy | | Not for sale: the Conservancy sealed suit that patrols wear |
 | The Bureau's own workshop | Bureau steam canister | Not for sale: composite vest, sealed suit and Bulwark plate, once researched |
 
@@ -241,7 +247,7 @@ Clement, 2026-12-15: keep it simple for the prototype, not necessarily for the m
 - **Magazines can be picked up** from the dead like any item, if they fit a gun the unit carries.
 - Placeholder sizes: carbine 6 shots (3 turns of firing at 2 AP a shot), pistol 8, energy weapons 4 per cell.
 
-**Prototype: no ammunition at all** (ADR 0023). Guns never run dry and nothing is tracked. The prototype has no energy weapons, so nothing is lost by deferring the whole rule.
+**Prototype: only the cell carbine counts its shots.** Every other gun never runs dry (ADR 0023). The cell is whole again for the next mission at no cost. Buying recharges from the Wellspring, reloading and spare magazines are not built.
 
 **Picking things up**
 

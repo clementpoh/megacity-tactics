@@ -93,7 +93,11 @@ pub(super) fn describe(
                 }
             }
             if let Some(patient) = b.agent_passenger(u.id()) {
-                facts.push(format!("Carrying S{} · 2× move", patient.id().0));
+                facts.push(format!(
+                    "Carrying S{}{}",
+                    patient.id().0,
+                    if u.grafted() { "" } else { " · 2× move" }
+                ));
             }
             if let Some(c) = b.crowd().passenger(u.id()) {
                 facts.push(format!("C{} · {}", c.id().0, civilian_status(sim, c)));

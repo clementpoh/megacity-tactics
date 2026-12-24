@@ -215,6 +215,7 @@ impl Pending {
                 | Event::ArmourHit { .. }
                 | Event::Knelt { .. }
                 | Event::Rose { .. }
+                | Event::WaterLive { .. }
                 | Event::Reaction { .. } => {}
                 Event::Moved { unit, to } => {
                     let Some(actor) = before.actor(unit) else {
@@ -239,6 +240,7 @@ impl Pending {
                 }
                 Event::Killed { unit } => defeated.push(unit),
                 Event::Stabilised { .. }
+                | Event::Revived { .. }
                 | Event::Restrained { .. }
                 | Event::Woke { .. }
                 | Event::Stood { .. } => {}

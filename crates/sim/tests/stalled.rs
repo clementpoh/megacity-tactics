@@ -237,6 +237,7 @@ fn stalled_dispatches_finish_with_fog_and_real_enemy_turns() {
                 aim,
                 toughness,
                 credit,
+                grafted: false,
                 knacks: Default::default(),
                 proficiency: Default::default(),
             })

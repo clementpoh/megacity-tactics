@@ -10,16 +10,16 @@ use megacity_tactics::city::CityLayer;
 use sim::battle::{Battle, Outcome, Side, Unit};
 use sim::boards::Thread;
 use sim::catalogue::{Card, Encounters};
-use sim::city::Campaign;
+use sim::city::{Campaign, Graft, SpecimenChoice};
 use sim::civilians::{Affiliation, Civilian, CivilianId, Nature};
-use sim::equipment::{Armour, Item};
+use sim::equipment::{Armour, Belt, Item, MainWeapon, Pouch};
 use sim::fog::Facing;
 use sim::grid::GridPos;
 use sim::headquarters::Room;
 use sim::projects::{Briefing, Project};
 use sim::prototype_map::{prototype_map, prototype_state, pump_street_gap};
 use sim::replay::SimState;
-use sim::results::mission_report;
+use sim::results::{Disclosure, mission_report};
 use sim::soldiers::{Lineup, Service};
 use sim::turn::UnitId;
 
@@ -56,24 +56,45 @@ fn scene() -> SimState {
     SimState::mission(pump_street_gap(12), 3, battle, 0)
 }
 
-/// A campaign that has met all three creatures and finished half of its web.
+/// A campaign that has met every creature and finished most of its web.
 fn veteran() -> Campaign {
+    use sim::disclosure::Filing;
     let (mut c, _) = Campaign::prototype();
     let mut met = false;
-    while c.day() < 90 {
+    let first = [
+        Item::Main(MainWeapon::CellCarbine),
+        Item::Belt(Pouch::First, Belt::FieldStim),
+    ];
+    for item in first {
+        c.buy(item).expect("funds for a first look");
+    }
+    while c.day() < 120 {
         for room in Room::ALL {
             let _ = c.restore(room);
         }
+        let _ = c.study_heat_organ();
+        let _ = c.study_vatborn();
         for project in Project::ALL {
             if !matches!(project, Project::LinkedSights | Project::QuietRounds) {
                 let _ = c.research(project);
             }
         }
-        if c.researched(Project::SealedSuit) && c.researched(Project::BulwarkPlate) {
+        let done = [
+            Project::SealedSuit,
+            Project::BulwarkPlate,
+            Project::MuscleGrafts,
+            Project::HeatCell,
+        ];
+        if done.into_iter().all(|p| c.researched(p)) {
             break;
         }
-        let case = c.districts().iter().find(|d| c.incident(d.id).is_some());
-        if let Some(district) = case.map(|d| d.id).filter(|_| !met) {
+        // Any one case shows the creatures that need no case of their own.
+        let wanted = c.districts().iter().find(|d| {
+            c.incident(d.id).is_some_and(|case| {
+                !met || c.stoker_intel(d.id).is_some() || case.graft == Some(Graft::Vatborn)
+            })
+        });
+        if let Some(district) = wanted.map(|d| d.id) {
             met = true;
             let plan = c.launch(district).expect("an open case");
             let mut report = mission_report(&c.start_operation(plan), plan.context);
@@ -84,7 +105,10 @@ fn veteran() -> Campaign {
                 .collect();
             report.encounters =
                 Encounters::from_iter([(Card::Silt, 2), (Card::Window, 1), (Card::Bulwark, 1)]);
-            c.debrief(&report).expect("a finished case");
+            let body = (plan.graft == Some(Graft::Vatborn)).then_some(SpecimenChoice::Retain);
+            let filing = Filing::Account(Disclosure::Suppress);
+            c.file_report(&report, filing, body)
+                .expect("a finished case");
         } else {
             c.wait().expect("no mission");
         }
@@ -238,11 +262,24 @@ fn drive_city(
         Shot("3-under-way"),
         Skip,
         Shot("4-later"),
+        Key(KeyCode::ArrowRight),
+        Shot("4-later-creatures"),
         Key(KeyCode::Escape),
         Key(KeyCode::ArrowLeft),
         Key(KeyCode::ArrowRight),
         Key(KeyCode::KeyE),
         Shot("5-equipment"),
+        Press("Greaves carbine"),
+        Key(KeyCode::ArrowRight),
+        Key(KeyCode::ArrowRight),
+        Shot("6-cell-carbine"),
+        Key(KeyCode::Escape),
+        Press("BELT 1"),
+        Key(KeyCode::ArrowDown),
+        Shot("7-field-stim"),
+        Key(KeyCode::Escape),
+        Key(KeyCode::KeyE),
+        Shot("8-file"),
     ];
     let steps: &[Step] = if boards.0 { &casework } else { &steps };
     *frame += 1;

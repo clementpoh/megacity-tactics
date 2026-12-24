@@ -293,6 +293,10 @@ pub enum CityEvent {
         district: DistrictId,
     },
     ResearchFiled(Project),
+    /// House Amarant learned what the Bureau made from its Vatborn.
+    GraftsKnown {
+        standing: i32,
+    },
     /// Evidence for a case board arrived.
     ClueFiled {
         clue: Clue,
@@ -397,6 +401,8 @@ pub enum CityError {
     SupplierRefuses,
     /// Research has to make the item first.
     NotInvented,
+    /// Only an agent who is ready for duty can have muscle grafts, and only once.
+    NotFit,
     /// The project is finished, under way or not open yet.
     NoProject,
     WorkshopClosed,

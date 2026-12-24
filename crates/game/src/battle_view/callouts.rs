@@ -100,12 +100,14 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
         Event::Killed { unit } => (Over::Unit(unit), "Killed", Tone::Harm, Gone),
         Event::Drying { unit, remaining: 0 } => (Over::Unit(unit), "Dried out", Tone::Harm, Gone),
         Event::Stabilised { target, .. } => (Over::Unit(target), "Stabilised", Tone::Help, Out),
+        Event::Revived { target, .. } => (Over::Unit(target), "Back up", Tone::Help, Out),
         Event::Restrained { target, .. } => (Over::Unit(target), "Restrained", Tone::Help, Out),
         Event::Woke { unit } => (Over::Unit(unit), "Awake", Tone::Help, Out),
         // The crowd's own change says who was hurt, and the grid's says what broke.
         Event::StrayCivilian { .. }
         | Event::CivilianKnockedOut { .. }
         | Event::CivilianRestrained { .. }
+        | Event::WaterLive { .. }
         | Event::ShotPart(_) => return None,
         Event::Hit { .. }
         | Event::ArmourHit { .. }

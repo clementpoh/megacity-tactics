@@ -1,15 +1,19 @@
-//! Single-use belt items (ADR 0024): the thrown steam canister and the placed breaching
-//! charge. A charge is battle state. It goes off at the start of its placer's next turn, or
+//! Single-use belt items (ADR 0024): the thrown steam canister, the placed breaching
+//! charge and the field stim. A charge is battle state. It goes off at the start of its placer's next turn, or
 //! at the placer's old place in the order if they have left the battle.
 use super::*;
 use crate::equipment::Belt;
 use crate::grid::CHARGE_BLAST;
+use crate::soldiers::Down;
 
 pub const THROW_AP: u16 = 2;
 pub const THROW_RANGE: u16 = 6;
 /// Steps the steam spreads from where the canister lands.
 pub const CANISTER_RADIUS: u16 = 1;
 pub const PLACE_AP: u16 = 1;
+pub const STIM_AP: u16 = 1;
+/// Hit points of an agent a field stim gets back up.
+pub const STIM_HP: u16 = 4;
 
 /// A breaching charge waiting to go off.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -130,6 +134,46 @@ impl Battle {
             initiative,
         });
         e.events.push(Event::PlacedCharge { unit: id, at });
+        Ok(())
+    }
+
+    /// Get an adjacent downed agent up at once, bleeding or unconscious. They still need to
+    /// recover afterwards, and a medic's stim counts as a save like any first aid.
+    pub(super) fn stim(
+        &mut self,
+        grid: &TileGrid,
+        e: &mut ActionEffects,
+        id: UnitId,
+        target: UnitId,
+    ) -> Result<(), BattleError> {
+        let item = Belt::FieldStim;
+        let (unit, left) = self.belt_actor(id, item, STIM_AP)?;
+        let from = unit.pos;
+        let patient = self.unit(target).ok_or(BattleError::UnknownUnit)?;
+        let (at, down) = (patient.pos, patient.down);
+        if patient.side != Side::Squad {
+            return Err(BattleError::NotSquad);
+        }
+        if !matches!(down, Some(Down::Bleeding(_) | Down::Unconscious(_))) {
+            return Err(BattleError::Unavailable);
+        }
+        if !in_melee_reach(grid, from, at) {
+            return Err(BattleError::NotAdjacent);
+        }
+        // Two people cannot stand on one cell.
+        if self.units().any(|u| u.id != target && u.occupies(at)) {
+            return Err(BattleError::Occupied);
+        }
+        self.use_up(id, item, left);
+        face_target(&mut self.units, id, from, at);
+        if matches!(down, Some(Down::Bleeding(_))) {
+            self.credit_save(id, target);
+        }
+        if let Some((p, _)) = self.units.iter_mut().find(|(u, _)| u.id == target) {
+            p.down = None;
+            p.hp = STIM_HP;
+        }
+        e.events.push(Event::Revived { unit: id, target });
         Ok(())
     }
 

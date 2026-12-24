@@ -17,6 +17,7 @@ pub use catalogue::Bookmarks;
 pub(in crate::city) use catalogue::{Topic, adjacent_topic};
 pub(crate) use loadout::difference;
 pub(in crate::city) use loadout::{Rack, step};
+pub(in crate::city) use research::Shelf;
 use sim::{battle::Outcome, sites::Area};
 
 pub(in crate::city) const STOCK: Color = Color::srgb(0.97, 0.93, 0.81);
@@ -271,6 +272,10 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
             "{} is finished. {}.",
             research::name(project),
             research::gives(project)
+        ),
+        GraftsKnown { standing } => format!(
+            "Grafting is our method and our property. We learn that the Bureau now practises it on its own staff, and we did not hear it from the Bureau. We will remember that when you next need us. Standing {}.",
+            signed(standing)
         ),
         ClueFiled { clue, .. } => {
             let (name, words) = board::evidence(clue);
@@ -1187,6 +1192,7 @@ impl Layout {
                 (desk("Field recovery"), "RECEIVED")
             }
             Some(ResearchFiled(project)) => (desk(research::desk(project.track())), "FILED"),
+            Some(GraftsKnown { .. }) => (house(sim::prototype_map::BIOTECH_HOUSE), "OBJECTION"),
             Some(ClueFiled { .. }) => (desk("Evidence office"), "RECEIVED"),
             Some(QuestionAnswered(_) | BoardFinished(_)) => (desk("Evidence office"), "FILED"),
             Some(FalseLead { .. }) => (desk("Evidence office"), "FALSE LEAD"),

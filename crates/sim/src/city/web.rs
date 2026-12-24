@@ -4,8 +4,9 @@ use super::*;
 use crate::battle::{GearReport, UnitKind};
 use crate::equipment::{Belt, Item, Pouch, Slot};
 use crate::makers;
-use crate::projects::{Briefing, Project, SIGNALS_DAYS, Track};
-use crate::soldiers::SoldierId;
+use crate::projects::{Briefing, CaseStudy, GRAFT_STANDING, Project, SIGNALS_DAYS, Track};
+use crate::prototype_map::BIOTECH_HOUSE;
+use crate::soldiers::{GRAFT_COST, SoldierId};
 use std::collections::BTreeSet;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -63,10 +64,24 @@ impl Campaign {
             return ProjectStatus::Working(ready.saturating_sub(self.day()));
         }
         let sampled = project.track() != Track::Unknown || web.samples.contains_key(&project);
-        if sampled && project.parents().iter().all(|p| web.done.contains(p)) {
+        let studied = project
+            .case_study()
+            .is_none_or(|s| matches!(self.case_study(s), Research::Complete(_)));
+        // Having had one is enough, even if it was lost since.
+        let seen = project
+            .opened_by()
+            .is_none_or(|item| web.bought.contains_key(&item) || web.moved.contains_key(&item));
+        if sampled && studied && seen && project.parents().iter().all(|p| web.done.contains(p)) {
             ProjectStatus::Open
         } else {
             ProjectStatus::Hidden
+        }
+    }
+
+    pub fn case_study(&self, study: CaseStudy) -> Research {
+        match study {
+            CaseStudy::HeatOrgan => self.heat_research(),
+            CaseStudy::VatbornTissue => self.vatborn_research(),
         }
     }
 
@@ -87,9 +102,14 @@ impl Campaign {
     /// the work starts.
     pub fn project_source(&self, project: Project) -> Option<DistrictId> {
         let studies = std::iter::once(&project).chain(project.parents());
+        let case = project.case_study().map(|s| self.case_study(s));
         studies
             .filter_map(|p| self.web.samples.get(p).copied())
             .next()
+            .or(match case {
+                Some(Research::Complete(source)) => Some(source),
+                _ => None,
+            })
     }
 
     /// Whether `project` can start today. The error is the first thing in the way.
@@ -134,6 +154,7 @@ impl Campaign {
 
     pub(super) fn advance_web(&mut self, events: &mut Vec<CityEvent>) {
         let day = self.day();
+        let grafts = self.researched(Project::MuscleGrafts);
         let done = &mut self.web.done;
         self.web.working.retain(|&project, &mut ready| {
             if day < ready {
@@ -143,6 +164,12 @@ impl Campaign {
             events.push(CityEvent::ResearchFiled(project));
             false
         });
+        if !grafts && self.researched(Project::MuscleGrafts) {
+            self.add_standing(BIOTECH_HOUSE, GRAFT_STANDING);
+            events.push(CityEvent::GraftsKnown {
+                standing: GRAFT_STANDING,
+            });
+        }
     }
 
     /// The first body of each kind, won or taken alive on ground the squad held.
@@ -351,6 +378,27 @@ impl Campaign {
         *self.web.bought.entry(item.stored()).or_default() += 1;
     }
 
+    /// Whether `id` can have muscle grafts today (research H6).
+    pub fn can_graft(&self, id: SoldierId) -> Result<(), CityError> {
+        self.clone().graft(id)
+    }
+
+    /// Operate on one agent. They keep the grafts for good.
+    pub fn graft(&mut self, id: SoldierId) -> Result<(), CityError> {
+        if self.mission.is_some() {
+            return Err(CityError::MissionUnderway);
+        }
+        if !self.researched(Project::MuscleGrafts) {
+            return Err(CityError::NotInvented);
+        }
+        self.afford(GRAFT_COST)?;
+        if !self.roster.graft(id, self.day()) {
+            return Err(CityError::NotFit);
+        }
+        self.funding -= GRAFT_COST;
+        Ok(())
+    }
+
     /// Give an agent an item from the stores. Loadouts are fixed during a mission.
     pub fn equip(&mut self, id: SoldierId, item: Item) -> Result<(), CityError> {
         if self.mission.is_some() {
@@ -437,6 +485,103 @@ mod tests {
         c.web.done.insert(Project::SealedSuit);
         assert_eq!(c.maker(SEALED), Some(makers::Maker::Bureau));
         assert_eq!(c.supply(SEALED), Supply::Limited { free: 2, owned: 3 });
+    }
+
+    /// A campaign with the case files closed on a Stoker and a Vatborn, and funds to spend.
+    fn studied() -> Campaign {
+        let (mut c, _) = Campaign::prototype();
+        c.heat_research = Research::Complete(DistrictId(1));
+        c.vatborn_research = Research::Complete(DistrictId(2));
+        for room in [Room::Quarters, Room::Workshop, Room::Laboratory] {
+            c.funding = 1_000;
+            c.restore(room).unwrap();
+            for _ in 0..room.days() {
+                c.wait().unwrap();
+            }
+        }
+        c.funding = 1_000;
+        // Cases nobody answered while the rooms were restored are not what this is about.
+        c.standing.clear();
+        c
+    }
+
+    fn finish(c: &mut Campaign, project: Project) -> Vec<CityEvent> {
+        c.research(project).unwrap();
+        c.funding = 1_000;
+        let days = (0..project.days()).flat_map(|_| c.wait().unwrap());
+        days.collect()
+    }
+
+    #[test]
+    fn a_first_purchase_and_a_case_file_open_the_heat_cell_and_the_grafts() {
+        let cell = Item::Main(MainWeapon::CellCarbine);
+        let stim = Item::Belt(Pouch::First, Belt::FieldStim);
+        for (item, human, hybrid, source) in [
+            (cell, Project::CellCarbine, Project::HeatCell, 1),
+            (stim, Project::FieldStims, Project::MuscleGrafts, 2),
+        ] {
+            let mut c = studied();
+            assert_eq!(c.supply(item), Supply::Limited { free: 0, owned: 0 });
+            assert_eq!(c.equip(SoldierId(1), item), Err(CityError::OutOfStock));
+            assert_eq!(c.project(human), ProjectStatus::Hidden);
+            c.buy(item).unwrap();
+            c.equip(SoldierId(1), item).unwrap();
+            assert_eq!(c.project(human), ProjectStatus::Open);
+            // Losing the only one does not make the engineers forget it.
+            settle(&mut c, &[(item, -1)], &[]);
+            assert_eq!(c.project(human), ProjectStatus::Open);
+            assert_eq!(c.project(hybrid), ProjectStatus::Hidden);
+            finish(&mut c, human);
+            assert_eq!(c.supply(item), Supply::Unlimited);
+            assert_eq!(c.project(hybrid), ProjectStatus::Open);
+            assert_eq!(c.project_source(hybrid), Some(DistrictId(source)));
+            let mut unstudied = c.clone();
+            unstudied.heat_research = Research::Missing;
+            unstudied.vatborn_research = Research::Missing;
+            assert_eq!(unstudied.project(hybrid), ProjectStatus::Hidden);
+        }
+    }
+
+    #[test]
+    fn grafts_cost_an_agent_days_and_the_bureau_a_friend() {
+        let mut c = studied();
+        let id = SoldierId(1);
+        assert_eq!(c.graft(id), Err(CityError::NotInvented));
+        c.web.done.insert(Project::FieldStims);
+        let mut without = c.clone();
+        for _ in 0..Project::MuscleGrafts.days() {
+            without.wait().unwrap();
+        }
+        let news = finish(&mut c, Project::MuscleGrafts);
+        let known = CityEvent::GraftsKnown {
+            standing: GRAFT_STANDING,
+        };
+        assert_eq!(news.iter().filter(|e| **e == known).count(), 1);
+        assert_eq!(
+            c.standing(BIOTECH_HOUSE),
+            without.standing(BIOTECH_HOUSE) + GRAFT_STANDING
+        );
+
+        c.funding = GRAFT_COST - 1;
+        assert_eq!(c.graft(id), Err(CityError::InsufficientFunds));
+        c.funding = 1_000;
+        c.graft(id).unwrap();
+        assert_eq!(c.funding, 1_000 - GRAFT_COST);
+        let member = |c: &Campaign| {
+            *c.roster()
+                .members()
+                .iter()
+                .find(|m| m.soldier.id == id)
+                .unwrap()
+        };
+        assert!(member(&c).soldier.grafted);
+        assert_eq!(member(&c).ready_day, c.day() + crate::soldiers::GRAFT_DAYS);
+        assert_eq!(c.graft(id), Err(CityError::NotFit), "once only");
+        for _ in 0..crate::soldiers::GRAFT_DAYS {
+            c.wait().unwrap();
+        }
+        let day = c.day();
+        assert!(c.roster.lineup(day).unwrap().members().any(|s| s.grafted));
     }
 
     #[test]

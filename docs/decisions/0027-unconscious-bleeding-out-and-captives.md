@@ -252,6 +252,16 @@ Clement (2026-12-24) asked for the two agreed rules that were still missing, and
 
 Campaign journal 37 records questions and statements, and tactical recording 34 the two orders. Earlier saves and recordings have neither, so they replay unchanged.
 
+## Field stims (2026-12-24)
+
+House Amarant's field stim gets a downed agent up in the field, as the research web lists for C8. The numbers are placeholders and the details are Claude's choices, open to review:
+
+- **1 AP, one use, on an adjacent agent who is bleeding or unconscious.** They are up at once with 4 HP and act on their next turn.
+- **It is not a cure.** They still count as downed, so they need days to recover after the mission.
+- **It works on the squad only.** Civilians and enemies keep their own rules.
+- **Two bodies cannot stand on one tile,** so it is refused while somebody else is there.
+- **Treating someone who is bleeding counts as a save** for the Medic knack and the shared memory, like first aid.
+
 ## Consequences
 
 - **Unit state.** `Unit` gains a life state (standing, unconscious with a count, bleeding out with a count, captive), an enum rather than flags, covered by the state hash. Today's `remove` on death stays for the dead; down units stay in the unit list.

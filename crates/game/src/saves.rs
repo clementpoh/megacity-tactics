@@ -21,7 +21,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 40;
+const VERSION: u8 = 41;
 /// First version whose patrols carry their employer's kit (ADR 0022).
 const ISSUED: u8 = 35;
 /// The first journal that can dig below the office.
@@ -42,6 +42,8 @@ const BELTS: u8 = 36;
 const SALVAGE: u8 = 39;
 /// First version with makers, who sell more than belt items and can refuse.
 const MAKERS: u8 = 40;
+/// The first version that can give an agent muscle grafts (research H6).
+const GRAFTS: u8 = 41;
 /// First version with the research web (ADR 0016).
 const RESEARCH: u8 = 32;
 
@@ -362,6 +364,8 @@ enum Decision {
     Purchase(String),
     /// A project's number in the research web, such as "S3".
     Research(String),
+    /// Muscle grafts for one agent.
+    Graft(u64),
     /// Evidence checked against a question on a case board.
     Link {
         clue: String,
@@ -653,6 +657,15 @@ impl Journal {
                         .map_err(|_| invalid("invalid research order"))?;
                     continue;
                 }
+                Decision::Graft(id) => {
+                    if self.version < GRAFTS {
+                        return Err(invalid("unknown operation"));
+                    }
+                    city.campaign
+                        .graft(sim::soldiers::SoldierId(*id))
+                        .map_err(|_| invalid("invalid operation"))?;
+                    continue;
+                }
                 Decision::Link { clue, thread } => {
                     let clue = sim::boards::Clue::from_code(clue);
                     let thread = sim::boards::Thread::from_code(thread);
@@ -789,6 +802,9 @@ impl Slot {
     pub fn research(&mut self, project: sim::projects::Project) {
         let code = project.code().into();
         self.journal.history.push(Decision::Research(code));
+    }
+    pub fn graft(&mut self, id: sim::soldiers::SoldierId) {
+        self.journal.history.push(Decision::Graft(id.0));
     }
     pub fn test_link(&mut self, link: sim::city::Link) {
         self.journal.history.push(Decision::Link {

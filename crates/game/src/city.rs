@@ -508,7 +508,7 @@ fn city_keys(
                     Screen::Office,
                     OfficePage::Rooms(_)
                     | OfficePage::Laboratory
-                    | OfficePage::Research
+                    | OfficePage::Research(_)
                     | OfficePage::Board { .. }
                     | OfficePage::Captives(_)
                     | OfficePage::Statements(_)
@@ -560,7 +560,7 @@ fn city_keys(
                 return;
             }
             if click == Some(Action::ResearchDesk) {
-                selection.office = OfficePage::Research;
+                selection.office = OfficePage::Research(hud::Shelf::default());
                 city.refusal = None;
                 return;
             }
@@ -711,7 +711,10 @@ fn city_keys(
             }
             if next || previous {
                 selection.office = match selection.office {
-                    page @ (OfficePage::Laboratory | OfficePage::Research) => page,
+                    page @ OfficePage::Laboratory => page,
+                    OfficePage::Research(shelf) => {
+                        OfficePage::Research(shelf.other(&city.campaign).unwrap_or(shelf))
+                    }
                     OfficePage::Memorial(page) => {
                         let pages = city
                             .campaign
@@ -787,6 +790,14 @@ fn city_keys(
                         && let Some(slot) = save.as_mut()
                     {
                         slot.research(project);
+                    }
+                }
+                Some(Action::Graft(id)) => {
+                    city.refusal = city.campaign.graft(id).err();
+                    if city.refusal.is_none()
+                        && let Some(slot) = save.as_mut()
+                    {
+                        slot.graft(id);
                     }
                 }
                 Some(Action::Restore(room)) => {
@@ -1163,6 +1174,10 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
             hud::research::name(project),
             hud::research::gives(project)
         ),
+        CityEvent::GraftsKnown { standing } => format!(
+            "House Amarant knows about our grafts · Standing {}",
+            signed(standing)
+        ),
         CityEvent::ClueFiled { clue, district: id } => format!(
             "New evidence from {} · {}. Open the case board at HQ.",
             district(id),
@@ -1352,6 +1367,7 @@ pub fn explain(e: CityError) -> &'static str {
         CityError::InvalidCustody => "check the recovered specimen decision",
         CityError::LabClosed => "restore the laboratory first",
         CityError::NotInvented => "the engineers cannot make that yet",
+        CityError::NotFit => "only for an agent who is fit for duty and has none yet",
         CityError::NoProject => "that project is not open",
         CityError::WorkshopClosed => "restore the workshop first",
         CityError::EvidenceBusy => "the evidence office checks one link at a time",
@@ -2680,6 +2696,88 @@ mod tests {
         assert!(crate::saves::install(&mut city_app(), old).is_err());
     }
 
+    /// Buy one field stim for the first agent, from the equipment sheet.
+    fn buy_a_field_stim(app: &mut App) {
+        use sim::equipment::{Belt, Item, Pouch, Slot};
+        let campaign = &app.world().resource::<CityLayer>().campaign;
+        let agent = campaign.roster().members()[0].soldier.id;
+        let stim = Item::Belt(Pouch::First, Belt::FieldStim);
+        app.world_mut().resource_mut::<Selection>().loadout = Some(agent);
+        app.update();
+        click(app, Action::Slot(Slot::Belt(Pouch::First)));
+        assert!(hud_text(app).iter().any(|t| t == "None in stores"));
+        app.world_mut().resource_mut::<Selection>().rack.card = Some(stim);
+        app.update();
+        click(app, Action::Buy(stim));
+        click(app, Action::Back);
+    }
+
+    /// From a filed tissue report to an agent with muscle grafts, on the screens and back
+    /// from the save.
+    fn graft_an_agent(path: &std::path::Path) {
+        use sim::headquarters::Room;
+        use sim::projects::Project;
+        let campaign = |a: &App| a.world().resource::<CityLayer>().campaign.clone();
+        let offers = |app: &mut App, wanted: Action| {
+            let mut buttons = app.world_mut().query::<&Action>();
+            buttons.iter(app.world()).any(|a| *a == wanted)
+        };
+        let mut app = reopened(path);
+        let agent = campaign(&app).roster().members()[0].soldier.id;
+        let wait_until = |app: &mut App, ready: &dyn Fn(&Campaign) -> bool| {
+            for _ in 0..120 {
+                if ready(&campaign(app)) {
+                    return;
+                }
+                click(app, Action::Wait);
+            }
+            panic!(
+                "not ready after 120 days: {} funds",
+                campaign(app).funding()
+            );
+        };
+        let file = |app: &mut App| {
+            app.world_mut().resource_mut::<Selection>().office = OfficePage::Person(agent);
+            app.update();
+        };
+        wait_until(&mut app, &|c| c.clone().restore(Room::Workshop).is_ok());
+        click(&mut app, Action::Office);
+        click(&mut app, Action::Restore(Room::Workshop));
+        for project in [Project::FieldStims, Project::MuscleGrafts] {
+            file(&mut app);
+            assert!(!offers(&mut app, Action::Graft(agent)));
+            app.world_mut().resource_mut::<Selection>().office = OfficePage::Research(default());
+            app.update();
+            if project == Project::MuscleGrafts {
+                assert!(!offers(&mut app, Action::Research(project)));
+                click(&mut app, Action::Next);
+            }
+            wait_until(&mut app, &|c| c.clone().can_research(project).is_ok());
+            click(&mut app, Action::Research(project));
+            wait_until(&mut app, &|c| c.researched(project));
+        }
+        wait_until(&mut app, &|c| c.clone().can_graft(agent).is_ok());
+        file(&mut app);
+        click(&mut app, Action::Graft(agent));
+        let has = |c: &Campaign| {
+            let mut members = c.roster().members().iter();
+            members.any(|m| m.soldier.id == agent && m.soldier.grafted)
+        };
+        assert!(has(&campaign(&app)));
+        assert!(!offers(&mut app, Action::Graft(agent)));
+        let shown = hud_text(&mut app);
+        assert!(shown.iter().any(|t| t.starts_with("Muscle grafts · ")));
+        assert_eq!(campaign(&reopened(path)), campaign(&app));
+
+        // Older versions had no such operation.
+        let saved = std::fs::read(path).unwrap();
+        let mut journal: serde_json::Value = serde_json::from_slice(&saved).unwrap();
+        journal["version"] = 40.into();
+        std::fs::write(path, journal.to_string()).unwrap();
+        let refused = crate::saves::install(&mut city_app(), path.to_owned());
+        assert!(refused.unwrap_err().to_string().contains("operation"));
+    }
+
     #[test]
     fn vatborn_custody_and_research_survive_filing_and_reload() {
         use sim::battle::Outcome;
@@ -2694,11 +2792,21 @@ mod tests {
             app
         };
         let campaign = |a: &App| a.world().resource::<CityLayer>().campaign.clone();
+        // The Bureau bought a stim on the first day, while Amarant would still sell to it.
+        let mut buyer = load();
+        buy_a_field_stim(&mut buyer);
+        let journal = |bytes: &[u8]| serde_json::from_slice::<serde_json::Value>(bytes).unwrap();
+        let bought = journal(&std::fs::read(&path).unwrap())["history"][0].take();
         std::fs::write(
             &path,
             include_bytes!("../tests/fixtures/vatborn-escape.json"),
         )
         .unwrap();
+        load();
+        let mut escape = journal(&std::fs::read(&path).unwrap());
+        let history = escape["history"].as_array_mut().unwrap();
+        history.insert(0, bought);
+        std::fs::write(&path, escape.to_string()).unwrap();
         let mut app = load();
         let d = sim::sites::Location::ISOLATION_WING.building().district();
         assert_eq!(campaign(&app).day(), 5);
@@ -2870,6 +2978,7 @@ mod tests {
         assert_eq!(count(&mut again), left);
 
         review_bulwark(&mut load(), true);
+        graft_an_agent(&path);
 
         // Replay the same victory from before filing and hand the body back.
         std::fs::write(&path, unfiled).unwrap();
