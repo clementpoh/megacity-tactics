@@ -974,6 +974,9 @@ impl Battle {
     pub fn counts_unrest(&self) -> bool {
         self.crowd.unrest
     }
+    pub(crate) fn forget_exits(&mut self) {
+        self.crowd.persistent_exits = false;
+    }
     pub(crate) fn forget_unrest(&mut self) {
         self.crowd.unrest = false;
     }

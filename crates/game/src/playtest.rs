@@ -243,6 +243,12 @@ impl Layout {
         let state = state
             .with_impact_rules(self.impact_rules())
             .with_amphibious_silt(self.amphibious_silt);
+        // Orchard Row used the first exit rule until its crowd joined the later missions.
+        let state = if self.persistent_exits {
+            state
+        } else {
+            state.without_persistent_exits()
+        };
         let state = if self.uses_cover {
             state
         } else {
@@ -1880,6 +1886,24 @@ mod targeting_recordings {
         assert!(battle.uses_cover());
         assert!(old == Layout::capture(plan.city_seed, &restored));
         assert_ne!(state_hash(&restored), state_hash(&plan.start()));
+    }
+    #[test]
+    fn orchard_attempts_from_before_the_shared_crowd_rules_keep_theirs() {
+        for study in [Study::Orchard, Study::OrchardSearch, Study::Founders] {
+            let start = study.start();
+            let battle = start.battle().unwrap();
+            assert!(start.persistent_exits() && battle.uses_cover() && battle.counts_unrest());
+            let mut json = serde_json::to_value(Layout::capture(0, &start)).unwrap();
+            for key in ["persistent_exits", "uses_cover", "counts_unrest"] {
+                json.as_object_mut().unwrap().remove(key);
+            }
+            let old: Layout = serde_json::from_value(json).unwrap();
+            let restored = study.replay(&old, Party::Four);
+            let battle = restored.battle().unwrap();
+            assert!(!restored.persistent_exits());
+            assert!(!battle.uses_cover() && !battle.counts_unrest());
+            assert!(old == Layout::capture(0, &restored));
+        }
     }
     #[test]
     fn searches_recorded_with_an_open_lift_keep_it() {
