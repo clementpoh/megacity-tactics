@@ -149,6 +149,8 @@ pub struct MissionReport {
     pub field: Option<crate::battle::withdrawal::FieldReport>,
     pub soldiers: Vec<crate::soldiers::Service>,
     pub assistance: Vec<Assistance>,
+    /// Gear lost and brought home (ADR 0024). `None` for a mission from before that rule.
+    pub gear: Option<crate::battle::GearReport>,
     /// Enemies brought in alive (ADR 0027).
     pub captives: Vec<crate::battle::Captive>,
     /// Creatures seen and defeated, for the Catalogue (ADR 0050). A captive is a defeat.
@@ -320,6 +322,7 @@ pub fn mission_report(state: &SimState, mission: MissionContext) -> MissionRepor
             .battle()
             .and_then(crate::battle::Battle::contract_result),
         assistance: assistance(state),
+        gear: state.battle().and_then(crate::battle::Battle::gear_report),
         encounters: state
             .battle()
             .map(crate::battle::Battle::reported_encounters)

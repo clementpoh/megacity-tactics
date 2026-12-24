@@ -109,9 +109,11 @@ impl Bookmarks {
         }
     }
 
-    /// An item that research added and nobody has looked at yet.
+    /// An item that research or a recovery added and nobody has looked at yet.
     pub(in crate::city) fn new_gear(&self, c: &Campaign, item: Item) -> bool {
-        item.invention().is_some_and(|p| c.researched(p)) && !self.0.contains_key(&gear_page(item))
+        item.invention().is_some()
+            && !matches!(c.supply(item), sim::city::Supply::Locked(_))
+            && !self.0.contains_key(&gear_page(item))
     }
 
     pub(in crate::city) fn look_at(&mut self, item: Item) {

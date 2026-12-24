@@ -11,6 +11,7 @@ use crate::symbols::{Crest, Mark, Symbol, Symbols};
 use bevy::prelude::*;
 use sim::sites::Building;
 mod files;
+pub(crate) use files::difference as gear_difference;
 mod standing;
 pub use files::Bookmarks;
 pub(super) use files::research;

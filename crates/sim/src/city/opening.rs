@@ -46,6 +46,7 @@ impl Campaign {
             stoker: None,
             large_stoker: false,
             issue: None,
+            salvage: false,
             conditions: Some(city.conditions(district)),
             lineup: Some(Lineup::founders()),
             city_seed: city.city_seed,

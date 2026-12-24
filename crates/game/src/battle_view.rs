@@ -22,6 +22,7 @@ use crate::controls::{Bind, Bindings, CONTEXT, Keyboard, SELECT};
 pub use hud::HudInput;
 pub(crate) use hud::menu::{Menu, free};
 mod creatures;
+mod dropped;
 mod targeting;
 mod terrain;
 use crate::combat_log::{CombatLog, part_name, utility_name};
@@ -1538,7 +1539,12 @@ impl Plugin for BattlePlugin {
                         creatures::flash,
                     ),
                     sync_kits,
-                    (sync_civilians, passage::gallery, passage::sync),
+                    (
+                        sync_civilians,
+                        dropped::sync,
+                        passage::gallery,
+                        passage::sync,
+                    ),
                     play_locomotion,
                     play_window_reveals,
                     pose_windows,

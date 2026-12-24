@@ -200,6 +200,9 @@ impl Item {
                     targeting::charge(&mut aim.overlay, sim, memory, at, &mut text);
                     aim.text = Some(text);
                 }
+                Command::Take { at, item, .. } => {
+                    aim.text = Some(taking(b, actor, at, item, &self.title()));
+                }
                 Command::Interact { at, .. } => {
                     if self.enabled {
                         inspection::fixture(g, memory, at, aim);
@@ -306,6 +309,42 @@ impl Item {
             ));
         }
     }
+}
+
+/// What an agent would gain and leave behind.
+fn taking(
+    b: &Battle,
+    actor: &Unit,
+    at: GridPos,
+    item: sim::equipment::Item,
+    title: &str,
+) -> String {
+    use crate::symbols::item_name;
+    use sim::equipment::{Belt, Item as Gear};
+    let mut text = title.to_owned();
+    let Some(kit) = actor.loadout() else {
+        return text;
+    };
+    let old = match item {
+        Gear::Belt(pouch, _) if actor.belt_slot(pouch) == Belt::None => None,
+        _ => Some(kit.item(item.slot())).filter(|old| !old.is_empty()),
+    };
+    if let Some(old) = old {
+        text.push_str(&format!("\nLeaves {} here", item_name(old).to_lowercase()));
+        for line in crate::city::gear_difference(old, item) {
+            text.push_str(&format!("\n{line}"));
+        }
+    }
+    if let Gear::Armour(_) = item {
+        let points = b.dropped().iter().filter(|d| d.at == at && d.item == item);
+        text.push_str(&format!(
+            "\nIt can still stop {}. Yours can stop {}",
+            points.map(|d| d.points).max().unwrap_or_default(),
+            actor.armour()
+        ));
+    }
+    text.push_str("\nComes home with this agent, or if the squad holds the field");
+    text
 }
 
 pub(super) fn ap(units: u16) -> String {
@@ -471,6 +510,7 @@ fn item(sim: &BattleSim, memory: &FogMemory, actor: &Unit, cmd: Command) -> Item
             "Place breaching charge",
             sim::battle::PLACE_AP * UNITS_PER_AP,
         ),
+        Command::Take { .. } => (Icon::PickUp, "Take", sim::battle::TAKE_AP * UNITS_PER_AP),
         Command::Watch { .. } => (Icon::Guard, "Guard", shot(ShotMode::Standard)),
         Command::Delay { .. } => (Icon::DelayTurn, "Delay turn", 0),
         Command::AttackPart { at, .. } if g.device(at).is_some() => {
@@ -557,6 +597,8 @@ fn item(sim: &BattleSim, memory: &FogMemory, actor: &Unit, cmd: Command) -> Item
         name,
         detail: if let Command::CarryAgent { target, .. } = cmd {
             format!("{} · {detail}", field_name(b, target))
+        } else if let Command::Take { item, .. } = cmd {
+            format!("{} · {detail}", crate::symbols::item_name(item))
         } else {
             detail
         },
@@ -806,6 +848,11 @@ pub(super) fn choices(
             && let Some(order) = walk()
         {
             items.push(order);
+        }
+        // Never the default order, so a click still walks onto the tile.
+        if (near || at == from) && !b.carrying(unit) {
+            let orders = b.takings(unit, at).into_iter();
+            items.extend(orders.map(|cmd| item(sim, memory, actor, cmd)));
         }
         // Belt items are used up, so they never come first in the menu.
         if !b.carrying(unit) {
@@ -1377,6 +1424,79 @@ mod tests {
         assert_eq!(
             sim.combat_log().all().last().unwrap(),
             "S1 placed a charge · goes off next turn"
+        );
+    }
+
+    #[test]
+    fn dropped_gear_can_be_taken_from_the_menu_but_never_by_default() {
+        use sim::equipment::{Armour, Loadout, MainWeapon};
+        let mut map = TileGridBuilder::new(6, 2, 1);
+        for x in 0..6 {
+            map.place(
+                cell(x, 0),
+                MapPart {
+                    kind: PartKind::Floor,
+                    material: Material::Concrete,
+                    hp: 20,
+                    owner: None,
+                    value: 0,
+                    embedded: None,
+                },
+            );
+        }
+        let agent = |id, x, loadout| {
+            Unit::with_facing(UnitId(id), Side::Squad, cell(x, 0), 10, 9, Facing::East)
+                .with_loadout(loadout)
+        };
+        let plated = Loadout {
+            armour: Armour::Plate,
+            ..Loadout::default()
+        };
+        let enemy = Unit::with_facing(UnitId(2), Side::Enemy, cell(3, 0), 4, 1, Facing::West)
+            .with_weapon(sim::ranged::MARKSMAN_RIFLE);
+        let far = Unit::with_facing(UnitId(3), Side::Enemy, cell(5, 0), 8, 1, Facing::West);
+        let battle = Battle::new(vec![agent(1, 2, plated), enemy, far]).with_salvage();
+        let mut sim = BattleSim::new(SimState::mission(map.build(), 0, battle, 0));
+        let strike = Command::Attack {
+            unit: UnitId(1),
+            target: UnitId(2),
+        };
+        sim.send(strike);
+        assert!(sim.battle().unwrap().unit(UnitId(2)).is_none());
+        let names = crate::results::prototype_faction_names();
+        let mut memory = FogMemory::default();
+        memory.refresh(&sim);
+        let at = cell(3, 0);
+        assert_eq!(
+            super::super::dropped::summary(sim.battle().unwrap(), at).unwrap(),
+            "On the floor · Marksman rifle"
+        );
+        let menu = choices(&sim, &memory, &names, at, None, None, ShotMode::Standard).unwrap();
+        assert_eq!(menu.items[menu.selected].icon, Icon::Move);
+        let take = menu.items.iter().find(|i| i.icon == Icon::PickUp).unwrap();
+        assert!(take.enabled, "{}", take.title());
+        assert!(
+            take.title().contains("Marksman rifle · 1 AP"),
+            "{}",
+            take.title()
+        );
+        let mut aim = ShotHover::default();
+        take.preview(&sim, &memory, &names, &mut aim);
+        let text = aim.text.unwrap();
+        for line in ["Leaves carbine here", "Comes home with this agent"] {
+            assert!(text.contains(line), "{line} in {text}");
+        }
+        take.issue(&mut sim);
+        let b = sim.battle().unwrap();
+        let kit = b.unit(UnitId(1)).unwrap().loadout().unwrap();
+        assert_eq!(kit.main, MainWeapon::MarksmanRifle);
+        assert_eq!(
+            super::super::dropped::summary(b, at).unwrap(),
+            "On the floor · Carbine"
+        );
+        assert_eq!(
+            sim.combat_log().all().last().unwrap(),
+            "S1 took marksman rifle · left carbine"
         );
     }
 

@@ -28,7 +28,9 @@ pub use footprint::Footprint;
 mod knacks;
 mod kneeling;
 mod patrol;
+mod salvage;
 pub use kneeling::{KNEEL_AP, RISE_UNITS};
+pub use salvage::{Dropped, GearReport, TAKE_AP};
 mod spotting;
 mod stoker;
 pub use spotting::SPOTTER_BONUS;
@@ -600,6 +602,13 @@ pub enum Command {
         unit: UnitId,
         at: GridPos,
     },
+    /// Take gear from the floor into its slot, and leave what the slot held (ADR 0024). A
+    /// belt item names the slot it goes into.
+    Take {
+        unit: UnitId,
+        at: GridPos,
+        item: crate::equipment::Item,
+    },
 }
 
 impl Command {
@@ -734,6 +743,7 @@ pub struct Battle {
     /// Enemies with no beat do not patrol.
     beats: Vec<Patrol>,
     charges: Vec<belt::Charge>,
+    salvage: Option<salvage::Salvage>,
 }
 
 impl Battle {
@@ -808,6 +818,7 @@ impl Battle {
             round_number: 1,
             beats: Vec::new(),
             charges: Vec::new(),
+            salvage: None,
         };
         // Nobody has a status yet, so the first turn only needs its AP. Surfaces under
         // a unit at the start take effect from its next turn.
@@ -1487,6 +1498,7 @@ impl Battle {
             }
             Command::Throw { unit, at } => self.throw(grid, effects, unit, at),
             Command::PlaceCharge { unit, at } => self.place(grid, effects, unit, at),
+            Command::Take { unit, at, item } => self.take(grid, effects, unit, at, item),
             Command::Kneel { unit } => self.kneel(effects, unit),
             Command::Stand { unit } => self.rise(effects, unit),
             Command::Watch { unit } => {
@@ -2570,6 +2582,7 @@ impl Battle {
         };
         effects.amarant_loss = effects.amarant_loss.saturating_add(loss);
         effects.events.push(Event::Killed { unit: id });
+        self.drop_gear(id, effects);
         self.units.retain(|(u, _)| u.id != id);
         self.round.remove(id);
     }

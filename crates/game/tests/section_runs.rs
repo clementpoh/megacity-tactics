@@ -104,6 +104,7 @@ fn complete_dispatches_replay_through_their_outcomes() {
                 let mut unarmed = BattleSim::new(
                     sim::city::MissionPlan {
                         issue: None,
+                        salvage: false,
                         ..plan
                     }
                     .start()

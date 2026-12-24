@@ -34,6 +34,11 @@ impl Unit {
         self.belt.iter().copied().filter(|&item| item != Belt::None)
     }
 
+    /// What is left in one slot.
+    pub fn belt_slot(&self, pouch: crate::equipment::Pouch) -> Belt {
+        self.belt[pouch as usize]
+    }
+
     pub fn holds(&self, item: Belt) -> bool {
         self.belt().any(|held| held == item)
     }
@@ -62,6 +67,7 @@ impl Battle {
             && let Some(slot) = unit.belt.iter_mut().find(|held| **held == item)
         {
             *slot = Belt::None;
+            self.note_used(item);
         }
     }
 

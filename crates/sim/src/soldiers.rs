@@ -140,7 +140,7 @@ pub struct Soldier {
     pub credit: u8,
 }
 impl Soldier {
-    fn green(id: u64) -> Self {
+    pub(crate) fn green(id: u64) -> Self {
         Self {
             id: SoldierId(id),
             aim: 0,

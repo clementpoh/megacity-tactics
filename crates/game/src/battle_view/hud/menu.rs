@@ -460,6 +460,12 @@ fn departure(sim: &BattleSim, order: Order, title: &'static str) -> Option<Scree
         {
             lines.push(format!("{} · {fate:?}", name(id)));
         }
+        lines.extend(
+            after
+                .gear_report()
+                .iter()
+                .flat_map(crate::results::gear_lines),
+        );
         let inside = after.crowd().present().len();
         if inside > 0 {
             lines.push(format!("{inside} civilians still inside"));

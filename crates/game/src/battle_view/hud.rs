@@ -23,7 +23,7 @@ use sim::scrutiny::Band;
 pub(super) const INK: Color = Color::srgb(0.045, 0.115, 0.15);
 const PANEL: Color = Color::srgba(0.04, 0.105, 0.14, 0.96);
 const RIM: Color = Color::srgba(0.58, 0.83, 0.84, 0.32);
-const SLATE: Color = Color::srgb(0.12, 0.23, 0.27);
+pub(super) const SLATE: Color = Color::srgb(0.12, 0.23, 0.27);
 pub(super) const WHITE: Color = Color::srgb(0.98, 0.99, 0.95);
 const MUTED: Color = Color::srgb(0.69, 0.80, 0.82);
 pub(super) const MINT: Color = Color::srgb(0.43, 0.94, 0.78);

@@ -1,8 +1,8 @@
 //! Running the research web (ADR 0016): the engineers' one project at a time, creature
 //! studies beside it, and the stores that finished work fills.
 use super::*;
-use crate::battle::UnitKind;
-use crate::equipment::{Belt, Item};
+use crate::battle::{GearReport, UnitKind};
+use crate::equipment::{Belt, Item, Slot};
 use crate::projects::{Briefing, Project, SIGNALS_DAYS, Track};
 use crate::soldiers::SoldierId;
 use std::collections::BTreeSet;
@@ -16,6 +16,9 @@ pub(super) struct Web {
     done: BTreeSet<Project>,
     /// Belt items bought on top of the first stock.
     bought: BTreeMap<Belt, usize>,
+    /// What missions added to the stores, less what they lost. Only items with a fixed
+    /// stock are counted.
+    moved: BTreeMap<Item, i32>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -194,35 +197,99 @@ impl Campaign {
         INCIDENT_DAYS + warning
     }
 
+    /// How many of `item` the Bureau owns, or `None` for ordinary issue.
+    fn owned(&self, item: Item) -> Option<usize> {
+        let moved = self.web.moved.get(&item.stored()).copied();
+        let moved = moved.unwrap_or_default();
+        if item.pattern().is_some_and(|p| self.researched(p)) {
+            return None;
+        }
+        let first = match item {
+            Item::Belt(_, Belt::SteamCanister) => self.roster.members().len(),
+            Item::Belt(_, kind) => {
+                let bought = self.web.bought.get(&kind).copied().unwrap_or_default();
+                item.stock()?.saturating_add(bought)
+            }
+            // Someone else's prototype, taken before the Bureau can make its own.
+            _ if item.invention().is_some_and(|p| !self.researched(p)) => 0,
+            _ => item.stock()?,
+        };
+        let change = usize::try_from(moved.unsigned_abs()).unwrap_or(usize::MAX);
+        Some(if moved < 0 {
+            first.saturating_sub(change)
+        } else {
+            first.saturating_add(change)
+        })
+    }
+
+    /// How many agents on the roster carry `item`. Either belt slot counts.
+    fn held(&self, item: Item) -> usize {
+        let members = self.roster.members().iter();
+        members
+            .flat_map(|m| m.loadout.items())
+            .filter(|held| held.stored() == item.stored())
+            .count()
+    }
+
     /// What the stores can issue of `item` today.
     pub fn supply(&self, item: Item) -> Supply {
+        let owned = self.owned(item);
         if let Some(project) = item.invention()
             && !self.researched(project)
+            && owned == Some(0)
         {
             return Supply::Locked(project);
         }
-        if item.pattern().is_some_and(|p| self.researched(p)) {
-            return Supply::Unlimited;
-        }
-        let members = self.roster.members();
-        let (stock, held) = if let Item::Belt(_, kind) = item {
-            // Either slot draws on the same stock.
-            let belts = members.iter().flat_map(|m| m.loadout.belt);
-            let bought = self.web.bought.get(&kind).copied().unwrap_or_default();
-            let stock = match kind {
-                Belt::SteamCanister => Some(members.len()),
-                Belt::None | Belt::BreachingCharge => item.stock(),
-            };
-            let held = belts.filter(|&held| held == kind).count();
-            (stock.map(|n| n.saturating_add(bought)), held)
-        } else {
-            let held = members.iter().filter(|m| m.loadout.carries(item));
-            (item.stock(), held.count())
-        };
-        stock.map_or(Supply::Unlimited, |owned| Supply::Limited {
-            free: owned.saturating_sub(held),
+        owned.map_or(Supply::Unlimited, |owned| Supply::Limited {
+            free: owned.saturating_sub(self.held(item)),
             owned,
         })
+    }
+
+    /// Settle the stores after a mission. The dead have already left the roster. If an agent
+    /// still lists something the stores no longer own, they go back to ordinary issue: first
+    /// whoever came home without it.
+    pub(super) fn restock(&mut self, gear: &GearReport, events: &mut Vec<CityEvent>) {
+        for (&item, &change) in &gear.changes {
+            // Ordinary issue never runs short, and canisters follow the roster.
+            if item.stock().is_none() || self.owned(item).is_none() {
+                continue;
+            }
+            *self.web.moved.entry(item).or_default() += change;
+            let count = change.unsigned_abs();
+            events.push(if change < 0 {
+                CityEvent::GearLost { item, count }
+            } else {
+                CityEvent::GearRecovered { item, count }
+            });
+            while self
+                .owned(item)
+                .is_some_and(|owned| owned < self.held(item))
+            {
+                let parted = |id| {
+                    gear.parted
+                        .iter()
+                        .any(|&(who, i)| who == id && i.stored() == item)
+                };
+                let holder = self
+                    .roster
+                    .members()
+                    .iter()
+                    .filter_map(|m| {
+                        let mut slots = Slot::ALL.into_iter();
+                        let slot = slots.find(|&s| m.loadout.item(s).stored() == item)?;
+                        Some((!parted(m.soldier.id), m.soldier.id, slot))
+                    })
+                    .min_by_key(|&(kept, ..)| kept);
+                let Some((_, agent, slot)) = holder else {
+                    break;
+                };
+                if !self.roster.equip(agent, Item::plain(slot)) {
+                    break;
+                }
+                events.push(CityEvent::Reissued { agent, lost: item });
+            }
+        }
     }
 
     /// Whether the Bureau can buy one more of `kind` today, and what it costs.
@@ -265,5 +332,86 @@ impl Campaign {
         } else {
             Err(CityError::WrongSquad)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::equipment::{Armour, MainWeapon, Pouch};
+
+    const RIFLE: Item = Item::Main(MainWeapon::MarksmanRifle);
+    const PLATE: Item = Item::Armour(Armour::Plate);
+    const SEALED: Item = Item::Armour(Armour::SealedSuit);
+
+    fn settle(c: &mut Campaign, changes: &[(Item, i32)], parted: &[(u64, Item)]) -> Vec<CityEvent> {
+        let mut events = Vec::new();
+        let gear = GearReport {
+            changes: changes.iter().copied().collect(),
+            parted: parted.iter().map(|&(id, i)| (SoldierId(id), i)).collect(),
+        };
+        c.restock(&gear, &mut events);
+        events
+    }
+
+    #[test]
+    fn lost_gear_leaves_the_stores_and_captured_gear_joins_them() {
+        let (mut c, _) = Campaign::prototype();
+        let limited = |free, owned| Supply::Limited { free, owned };
+        let carbine = Item::Main(MainWeapon::Carbine);
+        let canister = Item::Belt(Pouch::First, Belt::SteamCanister);
+        let news = settle(
+            &mut c,
+            &[(carbine, -2), (canister, -1), (RIFLE, -1), (PLATE, 2)],
+            &[],
+        );
+        let lost = CityEvent::GearLost {
+            item: RIFLE,
+            count: 1,
+        };
+        let found = CityEvent::GearRecovered {
+            item: PLATE,
+            count: 2,
+        };
+        assert_eq!(news, [lost, found], "ordinary issue is not news");
+        assert_eq!(c.supply(RIFLE), limited(1, 1));
+        assert_eq!(c.supply(PLATE), limited(3, 3));
+        assert_eq!(c.supply(carbine), Supply::Unlimited);
+        // Bought charges and lost ones share one count.
+        let charge = Item::Belt(Pouch::Second, Belt::BreachingCharge);
+        c.buy(Belt::BreachingCharge).unwrap();
+        settle(&mut c, &[(charge.stored(), -2)], &[]);
+        assert_eq!(c.supply(charge), limited(1, 1));
+    }
+
+    #[test]
+    fn a_captured_suit_can_be_worn_before_the_bureau_knows_how_to_make_one() {
+        let (mut c, _) = Campaign::prototype();
+        assert_eq!(c.supply(SEALED), Supply::Locked(Project::SealedSuit));
+        settle(&mut c, &[(SEALED, 1)], &[]);
+        assert_eq!(c.supply(SEALED), Supply::Limited { free: 1, owned: 1 });
+        c.equip(SoldierId(1), SEALED).unwrap();
+        c.web.done.insert(Project::SealedSuit);
+        assert_eq!(c.supply(SEALED), Supply::Limited { free: 2, owned: 3 });
+    }
+
+    #[test]
+    fn whoever_came_home_without_the_last_one_goes_back_to_ordinary_issue() {
+        let (mut c, _) = Campaign::prototype();
+        let [a, b] = [1, 2].map(SoldierId);
+        c.equip(a, RIFLE).unwrap();
+        c.equip(b, RIFLE).unwrap();
+        let news = settle(&mut c, &[(RIFLE, -1)], &[(2, RIFLE)]);
+        assert!(news.contains(&CityEvent::Reissued {
+            agent: b,
+            lost: RIFLE
+        }));
+        let main = |c: &Campaign, id| {
+            let m = c.roster().members().iter().find(|m| m.soldier.id == id);
+            m.unwrap().loadout.main
+        };
+        assert_eq!(main(&c, a), MainWeapon::MarksmanRifle);
+        assert_eq!(main(&c, b), MainWeapon::Carbine);
+        assert_eq!(c.supply(RIFLE), Supply::Limited { free: 0, owned: 1 });
     }
 }

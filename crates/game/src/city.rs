@@ -15,6 +15,7 @@ pub(crate) mod fittings;
 mod geometry;
 mod hub;
 mod hud;
+pub(crate) use hud::gear_difference;
 mod landmarks;
 mod motion;
 mod office;
@@ -1003,6 +1004,36 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
                 "Patrols now carry their employer's own gear, not just a street pistol".into()
             }
         },
+        CityEvent::GearLost { item, count } => {
+            format!(
+                "Lost in the field · {}",
+                crate::results::counted(item, count)
+            )
+        }
+        CityEvent::GearRecovered { item, count } => {
+            format!(
+                "New in the stores · {}",
+                crate::results::counted(item, count)
+            )
+        }
+        CityEvent::Reissued { agent, lost } => {
+            use crate::symbols::item_name;
+            let slot = c
+                .roster()
+                .members()
+                .iter()
+                .find(|m| m.soldier.id == agent)
+                .map(|m| m.loadout.item(lost.slot()));
+            let now = match slot {
+                Some(item) if !item.is_empty() => item_name(item).to_lowercase(),
+                _ => "nothing in that slot".into(),
+            };
+            format!(
+                "{} is back to {now}. The stores have no {} to spare.",
+                agent.name(),
+                item_name(lost).to_lowercase()
+            )
+        }
         CityEvent::SpecimenFiled(choice) => match choice {
             sim::city::SpecimenChoice::Return => format!(
                 "Vatborn returned · +{} funds · Amarant {:+}",

@@ -207,6 +207,8 @@ impl Pending {
                 | Event::Threw { .. }
                 | Event::PlacedCharge { .. }
                 | Event::ChargeWentOff { .. }
+                | Event::DroppedGear { .. }
+                | Event::Took { .. }
                 | Event::Slam { .. }
                 | Event::Displaced { .. }
                 | Event::Watching { .. }

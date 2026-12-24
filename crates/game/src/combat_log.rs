@@ -66,6 +66,12 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
             format!("{} placed a charge · goes off next turn", tag(units, *unit))
         }
         Event::ChargeWentOff { .. } => "Breaching charge went off".into(),
+        Event::DroppedGear { unit, .. } => format!("{} dropped gear", tag(units, *unit)),
+        Event::Took { unit, item, left } => {
+            let name = |item| crate::symbols::item_name(item).to_lowercase();
+            let left = left.map_or(String::new(), |old| format!(" · left {}", name(old)));
+            format!("{} took {}{left}", tag(units, *unit), name(*item))
+        }
         Event::Knelt { unit } => format!("{} kneels", tag(units, *unit)),
         Event::Rose { unit } => format!("{} stands up", tag(units, *unit)),
         Event::Reaction {

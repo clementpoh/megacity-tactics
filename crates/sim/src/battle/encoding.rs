@@ -320,6 +320,7 @@ impl Battle {
         }
         self.crowd.encode(h, legacy);
         self.encode_charges(h);
+        self.encode_salvage(h);
     }
 }
 

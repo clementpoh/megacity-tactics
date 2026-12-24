@@ -48,6 +48,7 @@ use std::collections::BTreeMap;
 pub use web::{ProjectStatus, Supply};
 
 use crate::disclosure::{Filing, Route, Support};
+use crate::equipment::Item;
 use crate::factions::{Deployment, Politics};
 use crate::grid::FactionId;
 use crate::headquarters::{Headquarters, Order, Room, RoomStatus};
@@ -60,7 +61,7 @@ use crate::prototype_map::{BIOTECH_HOUSE, DISTRICT_OWNER, POWER_UTILITY, WATER_M
 use crate::replay::Rng;
 use crate::results::{Disclosure, MissionContext, MissionReport, Stance};
 use crate::sites::{Building, Location};
-use crate::soldiers::{Lineup, RECRUIT_COST, Roster, Soldier};
+use crate::soldiers::{Lineup, RECRUIT_COST, Roster, Soldier, SoldierId};
 
 /// Bureau reputation at which a host overrides the seeded invitation.
 pub const FRIENDLY: i32 = 6;
@@ -228,6 +229,9 @@ pub struct MissionPlan {
     /// Who sent the patrol and how it is equipped (ADR 0022). `None` for a scripted case,
     /// or a dispatch from before this rule: one pistol and nobody turned.
     pub issue: Option<Issue>,
+    /// Whether the dead drop their gear and the stores feel it (ADR 0024). False for the
+    /// opening, a standalone trial, or a dispatch from before this rule.
+    pub salvage: bool,
     pub lineup: Option<Lineup>,
     pub city_seed: u64,
     pub task: Task,
@@ -249,6 +253,21 @@ pub enum CityEvent {
     /// Enemies taken alive reached headquarters.
     CaptivesTaken {
         count: u32,
+    },
+    /// Items the stores count that did not come back from a mission.
+    GearLost {
+        item: Item,
+        count: u32,
+    },
+    /// Items the Bureau did not own before.
+    GearRecovered {
+        item: Item,
+        count: u32,
+    },
+    /// The stores could no longer cover what this agent carries, so they got ordinary issue.
+    Reissued {
+        agent: SoldierId,
+        lost: Item,
     },
     /// Patrols across the city carry better gear from today.
     PatrolsEquipped(Grade),
@@ -463,6 +482,9 @@ impl MissionPlan {
     fn prepare(self, mut state: crate::replay::SimState) -> crate::replay::SimState {
         if let Some(lineup) = self.lineup {
             state.deploy(lineup)
+        }
+        if self.salvage {
+            state.count_gear();
         }
         if let Some(graft) = self.graft {
             state.field_graft(graft);
@@ -959,6 +981,7 @@ impl Campaign {
             stoker,
             large_stoker: false,
             issue: None,
+            salvage: false,
             conditions: modern.then(|| self.conditions(district)),
             lineup: Some(lineup),
             city_seed: self.city_seed,
@@ -981,6 +1004,7 @@ impl Campaign {
     fn equip_patrol(&mut self) -> Result<MissionPlan, CityError> {
         let mut plan = self.mission.ok_or(CityError::NoMission)?;
         plan.issue = self.issue_for(plan);
+        plan.salvage = true;
         self.mission = Some(plan);
         Ok(plan)
     }
@@ -1008,6 +1032,14 @@ impl Campaign {
     pub fn recall_issue(&mut self) -> Result<MissionPlan, CityError> {
         let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
         plan.issue = None;
+        Ok(*plan)
+    }
+
+    /// Return the current mission to the rules of journals through v36, where nobody dropped
+    /// anything and the stores got everything back. Call it before the mission starts.
+    pub fn recall_salvage(&mut self) -> Result<MissionPlan, CityError> {
+        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
+        plan.salvage = false;
         Ok(*plan)
     }
 
@@ -1114,11 +1146,14 @@ impl Campaign {
         {
             return Err(CityError::WrongSquad);
         }
+        let mut events = Vec::new();
+        if let Some(gear) = report.gear.as_ref().filter(|_| plan.salvage) {
+            self.restock(gear, &mut events);
+        }
         self.casebook
             .finish(self.day(), plan, report, outcome, &self.roster);
         self.creatures.report(self.day(), &report.encounters);
         self.mission = None;
-        let mut events = Vec::new();
         if let Some(choice) = custody {
             if choice == SpecimenChoice::Retain {
                 self.vatborn_research = Research::Recovered(plan.district);
@@ -1546,6 +1581,7 @@ impl crate::battle::trial::TrialKind {
             stoker: None,
             large_stoker: false,
             issue: None,
+            salvage: false,
             conditions: Some(Default::default()),
             lineup: None,
             city_seed: PROTOTYPE_SEED,

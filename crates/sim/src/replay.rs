@@ -158,6 +158,11 @@ impl SimState {
             }
         }
     }
+    pub(crate) fn count_gear(&mut self) {
+        if let Some(b) = &mut self.battle {
+            b.count_gear();
+        }
+    }
     /// Restore a pre-HP dispatch. Only a starting state can select old rules.
     pub fn with_legacy_injuries(mut self) -> Self {
         if self.tick == 0

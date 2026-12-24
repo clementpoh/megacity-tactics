@@ -71,6 +71,7 @@ pub(super) fn describe(
     let Some(part) = g.get(p) else { return };
     let mut facts = Vec::new();
     if let Some(b) = sim.battle() {
+        facts.extend(dropped::summary(b, p));
         if let Some(u) = b.occupant(p) {
             let who = unit_role(u.side());
             if let Side::Faction(f) = u.side()

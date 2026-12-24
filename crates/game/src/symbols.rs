@@ -173,11 +173,11 @@ impl From<Item> for Gear {
 }
 
 impl Gear {
-    const SIZE: Vec2 = Vec2::new(256., 192.);
+    pub(crate) const SIZE: Vec2 = Vec2::new(256., 192.);
     /// The same pictures again for a list, where the big ones would shimmer.
-    const SMALL: Vec2 = Vec2::new(64., 48.);
+    pub(crate) const SMALL: Vec2 = Vec2::new(64., 48.);
 
-    fn rect(self, size: Vec2) -> Rect {
+    pub(crate) fn rect(self, size: Vec2) -> Rect {
         grid_cell(self as usize, 4, size)
     }
 }
@@ -290,6 +290,27 @@ impl Mark {
     }
 }
 
+/// What an item is called, everywhere.
+pub fn item_name(item: Item) -> &'static str {
+    match item {
+        Item::Main(MainWeapon::Carbine) => "Carbine",
+        Item::Main(MainWeapon::MarksmanRifle) => "Marksman rifle",
+        Item::Secondary(Secondary::Knife) => "Knife",
+        Item::Secondary(Secondary::Baton) => "Stun baton",
+        Item::Secondary(Secondary::Pistol) => "Pistol",
+        Item::Secondary(Secondary::SuppressedPistol) => "Suppressed pistol",
+        Item::Armour(Armour::None) => "No armour",
+        Item::Armour(Armour::Vest) => "Vest",
+        Item::Armour(Armour::Plate) => "Plate armour",
+        Item::Armour(Armour::Composite) => "Composite vest",
+        Item::Armour(Armour::SealedSuit) => "Sealed suit",
+        Item::Armour(Armour::BulwarkPlate) => "Bulwark plate",
+        Item::Belt(_, Belt::None) => "Empty",
+        Item::Belt(_, Belt::SteamCanister) => "Steam canister",
+        Item::Belt(_, Belt::BreachingCharge) => "Breaching charge",
+    }
+}
+
 #[derive(Resource, Clone)]
 pub struct Symbols {
     symbols: Handle<Image>,
@@ -338,6 +359,11 @@ impl Symbols {
             Name::new(format!("{symbol:?}")),
             draw(image, symbol.rect(), size, color),
         )
+    }
+
+    /// The sheet that `Gear::rect` reads, for pictures on the map.
+    pub(crate) fn small_gear_sheet(&self) -> Handle<Image> {
+        self.small_gear.clone()
     }
 
     /// The one picture of an item, wherever it is shown.

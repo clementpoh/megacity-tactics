@@ -105,6 +105,9 @@ fn stamp(event: &Event) -> Option<(Over, &'static str, Tone, Weight)> {
         Event::StrayCivilian { .. } | Event::ShotPart(_) => return None,
         Event::Hit { .. }
         | Event::ArmourHit { .. }
+        // The picture on the floor says it.
+        | Event::DroppedGear { .. }
+        | Event::Took { .. }
         | Event::Displaced { .. }
         | Event::Moved { .. }
         | Event::Stood { .. }
