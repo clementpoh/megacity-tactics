@@ -3,7 +3,7 @@
 use super::*;
 use sim::{
     battle::GRAFTED_SHOVE_TILES,
-    city::{CityError, ProjectStatus},
+    city::{CityError, Knowledge, ProjectStatus},
     equipment::{Armour, Item},
     headquarters::Room,
     projects::{GRAFT_STANDING, Project, SIGNALS_DAYS, Track},
@@ -249,7 +249,7 @@ impl Layout {
                 let quote = format!("{} funds / {}d", project.cost(), project.days());
                 match status {
                     ProjectStatus::Complete => {
-                        p.spawn(self.label("DONE", 14., GREEN, true));
+                        self.share_button(p, c, Knowledge::Project(project));
                     }
                     ProjectStatus::Working(days) => {
                         let left = format!("{} left", days_text(days));

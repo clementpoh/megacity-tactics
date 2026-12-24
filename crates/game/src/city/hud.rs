@@ -16,7 +16,7 @@ mod standing;
 pub use files::Bookmarks;
 pub(super) use files::{GREEN, RULE, SEAL, STOCK};
 pub(super) use files::{Rack, Shelf, Topic, adjacent_topic, step};
-pub(super) use files::{board, live_finding, research};
+pub(super) use files::{board, live_finding, research, sharing};
 use sim::soldiers::SoldierId;
 use sim::{
     city::{Campaign, CityEvent, District, Incident},
@@ -59,6 +59,8 @@ pub(super) enum OfficePage {
     Rooms(usize),
     Laboratory,
     Research(Shelf),
+    /// A finding to trade, and the faction it would go to.
+    Sharing(sim::city::Knowledge, Option<sim::grid::FactionId>),
     Board {
         board: sim::boards::Board,
         /// The chosen question.
@@ -152,6 +154,13 @@ pub(super) enum Action {
     Laboratory,
     ResearchDesk,
     Research(sim::projects::Project),
+    Sharing(sim::city::Knowledge),
+    Recipients(sim::city::Knowledge, sim::grid::FactionId),
+    Share(
+        sim::city::Knowledge,
+        sim::grid::FactionId,
+        sim::city::Payment,
+    ),
     Graft(SoldierId),
     /// Open the case board at the current act.
     CaseBoard,
@@ -384,7 +393,15 @@ impl Layout {
                     } else {
                         default()
                     },
-                    padding: UiRect::axes(px(pad), px(if primary { pad } else { pad * 0.65 })),
+                    padding: UiRect::axes(
+                        px(pad),
+                        px(match action {
+                            // One of these sits on nearly every line of a long list.
+                            Action::Sharing(_) => 3.,
+                            _ if primary => pad,
+                            _ => pad * 0.65,
+                        }),
+                    ),
                     border_radius: BorderRadius::all(px(7)),
                     ..row(if self.small { 5. } else { 7. })
                 },
@@ -1434,6 +1451,10 @@ pub(super) fn show_city(
         }
         if let OfficePage::Research(shelf) = selection.office {
             ui.research(&mut commands, &city, shelf);
+            return;
+        }
+        if let OfficePage::Sharing(finding, with) = selection.office {
+            ui.sharing(&mut commands, &city, &names, finding, with);
             return;
         }
         if let OfficePage::Board {

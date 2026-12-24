@@ -43,6 +43,8 @@ pub use service::{
 };
 mod questioning;
 pub use questioning::*;
+mod sharing;
+pub use sharing::*;
 mod milestones;
 pub use milestones::Milestone;
 mod research;
@@ -302,6 +304,23 @@ pub enum CityEvent {
         district: DistrictId,
     },
     ResearchFiled(Project),
+    /// The faction that was given a finding sold it to another.
+    FindingSoldOn {
+        finding: Knowledge,
+        seller: FactionId,
+        buyer: FactionId,
+    },
+    /// The week's fee for using a finding.
+    LicencePaid {
+        finding: Knowledge,
+        holder: FactionId,
+        amount: i32,
+    },
+    /// The holder sold the finding on, or no longer deals with the Bureau.
+    LicenceEnded {
+        finding: Knowledge,
+        holder: FactionId,
+    },
     /// House Amarant learned what the Bureau made from its Vatborn.
     GraftsKnown {
         standing: i32,
@@ -414,6 +433,10 @@ pub enum CityError {
     NotFit,
     /// The project is finished, under way or not open yet.
     NoProject,
+    /// The Bureau has already been paid for the finding.
+    AlreadyShared,
+    /// That faction will not take the finding, or has nothing to give for it.
+    NoTrade,
     WorkshopClosed,
     /// The evidence office tests one link at a time.
     EvidenceBusy,
@@ -582,6 +605,7 @@ pub struct Campaign {
     assessment: Research,
     heat_research: HeatResearch,
     web: web::Web,
+    audiences: BTreeMap<Knowledge, Audience>,
     casework: casework::Casework,
     captives: Vec<Held>,
     questions: questioning::Questions,
@@ -653,6 +677,7 @@ impl Campaign {
             assessment: Research::Missing,
             heat_research: HeatResearch::Missing,
             web: web::Web::default(),
+            audiences: BTreeMap::new(),
             casework: casework::Casework::default(),
             captives: Vec::new(),
             questions: questioning::Questions::default(),
@@ -1110,9 +1135,11 @@ impl Campaign {
         {
             return None;
         }
+        let employer = self.employer(plan)?;
         Some(Issue {
-            employer: self.employer(plan)?,
+            employer,
             grade: Grade::on(self.day()),
+            gifts: self.gifts_to(employer),
         })
     }
 
@@ -1434,6 +1461,7 @@ impl Campaign {
         }
         self.advance_research(&mut events);
         self.advance_web(&mut events);
+        self.advance_sharing(&mut events);
         self.advance_questions(&mut events);
         self.advance_casework(&mut events);
         self.hold_captives();

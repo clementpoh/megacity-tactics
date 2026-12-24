@@ -1,4 +1,4 @@
-//! Renders the research page, the case boards, the new gear and the battle markers, to check them by eye:
+//! Renders the research page, sharing a finding, the case boards, the new gear and the battle markers, to check them by eye:
 //!   cargo run -p megacity-tactics --example research_scene -- <output-dir> [city|board|battle] [width height scale]
 
 use bevy::prelude::*;
@@ -56,7 +56,7 @@ fn scene() -> SimState {
     SimState::mission(pump_street_gap(12), 3, battle, 0)
 }
 
-/// A campaign that has met every creature and finished most of its web.
+/// A campaign that answers its calls, has met every creature and finished most of its web.
 fn veteran() -> Campaign {
     use sim::disclosure::Filing;
     let (mut c, _) = Campaign::prototype();
@@ -94,7 +94,8 @@ fn veteran() -> Campaign {
                 !met || c.stoker_intel(d.id).is_some() || case.graft == Some(Graft::Vatborn)
             })
         });
-        if let Some(district) = wanted.map(|d| d.id) {
+        let any = || c.districts().iter().find(|d| c.incident(d.id).is_some());
+        if let Some(district) = wanted.or_else(any).map(|d| d.id) {
             met = true;
             let plan = c.launch(district).expect("an open case");
             let mut report = mission_report(&c.start_operation(plan), plan.context);
@@ -187,7 +188,8 @@ fn main() {
     if city {
         let save = std::env::temp_dir().join(format!("research-scene-{}.json", std::process::id()));
         app.add_plugins(megacity_tactics::results::ResultsPlugin)
-            .add_plugins(megacity_tactics::city::CityPlugin);
+            .add_plugins(megacity_tactics::city::CityPlugin)
+            .insert_resource(megacity_tactics::results::prototype_faction_names());
         megacity_tactics::saves::install(&mut app, save).expect("a new campaign");
         app.add_systems(
             PreUpdate,
@@ -264,6 +266,11 @@ fn drive_city(
         Shot("4-later"),
         Key(KeyCode::ArrowRight),
         Shot("4-later-creatures"),
+        Press("Share"),
+        Press("Pax Mutual"),
+        Shot("9-share"),
+        Press("License it"),
+        Shot("10-shared"),
         Key(KeyCode::Escape),
         Key(KeyCode::ArrowLeft),
         Key(KeyCode::ArrowRight),

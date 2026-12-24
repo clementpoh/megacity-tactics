@@ -53,6 +53,9 @@ impl Milestone {
             | CityEvent::HeatOrganRecovered(_)
             | CityEvent::SampleRecovered { .. }
             | CityEvent::ResearchFiled(_)
+            | CityEvent::FindingSoldOn { .. }
+            | CityEvent::LicencePaid { .. }
+            | CityEvent::LicenceEnded { .. }
             | CityEvent::GraftsKnown { .. }
             | CityEvent::ClueFiled { .. }
             | CityEvent::QuestionAnswered(_)

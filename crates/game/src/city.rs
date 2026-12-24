@@ -510,6 +510,7 @@ fn city_keys(
                     OfficePage::Rooms(_)
                     | OfficePage::Laboratory
                     | OfficePage::Research(_)
+                    | OfficePage::Sharing(..)
                     | OfficePage::Board { .. }
                     | OfficePage::Captives(_)
                     | OfficePage::Statements(_)
@@ -564,6 +565,24 @@ fn city_keys(
             if click == Some(Action::ResearchDesk) {
                 selection.office = OfficePage::Research(hud::Shelf::default());
                 city.refusal = None;
+                return;
+            }
+            if let Some(Action::Sharing(finding)) = click {
+                selection.office = hud::sharing::opening(&city.campaign, finding);
+                city.refusal = None;
+                return;
+            }
+            if let Some(Action::Recipients(finding, faction)) = click {
+                selection.office = OfficePage::Sharing(finding, Some(faction));
+                return;
+            }
+            if let Some(Action::Share(finding, faction, payment)) = click {
+                city.refusal = city.campaign.share(finding, faction, payment).err();
+                if city.refusal.is_none()
+                    && let Some(slot) = save.as_mut()
+                {
+                    slot.share(finding, faction, payment);
+                }
                 return;
             }
             if click == Some(Action::CaseBoard) {
@@ -717,7 +736,7 @@ fn city_keys(
             }
             if next || previous {
                 selection.office = match selection.office {
-                    page @ OfficePage::Laboratory => page,
+                    page @ (OfficePage::Laboratory | OfficePage::Sharing(..)) => page,
                     OfficePage::Research(shelf) => {
                         OfficePage::Research(shelf.other(&city.campaign).unwrap_or(shelf))
                     }
@@ -1180,6 +1199,30 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
             hud::research::name(project),
             hud::research::gives(project)
         ),
+        CityEvent::FindingSoldOn {
+            finding,
+            seller,
+            buyer,
+        } => format!(
+            "{} sold our {} file to {}.",
+            names.name(seller),
+            hud::sharing::name(finding),
+            names.name(buyer)
+        ),
+        CityEvent::LicencePaid {
+            finding,
+            holder,
+            amount,
+        } => format!(
+            "{} paid {amount} funds for the {} licence.",
+            names.name(holder),
+            hud::sharing::name(finding)
+        ),
+        CityEvent::LicenceEnded { finding, holder } => format!(
+            "{} has stopped paying for the {} licence.",
+            names.name(holder),
+            hud::sharing::name(finding)
+        ),
         CityEvent::GraftsKnown { standing } => format!(
             "House Amarant knows about our grafts · Standing {}",
             signed(standing)
@@ -1375,6 +1418,8 @@ pub fn explain(e: CityError) -> &'static str {
         CityError::NotInvented => "the engineers cannot make that yet",
         CityError::NotFit => "only for an agent who is fit for duty and has none yet",
         CityError::NoProject => "that project is not open",
+        CityError::AlreadyShared => "we have already been paid for this finding",
+        CityError::NoTrade => "they will not trade for that",
         CityError::WorkshopClosed => "restore the workshop first",
         CityError::EvidenceBusy => "the evidence office checks one link at a time",
         CityError::NoLink => "that evidence cannot be checked against this question",
@@ -3199,6 +3244,88 @@ mod tests {
         old["version"] = 31.into();
         let mut unknown = journal;
         unknown["history"][0]["Research"] = "S99".into();
+        for broken in [old, unknown] {
+            let file = dir.path().join("broken.json");
+            std::fs::write(&file, broken.to_string()).unwrap();
+            assert!(crate::saves::install(&mut city_app(), file).is_err());
+        }
+    }
+
+    #[test]
+    fn a_shared_finding_survives_a_reload_and_older_journals_refuse_it() {
+        use sim::{
+            city::{Knowledge, LICENCE_DAYS, Payment, RESALE_DAYS},
+            projects::Project,
+            sites::{PAX, SENATE},
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("sharing.json");
+        let campaign = |app: &App| app.world().resource::<CityLayer>().campaign.clone();
+        let mut app = reopened(&path);
+        click(&mut app, Action::Office);
+        click(&mut app, Action::ResearchDesk);
+        click(&mut app, Action::Research(Project::Composites));
+        for _ in 0..Project::Composites.days() {
+            click(&mut app, Action::Wait);
+        }
+        let weave = Knowledge::Project(Project::Composites);
+        click(&mut app, Action::Sharing(weave));
+        click(&mut app, Action::Recipients(weave, SENATE));
+        let text = hud_text(&mut app);
+        assert!(text.contains(&"Ask for favour".to_owned()));
+        assert!(!text.contains(&"Ask for gear".to_owned()), "it makes none");
+        click(&mut app, Action::Recipients(weave, PAX));
+        let text = hud_text(&mut app);
+        for line in [
+            "The gunman on their patrols can wear a composite vest.",
+            "Ask for gear",
+            "License it",
+        ] {
+            assert!(text.contains(&line.to_owned()), "{line}: {text:?}");
+        }
+        assert!(text.iter().any(|t| t.contains("% chance they sell it on")));
+        // A licence pays by the week, and the save keeps count.
+        let licensed = dir.path().join("licensed.json");
+        std::fs::copy(&path, &licensed).unwrap();
+        let mut other = reopened(&licensed);
+        click(&mut other, Action::Office);
+        click(&mut other, Action::ResearchDesk);
+        click(&mut other, Action::Sharing(weave));
+        click(&mut other, Action::Recipients(weave, PAX));
+        click(&mut other, Action::Share(weave, PAX, Payment::Licence));
+        let text = hud_text(&mut other);
+        let line = "holds the licence. Next fee of 3 funds in 7 days.";
+        assert!(text.iter().any(|t| t.ends_with(line)), "{text:?}");
+        click(&mut other, Action::ResearchDesk);
+        for _ in 0..LICENCE_DAYS {
+            click(&mut other, Action::Wait);
+        }
+        assert_eq!(campaign(&reopened(&licensed)), campaign(&other));
+
+        let before = campaign(&app);
+        click(&mut app, Action::Share(weave, PAX, Payment::Funds));
+        let after = campaign(&app);
+        assert_eq!(after.funding(), before.funding() + weave.price());
+        assert!(after.traded(weave));
+        let text = hud_text(&mut app);
+        assert!(text.contains(&"We have had our price for this one.".to_owned()));
+        assert_eq!(campaign(&reopened(&path)), after);
+
+        // Whatever Pax decides, the save decides it the same way.
+        click(&mut app, Action::ResearchDesk);
+        for _ in 0..RESALE_DAYS {
+            click(&mut app, Action::Wait);
+        }
+        assert_eq!(campaign(&reopened(&path)), campaign(&app));
+
+        let journal: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        let share = journal["history"].as_array().unwrap();
+        let share = share.iter().position(|d| d.get("Share").is_some()).unwrap();
+        let mut old = journal.clone();
+        old["version"] = 43.into();
+        let mut unknown = journal;
+        unknown["history"][share]["Share"]["finding"] = "S99".into();
         for broken in [old, unknown] {
             let file = dir.path().join("broken.json");
             std::fs::write(&file, broken.to_string()).unwrap();
