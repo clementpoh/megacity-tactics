@@ -933,7 +933,7 @@ fn a_v30_dispatch_keeps_the_old_issue_through_two_reloads() {
         assert_eq!(city(&game).campaign.mission(), Some(plan));
         let sim = game.world().resource::<BattleSim>();
         assert_eq!(state_hash(sim.state()), hash);
-        assert_eq!(read()["version"], 37);
+        assert_eq!(read()["version"], 38);
     }
 }
 
@@ -990,7 +990,7 @@ fn a_dispatch_keeps_the_patrol_it_was_saved_with() {
         assert_eq!(city(&game).campaign.mission(), Some(old_plan));
         let sim = game.world().resource::<BattleSim>();
         assert_eq!(state_hash(sim.state()), old_hash);
-        assert_eq!(read()["version"], 37);
+        assert_eq!(read()["version"], 38);
     }
 }
 
@@ -1183,7 +1183,7 @@ fn a_version_two_campaign_migrates_only_after_replay_validation() {
     );
     let mut json: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(json["version"], 37);
+    assert_eq!(json["version"], 38);
     assert_eq!(json["active"]["hash"], state_hash(&old_end));
     assert!(!json["terrain"].as_array().unwrap().is_empty());
     json["active"]["hash"] = sim::replay::legacy_state_hash(&old_end).into();
@@ -1418,7 +1418,7 @@ fn clicking_a_bleeding_ally_and_reloading_preserves_the_wake_clock() {
         );
         let journal: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&prior).unwrap()).unwrap();
-        assert_eq!(journal["version"], 37);
+        assert_eq!(journal["version"], 38);
         assert_eq!(journal["active"]["hash"], upgraded_hash);
     }
     old["version"] = 15.into();
@@ -2229,7 +2229,7 @@ fn saves_from_before_campaign_seeds_keep_the_original_one() {
         assert_eq!(city(&game).campaign, expected);
     }
     let json: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(json["version"], 37);
+    assert_eq!(json["version"], 38);
     assert_eq!(json["seed"], sim::city::PROTOTYPE_SEED);
 }
 
@@ -2303,7 +2303,7 @@ fn check_coverage_upgrade(version: u8, seed: u64) {
         journal = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         assert_eq!(journal["seed"], seed);
         assert_eq!(journal["pre_team_days"], 1);
-        assert_eq!(journal["version"], 37);
+        assert_eq!(journal["version"], 38);
     }
     journal["pre_team_days"] = 2.into();
     std::fs::write(&path, journal.to_string()).unwrap();

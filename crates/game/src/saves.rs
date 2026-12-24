@@ -21,13 +21,13 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 37;
+const VERSION: u8 = 38;
 /// First version whose patrols carry their employer's kit (ADR 0022).
 const ISSUED: u8 = 35;
 /// The first journal that can dig below the office.
 const DIGGING: u8 = 34;
-/// The first journal with case boards (ADR 0016). 35 and 36 belong to work merged beside it.
-const BOARDS: u8 = 37;
+/// The first journal with case boards (ADR 0016).
+const BOARDS: u8 = 38;
 /// The first version to store the campaign seed. Earlier saves all used `PROTOTYPE_SEED`.
 const SEEDED: u8 = 19;
 /// The first version to bring captives home. Older reports listed them and let them go.
