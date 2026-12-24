@@ -19,8 +19,6 @@ pub(super) struct Bureau {
     /// Built up since the last payday, in shares of one `WEEK`th.
     wages_due: i32,
     rent_due: i32,
-    /// What each faction has found out about the Bureau's work.
-    known: BTreeMap<FactionId, BTreeSet<Project>>,
 }
 
 /// Where a project would be done.
@@ -225,32 +223,21 @@ impl Campaign {
         }
     }
 
-    /// Whether a faction has seen the results of a project.
-    pub fn knows(&self, faction: FactionId, project: Project) -> bool {
-        let known = self.bureau.known.get(&faction);
-        known.is_some_and(|known| known.contains(&project))
-    }
-
-    fn learns(&mut self, faction: FactionId, project: Project) {
-        self.bureau
-            .known
-            .entry(faction)
-            .or_default()
-            .insert(project);
-    }
-
-    /// Whoever owns the room reads the results of a project finished in it.
+    /// Whoever owns the room reads the results of a project finished in it, with the same
+    /// consequences as a trade. A landlord that finds its own design copied minds as much as
+    /// if someone else had been given it.
     pub(super) fn leak(&mut self, project: Project, events: &mut Vec<CityEvent>) {
         let Some(outpost) = self.bureau.placed.remove(&project) else {
             return;
         };
-        let secrecy = if project.track().is_exposed() {
-            LEAK_SECRECY
+        let landlord = outpost.landlord();
+        let finding = Knowledge::Project(project);
+        if finding.owner() == Some(landlord) {
+            self.add_standing(landlord, EXPOSED_OWNER_STANDING);
         } else {
-            0
-        };
-        self.pressure.leak(secrecy);
-        self.learns(outpost.landlord(), project);
+            self.learns(landlord, finding);
+        }
+        let secrecy = if finding.is_horror() { SALE_SECRECY } else { 0 };
         events.push(CityEvent::FindingLeaked {
             project,
             outpost,
@@ -326,5 +313,53 @@ impl Campaign {
             self.bureau.leases.remove(&outpost);
             events.push(CityEvent::Evicted { outpost, work });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sites::{CAISSON, SENATE};
+
+    fn finish(outpost: Outpost, project: Project) -> (Campaign, Campaign, Vec<CityEvent>) {
+        let (before, _) = Campaign::new(prototype_districts(), 1);
+        let mut after = before.clone();
+        after.place(project, Bench::Leased(outpost));
+        let mut news = Vec::new();
+        after.leak(project, &mut news);
+        (before, after, news)
+    }
+
+    #[test]
+    fn a_leak_costs_what_a_trade_would() {
+        // The Senate's University reads about the horror.
+        let hybrid = Project::ALL
+            .into_iter()
+            .find(|p| Outpost::Annex.takes(p.track()) && p.track().is_exposed())
+            .unwrap();
+        let (before, after, news) = finish(Outpost::Annex, hybrid);
+        assert_eq!(after.secrecy(), before.secrecy() - SALE_SECRECY);
+        assert!(after.knows(SENATE, Knowledge::Project(hybrid)));
+        assert!(!after.takers(Knowledge::Project(hybrid)).contains(&SENATE));
+        assert!(!after.traded(Knowledge::Project(hybrid)));
+        assert!(matches!(
+            news[..],
+            [CityEvent::FindingLeaked {
+                secrecy: SALE_SECRECY,
+                ..
+            }]
+        ));
+    }
+
+    #[test]
+    fn a_landlord_minds_its_own_design_being_copied_under_its_roof() {
+        let plate = Project::PlatePattern;
+        assert_eq!(Knowledge::Project(plate).owner(), Some(CAISSON));
+        let (before, after, _) = finish(Outpost::Workshop, plate);
+        assert_eq!(
+            after.standing(CAISSON),
+            before.standing(CAISSON) + EXPOSED_OWNER_STANDING
+        );
+        assert_eq!(after.secrecy(), before.secrecy());
     }
 }

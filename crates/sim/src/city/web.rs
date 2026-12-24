@@ -17,9 +17,22 @@ pub(super) struct Web {
     done: BTreeSet<Project>,
     /// Items bought from their makers, on top of the first stock.
     bought: BTreeMap<Item, usize>,
-    /// What missions added to the stores, less what they lost. Only items with a fixed
-    /// stock are counted.
+    /// What missions and trades added to the stores, less what missions lost. Only items
+    /// with a fixed stock are counted.
     moved: BTreeMap<Item, i32>,
+}
+
+impl Web {
+    /// Gear that came in without being bought.
+    pub(super) fn receive(&mut self, item: Item, count: u32) {
+        let moved = self.moved.entry(item.stored()).or_default();
+        *moved = moved.saturating_add_unsigned(count);
+    }
+
+    #[cfg(test)]
+    pub(super) fn complete(&mut self, project: Project) {
+        self.done.insert(project);
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

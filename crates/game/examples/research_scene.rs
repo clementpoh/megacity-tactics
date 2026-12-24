@@ -1,4 +1,4 @@
-//! Renders the research page, the case boards, the new gear and the battle markers, to check them by eye:
+//! Renders the research page, sharing a finding, the case boards, the staff and outposts pages, the new gear and the battle markers, to check them by eye:
 //!   cargo run -p megacity-tactics --example research_scene -- <output-dir> [city|board|bureau|battle] [width height scale]
 
 use bevy::prelude::*;
@@ -56,7 +56,7 @@ fn scene() -> SimState {
     SimState::mission(pump_street_gap(12), 3, battle, 0)
 }
 
-/// A campaign that has met all three creatures and finished half of its web.
+/// A campaign that answers its calls, has met all three creatures and finished half of its web.
 fn veteran() -> Campaign {
     let (mut c, _) = Campaign::prototype();
     let mut met = false;
@@ -73,8 +73,7 @@ fn veteran() -> Campaign {
             break;
         }
         let case = c.districts().iter().find(|d| c.incident(d.id).is_some());
-        if let Some(district) = case.map(|d| d.id).filter(|_| !met) {
-            met = true;
+        if let Some(district) = case.map(|d| d.id) {
             let plan = c.launch(district).expect("an open case");
             let mut report = mission_report(&c.start_operation(plan), plan.context);
             report.outcome = Some(Outcome::SquadWon);
@@ -82,8 +81,10 @@ fn veteran() -> Campaign {
             report.soldiers = (plan.lineup.into_iter().flat_map(Lineup::members))
                 .map(|agent| Service::returned(agent, 0, false))
                 .collect();
-            report.encounters =
-                Encounters::from_iter([(Card::Silt, 2), (Card::Window, 1), (Card::Bulwark, 1)]);
+            if !std::mem::replace(&mut met, true) {
+                report.encounters =
+                    Encounters::from_iter([(Card::Silt, 2), (Card::Window, 1), (Card::Bulwark, 1)]);
+            }
             c.debrief(&report).expect("a finished case");
         } else {
             c.wait().expect("no mission");
@@ -183,7 +184,8 @@ fn main() {
     if city {
         let save = std::env::temp_dir().join(format!("research-scene-{}.json", std::process::id()));
         app.add_plugins(megacity_tactics::results::ResultsPlugin)
-            .add_plugins(megacity_tactics::city::CityPlugin);
+            .add_plugins(megacity_tactics::city::CityPlugin)
+            .insert_resource(megacity_tactics::results::prototype_faction_names());
         megacity_tactics::saves::install(&mut app, save).expect("a new campaign");
         app.add_systems(
             PreUpdate,
@@ -260,6 +262,11 @@ fn drive_city(
         Shot("3-under-way"),
         Skip,
         Shot("4-later"),
+        Press("Share"),
+        Press("Pax Mutual"),
+        Shot("7-share"),
+        Press("Ask for gear"),
+        Shot("8-shared"),
         Key(KeyCode::Escape),
         Key(KeyCode::ArrowLeft),
         Key(KeyCode::ArrowRight),

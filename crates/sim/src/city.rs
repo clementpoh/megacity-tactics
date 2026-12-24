@@ -45,6 +45,8 @@ pub use service::{
 };
 mod questioning;
 pub use questioning::*;
+mod sharing;
+pub use sharing::*;
 mod milestones;
 pub use milestones::Milestone;
 mod research;
@@ -322,6 +324,12 @@ pub enum CityEvent {
         outpost: Outpost,
         work: Option<Project>,
     },
+    /// The faction that was given a finding sold it to another.
+    FindingSoldOn {
+        finding: Knowledge,
+        seller: FactionId,
+        buyer: FactionId,
+    },
     /// Evidence for a case board arrived.
     ClueFiled {
         clue: Clue,
@@ -428,6 +436,10 @@ pub enum CityError {
     NotInvented,
     /// The project is finished, under way or not open yet.
     NoProject,
+    /// The Bureau has already been paid for the finding.
+    AlreadyShared,
+    /// That faction will not take the finding, or has nothing to give for it.
+    NoTrade,
     WorkshopClosed,
     /// The evidence office tests one link at a time.
     EvidenceBusy,
@@ -599,6 +611,7 @@ pub struct Campaign {
     heat_research: HeatResearch,
     web: web::Web,
     bureau: bureau::Bureau,
+    audiences: BTreeMap<Knowledge, Audience>,
     casework: casework::Casework,
     captives: Vec<Held>,
     questions: questioning::Questions,
@@ -671,6 +684,7 @@ impl Campaign {
             heat_research: HeatResearch::Missing,
             web: web::Web::default(),
             bureau: bureau::Bureau::default(),
+            audiences: BTreeMap::new(),
             casework: casework::Casework::default(),
             captives: Vec::new(),
             questions: questioning::Questions::default(),
@@ -1126,9 +1140,11 @@ impl Campaign {
         {
             return None;
         }
+        let employer = self.employer(plan)?;
         Some(Issue {
-            employer: self.employer(plan)?,
+            employer,
             grade: Grade::on(self.day()),
+            gifts: self.gifts_to(employer),
         })
     }
 
@@ -1446,6 +1462,7 @@ impl Campaign {
         }
         self.advance_research(&mut events);
         self.advance_web(&mut events);
+        self.advance_sharing(&mut events);
         self.advance_questions(&mut events);
         self.advance_casework(&mut events);
         self.hold_captives();

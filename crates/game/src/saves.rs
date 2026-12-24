@@ -21,7 +21,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 42;
+const VERSION: u8 = 43;
 /// First version whose patrols belong to a named group that keeps its client secret
 /// (ADR 0053).
 const NAMED: u8 = 41;
@@ -46,7 +46,9 @@ const SALVAGE: u8 = 39;
 /// First version with makers, who sell more than belt items and can refuse.
 const MAKERS: u8 = 40;
 /// First version with professionals on the payroll and leased rooms (ADR 0017, 0048).
-const BUREAU: u8 = 42;
+const BUREAU: u8 = 43;
+/// First version in which findings can be shared (ADR 0016).
+const SHARING: u8 = 42;
 /// First version with the research web (ADR 0016).
 const RESEARCH: u8 = 32;
 
@@ -347,6 +349,14 @@ enum SavedUse {
     Silence,
 }
 
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[serde(remote = "sim::city::Payment", rename_all = "snake_case")]
+enum SavedPayment {
+    Funds,
+    Favour,
+    Gear,
+}
+
 #[derive(Serialize, Deserialize)]
 enum Decision {
     ScreenPatients,
@@ -385,6 +395,13 @@ enum Decision {
     /// A leased room, by its code, such as "clinic".
     Lease(String),
     EndLease(String),
+    /// A finding's number, and the faction it went to.
+    Share {
+        finding: String,
+        with: u8,
+        #[serde(rename = "for", with = "SavedPayment")]
+        payment: sim::city::Payment,
+    },
     /// Evidence checked against a question on a case board.
     Link {
         clue: String,
@@ -602,6 +619,20 @@ impl Journal {
                     let id = sim::city::StatementId(*id);
                     if self.version < QUESTIONS || city.campaign.use_statement(id, *how).is_err() {
                         return Err(invalid("invalid use of a statement"));
+                    }
+                    continue;
+                }
+                Decision::Share {
+                    finding,
+                    with,
+                    payment,
+                } => {
+                    let faction = sim::grid::FactionId(*with);
+                    let shared = sim::city::Knowledge::from_code(finding)
+                        .filter(|_| self.version >= SHARING)
+                        .is_some_and(|k| city.campaign.share(k, faction, *payment).is_ok());
+                    if !shared {
+                        return Err(invalid("invalid trade of a finding"));
                     }
                     continue;
                 }
@@ -865,6 +896,18 @@ impl Slot {
     pub fn end_lease(&mut self, outpost: sim::outposts::Outpost) {
         let code = outpost.code().into();
         self.journal.history.push(Decision::EndLease(code));
+    }
+    pub fn share(
+        &mut self,
+        finding: sim::city::Knowledge,
+        faction: sim::grid::FactionId,
+        payment: sim::city::Payment,
+    ) {
+        self.journal.history.push(Decision::Share {
+            finding: finding.code().into(),
+            with: faction.0,
+            payment,
+        });
     }
     pub fn test_link(&mut self, link: sim::city::Link) {
         self.journal.history.push(Decision::Link {

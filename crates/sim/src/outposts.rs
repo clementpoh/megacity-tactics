@@ -14,8 +14,6 @@ pub const LEASE_LIMIT: usize = 2;
 pub const NEARBY_DAYS: u32 = 1;
 /// How many days sooner the clinic has a wounded agent back.
 pub const CLINIC_DAYS: u64 = 1;
-/// Secrecy lost when a landlord sees finished work on horror matter.
-pub const LEAK_SECRECY: u8 = 3;
 /// Secrecy lost for each agent the clinic treats. The House reads its own files.
 pub const PATIENT_SECRECY: u8 = 1;
 /// Standing lost with each landlord when rent leaves the Bureau in debt.

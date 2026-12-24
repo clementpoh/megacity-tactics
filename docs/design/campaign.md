@@ -121,7 +121,7 @@ Open **Staff and outposts** from the ledger. Both are optional, and both send a 
 - The **Caisson workshop** is a second bench for our own projects and copied gear.
 - The **Amarant clinic** has every wounded agent back a day sooner.
 
-An outpost also gives us a day longer to answer new cases in its district. Its landlord reads whatever we finish there, and the clinic keeps notes on its patients at a cost in secrecy. A landlord warns at −3 standing and takes the room back at −6, along with unfinished work. [ADR 0017](../decisions/0017-headquarters-and-outposts.md#amendment-2026-12-24-leases-in-play-proposed-built) has the prices and the reasoning.
+An outpost also gives us a day longer to answer new cases in its district. Its landlord reads whatever we finish there, as if we had traded it but without paying, and the clinic keeps notes on its patients at a cost in secrecy. A landlord warns at −3 standing and takes the room back at −6, along with unfinished work. [ADR 0017](../decisions/0017-headquarters-and-outposts.md#amendment-2026-12-24-leases-in-play-proposed-built) has the prices and the reasoning.
 
 ### Captives
 

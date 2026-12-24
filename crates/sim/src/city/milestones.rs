@@ -57,6 +57,7 @@ impl Milestone {
             | CityEvent::ClinicTreated { .. }
             | CityEvent::Payday { .. }
             | CityEvent::Evicted { .. }
+            | CityEvent::FindingSoldOn { .. }
             | CityEvent::ClueFiled { .. }
             | CityEvent::QuestionAnswered(_)
             | CityEvent::FalseLead { .. }

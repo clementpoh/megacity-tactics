@@ -45,7 +45,7 @@ Clement asked for outposts and staff "in parallel" with other work on 2026-12-24
 - **Two at once.** With three on offer, the player leaves one out.
 - **A cheap start and a running cost.** A deposit costs less than restoring the room at home, and the rent never stops. The Bureau's own room is the better buy in the long run and never leaks.
 - **Home first.** A project goes to an outpost only when headquarters has no bench or no room for it. The research page names the reader before the order is given. Creature studies never leave the Bureau's own laboratory.
-- **Findings leak.** The landlord learns every project finished in its room. Work on horror matter also costs 3 secrecy.
+- **Findings leak.** The landlord learns every project finished in its room, with the same consequences as [a trade](0016-research-structure.md): work on horror matter costs 3 secrecy, the owner of a copied design takes 5 standing off, and the landlord may sell the finding on. The Bureau is not paid, and can no longer sell that finding to the landlord. Caisson takes the same 5 off when its own design is copied in its own workshop.
 - **Rent day.** Rent builds up by the day and is paid every seventh day with the wages. If paying rent leaves the Bureau in debt, each landlord takes 1 standing.
 - **Eviction.** A landlord signs only at 0 standing or better, warns at −3 and takes the room back at −6, the standing at which it also stops selling. Unfinished work there is lost and can be started again. Ending a lease has no fee, and waits for work in the room to finish.
 

@@ -7,7 +7,7 @@ use sim::{
     city::*,
     equipment::Item,
     headquarters::Room,
-    outposts::{LATE_RENT, LEAK_SECRECY, LEASE_LIMIT, NEARBY_DAYS, Outpost, PATIENT_SECRECY},
+    outposts::{LATE_RENT, LEASE_LIMIT, NEARBY_DAYS, Outpost, PATIENT_SECRECY},
     projects::{Project, Track},
     results::{MissionReport, mission_report},
     sites::{CAISSON, SENATE},
@@ -259,9 +259,12 @@ fn a_leased_room_is_a_second_bench_and_its_landlord_reads_the_result() {
         news.extend(c.wait().unwrap());
     }
     assert!(c.researched(Project::Signals) && c.researched(Project::Training));
-    assert!(c.knows(CAISSON, Project::Training));
-    assert!(!c.knows(CAISSON, Project::Signals), "done at home");
-    assert!(!c.knows(SENATE, Project::Training));
+    assert!(c.knows(CAISSON, Knowledge::Project(Project::Training)));
+    assert!(
+        !c.knows(CAISSON, Knowledge::Project(Project::Signals)),
+        "done at home"
+    );
+    assert!(!c.knows(SENATE, Knowledge::Project(Project::Training)));
     assert!(news.contains(&CityEvent::FindingLeaked {
         project: Project::Training,
         outpost: Outpost::Workshop,
@@ -276,7 +279,6 @@ fn creature_studies_never_leave_the_building() {
     for outpost in Outpost::ALL {
         assert!(!outpost.takes(Track::Unknown));
     }
-    const { assert!(LEAK_SECRECY > 0) };
     assert!(Outpost::Annex.takes(Track::Hybrid));
 }
 

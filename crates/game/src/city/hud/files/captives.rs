@@ -121,7 +121,7 @@ impl Layout {
     }
 
     /// A choice on the left, and on the right what it would change.
-    fn alternative(
+    pub(super) fn alternative(
         &self,
         p: &mut ChildSpawnerCommands,
         action: Action,
@@ -457,12 +457,12 @@ fn outcome(c: &Campaign, names: &FactionNames, held: Held, fate: Fate) -> Vec<St
 }
 
 /// Two effects to a line keep the choices readable side by side.
-fn paired(parts: &[String]) -> Vec<String> {
+pub(super) fn paired(parts: &[String]) -> Vec<String> {
     parts.chunks(2).map(|pair| pair.join("  ·  ")).collect()
 }
 
 /// The difference between two campaigns, for the factions named.
-fn changes(
+pub(super) fn changes(
     c: &Campaign,
     after: &Campaign,
     names: &FactionNames,

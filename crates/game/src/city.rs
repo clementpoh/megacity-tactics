@@ -511,6 +511,7 @@ fn city_keys(
                     | OfficePage::Research
                     | OfficePage::Staff(_)
                     | OfficePage::Outposts
+                    | OfficePage::Sharing(..)
                     | OfficePage::Board { .. }
                     | OfficePage::Captives(_)
                     | OfficePage::Statements(_)
@@ -574,6 +575,24 @@ fn city_keys(
             if click == Some(Action::Outposts) {
                 selection.office = OfficePage::Outposts;
                 city.refusal = None;
+                return;
+            }
+            if let Some(Action::Sharing(finding)) = click {
+                selection.office = hud::sharing::opening(&city.campaign, finding);
+                city.refusal = None;
+                return;
+            }
+            if let Some(Action::Recipients(finding, faction)) = click {
+                selection.office = OfficePage::Sharing(finding, Some(faction));
+                return;
+            }
+            if let Some(Action::Share(finding, faction, payment)) = click {
+                city.refusal = city.campaign.share(finding, faction, payment).err();
+                if city.refusal.is_none()
+                    && let Some(slot) = save.as_mut()
+                {
+                    slot.share(finding, faction, payment);
+                }
                 return;
             }
             if click == Some(Action::CaseBoard) {
@@ -725,6 +744,7 @@ fn city_keys(
                 selection.office = match selection.office {
                     page @ (OfficePage::Laboratory
                     | OfficePage::Research
+                    | OfficePage::Sharing(..)
                     | OfficePage::Outposts) => page,
                     OfficePage::Staff(page) => {
                         let count = city.campaign.staff().len();
@@ -1252,6 +1272,16 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
                 hud::research::name(project)
             ))
         ),
+        CityEvent::FindingSoldOn {
+            finding,
+            seller,
+            buyer,
+        } => format!(
+            "{} sold our {} file to {}.",
+            names.name(seller),
+            hud::sharing::name(finding),
+            names.name(buyer)
+        ),
         CityEvent::ClueFiled { clue, district: id } => format!(
             "New evidence from {} · {}. Open the case board at HQ.",
             district(id),
@@ -1442,6 +1472,8 @@ pub fn explain(e: CityError) -> &'static str {
         CityError::LabClosed => "restore the laboratory first",
         CityError::NotInvented => "the engineers cannot make that yet",
         CityError::NoProject => "that project is not open",
+        CityError::AlreadyShared => "we have already been paid for this finding",
+        CityError::NoTrade => "they will not trade for that",
         CityError::WorkshopClosed => "restore the workshop first",
         CityError::EvidenceBusy => "the evidence office checks one link at a time",
         CityError::NoLink => "that evidence cannot be checked against this question",
@@ -3221,6 +3253,69 @@ mod tests {
         old["version"] = 31.into();
         let mut unknown = journal;
         unknown["history"][0]["Research"] = "S99".into();
+        for broken in [old, unknown] {
+            let file = dir.path().join("broken.json");
+            std::fs::write(&file, broken.to_string()).unwrap();
+            assert!(crate::saves::install(&mut city_app(), file).is_err());
+        }
+    }
+
+    #[test]
+    fn a_shared_finding_survives_a_reload_and_older_journals_refuse_it() {
+        use sim::{
+            city::{Knowledge, Payment, RESALE_DAYS},
+            projects::Project,
+            sites::{PAX, SENATE},
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("sharing.json");
+        let campaign = |app: &App| app.world().resource::<CityLayer>().campaign.clone();
+        let mut app = reopened(&path);
+        click(&mut app, Action::Office);
+        click(&mut app, Action::ResearchDesk);
+        click(&mut app, Action::Research(Project::Composites));
+        for _ in 0..Project::Composites.days() {
+            click(&mut app, Action::Wait);
+        }
+        let weave = Knowledge::Project(Project::Composites);
+        click(&mut app, Action::Sharing(weave));
+        click(&mut app, Action::Recipients(weave, SENATE));
+        let text = hud_text(&mut app);
+        assert!(text.contains(&"Ask for favour".to_owned()));
+        assert!(!text.contains(&"Ask for gear".to_owned()), "it makes none");
+        click(&mut app, Action::Recipients(weave, PAX));
+        let text = hud_text(&mut app);
+        for line in [
+            "The gunman on their patrols can wear a composite vest.",
+            "Ask for gear",
+        ] {
+            assert!(text.contains(&line.to_owned()), "{line}: {text:?}");
+        }
+        assert!(text.iter().any(|t| t.contains("% chance they sell it on")));
+        let before = campaign(&app);
+        click(&mut app, Action::Share(weave, PAX, Payment::Funds));
+        let after = campaign(&app);
+        assert_eq!(after.funding(), before.funding() + weave.price());
+        assert!(after.traded(weave));
+        let text = hud_text(&mut app);
+        assert!(text.contains(&"We have been paid for this one.".to_owned()));
+        assert_eq!(campaign(&reopened(&path)), after);
+
+        // Whatever Pax decides, the save decides it the same way.
+        click(&mut app, Action::ResearchDesk);
+        for _ in 0..RESALE_DAYS {
+            click(&mut app, Action::Wait);
+        }
+        assert_eq!(campaign(&reopened(&path)), campaign(&app));
+
+        let journal: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        let share = journal["history"].as_array().unwrap();
+        let share = share.iter().position(|d| d.get("Share").is_some()).unwrap();
+        let mut old = journal.clone();
+        old["version"] = 40.into();
+        let mut unknown = journal;
+        unknown["history"][share]["Share"]["finding"] = "S99".into();
         for broken in [old, unknown] {
             let file = dir.path().join("broken.json");
             std::fs::write(&file, broken.to_string()).unwrap();

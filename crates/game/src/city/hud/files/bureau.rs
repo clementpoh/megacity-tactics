@@ -357,9 +357,20 @@ pub(super) fn reader(c: &Campaign, names: &FactionNames, project: Project) -> Op
     let Ok(sim::city::Bench::Leased(outpost)) = c.bench(project) else {
         return None;
     };
+    let landlord = outpost.landlord();
+    let minds = match sim::city::Knowledge::Project(project).owner() {
+        Some(owner) if owner == landlord => " and sees its own design copied".into(),
+        Some(owner) => format!(" and {} will mind", names.name(owner)),
+        None => String::new(),
+    };
+    let cost = if minds.is_empty() {
+        String::new()
+    } else {
+        format!(". Standing {}", signed(sim::city::EXPOSED_OWNER_STANDING))
+    };
     Some(format!(
-        "Done at the {}, so {} reads the result",
+        "Done at the {}, so {} reads the result{minds}{cost}",
         premises(outpost),
-        names.name(outpost.landlord())
+        names.name(landlord)
     ))
 }

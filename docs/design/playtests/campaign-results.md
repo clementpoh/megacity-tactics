@@ -4,7 +4,7 @@
 
 The navigation and economy reports run from the latest retest back to the original baseline. The separate [squad size study](#four-five-or-six-agents) follows those reports. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
 
-- **2026-12-24** · [Staff and outposts](#staff-and-outposts-on-2026-12-24) · [Losing and capturing gear](#losing-and-capturing-gear-on-2026-12-24) · [Case boards](#case-boards-on-2026-12-24) · [Better equipped patrols](#better-equipped-patrols-on-2026-12-24) · [Research and its armour](#research-and-its-armour-on-2026-12-24) · [Starting vests](#starting-vests-on-2026-12-24)
+- **2026-12-24** · [Staff and outposts](#staff-and-outposts-on-2026-12-24) · [Selling every finding](#selling-every-finding-on-2026-12-24) · [Losing and capturing gear](#losing-and-capturing-gear-on-2026-12-24) · [Case boards](#case-boards-on-2026-12-24) · [Better equipped patrols](#better-equipped-patrols-on-2026-12-24) · [Research and its armour](#research-and-its-armour-on-2026-12-24) · [Starting vests](#starting-vests-on-2026-12-24)
 - **2026-12-23** · [A fleeing crowd](#a-fleeing-crowd-on-2026-12-23) · [One pistol on the patrol](#one-pistol-on-the-patrol-on-2026-12-23) · [Connected campaign](#connected-campaign-on-2026-12-23) · [Campaign recipients](#campaign-recipients-on-2026-12-23)
 - **2026-12-22** · [Filing policies](#filing-policies-on-2026-12-22) · [Field team retest](#field-team-retest-on-2026-12-22) · [Withdrawal and recovery](#withdrawal-and-recovery-on-2026-12-22) · [Matched comparisons](#what-if-the-squad-walks-away) · [Next tests](#recommended-next-tests)
 - **2026-12-21** · [Squad size study](#four-five-or-six-agents) · [Rescue and evacuation](#rescue-and-evacuation-retest-on-2026-12-21) · [Infiltration](#infiltration-return-trips-on-2026-12-21) · [Exits and search](#exit-and-search-retest-on-2026-12-21)
@@ -28,6 +28,18 @@ Each campaign ran for 25 days with the current pacing. `bureau` is compared with
 **The script could not test staff.** With hiring and leasing separated, all the upkeep above was deposits and rent. A script told only to hire managed it in 7 of the 120 campaigns above (Transparent 3, Political 3, Aggressive 1, Discreet none). It spends its first money on rooms and is then in debt on most days, so it never has a fee and a recruit's price together. Staff rules are covered by scenario tests, not by a trial.
 
 **What to watch when a person plays.** If players are as short of money as the script, nobody will reach the Staff page. Then the fees, or the income, are wrong.
+## Selling every finding on 2026-12-24
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../research.md#sharing-a-finding)
+
+Seeds 1–24 ran for 25 days each with the current pacing, 24 × 4 = 96 campaigns that took cases in each group. `sharing` researches exactly as `research` does, and sells each finding for funds on the day it is filed. It never asks for standing or gear.
+
+| | Wins | Defeats | Defeat rate | Projects | Earned | Sold on | In debt at the end |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `research` | 1,989 | 337 | 337 / 2,326 = 14.5% | 164 | 0 | 0 | 73 |
+| `sharing` | 1,990 | 326 | 326 / 2,316 = 14.1% | 178 | 2,000 | 41 | 69 |
+
+**Selling findings helps a little and does not pay for research.** It earned 2,000 / 96 = 21 funds for each campaign, about the fee for one win. The defeats are within chance of each other, so the kit that patrols gained does not show up here. The script finishes fewer than 2 projects a campaign and almost never a creature study or new technology, so this says little about the risks of selling those.
 
 ## Losing and capturing gear on 2026-12-24
 
