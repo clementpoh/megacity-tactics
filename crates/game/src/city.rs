@@ -509,6 +509,7 @@ fn city_keys(
                     | OfficePage::Laboratory
                     | OfficePage::Research
                     | OfficePage::Captives(_)
+                    | OfficePage::Statements(_)
                     | OfficePage::Returnees
                     | OfficePage::Memorial(_)
                     | OfficePage::Catalogue(_)
@@ -564,7 +565,34 @@ fn city_keys(
                 selection.office = OfficePage::Captives(0);
                 return;
             }
+            if click == Some(Action::Statements) {
+                selection.office = OfficePage::Statements(0);
+                city.refusal = None;
+                return;
+            }
+            if let OfficePage::Statements(index) = selection.office {
+                if let Some(Action::UseStatement(id, how)) = click {
+                    city.refusal = city.campaign.use_statement(id, how).err();
+                    if city.refusal.is_none()
+                        && let Some(slot) = save.as_mut()
+                    {
+                        slot.use_statement(id, how);
+                    }
+                }
+                let count = city.campaign.statements().len();
+                selection.office = turn_page(index, count, next, previous)
+                    .map_or(OfficePage::Roster, OfficePage::Statements);
+                return;
+            }
             if let OfficePage::Captives(index) = selection.office {
+                if let Some(Action::Question(id)) = click {
+                    city.refusal = city.campaign.question(id).err();
+                    if city.refusal.is_none()
+                        && let Some(slot) = save.as_mut()
+                    {
+                        slot.question(id);
+                    }
+                }
                 if let Some(Action::Settle(id, fate)) = click {
                     city.refusal = city.campaign.settle_captive(id, fate).err();
                     if city.refusal.is_none()
@@ -574,12 +602,8 @@ fn city_keys(
                     }
                 }
                 let count = city.campaign.captives().len();
-                selection.office = match index {
-                    _ if count == 0 => OfficePage::Roster,
-                    i if next => OfficePage::Captives((i + 1) % count),
-                    i if previous => OfficePage::Captives((i + count - 1) % count),
-                    i => OfficePage::Captives(i.min(count - 1)),
-                };
+                selection.office = turn_page(index, count, next, previous)
+                    .map_or(OfficePage::Roster, OfficePage::Captives);
                 return;
             }
             if selection.office == OfficePage::Returnees {
@@ -976,6 +1000,16 @@ pub fn city_lines(city: &CityLayer, names: &FactionNames) -> Vec<String> {
     lines
 }
 
+/// The page to show after a key or a choice, or `None` once there are none left.
+fn turn_page(index: usize, count: usize, next: bool, previous: bool) -> Option<usize> {
+    let last = count.checked_sub(1)?;
+    Some(match index {
+        i if next => (i + 1) % count,
+        i if previous => (i + last) % count,
+        i => i.min(last),
+    })
+}
+
 fn support_text(support: Support) -> String {
     use sim::disclosure::{PANORAMA_CREDIT, PAX_ASSISTANCE, SENATE_PROTECTION};
     match support {
@@ -1018,6 +1052,12 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
             "{count} captive{} held. Open HQ to decide what becomes of them.",
             if count == 1 { "" } else { "s" }
         ),
+        CityEvent::CaptiveTalked { accused, recipient } => format!(
+            "A captive named {} as the one who hired them. {} would like to see the statement.",
+            names.name(accused),
+            names.name(recipient)
+        ),
+        CityEvent::LiveFindingFiled(finding) => hud::live_finding(finding).into(),
         CityEvent::ReturneesObserved => {
             "06:42 · A second report from Caisson. Read The Returnees at HQ.".into()
         }
@@ -1203,6 +1243,9 @@ pub fn explain(e: CityError) -> &'static str {
     match e {
         CityError::NoCell => "captives need a place · open HQ, Captives",
         CityError::NoCaptive => "that choice is not open for this captive",
+        CityError::NothingToLearn => "there is nothing more to learn from this captive",
+        CityError::StudyFirst => "finish the study of its kind first",
+        CityError::NoStatement => "that is not open for this statement",
         CityError::InvalidCustody => "check the recovered specimen decision",
         CityError::LabClosed => "restore the laboratory first",
         CityError::NotInvented => "the engineers cannot make that yet",
@@ -2394,6 +2437,128 @@ mod tests {
         assert_eq!(campaign(&load()), after);
         click(&mut app, Action::Wait);
         assert_eq!(campaign(&app).day(), after.day() + 1);
+    }
+
+    /// Load `path` as a fresh game would.
+    fn reopened(path: &std::path::Path) -> App {
+        let mut app = city_app();
+        crate::saves::install(&mut app, path.to_owned()).unwrap();
+        app.update();
+        app
+    }
+
+    #[test]
+    fn a_gunman_talks_overnight_and_the_statement_is_used_after_a_reload() {
+        use sim::battle::UnitKind;
+        use sim::city::StatementUse;
+        use sim::equipment::{Item, Secondary, Slot};
+        use sim::headquarters::Room;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("captive.json");
+        let campaign = |a: &App| a.world().resource::<CityLayer>().campaign.clone();
+        let office = |a: &App| a.world().resource::<Selection>().office;
+        let mut app = reopened(&path);
+
+        // Restore Containment, waiting on the map for money and for the crew.
+        for room in [Room::Quarters, Room::Laboratory, Room::Containment] {
+            while campaign(&app).restore(room).is_err() {
+                click(&mut app, Action::Wait);
+            }
+            click(&mut app, Action::Office);
+            click(&mut app, Action::Restore(room));
+            click(&mut app, Action::Back);
+        }
+        while campaign(&app).containment().1 == 0 {
+            click(&mut app, Action::Wait);
+        }
+        for member in campaign(&app).roster().members() {
+            app.world_mut().resource_mut::<Selection>().loadout = Some(member.soldier.id);
+            app.update();
+            click(&mut app, Action::Slot(Slot::Secondary));
+            click(&mut app, Action::Equip(Item::Secondary(Secondary::Baton)));
+        }
+        click(&mut app, Action::Back);
+
+        // Take a gunman alive and file the report.
+        let c = campaign(&app);
+        let open = |i: &usize| c.incident(c.districts()[*i].id).is_some();
+        let district = (0..c.districts().len()).find(open).unwrap();
+        click(&mut app, Action::Select(district));
+        click(&mut app, Action::Launch(district));
+        for _ in 0..20 {
+            app.update();
+        }
+        let plan = campaign(&app).mission().unwrap();
+        let mut battle = app.world_mut().resource_mut::<BattleSim>();
+        win(&mut battle, true);
+        let report = battle.dispatch(plan).unwrap().report().unwrap();
+        app.world_mut().resource_mut::<MissionResults>().0 = Some(report);
+        app.update();
+        click(&mut app, Action::Debrief(Disclosure::Suppress));
+        let c = campaign(&app);
+        let gunman = |h: &sim::city::Held| h.kind == UnitKind::Standard;
+        let index = c.captives().iter().position(gunman).unwrap();
+        let held = c.captives()[index];
+
+        // The camera is still flying home, so pick the campaign up from its save.
+        let mut app = reopened(&path);
+        click(&mut app, Action::Office);
+        click(&mut app, Action::Captives);
+        for _ in 0..index {
+            click(&mut app, Action::Next);
+        }
+        // Until somebody asks, this is an ordinary version 36 save.
+        let mut plain: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        plain["version"] = 36.into();
+        let v36 = dir.path().join("v36.json");
+        std::fs::write(&v36, plain.to_string()).unwrap();
+        for _ in 0..2 {
+            assert_eq!(campaign(&reopened(&v36)), campaign(&app));
+        }
+
+        let question = Action::Question(held.id);
+        assert!(
+            hud_text(&mut app)
+                .iter()
+                .any(|t| t.starts_with("A statement against "))
+        );
+        click(&mut app, question);
+        let text = hud_text(&mut app);
+        assert!(
+            text.iter()
+                .any(|t| t.starts_with("Asking who hired them · 1 day left"))
+        );
+        assert!(text.contains(&"Ends it before we learn anything".to_owned()));
+
+        // The question and the statement both survive a reload.
+        let mut app = reopened(&path);
+        assert_eq!(campaign(&app).questioning(held.id), Some(1));
+        click(&mut app, Action::Wait);
+        let statement = campaign(&app).statements()[0];
+        assert_eq!(Some(statement.accused), held.owner);
+        click(&mut app, Action::Office);
+        click(&mut app, Action::Statements);
+        let text = hud_text(&mut app);
+        assert!(text.iter().any(|t| t.ends_with(" hired gunmen")));
+        let before = campaign(&app);
+        click(
+            &mut app,
+            Action::UseStatement(statement.id, StatementUse::Share),
+        );
+        let after = campaign(&app);
+        assert!(after.statements().is_empty());
+        assert!(after.standing(statement.recipient) > before.standing(statement.recipient));
+        assert_eq!(office(&app), OfficePage::Roster);
+        assert_eq!(campaign(&reopened(&path)), after);
+
+        // Version 36 had belts but no questions, so it could not have held this one.
+        let old = dir.path().join("old.json");
+        let mut journal: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        journal["version"] = 36.into();
+        std::fs::write(&old, journal.to_string()).unwrap();
+        assert!(crate::saves::install(&mut city_app(), old).is_err());
     }
 
     #[test]

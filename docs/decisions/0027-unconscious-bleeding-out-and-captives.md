@@ -186,7 +186,7 @@ Clement (2026-12-23) asked for capture to be built, starting with knocking out a
 - **An unconscious Stoker** neither heals nor vents. It starts again if it wakes.
 - **A plain click never kills an unconscious enemy.** It restrains one within reach. Killing it takes the Melee or shot order from the tile menu.
 - **The mission report lists who was taken alive:** every enemy down when the squad holds the field, restrained or not (section 4). A captive counts as a defeat for the Daybook, and costs its owner nothing in property loss.
-- **Not built:** knocking out civilians (section 6). What happens to captives after the report followed the same day, below.
+- Knocking out civilians (section 6) and what happens to captives after the report both followed, below.
 - Campaign journal 29 and tactical recording 28 add the two orders. An enemy's down state enters the state hash only while it is down, so earlier recordings keep their hashes.
 
 ## Captives after the mission (2026-12-23)
@@ -213,8 +213,44 @@ Clement (2026-12-23) asked for the agreed ideas that were not built yet. This se
 - **Putting a horror down** comes from [research.md](../design/research.md#live-specimens). People cannot be put down.
 - **An unfinished study leaves with its captive.** The retained Vatborn and the first captured Stoker are the laboratory's samples. Returning, ransoming or selling one before its study is filed closes the study. A finished study stays.
 - **The Vatborn's custody question stays in the debrief** ([ADR 0047](0047-vatborn.md)). Taken alive, a Vatborn that is returned there never reaches the cells. One that is kept needs a place like any other captive.
-- **Not built:** interrogations and the second finding from a live specimen, buyers moving toward an ending, trades for gear or research, and breakouts.
+- Interrogations and the second finding from a live specimen [followed](#questioning-captives-and-knocking-out-civilians-2026-12-24).
+- **Not built:** buyers moving toward an ending, trades for gear or research, and breakouts.
 - Campaign journal 30 records each choice. Reports filed under earlier versions keep their results: their captives were listed and let go.
+
+## Questioning captives and knocking out civilians (2026-12-24)
+
+Clement (2026-12-24) asked for the two agreed rules that were still missing, and restated the limit on them: only enemies can be taken home, held, sold or questioned, while a civilian can be knocked out during a mission as deliberate harm and is always released at the end. Sections 5 and 6 did not say how questioning works or what it gives. The rules below fill those gaps. Clement accepted them for now on 2026-12-24. All numbers are placeholders.
+
+### Questioning a person
+
+- **Asking a gunman who hired them** costs one day and nothing else. It needs a restored Containment room, and the gunman has to stay until the day is over. Letting them go first ends it.
+- **The answer is a statement** against the employer, once for each raid, because everyone on a raid was hired for the same job.
+- **A statement is used once, or held.** Showing it to the owner of the raided address earns +4 standing with them and costs −5 with the employer. Selling it back to the employer pays 10 funds, the same as a gunman's ransom, and costs −2 standing. A faction with Reserved terms buys nothing back.
+- **Handing back someone who has talked** earns +2 instead of +4. Their employer knows what they knew.
+
+### Watching a creature alive
+
+- **It is a second stage of the same study.** The study has to be finished and the Laboratory open. It has a study's usual price: 10 funds, one day, 5 spread where the creature was caught and 1 lab exposure. The creature has to stay until it is done. Each kind has one finding, and it is permanent.
+
+| Creature | Finding |
+| --- | --- |
+| Window | Every open case says how many Windows are there, hidden or turned |
+| Silt | Every open case says how many Silt are there |
+| Stoker | Its heat follows the city's power draw: a clue to the tap |
+| Vatborn | A statement against House Amarant, which the Senate would like to see. It works like a gunman's, but showing it also costs 3 secrecy, and Amarant pays 20 to have it back |
+
+- **The Window and Silt findings changed.** The draft named the district of the next case. New cases are only decided on the day they open, so a named district would have been a promise the game could break. A count at each open case is always true and helps choose a squad.
+- **The Bulwark has no finding yet.** The draft command tone makes a Bulwark lose a turn, but only one Bulwark appears in a campaign, so there would be no second one to use it on.
+- Findings say what a creature does and never what it is ([ADR 0051](0051-unexplained-horror.md)).
+
+### Knocking out a civilian
+
+- **Subdue** works on an adjacent civilian: 2 AP with a baton, at the 80% chance a shove has. A hit always knocks them out, since the baton does 3 damage and a civilian has 3 HP. It is offered only in the tile menu, with its price, and never on a plain click.
+- **It is deliberate harm,** charged once a person: 2 scrutiny and 20 base cover-up, as for a shove. A miss harms nobody.
+- **They see nothing while they are down.** They wake after three civilian phases. Bystanders who see the takedown run, as from any other blow.
+- **Restrain** costs 1 AP next to an unconscious civilian, keeps them down until the mission ends and adds no further harm. They are then released, and never reach headquarters. This includes a Window that has not turned.
+
+Campaign journal 37 records questions and statements, and tactical recording 34 the two orders. Earlier saves and recordings have neither, so they replay unchanged.
 
 ## Consequences
 
