@@ -52,7 +52,7 @@ Run the five policies with the same seeds in each variant. These controls only c
 
 ```sh
 mkdir -p playtests
-for variant in team first-out skip-fourth pre-cover pre-teams pre-escape pre-guns pre-unrest pre-loadouts pre-issue research
+for variant in team first-out skip-fourth pre-cover pre-teams pre-escape pre-guns pre-unrest pre-loadouts pre-issue pre-spread research
 do
   cargo run --quiet --release -p sim --example campaign_balance -- 20 25 1 current "$variant" > "playtests/$variant.csv" 2> "playtests/$variant.log" || exit 1
   python3 scripts/summarize_campaign.py < "playtests/$variant.csv" || exit 1
@@ -67,6 +67,7 @@ python3 scripts/test_summarize_campaign.py
 | `skip-fourth` | Wait on days 4, 8, 12 and so on even when a squad and a case are available. Hiring and construction continue. |
 | `pre-escape` | Keep the historical case sequence without the Vatborn escape for the trial horizon. |
 | `research` | Each morning, start every project the Bureau can afford after keeping the price of a recruit, armour first. Then issue the best armour that slows nobody. |
+| `pre-spread` | Start every squad in the old packed block instead of [spaced pairs](../soldiers.md#deployment-size). The other `pre-` variants do the same. |
 | `pre-issue` | Keep one street pistol on every patrol, with nobody already turned, no armed residents and no gear lost or captured ([ADR 0022](../../decisions/0022-enemy-gear-and-procurement.md)). The other `pre-` variants do the same. |
 | `pre-loadouts` | Give every agent the old issue: carbine, knife and baton, with no vest or belt. |
 | `pre-unrest` | The old issue. Keep people standing in a hazard and never count who fled ([ADR 0028](../../decisions/0028-rules-consistency-fixes.md)). The earlier variants do the same. |

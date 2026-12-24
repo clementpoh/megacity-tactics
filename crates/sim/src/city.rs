@@ -241,6 +241,9 @@ pub struct MissionPlan {
     /// Whether the dead drop their gear and the stores feel it (ADR 0024). False for the
     /// opening, a standalone trial, or a dispatch from before this rule.
     pub salvage: bool,
+    /// Whether the squad starts in pairs by turn order (ADR 0037). False for the opening,
+    /// a standalone trial, or a dispatch from before this rule.
+    pub spread: bool,
     pub lineup: Option<Lineup>,
     pub city_seed: u64,
     pub task: Task,
@@ -521,7 +524,7 @@ impl MissionPlan {
     // Install permanent pools and fixtures before district flooding adds spills.
     fn prepare(self, mut state: crate::replay::SimState) -> crate::replay::SimState {
         if let Some(lineup) = self.lineup {
-            state.deploy(lineup)
+            state.deploy_as(lineup, self.spread);
         }
         if self.salvage {
             state.count_gear();
@@ -1049,6 +1052,7 @@ impl Campaign {
             issue: None,
             crew: None,
             salvage: false,
+            spread: false,
             conditions: modern.then(|| self.conditions(district)),
             lineup,
             city_seed: self.city_seed,
@@ -1073,6 +1077,7 @@ impl Campaign {
             Crew::hired(client, plan.context.district_owner, self.day(), plan.seed)
         });
         plan.salvage = true;
+        plan.spread = true;
         self.mission = Some(plan);
         Ok(plan)
     }
@@ -1116,6 +1121,14 @@ impl Campaign {
     pub fn recall_salvage(&mut self) -> Result<MissionPlan, CityError> {
         let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
         plan.salvage = false;
+        Ok(*plan)
+    }
+
+    /// Return the current mission to the packed starting block of journals through v41.
+    /// Call it before the mission starts.
+    pub fn recall_spread(&mut self) -> Result<MissionPlan, CityError> {
+        let plan = self.mission.as_mut().ok_or(CityError::NoMission)?;
+        plan.spread = false;
         Ok(*plan)
     }
 
@@ -1663,6 +1676,7 @@ impl crate::battle::trial::TrialKind {
             issue: None,
             crew: None,
             salvage: false,
+            spread: false,
             conditions: Some(Default::default()),
             lineup: None,
             city_seed: PROTOTYPE_SEED,

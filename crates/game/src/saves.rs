@@ -21,7 +21,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 41;
+const VERSION: u8 = 42;
+/// First version whose squad starts in pairs by turn order (ADR 0037).
+const SPREAD: u8 = 42;
 /// First version whose patrols belong to a named group that keeps its client secret
 /// (ADR 0053).
 const NAMED: u8 = 41;
@@ -91,6 +93,9 @@ struct Attempt {
     /// Whether the dead dropped their gear and the stores felt it. Since v39.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     salvage: bool,
+    /// Whether the squad started in pairs by turn order. Since v42.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    spread: bool,
     layout: Layout,
     start_hash: u64,
     district: u8,
@@ -125,6 +130,7 @@ impl Attempt {
             // The opening keeps the old issue, whatever its lineup holds.
             belts: !plan.is_opening() && plan.lineup.is_some_and(|l| l.has_belts()),
             salvage: plan.salvage,
+            spread: plan.spread,
             layout: Layout::capture(plan.city_seed, sim.start()),
             start_hash: state_hash(sim.start()),
             district: plan.district.0,
@@ -162,6 +168,9 @@ impl Attempt {
         }
         if self.salvage && (version < SALVAGE || !self.loadouts) {
             return Err(invalid("inconsistent salvage rules"));
+        }
+        if self.spread && (version < SPREAD || !self.salvage) {
+            return Err(invalid("inconsistent starting positions"));
         }
         if (self.issued && version < ISSUED) || (self.named && version < NAMED) {
             return Err(invalid("inconsistent patrol rules"));
@@ -244,9 +253,17 @@ impl Attempt {
                 .recall_salvage()
                 .map_err(|_| invalid("invalid dispatch"))?
         };
+        let plan = if self.spread {
+            plan
+        } else {
+            city.campaign
+                .recall_spread()
+                .map_err(|_| invalid("invalid dispatch"))?
+        };
         if plan.issue.is_some() != self.issued
             || plan.crew.is_some() != self.named
             || plan.salvage != self.salvage
+            || plan.spread != self.spread
             || plan.contact.map(|person| person.agent.0) != self.reference
             || plan.stoker.is_some() != self.stoker
             || plan.location.key() != self.site
