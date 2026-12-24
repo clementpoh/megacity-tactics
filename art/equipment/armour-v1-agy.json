@@ -1,0 +1,50 @@
+{
+  "created": "2026-12-24T02:30:04+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.3",
+  "tool": "generate_image",
+  "prompt_file": "art/equipment/armour.txt",
+  "prompt_sha256": "2026e5cd6de7a5852378711091d3354746fda0cbe36d331a51b7d9a09ab75282",
+  "prompt": "Use: item pictures for an equipment screen in a tactical game. Each item is cut out and shown on its own at about 130 pixels wide.\n\nRequest: a sheet of exactly six separate empty garments, one per cell of an even grid of three columns and two rows. Every piece is torso wear issued by the same civic bureau as the armour in Image 1, seen from the front as if worn by an invisible upright person.\n\nSubject, top row from left to right:\n1. A plain dark navy work shirt with a high collar and short sleeves. No armour at all.\n2. A light protective vest: soft navy fabric with two modest ivory chest panels, buckled shoulder straps and small belt pouches. No shoulder guards.\n3. Heavy plate armour: a thick ivory enamel breastplate, a segmented plate over the stomach, big rounded shoulder guards and a raised neck guard. Bulky and much wider than the vest.\nSubject, bottom row from left to right:\n4. A composite vest: close-fitting woven armour in green-grey with a fine diamond weave, slim ivory edging and a single blue clasp. Clearly lighter than plate.\n5. A sealed suit: a smooth pale yellow rubberised jacket with long sleeves, dark cuffs, a wide ring collar, and a row of round clamps down one side.\n6. Bulwark plate: broad overlapping slabs of dark ribbed shell like a beetle's back, bound in brass frames over a navy harness, with one large curved plate across the chest and matching shoulder plates.\n\nComposition: straight front view. Every garment is upright, symmetrical, centred in its cell, the same height as the others, with wide empty space around it. Nothing touches or crosses into another cell. No grid lines, frames, shadows, heads, hands, bodies or hangers. The inside of each collar is dark navy.\n\nFinish: exactly the drawing style of Image 1: clean dark outlines of even weight, flat colours with two or three soft tones of shading, crisp simple shapes that stay readable when small.\n\nLight and palette: even front light. The background is one perfectly flat pure magenta (255, 0, 255) with no gradient, and no item contains magenta, pink or purple.\n\nExclude: letters, numbers, logos, labels, medals, people, extra items.\n\nOutput: one image, 4:3.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/squad-sheet-v1-agy.jpg",
+      "role": "style and palette reference",
+      "sha256": "df5349839980a13e93893387dba1f69371e8200f8f829502f53d3c8ebd4852a4",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "214e4eb70feb0965e1292956a8d90108456cc69c",
+    "branch": "equipment-art",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/equipment/armour-v1-agy.jpg",
+    "sha256": "57c5d922a26aa6ace943b0993a2bdec402af0d52195ee83ff3ed744bbd252cc8",
+    "width": 1152,
+    "height": 864,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "6e79d65a-23f1-46c7-b053-728470d05718",
+    "denied_actions": null,
+    "reply": "Generating image...\n/Users/cpoh/.gemini/antigravity-cli/brain/6e79d65a-23f1-46c7-b053-728470d05718/civic_bureau_torso_items_1798079450610.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/6e79d65a-23f1-46c7-b053-728470d05718/civic_bureau_torso_items_1798079450610.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "created": "2026-12-24T02:30:04+00:00",
+  "status": "generated study, not reviewed",
+  "generator": "Antigravity CLI 1.6.3",
+  "tool": "generate_image",
+  "prompt_file": "art/equipment/kit.txt",
+  "prompt_sha256": "fdabb781e4f5bba043466b5c2ee5005c3282c448e2f3467c592e3fc407088824",
+  "prompt": "Use: item pictures for an equipment screen in a tactical game. Each item is cut out and shown on its own at about 130 pixels wide.\n\nRequest: a sheet of exactly eight separate pieces of field kit, one per cell of an even grid of four columns and two rows. Every piece is issued by the same civic bureau as the armour in Image 1.\n\nSubject, top row from left to right:\n1. A compact carbine: ivory enamel body over a blue-grey housing, short barrel, straight magazine, small blue sight on top, stubby stock.\n2. A long marksman rifle: the same ivory and blue-grey family, but clearly longer and slimmer, with a long thin barrel, a large telescopic sight and a folded two-leg stand under the barrel.\n3. A plain service pistol: ivory slide, blue-grey grip.\n4. The same service pistol with a thick dark cylindrical suppressor on the barrel, as long as the slide.\nSubject, bottom row from left to right:\n5. A sturdy field knife with a single-edged steel blade and a dark ribbed grip.\n6. A stun baton: a dark grip, a ribbed ivory shaft and two short metal prongs at the tip with a small blue glow between them.\n7. A steam canister: a fat hand-thrown metal cylinder with a ring pull, a lever and a band of round vent holes, pale blue body with ivory caps.\n8. A breaching charge: a flat square ochre slab with two dark straps, four corner suction feet and a small round timer dial with a pointer and no marks.\n\nComposition: strict side view for the four guns, the knife and the baton, all pointing right and lying level. Front view for the canister and the charge. Each piece is centred in its cell, fills most of the cell's width, and has wide empty space around it. Nothing touches or crosses into another cell. No grid lines, frames, shadows on the ground, hands or people.\n\nFinish: exactly the drawing style of Image 1: clean dark outlines of even weight, flat colours with two or three soft tones of shading, crisp simple shapes that stay readable when small.\n\nLight and palette: even front light. Warm ivory, blue-grey, dark navy, steel, touches of sky blue. The background is one perfectly flat pure magenta (255, 0, 255) with no gradient, and no item contains magenta, pink or purple.\n\nExclude: letters, numbers, logos, labels, crosshairs, muzzle flash, bullets, real-world brand shapes, extra items.\n\nOutput: one wide image, 16:9.\n",
+  "inputs": [
+    {
+      "image": 1,
+      "path": "art/concepts/squad-sheet-v1-agy.jpg",
+      "role": "style and palette reference",
+      "sha256": "df5349839980a13e93893387dba1f69371e8200f8f829502f53d3c8ebd4852a4",
+      "width": 1344,
+      "height": 756,
+      "format": "JPEG"
+    }
+  ],
+  "agy_args": [
+    "-p",
+    "<instruction>",
+    "--output-format",
+    "json"
+  ],
+  "repo": {
+    "commit": "214e4eb70feb0965e1292956a8d90108456cc69c",
+    "branch": "equipment-art",
+    "dirty": true
+  },
+  "output": {
+    "path": "art/equipment/kit-v1-agy.jpg",
+    "sha256": "0b7bba2b6b927791967eb567ae8a4074d569a08d2ea0d4917652ee3de62932f2",
+    "width": 1344,
+    "height": 756,
+    "format": "JPEG"
+  },
+  "agy": {
+    "exit": 0,
+    "status": "SUCCESS",
+    "conversation": "75d8e89e-0220-4b93-a202-ad221bbf33fa",
+    "denied_actions": null,
+    "reply": "\n\n/Users/cpoh/.gemini/antigravity-cli/brain/75d8e89e-0220-4b93-a202-ad221bbf33fa/field_kit_sheet_1798079445653.jpg\n",
+    "source_file": "/Users/cpoh/.gemini/antigravity-cli/brain/75d8e89e-0220-4b93-a202-ad221bbf33fa/field_kit_sheet_1798079445653.jpg",
+    "extra_images": null,
+    "prompt_found_verbatim": true,
+    "image_model": "not reported by agy",
+    "watermark": "not checked; look at the corners"
+  }
+}

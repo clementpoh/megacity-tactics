@@ -1,0 +1,22 @@
+Use: a full-length figure on an equipment screen in a tactical game. Each figure is cut out and shown on its own at about 300 pixels high.
+
+Request: a sheet of exactly six full-length figures of the same field agent, standing side by side in one row, evenly spaced. Every figure has the same body, height, pose, helmet, trousers, knee pads and boots as the blue-helmeted agent at the top left of Image 1, with the visor down. Only the torso garment changes, and each one is taken from Image 2.
+
+Subject, from left to right, the torso garment:
+1. The plain navy work shirt.
+2. The light vest with two ivory chest panels.
+3. The heavy ivory plate armour with big shoulder guards.
+4. The green-grey woven vest with ivory edging and a blue clasp.
+5. The pale yellow sealed jacket with a wide ring collar and long sleeves.
+6. The dark ribbed shell armour bound in brass.
+All six hold the same short carbine from the top left of Image 3 in both gloved hands, across the body at waist height, pointing down to the lower left, below the chest so the garment stays visible.
+
+Composition: straight front view, all six the same size with their feet on one line, each figure filling almost the full height. Wide empty space between figures. Nothing touches or overlaps a neighbour. No ground, shadows or frames.
+
+Finish: exactly the drawing style of Image 1: clean dark outlines of even weight, flat colours with two or three soft tones of shading.
+
+Light and palette: even front light. The background is one perfectly flat pure magenta (255, 0, 255) with no gradient, and no figure contains magenta, pink or purple.
+
+Exclude: letters, numbers, logos, labels, medals, muzzle flash, extra weapons, extra limbs or fingers, extra figures.
+
+Output: one wide image, 16:9.

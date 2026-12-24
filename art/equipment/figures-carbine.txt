@@ -1,0 +1,11 @@
+Use: a corrected version of the sheet in Image 1, for a full-length figure on an equipment screen in a tactical game.
+
+Request: repaint Image 1 with exactly two changes.
+1. The gun. All six figures hold the same gun, the short carbine in Image 2, in the same two gloved hands, across the body at waist height, pointing down to the lower right. It has a thick ivory box shell, a fat short dark barrel, a small low sight and a blue-grey stock. It has no telescope. It is identical in all six.
+2. The arms. No skin shows anywhere. Every figure wears full-length dark navy sleeves under the garment, down to dark gloves. The yellow jacket keeps its own long yellow sleeves.
+
+Keep exactly as they are in Image 1: the six figures, their order, size, position, pose, helmets with the visor down, torso garments, trousers, knee pads and boots, the drawing style, and the perfectly flat pure magenta (255, 0, 255) background. Leave a clear strip of magenta between neighbours.
+
+Exclude: bare skin, letters, numbers, logos, extra weapons, extra limbs or fingers, extra figures, shadows on the ground.
+
+Output: one wide image, 16:9.
