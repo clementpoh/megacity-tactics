@@ -1228,7 +1228,7 @@ mod tests {
             "Workshop",
             "Laboratory",
             "Containment",
-            "Archive",
+            "Caretaker",
         ] {
             let mut app = city_app();
             let before = app.world().resource::<CityLayer>().campaign.clone();
@@ -1244,7 +1244,7 @@ mod tests {
                 hud_text(&mut app).iter().any(|text| text.starts_with(room)),
                 "{room}"
             );
-            if room == "Archive" {
+            if room == "Caretaker" {
                 let world = app.world_mut();
                 assert!(
                     !world
