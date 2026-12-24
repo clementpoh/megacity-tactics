@@ -129,6 +129,7 @@ impl Campaign {
         .saturating_add(self.held_exposure())
         .saturating_add(self.question_exposure())
         .saturating_add(self.web_exposure())
+        .saturating_add(self.false_lead_exposure())
     }
 
     pub fn vatborn_research(&self) -> Research {

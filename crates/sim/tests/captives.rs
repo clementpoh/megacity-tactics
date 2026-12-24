@@ -584,6 +584,41 @@ fn watching_a_live_creature_is_a_second_stage_of_its_study() {
     assert!(c.learned(LiveFinding::Window), "findings are permanent");
 }
 
+/// The case boards read the finding instead of storing a copy (ADR 0016).
+#[test]
+fn a_watched_stoker_is_evidence_about_the_power_draw() {
+    use sim::boards::{Clue, Thread};
+    let mut c = with_containment();
+    let stoker = |c: &Campaign| {
+        let mut ids = c.districts().iter().map(|d| d.id);
+        ids.find(|&d| c.stoker_intel(d).is_some() && c.closed_for(d).is_none())
+    };
+    let source = loop {
+        match stoker(&c) {
+            Some(d) => break d,
+            None => c.wait().unwrap(),
+        };
+    };
+    let plan = c.launch(source).unwrap();
+    c.debrief(&report(&plan, &[STOKER])).unwrap();
+    while c.study_heat_organ().is_err() {
+        c.wait().unwrap();
+    }
+    c.wait().unwrap();
+    while c.question(first(&c).id).is_err() {
+        c.wait().unwrap();
+    }
+    let clue = (Clue::LiveStoker, source);
+    assert!(
+        !c.evidence().contains(&clue),
+        "nobody has finished watching"
+    );
+    c.wait().unwrap();
+    c.settle_captive(first(&c).id, Fate::PutDown).unwrap();
+    assert!(c.evidence().contains(&clue));
+    assert_eq!(Clue::LiveStoker.answers(), Some(Thread::Demand));
+}
+
 #[test]
 fn a_watched_window_counts_the_others_at_each_open_case() {
     let mut c = studied_window();

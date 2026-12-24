@@ -26,6 +26,8 @@ const VERSION: u8 = 39;
 const ISSUED: u8 = 35;
 /// The first journal that can dig below the office.
 const DIGGING: u8 = 34;
+/// The first journal with case boards (ADR 0016).
+const BOARDS: u8 = 38;
 /// The first version to store the campaign seed. Earlier saves all used `PROTOTYPE_SEED`.
 const SEEDED: u8 = 19;
 /// The first version to bring captives home. Older reports listed them and let them go.
@@ -36,7 +38,7 @@ const QUESTIONS: u8 = 37;
 const LOADOUTS: u8 = 31;
 /// First version with belt items, and with buying more of them (ADR 0024).
 const BELTS: u8 = 36;
-/// The first version whose missions can cost the Bureau gear. An open branch took 38.
+/// The first version whose missions can cost the Bureau gear.
 const SALVAGE: u8 = 39;
 /// First version with the research web (ADR 0016).
 const RESEARCH: u8 = 32;
@@ -355,6 +357,11 @@ enum Decision {
     Buy(String),
     /// A project's number in the research web, such as "S3".
     Research(String),
+    /// Evidence checked against a question on a case board.
+    Link {
+        clue: String,
+        thread: String,
+    },
     Recruit(u64),
     SenateAid(u64),
     LegacyWait,
@@ -632,6 +639,19 @@ impl Journal {
                         .map_err(|_| invalid("invalid research order"))?;
                     continue;
                 }
+                Decision::Link { clue, thread } => {
+                    let clue = sim::boards::Clue::from_code(clue);
+                    let thread = sim::boards::Thread::from_code(thread);
+                    let link = clue
+                        .zip(thread)
+                        .filter(|_| self.version >= BOARDS)
+                        .map(|(clue, thread)| sim::city::Link { clue, thread })
+                        .ok_or_else(|| invalid("unknown case board link"))?;
+                    city.campaign
+                        .test_link(link)
+                        .map_err(|_| invalid("invalid case board link"))?;
+                    continue;
+                }
                 Decision::Recruit(id) | Decision::SenateAid(id) => {
                     if aid != city.campaign.aid_available()
                         || (aid && self.version < 7)
@@ -756,6 +776,12 @@ impl Slot {
     pub fn research(&mut self, project: sim::projects::Project) {
         let code = project.code().into();
         self.journal.history.push(Decision::Research(code));
+    }
+    pub fn test_link(&mut self, link: sim::city::Link) {
+        self.journal.history.push(Decision::Link {
+            clue: link.clue.code(),
+            thread: link.thread.code().into(),
+        });
     }
     pub fn wait(&mut self) {
         self.journal.history.push(Decision::Wait);

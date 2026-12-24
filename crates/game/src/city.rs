@@ -509,6 +509,7 @@ fn city_keys(
                     OfficePage::Rooms(_)
                     | OfficePage::Laboratory
                     | OfficePage::Research
+                    | OfficePage::Board { .. }
                     | OfficePage::Captives(_)
                     | OfficePage::Statements(_)
                     | OfficePage::Returnees
@@ -539,6 +540,7 @@ fn city_keys(
                         Desk::Staff => selection.office = OfficePage::Knacks,
                         Desk::Restoration => selection.office = OfficePage::Roster,
                         Desk::Lab => selection.office = OfficePage::Laboratory,
+                        Desk::Board => selection.office = hud::board::opening(&city.campaign),
                         Desk::Captives => selection.office = OfficePage::Captives(0),
                         Desk::Catalogue => {
                             let topic = city.bookmarks.opening(&city.campaign);
@@ -560,6 +562,53 @@ fn city_keys(
             if click == Some(Action::ResearchDesk) {
                 selection.office = OfficePage::Research;
                 city.refusal = None;
+                return;
+            }
+            if click == Some(Action::CaseBoard) {
+                selection.office = hud::board::opening(&city.campaign);
+                city.refusal = None;
+                return;
+            }
+            if let OfficePage::Board {
+                board,
+                question,
+                page,
+            } = selection.office
+                && click != Some(Action::Wait)
+            {
+                let threads = board.threads();
+                let step = |n: usize| (question + n) % threads.len();
+                let (mut chosen, mut shown) = (question, page);
+                match click {
+                    Some(Action::Board(other)) => {
+                        selection.office = OfficePage::Board {
+                            board: other,
+                            question: 0,
+                            page: 0,
+                        };
+                        return;
+                    }
+                    Some(Action::Thread(thread)) => {
+                        chosen = threads.iter().position(|&t| t == thread).unwrap_or(0);
+                    }
+                    Some(Action::MoreEvidence) => shown += 1,
+                    Some(Action::TestLink(link)) => {
+                        city.refusal = city.campaign.test_link(link).err();
+                        if city.refusal.is_none()
+                            && let Some(slot) = save.as_mut()
+                        {
+                            slot.test_link(link);
+                        }
+                    }
+                    _ if next => chosen = step(1),
+                    _ if previous => chosen = step(threads.len() - 1),
+                    _ => {}
+                }
+                selection.office = OfficePage::Board {
+                    board,
+                    question: chosen,
+                    page: shown,
+                };
                 return;
             }
             if click == Some(Action::Captives) {
@@ -1114,6 +1163,29 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
             hud::research::name(project),
             hud::research::gives(project)
         ),
+        CityEvent::ClueFiled { clue, district: id } => format!(
+            "New evidence from {} · {}. Open the case board at HQ.",
+            district(id),
+            hud::board::evidence(clue).0
+        ),
+        CityEvent::QuestionAnswered(link) => format!(
+            "{} {}",
+            hud::board::question(link.thread),
+            hud::board::finding(link.thread)
+        ),
+        CityEvent::FalseLead { link, district: id } => format!(
+            "{} does not answer “{}” Our enquiries were noticed. {} spread +{}, lab exposure +{}.",
+            hud::board::evidence(link.clue).0,
+            hud::board::question(link.thread),
+            district(id),
+            sim::boards::FALSE_LEAD_SPREAD,
+            sim::boards::FALSE_LEAD_EXPOSURE
+        ),
+        CityEvent::BoardFinished(board) => format!(
+            "{} {}",
+            hud::board::title(board),
+            hud::board::conclusion(board)
+        ),
         CityEvent::HeatOrganRecovered(id) => format!(
             "Stoker sample recovered in {}. Open HQ to study the heat organ.",
             district(id)
@@ -1282,6 +1354,8 @@ pub fn explain(e: CityError) -> &'static str {
         CityError::NotInvented => "the engineers cannot make that yet",
         CityError::NoProject => "that project is not open",
         CityError::WorkshopClosed => "restore the workshop first",
+        CityError::EvidenceBusy => "the evidence office checks one link at a time",
+        CityError::NoLink => "that evidence cannot be checked against this question",
         CityError::EngineersBusy => "the engineers finish one project at a time",
         CityError::NoSample => "no unstudied sample available",
         CityError::OutOfStock => "none left in the stores",
@@ -2977,6 +3051,88 @@ mod tests {
         old["version"] = 31.into();
         let mut unknown = journal;
         unknown["history"][0]["Research"] = "S99".into();
+        for broken in [old, unknown] {
+            let file = dir.path().join("broken.json");
+            std::fs::write(&file, broken.to_string()).unwrap();
+            assert!(crate::saves::install(&mut city_app(), file).is_err());
+        }
+    }
+
+    #[test]
+    fn case_board_links_survive_a_reload_and_older_journals_refuse_them() {
+        use sim::{
+            boards::{Board, POST_INTERVAL},
+            city::Link,
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("board.json");
+        let load = || {
+            let mut app = city_app();
+            crate::saves::install(&mut app, path.clone()).unwrap();
+            app.update();
+            app
+        };
+        let campaign = |game: &App| game.world().resource::<CityLayer>().campaign.clone();
+        let office = |game: &App| game.world().resource::<Selection>().office;
+        let offers = |game: &mut App, action: Action| {
+            let world = game.world_mut();
+            world.query::<&Action>().iter(world).any(|a| *a == action)
+        };
+        let mut app = load();
+        // The post brings the first document to a Bureau that never answers a call.
+        while campaign(&app).day() < POST_INTERVAL {
+            click(&mut app, Action::Wait);
+        }
+        let (clue, _) = campaign(&app).evidence()[0];
+        let right = Link {
+            clue,
+            thread: clue.answers().unwrap(),
+        };
+        let threads = Board::Source.threads();
+        let wrong = threads.into_iter().find(|&t| t != right.thread).unwrap();
+        let wrong = Link {
+            clue,
+            thread: wrong,
+        };
+        click(&mut app, Action::Office);
+        click(&mut app, Action::CaseBoard);
+        click(&mut app, Action::Thread(wrong.thread));
+        assert!(offers(&mut app, Action::TestLink(wrong)));
+        assert!(!offers(&mut app, Action::TestLink(right)));
+        click(&mut app, Action::TestLink(wrong));
+        assert!(!offers(&mut app, Action::TestLink(wrong)), "being checked");
+        assert_eq!(campaign(&load()), campaign(&app));
+        click(&mut app, Action::Wait);
+        assert!(campaign(&app).is_false_lead(wrong));
+        assert!(matches!(office(&app), OfficePage::Board { .. }));
+
+        // The arrow keys walk down the questions.
+        let first = office(&app);
+        let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
+        keys.press(Bind::Next.default_key());
+        app.update();
+        let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
+        keys.reset_all();
+        assert_ne!(office(&app), first);
+        click(&mut app, Action::Thread(right.thread));
+        click(&mut app, Action::TestLink(right));
+        click(&mut app, Action::Wait);
+        assert_eq!(campaign(&app).answer(right.thread), Some(clue));
+        assert_eq!(campaign(&load()), campaign(&app));
+        click(&mut app, Action::Back);
+        assert_eq!(office(&app), OfficePage::Roster);
+
+        let journal: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        let position = journal["history"].as_array().unwrap();
+        let link = position
+            .iter()
+            .position(|d| d.get("Link").is_some())
+            .unwrap();
+        let mut old = journal.clone();
+        old["version"] = 37.into();
+        let mut unknown = journal;
+        unknown["history"][link]["Link"]["clue"] = "record:nothing".into();
         for broken in [old, unknown] {
             let file = dir.path().join("broken.json");
             std::fs::write(&file, broken.to_string()).unwrap();

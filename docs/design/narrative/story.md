@@ -217,7 +217,7 @@ Provisional: agreed in principle, details to refine.
 
 ### Research structure
 
-Provisional, agreed 2026-12-12 (ADR 0016). Day-to-day research is an evidence-driven web: beyond a set of human starting projects, projects appear when the agency acquires faction tech or recovers evidence, not from a fixed tree. Proposed: the three revelations that move the acts could be case boards, so the big story moments feel like detective work while the routine lab queue stays a plain list. The boards need playtesting before they are adopted.
+Provisional, agreed 2026-12-12 (ADR 0016). Day-to-day research is an evidence-driven web: beyond a set of human starting projects, projects appear when the agency acquires faction tech or recovers evidence, not from a fixed tree. The three revelations that move the acts are [case boards](../research.md#case-boards), so the big story moments feel like detective work while the routine lab queue stays a plain list. They are playable and stay proposed until playtested.
 
 In the full design the [six starting projects](../research.md#starting-projects-6) and [first archive stage](../research.md#the-archive-4) give the lab work before evidence arrives. These projects would cost time and money. Forensics could also flag false leads if case boards are adopted.
 
@@ -234,7 +234,7 @@ The [gear ownership table](../research.md#who-owns-which-gear) ties conventional
 
 **Hybrid examples.** Placeholders that show the intended verbs: clouding witnesses' memories (the start of memory-dampening, which Blind it needs), walking through paired doors, the agency's own power cell (ends the Wellspring dependency), and last a replacement Veil source (one route to Sever). The archive's final stage gives the restored founding plant's schematics, the other route to Sever.
 
-**Revelation case boards (proposed, not yet accepted).** Three always-visible projects would gate the acts: the one source (act 1 to 2), the Wellspring link (the act 2 turn) and what happened outside (act 3). Each is a small board of about 5 to 8 slots.
+**Revelation case boards (playable, not yet accepted).** The list below is the original proposal. [Case boards](../research.md#case-boards) says what was built and [ADR 0016](../../decisions/0016-research-structure.md#implementation-note-2026-12-24-case-boards) what was left out. Three projects gate the acts: the one source (act 1 to 2), the Wellspring link (the act 2 turn) and what happened outside (act 3). Each is a small board of about 5 to 8 slots.
 
 - The player fills slots with specific evidence from research and missions, and links them. A correct link fills the board; a full board finishes the revelation and advances the act. Each full board leaves one piece of evidence that fits no slot, and it stays pinned at the edge for the rest of the campaign.
 - A wrong link is a false lead: it costs researcher time and exposure, and can send the squad on a bad mission.
