@@ -76,9 +76,9 @@ Allow medical observation, restricted headquarters work, investigation at the la
 
 A former colleague might appear at another search in an old Bureau coat. Recognition depends on who is present and what they remember. A former technician could operate a familiar lift. An orderly might try to take another missing person away. A survivor on the squad can try to reach them. Let the player pursue, let them go or recover them alive when possible.
 
-The [missing founder](narrative/campaign-structure.md#tomas-and-the-finale) returns as an opponent. Leave his diagnosis open. A rescued [inspector](opening-chapter.md#the-missing-inspector) can describe what Tomas did. Neither opposition nor a familiar gesture proves an active connection.
+One of the workers missing since the first mission [returns changed](narrative/campaign-structure.md#the-changed-worker-and-the-finale) (agreed, not built; the playable version uses Tomas). They keep their habits and never explain them. A rescued [inspector](opening-chapter.md#the-missing-inspector) can describe someone holding the door. A familiar gesture alone does not prove an active connection.
 
-**Treatment and allegiance.** Ordinary agents who complete reclamation and rehabilitation can return to duty. If Tomas has an active connection, the same treatment can sever it. He may recognise every colleague and still refuse to serve. Foreshadow his reasons through his actions and testimony. Report clinical success and his decision separately. Never apply a hidden refusal chance to other recovered agents.
+**Treatment and allegiance.** Agents who complete reclamation and rehabilitation can return to duty. Never apply a hidden refusal chance to a recovered agent. Whether the same treatment can restore the changed worker, and what they would remember, is open.
 
 Maintain continuity through escape, identification, capture and treatment. Never script an escape after the player secured a captive. Never resurrect a confirmed casualty. Reserve the elaborate behaviour for particular people rather than changing the ordinary Window roster.
 

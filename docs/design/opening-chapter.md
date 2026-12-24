@@ -1,6 +1,6 @@
 # Chapter one — The Morning Shift
 
-[Design guide](README.md) · [Playable study](#playable-orchard-row-study) · [Civilian rescue](tactical.md#civilian-harm) · [Founders](#the-founding-squad) · [Missing inspector](#the-missing-inspector)
+[Design guide](README.md) · [Playable study](#playable-orchard-row-study) · [Civilian rescue](tactical.md#civilian-harm) · [Founders](#the-founding-squad) · [Missing inspector](#the-missing-inspector) · [The changed worker](#the-changed-worker)
 
 *Campaign outline for a first playtest. [ADR 0039](../decisions/0039-founding-squad-and-recovery.md) records the agreed direction. The script, routes, names, timings and subsequent case order are drafts. New Campaign starts the connected opening.*
 
@@ -15,6 +15,24 @@
 > They signed out my lift key. I collected it from the hook myself this morning. The key was still warm.
 
 By the end of the chapter the player should know a place in Daymark, recognise someone who is missing and have made a decision about who gets to know what happened. Leave the explanation of the sleeper and the Bureau's old charter for later.
+
+## The changed worker
+
+**Agreed 2026-12-24, not built** ([ADR 0054](../decisions/0054-changed-worker.md)). The next version of this chapter takes no founder. The rest of this page describes the playable version, where Tomas disappears in the lift. The new lines below are drafts.
+
+One of the five missing workers comes back changed. Each campaign casts Silva, Yip or Bell. Okoro and Das stay as the two who can be rescued.
+
+| Scene | Playable now | Next version |
+| --- | --- | --- |
+| [The empty lift](#2-the-empty-lift) | Tomas rides down and vanishes. Five agents search. | Tomas taps twice and the car comes up empty. He stays with the team and all six search. The lift stops responding. |
+| [Okoro's testimony](#the-missing-inspector) | "Tomas held the door for me." | "Someone held the door. I didn't look back." |
+| [Two Taps](#two-taps) | Ren or the lift log identifies Tomas. | The lift log identifies the worker. The signal, the ledger and holding the lift work as before. |
+| [The Third Shift](#below--the-third-shift) | A captive Tomas volunteers the gate code. If free, he opens the gate and later takes the roll. | A captive worker's badge opens the gate. If free, the worker opens the gate and later takes the roll. |
+| Headquarters | Tomas has a missing-person record and an empty bunk. | The worker's entry among the five names carries the sightings, evidence and custody. |
+
+**How they behave.** They tap twice, hold doors open for people and clock in at 06:42. They never say what they want or why. Show the next action on the map, as the current countdown does, so the player can plan around it. Plant the habits in the first mission. The lift recording already has a worker tapping twice.
+
+**What stays.** All five names, the 06:42 register, both rescues, [The Returnees](#the-returnees) and [The Early Ward](#the-early-ward). A campaign already started keeps the Tomas version.
 
 ## Which opening can I play?
 
@@ -120,7 +138,7 @@ Hand-select the six founders from the [same character system](personnel.md#the-f
 
 Show these moments where the action happens. Any agent can examine the log or assist a bystander. If the named agent is elsewhere, show the relevant fact in the case file. Never require a particular speaker to survive. The director issues orders through the Bureau and has no scripted reaction.
 
-**One scripted disappearance.** Six founders arrive. Tomas goes missing before the first rescue order. Every subsequent squad loss is avoidable. His [later opposition](narrative/campaign-structure.md#tomas-and-the-finale) can last into the finale. Whether he ever rejoins the Bureau remains open.
+**One scripted disappearance (playable now, [to be removed](#the-changed-worker)).** Six founders arrive. Tomas goes missing before the first rescue order. Every subsequent squad loss is avoidable. He returns in [Two Taps](#two-taps) and never rejoins the Bureau in the current build.
 
 The best immediate outcome is five founders home. If a second founder needs treatment, 6 − 1 − 1 = 4 are ready. A new hire can deploy straight away. A sixth agent can join the five survivors under the [ordinary deployment limit](soldiers.md#deployment-size).
 
