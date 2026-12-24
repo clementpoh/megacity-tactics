@@ -56,6 +56,12 @@ impl Battle {
         self.crew
     }
 
+    /// The same battle with its patrol sent by `crew`, for staged scenes and tests.
+    pub fn with_crew(mut self, crew: Crew) -> Self {
+        self.crew = Some(crew);
+        self
+    }
+
     pub(crate) fn name_patrol(&mut self, crew: Option<Crew>) {
         self.crew = crew;
     }

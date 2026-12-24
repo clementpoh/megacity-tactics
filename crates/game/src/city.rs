@@ -2691,6 +2691,15 @@ mod tests {
         app
     }
 
+    fn patches(app: &mut App, crew: sim::crews::Crew) -> usize {
+        let name = format!("{crew:?} patch");
+        let mut names = app.world_mut().query::<&Name>();
+        names
+            .iter(app.world())
+            .filter(|n| n.as_str() == name)
+            .count()
+    }
+
     #[test]
     fn a_gunman_talks_overnight_and_the_statement_is_used_after_a_reload() {
         use sim::battle::UnitKind;
@@ -2774,6 +2783,8 @@ mod tests {
         let text = hud_text(&mut app);
         let has = |part: &str| text.iter().any(|t| t.contains(part));
         assert!(has(crew.member()) && has("We do not know who paid"));
+        // One patch by the name and one on the ransom.
+        assert_eq!(patches(&mut app, crew), 2);
         assert!(has("A statement naming who paid"));
         assert!(has(&format!("Ransom to {}", crew.name())) && !has("Return to"));
         // An address on bad terms buys nobody, so there may be no sale to describe.
@@ -2805,6 +2816,7 @@ mod tests {
             text.iter()
                 .any(|t| t.ends_with(&format!(" hired {}", crew.name())))
         );
+        assert_eq!(patches(&mut app, crew), 1);
         let before = campaign(&app);
         click(
             &mut app,
