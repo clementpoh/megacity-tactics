@@ -12,9 +12,13 @@ use crate::battle_view::icons::Icon;
 use crate::city::{landmarks, office, skyline};
 pub use catalogue::Bookmarks;
 pub(in crate::city) use catalogue::{Topic, adjacent_topic};
+pub(in crate::city) use loadout::{Rack, step};
 use sim::{battle::Outcome, sites::Area};
 
 const STOCK: Color = Color::srgb(0.97, 0.93, 0.81);
+/// A card or slot on the equipment slip, and one under the mouse.
+pub(super) const CARD: Color = Color::srgb(0.93, 0.88, 0.74);
+pub(super) const CARD_LIT: Color = Color::srgb(1., 0.98, 0.9);
 const SEAL: Color = Color::srgb(0.64, 0.21, 0.12);
 const GREEN: Color = Color::srgb(0.02, 0.35, 0.32);
 const RULE: Color = Color::srgb(0.67, 0.61, 0.49);
