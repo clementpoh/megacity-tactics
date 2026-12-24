@@ -24,9 +24,15 @@ Run `cargo run --example calyx_landmarks_check -- /tmp/calyx-finishes 1280 720 f
 
 ## Light below ground
 
-Every section below street level is [lit by its lamps](../../crates/game/src/lighting.rs). Fill light, daylight and sky reflections drop so the work lamps set the contrast, the lamp housings glow slightly, and haze starts beyond the framed floor, so zooming out never greys the squad. Lamps are amber in the archives, vaults and works. The Pax detention centre is lit white and more evenly. A wear map gives marble, concrete and steel floors damp and trodden patches that catch the lamps. Sections above ground keep the Canopy daylight for now.
+Every section below street level is [lit by its lamps](../../crates/game/src/lighting.rs). Fill light, daylight and sky reflections drop so the work lamps set the contrast, the lamp housings glow slightly, and haze starts beyond the framed floor, so zooming out never greys the squad. Lamps are amber in the archives, vaults and works. The Pax detention centre is lit white and more evenly. A wear map gives marble, concrete and steel floors damp and trodden patches that catch the lamps. The other areas above ground keep the Canopy daylight for now.
 
 Run `cargo run --example calyx_landmarks_check -- /tmp/underground 1440 810 underground` to capture the front section of all seven areas, with fog at deployment and then with the terrain revealed.
+
+### Homes and markets
+
+The flats get warm late sun and brighter amber lamps. The shops and Pump Street get noon light, with darker shade under the awnings and galleries. Both use less light overall than the Canopy setting, so the movement outlines are not lost on pale floors. Dim the lights rather than the camera exposure, which dims the outlines too. Oak and porcelain floors carry the wear map too.
+
+Append `streets` in place of `underground` to capture the front section of all three areas.
 
 ## Motion, damage and visibility
 
