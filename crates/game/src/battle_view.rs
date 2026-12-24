@@ -1876,7 +1876,10 @@ struct ChargeCache {
 
 const CHARGE: Color = Color::srgb(1., 0.42, 0.14);
 
-#[expect(clippy::too_many_arguments, reason = "One system owns the floor markings")]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "One system owns the floor markings"
+)]
 fn draw_highlights(
     (mut reach, mut charged): (Local<ReachCache>, Local<ChargeCache>),
     (cut, menu): (Res<crate::cutaway::Cutaway>, Res<Menu>),
