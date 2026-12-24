@@ -303,7 +303,11 @@ pub(super) fn frame(
         let mut pose = if indoors {
             // The undercity is lit by the room lamps. Keep some fill on the stone frame.
             light.illuminance = 2800.;
-            super::office::camera(window.size(), selection.office)
+            super::office::camera(
+                window.size(),
+                selection.office,
+                super::office::below(&city.campaign),
+            )
         } else if let super::hud::Screen::File(site) = selection.screen {
             let mut camera = landmarks::address(site).camera(window.size());
             // Shift the subject into the open part of the frame beside the dossier.

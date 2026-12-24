@@ -970,7 +970,7 @@ impl Layout {
                     &[
                         ("01", Symbol::DispatchRoom, "Dispatch"),
                         ("", Symbol::BriefingRoom, "Briefing"),
-                        ("", Symbol::ArchiveRoom, "Archive sealed"),
+                        ("", Symbol::ArchiveRoom, "Caretaker’s office"),
                     ][..],
                     &[
                         ("02", Symbol::InfirmaryRoom, "Infirmary"),

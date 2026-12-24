@@ -45,7 +45,16 @@ pub(super) const DISPATCH: &[Lamp] = &[
     lamp(v(-1.91, 1.32, 0.72), AMBER, 14200., 1.32),
     lamp(v(1.91, 1.32, 0.72), AMBER, 14200., 1.32),
 ];
-pub(super) const ARCHIVE: &[Lamp] = &[lamp(v(0., 2.57, -0.14), OPAL, 184000., 2.83)];
+pub(super) const CARETAKER: &[Lamp] = &[
+    lamp(v(0., 2.57, -0.14), OPAL, 150000., 2.83),
+    lamp(v(0.56, 1.2, -0.2), AMBER, 22000., 1.4),
+];
+pub(super) const ARCHIVE: &[Lamp] = &[
+    lamp(v(-1.3, 1.9, -1.), OPAL, 52000., 2.2),
+    lamp(v(1.3, 1.9, -1.), OPAL, 52000., 2.2),
+];
+// Bare bulbs on the dug levels, one per bay.
+pub(super) const DUG: &[Lamp] = &[lamp(v(0., 2.55, 0.1), AMBER, 70000., 3.)];
 pub(super) const WORK: &[Lamp] = &[lamp(v(-1., 1.83, 0.08), AMBER, 129000., 2.74)];
 
 pub(super) const fn restored(room: Room) -> &'static [Lamp] {

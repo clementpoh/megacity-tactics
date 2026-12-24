@@ -3,6 +3,7 @@
 pub(super) mod activity;
 mod building;
 mod details;
+mod dig;
 mod lamps;
 mod rooms;
 mod services;
@@ -16,9 +17,9 @@ use crate::symbols::{Crest, Mark, Symbol};
 use bevy::{post_process::bloom::Bloom, prelude::*};
 use sim::{
     city::Campaign,
-    headquarters::{Room, RoomStatus},
+    headquarters::{BAYS, LEVELS, Level, Order, Room, RoomStatus},
 };
-use std::f32::consts::{FRAC_PI_2, TAU};
+use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 const CENTRE: Vec3 = Vec3::new(0., 0., -185.);
 const IRON: Paint = Paint(Finish::Steel, 0x243b42);
@@ -40,7 +41,7 @@ const fn v(x: f32, y: f32, z: f32) -> Vec3 {
 enum Space {
     Dispatch,
     Briefing,
-    Archive,
+    Caretaker,
     Project(Room),
     Infirmary,
     Evidence,
@@ -49,7 +50,7 @@ enum Space {
 const PLAN: [Space; 9] = [
     Space::Dispatch,
     Space::Briefing,
-    Space::Archive,
+    Space::Caretaker,
     Space::Project(Room::Quarters),
     Space::Infirmary,
     Space::Project(Room::Workshop),
@@ -84,7 +85,7 @@ pub(super) fn mark(index: usize) -> Mark {
     Mark::Symbol(match *space {
         Space::Dispatch => Symbol::DispatchRoom,
         Space::Briefing => Symbol::BriefingRoom,
-        Space::Archive => Symbol::ArchiveRoom,
+        Space::Caretaker => Symbol::ArchiveRoom,
         Space::Project(room) => Symbol::room(room),
         Space::Infirmary => Symbol::InfirmaryRoom,
         Space::Evidence => Symbol::EvidenceRoom,
@@ -118,7 +119,15 @@ pub(super) fn desk(c: &Campaign, index: usize) -> (String, Option<(Desk, &'stati
                 plural(n)
             )
         }
-        Space::Archive => "Archive   ·   Seal intact".into(),
+        Space::Caretaker => {
+            let hq = c.headquarters();
+            let levels = sim::headquarters::LEVELS.len();
+            match hq.depth() {
+                0 => "Caretaker’s office   ·   The archive lies below".into(),
+                _ if hq.archive_reached() => "Caretaker’s office   ·   Archive door reached".into(),
+                n => format!("Caretaker’s office   ·   {n} of {levels} levels dug"),
+            }
+        }
         Space::Infirmary => {
             let n = c
                 .roster()
@@ -181,15 +190,21 @@ pub(super) fn staff_width(size: Vec2, knacks: bool, margin: f32) -> f32 {
 
 // Fit the nearest face, including the cornice, inside the space between the two sheets.
 // A tour puts its controls below the model and frames one bay at a time.
-pub(super) fn camera(size: Vec2, page: OfficePage) -> Transform {
+// Dug levels extend the whole-building views downward.
+pub(super) fn camera(size: Vec2, page: OfficePage, below: u8) -> Transform {
     let margin = if size.x < 985. || size.y < 625. {
         8.
     } else {
         16.
     };
     let focal = 0.5 * size.y.max(1.) / (PerspectiveProjection::default().fov * 0.5).tan();
-    let centre = up(MID_HEIGHT);
-    let full = EXTENT + Vec2::splat(0.24);
+    let extra = if below == 0 {
+        0.
+    } else {
+        dig::LEVEL_HEIGHT * f32::from(below) + 0.4
+    };
+    let centre = up(MID_HEIGHT - extra * 0.5);
+    let full = EXTENT + Vec2::new(0.24, 0.24 + extra);
     let (width, height, shift, origin, span) = match page {
         OfficePage::Rooms(n) => {
             let (origin, span) = if n == 0 {
@@ -233,6 +248,15 @@ pub(super) fn camera(size: Vec2, page: OfficePage) -> Transform {
     Transform::from_translation(aim + v(0., tilt, 1.) * distance).looking_at(aim, Vec3::Y)
 }
 
+/// How many dug levels the office view shows, counting one being dug.
+pub(super) fn below(c: &Campaign) -> u8 {
+    let hq = c.headquarters();
+    match hq.order(c.day()) {
+        Some((Order::Dig(depth), _)) => depth,
+        _ => hq.depth(),
+    }
+}
+
 #[derive(Component, Clone, Copy)]
 pub(super) enum Layer {
     Building,
@@ -240,11 +264,24 @@ pub(super) enum Layer {
     Repairs(Room),
     Open(Room),
     Keepsake,
+    /// A level below the house, counted from 1. Digging starts in the
+    /// centre bay, so its earth goes first.
+    Undug(u8),
+    Uncut(u8),
+    Digging(u8),
+    Dug(u8),
+    /// A bay on a dug level: empty, being built, or holding a room.
+    Bay(u8, u8, Option<Room>),
+    BayWork(u8, u8),
 }
 
 impl Layer {
     fn visible(self, c: &Campaign, screen: Screen) -> bool {
-        let status = |r| c.headquarters().status(r, c.day());
+        let hq = c.headquarters();
+        let status = |r| hq.status(r, c.day());
+        let order = hq.order(c.day()).map(|(o, _)| o);
+        let building =
+            |d, b| matches!(order, Some(Order::Build { depth, bay, .. }) if (depth, bay) == (d, b));
         match self {
             Self::Building => screen == Screen::Office,
             Self::Packed(r) => status(r) != RoomStatus::Open,
@@ -253,6 +290,12 @@ impl Layer {
             Self::Keepsake => {
                 c.opening_file().is_some() && status(Room::Quarters) == RoomStatus::Open
             }
+            Self::Undug(d) => hq.depth() < d,
+            Self::Uncut(d) => hq.depth() < d && order != Some(Order::Dig(d)),
+            Self::Digging(d) => order == Some(Order::Dig(d)),
+            Self::Dug(d) => hq.depth() >= d,
+            Self::Bay(d, b, room) => hq.depth() >= d && hq.bay(d, b) == room && !building(d, b),
+            Self::BayWork(d, b) => building(d, b),
         }
     }
 }
@@ -341,7 +384,7 @@ pub(super) fn build(
         let group = match space {
             Space::Dispatch => mount(p, rooms::dispatch(), None, lamps::DISPATCH),
             Space::Briefing => mount(p, services::briefing(), None, lamps::BRIEFING),
-            Space::Archive => mount(p, rooms::archive(), None, lamps::ARCHIVE),
+            Space::Caretaker => mount(p, rooms::caretaker(), None, lamps::CARETAKER),
             Space::Infirmary => mount(p, services::infirmary(), None, lamps::INFIRMARY),
             Space::Evidence => mount(p, services::evidence(), None, lamps::EVIDENCE),
             Space::Project(room) => {
@@ -364,6 +407,62 @@ pub(super) fn build(
             }
         };
         fittings.push((space, group));
+    }
+    mount(Vec3::ZERO, dig::ground(), None, &[]);
+    for (depth, level) in (1..).zip(LEVELS) {
+        mount(
+            Vec3::ZERO,
+            dig::fill(depth, false),
+            Some(Layer::Undug(depth)),
+            &[],
+        );
+        mount(
+            Vec3::ZERO,
+            dig::fill(depth, true),
+            Some(Layer::Uncut(depth)),
+            &[],
+        );
+        mount(
+            dig::bay(depth, 1),
+            dig::digging(),
+            Some(Layer::Digging(depth)),
+            lamps::WORK,
+        );
+        for b in 0..BAYS {
+            let p = dig::bay(depth, b);
+            mount(p, dig::shell(level), Some(Layer::Dug(depth)), lamps::DUG);
+            match level {
+                Level::Bays => {
+                    mount(p, dig::empty(), Some(Layer::Bay(depth, b, None)), &[]);
+                    mount(
+                        p,
+                        building::repairs(),
+                        Some(Layer::BayWork(depth, b)),
+                        lamps::WORK,
+                    );
+                    for room in Room::ALL {
+                        mount(
+                            p,
+                            rooms::furnish(room),
+                            Some(Layer::Bay(depth, b, Some(room))),
+                            lamps::restored(room),
+                        );
+                    }
+                }
+                Level::RecordsStack => {
+                    mount(p, dig::records(), Some(Layer::Dug(depth)), &[]);
+                }
+                Level::Archive if b == 1 => {
+                    mount(
+                        p,
+                        rooms::archive_door(),
+                        Some(Layer::Dug(depth)),
+                        lamps::ARCHIVE,
+                    );
+                }
+                Level::Archive => {}
+            }
+        }
     }
     // Moving parts inherit the same visibility as the fixture they belong to.
     activity::install(commands, meshes, material(Finish::Enamel), mist, &fittings);
@@ -483,6 +582,48 @@ mod tests {
     }
 
     #[test]
+    fn the_dig_appears_below_the_house_as_the_crew_works() {
+        let (mut c, _) = Campaign::prototype();
+        let shown = |c: &Campaign, layer: Layer| layer.visible(c, Screen::Office);
+        let afford = |c: &mut Campaign, price: i32| {
+            while c.funding() < price {
+                c.wait().unwrap();
+            }
+        };
+        let finish = |c: &mut Campaign| {
+            while c.headquarters().busy() {
+                c.wait().unwrap();
+            }
+        };
+        assert!(shown(&c, Layer::Undug(1)) && !shown(&c, Layer::Dug(1)));
+        assert_eq!(below(&c), 0);
+        assert!(desk(&c, 3).0.contains("The archive lies below"));
+
+        afford(&mut c, Order::Dig(1).price());
+        c.dig().unwrap();
+        assert!(shown(&c, Layer::Digging(1)) && !shown(&c, Layer::Uncut(1)));
+        assert!(shown(&c, Layer::Undug(1)), "the side bays wait for the dig");
+        assert_eq!(below(&c), 1, "the camera shows the level being dug");
+        finish(&mut c);
+        assert!(shown(&c, Layer::Dug(1)) && !shown(&c, Layer::Digging(1)));
+        assert!(!shown(&c, Layer::Undug(1)));
+        assert!(shown(&c, Layer::Bay(1, 0, None)) && shown(&c, Layer::Undug(2)));
+
+        let room = Room::Quarters;
+        afford(&mut c, room.price());
+        c.restore(room).unwrap();
+        finish(&mut c);
+        afford(&mut c, room.price());
+        c.build(1, room).unwrap();
+        assert!(shown(&c, Layer::BayWork(1, 0)) && !shown(&c, Layer::Bay(1, 0, None)));
+        finish(&mut c);
+        assert!(shown(&c, Layer::Bay(1, 0, Some(room))));
+        assert!(!shown(&c, Layer::Bay(1, 0, Some(Room::Workshop))));
+        assert!(shown(&c, Layer::Bay(1, 1, None)));
+        assert!(desk(&c, 3).0.contains("1 of 4 levels dug"));
+    }
+
+    #[test]
     fn the_centre_rooms_follow_the_live_campaign() {
         use sim::soldiers::{RECOVERY_DAYS, Service};
         let mut districts = sim::city::prototype_districts();
@@ -524,57 +665,70 @@ mod tests {
 
     #[test]
     fn cutaway_clears_staff_panels_and_tour_controls() {
-        let mut vertices = Vec::new();
-        for (finish, mesh) in building::frame().surfaces() {
-            // Only the canvas backdrop and ground continue off-screen.
-            if finish != Finish::Canvas {
-                let positions = mesh
-                    .attribute(Mesh::ATTRIBUTE_POSITION)
-                    .unwrap()
-                    .as_float3()
-                    .unwrap();
-                vertices.extend(positions.iter().copied().map(Vec3::from));
+        // Only the canvas backdrop and ground continue off-screen.
+        let points = |batch: Batch, at: Vec3| {
+            let mut found = Vec::new();
+            for (finish, mesh) in batch.surfaces() {
+                if finish != Finish::Canvas {
+                    let positions = mesh
+                        .attribute(Mesh::ATTRIBUTE_POSITION)
+                        .unwrap()
+                        .as_float3()
+                        .unwrap();
+                    found.extend(positions.iter().map(|&p| at + Vec3::from(p)));
+                }
             }
-        }
+            found
+        };
+        let house = points(building::frame(), Vec3::ZERO);
+        let vertices = &house;
         let low = vertices.iter().copied().fold(Vec3::MAX, Vec3::min);
         let high = vertices.iter().copied().fold(Vec3::MIN, Vec3::max);
         let ratio = (high.x - low.x) / (high.y - low.y);
         // The restored study spans roughly 1050 by 664 pixels from eaves to feet.
         assert!((1.54..1.62).contains(&ratio), "cutaway proportions {ratio}");
-        for (w, h) in [
-            (800., 600.),
-            (960., 540.),
-            (1024., 768.),
-            (1280., 720.),
-            (1440., 810.),
-            (1920., 1080.),
-        ] {
-            let size = Vec2::new(w, h);
-            let margin = if w < 985. { 8. } else { 16. };
-            for page in [OfficePage::Roster, OfficePage::Knacks, OfficePage::Rooms(0)] {
-                let view = camera(size, page).to_matrix().inverse();
-                let focal = h * 0.5 / (PerspectiveProjection::default().fov * 0.5).tan();
-                let (left, right, bottom) = if page == OfficePage::Rooms(0) {
-                    (margin, w - margin, h - 84.)
-                } else {
-                    (
-                        ledger_width(size) + margin,
-                        w - staff_width(size, page == OfficePage::Knacks, margin) - margin,
-                        h,
-                    )
-                };
-                for &vertex in &vertices {
-                    let p = view.transform_point3(CENTRE + vertex);
-                    let px = w * 0.5 - p.x * focal / p.z;
-                    let py = h * 0.5 + p.y * focal / p.z;
-                    assert!(
-                        (left..right).contains(&px),
-                        "{w}x{h} at {px}, expected {left} to {right}"
-                    );
-                    assert!(
-                        (0.0..bottom).contains(&py),
-                        "{w}x{h} at {py}, expected above {bottom}"
-                    );
+        let mut dug = house.clone();
+        for (depth, level) in (1..).zip(LEVELS) {
+            for b in 0..BAYS {
+                dug.extend(points(dig::shell(level), dig::bay(depth, b)));
+            }
+        }
+        for (below, vertices) in [(0, &house), (4, &dug)] {
+            for (w, h) in [
+                (800., 600.),
+                (960., 540.),
+                (1024., 768.),
+                (1280., 720.),
+                (1440., 810.),
+                (1920., 1080.),
+            ] {
+                let size = Vec2::new(w, h);
+                let margin = if w < 985. { 8. } else { 16. };
+                for page in [OfficePage::Roster, OfficePage::Knacks, OfficePage::Rooms(0)] {
+                    let view = camera(size, page, below).to_matrix().inverse();
+                    let focal = h * 0.5 / (PerspectiveProjection::default().fov * 0.5).tan();
+                    let (left, right, bottom) = if page == OfficePage::Rooms(0) {
+                        (margin, w - margin, h - 84.)
+                    } else {
+                        (
+                            ledger_width(size) + margin,
+                            w - staff_width(size, page == OfficePage::Knacks, margin) - margin,
+                            h,
+                        )
+                    };
+                    for &vertex in vertices {
+                        let p = view.transform_point3(CENTRE + vertex);
+                        let px = w * 0.5 - p.x * focal / p.z;
+                        let py = h * 0.5 + p.y * focal / p.z;
+                        assert!(
+                            (left..right).contains(&px),
+                            "{w}x{h} at {px}, expected {left} to {right}"
+                        );
+                        assert!(
+                            (0.0..bottom).contains(&py),
+                            "{w}x{h} at {py}, expected above {bottom}"
+                        );
+                    }
                 }
             }
         }
