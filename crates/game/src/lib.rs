@@ -88,7 +88,11 @@ impl Plugin for MapViewPlugin {
             .init_resource::<lighting::Disturbance>()
             .add_systems(
                 Update,
-                (lighting::observe, lighting::section_light)
+                (
+                    lighting::observe,
+                    lighting::section_light,
+                    lighting::section_mood,
+                )
                     .chain()
                     .after(MapViewSet::Levels)
                     .after(fog::apply_fog),

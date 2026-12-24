@@ -4,10 +4,15 @@ use bevy::{
     asset::RenderAssetUsages,
     camera::{Hdr, visibility::RenderLayers},
     light::CascadeShadowConfigBuilder,
+    light::EnvironmentMapLight,
     pbr::{ContactShadows, ScreenSpaceAmbientOcclusion, ScreenSpaceAmbientOcclusionQualityLevel},
+    post_process::bloom::Bloom,
     prelude::*,
-    render::render_resource::{
-        Extent3d, TextureDimension, TextureFormat, TextureViewDescriptor, TextureViewDimension,
+    render::{
+        render_resource::{
+            Extent3d, TextureDimension, TextureFormat, TextureViewDescriptor, TextureViewDimension,
+        },
+        view::{ColorGrading, ColorGradingGlobal, ColorGradingSection},
     },
 };
 
@@ -138,6 +143,9 @@ pub(super) fn section_light(
 }
 pub(crate) fn section_sun(site: sim::sites::Location) -> (Color, f32) {
     use sim::sites::Architecture::*;
+    if Mood::of(site).is_some() {
+        return (Color::srgb(0.62, 0.76, 1.), 1500.);
+    }
     if site.floor() < 0 {
         return (Color::srgb(0.71, 0.79, 0.97), 2500.);
     }
@@ -150,6 +158,150 @@ pub(crate) fn section_sun(site: sim::sites::Location) -> (Color, f32) {
         _ => (Color::srgb(1., 0.93, 0.81), 10500.),
     }
 }
+const FILL: f32 = 300.;
+const REFLECTION: f32 = 960.;
+
+fn daylight_haze() -> DistanceFog {
+    DistanceFog {
+        color: Color::srgba(0.60, 0.79, 0.85, 0.18),
+        falloff: FogFalloff::Linear {
+            start: 12.,
+            end: 65.,
+        },
+        ..default()
+    }
+}
+
+/// Lamp light for an address with no daylight of its own. Fill and reflections
+/// drop so the lamps set the contrast, and haze separates the lower crossings.
+/// Every other address keeps the Canopy settings.
+struct Mood {
+    fill: f32,
+    reflection: f32,
+    haze: Color,
+    /// Distances past the framed ground, so zooming never fogs the squad.
+    reach: (f32, f32),
+}
+
+impl Mood {
+    fn of(site: sim::sites::Location) -> Option<Self> {
+        (site.area() == sim::sites::Area::Tunnels).then_some(Self {
+            fill: 200.,
+            reflection: 380.,
+            haze: Color::srgba(0.25, 0.31, 0.34, 0.55),
+            reach: (6., 40.),
+        })
+    }
+
+    fn haze(&self, focus: f32) -> DistanceFog {
+        DistanceFog {
+            color: self.haze,
+            falloff: FogFalloff::Linear {
+                start: focus + self.reach.0,
+                end: focus + self.reach.1,
+            },
+            ..default()
+        }
+    }
+
+    /// Only the lamp housings and lit panes are bright enough to spread.
+    fn bloom() -> Bloom {
+        Bloom {
+            intensity: 0.11,
+            low_frequency_boost: 0.45,
+            ..Bloom::NATURAL
+        }
+    }
+
+    fn grading() -> ColorGrading {
+        ColorGrading {
+            global: ColorGradingGlobal {
+                exposure: 0.4,
+                post_saturation: 1.06,
+                ..default()
+            },
+            shadows: ColorGradingSection {
+                saturation: 0.95,
+                ..default()
+            },
+            midtones: ColorGradingSection {
+                contrast: 1.06,
+                ..default()
+            },
+            ..default()
+        }
+    }
+}
+
+/// How far the view travels before it meets the entry floor. A level view
+/// never does, so it takes the furthest the player can zoom out.
+fn framed(pose: &Transform) -> f32 {
+    let drop = -pose.forward().y;
+    if drop <= 0. {
+        return CameraRig::MAX_DISTANCE;
+    }
+    (pose.translation.y / drop).clamp(CameraRig::MIN_DISTANCE, CameraRig::MAX_DISTANCE)
+}
+
+/// Marks the camera while a mood is on it, so only these settings are undone.
+#[derive(Component)]
+pub(super) struct Graded;
+
+/// Follows `section_light`: the city view saves the camera's haze when the
+/// outbound flight starts, so a paused battle hands back the Canopy settings.
+#[allow(clippy::type_complexity)]
+pub(super) fn section_mood(
+    mut commands: Commands,
+    sim: Option<Res<BattleSim>>,
+    paused: Option<Res<BattlePaused>>,
+    ambient: Option<ResMut<GlobalAmbientLight>>,
+    mut cameras: Query<
+        (
+            Entity,
+            &Transform,
+            &mut DistanceFog,
+            Option<&mut EnvironmentMapLight>,
+            Has<Graded>,
+        ),
+        With<Camera3d>,
+    >,
+) {
+    let mood = sim
+        .filter(|_| paused.is_none())
+        .and_then(|s| s.location())
+        .and_then(Mood::of);
+    let mut changed = false;
+    for (camera, pose, mut fog, reflections, graded) in &mut cameras {
+        if mood.is_none() && !graded {
+            continue;
+        }
+        changed = true;
+        *fog = mood
+            .as_ref()
+            .map_or_else(daylight_haze, |m| m.haze(framed(pose)));
+        if let Some(mut light) = reflections {
+            light.intensity = mood.as_ref().map_or(REFLECTION, |m| m.reflection);
+        }
+        match (&mood, graded) {
+            (Some(_), false) => {
+                commands
+                    .entity(camera)
+                    .insert((Graded, Mood::bloom(), Mood::grading()));
+            }
+            (None, true) => {
+                commands
+                    .entity(camera)
+                    .remove::<(Graded, Bloom)>()
+                    .insert(ColorGrading::default());
+            }
+            _ => {}
+        }
+    }
+    if changed && let Some(mut ambient) = ambient {
+        ambient.brightness = mood.map_or(FILL, |m| m.fill);
+    }
+}
+
 pub(super) fn setup_camera_and_light(
     mut commands: Commands,
     focus: Res<CameraFocus>,
@@ -176,26 +328,19 @@ pub(super) fn setup_camera_and_light(
             thickness: 0.055,
             linear_steps: 12,
         },
-        DistanceFog {
-            color: Color::srgba(0.60, 0.79, 0.85, 0.18),
-            falloff: FogFalloff::Linear {
-                start: 12.,
-                end: 65.,
-            },
-            ..default()
-        },
+        daylight_haze(),
     ));
     // Headless map tests have no image assets.
     if let Some(mut images) = images {
         camera.insert(GeneratedEnvironmentMapLight {
             environment_map: images.add(canopy()),
-            intensity: 960.,
+            intensity: REFLECTION,
             ..default()
         });
     }
     commands.insert_resource(GlobalAmbientLight {
         color: Color::srgb(0.72, 0.87, 1.0),
-        brightness: 300.,
+        brightness: FILL,
         ..default()
     });
     commands.spawn((
@@ -354,5 +499,63 @@ mod tests {
             .insert(Visibility::Hidden);
         app.update();
         assert_eq!(strength(&app), 0.);
+    }
+
+    #[test]
+    fn only_the_lift_junction_changes_the_camera_and_a_pause_puts_it_back() {
+        let plan = |name| {
+            crate::playtest::sections()
+                .find(|(section, _)| *section == name)
+                .unwrap()
+                .1
+        };
+        let mut app = App::new();
+        let mut battle = BattleSim::new(plan("market").start());
+        battle.launch(plan("market"));
+        app.insert_resource(battle)
+            .insert_resource(GlobalAmbientLight {
+                brightness: FILL,
+                ..default()
+            })
+            .add_systems(Update, section_mood);
+        let pose = CameraRig::default().transform((12., 12.));
+        let camera = app
+            .world_mut()
+            .spawn((Camera3d::default(), pose, daylight_haze()))
+            .id();
+        let state = |app: &App| {
+            let FogFalloff::Linear { start, .. } =
+                app.world().get::<DistanceFog>(camera).unwrap().falloff
+            else {
+                panic!("linear haze");
+            };
+            let bloom = app.world().get::<Bloom>(camera).is_some();
+            let fill = app.world().resource::<GlobalAmbientLight>().brightness;
+            (start, bloom, fill)
+        };
+        let canopy = (12., false, FILL);
+        app.update();
+        assert_eq!(state(&app), canopy);
+
+        app.world_mut()
+            .resource_mut::<BattleSim>()
+            .launch(plan("caisson"));
+        app.update();
+        let (start, bloom, fill) = state(&app);
+        assert!(start > framed(&pose), "haze starts beyond the squad");
+        assert!(bloom && fill < FILL);
+
+        app.insert_resource(BattlePaused);
+        app.update();
+        assert_eq!(state(&app), canopy);
+    }
+
+    #[test]
+    fn haze_distance_stays_in_the_zoom_range_even_for_a_level_view() {
+        for y in [-1., -0.01, 0., 0.5] {
+            let pose = Transform::from_xyz(0., 3., 0.).looking_to(Vec3::new(1., y, 0.), Vec3::Y);
+            let reach = framed(&pose);
+            assert!((CameraRig::MIN_DISTANCE..=CameraRig::MAX_DISTANCE).contains(&reach));
+        }
     }
 }

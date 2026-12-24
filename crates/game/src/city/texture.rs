@@ -294,6 +294,27 @@ impl Finish {
         }
         material
     }
+
+    /// Roughness in green and metal in blue, for floors under heavy use. Broad
+    /// damp patches and trodden metal catch the lamps. Joints and pits stay dull.
+    pub fn wear(self, images: &mut Assets<Image>) -> Handle<Image> {
+        let pixels = (0..SIDE * SIDE).map(|i| {
+            let p = Vec2::new((i % SIDE) as f32, (i / SIDE) as f32) / SIDE as f32;
+            let (_, height) = self.sample(p);
+            let patch = noise(p, 3) * 0.65 + noise(p, 9) * 0.35;
+            let damp = ((patch - 0.46) * 5.).clamp(0., 1.);
+            let grain = 0.07 * (noise(p, 32) - 0.5);
+            let (dull, slick, metal) = if self == Self::Steel {
+                (0.58, 0.29, 0.44)
+            } else {
+                (0.92, 0.30, 0.)
+            };
+            let recess = (1. - height * 5.).clamp(0., 1.) * 0.3;
+            let rough = dull + (slick - dull) * damp + grain + recess;
+            Vec3::new(1., rough.clamp(0.2, 1.), metal * (1. - recess))
+        });
+        images.add(tile(pixels.collect()))
+    }
 }
 
 // Warped wave crests catch light in a few thin ribbons over darker water.

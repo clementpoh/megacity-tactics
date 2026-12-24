@@ -37,7 +37,7 @@ Use the capture command above with one of these final arguments in place of `fin
 - `readability` captures both wings of each area type with fog enabled, at deployment, from the reverse angle and after Page Up.
 - `fixtures` captures three frames per mechanism, before, midway through and after a command. The five sequences show an office door, residential curtain, archive shelf, Aqueduct walkway and Treatment drain. The drain study supplies a small test spill. No campaign or save is involved.
 - `motion` captures a 30 fps sequence of planting, channels, machinery, seating and windows. This study damages only the displayed grid and runs without a campaign.
-- `profile` prints CSV rows beginning with `profile`, followed by area, level count, view, sample count and mean, median and 95th percentile frame intervals in milliseconds. Each view discards 45 warm-up frames and measures 120 consecutive wall-clock intervals. The opening uses normal fog. The revealed overview draws all levels. Compare the same resolution and build settings with other builds stopped. These offscreen intervals include the app and renderer and do not measure display refresh or GPU time alone.
+- `profile` (all studies, or one with a section name such as `profile caisson`) prints CSV rows beginning with `profile`, followed by area, level count, view, sample count and mean, median and 95th percentile frame intervals in milliseconds. Each view discards 45 warm-up frames and measures 120 consecutive wall-clock intervals. The opening uses normal fog. The revealed overview draws all levels. Compare the same resolution and build settings with other builds stopped. These offscreen intervals include the app and renderer and do not measure display refresh or GPU time alone.
 
 ### Glasshouse visual study
 
@@ -109,6 +109,8 @@ cargo run --example calyx_landmarks_check -- /tmp/caisson-live 1440 810 caisson-
 | 0002 | Compare the clipped corners, punches and red stamps on the two cards. |
 | 0003–0004 | Check the booth entrance and narrow gantry on B25, then the overlapping walks on B24 and B23. |
 | 0005–0006 | The centre panel breaks in the display copy. Both neighbouring windows remain. |
+
+The maintenance tunnels are a trial of a [lamp-lit look](../../crates/game/src/lighting.rs) that the other areas do not share yet. Fill light and sky reflections drop so the work lamps set the contrast, the lamp housings glow slightly, and haze starts beyond the framed floor, so zooming out never greys the squad. A wear map gives the concrete and steel floors damp and trodden patches that catch the lamps. To compare frame times, add a section name to the profile: `cargo run --example calyx_landmarks_check -- /tmp/profile 1440 810 profile caisson`.
 
 In the [13-second film](../../crates/game/examples/calyx_landmarks_check/caisson.rs), the lever drops twice on its own. The capture example stages both impressions. In the playable rescue (`cargo run -- --section caisson`), both cards are already stamped and the lever stays still. These commands reproduce the silent picture.
 
