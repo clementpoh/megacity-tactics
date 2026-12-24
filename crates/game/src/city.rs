@@ -290,7 +290,7 @@ fn city_keys(
     }
     // The sheet covers the page it opened from, so it takes every key first.
     if let Some(id) = selection.loadout {
-        use sim::equipment::{Item, Slot};
+        use sim::equipment::Slot;
         let Rack { slot, card } = selection.rack;
         let previous = pressed(Bind::Previous);
         let next = pressed(Bind::Next);
