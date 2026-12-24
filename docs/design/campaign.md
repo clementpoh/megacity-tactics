@@ -30,6 +30,27 @@ flowchart LR
 
 A new campaign starts with two cases. Each new case has a two-day window. After expiry and the regular opening, the city tries a second opening at the end of each even day if a district is available. For example, two cases opened at the end of day 2 are playable on days 3 and 4. If both remain on day 4, only one can be answered. A missed call costs 3 standing with its host and adds 5 local spread.
 
+### Watching a day pass
+
+**Playable.** After **Wait a day** on the city map, the Canopy dims, windows light up and morning returns in about three seconds. The wards change in the dark. Each new case then gets about two seconds: the camera leans towards the property, a marker drops over it and the caption names it. After a mission only the new cases are shown, because the squad spent the day in the field. Any key or click ends it at once and does nothing else. Waiting from the headquarters pages changes the date without leaving the page, and so does switching off **Title and map animation** in the title settings.
+
+The campaign has already advanced when the lights go down, so skipping, closing the game or replaying a save gives the same day.
+
+### Reading the map
+
+**Playable.** An amber diamond stands over the property of every open case. Each ward also shows its own numbers, from the measures [below](#what-carries-forward):
+
+| What you see | What it means |
+| --- | --- |
+| Fewer cars and people, greyer houses, dimmer windows | Spread is 10 or more |
+| Almost nobody out, and the same cold window lit on some houses | Spread is 20 or more |
+| Empty streets, dark houses and a whole column of cold windows on every one | Spread is 30 or more |
+| Two press vans and a Pax patrol car | Heat has reached the level that brings the press to missions |
+| Four press vans and three patrol cars | Heat is 12 or more |
+| Red tape and barriers across the boulevards and the square | An inquiry has closed the ward |
+
+The map only repeats what the ward panel says in numbers. It gives away nothing the panel does not.
+
 ## What carries forward
 
 | Measure | Scope | Why it matters |

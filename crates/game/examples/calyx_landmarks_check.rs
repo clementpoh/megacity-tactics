@@ -7,6 +7,7 @@
 //! Use `vigil-dig` for the levels dug below headquarters and the caretaker's office.
 //! Use `vigil-motion` for Dispatch, the kettle and the tanks at 30 fps.
 //! Use `boulevards` for a 14-second city flyover at 30 fps.
+//! Use `wards` for a quiet city, one in trouble and a day passing over it at 10 fps.
 //! Use `disclosure` with a fresh directory for the filing desk and its final record.
 //! Use `title` with a fresh output directory for the menu, settings, briefing and first tram stop.
 //! Use `catalogue` for the card catalogue with nothing met, then with full creature cards.
@@ -64,6 +65,8 @@ mod senate;
 mod vigil;
 #[path = "calyx_landmarks_check/ward.rs"]
 mod ward;
+#[path = "calyx_landmarks_check/wards.rs"]
+mod wards;
 
 use bevy::{
     camera::{RenderTarget, ShadowLodOrigin},
@@ -344,6 +347,13 @@ fn main() {
         app.add_plugins(CityPlugin).add_systems(
             PreUpdate,
             vigil::dig
+                .after(bevy::input::InputSystems)
+                .before(bevy::ui::UiSystems::Focus),
+        );
+    } else if mode.as_deref() == Some("wards") {
+        app.add_plugins(CityPlugin).add_systems(
+            PreUpdate,
+            wards::run
                 .after(bevy::input::InputSystems)
                 .before(bevy::ui::UiSystems::Focus),
         );
@@ -807,7 +817,8 @@ fn drive(
                     .incident(city.campaign.districts()[0].id)
                     .is_none() =>
         {
-            keys.press(KeyCode::Space)
+            // Take the day directly, so the passing sky does not shift the later frames.
+            city.news = city.campaign.wait().expect("a day without a mission");
         }
         // Page through the latest dispatches after a day with outside teams.
         155 => keys.press(KeyCode::KeyM),

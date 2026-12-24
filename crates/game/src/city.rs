@@ -11,6 +11,7 @@
 //!
 //! While the city map is up, `BattlePaused` keeps the battle from taking input.
 
+mod day;
 pub(crate) mod fittings;
 mod geometry;
 mod hub;
@@ -25,6 +26,7 @@ mod texture;
 pub(crate) mod title;
 pub use title::TitlePlugin;
 mod view;
+mod wards;
 use bevy::prelude::*;
 pub use hud::Bookmarks;
 use hud::{Action, OfficePage, Rack, Screen, Selection};
@@ -99,13 +101,19 @@ impl Plugin for CityPlugin {
             .add_message::<CursorMoved>()
             .add_systems(
                 PreUpdate,
-                (hud::pointer.pipe(city_keys), hud::point_at_card)
+                // A key that ends a passing day is spent before the map can read it.
+                (
+                    day::advance.run_if(resource_exists::<day::Passing>),
+                    (hud::pointer.pipe(city_keys), hud::point_at_card)
+                        .chain()
+                        .run_if(not(resource_exists::<day::Passing>))
+                        .run_if(not(resource_exists::<view::Flight>))
+                        .run_if(not(resource_exists::<PlayingTrial>))
+                        .run_if(not(resource_exists::<title::Menu>)),
+                )
                     .chain()
                     .after(bevy::input::InputSystems)
-                    .after(bevy::ui::UiSystems::Focus)
-                    .run_if(not(resource_exists::<view::Flight>))
-                    .run_if(not(resource_exists::<PlayingTrial>))
-                    .run_if(not(resource_exists::<title::Menu>)),
+                    .after(bevy::ui::UiSystems::Focus),
             )
             .add_systems(
                 Update,
@@ -119,6 +127,13 @@ impl Plugin for CityPlugin {
                 .add_systems(
                     Update,
                     (office::update, office::activity::animate, view::dusk),
+                )
+                .add_systems(Update, wards::dress.run_if(day::settled))
+                .add_systems(
+                    PostUpdate,
+                    wards::pins
+                        .after(view::frame)
+                        .before(TransformSystems::Propagate),
                 )
                 .add_systems(
                     Update,
@@ -153,7 +168,9 @@ fn city_keys(
     fog: Option<ResMut<FogMemory>>,
     roots: Query<(), With<view::CityRoot>>,
     mut save: Option<ResMut<crate::saves::Slot>>,
+    preferences: Option<Res<title::Preferences>>,
 ) {
+    let still = preferences.is_some_and(|p| p.still);
     if menu.is_some_and(|m| m.active()) {
         return;
     }
@@ -249,7 +266,11 @@ fn city_keys(
                 }
                 commands.insert_resource(BattlePaused);
                 if !roots.is_empty() {
-                    commands.insert_resource(view::Flight::new(plan.location.building()));
+                    let mut flight = view::Flight::new(plan.location.building());
+                    if !still && selection.screen == Screen::Map {
+                        flight.then = day::Passing::after_mission(&city.news);
+                    }
+                    commands.insert_resource(flight);
                 }
             }
         }
@@ -973,10 +994,13 @@ fn city_keys(
         }
         Some(Action::Wait) => {
             let outcome = city.campaign.wait();
-            if outcome.is_ok()
-                && let Some(slot) = save.as_mut()
-            {
-                slot.wait();
+            if let Ok(events) = &outcome {
+                if let Some(slot) = save.as_mut() {
+                    slot.wait();
+                }
+                if !still && !roots.is_empty() {
+                    commands.insert_resource(day::Passing::new(events));
+                }
             }
             city.record(outcome);
             *selection = Selection::default();
@@ -1604,7 +1628,23 @@ mod tests {
 
     // Stand in for layout only. Exercise the actual HUD buttons and hit tests.
     #[track_caller]
+    fn skip_night(app: &mut App) {
+        if app.world().contains_resource::<day::Passing>() {
+            app.world_mut().remove_resource::<day::Passing>();
+            app.update();
+        }
+    }
+
+    /// Press a button on the map, past any night still playing.
     fn click(app: &mut App, action: Action) {
+        skip_night(app);
+        press(app, action);
+        if action == Action::Wait {
+            skip_night(app);
+        }
+    }
+
+    fn press(app: &mut App, action: Action) {
         let world = app.world_mut();
         let mut buttons = world.query::<(&Action, &mut ComputedNode, &mut UiGlobalTransform)>();
         let (_, mut node, mut transform) = buttons
@@ -1620,6 +1660,49 @@ mod tests {
         app.world_mut()
             .resource_mut::<ButtonInput<MouseButton>>()
             .reset_all();
+    }
+
+    #[test]
+    fn a_key_ends_the_night_without_waiting_another_day() {
+        let mut app = city_app();
+        let start = app.world().resource::<CityLayer>().campaign.day();
+        let day = |app: &App| app.world().resource::<CityLayer>().campaign.day() - start;
+        let playing = |app: &App| app.world().contains_resource::<day::Passing>();
+        let space = |app: &mut App| {
+            app.world_mut()
+                .resource_mut::<ButtonInput<KeyCode>>()
+                .press(KeyCode::Space);
+            app.update();
+            app.world_mut()
+                .resource_mut::<ButtonInput<KeyCode>>()
+                .reset_all();
+            app.update();
+        };
+        space(&mut app);
+        assert!(playing(&app));
+        assert_eq!(day(&app), 1);
+        // The map's buttons are away, and the next press only skips.
+        let world = app.world_mut();
+        assert_eq!(world.query::<&Action>().iter(world).count(), 0);
+        space(&mut app);
+        assert!(!playing(&app));
+        assert_eq!(day(&app), 1);
+        space(&mut app);
+        assert_eq!(day(&app), 2);
+        // Left alone, the day ends by itself.
+        for _ in 0..200 {
+            app.update();
+        }
+        assert!(!playing(&app));
+        assert_eq!(day(&app), 2);
+        // Without title and map animation there is nothing to skip.
+        app.insert_resource(title::Preferences {
+            still: true,
+            ..default()
+        });
+        space(&mut app);
+        assert!(!playing(&app));
+        assert_eq!(day(&app), 3);
     }
 
     /// Win the mission under way, killing its enemies or taking every one alive.

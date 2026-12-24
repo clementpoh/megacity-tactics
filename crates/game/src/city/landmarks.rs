@@ -475,6 +475,23 @@ fn caisson(m: &mut Batch) {
 }
 
 /// Resolve a simulation address to a view of its actual city mesh.
+/// The height a marker needs to clear the top of a property.
+pub(super) fn crown(building: Building) -> f32 {
+    match building {
+        Building::Senate | Building::Reserve => 5.3,
+        Building::Wellspring => 9.4,
+        Building::Palace => 6.3,
+        Building::Amarant => 4.9,
+        Building::Pax => 3.9,
+        Building::Panorama => 9.8,
+        Building::Skyward => 7.,
+        Building::Caisson => 0.6,
+        Building::Plaza => 3.,
+        Building::Market => 3.5,
+        Building::Street(lot) => super::skyline::roof(lot),
+    }
+}
+
 pub(super) fn address(building: Building) -> Landmark {
     match building {
         Building::Street(lot) => {

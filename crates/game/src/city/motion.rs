@@ -1,8 +1,9 @@
 //! Local trajectories in the miniature. Nothing here advances campaign time.
 use super::{
     geometry::*,
-    landmarks::{BANDS, PANORAMA},
+    landmarks::{self, BANDS, PANORAMA},
     skyline::{BASIN, TRACK_Y, TRANSIT},
+    wards::Shown,
 };
 use bevy::prelude::*;
 use std::f32::consts::TAU;
@@ -38,10 +39,33 @@ pub(super) enum Motion {
     },
     Jets,
     Ripple(f32),
+    /// Traffic that crosses one ward and comes round again.
+    Lane {
+        heading: f32,
+        radius: f32,
+        phase: f32,
+        pace: f32,
+        lift: f32,
+    },
+    /// Someone walking to and fro in front of a landmark.
+    Stroll {
+        centre: Vec3,
+        radius: f32,
+        from: f32,
+        to: f32,
+        phase: f32,
+    },
+    /// A light that is on for part of every beat.
+    Blink {
+        at: Vec3,
+        phase: f32,
+        rate: f32,
+        lit: f32,
+    },
 }
 
 impl Motion {
-    fn pose(self, t: f32) -> Transform {
+    pub(super) fn pose(self, t: f32) -> Transform {
         match self {
             Self::Car(phase) => {
                 let a = phase + t * 0.31;
@@ -99,6 +123,53 @@ impl Motion {
                 let k = (t * 0.68 + offset).fract().max(0.001);
                 Transform::from_translation(BASIN + up(1.35)).with_scale(Vec3::new(k, 1. - k, k))
             }
+            Self::Lane {
+                heading,
+                radius,
+                phase,
+                pace,
+                lift,
+            } => {
+                let k = (phase + t * pace).rem_euclid(1.);
+                let a = heading + (k - 0.5) * TAU / 4.;
+                let p = radial(a) * radius;
+                // Shrink out of sight at the ward's edge and behind the landmarks' grounds.
+                let open = (k.min(1. - k) * 14.).min(1.)
+                    * if landmarks::reserved(p, 0.3) { 0. } else { 1. };
+                Transform::from_translation(p + up(0.1 + lift * open))
+                    .with_rotation(Quat::from_rotation_y(
+                        a + if pace < 0. { TAU * 0.5 } else { 0. },
+                    ))
+                    .with_scale(Vec3::splat(open.max(0.001) * 1.15))
+            }
+            Self::Stroll {
+                centre,
+                radius,
+                from,
+                to,
+                phase,
+            } => {
+                let k = (phase + t * 0.06).fract() * 2.;
+                let (k, back) = if k < 1. { (k, 0.) } else { (2. - k, TAU * 0.5) };
+                let a = from.lerp(to, k);
+                let step = (t * 7.6 + phase * 11.).sin().abs();
+                Transform::from_translation(centre + radial(a) * radius + up(0.17 + 0.02 * step))
+                    .with_rotation(Quat::from_rotation_y(a + back))
+                    .with_scale(Vec3::splat(1.7))
+            }
+            Self::Blink {
+                at,
+                phase,
+                rate,
+                lit,
+            } => {
+                let on = (phase + t * rate).fract() < lit;
+                Transform::from_translation(at).with_scale(Vec3::splat(if on {
+                    1.4
+                } else {
+                    0.001
+                }))
+            }
         }
     }
 }
@@ -131,7 +202,7 @@ pub(super) fn animate(
     }
 }
 
-fn taxi(paint: Paint) -> Batch {
+pub(super) fn taxi(paint: Paint) -> Batch {
     let mut m = Batch::enamel();
     let v = Vec3::new;
     m.block(up(0.074), v(0.38, 0.101, 0.177), 0., paint);
@@ -150,7 +221,7 @@ fn taxi(paint: Paint) -> Batch {
     }
     m
 }
-fn walker(coat: Paint) -> Batch {
+pub(super) fn walker(coat: Paint) -> Batch {
     let mut m = Batch::enamel();
     m.drum(up(-0.018), 0.039, 0.032, 0.086, 7, coat);
     m.drum(up(0.069), 0.023, 0.026, 0.043, 7, SHADE);
@@ -256,13 +327,17 @@ pub(super) fn populate(
     let mut ripple = Batch::enamel();
     ripple.ring(Vec3::ZERO, 1.14, 0.046, 0.024, SUN.tint(0xabf8ed));
     let mut spawn = |mesh: &Handle<Mesh>, motion: Motion| {
-        commands.spawn((
+        let mut e = commands.spawn((
             ChildOf(root),
             Mesh3d(mesh.clone()),
             MeshMaterial3d(mat.clone()),
             motion,
             motion.pose(0.),
         ));
+        // The promenade empties with the Hub.
+        if let Motion::Walker { phase, .. } = motion {
+            e.insert(Shown::person(0, (phase.abs() * 7.) as usize));
+        }
     };
     let mut leg = Batch::enamel();
     leg.beam(Vec3::ZERO, up(-0.077), 0.023, GLASS.tint(0x193141));

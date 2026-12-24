@@ -181,7 +181,9 @@ The overhead camera looks down across Market ward to the Hub, with the Conservan
 
 Run `cargo run --example calyx_landmarks_check -- /tmp/daymark-map 1440 810` to inspect the map and landmark tour. Append `boulevards` with a separate output directory for a 420-frame flyover at 30 fps, without the map controls.
 
-Pedestrians circle the Hub promenade and taxis take the next ring. Water moves down the Conservancy steps and three bands turn around Panorama. These are visual cues that the city is occupied, independent of the campaign clock.
+Pedestrians circle the Hub promenade and taxis take the next ring. Water moves down the Conservancy steps and three bands turn around Panorama. Each ward adds its own cars on two boulevards and people in front of its landmark.
+
+**The miniature shows each ward’s condition.** [What you see on the map](campaign.md#reading-the-map) lists the signs. A ward that is losing drains to grey, its streets empty and its lamps go out. Then the same window comes on in every house, cold white in a city whose lamps are amber. That is order that is wrong, not gore. Press vans are Panorama cyan with a dish on a mast. Patrol cars are Pax navy with a blue lamp. An inquiry strings red tape along Pax barriers. Only the marker over an open case is a bright amber diamond, so nothing else on the map competes with it. Run the capture above with `wards` for a quiet city, a troubled one and a day passing.
 
 The city layer and the screens between missions are the agency's desk; the battle screen stays clean. Paper is a frame for information, never a reason to hide it.
 
@@ -194,7 +196,7 @@ The city layer and the screens between missions are the agency's desk; the battl
 | [Case boards](research.md#case-boards) | A corkboard | Evidence pinned on cork beside the questions. String between them is still to draw |
 | Results | An incident report with one carbon copy per faction | Per-faction collateral on each faction's coloured copy; witnesses; the standing change as a stamp |
 | Cover-up | A redaction pass on the report | Suppressing is literally striking lines out with black bars; disclosing is a press release |
-| Closed district (inquiry) | Red tape across the district on the map | A visible, readable closure with a date |
+| Closed district (inquiry) | Red tape on Pax barriers across the district’s boulevards and square | A visible, readable closure with a date |
 | Funding and standing | A ledger and stamped letters from each faction | Changes as stamps: NOTED, COMMENDED, CENSURED, REFUSED |
 
 **In battle,** the paperwork is limited to typography and the state-change callouts the UX draft asks for: a short stamp-style word over a unit ("WITNESSED", "DOWN", "FLED") instead of floating numbers. The combat log can look like a typed incident log. Everything else follows the UX draft.
