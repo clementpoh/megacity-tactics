@@ -1,6 +1,6 @@
 # 0053: Gangs and private forces
 
-- Status: the five groups and the Tallymen's front accepted 2026-12-24, the detailed rules proposed. Names, hidden clients and looks built
+- Status: the five groups and the Tallymen's front accepted 2026-12-24, the detailed rules proposed. Names, hidden clients, looks and Quiet Hours' behaviour built
 - Date: 2026-12-24
 
 Numbers in this record are tunable placeholders. Changing one needs no new ADR.
@@ -52,8 +52,16 @@ The full design is in [Gangs and private forces](../design/armed-groups.md).
 - **The captive rules above are built as proposed.** One statement names the client for everyone on that raid, and still counts once it has been used.
 - **Older saves keep the old rules.** Campaign journal 41 and tactical recording 36 record the group. The name does not affect the state hash, because it changes nothing in a fight yet.
 
+## Quiet Hours built (2026-12-24)
+
+- **They hold a place, never chase, keep the last shot for Guard, and walk out once at least half are down.** That is the behaviour in the agreed list, made exact. The full rules are in [Quiet Hours](../design/armed-groups.md#quiet-hours).
+- **One of them guards the objective** (Claude's pick). With everybody at their starting places the script lost 1.4% of missions, and with all three at the objective 29.8%. One gives 12.8%, close to the 13.6% of an ordinary patrol.
+- **They walk to that place** instead of starting there, so missions already under way keep their starting positions.
+- **Leaving is not a death.** The guard who leaves is no longer on the patrol, so the squad can secure the field or win a combat case. It adds nothing to the harm the press counts.
+- **No new save version.** Enemy orders are already recorded, so an old recording replays the orders it was played with. A guard's place and who has left are worked out from those orders and are not in the state hash.
+
 ## Consequences
 
 - Five behaviours is a judgement, not a measured limit. Better equipped patrols already raised defeats, so each behaviour needs its own trial.
-- Sumpers need the collateral tally to know who broke a part. Quiet Hours need enemies that leave the map, and Tallymen need enemies that can move a civilian.
+- Sumpers need the collateral tally to know who broke a part. Tallymen need enemies that can move a civilian.
 - "A private security firm" leaves the shortlist of minor organizations.

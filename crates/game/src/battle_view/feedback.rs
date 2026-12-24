@@ -217,6 +217,7 @@ impl Pending {
                 | Event::ArmourHit { .. }
                 | Event::Knelt { .. }
                 | Event::Rose { .. }
+                | Event::WalkedOut { .. }
                 | Event::Reaction { .. } => {}
                 Event::Moved { unit, to } => {
                     let Some(actor) = before.actor(unit) else {
@@ -417,6 +418,7 @@ pub(super) fn visible_impact(event: &Event, before: &Before, visible: &BTreeSet<
         | Event::Watching { unit }
         | Event::Knelt { unit }
         | Event::Rose { unit }
+        | Event::WalkedOut { unit }
         | Event::TerrainMiss { unit, .. } => seen(*unit),
         _ => true,
     }

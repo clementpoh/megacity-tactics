@@ -68,6 +68,7 @@ python3 scripts/test_summarize_campaign.py
 | `pre-escape` | Keep the historical case sequence without the Vatborn escape for the trial horizon. |
 | `research` | Each morning, start every project the Bureau can afford after keeping the price of a recruit, armour first. Then issue the best armour that slows nobody. |
 | `pre-issue` | Keep one street pistol on every patrol, with nobody already turned, no armed residents and no gear lost or captured ([ADR 0022](../../decisions/0022-enemy-gear-and-procurement.md)). The other `pre-` variants do the same. |
+| `tallymen`, `sumpers`, `ferrymen`, `quiet-hours`, `old-garrison` | Every patrol that belongs to a [group](../armed-groups.md) comes from this one, so its behaviour can be measured alone. A group without its own behaviour gives the same missions as `team`. |
 | `pre-loadouts` | Give every agent the old issue: carbine, knife and baton, with no vest or belt. |
 | `pre-unrest` | The old issue. Keep people standing in a hazard and never count who fled ([ADR 0028](../../decisions/0028-rules-consistency-fixes.md)). The earlier variants do the same. |
 | `pre-guns` | Also keep the unarmed patrols and civilians who never hide. The other `pre-` variants below do the same, and so does `pre-escape`. |

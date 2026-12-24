@@ -23,6 +23,24 @@ Seeds 1–20 ran for 25 days each with the current pacing, 20 × 4 = 80 campaign
 
 **`team` is identical in both builds,** because ordinary issue never runs out. For `research` the gap is 7 defeats in about 1,900 missions, well within chance. The trial cannot say whether losing a rifle hurts, or whether going back for one is worth the risk. That needs a person.
 
+## Quiet Hours on 2026-12-24
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../armed-groups.md#quiet-hours)
+
+Seeds 1–24 ran for 25 days each with the current pacing, 24 × 4 = 96 campaigns that took cases in each group. Every patrol came from one group. In play Quiet Hours are one group of four or five that can turn up, so a real campaign moves much less than this table.
+
+| | Wins | Defeats | Defeat rate | Agents dead | Stalls |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Ordinary behaviour (`ferrymen`, same as `team`) | 1,994 | 315 | 315 / 2,309 = 13.6% | 203 | 68 |
+| Quiet Hours as built (`quiet-hours`) | 2,010 | 294 | 294 / 2,304 = 12.8% | 200 | 74 |
+| Tried and dropped: nobody guards the objective | 2,304 | 33 | 33 / 2,337 = 1.4% | | |
+| Tried and dropped: two guard it | 1,700 | 560 | 560 / 2,260 = 24.8% | | |
+| Tried and dropped: all three guard it | 1,575 | 670 | 670 / 2,245 = 29.8% | | |
+
+**The new behaviour is no harder.** The difference of 0.8 points is within chance (one standard error is about 1). The three dropped versions came from temporary switches in the code and cannot be run again.
+
+**Where they stand decides everything.** The script rarely fights when it can slip past, so guards who stay at the door hardly matter to it. The Aggressive policy, which shoots its way in, lost 6 of 588. A person who fights them at a distance should also find them easier than people who come looking.
+
 ## Better equipped patrols on 2026-12-24
 
 [Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../enemies.md#what-you-meet-now)

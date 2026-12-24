@@ -104,6 +104,10 @@ pub enum Event {
         soaked: u16,
         left: u16,
     },
+    /// A hired guard left through an exit, unhurt or not.
+    WalkedOut {
+        unit: UnitId,
+    },
     /// A unit left the battle with no hit points.
     Killed {
         unit: UnitId,

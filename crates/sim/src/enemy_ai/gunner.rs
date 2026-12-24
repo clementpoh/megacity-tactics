@@ -41,12 +41,16 @@ pub(super) fn orders(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option<Vec
     } else {
         budget
     };
+    let post = battle.guard_post(id);
     let paths = walks(grid, battle, me, reach);
     // Lowest cost first, then the lowest cell, so equal positions never cause a move.
     let mut cells: Vec<(u16, GridPos)> = paths.iter().map(|(p, (cost, _))| (*cost, *p)).collect();
     cells.sort_unstable();
     for (cost, at) in cells {
         let moved = at != me.pos();
+        if moved && post.is_some_and(|post| !super::guards::in_the_room(post, at)) {
+            continue;
+        }
         // Facing after a walk is wherever the last step pointed. Budget the turn as well.
         if moved
             && (cost + TURN_UNITS + shot > budget
@@ -95,10 +99,10 @@ pub(super) fn orders(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option<Vec
         orders.push(Command::Turn { unit: id, facing });
         left = left.saturating_sub(TURN_UNITS);
     }
-    // A drilled gunman always keeps the last shot for whoever moves next, even when it is the
-    // only one. So planning again after a shot gives the rest of the same plan.
+    // A drilled gunman or a hired guard always keeps the last shot for whoever moves next,
+    // even when it is the only one. So planning again after a shot gives the rest of the same plan.
     let shots = left / shot.max(1);
-    let kept = u16::from(me.is_drilled() && shots > 0);
+    let kept = u16::from((me.is_drilled() || post.is_some()) && shots > 0);
     for _ in kept..shots {
         orders.push(Command::Shoot { unit: id, target });
     }
@@ -108,10 +112,12 @@ pub(super) fn orders(grid: &TileGrid, battle: &Battle, id: UnitId) -> Option<Vec
     Some(orders)
 }
 
-/// A drilled gunman who has only heard about the squad faces that way and holds its lane
-/// instead of going to look. `None` for everyone else.
+/// A drilled gunman or a hired guard who has only heard about the squad faces that way and
+/// holds its lane instead of going to look. `None` for everyone else.
 pub(super) fn hold(battle: &Battle, id: UnitId) -> Option<Vec<Command>> {
-    let me = battle.unit(id).filter(|me| me.is_drilled())?;
+    let me = battle
+        .unit(id)
+        .filter(|me| me.is_drilled() || battle.guard_post(id).is_some())?;
     let lead = battle.lead(id)?;
     let shot = ShotMode::Standard.ap_units(me.weapon()?);
     let mut orders = Vec::new();
@@ -127,14 +133,14 @@ pub(super) fn hold(battle: &Battle, id: UnitId) -> Option<Vec<Command>> {
 }
 
 /// The nearest of the eight facings from one cell to another. A climb keeps the old one.
-fn heading(from: GridPos, to: GridPos) -> Option<Facing> {
+pub(super) fn heading(from: GridPos, to: GridPos) -> Option<Facing> {
     let step = |a: u16, b: u16| (i32::from(b) - i32::from(a)).signum();
     Facing::from_step(step(from.x, to.x), step(from.y, to.y))
 }
 
 /// Where each cell in reach was walked from, with the cheapest cost to it. Never steps
 /// into fire, live water or an occupied cell.
-fn walks(
+pub(super) fn walks(
     grid: &TileGrid,
     battle: &Battle,
     me: &Unit,

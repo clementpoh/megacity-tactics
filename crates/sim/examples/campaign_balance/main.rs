@@ -3,6 +3,7 @@ mod orders;
 use sim::{
     battle::{Outcome, withdrawal::Fate},
     city::{Campaign, CityEvent, Pacing, prototype_districts},
+    crews::Crew,
     disclosure::{Filing, Route, Support},
     equipment::{Armour, Item},
     headquarters::{Room, RoomStatus},
@@ -108,6 +109,8 @@ enum Variant {
     PreLoadouts,
     PreIssue,
     Research,
+    /// Every patrol comes from this group, so two groups can be compared.
+    Hired(Crew),
 }
 
 impl Variant {
@@ -343,6 +346,13 @@ fn trial(
             } else {
                 plan
             };
+            let plan = match variant {
+                Variant::Hired(crew) => sim::city::MissionPlan {
+                    crew: plan.crew.map(|_| crew),
+                    ..plan
+                },
+                _ => plan,
+            };
             if let Some((report, _)) = orders::run(
                 plan,
                 match variant {
@@ -358,6 +368,7 @@ fn trial(
                     | Variant::FirstOut
                     | Variant::SkipFourth
                     | Variant::Research
+                    | Variant::Hired(_)
                     | Variant::PreIssue
                     | Variant::PreLoadouts => attempt.start_operation(plan),
                 },
@@ -468,7 +479,7 @@ fn trial(
 
 fn main() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
-    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts|pre-issue|research] [filings|recipients]";
+    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts|pre-issue|research|a group such as quiet-hours] [filings|recipients]";
     let count = args
         .next()
         .map_or(Ok(100), |s| s.parse::<u64>())
@@ -501,7 +512,7 @@ fn main() -> Result<(), String> {
         "pre-loadouts" => Variant::PreLoadouts,
         "pre-issue" => Variant::PreIssue,
         "research" => Variant::Research,
-        _ => return Err(usage.into()),
+        key => Variant::Hired(Crew::from_key(key).ok_or(usage)?),
     };
     let policies: &[Policy] = match args.next().as_deref() {
         None => &[
