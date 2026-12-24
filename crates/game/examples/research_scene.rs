@@ -1,5 +1,5 @@
-//! Renders the research page, the new gear and the battle markers, to check them by eye:
-//!   cargo run -p megacity-tactics --example research_scene -- <output-dir> [city|battle] [width height scale]
+//! Renders the research page, the case boards, the new gear and the battle markers, to check them by eye:
+//!   cargo run -p megacity-tactics --example research_scene -- <output-dir> [city|board|battle] [width height scale]
 
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{Screenshot, save_to_disk};
@@ -8,6 +8,7 @@ use megacity_tactics::MapViewPlugin;
 use megacity_tactics::battle_view::BattlePlugin;
 use megacity_tactics::city::CityLayer;
 use sim::battle::{Battle, Outcome, Side, Unit};
+use sim::boards::Thread;
 use sim::catalogue::{Card, Encounters};
 use sim::city::Campaign;
 use sim::civilians::{Affiliation, Civilian, CivilianId, Nature};
@@ -24,6 +25,9 @@ use sim::turn::UnitId;
 
 #[derive(Resource)]
 struct Out(String);
+
+#[derive(Resource)]
+struct Boards(bool);
 
 fn at(x: u16, y: u16) -> GridPos {
     GridPos { x, y, z: 0 }
@@ -91,10 +95,44 @@ fn veteran() -> Campaign {
     c
 }
 
+/// Win cases and check links until `questions` are answered, with some false leads.
+fn detective(questions: usize) -> Campaign {
+    let mut c = veteran();
+    let answered = |c: &Campaign| Thread::all().filter(|&t| c.answer(t).is_some()).count();
+    while answered(&c) < questions {
+        let pairs = c.evidence().into_iter().flat_map(|(clue, _)| {
+            Thread::all().map(move |thread| sim::city::Link { clue, thread })
+        });
+        let open: Vec<_> = pairs.filter(|&l| c.can_test(l).is_ok()).collect();
+        let right = open.iter().find(|l| l.clue.answers() == Some(l.thread));
+        if let Some(&link) = right
+            .filter(|_| !c.day().is_multiple_of(3))
+            .or(open.first())
+        {
+            c.test_link(link).expect("an open link");
+        }
+        let case = c.districts().iter().find(|d| c.incident(d.id).is_some());
+        let Some(district) = case.map(|d| d.id) else {
+            c.wait().expect("no mission");
+            continue;
+        };
+        let plan = c.launch(district).expect("an open case");
+        let mut report = mission_report(&c.start_operation(plan), plan.context);
+        report.outcome = Some(Outcome::SquadWon);
+        report.field = None;
+        report.soldiers = (plan.lineup.into_iter().flat_map(Lineup::members))
+            .map(|agent| Service::returned(agent, 0, false))
+            .collect();
+        c.debrief(&report).expect("a finished case");
+    }
+    c
+}
+
 fn main() {
     let mut args = std::env::args().skip(1);
     let out = args.next().unwrap_or_else(|| ".".into());
-    let city = args.next().is_none_or(|mode| mode == "city");
+    let mode = args.next().unwrap_or_else(|| "city".into());
+    let city = mode != "battle";
     let size: Vec<f32> = args.filter_map(|a| a.parse().ok()).collect();
     let [width, height, scale] = size.try_into().unwrap_or([1280., 720., 1.]);
     let mut app = App::new();
@@ -120,7 +158,8 @@ fn main() {
         state: if city { prototype_state() } else { scene() },
         enemy_delay: std::time::Duration::from_millis(100),
     })
-    .insert_resource(Out(out));
+    .insert_resource(Out(out))
+    .insert_resource(Boards(mode == "board"));
     if city {
         let save = std::env::temp_dir().join(format!("research-scene-{}.json", std::process::id()));
         app.add_plugins(megacity_tactics::results::ResultsPlugin)
@@ -150,6 +189,8 @@ enum Step {
     Key(KeyCode),
     Shot(&'static str),
     Skip,
+    /// Jump to a campaign with this many questions answered.
+    Solve(usize),
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -157,6 +198,7 @@ fn drive_city(
     mut frame: Local<u32>,
     mut commands: Commands,
     out: Res<Out>,
+    boards: Res<Boards>,
     mut city: ResMut<CityLayer>,
     mut keys: ResMut<ButtonInput<KeyCode>>,
     mut mouse: ResMut<ButtonInput<MouseButton>>,
@@ -167,6 +209,26 @@ fn drive_city(
     use Step::*;
     const START: u32 = 60;
     const STEP: u32 = 16;
+    let casework = [
+        Key(KeyCode::KeyB),
+        Press("Case board"),
+        Shot("1-first-day"),
+        Key(KeyCode::Escape),
+        Solve(2),
+        Shot("2-ledger"),
+        Press("Case board"),
+        Shot("3-act-one"),
+        Key(KeyCode::Escape),
+        Solve(7),
+        Press("Case board"),
+        Shot("4-act-two"),
+        Press("What connects these cases?"),
+        Shot("5-finished"),
+        Key(KeyCode::Escape),
+        Solve(15),
+        Press("Case board"),
+        Shot("6-act-three"),
+    ];
     let steps = [
         Key(KeyCode::KeyB),
         Shot("1-ledger"),
@@ -182,6 +244,7 @@ fn drive_city(
         Key(KeyCode::KeyE),
         Shot("5-equipment"),
     ];
+    let steps: &[Step] = if boards.0 { &casework } else { &steps };
     *frame += 1;
     let Some(since) = frame.checked_sub(START) else {
         return;
@@ -203,6 +266,7 @@ fn drive_city(
         (2, Press(_)) => mouse.press(MouseButton::Left),
         (3, Press(_)) => mouse.release(MouseButton::Left),
         (0, Skip) => city.campaign = veteran(),
+        (0, Solve(questions)) => city.campaign = detective(*questions),
         (12, Shot(name)) => capture(&mut commands, &out, name),
         _ => {}
     }

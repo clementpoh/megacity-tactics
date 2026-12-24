@@ -190,7 +190,7 @@ The city layer and the screens between missions are the agency's desk; the battl
 | Incident | A docket: case number, district, reporting faction, a stamp for priority | What happened, who asked, how long it waits |
 | Squad prep | Personnel files and an [equipment requisition slip](equipment.md#the-equipment-screen) | Soldiers' stats, knacks and wounds; the loadout as a signed slip |
 | Research | Case files in a cabinet; the archive as locked drawers with founding-era seals | Projects and their evidence; the archive's cipher stages as seals that break one by one |
-| Case boards (if adopted) | A corkboard with string | Evidence and links, as ADR 0016 proposes |
+| [Case boards](research.md#case-boards) | A corkboard | Evidence pinned on cork beside the questions. String between them is still to draw |
 | Results | An incident report with one carbon copy per faction | Per-faction collateral on each faction's coloured copy; witnesses; the standing change as a stamp |
 | Cover-up | A redaction pass on the report | Suppressing is literally striking lines out with black bars; disclosing is a press release |
 | Closed district (inquiry) | Red tape across the district on the map | A visible, readable closure with a date |
