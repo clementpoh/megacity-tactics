@@ -107,8 +107,9 @@ The prototype mission milestone is done: a 3D grid, a squad of 4 with AP carryov
 4. The connected Morning Shift opening, squad selection for one to six ready agents, recovery and growth, office restoration and campaign saves (ADR 0033, 0034, 0037).
 5. Shot modes, Guard and read-only forecasts for targeting (ADR 0040).
 6. Research that leads to gear: human projects from day one, creature studies and the technology they combine into (ADR 0016).
+7. A case board for each act, answered with evidence from the field (ADR 0016).
 
-`docs/design/implemented.md` is the authoritative list of what is built. Out of scope for now: research beyond the projects in `docs/design/research.md` under "What you can research", the case boards and the Returnees studies, belt items, backpacks, dropped gear and equipment repair (main weapon, secondary and armour are built), collapse, mental exposure, real-time city play, outposts and staff, and more than 2 or 3 surface types.
+`docs/design/implemented.md` is the authoritative list of what is built. Out of scope for now: research beyond the projects in `docs/design/research.md` under "What you can research", the Returnees studies, belt items, backpacks, dropped gear and equipment repair (main weapon, secondary and armour are built), collapse, mental exposure, real-time city play, outposts and staff, and more than 2 or 3 surface types.
 
 ## Commands
 
