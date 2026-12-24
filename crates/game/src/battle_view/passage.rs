@@ -2,29 +2,37 @@
 //! occupant never blocks movement or participates in tactical targeting.
 use super::*;
 use sim::battle::taps::{ARCHIVE, Encounter, Identification, LAST, LIFT, Ledger, Passage, bay};
+use sim::city::Changed;
 
-pub(crate) fn outcome(t: Encounter) -> &'static str {
+pub(crate) fn outcome(t: Encounter) -> String {
+    let name = t.who.name();
     match t.passage {
-        Passage::Waiting => "Tomas missing · Await next manifest",
-        Passage::Walking(_) => "Tomas seen · Contact lost",
-        Passage::Custody => "Tomas in custody",
-        Passage::Departed => "Tomas took the lift",
+        // Nobody knows yet whose badge it was.
+        Passage::Waiting if t.who != Changed::Tomas => {
+            "Badge not read · Await next manifest".into()
+        }
+        Passage::Waiting => "Tomas missing · Await next manifest".into(),
+        Passage::Walking(_) => format!("{name} seen · Contact lost"),
+        Passage::Custody => format!("{name} in custody"),
+        Passage::Departed => format!("{name} took the lift"),
     }
 }
 
-pub(crate) fn identification(t: Encounter) -> &'static str {
+pub(crate) fn identification(t: Encounter) -> String {
     match t.identified {
-        Some(Identification::Ren) => "Ren · “Two taps. That’s Tomas.”",
-        Some(Identification::LiftLog) => "Two taps · Lift log matches Tomas",
-        None => "No sighting",
+        Some(Identification::Ren) => "Ren · “Two taps. That’s Tomas.”".into(),
+        Some(Identification::LiftLog) => {
+            format!("Two taps · Lift log matches {}", t.who.name())
+        }
+        None => "No sighting".into(),
     }
 }
 
 pub(crate) fn evidence(t: Encounter) -> String {
     let ledger = match t.ledger {
-        Ledger::Archive => "Ledger left behind",
-        Ledger::WithTomas => "Tomas took the ledger",
-        Ledger::Secured => "P. Das signed in below",
+        Ledger::Archive => "Ledger left behind".to_owned(),
+        Ledger::Taken => format!("{} took the ledger", t.who.name()),
+        Ledger::Secured => "P. Das signed in below".to_owned(),
     };
     let signal = if t.traced {
         "Signal traced to B42"

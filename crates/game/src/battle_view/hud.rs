@@ -303,7 +303,7 @@ pub(super) fn frame_squad(
             focus.0 = (5.6, 4.8);
         } else if start.two_taps().is_some() {
             // Look through the glass from the public floor, with the lift and
-            // the squad together and Tomas moving toward screen right.
+            // the squad together and the changed worker moving toward screen right.
             rig.rotate(-1.91);
             rig.zoom(1.2);
             focus.0 = (5.85, 2.85);
@@ -630,6 +630,7 @@ pub(super) struct Snapshot {
     prompts: Vec<(Prompt, String)>,
     cursor: bool,
     knacks: Vec<sim::soldiers::Knack>,
+    crew: Option<sim::crews::Crew>,
     hint_left: bool,
     tile_left: Option<f32>,
     help: bool,
@@ -678,6 +679,7 @@ pub(super) fn render(
                     .is_some_and(|p| p.x > w.width() * 0.5 && p.y > w.height() * 0.45)
             }) && !expanded.0,
         knacks: aim.knacks.clone(),
+        crew: aim.crew,
         hint: aim.text.clone().or_else(|| {
             aim.prompts
                 .is_empty()
@@ -739,8 +741,7 @@ pub(super) fn render(
                 },
             ))
             .with_children(|top| {
-                let levels = sim.state().grid().dims().2;
-                ui.header(top, battle, sim.location(), levels);
+                ui.header(top, battle, &sim);
                 if !state.help {
                     ui.civic(top, &sim);
                 }
@@ -788,25 +789,22 @@ impl Layout<'_> {
         }
     }
 
-    fn founder(&self, unit: &sim::battle::Unit) -> Option<&'static str> {
+    fn founder(&self, battle: &Battle, unit: &sim::battle::Unit) -> Option<&'static str> {
         if !self.orchard || unit.side() != Side::Squad {
             return None;
         }
-        super::founder_name(unit.id())
+        super::field_identity(battle, unit.id())
+            .or_else(|| super::founder(unit.id()))
+            .map(sim::soldiers::SoldierId::given_name)
     }
 
-    fn header(
-        &self,
-        commands: &mut ChildSpawnerCommands,
-        battle: &Battle,
-        location: Option<sim::sites::Location>,
-        levels: u8,
-    ) {
+    fn header(&self, commands: &mut ChildSpawnerCommands, battle: &Battle, sim: &BattleSim) {
         let f = self.assets;
+        let grid = sim.state().grid();
         let level = match (self.orchard, self.state.level) {
             (true, Some(0)) => "Gallery".to_string(),
             (true, Some(1)) => "Concourse".to_string(),
-            _ => floor_label(location, self.state.level),
+            _ => floor_label(sim.location(), self.state.level),
         };
         commands
             .spawn(panel(Node {
@@ -818,7 +816,7 @@ impl Layout<'_> {
                 ..row(4.)
             }))
             .with_children(|p| {
-                self.floors(p, levels);
+                self.floors(p, grid.dims().2);
                 p.spawn(Node {
                     padding: UiRect::horizontal(px(8)),
                     ..column(1.)
@@ -863,13 +861,18 @@ impl Layout<'_> {
                         if !self.tight && squad {
                             self.portrait(p, battle, unit, if self.orchard { 30. } else { 38. });
                         }
+                        if !self.tight
+                            && let Some(crew) = super::known_crew(battle, grid, unit)
+                        {
+                            p.spawn(self.symbols.patch(crew, 30.));
+                        }
                         p.spawn(Node {
                             align_items: AlignItems::Center,
                             ..column(0.)
                         })
                         .with_children(|p| {
                             p.spawn(f.label(
-                                match self.founder(unit) {
+                                match self.founder(battle, unit) {
                                     Some(name) if !self.tight => format!("S{} {name}", unit.id().0),
                                     _ => format!("{tag}{}", unit.id().0),
                                 },
@@ -1061,7 +1064,11 @@ impl Layout<'_> {
         match t.passage {
             Passage::Waiting => {
                 p.spawn(f.label(
-                    "Step onto the gold lift bay to check Tomas’s badge.",
+                    if t.who == sim::city::Changed::Tomas {
+                        "Step onto the gold lift bay to check Tomas’s badge."
+                    } else {
+                        "Step onto the gold lift bay to read the badge."
+                    },
                     14.,
                     WHITE,
                     true,
@@ -1070,7 +1077,12 @@ impl Layout<'_> {
             }
             Passage::Walking(x) => {
                 p.spawn(f.label(identification(t), 14., WHITE, true));
-                p.spawn(f.label("Tomas opened the east gate.", 13., MINT, false));
+                p.spawn(f.label(
+                    format!("{} opened the east gate.", t.who.name()),
+                    13.,
+                    MINT,
+                    false,
+                ));
                 if x == LAST {
                     p.spawn(f.label("Last chance · Hold the lift now", 14., CORAL, true));
                 } else {
@@ -1102,9 +1114,9 @@ impl Layout<'_> {
                 } else {
                     p.spawn(f.label(
                         if t.ledger == Ledger::Secured {
-                            "Ledger secured"
+                            "Ledger secured".to_owned()
                         } else {
-                            "Tomas has the ledger"
+                            format!("{} has the ledger", t.who.name())
                         },
                         13.,
                         WHITE,
@@ -1237,7 +1249,7 @@ impl Layout<'_> {
                     p.spawn(f.label("The Morning Shift", 16., WHITE, true));
                     let obj = b.objective();
                     if let Some(search) = obj.search() {
-                        p.spawn(f.label("Tomas missing  ·  Lift offline", 14., CORAL, true));
+                        p.spawn(f.label(if sim.lost_tomas() {"Tomas missing  ·  Lift offline"} else {"Lift came up empty  ·  Offline"}, 14., CORAL, true));
                         let (order, hint) = if b.primary_complete() {
                             ("Arcade evacuation complete.", "Bring the remaining team home.")
                         } else if obj.unattainable(b) {
@@ -1664,7 +1676,7 @@ impl Layout<'_> {
                 let who = if squad { "AGENT" } else { "ENEMY" };
                 let name = super::field_identity(battle, unit.id())
                     .map(|id| id.name())
-                    .or_else(|| self.founder(unit).map(str::to_owned));
+                    .or_else(|| self.founder(battle, unit).map(str::to_owned));
                 let ap = battle.ap_units(unit.id());
                 p.spawn(column(0.)).with_children(|p| {
                     p.spawn(f.label(
@@ -1683,15 +1695,20 @@ impl Layout<'_> {
                             let tint = if left > 0 { WHITE } else { MUTED };
                             p.spawn(f.label(format!("Armour {left}"), 13., tint, true));
                         }
+                        if let Some(shots) = unit.charge() {
+                            let tint = if shots > 0 { WHITE } else { GOLD };
+                            p.spawn(f.label(format!("Cell {shots}"), 13., tint, true));
+                        }
+                        let load = if unit.grafted() { "" } else { " · 2× move" };
                         if let Some(patient) = battle.agent_passenger(unit.id()) {
                             p.spawn(f.label(
-                                format!("{} · 2× move", super::field_name(battle, patient.id())),
+                                format!("{}{load}", super::field_name(battle, patient.id())),
                                 13.,
                                 GOLD,
                                 true,
                             ));
                         } else if let Some(c) = battle.crowd().passenger(unit.id()) {
-                            p.spawn(f.label(format!("C{} · 2× move", c.id().0), 13., GOLD, true));
+                            p.spawn(f.label(format!("C{}{load}", c.id().0), 13., GOLD, true));
                         }
                     });
                 });
@@ -1781,7 +1798,10 @@ impl Layout<'_> {
                 if squad && battle.outcome().is_none() {
                     if active.is_some_and(|u| u.weapon().is_some() && !battle.carrying(u.id())) {
                         f.button(p, Action::Target, &self.state.keys, "Target", layout);
-                        f.button(p, Action::Watch, &self.state.keys, "Guard", layout);
+                        let mode = sim::ranged::ShotMode::Standard;
+                        if active.is_some_and(|u| u.gun(mode).is_some()) {
+                            f.button(p, Action::Watch, &self.state.keys, "Guard", layout);
+                        }
                     }
                     if let Some(u) = active.filter(|u| !battle.carrying(u.id())) {
                         let title = if u.kneeling() { "Stand" } else { "Kneel" };
@@ -1993,8 +2013,13 @@ impl Layout<'_> {
                             } else {
                                 14.
                             };
-                            if i == 0 && !self.state.knacks.is_empty() {
+                            if i == 0
+                                && (self.state.crew.is_some() || !self.state.knacks.is_empty())
+                            {
                                 p.spawn(row(6.)).with_children(|p| {
+                                    if let Some(crew) = self.state.crew {
+                                        p.spawn(self.symbols.patch(crew, size + 10.));
+                                    }
                                     for &k in &self.state.knacks {
                                         p.spawn(self.icons.icon(k, size + 4., GOLD));
                                     }

@@ -88,10 +88,15 @@ pub(super) fn describe(
                 // Who hired them is for a captive to say (ADR 0053).
                 if let Some(crew) = b.crew().filter(|_| !u.kind().is_horror()) {
                     facts.push(crew.member().into());
+                    aim.crew = Some(crew);
                 }
             }
             if let Some(patient) = b.agent_passenger(u.id()) {
-                facts.push(format!("Carrying S{} · 2× move", patient.id().0));
+                facts.push(format!(
+                    "Carrying S{}{}",
+                    patient.id().0,
+                    if u.grafted() { "" } else { " · 2× move" }
+                ));
             }
             if let Some(c) = b.crowd().passenger(u.id()) {
                 facts.push(format!("C{} · {}", c.id().0, civilian_status(sim, c)));

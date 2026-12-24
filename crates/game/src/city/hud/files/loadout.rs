@@ -4,13 +4,17 @@ use super::*;
 pub(super) use crate::symbols::item_name as name;
 use crate::symbols::made_name;
 use sim::{
-    battle::{ATTACK_AP, ATTACK_DAMAGE, PLACE_AP, SUBDUE_AP, SUBDUE_DAMAGE, THROW_AP, THROW_RANGE},
+    battle::{
+        ATTACK_AP, ATTACK_DAMAGE, PLACE_AP, STIM_AP, STIM_HP, SUBDUE_AP, SUBDUE_DAMAGE, THROW_AP,
+        THROW_RANGE,
+    },
     city::{CityError, Supply},
     civilians::{GUNFIRE_RADIUS, MUFFLED_RADIUS},
     equipment::{Armour, BULK_STEP, Belt, Item, Loadout, Pouch, Secondary, Slot, UNARMED_DAMAGE},
     grid::{CHARGE_BLAST, STEAM_ROUNDS},
     makers::{self, Maker},
-    ranged::Weapon,
+    projects::Project,
+    ranged::{CELL_SHOTS, Weapon},
 };
 
 fn gun(w: Weapon) -> String {
@@ -25,8 +29,20 @@ fn gun(w: Weapon) -> String {
     )
 }
 
-fn effect(item: Item) -> String {
+fn effect(c: &Campaign, item: Item) -> String {
     match item {
+        Item::Main(main) if main.weapon().electric => {
+            let w = main.weapon();
+            let shots = if c.researched(Project::HeatCell) {
+                "Never runs out".to_owned()
+            } else {
+                format!("{CELL_SHOTS} shots a mission")
+            };
+            format!(
+                "{} damage · {} AP · {}% · {shots} · Makes water under its target live",
+                w.damage, w.ap, w.accuracy
+            )
+        }
         Item::Main(main) => gun(main.weapon()),
         Item::Secondary(Secondary::Knife) => {
             format!("{ATTACK_DAMAGE} damage in melee · {ATTACK_AP} AP · No gunfire")
@@ -66,6 +82,9 @@ fn effect(item: Item) -> String {
             "Place on a wall or prop · {PLACE_AP} AP · Goes off next turn · {} damage, {} to anyone near",
             CHARGE_BLAST.source_damage, CHARGE_BLAST.unit_damage
         ),
+        Item::Belt(_, Belt::FieldStim) => format!(
+            "Use on a downed agent beside you · {STIM_AP} AP · Back up at once at {STIM_HP} HP"
+        ),
     }
 }
 
@@ -98,7 +117,16 @@ fn facts(item: Item) -> Vec<(&'static str, String)> {
         ]
     };
     match item {
-        Item::Main(main) => shot(main.weapon()),
+        Item::Main(main) => {
+            let mut lines = shot(main.weapon());
+            let water = if main.weapon().electric {
+                "goes live"
+            } else {
+                "unchanged"
+            };
+            lines.push(("Water at the target", water.into()));
+            lines
+        }
         Item::Secondary(Secondary::Knife) => {
             melee(ATTACK_DAMAGE.to_string(), ATTACK_AP.to_string(), "yes")
         }
@@ -128,12 +156,19 @@ fn facts(item: Item) -> Vec<(&'static str, String)> {
             ]
         }
         Item::Belt(_, belt) => {
+            let target = match belt {
+                Belt::None => "nothing",
+                Belt::SteamCanister => "open ground",
+                Belt::BreachingCharge => "a wall or prop",
+                Belt::FieldStim => "a downed agent",
+            };
             let (ap, reach) = match belt {
                 Belt::None => ("none".into(), "none".into()),
                 Belt::SteamCanister => (THROW_AP.to_string(), format!("{THROW_RANGE} tiles")),
                 Belt::BreachingCharge => (PLACE_AP.to_string(), "adjacent".into()),
+                Belt::FieldStim => (STIM_AP.to_string(), "adjacent".into()),
             };
-            vec![("AP", ap), ("Range", reach)]
+            vec![("AP", ap), ("Range", reach), ("Used on", target.into())]
         }
     }
 }
@@ -485,7 +520,7 @@ impl Layout {
             let (heading, detail) = match rack.card {
                 // The two belt items do different jobs, so their numbers say little.
                 Some(card @ Item::Belt(..)) if card != old => {
-                    (branded(&city.campaign, card), effect(card))
+                    (branded(&city.campaign, card), effect(&city.campaign, card))
                 }
                 Some(card) if card != old => (
                     format!(
@@ -501,13 +536,19 @@ impl Layout {
                 ),
                 _ => (
                     format!("{} · Equipped", branded(&city.campaign, old)),
-                    effect(old),
+                    effect(&city.campaign, old),
                 ),
             };
             p.spawn(self.label(heading, 15., GREEN, true));
             p.spawn(self.label(detail, 14., INK, false));
             let note = match rack.slot {
-                Slot::Main => None,
+                Slot::Main => rack
+                    .card
+                    .filter(|_| !city.campaign.researched(Project::HeatCell))
+                    .filter(|card| matches!(card, Item::Main(main) if main.weapon().electric))
+                    .map(|_| {
+                        format!("{CELL_SHOTS} shots a mission. The cell cannot be recharged in the field.")
+                    }),
                 Slot::Secondary => Some(format!(
                     "Without a knife, melee does {UNARMED_DAMAGE} damage and never kills."
                 )),
@@ -565,12 +606,17 @@ impl Layout {
                     .map(|m| m.soldier.id.name())
                     .collect();
                 let who = match &holders[..] {
+                    [] => String::new(),
                     [rest @ .., last] if !rest.is_empty() => {
                         format!("{} and {last}", rest.join(", "))
                     }
                     _ => holders.concat(),
                 };
-                (format!("With {who}"), SEAL)
+                if who.is_empty() {
+                    ("None in stores".to_owned(), SEAL)
+                } else {
+                    (format!("With {who}"), SEAL)
+                }
             }
             Supply::Limited { free, .. } => (format!("{free} in stores"), INK),
             _ if matches!(item, Item::Armour(Armour::None) | Item::Belt(_, Belt::None)) => {
@@ -621,7 +667,7 @@ impl Layout {
                 }
             });
             p.spawn((
-                self.label(effect(item), 13., INK, false),
+                self.label(effect(&city.campaign, item), 13., INK, false),
                 TextLayout::justify(Justify::Center),
             ));
             p.spawn(self.label(status, 13., color, true));
@@ -685,7 +731,8 @@ mod tests {
         let baton = Item::Secondary(Secondary::Baton);
         let subdue = format!("Subdue: {SUBDUE_DAMAGE} damage, {SUBDUE_AP} AP");
         let strike = format!("Unarmed strike: {UNARMED_DAMAGE} damage, {ATTACK_AP} AP");
-        assert!(effect(baton).contains(&subdue) && effect(baton).contains(&strike));
+        let shown = effect(&Campaign::prototype().0, baton);
+        assert!(shown.contains(&subdue) && shown.contains(&strike));
         let change = difference(Item::Secondary(Secondary::Knife), baton);
         let damage =
             format!("Damage {ATTACK_DAMAGE} → Subdue {SUBDUE_DAMAGE}, strike {UNARMED_DAMAGE}");

@@ -403,7 +403,7 @@ fn quarters(m: &mut Batch) {
     m.disk(reading - up(0.033), 0.097, 0.038, LIGHT);
 }
 
-// Only the connected campaign keeps Tomas's place after Orchard Row.
+// Only campaigns that lost Tomas at Orchard Row keep his place (ADR 0054).
 pub(super) fn keepsake() -> Batch {
     let mut m = Batch::default();
     m.block(

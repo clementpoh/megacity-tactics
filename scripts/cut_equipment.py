@@ -19,6 +19,7 @@ GUTTER = 2
 ITEMS = [
     ("guns-v1-agy.jpg", 2, 2, 0, 0.94),  # Carbine
     ("guns-v1-agy.jpg", 2, 2, 1, 1.0),  # MarksmanRifle
+    ("cells-v1-local.png", 2, 1, 0, 0.94),  # CellCarbine
     ("kit-v1-agy.jpg", 4, 2, 4, 0.9),  # Knife
     ("kit-v1-agy.jpg", 4, 2, 5, 0.92),  # Baton
     ("guns-v1-agy.jpg", 2, 2, 2, 0.6),  # Pistol
@@ -32,10 +33,11 @@ ITEMS = [
     ("kit-v1-agy.jpg", 4, 2, 6, 0.8),  # EmptyBelt, drawn as an outline
     ("kit-v1-agy.jpg", 4, 2, 6, 0.8),  # SteamCanister
     ("kit-v1-agy.jpg", 4, 2, 7, 0.8),  # BreachingCharge
+    ("cells-v1-local.png", 2, 1, 1, 0.8),  # FieldStim
 ]
 
 
-# A row for each main weapon, a figure for each armour.
+# A row for each main weapon, a figure for each armour. The cell carbine has no row of its own yet.
 FIGURES = ["figures-v1-agy.jpg", "figures-rifle-v1-agy.jpg"]
 ARMOURS = 6
 BARE_ARMS = {0, 1, 3}  # The shirt and the two vests.
@@ -165,7 +167,7 @@ def figures(names, size, path):
 def main():
     paintings = {name: keyed(name) for name in dict.fromkeys(entry[0] for entry in ITEMS)}
     pictures = [(cell(paintings[n], c, r, i), fill) for n, c, r, i, fill in ITEMS]
-    empty = 12
+    empty = 13
     pictures[empty] = (outline(pictures[empty][0]), pictures[empty][1])
     sheet(pictures, 4, (256, 192), OUT / "equipment.png")
     # The research list shows them at icon size, where the big sheet would shimmer.

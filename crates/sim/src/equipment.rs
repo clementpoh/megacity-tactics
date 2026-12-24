@@ -1,7 +1,7 @@
 //! What an agent carries into a mission (ADR 0024): one main weapon, one secondary, one suit
 //! of armour and two belt items. Backpacks are not built.
 use crate::projects::Project;
-use crate::ranged::{CARBINE, MARKSMAN_RIFLE, PISTOL, SUPPRESSED_PISTOL, Weapon};
+use crate::ranged::{CARBINE, CELL_CARBINE, MARKSMAN_RIFLE, PISTOL, SUPPRESSED_PISTOL, Weapon};
 
 /// Melee damage without a knife. Non-lethal (ADR 0027).
 pub const UNARMED_DAMAGE: u16 = 2;
@@ -19,6 +19,7 @@ pub enum MainWeapon {
     #[default]
     Carbine,
     MarksmanRifle,
+    CellCarbine,
 }
 
 /// A sidearm or a melee weapon, never both.
@@ -43,12 +44,13 @@ pub enum Armour {
 }
 
 impl MainWeapon {
-    pub const ALL: [Self; 2] = [Self::Carbine, Self::MarksmanRifle];
+    pub const ALL: [Self; 3] = [Self::Carbine, Self::MarksmanRifle, Self::CellCarbine];
 
     pub fn weapon(self) -> Weapon {
         match self {
             Self::Carbine => CARBINE,
             Self::MarksmanRifle => MARKSMAN_RIFLE,
+            Self::CellCarbine => CELL_CARBINE,
         }
     }
 }
@@ -113,10 +115,16 @@ pub enum Belt {
     None,
     SteamCanister,
     BreachingCharge,
+    FieldStim,
 }
 
 impl Belt {
-    pub const ALL: [Self; 3] = [Self::None, Self::SteamCanister, Self::BreachingCharge];
+    pub const ALL: [Self; 4] = [
+        Self::None,
+        Self::SteamCanister,
+        Self::BreachingCharge,
+        Self::FieldStim,
+    ];
 }
 
 /// The two belt slots work the same.
@@ -226,6 +234,7 @@ impl Item {
         match self {
             Self::Main(MainWeapon::Carbine) => "carbine",
             Self::Main(MainWeapon::MarksmanRifle) => "marksman-rifle",
+            Self::Main(MainWeapon::CellCarbine) => "cell-carbine",
             Self::Secondary(Secondary::Knife) => "knife",
             Self::Secondary(Secondary::Baton) => "baton",
             Self::Secondary(Secondary::Pistol) => "pistol",
@@ -239,9 +248,11 @@ impl Item {
             Self::Belt(Pouch::First, Belt::None) => "belt-1-empty",
             Self::Belt(Pouch::First, Belt::SteamCanister) => "belt-1-steam-canister",
             Self::Belt(Pouch::First, Belt::BreachingCharge) => "belt-1-breaching-charge",
+            Self::Belt(Pouch::First, Belt::FieldStim) => "belt-1-field-stim",
             Self::Belt(Pouch::Second, Belt::None) => "belt-2-empty",
             Self::Belt(Pouch::Second, Belt::SteamCanister) => "belt-2-steam-canister",
             Self::Belt(Pouch::Second, Belt::BreachingCharge) => "belt-2-breaching-charge",
+            Self::Belt(Pouch::Second, Belt::FieldStim) => "belt-2-field-stim",
         }
     }
 
@@ -265,6 +276,8 @@ impl Item {
             Self::Main(MainWeapon::MarksmanRifle) => Some(Project::GunPattern),
             Self::Secondary(Secondary::SuppressedPistol) => Some(Project::QuietRounds),
             Self::Armour(Armour::Plate) => Some(Project::PlatePattern),
+            Self::Main(MainWeapon::CellCarbine) => Some(Project::CellCarbine),
+            Self::Belt(_, Belt::FieldStim) => Some(Project::FieldStims),
             _ => None,
         }
     }
@@ -274,6 +287,8 @@ impl Item {
     /// the campaign keeps one for each agent.
     pub fn stock(self) -> Option<usize> {
         match self {
+            // Sold to the Bureau, but it starts with none.
+            Self::Main(MainWeapon::CellCarbine) | Self::Belt(_, Belt::FieldStim) => Some(0),
             Self::Main(MainWeapon::MarksmanRifle)
             | Self::Secondary(Secondary::SuppressedPistol) => Some(2),
             Self::Armour(Armour::Plate) => Some(1),

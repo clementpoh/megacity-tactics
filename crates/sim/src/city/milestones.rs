@@ -58,6 +58,9 @@ impl Milestone {
             | CityEvent::Payday { .. }
             | CityEvent::Evicted { .. }
             | CityEvent::FindingSoldOn { .. }
+            | CityEvent::LicencePaid { .. }
+            | CityEvent::LicenceEnded { .. }
+            | CityEvent::GraftsKnown { .. }
             | CityEvent::ClueFiled { .. }
             | CityEvent::QuestionAnswered(_)
             | CityEvent::FalseLead { .. }

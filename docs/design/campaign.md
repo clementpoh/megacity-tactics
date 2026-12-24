@@ -4,7 +4,7 @@
 
 ## Starting a campaign
 
-On the title screen **New Campaign** starts the [Morning Shift campaign](opening-chapter.md#play-the-connected-campaign) with the founders. Its first filing settles the search before the city clock starts. Day one opens at headquarters with survivors, Tomas’s file and two competing calls. One is a rescue for J. Okoro. All later dispatches use the daily schedule below.
+On the title screen **New Campaign** starts the [Morning Shift campaign](opening-chapter.md#play-the-connected-campaign) with the founders. Its first filing settles the search before the city clock starts. Day one opens at headquarters with survivors, the missing crew’s file and two competing calls. One is a rescue for J. Okoro. All later dispatches use the daily schedule below.
 
 A fresh `--campaign` path starts on the map with four agents. Each new campaign draws its own seed, which decides its cases, applicants, generated rooms and mission rolls. The save keeps it, so reloading or restarting a mission never changes them.
 
@@ -95,7 +95,7 @@ Dispatch and all three centre rooms are open on day one. The briefing room count
 
 At Dispatch a cup of tea still steams beside an envelope and stamp. The Bureau’s paper tick covers part of the old crest. Brass keys hang beside it. Once the Workshop and Containment open, steam rises from the kettle and bubbles move past the gauges. These details give the office a rhythm while the campaign clock is stopped.
 
-Crates and dust sheets mark rooms awaiting work. A ladder and work light appear when the crew arrives. The furnishings and lamps change when the room opens. After [The Morning Shift](opening-chapter.md#play-the-connected-campaign), look for a folded blanket and photograph on Tomas’s bunk in the restored Quarters. Below Containment, the sealed lift hints at deeper floors. It has no controls or work order. The [office studies](../../art/concepts/README.md#vigil) show the architectural references.
+Crates and dust sheets mark rooms awaiting work. A ladder and work light appear when the crew arrives. The furnishings and lamps change when the room opens. After [The Morning Shift](opening-chapter.md#play-the-connected-campaign), a campaign saved before 24 December 2026 that lost Tomas keeps a folded blanket and photograph on one bunk in the restored Quarters. Below Containment, the sealed lift hints at deeper floors. It has no controls or work order. The [office studies](../../art/concepts/README.md#vigil) show the architectural references.
 
 **Digging (proposed, built).** Below the restoration rows, the ledger can dig levels under the house one at a time with the same crew. Level 1 and 3 have three bays each; build a room there once the same room is open in the house. Every containment room adds the same number of places. Level 2 is a founding records stack and level 4 is the sealed archive door, which stays shut. The cutaway grows downward as levels are dug, and the ground floor's right bay is the Caretaker's office. The room tour still stops only in the house. See [the 2026-12-23 amendment](../decisions/0033-city-sites-and-restoration.md#amendment-2026-12-23-digging-down-proposed).
 

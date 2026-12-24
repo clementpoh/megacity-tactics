@@ -360,7 +360,7 @@ fn passengers_keep_bleeding_and_are_released_if_the_carrier_dies() {
 #[test]
 fn orchard_pull_keeps_the_patient_in_view_for_first_aid() {
     use crate::replay::{Command::Battle as Order, apply, replay};
-    let orchard = crate::orchard::mission();
+    let orchard = crate::orchard::mission(crate::orchard::Party::Six);
     let mut b = orchard.battle().unwrap().clone();
     let civilian = CivilianId(4);
     let at = b.crowd.get(civilian).unwrap().pos();

@@ -46,6 +46,16 @@ pub enum Event {
     Woke {
         unit: UnitId,
     },
+    /// A cell carbine's shot made the water at `at` live, `cells` of it.
+    WaterLive {
+        at: GridPos,
+        cells: usize,
+    },
+    /// A field stim got `target` back up.
+    Revived {
+        unit: UnitId,
+        target: UnitId,
+    },
     /// A non-lethal hit put an enemy out, or kept it out for longer.
     KnockedOut {
         unit: UnitId,

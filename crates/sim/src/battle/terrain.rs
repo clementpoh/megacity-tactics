@@ -7,6 +7,10 @@ pub const SHOVE_AP: u16 = 2;
 pub const STAND_AP: u16 = 1;
 pub const PUNCH_TILES: u16 = 1;
 pub const HAYMAKER_TILES: u16 = 2;
+/// How hard an ordinary shove pushes, and one from an agent with muscle grafts (H6).
+/// Weight takes one tile off either.
+pub const SHOVE_TILES: u16 = 1;
+pub const GRAFTED_SHOVE_TILES: u16 = 2;
 
 /// Each recorded attempt keeps the rules it started with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -197,13 +201,18 @@ impl Battle {
             }
         }
     }
-    /// Shoves and blast displacement each have one tile of force.
+    /// How far `force` moves whoever stands at `at`. Blast displacement has one tile of it.
+    fn push_distance(&self, at: GridPos, force: u16) -> u16 {
+        if !self.movable(at) {
+            return 0;
+        }
+        match self.occupant(at) {
+            Some(u) if self.impact_rules == ImpactRules::Current => u.knockback_distance(force),
+            _ => force,
+        }
+    }
     fn can_push(&self, at: GridPos) -> bool {
-        self.movable(at)
-            && (self.impact_rules != ImpactRules::Current
-                || self
-                    .occupant(at)
-                    .is_none_or(|u| u.knockback_distance(1) > 0))
+        self.push_distance(at, 1) > 0
     }
     fn movable(&self, at: GridPos) -> bool {
         self.units().any(|u| {
@@ -389,6 +398,11 @@ impl Battle {
         let to = beyond(from, at)
             .filter(|p| g.in_bounds(*p))
             .ok_or(BattleError::OffMap)?;
+        let force = if self.unit(id).is_some_and(Unit::grafted) {
+            GRAFTED_SHOVE_TILES
+        } else {
+            SHOVE_TILES
+        };
         if matches!(g.device(at), Some(Device::Cart | Device::Barrel)) {
             if g.rail_to(at, to).is_some()
                 || crate::path::corner_blocked(g, at, to)
@@ -419,7 +433,7 @@ impl Battle {
                 to: end,
                 damage: land.map_or(0, |l| l.damage),
             });
-        } else if !self.can_push(at) {
+        } else if self.push_distance(at, force) == 0 {
             return Err(if self.movable(at) {
                 BattleError::ResistsShove
             } else {
@@ -432,7 +446,16 @@ impl Battle {
                 .iter()
                 .find(|c| c.pos() == at)
                 .map(Civilian::id);
-            self.force(g, e, at, to);
+            // A wall, a drop or a second body ends the push early.
+            let (mut from, mut to) = (at, Some(to));
+            for _ in 0..self.push_distance(at, force) {
+                let Some(next) = to else { break };
+                if !matches!(self.force(g, e, from, next), Step::Clear) {
+                    break;
+                }
+                to = beyond(from, next).filter(|p| g.in_bounds(*p));
+                from = next;
+            }
             e.shoved = None;
         } else {
             e.events.push(Event::TerrainMiss { unit: id, at });

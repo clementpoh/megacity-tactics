@@ -38,6 +38,8 @@ pub struct Weapon {
     pub max_range: u16,
     /// Sets both how far a shot is heard and the scrutiny it draws (ADR 0024).
     pub suppressed: bool,
+    /// Runs on a cell, and makes the water its target stands in live (research C4).
+    pub electric: bool,
 }
 
 impl Weapon {
@@ -66,6 +68,7 @@ pub const CARBINE: Weapon = Weapon {
     optimal_range: 5,
     max_range: 8,
     suppressed: false,
+    electric: false,
 };
 
 /// What an armed patrol carries (ADR 0023, section 7).
@@ -76,6 +79,7 @@ pub const PISTOL: Weapon = Weapon {
     optimal_range: 3,
     max_range: 6,
     suppressed: false,
+    electric: false,
 };
 
 /// Reach and accuracy for more AP (ADR 0024, "Choosing a gun").
@@ -86,6 +90,7 @@ pub const MARKSMAN_RIFLE: Weapon = Weapon {
     optimal_range: 8,
     max_range: 8,
     suppressed: false,
+    electric: false,
 };
 
 /// A shot that does not clear the street or draw gunfire scrutiny (ADR 0024).
@@ -96,6 +101,16 @@ pub const SUPPRESSED_PISTOL: Weapon = Weapon {
     optimal_range: 2,
     max_range: 5,
     suppressed: true,
+    electric: false,
+};
+
+/// Shots in a Pax cell carbine's cell. It cannot be recharged in the field.
+pub const CELL_SHOTS: u8 = 4;
+
+/// Pax Mutual's energy weapon (ADR 0024): a carbine that carries current into water.
+pub const CELL_CARBINE: Weapon = Weapon {
+    electric: true,
+    ..CARBINE
 };
 
 /// Voluntary unit shots. Map shots and Watch always cost the standard AP.
