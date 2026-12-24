@@ -5,6 +5,7 @@ mod catalogue;
 mod laboratory;
 mod loadout;
 mod personnel;
+pub(in crate::city) mod research;
 mod returnees;
 mod squad;
 use crate::battle_view::icons::Icon;
@@ -239,6 +240,15 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
         CaptivesTaken { count } => format!(
             "{} brought in alive and under guard. Tell us who stays, who goes back and who is worth a price. Open Captives at HQ to decide.",
             if count == 1 { "One captive".into() } else { format!("{count} captives") }
+        ),
+        SampleRecovered { study, .. } => format!(
+            "The recovery team sealed {}. Open Research at HQ to commission a laboratory study.",
+            research::sample(study)
+        ),
+        ResearchFiled(project) => format!(
+            "{} is finished. {}.",
+            research::name(project),
+            research::gives(project)
         ),
         RoomOpened(room) => format!(
             "{} is ready for use. We have returned the keys to Dispatch and await your next order.",
@@ -945,7 +955,10 @@ impl Layout {
                         INK,
                         true,
                     ));
-                    self.button(p, Action::Rooms, "Tour");
+                    p.spawn(row(4.)).with_children(|p| {
+                        self.button(p, Action::ResearchDesk, "Research");
+                        self.button(p, Action::Rooms, "Tour");
+                    });
                 });
                 p.spawn(self.label(
                     format!(
@@ -1122,7 +1135,10 @@ impl Layout {
             Some(ScreeningFiled) => (desk("The Early Ward · Screening"), "FILED"),
             Some(BaselineFiled) => (desk("Exposure assessment"), "FILED"),
             Some(VatbornCatalogued | HeatOrganCatalogued) => (desk("Laboratory"), "FILED"),
-            Some(HeatOrganRecovered(_)) => (desk("Field recovery"), "RECEIVED"),
+            Some(HeatOrganRecovered(_) | SampleRecovered { .. }) => {
+                (desk("Field recovery"), "RECEIVED")
+            }
+            Some(ResearchFiled(project)) => (desk(research::desk(project.track())), "FILED"),
             Some(RoomOpened(_)) => (desk("Office of Works"), "COMPLETE"),
             None => (desk("Registry"), "CLEAR"),
         };

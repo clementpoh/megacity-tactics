@@ -143,8 +143,14 @@ fn aim_line(
         dashed: true,
         end,
     };
-    let mode = command.unit_shot().map_or(ShotMode::Standard, |s| s.2);
-    let weapon = match ranged::sight_with(grid, agent, to, mode) {
+    let victim = command
+        .unit_shot()
+        .and_then(|(_, id, mode)| Some((battle.unit(id)?, mode)));
+    let aim = match victim {
+        Some((victim, mode)) => ranged::aim_at(grid, battle, agent, victim, mode),
+        None => ranged::sight_with(grid, agent, to, ShotMode::Standard),
+    };
+    let weapon = match aim {
         Err(reason) => {
             let message = match reason {
                 AimError::Range { distance, limit } => {
@@ -415,6 +421,9 @@ pub(super) fn target(
     }
     if parts.spotting > 0 {
         practice.push_str(&format!("   Spotter +{}", parts.spotting));
+    }
+    if ranged::sight_with(grid, agent, to, hover.mode).is_err() {
+        practice.push_str("   Linked sights");
     }
     let mut risk = risk;
     if let Some(throw) = fling_risk(overlay, grid, battle, memory, agent, victim) {
@@ -1192,6 +1201,25 @@ mod tests {
                 .any(|l| l.dashed && l.from == agent.pos() && l.to == at(3, 5))
         );
         assert_eq!(hash, sim::replay::state_hash(sim.state()));
+    }
+
+    #[test]
+    fn linked_sights_turn_squad_sight_into_a_shot_and_say_so() {
+        use sim::projects::{Briefing, Project};
+        let (sim, _) = scenario(None, Facing::West);
+        let state = sim.state();
+        let units = sim.battle().unwrap().units().cloned();
+        let units = units.map(|u| match u.side() {
+            Side::Squad => u.with_briefing(Briefing::of([Project::LinkedSights])),
+            _ => u,
+        });
+        let battle = Battle::new(units.collect());
+        let sim = BattleSim::new(SimState::mission(state.grid().clone(), 2, battle, 0));
+        let mut memory = FogMemory::default();
+        memory.refresh(&sim);
+        let (aim, legal) = inspect(&sim, &memory);
+        assert!(legal && !aim.overlay.lines[0].dashed);
+        assert!(aim.text.unwrap().contains("Linked sights"));
     }
 
     #[test]

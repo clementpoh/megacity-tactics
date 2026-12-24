@@ -1,0 +1,225 @@
+//! Renders the research page, the new gear and the battle markers, to check them by eye:
+//!   cargo run -p megacity-tactics --example research_scene -- <output-dir> [city|battle] [width height scale]
+
+use bevy::prelude::*;
+use bevy::render::view::screenshot::{Screenshot, save_to_disk};
+use bevy::window::{PrimaryWindow, WindowResolution};
+use megacity_tactics::MapViewPlugin;
+use megacity_tactics::battle_view::BattlePlugin;
+use megacity_tactics::city::CityLayer;
+use sim::battle::{Battle, Outcome, Side, Unit};
+use sim::catalogue::{Card, Encounters};
+use sim::city::Campaign;
+use sim::civilians::{Affiliation, Civilian, CivilianId, Nature};
+use sim::equipment::{Armour, Item};
+use sim::fog::Facing;
+use sim::grid::GridPos;
+use sim::headquarters::Room;
+use sim::projects::{Briefing, Project};
+use sim::prototype_map::{prototype_map, prototype_state, pump_street_gap};
+use sim::replay::SimState;
+use sim::results::mission_report;
+use sim::soldiers::{Lineup, Service};
+use sim::turn::UnitId;
+
+#[derive(Resource)]
+struct Out(String);
+
+fn at(x: u16, y: u16) -> GridPos {
+    GridPos { x, y, z: 0 }
+}
+
+/// Two agents briefed on Windows and Silt: one of each is waiting in the street.
+fn scene() -> SimState {
+    let briefing = Briefing::of([Project::WindowAutopsy, Project::SiltSample]);
+    let agent = |id, y| {
+        Unit::with_facing(UnitId(id), Side::Squad, at(8, y), 10, 20, Facing::East)
+            .with_weapon(sim::ranged::CARBINE)
+            .with_briefing(briefing)
+    };
+    let person = |id, x, y| Civilian::new(CivilianId(id), at(x, y), Affiliation::Public);
+    let battle = Battle::with_civilians(
+        vec![
+            agent(1, 13),
+            agent(2, 14),
+            sim::silt::silt(UnitId(11), at(12, 11), 1),
+        ],
+        vec![
+            person(1, 12, 13).with_nature(Nature::Window),
+            person(2, 12, 15),
+        ],
+    );
+    SimState::mission(pump_street_gap(12), 3, battle, 0)
+}
+
+/// A campaign that has met all three creatures and finished half of its web.
+fn veteran() -> Campaign {
+    let (mut c, _) = Campaign::prototype();
+    let mut met = false;
+    while c.day() < 90 {
+        for room in Room::ALL {
+            let _ = c.restore(room);
+        }
+        for project in Project::ALL {
+            if !matches!(project, Project::LinkedSights | Project::QuietRounds) {
+                let _ = c.research(project);
+            }
+        }
+        if c.researched(Project::SealedSuit) && c.researched(Project::BulwarkPlate) {
+            break;
+        }
+        let case = c.districts().iter().find(|d| c.incident(d.id).is_some());
+        if let Some(district) = case.map(|d| d.id).filter(|_| !met) {
+            met = true;
+            let plan = c.launch(district).expect("an open case");
+            let mut report = mission_report(&c.start_operation(plan), plan.context);
+            report.outcome = Some(Outcome::SquadWon);
+            report.field = None;
+            report.soldiers = (plan.lineup.into_iter().flat_map(Lineup::members))
+                .map(|agent| Service::returned(agent, 0, false))
+                .collect();
+            report.encounters =
+                Encounters::from_iter([(Card::Silt, 2), (Card::Window, 1), (Card::Bulwark, 1)]);
+            c.debrief(&report).expect("a finished case");
+        } else {
+            c.wait().expect("no mission");
+        }
+    }
+    let agent = c.roster().members()[0].soldier.id;
+    let suit = Item::Armour(Armour::SealedSuit);
+    c.equip(agent, suit).expect("a finished suit");
+    c
+}
+
+fn main() {
+    let mut args = std::env::args().skip(1);
+    let out = args.next().unwrap_or_else(|| ".".into());
+    let city = args.next().is_none_or(|mode| mode == "city");
+    let size: Vec<f32> = args.filter_map(|a| a.parse().ok()).collect();
+    let [width, height, scale] = size.try_into().unwrap_or([1280., 720., 1.]);
+    let mut app = App::new();
+    app.add_plugins(
+        DefaultPlugins.set(WindowPlugin {
+            primary_window: Some(Window {
+                resolution: WindowResolution::new((width * scale) as u32, (height * scale) as u32)
+                    .with_scale_factor_override(scale),
+                ..default()
+            }),
+            ..default()
+        }),
+    )
+    .add_plugins(MapViewPlugin {
+        grid: if city {
+            prototype_map()
+        } else {
+            pump_street_gap(12)
+        },
+        focus: (10.0, 13.0),
+    })
+    .add_plugins(BattlePlugin {
+        state: if city { prototype_state() } else { scene() },
+        enemy_delay: std::time::Duration::from_millis(100),
+    })
+    .insert_resource(Out(out));
+    if city {
+        let save = std::env::temp_dir().join(format!("research-scene-{}.json", std::process::id()));
+        app.add_plugins(megacity_tactics::results::ResultsPlugin)
+            .add_plugins(megacity_tactics::city::CityPlugin);
+        megacity_tactics::saves::install(&mut app, save).expect("a new campaign");
+        app.add_systems(
+            PreUpdate,
+            drive_city
+                .after(bevy::input::InputSystems)
+                .before(bevy::ui::UiSystems::Focus),
+        );
+    } else {
+        app.add_systems(PreUpdate, drive_battle);
+    }
+    app.run();
+}
+
+fn capture(commands: &mut Commands, out: &Out, name: &str) {
+    commands
+        .spawn(Screenshot::primary_window())
+        .observe(save_to_disk(format!("{}/{name}.png", out.0)));
+}
+
+/// Press the control that carries this text, or take a picture.
+enum Step {
+    Press(&'static str),
+    Key(KeyCode),
+    Shot(&'static str),
+    Skip,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn drive_city(
+    mut frame: Local<u32>,
+    mut commands: Commands,
+    out: Res<Out>,
+    mut city: ResMut<CityLayer>,
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    mut mouse: ResMut<ButtonInput<MouseButton>>,
+    mut window: Single<&mut Window, With<PrimaryWindow>>,
+    labels: Query<(&Text, &UiGlobalTransform)>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    use Step::*;
+    const START: u32 = 60;
+    const STEP: u32 = 16;
+    let steps = [
+        Key(KeyCode::KeyB),
+        Shot("1-ledger"),
+        Press("Research"),
+        Shot("2-first-day"),
+        Press("30 funds / 2d"),
+        Shot("3-under-way"),
+        Skip,
+        Shot("4-later"),
+        Key(KeyCode::Escape),
+        Key(KeyCode::ArrowLeft),
+        Key(KeyCode::ArrowRight),
+        Key(KeyCode::KeyE),
+        Shot("5-equipment"),
+    ];
+    *frame += 1;
+    let Some(since) = frame.checked_sub(START) else {
+        return;
+    };
+    let Some(step) = steps.get((since / STEP) as usize) else {
+        exit.write(AppExit::Success);
+        return;
+    };
+    match (since % STEP, step) {
+        (0, Key(key)) => keys.press(*key),
+        (1, Key(key)) => keys.release(*key),
+        (0, Press(label)) => {
+            let Some((_, place)) = labels.iter().find(|(text, _)| text.0 == *label) else {
+                error!("No control says {label}");
+                return;
+            };
+            window.set_physical_cursor_position(Some(place.translation.as_dvec2()));
+        }
+        (2, Press(_)) => mouse.press(MouseButton::Left),
+        (3, Press(_)) => mouse.release(MouseButton::Left),
+        (0, Skip) => city.campaign = veteran(),
+        (12, Shot(name)) => capture(&mut commands, &out, name),
+        _ => {}
+    }
+}
+
+fn drive_battle(
+    mut frame: Local<u32>,
+    mut commands: Commands,
+    out: Res<Out>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    *frame += 1;
+    match *frame {
+        90 => capture(&mut commands, &out, "6-marked"),
+        110 => {
+            exit.write(AppExit::Success);
+        }
+        _ => {}
+    }
+}

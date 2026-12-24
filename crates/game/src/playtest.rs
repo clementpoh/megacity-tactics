@@ -28,7 +28,7 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 29;
+const VERSION: u8 = 30;
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "TrialKind", rename_all = "snake_case")]
 enum TrialKindDef {
@@ -417,6 +417,9 @@ struct Header {
     conditions: Option<(u8, u8)>,
     #[serde(default)]
     squad: Option<Vec<RecordedSoldier>>,
+    /// Finished research the squad was briefed on, by project number. Since v30.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    research: Vec<String>,
     layout: Option<Layout>,
     version: u8,
     #[serde(default)]
@@ -713,6 +716,7 @@ impl Recorder {
             stoker_known: None,
             conditions: None,
             squad: None,
+            research: Vec::new(),
             layout: Some(Layout::capture(0, start)),
             reserved: None,
             version: VERSION,
@@ -783,6 +787,10 @@ impl Recorder {
                         )
                     })
                     .collect()
+            }),
+            research: mission.lineup.map_or_else(Vec::new, |l| {
+                let taught = l.briefing().projects();
+                taught.map(|p| p.code().into()).collect()
             }),
             layout: Some(Layout::capture(mission.city_seed, start)),
             reserved: match mission.response {
@@ -937,6 +945,7 @@ fn read_recording(
         stoker_known,
         conditions,
         squad,
+        research,
         layout,
         version,
         site,
@@ -947,6 +956,13 @@ fn read_recording(
         seed,
         start_hash,
     } = serde_json::from_slice(&line)?;
+    let briefing = research
+        .iter()
+        .map(|code| sim::projects::Project::from_code(code))
+        .collect::<Option<Vec<_>>>()
+        .filter(|taught| taught.is_empty() || (version >= 30 && squad.is_some()))
+        .map(sim::projects::Briefing::of)
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "invalid research"))?;
     let search = matches!(site.as_deref(), Some("orchard-search" | "orchard-founders"));
     let graft = match (vatborn_escape, bulwark_breach) {
         (false, false) => None,
@@ -1207,6 +1223,7 @@ fn read_recording(
                     kits.resize(FIELD_SIZE, Default::default());
                     lineup.with_loadouts(std::array::from_fn(|i| kits[i]))
                 };
+                let lineup = lineup.briefed(briefing);
                 if specialists {
                     Ok(lineup)
                 } else if spotting {
