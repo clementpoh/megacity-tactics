@@ -22,6 +22,12 @@ Wear gathers around service plates, bolts and the waterline. Lamps under stair l
 
 Run `cargo run --example calyx_landmarks_check -- /tmp/calyx-finishes 1280 720 finishes` to inspect the nine headquarters and four ordinary buildings. The last digit of each PNG name identifies the view. The opening (0) keeps fog of war. The overview (1), upper deck (2) and entry level (3) reveal the terrain for inspection. The preceding digits give the area index printed during capture.
 
+## Light below ground
+
+Every section below street level is [lit by its lamps](../../crates/game/src/lighting.rs). Fill light, daylight and sky reflections drop so the work lamps set the contrast, the lamp housings glow slightly, and haze starts beyond the framed floor, so zooming out never greys the squad. Lamps are amber in the archives, vaults and works. The Pax detention centre is lit white and more evenly. A wear map gives marble, concrete and steel floors damp and trodden patches that catch the lamps. Sections above ground keep the Canopy daylight for now.
+
+Run `cargo run --example calyx_landmarks_check -- /tmp/underground 1440 810 underground` to capture the front section of all seven areas, with fog at deployment and then with the terrain revealed.
+
 ## Motion, damage and visibility
 
 The planter base, press housing and conveyor stay fixed. The foliage bends from the soil, the press head moves vertically, the load slides over the rollers and the fan turns around its hub. Copies of the same variant share a moving mesh. Remembered objects hold their last pose. A lift carriage follows the passenger during the vertical segment of a ride.
@@ -110,7 +116,7 @@ cargo run --example calyx_landmarks_check -- /tmp/caisson-live 1440 810 caisson-
 | 0003–0004 | Check the booth entrance and narrow gantry on B25, then the overlapping walks on B24 and B23. |
 | 0005–0006 | The centre panel breaks in the display copy. Both neighbouring windows remain. |
 
-The maintenance tunnels are a trial of a [lamp-lit look](../../crates/game/src/lighting.rs) that the other areas do not share yet. Fill light and sky reflections drop so the work lamps set the contrast, the lamp housings glow slightly, and haze starts beyond the framed floor, so zooming out never greys the squad. A wear map gives the concrete and steel floors damp and trodden patches that catch the lamps. To compare frame times, add a section name to the profile: `cargo run --example calyx_landmarks_check -- /tmp/profile 1440 810 profile caisson`.
+The tunnels were the first to get the [lamp-lit look](#light-below-ground). To compare frame times, add a section name to the profile: `cargo run --example calyx_landmarks_check -- /tmp/profile 1440 810 profile caisson`.
 
 In the [13-second film](../../crates/game/examples/calyx_landmarks_check/caisson.rs), the lever drops twice on its own. The capture example stages both impressions. In the playable rescue (`cargo run -- --section caisson`), both cards are already stamped and the lever stays still. These commands reproduce the silent picture.
 
