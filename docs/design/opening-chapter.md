@@ -24,13 +24,16 @@ One of the five missing workers comes back changed. Each campaign casts Silva, Y
 
 | Scene | Playable now | Next version |
 | --- | --- | --- |
-| [The empty lift](#2-the-empty-lift) | Tomas rides down and vanishes. Five agents search. | Tomas taps twice and the car comes up empty. He stays with the team and all six search. The lift stops responding. |
+| [The empty lift](#2-the-empty-lift) | Tomas rides down and vanishes. Five agents search. | Tomas taps twice and the car comes up empty. He stays with the team and everyone searches. The lift stops responding. |
+| Starting squad (proposed) | Six founders arrive and five search. | Sera, Tomas, Imani and Vale. Ren and Cass are the first two people you can hire. |
 | [Okoro's testimony](#the-missing-inspector) | "Tomas held the door for me." | "Someone held the door. I didn't look back." |
 | [Two Taps](#two-taps) | Ren or the lift log identifies Tomas. | The lift log identifies the worker. The signal, the ledger and holding the lift work as before. |
 | [The Third Shift](#below--the-third-shift) | A captive Tomas volunteers the gate code. If free, he opens the gate and later takes the roll. | A captive worker's badge opens the gate. If free, the worker opens the gate and later takes the roll. |
 | Headquarters | Tomas has a missing-person record and an empty bunk. | The worker's entry among the five names carries the sightings, evidence and custody. |
 
-**How they behave.** They tap twice, hold doors open for people and clock in at 06:42. They never say what they want or why. Show the next action on the map, as the current countdown does, so the player can plan around it. Plant the habits in the first mission. The lift recording already has a worker tapping twice.
+**Why four (proposed).** Fewer turns in the first mission, fewer names to learn at once and two free places to hire into. Cass's and Ren's lines in the opening move to the other four. Check how often injuries leave only two ready on day one. See [ADR 0054](../decisions/0054-changed-worker.md#proposed-start-with-four).
+
+**How the changed worker behaves.** They tap twice, hold doors open for people and clock in at 06:42. They never say what they want or why. Show the next action on the map, as the current countdown does, so the player can plan around it. Plant the habits in the first mission. The lift recording already has a worker tapping twice.
 
 **What stays.** All five names, the 06:42 register, both rescues, [The Returnees](#the-returnees) and [The Early Ward](#the-early-ward). A campaign already started keeps the Tomas version.
 

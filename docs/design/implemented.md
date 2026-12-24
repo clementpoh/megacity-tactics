@@ -244,7 +244,8 @@ Coverage refers to this build. The [chapter](opening-chapter.md#playable-investi
 | 0053.groups | Patrols belong to one of five named groups, each with its own behaviour | Not built | none | none | 2026-12-24 |
 | 0053.client | Inspecting an enemy shows the group and not the client. Today it names the employer from day 6 | Not built | none | none | 2026-12-24 |
 | 0053.front | Evenhand lends to the Bureau, and evidence can tie it to the Tallymen | Not built | none | none | 2026-12-24 |
-| 0054.opening | No founder is taken. All six play the first mission and can come home. Earlier campaigns keep the old version | Not built | none | none | 2026-12-24 |
+| 0054.opening | No founder is taken, and everyone can come home from the first mission. Earlier campaigns keep the old version | Not built | none | none | 2026-12-24 |
+| 0054.four | Proposed: start with Sera, Tomas, Imani and Vale, with Ren and Cass as the first two applicants | Not built | none | none | 2026-12-24 |
 | 0054.cast | The campaign seed casts Silva, Yip or Bell as the changed worker, never Okoro or Das | Not built | none | none | 2026-12-24 |
 | 0054.habits | The changed worker follows fixed habits, shown in advance and never explained. In custody their badge opens the B42 gate | Not built | none | none | 2026-12-24 |
 | 0054.finale | A worker still free appears in the finale and keeps to the habit under every ending | Not built | none | none | 2026-12-24 |

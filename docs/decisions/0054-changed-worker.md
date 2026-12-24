@@ -1,6 +1,6 @@
 # 0054: A changed worker takes the missing founder's place
 
-- Status: accepted 2026-12-24, with the scene wording and finale details proposed; not built
+- Status: accepted 2026-12-24, with the four-agent start, scene wording and finale details proposed; not built
 - Date: 2026-12-24
 
 Replaces the scripted loss of Tomas and his role as a possible final opponent in [ADR 0039](0039-founding-squad-and-recovery.md). The rest of that record stands.
@@ -24,7 +24,7 @@ The loss cannot be prevented, and the player has never fought beside Tomas, so i
 
 Agreed by Clement on 2026-12-24:
 
-- **No founder is taken.** All six play the first mission and all six can come home.
+- **No founder is taken.** Everyone who plays the first mission can come home.
 - **Each campaign casts Silva, Yip or Bell** as the changed worker, chosen by the campaign seed. Okoro and Das remain the two who can be rescued and are never cast. Agents the player loses are not cast for now.
 - **People the horror has changed keep a habit or two and never say what they want or why.** This worker taps twice, holds doors open and clocks in at 06:42.
 - **Living people and factions keep motives the player can read.** Bargaining depends on them.
@@ -32,16 +32,27 @@ Agreed by Clement on 2026-12-24:
 
 The scene changes are in [The changed worker](../design/opening-chapter.md#the-changed-worker), and the later acts in [The changed worker and the finale](../design/narrative/campaign-structure.md#the-changed-worker-and-the-finale).
 
+## Proposed: start with four
+
+Clement asked on 2026-12-24, "Or should we start with 4ppl?" Not confirmed yet.
+
+- **Sera, Tomas, Imani and Vale** play the first mission.
+- **Ren and Cass are the first two people the Bureau can hire,** at the ordinary price. They keep their backgrounds and their ties to the others.
+- **Ordinary cases still allow six.** The roster limit stays at six, so four leaves two free places. Starting with six leaves none.
+
+In [600 automated missions per squad size](../design/playtests/campaign-results.md#four-five-or-six-agents), four agents won 589 and six won 596, while the mean number of player turns rose from 40.46 to 58.57. Those were ordinary cases, not the first mission.
+
 ## Consequences
 
 - The finale loses a former colleague's argument against the player's plan. Its human conflict has to come from the factions.
 - A stranger has less pull than a colleague. The habits have to be planted in the first mission, where the lift recording already has a worker tapping twice.
-- The squad starts one agent stronger. The first mission and the early days need a balance check.
+- If the four-agent start is adopted, the first mission is played with one agent fewer than now. Two injuries would leave two ready on day one. Measure how often that happens before settling the number.
 - The trace, the ledger, the master roll and custody keep their rules. Only who they concern changes.
 - Campaigns already started keep the Tomas version. Their journals replay his disappearance, so the old scenes stay in the code for those saves.
 - Until this is built, the playable game and the pages that describe it still use Tomas.
 
 ## Open
 
+- Whether to start with four agents or six.
 - Whether [reclamation](../design/recovery.md#reclamation) can restore this worker, and what they remember if it does.
 - Whether the player should be able to work out which of the three it is before Two Taps.
