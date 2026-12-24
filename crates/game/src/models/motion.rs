@@ -648,6 +648,7 @@ pub(crate) fn play_locomotion(
                 walk.distance_walked,
                 unit.is_some_and(|(_, equipped, _)| !equipped),
             );
+            stance.settle(&mut transforms);
             stance.raise(&mut transforms, sidearm.map_or(0., sidearm_raise));
         }
         // The baked gait moves at RIG_WALK_SPEED. Advancing it by distance keeps

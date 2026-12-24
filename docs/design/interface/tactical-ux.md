@@ -127,6 +127,13 @@ Press **Y** to focus the active agent or **O** to cycle objective markers. Both 
 - Enemy movement pauses at the step that triggers a reaction. The log shows the reacting agent, target, chance and result.
 - Enemy AI choosing Guard and [route warnings for known enemy guards](proposals.md#movement) remain proposals.
 
+## Kneeling
+
+- **Built.** Press K or click Kneel to go down on one knee, and the same key or button to stand. Hover the button for the costs and effects.
+- The pose has one knee on the floor. The automatic crouch beside cover stays a shallow hunch and has no effect on shots.
+- A kneeling agent has a Kneeling state tag. The shot breakdown lists "Kneeling +10" for the shooter. Nothing forecasts an enemy's shot yet, so the −15 against a kneeling agent appears only in the button's hint.
+- Route costs include standing up.
+
 ## Noise, fear and scrutiny
 
 Gunfire can frighten civilians and draw enemies toward the noise. Every 2 civilians who flee off the map add 1 scrutiny ([ADR 0028](../../decisions/0028-rules-consistency-fixes.md)). The scrutiny panel shows how many fled and what that added.

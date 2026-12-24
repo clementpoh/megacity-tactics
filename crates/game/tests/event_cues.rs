@@ -28,7 +28,7 @@ use sim::turn::UnitId;
 /// The number of `Event` variants. `variant` below matches every one, so a new variant does not
 /// compile until it has a name there, and then fails `every_event_kind_has_its_own_line` until
 /// it has a sample and this count is raised.
-const VARIANTS: usize = 29;
+const VARIANTS: usize = 31;
 
 fn variant(event: &Event) -> (usize, &'static str) {
     match event {
@@ -61,6 +61,8 @@ fn variant(event: &Event) -> (usize, &'static str) {
         Event::KnockedOut { .. } => (26, "KnockedOut"),
         Event::Restrained { .. } => (27, "Restrained"),
         Event::ArmourHit { .. } => (28, "ArmourHit"),
+        Event::Knelt { .. } => (29, "Knelt"),
+        Event::Rose { .. } => (30, "Rose"),
     }
 }
 
@@ -154,6 +156,8 @@ fn samples() -> Vec<Event> {
         },
         Event::KnockedOut { unit: e },
         Event::Restrained { unit: s, target: e },
+        Event::Knelt { unit: s },
+        Event::Rose { unit: s },
     ]
 }
 
@@ -256,6 +260,8 @@ fn hidden(event: &Event, view: &BTreeSet<GridPos>, units: &[Unit], events: &[Eve
         | Event::Vented { unit }
         | Event::KnockedDown { unit }
         | Event::Watching { unit }
+        | Event::Knelt { unit }
+        | Event::Rose { unit }
         | Event::TerrainMiss { unit, .. } => unseen_unit(*unit) && !shot_by_guard(*unit),
         _ => false,
     }

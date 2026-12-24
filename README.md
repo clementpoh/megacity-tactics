@@ -412,6 +412,11 @@ enemy step in range triggers one reaction at −15 percentage points.
 The gold eye disappears when the agent reacts or starts their next turn.
 Unused Guard AP is lost.
 
+Press **K** to kneel for 1 AP. The agent's own shots gain 10 percentage points,
+Guard included, and shots at them from two or more tiles away lose 15. Melee
+always hits someone kneeling. Press **K** again to stand for half an AP.
+Walking stands up first, and the route cost includes it.
+
 Hold **Shift** over a visible wall or prop to preview a direct shot.
 **Shift-click** to fire. Map shots roll at Standard accuracy. Check both owners
 and the highlighted area before breaking a utility. The preview shows

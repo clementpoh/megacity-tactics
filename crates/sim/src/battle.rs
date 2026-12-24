@@ -24,6 +24,8 @@ pub mod rescue;
 pub mod withdrawal;
 pub use footprint::Footprint;
 mod knacks;
+mod kneeling;
+pub use kneeling::{KNEEL_AP, RISE_UNITS};
 mod spotting;
 mod stoker;
 pub use spotting::SPOTTER_BONUS;
@@ -166,6 +168,7 @@ pub enum Status {
     Burning,
     KnockedDown,
     Prone,
+    Kneeling,
 }
 
 /// A status and how many of its turns are left.
@@ -527,6 +530,13 @@ pub enum Command {
         unit: UnitId,
         target: UnitId,
     },
+    /// Go down on one knee until the agent stands (ADR 0052).
+    Kneel {
+        unit: UnitId,
+    },
+    Stand {
+        unit: UnitId,
+    },
     Watch {
         unit: UnitId,
     },
@@ -589,6 +599,8 @@ pub enum BattleError {
     HandsFull,
     Unavailable,
     ResistsShove,
+    /// The agent has to stand up first (ADR 0052).
+    Kneeling,
     NotActive,
     UnknownUnit,
     NotEnoughAp,
@@ -1129,7 +1141,9 @@ impl Battle {
                 {
                     current.square_step(&board, id, pos, next).ok()
                 } else {
-                    current.movement_cost(&board, id, pos, next)
+                    current
+                        .movement_cost(&board, id, pos, next)
+                        .map(|cost| cost + current.rise_units(id))
                 };
                 let Some(left) = cost.and_then(|cost| pool.checked_sub(cost)) else {
                     continue;
@@ -1257,6 +1271,7 @@ impl Battle {
         // hazard queue runs. Ordinary end-turn commands have already advanced.
         let initial = self.active();
         self.check_hands(grid, command)?;
+        self.check_posture(command)?;
         self.apply_command(grid, &mut effects, command, roll)?;
         if matches!(command, Command::Secure { .. } | Command::Abandon { .. }) {
             return Ok(effects);
@@ -1425,7 +1440,11 @@ impl Battle {
             Command::Interact { unit, at } => self.interact(grid, effects, unit, at),
             Command::Move { unit, to } => {
                 self.require_up(unit)?;
+                let knelt = self.unit(unit).is_some_and(Unit::kneeling);
                 self.move_unit(grid, unit, to, 0)?;
+                if knelt {
+                    effects.events.push(Event::Rose { unit });
+                }
                 effects.events.push(Event::Moved { unit, to });
                 self.step_onto_surface(grid, effects, unit);
                 Ok(())
@@ -1454,6 +1473,8 @@ impl Battle {
                     .map_or(ShotMode::Standard, |(_, _, mode)| mode);
                 self.resolve_shot(grid, effects, unit, &victim, roll, Some(mode))
             }
+            Command::Kneel { unit } => self.kneel(effects, unit),
+            Command::Stand { unit } => self.rise(effects, unit),
             Command::Watch { unit } => {
                 self.require_up(unit)?;
                 self.require_active(unit)?;
@@ -1530,7 +1551,7 @@ impl Battle {
             Some(Status::KnockedDown) => {
                 let _ = self.knock_down(grid, effects, id);
             }
-            Some(Status::Prone) | None => {}
+            Some(Status::Prone | Status::Kneeling) | None => {}
         }
     }
 
@@ -1842,7 +1863,8 @@ impl Battle {
             // ADR 0007: rubble costs double, by the same cost rule as pathfinding.
             self.movement_cost(grid, id, from, to)
                 .ok_or(BattleError::Blocked)?
-        } + extra;
+        } + extra
+            + self.rise_units(id);
         let ap = self.ap_of(id).spend(cost).ok_or(BattleError::NotEnoughAp)?;
         self.set_ap(id, ap);
         if grid.walk_door(to) {
@@ -1851,6 +1873,7 @@ impl Battle {
         if let Some((u, _)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
             u.pos = to;
             u.haymaker = None;
+            u.clear_kneel();
             // A unit faces the way it moved (ADR 0019): the step's direction, when it is one
             // of the eight. A stair step between levels leaves the facing as it was.
             if let Some(dir) = facing_of_step(from, to) {
@@ -2249,7 +2272,7 @@ impl Battle {
                     Some(Status::KnockedDown) => {
                         let _ = self.record_knockdown(effects, id);
                     }
-                    Some(Status::Prone) | None => {}
+                    Some(Status::Prone | Status::Kneeling) | None => {}
                 }
                 self.tick_burn(id, effects);
                 if self.active() != Some(id) {
@@ -2413,6 +2436,7 @@ impl Battle {
         self.drop_agent(id);
         self.set_watch(id, 0);
         self.clear_prone(id);
+        self.clear_kneel(id);
         self.set_haymaker(id, None);
         let was_down = self.is_knocked_down(id);
         self.add_condition(id, Status::KnockedDown, KNOCKDOWN_TURNS)?;
