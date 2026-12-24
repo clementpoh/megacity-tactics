@@ -277,3 +277,44 @@ impl Campaign {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::battle::{Command, Side};
+    use crate::enemy_ai::plan_turn;
+    use crate::replay::{Command as Order, apply};
+
+    /// Whatever a group does on an ordinary patrol, here it came for something.
+    #[test]
+    fn every_group_goes_for_what_it_came_for() {
+        for crew in Crew::ALL {
+            let (mut c, _) = Campaign::prototype();
+            c.raids.coming = Some(Raiders {
+                target: Target::Papers(Project::PlatePattern),
+                crew,
+                client: crate::sites::CAISSON,
+                arrives: c.day(),
+            });
+            let plan = c.launch(Location::OFFICE.building().district()).unwrap();
+            let mut state = c.start_operation(plan);
+            let mut taken = false;
+            for _ in 0..400 {
+                let b = state.battle().unwrap();
+                assert_eq!(b.crew(), Some(crew));
+                taken |= matches!(b.raid().unwrap().custody(), Custody::Taken { .. });
+                if taken || b.outcome().is_some() {
+                    break;
+                }
+                let orders = match b.active().and_then(|id| b.unit(id)) {
+                    Some(u) if u.side() == Side::Enemy => plan_turn(state.grid(), b),
+                    _ => vec![Command::EndTurn],
+                };
+                for order in orders {
+                    apply(&mut state, &Order::Battle(order)).unwrap();
+                }
+            }
+            assert!(taken, "{crew:?} never reached the papers");
+        }
+    }
+}
