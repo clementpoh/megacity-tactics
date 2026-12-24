@@ -823,6 +823,16 @@ impl Campaign {
         self.launch_current(district, |_| chosen.map(Lineup::pre_loadouts))
     }
 
+    /// Journals through v34 recorded a chosen squad with empty belts.
+    pub fn launch_pre_belts(
+        &mut self,
+        district: DistrictId,
+        ids: &[crate::soldiers::SoldierId],
+    ) -> Result<MissionPlan, CityError> {
+        let chosen = self.roster.selected(self.day(), ids);
+        self.launch_current(district, |_| chosen.map(Lineup::pre_belts))
+    }
+
     fn launch_current(
         &mut self,
         district: DistrictId,

@@ -127,6 +127,19 @@ pub enum Event {
         fixture: crate::grid::Fixture,
     },
     Visitors(crate::factions::FieldTeam),
+    /// A steam canister landed on `at` and opened.
+    Threw {
+        unit: UnitId,
+        at: GridPos,
+    },
+    PlacedCharge {
+        unit: UnitId,
+        at: GridPos,
+    },
+    /// A breaching charge exploded. Damage to parts and units is reported as usual.
+    ChargeWentOff {
+        at: GridPos,
+    },
 }
 
 /// Apply `command` and return the events it caused, in the order they happened. A refused

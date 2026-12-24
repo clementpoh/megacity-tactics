@@ -12,7 +12,9 @@ use sim::{
     catalogue::{Card, Encounters, Fact},
     city::*,
     civilians::{Affiliation, Civilian, CivilianId, Nature},
-    equipment::{Armour, BULWARK_POINTS, COMPOSITE_POINTS, Item, Loadout, MainWeapon, Secondary},
+    equipment::{
+        Armour, BULWARK_POINTS, Belt, COMPOSITE_POINTS, Item, Loadout, MainWeapon, Pouch, Secondary,
+    },
     events::{Event, apply_with_events_decided},
     fog::Facing,
     grid::{
@@ -21,7 +23,7 @@ use sim::{
     },
     headquarters::Room,
     heat::DistrictId,
-    makers::{self, Maker, PRICE},
+    makers::{self, CHARGE_PRICE, Maker, PRICE},
     projects::{Briefing, Project, SIGNALS_DAYS, Track},
     ranged::{ShotMode, shot_details},
     replay::{Command as Step, SimState, apply, replay, state_hash},
@@ -219,11 +221,12 @@ fn a_finished_pattern_ends_the_shortage() {
 #[test]
 fn every_item_has_a_maker_and_a_patrol_suit_has_its_own() {
     for item in Item::all() {
-        let bare = item == Item::Armour(Armour::None);
+        let bare = matches!(item, Item::Armour(Armour::None) | Item::Belt(_, Belt::None));
         assert_eq!(makers::maker(item).is_none(), bare, "{item:?}");
-        // What the Bureau has to invent, it makes itself.
+        // What the Bureau has to invent, it makes itself, and it cooks its own steam.
         let own = makers::maker(item) == Some(Maker::Bureau);
-        assert_eq!(own, item.invention().is_some(), "{item:?}");
+        let steam = matches!(item, Item::Belt(_, Belt::SteamCanister));
+        assert_eq!(own, steam || item.invention().is_some(), "{item:?}");
     }
     let suit = Item::Armour(Armour::SealedSuit);
     assert_eq!(makers::patrol_maker(suit), Some(Maker::Conservancy));
@@ -231,10 +234,11 @@ fn every_item_has_a_maker_and_a_patrol_suit_has_its_own() {
     assert_eq!(makers::patrol_maker(pistol), makers::maker(pistol));
 }
 
-const SOLD: [Item; 3] = [
+const SOLD: [Item; 4] = [
     Item::Main(MainWeapon::MarksmanRifle),
     Item::Secondary(Secondary::SuppressedPistol),
     Item::Armour(Armour::Plate),
+    Item::Belt(Pouch::First, Belt::BreachingCharge),
 ];
 
 #[test]
@@ -261,10 +265,10 @@ fn a_bought_item_joins_the_stores() {
 fn only_scarce_items_with_an_outside_maker_are_sold() {
     let mut c = start();
     for item in Item::all() {
-        let expected = if SOLD.contains(&item) {
-            Ok(PRICE)
-        } else {
-            Err(CityError::NotForSale)
+        let expected = match item {
+            Item::Belt(_, Belt::BreachingCharge) => Ok(CHARGE_PRICE),
+            _ if SOLD.contains(&item) => Ok(PRICE),
+            _ => Err(CityError::NotForSale),
         };
         assert_eq!(c.can_buy(item), expected, "{item:?}");
     }
@@ -279,7 +283,7 @@ fn only_scarce_items_with_an_outside_maker_are_sold() {
 
 #[test]
 fn a_maker_the_bureau_has_angered_refuses() {
-    for (item, faction) in SOLD.into_iter().zip([RESERVE, PAX, CAISSON]) {
+    for (item, faction) in SOLD.into_iter().zip([RESERVE, PAX, CAISSON, CAISSON]) {
         for level in [HOSTILE, HOSTILE + 1] {
             let mut c = start();
             let d = open(&mut c);
@@ -298,12 +302,16 @@ fn a_maker_the_bureau_has_angered_refuses() {
                 report.standing.from_collateral = drift;
                 c.debrief(&report).unwrap();
             }
-            save_up(&mut c, PRICE);
+            save_up(&mut c, CHARGE_PRICE);
             assert_eq!(c.standing(faction), level);
             let owned = c.supply(item);
             if level == HOSTILE {
                 assert_eq!(c.buy(item), Err(CityError::SupplierRefuses));
                 assert_eq!(c.supply(item), owned);
+                // Purchases made before makers could refuse still replay.
+                if let Item::Belt(_, kind) = item {
+                    c.buy_pre_makers(kind).unwrap();
+                }
             } else {
                 c.buy(item).unwrap();
             }

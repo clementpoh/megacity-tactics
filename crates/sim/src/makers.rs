@@ -1,11 +1,13 @@
 //! Who makes each item and what it costs (ADR 0022). The maker is also the seller. `Campaign::buy` is the order.
-use crate::equipment::{Armour, Item, MainWeapon, Secondary};
+use crate::equipment::{Armour, Belt, Item, MainWeapon, Secondary};
 use crate::grid::FactionId;
 use crate::prototype_map::WATER_MONOPOLY;
 use crate::sites::{CAISSON, PAX, RESERVE};
 
-/// Funds for one scarce item: cheaper than the research that ends the shortage.
+/// Funds for one scarce weapon or suit: cheaper than the research that ends the shortage.
 pub const PRICE: i32 = 15;
+/// Funds for one more breaching charge, kept for good because used ones come back.
+pub const CHARGE_PRICE: i32 = 30;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Maker {
@@ -52,18 +54,19 @@ impl Maker {
     }
 }
 
-/// Who made the one in the Bureau's stores, or `None` for no armour.
+/// Who made the one in the Bureau's stores, or `None` for an empty slot.
 pub fn maker(item: Item) -> Option<Maker> {
     Some(match item {
         Item::Main(MainWeapon::Carbine | MainWeapon::MarksmanRifle)
         | Item::Secondary(Secondary::Pistol)
         | Item::Armour(Armour::Vest) => Maker::Greaves,
         Item::Secondary(Secondary::SuppressedPistol | Secondary::Baton) => Maker::Pax,
-        Item::Secondary(Secondary::Knife) | Item::Armour(Armour::Plate) => Maker::Caisson,
-        Item::Armour(Armour::Composite | Armour::SealedSuit | Armour::BulwarkPlate) => {
-            Maker::Bureau
-        }
-        Item::Armour(Armour::None) => return None,
+        Item::Secondary(Secondary::Knife)
+        | Item::Armour(Armour::Plate)
+        | Item::Belt(_, Belt::BreachingCharge) => Maker::Caisson,
+        Item::Armour(Armour::Composite | Armour::SealedSuit | Armour::BulwarkPlate)
+        | Item::Belt(_, Belt::SteamCanister) => Maker::Bureau,
+        Item::Armour(Armour::None) | Item::Belt(_, Belt::None) => return None,
     })
 }
 
@@ -80,5 +83,9 @@ pub fn patrol_maker(item: Item) -> Option<Maker> {
 /// makes its own patterns.
 pub fn price(item: Item) -> Option<i32> {
     let sold = maker(item)? != Maker::Bureau;
-    (sold && item.stock().is_some()).then_some(PRICE)
+    let price = match item {
+        Item::Belt(..) => CHARGE_PRICE,
+        _ => PRICE,
+    };
+    (sold && item.stock().is_some()).then_some(price)
 }

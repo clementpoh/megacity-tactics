@@ -290,7 +290,7 @@ fn city_keys(
     }
     // The sheet covers the page it opened from, so it takes every key first.
     if let Some(id) = selection.loadout {
-        use sim::equipment::Slot;
+        use sim::equipment::{Item, Slot};
         let Rack { slot, card } = selection.rack;
         let previous = pressed(Bind::Previous);
         let next = pressed(Bind::Next);
@@ -307,6 +307,11 @@ fn city_keys(
         let item = match click {
             Some(Action::Equip(item)) => Some(item),
             _ => card.filter(|_| confirm),
+        };
+        let buy = match (click, card) {
+            (Some(Action::Buy(item)), _) => Some(item),
+            (_, Some(item)) if pressed(Bind::Buy) => Some(item),
+            _ => None,
         };
         if (back && card.is_some()) || click == Some(Action::Slots) {
             selection.rack.card = None;
@@ -331,6 +336,13 @@ fn city_keys(
             selection.loadout = Some(members[(at + step) % members.len()].soldier.id);
             selection.rack.card = None;
             city.refusal = None;
+        } else if let Some(item) = buy {
+            city.refusal = city.campaign.buy(item).err();
+            if city.refusal.is_none()
+                && let Some(save) = save.as_mut()
+            {
+                save.buy(item);
+            }
         } else if let Some(item) = item {
             selection.rack = Rack::open(item.slot(), item);
             city.look_at(item);
@@ -357,7 +369,11 @@ fn city_keys(
         } else if up || down {
             let count = Slot::ALL.len();
             let by = if up { count - 1 } else { 1 };
-            selection.rack.slot = Slot::ALL[(slot as usize + by) % count];
+            let at = Slot::ALL
+                .iter()
+                .position(|&s| s == slot)
+                .unwrap_or_default();
+            selection.rack.slot = Slot::ALL[(at + by) % count];
         }
         return;
     }
@@ -1194,9 +1210,9 @@ pub fn explain(e: CityError) -> &'static str {
         CityError::WorkshopClosed => "restore the workshop first",
         CityError::EngineersBusy => "the engineers finish one project at a time",
         CityError::NoSample => "no unstudied sample available",
-        CityError::NotForSale => "nobody sells that",
-        CityError::SupplierRefuses => "its maker refuses to deal with the Bureau",
         CityError::OutOfStock => "none left in the stores",
+        CityError::NotForSale => "the Bureau cannot buy this",
+        CityError::SupplierRefuses => "its maker refuses to deal with the Bureau",
         CityError::RosterFull => "all six places filled",
         CityError::NoReadySoldiers => "no agents ready · open HQ to hire or wait",
         CityError::WrongSquad => "check the deployed agents and their availability",

@@ -2,7 +2,7 @@
 //! studies beside it, and the stores that finished work fills.
 use super::*;
 use crate::battle::UnitKind;
-use crate::equipment::Item;
+use crate::equipment::{Belt, Item, Pouch};
 use crate::makers;
 use crate::projects::{Briefing, Project, SIGNALS_DAYS, Track};
 use crate::soldiers::SoldierId;
@@ -48,6 +48,14 @@ pub(super) fn bodies(report: &MissionReport, kind: UnitKind) -> usize {
     let taken = report.captives.iter().filter(|c| c.kind == kind).count();
     let defeated = usize::try_from(report.encounters.defeated(kind)).unwrap_or(usize::MAX);
     defeated.max(taken)
+}
+
+/// An item as the stores count it, whichever belt slot it fills.
+fn shelf(item: Item) -> Item {
+    match item {
+        Item::Belt(_, kind) => Item::Belt(Pouch::First, kind),
+        _ => item,
+    }
 }
 
 impl Campaign {
@@ -205,15 +213,18 @@ impl Campaign {
         if item.pattern().is_some_and(|p| self.researched(p)) {
             return Supply::Unlimited;
         }
-        item.stock().map_or(Supply::Unlimited, |issued| {
+        // Either belt slot draws on the same stock.
+        let item = shelf(item);
+        let members = self.roster.members();
+        let carried = members.iter().flat_map(|m| m.loadout.items());
+        let held = carried.filter(|&i| shelf(i) == item).count();
+        let issued = match item {
+            Item::Belt(_, Belt::SteamCanister) => Some(members.len()),
+            _ => item.stock(),
+        };
+        issued.map_or(Supply::Unlimited, |issued| {
             let bought = self.web.bought.iter().filter(|&&i| i == item).count();
             let owned = issued.saturating_add(bought);
-            let held = self
-                .roster
-                .members()
-                .iter()
-                .filter(|m| m.loadout.carries(item))
-                .count();
             Supply::Limited {
                 free: owned.saturating_sub(held),
                 owned,
@@ -221,15 +232,10 @@ impl Campaign {
         })
     }
 
-    /// The price of one more `item` today. The error is the first thing in the way.
+    /// Whether the Bureau can buy one more `item` today, and what it costs. The error is the
+    /// first thing in the way.
     pub fn can_buy(&self, item: Item) -> Result<i32, CityError> {
-        if self.mission.is_some() {
-            return Err(CityError::MissionUnderway);
-        }
-        let price = makers::price(item).ok_or(CityError::NotForSale)?;
-        if self.supply(item) == Supply::Unlimited {
-            return Err(CityError::NotForSale);
-        }
+        let price = self.quote(item)?;
         let seller = makers::maker(item).and_then(|m| m.faction());
         if seller.is_some_and(|f| self.standing(f) <= HOSTILE) {
             return Err(CityError::SupplierRefuses);
@@ -240,12 +246,39 @@ impl Campaign {
         Ok(price)
     }
 
-    /// Buy one from its maker, delivered at once. A refused order changes nothing.
+    fn quote(&self, item: Item) -> Result<i32, CityError> {
+        if self.mission.is_some() {
+            return Err(CityError::MissionUnderway);
+        }
+        let price = makers::price(item).ok_or(CityError::NotForSale)?;
+        if self.supply(item) == Supply::Unlimited {
+            return Err(CityError::NotForSale);
+        }
+        Ok(price)
+    }
+
+    /// Buy one more from its maker for the stores. It is kept for good: used belt items come
+    /// back free between missions. That refill is a stopgap (ADR 0024, amended 2026-12-24).
     pub fn buy(&mut self, item: Item) -> Result<(), CityError> {
         let price = self.can_buy(item)?;
-        self.funding -= price;
-        self.web.bought.push(item);
+        self.deliver(item, price);
         Ok(())
+    }
+
+    /// Replay a belt item bought before makers could refuse.
+    pub fn buy_pre_makers(&mut self, kind: Belt) -> Result<(), CityError> {
+        let item = Item::Belt(Pouch::First, kind);
+        let price = self.quote(item)?;
+        if self.funding < price {
+            return Err(CityError::InsufficientFunds);
+        }
+        self.deliver(item, price);
+        Ok(())
+    }
+
+    fn deliver(&mut self, item: Item, price: i32) {
+        self.funding -= price;
+        self.web.bought.push(shelf(item));
     }
 
     /// Give an agent an item from the stores. Loadouts are fixed during a mission.

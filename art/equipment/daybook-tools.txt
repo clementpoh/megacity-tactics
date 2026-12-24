@@ -1,0 +1,19 @@
+Use: four square pictures for the pages of an in-game encyclopedia, cut from one sheet and shown at about 380 pixels each.
+
+Request: a sheet of exactly four paintings, one per cell of an even grid of two columns and two rows with no borders. Each painting shows one piece of field kit from Image 1, faithful to its shape and colours, as a still life where the bureau would keep or use it.
+
+Subject:
+1. Top left: the field knife from Image 1, laid on an open canvas roll beside a coil of cord and a brass key.
+2. Top right: the stun baton from Image 1, resting in a wooden charging cradle on a desk, its small blue glow lighting the wood.
+3. Bottom left: the steam canister from Image 1, standing on wet pale paving with a thin white wisp curling from its vents.
+4. Bottom right: the breaching charge from Image 1, pressed flat against a concrete wall in an old service tunnel under an amber lamp.
+
+Composition: three-quarter view from slightly above, the piece of kit large and in the middle of its own square, filling about two thirds of it, with a simple uncluttered setting. The four paintings do not share a background.
+
+Finish: the painted storybook realism of Image 2, with visible soft brushwork, solid shapes and careful materials.
+
+Light and palette: warm soft daylight for the top two, cool wet daylight for the third, sodium amber for the fourth. Ivory, blue-grey, brass, manila paper and garden green.
+
+Exclude: letters, numbers, logos, labels, people, hands, blood, explosions, extra weapons.
+
+Output: one square image, 1:1.

@@ -57,7 +57,11 @@ impl TileGrid {
     /// cells only, and the walls and props the walk reached, each with its distance, nearest
     /// first and then by cell. A source that is itself a wall or prop starts the walk from
     /// its open neighbours.
-    fn blast_reach(&self, source: GridPos, radius: u16) -> (Vec<GridPos>, Vec<(u16, GridPos)>) {
+    pub(super) fn blast_reach(
+        &self,
+        source: GridPos,
+        radius: u16,
+    ) -> (Vec<GridPos>, Vec<(u16, GridPos)>) {
         let mut seen = vec![false; self.cells.len()];
         let mut area = Vec::new();
         let mut edge: Vec<(u16, GridPos)> = Vec::new();

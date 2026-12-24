@@ -1,0 +1,19 @@
+Use: item pictures for an equipment screen in a tactical game. Each gun is cut out and shown on its own at about 130 pixels wide.
+
+Request: a sheet of exactly four separate guns, one per cell of an even grid of two columns and two rows. All four are one invented family, made by the same civic workshop. Image 1 is the carbine as it looks in the game: keep its shape, a single smooth ivory enamel shell like a kitchen appliance, a blue-grey lower housing, a fat dark round barrel sleeve, a small low sight with a blue lens. Image 2 sets the drawing style and the palette.
+
+Subject:
+1. Top left, the carbine from Image 1: short, thick and friendly, with a rounded ivory shell, a stubby magazine, a simple grip and a short stock with a dark rounded butt.
+2. Top right, a marksman rifle of the same family: the same rounded ivory shell made much longer and slimmer, a long thin dark barrel, one long smooth dark telescope with a blue lens, and a folded two-leg stand under the barrel.
+3. Bottom left, a service pistol of the same family: a rounded ivory shell over a blue-grey grip, a short fat dark barrel sleeve and a simple round trigger guard.
+4. Bottom right, the same pistol with a long smooth dark cylinder on the barrel, as long as the rest of the gun.
+
+Composition: strict side view, all pointing right and lying level. Each gun is centred in its cell, fills most of the cell's width, and has wide empty space around it. Nothing touches or crosses into another cell. No grid lines, frames, shadows on the ground, hands or people.
+
+Finish: exactly the drawing style of Image 2: clean dark outlines of even weight, flat colours with two or three soft tones of shading, crisp simple shapes that stay readable when small. Smooth enamel panels with a few round bolts.
+
+Light and palette: even front light. Warm ivory, blue-grey, dark navy, a touch of sky blue. The background is one perfectly flat pure magenta (255, 0, 255) with no gradient, and no gun contains magenta, pink or purple.
+
+Exclude: accessory rails, slotted handguards, curved magazines, any copy of a real gun, letters, numbers, logos, labels, crosshairs, muzzle flash, bullets, extra items.
+
+Output: one wide image, 16:9.

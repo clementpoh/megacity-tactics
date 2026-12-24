@@ -150,7 +150,7 @@ impl Layout {
                 let gear = Item::all()
                     .find(|i| i.invention() == Some(project) || i.pattern() == Some(project));
                 match gear {
-                    Some(item) => p.spawn(self.symbols.gear(item, width, INK)),
+                    Some(item) => p.spawn(self.symbols.gear(item, width)),
                     None => p.spawn(Node {
                         width: px(width),
                         flex_shrink: 0.,
