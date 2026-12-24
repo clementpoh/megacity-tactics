@@ -8,6 +8,7 @@ use sim::{
     equipment::{Armour, Belt, Item, MainWeapon, Secondary},
     grid::FactionId,
     headquarters::Room,
+    makers::Maker,
     objectives::Task,
     prototype_map::{BIOTECH_HOUSE, POWER_UTILITY, WATER_MONOPOLY},
     results::Disclosure,
@@ -309,6 +310,20 @@ pub fn item_name(item: Item) -> &'static str {
         Item::Belt(_, Belt::SteamCanister) => "Steam canister",
         Item::Belt(_, Belt::BreachingCharge) => "Breaching charge",
     }
+}
+
+/// An item with its maker in front, as in "Greaves carbine". An empty slot has no maker.
+pub(crate) fn made_name(item: Item, maker: Option<Maker>) -> String {
+    let name = item_name(item);
+    let Some(maker) = maker else {
+        return name.to_owned();
+    };
+    // A Bulwark is a creature, so its name keeps the capital.
+    let name = match item {
+        Item::Armour(Armour::BulwarkPlate) => name.to_owned(),
+        _ => name.to_lowercase(),
+    };
+    format!("{} {name}", maker.label())
 }
 
 #[derive(Resource, Clone)]

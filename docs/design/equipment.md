@@ -49,7 +49,9 @@ Open an agent's file at headquarters, or squad review before a mission, and pres
 
 Clement asked on 2026-12-24 for weapons to say who made them and who you buy them from, and agreed to the makers below the same day. An item is called by its maker and its plain name, such as "Greaves carbine". Separate product names were drafted and he then asked whether they were too much, so they are left out for now. The buying rules are Claude's proposal and their numbers are placeholders ([ADR 0022](../decisions/0022-enemy-gear-and-procurement.md#amendment-2026-12-24-makers-and-buying)).
 
-**Buying is playable.** Open the card of an item that is for sale and press **P**. The line names the maker and the price. Not built: the maker's name and crest on the cards themselves, and on the gear of enemies you inspect.
+**Buying is playable.** Open the card of an item that is for sale and press **P**. The line names the maker and the price. If the maker refuses or funds are short, it says so before you press anything.
+
+**Makers are shown.** Each slot and card puts the maker in front of the item's name, and each card carries the maker's crest. Greaves shows its patron's crest, the Founders' Reserve. The Bureau's own work has none. Inspecting an enemy names who made their gun and armour. A sealed suit taken from a patrol is a "Conservancy sealed suit" until the Bureau has researched its own. From then on every one in the stores reads "Bureau sealed suit", because the stores keep one count per item (Clement's choice, 2026-12-24).
 
 | Maker and seller | Free issue | Sold at 15 funds each |
 | --- | --- | --- |
@@ -84,7 +86,7 @@ It is the [equipment requisition slip](art-direction.md#interface-as-paperwork) 
 - **Items come from the stores, not from a fixed list.** The cards show what the Bureau owns. An item with none left stays visible and says who is carrying it.
 - **Research and deals add cards.** Finishing a project, buying a licence or recovering gear adds the item, and its card is marked new until someone opens it. An item nobody has found is not listed or hinted at. Research and recovered gear are playable. Licences are not built.
 - **One picture for each item, used everywhere.** The research page and the equipment screen already share one, and a research project shows its item before the project is finished. Gear lying on the floor in a battle uses it too. The Catalogue does not use it yet.
-- **The faction shows on the card.** Its crest marks who [makes and sells](#makers-and-sellers) the item, so the choice stays [political](#principles). The card does not show it yet.
+- **The faction shows on the card.** Its crest marks who [makes and sells](#makers-and-sellers) the item, so the choice stays [political](#principles).
 - **The pictures are painted** in the style of the [squad sheet](../../art/concepts/squad-sheet-v1-agy.jpg), so an item looks the same on its card as on the agent. The [equipment paintings](../../art/equipment/README.md) hold the sources and how to add one. A test fails if an item has none. The secondary is not drawn on the figure.
 - **Keyboard and mouse both work.** Up and down choose a slot, Enter opens it, arrows move between its cards, Enter equips and Esc goes back. Left and right change agent while no slot is open. Moving the mouse onto a card compares it, and a click equips it. Number keys no longer stand for items, because the list will grow.
 - **Text stays readable without the picture,** and the screen fits a 640 x 480 window by showing the slots first and the cards after one is picked.

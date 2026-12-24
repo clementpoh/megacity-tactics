@@ -29,14 +29,11 @@ pub(super) fn civilian_status(sim: &BattleSim, c: &Civilian) -> String {
 
 /// What an enemy carries, and what each piece means for the squad (ADR 0022).
 fn enemy_gear(u: &sim::battle::Unit) -> Vec<String> {
-    use sim::equipment::Armour;
+    use sim::equipment::{Armour, Item};
+    let made = |item| crate::symbols::made_name(item, sim::makers::patrol_maker(item));
     let mut facts = Vec::new();
     if let Some(gun) = u.weapon() {
-        let name = if gun == sim::ranged::MARKSMAN_RIFLE {
-            "Marksman rifle"
-        } else {
-            "Pistol"
-        };
+        let name = Item::of_weapon(gun).map_or_else(|| "Gun".to_owned(), made);
         facts.push(format!(
             "{name} · {} damage · {} cells",
             gun.damage, gun.max_range
@@ -45,11 +42,12 @@ fn enemy_gear(u: &sim::battle::Unit) -> Vec<String> {
             facts.push(format!("Aims badly · {}% off", u.aim_penalty()));
         }
     }
+    let suit = made(Item::Armour(u.suit()));
     match u.suit() {
         Armour::None => {}
-        Armour::SealedSuit => facts.push("Sealed suit · live water has no effect".into()),
-        Armour::Plate => facts.push("Plate · slow, hard to shove".into()),
-        Armour::Vest | Armour::Composite | Armour::BulwarkPlate => facts.push("Vest".into()),
+        Armour::SealedSuit => facts.push(format!("{suit} · live water has no effect")),
+        Armour::Plate => facts.push(format!("{suit} · slow, hard to shove")),
+        Armour::Vest | Armour::Composite | Armour::BulwarkPlate => facts.push(suit),
     }
     if u.is_drilled() {
         facts.push("Drilled · keeps a shot for Guard".into());
@@ -322,5 +320,27 @@ pub(super) fn fixture(g: &TileGrid, memory: &FogMemory, p: GridPos, aim: &mut Sh
             hint.push('\n');
         }
         hint.push_str(&text);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sim::{
+        battle::Unit,
+        issue::{Grade, Kit},
+    };
+
+    #[test]
+    fn an_enemys_gear_names_its_maker() {
+        let gear = |kit| {
+            let at = GridPos { x: 0, y: 0, z: 0 };
+            let unit = Unit::new(UnitId(9), Side::Enemy, at, 8, 5).with_weapon(sim::ranged::PISTOL);
+            enemy_gear(&unit.with_kit(kit, Grade::Full)).join("\n")
+        };
+        assert!(gear(Kit::Plated).contains("Caisson plate armour · slow"));
+        // The Bureau has to invent its own suit, so a patrol's is the Conservancy's.
+        assert!(gear(Kit::Sealed).contains("Conservancy sealed suit · live water"));
+        assert!(gear(Kit::Plated).contains("Greaves "));
     }
 }

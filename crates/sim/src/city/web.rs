@@ -291,6 +291,16 @@ impl Campaign {
         }
     }
 
+    /// Who made the `item` in the stores. Until the Bureau has invented its own, any it holds
+    /// were taken from a patrol.
+    pub fn maker(&self, item: Item) -> Option<makers::Maker> {
+        if item.invention().is_some_and(|p| !self.researched(p)) {
+            makers::patrol_maker(item)
+        } else {
+            makers::maker(item)
+        }
+    }
+
     /// Whether the Bureau can buy one more `item` today, and what it costs. The error is the
     /// first thing in the way.
     pub fn can_buy(&self, item: Item) -> Result<i32, CityError> {
@@ -423,7 +433,9 @@ mod tests {
         settle(&mut c, &[(SEALED, 1)], &[]);
         assert_eq!(c.supply(SEALED), Supply::Limited { free: 1, owned: 1 });
         c.equip(SoldierId(1), SEALED).unwrap();
+        assert_eq!(c.maker(SEALED), Some(makers::Maker::Conservancy));
         c.web.done.insert(Project::SealedSuit);
+        assert_eq!(c.maker(SEALED), Some(makers::Maker::Bureau));
         assert_eq!(c.supply(SEALED), Supply::Limited { free: 2, owned: 3 });
     }
 
