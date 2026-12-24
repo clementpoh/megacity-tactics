@@ -27,6 +27,36 @@ pub(super) fn civilian_status(sim: &BattleSim, c: &Civilian) -> String {
     label
 }
 
+/// What an enemy carries, and what each piece means for the squad (ADR 0022).
+fn enemy_gear(u: &sim::battle::Unit) -> Vec<String> {
+    use sim::equipment::Armour;
+    let mut facts = Vec::new();
+    if let Some(gun) = u.weapon() {
+        let name = if gun == sim::ranged::MARKSMAN_RIFLE {
+            "Marksman rifle"
+        } else {
+            "Pistol"
+        };
+        facts.push(format!(
+            "{name} · {} damage · {} cells",
+            gun.damage, gun.max_range
+        ));
+        if u.aim_penalty() > 0 {
+            facts.push(format!("Aims badly · {}% off", u.aim_penalty()));
+        }
+    }
+    match u.suit() {
+        Armour::None => {}
+        Armour::SealedSuit => facts.push("Sealed suit · live water has no effect".into()),
+        Armour::Plate => facts.push("Plate · slow, hard to shove".into()),
+        Armour::Vest | Armour::Composite | Armour::BulwarkPlate => facts.push("Vest".into()),
+    }
+    if u.is_drilled() {
+        facts.push("Drilled · keeps a shot for Guard".into());
+    }
+    facts
+}
+
 pub(super) fn describe(
     sim: &BattleSim,
     memory: &FogMemory,
@@ -54,11 +84,14 @@ pub(super) fn describe(
                 }
             }
             facts.push(format!("{who} {} · {}", u.id().0, unit_condition(b, u)));
-            if let Some(w) = u.weapon().filter(|_| u.side() == Side::Enemy) {
-                facts.push(format!(
-                    "Pistol · {} damage · {} cells",
-                    w.damage, w.max_range
-                ));
+            if u.side() == Side::Enemy {
+                facts.extend(enemy_gear(u));
+                if let Some(issue) = b
+                    .issue()
+                    .filter(|i| i.kit().is_some() && !u.kind().is_horror())
+                {
+                    facts.push(format!("Hired by {}", names.name(issue.employer)));
+                }
             }
             if let Some(patient) = b.agent_passenger(u.id()) {
                 facts.push(format!("Carrying S{} · 2× move", patient.id().0));
@@ -101,6 +134,9 @@ pub(super) fn describe(
                 )),
                 Some(_) => facts.push("Pull or pick up".into()),
                 None => facts.push(state.into()),
+            }
+            if c.weapon().is_some() {
+                facts.push("Carries a pistol".into());
             }
             if let Some(order @ Command::Evacuate { unit, civilian }) = command_for_click(g, b, p)
                 && b.unit(unit)

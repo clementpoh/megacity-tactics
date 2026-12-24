@@ -32,7 +32,7 @@ There is no alien army and no invasion plan. The Bureau's working account is tha
 | Creature | First appears | Status |
 | --- | --- | --- |
 | Silt | The first mission, in the flooded gallery of [The Morning Shift](opening-chapter.md) | Built |
-| Window | Hidden in some sections from day one, elsewhere from 10 [spread](campaign.md#what-carries-forward) | Built |
+| Window | Hidden in some sections from day one, elsewhere from 10 [spread](campaign.md#what-carries-forward). Already turned on a patrol from day 6 at 10 spread | Built |
 | Vatborn | From day 4, at House Amarant | Built |
 | Bulwark | From day 10, after the Vatborn case | Built |
 | Stoker | From 10 spread in a district, in Combat and Investigation | Built |
@@ -77,8 +77,8 @@ All three [single-eye forms](../../art/concepts/window-single-eye-lineup-v1-loca
 - While a Window has line of sight to a squad unit, every enemy knows where that unit is: the sleeper's eyes, made literal. Steam or a closed door blinds the whole group.
 - Shooting one before it turns looks, to onlookers, like the agency killing a civilian (deliberate harm).
 - Witnesses: only after it turns. Evidence: the body, for an autopsy.
-- It keeps what it carried. A guard who turns still has the pistol and the vest, and uses them badly: poor aim, no cover, no watch, reckless with grenades. It never picks anything up. The squad can see who is armed, never who is a Window, so armed people near a horror are a risk to manage (ADR 0021, amended 2026-12-17).
-- Some have already turned before the squad deploys. These are the enemy's foot soldiers: openly hostile from round 1, armed with whatever the district's people carry (guards' pistols where Pax patrols, black-market guns in gang blocks). They get more dangerous as the city arms itself, never tougher, so they stay easy to kill. None in the first missions, more as the sleeper wakes.
+- It keeps what it carried. A guard who turns still has the pistol and the vest, and uses them badly: poor aim, no cover, no watch. It never picks anything up. The squad can see who is armed, never who is a Window, so armed people near a horror are a risk to manage (ADR 0021, amended 2026-12-17).
+- Some have already turned before the squad deploys. These are the enemy's foot soldiers: openly hostile from round 1. For now they are members of the patrol and keep its [kit](#what-you-meet-now). They get more dangerous as the city arms itself, never tougher, so they stay easy to kill. None in the first missions, more as the sleeper wakes.
 
 **Afterimages.** Figures that form where witnesses saw a horror event.
 - Only soldiers with some mental exposure can see or target them (the "enemies only some soldiers can see" rule).
@@ -148,11 +148,34 @@ Except during the Vatborn escape and Bulwark breach, campaign Combat and Investi
 
 ## Enemy gear
 
-Provisional, agreed in principle 2026-12-13 (ADR 0022, proposed). Creatures escalate by kind; people escalate by gear. Human and half-human enemies (faction security, gangs, Skyward, Vatborn grafts) carry gear that changes over the campaign, as in X-COM, but tied to the city's politics.
+Agreed in principle 2026-12-13 ([ADR 0022](../decisions/0022-enemy-gear-and-procurement.md)). Creatures escalate by kind; people escalate by gear. Human and half-human enemies (faction security, gangs, Skyward, Vatborn grafts) carry gear that changes over the campaign, as in X-COM, but tied to the city's politics.
 
-**Built so far:** one person on each section's patrol carries a pistol ([ADR 0023](../decisions/0023-ranged-combat-cover-and-watch.md)). Where the gun came from is not modelled yet.
+### What you meet now
 
-**Where enemy gear comes from**
+Patrols get better equipped as the campaign goes on. The field intelligence letter says so on the day it happens.
+
+| Days | The patrol | The district |
+| --- | --- | --- |
+| 1 to 5 | One person has a street pistol | Nobody else is armed |
+| 6 to 13 | That person has their employer's kit | One resident carries a pistol. At 10 [spread](campaign.md#what-carries-forward) one of the patrol has already turned |
+| From 14 | Everyone also wears the employer's protection | Two residents carry pistols. At 20 spread two of the patrol have already turned |
+
+The employer is the faction on the worst terms with the place you are called to, the same one that pays for a [captive](campaign.md). Hover an enemy to see who hired them and what they carry.
+
+| Employer | Kit | What it changes | What to do about it |
+| --- | --- | --- | --- |
+| Pax, Panorama | Pistol, then vests | **Drilled.** Keeps its last shot for Guard. When it only hears you, it holds its lane instead of coming to look | Its Guard field is drawn in red when you can see the gunman. Go round it, or draw the shot with someone behind cover |
+| Skyward, the Reserve | Marksman rifle, then vests | **Reach.** Aims as well at 8 cells as up close | Break the line of sight and close in. The rifle fires once a turn |
+| Wellspring, Watershed, Amarant | Pistol and sealed suit | **Live water does nothing to it,** and it walks straight through | Don't count on an electrified puddle to hold it back |
+| Caisson | Pistol and plate | **Hard to shove and hard to wear down,** but slow | Keep your distance and keep moving |
+
+The scripted cases, the opening and the standalone studies keep their own enemies. Nobody on a patrol kneels.
+
+Play one late patrol on its own with `cargo run -- --section patrol`.
+
+### Where enemy gear comes from
+
+The first of these is built.
 
 - **Faction issue.** Pax security, Wellspring grid wardens and Caisson crews carry what their faction can afford and license, so their gear grows with the faction's power. Energy weapons still run on Wellspring cells (see [Technology level](narrative/story.md#technology-level)).
 - **The black market.** Gangs and the Lidless buy from the arms manufacturer. Whatever the agency manufactures and sells reaches enemy hands later, so the contaminating economy (see [Research and technology](narrative/story.md#research-and-technology)) comes back in the fight.
@@ -160,7 +183,7 @@ Provisional, agreed in principle 2026-12-13 (ADR 0022, proposed). Creatures esca
 
 **Every step adds a verb.** A ladder that only adds damage is stat escalation, which [Fun to the end](narrative/campaign-structure.md#fun-to-the-end) rules out. Each new piece of enemy gear brings something to play around, for example smoke that blocks the squad's sight lines, breaching charges that open walls (and cause collateral), cell weapons that electrify water, or a jammer that hides enemies from the squad's view. Better numbers may come with a new verb, never alone.
 
-**Turned Windows** carry only what the person carried before turning, so they get more dangerous where faction issue and the black market have armed the district, not on a track of their own (ADR 0021, amended 2026-12-17).
+**Turned Windows** (built) carry only what the person carried before turning, so they get more dangerous where faction issue and the black market have armed the district, not on a track of their own (ADR 0021, amended 2026-12-17).
 
 **How the agency gets gear.** The same three routes as all faction tech:
 
@@ -183,9 +206,9 @@ Each needs its own ADR before it is built:
 - **Multi-tile bodies** are playable for the Stoker and Bulwark under ADRs 0041 and 0046.
 - **Amphibious movement** is built under [ADR 0020](../decisions/0020-silt-water-only-movement.md). Silt prefer water, can crawl between pools and die in live water. Spawning is still proposed.
 - **Civilians turning into enemies** (Windows): built in ADR 0021 (proposed). A hidden Window turns at the end of the round after it first witnesses a horror.
-- **Unit loadouts** (ADR 0022): units carry a gear loadout. Nothing in the sim has one yet: every unit has the same melee attack and no gear. Needed before any enemy gear, or any agency gear, can be built. Accepted in ADR 0024 (2026-12-17): six slots (main weapon, a secondary sidearm or melee weapon, armour, two belt, backpack), wearing armour, see [equipment.md](equipment.md).
+- **Unit loadouts** are built for agents ([equipment.md](equipment.md)). Enemies carry one gun and one piece of armour, set by their employer.
 - **Gear verbs** (ADR 0022): each gear item that changes play (smoke, breaching, electrifying, jamming) is a rule change with its own ADR when built, not a number in a table.
-- **Faction gear issue and black-market pass-on** (ADR 0022): the city layer must record what the agency has sold, so the black market can return it to enemy hands. Nothing records a sale yet.
+- **Black-market pass-on** (ADR 0022): the city layer must record what the agency has sold, so the black market can return it to enemy hands. Nothing records a sale yet.
 
 ## Prototype order
 
@@ -199,6 +222,6 @@ The prototype mission places one Silt in standing water north of the utility spi
 ## Open
 
 - Final names, counts and numbers. Target about 12 regular kinds plus 2 or 3 set pieces (Clement agreed 2026-12-13); trim the rule-breakers first if needed.
-- Which gear each faction fields in each act, and how fast the black market passes on what the agency sells.
+- Whether the kits above suit their factions, what each fields in acts 2 and 3, and how fast the black market passes on what the agency sells.
 - Whether Afterimages need mental exposure to be designed first, or use a placeholder flag.
 - Where a returned Vatborn body goes politically if the player also owes Amarant research.
