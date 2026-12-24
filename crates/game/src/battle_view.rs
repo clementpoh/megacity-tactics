@@ -19,6 +19,7 @@ pub(crate) mod passage;
 mod pips;
 pub(crate) mod shift;
 use crate::controls::{Bind, Bindings, CONTEXT, Keyboard, SELECT};
+pub use hud::HudInput;
 pub(crate) use hud::menu::{Menu, free};
 mod creatures;
 mod targeting;

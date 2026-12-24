@@ -23,7 +23,7 @@ Click an option or use **↑**, **↓** or **Tab** to select it and **Enter** or
 | Start tile cursor / open actions / confirm | Enter |
 | Move cursor or select action | Arrows |
 | Pan / rotate / zoom | WASD or arrows / Z and C / wheel or minus and equals |
-| Select floor / automatic cutaway | Ctrl-wheel, PageUp and PageDown or comma and period / Home |
+| Select floor / automatic cutaway | Ctrl-wheel, PageUp and PageDown, comma and period, or the up and down buttons by the floor name / Home |
 | Controls / log / log pages | H / L / left and right brackets |
 | Mute / steady lighting | V / N |
 | Close a panel or open the mission menu | Esc |

@@ -624,7 +624,7 @@ fn sync_map(
     }
 }
 
-/// PageUp and PageDown change the viewed level, and so do `,` and `.` for keyboards without
+/// PageUp and PageDown change the viewed level. So do the floor buttons on the HUD, and `,` and `.` for keyboards without
 /// them (laptops). `,` is the `<` key and `.` the `>` key, the old roguelike signs for up and
 /// down stairs.
 pub fn handle_level_keys(
@@ -635,6 +635,7 @@ pub fn handle_level_keys(
     sim: Option<Res<battle_view::BattleSim>>,
     target: Option<ResMut<camera::CameraTarget>>,
     memory: Option<Res<fog::FogMemory>>,
+    hud: Option<Res<battle_view::HudInput>>,
 ) {
     use controls::Bind::*;
     let delta = scroll.map_or(0., |s| camera::wheel_steps(s.unit, s.delta));
@@ -648,9 +649,13 @@ pub fn handle_level_keys(
     *wheel = wheel.fract();
     if keys.pressed(Auto) {
         view.0 = view.0.automatic();
-    } else if keys.pressed(Up) || keys.pressed(UpAlt) {
+    } else if keys.pressed(Up) || keys.pressed(UpAlt) || hud.as_ref().is_some_and(|h| h.floor_up())
+    {
         view.0 = view.0.up();
-    } else if keys.pressed(Down) || keys.pressed(DownAlt) {
+    } else if keys.pressed(Down)
+        || keys.pressed(DownAlt)
+        || hud.as_ref().is_some_and(|h| h.floor_down())
+    {
         view.0 = view.0.down();
     } else if steps != 0 {
         for _ in 0..steps.abs() {
