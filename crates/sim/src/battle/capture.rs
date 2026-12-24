@@ -4,7 +4,7 @@ use super::*;
 use crate::catalogue::Encounters;
 use crate::soldiers::{Down, RESTRAIN_AP, WAKE_TURNS};
 
-/// The stun baton every agent carries until loadouts exist (ADR 0024).
+/// The stun baton (ADR 0024). An agent without a loadout has one too.
 pub const SUBDUE_AP: u16 = 2;
 pub const SUBDUE_DAMAGE: u16 = 3;
 
@@ -53,6 +53,9 @@ impl Battle {
     ) -> Result<(), BattleError> {
         let (_, left) = self.terrain_actor(id, SUBDUE_AP * UNITS_PER_AP)?;
         let actor = self.unit(id).ok_or(BattleError::UnknownUnit)?;
+        if !actor.has_baton() {
+            return Err(BattleError::Unavailable);
+        }
         let victim = self.unit(target).ok_or(BattleError::UnknownUnit)?;
         if victim.side != Side::Enemy {
             return Err(BattleError::FriendlyFire);
@@ -62,7 +65,7 @@ impl Battle {
         }
         let (from, at) = actor.contact(grid, victim).ok_or(BattleError::OutOfRange)?;
         let hp = victim.hp;
-        let damage = hp.min(victim.impact_damage(from, SUBDUE_DAMAGE));
+        let impact = victim.impact_damage(from, SUBDUE_DAMAGE);
         let already_down = victim.down.is_some();
         self.set_ap(id, left);
         face_target(&mut self.units, id, from, at);
@@ -80,9 +83,10 @@ impl Battle {
             return Ok(());
         }
         if !already_down {
-            if damage > 0 {
+            if impact > 0 {
                 self.assist(id, target);
             }
+            let damage = hp.min(self.soak(target, impact, effects));
             effects.events.push(Event::Hit {
                 attacker: id,
                 target,
@@ -100,7 +104,7 @@ impl Battle {
     }
 
     /// Put an enemy out, or restart the count of one that is already out.
-    fn knock_out(&mut self, id: UnitId, effects: &mut ActionEffects) {
+    pub(super) fn knock_out(&mut self, id: UnitId, effects: &mut ActionEffects) {
         self.forget(id);
         if let Some((u, ap)) = self.units.iter_mut().find(|(u, _)| u.id == id) {
             *ap = Ap::empty();

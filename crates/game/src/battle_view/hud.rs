@@ -68,6 +68,7 @@ pub(super) enum Action {
     Mode(ShotMode),
     Target,
     Watch,
+    Kneel,
     Delay,
     End,
     Focus,
@@ -85,11 +86,13 @@ impl Action {
             Self::Mode(ShotMode::Quick) => Bind::Quick,
             Self::Mode(ShotMode::Standard) => Bind::Standard,
             Self::Mode(ShotMode::Aimed) => Bind::Aimed,
+            Self::Mode(ShotMode::Sidearm) => Bind::Sidearm,
             Self::Focus => Bind::Focus,
             Self::Help => Bind::Help,
             Self::Log => Bind::Log,
             Self::Target => Bind::Target,
             Self::Watch => Bind::Watch,
+            Self::Kneel => Bind::Kneel,
             Self::Delay => Bind::Delay,
             Self::End => Bind::End,
             Self::Objective => Bind::Objective,
@@ -129,7 +132,9 @@ pub(super) fn shortcut(keys: &Keyboard) -> Option<Action> {
         Action::Mode(ShotMode::Quick),
         Action::Mode(ShotMode::Standard),
         Action::Mode(ShotMode::Aimed),
+        Action::Mode(ShotMode::Sidearm),
         Action::Watch,
+        Action::Kneel,
         Action::Help,
         Action::Log,
         Action::Target,
@@ -189,7 +194,12 @@ pub(super) fn input(
     }
     state.pressed = state.pressed.or_else(|| shortcut(&keys));
     match state.pressed {
-        Some(Action::Mode(mode)) if activation.is_some() => state.mode = mode,
+        Some(Action::Mode(mode)) => {
+            let armed = |(_, id)| sim.battle()?.unit(id)?.gun(mode);
+            if activation.and_then(armed).is_some() {
+                state.mode = mode;
+            }
+        }
         Some(Action::Close | Action::Log | Action::Help) => {
             state.help = state.pressed == Some(Action::Help) && !state.help;
             state.page = 0;
@@ -204,7 +214,7 @@ pub(super) fn input(
 }
 
 /// Below this width the civic panel sits below the initiative strip.
-const STACKED_WIDTH: f32 = 740.;
+const STACKED_WIDTH: f32 = 800.;
 
 /// Restore the opening shot on launch/restart. During a turn the player
 /// owns the camera, including zoom and yaw when recentering on the agent.
@@ -564,7 +574,13 @@ impl HudAssets {
             ))
             .with_children(|p| {
                 let contents = |p: &mut ChildSpawnerCommands| {
-                    if let Some(icon) = Icon::binding(binding) {
+                    // The Kneel key also stands an agent up, and shows which it will do.
+                    let icon = if title == "Stand" {
+                        Some(Icon::Stand)
+                    } else {
+                        Icon::binding(binding)
+                    };
+                    if let Some(icon) = icon {
                         self.icon(p, icon, size, color);
                     }
                     if !stacked {
@@ -1518,7 +1534,7 @@ impl Layout<'_> {
     fn footer(&self, commands: &mut Commands, battle: &Battle) {
         let f = self.assets;
         let m = self.margin;
-        // Leave room for the agent panel and all six action buttons.
+        // Leave room for the agent panel and all seven action buttons.
         // Long rebound shortcuts need more space than single-letter defaults.
         let defaults = Bindings::default();
         let extra: usize = [
@@ -1526,6 +1542,7 @@ impl Layout<'_> {
             Bind::Log,
             Bind::Target,
             Bind::Watch,
+            Bind::Kneel,
             Bind::Delay,
             Bind::End,
             Bind::Focus,
@@ -1536,8 +1553,8 @@ impl Layout<'_> {
         })
         .sum();
         let available = self.state.size.x - extra as f32 * 8.;
-        let t = self.tight || available < 1280.;
-        let narrow = available < 1060.;
+        let t = self.tight || available < 1430.;
+        let narrow = available < 1200.;
         let layout = if narrow {
             ButtonLayout::Stacked
         } else if t {
@@ -1585,6 +1602,11 @@ impl Layout<'_> {
                     ));
                     p.spawn(row(7.)).with_children(|p| {
                         p.spawn(f.label(format!("{} HP", unit.hp()), 14., WHITE, true));
+                        if unit.loadout().is_some_and(|l| l.armour.points() > 0) {
+                            let left = unit.armour();
+                            let tint = if left > 0 { WHITE } else { MUTED };
+                            p.spawn(f.label(format!("Armour {left}"), 13., tint, true));
+                        }
                         if let Some(patient) = battle.agent_passenger(unit.id()) {
                             p.spawn(f.label(
                                 format!("{} · 2× move", super::field_name(battle, patient.id())),
@@ -1594,7 +1616,23 @@ impl Layout<'_> {
                             ));
                         } else if let Some(c) = battle.crowd().passenger(unit.id()) {
                             p.spawn(f.label(format!("C{} · 2× move", c.id().0), 13., GOLD, true));
-                        } else if squad && unit.weapon().is_some() && !narrow {
+                        }
+                    });
+                });
+                p.spawn(column(5.)).with_children(|p| {
+                    p.spawn(Node {
+                        align_items: AlignItems::Baseline,
+                        ..row(6.)
+                    })
+                    .with_children(|p| {
+                        p.spawn(f.label(
+                            format!("{} / {AP_CAP} AP", f32::from(ap) / f32::from(UNITS_PER_AP)),
+                            if t { 15. } else { 18. },
+                            WHITE,
+                            true,
+                        ));
+                        let shoots = squad && unit.weapon().is_some();
+                        if shoots && !narrow && !battle.carrying(unit.id()) {
                             p.spawn(f.label(
                                 super::targeting::mode_name(self.state.mode),
                                 13.,
@@ -1603,14 +1641,6 @@ impl Layout<'_> {
                             ));
                         }
                     });
-                });
-                p.spawn(column(5.)).with_children(|p| {
-                    p.spawn(f.label(
-                        format!("{} / {AP_CAP} AP", f32::from(ap) / f32::from(UNITS_PER_AP)),
-                        if t { 15. } else { 18. },
-                        WHITE,
-                        true,
-                    ));
                     p.spawn(row(3.)).with_children(|p| {
                         for i in 0..AP_CAP {
                             let unspent = ap
@@ -1647,8 +1677,9 @@ impl Layout<'_> {
             .spawn(plate(Node {
                 bottom: px(m),
                 right: px(m),
-                padding: UiRect::all(px(7)),
-                ..row(6.)
+                // Seven buttons just fit a phone-width window.
+                padding: UiRect::all(px(if available < 480. { 4 } else { 7 })),
+                ..row(if available < 480. { 2. } else { 6. })
             }))
             .with_children(|p| {
                 f.button(
@@ -1675,6 +1706,10 @@ impl Layout<'_> {
                     if active.is_some_and(|u| u.weapon().is_some() && !battle.carrying(u.id())) {
                         f.button(p, Action::Target, &self.state.keys, "Target", layout);
                         f.button(p, Action::Watch, &self.state.keys, "Guard", layout);
+                    }
+                    if let Some(u) = active.filter(|u| !battle.carrying(u.id())) {
+                        let title = if u.kneeling() { "Stand" } else { "Kneel" };
+                        f.button(p, Action::Kneel, &self.state.keys, title, layout);
                     }
                     f.button(p, Action::Delay, &self.state.keys, "Delay", layout);
                     f.button(p, Action::End, &self.state.keys, "End turn", layout);

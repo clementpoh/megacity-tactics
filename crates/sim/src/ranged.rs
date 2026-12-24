@@ -2,9 +2,10 @@
 //! target has from a shooter. The preview reads the grid without consuming a roll.
 
 use crate::battle::{Battle, Unit};
+use crate::civilians::Noise;
 use crate::fog::{SIGHT_RADIUS, in_front_arc};
 use crate::grid::{GridPos, PartKind, TileGrid};
-use crate::los::{Obstruction, trace};
+use crate::los::{Obstruction, trace, trace_shot};
 use crate::turn::UnitId;
 
 /// The lowest and highest chance a shot can have, in percent (ADR 0023: no shot is certain).
@@ -21,6 +22,12 @@ pub const HALF_COVER: u8 = 20;
 /// Lost accuracy from full cover (a concrete, metal or wood wall).
 pub const FULL_COVER: u8 = 40;
 
+/// Gained accuracy for a kneeling shooter (ADR 0052).
+pub const KNEEL_AIM: u8 = 10;
+/// Lost accuracy against a kneeling target at `KNEEL_RANGE` or further.
+pub const KNEEL_PENALTY: u8 = 15;
+pub const KNEEL_RANGE: u16 = 2;
+
 /// A weapon's fixed numbers. Damage is fixed per weapon (ADR 0023).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Weapon {
@@ -29,6 +36,26 @@ pub struct Weapon {
     pub accuracy: u8,
     pub optimal_range: u16,
     pub max_range: u16,
+    /// Sets both how far a shot is heard and the scrutiny it draws (ADR 0024).
+    pub suppressed: bool,
+}
+
+impl Weapon {
+    pub fn noise(self) -> Noise {
+        if self.suppressed {
+            Noise::Muffled
+        } else {
+            Noise::Gunfire
+        }
+    }
+
+    pub fn scrutiny(self) -> u32 {
+        if self.suppressed {
+            0
+        } else {
+            crate::scrutiny::GUNFIRE_ROUND
+        }
+    }
 }
 
 /// The squad's prototype carbine (ADR 0023, section 7).
@@ -38,6 +65,7 @@ pub const CARBINE: Weapon = Weapon {
     accuracy: 75,
     optimal_range: 5,
     max_range: 8,
+    suppressed: false,
 };
 
 /// What an armed patrol carries (ADR 0023, section 7).
@@ -47,6 +75,27 @@ pub const PISTOL: Weapon = Weapon {
     accuracy: 70,
     optimal_range: 3,
     max_range: 6,
+    suppressed: false,
+};
+
+/// Reach and accuracy for more AP (ADR 0024, "Choosing a gun").
+pub const MARKSMAN_RIFLE: Weapon = Weapon {
+    ap: 3,
+    damage: 6,
+    accuracy: 85,
+    optimal_range: 8,
+    max_range: 8,
+    suppressed: false,
+};
+
+/// A shot that does not clear the street or draw gunfire scrutiny (ADR 0024).
+pub const SUPPRESSED_PISTOL: Weapon = Weapon {
+    ap: 2,
+    damage: 3,
+    accuracy: 70,
+    optimal_range: 2,
+    max_range: 5,
+    suppressed: true,
 };
 
 /// Voluntary unit shots. Map shots and Watch always cost the standard AP.
@@ -56,6 +105,8 @@ pub enum ShotMode {
     #[default]
     Standard,
     Aimed,
+    /// A standard shot with the gun in the secondary slot (ADR 0024).
+    Sidearm,
 }
 
 pub const QUICKDRAW_DISCOUNT: u16 = crate::ap::UNITS_PER_AP / 2;
@@ -66,7 +117,7 @@ impl ShotMode {
     pub fn base_accuracy(self, weapon: Weapon) -> u8 {
         match self {
             Self::Quick => weapon.accuracy.saturating_sub(QUICK_PENALTY),
-            Self::Standard => weapon.accuracy,
+            Self::Standard | Self::Sidearm => weapon.accuracy,
             Self::Aimed => weapon.accuracy.saturating_add(AIMED_BONUS),
         }
     }
@@ -76,7 +127,7 @@ impl ShotMode {
         let base = u16::from(weapon.ap) * UNITS_PER_AP;
         match self {
             Self::Quick => base.saturating_sub(UNITS_PER_AP / 2),
-            Self::Standard => base,
+            Self::Standard | Self::Sidearm => base,
             Self::Aimed => base + UNITS_PER_AP,
         }
     }
@@ -96,6 +147,7 @@ impl ShotMode {
             Self::Quick => Command::QuickShot { unit, target },
             Self::Standard => Command::Shoot { unit, target },
             Self::Aimed => Command::AimedShot { unit, target },
+            Self::Sidearm => Command::SidearmShot { unit, target },
         }
     }
 }
@@ -137,6 +189,9 @@ pub struct Modifiers {
     pub cover: Cover,
     pub reaction: u8,
     pub height: u8,
+    /// The shooter's own kneel, and the target's.
+    pub kneeling: u8,
+    pub low_target: u8,
 }
 
 impl Modifiers {
@@ -150,6 +205,8 @@ impl Modifiers {
             - i32::from(self.cover.penalty())
             - i32::from(self.reaction)
             + i32::from(self.height)
+            + i32::from(self.kneeling)
+            - i32::from(self.low_target)
     }
     pub fn chance(self) -> u8 {
         self.raw().clamp(i32::from(MIN_HIT), i32::from(MAX_HIT)) as u8
@@ -169,6 +226,8 @@ fn modifiers(weapon: &Weapon, range: u16, cover: Cover, watch: bool, higher: boo
         cover,
         reaction: if watch { REACTION_PENALTY } else { 0 },
         height: if higher { HEIGHT_BONUS } else { 0 },
+        kneeling: 0,
+        low_target: 0,
     }
 }
 
@@ -180,13 +239,36 @@ pub enum AimError {
     Blocked(Obstruction),
 }
 
+/// What a target on one knee costs a shooter this far away.
+fn low_target(kneeling: bool, range: u16) -> u8 {
+    if kneeling && range >= KNEEL_RANGE {
+        KNEEL_PENALTY
+    } else {
+        0
+    }
+}
+
+fn steady(shooter: &Unit) -> u8 {
+    if shooter.kneeling() { KNEEL_AIM } else { 0 }
+}
+
 fn distance(a: GridPos, b: GridPos) -> u16 {
     a.x.abs_diff(b.x).max(a.y.abs_diff(b.y))
 }
 
 /// Geometry only. Turn ownership, target side and AP remain Battle checks.
 pub fn sight(grid: &TileGrid, attacker: &Unit, to: GridPos) -> Result<Weapon, AimError> {
-    let weapon = attacker.weapon().ok_or(AimError::Unarmed)?;
+    sight_with(grid, attacker, to, ShotMode::Standard)
+}
+
+/// `sight` for the gun that `mode` fires.
+pub fn sight_with(
+    grid: &TileGrid,
+    attacker: &Unit,
+    to: GridPos,
+    mode: ShotMode,
+) -> Result<Weapon, AimError> {
+    let weapon = attacker.gun(mode).ok_or(AimError::Unarmed)?;
     let from = attacker.pos();
     let distance = distance(from, to);
     let limit = weapon.max_range.min(SIGHT_RADIUS);
@@ -198,6 +280,29 @@ pub fn sight(grid: &TileGrid, attacker: &Unit, to: GridPos) -> Result<Weapon, Ai
     }
     trace(grid, from, to).map_err(AimError::Blocked)?;
     Ok(weapon)
+}
+
+/// `sight_with` for a chosen shot at `target`. With Linked sights (research H2) an agent
+/// can use a teammate's view: the target may stand behind them or beyond steam, if the
+/// bullet has a clear path and the gun reaches.
+pub fn aim_at(
+    grid: &TileGrid,
+    battle: &Battle,
+    attacker: &Unit,
+    target: &Unit,
+    mode: ShotMode,
+) -> Result<Weapon, AimError> {
+    let to = target_cell(grid, attacker, target);
+    let own = sight_with(grid, attacker, to, mode);
+    if !matches!(
+        own,
+        Err(AimError::Facing | AimError::Blocked(Obstruction::Steam(_)))
+    ) || !battle.shares_sight(grid, attacker, target)
+    {
+        return own;
+    }
+    trace_shot(grid, attacker.pos(), to).map_err(AimError::Blocked)?;
+    attacker.gun(mode).ok_or(AimError::Unarmed)
 }
 
 /// The hit roll and the destination of a covered miss come from the same part.
@@ -239,13 +344,15 @@ pub fn shot_details(
     target: &Unit,
     mode: ShotMode,
 ) -> Option<(ShotPreview, Modifiers)> {
-    let mut weapon = attacker.weapon()?;
+    let mut weapon = attacker.gun(mode)?;
     weapon.accuracy = mode.base_accuracy(weapon);
     let from = attacker.pos();
     let to = target_cell(grid, attacker, target);
     let range = distance(from, to);
     let (cover, at) = cover_source(grid, to, from);
     let mut parts = modifiers(&weapon, range, cover, false, from.z > to.z);
+    parts.kneeling = steady(attacker);
+    parts.low_target = low_target(target.kneeling(), range);
     // Keep the protecting part intact for the miss and collateral forecast.
     if mode == ShotMode::Aimed && attacker.has_knack(crate::soldiers::Knack::Deadeye) {
         parts.deadeye = cover.penalty() / 2;
@@ -259,7 +366,7 @@ pub fn shot_details(
     }
     Some((
         ShotPreview {
-            damage: target.impact_damage(from, weapon.damage),
+            damage: target.shot_damage(attacker, mode, weapon.damage),
             chance: parts.chance(),
             ap_units: mode.cost_for(weapon, attacker),
             cover: at,
@@ -275,13 +382,16 @@ pub(crate) fn chance_from(
     weapon: &Weapon,
     from: GridPos,
     to: GridPos,
+    kneeling: bool,
 ) -> Option<u8> {
     let range = distance(from, to);
     if range > weapon.max_range.min(SIGHT_RADIUS) || trace(grid, from, to).is_err() {
         return None;
     }
     let cover = cover_against(grid, to, from);
-    Some(hit_chance(weapon, range, cover, false, from.z > to.z))
+    let mut parts = modifiers(weapon, range, cover, false, from.z > to.z);
+    parts.low_target = low_target(kneeling, range);
+    Some(parts.chance())
 }
 
 /// A watch shot is prepaid. Apply the penalty before clamping.
@@ -535,6 +645,7 @@ pub fn terrain_chance(actor: &Unit, at: GridPos) -> Option<u8> {
         false,
         actor.pos().z > at.z,
     );
+    m.kneeling = steady(actor);
     if let Some(s) = actor.soldier() {
         m.aim = s.aim;
         m.proficiency = s.proficiency.bonus(ShotMode::Standard);

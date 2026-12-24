@@ -118,8 +118,8 @@ pub(crate) fn show_surround(
     } else {
         match site.area().architecture() {
             Garden => (0x8effbc, 58000.),
-            Residential => (0xffaf59, 78000.),
-            Arcade => (0xffca71, 48000.),
+            Residential => (0xffaf59, 150000.),
+            Arcade => (0xffca71, 94000.),
             _ => (0xffe7bb, 34000.),
         }
     };

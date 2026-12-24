@@ -61,6 +61,8 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
         Event::TerrainMiss { unit, .. } => format!("{} missed", tag(units, *unit)),
         Event::Vented { unit } => format!("{} vents steam", tag(units, *unit)),
         Event::Watching { unit } => format!("{} on guard", tag(units, *unit)),
+        Event::Knelt { unit } => format!("{} kneels", tag(units, *unit)),
+        Event::Rose { unit } => format!("{} stands up", tag(units, *unit)),
         Event::Reaction {
             unit,
             target,
@@ -103,6 +105,24 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
         {
             format!("Haymaker hits {} for {damage}", tag(units, *target))
         }
+        Event::ArmourHit { unit, soaked, left } => {
+            let left = if *left == 0 {
+                "worn through".into()
+            } else {
+                format!("{left} left")
+            };
+            format!("{} · armour stops {soaked} · {left}", tag(units, *unit))
+        }
+        // Only armour reduces an ordinary hit to nothing. Its own line comes first.
+        Event::Hit {
+            attacker,
+            target,
+            damage: 0,
+        } => format!(
+            "{} hits {} · armour held",
+            tag(units, *attacker),
+            tag(units, *target)
+        ),
         Event::Hit {
             attacker,
             target,

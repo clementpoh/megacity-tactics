@@ -188,7 +188,7 @@ The city layer and the screens between missions are the agency's desk; the battl
 | --- | --- | --- |
 | City map | The built 3D miniature of Daymark, read as an architect's model on the planning office table; the HUD panels beside it carry the paperwork | Districts on the model, incidents as dockets in the panel, heat as press clippings piling up |
 | Incident | A docket: case number, district, reporting faction, a stamp for priority | What happened, who asked, how long it waits |
-| Squad prep | Personnel files and an equipment requisition slip | Soldiers' stats, knacks and wounds; the loadout as a signed slip |
+| Squad prep | Personnel files and an [equipment requisition slip](equipment.md#the-equipment-screen) | Soldiers' stats, knacks and wounds; the loadout as a signed slip |
 | Research | Case files in a cabinet; the archive as locked drawers with founding-era seals | Projects and their evidence; the archive's cipher stages as seals that break one by one |
 | Case boards (if adopted) | A corkboard with string | Evidence and links, as ADR 0016 proposes |
 | Results | An incident report with one carbon copy per faction | Per-faction collateral on each faction's coloured copy; witnesses; the standing change as a stamp |

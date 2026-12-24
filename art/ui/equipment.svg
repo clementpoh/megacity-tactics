@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="528" height="300" viewBox="0 0 528 300" fill="white" stroke="none" stroke-linejoin="round">
+  <mask id="CarbineCut" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="96">
+    <path d="M0 0H128V96H0Z"/>
+    <path fill="none" stroke="black" stroke-width="3" d="M34 50H82M50 41V44M66 41V44"/>
+  </mask>
+  <g id="Carbine" transform="translate(2 2) scale(1)">
+    <path mask="url(#CarbineCut)" d="M30 44H86V56H30Z M12 42L30 45V57L22 60L16 70H10Z M86 47H118V51H86Z M108 41H112V47H108Z M40 36H74V41H40Z M48 56H62L68 82H54Z M72 56H100V61H72Z M36 57H45L42 74H33Z"/>
+  </g>
+  <mask id="MarksmanRifleCut" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="96">
+    <path d="M0 0H128V96H0Z"/>
+    <path fill="none" stroke="black" stroke-width="3" d="M32 52H74M8 54H20"/>
+  </mask>
+  <g id="MarksmanRifle" transform="translate(134 2) scale(1)">
+    <path mask="url(#MarksmanRifleCut)" d="M28 46H78V57H28Z M4 44L28 47V58L18 61L12 70H4Z M78 48H124V52H78Z M118 46H124V54H118Z M34 30H72V38H34Z M30 28H38V40H30Z M66 27H76V41H66Z M44 38H48V46H44Z M60 38H64V46H60Z M46 57H58V70H46Z M34 58H42L39 74H30Z M84 53L78 78H81L89 53Z M88 53L98 78H95L85 53Z"/>
+  </g>
+  <mask id="KnifeCut" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="96">
+    <path d="M0 0H128V96H0Z"/>
+    <path fill="none" stroke="black" stroke-width="3" d="M24 40V54M32 40V54M40 40V54M64 45H96"/>
+  </mask>
+  <g id="Knife" transform="translate(266 2) scale(1)">
+    <path mask="url(#KnifeCut)" d="M18 40H50V54H18Q12 47 18 40Z M52 34H57V60H52Z M59 40H98L116 54H59Z"/>
+  </g>
+  <mask id="BatonCut" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="96">
+    <path d="M0 0H128V96H0Z"/>
+    <path fill="none" stroke="black" stroke-width="3" d="M22 42V54M30 42V54M38 42V54M70 44V52M96 44V52"/>
+  </mask>
+  <g id="Baton" transform="translate(398 2) scale(1)">
+    <path mask="url(#BatonCut)" d="M14 42H52V54H14Q10 48 14 42Z M54 38H59V58H54Z M61 44H104V52H61Z M106 40H118V46H106Z M106 50H118V56H106Z"/>
+  </g>
+  <mask id="PistolCut" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="96">
+    <path d="M0 0H128V96H0Z"/>
+    <path fill="none" stroke="black" stroke-width="3" d="M38 31V40M44 31V40M50 31V40M36 60H46M34 68H44"/>
+  </mask>
+  <g id="Pistol" transform="translate(2 102) scale(1)">
+    <path mask="url(#PistolCut)" d="M30 28H100V43H30Z M34 45H82V52H52L46 80H26L33 52Z M58 53H76Q76 66 62 66H54L56 61H62Q70 61 70 53Z M94 24H98V28H94Z"/>
+  </g>
+  <mask id="SuppressedPistolCut" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="96">
+    <path d="M0 0H128V96H0Z"/>
+    <path fill="none" stroke="black" stroke-width="3" d="M22 31V40M28 31V40M34 31V40M20 60H30M18 68H28M80 27V44M112 27V44"/>
+  </mask>
+  <g id="SuppressedPistol" transform="translate(134 102) scale(1)">
+    <path mask="url(#SuppressedPistolCut)" d="M14 28H70V43H14Z M18 45H58V52H36L30 80H10L17 52Z M42 53H58Q58 66 46 66H38L40 61H46Q53 61 53 53Z M72 27H118V44H72Z"/>
+  </g>
+  <g id="NoArmour" transform="translate(266 102) scale(1)">
+    <path fill="none" stroke="white" stroke-width="2.5" stroke-dasharray="6 5" d="M42 12H52Q64 24 76 12H86V34Q90 40 94 42V84H34V42Q38 40 42 34Z"/>
+  </g>
+  <mask id="VestCut" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="96">
+    <path d="M0 0H128V96H0Z"/>
+    <path fill="none" stroke="black" stroke-width="3" d="M64 26V84M34 58H58M70 58H94M40 68H54M74 68H88M42 24H50M78 24H86"/>
+  </mask>
+  <g id="Vest" transform="translate(398 102) scale(1)">
+    <path mask="url(#VestCut)" d="M42 12H52Q64 24 76 12H86V34Q90 40 94 42V84H34V42Q38 40 42 34Z"/>
+  </g>
+  <mask id="PlateCut" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="96">
+    <path d="M0 0H128V96H0Z"/>
+    <path fill="none" stroke="black" stroke-width="3" d="M64 22V54M36 54H92M44 68H84M48 78H80M14 32H34M94 32H114"/>
+  </mask>
+  <g id="Plate" transform="translate(2 202) scale(1)">
+    <path mask="url(#PlateCut)" d="M40 10H50Q64 22 78 10H88V28L92 34V60L82 88H46L36 60V34L40 28Z M14 20Q22 8 36 12V30L30 42H14Z M114 20Q106 8 92 12V30L98 42H114Z"/>
+  </g>
+  <mask id="CompositeCut" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="96">
+    <path d="M0 0H128V96H0Z"/>
+    <path fill="none" stroke="black" stroke-width="3" d="M34 50L64 34L94 50M34 62L64 46L94 62M34 74L64 58L94 74M44 84L64 70L84 84"/>
+  </mask>
+  <g id="Composite" transform="translate(134 202) scale(1)">
+    <path mask="url(#CompositeCut)" d="M42 12H52Q64 24 76 12H86V34Q90 40 94 42V84H34V42Q38 40 42 34Z"/>
+  </g>
+  <mask id="SealedSuitCut" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="96">
+    <path d="M0 0H128V96H0Z"/>
+    <path fill="none" stroke="black" stroke-width="3" d="M50 9H78V19H50ZM64 28V68M36 62H92M20 66H32M96 66H108"/>
+  </mask>
+  <g id="SealedSuit" transform="translate(266 202) scale(1)">
+    <path mask="url(#SealedSuitCut)" d="M50 4H78Q84 4 84 12V24H44V12Q44 4 50 4Z M42 27H86L104 36L112 74H98L92 54V92H67V72H61V92H36V54L30 74H16L24 36Z"/>
+  </g>
+  <mask id="BulwarkPlateCut" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="96">
+    <path d="M0 0H128V96H0Z"/>
+    <path fill="none" stroke="black" stroke-width="3" d="M64 10V48M46 22L58 40M82 22L70 40M12 32H33M95 32H116M64 51V70"/>
+  </mask>
+  <g id="BulwarkPlate" transform="translate(398 202) scale(1)">
+    <path mask="url(#BulwarkPlateCut)" d="M46 14Q64 4 82 14L92 24V48H36V24Z M36 51H92L86 70H42Z M44 73H84L76 90H52Z M10 26Q16 10 33 14V46H16Z M118 26Q112 10 95 14V46H112Z"/>
+  </g>
+</svg>

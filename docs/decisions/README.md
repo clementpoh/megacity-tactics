@@ -20,7 +20,7 @@ For current dispatch, filing and payment rules, read 0033, 0035 and 0038 togethe
 
 ## Squad and headquarters
 
-Use 0037 for the playable roster and earned knacks. See 0033 for room restoration and 0016 for the heat organ and Vatborn tissue studies.
+Use 0037 for the playable roster and earned knacks. See 0033 for room restoration and 0016 for research.
 
 [0017 Headquarters and outposts](0017-headquarters-and-outposts.md) · [0027 Downed units and captives](0027-unconscious-bleeding-out-and-captives.md) · [0029 Progression model](0029-soldier-progression.md) · [0037 Campaign soldiers and knacks](0037-campaign-soldiers.md) · [0016 Research and evidence](0016-research-structure.md) · [0024 Equipment and loadouts](0024-equipment-and-loadouts.md) · [0022 Enemy gear and supply](0022-enemy-gear-and-procurement.md)
 
@@ -42,7 +42,7 @@ Follow an activation from initiative to movement, personal sight, squad knowledg
 
 Use 0040 for the current targeting interface. See 0035 and 0036 for specific consequences adopted from the wider proposals in 0028.
 
-[0023 Ranged combat, cover and Guard](0023-ranged-combat-cover-and-watch.md) · [0040 Targeting and forecasts](0040-tactical-targeting.md) · [0008 Civilians and witnesses](0008-prototype-civilians-witnesses-and-standing.md) · [0025 Fear and evacuation routes](0025-civilians-flee-violence-and-noise.md) · [0052 Proposed kneeling](0052-kneeling.md) · [0028 Proposed consistency fixes](0028-rules-consistency-fixes.md)
+[0023 Ranged combat, cover and Guard](0023-ranged-combat-cover-and-watch.md) · [0040 Targeting and forecasts](0040-tactical-targeting.md) · [0008 Civilians and witnesses](0008-prototype-civilians-witnesses-and-standing.md) · [0025 Fear and evacuation routes](0025-civilians-flee-violence-and-noise.md) · [0052 Kneeling](0052-kneeling.md) · [0028 Proposed consistency fixes](0028-rules-consistency-fixes.md)
 
 [Design](../design/interface/tactical-ux.md) · [Rules and tests](../design/implemented.md#combat-and-civilians)
 

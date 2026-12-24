@@ -43,7 +43,9 @@ mod milestones;
 pub use milestones::Milestone;
 mod research;
 pub use research::*;
+mod web;
 use std::collections::BTreeMap;
+pub use web::{ProjectStatus, Supply};
 
 use crate::disclosure::{Filing, Route, Support};
 use crate::factions::{Deployment, Politics};
@@ -52,6 +54,7 @@ use crate::headquarters::{Headquarters, Order, Room, RoomStatus};
 use crate::heat::{DistrictHeat, DistrictId, Fallout, HOURS_PER_DAY};
 use crate::objectives::Task;
 use crate::pressure::{self, Conditions, Pressure};
+use crate::projects::Project;
 use crate::prototype_map::{BIOTECH_HOUSE, DISTRICT_OWNER, POWER_UTILITY, WATER_MONOPOLY};
 use crate::replay::Rng;
 use crate::results::{Disclosure, MissionContext, MissionReport, Stance};
@@ -247,6 +250,12 @@ pub enum CityEvent {
     ScreeningFiled,
     ReturneesObserved,
     BaselineFiled,
+    /// The first body of a creature reached headquarters and opened its study.
+    SampleRecovered {
+        study: Project,
+        district: DistrictId,
+    },
+    ResearchFiled(Project),
     VatbornCatalogued,
     HeatOrganRecovered(DistrictId),
     HeatOrganCatalogued,
@@ -326,6 +335,14 @@ pub enum CityError {
     RosterFull,
     NoReadySoldiers,
     WrongSquad,
+    OutOfStock,
+    /// Research has to make the item first.
+    NotInvented,
+    /// The project is finished, under way or not open yet.
+    NoProject,
+    WorkshopClosed,
+    /// The engineers finish one project before they start another.
+    EngineersBusy,
     InsufficientFunds,
     RoomUnavailable,
     CrewBusy,
@@ -474,6 +491,7 @@ pub struct Campaign {
     screening: Research,
     assessment: Research,
     heat_research: HeatResearch,
+    web: web::Web,
     captives: Vec<Held>,
     next_captive: u32,
     creatures: crate::catalogue::Files,
@@ -542,6 +560,7 @@ impl Campaign {
             screening: Research::Missing,
             assessment: Research::Missing,
             heat_research: HeatResearch::Missing,
+            web: web::Web::default(),
             captives: Vec::new(),
             next_captive: 0,
             creatures: Default::default(),
@@ -782,6 +801,16 @@ impl Campaign {
         self.launch_current(district, |_| chosen)
     }
 
+    /// Journals through v30 recorded a chosen squad with the standard issue.
+    pub fn launch_pre_loadouts(
+        &mut self,
+        district: DistrictId,
+        ids: &[crate::soldiers::SoldierId],
+    ) -> Result<MissionPlan, CityError> {
+        let chosen = self.roster.selected(self.day(), ids);
+        self.launch_current(district, |_| chosen.map(Lineup::pre_loadouts))
+    }
+
     fn launch_current(
         &mut self,
         district: DistrictId,
@@ -881,7 +910,9 @@ impl Campaign {
             .roster
             .lineup(self.day())
             .ok_or(CityError::NoReadySoldiers)?;
-        let lineup = prepare(lineup).ok_or(CityError::WrongSquad)?;
+        let lineup = prepare(lineup)
+            .ok_or(CityError::WrongSquad)?
+            .briefed(self.briefing());
         let incident = self
             .incidents
             .remove(&district)
@@ -1046,6 +1077,11 @@ impl Campaign {
             self.heat_research = HeatResearch::Recovered(plan.district);
             events.push(CityEvent::HeatOrganRecovered(plan.district));
         }
+        let studies = if outcome == crate::battle::Outcome::SquadWon {
+            self.collect_samples(plan.district, report, &mut events)
+        } else {
+            Vec::new()
+        };
         // Consume yesterday's offer only after all refusal paths. Queue today's
         // separately so a Senate brief can never shield its own filing.
         let previous = self.support.take();
@@ -1186,7 +1222,7 @@ impl Campaign {
             }
             events.extend(self.end_day(MISSION_HOURS, modern));
         }
-        self.take_in(plan, report, custody, organ, &mut events);
+        self.take_in(plan, report, custody, organ, &studies, &mut events);
         self.remember(&events);
         Ok(events)
     }
@@ -1199,6 +1235,7 @@ impl Campaign {
             modern && self.pacing.overlap(self.day()) && self.day().is_multiple_of(SURGE_INTERVAL);
         self.heat.advance(hours);
         self.advance_research(&mut events);
+        self.advance_web(&mut events);
         self.hold_captives();
         let amount = if modern { DAILY_GRANT } else { OLD_GRANT };
         self.funding = self.funding.saturating_add(amount);
@@ -1399,7 +1436,7 @@ impl Campaign {
                 early_ward: None,
                 third_shift: None,
                 two_taps: None,
-                days_left: INCIDENT_DAYS,
+                days_left: self.case_days(),
             },
         );
         events.push(CityEvent::IncidentOpened {

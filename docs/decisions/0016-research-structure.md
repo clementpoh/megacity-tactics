@@ -55,7 +55,23 @@ The projects are listed in [Technology by creature](../design/research.md#techno
 - The open question of what gates the acts leans further toward research; the anchors' clue drops are what stop stalling, and need playtesting.
 - Investigation sites now supply evidence for the first study.
 - If the case boards are adopted, they need their own UI (slots, links, half-finished threads) and rules for limiting links.
-- The wider research web remains a proposal.
+- The wider research web remains a proposal, apart from the projects below.
+
+## Implementation note (2026-12-24): research that leads to gear
+
+Clement agreed to build human research from day one and technology from captured creatures. Twelve projects join U3 and U8. [What you can research](../design/research.md#what-you-can-research) lists them. These choices fill gaps in this record and are open to review:
+
+- **One engineers' project at a time.** Human projects and hybrids share the engineers. Creature studies run beside them, as U3 and U8 already do.
+- **Rooms.** Starting projects need no room, conventional ones need the Workshop, and studies and hybrids need the Laboratory.
+- **Two conventional projects open on day one,** because the Bureau already owns a rifle and a suit of plate. The design opens them on the first licensed, traded or captured item, and those routes are not built.
+- **A finished pattern means the item never runs out.** It does not anger the item's owner yet. How an owner finds out is still open.
+- **New armour is scarce.** Research makes 3 composite vests, 2 sealed suits and 2 suits of Bulwark plate.
+- **A body opens the study without a custody choice,** a Bulwark's included. The Vatborn keeps its own choice.
+- **Hybrids cost the same exposure and spread as a study.**
+- **Linked sights never applies to reaction shots.** An agent on Guard still needs to see the target.
+- **What a squad knows is fixed at dispatch,** like Stoker intelligence. Mission recordings and the state hash include it only when there is something to include, so older recordings replay unchanged.
+
+The Stoker's Heat cell and the Vatborn's Muscle grafts are not built, because their human halves (C4 and C8) start from items that the Bureau cannot get yet. S1, S2 and S5 wait for evidence and belt items.
 
 ## Phase 4C.2 — heat organ study
 

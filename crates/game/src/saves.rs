@@ -21,13 +21,17 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 31;
+const VERSION: u8 = 34;
 /// The first journal that can dig below the office.
-const DIGGING: u8 = 31;
+const DIGGING: u8 = 34;
 /// The first version to store the campaign seed. Earlier saves all used `PROTOTYPE_SEED`.
 const SEEDED: u8 = 19;
 /// The first version to bring captives home. Older reports listed them and let them go.
 const CAPTIVES: u8 = 30;
+/// First version in which agents choose their equipment (ADR 0024).
+const LOADOUTS: u8 = 31;
+/// First version with the research web (ADR 0016).
+const RESEARCH: u8 = 32;
 
 #[derive(Serialize, Deserialize)]
 struct Attempt {
@@ -57,6 +61,9 @@ struct Attempt {
     spotting: bool,
     #[serde(default)]
     specialists: bool,
+    /// Since v31. Older dispatches replay with the standard issue.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    loadouts: bool,
     layout: Layout,
     start_hash: u64,
     district: u8,
@@ -85,6 +92,7 @@ impl Attempt {
             specialists: plan.lineup.is_some_and(|l| l.tracks_specialists()),
             spotting: plan.lineup.is_some_and(|l| l.tracks_spotting()),
             knacks: plan.lineup.is_some_and(|l| l.tracks_knacks()),
+            loadouts: plan.lineup.is_some_and(|l| l.has_loadouts()),
             layout: Layout::capture(plan.city_seed, sim.start()),
             start_hash: state_hash(sim.start()),
             district: plan.district.0,
@@ -117,6 +125,9 @@ impl Attempt {
         if self.stoker && (version < 10 || !self.spotting) {
             return Err(invalid("inconsistent Stoker campaign rules"));
         }
+        if self.loadouts && self.chosen.is_none() {
+            return Err(invalid("inconsistent loadout rules"));
+        }
         let district = DistrictId(self.district);
         if self.spotting && !(self.staffed && self.proficiency && self.pressure && self.knacks) {
             return Err(invalid("inconsistent spotting rules"));
@@ -131,6 +142,7 @@ impl Attempt {
             if version < 17
                 || district != plan.district
                 || self.chosen.as_ref() != Some(&badges)
+                || self.loadouts
                 || !(self.specialists && self.spotting && self.layout.extraction)
                 || self.layout != Layout::capture(plan.city_seed, &self.layout.start(plan))
             {
@@ -146,7 +158,11 @@ impl Attempt {
                 .copied()
                 .map(sim::soldiers::SoldierId)
                 .collect();
-            city.campaign.launch_with_squad(district, &ids)
+            if self.loadouts {
+                city.campaign.launch_with_squad(district, &ids)
+            } else {
+                city.campaign.launch_pre_loadouts(district, &ids)
+            }
         } else if !self.staffed {
             city.campaign.launch_legacy(district)
         } else if self.large_stoker {
@@ -272,6 +288,12 @@ enum Decision {
         id: u64,
         aid: bool,
     },
+    Equip {
+        id: u64,
+        item: String,
+    },
+    /// A project's number in the research web, such as "S3".
+    Research(String),
     Recruit(u64),
     SenateAid(u64),
     LegacyWait,
@@ -503,6 +525,24 @@ impl Journal {
                     }
                     continue;
                 }
+                Decision::Equip { id, item } => {
+                    let item = sim::equipment::Item::from_key(item)
+                        .filter(|_| self.version >= LOADOUTS)
+                        .ok_or_else(|| invalid("unknown equipment"))?;
+                    city.campaign
+                        .equip(sim::soldiers::SoldierId(*id), item)
+                        .map_err(|_| invalid("invalid equipment order"))?;
+                    continue;
+                }
+                Decision::Research(code) => {
+                    let project = sim::projects::Project::from_code(code)
+                        .filter(|_| self.version >= RESEARCH)
+                        .ok_or_else(|| invalid("unknown research project"))?;
+                    city.campaign
+                        .research(project)
+                        .map_err(|_| invalid("invalid research order"))?;
+                    continue;
+                }
                 Decision::Recruit(id) | Decision::SenateAid(id) => {
                     if aid != city.campaign.aid_available()
                         || (aid && self.version < 7)
@@ -612,6 +652,16 @@ impl Slot {
         self.journal
             .history
             .push(Decision::Appoint { id: id.0, aid });
+    }
+    pub fn equip(&mut self, id: sim::soldiers::SoldierId, item: sim::equipment::Item) {
+        self.journal.history.push(Decision::Equip {
+            id: id.0,
+            item: item.key().into(),
+        });
+    }
+    pub fn research(&mut self, project: sim::projects::Project) {
+        let code = project.code().into();
+        self.journal.history.push(Decision::Research(code));
     }
     pub fn wait(&mut self) {
         self.journal.history.push(Decision::Wait);

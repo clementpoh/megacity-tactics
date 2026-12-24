@@ -183,7 +183,14 @@ impl Campaign {
         }
         self.funding = self.funding.saturating_add(payment);
         if held.sample && fate != Fate::PutDown {
-            self.lose_sample(held.kind);
+            // Another of its kind in the cells can take its place.
+            let same = |c: &&mut Held| {
+                std::mem::discriminant(&c.kind) == std::mem::discriminant(&held.kind)
+            };
+            match self.captives.iter_mut().find(same) {
+                Some(other) => other.sample = true,
+                None => self.lose_sample(held.kind),
+            }
         }
         self.remember(&[]);
         Ok(())
@@ -194,7 +201,12 @@ impl Campaign {
         let study = match kind {
             UnitKind::Stoker(_) => &mut self.heat_research,
             UnitKind::Vatborn => &mut self.vatborn_research,
-            _ => return,
+            _ => {
+                if let Some(study) = Project::study_of(kind) {
+                    self.lose_study(study);
+                }
+                return;
+            }
         };
         if matches!(study, Research::Recovered(_) | Research::Studying { .. }) {
             *study = Research::Missing;
@@ -209,6 +221,7 @@ impl Campaign {
         report: &MissionReport,
         custody: Option<SpecimenChoice>,
         organ: bool,
+        studies: &[Project],
         events: &mut Vec<CityEvent>,
     ) {
         let host = plan.context.district_owner;
@@ -225,6 +238,16 @@ impl Campaign {
             let first = organ
                 && stoker(captive.kind)
                 && !self.captives.iter().any(|c| c.sample && stoker(c.kind));
+            // A creature killed on the same mission leaves a body to study.
+            let opened = Project::study_of(captive.kind).is_some_and(|study| {
+                let taken = report.captives.iter().filter(|c| c.kind == captive.kind);
+                studies.contains(&study)
+                    && web::bodies(report, captive.kind) == taken.count()
+                    && !self
+                        .captives
+                        .iter()
+                        .any(|c| c.sample && c.kind == captive.kind)
+            });
             self.captives.push(Held {
                 id,
                 kind: captive.kind,
@@ -236,7 +259,7 @@ impl Campaign {
                 },
                 host,
                 district: plan.district,
-                sample: (vatborn && custody == Some(SpecimenChoice::Retain)) || first,
+                sample: (vatborn && custody == Some(SpecimenChoice::Retain)) || first || opened,
             });
             count = count.saturating_add(1);
         }

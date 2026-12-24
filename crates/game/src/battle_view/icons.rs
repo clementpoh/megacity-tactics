@@ -89,6 +89,9 @@ sheet! {
     Confirm,
     Subdue,
     Restrain,
+    Sidearm,
+    Kneel,
+    Stand,
 }
 
 impl Icon {
@@ -104,6 +107,7 @@ impl Icon {
             ShotMode::Quick => Self::Quick,
             ShotMode::Standard => Self::Standard,
             ShotMode::Aimed => Self::Aimed,
+            ShotMode::Sidearm => Self::Sidearm,
         }
     }
 
@@ -115,12 +119,14 @@ impl Icon {
             Cross => Self::Stairs,
             Delay => Self::DelayTurn,
             Watch => Self::Guard,
+            Kneel => Self::Kneel,
             End => Self::EndTurn,
             Left => Self::FaceLeft,
             Right => Self::FaceRight,
             Quick => Self::Quick,
             Standard => Self::Standard,
             Aimed => Self::Aimed,
+            Sidearm => Self::Sidearm,
             Fire => Self::ForceShot,
             Sight => Self::PreviewSight,
             Target => Self::NextTarget,

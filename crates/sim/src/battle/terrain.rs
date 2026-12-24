@@ -174,7 +174,8 @@ impl Battle {
             e.events.push(Event::Moved { unit: id, to });
             self.hurt_at(e, to, land.damage);
             if self.unit(id).is_some_and(|u| u.down.is_none()) {
-                let shock = Self::surface_status(g, to) == Some(Status::KnockedDown);
+                let shock = Self::surface_status(g, to) == Some(Status::KnockedDown)
+                    && !self.unit(id).is_some_and(Unit::is_insulated);
                 let hard_fall = if self.impact_rules == ImpactRules::Original {
                     matches!(land.effective_levels, 1 | 2)
                 } else {
@@ -232,6 +233,7 @@ impl Battle {
             self.drop_agent(id);
             self.set_watch(id, 0);
             self.set_haymaker(id, None);
+            self.clear_kneel(id);
             let _ = self.add_condition(id, Status::Prone, 1);
             e.events.push(Event::Prone { unit: id });
         }
@@ -293,6 +295,9 @@ impl Battle {
     ) -> Step {
         if !self.movable(from) {
             return Step::Stop;
+        }
+        if let Some(id) = self.occupant(from).map(Unit::id) {
+            self.clear_kneel(id);
         }
         let rail = g.rail_to(from, to);
         let corner = crate::path::corner_blocked(g, from, to);
@@ -456,7 +461,8 @@ impl Battle {
         if g.rail_hp(deck, to) == 0 {
             return Err(BattleError::Unavailable);
         }
-        e.part_damage(deck, Some(from), g.strike_rail(deck, to, ATTACK_DAMAGE));
+        let damage = self.unit(id).map_or(ATTACK_DAMAGE, Unit::melee_damage);
+        e.part_damage(deck, Some(from), g.strike_rail(deck, to, damage));
         e.events.push(Event::Rail { at: deck });
         self.set_ap(id, ap);
         Ok(())

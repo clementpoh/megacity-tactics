@@ -307,6 +307,8 @@ impl Finish {
             let (dull, slick, metal) = match self {
                 Self::Steel => (0.58, 0.29, 0.44),
                 Self::Marble => (0.52, 0.24, 0.),
+                Self::Oak => (0.70, 0.36, 0.),
+                Self::Porcelain => (0.46, 0.20, 0.),
                 _ => (0.92, 0.30, 0.),
             };
             let recess = (1. - height * 5.).clamp(0., 1.) * 0.3;

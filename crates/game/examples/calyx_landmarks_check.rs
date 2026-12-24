@@ -15,6 +15,7 @@
 //! Use `amarant` to see the Glasshouse deployment and both terrain views.
 //! Use `areas` for one front section per area in registry order, or `audit` to hide the HUD.
 //! Use `underground` for the front section of every area below street level.
+//! Use `streets` for the flats, the shops and Pump Street.
 //! Frame 0 of each set uses normal fog. Frames 1 and 2 are terrain studies.
 //! Use `cutaways` for the seven studies with fog on throughout. Compare
 //! the opening, a reverse angle toward the squad and explicit Page Up.
@@ -227,6 +228,7 @@ fn main() {
                 | "sections"
                 | "areas"
                 | "underground"
+                | "streets"
                 | "audit"
                 | "cutaways"
                 | "floors"
@@ -279,6 +281,11 @@ fn main() {
                 .collect()
         } else if matches!(mode.as_deref(), Some("areas" | "audit")) {
             megacity_tactics::playtest::areas().collect()
+        } else if mode.as_deref() == Some("streets") {
+            use sim::sites::Area::*;
+            megacity_tactics::playtest::areas()
+                .filter(|p| matches!(p.location.area(), Residence | Shop | Market))
+                .collect()
         } else if mode.as_deref() == Some("underground") {
             megacity_tactics::playtest::areas()
                 .filter(|p| p.location.floor() < 0)

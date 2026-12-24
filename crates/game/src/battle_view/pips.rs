@@ -101,10 +101,19 @@ fn civilian_vitals(c: &Civilian, grid: &TileGrid) -> Option<Vitals> {
     Some(vitals)
 }
 
+/// The laboratory has taught the squad to pick this out.
+fn tell(symbol: Symbol) -> Vitals {
+    let mut vitals = Vitals::new(Row::Other, 0, 0);
+    vitals.symbols.push((symbol, None));
+    vitals
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Who {
     Unit(UnitId),
     Civilian(CivilianId),
+    /// Water where a Silt waits out of sight (research U5).
+    Pool(GridPos),
 }
 
 #[derive(Component)]
@@ -128,6 +137,7 @@ pub(super) fn show(
     playback: Res<CombatPlayback>,
     (assets, symbols): (Res<HudAssets>, Res<Symbols>),
     covered: Covered,
+    (view, cut): (Option<Res<View>>, Option<Res<crate::cutaway::Cutaway>>),
     mut most: Local<Most>,
     cameras: Query<(&Camera, &Transform), With<Camera3d>>,
     units: Query<(&UnitMarker, &Transform, &UnitFall, &Visibility)>,
@@ -174,16 +184,39 @@ pub(super) fn show(
                 wanted.insert(Who::Unit(marker.0), (vitals, at));
             }
         }
+        let grid = sim.state().grid();
+        let windows = battle.window_tells(grid);
         for (marker, body, fall, visibility) in &civilians {
             let Some(c) = battle.crowd().get(marker.0) else {
                 continue;
             };
+            let mut vitals = (sim.state().civilian_health())
+                .then(|| civilian_vitals(c, grid))
+                .flatten();
+            if windows.contains(&marker.0) {
+                let shown = vitals.get_or_insert_with(|| Vitals::new(Row::Other, 0, 0));
+                shown.symbols.push((Symbol::Window, None));
+            }
             if *visibility != Visibility::Hidden
-                && sim.state().civilian_health()
-                && let Some(vitals) = civilian_vitals(c, sim.state().grid())
+                && vitals.is_some()
                 && let Some(at) = place(body, fall, 0.74)
             {
-                wanted.insert(Who::Civilian(marker.0), (Some(vitals), at));
+                wanted.insert(Who::Civilian(marker.0), (vitals, at));
+            }
+        }
+        for p in battle.silt_pools(grid) {
+            let seen = units.iter().any(|(marker, .., visibility)| {
+                *visibility != Visibility::Hidden
+                    && battle.unit(marker.0).is_some_and(|u| u.pos() == p)
+            });
+            if seen
+                || view.as_ref().is_some_and(|v| !v.0.shows(p.z))
+                || cut.as_ref().is_some_and(|c| c.hides(p))
+            {
+                continue;
+            }
+            if let Ok(at) = camera.world_to_viewport(&eye, sim.storey().centre(p)) {
+                wanted.insert(Who::Pool(p), (Some(tell(Symbol::Silt)), at));
             }
         }
     }

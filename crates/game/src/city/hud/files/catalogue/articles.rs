@@ -6,7 +6,8 @@ use super::{Account, Campaign, Drawer, ap, count, said};
 use sim::{
     ap::{AP_CAP, TURN_AP, UNITS_PER_AP},
     battle::{
-        ATTACK_AP, DIAGONAL_STEP_UNITS, INTERACT_AP, STRAIGHT_STEP_UNITS, SUBDUE_AP, SUBDUE_DAMAGE,
+        ATTACK_AP, DIAGONAL_STEP_UNITS, INTERACT_AP, KNEEL_AP, RISE_UNITS, STRAIGHT_STEP_UNITS,
+        SUBDUE_AP, SUBDUE_DAMAGE,
     },
     city::*,
     civilians::{EXPLOSION_RADIUS, GUNFIRE_RADIUS, PANIC_RADIUS},
@@ -606,6 +607,10 @@ impl Article {
                         ap(ShotMode::Standard.ap_units(CARBINE))
                     ),
                 ),
+                (
+                    "Kneel",
+                    format!("{KNEEL_AP} AP, then {} to stand", ap(RISE_UNITS)),
+                ),
             ],
             Self::Shooting => vec![
                 ("Half cover", format!("−{HALF_COVER}% to hit")),
@@ -616,6 +621,11 @@ impl Article {
                     format!("−{RANGE_PENALTY}% for each extra tile"),
                 ),
                 ("On Guard", format!("−{REACTION_PENALTY}%")),
+                ("While kneeling", format!("+{KNEEL_AIM}%")),
+                (
+                    "At someone kneeling",
+                    format!("−{KNEEL_PENALTY}% from {KNEEL_RANGE} tiles or more"),
+                ),
                 (
                     "Always",
                     format!("At least {MIN_HIT}% and at most {MAX_HIT}%"),
@@ -709,7 +719,7 @@ impl Article {
                     format!(
                         "{} after {}",
                         signed(IGNORED_STANDING),
-                        count(INCIDENT_DAYS, "day")
+                        count(c.case_days(), "day")
                     ),
                 ),
                 (

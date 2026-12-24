@@ -250,5 +250,10 @@ fn defeats_across_missions_fill_in_what_a_team_could_see() {
     file(&mut c, one.battle().unwrap().encounters()).unwrap();
     let full = entry(&c, Card::Silt).unwrap();
     assert_eq!(full.file.unwrap().defeated, EXPERIENCE);
-    assert_eq!(full.lines, Card::Silt.lines());
+    // Only the laboratory's finding is still to come.
+    let watched: Vec<_> = (Card::Silt.lines().into_iter())
+        .filter(|l| !matches!(l.learned, Learned::Finding(_)))
+        .collect();
+    assert!(watched.len() < Card::Silt.lines().len());
+    assert_eq!(full.lines, watched);
 }

@@ -179,4 +179,8 @@
     <mask id="Restrained-cut" maskUnits="userSpaceOnUse" x="-1" y="-1" width="26" height="26"><path fill="white" d="M6 1H18a5 5 0 0 1 5 5V18a5 5 0 0 1-5 5H6a5 5 0 0 1-5-5V6a5 5 0 0 1 5-5Z"/><circle cx="7.6" cy="14.6" r="3.3" fill="none" stroke="black" stroke-width="2.2"/><circle cx="16.4" cy="14.6" r="3.3" fill="none" stroke="black" stroke-width="2.2"/><path fill="none" stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.8 8.6A4.6 4.6 0 0 1 15.2 8.6"/></mask>
     <path mask="url(#Restrained-cut)" fill="white" d="M6 1H18a5 5 0 0 1 5 5V18a5 5 0 0 1-5 5H6a5 5 0 0 1-5-5V6a5 5 0 0 1 5-5Z"/>
   </g>
+  <g id="Kneeling" transform="translate(46 266) scale(1.66666667)">
+    <mask id="Kneeling-cut" maskUnits="userSpaceOnUse" x="-1" y="-1" width="26" height="26"><path fill="white" d="M6 1H18a5 5 0 0 1 5 5V18a5 5 0 0 1-5 5H6a5 5 0 0 1-5-5V6a5 5 0 0 1 5-5Z"/><circle cx="10.4" cy="5.6" r="2.3" fill="black"/><path fill="none" stroke="black" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6" d="M10.2 9.8V14.4H15.6V19.4M10.2 14.4L8.4 19.2H4.6"/></mask>
+    <path mask="url(#Kneeling-cut)" fill="white" d="M6 1H18a5 5 0 0 1 5 5V18a5 5 0 0 1-5 5H6a5 5 0 0 1-5-5V6a5 5 0 0 1 5-5Z"/>
+  </g>
 </svg>

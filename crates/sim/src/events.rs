@@ -65,6 +65,14 @@ pub enum Event {
     Watching {
         unit: UnitId,
     },
+    /// An agent went down on one knee (ADR 0052).
+    Knelt {
+        unit: UnitId,
+    },
+    /// An agent stood up from one knee, on an order or to walk.
+    Rose {
+        unit: UnitId,
+    },
     Reaction {
         unit: UnitId,
         target: UnitId,
@@ -76,6 +84,12 @@ pub enum Event {
         attacker: UnitId,
         target: UnitId,
         damage: u16,
+    },
+    /// Armour took `soaked` damage of the hit that this event precedes.
+    ArmourHit {
+        unit: UnitId,
+        soaked: u16,
+        left: u16,
     },
     /// A unit left the battle with no hit points.
     Killed {

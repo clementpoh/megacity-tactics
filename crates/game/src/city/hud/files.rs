@@ -3,16 +3,22 @@ use super::*;
 mod captives;
 mod catalogue;
 mod laboratory;
+mod loadout;
 mod personnel;
+pub(in crate::city) mod research;
 mod returnees;
 mod squad;
 use crate::battle_view::icons::Icon;
 use crate::city::{landmarks, office, skyline};
 pub use catalogue::Bookmarks;
 pub(in crate::city) use catalogue::{Topic, adjacent_topic};
+pub(in crate::city) use loadout::{Rack, step};
 use sim::{battle::Outcome, sites::Area};
 
 const STOCK: Color = Color::srgb(0.97, 0.93, 0.81);
+/// A card or slot on the equipment slip, and one under the mouse.
+pub(super) const CARD: Color = Color::srgb(0.93, 0.88, 0.74);
+pub(super) const CARD_LIT: Color = Color::srgb(1., 0.98, 0.9);
 const SEAL: Color = Color::srgb(0.64, 0.21, 0.12);
 const GREEN: Color = Color::srgb(0.02, 0.35, 0.32);
 const RULE: Color = Color::srgb(0.67, 0.61, 0.49);
@@ -238,6 +244,15 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
         CaptivesTaken { count } => format!(
             "{} brought in alive and under guard. Tell us who stays, who goes back and who is worth a price. Open Captives at HQ to decide.",
             if count == 1 { "One captive".into() } else { format!("{count} captives") }
+        ),
+        SampleRecovered { study, .. } => format!(
+            "The recovery team sealed {}. Open Research at HQ to commission a laboratory study.",
+            research::sample(study)
+        ),
+        ResearchFiled(project) => format!(
+            "{} is finished. {}.",
+            research::name(project),
+            research::gives(project)
         ),
         RoomOpened(room) => format!(
             "{} is ready for use. We have returned the keys to Dispatch and await your next order.",
@@ -945,7 +960,10 @@ impl Layout {
                         INK,
                         true,
                     ));
-                    self.button(p, Action::Rooms, "Tour");
+                    p.spawn(row(4.)).with_children(|p| {
+                        self.button(p, Action::ResearchDesk, "Research");
+                        self.button(p, Action::Rooms, "Tour");
+                    });
                 });
                 p.spawn(self.label(
                     format!(
@@ -1123,7 +1141,10 @@ impl Layout {
             Some(ScreeningFiled) => (desk("The Early Ward · Screening"), "FILED"),
             Some(BaselineFiled) => (desk("Exposure assessment"), "FILED"),
             Some(VatbornCatalogued | HeatOrganCatalogued) => (desk("Laboratory"), "FILED"),
-            Some(HeatOrganRecovered(_)) => (desk("Field recovery"), "RECEIVED"),
+            Some(HeatOrganRecovered(_) | SampleRecovered { .. }) => {
+                (desk("Field recovery"), "RECEIVED")
+            }
+            Some(ResearchFiled(project)) => (desk(research::desk(project.track())), "FILED"),
             Some(RoomOpened(_) | LevelDug(_) | BayBuilt { .. }) => {
                 (desk("Office of Works"), "COMPLETE")
             }

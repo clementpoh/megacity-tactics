@@ -4,7 +4,9 @@ use crate::{
         Battle, Outcome,
         withdrawal::{Fate, FieldReport},
     },
+    equipment::{Item, Loadout},
     heat::DistrictId,
+    projects::{Briefing, GREEN_MULTIPLIER, Project},
     turn::UnitId,
 };
 
@@ -97,7 +99,7 @@ impl Proficiency {
         match mode {
             ShotMode::Quick => self.quick,
             ShotMode::Aimed => self.aimed,
-            ShotMode::Standard => 0,
+            ShotMode::Standard | ShotMode::Sidearm => 0,
         }
     }
 
@@ -107,7 +109,7 @@ impl Proficiency {
         let points = match mode {
             Some(ShotMode::Quick) => &mut self.quick,
             Some(ShotMode::Aimed) => &mut self.aimed,
-            Some(ShotMode::Standard) => return,
+            Some(ShotMode::Standard | ShotMode::Sidearm) => return,
             None => &mut self.guard,
         };
         *points = points.saturating_add(1).min(PROFICIENCY_PER_MISSION);
@@ -149,15 +151,27 @@ impl Soldier {
             credit: 0,
         }
     }
-    fn veteran(mut self, hits: u8) -> Self {
-        let total = self.credit.saturating_add(hits);
-        self.aim = (self.aim + (total / AIM_HITS_PER_POINT).min(AIM_PER_MISSION)).min(AIM_CAP);
-        self.credit = if self.aim == AIM_CAP || total / AIM_HITS_PER_POINT >= AIM_PER_MISSION {
-            0
-        } else {
-            total % AIM_HITS_PER_POINT
-        };
-        self.toughness = (self.toughness + 1).min(TOUGHNESS_CAP);
+    /// With `drilled`, a hit counts double until Aim reaches half its cap, and so does a
+    /// mission survived for Toughness (ADR 0029). The mission limits still hold.
+    fn veteran(mut self, hits: u8, drilled: bool) -> Self {
+        let mut credit = self.credit;
+        let mut gained = 0;
+        for _ in 0..hits {
+            let green = drilled && self.aim + gained < AIM_CAP / 2;
+            credit += if green { GREEN_MULTIPLIER } else { 1 };
+            gained += credit / AIM_HITS_PER_POINT;
+            credit %= AIM_HITS_PER_POINT;
+            if gained >= AIM_PER_MISSION || self.aim + gained >= AIM_CAP {
+                gained = gained.min(AIM_PER_MISSION).min(AIM_CAP - self.aim);
+                credit = 0;
+                break;
+            }
+        }
+        self.aim += gained;
+        self.credit = if self.aim == AIM_CAP { 0 } else { credit };
+        let green = drilled && self.toughness < TOUGHNESS_CAP / 2;
+        let survived = if green { GREEN_MULTIPLIER } else { 1 };
+        self.toughness = (self.toughness + survived).min(TOUGHNESS_CAP);
         self
     }
 }
@@ -175,6 +189,9 @@ enum Growth {
 pub struct Lineup {
     slots: [Option<Soldier>; FIELD_SIZE],
     growth: Growth,
+    /// `None` for a dispatch from before loadouts, where every agent had the same issue.
+    loadouts: Option<[Loadout; FIELD_SIZE]>,
+    briefing: Briefing,
 }
 impl Lineup {
     // Only the authored search can have a vacant seat in the middle.
@@ -185,6 +202,8 @@ impl Lineup {
                 (id != TOMAS.0).then(|| Soldier::green(id))
             }),
             growth: Growth::Specialists,
+            loadouts: None,
+            briefing: Briefing::default(),
         }
     }
     pub(crate) fn is_opening(self) -> bool {
@@ -206,6 +225,8 @@ impl Lineup {
         Self {
             slots: [Some(scout), Some(Soldier::green(2)), None, None, None, None],
             growth: Growth::Spotting,
+            loadouts: None,
+            briefing: Briefing::default(),
         }
     }
 
@@ -236,15 +257,54 @@ impl Lineup {
         Some(Self {
             slots,
             growth: Growth::Specialists,
+            loadouts: None,
+            briefing: Briefing::default(),
         })
     }
     pub fn tracks_proficiency(self) -> bool {
         self.growth != Growth::Original
     }
+    fn outfitted(mut self, members: &[Member]) -> Self {
+        let loadout = |s: Option<Soldier>| {
+            members
+                .iter()
+                .find(|m| s.is_some_and(|s| s.id == m.soldier.id))
+                .map_or_else(Loadout::default, |m| m.loadout)
+        };
+        self.loadouts = Some(self.slots.map(loadout));
+        self
+    }
+    /// Restore the loadouts of a recorded dispatch, in deployment order.
+    pub fn with_loadouts(mut self, loadouts: [Loadout; FIELD_SIZE]) -> Self {
+        self.loadouts = Some(loadouts);
+        self
+    }
+    /// Dispatches from before loadouts keep the standard issue.
+    pub fn pre_loadouts(mut self) -> Self {
+        self.loadouts = None;
+        self
+    }
+    /// Send the squad out with this finished research.
+    pub fn briefed(mut self, briefing: Briefing) -> Self {
+        self.briefing = briefing;
+        self
+    }
+    pub fn briefing(self) -> Briefing {
+        self.briefing
+    }
+    pub fn has_loadouts(self) -> bool {
+        self.loadouts.is_some()
+    }
+    pub fn loadout(self, id: UnitId) -> Option<Loadout> {
+        self.at(id)?;
+        self.loadouts?
+            .get(usize::from(id.0.checked_sub(1)?))
+            .copied()
+    }
     /// Before explicit squad selection, dispatch took the first four ready agents.
     pub(crate) fn pre_selection(mut self) -> Self {
         self.slots[LEGACY_FIELD_SIZE..].fill(None);
-        self
+        self.pre_loadouts()
     }
     pub fn tracks_knacks(self) -> bool {
         matches!(
@@ -307,6 +367,8 @@ impl Lineup {
 pub struct Member {
     pub soldier: Soldier,
     pub ready_day: u64,
+    /// Kept between missions (ADR 0024).
+    pub loadout: Loadout,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -330,6 +392,7 @@ impl Roster {
                 .map(|soldier| Member {
                     soldier,
                     ready_day: 1,
+                    loadout: Loadout::default(),
                 })
                 .collect(),
             ..Self::new(seed)
@@ -341,6 +404,7 @@ impl Roster {
             .map(|id| Member {
                 soldier: Soldier::green(id),
                 ready_day: 1,
+                loadout: Loadout::default(),
             })
             .collect();
         Self {
@@ -368,6 +432,7 @@ impl Roster {
             .filter(|m| m.ready_day <= day)
             .map(|m| m.soldier);
         Lineup::checked::<FIELD_SIZE>(std::array::from_fn(|_| ready.next()))
+            .map(|l| l.outfitted(&self.members))
     }
     pub(crate) fn selected(&self, day: u64, ids: &[SoldierId]) -> Option<Lineup> {
         let mut slots = [None; FIELD_SIZE];
@@ -378,7 +443,16 @@ impl Roster {
                 .find(|m| m.soldier.id == id && m.ready_day <= day)?;
             *slots.get_mut(i)? = Some(member.soldier);
         }
-        Lineup::checked(slots)
+        Lineup::checked(slots).map(|l| l.outfitted(&self.members))
+    }
+    /// Swap `item` into its slot. The old item goes back to the stores. False if the agent
+    /// is unknown. The campaign checks the stores.
+    pub(crate) fn equip(&mut self, id: SoldierId, item: Item) -> bool {
+        let Some(member) = self.members.iter_mut().find(|m| m.soldier.id == id) else {
+            return false;
+        };
+        member.loadout = member.loadout.with(item);
+        true
     }
     pub fn candidate(&self, day: u64) -> Option<Soldier> {
         self.candidate_id(day)
@@ -396,6 +470,7 @@ impl Roster {
         self.members.push(Member {
             soldier,
             ready_day: day,
+            loadout: Loadout::default(),
         });
     }
     pub fn missing(&self) -> &[(Soldier, DistrictId)] {
@@ -441,6 +516,7 @@ impl Roster {
                         Member {
                             soldier,
                             ready_day: day + 1 + RECOVERY_DAYS,
+                            loadout: Loadout::default(),
                         },
                     );
                 }
@@ -494,7 +570,16 @@ impl Service {
         wounded: bool,
         earned: Proficiency,
     ) -> Self {
-        let mut after = before.veteran(hits);
+        Self::trained(before, hits, wounded, earned, false)
+    }
+    fn trained(
+        before: Soldier,
+        hits: u8,
+        wounded: bool,
+        earned: Proficiency,
+        drilled: bool,
+    ) -> Self {
+        let mut after = before.veteran(hits, drilled);
         after.proficiency = before.proficiency.trained(earned);
         Self {
             before,
@@ -519,11 +604,12 @@ pub(crate) fn report(b: &Battle) -> Vec<Service> {
             };
             match returning {
                 Some(u) => {
-                    let mut service = Service::returned_with_practice(
+                    let mut service = Service::trained(
                         before,
                         u.hits(),
                         u.was_downed(),
                         u.practice(),
+                        lineup.briefing().has(Project::Training),
                     );
                     if let Some(after) = &mut service.after {
                         after.knacks = u.pending_knacks();
