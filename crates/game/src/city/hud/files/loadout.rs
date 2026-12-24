@@ -203,21 +203,21 @@ pub(in crate::city) fn step(
 }
 
 /// For the middle of a line, where "No armour" loses its capital.
-fn in_sentence(item: Item) -> String {
-    match makers::maker(item) {
-        Some(_) => branded(item),
+fn in_sentence(c: &Campaign, item: Item) -> String {
+    match c.maker(item) {
+        Some(_) => branded(c, item),
         None => name(item).to_lowercase(),
     }
 }
 
-fn branded(item: Item) -> String {
-    made_name(item, makers::maker(item))
+fn branded(c: &Campaign, item: Item) -> String {
+    made_name(item, c.maker(item))
 }
 
 /// The buying line for an item that has a price, and whether it can be bought now. If not,
 /// the line says why.
 fn offer(c: &Campaign, item: Item) -> Option<(String, bool)> {
-    let maker = makers::maker(item)?;
+    let maker = c.maker(item)?;
     let price = makers::price(item)?;
     if c.supply(item) == Supply::Unlimited {
         return None;
@@ -443,7 +443,7 @@ impl Layout {
             p.spawn(self.label(title(slot), 13., GREEN, true));
             p.spawn(self.symbols.gear(item, width - 28.));
             p.spawn((
-                self.label(branded(item), 13., INK, true),
+                self.label(branded(&city.campaign, item), 13., INK, true),
                 TextLayout::justify(Justify::Center),
             ));
             let mut new = cards(&city.campaign, slot).into_iter();
@@ -484,16 +484,25 @@ impl Layout {
             let old = worn.item(rack.slot);
             let (heading, detail) = match rack.card {
                 // The two belt items do different jobs, so their numbers say little.
-                Some(card @ Item::Belt(..)) if card != old => (branded(card), effect(card)),
+                Some(card @ Item::Belt(..)) if card != old => {
+                    (branded(&city.campaign, card), effect(card))
+                }
                 Some(card) if card != old => (
-                    format!("{} instead of {}", branded(card), in_sentence(old)),
+                    format!(
+                        "{} instead of {}",
+                        branded(&city.campaign, card),
+                        in_sentence(&city.campaign, old)
+                    ),
                     difference(old, card).join(" · "),
                 ),
                 _ if matches!(old, Item::Belt(_, Belt::None)) => (
                     "Empty slot".to_owned(),
                     "Choose an item to fill it.".to_owned(),
                 ),
-                _ => (format!("{} · Equipped", branded(old)), effect(old)),
+                _ => (
+                    format!("{} · Equipped", branded(&city.campaign, old)),
+                    effect(old),
+                ),
             };
             p.spawn(self.label(heading, 15., GREEN, true));
             p.spawn(self.label(detail, 14., INK, false));
@@ -582,7 +591,9 @@ impl Layout {
         ))
         .with_children(|p| {
             p.spawn(self.symbols.gear(item, picture));
-            if let Some(crest) = makers::maker(item)
+            if let Some(crest) = city
+                .campaign
+                .maker(item)
                 .and_then(Maker::faction)
                 .and_then(Crest::of)
             {
@@ -602,7 +613,7 @@ impl Layout {
             }
             p.spawn(row(6.)).with_children(|p| {
                 p.spawn((
-                    self.label(branded(item), 15., INK, true),
+                    self.label(branded(&city.campaign, item), 15., INK, true),
                     TextLayout::justify(Justify::Center),
                 ));
                 if city.bookmarks.new_gear(&city.campaign, item) {
@@ -641,15 +652,15 @@ mod tests {
 
     #[test]
     fn cards_name_the_maker_and_the_buying_line_says_why_it_cannot_sell() {
+        let (mut c, _) = Campaign::prototype();
         let rifle = Item::Main(MainWeapon::MarksmanRifle);
-        assert_eq!(branded(rifle), "Greaves marksman rifle");
+        assert_eq!(branded(&c, rifle), "Greaves marksman rifle");
         assert_eq!(
-            branded(Item::Armour(Armour::BulwarkPlate)),
+            branded(&c, Item::Armour(Armour::BulwarkPlate)),
             "Bureau Bulwark plate"
         );
-        assert_eq!(branded(Item::Armour(Armour::None)), "No armour");
+        assert_eq!(branded(&c, Item::Armour(Armour::None)), "No armour");
 
-        let (mut c, _) = Campaign::prototype();
         let line = |c: &Campaign| offer(c, rifle).unwrap();
         assert_eq!(line(&c), ("Buy from Greaves · 15 funds".into(), true));
         while c.can_buy(rifle).is_ok() {

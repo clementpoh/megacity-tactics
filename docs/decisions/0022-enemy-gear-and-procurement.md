@@ -54,4 +54,6 @@ Considered: product names such as "Greaves Watchman", which give the player a se
 
 The equipment screen and enemy inspection name the maker, and the screen shows a refusal before the player tries to buy.
 
-Not built: telling a captured sealed suit from the Bureau's own, licences, trading findings for gear, a price for using captured gear, and any reaction from a maker whose pattern the Bureau copies.
+Clement chose on 2026-12-24 that a captured sealed suit is shown as the Conservancy's until the Bureau has researched its own, and as the Bureau's from then on. Considered: "Captured sealed suit", which hides the maker, and separate counts, which need provenance in the stores.
+
+Not built: licences, trading findings for gear, a price for using captured gear, and any reaction from a maker whose pattern the Bureau copies.

@@ -51,7 +51,7 @@ Clement asked on 2026-12-24 for weapons to say who made them and who you buy the
 
 **Buying is playable.** Open the card of an item that is for sale and press **P**. The line names the maker and the price. If the maker refuses or funds are short, it says so before you press anything.
 
-**Makers are shown.** Each slot and card puts the maker in front of the item's name, and each card carries the maker's crest. Greaves shows its patron's crest, the Founders' Reserve. The Bureau's own work has none. Inspecting an enemy names who made their gun and armour. Still open: a sealed suit taken from a patrol reads "Bureau sealed suit" in the stores, though the Conservancy made it.
+**Makers are shown.** Each slot and card puts the maker in front of the item's name, and each card carries the maker's crest. Greaves shows its patron's crest, the Founders' Reserve. The Bureau's own work has none. Inspecting an enemy names who made their gun and armour. A sealed suit taken from a patrol is a "Conservancy sealed suit" until the Bureau has researched its own. From then on every one in the stores reads "Bureau sealed suit", because the stores keep one count per item (Clement's choice, 2026-12-24).
 
 | Maker and seller | Free issue | Sold at 15 funds each |
 | --- | --- | --- |
