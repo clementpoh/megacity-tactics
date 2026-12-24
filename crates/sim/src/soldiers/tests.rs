@@ -1022,3 +1022,66 @@ fn grafts_wait_for_an_agent_who_is_ready_for_duty() {
     // Growth keeps them.
     assert!(roster.members[0].soldier.veteran(4, false).grafted);
 }
+
+/// The lead falls with their clothes alight, then the medic's turn starts.
+fn fall_burning(old: bool) -> SimState {
+    let (mut c, _) = Campaign::prototype();
+    let mut s = field(launch(&mut c));
+    if old {
+        s = s.without_even_rescue();
+    }
+    fall(&mut s);
+    send(&mut s, Command::Ignite { unit: LEAD });
+    send(&mut s, Command::EndTurn);
+    s
+}
+fn lead_down(s: &SimState) -> Option<Down> {
+    s.battle().unwrap().unit(LEAD).and_then(Unit::down)
+}
+const SAVE_LEAD: Command = Command::Stabilise {
+    unit: MEDIC,
+    target: LEAD,
+};
+
+#[test]
+fn a_burn_costs_a_downed_agent_an_extra_turn_and_first_aid_puts_it_out() {
+    let mut s = fall_burning(false);
+    let b = s.battle().unwrap();
+    // Two turns' warning, counting the fire: the same as a civilian.
+    assert_eq!(b.care_deadline(s.grid(), LEAD), Some(Down::Bleeding(2)));
+    let mut saved = s.clone();
+    send(&mut s, Command::EndTurn);
+    assert_eq!(lead_down(&s), Some(Down::Bleeding(1)));
+    pass_to_round(&mut s, 3);
+    assert!(s.battle().unwrap().unit(LEAD).is_none());
+
+    send(&mut saved, SAVE_LEAD);
+    assert!(
+        !saved
+            .battle()
+            .unwrap()
+            .threatened_by_fire(saved.grid(), LEAD)
+    );
+    pass_to_round(&mut saved, 4);
+    assert_eq!(lead_down(&saved), None);
+    assert_eq!(saved.battle().unwrap().unit(LEAD).unwrap().hp(), WAKE_HP);
+}
+
+#[test]
+fn a_fire_restarts_the_bleeding_of_a_stable_agent() {
+    let mut s = fall_burning(false);
+    send(&mut s, SAVE_LEAD);
+    send(&mut s, Command::Ignite { unit: LEAD });
+    send(&mut s, Command::EndTurn);
+    assert_eq!(lead_down(&s), Some(Down::Bleeding(BLEED_OUT_TURNS)));
+}
+
+#[test]
+fn a_burning_agent_still_dies_at_once_under_the_earlier_rules() {
+    let mut s = fall_burning(true);
+    let b = s.battle().unwrap();
+    assert_eq!(b.care_deadline(s.grid(), LEAD), Some(Down::Bleeding(1)));
+    send(&mut s, SAVE_LEAD);
+    send(&mut s, Command::EndTurn);
+    assert!(s.battle().unwrap().unit(LEAD).is_none());
+}

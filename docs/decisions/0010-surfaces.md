@@ -192,4 +192,4 @@ The earlier idea of Wellspring power that behaves wrong (current through dry gro
 
 ## Proposed amendment (2026-12-17)
 
-[ADR 0028](0028-rules-consistency-fixes.md#implementation-status) applies burning and live water during the civilian phase. Running through hazard cells remains a proposal.
+[ADR 0028](0028-rules-consistency-fixes.md#implementation-status) applies burning and live water during the civilian phase. Since 2026-12-23 people caught in a hazard run out through it.

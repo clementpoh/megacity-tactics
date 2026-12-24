@@ -518,3 +518,40 @@ fn usher_group_excludes_patients_who_cannot_follow_the_order() {
     assert!(battle.crowd.get(neighbour).unwrap().down().is_some());
     assert!(battle.usher_group(&grid, AGENT, STAFF).is_empty());
 }
+
+/// Health, then Windows, then movement, then surfaces (ADR 0028, section 10).
+#[test]
+fn the_end_of_a_round_runs_in_one_fixed_order() {
+    const WINDOW: CivilianId = CivilianId(21);
+    let (mut b, mut g) = scene(Task::Combat);
+    b.crowd = Crowd::new([
+        Civilian::new(STAFF, PATIENT, Affiliation::Public),
+        Civilian::new(WINDOW, cell(3, 1), Affiliation::Public).with_nature(Nature::Window),
+    ]);
+    let evacuate = Command::Evacuate {
+        unit: AGENT,
+        civilian: STAFF,
+    };
+    assert!(b.apply(&mut g, evacuate).is_ok());
+    b.crowd.injure(&[PATIENT], PATIENT, CIVILIAN_HP);
+    assert!(b.apply(&mut g, SAVE).is_ok());
+    for _ in 1..WAKE_TURNS {
+        phase(&mut b, &mut g);
+    }
+    // The next round end holds one event for each step. Both people are a step or two from
+    // the exit, and a fire beside it is about to spread.
+    let exit = cell(2, 0);
+    b.crowd.notice(&g, &[cell(4, 1)]);
+    g.hit(cell(1, 0), Element::Fire);
+    assert_eq!(patient(&b).down(), Some(Down::Unconscious(1)));
+    assert_eq!(b.crowd.get(WINDOW).unwrap().awareness(), Awareness::Witness);
+    assert_eq!(g.surface(exit), None);
+    phase(&mut b, &mut g);
+    // Health came first, so the patient woke in time to walk out.
+    assert!(b.crowd.evacuated().iter().any(|c| c.id() == STAFF));
+    // The Window turned before it could flee through the same exit.
+    assert!(b.crowd.evacuated().iter().all(|c| c.id() != WINDOW));
+    assert!(b.units().any(|u| u.kind() == UnitKind::Window));
+    // The fire reached the exit only after they had moved.
+    assert!(matches!(g.surface(exit), Some(Surface::Fire { .. })));
+}
