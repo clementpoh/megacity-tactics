@@ -428,7 +428,7 @@ Note on 0025.1: violence seen (a hit, even one that breaks nothing) and noise he
 | 0034.resume | Finish a partially completed objective after loading | Built | `saves.rs` | `containment_can_finish_after_reopening_halfway_through_the_hold` | 2026-12-19 |
 | 0004.grid | The map is a 3D grid of parts: floors, walls, props, each with HP and material | Built | `grid.rs` | `a_destroyed_wall_becomes_rubble_and_opens_the_way` | 2026-12-19 |
 | 0004.rubble | A destroyed part becomes rubble, which is standable and cannot be targeted again | Built | `grid.rs` | `rubble_cannot_be_targeted_again` | 2026-12-19 |
-| 0004.collapse | Unsupported floors collapse by rule, not physics | Not built | none: no collapse rule in code | none | 2026-12-19 |
+| 0004.collapse | Unsupported floors collapse by rule, not physics | Built | `grid/collapse.rs` | `a_walkway_stands_until_both_ways_to_a_wall_are_cut` | 2026-12-24 |
 | 0004.target | Any part can be targeted directly | Built | `battle.rs` `AttackPart` | `only_the_active_unit_can_attack_a_part` | 2026-12-19 |
 | 0004.authority | The grid is the authoritative state, read and written by the rules | Built | `replay.rs`, `grid.rs` | `a_battle_takes_its_map_from_the_state_that_owns_it` | 2026-12-19 |
 | 0010.fire | Fire damages flammable parts in its cell and the four beside it, once per round | Built | `grid/surfaces.rs` | `a_gas_line_lights_its_cell_and_neighbours_and_boils_water_to_steam` | 2026-12-18 |
@@ -454,6 +454,12 @@ Note on 0025.1: violence seen (a hit, even one that breaks nothing) and noise he
 | 0036.layout | Replay selects the recorded fixture layout | Built | `playtest.rs` | `layout_version_selects_the_original_grid_for_replay` | 2026-12-20 |
 | 0036.controls-extra | Screens, shelves, bridges, drains and evacuation terminals | Built | `battle/terrain.rs` | `rolling_shelves_and_address_terminals_open_an_evacuation_route`, `folding_deck_refuses_an_occupant_and_recovers_the_same_slab`, `a_drain_clears_the_spill_but_preserves_the_basin`, `doors_curtains_and_locks_control_sight_and_routes` | 2026-12-20 |
 | 0036.harm | Harm to a shoved civilian counts as deliberate | Built | `civilians/health.rs` | `civilian_shove_alone_is_harmless_and_a_slam_counts_once` | 2026-12-20 |
+| 0055.tough | Glass takes one carbine round and furniture two, while concrete keeps its strength. Beds and sofas burn | Built | `grid/collapse.rs`, `venues.rs` | `softening_can_be_undone_exactly`, `beds_and_sofas_are_wood_wherever_they_are_drawn` | 2026-12-24 |
+| 0055.support | A raised floor stands while joined to a tile with a wall, doorway or stairs below, and no section starts with a loose one | Built | `grid/collapse.rs` | `losing_the_last_wall_brings_the_whole_walkway_down`, `a_folded_span_and_an_open_doorway_still_carry_the_floor`, `floors_that_start_with_nothing_below_hang_from_the_building`, `every_section_stands_on_its_own_walls_and_stairs` | 2026-12-24 |
+| 0055.hole | Blasts and charges break raised floors, and whoever stood there falls | Built | `grid/blast.rs`, `battle/collapse.rs`, `battle/belt.rs` | `a_hole_drops_whoever_stands_on_it_and_hurts_whoever_is_below`, `a_gas_tank_blows_through_a_walkway_and_a_falling_one_goes_off_below`, `a_charge_can_be_set_on_a_raised_floor_but_not_on_the_ground` | 2026-12-24 |
+| 0055.fall | Everything cut loose comes down: floors, furniture, people, the unconscious, evidence and gear | Built | `battle/collapse.rs` | `cutting_a_walkway_drops_everything_beyond_the_cut`, `breaking_the_only_wall_below_brings_the_walkway_down`, `a_crate_survives_one_floor_and_smashes_from_two`, `an_unconscious_body_dies_and_a_civilian_is_hurt`, `evidence_falls_with_the_floor` | 2026-12-24 |
+| 0055.shown | The log, callouts and forecasts report a collapse | Built | `combat_log.rs`, `battle_view/callouts.rs`, `battle_view/targeting.rs` | `a_falling_deck_gets_one_line_and_one_stamp`, `a_charge_on_a_walkway_warns_about_the_fall` | 2026-12-24 |
+| 0055.old | Recordings from before the rule keep their sturdy maps | Built | `replay.rs`, `playtest.rs` | `without_collapse_restores_the_old_maps_exactly`, `attempts_from_before_collapse_keep_their_sturdy_map` | 2026-12-24 |
 
 ## Creatures
 

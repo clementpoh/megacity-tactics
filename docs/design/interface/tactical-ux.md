@@ -88,7 +88,7 @@ Carbine   61%   2 AP
 
 ### Civilians in a blast
 
-**Built.** An order whose blast would hit civilians asks before it goes ahead. The first click or Enter changes nothing. The panel then reads "2 civilians in the blast · choose again to go ahead", and a second click on the same order gives it. Pointing at or selecting something else withdraws the question. With no civilians in the blast, one click is enough.
+**Built.** An order that would hit civilians with a blast, or bring a floor down with them on it or under it, asks before it goes ahead. The first click or Enter changes nothing. The panel then reads "2 civilians in danger · choose again to go ahead", and a second click on the same order gives it. Pointing at or selecting something else withdraws the question. With no civilians in danger, one click is enough.
 
 This covers placing a breaching charge, and shooting or striking a part that would explode. Only civilians in sight count, so the question never reveals anyone. A charge goes off a turn later, so the count is of who stands there now. Steam harms nobody and asks nothing. A miss that sets something off is an accident and does not ask either.
 
