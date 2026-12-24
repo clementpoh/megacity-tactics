@@ -187,4 +187,4 @@ The following wider consequences of civilian harm remain proposals.
 
 Accidental harm costs less than deliberate harm. Directly targeting a civilian counts as deliberate. Area damage counts as accidental, unless the preview listed civilians in the area and the player confirmed, which makes it deliberate (ADR 0028, proposed). Civilians in an area of effect are shown in the targeting preview, and actions that will hit them ask for confirmation.
 
-Direct targeting, confirmation of deliberate area harm and a charge for flight remain proposals.
+Direct targeting, a higher price for confirmed area harm and a charge for flight remain proposals. The [confirmation itself](interface/tactical-ux.md#civilians-in-a-blast) is built.

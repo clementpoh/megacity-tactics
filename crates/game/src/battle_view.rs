@@ -6,15 +6,17 @@
 //! is a replayable command (ADR 0006). Systems read the state; they never edit it.
 
 use crate::models::actors::has_creature_rig;
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::time::Duration;
 
 mod callouts;
 pub(crate) mod early_ward;
 mod feedback;
+mod follow;
 mod hud;
 pub(crate) mod icons;
 mod inspection;
+mod paint;
 pub(crate) mod passage;
 mod pips;
 pub(crate) mod shift;
@@ -57,8 +59,10 @@ use crate::models::silt::{bind_silt_body, pose_silt_bodies};
 use crate::models::window::{WindowReveal, bind_window_reveal, play_window_reveals, pose_windows};
 use crate::playtest::{Recorder, Study};
 use crate::results::{FactionNames, PROTOTYPE_CONTEXT};
+use crate::settings::{EnemySpeed, Settings};
 use crate::symbols::Symbol;
 use crate::{CellLevel, MapGrid, View};
+use paint::{Brush, Face, INK, Paint};
 
 /// The running battle. Read with `state`; change only with `send`.
 #[derive(Resource)]
@@ -405,6 +409,7 @@ impl BattleSim {
         let visible = self
             .battle()
             .map(|b| sim::fog::squad_view(self.state.grid(), b));
+        let enemy = enemy_active(self);
         let c = SimCommand::Battle(command);
         self.refusal = match apply_with_events(&mut self.state, &c) {
             Ok(mut events) => {
@@ -460,6 +465,11 @@ impl BattleSim {
                 if let Some(visible) = &visible {
                     let new = callouts::collect(&before, &self.state, &events, visible);
                     self.pending.callouts.extend(new);
+                    if let Some(enemy) = enemy {
+                        let at =
+                            follow::watched(&before, &self.state, enemy, command, &events, visible);
+                        self.pending.action = at.or(self.pending.action);
+                    }
                 }
                 self.pending.process(before, command, &events);
                 None
@@ -643,6 +653,8 @@ pub struct EnemyPace {
     timer: Timer,
     plan: VecDeque<Command>,
     turn: Option<(u64, u32, UnitId)>,
+    /// How long the player has held the end-turn key during this enemy turn.
+    held: f32,
 }
 
 impl EnemyPace {
@@ -651,6 +663,7 @@ impl EnemyPace {
             timer: Timer::new(delay, TimerMode::Repeating),
             plan: VecDeque::new(),
             turn: None,
+            held: 0.,
         }
     }
 }
@@ -664,6 +677,7 @@ pub fn run_enemy_turns(
     time: Res<Time>,
     assets: Option<Res<UnitAssets>>,
     playback: Option<Res<CombatPlayback>>,
+    (keys, settings): (Option<Keyboard>, Option<Res<Settings>>),
 ) {
     // Finish a visible breach before accepting the walk through the opening.
     let animated = assets.is_some() && playback.is_some();
@@ -674,37 +688,61 @@ pub fn run_enemy_turns(
         return;
     }
     match pace {
-        Some(pace) => run_enemy_paced(&mut sim, pace.into_inner(), time.delta()),
+        Some(pace) => {
+            let pace = pace.into_inner();
+            let speed = settings.map_or(EnemySpeed::Normal, |s| s.enemy_speed);
+            pace.held = match keys {
+                Some(keys) if keys.held(Bind::End) && enemy_active(&sim).is_some() => {
+                    pace.held + time.delta_secs()
+                }
+                _ => 0.,
+            };
+            if speed == EnemySpeed::Instant || pace.held >= SKIP_HOLD {
+                hurry_enemies(&mut sim, pace, animated);
+            } else if speed == EnemySpeed::Fast {
+                run_enemy_paced(&mut sim, pace, time.delta() * 3);
+            } else {
+                run_enemy_paced(&mut sim, pace, time.delta());
+            }
+        }
         None => {
             // Keep the same plan across animation pauses. Replanning after a
             // strike could spend leftover AP on an extra attack.
             let pace = instant.get_or_insert_with(|| EnemyPace::new(Duration::ZERO));
-            for _ in 0..64 {
-                if !enemy_active(&sim) {
-                    break;
-                }
-                run_enemy_paced(&mut sim, pace, Duration::ZERO);
-                if sim.shot_in_progress(None)
-                    || (animated && sim.pending.combat_cues.iter().any(|c| c.creature.is_some()))
-                {
-                    break;
-                }
-            }
+            hurry_enemies(&mut sim, pace, animated);
         }
     }
 }
 
-fn enemy_active(sim: &BattleSim) -> bool {
-    sim.battle().is_some_and(|b| {
-        b.outcome().is_none()
-            && b.active()
-                .and_then(|id| b.unit(id))
-                .is_some_and(|u| u.side() == Side::Enemy)
-    })
+/// How long the end-turn key is held before enemy turns are hurried through, in seconds. It is
+/// longer than a tap, so ending a turn never skips the reply to it.
+const SKIP_HOLD: f32 = 0.35;
+
+/// Play enemy commands without waiting, up to the next one the player is shown in full.
+fn hurry_enemies(sim: &mut BattleSim, pace: &mut EnemyPace, animated: bool) {
+    let step = pace.timer.duration();
+    for _ in 0..64 {
+        if enemy_active(sim).is_none() {
+            break;
+        }
+        run_enemy_paced(sim, pace, step);
+        if sim.shot_in_progress(None)
+            || (animated && sim.pending.combat_cues.iter().any(|c| c.creature.is_some()))
+        {
+            break;
+        }
+    }
+}
+
+/// The enemy whose turn it is.
+fn enemy_active(sim: &BattleSim) -> Option<UnitId> {
+    let b = sim.battle().filter(|b| b.outcome().is_none())?;
+    b.active()
+        .filter(|&id| b.unit(id).is_some_and(|u| u.side() == Side::Enemy))
 }
 
 fn run_enemy_paced(sim: &mut BattleSim, pace: &mut EnemyPace, delta: Duration) {
-    if !enemy_active(sim) {
+    if enemy_active(sim).is_none() {
         pace.plan.clear();
         pace.timer.reset();
         return;
@@ -980,8 +1018,10 @@ pub struct CivilianLook {
 pub enum CivilianState {
     /// Unaware and staying put.
     Calm,
-    /// Unaware, and leaving: evacuating or fleeing.
+    /// Unaware, and leaving because the squad asked.
     Leaving,
+    /// Running from violence, noise, fire or water, but no witness.
+    Afraid,
     /// Has seen a horror: a witness, whatever it does now.
     Witness,
 }
@@ -990,7 +1030,8 @@ pub fn civilian_look(c: &Civilian) -> CivilianLook {
     let state = match (c.awareness(), c.movement()) {
         (Awareness::Witness, _) => CivilianState::Witness,
         (Awareness::Unaware, Movement::Staying) => CivilianState::Calm,
-        (Awareness::Unaware, _) => CivilianState::Leaving,
+        (Awareness::Unaware, Movement::Evacuating) => CivilianState::Leaving,
+        (Awareness::Unaware, Movement::Fleeing) => CivilianState::Afraid,
     };
     CivilianLook {
         staff: matches!(c.affiliation(), Affiliation::Faction(_)),
@@ -1030,6 +1071,7 @@ fn sync_civilians(
                 _ => Accent::Normal,
             },
             CivilianState::Leaving => Accent::Leaving,
+            CivilianState::Afraid => Accent::Afraid,
             CivilianState::Witness => Accent::Witness,
         };
         ActorLook(actor, accent)
@@ -1217,7 +1259,7 @@ pub struct ShotHover {
 
 fn shot_hint(preview: sim::ranged::ShotPreview, grid: &TileGrid, names: &FactionNames) -> String {
     let mut hint = format!(
-        "Shoot | {}% hit | {} AP",
+        "Shoot · {}% hit · {} AP",
         preview.chance,
         f32::from(preview.ap_units) / f32::from(sim::ap::UNITS_PER_AP)
     );
@@ -1226,17 +1268,17 @@ fn shot_hint(preview: sim::ranged::ShotPreview, grid: &TileGrid, names: &Faction
             hint.push_str("\nRubble absorbs a miss");
         } else {
             hint.push_str(&format!(
-                "\nMiss hits {} | {} HP",
+                "\nMiss hits {} · {} HP",
                 part_name(part.kind),
                 part.hp
             ));
             if let Some(owner) = part.owner {
-                hint.push_str(&format!(" | {}", names.name(owner)));
+                hint.push_str(&format!(" · {}", names.name(owner)));
             }
             if let Some(utility) = part.embedded {
-                hint.push_str(&format!("\nAt risk | {}", utility_name(utility.system)));
+                hint.push_str(&format!("\nAt risk · {}", utility_name(utility.system)));
                 if let Some(owner) = utility.owner {
-                    hint.push_str(&format!(" | {}", names.name(owner)));
+                    hint.push_str(&format!(" · {}", names.name(owner)));
                 }
             }
         }
@@ -1356,7 +1398,7 @@ pub fn hud_lines(battle: &Battle, refusal: Option<StepError>) -> String {
                     Side::Faction(_) => "independent",
                 };
                 lines.push(format!(
-                    "Round {}  |  Unit {} ({side})  |  AP {}/{AP_CAP}  |  HP {}",
+                    "Round {} · Unit {} ({side}) · AP {}/{AP_CAP} · HP {}",
                     battle.round_number(),
                     u.id().0,
                     battle.ap(u.id()),
@@ -1388,11 +1430,11 @@ pub fn hud_lines(battle: &Battle, refusal: Option<StepError>) -> String {
 pub fn mission_line(state: &SimState) -> String {
     let (report, band, witnesses, press) = civic_status(state, PROTOTYPE_CONTEXT);
     let mut line = format!(
-        "Scrutiny {} ({band})  |  {press}  |  Witnesses {witnesses}  |  Evacuated {}",
+        "Scrutiny {} ({band}) · {press} · Witnesses {witnesses} · Evacuated {}",
         report.scrutiny, report.evacuated,
     );
     if let Some(fled) = fled_line(state) {
-        line.push_str(&format!("  |  {fled}"));
+        line.push_str(&format!(" · {fled}"));
     }
     line
 }
@@ -1405,6 +1447,34 @@ fn fled_line(state: &SimState) -> Option<String> {
         let drawn = sim::scrutiny::from_fled(fled);
         format!("Fled {fled} · +{drawn} scrutiny")
     })
+}
+
+/// People harmed so far, for the mission panel. Harm the squad meant costs the most, so it is
+/// named apart (ADR 0027).
+fn harm_line(state: &SimState, report: &MissionReport) -> Option<String> {
+    let meant = state.battle()?.crowd().harmed_on_purpose();
+    let counts = [
+        ("hurt", report.civilians_hurt as usize),
+        ("by our hand", meant),
+        ("dead", report.civilians_dead as usize),
+    ];
+    let named: Vec<_> = counts
+        .into_iter()
+        .filter(|(_, n)| *n > 0)
+        .map(|(what, n)| format!("{n} {what}"))
+        .collect();
+    (!named.is_empty()).then(|| format!("Civilians · {}", named.join(" · ")))
+}
+
+/// When a placed charge goes off, in the turn order the player sees.
+fn charge_line(battle: &Battle, placer: UnitId, round: u32) -> String {
+    let who = field_name(battle, placer);
+    let when = if round < battle.round_number() {
+        "this round"
+    } else {
+        "next round"
+    };
+    format!("Charge · {when}, {who}'s turn")
 }
 
 fn civic_status(
@@ -1508,9 +1578,11 @@ impl Plugin for BattlePlugin {
             .init_resource::<hud::HudInput>()
             .init_resource::<Bindings>()
             .init_resource::<Menu>()
+            .init_resource::<Settings>()
             .add_systems(
                 Update,
-                hud::menu::handle
+                (hud::menu::handle, hud::menu::overview::survey)
+                    .chain()
                     .in_set(TacticalControls)
                     .before(hud::input)
                     .run_if(not(resource_exists::<BattlePaused>)),
@@ -1594,29 +1666,33 @@ impl Plugin for BattlePlugin {
                     publish_grid,
                     // Reset the street camera before the city dive reveals the squad.
                     hud::frame_squad,
+                    follow::follow,
                 )
+                    .chain()
                     .after(advance_combat_playback)
                     .before(crate::MapViewSet::Levels),
             );
-        // Tile outlines need gizmos, which headless test apps do not load.
-        if app.is_plugin_added::<bevy::gizmos::GizmoPlugin>() {
-            app.init_gizmo_group::<SquadPins>();
-            let mut configs = app.world_mut().resource_mut::<GizmoConfigStore>();
-            let (pins, _) = configs.config_mut::<SquadPins>();
-            // Railings and tall furniture can hide a helmet even after a deck cut.
-            // Only squad pins can draw over geometry, never terrain or enemy markers.
-            pins.depth_bias = -1.;
-            pins.line.width = 2.5;
-            app.add_systems(
+        app.init_resource::<Paint>()
+            .add_systems(
                 Update,
-                (draw_highlights, draw_pins, draw_contract)
+                (
+                    (draw_highlights, draw_pins, draw_contract).run_if(not(overview_open)),
+                    hud::menu::overview::chart,
+                )
                     .in_set(TacticalControls)
                     .after(crate::cutaway::update)
                     .run_if(not(resource_exists::<BattlePaused>)),
-            );
-            app.add_systems(PostUpdate, draw_shot.after(TransformSystems::Propagate));
+            )
+            .add_systems(PostUpdate, draw_shot.after(TransformSystems::Propagate));
+        // Headless test apps paint too, but have no materials to show it with.
+        if app.is_plugin_added::<bevy::pbr::PbrPlugin>() {
+            app.add_plugins(paint::PaintPlugin);
         }
     }
+}
+
+fn overview_open(menu: Res<Menu>) -> bool {
+    menu.overview().is_some()
 }
 
 fn no_shot_in_progress(sim: Res<BattleSim>, playback: Res<CombatPlayback>) -> bool {
@@ -1681,16 +1757,13 @@ fn tier_colour(tier: ReachTier) -> Color {
     }
 }
 
-#[derive(Default, Reflect, GizmoConfigGroup)]
-struct SquadPins;
-
 // A shield marks the listed occupant when Pax is present. Use the marker’s
 // actual visibility and animated position, like other tactical overlays.
 fn draw_contract(
     sim: Res<BattleSim>,
     markers: Query<(&CivilianMarker, &WalkMotion, &Visibility)>,
     cameras: Query<&Transform, With<Camera3d>>,
-    mut pins: Gizmos,
+    mut paint: ResMut<Paint>,
 ) {
     let Some(b) = sim.battle() else { return };
     let Some(cover) = b.protection() else { return };
@@ -1703,19 +1776,23 @@ fn draw_contract(
     }) else {
         return;
     };
-    let x = camera.right().as_vec3() * 0.135;
-    let y = camera.up().as_vec3() * 0.135;
     let c = motion.translation() + Vec3::Y * 0.75;
     let [_, r, g, blue] = crate::city::fittings::ribbon(cover.tier).to_be_bytes();
     let ink = Color::srgb_u8(r, g, blue);
-    for (p, color) in [(c - y * 0.21, Color::srgb(0.02, 0.08, 0.14)), (c, ink)] {
-        pins.linestrip(
-            [p - x + y, p + x + y, p + x, p - y * 1.22, p - x, p - x + y],
-            color,
-        );
-    }
+    let shield = [
+        (-0.13, 0.12),
+        (0.13, 0.12),
+        (0.13, -0.02),
+        (0.08, -0.11),
+        (0., -0.17),
+        (-0.08, -0.11),
+        (-0.13, -0.02),
+    ];
+    let face = Face::of(camera);
+    paint.marks.badge(face, c, &shield, ink);
     if team.pax_target(sim.state().grid(), b) == Some(marker.0) {
-        pins.line(c - x * 0.6 + y * 0.25, c + x * 0.6 + y * 0.25, ink);
+        let bar = [(-0.08, 0.05), (0.08, 0.05), (0.08, 0.01), (-0.08, 0.01)];
+        paint.marks.badge(face, c, &bar, Color::WHITE);
     }
 }
 
@@ -1724,7 +1801,7 @@ fn draw_pins(
     view: Option<Res<View>>,
     markers: Query<(&UnitMarker, &WalkMotion, &Visibility)>,
     cameras: Query<&Transform, With<Camera3d>>,
-    mut pins: Gizmos<SquadPins>,
+    mut paint: ResMut<Paint>,
 ) {
     let Some(battle) = sim.battle() else { return };
     let active = squad_active(&sim);
@@ -1739,53 +1816,48 @@ fn draw_pins(
                     .and_then(|v| v.0.focused_level())
                     .is_none_or(|level| level == marker.1.z)
             {
+                let face = Face::of(camera);
                 if battle.unit(marker.0).is_some_and(|u| u.watching()) {
-                    let c = walk.translation() + Vec3::Y * 0.72;
-                    let x = camera.right().as_vec3() * 0.155;
-                    let y = camera.up().as_vec3() * 0.086;
-                    for sign in [-1., 1.] {
-                        pins.linestrip(
-                            (0..=12).map(|i| {
-                                let t = i as f32 / 6. - 1.;
-                                c + x * t + y * (1. - t * t) * sign
-                            }),
-                            Color::srgb(1., 0.8, 0.23),
-                        );
-                    }
-                    pins.line(c - y * 0.58, c + y * 0.58, Color::srgb(1., 0.8, 0.23));
+                    guard_eye(&mut paint.pins, face, walk.translation());
                 } else {
-                    squad_pin(
-                        &mut pins,
-                        camera,
-                        walk.translation(),
-                        Some(marker.0) == active,
-                    );
+                    let active = Some(marker.0) == active;
+                    squad_pin(&mut paint.pins, face, walk.translation(), active);
                 }
             }
         }
     }
 }
 
-fn squad_pin(pins: &mut Gizmos<SquadPins>, camera: &Transform, centre: Vec3, active: bool) {
-    let right = camera.right().as_vec3();
-    let up = camera.up().as_vec3();
-    let tip = centre + Vec3::Y * 0.59;
-    let width = if active { 0.125 } else { 0.084 };
-    let tint = if active {
-        hud::MINT
-    } else {
-        Color::srgb(0.77, 0.91, 1.)
+/// An open eye over an agent on Guard.
+fn guard_eye(pins: &mut Brush, face: Face, agent: Vec3) {
+    let gold = Color::srgb(1., 0.8, 0.23);
+    let c = agent + Vec3::Y * 0.72;
+    let lid = |i: i32| {
+        let t = i as f32 / 5. - 1.;
+        (0.17 * t, 0.09 * (1. - t * t))
     };
-    for row in 0..if active { 2 } else { 1 } {
-        let p = tip + up * (row as f32 * 0.082);
-        for (point, colour) in [(p - up * 0.028, Color::srgb(0.02, 0.11, 0.14)), (p, tint)] {
-            let end = point + up * width * 0.55;
-            pins.linestrip([end - right * width, point, end + right * width], colour);
-        }
-    }
+    let eye: Vec<_> = (0..=10)
+        .map(lid)
+        .chain((1..10).rev().map(lid).map(|(x, y)| (x, -y)))
+        .collect();
+    pins.badge(face, c, &eye, gold);
+    pins.dot(face, c, 0.058, INK.with_alpha(1.));
+    pins.dot(face, c, 0.024, gold);
 }
 
-/// Outline every cell the active squad unit can reach, coloured by the AP left there,
+/// A pointer over a squad member. The active one is larger.
+fn squad_pin(pins: &mut Brush, face: Face, agent: Vec3, active: bool) {
+    let (width, tint) = if active {
+        (0.13, hud::MINT)
+    } else {
+        (0.08, Color::srgb(0.77, 0.91, 1.))
+    };
+    let top = width * 1.1;
+    let tip = agent + Vec3::Y * 0.59;
+    pins.badge(face, tip, &[(-width, top), (width, top), (0., 0.)], tint);
+}
+
+/// Mark every cell the active squad unit can reach, filled by the AP left there,
 /// the enemies it can attack from where it stands (red), the walls and props it can
 /// break (orange) and the civilians it can send away (white). The cells come from
 /// `Battle::reach`, so the display never shows a move the game would refuse.
@@ -1795,29 +1867,67 @@ struct ReachCache {
     cells: BTreeMap<GridPos, u8>,
 }
 
+/// Where the squad's charges will reach, worked out once for each change to the battle.
+#[derive(Default)]
+struct ChargeCache {
+    revision: Option<(u64, u64)>,
+    area: BTreeSet<GridPos>,
+}
+
+const CHARGE: Color = Color::srgb(1., 0.42, 0.14);
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "One system owns the floor markings"
+)]
 fn draw_highlights(
-    (mut reach, cut, menu): (Local<ReachCache>, Res<crate::cutaway::Cutaway>, Res<Menu>),
+    (mut reach, mut charged): (Local<ReachCache>, Local<ChargeCache>),
+    (cut, menu): (Res<crate::cutaway::Cutaway>, Res<Menu>),
     sim: Res<BattleSim>,
     view: Option<Res<View>>,
     aim: Res<ShotHover>,
     memory: Res<FogMemory>,
     markers: Query<(&UnitMarker, &WalkMotion, &Visibility)>,
-    mut gizmos: Gizmos,
+    cameras: Query<&Transform, With<Camera3d>>,
+    mut paint: ResMut<Paint>,
 ) {
     let Some(battle) = sim.battle() else { return };
     let grid = sim.state().grid();
     let storey = sim.storey();
+    let paint = &mut *paint;
+    let face = cameras.iter().next().map(Face::of);
     if let Some(at) = sim.remembered_lift()
         && view.as_ref().is_none_or(|v| v.0.shows(at.z))
         && !cut.hides(at)
     {
-        targeting::brackets(&mut gizmos, storey, at, hud::MINT);
+        targeting::brackets(&mut paint.marks, storey, at, hud::MINT);
     }
     // The squad set every charge, so it knows where they are.
     for charge in battle.charges() {
         if view.as_ref().is_none_or(|v| v.0.shows(charge.at.z)) && !cut.hides(charge.at) {
-            targeting::brackets(&mut gizmos, storey, charge.at, Color::srgb(1., 0.15, 0.055));
+            targeting::brackets(&mut paint.marks, storey, charge.at, CHARGE);
         }
+    }
+    let revision = Some((sim.generation(), sim.version()));
+    if charged.revision != revision {
+        charged.revision = revision;
+        charged.area = battle
+            .charges()
+            .iter()
+            .flat_map(|c| targeting::charge_area(grid, &memory, c.at))
+            .collect();
+    }
+    let mut levels: BTreeMap<u8, BTreeSet<(i32, i32)>> = BTreeMap::new();
+    for &p in &charged.area {
+        if view.as_ref().is_none_or(|v| v.0.shows(p.z)) && !cut.hides(p) {
+            levels.entry(p.z).or_default().insert(column(p));
+        }
+    }
+    for (z, area) in levels {
+        let y = storey.floor(z) + 0.05;
+        let wash = CHARGE.with_alpha(0.22);
+        paint.tiles.region(&area, y, 0.5, wash, wash);
+        paint.marks.dashes(&area, y, 2, 0.06, CHARGE);
     }
     // A committed swing marks a cell throughout the responding turn.
     for u in battle.units() {
@@ -1828,12 +1938,14 @@ fn draw_highlights(
             && !cut.hides(at)
         {
             let danger = Color::srgb(1., 0.15, 0.055);
-            draw_cell(storey, &mut gizmos, at, danger);
-            targeting::brackets(&mut gizmos, storey, at, danger);
-            let centre = storey.centre(at) - Vec3::Y * 0.36;
-            for dx in [-0.32, 0.32] {
-                let arm = Vec3::new(dx, 0., 0.32);
-                gizmos.line(centre - arm, centre + arm, danger);
+            draw_cell(storey, paint, at, danger);
+            targeting::brackets(&mut paint.marks, storey, at, danger);
+            let centre = storey.centre(at) - Vec3::Y * 0.33;
+            for (width, tint) in [(0.13, INK), (0.08, danger)] {
+                for dx in [-0.27, 0.27] {
+                    let arm = Vec3::new(dx, 0., 0.27);
+                    paint.marks.strip(centre - arm, centre + arm, width, tint);
+                }
             }
         }
     }
@@ -1854,25 +1966,17 @@ fn draw_highlights(
         }) {
             let centre =
                 walk.translation().with_y(storey.floor(u.pos().z) + 0.04) + Vec3::new(0.5, 0., 0.5);
-            let plane = Isometry3d::new(centre, Quat::from_rotation_x(std::f32::consts::FRAC_PI_2));
-            gizmos.rect(plane, Vec2::splat(1.91), Color::srgb(0.15, 0.09, 0.12));
-            gizmos.rect(plane, Vec2::splat(1.95), hud::CORAL);
+            paint.marks.frame(centre, 0.98, 0.06, hud::CORAL);
             if u.kind() == UnitKind::Bulwark
                 && let Some((x, z)) = u.facing().step()
             {
                 let forward = Vec3::new(x as f32, 0., z as f32).normalize();
-                let side = forward.cross(Vec3::Y);
-                let tip = centre + forward * 1.34;
-                for sign in [-1., 1.] {
-                    gizmos.line(
-                        tip,
-                        centre + forward * 1.03 + side * sign * 0.46,
-                        Color::srgb(1., 0.8, 0.26),
-                    );
-                }
-            }
-            for axis in [Vec3::X, Vec3::Z, Vec3::NEG_X, Vec3::NEG_Z] {
-                gizmos.line(centre + axis * 0.84, centre + axis * 0.98, hud::CORAL);
+                paint.marks.pointer(
+                    centre + forward * 1.03,
+                    forward * 0.31,
+                    0.8,
+                    Color::srgb(1., 0.8, 0.26),
+                );
             }
         }
     }
@@ -1884,7 +1988,7 @@ fn draw_highlights(
             if memory.visible.contains(&at) {
                 if enemy.occupies(at) {
                     targeting::body_brackets(
-                        &mut gizmos,
+                        &mut paint.marks,
                         storey,
                         enemy.pos(),
                         Color::srgb(1., 0.48, 0.16),
@@ -1892,7 +1996,7 @@ fn draw_highlights(
                     );
                 }
             } else if memory.knows(at) {
-                targeting::brackets(&mut gizmos, storey, at, Color::srgb(0.51, 0.76, 0.94));
+                targeting::brackets(&mut paint.marks, storey, at, Color::srgb(0.51, 0.76, 0.94));
             }
         }
     }
@@ -1902,13 +2006,14 @@ fn draw_highlights(
                 && u.occupies(at)
                 && memory.visible.contains(&at)
         }) {
-            targeting::body_brackets(&mut gizmos, storey, u.pos(), hud::MINT, true);
-        } else {
-            targeting::brackets(&mut gizmos, storey, at, hud::MINT);
+            targeting::body_brackets(&mut paint.marks, storey, u.pos(), hud::MINT, true);
+        } else if grid.get(at).is_none_or(|part| part.blocks()) {
+            // On open floor the framed tile is enough, and corners would cross the figure.
+            targeting::brackets(&mut paint.marks, storey, at, hud::MINT);
         }
     }
     if let Some(p) = aim.landing {
-        draw_cell(storey, &mut gizmos, p, hud::MINT);
+        draw_cell(storey, paint, p, hud::MINT);
     }
     for watcher in battle.units().filter(|u| {
         match u.side() {
@@ -1919,7 +2024,7 @@ fn draw_highlights(
         }
     }) {
         targeting::watch_field(grid, &memory, watcher, aim.overlay.watch).draw(
-            &mut gizmos,
+            paint,
             storey,
             grid,
             view.as_deref(),
@@ -1929,14 +2034,13 @@ fn draw_highlights(
     let Some(me) = squad_active(&sim).and_then(|id| battle.unit(id)) else {
         return;
     };
-    aim.overlay
-        .draw(&mut gizmos, storey, grid, view.as_deref(), &cut);
+    aim.overlay.draw(paint, storey, grid, view.as_deref(), &cut);
     if let Some(at) = aim.cover
         && memory.visible.contains(&at)
         && view.as_ref().is_none_or(|v| v.0.shows(at.z))
         && !cut.hides(at)
     {
-        targeting::brackets(&mut gizmos, storey, at, Color::srgb(1., 0.73, 0.31));
+        targeting::brackets(&mut paint.marks, storey, at, Color::srgb(1., 0.73, 0.31));
     }
     // The ring travels with the model. Reach and facing still use the accepted cell.
     if let Some((_, walk, _)) = markers
@@ -1945,13 +2049,11 @@ fn draw_highlights(
     {
         let lift = storey.floor(me.pos().z) + 0.06 - storey.centre(me.pos()).y;
         let centre = walk.translation() + Vec3::Y * lift;
-        let ring = Isometry3d::new(centre, Quat::from_rotation_x(std::f32::consts::FRAC_PI_2));
-        for (radius, tint) in [
-            (0.355, Color::srgb(0.03, 0.19, 0.21)),
-            (0.33, hud::MINT),
-            (0.31, hud::MINT),
-        ] {
-            gizmos.circle(ring, radius, tint);
+        paint.marks.ring(centre, 0.36, 0.055, hud::MINT);
+        if let Some((x, z)) = me.facing().step() {
+            let ahead = Vec3::new(x as f32, 0., z as f32).normalize();
+            let base = centre + ahead * 0.40;
+            paint.marks.pointer(base, ahead * 0.17, 0.26, FACING);
         }
     }
     for &(at, _) in grid.fixtures() {
@@ -1967,9 +2069,11 @@ fn draw_highlights(
             };
             let p = storey.centre(at).with_y(storey.floor(at.z) + h);
             let tint = Color::srgb(0.15, 1., 0.93);
-            gizmos.line(p - Vec3::X * 0.13, p + Vec3::X * 0.13, tint);
-            gizmos.line(p - Vec3::Y * 0.13, p + Vec3::Y * 0.13, tint);
-            gizmos.line(p - Vec3::Z * 0.13, p + Vec3::Z * 0.13, tint);
+            if let Some(face) = face {
+                let stud = [(0., 0.11), (0.11, 0.), (0., -0.11), (-0.11, 0.)];
+                paint.marks.badge(face, p, &stud, tint);
+                paint.marks.dot(face, p, 0.034, INK.with_alpha(1.));
+            }
         }
     }
     for c in battle.crowd().present() {
@@ -1989,36 +2093,53 @@ fn draw_highlights(
             let centre = storey
                 .centre(at)
                 .with_y(storey.floor(at.z) + if c.carrier().is_some() { 1.18 } else { 0.68 });
-            for axis in [Vec3::Y, Vec3::X, Vec3::Z] {
-                gizmos.line(centre - axis * 0.14, centre + axis * 0.14, tint);
+            if let Some(face) = face {
+                paint.marks.dot(face, centre, 0.17, INK.with_alpha(0.9));
+                for (x, y) in [(0.12, 0.042), (0.042, 0.12)] {
+                    let bar = [(-x, y), (x, y), (x, -y), (-x, -y)];
+                    paint.marks.badge(face, centre, &bar, tint);
+                }
+                let heart = [
+                    (-0.05, 0.042),
+                    (0.05, 0.042),
+                    (0.05, -0.042),
+                    (-0.05, -0.042),
+                ];
+                paint.marks.sign(face, centre, &heart, tint);
             }
-            targeting::brackets(&mut gizmos, storey, at, tint);
+            targeting::brackets(&mut paint.marks, storey, at, tint);
         }
     }
     for point in battle.objective().markers(battle) {
         if !cut.hides(point) && view.as_ref().is_none_or(|v| v.0.shows(point.z)) {
             let p = storey.centre(point).with_y(storey.floor(point.z) + 0.14);
             let colour = crate::trial::marker_colour(battle, point);
-            gizmos.circle(
-                Isometry3d::new(p, Quat::from_rotation_x(std::f32::consts::FRAC_PI_2)),
-                0.47,
-                colour,
-            );
-            gizmos.arrow(p + Vec3::Y * 1.65, p + Vec3::Y * 0.32, colour);
+            paint.tiles.disc(p, 0.45, colour.with_alpha(0.22));
+            paint.marks.ring(p, 0.47, 0.06, colour);
+            if let Some(face) = face {
+                let pin = [(-0.15, 0.24), (0.15, 0.24), (0., 0.)];
+                paint.marks.badge(face, p + Vec3::Y * 1.25, &pin, colour);
+            }
         }
     }
     if !aim.overlay.inspect && aim.overlay.lines.is_empty() {
-        draw_facing(storey, &mut gizmos, me.pos(), me.facing(), view.as_deref());
+        draw_facing(
+            storey,
+            &mut paint.marks,
+            me.pos(),
+            me.facing(),
+            view.as_deref(),
+        );
     }
     if view.as_ref().is_none_or(|v| v.0.shows(me.pos().z)) {
-        targeting::draw_cover(&mut gizmos, storey, grid, &memory, me.pos());
+        targeting::draw_cover(&mut paint.marks, storey, grid, &memory, me.pos());
     }
     if aim.overlay.inspect {
         if let Some((at, _)) = aim.overlay.origin
             && at != me.pos()
             && view.as_ref().is_none_or(|v| v.0.shows(at.z))
         {
-            targeting::draw_cover(&mut gizmos, storey, grid, &memory, at);
+            targeting::draw_cover(&mut paint.marks, storey, grid, &memory, at);
         }
         return;
     }
@@ -2028,15 +2149,14 @@ fn draw_highlights(
     if reach.revision.replace(sim.version()) != Some(sim.version()) {
         reach.cells = battle.reach(grid);
     }
-    for (&cell, &ap_left) in &reach.cells {
-        if !cut.selectable(&memory, cell) {
-            continue;
-        }
-        if view.as_ref().is_some_and(|v| !v.0.shows(cell.z)) {
-            continue;
-        }
-        draw_cell(storey, &mut gizmos, cell, tier_colour(reach_tier(ap_left)));
-    }
+    let shown = |cell: GridPos| {
+        cut.selectable(&memory, cell) && view.as_ref().is_none_or(|v| v.0.shows(cell.z))
+    };
+    draw_reach(
+        storey,
+        paint,
+        reach.cells.iter().filter(|(c, _)| shown(**c)),
+    );
     let distant_enemies = battle
         .unit_ids()
         .into_iter()
@@ -2080,49 +2200,32 @@ fn draw_highlights(
             _ => continue,
         };
         if battle.check(grid, command).is_ok() {
-            draw_cell(storey, &mut gizmos, cell, colour);
+            draw_cell(storey, paint, cell, colour);
         }
     }
 }
 
-/// The boundary of the unit's front arc, as edges in map coordinates `((x0, y0), (x1, y1))`
-/// with `x` east and `y` south, where a cell is the square `[x, x+1] x [y, y+1]` (ADR 0019).
-/// The region is the arc plus the unit's own cell. An edge is on the boundary when exactly one
-/// of the two cells it separates is in the region, so edges inside the arc are not drawn.
-pub fn arc_outline(from: GridPos, facing: Facing, radius: u16) -> Vec<((f32, f32), (f32, f32))> {
-    let mut region: std::collections::BTreeSet<(i32, i32)> = facing_arc_cells(from, facing, radius)
-        .iter()
-        .map(|c| (i32::from(c.x), i32::from(c.y)))
-        .collect();
-    if region.is_empty() {
-        return Vec::new();
+/// The unit's front arc and its own cell, as columns and rows of the map (ADR 0019). It is
+/// empty for a unit with no facing.
+pub fn front_region(from: GridPos, facing: Facing, radius: u16) -> BTreeSet<(i32, i32)> {
+    let arc = facing_arc_cells(from, facing, radius);
+    if arc.is_empty() {
+        return BTreeSet::new();
     }
-    region.insert((i32::from(from.x), i32::from(from.y)));
-    let mut edges = Vec::new();
-    for &(x, y) in &region {
-        let (fx, fy) = (x as f32, y as f32);
-        // North, south, west and east neighbours, each with the edge between them.
-        let sides = [
-            ((x, y - 1), ((fx, fy), (fx + 1.0, fy))),
-            ((x, y + 1), ((fx, fy + 1.0), (fx + 1.0, fy + 1.0))),
-            ((x - 1, y), ((fx, fy), (fx, fy + 1.0))),
-            ((x + 1, y), ((fx + 1.0, fy), (fx + 1.0, fy + 1.0))),
-        ];
-        for (neighbour, edge) in sides {
-            if !region.contains(&neighbour) {
-                edges.push(edge);
-            }
-        }
-    }
-    edges
+    arc.into_iter().chain([from]).map(column).collect()
 }
 
-/// Draws the selected squad unit's front arc as an outline, with an arrow from the unit along
-/// its facing, so the front reads at a glance (ADR 0019). The outline is the real sight
-/// boundary, drawn at the real radius.
+fn column(p: GridPos) -> (i32, i32) {
+    (i32::from(p.x), i32::from(p.y))
+}
+
+const FACING: Color = Color::srgb(1., 0.88, 0.3);
+
+/// Draws the edge of the selected agent's front arc, at the real sight radius, so the front
+/// reads at a glance (ADR 0019). It fades inward, so the lit side is the side in view.
 fn draw_facing(
     storey: crate::view::Storey,
-    gizmos: &mut Gizmos,
+    marks: &mut Brush,
     from: GridPos,
     facing: Facing,
     view: Option<&View>,
@@ -2131,29 +2234,51 @@ fn draw_facing(
         return;
     }
     let y = storey.floor(from.z) + 0.06;
-    let centre = Vec3::new(f32::from(from.x) + 0.5, y, f32::from(from.y) + 0.5);
-    let colour = Color::srgb(1.0, 0.9, 0.1);
-    for ((x0, z0), (x1, z1)) in arc_outline(from, facing, sim::fog::SIGHT_RADIUS) {
-        gizmos.line(Vec3::new(x0, y, z0), Vec3::new(x1, y, z1), colour);
-    }
-    if let Some((dx, dy)) = facing.step() {
-        let start = centre + 0.3 * Vec3::Y;
-        let len = if dx != 0 && dy != 0 { 1.6 } else { 2.2 };
-        let end = start + Vec3::new(dx as f32, 0.0, dy as f32).normalize() * len;
-        gizmos.arrow(start, end, colour);
+    let region = front_region(from, facing, sim::fog::SIGHT_RADIUS);
+    marks.region(
+        &region,
+        y,
+        0.42,
+        FACING.with_alpha(0.3),
+        FACING.with_alpha(0.),
+    );
+    marks.region(&region, y, 0.045, FACING, FACING);
+}
+
+/// The tiles an agent can walk to. A full tile leaves AP to spare and a faint one leaves
+/// little; a hollow tile ends the turn. The tint repeats what the fill says.
+fn draw_reach<'a>(
+    storey: crate::view::Storey,
+    paint: &mut Paint,
+    cells: impl Iterator<Item = (&'a GridPos, &'a u8)>,
+) {
+    for (&cell, &left) in cells {
+        let tier = reach_tier(left);
+        let tint = tier_colour(tier);
+        let centre = floor_centre(storey, cell);
+        match tier {
+            ReachTier::Plenty => paint.tiles.tile(centre, 0.45, tint.with_alpha(0.42)),
+            ReachTier::Little => paint.tiles.tile(centre, 0.45, tint.with_alpha(0.3)),
+            ReachTier::None => {}
+        }
+        let (width, alpha) = match tier {
+            ReachTier::None => (0.05, 0.95),
+            _ => (0.03, 0.75),
+        };
+        paint
+            .tiles
+            .frame(centre, 0.45, width, tint.with_alpha(alpha));
     }
 }
 
-fn draw_cell(storey: crate::view::Storey, gizmos: &mut Gizmos, cell: GridPos, color: Color) {
-    let centre = Vec3::new(
-        f32::from(cell.x) + 0.5,
-        storey.floor(cell.z) + 0.02,
-        f32::from(cell.y) + 0.5,
-    );
-    let plane = Isometry3d::new(centre, Quat::from_rotation_x(std::f32::consts::FRAC_PI_2));
-    // An inner keyline keeps yellow and green legible on marble and glazed tiles.
-    gizmos.rect(plane, Vec2::splat(0.854), Color::srgb(0.035, 0.13, 0.16));
-    gizmos.rect(plane, Vec2::splat(0.9), color);
+fn floor_centre(storey: crate::view::Storey, cell: GridPos) -> Vec3 {
+    storey.centre(cell).with_y(storey.floor(cell.z) + 0.03)
+}
+
+fn draw_cell(storey: crate::view::Storey, paint: &mut Paint, cell: GridPos, color: Color) {
+    let centre = floor_centre(storey, cell);
+    paint.tiles.tile(centre, 0.45, color.with_alpha(0.25));
+    paint.marks.frame(centre, 0.45, 0.06, color);
 }
 
 /// The six cells a unit can step to: four on its level, one above, one below.
@@ -2633,7 +2758,8 @@ fn draw_shot(
     view: Option<Res<View>>,
     guns: Query<(&GunVisual, &GlobalTransform, &InheritedVisibility)>,
     mut origin: Local<Option<Vec3>>,
-    mut gizmos: Gizmos,
+    cameras: Query<&Transform, With<Camera3d>>,
+    mut paint: ResMut<Paint>,
 ) {
     let Some((shooter, shot, elapsed)) = playback.shot() else {
         *origin = None;
@@ -2647,6 +2773,9 @@ fn draw_shot(
     if view.as_deref().is_some_and(|view| !view.0.shows(shot.to.z)) {
         return;
     }
+    let Some(face) = cameras.iter().next().map(Face::of) else {
+        return;
+    };
     let Some((held, gun, _)) = guns
         .iter()
         .find(|(gun, _, visible)| gun.0 == shooter && visible.get())
@@ -2661,23 +2790,25 @@ fn draw_shot(
         target += side * 0.34;
     }
     let amber = Color::srgb(1., 0.73, 0.31);
+    let core = Color::srgb(1., 0.95, 0.8);
     if t < 0.045 {
-        gizmos.sphere(
-            Isometry3d::from_translation(muzzle),
-            0.062 * (1. - t / 0.05),
-            amber,
-        );
+        let size = 1. - t / 0.05;
+        paint
+            .marks
+            .dot(face, muzzle, 0.15 * size, amber.with_alpha(0.35));
+        paint.marks.dot(face, muzzle, 0.075 * size, core);
     }
     if t < SHOT_FLIGHT {
         let head = start.lerp(target, t / SHOT_FLIGHT);
         let tail = head - (target - start).normalize_or_zero() * head.distance(start).min(0.55);
-        gizmos.line(tail, head, amber);
+        paint.marks.bar(tail, head, 0.055, amber.with_alpha(0.4));
+        paint.marks.bar(tail.lerp(head, 0.35), head, 0.024, core);
     } else if !matches!(shot.end, ShotEnd::Miss(_)) && t < SHOT_FLIGHT + 0.10 {
-        gizmos.sphere(
-            Isometry3d::from_translation(target),
-            0.093 * (1. - (t - SHOT_FLIGHT) / 0.10),
-            amber,
-        );
+        let size = 1. - (t - SHOT_FLIGHT) / 0.10;
+        paint
+            .marks
+            .dot(face, target, 0.2 * size, amber.with_alpha(0.4));
+        paint.marks.dot(face, target, 0.1 * size, core);
     }
 }
 
@@ -2982,6 +3113,38 @@ fn protection_hint(sim: &BattleSim, memory: &FogMemory, cell: GridPos) -> Option
     Some(format!("{label}{help}"))
 }
 
+/// An order given by a click on the map, waiting for a second one at the same revision.
+type Asked = (Command, (u64, u64));
+
+/// Hold back a click whose blast would hit civilians in sight until it is repeated. True
+/// while the order waits.
+fn spare_crowd(
+    asked: &mut Option<Asked>,
+    aim: &mut ShotHover,
+    sim: &BattleSim,
+    memory: &FogMemory,
+    order: Command,
+    click: bool,
+) -> bool {
+    let now = (order, (sim.generation(), sim.version()));
+    let waiting = *asked == Some(now);
+    if !click && !waiting {
+        // Pointing at something else withdraws the question.
+        *asked = None;
+        return false;
+    }
+    let people = targeting::blast_crowd(sim, memory, order);
+    if people == 0 || (click && waiting) {
+        *asked = None;
+        return false;
+    }
+    *asked = Some(now);
+    aim.text
+        .get_or_insert_default()
+        .push_str(&targeting::ask(people));
+    true
+}
+
 /// Left click: pick the cell under the cursor on the viewed level (or the first level
 /// below it with something there) and send the command that click means. The cell
 /// maths is `pick_cell`, and `command_for_click` decides the command; both are tested
@@ -3001,7 +3164,11 @@ fn mouse_click(
         Res<crate::cutaway::Cutaway>,
     ),
     (playback, names): (Res<CombatPlayback>, Res<FactionNames>),
-    (mut aim, mut cache): (ResMut<ShotHover>, Local<targeting::WalkCache>),
+    (mut aim, mut cache, mut asked): (
+        ResMut<ShotHover>,
+        Local<targeting::WalkCache>,
+        Local<Option<Asked>>,
+    ),
     mut sim: ResMut<BattleSim>,
 ) {
     *aim = ShotHover {
@@ -3285,11 +3452,16 @@ fn mouse_click(
         && let Some(agent) = squad_active(&sim).and_then(|id| battle.unit(id))
         && grid.targetable(cell)
     {
+        let order = Command::TerrainShot {
+            unit: agent.id(),
+            at: cell,
+        };
+        let click = buttons.just_pressed(SELECT);
         if targeting::part(&mut aim, &sim, &memory, &names, agent, cell)
-            && buttons.just_pressed(SELECT)
+            && !spare_crowd(&mut asked, &mut aim, &sim, &memory, order, click)
+            && click
         {
-            let unit = agent.id();
-            sim.send(Command::TerrainShot { unit, at: cell });
+            sim.send(order);
         }
         return;
     }
@@ -3312,7 +3484,7 @@ fn mouse_click(
         };
         aim.prompts.clear();
         aim.text = Some(match battle.check(grid, command) {
-            Ok(()) => format!("{style} | {chance}% hit | {} AP", sim::battle::ATTACK_AP),
+            Ok(()) => format!("{style} · {chance}% hit · {} AP", sim::battle::ATTACK_AP),
             Err(error) => explain(StepError::Battle(error)).to_string(),
         });
     }
@@ -3357,6 +3529,21 @@ fn mouse_click(
             None => None,
         };
     }
+    if !force_shot
+        && let Some(b) = sim.battle()
+        && let Some(order @ Command::AttackPart { .. }) = command_for_click(grid, b, cell)
+        && b.check(grid, order).is_ok()
+        && spare_crowd(
+            &mut asked,
+            &mut aim,
+            &sim,
+            &memory,
+            order,
+            buttons.just_pressed(SELECT),
+        )
+    {
+        return;
+    }
     if !force_shot && buttons.just_pressed(SELECT) {
         click_cell(&mut sim, cell);
     } else if !force_shot && (aim.text.is_none() || alt) {
@@ -3374,6 +3561,126 @@ mod tests {
     use sim::battle::Unit;
     use sim::prototype_map::{WATER_MAIN_AT, prototype_map};
     use sim::ranged::{CARBINE, shot_preview};
+
+    #[test]
+    fn a_shot_at_a_gas_tank_waits_for_a_second_click_only_when_civilians_are_seen() {
+        use sim::civilians::{Affiliation, Civilian, CivilianId};
+        use sim::grid::{Embedded, EmbeddedSystem, MapPart, Material, TileGridBuilder};
+        let at = |x| GridPos { x, y: 1, z: 0 };
+        let mut grid = TileGridBuilder::new(9, 3, 1);
+        let part = MapPart {
+            kind: PartKind::Prop,
+            material: Material::Metal,
+            owner: None,
+            hp: 1,
+            value: 0,
+            embedded: Some(Embedded {
+                system: EmbeddedSystem::GasTank,
+                owner: None,
+                value: 0,
+            }),
+        };
+        for x in 0..9 {
+            let floor = MapPart {
+                kind: PartKind::Floor,
+                embedded: None,
+                hp: 10,
+                ..part
+            };
+            grid.place(at(x), floor);
+        }
+        grid.place(at(5), part);
+        let units = vec![
+            Unit::new(UnitId(1), Side::Squad, at(1), 10, 10).with_weapon(CARBINE),
+            Unit::new(UnitId(2), Side::Enemy, at(8), 10, 1),
+        ];
+        let crowd = vec![Civilian::new(CivilianId(1), at(6), Affiliation::Public)];
+        let battle = Battle::with_civilians(units, crowd);
+        let sim = BattleSim::new(SimState::mission(grid.build(), 0, battle, 0));
+        let mut memory = FogMemory::default();
+        memory.visible.extend((1..=5).map(at));
+        let order = Command::TerrainShot {
+            unit: UnitId(1),
+            at: at(5),
+        };
+        let mut asked = None;
+        let mut waits = |memory: &FogMemory, order, click| {
+            let mut aim = ShotHover::default();
+            let waits = spare_crowd(&mut asked, &mut aim, &sim, memory, order, click);
+            assert_eq!(waits, aim.text.is_some_and(|t| t.contains("1 civilian in")));
+            waits
+        };
+        assert!(
+            !waits(&memory, order, true),
+            "a hidden civilian stays hidden"
+        );
+        memory.visible.insert(at(6));
+        assert!(!waits(&memory, order, false), "pointing asks nothing");
+        assert!(waits(&memory, order, true));
+        assert!(waits(&memory, order, false), "the question stays up");
+        assert!(!waits(&memory, order, true), "the second click goes ahead");
+        // Pointing elsewhere withdraws the question.
+        assert!(waits(&memory, order, true));
+        let elsewhere = Command::TerrainShot {
+            unit: UnitId(1),
+            at: at(4),
+        };
+        assert!(!waits(&memory, elsewhere, false));
+        assert!(waits(&memory, order, true));
+    }
+
+    #[test]
+    fn the_mission_panel_counts_harm_and_says_when_a_charge_blows() {
+        use sim::battle::Unit;
+        use sim::grid::TileGridBuilder;
+        let grid = || {
+            let mut grid = TileGridBuilder::new(6, 3, 1);
+            for y in 0..3 {
+                for x in 0..6 {
+                    let part = sim::grid::MapPart {
+                        kind: PartKind::Floor,
+                        material: sim::grid::Material::Concrete,
+                        owner: None,
+                        value: 0,
+                        hp: 5,
+                        embedded: None,
+                    };
+                    grid.place(GridPos { x, y, z: 0 }, part);
+                }
+            }
+            grid.build()
+        };
+        let agent = Unit::new(UnitId(1), Side::Squad, GridPos { x: 1, y: 1, z: 0 }, 10, 9);
+        let person = Civilian::new(
+            CivilianId(4),
+            GridPos { x: 2, y: 1, z: 0 },
+            Affiliation::Public,
+        );
+        let enemy = Unit::new(UnitId(9), Side::Enemy, GridPos { x: 5, y: 1, z: 0 }, 8, 1);
+        let battle = Battle::with_civilians(vec![agent, enemy], vec![person]);
+        let mut sim = BattleSim::new(SimState::mission(grid(), 1, battle, 0));
+        let line = |sim: &BattleSim| {
+            let report = mission_report(sim.state(), PROTOTYPE_CONTEXT);
+            harm_line(sim.state(), &report)
+        };
+        assert_eq!(line(&sim), None);
+        sim.send(Command::SubdueCivilian {
+            unit: UnitId(1),
+            civilian: CivilianId(4),
+        });
+        assert_eq!(sim.refusal(), None);
+        let harm = line(&sim).unwrap();
+        assert!(
+            harm.contains("1 by our hand") && !harm.contains("dead"),
+            "{harm}"
+        );
+
+        let battle = sim.battle().unwrap();
+        let now = battle.round_number();
+        let blows = |round| charge_line(battle, UnitId(1), round);
+        assert!(blows(now).contains("next round"));
+        assert!(blows(now - 1).contains("this round"));
+    }
 
     #[test]
     fn usher_hover_matches_the_order_and_preserves_civilian_status_and_fog() {
@@ -3600,9 +3907,9 @@ mod tests {
         .unwrap();
         let names = prototype_faction_names();
         let hint = shot_hint(preview, state.grid(), &names);
-        assert!(hint.contains("35% hit | 2 AP"));
-        assert!(hint.contains("wall | 4 HP | Market owner"));
-        assert!(hint.contains("water main | Watershed Conservancy"));
+        assert!(hint.contains("35% hit · 2 AP"));
+        assert!(hint.contains("wall · 4 HP · Market owner"));
+        assert!(hint.contains("water main · Watershed Conservancy"));
 
         let mut app = App::new();
         app.init_resource::<Time>()

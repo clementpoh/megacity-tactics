@@ -21,6 +21,8 @@ pub(super) struct Pending {
     pub combat_cues: Vec<CombatCue>,
     pub knockdowns: BTreeSet<UnitId>,
     pub crossing: Option<UnitId>,
+    /// What an enemy just did in sight of the squad, for the camera to follow.
+    pub action: Option<GridPos>,
     pub callouts: Vec<super::callouts::Callout>,
 }
 

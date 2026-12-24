@@ -1649,3 +1649,102 @@ fn two_taps_standalone_marks_the_lift_and_traces_from_the_agent_menu() {
         sim::replay::state_hash(sim.state())
     );
 }
+
+/// S1 beside a wall at (2, 1), perhaps with a civilian by it.
+fn charge_beside(civilian: Option<GridPos>) -> App {
+    use sim::battle::{Battle, Side, Unit};
+    use sim::civilians::{Affiliation, Civilian, CivilianId};
+    use sim::equipment::{Belt, Loadout};
+    use sim::grid::{Material, PartKind, TileGridBuilder};
+    use sim::turn::UnitId;
+    let mut grid = TileGridBuilder::new(9, 7, 1);
+    let part = |kind, hp| sim::grid::MapPart {
+        kind,
+        material: Material::Concrete,
+        owner: None,
+        hp,
+        value: 0,
+        embedded: None,
+    };
+    for x in 0..9 {
+        for y in 0..7 {
+            grid.place(pos(x, y), part(PartKind::Floor, 10));
+        }
+    }
+    grid.place(pos(2, 1), part(PartKind::Wall, 20));
+    let kit = Loadout {
+        belt: [Belt::BreachingCharge, Belt::None],
+        ..Loadout::default()
+    };
+    let units = vec![
+        Unit::new(UnitId(1), Side::Squad, pos(2, 2), 10, 10).with_loadout(kit),
+        Unit::new(UnitId(10), Side::Enemy, pos(8, 6), 1, 4),
+    ];
+    let crowd = civilian
+        .map(|at| Civilian::new(CivilianId(1), at, Affiliation::Public))
+        .into_iter()
+        .collect();
+    let battle = Battle::with_civilians(units, crowd);
+    battle_with(sim::replay::SimState::mission(grid.build(), 1, battle, 0))
+}
+
+/// Open the actions for the wall to the north and move down to the charge.
+fn choose_charge(app: &mut App) {
+    press(app, KeyCode::Enter);
+    for key in [
+        KeyCode::ArrowUp,
+        KeyCode::ArrowLeft,
+        KeyCode::ArrowDown,
+        KeyCode::ArrowRight,
+    ] {
+        press(app, key);
+        press(app, KeyCode::Enter);
+        if shows(app, "Place breaching charge") {
+            return;
+        }
+        press(app, KeyCode::Escape);
+        let back = match key {
+            KeyCode::ArrowUp => KeyCode::ArrowDown,
+            KeyCode::ArrowDown => KeyCode::ArrowUp,
+            KeyCode::ArrowLeft => KeyCode::ArrowRight,
+            _ => KeyCode::ArrowLeft,
+        };
+        press(app, back);
+    }
+    panic!("no charge on offer beside the agent");
+}
+
+#[test]
+fn a_blast_that_would_hit_civilians_asks_for_a_second_click() {
+    let name = "Place breaching charge";
+    let placed = |app: &App| {
+        let sim = app.world().resource::<BattleSim>();
+        sim.battle().unwrap().charges().len()
+    };
+    let click = |app: &mut App| {
+        hover_button(app, name);
+        left(app);
+    };
+
+    let mut clear = charge_beside(None);
+    choose_charge(&mut clear);
+    click(&mut clear);
+    assert_eq!(placed(&clear), 1, "nobody at risk, so one click is enough");
+
+    let mut app = charge_beside(Some(pos(3, 1)));
+    choose_charge(&mut app);
+    assert!(!shows(&mut app, "Confirm?"));
+    click(&mut app);
+    assert_eq!(placed(&app), 0);
+    assert!(app.world().resource::<BattleSim>().log().is_empty());
+    assert!(shows(&mut app, "Confirm?"));
+    assert!(shows(&mut app, "1 civilian in the blast"));
+    // Looking at another action withdraws the question.
+    press(&mut app, KeyCode::ArrowUp);
+    press(&mut app, KeyCode::ArrowDown);
+    assert!(!shows(&mut app, "Confirm?"));
+    click(&mut app);
+    assert_eq!(placed(&app), 0);
+    click(&mut app);
+    assert_eq!(placed(&app), 1);
+}
