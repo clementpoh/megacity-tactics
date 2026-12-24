@@ -1,6 +1,6 @@
 # 0016: Research structure: an evidence-driven web with revelation case boards
 
-- Status: accepted for the evidence web, starting projects, sharing and the archive; the revelation case boards are proposed until playtesting (see Decision)
+- Status: accepted for the evidence web, starting projects, sharing and the archive; the revelation case boards are playable and stay proposed until playtesting (see Decision)
 - Date: 2026-12-12
 
 ## Context
@@ -19,7 +19,7 @@ Clement chose a middle path on 2026-12-12:
 
 - **Day-to-day research is the web (option 2).** Conventional gear is mostly acquired by licence, trade or theft, with short lab work to reverse-engineer or upgrade it. Every unknown project needs a recovered item and costs exposure and the sleeper's attention. Every hybrid project has one conventional parent and one unknown parent, and gives new verbs rather than bigger numbers. The archive is a linear spine of 3 or 4 cipher stages.
 - **Research is open from day one.** Clement asked (2026-12-12) that the lab have work before any evidence or faction deal: the agency has its own human starting projects (placeholders: forensics, cordon kit, lean composites, signals, home-built charges, the first cipher stage) that cost only time and money and can parent hybrids.
-- **Proposed, not yet decided: the three revelations that gate the acts as case boards (option 3, small).** Not built, and not accepted until playtesting shows they do not stall players. Until then the acts are gated by the research and events that the web already provides (see open-questions.md). The one source, the Wellspring link and what happened outside are each a board of about 5 to 8 slots. Correct links fill it and advance the act; wrong links are false leads that cost time and exposure and can start a bad mission. Each slot accepts 2 or 3 pieces of evidence, and calendar anchors drop key clues as a backstop.
+- **Proposed, not yet decided: the three revelations that gate the acts as case boards (option 3, small).** Built on 2026-12-24 ([how they work](#implementation-note-2026-12-24-case-boards)), and not accepted until playtesting shows they do not stall players. The one source, the Wellspring link and what happened outside are each a board of about 5 to 8 slots. Correct links fill it and advance the act; wrong links are false leads that cost time and exposure and can start a bad mission. Each slot accepts 2 or 3 pieces of evidence, and calendar anchors drop key clues as a backstop.
 - **Sharing:** any finished project can be given to a faction for money or standing; the faction learns part of the truth, gains the tech and may sell it on (spread).
 
 The details are in [Story](../design/narrative/story.md#research-structure), "Research structure". The project count (about 40), board size, gear families and hybrid examples are placeholders.
@@ -54,7 +54,6 @@ The projects are listed in [Technology by creature](../design/research.md#techno
 - If the case boards are adopted, most of their flavour lands on the story moments, for a fraction of their design work (a rough guess, not measured).
 - The open question of what gates the acts leans further toward research; the anchors' clue drops are what stop stalling, and need playtesting.
 - Investigation sites now supply evidence for the first study.
-- If the case boards are adopted, they need their own UI (slots, links, half-finished threads) and rules for limiting links.
 - The wider research web remains a proposal, apart from the projects below.
 
 ## Implementation note (2026-12-24): research that leads to gear
@@ -74,6 +73,23 @@ Clement agreed to build human research from day one and technology from captured
 **Live findings are built** for the Window, Silt, Stoker and Vatborn, with the [price and effects in ADR 0027](0027-unconscious-bleeding-out-and-captives.md#watching-a-creature-alive).
 
 The Stoker's Heat cell and the Vatborn's Muscle grafts are not built, because their human halves (C4 and C8) start from items that the Bureau cannot get yet. S1, S2 and S5 wait for evidence and belt items.
+
+## Implementation note (2026-12-24): case boards
+
+Clement agreed to build the boards. [Case boards](../design/research.md#case-boards) describes play. This record left these points open, and the choices are open to review:
+
+- **Five questions to a board, one board at a time.** The next act's board stays out of sight until the current one is finished. Evidence for it can arrive early and waits with the rest.
+- **Winning an Investigation brings home a document and winning a Rescue brings home somebody's account.** Each bears on a question that nothing on file can answer yet, so no clue is wasted. Finished creature studies, the live Stoker finding, the Early Ward screening and the records stack under headquarters count too.
+- **The evidence office checks one link a day, free of charge.** No room has to be restored. A pair that failed cannot be tried again.
+- **A false lead costs 1 lab exposure and 5 spread** in the district the evidence came from. The spread is the price that matters today, because exposure has no effect of its own yet.
+- **Every 30th day the post brings a missing document.** This stands in for the calendar anchors, which are not built.
+- **A finished board begins the next act and makes later wins count for more.** Investigation and Containment wins clear 3 more spread for each finished board. No enemy, case or project waits for an act yet.
+- **The screen never hints that the right evidence is already on file.**
+- **A finished board shows two signed accounts and one fact that fits neither,** following [ADR 0051](0051-unexplained-horror.md). The act 2 board stops at the Wellspring. What the dome is for stays with the archive.
+
+Two parts of the proposal are not built. A false lead does not send the squad on a bad mission, and Forensics does not flag false leads.
+
+Alternatives: charging funds for a check would punish the players who are already short of money. Handing out documents at random would leave some campaigns with several answers to one question and none to another.
 
 ## Phase 4C.2 — heat organ study
 

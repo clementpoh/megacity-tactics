@@ -32,6 +32,7 @@ Context for AI coding agents (Claude Code, Codex and others) working in this rep
 | `crates/sim/src/silt.rs`, `windows.rs` | Silt (ADR 0020) and Windows (ADR 0021). Their rules run in `battle.rs`; these modules hold helpers and constants. |
 | `crates/sim/src/objectives.rs` | The six contracts (combat, rescue, investigation, containment, infiltration, evacuation) and their progress (ADR 0034). |
 | `crates/sim/src/projects.rs`, `city/web.rs` | The research web (ADR 0016): each project's cost, parents and effect, and the campaign's orders, samples and stores. `battle/insight.rs` is what finished studies show in the field. |
+| `crates/sim/src/boards.rs`, `city/casework.rs` | The three revelation case boards (ADR 0016): questions, evidence and the link being checked. Their words are in `city/hud/files/board.rs` in the game. |
 | `crates/sim/src/scrutiny.rs`, `results.rs` | Mission scrutiny, the press threshold and witness and injury prices (ADR 0012, 0035, 0038); the mission report with per-faction collateral and standing. |
 | `crates/sim/src/city.rs` | The campaign (ADR 0015, 0033, 0038): districts, incidents and deadlines, funding, standing, filing choices, the day clock. Tunables such as `SURGE_INTERVAL` and `VICTORY_PAYMENT` live here. |
 | `crates/sim/src/city/captives.rs` | Captives after the mission (ADR 0027): owners, Containment places, and keeping, returning, ransoming or selling each one. |
@@ -108,6 +109,7 @@ The prototype mission milestone is done: a 3D grid, a squad of 4 with AP carryov
 4. The connected Morning Shift opening, squad selection for one to six ready agents, recovery and growth, office restoration and campaign saves (ADR 0033, 0034, 0037).
 5. Shot modes, Guard and read-only forecasts for targeting (ADR 0040).
 6. Research that leads to gear: human projects from day one, creature studies and the technology they combine into (ADR 0016).
+7. A case board for each act, answered with evidence from the field (ADR 0016).
 
 `docs/design/implemented.md` is the authoritative list of what is built. Out of scope for now: research beyond the projects in `docs/design/research.md` under "What you can research" and the Returnees studies, backpacks, dropped gear and equipment repair (main weapon, secondary, armour and two belt slots are built), collapse, mental exposure, real-time city play, outposts and staff, and more than 2 or 3 surface types.
 
