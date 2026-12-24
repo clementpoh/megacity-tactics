@@ -142,17 +142,7 @@ pub(super) fn section_light(
     }
 }
 pub(crate) fn section_sun(site: sim::sites::Location) -> (Color, f32) {
-    use sim::sites::Architecture::*;
-    if let Some(mood) = Mood::of(site) {
-        return mood.sun;
-    }
-    match site.area().architecture() {
-        Garden if site.area() == sim::sites::Area::Glasshouse => {
-            (Color::srgb(1., 0.923, 0.77), 13800.)
-        }
-        Garden => (Color::srgb(0.92, 1., 0.85), 9480.),
-        _ => (Color::srgb(1., 0.93, 0.81), 10500.),
-    }
+    Mood::of(site).sun
 }
 const FILL: f32 = 300.;
 const REFLECTION: f32 = 960.;
@@ -170,7 +160,7 @@ fn daylight_haze() -> DistanceFog {
 
 /// Light for one kind of address. Fill and reflections drop so the main source
 /// sets the contrast: lamps below ground, late sun in the flats, noon in the
-/// markets. Other addresses keep the Canopy settings.
+/// markets. Civic halls, works and gardens stay the brightest.
 #[derive(Clone, Copy)]
 struct Mood {
     sun: (Color, f32),
@@ -183,7 +173,7 @@ struct Mood {
 }
 
 impl Mood {
-    fn of(site: sim::sites::Location) -> Option<Self> {
+    fn of(site: sim::sites::Location) -> Self {
         use sim::sites::{Architecture, Area};
         let shaft = Self {
             sun: (Color::srgb(0.62, 0.76, 1.), 1500.),
@@ -204,7 +194,15 @@ impl Mood {
             exposure: 0.,
             saturation: 0.98,
         };
-        Some(match site.area().architecture() {
+        let hall = Self {
+            sun: (Color::srgb(1., 0.93, 0.81), 9900.),
+            fill: 175.,
+            reflection: 560.,
+            haze: Color::srgba(0.60, 0.79, 0.85, 0.18),
+            reach: (8., 60.),
+            grade: day,
+        };
+        match site.area().architecture() {
             // Pax keeps its cells evenly lit, with nowhere to hide.
             _ if site.area() == Area::Detention => Self {
                 sun: (Color::srgb(0.80, 0.88, 1.), 2300.),
@@ -229,8 +227,23 @@ impl Mood {
                 reach: (8., 60.),
                 grade: day,
             },
-            _ => return None,
-        })
+            Architecture::Garden if site.area() == Area::Glasshouse => Self {
+                sun: (Color::srgb(1., 0.923, 0.77), 12600.),
+                ..hall
+            },
+            Architecture::Garden => Self {
+                sun: (Color::srgb(0.92, 1., 0.85), 9000.),
+                ..hall
+            },
+            // Dark steel decks need more fill to stay readable.
+            Architecture::Works => Self {
+                sun: (hall.sun.0, 10500.),
+                fill: 255.,
+                reflection: 840.,
+                ..hall
+            },
+            Architecture::Civic => hall,
+        }
     }
 
     fn haze(&self, focus: f32) -> DistanceFog {
@@ -315,7 +328,7 @@ pub(super) fn section_mood(
     let mood = sim
         .filter(|_| paused.is_none())
         .and_then(|s| s.location())
-        .and_then(Mood::of);
+        .map(Mood::of);
     let mut changed = false;
     for (camera, pose, mut fog, reflections, graded) in &mut cameras {
         if mood.is_none() && graded.is_none() {
@@ -579,7 +592,9 @@ mod tests {
         };
         let canopy = (12., false, FILL);
         app.update();
-        assert_eq!(state(&app), canopy);
+        let (start, bloom, fill) = state(&app);
+        assert!(start > canopy.0 && bloom && fill < FILL);
+        let bright = fill;
 
         app.world_mut()
             .resource_mut::<BattleSim>()
@@ -587,7 +602,7 @@ mod tests {
         app.update();
         let (start, bloom, fill) = state(&app);
         assert!(start > framed(&pose), "haze starts beyond the squad");
-        assert!(bloom && fill < FILL);
+        assert!(bloom && fill != bright);
 
         // Straight from one lit address to another, without a pause between.
         let grade = |app: &App| *app.world().get::<Graded>(camera).unwrap();
@@ -606,12 +621,17 @@ mod tests {
     }
 
     #[test]
-    fn basements_homes_and_markets_have_a_mood_and_the_rest_do_not() {
-        use sim::sites::Architecture::{Arcade, Residential};
-        for site in sim::sites::Building::all().flat_map(sim::sites::Building::locations) {
-            let lit =
-                site.floor() < 0 || matches!(site.area().architecture(), Residential | Arcade);
-            assert_eq!(Mood::of(site).is_some(), lit, "{site:?}");
+    fn only_basements_are_darker_than_the_homes() {
+        use sim::sites::Architecture::Residential;
+        let sites = || sim::sites::Building::all().flat_map(sim::sites::Building::locations);
+        let home = sites()
+            .find(|s| s.area().architecture() == Residential)
+            .map(|s| Mood::of(s).sun.1)
+            .unwrap();
+        for site in sites() {
+            let sun = Mood::of(site).sun.1;
+            let below = site.floor() < 0 || site.area() == sim::sites::Area::Detention;
+            assert_eq!(sun < home, below, "{site:?}");
         }
     }
 
