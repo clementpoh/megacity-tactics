@@ -1,5 +1,5 @@
 //! Renders the equipment sheet, or the gear in a fight, to check the layout by eye:
-//!   cargo run -p megacity-tactics --example loadout_scene -- <output-dir> [city|battle|belt] [width height scale]
+//!   cargo run -p megacity-tactics --example loadout_scene -- <output-dir> [city|battle|belt|drop] [width height scale]
 
 use bevy::camera::RenderTarget;
 use bevy::prelude::*;
@@ -49,6 +49,22 @@ fn scene(lead: (u16, u16)) -> SimState {
     SimState::mission(prototype_map(), 3, Battle::new(units), 0)
 }
 
+/// An agent beside an armed enemy who is nearly down.
+fn dropped() -> SimState {
+    let agent = |id, x, y, loadout| {
+        Unit::with_facing(UnitId(id), Side::Squad, at(x, y), 10, 20, Facing::East)
+            .with_loadout(loadout)
+    };
+    let units = vec![
+        agent(1, 11, 13, Loadout::default()),
+        agent(2, 8, 14, Loadout::default()),
+        Unit::with_facing(UnitId(11), Side::Enemy, at(12, 13), 4, 1, Facing::West)
+            .with_weapon(sim::ranged::MARKSMAN_RIFLE),
+        Unit::with_facing(UnitId(12), Side::Enemy, at(22, 1), 8, 1, Facing::West),
+    ];
+    SimState::mission(prototype_map(), 3, Battle::new(units).with_salvage(), 0)
+}
+
 fn main() {
     let mut args = std::env::args().skip(1);
     let out = args.next().unwrap_or_else(|| ".".into());
@@ -75,6 +91,7 @@ fn main() {
         state: match mode.as_str() {
             "city" => prototype_state(),
             "belt" => scene((10, 12)),
+            "drop" => dropped(),
             _ => scene((8, 13)),
         },
         enemy_delay: std::time::Duration::from_millis(100),
@@ -87,6 +104,8 @@ fn main() {
             .add_plugins(megacity_tactics::city::CityPlugin);
         megacity_tactics::saves::install(&mut app, save).expect("a new campaign");
         app.add_systems(PreUpdate, drive_city.after(bevy::input::InputSystems));
+    } else if mode == "drop" {
+        app.add_systems(PreUpdate, drive_drop.after(bevy::input::InputSystems));
     } else if mode == "belt" {
         app.add_systems(PreUpdate, drive_belt.after(bevy::input::InputSystems));
     } else {
@@ -292,6 +311,74 @@ fn drive_belt(
     window.set_cursor_position(camera.world_to_viewport(eye, point).ok());
     mouse.reset_all();
     if *frame == 65 || *frame == 60 + 16 * 6 + 5 {
+        mouse.press(MouseButton::Right);
+    }
+    if play(
+        *frame,
+        &steps,
+        &mut keys,
+        &mut commands,
+        (&canvas.0, &out.0),
+    ) {
+        exit.write(AppExit::Success);
+    }
+}
+
+/// Knock the enemy down for good, then swap guns with what they dropped.
+#[allow(clippy::too_many_arguments)]
+fn drive_drop(
+    mut frame: Local<u32>,
+    mut commands: Commands,
+    (canvas, out): (Res<Canvas>, Res<Out>),
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    mut mouse: ResMut<ButtonInput<MouseButton>>,
+    mut sim: ResMut<BattleSim>,
+    mut windows: Query<&mut Window>,
+    cameras: Query<(&Camera, &GlobalTransform), With<Camera3d>>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    use KeyCode::*;
+    *frame += 1;
+    let (Ok(mut window), Ok((camera, eye))) = (windows.single_mut(), cameras.single()) else {
+        return;
+    };
+    if *frame == 50 {
+        if sim.battle().is_some_and(|b| b.active() != Some(UnitId(1))) {
+            sim.send(Command::EndTurn);
+        }
+        sim.send(Command::Attack {
+            unit: UnitId(1),
+            target: UnitId(11),
+        });
+    }
+    let steps = [
+        (F24, None),
+        (F24, None),
+        (F24, None),
+        (F24, None),
+        (F24, None),
+        (F24, None),
+        (F24, None),
+        (F24, None),
+        (F24, None),
+        (F24, None),
+        (F24, None),
+        (F24, Some("1-dropped")),
+        (F24, Some("2-menu")),
+        (ArrowDown, Some("3-take")),
+        (Enter, None),
+        (F24, Some("4-taken")),
+        (KeyQ, None),
+        (KeyQ, None),
+        (KeyQ, None),
+        (KeyQ, None),
+        (F24, Some("5-behind")),
+    ];
+    let storey = sim.storey();
+    let point = storey.centre(at(12, 13)).with_y(storey.floor(0));
+    window.set_cursor_position(camera.world_to_viewport(eye, point).ok());
+    mouse.reset_all();
+    if *frame == 60 + 16 * 12 + 5 {
         mouse.press(MouseButton::Right);
     }
     if play(

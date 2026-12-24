@@ -19,6 +19,7 @@ fn report(damage: u32) -> MissionReport {
     };
     MissionReport {
         assistance: vec![],
+        gear: None,
         captives: vec![],
         encounters: Default::default(),
         field: None,

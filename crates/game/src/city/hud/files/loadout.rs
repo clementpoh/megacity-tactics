@@ -1,36 +1,15 @@
 //! One agent's equipment (ADR 0024): the agent, a frame for each slot and the cards that fit
 //! the open one. An item that waits for research is not listed.
 use super::*;
+pub(super) use crate::symbols::item_name as name;
 use sim::{
     battle::{ATTACK_AP, ATTACK_DAMAGE, PLACE_AP, SUBDUE_AP, SUBDUE_DAMAGE, THROW_AP, THROW_RANGE},
     city::Supply,
     civilians::{GUNFIRE_RADIUS, MUFFLED_RADIUS},
-    equipment::{
-        Armour, BULK_STEP, Belt, Item, Loadout, MainWeapon, Pouch, Secondary, Slot, UNARMED_DAMAGE,
-    },
+    equipment::{Armour, BULK_STEP, Belt, Item, Loadout, Pouch, Secondary, Slot, UNARMED_DAMAGE},
     grid::{CHARGE_BLAST, STEAM_ROUNDS},
     ranged::Weapon,
 };
-
-pub(super) fn name(item: Item) -> &'static str {
-    match item {
-        Item::Main(MainWeapon::Carbine) => "Carbine",
-        Item::Main(MainWeapon::MarksmanRifle) => "Marksman rifle",
-        Item::Secondary(Secondary::Knife) => "Knife",
-        Item::Secondary(Secondary::Baton) => "Stun baton",
-        Item::Secondary(Secondary::Pistol) => "Pistol",
-        Item::Secondary(Secondary::SuppressedPistol) => "Suppressed pistol",
-        Item::Armour(Armour::None) => "No armour",
-        Item::Armour(Armour::Vest) => "Vest",
-        Item::Armour(Armour::Plate) => "Plate armour",
-        Item::Armour(Armour::Composite) => "Composite vest",
-        Item::Armour(Armour::SealedSuit) => "Sealed suit",
-        Item::Armour(Armour::BulwarkPlate) => "Bulwark plate",
-        Item::Belt(_, Belt::None) => "Empty",
-        Item::Belt(_, Belt::SteamCanister) => "Steam canister",
-        Item::Belt(_, Belt::BreachingCharge) => "Breaching charge",
-    }
-}
 
 fn gun(w: Weapon) -> String {
     let sound = if w.suppressed {
@@ -158,7 +137,7 @@ fn facts(item: Item) -> Vec<(&'static str, String)> {
 }
 
 /// What changes if `new` takes the place of `old`.
-fn difference(old: Item, new: Item) -> Vec<String> {
+pub(crate) fn difference(old: Item, new: Item) -> Vec<String> {
     facts(old)
         .into_iter()
         .zip(facts(new))
@@ -569,6 +548,7 @@ impl Layout {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sim::equipment::MainWeapon;
 
     #[test]
     fn items_in_a_slot_can_be_compared_line_by_line() {

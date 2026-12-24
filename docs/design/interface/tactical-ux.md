@@ -27,7 +27,7 @@ This page covers what the player sees before and after an action. Check the [rul
 - **Shot preview on hover** (ADRs 0023 and 0040). Show hit chance, damage, AP and what a miss can hit. Click an enemy to compare actions. Shift-click still acts directly on a visible wall or prop.
 - **Combat log** from the sim's event list (`sim::events`, `combat_log.rs`): the last 6 lines, L to expand, [ and ] to page.
 - **Facing arc** of the active unit (ADR 0019); Q and E turn it for half an AP.
-- **Fog of war** (ADR 0013): enemies out of sight are hidden, seen terrain is remembered.
+- **Fog of war** (ADR 0013): enemies out of sight are hidden. Seen terrain, bodies and dropped gear are remembered.
 - **HUD panels:** turn order, AP, refusal reasons, scrutiny, press clock and witnesses; Delay, End turn, Focus, Help and Log buttons; a legend.
 - **Camera** supports pan, zoom and rotation. See [camera focus](#camera-focus) for agents and objectives.
 - **Local controls** have cyan crosses. Hover for the action and AP cost. Use F alongside the control or X on a stair or lift pad. The view follows the agent between floors. Hover over an entrance object or initial objective position in sight to inspect what was left behind.

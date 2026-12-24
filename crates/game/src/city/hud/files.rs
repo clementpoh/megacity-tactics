@@ -15,6 +15,7 @@ use captives::case_sign;
 pub(in crate::city) use captives::live_finding;
 pub use catalogue::Bookmarks;
 pub(in crate::city) use catalogue::{Topic, adjacent_topic};
+pub(crate) use loadout::difference;
 pub(in crate::city) use loadout::{Rack, step};
 use sim::{battle::Outcome, sites::Area};
 
@@ -244,6 +245,14 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
         VatbornCatalogued => "U3 · Vatborn tissue. The grafts predate the breach. House Amarant has been growing these creatures from harvested horror tissue.".into(),
         HeatOrganRecovered(_) => "The recovery team sealed a sample of heat organ tissue. It is still warm. Open HQ to commission a laboratory study. Until then, two agents must see a Stoker together to identify the organ.".into(),
         HeatOrganCatalogued => "The organ generates heat without fuel. We have circulated its anatomy to every team. One observer can now identify it. The engineers are looking into a power source of our own.".into(),
+        GearLost { item, count } => format!(
+            "{} did not come back. We have struck it from the inventory, and research or the next mission is the only way to replace it.",
+            crate::results::counted(item, count)
+        ),
+        GearRecovered { item, count } => format!(
+            "The recovery team signed in {}. It is on the shelf now. Press the Equipment key in an agent's file to issue it.",
+            crate::results::counted(item, count)
+        ),
         CaptivesTaken { count } => format!(
             "{} brought in alive and under guard. Tell us who stays, who goes back and who is worth a price. Open Captives at HQ to decide.",
             if count == 1 { "One captive".into() } else { format!("{count} captives") }
@@ -1140,6 +1149,9 @@ impl Layout {
         let desk = |name: &str| (name.into(), Some(Mark::Crest(Crest::Bureau)));
         let ((from, crest), stamp) = match event {
             Some(PatrolsEquipped(_)) => (desk("Field intelligence"), "WARNING"),
+            Some(GearLost { .. }) => (desk("Bureau stores"), "WRITTEN OFF"),
+            Some(GearRecovered { .. }) => (desk("Bureau stores"), "RECEIVED"),
+            Some(Reissued { .. }) => (desk("Bureau stores"), "ISSUED"),
             Some(TeamSent(order)) => (house(order.faction), "DEPLOYED"),
             Some(IncidentOpened {
                 location,

@@ -15,6 +15,7 @@ pub(crate) mod fittings;
 mod geometry;
 mod hub;
 mod hud;
+pub(crate) use hud::gear_difference;
 mod landmarks;
 mod motion;
 mod office;
@@ -1086,6 +1087,36 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
                 "Patrols now carry their employer's own gear, not just a street pistol".into()
             }
         },
+        CityEvent::GearLost { item, count } => {
+            format!(
+                "Lost in the field · {}",
+                crate::results::counted(item, count)
+            )
+        }
+        CityEvent::GearRecovered { item, count } => {
+            format!(
+                "New in the stores · {}",
+                crate::results::counted(item, count)
+            )
+        }
+        CityEvent::Reissued { agent, lost } => {
+            use crate::symbols::item_name;
+            let slot = c
+                .roster()
+                .members()
+                .iter()
+                .find(|m| m.soldier.id == agent)
+                .map(|m| m.loadout.item(lost.slot()));
+            let now = match slot {
+                Some(item) if !item.is_empty() => item_name(item).to_lowercase(),
+                _ => "nothing in that slot".into(),
+            };
+            format!(
+                "{} is back to {now}. The stores have no {} to spare.",
+                agent.name(),
+                item_name(lost).to_lowercase()
+            )
+        }
         CityEvent::SpecimenFiled(choice) => match choice {
             sim::city::SpecimenChoice::Return => format!(
                 "Vatborn returned · +{} funds · Amarant {:+}",
@@ -2512,6 +2543,18 @@ mod tests {
         assert_eq!(campaign(&app).day(), after.day() + 1);
     }
 
+    /// Before version 39 no mission recorded what became of the gear.
+    fn before_salvage(journal: &mut serde_json::Value) {
+        match journal {
+            serde_json::Value::Object(fields) => {
+                fields.remove("salvage");
+                fields.values_mut().for_each(before_salvage);
+            }
+            serde_json::Value::Array(items) => items.iter_mut().for_each(before_salvage),
+            _ => {}
+        }
+    }
+
     /// Load `path` as a fresh game would.
     fn reopened(path: &std::path::Path) -> App {
         let mut app = city_app();
@@ -2583,6 +2626,7 @@ mod tests {
         // Until somebody asks, this is an ordinary version 36 save.
         let mut plain: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        before_salvage(&mut plain);
         plain["version"] = 36.into();
         let v36 = dir.path().join("v36.json");
         std::fs::write(&v36, plain.to_string()).unwrap();
@@ -2629,6 +2673,7 @@ mod tests {
         let old = dir.path().join("old.json");
         let mut journal: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        before_salvage(&mut journal);
         journal["version"] = 36.into();
         std::fs::write(&old, journal.to_string()).unwrap();
         assert!(crate::saves::install(&mut city_app(), old).is_err());
