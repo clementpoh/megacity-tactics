@@ -11,6 +11,91 @@ use sim::{
 };
 use std::collections::BTreeSet;
 
+/// Whoever acts first stands deepest in the site, and few agents touch.
+fn assert_spread(site: Location, size: usize, mut plan: sim::city::MissionPlan) {
+    let members = plan.lineup.expect("selected").members();
+    let mut slots = [None; 6];
+    for (slot, member) in slots.iter_mut().zip(members).take(size) {
+        *slot = Some(member);
+    }
+    plan.lineup = sim::soldiers::Lineup::checked(slots);
+    let state = plan.start();
+    let b = state.battle().expect("mission");
+    let mut squad: Vec<_> = b
+        .units()
+        .filter(|u| u.side() == sim::battle::Side::Squad)
+        .collect();
+    assert_eq!(squad.len(), size);
+    squad.sort_by_key(|u| (std::cmp::Reverse(u.initiative()), u.id()));
+    // The front section of Market hall opens to the east, every other section to the south.
+    let market = site.area() == Area::Market && site.wing() == Wing::Front;
+    let depth = |p: GridPos| if market { p.x } else { p.y };
+    let mut touching = 0;
+    for (i, u) in squad.iter().enumerate() {
+        for ahead in &squad[..i] {
+            let (p, q) = (u.pos(), ahead.pos());
+            assert!(depth(q) >= depth(p), "{site:?} {q:?} is behind {p:?}");
+            touching += usize::from(p.x.abs_diff(q.x).max(p.y.abs_diff(q.y)) < 2);
+        }
+    }
+    // The packed block had 6 touching pairs of four agents and 11 of six. A few narrow
+    // lobbies still have to put two or three people side by side.
+    assert!(
+        touching <= if size == 4 { 2 } else { 3 },
+        "{site:?} {touching}"
+    );
+}
+
+#[test]
+fn a_quicker_agent_takes_the_front_whatever_their_seat() {
+    use sim::soldiers::Lineup;
+    let (mut campaign, _) = Campaign::prototype();
+    let district = campaign
+        .districts()
+        .iter()
+        .find(|d| campaign.incident(d.id).is_some())
+        .expect("case")
+        .id;
+    let mut plan = campaign.launch(district).expect("four ready");
+    let mut slots = [None; 6];
+    for (slot, member) in slots.iter_mut().zip(plan.lineup.expect("squad").members()) {
+        *slot = Some(member);
+    }
+    // Seat 4 is the slowest. Four points of Reflex take it from 6 to 10, past seat 1.
+    if let Some(last) = &mut slots[3] {
+        last.reflex = 4;
+    }
+    plan.lineup = Lineup::checked(slots);
+    let at = |plan: sim::city::MissionPlan, seat| {
+        let state = plan.start();
+        let b = state.battle().expect("mission");
+        b.unit(UnitId(seat)).expect("seat").pos()
+    };
+    let front = at(plan, 4);
+    slots[3] = slots[3].map(|s| sim::soldiers::Soldier { reflex: 0, ..s });
+    plan.lineup = Lineup::checked(slots);
+    assert_eq!(front, at(plan, 1), "the first to act takes the first post");
+    assert_ne!(front, at(plan, 4));
+
+    // Missions recorded before this rule keep the packed block.
+    let old = campaign.recall_spread().expect("under way");
+    let lead = at(old, 1);
+    assert_eq!(
+        at(old, 2),
+        GridPos {
+            x: lead.x + 1,
+            ..lead
+        }
+    );
+    assert_eq!(
+        at(old, 3),
+        GridPos {
+            y: lead.y + 1,
+            ..lead
+        }
+    );
+}
+
 #[test]
 fn six_agents_have_clear_starting_positions_in_every_section() {
     let (mut campaign, _) = Campaign::prototype();
@@ -43,12 +128,11 @@ fn six_agents_have_clear_starting_positions_in_every_section() {
             assert_eq!(agent.soldier(), plan.lineup.expect("selected").at(id));
             let p = agent.pos();
             assert!(is_standable(grid, p), "{site:?} blocked {p:?}");
-            if seat > 4 {
-                let ahead = b.unit(UnitId(seat - 4)).expect("first row").pos();
-                assert_eq!(GridPos { y: p.y + 1, ..p }, ahead);
-                assert!(!grid.is_exit(p) && grid.surface(p).is_none() && grid.fixture(p).is_none());
-                assert!(!b.objective().markers(b).contains(&p));
-            }
+            assert!(!grid.is_exit(p) && grid.surface(p).is_none() && grid.fixture(p).is_none());
+            assert!(!b.objective().markers(b).contains(&p));
+        }
+        for size in [4, 6] {
+            assert_spread(site, size, plan);
         }
     }
 }

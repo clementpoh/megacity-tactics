@@ -10,6 +10,19 @@ The navigation and economy reports run from the latest retest back to the origin
 - **2026-12-21** · [Squad size study](#four-five-or-six-agents) · [Rescue and evacuation](#rescue-and-evacuation-retest-on-2026-12-21) · [Infiltration](#infiltration-return-trips-on-2026-12-21) · [Exits and search](#exit-and-search-retest-on-2026-12-21)
 - **2026-12-20** · [Pacing](#campaign-pacing-trials-on-2026-12-20) · [Pressure](#historical-campaign-pressure-run-on-2026-12-20) · [Baseline](#historical-baseline-on-2026-12-20)
 
+## Starting in pairs on 2026-12-24
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The rule](../soldiers.md#deployment-size)
+
+Seeds 1–20 ran for 25 days each with the current pacing, 20 × 4 = 80 campaigns that took cases in each group.
+
+| | Wins | Defeats | Defeat rate | Agents dead | Stalls |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Packed block (`pre-spread`) | 1,666 | 256 | 256 / 1,922 = 13.3% | 167 | 57 |
+| Spaced pairs, fastest in front (`team`) | 1,654 | 284 | 284 / 1,938 = 14.7% | 183 | 37 |
+
+**No clear change in difficulty.** The gap is 1.3 points, and one standard error is about 1.1, so it could be chance or a small real cost of starting further forward. The script does not use cover or formation, so it cannot say how the new start feels.
+
 ## Staff and outposts on 2026-12-24
 
 [Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../campaign.md#staff-and-outposts)

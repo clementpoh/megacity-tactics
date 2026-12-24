@@ -211,8 +211,15 @@ impl SimState {
     }
 
     pub(crate) fn deploy(&mut self, lineup: crate::soldiers::Lineup) {
+        self.deploy_as(lineup, false);
+    }
+    /// `spread` stands the squad in pairs by turn order instead of the map's packed block.
+    pub(crate) fn deploy_as(&mut self, lineup: crate::soldiers::Lineup, spread: bool) {
         if let Some(b) = &mut self.battle {
             b.deploy(lineup);
+            if spread {
+                b.spread_squad(&self.grid);
+            }
             // City missions install their roster after the map's anonymous battle.
             b.scout(&self.grid, None);
         }
