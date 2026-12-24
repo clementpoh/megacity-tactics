@@ -6,7 +6,7 @@ use Finish::*;
 use bevy::math::Affine2;
 use sim::sites::Building;
 
-// The flag adds a wear map. Basement floors catch the lamps.
+// The flag adds a wear map. Those floors catch the lamps or the low sun.
 type PaintKey = (Finish, u32, bool);
 const WHITE: u32 = 0xffffff;
 
@@ -14,7 +14,12 @@ const WHITE: u32 = 0xffffff;
 // coloured runners, badges and brass separate from these broad tints.
 fn scheme(site: Location, upper: bool) -> PaintKey {
     let (finish, tint) = paint(site, upper);
-    (finish, tint, site.floor() < 0)
+    let worn = site.floor() < 0
+        || matches!(
+            site.area().architecture(),
+            Architecture::Residential | Architecture::Arcade
+        );
+    (finish, tint, worn)
 }
 
 fn paint(site: Location, upper: bool) -> (Finish, u32) {
@@ -75,7 +80,7 @@ impl Materials {
                 .map_or_else(StandardMaterial::default, |images| finish.material(images));
             pieces.insert(finish, materials.add(material));
         }
-        let worn: BTreeMap<_, _> = [Marble, Steel, Concrete]
+        let worn: BTreeMap<_, _> = [Marble, Oak, Steel, Porcelain, Concrete]
             .into_iter()
             .filter_map(|finish| Some((finish, finish.wear(images.as_deref_mut()?))))
             .collect();
@@ -162,7 +167,7 @@ mod tests {
         let mut images = Assets::default();
         let mut materials = Assets::default();
         let library = Materials::new(&mut materials, Some(&mut images));
-        assert_eq!(images.len(), 5 * 2 + 3);
+        assert_eq!(images.len(), 5 * 3);
         let palettes: std::collections::BTreeSet<_> = Building::LANDMARKS
             .into_iter()
             .map(|b| {
