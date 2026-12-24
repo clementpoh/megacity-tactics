@@ -39,8 +39,15 @@ pub(crate) struct Menu {
 }
 const TILE_MARGIN: f32 = 18.;
 
+/// Room for four shot cards side by side.
+const FOUR_SHOTS: f32 = 520.;
+
 fn tile_width(choices: &terrain::Choices) -> f32 {
-    if choices.has_shots() { 400. } else { 345. }
+    match choices.items.iter().filter(|i| i.mode().is_some()).count() {
+        0 => 345.,
+        1..=3 => 400.,
+        _ => FOUR_SHOTS,
+    }
 }
 
 impl Menu {
@@ -50,7 +57,11 @@ impl Menu {
             return None;
         };
         let shots = c.has_shots();
-        let width = tile_width(c).min(window - 12.);
+        let mut width = tile_width(c);
+        if width > window - 220. - TILE_MARGIN {
+            // Too narrow for four shots beside the forecast. They wrap instead.
+            width = width.min(400.).min(window - 12.);
+        }
         let cursor = c.cursor.filter(|_| !shots);
         let left = cursor.map_or(window - width - TILE_MARGIN, |p| p.x + 10.);
         Some((left.max(220.).min(window - width - 6.), width))
@@ -705,7 +716,16 @@ fn content(
             p.spawn(f.label(c.owner.clone(), 14., MUTED, false));
             let shots = c.has_shots();
             if shots {
-                p.spawn(row(6.)).with_children(|p| {
+                // A sidearm makes four. On a narrow window they take two rows.
+                let four = c.items.iter().filter(|i| i.mode().is_some()).count() > 3;
+                let pairs = four && width < FOUR_SHOTS;
+                let basis = if pairs { percent(40) } else { px(0) };
+                p.spawn(Node {
+                    flex_wrap: if pairs { FlexWrap::Wrap } else { default() },
+                    row_gap: px(6),
+                    ..row(6.)
+                })
+                .with_children(|p| {
                     for (i, item) in c.items.iter().enumerate() {
                         let Some(mode) = item.mode() else { continue };
                         let key = crate::battle_view::targeting::MODES
@@ -721,7 +741,7 @@ fn content(
                             KeyButton,
                             Node {
                                 flex_grow: 1.,
-                                flex_basis: px(0),
+                                flex_basis: basis,
                                 min_width: px(0),
                                 border: UiRect::all(px(2)),
                                 border_radius: BorderRadius::all(px(6)),

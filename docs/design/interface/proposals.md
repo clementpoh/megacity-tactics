@@ -68,6 +68,8 @@ Proposed additions to the [combat log](tactical-ux.md#combat-log) include blast 
 
 ## Equipment in the battle
 
+Choosing gear before a mission has [its own agreed screen](../equipment.md#the-equipment-screen).
+
 **Proposed interface.** The [equipment design](../equipment.md) specifies six slots. Each attack names the weapon it uses.
 
 - **Loadout strip** beside the active unit's pips: main weapon, secondary, armour points, two belt items with uses left, backpack item.

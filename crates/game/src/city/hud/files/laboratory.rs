@@ -33,7 +33,7 @@ impl Layout {
             rule(p);
             if c.vatborn_research() == Research::Missing && c.heat_research() == Research::Missing {
                 p.spawn(self.label(
-                    "No tissue on file. Recover a sample in the field to open a study.",
+                    "No Stoker or Vatborn tissue on file. Other samples are under Research.",
                     15.,
                     INK,
                     false,
@@ -90,7 +90,10 @@ impl Layout {
             if c.returnees().is_some() {
                 self.button(p, Action::Returnees, "The Returnees · 06:42");
             }
-            self.button(p, Action::Back, "Ledger");
+            p.spawn(row(8.)).with_children(|p| {
+                self.button(p, Action::Back, "Ledger");
+                self.button(p, Action::ResearchDesk, "Research");
+            });
         });
     }
 }

@@ -963,7 +963,7 @@ fn keyboard_only_rebinding_controls_the_cursor_and_target_cycle() {
     // change a key without needing a pointer or a real window.
     for key in [
         Escape, KeyB, ArrowRight, ArrowDown, ArrowDown, ArrowDown, ArrowDown, ArrowDown, ArrowDown,
-        Enter,
+        ArrowDown, Enter,
     ] {
         press(&mut app, key);
     }

@@ -46,9 +46,23 @@ pub fn has_line_of_sight(grid: &TileGrid, from: GridPos, to: GridPos) -> bool {
 /// Visit the same rounded samples in either direction, reporting the first
 /// obstruction from the viewer. Keep corner and deck tests in canonical order.
 pub fn trace(grid: &TileGrid, from: GridPos, to: GridPos) -> Result<(), Obstruction> {
-    let neighbours =
-        from.z == to.z && from.x.abs_diff(to.x).saturating_add(from.y.abs_diff(to.y)) == 1;
-    if !neighbours && has_steam(grid, from) {
+    trace_through(grid, from, to, false)
+}
+
+/// The path of a bullet: like `trace`, but steam hides a target without stopping a shot.
+pub fn trace_shot(grid: &TileGrid, from: GridPos, to: GridPos) -> Result<(), Obstruction> {
+    trace_through(grid, from, to, true)
+}
+
+fn trace_through(
+    grid: &TileGrid,
+    from: GridPos,
+    to: GridPos,
+    ignore_steam: bool,
+) -> Result<(), Obstruction> {
+    let clear = ignore_steam
+        || (from.z == to.z && from.x.abs_diff(to.x).saturating_add(from.y.abs_diff(to.y)) == 1);
+    if !clear && has_steam(grid, from) {
         return Err(Obstruction::Steam(from));
     }
     walk(grid, from, to, |at| {
@@ -56,7 +70,7 @@ pub fn trace(grid: &TileGrid, from: GridPos, to: GridPos) -> Result<(), Obstruct
         {
             return Err(Obstruction::Wall(at));
         }
-        if !neighbours && has_steam(grid, at) {
+        if !clear && has_steam(grid, at) {
             return Err(Obstruction::Steam(at));
         }
         Ok(())

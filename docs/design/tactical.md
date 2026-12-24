@@ -9,7 +9,7 @@ The squad fights in civilian spaces. A shortcut through a wall can expose a byst
 ### Actions
 
 - **Action points.** A fresh turn adds 4 AP up to a cap of 6. Unspent AP carries over. For example, 1 left plus 4 fresh gives 5 AP. [Turn rules](../decisions/0003-ap-carryover-and-initiative.md)
-- Movement costs AP by distance. Interactions, attacks and Guard have their own costs. Throwing inventory items belongs to the [equipment design](equipment.md).
+- Movement costs AP by distance. Interactions, attacks and Guard have their own costs. Agents carry a [main weapon, a secondary and armour](equipment.md#what-you-can-play). Throwing items is still design only.
 - Click a visible enemy or press Tab to compare Quick, Standard and Aimed. At close range the same panel also offers melee and shove. Choose an action and confirm it with Enter or the pointer. The [keyboard cursor](interface/controls.md#keyboard-navigation) opens tile actions without the mouse. The shot preview uses the active agent's line of sight and shows the AP cost and the same hit chance used by the seeded roll.
 - **Initiative.** Agents and enemies act individually in initiative order. Visiting crews act during the shared round-end phase.
 - **Delay.** Once per round, a unit with someone still waiting can move to the back of the queue. It resumes with its remaining AP. Turn-start effects do not repeat.
@@ -48,7 +48,7 @@ A downed agent holds their tile until someone carries them. If nobody stands and
 
 Civilians use the same rescue timers, counted in civilian phases. See [Civilian harm](#civilian-harm). Enemies can be [knocked out and restrained](../decisions/0027-unconscious-bleeding-out-and-captives.md#capturing-enemies-2026-12-23). After the report, each captive is [kept, returned, ransomed or sold](campaign.md#captives) from headquarters. Knocking out a civilian is agreed but not built.
 
-- **Lethal or non-lethal.** Every hit is one or the other, from the same HP pool. A non-lethal last hit knocks an enemy of any kind out. A lethal one kills it, and leaves a soldier or civilian bleeding out. **Subdue** in the tile menu is the baton: 2 AP, 3 damage, the ordinary melee chance. Every agent carries one until loadouts exist.
+- **Lethal or non-lethal.** Every hit is one or the other, from the same HP pool. A non-lethal last hit knocks an enemy of any kind out. A lethal one kills it, and leaves a soldier or civilian bleeding out. **Subdue** in the tile menu is the baton: 2 AP, 3 damage, the ordinary melee chance. It takes the secondary slot, so an agent carries it [instead of a knife or a sidearm](equipment.md#what-you-can-play).
 - **Unconscious** units wake after 3 of their turns with 1 HP: their HP was used up, and waking doesn't heal. **Bleeding-out** units die after 3 of their turns unless a squad unit next to them stabilises them (2 AP), which leaves them unconscious.
 - **Down means blind.** A down unit sees nothing: no fog, no watch, no witnessing, and a down Window shares no sight. Any lethal hit on a down unit kills it.
 - **Captives.** A squad unit next to an unconscious enemy can **Restrain** it (1 AP) so it stays down. A plain click on an unconscious enemy restrains it and never kills it. If the agency holds the field, everyone down comes home: soldiers saved, enemies as captives, which are evidence worth more than a body and political leverage over their faction.

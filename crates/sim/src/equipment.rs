@@ -1,0 +1,227 @@
+//! What an agent carries into a mission (ADR 0024): one main weapon, one secondary and one
+//! suit of armour. Belt items, backpacks and dropped gear are not built.
+use crate::projects::Project;
+use crate::ranged::{CARBINE, MARKSMAN_RIFLE, PISTOL, SUPPRESSED_PISTOL, Weapon};
+
+/// Melee damage without a knife. Non-lethal (ADR 0027).
+pub const UNARMED_DAMAGE: u16 = 2;
+pub const VEST_POINTS: u16 = 3;
+pub const PLATE_POINTS: u16 = 6;
+/// The Bureau's own weave (research S3), and the sealed suit made from it (H9).
+pub const COMPOSITE_POINTS: u16 = 4;
+/// As strong as plate, without its bulk (H11).
+pub const BULWARK_POINTS: u16 = 6;
+/// Extra quarter-points per step in plate, before rubble doubles it.
+pub const BULK_STEP: u16 = 1;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum MainWeapon {
+    #[default]
+    Carbine,
+    MarksmanRifle,
+}
+
+/// A sidearm or a melee weapon, never both.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Secondary {
+    #[default]
+    Knife,
+    Baton,
+    Pistol,
+    SuppressedPistol,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Armour {
+    None,
+    #[default]
+    Vest,
+    Plate,
+    Composite,
+    SealedSuit,
+    BulwarkPlate,
+}
+
+impl MainWeapon {
+    pub const ALL: [Self; 2] = [Self::Carbine, Self::MarksmanRifle];
+
+    pub fn weapon(self) -> Weapon {
+        match self {
+            Self::Carbine => CARBINE,
+            Self::MarksmanRifle => MARKSMAN_RIFLE,
+        }
+    }
+}
+
+impl Secondary {
+    pub const ALL: [Self; 4] = [
+        Self::Knife,
+        Self::Baton,
+        Self::Pistol,
+        Self::SuppressedPistol,
+    ];
+
+    pub fn sidearm(self) -> Option<Weapon> {
+        match self {
+            Self::Knife | Self::Baton => None,
+            Self::Pistol => Some(PISTOL),
+            Self::SuppressedPistol => Some(SUPPRESSED_PISTOL),
+        }
+    }
+}
+
+impl Armour {
+    pub const ALL: [Self; 6] = [
+        Self::None,
+        Self::Vest,
+        Self::Plate,
+        Self::Composite,
+        Self::SealedSuit,
+        Self::BulwarkPlate,
+    ];
+
+    pub fn points(self) -> u16 {
+        match self {
+            Self::None => 0,
+            Self::Vest => VEST_POINTS,
+            Self::Plate => PLATE_POINTS,
+            Self::Composite | Self::SealedSuit => COMPOSITE_POINTS,
+            Self::BulwarkPlate => BULWARK_POINTS,
+        }
+    }
+
+    /// Extra quarter-points for each step.
+    pub fn bulk(self) -> u16 {
+        if self == Self::Plate { BULK_STEP } else { 0 }
+    }
+
+    /// Too heavy to shove or throw as far.
+    pub fn is_heavy(self) -> bool {
+        matches!(self, Self::Plate | Self::BulwarkPlate)
+    }
+
+    /// Live water does not knock the wearer down.
+    pub fn is_sealed(self) -> bool {
+        self == Self::SealedSuit
+    }
+}
+
+/// One item in the Bureau's stores.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Item {
+    Main(MainWeapon),
+    Secondary(Secondary),
+    Armour(Armour),
+}
+
+impl Item {
+    pub fn all() -> impl Iterator<Item = Self> {
+        let main = MainWeapon::ALL.into_iter().map(Self::Main);
+        let secondary = Secondary::ALL.into_iter().map(Self::Secondary);
+        let armour = Armour::ALL.into_iter().map(Self::Armour);
+        main.chain(secondary).chain(armour)
+    }
+
+    /// The name used in campaign journals and recordings. Never change one.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Main(MainWeapon::Carbine) => "carbine",
+            Self::Main(MainWeapon::MarksmanRifle) => "marksman-rifle",
+            Self::Secondary(Secondary::Knife) => "knife",
+            Self::Secondary(Secondary::Baton) => "baton",
+            Self::Secondary(Secondary::Pistol) => "pistol",
+            Self::Secondary(Secondary::SuppressedPistol) => "suppressed-pistol",
+            Self::Armour(Armour::None) => "no-armour",
+            Self::Armour(Armour::Vest) => "vest",
+            Self::Armour(Armour::Plate) => "plate",
+            Self::Armour(Armour::Composite) => "composite",
+            Self::Armour(Armour::SealedSuit) => "sealed-suit",
+            Self::Armour(Armour::BulwarkPlate) => "bulwark-plate",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::all().find(|item| item.key() == key)
+    }
+
+    /// The project that has to be finished before the item exists.
+    pub fn invention(self) -> Option<Project> {
+        match self {
+            Self::Armour(Armour::Composite) => Some(Project::Composites),
+            Self::Armour(Armour::SealedSuit) => Some(Project::SealedSuit),
+            Self::Armour(Armour::BulwarkPlate) => Some(Project::BulwarkPlate),
+            _ => None,
+        }
+    }
+
+    /// The project that lets the Bureau make as many as it needs.
+    pub fn pattern(self) -> Option<Project> {
+        match self {
+            Self::Main(MainWeapon::MarksmanRifle) => Some(Project::GunPattern),
+            Self::Secondary(Secondary::SuppressedPistol) => Some(Project::QuietRounds),
+            Self::Armour(Armour::Plate) => Some(Project::PlatePattern),
+            _ => None,
+        }
+    }
+
+    /// How many the Bureau owns before research makes more (`Campaign::supply`), or `None`
+    /// for ordinary issue that never runs short.
+    pub fn stock(self) -> Option<usize> {
+        match self {
+            Self::Main(MainWeapon::MarksmanRifle)
+            | Self::Secondary(Secondary::SuppressedPistol) => Some(2),
+            Self::Armour(Armour::Plate) => Some(1),
+            Self::Armour(Armour::Composite) => Some(3),
+            Self::Armour(Armour::SealedSuit | Armour::BulwarkPlate) => Some(2),
+            Self::Main(MainWeapon::Carbine)
+            | Self::Secondary(Secondary::Knife | Secondary::Baton | Secondary::Pistol)
+            | Self::Armour(Armour::None | Armour::Vest) => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Loadout {
+    pub main: MainWeapon,
+    pub secondary: Secondary,
+    pub armour: Armour,
+}
+
+impl Loadout {
+    pub fn items(self) -> [Item; 3] {
+        [
+            Item::Main(self.main),
+            Item::Secondary(self.secondary),
+            Item::Armour(self.armour),
+        ]
+    }
+
+    /// `None` unless `items` fill the three slots, one each.
+    pub fn from_items(items: [Item; 3]) -> Option<Self> {
+        let loadout = items.into_iter().fold(Self::default(), Self::with);
+        (loadout.items() == items).then_some(loadout)
+    }
+
+    pub fn carries(self, item: Item) -> bool {
+        match item {
+            Item::Main(i) => self.main == i,
+            Item::Secondary(i) => self.secondary == i,
+            Item::Armour(i) => self.armour == i,
+        }
+    }
+
+    /// The same loadout with `item` in its slot.
+    pub fn with(mut self, item: Item) -> Self {
+        match item {
+            Item::Main(i) => self.main = i,
+            Item::Secondary(i) => self.secondary = i,
+            Item::Armour(i) => self.armour = i,
+        }
+        self
+    }
+
+    /// Fixed for the replay hash. Append new items to keep existing codes stable.
+    pub(crate) fn code(self) -> u64 {
+        self.main as u64 | (self.secondary as u64) << 8 | (self.armour as u64) << 16
+    }
+}

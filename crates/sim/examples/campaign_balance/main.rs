@@ -4,8 +4,10 @@ use sim::{
     battle::{Outcome, withdrawal::Fate},
     city::{Campaign, CityEvent, Pacing, prototype_districts},
     disclosure::{Filing, Route, Support},
+    equipment::{Armour, Item},
     headquarters::{Room, RoomStatus},
     heat::DistrictId,
+    projects::Project,
     prototype_map::WATER_MONOPOLY,
     results::Disclosure,
 };
@@ -103,6 +105,23 @@ enum Variant {
     PreEscape,
     PreGuns,
     PreUnrest,
+    PreLoadouts,
+    Research,
+}
+
+impl Variant {
+    /// Rules from before enemies took cover and carried pistols.
+    fn pre_guns(self) -> bool {
+        matches!(
+            self,
+            Self::PreGuns | Self::PreEscape | Self::PreCover | Self::PreTeams
+        )
+    }
+
+    /// Rules from before agents chose their equipment, the latest change of all.
+    fn pre_loadouts(self) -> bool {
+        self.pre_guns() || matches!(self, Self::PreUnrest | Self::PreLoadouts)
+    }
 }
 
 #[derive(Default, Debug, PartialEq, Eq)]
@@ -126,6 +145,8 @@ struct Metrics {
     senate_cover: i64,
     stipends: i64,
     construction: i64,
+    research: i64,
+    projects: u32,
     conflicts: u32,
     alarm_wins: u32,
     peak_spread: u8,
@@ -194,6 +215,49 @@ impl Metrics {
     }
 }
 
+/// What a player who wants armour first would order.
+const RESEARCH_ORDER: [Project; 12] = [
+    Project::Composites,
+    Project::WindowAutopsy,
+    Project::SiltSample,
+    Project::PlateGraft,
+    Project::PlatePattern,
+    Project::BulwarkPlate,
+    Project::SealedSuit,
+    Project::Training,
+    Project::Signals,
+    Project::LinkedSights,
+    Project::GunPattern,
+    Project::QuietRounds,
+];
+
+/// Start all the work the Bureau can afford and still hire a replacement, then issue the
+/// best armour that does not slow anyone down. Returns what it cost.
+fn study_and_equip(city: &mut Campaign) -> Result<i64, String> {
+    let mut cost = 0;
+    for project in RESEARCH_ORDER {
+        if city.can_research(project).is_ok()
+            && city.funding() - project.cost() >= sim::soldiers::RECRUIT_COST
+        {
+            city.research(project).map_err(|e| format!("{e:?}"))?;
+            cost += i64::from(project.cost());
+        }
+    }
+    let agents: Vec<_> = city
+        .roster()
+        .members()
+        .iter()
+        .map(|m| m.soldier.id)
+        .collect();
+    for id in agents {
+        let best = [Armour::BulwarkPlate, Armour::SealedSuit, Armour::Composite];
+        // The stores refuse what they do not have, and the agent keeps the vest.
+        best.into_iter()
+            .any(|a| city.equip(id, Item::Armour(a)).is_ok());
+    }
+    Ok(cost)
+}
+
 fn trial(
     seed: u64,
     days: u32,
@@ -233,6 +297,9 @@ fn trial(
             city.restore(room).map_err(|e| format!("{e:?}"))?;
             m.construction += i64::from(room.price());
         }
+        if variant == Variant::Research {
+            m.research += study_and_equip(&mut city)?;
+        }
         if city
             .districts()
             .iter()
@@ -251,7 +318,19 @@ fn trial(
             m.skipped += 1;
         } else if let Some(d) = policy.district(&city) {
             let mut attempt = city.clone();
-            let plan = attempt.launch(d).map_err(|e| format!("{e:?}"))?;
+            let plan = if variant.pre_loadouts() {
+                let ids: Vec<_> = attempt
+                    .roster()
+                    .lineup(attempt.day())
+                    .into_iter()
+                    .flat_map(sim::soldiers::Lineup::members)
+                    .map(|s| s.id)
+                    .collect();
+                attempt.launch_pre_loadouts(d, &ids)
+            } else {
+                attempt.launch(d)
+            }
+            .map_err(|e| format!("{e:?}"))?;
             if let Some((report, _)) = orders::run(
                 plan,
                 match variant {
@@ -263,9 +342,11 @@ fn trial(
                         .without_cover_seeking()
                         .without_unrest(),
                     Variant::PreUnrest => attempt.start_operation(plan).without_unrest(),
-                    Variant::Team | Variant::FirstOut | Variant::SkipFourth => {
-                        attempt.start_operation(plan)
-                    }
+                    Variant::Team
+                    | Variant::FirstOut
+                    | Variant::SkipFourth
+                    | Variant::Research
+                    | Variant::PreLoadouts => attempt.start_operation(plan),
                 },
                 orders::Strategy {
                     loud: policy == Policy::Aggressive,
@@ -345,6 +426,7 @@ fn trial(
                         m.finished = day
                     }
                 }
+                CityEvent::ResearchFiled(_) => m.projects += 1,
                 _ => {}
             }
         }
@@ -361,7 +443,8 @@ fn trial(
         - m.claims
         - m.cuts
         - m.hire_cost()
-        - m.construction;
+        - m.construction
+        - m.research;
     if i64::from(city.funding()) != expected || city.day() != u64::from(days) + 1 {
         return Err(format!(
             "unbalanced campaign: {seed} {policy:?} {variant:?}"
@@ -372,7 +455,7 @@ fn trial(
 
 fn main() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
-    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest] [filings|recipients]";
+    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts|research] [filings|recipients]";
     let count = args
         .next()
         .map_or(Ok(100), |s| s.parse::<u64>())
@@ -402,6 +485,8 @@ fn main() -> Result<(), String> {
         "pre-escape" => Variant::PreEscape,
         "pre-guns" => Variant::PreGuns,
         "pre-unrest" => Variant::PreUnrest,
+        "pre-loadouts" => Variant::PreLoadouts,
+        "research" => Variant::Research,
         _ => return Err(usage.into()),
     };
     let policies: &[Policy] = match args.next().as_deref() {
@@ -536,6 +621,8 @@ fn main() -> Result<(), String> {
                 ("skipped", m.skipped.to_string()),
                 ("witness_filings", m.witness_filings.to_string()),
                 ("construction", m.construction.to_string()),
+                ("research", m.research.to_string()),
+                ("projects", m.projects.to_string()),
             ];
             if matches!(policies[0], Policy::Routed(_)) {
                 row.extend([
@@ -608,6 +695,22 @@ mod tests {
                 Variant::Team
             )?
         );
+        Ok(())
+    }
+
+    #[test]
+    fn a_researching_campaign_balances_its_books() -> Result<(), String> {
+        let (city, m) = trial(
+            1,
+            8,
+            Policy::Discreet,
+            Pacing::CurrentFrom(1),
+            Variant::Research,
+        )?;
+        assert!(m.research > 0 && m.projects > 0);
+        assert!(city.researched(Project::Composites));
+        let vests = city.roster().members().iter();
+        assert!(vests.clone().any(|a| a.loadout.armour == Armour::Composite));
         Ok(())
     }
 

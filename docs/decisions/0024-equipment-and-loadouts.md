@@ -139,3 +139,13 @@ Everything else in ADR 0023, 0025, 0026 and 0028 applies to every weapon unchang
 ### Review (2026-12-18)
 
 - **Scrutiny scales with loudness:** Clement agreed on 2026-12-18 that the loudest shot or blast in a round sets its gunfire scrutiny (Muffled 0, Gunfire 1, Explosion 2). The rest of this amendment awaits his review.
+
+## Implementation note (2026-12-23)
+
+The first part is built: main weapon, secondary and armour, chosen per agent between missions. [What you can play](../design/equipment.md#what-you-can-play) lists the items. These choices fill gaps in this record and are open to review:
+
+- **Armour does not soak burns, falls or slams.** This follows the proposed amendment from ADR 0028 (section 12). The melee flank that ignores armour (section 4) is not built.
+- **The suppressed pistol uses the proposed Muffled radius** of 3 cells. Its zero scrutiny is the part agreed on 2026-12-18.
+- **The baton takes the secondary slot,** so an agent who should take captives gives up the knife. Until now every agent had both.
+- **Scarce items have a fixed count,** without provenance. A dead or missing agent's gear returns to the stores, and armour comes back whole. Repair, loss and recovery are later parts of this record.
+- **The pistol fits only the secondary slot.** Without ammunition, a pistol as the main weapon is a worse carbine.

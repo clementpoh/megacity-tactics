@@ -13,6 +13,7 @@ use sim::sites::Building;
 mod files;
 mod standing;
 pub use files::Bookmarks;
+pub(super) use files::research;
 pub(super) use files::{Topic, adjacent_topic};
 use sim::soldiers::SoldierId;
 use sim::{
@@ -55,6 +56,7 @@ pub(super) enum OfficePage {
     Knacks,
     Rooms(usize),
     Laboratory,
+    Research,
     Captives(usize),
     Memorial(usize),
     Catalogue(files::Topic),
@@ -89,6 +91,8 @@ pub(super) struct Selection {
     pub heat: bool,
     pub office: OfficePage,
     pub squad: Vec<SoldierId>,
+    /// The equipment sheet, open over the squad or personnel page it came from.
+    pub loadout: Option<SoldierId>,
     pub screen: Screen,
 }
 
@@ -125,10 +129,14 @@ pub(super) enum Action {
     Catalogue(files::Topic),
     History(SoldierId, usize),
     Personnel(SoldierId),
+    Loadout(SoldierId),
+    Equip(sim::equipment::Item),
     Roster,
     Rooms,
     Visit,
     Laboratory,
+    ResearchDesk,
+    Research(sim::projects::Project),
     Captives,
     Settle(sim::city::CaptiveId, sim::city::Fate),
     Returnees,
@@ -302,6 +310,7 @@ impl Layout {
                 .iter()
                 .position(|&r| r == route)
                 .map(|i| self.keys.key(DISTRICTS[i]).into()),
+            Action::Loadout(_) => Some(self.keys.key(Bind::Equipment).into()),
             Action::Returnees => Some(self.keys.key(Bind::One).into()),
             Action::ScreenPatients | Action::AssessExposure => Some(ENTER),
             Action::Deploy | Action::Debrief(Disclosure::Suppress) => Some(ENTER),
@@ -1341,6 +1350,11 @@ pub(super) fn show_city(
             });
         return;
     }
+    if let Some(id) = selection.loadout
+        && ui.loadout(&mut commands, &city, id)
+    {
+        return;
+    }
     if let Screen::Squad(i) = selection.screen {
         ui.squad(&mut commands, &city, i, &selection.squad);
         return;
@@ -1356,6 +1370,10 @@ pub(super) fn show_city(
         }
         if selection.office == OfficePage::Laboratory {
             ui.laboratory(&mut commands, &city.campaign);
+            return;
+        }
+        if selection.office == OfficePage::Research {
+            ui.research(&mut commands, &city);
             return;
         }
         if let OfficePage::Captives(index) = selection.office {

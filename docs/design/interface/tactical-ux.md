@@ -58,7 +58,7 @@ The preview shows what a click would do, using the current battle state each fra
 
 The live panel shows the current modifiers, target HP, damage, AP, the consequences of a miss and the extra scrutiny from gunfire. Green dots mean open, amber dots mean covered. Red dots stop at a visible obstruction. A solid tracer appears only in flight. Dashed blue means the squad has sight but the selected agent cannot take the shot. A legal hover turns the model and raises its arms. Facing in the simulation changes only after a command succeeds.
 
-**Built.** Click a visible enemy or use **Tab** to cycle through enemies in squad sight. Each large enemy appears once, even if only one corner is visible. The cutaway keeps the floor beneath each visible part of the creature. The panel compares **1 Quick**, **2 Standard** and **3 Aimed** side by side using the selected agent and target. Each activation starts in Standard. Hover previews a choice without selecting it. Number keys, arrows and clicks select. Enter, the Confirm button or a second click on the chosen option commits it. Esc and right-click cancel. A disabled option explains why it cannot be used. Corner marks flag possible impacts.
+**Built.** Click a visible enemy or use **Tab** to cycle through enemies in squad sight. Each large enemy appears once, even if only one corner is visible. The cutaway keeps the floor beneath each visible part of the creature. The panel compares **1 Quick**, **2 Standard** and **3 Aimed** side by side, with **4 Sidearm** for an agent who carries one, using the selected agent and target. Each activation starts in Standard. Hover previews a choice without selecting it. Number keys, arrows and clicks select. Enter, the Confirm button or a second click on the chosen option commits it. Esc and right-click cancel. A disabled option explains why it cannot be used. Corner marks flag possible impacts.
 
 The live [hearing preview](#noise-fear-and-scrutiny) counts visible listeners. This example also shows the proposed noise radius in tiles.
 
@@ -102,7 +102,7 @@ See [civilian harm and transport](../tactical.md#civilian-harm) for costs and de
 
 **Built.** A [stamped word](../../../crates/game/src/battle_view/callouts.rs) appears over the place where something changed state and fades within two seconds. It never carries a number, and nothing out of the squad's sight gets one.
 
-- **Combat:** Miss, Hit cover, Stray, Blocked, On guard, Prone, Down, Knocked out, Bleeding out, Stabilised, Restrained, Awake, Killed, Slammed, Fell, Dried out.
+- **Combat:** Miss, Hit cover, Stray, Blocked, Armour gone, On guard, Prone, Down, Knocked out, Bleeding out, Stabilised, Restrained, Awake, Killed, Slammed, Fell, Dried out.
 - **Map:** Breached, Destroyed, Railing gone, Main burst, Tank burst, Conduit cut, Explodes, Chain, On fire, Electrified, Steam.
 - **People:** Witness in purple, Panic, Fled, Hurt, Press arrives.
 

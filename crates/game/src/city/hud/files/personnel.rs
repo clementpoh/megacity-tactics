@@ -151,6 +151,7 @@ impl Layout {
                     self.button(p, Action::Next, "Next ›");
                     if member.is_some() {
                         self.button(p, Action::History(id, 0), "Service record");
+                        self.button(p, Action::Loadout(id), "Equipment");
                     }
                 });
                 p.spawn(row(14.)).with_children(|p| {

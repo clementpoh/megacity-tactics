@@ -85,6 +85,12 @@ pub enum Event {
         target: UnitId,
         damage: u16,
     },
+    /// Armour took `soaked` damage of the hit that this event precedes.
+    ArmourHit {
+        unit: UnitId,
+        soaked: u16,
+        left: u16,
+    },
     /// A unit left the battle with no hit points.
     Killed {
         unit: UnitId,
