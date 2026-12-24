@@ -1,10 +1,10 @@
 # Research web
 
-[Design guide](README.md) · [Heat organ study](#heat-organ-study) · [Technology by creature](#technology-by-creature) · [Gear suppliers](#who-owns-which-gear) · [Project counts](#count)
+[Design guide](README.md) · [Case boards](#case-boards) · [Heat organ study](#heat-organ-study) · [Technology by creature](#technology-by-creature) · [Gear suppliers](#who-owns-which-gear) · [Project counts](#count)
 
-**Playable today** · [Twelve projects that lead to gear](#what-you-can-research), [exposure assessment](#exposure-assessment), [diagnostic screening](#diagnostic-screening), [Vatborn tissue](#vatborn-tissue) (U3) and [Heat organ study](#heat-organ-study) (U8).
+**Playable today** · [Twelve projects that lead to gear](#what-you-can-research), [exposure assessment](#exposure-assessment), [diagnostic screening](#diagnostic-screening), [Vatborn tissue](#vatborn-tissue) (U3), [Heat organ study](#heat-organ-study) (U8) and the [case boards](#case-boards).
 
-**Wider design** · [ADR 0016](../decisions/0016-research-structure.md) establishes the evidence web, starting projects, sharing and archive. This page owns the draft project list, dependencies and gear suppliers. Names, counts and parents are provisional. [Story](narrative/story.md#research-structure) covers the proposed revelation boards and how research would advance the acts.
+**Wider design** · [ADR 0016](../decisions/0016-research-structure.md) establishes the evidence web, starting projects, sharing and archive. This page owns the draft project list, dependencies and gear suppliers. Names, counts and parents are provisional. [Story](narrative/story.md#research-structure) covers the revelation boards' place in the story.
 
 ## What you can research
 
@@ -34,6 +34,39 @@
 - **What the squad knows is fixed when it leaves.** Work that finishes during a mission helps the next one.
 
 The Stoker and the Vatborn have studies but no technology yet. Heat cell (H4) and Muscle grafts (H6) wait for a cell carbine and field stims, which the Bureau has no way to get. Angering an owner by copying its gear, evidence missions, the archive and live findings are not built.
+
+## Case boards
+
+**Playable, still proposed.** Clement agreed on 2026-12-24 to build the revelation boards. Every number here is a placeholder, and [ADR 0016](../decisions/0016-research-structure.md#implementation-note-2026-12-24-case-boards) lists the gaps that the build had to fill.
+
+Open headquarters with **B** and select **Case board**, or press **Enter** at the Evidence office on the tour. Each act has one board with five questions. Pick a question, then the evidence that answers it, and select **Check**.
+
+| Act | The board asks | It opens |
+| --- | --- | --- |
+| 1 | What connects these cases? | On day one |
+| 2 | What is under the Hub? | When the first board is finished |
+| 3 | What happened outside? | When the second board is finished |
+
+**Where evidence comes from**
+
+- **Win an Investigation** to recover a document, or **a Rescue** to hear somebody's account. Each one bears on a question that nothing on file can answer yet, starting with the current board.
+- **Finished studies** count: Window autopsy, Silt sample, Plate graft, the heat organ, Vatborn tissue and the Early Ward screening.
+- **The records stack** below headquarters answers a question in act 2, once dug.
+- **The post** brings a document the current board lacks every 30th day, so a board can always be finished.
+
+**What a check costs**
+
+- Staff check one link at a time. It takes one day and no funds.
+- A right link answers the question for good.
+- A false lead adds 1 lab exposure and 5 spread in the district the evidence came from. The evidence stays on file, and that pair cannot be checked again.
+
+**What a finished board gives**
+
+- The answer, in plain words about what happened and who did it. Beside it stand two signed accounts of what it means and one fact that fits neither. They stay on file for the rest of the campaign.
+- Investigation and Containment wins clear 3 more spread for each finished board, up to 9.
+- The next act's board. Nothing else in the city waits for an act yet.
+
+The questions and evidence are written in `city/hud/files/board.rs`. [Scripted campaigns](playtests/campaign-results.md#case-boards-on-2026-12-24) show how long the boards take.
 
 ## Exposure assessment
 

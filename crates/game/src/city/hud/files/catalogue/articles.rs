@@ -749,7 +749,9 @@ impl Article {
                 (
                     "Spread",
                     format!(
-                        "+{IGNORED_SPREAD} for a missed call, +{DEFEAT_SPREAD} for a loss. A win takes off {CONTAINMENT_REDUCTION} for Containment and {INVESTIGATION_REDUCTION} for Investigation"
+                        "+{IGNORED_SPREAD} for a missed call, +{DEFEAT_SPREAD} for a loss. A win takes off {} for Containment and {} for Investigation",
+                        CONTAINMENT_REDUCTION + c.revelation_relief(),
+                        INVESTIGATION_REDUCTION + c.revelation_relief()
                     ),
                 ),
             ],

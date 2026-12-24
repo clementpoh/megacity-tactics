@@ -39,7 +39,7 @@ A new campaign starts with two cases. Each new case has a two-day window. After 
 | Scrutiny | Current mission | Starts with district heat. Public disruption can call the press and raises the price of suppression. [Civilian and press rules](tactical.md#witnesses-collateral-and-civilians) |
 | Heat | District | New mission scrutiny and disclosure add heat. Crossing 12 costs 60 funding. Crossing 18 closes the district for three days including the mission day. Heat falls by 1 each day after crossings. |
 | Secrecy | Whole city | Starts at 100. Disclosing witness accounts makes the press arrive sooner and can reduce future fees. At zero the campaign continues in public. |
-| Spread | District | Persists as heat fades. Defeat adds 10. Investigation wins remove 5 and containment wins remove 10. Other wins stop the case without reducing spread. |
+| Spread | District | Persists as heat fades. Defeat adds 10. Investigation wins remove 5 and containment wins remove 10, plus 3 for each finished [case board](research.md#case-boards). Other wins stop the case without reducing spread. |
 
 At 10 spread a hidden Window can appear and Combat or Investigation can bring a [Stoker](enemies.md#stoker-field-study). At 20, flooding and Silt become possible. At 30 containment becomes more likely. See [campaign pressure](../decisions/0038-campaign-pressure.md) for the encounter conditions, press thresholds, outside teams and enemy investigation.
 
@@ -100,6 +100,8 @@ Crates and dust sheets mark rooms awaiting work. A ladder and work light appear 
 One crew restores the four basement rooms in the wings as days pass. The Workshop shortens later two-day jobs. Quarters unlock the Laboratory, which unlocks Containment. The [restoration table](../decisions/0033-city-sites-and-restoration.md#the-inherited-office) gives costs and durations. The archive stays sealed.
 
 Open **Research** on the ledger for [the engineers' and laboratory's projects](research.md#what-you-can-research). Human projects are open on day one and lead to better armour, more of the scarce guns and an extra day's warning of new cases. The first Window, Silt or Bulwark brought down on a win opens its study.
+
+Open **Case board** to work out what is behind the cases. Winning an Investigation or a Rescue brings home evidence, and staff check one link a day. Each [finished board](research.md#case-boards) begins the next act and makes Investigation and Containment wins clear 3 more spread.
 
 A successful Stoker case can supply tissue for the [heat organ study](research.md#heat-organ-study). From day 4, the first free Terrace ward slot after personal introductions can bring a [Vatborn escape](../decisions/0047-vatborn.md#isolation-wing-escape). A win lets you return the body for payment and standing or keep it for [U3](research.md#vatborn-tissue). From day 10 after that call ends, watch for the [Bulwark breach](../decisions/0046-bulwark.md#packing-bay-breach) at the Glasshouse packing bay. Completing U3 gives advance warning of the creature’s vulnerabilities. The [evidence file](evidence.md) explores what keeping a mission document might mean later.
 

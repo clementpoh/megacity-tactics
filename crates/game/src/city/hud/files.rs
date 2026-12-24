@@ -1,5 +1,6 @@
 //! Paper records are views of the same addresses and cases used by dispatch.
 use super::*;
+pub(in crate::city) mod board;
 mod captives;
 mod catalogue;
 mod laboratory;
@@ -254,6 +255,10 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
             research::name(project),
             research::gives(project)
         ),
+        ClueFiled { clue, .. } => {
+            let (name, words) = board::evidence(clue);
+            format!("{name}. {words} It is on the case board at HQ.")
+        }
         RoomOpened(room) => format!(
             "{} is ready for use. We have returned the keys to Dispatch and await your next order.",
             room.name()
@@ -1092,6 +1097,7 @@ impl Layout {
                 })
                 .with_children(|p| {
                     self.control(p, Action::Wait, "Wait a day", None);
+                    self.button(p, Action::CaseBoard, "Case board");
                     self.catalogue_button(p, city);
                     self.button(p, Action::Back, "City map");
                 });
@@ -1145,6 +1151,9 @@ impl Layout {
                 (desk("Field recovery"), "RECEIVED")
             }
             Some(ResearchFiled(project)) => (desk(research::desk(project.track())), "FILED"),
+            Some(ClueFiled { .. }) => (desk("Evidence office"), "RECEIVED"),
+            Some(QuestionAnswered(_) | BoardFinished(_)) => (desk("Evidence office"), "FILED"),
+            Some(FalseLead { .. }) => (desk("Evidence office"), "FALSE LEAD"),
             Some(RoomOpened(_) | LevelDug(_) | BayBuilt { .. }) => {
                 (desk("Office of Works"), "COMPLETE")
             }

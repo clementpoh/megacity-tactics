@@ -99,6 +99,7 @@ pub(super) enum Desk {
     Staff,
     Restoration,
     Lab,
+    Board,
     Catalogue,
 }
 pub(super) fn desk(c: &Campaign, index: usize) -> (String, Option<(Desk, &'static str)>) {
@@ -143,7 +144,8 @@ pub(super) fn desk(c: &Campaign, index: usize) -> (String, Option<(Desk, &'stati
                 .iter()
                 .filter(|entry| entry.file.is_some())
                 .count();
-            format!("Evidence office   ·   {n} creature file{}", plural(n))
+            let caption = format!("Evidence office   ·   {n} creature file{}", plural(n));
+            return (caption, Some((Desk::Board, "Case board")));
         }
         Space::Project(room) => {
             let holding = !c.captives().is_empty();

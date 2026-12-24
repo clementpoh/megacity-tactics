@@ -4,11 +4,26 @@
 
 The navigation and economy reports run from the latest retest back to the original baseline. The separate [squad size study](#four-five-or-six-agents) follows those reports. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
 
-- **2026-12-24** · [Research and its armour](#research-and-its-armour-on-2026-12-24) · [Starting vests](#starting-vests-on-2026-12-24)
+- **2026-12-24** · [Case boards](#case-boards-on-2026-12-24) · [Research and its armour](#research-and-its-armour-on-2026-12-24) · [Starting vests](#starting-vests-on-2026-12-24)
 - **2026-12-23** · [A fleeing crowd](#a-fleeing-crowd-on-2026-12-23) · [One pistol on the patrol](#one-pistol-on-the-patrol-on-2026-12-23) · [Connected campaign](#connected-campaign-on-2026-12-23) · [Campaign recipients](#campaign-recipients-on-2026-12-23)
 - **2026-12-22** · [Filing policies](#filing-policies-on-2026-12-22) · [Field team retest](#field-team-retest-on-2026-12-22) · [Withdrawal and recovery](#withdrawal-and-recovery-on-2026-12-22) · [Matched comparisons](#what-if-the-squad-walks-away) · [Next tests](#recommended-next-tests)
 - **2026-12-21** · [Squad size study](#four-five-or-six-agents) · [Rescue and evacuation](#rescue-and-evacuation-retest-on-2026-12-21) · [Infiltration](#infiltration-return-trips-on-2026-12-21) · [Exits and search](#exit-and-search-retest-on-2026-12-21)
 - **2026-12-20** · [Pacing](#campaign-pacing-trials-on-2026-12-20) · [Pressure](#historical-campaign-pressure-run-on-2026-12-20) · [Baseline](#historical-baseline-on-2026-12-20)
+
+## Case boards on 2026-12-24
+
+[The rules](../research.md#case-boards)
+
+Seeds 1–4 ran for 60 days each with the `research` variant and a temporary script that checked one link every day it could. The passive policy never leaves the office and is left out, which leaves 4 × 4 = 16 campaigns in each group. One group always picked a right link. The other picked blindly among every pair still open.
+
+| | Act 1 board finished | Act 2 | Act 3 | False leads a campaign |
+| --- | ---: | ---: | ---: | ---: |
+| Right every time | 16 of 16, typically day 21.5 (10–30) | 15 of 16, day 39 (21–60) | 13 of 16, day 54 (31–60) | 0 |
+| Blind guesses | 16 of 16, typically day 20 (12–30) | 15 of 16, day 40 (24–52) | 9 of 16, day 52 (39–60) | about 20 |
+
+The typical days are medians of the boards that were finished.
+
+**Evidence sets the pace, not reasoning.** The first two boards take as long either way, because staff can check a wrong link on a day when they would otherwise have nothing to check. Guessing costs about 20 × 5 = 100 spread across the city over 60 days. Whether that is enough to make a person stop and think needs a human playtest. `FALSE_LEAD_SPREAD` is the number to raise if it is not.
 
 ## Research and its armour on 2026-12-24
 

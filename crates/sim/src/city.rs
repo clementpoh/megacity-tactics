@@ -31,6 +31,8 @@
 
 mod captives;
 pub use captives::*;
+mod casework;
+pub use casework::Link;
 mod opening;
 use crate::battle::taps::Lead;
 pub use opening::{FIRST_LEAD_DAY, Finding, INSPECTORS, Inspector, OpeningFile};
@@ -47,6 +49,7 @@ mod web;
 use std::collections::BTreeMap;
 pub use web::{ProjectStatus, Supply};
 
+use crate::boards::{Board, Clue};
 use crate::disclosure::{Filing, Route, Support};
 use crate::factions::{Deployment, Politics};
 use crate::grid::FactionId;
@@ -256,6 +259,18 @@ pub enum CityEvent {
         district: DistrictId,
     },
     ResearchFiled(Project),
+    /// Evidence for a case board arrived.
+    ClueFiled {
+        clue: Clue,
+        district: DistrictId,
+    },
+    QuestionAnswered(Link),
+    /// A link did not hold. Spread rose where its evidence came from.
+    FalseLead {
+        link: Link,
+        district: DistrictId,
+    },
+    BoardFinished(Board),
     VatbornCatalogued,
     HeatOrganRecovered(DistrictId),
     HeatOrganCatalogued,
@@ -341,6 +356,10 @@ pub enum CityError {
     /// The project is finished, under way or not open yet.
     NoProject,
     WorkshopClosed,
+    /// The evidence office tests one link at a time.
+    EvidenceBusy,
+    /// The question, the evidence or the pairing is not open.
+    NoLink,
     /// The engineers finish one project before they start another.
     EngineersBusy,
     InsufficientFunds,
@@ -492,6 +511,7 @@ pub struct Campaign {
     assessment: Research,
     heat_research: HeatResearch,
     web: web::Web,
+    casework: casework::Casework,
     captives: Vec<Held>,
     next_captive: u32,
     creatures: crate::catalogue::Files,
@@ -561,6 +581,7 @@ impl Campaign {
             assessment: Research::Missing,
             heat_research: HeatResearch::Missing,
             web: web::Web::default(),
+            casework: casework::Casework::default(),
             captives: Vec::new(),
             next_captive: 0,
             creatures: Default::default(),
@@ -1082,6 +1103,7 @@ impl Campaign {
         } else {
             Vec::new()
         };
+        self.collect_clue(plan, outcome, &mut events);
         // Consume yesterday's offer only after all refusal paths. Queue today's
         // separately so a Senate brief can never shield its own filing.
         let previous = self.support.take();
@@ -1120,6 +1142,7 @@ impl Campaign {
         } else {
             0
         };
+        self.apply_revelations(plan, outcome);
         let payment = payment
             .saturating_add(custody.map_or(0, SpecimenChoice::payment))
             .saturating_add(route.map_or(0, Route::stipend));
@@ -1236,6 +1259,7 @@ impl Campaign {
         self.heat.advance(hours);
         self.advance_research(&mut events);
         self.advance_web(&mut events);
+        self.advance_casework(&mut events);
         self.hold_captives();
         let amount = if modern { DAILY_GRANT } else { OLD_GRANT };
         self.funding = self.funding.saturating_add(amount);

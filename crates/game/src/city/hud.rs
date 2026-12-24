@@ -13,8 +13,8 @@ use sim::sites::Building;
 mod files;
 mod standing;
 pub use files::Bookmarks;
-pub(super) use files::research;
 pub(super) use files::{Rack, Topic, adjacent_topic, step};
+pub(super) use files::{board, research};
 use sim::soldiers::SoldierId;
 use sim::{
     city::{Campaign, CityEvent, District, Incident},
@@ -57,6 +57,12 @@ pub(super) enum OfficePage {
     Rooms(usize),
     Laboratory,
     Research,
+    Board {
+        board: sim::boards::Board,
+        /// The chosen question.
+        question: usize,
+        page: usize,
+    },
     Captives(usize),
     Memorial(usize),
     Catalogue(files::Topic),
@@ -140,6 +146,12 @@ pub(super) enum Action {
     Laboratory,
     ResearchDesk,
     Research(sim::projects::Project),
+    /// Open the case board at the current act.
+    CaseBoard,
+    Board(sim::boards::Board),
+    Question(sim::boards::Thread),
+    MoreEvidence,
+    TestLink(sim::city::Link),
     Captives,
     Settle(sim::city::CaptiveId, sim::city::Fate),
     Returnees,
@@ -169,8 +181,8 @@ impl Action {
         match (self, over) {
             (Self::Launch(_) | Self::Debrief(_) | Self::Recipient(_), true) => WHITE,
             (Self::Launch(_) | Self::Debrief(_) | Self::Recipient(_), false) => MINT,
-            (Self::Slot(_) | Self::Equip(_), true) => files::CARD_LIT,
-            (Self::Slot(_) | Self::Equip(_), false) => files::CARD,
+            (Self::Slot(_) | Self::Equip(_) | Self::Question(_), true) => files::CARD_LIT,
+            (Self::Slot(_) | Self::Equip(_) | Self::Question(_), false) => files::CARD,
             (Self::Select(_), false) => PANEL,
             (_, true) => Color::srgb(0.16, 0.35, 0.39),
             _ => Color::srgb(0.12, 0.23, 0.27),
@@ -912,8 +924,8 @@ impl Layout {
                 "Heat falls {DECAY_PER_DAY} daily. Press at {}. Funding cut at {EXPOSE_AT}, closure at {INQUIRY_AT}. Ignored cases add {} spread. Investigation removes {}, containment {}.",
                 city.campaign.press_threshold(),
                 sim::pressure::IGNORED_SPREAD,
-                sim::pressure::INVESTIGATION_REDUCTION,
-                sim::pressure::CONTAINMENT_REDUCTION
+                sim::pressure::INVESTIGATION_REDUCTION + city.campaign.revelation_relief(),
+                sim::pressure::CONTAINMENT_REDUCTION + city.campaign.revelation_relief()
             );
             p.spawn((fill, self.label(guide, 14., WHITE, false)));
         } else {
@@ -1412,6 +1424,15 @@ pub(super) fn show_city(
         }
         if selection.office == OfficePage::Research {
             ui.research(&mut commands, &city);
+            return;
+        }
+        if let OfficePage::Board {
+            board,
+            question,
+            page,
+        } = selection.office
+        {
+            ui.board(&mut commands, &city, board, question, page);
             return;
         }
         if let OfficePage::Captives(index) = selection.office {

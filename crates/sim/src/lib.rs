@@ -1,6 +1,7 @@
 pub mod ap;
 mod assembly;
 pub mod battle;
+pub mod boards;
 pub mod catalogue;
 pub mod city;
 pub mod civilians;
