@@ -11,6 +11,7 @@ use sim::{
         SUBDUE_AP, SUBDUE_DAMAGE, Side, Unit, UnitKind, VATBORN_HP,
     },
     catalogue::Card,
+    civilians::{Affiliation, Awareness, Civilian, CivilianId, Movement, Nature},
     events::{Event, apply_with_events_decided},
     fog::Facing,
     grid::{
@@ -477,4 +478,169 @@ proptest! {
             prop_assert!(!held || target.down() == Some(Down::Restrained));
         }
     }
+}
+
+const PERSON: CivilianId = CivilianId(4);
+const KNOCK: Command = Command::SubdueCivilian {
+    unit: AGENT,
+    civilian: PERSON,
+};
+const HOLD: Command = Command::RestrainCivilian {
+    unit: AGENT,
+    civilian: PERSON,
+};
+
+/// The agent next to one member of the public, with an enemy far away.
+fn street(person: Civilian, others: Vec<Civilian>) -> SimState {
+    let units = vec![
+        Unit::with_facing(AGENT, Side::Squad, at(1, 1), 40, 9, Facing::East),
+        Unit::with_facing(OTHER, Side::Enemy, at(15, 2), 10, 1, Facing::East),
+    ];
+    let people = std::iter::once(person).chain(others);
+    SimState::mission(
+        floor(),
+        7,
+        Battle::with_civilians(units, people.collect()),
+        0,
+    )
+}
+
+fn bystander() -> Civilian {
+    Civilian::new(PERSON, at(2, 1), Affiliation::Public)
+}
+
+fn person(s: &SimState) -> Civilian {
+    *s.battle().unwrap().crowd().get(PERSON).unwrap()
+}
+
+#[test]
+fn knocking_out_a_civilian_is_deliberate_harm_charged_once() {
+    let mut s = street(bystander(), vec![]);
+    let ap = s.battle().unwrap().ap(AGENT);
+    assert_eq!(
+        give(&mut s, KNOCK).unwrap(),
+        [Event::CivilianKnockedOut { at: at(2, 1) }]
+    );
+    assert_eq!(person(&s).down(), Some(Down::Unconscious(WAKE_TURNS)));
+    assert_eq!(s.battle().unwrap().ap(AGENT), ap - SUBDUE_AP as u8);
+    let deliberate = 2 * sim::scrutiny::INJURY;
+    assert_eq!(s.event_scrutiny(), deliberate);
+
+    // Again, and then the restraints: the same assault.
+    give(&mut s, KNOCK).unwrap();
+    next_turn(&mut s);
+    assert_eq!(
+        give(&mut s, HOLD).unwrap(),
+        [Event::CivilianRestrained {
+            unit: AGENT,
+            at: at(2, 1)
+        }]
+    );
+    assert_eq!(s.event_scrutiny(), deliberate);
+    let report = mission_report(&s, CONTEXT);
+    assert_eq!(report.civilians_hurt, 1);
+    assert_eq!(report.injury_cost, 2 * sim::scrutiny::INJURY_COVER_UP);
+}
+
+#[test]
+fn a_missed_baton_harms_no_civilian() {
+    let mut s = street(bystander(), vec![]);
+    let events = apply_with_events_decided(&mut s, &Order(KNOCK), false).unwrap();
+    assert_eq!(
+        events,
+        [Event::CivilianMissed {
+            unit: AGENT,
+            at: at(2, 1)
+        }]
+    );
+    assert!(!person(&s).is_hurt());
+    assert_eq!(s.event_scrutiny(), 0);
+}
+
+#[test]
+fn a_civilian_wakes_after_three_phases_unless_restrained() {
+    let mut s = street(bystander(), vec![]);
+    give(&mut s, KNOCK).unwrap();
+    let mut held = s.clone();
+    give(&mut held, HOLD).unwrap();
+    for _ in 0..WAKE_TURNS {
+        next_turn(&mut s);
+        next_turn(&mut held);
+    }
+    // They wake frightened and run, so they may have left already.
+    let crowd = s.battle().unwrap().crowd();
+    let mut awake = crowd.present().iter().chain(crowd.evacuated());
+    assert!(awake.any(|c| c.id() == PERSON && c.down().is_none()));
+    assert_eq!(person(&held).down(), Some(Down::Restrained));
+    for again in [KNOCK, HOLD] {
+        assert_eq!(
+            give(&mut held, again),
+            Err(StepError::Battle(BattleError::Unavailable))
+        );
+    }
+}
+
+#[test]
+fn someone_knocked_out_witnesses_nothing() {
+    // The Silt starts one step out of sight and walks into it.
+    let from = 2 + sim::fog::SIGHT_RADIUS + 1;
+    let units = vec![
+        Unit::with_facing(AGENT, Side::Squad, at(1, 1), 40, 9, Facing::East),
+        sim::silt::silt(OTHER, at(from, 1), 1),
+    ];
+    let start = SimState::mission(
+        floor(),
+        7,
+        Battle::with_civilians(units, vec![bystander()]),
+        0,
+    );
+    let mut seen = Vec::new();
+    for knock in [false, true] {
+        let mut s = start.clone();
+        if knock {
+            give(&mut s, KNOCK).unwrap();
+        }
+        give(&mut s, Command::EndTurn).unwrap();
+        give(
+            &mut s,
+            Command::Move {
+                unit: OTHER,
+                to: at(from - 1, 1),
+            },
+        )
+        .unwrap();
+        seen.push(person(&s).awareness());
+    }
+    assert_eq!(seen, [Awareness::Witness, Awareness::Unaware]);
+}
+
+#[test]
+fn a_civilian_is_released_and_never_becomes_a_captive() {
+    // A Window that has not turned is still a member of the public.
+    for nature in [Nature::Human, Nature::Window] {
+        let units = vec![
+            Unit::with_facing(AGENT, Side::Squad, at(1, 1), 40, 9, Facing::East),
+            thug(1),
+        ];
+        let civilian = Civilian::new(PERSON, at(1, 2), Affiliation::Public).with_nature(nature);
+        let mut s = SimState::mission(floor(), 7, Battle::with_civilians(units, vec![civilian]), 0);
+        give(&mut s, KNOCK).unwrap();
+        give(&mut s, HOLD).unwrap();
+        next_turn(&mut s);
+        give(&mut s, SUBDUE).unwrap();
+        assert_eq!(s.battle().unwrap().outcome(), Some(Outcome::SquadWon));
+        assert_eq!(person(&s).down(), Some(Down::Restrained));
+        let taken: Vec<_> = captives(&s).into_iter().map(|c| c.unit).collect();
+        assert_eq!(taken, [TARGET]);
+    }
+}
+
+#[test]
+fn onlookers_flee_a_takedown() {
+    let onlooker = Civilian::new(CivilianId(5), at(5, 1), Affiliation::Public);
+    let mut s = street(bystander(), vec![onlooker]);
+    give(&mut s, KNOCK).unwrap();
+    let seen = *s.battle().unwrap().crowd().get(CivilianId(5)).unwrap();
+    assert_eq!(seen.movement(), Movement::Fleeing);
+    assert_eq!(seen.awareness(), Awareness::Unaware, "it is no horror");
 }

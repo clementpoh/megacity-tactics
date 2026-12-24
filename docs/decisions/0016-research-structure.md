@@ -71,6 +71,8 @@ Clement agreed to build human research from day one and technology from captured
 - **Linked sights never applies to reaction shots.** An agent on Guard still needs to see the target.
 - **What a squad knows is fixed at dispatch,** like Stoker intelligence. Mission recordings and the state hash include it only when there is something to include, so older recordings replay unchanged.
 
+**Live findings are built** for the Window, Silt, Stoker and Vatborn, with the [price and effects in ADR 0027](0027-unconscious-bleeding-out-and-captives.md#watching-a-creature-alive).
+
 The Stoker's Heat cell and the Vatborn's Muscle grafts are not built, because their human halves (C4 and C8) start from items that the Bureau cannot get yet. S1, S2 and S5 wait for evidence and belt items.
 
 ## Phase 4C.2 — heat organ study

@@ -40,6 +40,10 @@ pub struct Held {
     pub district: DistrictId,
     /// The laboratory's only sample of its kind came from this captive.
     pub sample: bool,
+    /// The day its mission was filed. Captives of one raid share it.
+    pub day: u64,
+    /// A person who has already told us who sent them.
+    pub talked: bool,
 }
 
 impl Held {
@@ -49,12 +53,7 @@ impl Held {
 
     /// What its owner pays to have it back.
     pub fn ransom(self) -> i32 {
-        match self.kind {
-            UnitKind::Standard | UnitKind::Silt => 10,
-            UnitKind::Window => 15,
-            UnitKind::Stoker(_) | UnitKind::Vatborn => 20,
-            UnitKind::Bulwark => 30,
-        }
+        ransom_of(self.kind)
     }
 
     /// What `buyer` pays. A person is worth double for what they know. Skyward pays
@@ -66,6 +65,15 @@ impl Held {
         } else {
             base.saturating_mul(3) / 2
         }
+    }
+}
+
+pub(super) fn ransom_of(kind: UnitKind) -> i32 {
+    match kind {
+        UnitKind::Standard | UnitKind::Silt => 10,
+        UnitKind::Window => 15,
+        UnitKind::Stoker(_) | UnitKind::Vatborn => 20,
+        UnitKind::Bulwark => 30,
     }
 }
 
@@ -157,7 +165,9 @@ impl Campaign {
             return Err(CityError::NoCaptive);
         }
         let held = self.captives.remove(index);
+        self.questions.release(id);
         let (owner_standing, payment) = match fate {
+            Fate::Return if held.talked => (TALKED_RETURN_STANDING, 0),
             Fate::Return => (CAPTIVE_RETURN_STANDING, 0),
             Fate::Ransom => (RANSOM_STANDING, held.ransom()),
             Fate::Sell(buyer) => {
@@ -260,6 +270,8 @@ impl Campaign {
                 host,
                 district: plan.district,
                 sample: (vatborn && custody == Some(SpecimenChoice::Retain)) || first || opened,
+                day: self.heat.hours() / HOURS_PER_DAY,
+                talked: false,
             });
             count = count.saturating_add(1);
         }

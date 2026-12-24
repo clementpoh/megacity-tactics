@@ -10,6 +10,8 @@ mod returnees;
 mod squad;
 use crate::battle_view::icons::Icon;
 use crate::city::{landmarks, office, skyline};
+use captives::case_sign;
+pub(in crate::city) use captives::live_finding;
 pub use catalogue::Bookmarks;
 pub(in crate::city) use catalogue::{Topic, adjacent_topic};
 pub(in crate::city) use loadout::{Rack, step};
@@ -245,6 +247,12 @@ fn letter(event: &sim::city::CityEvent, c: &Campaign, names: &FactionNames) -> S
             "{} brought in alive and under guard. Tell us who stays, who goes back and who is worth a price. Open Captives at HQ to decide.",
             if count == 1 { "One captive".into() } else { format!("{count} captives") }
         ),
+        CaptiveTalked { accused, recipient } => format!(
+            "The captive has talked. {} hired them to work against {}. We have it in writing. Open Statements at HQ to decide who sees it.",
+            names.name(accused),
+            names.name(recipient)
+        ),
+        LiveFindingFiled(finding) => live_finding(finding).into(),
         SampleRecovered { study, .. } => format!(
             "The recovery team sealed {}. Open Research at HQ to commission a laboratory study.",
             research::sample(study)
@@ -424,6 +432,10 @@ impl Layout {
                             sim::city::StokerIntel::Catalogued => "Stoker · Heat organ identified on sight.",
                         };
                         self.tally(p, Symbol::Stoker, note, 14., SEAL, true);
+                    }
+                    for (finding, count) in c.case_signs(d.id) {
+                        let (symbol, sign) = case_sign(finding, count);
+                        self.tally(p, symbol, sign, 14., SEAL, true);
                     }
                     if let Some(team) = a.team {
                         p.spawn(row(5.)).with_children(|p| {
@@ -982,6 +994,15 @@ impl Layout {
                     let mark = Some(Mark::Symbol(Symbol::Restrained));
                     self.choice(p, Action::Captives, label, mark);
                 }
+                if !c.statements().is_empty() {
+                    let label = format!("Statements · {} on file", c.statements().len());
+                    self.choice(
+                        p,
+                        Action::Statements,
+                        label,
+                        Some(Mark::Symbol(Symbol::Witness)),
+                    );
+                }
                 rule(p);
                 let size = if self.small { 13. } else { 14. };
                 for rooms in [
@@ -1130,6 +1151,8 @@ impl Layout {
             Some(IncidentIgnored { owner, .. }) => (house(*owner), "TRANSFERRED"),
             Some(Testimony { .. }) => (desk("Bureau filing desk"), "TESTIMONY"),
             Some(CaptivesTaken { .. }) => (desk("Containment"), "HELD"),
+            Some(CaptiveTalked { .. }) => (desk("Containment"), "STATEMENT"),
+            Some(LiveFindingFiled(_)) => (desk("Laboratory"), "FILED"),
             Some(SupportSettled { .. }) => (desk("Bureau filing desk"), "SETTLED"),
             Some(MissionDebriefed { faction, .. }) => (house(*faction), "FILED"),
             Some(Expose { .. }) => (house(PANORAMA), "PRESS"),

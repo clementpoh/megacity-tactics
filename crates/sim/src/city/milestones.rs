@@ -44,6 +44,8 @@ impl Milestone {
             CityEvent::MissionDebriefed { .. }
             | CityEvent::ScreeningFiled
             | CityEvent::CaptivesTaken { .. }
+            | CityEvent::CaptiveTalked { .. }
+            | CityEvent::LiveFindingFiled(_)
             | CityEvent::HeatOrganRecovered(_)
             | CityEvent::SampleRecovered { .. }
             | CityEvent::ResearchFiled(_)

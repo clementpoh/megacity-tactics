@@ -46,13 +46,13 @@ The prototype uses the ranged rules in [ADR 0023](../decisions/0023-ranged-comba
 
 A downed agent holds their tile until someone carries them. If nobody stands and nobody got out, the contract fails. See [rescue and recovery](soldiers.md#in-the-campaign) for bleeding, waking, Medic and the consequences at debrief.
 
-Civilians use the same rescue timers, counted in civilian phases. See [Civilian harm](#civilian-harm). Enemies can be [knocked out and restrained](../decisions/0027-unconscious-bleeding-out-and-captives.md#capturing-enemies-2026-12-23). After the report, each captive is [kept, returned, ransomed or sold](campaign.md#captives) from headquarters. Knocking out a civilian is agreed but not built.
+Civilians use the same rescue timers, counted in civilian phases. See [Civilian harm](#civilian-harm). Enemies can be [knocked out and restrained](../decisions/0027-unconscious-bleeding-out-and-captives.md#capturing-enemies-2026-12-23). After the report, each captive is [kept, returned, ransomed or sold](campaign.md#captives) from headquarters. A civilian can be knocked out too, but is always released.
 
 - **Lethal or non-lethal.** Every hit is one or the other, from the same HP pool. A non-lethal last hit knocks an enemy of any kind out. A lethal one kills it, and leaves a soldier or civilian bleeding out. **Subdue** in the tile menu is the baton: 2 AP, 3 damage, the ordinary melee chance. It takes the secondary slot, so an agent carries it [instead of a knife or a sidearm](equipment.md#what-you-can-play).
 - **Unconscious** units wake after 3 of their turns with 1 HP: their HP was used up, and waking doesn't heal. **Bleeding-out** units die after 3 of their turns unless a squad unit next to them stabilises them (2 AP), which leaves them unconscious.
 - **Down means blind.** A down unit sees nothing: no fog, no watch, no witnessing, and a down Window shares no sight. Any lethal hit on a down unit kills it.
 - **Captives.** A squad unit next to an unconscious enemy can **Restrain** it (1 AP) so it stays down. A plain click on an unconscious enemy restrains it and never kills it. If the agency holds the field, everyone down comes home: soldiers saved, enemies as captives, which are evidence worth more than a body and political leverage over their faction.
-- **Knocking out a civilian** (not built) stops them witnessing, but it is a takedown of a member of the public, so it counts as deliberate harm: a horror sighting traded for an assault complaint.
+- **Knocking out a civilian** stops them witnessing, but it is a takedown of a member of the public, so it counts as deliberate harm: a horror sighting traded for an assault complaint. **Subdue** in the tile menu costs 2 AP with a baton, hits 80% of the time and shows the price. They wake after 3 civilian phases, or stay down if **Restrained** (1 AP). Either way they are released when the mission ends.
 - **Taking someone alive costs more.** With placeholder numbers a baton needs 3 hits and a restraint (7 AP) where a knife kills in 2 hits (4 AP).
 
 ## Maps and destruction
@@ -169,7 +169,7 @@ Click a visible bleeding civilian within melee reach or choose **Stabilise** in 
 | Worst harm per person | Scrutiny | Base suppression | Host standing |
 | --- | --- | --- | --- |
 | Injury | 1 | 10 | 0 |
-| Deliberate injury from a shove | 2 | 20 | 0 |
+| Deliberate injury from a shove or a baton | 2 | 20 | 0 |
 | Death | 3 | 40 | −1 |
 
 Death replaces any earlier injury charge. Press double scrutiny and suppression. The final band multiplies the bill. Previous sightings still count, and harm survives evacuation or a Window turning. Amarant medics can intercept an injured fleeing resident and give an evacuation order.

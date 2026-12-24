@@ -39,6 +39,8 @@ pub use service::{
     Commendation, Connection, Contact, Disposition, Distinction, FIRST_RESPONDER_PATIENTS, Helped,
     ServiceEntry, ServiceEvent, VETERAN_RETURNS, Volunteer,
 };
+mod questioning;
+pub use questioning::*;
 mod milestones;
 pub use milestones::Milestone;
 mod research;
@@ -246,6 +248,13 @@ pub enum CityEvent {
     CaptivesTaken {
         count: u32,
     },
+    /// A person in the cells named whoever hired them. The statement is on file.
+    CaptiveTalked {
+        accused: FactionId,
+        recipient: FactionId,
+    },
+    /// Watching a live creature gave the second finding of its study.
+    LiveFindingFiled(LiveFinding),
     SpecimenFiled(SpecimenChoice),
     ScreeningFiled,
     ReturneesObserved,
@@ -328,6 +337,12 @@ pub enum CityError {
     NoCell,
     /// No such captive, or that choice is not open for it.
     NoCaptive,
+    /// Someone has already given us everything this captive could.
+    NothingToLearn,
+    /// A creature is watched only once its body has been studied.
+    StudyFirst,
+    /// No such statement, or it cannot be used that way.
+    NoStatement,
     NoTestimony,
     InvalidCustody,
     LabClosed,
@@ -493,6 +508,7 @@ pub struct Campaign {
     heat_research: HeatResearch,
     web: web::Web,
     captives: Vec<Held>,
+    questions: questioning::Questions,
     next_captive: u32,
     creatures: crate::catalogue::Files,
     milestones: BTreeMap<Milestone, u64>,
@@ -562,6 +578,7 @@ impl Campaign {
             heat_research: HeatResearch::Missing,
             web: web::Web::default(),
             captives: Vec::new(),
+            questions: questioning::Questions::default(),
             next_captive: 0,
             creatures: Default::default(),
             milestones: BTreeMap::new(),
@@ -899,7 +916,9 @@ impl Campaign {
             return Err(CityError::MissionUnderway);
         }
         self.cells_ready()?;
-        let d = self.district(district).ok_or(CityError::UnknownDistrict)?;
+        if self.district(district).is_none() {
+            return Err(CityError::UnknownDistrict);
+        }
         if self.closed.contains_key(&district) {
             return Err(CityError::DistrictClosed);
         }
@@ -917,7 +936,26 @@ impl Campaign {
             .incidents
             .remove(&district)
             .ok_or(CityError::NoIncident)?;
-        let plan = MissionPlan {
+        let seed = self.rng.next_u64();
+        let plan = self
+            .plan(district, incident, Some(lineup), modern, stoker, seed)
+            .ok_or(CityError::UnknownDistrict)?;
+        self.mission = Some(plan);
+        Ok(plan)
+    }
+
+    /// What a squad sent to `incident` today would walk into.
+    fn plan(
+        &self,
+        district: DistrictId,
+        incident: Incident,
+        lineup: Option<Lineup>,
+        modern: bool,
+        stoker: Option<StokerIntel>,
+        seed: u64,
+    ) -> Option<MissionPlan> {
+        let d = self.district(district)?;
+        Some(MissionPlan {
             response: if self.pre_contract_days > 0 {
                 ResponseRules::Original
             } else if self.pre_team_days > 0 {
@@ -939,7 +977,7 @@ impl Campaign {
             stoker,
             large_stoker: false,
             conditions: modern.then(|| self.conditions(district)),
-            lineup: Some(lineup),
+            lineup,
             city_seed: self.city_seed,
             task: incident.task,
             team: incident.team,
@@ -950,10 +988,8 @@ impl Campaign {
                 stance: incident.stance,
             },
             heat: self.heat.heat(district),
-            seed: self.rng.next_u64(),
-        };
-        self.mission = Some(plan);
-        Ok(plan)
+            seed,
+        })
     }
 
     /// Pre-roster journals used an anonymous squad, including for unfinished attempts.
@@ -1236,6 +1272,7 @@ impl Campaign {
         self.heat.advance(hours);
         self.advance_research(&mut events);
         self.advance_web(&mut events);
+        self.advance_questions(&mut events);
         self.hold_captives();
         let amount = if modern { DAILY_GRANT } else { OLD_GRANT };
         self.funding = self.funding.saturating_add(amount);

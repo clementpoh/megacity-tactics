@@ -163,6 +163,23 @@ impl Crowd {
         true
     }
 
+    /// Put someone out on purpose, or keep them out for longer. Deliberate harm, charged
+    /// once a person (ADR 0027, section 6).
+    pub(crate) fn knock_out(&mut self, id: CivilianId) {
+        if let Some(c) = self.present.iter_mut().find(|c| c.id == id) {
+            c.health = Health::Down(Down::Unconscious(WAKE_TURNS));
+            c.spreading = false;
+            self.deliberate.insert(id);
+        }
+    }
+
+    /// Keep an unconscious civilian down until the mission ends. They are still released.
+    pub(crate) fn restrain(&mut self, id: CivilianId) {
+        if let Some(c) = self.present.iter_mut().find(|c| c.id == id) {
+            c.health = Health::Down(Down::Restrained);
+        }
+    }
+
     fn collect_dead(&mut self) {
         self.present.retain(|c| {
             if c.health != Health::Dead {
