@@ -1,8 +1,8 @@
 //! What a unit's equipment does in a fight (ADR 0024). A unit with no loadout is an enemy,
 //! or an agent from before loadouts: it has the basic melee attack, and an agent also has
-//! the baton.
+//! the baton. An enemy's gun and suit come from its employer (`patrol`).
 use super::*;
-use crate::equipment::{Loadout, Secondary, UNARMED_DAMAGE};
+use crate::equipment::{Armour, Loadout, Secondary, UNARMED_DAMAGE};
 use crate::projects::Briefing;
 use crate::ranged::Weapon;
 
@@ -54,13 +54,18 @@ impl Unit {
         self.loadout.is_none_or(|l| l.secondary == Secondary::Baton)
     }
 
+    /// The suit this unit has on, however worn down it is.
+    pub fn suit(&self) -> Armour {
+        self.loadout.map_or(self.worn, |l| l.armour)
+    }
+
     pub(super) fn bulk(&self) -> u16 {
-        self.loadout.map_or(0, |l| l.armour.bulk())
+        self.suit().bulk()
     }
 
     /// Live water does not knock this unit down (research H9).
     pub fn is_insulated(&self) -> bool {
-        self.loadout.is_some_and(|l| l.armour.is_sealed())
+        self.suit().is_sealed()
     }
 
     pub fn with_briefing(mut self, briefing: Briefing) -> Self {

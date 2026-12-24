@@ -13,6 +13,7 @@ pub mod fog;
 pub mod grid;
 pub mod headquarters;
 pub mod heat;
+pub mod issue;
 pub mod los;
 pub mod objectives;
 pub mod orchard;

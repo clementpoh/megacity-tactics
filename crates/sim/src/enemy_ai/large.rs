@@ -91,7 +91,7 @@ fn route(
                 if Square.cells(from).any(|p| p == q) {
                     return true;
                 }
-                hazard |= is_hazard(grid, q);
+                hazard |= is_hazard(grid, actor, q);
                 if part.blocks() {
                     if !pursue || !grid.targetable(q) {
                         return false;

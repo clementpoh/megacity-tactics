@@ -21,7 +21,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 34;
+const VERSION: u8 = 35;
+/// First version whose patrols carry their employer's kit (ADR 0022).
+const ISSUED: u8 = 35;
 /// The first journal that can dig below the office.
 const DIGGING: u8 = 34;
 /// The first version to store the campaign seed. Earlier saves all used `PROTOTYPE_SEED`.
@@ -64,6 +66,9 @@ struct Attempt {
     /// Since v31. Older dispatches replay with the standard issue.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     loadouts: bool,
+    /// Since v35. Older dispatches replay with one pistol on the patrol.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    issued: bool,
     layout: Layout,
     start_hash: u64,
     district: u8,
@@ -93,6 +98,7 @@ impl Attempt {
             spotting: plan.lineup.is_some_and(|l| l.tracks_spotting()),
             knacks: plan.lineup.is_some_and(|l| l.tracks_knacks()),
             loadouts: plan.lineup.is_some_and(|l| l.has_loadouts()),
+            issued: plan.issue.is_some(),
             layout: Layout::capture(plan.city_seed, sim.start()),
             start_hash: state_hash(sim.start()),
             district: plan.district.0,
@@ -127,6 +133,9 @@ impl Attempt {
         }
         if self.loadouts && self.chosen.is_none() {
             return Err(invalid("inconsistent loadout rules"));
+        }
+        if self.issued && version < ISSUED {
+            return Err(invalid("inconsistent patrol rules"));
         }
         let district = DistrictId(self.district);
         if self.spotting && !(self.staffed && self.proficiency && self.pressure && self.knacks) {
@@ -183,7 +192,15 @@ impl Attempt {
             city.campaign.launch_pre_proficiency(district)
         }
         .map_err(|_| invalid("invalid dispatch"))?;
-        if plan.contact.map(|person| person.agent.0) != self.reference
+        let plan = if self.issued {
+            plan
+        } else {
+            city.campaign
+                .recall_issue()
+                .map_err(|_| invalid("invalid dispatch"))?
+        };
+        if plan.issue.is_some() != self.issued
+            || plan.contact.map(|person| person.agent.0) != self.reference
             || plan.stoker.is_some() != self.stoker
             || plan.location.key() != self.site
             || plan.task.name() != self.task

@@ -60,6 +60,7 @@ fn ordinary_dispatch_grows_from_four_to_six_without_changing_old_assignments() {
     assert_eq!(six.lineup.unwrap().at(UnitId(6)), Some(sixth));
     let mut old = four;
     old.lineup = four.lineup.map(Lineup::pre_loadouts);
+    old.issue = None;
     assert_eq!(c.clone().launch_pre_selection(four.district).unwrap(), old);
     assert_eq!(
         c.clone()
