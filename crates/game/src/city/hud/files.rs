@@ -1190,6 +1190,8 @@ impl Layout {
                 (desk("Field recovery"), "RECEIVED")
             }
             Some(FindingSoldOn { .. }) => (desk("Field intelligence"), "LEAKED"),
+            Some(LicencePaid { .. }) => (desk("Licences"), "PAID"),
+            Some(LicenceEnded { .. }) => (desk("Licences"), "ENDED"),
             Some(ResearchFiled(project)) => (desk(research::desk(project.track())), "FILED"),
             Some(ClueFiled { .. }) => (desk("Evidence office"), "RECEIVED"),
             Some(QuestionAnswered(_) | BoardFinished(_)) => (desk("Evidence office"), "FILED"),

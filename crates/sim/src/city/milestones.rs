@@ -54,6 +54,8 @@ impl Milestone {
             | CityEvent::SampleRecovered { .. }
             | CityEvent::ResearchFiled(_)
             | CityEvent::FindingSoldOn { .. }
+            | CityEvent::LicencePaid { .. }
+            | CityEvent::LicenceEnded { .. }
             | CityEvent::ClueFiled { .. }
             | CityEvent::QuestionAnswered(_)
             | CityEvent::FalseLead { .. }

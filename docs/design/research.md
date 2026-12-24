@@ -75,14 +75,16 @@ The questions and evidence are written in `city/hud/files/board.rs`. [Scripted c
 
 Open headquarters with **B**, select **Research**, then **Share** beside a finished project. Vatborn tissue and the heat organ have theirs under **Field evidence**. Pick who gets it, then what to ask for. The page shows what each choice changes before you commit.
 
-| Track | Funds | or standing | or gear |
-| --- | ---: | ---: | --- |
-| Our own work | 10 | 2 | 1 piece |
-| Gear we can copy | 20 | 4 | 1 piece |
-| Creature studies | 20 | 4 | 1 piece |
-| New technology | 30 | 6 | 2 pieces |
+| Track | Funds | or standing | or gear | or a licence |
+| --- | ---: | ---: | --- | --- |
+| Our own work | 10 | 2 | 1 piece | 3 funds a week |
+| Gear we can copy | 20 | 4 | 1 piece | no |
+| Creature studies | 20 | 4 | 1 piece | no |
+| New technology | 30 | 6 | 2 pieces | 10 funds a week |
 
-- **Each finding pays once.** The Bureau keeps everything the finding gave it.
+- **One faction pays for each finding.** The Bureau keeps everything the finding gave it.
+- **A licence pays every 7 days,** starting 7 days after you sign. It overtakes the sale price in the fourth week. Only the Bureau's own inventions can be licensed, not a copied pattern or a creature study.
+- **A licence ends for good** when its holder sells the finding on or falls to −6 standing. You cannot trade that finding again, and the holder's patrols keep what they learned.
 - **Gear is what that faction makes:** marksman rifles from the Founders' Reserve through Greaves Ordnance, suppressed pistols from Pax Mutual, plate from the Caisson Syndicate and sealed suits from the Watershed Conservancy. The others make nothing the Bureau can carry, and nobody offers what the Bureau can already make for itself.
 - **A faction at −6 standing or below will not trade.**
 

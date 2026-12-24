@@ -353,6 +353,7 @@ enum SavedPayment {
     Funds,
     Favour,
     Gear,
+    Licence,
 }
 
 #[derive(Serialize, Deserialize)]

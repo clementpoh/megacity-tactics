@@ -3,7 +3,9 @@
 use super::captives::{changes, paired};
 use super::*;
 use sim::{
-    city::{Knowledge, Payment, RESALE_DAYS, RESALE_SPREAD, SALE_SECRECY, home_district},
+    city::{
+        Knowledge, LICENCE_DAYS, Payment, RESALE_DAYS, RESALE_SPREAD, SALE_SECRECY, home_district,
+    },
     equipment::{Armour, Item},
     grid::FactionId,
     projects::Project,
@@ -116,13 +118,21 @@ impl Layout {
                 p.spawn(self.label(format!("{}.", holders.join(". ")), 14., SEAL, true));
             }
             if c.traded(finding) {
-                p.spawn(self.label("We have been paid for this one.", 15., INK, false));
+                let paid = match (c.licence(finding), finding.fee()) {
+                    (Some(licence), Some(fee)) => format!(
+                        "{} holds the licence. Next fee of {fee} funds in {}.",
+                        names.name(licence.holder),
+                        days_text(licence.due.saturating_sub(c.day()))
+                    ),
+                    _ => "We have had our price for this one.".into(),
+                };
+                p.spawn(self.label(paid, 15., INK, false));
             } else {
                 self.takers(p, c, names, finding, with);
             }
             rule(p);
             let note = city.refusal.map_or(
-                "We are paid once for each finding, and we keep everything it gave us. A trade is final.",
+                "Only one faction pays for each finding, and we keep everything it gave us. A trade is final.",
                 explain,
             );
             p.spawn(self.label(note, 14., INK, false));
@@ -203,6 +213,12 @@ impl Layout {
                         .map(|i| crate::results::counted(i, finding.pieces()));
                     effects.extend(gear.map(|gear| format!("+ {gear}")));
                     "Ask for gear"
+                }
+                Payment::Licence => {
+                    let fee = finding.fee().unwrap_or_default();
+                    effects.push(format!("+{fee} funds every {LICENCE_DAYS} days"));
+                    effects.push("ends if they sell it on or turn on us".into());
+                    "License it"
                 }
             };
             let mut parties = vec![faction];

@@ -305,6 +305,17 @@ pub enum CityEvent {
         seller: FactionId,
         buyer: FactionId,
     },
+    /// The week's fee for using a finding.
+    LicencePaid {
+        finding: Knowledge,
+        holder: FactionId,
+        amount: i32,
+    },
+    /// The holder sold the finding on, or no longer deals with the Bureau.
+    LicenceEnded {
+        finding: Knowledge,
+        holder: FactionId,
+    },
     /// Evidence for a case board arrived.
     ClueFiled {
         clue: Clue,

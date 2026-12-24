@@ -209,6 +209,77 @@ fn friends_keep_a_confidence_more_often_and_harmless_findings_go_nowhere() {
     assert!(!SIGNALS.is_risky() && WEAVE.is_risky());
 }
 
+#[test]
+fn a_licence_pays_every_week_until_the_holder_sells_it_on() {
+    let mut ended = 0;
+    for seed in 1..=30 {
+        let mut c = seeded(seed);
+        finish(&mut c, Project::Composites);
+        let mut sold = c.clone();
+        sold.share(WEAVE, PAX, Payment::Funds).unwrap();
+        let before = c.funding();
+        c.share(WEAVE, PAX, Payment::Licence).unwrap();
+        assert_eq!(c.funding(), before, "nothing in advance");
+        let licence = c.licence(WEAVE).unwrap();
+        assert_eq!((licence.holder, licence.due), (PAX, c.day() + LICENCE_DAYS));
+        for f in c.takers(WEAVE) {
+            let again = c.share(WEAVE, f, Payment::Licence);
+            assert_eq!(again, Err(CityError::AlreadyShared), "one holder");
+        }
+
+        let mut news = wait(&mut c, LICENCE_DAYS - 1);
+        let fees = |news: &[CityEvent]| {
+            let fee = |e: &CityEvent| match e {
+                CityEvent::LicencePaid { amount, .. } => Some(*amount),
+                _ => None,
+            };
+            news.iter().filter_map(fee).collect::<Vec<_>>()
+        };
+        assert_eq!(fees(&news), []);
+        news.extend(wait(&mut c, 3 * LICENCE_DAYS + 1));
+        wait(&mut sold, 4 * LICENCE_DAYS);
+        let fee = WEAVE.fee().unwrap();
+        if resold(&news).is_some() {
+            ended += 1;
+            assert_eq!(fees(&news), []);
+            assert!(c.licence(WEAVE).is_none());
+            let end = CityEvent::LicenceEnded {
+                finding: WEAVE,
+                holder: PAX,
+            };
+            assert!(news.contains(&end));
+            // Their patrols keep what they learned.
+            assert!(!c.gifts_to(PAX).is_empty());
+        } else if c.licence(WEAVE).is_some() {
+            assert_eq!(fees(&news), [fee; 4]);
+            assert_eq!(c.funding(), sold.funding() - WEAVE.price() + 4 * fee);
+        }
+    }
+    assert!(ended > 0 && ended < 30, "{ended}");
+}
+
+#[test]
+fn only_the_bureaus_own_inventions_can_be_licensed() {
+    for finding in Knowledge::all() {
+        let Knowledge::Project(project) = finding else {
+            assert_eq!(finding.fee(), None);
+            continue;
+        };
+        let invented = matches!(project.track(), Track::Starting | Track::Hybrid);
+        assert_eq!(finding.fee().is_some(), invented, "{project:?}");
+        // Selling is worth more for the first three weeks, a licence after that.
+        if let Some(fee) = finding.fee() {
+            assert!(3 * fee <= finding.price() && 4 * fee > finding.price());
+        }
+    }
+    let (mut c, _) = Campaign::prototype();
+    workshop(&mut c);
+    finish(&mut c, Project::PlatePattern);
+    let plate = Knowledge::Project(Project::PlatePattern);
+    let refused = c.can_share(plate, PAX, Payment::Licence);
+    assert_eq!(refused, Err(CityError::NoTrade));
+}
+
 /// The gunman and the rest of a patrol that `employer` sent on the first day.
 fn patrol(employer: FactionId, grade: Grade, gifts: Gifts) -> Vec<Unit> {
     let (mut c, _) = Campaign::prototype();
@@ -292,7 +363,7 @@ proptest! {
     #[test]
     fn trading_never_pays_twice_or_moves_a_case(
         seed in 1_u64..500,
-        picks in prop::collection::vec((0_usize..9, 0_usize..3), 3),
+        picks in prop::collection::vec((0_usize..9, 0_usize..Payment::ALL.len()), 3),
     ) {
         let mut c = seeded(seed);
         for project in [Project::Signals, Project::Training, Project::Composites] {
@@ -308,6 +379,7 @@ proptest! {
             let payment = payment.unwrap_or(Payment::Funds);
             c.share(finding, faction, payment).unwrap();
             if payment == Payment::Funds {
+                // The first fee comes later than this test looks.
                 income += finding.price();
             }
             for f in c.takers(finding) {

@@ -97,6 +97,7 @@ Clement agreed to build sharing: trading a finding to a faction for favour or ge
 
 - **The Bureau is paid once for each finding.** Selling the same page to nine factions would make research a business. Several factions can still end up knowing it.
 - **Gear is a third payment.** Only a faction that makes something scarce can offer it, and it gives its own make.
+- **A licence is a fourth payment.** Clement asked on 2026-12-24 whether sharing should be more like licensing, or whether that would be too strong, and agreed to add it beside the others. One faction pays a third of the price every 7 days. Letting every faction hold a licence would pay up to nine times over. Only starting projects and new technology qualify, because the Bureau cannot license another maker's pattern, and a creature study is a secret rather than a product. The licence ends for good if the holder sells the finding on or stops dealing with the Bureau.
 - **Any faction above −6 standing will trade.** Nobody has a special interest in a subject yet, so the choice turns on standing, on what the faction makes and on who hires patrols against whom.
 - **"Gains the tech" means its patrols.** The gunman on a patrol that the faction pays for can use a shared rifle, suit or training. The rest of the patrol keeps the employer's kit, because a whole patrol in Bulwark plate would be a wall.
 - **"May sell it on" is one roll after three days:** 50%, or 20% at +6 standing or better. It goes to whoever the faction gets on with best. The second buyer keeps it.

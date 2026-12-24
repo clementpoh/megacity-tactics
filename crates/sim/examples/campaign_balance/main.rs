@@ -110,6 +110,8 @@ enum Variant {
     Research,
     /// Research, and sell every finding the day it is filed.
     Sharing,
+    /// The same, but license whatever the Bureau invented.
+    Licensing,
 }
 
 impl Variant {
@@ -268,8 +270,9 @@ fn study_and_equip(city: &mut Campaign) -> Result<i64, String> {
     Ok(cost)
 }
 
-/// Sell every finding for funds, to whoever likes the Bureau best. Returns what it earned.
-fn sell_findings(city: &mut Campaign) -> Result<i64, String> {
+/// Trade every finding for funds or a licence, to whoever likes the Bureau best. Returns what
+/// it earned at once.
+fn sell_findings(city: &mut Campaign, license: bool) -> Result<i64, String> {
     let mut earned = 0;
     for finding in city.findings().collect::<Vec<_>>() {
         let takers = city.takers(finding).into_iter();
@@ -277,9 +280,14 @@ fn sell_findings(city: &mut Campaign) -> Result<i64, String> {
             continue;
         };
         if !city.traded(finding) {
-            city.share(finding, buyer, Payment::Funds)
+            let payment = if license && finding.fee().is_some() {
+                Payment::Licence
+            } else {
+                earned += i64::from(finding.price());
+                Payment::Funds
+            };
+            city.share(finding, buyer, payment)
                 .map_err(|e| format!("{e:?}"))?;
-            earned += i64::from(finding.price());
         }
     }
     Ok(earned)
@@ -324,11 +332,14 @@ fn trial(
             city.restore(room).map_err(|e| format!("{e:?}"))?;
             m.construction += i64::from(room.price());
         }
-        if matches!(variant, Variant::Research | Variant::Sharing) {
+        if matches!(
+            variant,
+            Variant::Research | Variant::Sharing | Variant::Licensing
+        ) {
             m.research += study_and_equip(&mut city)?;
         }
-        if variant == Variant::Sharing {
-            m.traded += sell_findings(&mut city)?;
+        if matches!(variant, Variant::Sharing | Variant::Licensing) {
+            m.traded += sell_findings(&mut city, variant == Variant::Licensing)?;
         }
         if city
             .districts()
@@ -383,6 +394,7 @@ fn trial(
                     | Variant::SkipFourth
                     | Variant::Research
                     | Variant::Sharing
+                    | Variant::Licensing
                     | Variant::PreIssue
                     | Variant::PreLoadouts => attempt.start_operation(plan),
                 },
@@ -466,6 +478,7 @@ fn trial(
                 }
                 CityEvent::ResearchFiled(_) => m.projects += 1,
                 CityEvent::FindingSoldOn { .. } => m.resold += 1,
+                CityEvent::LicencePaid { amount, .. } => m.traded += i64::from(amount),
                 _ => {}
             }
         }
@@ -495,7 +508,7 @@ fn trial(
 
 fn main() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
-    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts|pre-issue|research|sharing] [filings|recipients]";
+    let usage = "usage: campaign_balance [positive seed count] [positive days] [first seed] [original|overlap|current] [team|first-out|skip-fourth|pre-cover|pre-teams|pre-escape|pre-guns|pre-unrest|pre-loadouts|pre-issue|research|sharing|licensing] [filings|recipients]";
     let count = args
         .next()
         .map_or(Ok(100), |s| s.parse::<u64>())
@@ -529,6 +542,7 @@ fn main() -> Result<(), String> {
         "pre-issue" => Variant::PreIssue,
         "research" => Variant::Research,
         "sharing" => Variant::Sharing,
+        "licensing" => Variant::Licensing,
         _ => return Err(usage.into()),
     };
     let policies: &[Policy] = match args.next().as_deref() {
@@ -758,6 +772,14 @@ mod tests {
             Policy::Discreet,
             Pacing::CurrentFrom(1),
             Variant::Sharing,
+        )?;
+        assert!(m.traded > 0);
+        let (_, m) = trial(
+            1,
+            12,
+            Policy::Discreet,
+            Pacing::CurrentFrom(1),
+            Variant::Licensing,
         )?;
         assert!(m.traded > 0);
         assert!(city.researched(Project::Composites));

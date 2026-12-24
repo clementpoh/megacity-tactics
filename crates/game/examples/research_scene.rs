@@ -243,7 +243,7 @@ fn drive_city(
         Press("Share"),
         Press("Pax Mutual"),
         Shot("7-share"),
-        Press("Ask for gear"),
+        Press("License it"),
         Shot("8-shared"),
         Key(KeyCode::Escape),
         Key(KeyCode::ArrowLeft),

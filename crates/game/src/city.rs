@@ -1194,6 +1194,20 @@ pub fn event_line(e: &CityEvent, c: &Campaign, names: &FactionNames) -> String {
             hud::sharing::name(finding),
             names.name(buyer)
         ),
+        CityEvent::LicencePaid {
+            finding,
+            holder,
+            amount,
+        } => format!(
+            "{} paid {amount} funds for the {} licence.",
+            names.name(holder),
+            hud::sharing::name(finding)
+        ),
+        CityEvent::LicenceEnded { finding, holder } => format!(
+            "{} has stopped paying for the {} licence.",
+            names.name(holder),
+            hud::sharing::name(finding)
+        ),
         CityEvent::ClueFiled { clue, district: id } => format!(
             "New evidence from {} · {}. Open the case board at HQ.",
             district(id),
@@ -3127,7 +3141,7 @@ mod tests {
     #[test]
     fn a_shared_finding_survives_a_reload_and_older_journals_refuse_it() {
         use sim::{
-            city::{Knowledge, Payment, RESALE_DAYS},
+            city::{Knowledge, LICENCE_DAYS, Payment, RESALE_DAYS},
             projects::Project,
             sites::{PAX, SENATE},
         };
@@ -3152,17 +3166,36 @@ mod tests {
         for line in [
             "The gunman on their patrols can wear a composite vest.",
             "Ask for gear",
+            "License it",
         ] {
             assert!(text.contains(&line.to_owned()), "{line}: {text:?}");
         }
         assert!(text.iter().any(|t| t.contains("% chance they sell it on")));
+        // A licence pays by the week, and the save keeps count.
+        let licensed = dir.path().join("licensed.json");
+        std::fs::copy(&path, &licensed).unwrap();
+        let mut other = reopened(&licensed);
+        click(&mut other, Action::Office);
+        click(&mut other, Action::ResearchDesk);
+        click(&mut other, Action::Sharing(weave));
+        click(&mut other, Action::Recipients(weave, PAX));
+        click(&mut other, Action::Share(weave, PAX, Payment::Licence));
+        let text = hud_text(&mut other);
+        let line = "holds the licence. Next fee of 3 funds in 7 days.";
+        assert!(text.iter().any(|t| t.ends_with(line)), "{text:?}");
+        click(&mut other, Action::ResearchDesk);
+        for _ in 0..LICENCE_DAYS {
+            click(&mut other, Action::Wait);
+        }
+        assert_eq!(campaign(&reopened(&licensed)), campaign(&other));
+
         let before = campaign(&app);
         click(&mut app, Action::Share(weave, PAX, Payment::Funds));
         let after = campaign(&app);
         assert_eq!(after.funding(), before.funding() + weave.price());
         assert!(after.traded(weave));
         let text = hud_text(&mut app);
-        assert!(text.contains(&"We have been paid for this one.".to_owned()));
+        assert!(text.contains(&"We have had our price for this one.".to_owned()));
         assert_eq!(campaign(&reopened(&path)), after);
 
         // Whatever Pax decides, the save decides it the same way.

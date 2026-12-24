@@ -4,11 +4,26 @@
 
 The navigation and economy reports run from the latest retest back to the original baseline. The separate [squad size study](#four-five-or-six-agents) follows those reports. Each report describes the build tested at the time. See the [campaign guide](../campaign.md) for playable rules.
 
-- **2026-12-24** · [Selling every finding](#selling-every-finding-on-2026-12-24) · [Losing and capturing gear](#losing-and-capturing-gear-on-2026-12-24) · [Case boards](#case-boards-on-2026-12-24) · [Better equipped patrols](#better-equipped-patrols-on-2026-12-24) · [Research and its armour](#research-and-its-armour-on-2026-12-24) · [Starting vests](#starting-vests-on-2026-12-24)
+- **2026-12-24** · [Licensing inventions](#licensing-inventions-on-2026-12-24) · [Selling every finding](#selling-every-finding-on-2026-12-24) · [Losing and capturing gear](#losing-and-capturing-gear-on-2026-12-24) · [Case boards](#case-boards-on-2026-12-24) · [Better equipped patrols](#better-equipped-patrols-on-2026-12-24) · [Research and its armour](#research-and-its-armour-on-2026-12-24) · [Starting vests](#starting-vests-on-2026-12-24)
 - **2026-12-23** · [A fleeing crowd](#a-fleeing-crowd-on-2026-12-23) · [One pistol on the patrol](#one-pistol-on-the-patrol-on-2026-12-23) · [Connected campaign](#connected-campaign-on-2026-12-23) · [Campaign recipients](#campaign-recipients-on-2026-12-23)
 - **2026-12-22** · [Filing policies](#filing-policies-on-2026-12-22) · [Field team retest](#field-team-retest-on-2026-12-22) · [Withdrawal and recovery](#withdrawal-and-recovery-on-2026-12-22) · [Matched comparisons](#what-if-the-squad-walks-away) · [Next tests](#recommended-next-tests)
 - **2026-12-21** · [Squad size study](#four-five-or-six-agents) · [Rescue and evacuation](#rescue-and-evacuation-retest-on-2026-12-21) · [Infiltration](#infiltration-return-trips-on-2026-12-21) · [Exits and search](#exit-and-search-retest-on-2026-12-21)
 - **2026-12-20** · [Pacing](#campaign-pacing-trials-on-2026-12-20) · [Pressure](#historical-campaign-pressure-run-on-2026-12-20) · [Baseline](#historical-baseline-on-2026-12-20)
+
+## Licensing inventions on 2026-12-24
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../research.md#sharing-a-finding)
+
+Seeds 1–24 ran with the current pacing, 96 campaigns that took cases in each group. `licensing` signs a weekly licence for whatever the Bureau invented and sells the rest. The 60-day runs give the fees time to add up.
+
+| | Days | Defeat rate | Projects | Earned | A campaign | Sold on |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `sharing` | 25 | 326 / 2,316 = 14.1% | 178 | 2,000 | 21 | 41 |
+| `licensing` | 25 | 331 / 2,326 = 14.2% | 171 | 1,206 | 13 | 40 |
+| `sharing` | 60 | 1,649 / 5,449 = 30.3% | 227 | 3,070 | 32 | 51 |
+| `licensing` | 60 | 1,595 / 5,453 = 29.2% | 247 | 3,901 | 41 | 54 |
+
+**A licence is worth less early and more late, and neither changes how a campaign goes.** Two or three projects a campaign are too few to test a Bureau that licenses everything. On paper the six inventions that existed then pay 3 × 3 + 3 × 10 = 39 funds a week, about two wins, if no holder ever sells one on. Watch that in play.
 
 ## Selling every finding on 2026-12-24
 
