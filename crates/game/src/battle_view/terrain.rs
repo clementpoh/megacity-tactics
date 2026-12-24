@@ -207,9 +207,9 @@ impl Item {
                             format!("{} · Front plate · 0 damage", self.title())
                         } else {
                             format!(
-                                "{} · {chance}% hit · {} damage",
+                                "{} · {chance}% hit · {}",
                                 self.title(),
-                                actor.melee_damage()
+                                targeting::loss(t, actor.melee_damage(), "")
                             )
                         };
                         if let Some(risk) =
@@ -226,7 +226,7 @@ impl Item {
                         let (from, at) = actor.contact(g, t).unwrap_or((actor.pos(), t.pos()));
                         let effect = if t.plated_from(from) {
                             "Front plate · 0 damage".into()
-                        } else if t.hp() <= sim::battle::SUBDUE_DAMAGE {
+                        } else if t.hp() <= t.past_armour(sim::battle::SUBDUE_DAMAGE) {
                             format!(
                                 "{}% hit · unconscious for {} turns",
                                 t.melee_chance(from, at),
@@ -234,9 +234,9 @@ impl Item {
                             )
                         } else {
                             format!(
-                                "{}% hit · {} damage, never kills",
+                                "{}% hit · {}",
                                 t.melee_chance(from, at),
-                                sim::battle::SUBDUE_DAMAGE
+                                targeting::loss(t, sim::battle::SUBDUE_DAMAGE, ", never kills")
                             )
                         };
                         aim.text = Some(format!("{} · {effect}", self.title()));
@@ -1171,6 +1171,73 @@ mod tests {
             None
         );
         assert_eq!(sim.combat_log().all().last().unwrap(), "S1 restrained E2");
+    }
+
+    #[test]
+    fn attack_forecasts_take_armour_off_first() {
+        use sim::equipment::{Item as Gear, Loadout, Secondary};
+        let (unit, target) = (UnitId(1), UnitId(2));
+        let mut map = TileGridBuilder::new(5, 3, 1);
+        for x in 0..5 {
+            map.place(
+                cell(x, 0),
+                MapPart {
+                    kind: PartKind::Floor,
+                    material: Material::Concrete,
+                    hp: 20,
+                    owner: None,
+                    value: 0,
+                    embedded: None,
+                },
+            );
+        }
+        let baton = Loadout::default().with(Gear::Secondary(Secondary::Baton));
+        // The target looks away, so every blow lands, and could be knocked out but for the vest.
+        let battle = Battle::new(vec![
+            Unit::with_facing(unit, Side::Squad, cell(1, 0), 10, 9, Facing::East)
+                .with_loadout(baton),
+            Unit::with_facing(target, Side::Enemy, cell(2, 0), 3, 2, Facing::East)
+                .with_loadout(Loadout::default()),
+            Unit::with_facing(UnitId(3), Side::Enemy, cell(4, 0), 8, 1, Facing::East),
+        ]);
+        let mut sim = BattleSim::new(SimState::mission(map.build(), 0, battle, 0));
+        let names = crate::results::prototype_faction_names();
+        let mut memory = FogMemory::default();
+        memory.refresh(&sim);
+        let forecast = |sim: &BattleSim, icon| {
+            let menu = choices(
+                sim,
+                &memory,
+                &names,
+                cell(2, 0),
+                None,
+                None,
+                ShotMode::Standard,
+            );
+            let items = menu.unwrap().items;
+            let mut aim = ShotHover::default();
+            let item = items.iter().find(|i| i.icon == icon).unwrap();
+            item.preview(sim, &memory, &names, &mut aim);
+            aim.text.unwrap()
+        };
+        let shot = forecast(&sim, Icon::mode(ShotMode::Standard));
+        assert!(shot.contains("1 damage · armour stops 3"), "{shot}");
+        let strike = forecast(&sim, Icon::Melee);
+        assert!(
+            strike.contains("100% hit · 0 damage · armour stops 2"),
+            "{strike}"
+        );
+        let subdue = forecast(&sim, Icon::Subdue);
+        assert!(
+            subdue.contains("100% hit · 0 damage, never kills · armour stops 3"),
+            "{subdue}"
+        );
+        // The first blow only empties the vest, as forecast. The next one tells.
+        sim.send(Command::Subdue { unit, target });
+        let victim = sim.battle().unwrap().unit(target).unwrap();
+        assert_eq!((victim.hp(), victim.armour()), (3, 0));
+        assert!(forecast(&sim, Icon::Subdue).contains("100% hit · unconscious for 3 turns"));
+        assert!(forecast(&sim, Icon::Melee).ends_with("100% hit · 2 damage"));
     }
 
     #[test]

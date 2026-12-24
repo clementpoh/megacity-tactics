@@ -308,7 +308,8 @@ pub fn aim_at(
 /// The hit roll and the destination of a covered miss come from the same part.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ShotPreview {
-    /// Damage on a hit, before capping at remaining HP. Misses still use full part damage.
+    /// Damage on a hit, before armour (`Unit::past_armour`) and before capping at remaining
+    /// HP. Misses still use full part damage.
     pub damage: u16,
     pub chance: u8,
     pub ap_units: u16,
