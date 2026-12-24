@@ -113,6 +113,8 @@ pub enum Clue {
     /// A finished creature study in the research web.
     Study(Project),
     HeatOrgan,
+    /// What watching a live Stoker showed (ADR 0027).
+    LiveStoker,
     VatbornTissue,
     /// The Early Ward's patients.
     Screening,
@@ -127,11 +129,12 @@ impl Clue {
     }
 
     /// Evidence that the campaign's other files already hold. Nothing here is stored twice.
-    pub const FILED: [Self; 7] = [
+    pub const FILED: [Self; 8] = [
         Self::Study(Project::WindowAutopsy),
         Self::Study(Project::SiltSample),
         Self::Study(Project::PlateGraft),
         Self::HeatOrgan,
+        Self::LiveStoker,
         Self::VatbornTissue,
         Self::Screening,
         Self::RecordsStack,
@@ -146,6 +149,7 @@ impl Clue {
             Self::Study(Project::PlateGraft) | Self::HeatOrgan | Self::VatbornTissue => {
                 Thread::Hunger
             }
+            Self::LiveStoker => Thread::Demand,
             Self::RecordsStack => Thread::Term,
             Self::Study(_) => return None,
         })
@@ -158,6 +162,7 @@ impl Clue {
             Self::Account(thread) => format!("account:{}", thread.code()),
             Self::Study(project) => format!("study:{}", project.code()),
             Self::HeatOrgan => "heat-organ".into(),
+            Self::LiveStoker => "live-stoker".into(),
             Self::VatbornTissue => "vatborn-tissue".into(),
             Self::Screening => "screening".into(),
             Self::RecordsStack => "records-stack".into(),

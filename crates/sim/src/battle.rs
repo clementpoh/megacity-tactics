@@ -517,6 +517,17 @@ pub enum Command {
         unit: UnitId,
         target: UnitId,
     },
+    /// Knock out an adjacent civilian. Deliberate harm (ADR 0027, section 6).
+    SubdueCivilian {
+        unit: UnitId,
+        civilian: CivilianId,
+    },
+    /// Keep an adjacent unconscious civilian down until the mission ends. They are never
+    /// a captive.
+    RestrainCivilian {
+        unit: UnitId,
+        civilian: CivilianId,
+    },
     /// Shoot an enemy the unit can see, within its weapon's range (ADR 0023). The hit is
     /// rolled by `replay`, as for melee, and passed in; `Battle` draws no number.
     Shoot {
@@ -1233,6 +1244,7 @@ impl Battle {
                 let (from, at) = self.unit(unit)?.contact(grid, victim)?;
                 Some((victim.melee_chance(from, at), None))
             }
+            Command::SubdueCivilian { .. } => Some((BASE_HIT_CHANCE, None)),
             Command::LegacyShoot { unit, target } => {
                 crate::ranged::legacy_shot(grid, self.unit(unit)?, self.unit(target)?)
             }
@@ -1451,6 +1463,12 @@ impl Battle {
                 self.subdue(grid, effects, unit, target, roll == AttackRoll::Hit)
             }
             Command::Restrain { unit, target } => self.restrain(grid, effects, unit, target),
+            Command::SubdueCivilian { unit, civilian } => {
+                self.subdue_civilian(grid, effects, unit, civilian, roll == AttackRoll::Hit)
+            }
+            Command::RestrainCivilian { unit, civilian } => {
+                self.restrain_civilian(grid, effects, unit, civilian)
+            }
             Command::Shoot { unit, target }
             | Command::QuickShot { unit, target }
             | Command::AimedShot { unit, target }

@@ -70,6 +70,8 @@ Clement agreed to build human research from day one and technology from captured
 - **Linked sights never applies to reaction shots.** An agent on Guard still needs to see the target.
 - **What a squad knows is fixed at dispatch,** like Stoker intelligence. Mission recordings and the state hash include it only when there is something to include, so older recordings replay unchanged.
 
+**Live findings are built** for the Window, Silt, Stoker and Vatborn, with the [price and effects in ADR 0027](0027-unconscious-bleeding-out-and-captives.md#watching-a-creature-alive).
+
 The Stoker's Heat cell and the Vatborn's Muscle grafts are not built, because their human halves (C4 and C8) start from items that the Bureau cannot get yet. S1, S2 and S5 wait for evidence and belt items.
 
 ## Implementation note (2026-12-24): case boards
@@ -77,7 +79,7 @@ The Stoker's Heat cell and the Vatborn's Muscle grafts are not built, because th
 Clement agreed to build the boards. [Case boards](../design/research.md#case-boards) describes play. This record left these points open, and the choices are open to review:
 
 - **Five questions to a board, one board at a time.** The next act's board stays out of sight until the current one is finished. Evidence for it can arrive early and waits with the rest.
-- **Winning an Investigation brings home a document and winning a Rescue brings home somebody's account.** Each bears on a question that nothing on file can answer yet, so no clue is wasted. Finished creature studies, the Early Ward screening and the records stack under headquarters count too.
+- **Winning an Investigation brings home a document and winning a Rescue brings home somebody's account.** Each bears on a question that nothing on file can answer yet, so no clue is wasted. Finished creature studies, the live Stoker finding, the Early Ward screening and the records stack under headquarters count too.
 - **The evidence office checks one link a day, free of charge.** No room has to be restored. A pair that failed cannot be tried again.
 - **A false lead costs 1 lab exposure and 5 spread** in the district the evidence came from. The spread is the price that matters today, because exposure has no effect of its own yet.
 - **Every 30th day the post brings a missing document.** This stands in for the calendar anchors, which are not built.

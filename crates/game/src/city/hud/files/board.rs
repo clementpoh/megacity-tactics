@@ -186,6 +186,10 @@ pub(in crate::city) fn evidence(clue: Clue) -> (&'static str, &'static str) {
             "Heat organ study",
             "It gives off heat for days after death. We found no fuel in it and no waste.",
         ),
+        Clue::LiveStoker => (
+            "Stoker watch log",
+            "We kept it beside a grid gauge for a day. Its heat rose at lamp-lighting and fell when the ward went dark.",
+        ),
         Clue::VatbornTissue => (
             "Vatborn tissue report",
             "The donor tissue was kept in an empty tank. It never needed feeding.",
@@ -476,7 +480,7 @@ impl Layout {
     fn question(&self, p: &mut ChildSpawnerCommands, c: &Campaign, thread: Thread, chosen: bool) {
         let answer = c.answer(thread);
         p.spawn((
-            Action::Question(thread),
+            Action::Thread(thread),
             Node {
                 padding: UiRect::axes(px(10), px(if self.small { 4. } else { 8. })),
                 border: UiRect::left(px(5)),
@@ -487,7 +491,7 @@ impl Layout {
                 (false, Some(_)) => GREEN,
                 (false, None) => RULE,
             }),
-            BackgroundColor(Action::Question(thread).background(chosen)),
+            BackgroundColor(Action::Thread(thread).background(chosen)),
         ))
         .with_children(|p| {
             p.spawn(self.label(question(thread), 16., INK, true));

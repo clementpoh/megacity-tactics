@@ -33,7 +33,7 @@
 - **Linked sights** lets an agent shoot someone behind them or beyond steam if a teammate sees the target, the bullet has a clear path and the gun reaches. Reaction shots never use it.
 - **What the squad knows is fixed when it leaves.** Work that finishes during a mission helps the next one.
 
-The Stoker and the Vatborn have studies but no technology yet. Heat cell (H4) and Muscle grafts (H6) wait for a cell carbine and field stims, which the Bureau has no way to get. Angering an owner by copying its gear, evidence missions, the archive and live findings are not built.
+The Stoker and the Vatborn have studies but no technology yet. Heat cell (H4) and Muscle grafts (H6) wait for a cell carbine and field stims, which the Bureau has no way to get. Angering an owner by copying its gear, evidence missions and the archive are not built. [Live findings](#live-specimens) are, for the Window, Silt, Stoker and Vatborn.
 
 ## Case boards
 
@@ -51,6 +51,7 @@ Open headquarters with **B** and select **Case board**, or press **Enter** at th
 
 - **Win an Investigation** to recover a document, or **a Rescue** to hear somebody's account. Each one bears on a question that nothing on file can answer yet, starting with the current board.
 - **Finished studies** count: Window autopsy, Silt sample, Plate graft, the heat organ, Vatborn tissue and the Early Ward screening.
+- **Watching a live Stoker** ([live specimens](#live-specimens)) answers a question about the power draw in act 2.
 - **The records stack** below headquarters answers a question in act 2, once dug.
 - **The post** brings a document the current board lacks every 30th day, so a board can always be finished.
 
@@ -256,14 +257,14 @@ What differs is the fight that leads up to that last hit, and the player learns 
 
 | Creature | What makes the last hit hard | Live finding |
 | --- | --- | --- |
-| Window | Nothing special: it has a human body | Where the sleeper is looking: the district of the next Window case |
+| Window (built) | Nothing special: it has a human body | How many Windows are at each open case, hidden or turned |
 | Afterimage | Only some soldiers can see it, and a lethal hit lets it return | The event as it really happened, whatever the public footage shows |
 | Murmuration | It is fast, and any lethal hit kills a bird | A flock ignores a soldier who has not moved this round |
-| Vatborn | It throws whoever stands next to it | Who made it: proof against House Amarant, to trade, file or hold |
+| Vatborn (built) | It throws whoever stands next to it | Who made it: proof against House Amarant, to trade, file or hold |
 | Bulwark | The plates stop hits from the front | The command tone: once a mission, a Bulwark loses its turn |
-| Silt | One lethal hit kills it, and it dies if left to dry out | Which mains it travels by: the next district where Silt will rise |
+| Silt (built) | One lethal hit kills it, and it dies if left to dry out | How many Silt are at each open case |
 | Borer | It digs away; live water knocks it down first | Its tunnels: one hidden way into an undercity site |
-| Stoker | It heals until water or a hit to its organ stops it | Its heat follows the city's power draw: a clue to the tap |
+| Stoker (built) | It heals until water or a hit to its organ stops it | Its heat follows the city's power draw: a clue to the tap |
 | Keelworm | It has to be cut short first | Which shafts it uses, marked on undercity maps |
 | Husk | A lethal last hit leaves the walking shell; a non-lethal one leaves it whole | What it keeps walking toward: a clue to what happened outside |
 | Shepherd | It cannot be harmed until its anchors break | The call that Husks follow: once a mission, turn them away |
@@ -277,7 +278,7 @@ What differs is the fight that leads up to that last hit, and the player learns 
 - **The squad has to hold the field.** Large bodies cannot be carried out, so a withdrawal leaves them behind.
 - **Live is harder than dead.** The last hit has to be a weak one from the next cell, and the quick kills are ruled out: electrified water kills Silt and a Bulwark.
 
-**Holding them.** Live creatures go to the headquarters Containment room, which must be restored first. It has few places, and large creatures take more than one, so the player chooses what to keep. Each creature held adds researcher exposure and daily spread. Without a free place, a captured creature is killed for its body or sold. Selling it before the study finishes loses the study, as ADR 0027 already says. The places, daily costs, sales and lost studies are [built](campaign.md#captives) for the creatures in the prototype. The second finding is not.
+**Holding them.** Live creatures go to the headquarters Containment room, which must be restored first. It has few places, and large creatures take more than one, so the player chooses what to keep. Each creature held adds researcher exposure and daily spread. Without a free place, a captured creature is killed for its body or sold. Selling it before the study finishes loses the study, as ADR 0027 already says. The places, daily costs, sales and lost studies are [built](campaign.md#captives) for the creatures in the prototype. So is the [second finding](../decisions/0027-unconscious-bleeding-out-and-captives.md#watching-a-creature-alive), except the Bulwark's.
 
 ## What the draft shows
 
