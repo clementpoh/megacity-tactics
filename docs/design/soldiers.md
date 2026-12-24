@@ -47,6 +47,8 @@ With the same carbine in half cover, a recruit with zero Aim has a Standard chan
 
 An operation can proceed below capacity. The Bureau still needs to employ the people it sends. [Hiring and funded posts](recruitment.md#growing-the-bureau) determine how large a roster the player can sustain. The [matched trial](playtests/campaign-results.md#four-five-or-six-agents) covered four through six only. The larger operations need their own maps and playtests.
 
+**Where they start.** The squad enters in pairs with a gap between everyone. Whoever acts first stands at the front and the slowest bring up the rear, so a point of Reflex can move someone forward. Nobody starts where an enemy is already looking. The Morning Shift keeps its own positions.
+
 ## Founders and missing agents
 
 A new campaign opens with [four founding colleagues](opening-chapter.md#the-founding-squad) on one search, and two more are the first to apply (proposed). Everyone can come home. Their backgrounds are authored. Names, appearance, skills, relationships and outcomes can vary. [ADR 0039](../decisions/0039-founding-squad-and-recovery.md) retains individual service records through [absence, capture, rehabilitation and return](recovery.md#a-missing-persons-case). Recovered agents can return to duty. A confirmed death is permanent. The empty lift, first filing and inspector rescue are playable. Renaming and reclamation remain planned.

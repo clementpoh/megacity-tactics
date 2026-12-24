@@ -38,6 +38,7 @@ fn main() -> Result<(), String> {
                 issue: None,
                 crew: None,
                 salvage: false,
+                spread: false,
                 conditions: Some(Default::default()),
                 lineup: None,
                 city_seed: PROTOTYPE_SEED,

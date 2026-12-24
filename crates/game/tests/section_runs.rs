@@ -106,6 +106,7 @@ fn complete_dispatches_replay_through_their_outcomes() {
                         issue: None,
                         crew: None,
                         salvage: false,
+                        spread: false,
                         ..plan
                     }
                     .start()

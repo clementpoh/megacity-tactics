@@ -2060,25 +2060,20 @@ mod tests {
         // Walk the existing stairs and direct C20 out. Rin is on the team,
         // while Mara actually gives the order. No story-specific battle command.
         let lead = UnitId(1);
-        for steps in [
-            &[(7, 1, 0), (6, 2, 0), (7, 3, 0)][..],
-            &[(8, 3, 0), (9, 3, 0), (10, 4, 0)],
-            &[(10, 5, 0), (10, 6, 0), (9, 7, 0)],
-            &[(10, 8, 0), (11, 8, 0), (12, 8, 0), (12, 8, 1)],
-        ] {
-            for &(x, y, z) in steps {
-                battle.send(Command::Move {
-                    unit: lead,
-                    to: GridPos { x, y, z },
-                });
-                assert_eq!(battle.refusal(), None);
+        let landing = GridPos { x: 12, y: 8, z: 1 };
+        for _ in 0..80 {
+            let b = battle.battle().unwrap();
+            let grid = battle.state().grid();
+            let from = b.unit(lead).unwrap().pos();
+            if from == landing && b.active() == Some(lead) {
+                break;
             }
-            for _ in 0..15 {
-                battle.send(Command::EndTurn);
-                if battle.battle().unwrap().active() == Some(lead) {
-                    break;
-                }
-            }
+            let step = sim::path::find_path(grid, from, landing, |p| !b.grid_free(p))
+                .and_then(|path| path.steps.first().copied())
+                .map(|to| Command::Move { unit: lead, to })
+                .filter(|&order| b.check(grid, order).is_ok());
+            battle.send(step.unwrap_or(Command::EndTurn));
+            assert_eq!(battle.refusal(), None);
         }
         battle.send(Command::Evacuate {
             unit: lead,
@@ -2793,6 +2788,7 @@ mod tests {
         match journal {
             serde_json::Value::Object(fields) => {
                 fields.remove("salvage");
+                fields.remove("spread");
                 fields.remove("named");
                 fields.values_mut().for_each(before_salvage);
             }
@@ -2859,8 +2855,12 @@ mod tests {
         for _ in 0..20 {
             app.update();
         }
-        let plan = campaign(&app).mission().unwrap();
+        // A version 36 save is rebuilt from this mission, and its squad began in a block.
+        let mut city = app.world_mut().resource_mut::<CityLayer>();
+        let plan = city.campaign.recall_spread().unwrap();
+        let packed = city.campaign.clone();
         let mut battle = app.world_mut().resource_mut::<BattleSim>();
+        battle.launch_campaign(plan, &packed);
         win(&mut battle, true);
         let report = battle.dispatch(plan).unwrap().report().unwrap();
         app.world_mut().resource_mut::<MissionResults>().0 = Some(report);
@@ -3072,12 +3072,15 @@ mod tests {
         assert_eq!(campaign(&app).day(), 5);
         assert!(campaign(&app).incident(d).unwrap().graft == Some(Graft::Vatborn));
         let records = dir.path().join("records");
-        app.world_mut()
-            .resource_mut::<BattleSim>()
-            .record_to(records.clone());
         click(&mut app, Action::Select(2));
         click(&mut app, Action::Launch(2));
-        let plan = campaign(&app).mission().unwrap();
+        // The version 42 journal below repeats this mission, whose squad began in a block.
+        let mut city = app.world_mut().resource_mut::<CityLayer>();
+        let plan = city.campaign.recall_spread().unwrap();
+        let packed = city.campaign.clone();
+        let mut battle = app.world_mut().resource_mut::<BattleSim>();
+        battle.record_to(records.clone());
+        battle.launch_campaign(plan, &packed);
         assert!(plan.graft == Some(Graft::Vatborn));
         for _ in 0..20 {
             app.update();
