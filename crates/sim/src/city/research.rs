@@ -127,6 +127,7 @@ impl Campaign {
         })
         .sum::<u8>()
         .saturating_add(self.held_exposure())
+        .saturating_add(self.question_exposure())
         .saturating_add(self.web_exposure())
     }
 

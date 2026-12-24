@@ -142,6 +142,14 @@ pub fn line_for(event: &Event, units: &[Unit]) -> String {
         Event::Missed { attacker, target } => {
             format!("{} misses {}", tag(units, *attacker), tag(units, *target))
         }
+        Event::CivilianKnockedOut { .. } => format!(
+            "Civilian knocked out · deliberate harm · wakes in {} turns",
+            sim::soldiers::WAKE_TURNS
+        ),
+        Event::CivilianMissed { unit, .. } => format!("{} misses a civilian", tag(units, *unit)),
+        Event::CivilianRestrained { unit, .. } => {
+            format!("{} restrained a civilian", tag(units, *unit))
+        }
         Event::StrayCivilian { .. } => "Stray · civilian injured".into(),
         Event::StrayUnit {
             target,

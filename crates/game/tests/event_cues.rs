@@ -28,7 +28,7 @@ use sim::turn::UnitId;
 /// The number of `Event` variants. `variant` below matches every one, so a new variant does not
 /// compile until it has a name there, and then fails `every_event_kind_has_its_own_line` until
 /// it has a sample and this count is raised.
-const VARIANTS: usize = 34;
+const VARIANTS: usize = 37;
 
 fn variant(event: &Event) -> (usize, &'static str) {
     match event {
@@ -66,6 +66,9 @@ fn variant(event: &Event) -> (usize, &'static str) {
         Event::Threw { .. } => (31, "Threw"),
         Event::PlacedCharge { .. } => (32, "PlacedCharge"),
         Event::ChargeWentOff { .. } => (33, "ChargeWentOff"),
+        Event::CivilianKnockedOut { .. } => (34, "CivilianKnockedOut"),
+        Event::CivilianMissed { .. } => (35, "CivilianMissed"),
+        Event::CivilianRestrained { .. } => (36, "CivilianRestrained"),
     }
 }
 
@@ -170,6 +173,15 @@ fn samples() -> Vec<Event> {
         Event::Restrained { unit: s, target: e },
         Event::Knelt { unit: s },
         Event::Rose { unit: s },
+        Event::CivilianKnockedOut { at: at(1, 0) },
+        Event::CivilianMissed {
+            unit: s,
+            at: at(1, 0),
+        },
+        Event::CivilianRestrained {
+            unit: s,
+            at: at(1, 0),
+        },
     ]
 }
 
@@ -557,6 +569,8 @@ fn candidates(sim: &BattleSim) -> Vec<Vec<Command>> {
                     Command::CarryCivilian { unit, civilian },
                     Command::Evacuate { unit, civilian },
                     Command::StabiliseCivilian { unit, civilian },
+                    Command::SubdueCivilian { unit, civilian },
+                    Command::RestrainCivilian { unit, civilian },
                 ]
             })
             .chain(

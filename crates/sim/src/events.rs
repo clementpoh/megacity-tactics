@@ -53,6 +53,18 @@ pub enum Event {
         unit: UnitId,
         target: UnitId,
     },
+    /// An agent knocked out the civilian at `at`, or kept them out for longer.
+    CivilianKnockedOut {
+        at: GridPos,
+    },
+    CivilianMissed {
+        unit: UnitId,
+        at: GridPos,
+    },
+    CivilianRestrained {
+        unit: UnitId,
+        at: GridPos,
+    },
     /// A unit stepped to `to`.
     Moved {
         unit: UnitId,

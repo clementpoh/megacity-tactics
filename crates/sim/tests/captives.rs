@@ -8,6 +8,7 @@ use proptest::prelude::*;
 use sim::{
     battle::{Captive, HeatOrgan, Outcome, UnitKind},
     city::*,
+    civilians::Nature,
     grid::FactionId,
     headquarters::Room,
     heat::DistrictId,
@@ -103,7 +104,11 @@ fn first(c: &Campaign) -> Held {
 
 /// Restore every room up to Containment, taking no cases.
 fn with_containment() -> Campaign {
-    let (mut c, _) = Campaign::prototype();
+    restored(PROTOTYPE_SEED)
+}
+
+fn restored(seed: u64) -> Campaign {
+    let (mut c, _) = Campaign::new(prototype_districts(), seed);
     c.preserve_escape_from(LATE);
     for room in [Room::Quarters, Room::Laboratory, Room::Containment] {
         while c.funding() < room.price() {
@@ -418,4 +423,224 @@ fn employers_vary_between_cases() {
         })
         .collect();
     assert!(employers.len() > 2 && !employers.contains(&None));
+}
+
+/// Bring `kinds` back to a house with room for them, then let the news settle.
+fn in_the_cells(kinds: &[UnitKind]) -> Campaign {
+    let mut c = with_containment();
+    capture(&mut c, kinds);
+    c
+}
+
+#[test]
+fn a_questioned_gunman_names_the_employer_once_for_the_whole_raid() {
+    let mut c = in_the_cells(&[UnitKind::Standard, UnitKind::Standard]);
+    let [talker, silent] = [c.captives()[0], c.captives()[1]];
+    let before = c.clone();
+    c.question(talker.id).unwrap();
+    assert_eq!(c.funding(), before.funding());
+    assert_eq!(c.researcher_exposure(), before.researcher_exposure());
+    assert_eq!(c.questioning(talker.id), Some(QUESTION_DAYS));
+    // The other one was hired for the same job.
+    assert_eq!(c.question(silent.id), Err(CityError::NothingToLearn));
+    assert!(c.statements().is_empty());
+
+    let news = c.wait().unwrap();
+    let (accused, recipient) = (talker.owner.unwrap(), talker.host);
+    assert!(news.contains(&CityEvent::CaptiveTalked { accused, recipient }));
+    let [statement] = c.statements() else {
+        panic!("one statement")
+    };
+    assert_eq!(
+        (statement.accused, statement.recipient),
+        (accused, recipient)
+    );
+    for id in [talker.id, silent.id] {
+        assert_eq!(c.question(id), Err(CityError::NothingToLearn));
+    }
+
+    // Handing back someone who has talked earns less. The silent one is worth the same.
+    for (id, thanks) in [
+        (talker.id, TALKED_RETURN_STANDING),
+        (silent.id, CAPTIVE_RETURN_STANDING),
+    ] {
+        let before = c.standing(accused);
+        c.settle_captive(id, Fate::Return).unwrap();
+        assert_eq!(c.standing(accused), before + thanks);
+    }
+    assert_eq!(c.statements().len(), 1, "it outlives the captive");
+}
+
+#[test]
+fn a_statement_is_shared_or_sold_back_once() {
+    // Weeks of unanswered calls sour most factions, and a sour one pays for nothing.
+    let mut offers = std::collections::BTreeMap::new();
+    for seed in 1..20 {
+        let mut c = restored(seed);
+        capture(&mut c, &[UnitKind::Standard]);
+        c.question(first(&c).id).unwrap();
+        c.wait().unwrap();
+        let s = c.statements()[0];
+        let pays = c.statement_uses(s.id).contains(&StatementUse::Silence);
+        assert_eq!(pays, c.standing(s.accused) > HOSTILE);
+        offers.insert(pays, c);
+    }
+    assert_eq!(offers.len(), 2);
+    let c = offers.remove(&true).unwrap();
+    let s = c.statements()[0];
+
+    let mut shared = c.clone();
+    shared.use_statement(s.id, StatementUse::Share).unwrap();
+    assert_eq!(
+        shared.standing(s.recipient),
+        c.standing(s.recipient) + SHARED_STANDING
+    );
+    assert_eq!(
+        shared.standing(s.accused),
+        c.standing(s.accused) + ACCUSED_STANDING
+    );
+    assert_eq!(
+        (shared.funding(), shared.secrecy()),
+        (c.funding(), c.secrecy())
+    );
+
+    let mut quiet = c.clone();
+    quiet.use_statement(s.id, StatementUse::Silence).unwrap();
+    assert_eq!(quiet.funding(), c.funding() + s.price());
+    assert_eq!(
+        quiet.standing(s.accused),
+        c.standing(s.accused) + SILENCE_STANDING
+    );
+    assert_eq!(quiet.standing(s.recipient), c.standing(s.recipient));
+
+    for mut used in [shared, quiet] {
+        assert!(used.statements().is_empty());
+        assert_eq!(
+            used.use_statement(s.id, StatementUse::Share),
+            Err(CityError::NoStatement)
+        );
+    }
+}
+
+#[test]
+fn a_captive_who_leaves_before_the_day_ends_says_nothing() {
+    let mut c = in_the_cells(&[UnitKind::Standard, UnitKind::Standard]);
+    let [leaves, stays] = [c.captives()[0].id, c.captives()[1].id];
+    c.question(leaves).unwrap();
+    c.settle_captive(leaves, Fate::Return).unwrap();
+    assert_eq!(
+        c.can_question(stays),
+        Ok(()),
+        "somebody else can still talk"
+    );
+    c.wait().unwrap();
+    assert!(c.statements().is_empty());
+}
+
+#[test]
+fn nobody_can_be_questioned_without_containment() {
+    let mut c = holding(&[UnitKind::Standard]);
+    let before = c.clone();
+    assert_eq!(c.question(first(&c).id), Err(CityError::NoCell));
+    assert_eq!(c, before);
+}
+
+/// Hold a Window whose body has already been studied.
+fn studied_window() -> Campaign {
+    let mut c = in_the_cells(&[UnitKind::Window]);
+    let id = first(&c).id;
+    assert_eq!(c.question(id), Err(CityError::StudyFirst));
+    while c.funding() < 2 * STUDY_COST {
+        c.wait().unwrap();
+    }
+    c.research(sim::projects::Project::WindowAutopsy).unwrap();
+    c.wait().unwrap();
+    c
+}
+
+#[test]
+fn watching_a_live_creature_is_a_second_stage_of_its_study() {
+    let mut c = studied_window();
+    let held = first(&c);
+    let before = c.clone();
+    c.question(held.id).unwrap();
+    assert_eq!(c.funding(), before.funding() - STUDY_COST);
+    assert_eq!(
+        c.researcher_exposure(),
+        before.researcher_exposure() + STUDY_EXPOSURE
+    );
+    assert_eq!(
+        c.conditions(held.district).spread,
+        before.conditions(held.district).spread + STUDY_SPREAD
+    );
+    let exposure = c.researcher_exposure();
+    let news = c.wait().unwrap();
+    assert!(news.contains(&CityEvent::LiveFindingFiled(LiveFinding::Window)));
+    assert!(c.learned(LiveFinding::Window));
+    assert_eq!(c.researcher_exposure(), exposure);
+    assert_eq!(c.question(held.id), Err(CityError::NothingToLearn));
+    c.settle_captive(held.id, Fate::PutDown).unwrap();
+    assert!(c.learned(LiveFinding::Window), "findings are permanent");
+}
+
+#[test]
+fn a_watched_window_counts_the_others_at_each_open_case() {
+    let mut c = studied_window();
+    let quiet = c.clone();
+    c.question(first(&c).id).unwrap();
+    c.wait().unwrap();
+    let mut seen = std::collections::BTreeSet::new();
+    for _ in 0..12 {
+        for d in c.districts().to_vec() {
+            assert!(quiet.case_signs(d.id).is_empty());
+            if c.incident(d.id).is_none() || c.closed_for(d.id).is_some() {
+                assert!(c.incident(d.id).is_some() || c.case_signs(d.id).is_empty());
+                continue;
+            }
+            // Read from the map, and true of the mission that leaves today.
+            let signs = c.case_signs(d.id);
+            let state = c.clone().launch(d.id).unwrap().start();
+            let battle = state.battle().unwrap();
+            let people = battle.crowd().present().iter();
+            let there = battle
+                .units()
+                .filter(|u| u.kind() == UnitKind::Window)
+                .count()
+                + people.filter(|p| p.nature() == Nature::Window).count();
+            assert_eq!(
+                signs,
+                [(LiveFinding::Window, there)],
+                "nobody watched a Silt"
+            );
+            seen.insert(there);
+        }
+        c.wait().unwrap();
+    }
+    assert!(!seen.is_empty());
+}
+
+#[test]
+fn a_watched_vatborn_is_proof_against_amarant() {
+    let mut c = escape(with_containment(), SpecimenChoice::Retain);
+    let id = first(&c).id;
+    assert_eq!(c.question(id), Err(CityError::StudyFirst));
+    c.study_vatborn().unwrap();
+    c.wait().unwrap();
+    c.question(id).unwrap();
+    c.wait().unwrap();
+    let s = c.statements()[0];
+    assert!(s.horror);
+    assert_eq!((s.accused, s.recipient), (BIOTECH_HOUSE, SENATE));
+    let mut shared = c.clone();
+    shared.use_statement(s.id, StatementUse::Share).unwrap();
+    assert_eq!(shared.secrecy(), c.secrecy() - SALE_SECRECY);
+    // Keeping the Vatborn already cost most of the goodwill Amarant had.
+    let pays = c.statement_uses(s.id).contains(&StatementUse::Silence);
+    assert_eq!(pays, c.standing(BIOTECH_HOUSE) > HOSTILE);
+}
+
+#[test]
+fn a_bulwark_has_nothing_to_show_yet() {
+    let mut c = in_the_cells(&[UnitKind::Bulwark]);
+    assert_eq!(c.question(first(&c).id), Err(CityError::NothingToLearn));
 }

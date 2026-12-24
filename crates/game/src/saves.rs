@@ -21,7 +21,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 36;
+const VERSION: u8 = 37;
 /// First version whose patrols carry their employer's kit (ADR 0022).
 const ISSUED: u8 = 35;
 /// The first journal that can dig below the office.
@@ -30,6 +30,8 @@ const DIGGING: u8 = 34;
 const SEEDED: u8 = 19;
 /// The first version to bring captives home. Older reports listed them and let them go.
 const CAPTIVES: u8 = 30;
+/// First version in which captives can be questioned (ADR 0027).
+const QUESTIONS: u8 = 37;
 /// First version in which agents choose their equipment (ADR 0024).
 const LOADOUTS: u8 = 31;
 /// First version with belt items, and with buying more of them (ADR 0024).
@@ -300,6 +302,13 @@ impl From<SavedFate> for sim::city::Fate {
     }
 }
 
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[serde(remote = "sim::city::StatementUse", rename_all = "snake_case")]
+enum SavedUse {
+    Share,
+    Silence,
+}
+
 #[derive(Serialize, Deserialize)]
 enum Decision {
     ScreenPatients,
@@ -309,6 +318,13 @@ enum Decision {
     Captive {
         id: u32,
         fate: SavedFate,
+    },
+    /// Question a captive, or watch a creature alive.
+    Question(u32),
+    Statement {
+        id: u32,
+        #[serde(rename = "use", with = "SavedUse")]
+        how: sim::city::StatementUse,
     },
     Appoint {
         id: u64,
@@ -523,6 +539,20 @@ impl Journal {
                     }
                     continue;
                 }
+                Decision::Question(id) => {
+                    let id = sim::city::CaptiveId(*id);
+                    if self.version < QUESTIONS || city.campaign.question(id).is_err() {
+                        return Err(invalid("invalid question for a captive"));
+                    }
+                    continue;
+                }
+                Decision::Statement { id, how } => {
+                    let id = sim::city::StatementId(*id);
+                    if self.version < QUESTIONS || city.campaign.use_statement(id, *how).is_err() {
+                        return Err(invalid("invalid use of a statement"));
+                    }
+                    continue;
+                }
                 Decision::StudyVatborn => {
                     if self.version < 23 || city.campaign.study_vatborn().is_err() {
                         return Err(invalid("invalid Vatborn study"));
@@ -724,6 +754,14 @@ impl Slot {
             id: id.0,
             fate: fate.into(),
         });
+    }
+    pub fn question(&mut self, id: sim::city::CaptiveId) {
+        self.journal.history.push(Decision::Question(id.0));
+    }
+    pub fn use_statement(&mut self, id: sim::city::StatementId, how: sim::city::StatementUse) {
+        self.journal
+            .history
+            .push(Decision::Statement { id: id.0, how });
     }
     pub fn study_vatborn(&mut self) {
         self.journal.history.push(Decision::StudyVatborn);
