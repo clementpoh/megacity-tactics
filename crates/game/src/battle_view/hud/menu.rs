@@ -1,9 +1,11 @@
 //! A modal owns input through the frame it closes, including on the debrief.
 use super::*;
 mod navigation;
+pub(in crate::battle_view) mod overview;
 use crate::battle_view::{CombatPlayback, terrain};
 use crate::controls::{BACK, Bind, Bindings, CONFIRM, CONTEXT, SELECT};
 use crate::fog::FogMemory;
+use crate::settings::Settings;
 use navigation::Cursor;
 use sim::battle::Command as Order;
 
@@ -27,6 +29,7 @@ pub(in crate::battle_view) enum Screen {
     },
     Cursor(Cursor),
     Tile(terrain::Choices),
+    Overview(overview::Overview),
 }
 
 #[derive(Resource, Default)]
@@ -110,6 +113,8 @@ pub(in crate::battle_view) enum Pick {
     LeaveTrial,
     Confirm,
     Keys,
+    Speed,
+    Follow,
     Capture(Bind),
     Page(usize),
     Reset,
@@ -123,7 +128,7 @@ pub(in crate::battle_view) fn handle(
     mut commands: Commands,
     trial: Option<Res<crate::city::PlayingTrial>>,
     mut sim: ResMut<BattleSim>,
-    mut bindings: ResMut<Bindings>,
+    (mut bindings, mut settings): (ResMut<Bindings>, ResMut<Settings>),
     keys: Res<ButtonInput<KeyCode>>,
     mouse: Res<ButtonInput<MouseButton>>,
     (windows, camera): (Query<&Window>, Option<Res<CameraTarget>>),
@@ -165,6 +170,10 @@ pub(in crate::battle_view) fn handle(
                 log.0 = false;
             }
         }
+        return;
+    }
+    if menu.overview().is_some() {
+        // `overview::survey` runs next and answers its keys.
         return;
     }
     // Leave a stationary keyboard forecast intact. A route search and a
@@ -243,7 +252,7 @@ pub(in crate::battle_view) fn handle(
         None
     };
     match &mut menu.screen {
-        Screen::Closed => (),
+        Screen::Closed | Screen::Overview(_) => (),
         Screen::Pause => {
             if pick == Some(Pick::Back) {
                 menu.screen = Screen::Closed;
@@ -261,6 +270,10 @@ pub(in crate::battle_view) fn handle(
                     capture: None,
                     message: String::new(),
                 };
+            } else if pick == Some(Pick::Speed) || bindings.pressed(&keys, Bind::Speed) {
+                settings.next_speed();
+            } else if pick == Some(Pick::Follow) || bindings.pressed(&keys, Bind::Follow) {
+                settings.toggle_follow();
             } else if pick == Some(Pick::Restart) || bindings.pressed(&keys, Bind::Restart) {
                 menu.screen = Screen::Confirm;
             }
@@ -567,9 +580,11 @@ fn order_row(
     });
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(in crate::battle_view) fn draw(
     mut commands: Commands,
-    (menu, keys): (Res<Menu>, Res<Bindings>),
+    (menu, keys, settings): (Res<Menu>, Res<Bindings>, Res<Settings>),
+    sim: Res<BattleSim>,
     f: Res<HudAssets>,
     windows: Query<&Window>,
     roots: Query<Entity, With<Root>>,
@@ -591,6 +606,7 @@ pub(in crate::battle_view) fn draw(
         .as_ref()
         .is_some_and(|(s, v)| s == screen && *v == size)
         && !keys.is_changed()
+        && !settings.is_changed()
     {
         return;
     }
@@ -617,12 +633,19 @@ pub(in crate::battle_view) fn draw(
     let bounds = menu.tile_bounds(size.x);
     let width = match bounds {
         Some((_, width)) => width,
+        None if matches!(screen, Screen::Overview(_)) => 300_f32.min(size.x - 24.),
         None if matches!(screen, Screen::Keys { .. } | Screen::Leave { .. }) => {
             440_f32.min(size.x - 12.)
         }
         None => 345_f32.min(size.x - 12.),
     };
-    let tint = if tile {
+    if let Screen::Overview(_) = screen {
+        // Beside the map in a wide window, over its unused edge in a narrow one.
+        root.align_items = AlignItems::End;
+        root.justify_content = JustifyContent::Start;
+        root.padding = UiRect::all(px(12));
+    }
+    let tint = if tile || matches!(screen, Screen::Overview(_)) {
         Color::NONE
     } else {
         Color::srgba(0., 0.03, 0.05, 0.6)
@@ -663,7 +686,15 @@ pub(in crate::battle_view) fn draw(
                 BackgroundColor(Color::srgb(0.04, 0.105, 0.14)),
                 BorderColor::all(RIM),
             ))
-            .with_children(|p| content(p, &f, screen, &keys, width, trial.is_some()));
+            .with_children(|p| {
+                if let Some(level) = menu.overview().filter(|_| paused.is_none()) {
+                    let floor = floor_label(sim.location(), Some(level));
+                    let levels = sim.state().grid().dims().2;
+                    overview::legend(p, &f, &keys, &floor, levels);
+                } else {
+                    content(p, &f, screen, &keys, &settings, width, trial.is_some());
+                }
+            });
         });
 }
 
@@ -672,11 +703,12 @@ fn content(
     f: &HudAssets,
     screen: &Screen,
     keys: &Bindings,
+    settings: &Settings,
     width: f32,
     trial: bool,
 ) {
     match screen {
-        Screen::Closed | Screen::Cursor(_) => (),
+        Screen::Closed | Screen::Cursor(_) | Screen::Overview(_) => (),
         Screen::Pause => {
             p.spawn(f.label("MISSION MENU", 16., MINT, true));
             button(f, p, Pick::Back, Some(ESC), "Return", WHITE);
@@ -690,8 +722,18 @@ fn content(
                     GOLD,
                 );
             }
-            for (b, pick) in [(Bind::Settings, Pick::Keys), (Bind::Restart, Pick::Restart)] {
-                button(f, p, pick, Some(keys.key(b).into()), b.title(), WHITE);
+            let follow = if settings.camera_follow { "On" } else { "Off" };
+            for (b, pick, value) in [
+                (Bind::Speed, Pick::Speed, settings.enemy_speed.title()),
+                (Bind::Follow, Pick::Follow, follow),
+                (Bind::Settings, Pick::Keys, ""),
+                (Bind::Restart, Pick::Restart, ""),
+            ] {
+                let title = match value {
+                    "" => b.title().to_owned(),
+                    _ => format!("{} · {value}", b.title()),
+                };
+                button(f, p, pick, Some(keys.key(b).into()), title, WHITE);
             }
         }
         Screen::Leave { title, summary, .. } => {

@@ -22,6 +22,8 @@ pub(super) struct Overlay {
     pub(super) watch: bool,
     field_colour: Option<Color>,
     route: Vec<GridPos>,
+    /// Steps of the route that an enemy on Guard, in sight of the squad, covers.
+    guarded: BTreeSet<GridPos>,
     pub(super) origin: Option<(GridPos, Facing)>,
     pub(super) field: BTreeSet<GridPos>,
     pub(super) opens: BTreeSet<GridPos>,
@@ -549,15 +551,7 @@ pub(super) fn charge(
         "\nGoes off at the start of your next turn\n{} · {hp} HP → {left} HP",
         part_name(kind)
     ));
-    let mut scratch = grid.observed_terrain(memory.visible.iter().copied());
-    let blasts = scratch.explode(at, BLAST).blasts;
-    // The charge's own blast hurts people even if the part holds.
-    for blast in blasts {
-        let seen = blast.area.into_iter();
-        overlay
-            .risks
-            .extend(seen.filter(|p| memory.visible.contains(p)));
-    }
+    overlay.risks.extend(charge_area(grid, memory, at));
     text.push_str(&format!(
         "\n{} damage to anyone beside it · +{} scrutiny",
         BLAST.unit_damage,
@@ -570,6 +564,18 @@ pub(super) fn charge(
     if text.len() == before {
         in_area(overlay, sim, text);
     }
+}
+
+/// The cells in sight that a charge at `at` reaches. Its own blast hurts people even if the
+/// part it is fixed to holds.
+pub(super) fn charge_area(grid: &TileGrid, memory: &FogMemory, at: GridPos) -> Vec<GridPos> {
+    let mut scratch = grid.observed_terrain(memory.visible.iter().copied());
+    let blasts = scratch.explode(at, sim::grid::CHARGE_BLAST).blasts;
+    blasts
+        .into_iter()
+        .flat_map(|blast| blast.area)
+        .filter(|p| memory.visible.contains(p))
+        .collect()
 }
 
 fn in_area(overlay: &Overlay, sim: &BattleSim, text: &mut String) {
@@ -806,6 +812,29 @@ impl WalkCache {
         }
     }
 
+    /// Mark the steps that a guard in sight covers, and name those guards. One out of sight is
+    /// never hinted at.
+    fn guards(&mut self, grid: &TileGrid, battle: &Battle, memory: &FogMemory) -> Vec<String> {
+        let steps = self.overlay.route.get(1..).unwrap_or_default();
+        let mut names = Vec::new();
+        for guard in battle.units().filter(|u| {
+            u.side() == Side::Enemy
+                && u.watching()
+                && u.cells().any(|p| memory.visible.contains(&p))
+        }) {
+            let covered: Vec<_> = steps
+                .iter()
+                .copied()
+                .filter(|&p| ranged::sight(grid, guard, p).is_ok())
+                .collect();
+            if !covered.is_empty() {
+                names.push(format!("E{}", guard.id().0));
+                self.overlay.guarded.extend(covered);
+            }
+        }
+        names
+    }
+
     fn forecast(
         &mut self,
         sim: &BattleSim,
@@ -820,6 +849,7 @@ impl WalkCache {
         let me = battle.unit(id)?;
         let round = battle.round_number();
         let after;
+        let mut guards = Vec::new();
         let (grid, battle) = if cell == me.pos() && inspect {
             (grid, battle)
         } else {
@@ -829,6 +859,7 @@ impl WalkCache {
             }
             self.overlay.route.push(me.pos());
             self.overlay.route.extend(&after.0);
+            guards = self.guards(grid, battle, memory);
             (&after.2, &after.1)
         };
         let agent = battle.unit(id)?;
@@ -839,6 +870,9 @@ impl WalkCache {
         };
         let left = f32::from(units) / f32::from(UNITS_PER_AP);
         let mut hint = format!("{left} AP left");
+        if !guards.is_empty() {
+            hint.push_str(&format!("\nMay draw a Guard shot · {}", guards.join(", ")));
+        }
         for enemy in battle.units().filter(|u| u.kind() == UnitKind::Vatborn) {
             if let Some(risk) = fling_risk(&mut self.overlay, grid, battle, memory, agent, enemy) {
                 hint.push('\n');
@@ -925,16 +959,8 @@ fn ground(storey: Storey, p: GridPos) -> Vec3 {
     storey.centre(p).with_y(storey.floor(p.z) + 0.075)
 }
 
-fn ring(g: &mut Gizmos, centre: Vec3, radius: f32, colour: Color) {
-    g.circle(
-        Isometry3d::new(centre, Quat::from_rotation_x(std::f32::consts::FRAC_PI_2)),
-        radius,
-        colour,
-    );
-}
-
 pub(super) fn draw_cover(
-    g: &mut Gizmos,
+    g: &mut Brush,
     storey: Storey,
     grid: &TileGrid,
     memory: &FogMemory,
@@ -949,26 +975,18 @@ pub(super) fn draw_cover(
         let side = toward.cross(Vec3::Y) * 0.23;
         let base = ground(storey, cell) + toward * 0.43;
         for n in 0..if cover == Cover::Full { 2 } else { 1 } {
-            let c = base + Vec3::Y * (0.07 + n as f32 * 0.10);
-            g.line(c - side, c + side, COVERED);
-            g.line(c - side, c - side - toward * 0.08, COVERED);
-            g.line(c + side, c + side - toward * 0.08, COVERED);
+            let c = base + Vec3::Y * (0.05 + n as f32 * 0.11);
+            g.bar(c - side, c + side, 0.065, COVERED);
         }
     }
 }
 
 /// Short corners leave adjacent risks visually separate and keep the model visible.
-pub(super) fn brackets(g: &mut Gizmos, storey: Storey, p: GridPos, colour: Color) {
+pub(super) fn brackets(g: &mut Brush, storey: Storey, p: GridPos, colour: Color) {
     body_brackets(g, storey, p, colour, false);
 }
 
-pub(super) fn body_brackets(
-    g: &mut Gizmos,
-    storey: Storey,
-    p: GridPos,
-    colour: Color,
-    large: bool,
-) {
+pub(super) fn body_brackets(g: &mut Brush, storey: Storey, p: GridPos, colour: Color, large: bool) {
     let (centre, r, h) = if large {
         (
             storey.centre(p).with_y(storey.floor(p.z) + 0.95) + Vec3::new(0.5, 0., 0.5),
@@ -987,7 +1005,7 @@ pub(super) fn body_brackets(
             for y in [-1., 1.] {
                 let corner = centre + Vec3::new(x * r, y * h, z * r);
                 for axis in [Vec3::X * x, Vec3::Y * y, Vec3::Z * z] {
-                    g.line(corner, corner - axis * 0.18, colour);
+                    g.bar(corner, corner - axis * 0.2, 0.035, colour);
                 }
             }
         }
@@ -1043,7 +1061,7 @@ impl Overlay {
 
     pub(super) fn draw(
         &self,
-        g: &mut Gizmos,
+        paint: &mut Paint,
         storey: Storey,
         grid: &TileGrid,
         view: Option<&View>,
@@ -1053,7 +1071,7 @@ impl Overlay {
         for (set, colour) in [(&self.opens, CLEAR), (&self.closes, STOP)] {
             for &p in set {
                 if shown(p) {
-                    brackets(g, storey, p, colour);
+                    brackets(&mut paint.marks, storey, p, colour);
                 }
             }
         }
@@ -1061,126 +1079,143 @@ impl Overlay {
         // storey. Draw the union once even for overlapping chain reactions.
         if !self.sounds.is_empty() {
             let (w, h, levels) = grid.dims();
-            let within = |p| {
-                self.sounds
-                    .iter()
-                    .any(|&(at, r)| noise_distance(at, p) <= r)
-            };
-            for z in 0..levels {
-                if view.is_some_and(|v| !v.0.shows(z)) {
-                    continue;
-                }
-                for y in 0..h {
-                    for x in 0..w {
-                        let p = GridPos { x, y, z };
-                        if !within(p) || !shown(p) {
-                            continue;
-                        }
-                        for q in sim::grid::neighbours_on_level(p) {
-                            if within(q) {
-                                continue;
-                            }
-                            let d = Vec3::new(
-                                f32::from(q.x) - f32::from(x),
-                                0.,
-                                f32::from(q.y) - f32::from(y),
-                            );
-                            let edge = ground(storey, p) + d * 0.5 + Vec3::Y * 0.08;
-                            let side = d.cross(Vec3::Y) * 0.30;
-                            g.line(edge - side, edge + side, COVERED);
-                        }
-                    }
-                }
+            for z in (0..levels).filter(|&z| view.is_none_or(|v| v.0.shows(z))) {
+                let heard: BTreeSet<_> = (0..h)
+                    .flat_map(|y| (0..w).map(move |x| GridPos { x, y, z }))
+                    .filter(|&p| {
+                        !cut.hides(p)
+                            && self
+                                .sounds
+                                .iter()
+                                .any(|&(at, r)| noise_distance(at, p) <= r)
+                    })
+                    .map(column)
+                    .collect();
+                let y = storey.floor(z) + 0.075;
+                paint.marks.dashes(&heard, y, 1, 0.045, COVERED);
             }
         }
-        for pair in self.route.windows(2) {
-            if shown(pair[0]) && shown(pair[1]) {
-                g.arrow(ground(storey, pair[0]), ground(storey, pair[1]), hud::MINT);
-            }
-        }
+        self.draw_field(paint, storey, &shown);
+        self.draw_route(&mut paint.marks, storey, &shown);
         if let Some((at, facing)) = self.origin
             && shown(at)
         {
             let c = ground(storey, at);
-            ring(g, c, 0.35, SIGHT);
+            paint.marks.ring(c, 0.36, 0.05, SIGHT);
             if let Some((x, z)) = facing.step() {
-                g.arrow(
-                    c + Vec3::Y * 0.18,
-                    c + Vec3::Y * 0.18 + Vec3::new(x as f32, 0., z as f32).normalize() * 0.8,
-                    SIGHT,
-                );
+                let ahead = Vec3::new(x as f32, 0., z as f32).normalize();
+                paint
+                    .marks
+                    .pointer(c + ahead * 0.4, ahead * 0.17, 0.26, SIGHT);
             }
         }
-        for &p in &self.field {
-            if !shown(p) {
-                continue;
-            }
+        for &p in self.people.iter().filter(|&&p| shown(p)) {
             let c = ground(storey, p);
-            for (dx, dy) in [(1, 0), (0, 1), (-1, 0), (0, -1)] {
-                let d = Vec3::new(dx as f32, 0., dy as f32);
-                let q = (i32::from(p.x) + dx, i32::from(p.y) + dy);
-                if let (Ok(x), Ok(y)) = (u16::try_from(q.0), u16::try_from(q.1))
-                    && self.field.contains(&GridPos { x, y, ..p })
-                {
-                    continue;
-                }
-                let edge = c + d * 0.49;
-                let half = d.cross(Vec3::Y) * 0.48;
-                if let Some(tint) = self.field_colour {
-                    for i in 0..3 {
-                        let p = edge + half * ((i as f32 - 1.) * 0.67);
-                        g.line(p - half * 0.19, p + half * 0.19, tint);
-                    }
-                } else {
-                    g.line(edge - half, edge + half, SIGHT);
-                }
+            paint.marks.ring(c, 0.34, 0.05, Color::WHITE);
+        }
+        for &p in self.risks.iter().filter(|&&p| shown(p)) {
+            if grid.get(p).is_some_and(|part| part.blocks()) {
+                brackets(&mut paint.marks, storey, p, STOP);
+            } else {
+                draw_cell(storey, paint, p, STOP);
+                paint.marks.disc(ground(storey, p), 0.13, STOP);
             }
         }
-        for &p in &self.people {
-            if shown(p) {
-                ring(g, ground(storey, p), 0.32, Color::WHITE);
+        for &p in self.blocks.iter().filter(|&&p| shown(p)) {
+            brackets(&mut paint.marks, storey, p, STOP);
+        }
+        for line in self.lines.iter().filter(|line| shown(line.to)) {
+            draw_aim(&mut paint.marks, storey, line);
+        }
+    }
+
+    /// Sight has an unbroken edge. A Guard area has a dashed one and a light wash.
+    fn draw_field(&self, paint: &mut Paint, storey: Storey, shown: &impl Fn(GridPos) -> bool) {
+        let mut levels: BTreeMap<u8, BTreeSet<(i32, i32)>> = BTreeMap::new();
+        for &p in self.field.iter().filter(|&&p| shown(p)) {
+            levels.entry(p.z).or_default().insert(column(p));
+        }
+        for (z, cells) in levels {
+            let y = storey.floor(z) + 0.075;
+            let tint = self.field_colour.unwrap_or(SIGHT);
+            let fade = tint.with_alpha(0.);
+            paint
+                .marks
+                .region(&cells, y, 0.42, tint.with_alpha(0.28), fade);
+            if self.field_colour.is_some() {
+                paint.marks.dashes(&cells, y, 3, 0.05, tint);
+            } else {
+                paint.marks.region(&cells, y, 0.05, tint, tint);
             }
         }
-        for &p in &self.risks {
-            if shown(p) {
-                if grid.get(p).is_some_and(|part| part.blocks()) {
-                    brackets(g, storey, p, STOP);
-                } else {
-                    draw_cell(storey, g, p, STOP);
-                    ring(g, ground(storey, p), 0.24, STOP);
-                }
-            }
-        }
-        for &p in &self.blocks {
-            if shown(p) {
-                brackets(g, storey, p, STOP);
-            }
-        }
-        for line in &self.lines {
-            if !shown(line.to) {
-                continue;
-            }
-            let start = storey.centre(line.from) + Vec3::Y * 0.17;
-            let end = impact_point(storey, line.to, line.end);
-            // A soft dotted guide keeps the solid tracer distinct during playback.
-            let spacing = if line.dashed { 0.36 } else { 0.18 };
-            let n = (start.distance(end) / spacing).ceil().max(1.);
-            for i in 0..n as usize {
-                let p = start.lerp(end, (i as f32 + 0.5) / n);
-                if line.dashed {
-                    let half = (end - start) * (0.29 / n);
-                    g.line(p - half, p + half, line.colour);
-                } else {
-                    g.sphere(Isometry3d::from_translation(p), 0.016, line.colour)
-                        .resolution(6);
+    }
+
+    /// One path with a dot at each step and a pointer at the end.
+    fn draw_route(&self, marks: &mut Brush, storey: Storey, shown: &impl Fn(GridPos) -> bool) {
+        let up = Vec3::Y * 0.01;
+        for (width, bright) in [(0.13, false), (0.075, true)] {
+            for pair in self.route.windows(2) {
+                let tint = match (bright, self.guarded.contains(&pair[1])) {
+                    (false, _) => paint::INK,
+                    (true, false) => hud::MINT,
+                    (true, true) => STOP,
+                };
+                if shown(pair[0]) && shown(pair[1]) {
+                    let (from, to) = (ground(storey, pair[0]), ground(storey, pair[1]));
+                    marks.strip(from + up, to + up, width, tint);
+                    marks.disc(from + up, width / 2., tint);
+                    marks.disc(to + up, width / 2., tint);
                 }
             }
-            let centre = ground(storey, line.to);
-            ring(g, centre, 0.39, line.colour);
-            for d in [Vec3::X, Vec3::Z, Vec3::NEG_X, Vec3::NEG_Z] {
-                g.line(centre + d * 0.28, centre + d * 0.49, line.colour);
+        }
+        for &p in self.route.iter().filter(|&&p| shown(p)) {
+            if self.guarded.contains(&p) && self.route.last() != Some(&p) {
+                // Ringed like a sight, so the warning does not rest on its colour.
+                marks.disc(ground(storey, p) + up, 0.1, STOP);
+                marks.ring(ground(storey, p) + up, 0.24, 0.05, STOP);
+            } else {
+                marks.disc(ground(storey, p) + up, 0.075, hud::MINT);
             }
         }
+        if let [.., before, last] = self.route[..]
+            && shown(last)
+        {
+            let to = ground(storey, last) + up;
+            let ahead = (to - ground(storey, before)).with_y(0.).normalize_or_zero();
+            let tint = if self.guarded.contains(&last) {
+                STOP
+            } else {
+                hud::MINT
+            };
+            if ahead == Vec3::ZERO {
+                marks.disc(to, 0.17, tint);
+            } else {
+                marks.pointer(to - ahead * 0.02, ahead * 0.3, 0.36, tint);
+            }
+        }
+    }
+}
+
+/// A line of short beads for a shot, or longer dashes for a throw or a fall, and a sight on
+/// the place it reaches. The gaps keep it distinct from the solid tracer of a real shot.
+fn draw_aim(marks: &mut Brush, storey: Storey, line: &Line) {
+    let start = storey.centre(line.from) + Vec3::Y * 0.17;
+    let end = impact_point(storey, line.to, line.end);
+    let (spacing, filled) = if line.dashed {
+        (0.36, 0.6)
+    } else {
+        (0.17, 0.42)
+    };
+    let n = (start.distance(end) / spacing).ceil().max(1.);
+    let half = (end - start) * (filled / 2. / n);
+    for i in 0..n as usize {
+        let p = start.lerp(end, (i as f32 + 0.5) / n);
+        marks.bar(p - half, p + half, 0.032, line.colour);
+    }
+    let centre = ground(storey, line.to);
+    marks.ring(centre, 0.40, 0.05, line.colour);
+    for d in [Vec3::X, Vec3::Z, Vec3::NEG_X, Vec3::NEG_Z] {
+        marks.strip(centre + d * 0.40, centre + d * 0.49, 0.06, line.colour);
     }
 }
 
@@ -1278,6 +1313,41 @@ mod tests {
                 .any(|l| l.dashed && l.from == agent.pos() && l.to == at(3, 5))
         );
         assert_eq!(hash, sim::replay::state_hash(sim.state()));
+    }
+
+    #[test]
+    fn a_route_warns_of_a_guard_in_sight_and_stays_quiet_about_a_hidden_one() {
+        let (sim, mut memory) = scenario(None, Facing::East);
+        let state = sim.state();
+        let units = sim.battle().unwrap().units().cloned();
+        let units: Vec<_> = units
+            .map(|u| match u.id() {
+                UnitId(3) => {
+                    Unit::with_facing(UnitId(3), Side::Enemy, at(7, 2), 8, 20, Facing::West)
+                        .with_weapon(ranged::CARBINE)
+                }
+                _ => u,
+            })
+            .collect();
+        let state = SimState::mission(state.grid().clone(), 2, Battle::new(units), 0);
+        let mut sim = BattleSim::new(state);
+        sim.send(Command::Watch { unit: UnitId(3) });
+        assert_eq!(sim.battle().unwrap().active(), Some(UnitId(1)));
+        memory.refresh(&sim);
+
+        let forecast = |memory: &FogMemory| {
+            let mut cache = WalkCache::default();
+            let mut hover = ShotHover::default();
+            cache.preview(&mut hover, &sim, memory, at(3, 2), false);
+            (hover.text.unwrap(), hover.overlay.guarded)
+        };
+        let (text, guarded) = forecast(&memory);
+        assert!(text.contains("May draw a Guard shot · E3"), "{text}");
+        assert!(guarded.contains(&at(2, 2)) && guarded.contains(&at(3, 2)));
+
+        memory.visible.remove(&at(7, 2));
+        let (text, guarded) = forecast(&memory);
+        assert!(!text.contains("Guard shot") && guarded.is_empty(), "{text}");
     }
 
     #[test]

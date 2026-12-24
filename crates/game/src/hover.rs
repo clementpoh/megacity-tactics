@@ -51,7 +51,11 @@ pub(crate) fn after_walk(
         if !scratch.same_turn(battle.round_number(), actor) {
             return None;
         }
-        scratch.apply(&mut grid_copy, command).ok()?;
+        // A Guard shot may miss, and a guard out of sight must not show here, so the walk is
+        // previewed as if every such shot missed. The warning on the route is separate.
+        scratch
+            .apply_with_hit(&mut grid_copy, command, false)
+            .ok()?;
         steps.push(to);
     }
     Some((steps, scratch, grid_copy))
