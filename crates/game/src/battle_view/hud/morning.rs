@@ -1,10 +1,10 @@
-//! Guided investigation on the live Orchard Row map. The lift sequence bridges
-//! two replayable studies, while the player has no tactical control.
+//! Guided investigation on the live Orchard Row map. The empty lift bridges two
+//! replayable studies, while the player has no tactical control. Nobody rides it, so all
+//! four agents are there for the search (ADR 0054).
 use super::*;
-use crate::battle_view::{TacticalControls, UnitMarker};
+use crate::battle_view::TacticalControls;
 use crate::controls::{BACK, CONFIRM};
 use crate::keycap::{ENTER, ESC, KeyButton, Keycap, compact as keycap};
-use crate::models::motion::WalkMotion;
 use crate::playtest::Study;
 use crate::view::Storey;
 use sim::orchard::LIFT;
@@ -50,8 +50,8 @@ enum Scene {
     Register,
     Seconds,
     Lift,
-    Boarding,
-    Gallery,
+    /// The car is coming up.
+    Calling,
     File,
 }
 
@@ -70,7 +70,7 @@ enum Action {
     Compare,
     Walk,
     Listen,
-    Board,
+    Call,
     Restart,
     Search,
 }
@@ -84,7 +84,7 @@ impl Action {
             Self::Compare => "Compare badge times",
             Self::Walk => "Send Tomas to the lift",
             Self::Listen => "Replay the two taps",
-            Self::Board => "Follow the inspection lift",
+            Self::Call => "Call the inspection lift",
             Self::Restart => "Replay investigation",
             Self::Search => "Take command",
         }
@@ -101,8 +101,8 @@ impl Inquiry {
             Scene::Key if !self.time => (Read, None),
             Scene::Seconds if !self.key => (Interview, None),
             Scene::Key | Scene::Seconds => (Walk, None),
-            Scene::Lift => (Board, Some(Listen)),
-            Scene::Boarding | Scene::Gallery => (Restart, None),
+            Scene::Lift => (Call, Some(Listen)),
+            Scene::Calling => (Restart, None),
             Scene::File => (Search, Some(Restart)),
         }
     }
@@ -111,12 +111,12 @@ impl Inquiry {
         match self.scene {
             Scene::Platform => &[
                 (
-                    "Cass",
-                    "Mind the orange trees. My aunt’s got half the market out here for Founding Day.",
+                    "Vale",
+                    "Mind the orange trees. Half the market’s out here for Founding Day.",
                 ),
                 (
                     "Sera",
-                    "Five inspectors overdue. Cass, keep the tram stop clear. Let’s find out who saw them last.",
+                    "Five inspectors overdue. Vale, keep the tram stop clear. Let’s find out who saw them last.",
                 ),
             ],
             Scene::Interview => &[
@@ -141,7 +141,7 @@ impl Inquiry {
             ],
             Scene::Register => &[
                 (
-                    "Ren",
+                    "Imani",
                     "Five departures in one minute. Can you get the individual badge times?",
                 ),
                 (
@@ -164,25 +164,25 @@ impl Inquiry {
                     "Tomas",
                     "Listen to the last call on the service recording. Two taps. Hear them?",
                 ),
-                ("Ren", "You still do that, too."),
-                (
-                    "Tomas",
-                    "First press used to stick. We fixed it years ago. Nobody told our hands.",
-                ),
-            ],
-            Scene::Boarding => &[(
-                "Tomas",
-                "I’ll check the contacts downstairs. Keep the channel open.",
-            )],
-            Scene::Gallery => &[("Inspection lift", "Lower doors opening…")],
-            Scene::File => &[
                 (
                     "Vale",
-                    "The car’s empty. Tomas? Your radio’s still transmitting.",
+                    "Then the doors stay open for ages. Is somebody holding them?",
+                ),
+                (
+                    "Tomas",
+                    "That whole crew taps twice. The first press used to stick. We fixed it years ago.",
+                ),
+            ],
+            Scene::Calling => &[("Tomas", "Two for luck. It’s on its way up.")],
+            Scene::File => &[
+                ("Vale", "There’s nobody in it."),
+                (
+                    "Tomas",
+                    "Somebody sent it up, and now it won’t answer me. I’m not getting in that.",
                 ),
                 (
                     "Sera",
-                    "The lift won’t answer. Take either stair. Check the flooded room and keep the queue clear.",
+                    "Then we take the stairs. Check the flooded room and keep the queue clear.",
                 ),
             ],
         }
@@ -209,7 +209,7 @@ impl Inquiry {
                 walk(sim, GridPos { x: 6, y: 4, z: 1 });
                 Scene::Lift
             }
-            Action::Board => Scene::Boarding,
+            Action::Call => Scene::Calling,
             Action::Restart => {
                 sim.restart();
                 *self = Self::default();
@@ -267,7 +267,7 @@ fn choose(
         commands.insert_resource(BattlePaused);
         return;
     }
-    if matches!(inquiry.scene, Scene::Boarding | Scene::Gallery) {
+    if inquiry.scene == Scene::Calling {
         if keys.just_pressed(BACK) {
             inquiry.follow(Action::Restart, &mut sim);
         }
@@ -326,38 +326,30 @@ fn choose(
 #[derive(Component)]
 struct Door(f32);
 
-// The service camera shows only the landing. It grants no squad sight or
-// remembered terrain. Resetting either study also resets the actors' walks.
-#[allow(clippy::too_many_arguments)]
+/// Seconds until the car arrives, for the doors to open, and to look inside.
+const ARRIVES: f32 = 1.4;
+const OPENS: f32 = 0.6;
+const EMPTY: f32 = 2.65;
+
+// The doors are scenery on the upper landing. Nothing here moves an agent or changes sight.
 fn passage(
     mut commands: Commands,
     inquiry: Option<ResMut<Inquiry>>,
-    sim: Res<BattleSim>,
     time: Res<Time>,
     mut elapsed: Local<f32>,
-    mut view: ResMut<View>,
-    mut actors: Query<(&UnitMarker, &mut WalkMotion)>,
     mut doors: Query<(Entity, &Door, &mut Transform, &mut Visibility)>,
-    mut terrain: Query<(&crate::CellPos, &mut Visibility), Without<Door>>,
     (mut meshes, mut materials): (ResMut<Assets<Mesh>>, ResMut<Assets<StandardMaterial>>),
 ) {
     let Some(mut case) = inquiry else { return };
-    if !matches!(case.scene, Scene::Boarding | Scene::Gallery | Scene::File) {
+    if case.scene != Scene::Calling {
         for (entity, ..) in &doors {
             commands.entity(entity).despawn();
         }
         return;
     }
-    let mut actor = actors
-        .iter_mut()
-        .find(|(marker, _)| marker.0 == sim::turn::UnitId(2));
-    if case.scene == Scene::Boarding && case.is_changed() {
+    if case.is_changed() {
         *elapsed = 0.;
-        if let Some((_, walk)) = &mut actor {
-            for (x, y) in [(6, 5), (7, 6), (8, 6), (8, 5)] {
-                walk.push(GridPos { x, y, z: 1 }, sim.state().grid());
-            }
-        }
+        commands.insert_resource(crate::ambience::LiftCall);
         let mesh = meshes.add(Cuboid::new(0.335, 1.04, 0.045));
         let paint = materials.add(StandardMaterial {
             base_color: Color::srgb(0.12, 0.44, 0.35),
@@ -373,50 +365,16 @@ fn passage(
             ));
         }
     }
-    if case.scene == Scene::Boarding && actor.is_some_and(|(_, walk)| walk.segment().is_some()) {
-        return;
+    *elapsed += time.delta_secs();
+    if *elapsed >= EMPTY {
+        case.scene = Scene::File;
     }
-    if case.scene != Scene::File {
-        if *elapsed == 0. {
-            commands.insert_resource(crate::ambience::LiftCall);
-        }
-        *elapsed += time.delta_secs();
-        if *elapsed >= 2.65 {
-            for (entity, ..) in &doors {
-                commands.entity(entity).despawn();
-            }
-            case.scene = Scene::File;
-        } else if *elapsed >= 1.8 && case.scene == Scene::Boarding {
-            case.scene = Scene::Gallery;
-        }
-    }
-    let downstairs = case.scene != Scene::Boarding;
-    let z = u8::from(!downstairs);
-    if downstairs {
-        view.0 = view.0.at(0);
-        for (cell, mut visibility) in &mut terrain {
-            let p = cell.0;
-            *visibility = if p.z == 0 && p.x.abs_diff(LIFT.x) <= 5 && p.y.abs_diff(LIFT.y) <= 2 {
-                Visibility::Inherited
-            } else {
-                Visibility::Hidden
-            };
-        }
-    }
-    if case.scene == Scene::File {
-        return;
-    }
-    let closed = if downstairs {
-        (2.55 - *elapsed) / 0.6
-    } else {
-        (*elapsed - 0.65) / 0.6
-    };
+    let closed = (1. - (*elapsed - ARRIVES) / OPENS).clamp(0., 1.);
     for (_, side, mut transform, mut visibility) in &mut doors {
-        let fraction = closed.clamp(0., 1.);
-        transform.scale.x = fraction.max(0.001);
-        transform.translation = Storey::Hall.centre(GridPos { z, ..LIFT })
-            + Vec3::new(side.0 * (0.34 - 0.17 * fraction), 0.12, 0.32);
-        *visibility = if fraction > 0. {
+        transform.scale.x = closed.max(0.001);
+        transform.translation =
+            Storey::Hall.centre(LIFT) + Vec3::new(side.0 * (0.34 - 0.17 * closed), 0.12, 0.32);
+        *visibility = if closed > 0. {
             Visibility::Inherited
         } else {
             Visibility::Hidden
@@ -486,12 +444,11 @@ fn display(
         Scene::Interview | Scene::Key => (4.8, 3.75),
         Scene::Register | Scene::Seconds => (7.2, 4.4),
         Scene::Lift => (7.9, 5.5),
-        Scene::Boarding | Scene::Gallery | Scene::File => (8.5, 5.3),
+        Scene::Calling | Scene::File => (8.5, 5.3),
     };
     camera.rig = CameraRig::default();
-    let shot = matches!(page, Scene::Boarding | Scene::Gallery | Scene::File);
-    let lower = matches!(page, Scene::Gallery | Scene::File);
-    camera.rig.frame_level(Storey::Hall, u8::from(!lower));
+    let shot = matches!(page, Scene::Calling | Scene::File);
+    camera.rig.frame_level(Storey::Hall, 1);
     camera.rig.rotate(if shot {
         -std::f32::consts::FRAC_PI_4 * 3.
     } else {
@@ -581,8 +538,9 @@ impl SheetLayout<'_> {
                 if !compact {
                     p.spawn(fonts.label(
                         match page {
-                            Scene::Boarding => "Inspection lift    ·    01    Concourse",
-                            Scene::Gallery | Scene::File => "Inspection lift    ·    00    Gallery",
+                            Scene::Calling | Scene::File => {
+                                "Inspection lift    ·    01    Concourse"
+                            }
                             _ => "Garden District    ·    West tram stop",
                         },
                         15.,
@@ -611,15 +569,10 @@ impl SheetLayout<'_> {
                 ))
                 .with_children(|p| {
                     if page == Scene::File {
-                        p.spawn(fonts.label("MISSING    /    BUREAU", small, RUST, true));
-                        p.spawn(fonts.label("Tomas", body, INK, true));
-                        p.spawn(fonts.label(
-                            "Last seen at the upper lift doors",
-                            small,
-                            INK,
-                            false,
-                        ));
-                        p.spawn(fonts.label("Radio live    ·    Lift offline", small, TEAL, true));
+                        p.spawn(fonts.label("MISSING    /    CAISSON", small, RUST, true));
+                        p.spawn(fonts.label("Five inspectors", body, INK, true));
+                        p.spawn(fonts.label("The lift came up empty", small, INK, false));
+                        p.spawn(fonts.label("Lift offline    ·    Stairs open", small, TEAL, true));
                     } else if log {
                         p.spawn(fonts.label("CAISSON    /    DEPARTURES", small, TEAL, true));
                         for name in sim::city::INSPECTORS.map(sim::city::Inspector::name) {
@@ -664,7 +617,7 @@ impl SheetLayout<'_> {
         let log = matches!(page, Scene::Register | Scene::Seconds);
         if matches!(
             page,
-            Scene::Interview | Scene::Key | Scene::Lift | Scene::Boarding
+            Scene::Interview | Scene::Key | Scene::Lift | Scene::Calling
         ) {
             commands
                 .spawn((
@@ -767,7 +720,7 @@ impl SheetLayout<'_> {
                         ));
                     });
                 }
-                if matches!(case.scene, Scene::Boarding | Scene::Gallery) {
+                if case.scene == Scene::Calling {
                     return;
                 }
                 p.spawn(Node {

@@ -9,6 +9,7 @@ use crate::{
     prototype_map::{BIOTECH_HOUSE, WATER_MONOPOLY, part},
     replay::SimState,
     sites::CAISSON,
+    soldiers::{CASS, FIELD_SIZE, IMANI, REN, SERA, SoldierId, TOMAS, VALE},
     turn::UnitId,
 };
 
@@ -121,30 +122,51 @@ enum Shaft {
     Unguarded,
 }
 
-pub fn mission() -> SimState {
-    build(None, Shaft::Running)
+/// Who the Bureau sends to Orchard Row (ADR 0054).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Party {
+    /// Four founders. All of them can come home.
+    Four,
+    /// Six arrive and Tomas vanishes in the lift, so five search. Only for campaigns and
+    /// recordings begun before ADR 0054.
+    Six,
 }
 
-pub fn campaign_search() -> SimState {
-    founders(search())
+impl Party {
+    /// The badges on this case in seat order. An empty seat is a badge the lift took.
+    pub fn seats(self, searching: bool) -> [Option<SoldierId>; FIELD_SIZE] {
+        match self {
+            Self::Four => [Some(SERA), Some(TOMAS), Some(IMANI), Some(VALE), None, None],
+            Self::Six => [SERA, TOMAS, IMANI, REN, CASS, VALE]
+                .map(|id| (!searching || id != TOMAS).then_some(id)),
+        }
+    }
 }
 
-pub fn search() -> SimState {
-    build(Some(Search::default()), Shaft::Shuttered)
+pub fn mission(party: Party) -> SimState {
+    build(party, None, Shaft::Running)
 }
 
-/// Replay a search recorded before the lift shutters were solid.
+pub fn campaign_search(party: Party) -> SimState {
+    founders(party, search(party))
+}
+
+pub fn search(party: Party) -> SimState {
+    build(party, Some(Search::default()), Shaft::Shuttered)
+}
+
+/// Replay a search recorded before the lift shutters were solid. Six always arrived then.
 pub fn unguarded_search() -> SimState {
-    build(Some(Search::default()), Shaft::Unguarded)
+    build(Party::Six, Some(Search::default()), Shaft::Unguarded)
 }
 
 /// Replay a campaign search recorded before the lift shutters were solid.
 pub fn unguarded_campaign_search() -> SimState {
-    founders(unguarded_search())
+    founders(Party::Six, unguarded_search())
 }
 
-fn founders(mut state: SimState) -> SimState {
-    state.deploy(crate::soldiers::Lineup::founders());
+fn founders(party: Party, mut state: SimState) -> SimState {
+    state.deploy(crate::soldiers::Lineup::founders(party));
     state
 }
 
@@ -154,7 +176,7 @@ pub fn shuttered(grid: &TileGrid) -> bool {
         .is_some_and(|part| part.kind == PartKind::Wall)
 }
 
-fn build(search: Option<Search>, shaft: Shaft) -> SimState {
+fn build(party: Party, search: Option<Search>, shaft: Shaft) -> SimState {
     use Fitting::*;
     let mut map = TileGridBuilder::new(WIDTH, DEPTH, 2);
     map.railings();
@@ -215,7 +237,13 @@ fn build(search: Option<Search>, shaft: Shaft) -> SimState {
         } else {
             (4, 3, Facing::East)
         },
-        (3, 3, Facing::North),
+        if search.is_some() && party == Party::Four {
+            // Tomas called the lift, and is still beside it. Facing the grille would end
+            // the search as soon as the steam clears.
+            (6, 5, Facing::North)
+        } else {
+            (3, 3, Facing::North)
+        },
         (3, 5, Facing::SouthEast),
         (2, 4, Facing::East),
         (2, 3, Facing::NorthWest),
@@ -223,8 +251,9 @@ fn build(search: Option<Search>, shaft: Shaft) -> SimState {
     ]
     .into_iter()
     .zip(1_u8..)
-    // Keep the founder numbers on their original badges after Tomas disappears.
-    .filter(|(_, id)| search.is_none() || *id != 2)
+    .zip(party.seats(search.is_some()))
+    // A badge the lift took leaves its seat empty, and the others keep theirs.
+    .filter_map(|(seat, badge)| badge.map(|_| seat))
     .map(|((x, y, facing), i)| {
         Unit::with_facing(
             UnitId(u16::from(i)),

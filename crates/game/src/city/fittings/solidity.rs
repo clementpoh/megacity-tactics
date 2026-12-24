@@ -404,7 +404,7 @@ fn no_authored_mission_draws_a_wall_you_can_walk_or_see_through() {
 /// The original fault: the lift had sides on screen and bare floor on the map.
 #[test]
 fn the_check_catches_the_old_walk_through_lift() {
-    let mut shut = BattleSim::new(sim::orchard::search());
+    let mut shut = BattleSim::new(sim::orchard::search(sim::orchard::Party::Four));
     shut.launch_study(crate::playtest::Study::OrchardSearch);
     let bare = sim::orchard::unguarded_search();
     let faults = Inspector::new().faults(staged(&shut), bare.grid());

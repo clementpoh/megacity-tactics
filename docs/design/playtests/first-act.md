@@ -14,9 +14,9 @@ The [driver](../../../crates/sim/examples/first_act/main.rs) takes a seed count,
 
 ## How the team plays
 
-- Hire towards four members when affordable, including emergency aid. Deploy up to six ready agents. Give the agent linked to a personal rescue first place and any volunteer the next place. Pick an investigation in the Tomas sequence first, then a graft incident, then personal cases, then other calls. Within each group choose the shortest deadline, then district ID.
+- Start with four founders. Hire towards four members when affordable, including emergency aid. Deploy up to six ready agents. Give the agent linked to a personal rescue first place and any volunteer the next place. Pick an investigation in the missing crew's sequence first, then a graft incident, then personal cases, then other calls. Within each group choose the shortest deadline, then district ID.
 - Restore Quarters, Laboratory, Workshop and Containment in order. Start affordable studies before new construction, prioritising Vatborn tissue, the assessment and the heat organ. A filed report advances the clock through the campaign rules. Wait only when there is no case or no ready team.
-- Use the full-map walkthrough for Orchard Row, Two Taps and B42. Follow Tomas, copy the ledger, hold the lift and visit the clock before rescuing Das. Ordinary cases use the [existing navigation policy](campaign-balance.md#reading-the-figures). This intentionally favours a team that knows the authored route.
+- Use the full-map walkthrough for Orchard Row, Two Taps and B42. Follow the changed worker, copy the ledger, hold the lift and visit the clock before rescuing Das. Ordinary cases use the [existing navigation policy](campaign-balance.md#reading-the-figures). This intentionally favours a team that knows the authored route.
 - Replay the command log and compare both state hash and mission report. Check the campaign day and reconcile the change in funds from the point after hiring, building and commissioning. Continue slow missions to 60 rounds or 2,000 orders. At the next squad activation, use Abandon and settle the result, including any missing agents. An invalid order fails the run. The original four-agent benchmark retains its earlier scoring for historical comparisons.
 
 ## Reading the trace
