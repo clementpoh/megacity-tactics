@@ -63,6 +63,7 @@ fn ordinary_dispatch_grows_from_four_to_six_without_changing_old_assignments() {
     old.issue = None;
     old.crew = None;
     old.salvage = false;
+    old.spread = false;
     assert_eq!(c.clone().launch_pre_selection(four.district).unwrap(), old);
     assert_eq!(
         c.clone()

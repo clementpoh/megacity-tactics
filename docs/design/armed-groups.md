@@ -59,7 +59,7 @@ Only Quiet Hours have their own behaviour so far. The other four fight the same 
 - **You can see it.** Hovering over a guard says "Holds their ground", and later "Walking out". The battle log and a callout say when one has walked out.
 - **Turned members and creatures ignore all this.** Only people have a contract.
 
-**It is about as hard as an ordinary patrol.** With Quiet Hours on every patrol, the scripted squad lost 294 of 2,304 decided missions (12.8%), against 315 of 2,309 (13.6%) for the usual behaviour. One guard at the objective is what makes it work. With none there the squad lost 1.4%, and with all three 29.8% ([results](playtests/campaign-results.md#quiet-hours-on-2026-12-24)).
+**They are a little easier than an ordinary patrol.** With Quiet Hours on every patrol, the scripted squad lost 262 of 2,320 decided missions (11.3%), against 358 of 2,325 (15.4%) for the usual behaviour. One guard at the objective is what makes it work. In an earlier run, the squad lost 1.4% with none there and 29.8% with all three ([results](playtests/campaign-results.md#quiet-hours-on-2026-12-24)).
 
 ## Who sent them
 

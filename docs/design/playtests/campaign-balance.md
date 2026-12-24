@@ -52,7 +52,7 @@ Run the five policies with the same seeds in each variant. These controls only c
 
 ```sh
 mkdir -p playtests
-for variant in team first-out skip-fourth pre-cover pre-teams pre-escape pre-guns pre-unrest pre-loadouts pre-issue research sharing licensing bureau
+for variant in team first-out skip-fourth pre-cover pre-teams pre-escape pre-guns pre-unrest pre-loadouts pre-issue pre-spread research sharing licensing bureau
 do
   cargo run --quiet --release -p sim --example campaign_balance -- 20 25 1 current "$variant" > "playtests/$variant.csv" 2> "playtests/$variant.log" || exit 1
   python3 scripts/summarize_campaign.py < "playtests/$variant.csv" || exit 1
@@ -70,6 +70,7 @@ python3 scripts/test_summarize_campaign.py
 | `bureau` | Do what `research` does. Also lease the Caisson workshop and the Amarant clinic, and hire one engineer, scientist and medic, each time keeping the price of a recruit ([ADR 0017](../../decisions/0017-headquarters-and-outposts.md)). |
 | `sharing` | As `research`, and sell each finding for funds on the day it is filed, to whoever has the best standing. |
 | `licensing` | As `sharing`, but license the Bureau's own inventions instead of selling them. |
+| `pre-spread` | Start every squad in the old packed block instead of [spaced pairs](../soldiers.md#deployment-size). The other `pre-` variants do the same. |
 | `pre-issue` | Keep one street pistol on every patrol, with nobody already turned, no armed residents and no gear lost or captured ([ADR 0022](../../decisions/0022-enemy-gear-and-procurement.md)). The other `pre-` variants do the same. |
 | `tallymen`, `sumpers`, `ferrymen`, `quiet-hours`, `old-garrison` | Every patrol that belongs to a [group](../armed-groups.md) comes from this one, so its behaviour can be measured alone. The groups without their own behaviour all give the same missions. |
 | `pre-loadouts` | Give every agent the old issue: carbine, knife and baton, with no vest or belt. |

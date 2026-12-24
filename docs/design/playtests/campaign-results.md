@@ -10,6 +10,19 @@ The navigation and economy reports run from the latest retest back to the origin
 - **2026-12-21** · [Squad size study](#four-five-or-six-agents) · [Rescue and evacuation](#rescue-and-evacuation-retest-on-2026-12-21) · [Infiltration](#infiltration-return-trips-on-2026-12-21) · [Exits and search](#exit-and-search-retest-on-2026-12-21)
 - **2026-12-20** · [Pacing](#campaign-pacing-trials-on-2026-12-20) · [Pressure](#historical-campaign-pressure-run-on-2026-12-20) · [Baseline](#historical-baseline-on-2026-12-20)
 
+## Starting in pairs on 2026-12-24
+
+[Matched commands](campaign-balance.md#matched-comparisons) · [The rule](../soldiers.md#deployment-size)
+
+Seeds 1–20 ran for 25 days each with the current pacing, 20 × 4 = 80 campaigns that took cases in each group.
+
+| | Wins | Defeats | Defeat rate | Agents dead | Stalls |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Packed block (`pre-spread`) | 1,666 | 256 | 256 / 1,922 = 13.3% | 167 | 57 |
+| Spaced pairs, fastest in front (`team`) | 1,654 | 284 | 284 / 1,938 = 14.7% | 183 | 37 |
+
+**No clear change in difficulty.** The gap is 1.3 points, and one standard error is about 1.1, so it could be chance or a small real cost of starting further forward. The script does not use cover or formation, so it cannot say how the new start feels.
+
 ## Staff and outposts on 2026-12-24
 
 [Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../campaign.md#staff-and-outposts)
@@ -97,20 +110,27 @@ Seeds 1–20 ran for 25 days each with the current pacing, 20 × 4 = 80 campaign
 
 [Matched commands](campaign-balance.md#matched-comparisons) · [The rules](../armed-groups.md#quiet-hours)
 
-Seeds 1–24 ran for 25 days each with the current pacing, 24 × 4 = 96 campaigns that took cases in each group. Every patrol came from one group, except in the last row.
+Seeds 1–24 ran for 25 days each with the current pacing, 24 × 4 = 96 campaigns that took cases in each group. These runs include the spaced starting pairs.
 
 | | Wins | Defeats | Defeat rate | Agents dead | Stalls |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Ordinary behaviour (`ferrymen`, and `team` before this change) | 1,994 | 315 | 315 / 2,309 = 13.6% | 203 | 68 |
-| Quiet Hours as built (`quiet-hours`) | 2,010 | 294 | 294 / 2,304 = 12.8% | 200 | 74 |
-| Tried and dropped: nobody guards the objective | 2,304 | 33 | 33 / 2,337 = 1.4% | | |
-| Tried and dropped: two guard it | 1,700 | 560 | 560 / 2,260 = 24.8% | | |
-| Tried and dropped: all three guard it | 1,575 | 670 | 670 / 2,245 = 29.8% | | |
-| The mix a real campaign meets, with this change (`team`) | 1,996 | 330 | 330 / 2,326 = 14.2% | 220 | 54 |
+| Every patrol ordinary (`ferrymen`) | 1,967 | 358 | 358 / 2,325 = 15.4% | 222 | 45 |
+| Every patrol from Quiet Hours (`quiet-hours`) | 2,058 | 262 | 262 / 2,320 = 11.3% | 175 | 61 |
+| The mix a real campaign meets (`team`) | 2,008 | 326 | 326 / 2,334 = 14.0% | 193 | 45 |
 
-**The new behaviour is no harder.** Quiet Hours alone are 0.8 points below the ordinary patrol, and the mix is 0.6 points above it. Both are within chance (one standard error is about 1). The three dropped versions came from temporary switches in the code and cannot be run again.
+**Quiet Hours are a little easier.** They are 4.1 points below an ordinary patrol, and one standard error is about 1. They are one group of several, so the whole campaign changes by less than the trial can tell from chance.
 
-**Where they stand decides everything.** The script rarely fights when it can slip past, so guards who stay at the door hardly matter to it. The Aggressive policy, which shoots its way in, lost 6 of 588. A person who fights them at a distance should also find them easier than people who come looking.
+**Where they stand decides everything.** Before the spaced start, the same seeds compared how many of the three guard the objective. The versions that were dropped came from temporary switches in the code and cannot be run again.
+
+| Guards at the objective | Defeats | Defeat rate |
+| --- | ---: | ---: |
+| None | 33 | 33 / 2,337 = 1.4% |
+| One (kept) | 294 | 294 / 2,304 = 12.8% |
+| Two | 560 | 560 / 2,260 = 24.8% |
+| All three | 670 | 670 / 2,245 = 29.8% |
+| Ordinary patrol, for comparison | 315 | 315 / 2,309 = 13.6% |
+
+The script rarely fights when it can slip past, so guards who stay at the door hardly matter to it. A person who fights them at a distance should also find them easier than people who come looking.
 
 ## Better equipped patrols on 2026-12-24
 

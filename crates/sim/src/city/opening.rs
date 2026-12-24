@@ -107,6 +107,7 @@ impl Campaign {
             issue: None,
             crew: None,
             salvage: false,
+            spread: false,
             conditions: Some(city.conditions(district)),
             lineup: Some(Lineup::founders(party)),
             city_seed: city.city_seed,

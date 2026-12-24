@@ -29,7 +29,9 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 39;
+const VERSION: u8 = 40;
+/// The first version whose squad starts in pairs by turn order.
+const SPREAD: u8 = 40;
 /// The first version that names who works below, and whose opening takes nobody (ADR 0054).
 const CHANGED: u8 = 37;
 /// The first recording whose patrols can use what the Bureau shared (ADR 0016).
@@ -450,6 +452,7 @@ fn preview(location: sim::sites::Location, task: sim::objectives::Task) -> Missi
         issue: None,
         crew: None,
         salvage: false,
+        spread: false,
         lineup: None,
         city_seed: sim::city::PROTOTYPE_SEED,
         location,
@@ -539,6 +542,9 @@ struct Header {
     /// Whether the dead drop their gear (ADR 0024). Since v35.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     salvage: bool,
+    /// Whether the squad starts in pairs by turn order (ADR 0037). Since v40.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    spread: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     reserved: Option<[bool; 2]>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -915,6 +921,7 @@ impl Recorder {
             issue: None,
             crew: None,
             salvage: false,
+            spread: false,
             east_ward: false,
             trial: None,
             vatborn_escape: false,
@@ -951,6 +958,7 @@ impl Recorder {
             issue: mission.issue.map(Into::into),
             crew: mission.crew.map(|c| c.key().into()),
             salvage: mission.salvage,
+            spread: mission.spread,
             east_ward: false,
             vatborn_escape: mission.graft == Some(sim::city::Graft::Vatborn),
             bulwark_breach: mission.graft == Some(sim::city::Graft::Bulwark),
@@ -1145,6 +1153,7 @@ fn read_recording(
         issue,
         crew,
         salvage,
+        spread,
         east_ward,
         trial,
         reserved,
@@ -1284,6 +1293,7 @@ fn read_recording(
                 || !sim::factions::TEAMS.contains(&FactionId(i.employer))
         })
         || (salvage && (version < SALVAGE || squad.is_none()))
+        || (spread && (version < SPREAD || squad.is_none()))
         || (version < 6 && squad.is_some())
         || (version < 3 && (task.is_some() || team.is_some()))
         || (version >= 4) != layout.is_some()
@@ -1316,6 +1326,7 @@ fn read_recording(
             || issue.is_some()
             || crew.is_some()
             || salvage
+            || spread
             || task.is_some()
             || team.is_some()
             || owner != 0
@@ -1519,6 +1530,7 @@ fn read_recording(
             issue: issue.map(Into::into),
             crew,
             salvage,
+            spread,
             conditions: conditions
                 .map(|(secrecy, spread)| sim::pressure::Conditions { secrecy, spread }),
             lineup,
@@ -1699,10 +1711,17 @@ mod targeting_recordings {
         let (header, log) = text.split_once('\n').unwrap();
         let mut header: serde_json::Value = serde_json::from_str(header).unwrap();
         assert_eq!(header["salvage"], true);
+        assert_eq!(header["spread"], true);
         header["version"] = 34.into();
         fs::write(&path, format!("{header}\n{log}")).unwrap();
         assert!(replay_file(&path).is_err());
         header.as_object_mut().unwrap().remove("salvage");
+        header.as_object_mut().unwrap().remove("spread");
+        let packed = MissionPlan {
+            spread: false,
+            ..plan
+        };
+        header["start_hash"] = state_hash(&city.start_operation(packed)).into();
         header.as_object_mut().unwrap().remove("crew");
         fs::write(&path, format!("{header}\n{log}")).unwrap();
         assert_eq!(gear(&replay_file(&path).unwrap()), None);
