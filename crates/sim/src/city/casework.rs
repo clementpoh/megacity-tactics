@@ -56,8 +56,9 @@ impl Campaign {
                     .then(|| self.project_source(project).unwrap_or(HOUSE)),
                 Clue::HeatOrgan => complete(self.heat_research),
                 // Only a studied kind can be watched, so the study says where it came from.
-                Clue::LiveStoker => complete(self.heat_research)
-                    .filter(|_| self.learned(LiveFinding::Stoker)),
+                Clue::LiveStoker => {
+                    complete(self.heat_research).filter(|_| self.learned(LiveFinding::Stoker))
+                }
                 Clue::VatbornTissue => complete(self.vatborn_research),
                 Clue::Screening => complete(self.screening),
                 Clue::RecordsStack => (1..=self.headquarters.depth())

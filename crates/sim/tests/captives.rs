@@ -608,7 +608,10 @@ fn a_watched_stoker_is_evidence_about_the_power_draw() {
         c.wait().unwrap();
     }
     let clue = (Clue::LiveStoker, source);
-    assert!(!c.evidence().contains(&clue), "nobody has finished watching");
+    assert!(
+        !c.evidence().contains(&clue),
+        "nobody has finished watching"
+    );
     c.wait().unwrap();
     c.settle_captive(first(&c).id, Fate::PutDown).unwrap();
     assert!(c.evidence().contains(&clue));
