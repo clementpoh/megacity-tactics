@@ -627,6 +627,7 @@ fn sync_map(
 /// PageUp and PageDown change the viewed level. So do the floor buttons on the HUD, and `,` and `.` for keyboards without
 /// them (laptops). `,` is the `<` key and `.` the `>` key, the old roguelike signs for up and
 /// down stairs.
+#[allow(clippy::too_many_arguments)]
 pub fn handle_level_keys(
     keys: controls::Keyboard,
     scroll: Option<Res<bevy::input::mouse::AccumulatedMouseScroll>>,
