@@ -34,6 +34,7 @@ fn main() -> Result<(), String> {
                 stoker: None,
                 large_stoker: false,
                 issue: None,
+                salvage: false,
                 conditions: Some(Default::default()),
                 lineup: None,
                 city_seed: PROTOTYPE_SEED,

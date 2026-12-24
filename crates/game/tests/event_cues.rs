@@ -16,7 +16,7 @@ use megacity_tactics::combat_log::line_for;
 use sim::battle::{Battle, Command, CoverImpact, Side, Unit};
 use sim::city::MissionPlan;
 use sim::enemy_ai::plan_turn;
-use sim::equipment::{Loadout, Secondary};
+use sim::equipment::{Item, Loadout, MainWeapon, Secondary};
 use sim::events::{Event, apply_with_events};
 use sim::factions::{FieldTeam, Progress};
 use sim::grid::{FactionId, Fixture, GridPos, PartKind};
@@ -28,7 +28,7 @@ use sim::turn::UnitId;
 /// The number of `Event` variants. `variant` below matches every one, so a new variant does not
 /// compile until it has a name there, and then fails `every_event_kind_has_its_own_line` until
 /// it has a sample and this count is raised.
-const VARIANTS: usize = 37;
+const VARIANTS: usize = 39;
 
 fn variant(event: &Event) -> (usize, &'static str) {
     match event {
@@ -69,6 +69,8 @@ fn variant(event: &Event) -> (usize, &'static str) {
         Event::CivilianKnockedOut { .. } => (34, "CivilianKnockedOut"),
         Event::CivilianMissed { .. } => (35, "CivilianMissed"),
         Event::CivilianRestrained { .. } => (36, "CivilianRestrained"),
+        Event::DroppedGear { .. } => (37, "DroppedGear"),
+        Event::Took { .. } => (38, "Took"),
     }
 }
 
@@ -103,6 +105,15 @@ fn samples() -> Vec<Event> {
             at: at(3, 3),
         },
         Event::ChargeWentOff { at: at(3, 3) },
+        Event::DroppedGear {
+            unit: e,
+            at: at(3, 3),
+        },
+        Event::Took {
+            unit: s,
+            item: Item::Main(MainWeapon::MarksmanRifle),
+            left: Some(Item::Main(MainWeapon::Carbine)),
+        },
         Event::Displaced {
             from: at(1, 1),
             to: at(1, 2),

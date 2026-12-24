@@ -23,6 +23,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 fn report(plan: &MissionPlan, outcome: Outcome) -> MissionReport {
     MissionReport {
+        gear: None,
         captives: vec![],
         assistance: vec![],
         encounters: Encounters::default(),

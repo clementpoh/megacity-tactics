@@ -4,7 +4,7 @@
 
 Provisional (ADR 0024, accepted by Clement 2026-12-17). How weapons, armour and items work in a fight and how they move between the city and the battle. Builds on ranged combat (ADR 0023, proposed), enemy gear and procurement (ADR 0022, proposed, see [Enemy gear](enemies.md#enemy-gear)) and the research web (ADR 0016). Every number here is a tunable placeholder.
 
-**Playable scope.** Five of the six slots are built: main weapon, secondary, armour and two belt slots. See [What you can play](#what-you-can-play). Backpacks, dropped gear, repair, provenance and heavy weapons below are design targets. Check the [ledger](implemented.md#squad-and-headquarters) for coverage.
+**Playable scope.** Five of the six slots are built: main weapon, secondary, armour and two belt slots. See [What you can play](#what-you-can-play). Dropped gear can be taken, brought home or lost. Backpacks, repair, provenance and heavy weapons below are design targets. Check the [ledger](implemented.md#squad-and-headquarters) for coverage.
 
 ## What you can play
 
@@ -34,11 +34,16 @@ Open an agent's file at headquarters, or squad review before a mission, and pres
 - **A throw needs the thrower's own view of the tile,** facing included. A tile only a teammate can see is refused.
 - **A charge goes off even if its placer is down or dead.** Its cell stays marked in red until then. Delaying a turn does not set it off early. The blast is as loud as any explosion and adds 2 scrutiny.
 - **Belt items work once each mission, then come back free.** This is a known stopgap: the design wants [spent charges to cost money](#principles). It ends when repair and restocking get their prices.
-- **Bought charges are kept for good.** With a charge card open, **P** buys one more from its [maker](#makers-and-sellers). Because used charges come back, 30 funding buys one more charge for every later mission.
+- **A bought charge is spent only if it is lost.** With a charge card open, **P** buys one more from its [maker](#makers-and-sellers). Because used charges come back, 30 funding buys one more charge for every later mission.
 - **Guard and shots at walls use the main weapon.** The sidearm only shoots people.
 - **Armour stops attacks and blasts,** the baton included. Fire, falls and slams go straight to HP. It does not stop the throw from a Vatborn's blow, and a shot it stops still counts as a hit for the shooter's aim.
-- **Stores are placeholders.** The gear of an agent who dies or goes missing returns to them, and armour is whole again for the next mission. Repair costs and losing gear come with recovery.
-- **The Morning Shift, the studies and the standalone trials keep the old issue:** a carbine, a knife and a baton, with no armour and nothing on the belt. So do missions already under way in an older save.
+- **Whoever dies drops what they carry,** agents and enemies alike. It lies on their tile as small cards with each item's picture. Bodies and gear stay there until the mission ends, and stay drawn as last seen when nobody is looking. A downed agent keeps theirs. An enemy suit with no points left is scrap.
+- **Right-click dropped gear to take it for 1 AP,** from the same tile or the next one. It goes in its own slot and what was there stays on the tile. Belt items fill an empty slot first. Taking is never the default order. A suit keeps the points it has left, and a worn-out one can't be put on.
+- **Hold the field and everything comes home:** what lies on the floor, the wounded with their gear, and what captives carried. **Leave, and only what the agents who got out carry does.** An agent who dies or goes missing costs the Bureau their gear. The forecast before you leave lists what would be lost.
+- **Lost gear comes off the stores and captured gear joins them.** A captured suit can be worn before the Bureau has learned to make one. The carbine, knife, baton, pistol and vest never run out, so losing them costs nothing yet.
+- **Agents ask for the same loadout again.** If the stores no longer cover it, somebody goes back to ordinary issue, first whoever came home without the item. The morning's news says who.
+- **Armour is whole again for the next mission,** captured suits included. Repair has no price yet.
+- **The Morning Shift, the studies and the standalone trials keep the old issue:** a carbine, a knife and a baton, with no armour and nothing on the belt. So do missions already under way in an older save, and none of them leave gear on the floor.
 
 ## Makers and sellers
 
@@ -56,7 +61,7 @@ Clement asked on 2026-12-24 for weapons to say who made them and who you buy the
 
 - **The maker is the seller.** Each item has one make, so there are no rival versions to compare.
 - **Greaves sells to everyone,** so a patrol can shoot at you with the same pistol your own agents carry.
-- **Buying adds one to the stores at once,** between missions. It stays there like the rest of the stock.
+- **Buying adds one to the stores at once,** between missions. It can be lost in the field like the rest, and buying is how you replace what a mission cost you.
 - **An angry maker refuses.** At −6 [standing](factions.md#how-relationships-work) or below it sells you nothing. What you already own still works. Greaves is a minor organization and follows your standing with its patron, the Founders' Reserve.
 - **Basic issue is always free,** so no quarrel leaves the squad unarmed.
 - **Research ends the dependency.** Once the Bureau has the pattern for an item, it makes its own and stops buying.
@@ -77,8 +82,8 @@ It is the [equipment requisition slip](art-direction.md#interface-as-paperwork) 
 **Rules for the screen** (proposed)
 
 - **Items come from the stores, not from a fixed list.** The cards show what the Bureau owns. An item with none left stays visible and says who is carrying it.
-- **Research and deals add cards.** Finishing a project, buying a licence or recovering gear adds the item, and its card is marked new until someone opens it. An item nobody has found is not listed or hinted at. Hiding items and adding them after research is playable in the text list. Licences and recovered gear are not built.
-- **One picture for each item, used everywhere.** The research page and the equipment screen already share one, and a research project shows its item before the project is finished. The Catalogue and the battle do not use it yet.
+- **Research and deals add cards.** Finishing a project, buying a licence or recovering gear adds the item, and its card is marked new until someone opens it. An item nobody has found is not listed or hinted at. Research and recovered gear are playable. Licences are not built.
+- **One picture for each item, used everywhere.** The research page and the equipment screen already share one, and a research project shows its item before the project is finished. Gear lying on the floor in a battle uses it too. The Catalogue does not use it yet.
 - **The faction shows on the card.** Its crest marks who [makes and sells](#makers-and-sellers) the item, so the choice stays [political](#principles). The card does not show it yet.
 - **The pictures are painted** in the style of the [squad sheet](../../art/concepts/squad-sheet-v1-agy.jpg), so an item looks the same on its card as on the agent. The [equipment paintings](../../art/equipment/README.md) hold the sources and how to add one. A test fails if an item has none. The secondary is not drawn on the figure.
 - **Keyboard and mouse both work.** Up and down choose a slot, Enter opens it, arrows move between its cards, Enter equips and Esc goes back. Left and right change agent while no slot is open. Moving the mouse onto a card compares it, and a click equips it. Number keys no longer stand for items, because the list will grow.
@@ -238,6 +243,8 @@ Clement, 2026-12-15: keep it simple for the prototype, not necessarily for the m
 
 **Picking things up**
 
+Playable, except for the standing cost. See [What you can play](#what-you-can-play).
+
 - A unit that dies drops what it carries on its cell, enemy or squad.
 - A squad unit standing on or next to a dropped item can take it for 1 AP into a free slot, or swap it with something it carries.
 - Captured enemy gear can be used at once. Using faction gear where that faction's people can see it is evidence that the agency steals (ADR 0022): it costs standing with that faction at the end of the mission.
@@ -249,6 +256,8 @@ Clement, 2026-12-15: keep it simple for the prototype, not necessarily for the m
 **Loadouts persist.** Each soldier keeps their loadout between missions. Before a mission, used belt items refill automatically from the armoury if it has stock; the prep screen shows only what is short. The player edits loadouts when they want to, never because they must.
 
 **Recovery after the mission**
+
+Playable for the squad's own gear and what enemies carried. Not built: tags for how an item was obtained, factions finding what was left behind, and projects opened by a capture.
 
 - **If the agency holds the field** (the mission ends with no enemy left standing), everything dropped on the map comes home: enemy gear, the squad's dead soldiers' gear, and any evidence.
 - **If the squad withdraws,** only what squad units carry comes home. Gear left behind is lost, and a faction may find it (what it learns is for later).

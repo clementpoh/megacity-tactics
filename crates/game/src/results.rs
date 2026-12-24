@@ -217,6 +217,32 @@ fn captives(report: &MissionReport) -> String {
     names.join(", ")
 }
 
+/// "Marksman rifle", or "Marksman rifle ×2".
+pub(crate) fn counted(item: sim::equipment::Item, count: u32) -> String {
+    let name = crate::symbols::item_name(item);
+    if count == 1 {
+        name.into()
+    } else {
+        format!("{name} ×{count}")
+    }
+}
+
+/// What the stores will miss and what is new to them. Ordinary issue never runs short, so
+/// it is not listed.
+pub(crate) fn gear_lines(gear: &sim::battle::GearReport) -> Vec<String> {
+    let list = |heading: &str, lost: bool| {
+        let items: Vec<_> = gear
+            .changes
+            .iter()
+            .filter(|(item, change)| item.stock().is_some() && (**change < 0) == lost)
+            .map(|(&item, change)| counted(item, change.unsigned_abs()))
+            .collect();
+        (!items.is_empty()).then(|| format!("{heading}  ·  {}", items.join(", ")))
+    };
+    let lines = [list("Gear lost", true), list("Gear recovered", false)];
+    lines.into_iter().flatten().collect()
+}
+
 /// Sections of figures, split by empty lines.
 fn consequences(report: &MissionReport, names: &FactionNames) -> Vec<Detail> {
     let mut lines = Vec::new();
@@ -225,6 +251,11 @@ fn consequences(report: &MissionReport, names: &FactionNames) -> Vec<Detail> {
             Symbol::Restrained,
             format!("Taken alive  ·  {}", captives(report)),
         ));
+        lines.push(Detail::plain(""));
+    }
+    let gear = report.gear.as_ref().map(gear_lines).unwrap_or_default();
+    if !gear.is_empty() {
+        lines.extend(gear.into_iter().map(Detail::plain));
         lines.push(Detail::plain(""));
     }
     lines.push(Detail::plain("Collateral damage by faction"));
@@ -637,9 +668,32 @@ mod tests {
     use super::*;
     use sim::results::StandingChange;
 
+    #[test]
+    fn only_gear_that_can_run_out_is_reported_lost_or_recovered() {
+        use sim::equipment::{Armour, Item, MainWeapon};
+        let changes = [
+            (Item::Main(MainWeapon::Carbine), -2),
+            (Item::Main(MainWeapon::MarksmanRifle), -1),
+            (Item::Armour(Armour::Vest), 3),
+            (Item::Armour(Armour::Plate), 2),
+        ];
+        let gear = sim::battle::GearReport {
+            changes: changes.into(),
+            parted: vec![],
+        };
+        assert_eq!(
+            gear_lines(&gear),
+            [
+                "Gear lost  ·  Marksman rifle",
+                "Gear recovered  ·  Plate armour ×2"
+            ]
+        );
+    }
+
     fn report() -> MissionReport {
         MissionReport {
             assistance: vec![],
+            gear: None,
             captives: vec![],
             encounters: Default::default(),
             field: None,

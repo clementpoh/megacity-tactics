@@ -1,5 +1,5 @@
 //! What an agent carries into a mission (ADR 0024): one main weapon, one secondary, one suit
-//! of armour and two belt items. Backpacks and dropped gear are not built.
+//! of armour and two belt items. Backpacks are not built.
 use crate::projects::Project;
 use crate::ranged::{CARBINE, MARKSMAN_RIFLE, PISTOL, SUPPRESSED_PISTOL, Weapon};
 
@@ -14,7 +14,7 @@ pub const BULWARK_POINTS: u16 = 6;
 /// Extra quarter-points per step in plate, before rubble doubles it.
 pub const BULK_STEP: u16 = 1;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum MainWeapon {
     #[default]
     Carbine,
@@ -22,7 +22,7 @@ pub enum MainWeapon {
 }
 
 /// A sidearm or a melee weapon, never both.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Secondary {
     #[default]
     Knife,
@@ -31,7 +31,7 @@ pub enum Secondary {
     SuppressedPistol,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Armour {
     None,
     #[default]
@@ -120,7 +120,7 @@ impl Belt {
 }
 
 /// The two belt slots work the same.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Pouch {
     First,
     Second,
@@ -151,7 +151,7 @@ impl Slot {
 }
 
 /// One item in the Bureau's stores.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Item {
     Main(MainWeapon),
     Secondary(Secondary),
@@ -177,6 +177,47 @@ impl Item {
             Self::Secondary(_) => Slot::Secondary,
             Self::Armour(_) => Slot::Armour,
             Self::Belt(pouch, _) => Slot::Belt(pouch),
+        }
+    }
+
+    /// An empty slot, not a thing.
+    pub fn is_empty(self) -> bool {
+        matches!(self, Self::Armour(Armour::None) | Self::Belt(_, Belt::None))
+    }
+
+    /// The same item as the stores count it: either belt slot draws on one shelf.
+    pub fn stored(self) -> Self {
+        match self {
+            Self::Belt(_, kind) => Self::Belt(Pouch::First, kind),
+            _ => self,
+        }
+    }
+
+    pub fn weapon(self) -> Option<Weapon> {
+        match self {
+            Self::Main(main) => Some(main.weapon()),
+            Self::Secondary(secondary) => secondary.sidearm(),
+            Self::Armour(_) | Self::Belt(..) => None,
+        }
+    }
+
+    /// The item an enemy with this gun drops.
+    pub fn of_weapon(weapon: Weapon) -> Option<Self> {
+        Self::all().find(|item| item.weapon() == Some(weapon))
+    }
+
+    /// What fills a slot when the stores run short: ordinary issue, or nothing on the belt.
+    pub fn plain(slot: Slot) -> Self {
+        Loadout::default().without_belt().item(slot)
+    }
+
+    /// Fixed for the replay hash, like `Loadout::code`.
+    pub(crate) fn code(self) -> u64 {
+        match self {
+            Self::Main(i) => i as u64,
+            Self::Secondary(i) => 1 << 8 | i as u64,
+            Self::Armour(i) => 2 << 8 | i as u64,
+            Self::Belt(pouch, i) => (3 + pouch as u64) << 8 | i as u64,
         }
     }
 

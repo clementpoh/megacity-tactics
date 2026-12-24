@@ -3,6 +3,7 @@
 //! on `SimState` and are not part of the state hash. Wording is the game's (decision 4).
 
 use crate::battle::CoverImpact;
+use crate::equipment::Item;
 use crate::grid::GridPos;
 use crate::replay::{Command, SimState, StepError, apply_recording_effects};
 use crate::turn::UnitId;
@@ -151,6 +152,17 @@ pub enum Event {
     /// A breaching charge exploded. Damage to parts and units is reported as usual.
     ChargeWentOff {
         at: GridPos,
+    },
+    /// Someone who died left gear on the floor.
+    DroppedGear {
+        unit: UnitId,
+        at: GridPos,
+    },
+    /// An agent took gear from the floor, and put down what was in the slot.
+    Took {
+        unit: UnitId,
+        item: Item,
+        left: Option<Item>,
     },
 }
 

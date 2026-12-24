@@ -697,7 +697,12 @@ fn ranged_clicks_play_the_carbine_and_recoil_only_on_a_hit() {
             }
         }
         assert_eq!(collapsed, hit);
-        assert_eq!(app.world().get_entity(target_model).is_err(), hit);
+        // Dead or alive, the target is still there, and a body stays down.
+        assert!(app.world().get_entity(target_model).is_ok());
+        assert_eq!(
+            combat_clip(&mut app, target_model, "Animation5").is_some(),
+            hit
+        );
         assert!(combat_clip(&mut app, shooter_model, "Animation5").is_some());
     }
 }
@@ -1322,7 +1327,15 @@ fn every_unit_has_a_marker_and_dead_units_lose_theirs() {
             target: UnitId(2),
         });
     app.update();
-    assert_eq!(count(&mut app), 2, "the dead enemy's marker is removed");
+    let gone = app.world().resource::<BattleSim>().battle().unwrap();
+    assert!(gone.unit(UnitId(2)).is_none());
+    for _ in 0..3 {
+        app.update();
+        assert_eq!(count(&mut app), 3, "the body stays where it fell");
+    }
+    let mut markers = app.world_mut().query::<&UnitMarker>();
+    let body = markers.iter(app.world()).find(|m| m.0 == UnitId(2));
+    assert_eq!(body.unwrap().1, at(1, 0));
 }
 
 #[test]
@@ -2102,7 +2115,7 @@ fn creature_pivot_lifts_feet_and_strike_recovers_to_rest() {
 }
 
 #[test]
-fn creature_deaths_fold_the_limbs_before_despawn() {
+fn dead_creatures_fold_their_limbs_and_stay_on_the_floor() {
     let id = UnitId(10);
     for kind in creature_kinds().into_iter().chain([UnitKind::Vatborn]) {
         let mut app = app_with_models(state(vec![
@@ -2136,8 +2149,9 @@ fn creature_deaths_fold_the_limbs_before_despawn() {
         } else {
             assert!(step.x > 0.15);
         }
-        advance_frames(&mut app, 16);
-        assert!(app.world().get_entity(root).is_err());
+        advance_frames(&mut app, 60);
+        assert!(pose(&app, torso).translation.y < -0.20);
+        assert_eq!(app.world().get::<UnitMarker>(root).unwrap().1, at(2, 2));
     }
 }
 

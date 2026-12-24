@@ -124,7 +124,7 @@ impl Variant {
         self.pre_guns() || matches!(self, Self::PreUnrest | Self::PreLoadouts)
     }
 
-    /// Rules from before employers equipped their patrols, the latest change of all.
+    /// Rules from before employers equipped their patrols. Nobody dropped gear then either.
     fn pre_issue(self) -> bool {
         self.pre_loadouts() || self == Self::PreIssue
     }
@@ -338,7 +338,8 @@ fn trial(
             }
             .map_err(|e| format!("{e:?}"))?;
             let plan = if variant.pre_issue() {
-                attempt.recall_issue().map_err(|e| format!("{e:?}"))?
+                attempt.recall_issue().map_err(|e| format!("{e:?}"))?;
+                attempt.recall_salvage().map_err(|e| format!("{e:?}"))?
             } else {
                 plan
             };

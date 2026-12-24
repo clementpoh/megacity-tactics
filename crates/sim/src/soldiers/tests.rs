@@ -61,6 +61,7 @@ fn ordinary_dispatch_grows_from_four_to_six_without_changing_old_assignments() {
     let mut old = four;
     old.lineup = four.lineup.map(Lineup::pre_loadouts);
     old.issue = None;
+    old.salvage = false;
     assert_eq!(c.clone().launch_pre_selection(four.district).unwrap(), old);
     assert_eq!(
         c.clone()
@@ -859,7 +860,8 @@ fn missing_agent_can_be_carried_home_in_the_same_district_with_their_original_id
     c.debrief(&report).unwrap();
     assert_eq!(c.roster().losses(), 0);
     assert_eq!(c.roster().missing().len(), STARTING_AGENTS);
-    assert_eq!(c.supply(PLATE), Supply::Limited { free: 1, owned: 1 });
+    // Nobody carried the plate out, so the stores lost it (ADR 0024).
+    assert_eq!(c.supply(PLATE), Supply::Limited { free: 0, owned: 0 });
     assert_eq!(c.memorial().count(), 0);
     assert_eq!(c.roster().recovery_target(first.district), Some(lost.id));
     assert_eq!(

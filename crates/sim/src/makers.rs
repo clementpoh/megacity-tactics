@@ -6,7 +6,7 @@ use crate::sites::{CAISSON, PAX, RESERVE};
 
 /// Funds for one scarce weapon or suit: cheaper than the research that ends the shortage.
 pub const PRICE: i32 = 15;
-/// Funds for one more breaching charge, kept for good because used ones come back.
+/// Funds for one more breaching charge, which comes back after use.
 pub const CHARGE_PRICE: i32 = 30;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

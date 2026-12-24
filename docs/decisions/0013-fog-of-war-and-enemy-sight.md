@@ -54,3 +54,9 @@ Accepted by Clement on 2026-12-12. On how far anyone sees, the options were one 
 ## Proposed amendment (2026-12-17)
 
 ADR 0028 (proposed) amends this record: section 6 (enemies hear noise and turn toward it). Until it is accepted, the text above stands.
+
+## Amendment (2026-12-24): bodies and dropped gear stay
+
+Clement decided on 2026-12-24 that the dead and dropped equipment stay on the floor. Bodies lie where they fell until the mission ends. A body or item the player has seen stays drawn after its cell goes out of sight, as last seen, like the terrain. The living are still shown only on visible cells, and a death nobody saw is not shown until the squad looks there.
+
+A body is only a picture. It does not block movement, sight or shots, and nobody can target it.

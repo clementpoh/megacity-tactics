@@ -28,9 +28,11 @@ pub use visitors::Visitors;
 
 pub(crate) mod checkpoints;
 
-const VERSION: u8 = 34;
+const VERSION: u8 = 35;
 /// The first version to record what is on the belt.
 const BELTS: u8 = 33;
+/// The first version whose dead drop their gear.
+const SALVAGE: u8 = 35;
 #[derive(Serialize, Deserialize)]
 #[serde(remote = "TrialKind", rename_all = "snake_case")]
 enum TrialKindDef {
@@ -389,6 +391,7 @@ fn preview(location: sim::sites::Location, task: sim::objectives::Task) -> Missi
         large_stoker: false,
         conditions: Some(Default::default()),
         issue: None,
+        salvage: false,
         lineup: None,
         city_seed: sim::city::PROTOTYPE_SEED,
         location,
@@ -465,6 +468,9 @@ struct Header {
     /// Who equipped the patrol (ADR 0022). Since v32.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     issue: Option<RecordedIssue>,
+    /// Whether the dead drop their gear (ADR 0024). Since v35.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    salvage: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     reserved: Option<[bool; 2]>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -784,6 +790,29 @@ enum CommandDef {
         #[serde(with = "GridPosDef")]
         at: GridPos,
     },
+    Take {
+        #[serde(with = "UnitIdDef")]
+        unit: UnitId,
+        #[serde(with = "GridPosDef")]
+        at: GridPos,
+        #[serde(with = "item_key")]
+        item: sim::equipment::Item,
+    },
+}
+
+/// Gear is recorded by its fixed name.
+mod item_key {
+    use serde::{Deserialize, Deserializer, Serializer, de::Error};
+    use sim::equipment::Item;
+
+    pub fn serialize<S: Serializer>(item: &Item, to: S) -> Result<S::Ok, S::Error> {
+        to.serialize_str(item.key())
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(from: D) -> Result<Item, D::Error> {
+        let key = String::deserialize(from)?;
+        Item::from_key(&key).ok_or_else(|| D::Error::custom("unknown equipment"))
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -807,6 +836,7 @@ impl Recorder {
     pub(crate) fn set_study(&mut self, study: Study, start: &SimState) {
         self.header = Some(Header {
             issue: None,
+            salvage: false,
             east_ward: false,
             trial: None,
             vatborn_escape: false,
@@ -850,6 +880,7 @@ impl Recorder {
             .map(|t| RecordedTrial(t.kind()));
         self.header = Some(Header {
             issue: mission.issue.map(Into::into),
+            salvage: mission.salvage,
             east_ward: false,
             vatborn_escape: mission.graft == Some(sim::city::Graft::Vatborn),
             bulwark_breach: mission.graft == Some(sim::city::Graft::Bulwark),
@@ -1037,6 +1068,7 @@ fn read_recording(
     }
     let Header {
         issue,
+        salvage,
         east_ward,
         trial,
         reserved,
@@ -1145,6 +1177,7 @@ fn read_recording(
                 || conditions.is_none()
                 || !sim::factions::TEAMS.contains(&FactionId(i.employer))
         })
+        || (salvage && (version < SALVAGE || squad.is_none()))
         || (version < 6 && squad.is_some())
         || (version < 3 && (task.is_some() || team.is_some()))
         || (version >= 4) != layout.is_some()
@@ -1181,6 +1214,7 @@ fn read_recording(
             || squad.is_some()
             || conditions.is_some()
             || issue.is_some()
+            || salvage
             || task.is_some()
             || team.is_some()
             || owner != 0
@@ -1379,6 +1413,7 @@ fn read_recording(
                 }
             }),
             issue: issue.map(Into::into),
+            salvage,
             conditions: conditions
                 .map(|(secrecy, spread)| sim::pressure::Conditions { secrecy, spread }),
             lineup,
@@ -1501,6 +1536,70 @@ mod targeting_recordings {
                 if version == 20 { 0 } else { 2 }
             );
         }
+    }
+
+    #[test]
+    fn a_recording_keeps_what_was_dropped_and_taken() {
+        use sim::equipment::Item;
+        for item in Item::all() {
+            let take = Command::Take {
+                unit: UnitId(1),
+                at: GridPos { x: 1, y: 2, z: 0 },
+                item,
+            };
+            let line = serde_json::to_string(&Entry(take)).unwrap();
+            assert!(line.contains(item.key()), "{line}");
+            let Entry(read) = serde_json::from_str(&line).unwrap();
+            assert_eq!(read, take);
+        }
+
+        let (mut city, _) = sim::city::Campaign::prototype();
+        let mut districts = city.districts().iter().map(|d| d.id);
+        let district = districts.find(|&d| city.incident(d).is_some()).unwrap();
+        let plan = city.launch(district).unwrap();
+        assert!(plan.salvage);
+        let start = city.start_operation(plan);
+        let dir = tempfile::tempdir().unwrap();
+        let mut recorder = Recorder::new(dir.path().to_path_buf());
+        recorder.set_mission(plan, &start);
+        recorder.restart();
+        // Leaving everyone behind costs their gear, which only this rule records.
+        let mut expected = start;
+        while expected.battle().unwrap().outcome().is_none() {
+            let b = expected.battle().unwrap();
+            let active = b.active().unwrap();
+            let order = if b.unit(active).unwrap().side() == sim::battle::Side::Squad {
+                Command::Abandon { unit: active }
+            } else {
+                Command::EndTurn
+            };
+            recorder.append(order);
+            sim::replay::apply(&mut expected, &sim::replay::Command::Battle(order)).unwrap();
+        }
+        drop(recorder);
+        let path = fs::read_dir(dir.path())
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        let gear = |s: &SimState| s.battle().unwrap().gear_report();
+        assert!(gear(&expected).is_some());
+        let actual = replay_file(&path).unwrap();
+        assert_eq!(state_hash(&actual), state_hash(&expected));
+        assert_eq!(gear(&actual), gear(&expected));
+
+        // An older file never had the rule.
+        let text = fs::read_to_string(&path).unwrap();
+        let (header, log) = text.split_once('\n').unwrap();
+        let mut header: serde_json::Value = serde_json::from_str(header).unwrap();
+        assert_eq!(header["salvage"], true);
+        header["version"] = 34.into();
+        fs::write(&path, format!("{header}\n{log}")).unwrap();
+        assert!(replay_file(&path).is_err());
+        header.as_object_mut().unwrap().remove("salvage");
+        fs::write(&path, format!("{header}\n{log}")).unwrap();
+        assert_eq!(gear(&replay_file(&path).unwrap()), None);
     }
 
     #[test]

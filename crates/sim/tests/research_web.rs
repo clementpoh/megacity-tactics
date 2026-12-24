@@ -43,6 +43,7 @@ const ENEMY: UnitId = UnitId(10);
 /// A win over `kinds`, with `taken` of the same creatures brought home alive.
 fn report(plan: &MissionPlan, kinds: &[(Card, u32)], taken: &[UnitKind]) -> MissionReport {
     MissionReport {
+        gear: None,
         captives: taken
             .iter()
             .zip(10..)

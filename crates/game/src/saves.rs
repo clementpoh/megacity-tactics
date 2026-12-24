@@ -21,7 +21,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VERSION: u8 = 39;
+const VERSION: u8 = 40;
 /// First version whose patrols carry their employer's kit (ADR 0022).
 const ISSUED: u8 = 35;
 /// The first journal that can dig below the office.
@@ -38,8 +38,10 @@ const QUESTIONS: u8 = 37;
 const LOADOUTS: u8 = 31;
 /// First version with belt items, and with buying more of them (ADR 0024).
 const BELTS: u8 = 36;
+/// The first version whose missions can cost the Bureau gear.
+const SALVAGE: u8 = 39;
 /// First version with makers, who sell more than belt items and can refuse.
-const MAKERS: u8 = 39;
+const MAKERS: u8 = 40;
 /// First version with the research web (ADR 0016).
 const RESEARCH: u8 = 32;
 
@@ -80,6 +82,9 @@ struct Attempt {
     /// Whether anyone carried a belt item. Since v36: older dispatches had empty belts.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     belts: bool,
+    /// Whether the dead dropped their gear and the stores felt it. Since v39.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    salvage: bool,
     layout: Layout,
     start_hash: u64,
     district: u8,
@@ -112,6 +117,7 @@ impl Attempt {
             issued: plan.issue.is_some(),
             // The opening keeps the old issue, whatever its lineup holds.
             belts: !plan.is_opening() && plan.lineup.is_some_and(|l| l.has_belts()),
+            salvage: plan.salvage,
             layout: Layout::capture(plan.city_seed, sim.start()),
             start_hash: state_hash(sim.start()),
             district: plan.district.0,
@@ -146,6 +152,9 @@ impl Attempt {
         }
         if (self.loadouts && self.chosen.is_none()) || (self.belts && !self.loadouts) {
             return Err(invalid("inconsistent loadout rules"));
+        }
+        if self.salvage && (version < SALVAGE || !self.loadouts) {
+            return Err(invalid("inconsistent salvage rules"));
         }
         if self.issued && version < ISSUED {
             return Err(invalid("inconsistent patrol rules"));
@@ -214,7 +223,15 @@ impl Attempt {
                 .recall_issue()
                 .map_err(|_| invalid("invalid dispatch"))?
         };
+        let plan = if self.salvage {
+            plan
+        } else {
+            city.campaign
+                .recall_salvage()
+                .map_err(|_| invalid("invalid dispatch"))?
+        };
         if plan.issue.is_some() != self.issued
+            || plan.salvage != self.salvage
             || plan.contact.map(|person| person.agent.0) != self.reference
             || plan.stoker.is_some() != self.stoker
             || plan.location.key() != self.site

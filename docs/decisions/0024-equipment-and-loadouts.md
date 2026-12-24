@@ -167,3 +167,19 @@ Both belt slots are built, with the steam canister and the breaching charge.
 - **A throw needs the thrower's own sight of the cell,** facing included. Section 3 says only "a visible cell". This reading follows the proposed amendment from ADR 0028 (section 12).
 - **A charge waits for its placer's next full turn.** Coming back from a delayed turn does not set it off.
 - **A charge uses the shared blast rule** (ADR 0026) with no fire: walls shield people behind them, and a broken main bursts as usual.
+
+## Implementation note (2026-12-24): dropped gear
+
+Sections 5 and 7 are built, except the parts listed at the end. These choices fill gaps in this record and are open to review:
+
+- **Only agents and the enemies they fight drop gear.** Visiting crews and residents do not.
+- **A downed agent keeps their gear,** and it goes where they go. Nobody can take it off them.
+- **A suit keeps the points it has left.** Section 5 says "taking an item", armour included, so an agent can change suits in a fight. A suit with none left can't be put on. An enemy's worn-out suit is scrap, while the Bureau's own can still come home for repair.
+- **Holding the field also brings in what captives carried.**
+- **Abandoning the operation loses the gear of everyone still inside,** because they go missing with it. A rescued agent returns with ordinary issue.
+- **Used belt items are not losses,** because the free refill is still a stopgap. Unused ones left behind are.
+- **Ordinary issue costs nothing to lose.** The carbine, knife, baton, pistol and vest have no count, so only scarce items leave the stores.
+- **A captured item can be issued at once, even if the Bureau can't make it yet.** Armour comes back whole, captured suits included.
+- **Agents keep their chosen loadout.** If the stores no longer cover it, whoever came home without the item goes back to ordinary issue first.
+
+**Not built:** provenance tags, the standing cost of using captured gear in its owner's sight, projects opened by a first capture, enemies picking things up, and factions learning from what was left behind.

@@ -36,6 +36,7 @@ const LATE: u64 = 30;
 /// A clean win that brings `kinds` home alive.
 fn report(plan: &MissionPlan, kinds: &[UnitKind]) -> MissionReport {
     MissionReport {
+        gear: None,
         captives: kinds
             .iter()
             .zip(10..)
