@@ -46,7 +46,10 @@ fn effect(item: Item) -> String {
             format!("{ATTACK_DAMAGE} damage in melee · {ATTACK_AP} AP · No gunfire")
         }
         Item::Secondary(Secondary::Baton) => {
-            format!("{SUBDUE_DAMAGE} damage in melee · {SUBDUE_AP} AP · Knocks out, never kills")
+            format!(
+                "Subdue: {SUBDUE_DAMAGE} damage, {SUBDUE_AP} AP · \
+                 Unarmed strike: {UNARMED_DAMAGE} damage, {ATTACK_AP} AP · Neither kills"
+            )
         }
         Item::Secondary(sidearm) => sidearm.sidearm().map(gun).unwrap_or_default(),
         Item::Armour(Armour::None) => "Nothing to stop a hit".into(),
@@ -90,9 +93,9 @@ fn facts(item: Item) -> Vec<(&'static str, String)> {
             ("Kills", "yes".into()),
         ]
     };
-    let melee = |damage: u16, ap: String, kills: &str| {
+    let melee = |damage: String, ap: String, kills: &str| {
         vec![
-            ("Damage", damage.to_string()),
+            ("Damage", damage),
             ("AP", ap),
             ("Accuracy", "melee".into()),
             ("Best range", "adjacent".into()),
@@ -102,8 +105,20 @@ fn facts(item: Item) -> Vec<(&'static str, String)> {
     };
     match item {
         Item::Main(main) => shot(main.weapon()),
-        Item::Secondary(Secondary::Knife) => melee(ATTACK_DAMAGE, ATTACK_AP.to_string(), "yes"),
-        Item::Secondary(Secondary::Baton) => melee(SUBDUE_DAMAGE, SUBDUE_AP.to_string(), "never"),
+        Item::Secondary(Secondary::Knife) => {
+            melee(ATTACK_DAMAGE.to_string(), ATTACK_AP.to_string(), "yes")
+        }
+        Item::Secondary(Secondary::Baton) => {
+            // An ordinary attack with a baton in hand is still an unarmed strike.
+            let (subdue, strike) = (SUBDUE_AP, u16::from(ATTACK_AP));
+            let ap = if subdue == strike {
+                subdue.to_string()
+            } else {
+                format!("Subdue {subdue}, strike {strike}")
+            };
+            let damage = format!("Subdue {SUBDUE_DAMAGE}, strike {UNARMED_DAMAGE}");
+            melee(damage, ap, "never")
+        }
         Item::Secondary(sidearm) => sidearm.sidearm().map(shot).unwrap_or_default(),
         Item::Armour(armour) => {
             let bulk = f32::from(armour.bulk()) / f32::from(sim::ap::UNITS_PER_AP);
@@ -521,6 +536,18 @@ mod tests {
             Item::Main(MainWeapon::MarksmanRifle),
         );
         assert!(rifle.iter().any(|line| line.starts_with("Damage ")));
+    }
+
+    #[test]
+    fn the_baton_names_both_of_its_blows() {
+        let baton = Item::Secondary(Secondary::Baton);
+        let subdue = format!("Subdue: {SUBDUE_DAMAGE} damage, {SUBDUE_AP} AP");
+        let strike = format!("Unarmed strike: {UNARMED_DAMAGE} damage, {ATTACK_AP} AP");
+        assert!(effect(baton).contains(&subdue) && effect(baton).contains(&strike));
+        let change = difference(Item::Secondary(Secondary::Knife), baton);
+        let damage =
+            format!("Damage {ATTACK_DAMAGE} → Subdue {SUBDUE_DAMAGE}, strike {UNARMED_DAMAGE}");
+        assert!(change.contains(&damage), "{change:?}");
     }
 
     #[test]
