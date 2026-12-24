@@ -13,7 +13,7 @@ Click an option or use **↑**, **↓** or **Tab** to select it and **Enter** or
 | Action | Default |
 | --- | --- |
 | Move or use the primary action | Left click |
-| Inspect property, compare actions, break a rail, drop, throw a canister or place a charge | Right click |
+| Inspect property, compare actions, break a rail, drop, throw a canister, place a charge or take dropped gear | Right click |
 | Operate a fixture / use stairs or a lift | F / X |
 | Shove / direct map shot, including at a rail | R + click / Shift + click |
 | Preview sight | Hold Alt |

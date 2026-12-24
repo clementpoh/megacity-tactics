@@ -121,7 +121,7 @@ In that campaign, hire Rin on day one, wait one day and open Market ward with **
 
 Stabilising a colleague also appears in both files. After a permanent loss, open **B → Memorial** and choose a file to read the agent's service record. [How personal cases work](docs/design/personnel.md#a-call-from-the-tunnels).
 
-Choose what each agent carries with **E** in squad review or on their file at headquarters: a main weapon, a knife, baton or sidearm, armour, and two belt items. See [the items](docs/design/equipment.md#what-you-can-play).
+Choose what each agent carries with **E** in squad review or on their file at headquarters: a main weapon, a knife, baton or sidearm, armour, and two belt items. Right-click gear on the floor to take it. What nobody brings home is lost. See [the items](docs/design/equipment.md#what-you-can-play).
 
 Returning agents improve through practice. Direct hits on enemies with **Quick**, **Aimed** or **Guard** add one percentage point to that mode at debrief, up to two per mission and ten in total per mode. Check each agent's bonuses at headquarters with **B**. The [soldier rules](docs/design/soldiers.md) explain how these bonuses combine with general Aim and how Toughness grows.
 
