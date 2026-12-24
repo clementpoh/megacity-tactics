@@ -88,7 +88,7 @@ Open headquarters with **B**, select **Research**, then **Share** beside a finis
 
 **What can go wrong**
 
-- **Their patrols use it.** The gunman on any patrol that faction pays for can carry the rifle, wear the suit or hold a lane on Guard. Bring them down and the gear is yours.
+- **Their patrols use it.** The gunman on any patrol that faction pays for can carry the rifle, wear the suit or hold a lane on Guard. Bring them down and the gear is yours. A patrol [hides who hired it](armed-groups.md#who-sent-them), so gear that only one faction had from you gives the client away.
 - **They may sell it on.** After 3 days there is a 50% chance, or 20% at +6 standing or better. It goes to the faction they get on with best, whose patrols can then use it too.
 - **News of the horror gets out.** Each faction that learns a creature study or a new technology costs 3 secrecy. If it is sold on, spread also rises by 10 in the second buyer's home district.
 - **Its owner minds.** Passing on a copied pattern costs 5 standing with the maker. So does telling anyone what is in a Vatborn or a Bulwark, with House Amarant.

@@ -46,6 +46,7 @@ Clement, 2026-12-23: by the end the enemies should still not be fully comprehens
 - **Leave something over.** Each big discovery settles a question about people or the city and adds one fact that the account cannot hold. Contradiction keeps a mystery alive. A character refusing to say what they know only annoys.
 - **Theories have authors.** A finding about the horror's nature is signed by whoever believes it. Findings about what it does are plain statements.
 - **Never bluff about a rule.** An oddity must not look like a tactical hint, and a choice of ending must state its price in full. The player can be unsure what they fought, never what they chose.
+- **The changed do not explain themselves.** People the horror has changed keep a habit or two and never say what they want or why. Living people and factions keep motives the player can read ([ADR 0054](../../decisions/0054-changed-worker.md), agreed 2026-12-24).
 - **Using is not understanding.** The Bureau can build a working Veil source and still not know why it works.
 
 #### Accounts that disagree
@@ -174,7 +175,7 @@ The ending turns on the tap the city depends on. These four families are a draft
 
 No ending explains or defeats the sleeper. Each settles what the city does about it (see [What stays unexplained](#what-stays-unexplained)).
 
-The [confrontation with Tomas](campaign-structure.md#tomas-and-the-finale) depends on his fate and the squad’s choice. The outcome of that encounter alone never selects an ending.
+The last encounter with [the changed worker](campaign-structure.md#the-changed-worker-and-the-finale) depends on whether they are still free. Its outcome alone never selects an ending.
 
 ## Research and technology
 

@@ -1,7 +1,7 @@
 # 0039. The founding squad, withdrawal and reclamation
 
 - Date: 2026-12-20
-- Status: Accepted design direction. The investigation and disappearance are playable in the standalone Morning Shift section. The Orchard Row evacuation remains available separately. **New Campaign** carries the opening through HQ and the inspector case. The later reclamation arc remains unbuilt. Chapter pacing, examples and tuning remain open for playtesting.
+- Status: Accepted design direction. The investigation and disappearance are playable in the standalone Morning Shift section. The Orchard Row evacuation remains available separately. **New Campaign** carries the opening through HQ and the inspector case. The later reclamation arc remains unbuilt. Chapter pacing, examples and tuning remain open for playtesting. [ADR 0054](0054-changed-worker.md) (2026-12-24, not built) replaces the scripted loss of Tomas and his part in the finale.
 
 ## Context
 
@@ -25,7 +25,7 @@ Six is the [ordinary limit](../design/soldiers.md#deployment-size). Five can ret
 
 ## Tomas and the inspection crew (2026-12-21)
 
-Tomas can be the [final opponent](../design/narrative/campaign-structure.md#tomas-and-the-finale) if he is free to act and opposes the player’s chosen resolution. The sleeper remains the underlying threat. Preserve alternate confrontations and acknowledge which founders survived. His motives and the possibility of reconciliation are open.
+*Replaced by [ADR 0054](0054-changed-worker.md) on 2026-12-24.* Tomas can be the final opponent if he is free to act and opposes the player’s chosen resolution. The sleeper remains the underlying threat. Preserve alternate confrontations and acknowledge which founders survived. His motives and the possibility of reconciliation are open.
 
 This revises the earlier promise that all six could reunite through treatment. Reclamation still reliably restores a compromised person’s independent judgement. Ordinary recovered agents can return to service. Tomas may exercise that judgement by refusing to rejoin. Give the player evidence of his intentions before asking them to commit scarce resources on the assumption that he will return.
 

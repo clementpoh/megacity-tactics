@@ -1673,13 +1673,13 @@ mod targeting_recordings {
         for (field, value) in [
             ("version", serde_json::json!(31)),
             ("version", serde_json::json!(35)),
-            ("crew", serde_json::json!("pax")),
             // Nothing could be shared before this version.
             ("version", serde_json::json!(36)),
             (
                 "issue",
                 serde_json::json!({"employer": 7, "grade": "full", "gifts": ["S99"]}),
             ),
+            ("crew", serde_json::json!("pax")),
             (
                 "issue",
                 serde_json::json!({"employer": 200, "grade": "full"}),

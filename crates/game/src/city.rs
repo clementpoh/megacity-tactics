@@ -3313,7 +3313,7 @@ mod tests {
         let share = journal["history"].as_array().unwrap();
         let share = share.iter().position(|d| d.get("Share").is_some()).unwrap();
         let mut old = journal.clone();
-        old["version"] = 40.into();
+        old["version"] = 41.into();
         let mut unknown = journal;
         unknown["history"][share]["Share"]["finding"] = "S99".into();
         for broken in [old, unknown] {
